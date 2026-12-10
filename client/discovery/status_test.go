@@ -9,6 +9,9 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 // eventually polls cond until it holds or five seconds pass.
@@ -35,7 +38,7 @@ func eventually(t *testing.T, what string, cond func() bool) {
 func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 	t.Parallel()
 	n, conn, clk := testNames(t)
-	svc := n.Service(opCFID, opNode)
+	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	st := svc.Status()
 	st.SetReachable(false) // already false: nothing happens
 	if st.IsResolving() || st.IsConnecting() || !st.ConnectionInitiatedAt().IsZero() {
@@ -46,7 +49,7 @@ func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 	if !st.IsConnecting() || !st.IsResolving() || !st.ConnectionInitiatedAt().Equal(clk.Now()) {
 		t.Fatalf("connecting %v resolving %v at %v", st.IsConnecting(), st.IsResolving(), st.ConnectionInitiatedAt())
 	}
-	eventually(t, "the SRV query", func() bool { return asked(t, conn, opQ, TypeSRV) })
+	eventually(t, "the SRV query", func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true), aaaaRR("ctrl.local", "fd00::7", 120, true)})
 	eventually(t, "the resolution to end", func() bool { return !st.IsResolving() })
 	if !st.Reachable() || !st.IsConnecting() {
@@ -72,7 +75,7 @@ func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 func TestStatus_FailedAttemptAndReachabilityStopResolving(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
-	svc := n.Service(opCFID, opNode)
+	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	st := svc.Status()
 	st.SetReachable(true)
 	failed := make(chan bool, 1)
@@ -109,7 +112,7 @@ func TestStatus_FailedAttemptAndReachabilityStopResolving(t *testing.T) {
 func TestService_Changes(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
-	svc := n.Service(opCFID, opNode)
+	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	ctx, cancel := context.WithCancel(context.Background())
 	changes := svc.Changes(ctx)
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true), aaaaRR("ctrl.local", "fd00::7", 120, true)})

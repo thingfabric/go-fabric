@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -22,11 +25,16 @@ type fabricSessionLookup struct {
 	sess *channel.Session
 }
 
-func (l fabricSessionLookup) Lookup(id uint16) (*channel.Session, bool) {
-	return l.sess, id == l.id
+func (l fabricSessionLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
+	return l.sess, id == datatype.SessionID(l.id)
 }
 
-func (l fabricSessionLookup) FabricFor(id uint16) (uint8, bool) { return 1, id == l.id }
+func (l fabricSessionLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
+	if id != datatype.SessionID(l.id) {
+		return SessionDescriptor{}, false
+	}
+	return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1, LocalNodeID: localNodeOf(l, id)}, true
+}
 
 // TestSubscriptionNamingThisNodeReportsChanges: an AttributePathIB naming
 // this node's own operational node id selects this node's attributes for
@@ -40,8 +48,8 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			sessionID   uint16 = 0x0A07
-			localNodeID uint64 = 0xAAAA0707
+			sessionID   datatype.SessionID = 0x0A07
+			localNodeID datatype.NodeID    = 0xAAAA0707
 		)
 		sess, err := channel.New(channel.Config{
 			EncryptKey: bytes.Repeat([]byte{0x11}, 16), DecryptKey: bytes.Repeat([]byte{0x22}, 16),
@@ -51,7 +59,7 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 			t.Fatalf("channel.New: %v", err)
 		}
 		b, nw := newStartedBridgeNet(t)
-		b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
+		b.AttachSessionLookup(fabricSessionLookup{id: uint16(sessionID), sess: sess})
 		reported := make(chan []im.ConcreteAttributePath, 4)
 		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			reported <- paths
@@ -103,8 +111,8 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			sessionID   uint16 = 0x0A08
-			localNodeID uint64 = 0xAAAA0808
+			sessionID   datatype.SessionID = 0x0A08
+			localNodeID datatype.NodeID    = 0xAAAA0808
 		)
 		sess, err := channel.New(channel.Config{
 			EncryptKey: bytes.Repeat([]byte{0x11}, 16), DecryptKey: bytes.Repeat([]byte{0x22}, 16),
@@ -114,7 +122,7 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 			t.Fatalf("channel.New: %v", err)
 		}
 		b, nw := newStartedBridgeNet(t)
-		b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
+		b.AttachSessionLookup(fabricSessionLookup{id: uint16(sessionID), sess: sess})
 		reported := make(chan []im.ConcreteAttributePath, 4)
 		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			reported <- paths
@@ -174,9 +182,9 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 func TestReadPathNamingAnotherNode(t *testing.T) {
 	t.Parallel()
 	d := &wideCountingDispatcher{endpoints: 2, attrs: 2}
-	ctx := im.WithLocalNodeID(im.WithAuthModePASE(context.Background()), 0x77)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, LocalNodeID: 0x77})
 	concrete := im.ConcreteAttributePath{Node: 0x78, Endpoint: 1, Cluster: 0x0006, Attribute: 1, HasNode: true, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	rd := im.HandleReadRequest(ctx, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
+	rd := im.HandleReadRequest(ctx, d, contract.SubjectOf(ctx), im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
 		concrete,
 		{Node: 0x78, HasNode: true},
 		{Node: 0x77, Endpoint: 1, HasNode: true, HasEndpoint: true},

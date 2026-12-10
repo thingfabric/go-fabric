@@ -31,6 +31,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -68,6 +69,7 @@ var cases = []testCase{
 	{"fabrics/commit", fabricsCommit},
 	{"fabrics/rollback-pending-add", fabricsRollbackPendingAdd},
 	{"fabrics/update-rollback", fabricsUpdateRollback},
+	{"fabrics/update-rollback-empty-key", fabricsUpdateRollbackEmptyKey},
 	{"fabrics/update-commit", fabricsUpdateCommit},
 	{"fabrics/update-writes-what-it-changes", fabricsUpdateWritesWhatItChanges},
 	{"fabrics/update-twice", fabricsUpdateTwice},
@@ -93,6 +95,8 @@ var cases = []testCase{
 	{"server-subscriptions/save-order", serverSubscriptionsSaveOrder},
 	{"settings", settingsCase},
 	{"settings/set-settings", setSettingsCase},
+	{"settings/create", settingsCreateCase},
+	{"settings/kinds", settingsKindsCase},
 	{"settings/delete", settingsDeleteCase},
 	{"settings/delete-prefix", settingsDeletePrefixCase},
 	{"ota", otaCase},
@@ -129,7 +133,7 @@ func eraseCase(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.ReplaceACL(ctx, idx, []store.ACLEntry{{FabricIndex: idx, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE}}))
 	must(t, p.UpsertGroupKeySet(ctx, keySet(idx, 1)))
 	must(t, p.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: idx, GroupID: 0x20, GroupKeySetID: 1}))
-	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: idx, GroupID: 0x20, GroupName: "g", Endpoints: []uint16{1}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: idx, GroupID: 0x20, GroupName: "g", Endpoints: []datatype.EndpointNumber{1}}))
 	must(t, p.UpsertGroupcastGroup(ctx, store.GroupcastGroup{FabricIndex: idx, GroupID: 0x20}))
 	rec := resumptionRec(idx, 5, 1)
 	must(t, p.UpsertResumption(ctx, rec))
@@ -140,14 +144,14 @@ func eraseCase(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.SaveServerSubscription(ctx, 9, idx, 1, []byte{1}))
 	must(t, p.SaveThermostatPresets(ctx, "erase.t", []byte{0x15, 0x18}, []byte{0xAA}))
 	must(t, p.SaveDoorLockAuth(ctx, "erase.lock", store.DoorLockAuth{Users: []store.DoorLockUser{{UserIndex: 1, UserName: "a", UserStatus: 1}}}))
-	must(t, p.SetSetting(ctx, "erase.key", "v"))
+	must(t, p.SetSetting(ctx, store.Setting("erase.key"), "v"))
 	must(t, p.SetMetadataCounter(ctx, "erase.counter", 7))
 
 	must(t, p.Erase(ctx))
 	wantNodeTablesErased(ctx, t, p, rec.ResumptionID)
 
 	again := addFabric(ctx, t, p, 3)
-	wantEqual(t, "first fabric index after erase", again, uint8(1))
+	wantEqual(t, "first fabric index after erase", again, datatype.FabricIndex(1))
 	wantEqual(t, "the new fabric reuses the erased one's index", again, idx)
 	wantFabricTablesErased(ctx, t, p, again)
 }
@@ -160,7 +164,7 @@ func wantNodeTablesErased(ctx context.Context, t *testing.T, p store.Port, resum
 	fabrics, err := p.ListFabrics(ctx)
 	must(t, err)
 	wantEqual(t, "fabrics after erase", len(fabrics), 0)
-	if _, ok, err := p.GetSetting(ctx, "erase.key"); err != nil || ok {
+	if _, ok, err := p.GetSetting(ctx, store.Setting("erase.key")); err != nil || ok {
 		t.Fatalf("setting after erase: ok=%v err=%v", ok, err)
 	}
 	if _, ok, err := p.GetMetadataCounter(ctx, "erase.counter"); err != nil || ok {
@@ -195,7 +199,7 @@ func wantNodeTablesErased(ctx context.Context, t *testing.T, p store.Port, resum
 // wantFabricTablesErased: a fabric added after Erase, under the erased
 // fabric's index, holds no identity, ACL, key set, key map, group table,
 // groupcast group or resumption record.
-func wantFabricTablesErased(ctx context.Context, t *testing.T, p store.Port, again uint8) {
+func wantFabricTablesErased(ctx context.Context, t *testing.T, p store.Port, again datatype.FabricIndex) {
 	t.Helper()
 	if _, err := p.GetIdentity(ctx, again); !errors.Is(err, store.ErrIdentityNotFound) {
 		t.Fatalf("GetIdentity after erase = %v, want ErrIdentityNotFound", err)
@@ -228,8 +232,8 @@ func fabric(n byte) store.FabricRecord {
 		key[i] = n + byte(i)
 	}
 	return store.FabricRecord{
-		FabricID:      0x1000 + uint64(n),
-		NodeID:        0x2000 + uint64(n),
+		FabricID:      datatype.FabricID(0x1000 + uint64(n)),
+		NodeID:        datatype.NodeID(0x2000 + uint64(n)),
 		RootPublicKey: key,
 		RootCert:      []byte{0x15, n, 0x18},
 		VendorID:      0xFFF1,
@@ -238,7 +242,7 @@ func fabric(n byte) store.FabricRecord {
 	}
 }
 
-func addFabric(ctx context.Context, t *testing.T, p store.Port, n byte) uint8 {
+func addFabric(ctx context.Context, t *testing.T, p store.Port, n byte) datatype.FabricIndex {
 	t.Helper()
 	idx, err := p.AddFabric(ctx, fabric(n))
 	if err != nil {
@@ -254,7 +258,7 @@ func must(t *testing.T, err error) {
 	}
 }
 
-func wantEqual(t *testing.T, what string, got, want any) {
+func wantEqual[T any](t *testing.T, what string, got, want T) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%s:\n got %#v\nwant %#v", what, got, want)
@@ -415,7 +419,7 @@ func fabricsVIDVerification(ctx context.Context, t *testing.T, p store.Port) {
 	pending, err := p.AddFabric(ctx, rec)
 	must(t, err)
 	statement, vvsc := bytes.Repeat([]byte{7}, 85), []byte{1, 2, 3}
-	for _, f := range []uint8{idx, pending} {
+	for _, f := range []datatype.FabricIndex{idx, pending} {
 		must(t, p.UpdateFabricVIDVerification(ctx, f, statement, vvsc))
 	}
 	got, err := p.GetFabric(ctx, idx)
@@ -456,7 +460,7 @@ func identityCase(ctx context.Context, t *testing.T, p store.Port) {
 }
 
 func u32(v uint32) *uint32 { return &v }
-func u16(v uint16) *uint16 { return &v }
+func ptr[T any](v T) *T    { return &v }
 
 func aclCase(ctx context.Context, t *testing.T, p store.Port) {
 	one := addFabric(ctx, t, p, 1)
@@ -465,7 +469,7 @@ func aclCase(ctx context.Context, t *testing.T, p store.Port) {
 		{Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0x1122}, Position: 40},
 		{
 			Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{1, 2},
-			Targets: []store.ACLTarget{{Cluster: u32(6)}, {Endpoint: u16(3), DeviceType: u32(0x100)}},
+			Targets: []store.ACLTarget{{Cluster: ptr(datatype.ClusterID(6))}, {Endpoint: ptr(datatype.EndpointNumber(3)), DeviceType: ptr(datatype.DeviceTypeID(0x100))}},
 		},
 	}
 	must(t, p.ReplaceACL(ctx, one, entries))
@@ -501,7 +505,7 @@ func aclCase(ctx context.Context, t *testing.T, p store.Port) {
 	}
 }
 
-func keySet(fabric uint8, id uint16) store.GroupKeySet {
+func keySet(fabric datatype.FabricIndex, id uint16) store.GroupKeySet {
 	return store.GroupKeySet{
 		FabricIndex: fabric, GroupKeySetID: id, SecurityPolicy: store.SecurityPolicyTrustFirst,
 		EpochKey0: bytes.Repeat([]byte{byte(id)}, 16), EpochStart0: 100 + uint64(id), //nolint:gosec // the key bytes only need to differ per id
@@ -608,14 +612,14 @@ func groupsCase(ctx context.Context, t *testing.T, p store.Port) {
 	if err := p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 1}); err == nil {
 		t.Fatal("UpsertGroupTableEntry without endpoints succeeded")
 	}
-	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 9, GroupName: "nine", Endpoints: []uint16{3, 2}}))
-	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 4, GroupName: "four", Endpoints: []uint16{1}}))
-	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 4, GroupName: "vier", Endpoints: []uint16{1, 5}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 9, GroupName: "nine", Endpoints: []datatype.EndpointNumber{3, 2}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 4, GroupName: "four", Endpoints: []datatype.EndpointNumber{1}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 4, GroupName: "vier", Endpoints: []datatype.EndpointNumber{1, 5}}))
 	table, err := p.ListGroupTable(ctx, f)
 	must(t, err)
 	wantEqual(t, "ListGroupTable", table, []store.GroupTableEntry{
-		{FabricIndex: f, GroupID: 4, GroupName: "vier", Endpoints: []uint16{1, 5}},
-		{FabricIndex: f, GroupID: 9, GroupName: "nine", Endpoints: []uint16{3, 2}},
+		{FabricIndex: f, GroupID: 4, GroupName: "vier", Endpoints: []datatype.EndpointNumber{1, 5}},
+		{FabricIndex: f, GroupID: 9, GroupName: "nine", Endpoints: []datatype.EndpointNumber{3, 2}},
 	})
 	must(t, p.RemoveGroupTableEntry(ctx, f, 9))
 	must(t, p.RemoveGroupTableEntry(ctx, f, 9))
@@ -635,7 +639,7 @@ func groupsCase(ctx context.Context, t *testing.T, p store.Port) {
 	}
 }
 
-func resumptionRec(fabric uint8, peer uint64, id byte) store.ResumptionRecord {
+func resumptionRec(fabric datatype.FabricIndex, peer datatype.NodeID, id byte) store.ResumptionRecord {
 	return store.ResumptionRecord{
 		FabricIndex: fabric, PeerNodeID: peer,
 		ResumptionID: bytes.Repeat([]byte{id}, 16), SharedSecret: bytes.Repeat([]byte{id + 1}, 32),
@@ -772,6 +776,73 @@ func settingsCase(ctx context.Context, t *testing.T, p store.Port) {
 	}
 }
 
+// settingsCreateCase is CreateSetting: a nil key is an error, not a
+// panic; the first create writes and says so, a later one returns the stored value and writes nothing, and of
+// creates that race on one key exactly one writes and every one returns
+// its value.
+func settingsCreateCase(ctx context.Context, t *testing.T, p store.Port) {
+	if _, _, err := p.CreateSetting(ctx, nil, "v"); err == nil {
+		t.Fatal("CreateSetting with a nil key: no error")
+	}
+	key := store.Setting("create.a")
+	if v, created, err := p.CreateSetting(ctx, key, "first"); err != nil || !created || v != "first" {
+		t.Fatalf("CreateSetting of an absent key = %q, %v, %v; want first, true", v, created, err)
+	}
+	if v, created, err := p.CreateSetting(ctx, key, "second"); err != nil || created || v != "first" {
+		t.Fatalf("CreateSetting of a held key = %q, %v, %v; want first, false", v, created, err)
+	}
+	if v, ok, err := p.GetSetting(ctx, key); err != nil || !ok || v != "first" {
+		t.Fatalf("GetSetting after two creates = %q, %v, %v; want first", v, ok, err)
+	}
+	race := store.Setting("create.race")
+	const n = 8
+	var (
+		wg      sync.WaitGroup
+		mu      sync.Mutex
+		created int
+		seen    = map[string]bool{}
+	)
+	for i := range n {
+		wg.Go(func() {
+			v, c, err := p.CreateSetting(ctx, race, strconv.Itoa(i))
+			if err != nil {
+				t.Errorf("CreateSetting %d: %v", i, err)
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if c {
+				created++
+			}
+			seen[v] = true
+		})
+	}
+	wg.Wait()
+	if created != 1 || len(seen) != 1 {
+		t.Fatalf("%d racing creates: %d wrote, %d values returned; want one and one", n, created, len(seen))
+	}
+}
+
+// settingsKindsCase: a key's kind is its declaration's — a store without
+// a sealer keeps a SecretSetting's value as it is, under its name, so a
+// Setting of the same name reads it — and one name given as both kinds in
+// one SetSettings is ErrSettingKind with nothing written.
+func settingsKindsCase(ctx context.Context, t *testing.T, p store.Port) {
+	must(t, p.SetSetting(ctx, store.SecretSetting("kind.secret"), "s"))
+	if v, ok, err := p.GetSetting(ctx, store.SecretSetting("kind.secret")); err != nil || !ok || v != "s" {
+		t.Fatalf("GetSetting of a SecretSetting = %q, %v, %v; want s", v, ok, err)
+	}
+	err := p.SetSettings(ctx, map[store.SettingKey]string{store.Setting("kind.both"): "a", store.SecretSetting("kind.both"): "b", store.Setting("kind.other"): "c"})
+	if !errors.Is(err, store.ErrSettingKind) {
+		t.Fatalf("SetSettings with one name as both kinds = %v; want ErrSettingKind", err)
+	}
+	for _, k := range []string{"kind.both", "kind.other"} {
+		if _, ok, err := p.GetSetting(ctx, store.Setting(k)); err != nil || ok {
+			t.Fatalf("%s after the refused SetSettings: ok=%v err=%v; want absent", k, ok, err)
+		}
+	}
+}
+
 // setSettingsCase is the atomic multi-key write: every key lands, an
 // existing key is overwritten, an empty value is a value, an empty or nil
 // map writes nothing, and the map stays the caller's. That a failing write
@@ -779,19 +850,19 @@ func settingsCase(ctx context.Context, t *testing.T, p store.Port) {
 // implementation's own test can arrange (store: TestSetSettingsAllOrNothing).
 func setSettingsCase(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.SetSettings(ctx, nil))
-	must(t, p.SetSettings(ctx, map[string]string{}))
+	must(t, p.SetSettings(ctx, map[store.SettingKey]string{}))
 	for _, k := range []string{"multi.a", "multi.b", "multi.c"} {
-		if _, ok, err := p.GetSetting(ctx, k); err != nil || ok {
+		if _, ok, err := p.GetSetting(ctx, store.Setting(k)); err != nil || ok {
 			t.Fatalf("an empty SetSettings wrote %q: ok=%v err=%v", k, ok, err)
 		}
 	}
-	must(t, p.SetSetting(ctx, "multi.a", "old"))
-	values := map[string]string{"multi.a": "1", "multi.b": "", "multi.c": "3"}
+	must(t, p.SetSetting(ctx, store.Setting("multi.a"), "old"))
+	values := map[store.SettingKey]string{store.Setting("multi.a"): "1", store.Setting("multi.b"): "", store.Setting("multi.c"): "3"}
 	must(t, p.SetSettings(ctx, values))
-	values["multi.a"] = "mutated"
-	delete(values, "multi.c")
+	values[store.Setting("multi.a")] = "mutated"
+	delete(values, store.Setting("multi.c"))
 	for k, want := range map[string]string{"multi.a": "1", "multi.b": "", "multi.c": "3"} {
-		if v, ok, err := p.GetSetting(ctx, k); err != nil || !ok || v != want {
+		if v, ok, err := p.GetSetting(ctx, store.Setting(k)); err != nil || !ok || v != want {
 			t.Errorf("GetSetting(%q) after SetSettings = %q, %v, %v; want %q", k, v, ok, err, want)
 		}
 	}
@@ -968,7 +1039,7 @@ func unknownFabricRefused(ctx context.Context, t *testing.T, p store.Port) {
 		"ReplaceACL":                 p.ReplaceACL(ctx, missing, []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}}}),
 		"UpsertGroupKeySet":          p.UpsertGroupKeySet(ctx, keySet(missing, 1)),
 		"SetGroupKeyMapping":         p.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: missing, GroupID: 1, GroupKeySetID: 1}),
-		"UpsertGroupTableEntry":      p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: missing, GroupID: 1, Endpoints: []uint16{1}}),
+		"UpsertGroupTableEntry":      p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: missing, GroupID: 1, Endpoints: []datatype.EndpointNumber{1}}),
 		"UpsertGroupcastGroup":       p.UpsertGroupcastGroup(ctx, store.GroupcastGroup{FabricIndex: missing, GroupID: 1}),
 		"UpsertResumption":           p.UpsertResumption(ctx, resumptionRec(missing, 1, 1)),
 		"ReplaceDefaultOTAProviders": p.ReplaceDefaultOTAProviders(ctx, missing, []store.OTAProviderLocation{{ProviderNodeID: 1}}),
@@ -987,17 +1058,17 @@ func unknownFabricRefused(ctx context.Context, t *testing.T, p store.Port) {
 // seedFabricRows writes one row of every fabric-owned kind the cascade
 // removes (store/port.go): identity, ACL, key set, key map, group table,
 // groupcast, resumption, default OTA provider, ICD registration.
-func seedFabricRows(ctx context.Context, t *testing.T, p store.Port, f uint8) {
+func seedFabricRows(ctx context.Context, t *testing.T, p store.Port, f datatype.FabricIndex) {
 	t.Helper()
-	must(t, p.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: f, NOC: []byte{f}, PrivateKey: []byte{2}, IPK: bytes.Repeat([]byte{3}, 16)}))
+	must(t, p.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: f, NOC: []byte{byte(f)}, PrivateKey: []byte{2}, IPK: bytes.Repeat([]byte{3}, 16)}))
 	must(t, p.ReplaceACL(ctx, f, []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(f)}}}))
 	must(t, p.UpsertGroupKeySet(ctx, keySet(f, 1)))
 	must(t, p.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: 1, GroupKeySetID: 1}))
-	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 1, Endpoints: []uint16{1}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 1, Endpoints: []datatype.EndpointNumber{1}}))
 	must(t, p.UpsertGroupcastGroup(ctx, store.GroupcastGroup{FabricIndex: f, GroupID: 1}))
-	must(t, p.UpsertResumption(ctx, resumptionRec(f, 7, f)))
-	must(t, p.ReplaceDefaultOTAProviders(ctx, f, []store.OTAProviderLocation{{ProviderNodeID: uint64(f)}}))
-	must(t, p.ReplaceICDRegistrations(ctx, f, []store.ICDRegistration{{CheckInNodeID: uint64(f), Key: make([]byte, 16)}}))
+	must(t, p.UpsertResumption(ctx, resumptionRec(f, 7, byte(f))))
+	must(t, p.ReplaceDefaultOTAProviders(ctx, f, []store.OTAProviderLocation{{ProviderNodeID: datatype.NodeID(f)}}))
+	must(t, p.ReplaceICDRegistrations(ctx, f, []store.ICDRegistration{{CheckInNodeID: datatype.NodeID(f), Key: make([]byte, 16)}}))
 }
 
 // allFabricRows and noFabricRows are what [fabricRows] counts for a fabric
@@ -1008,7 +1079,7 @@ var (
 )
 
 // fabricRows counts the fabric's rows of each kind seedFabricRows writes.
-func fabricRows(ctx context.Context, p store.Port, f uint8) map[string]int {
+func fabricRows(ctx context.Context, p store.Port, f datatype.FabricIndex) map[string]int {
 	n := map[string]int{"identity": 0, "resumption": 0, "ota": 0, "icd": 0}
 	if _, err := p.GetIdentity(ctx, f); err == nil {
 		n["identity"]++
@@ -1047,19 +1118,19 @@ func fabricRows(ctx context.Context, p store.Port, f uint8) map[string]int {
 func fabricCascade(ctx context.Context, t *testing.T, p store.Port) {
 	one := addFabric(ctx, t, p, 1)
 	two := addFabric(ctx, t, p, 2)
-	for _, f := range []uint8{one, two} {
+	for _, f := range []datatype.FabricIndex{one, two} {
 		seedFabricRows(ctx, t, p, f)
-		must(t, p.SaveServerSubscription(ctx, uint32(f), f, 7, []byte{f}))
+		must(t, p.SaveServerSubscription(ctx, uint32(f), f, 7, []byte{byte(f)}))
 	}
 	must(t, p.SaveThermostatPresets(ctx, "t", []byte{1}, nil))
 	must(t, p.SaveDoorLockAuth(ctx, "lock", store.DoorLockAuth{Users: []store.DoorLockUser{{UserIndex: 1, CreatorFabricIndex: one}}}))
-	must(t, p.SetSetting(ctx, "k", "v"))
+	must(t, p.SetSetting(ctx, store.Setting("k"), "v"))
 
 	must(t, p.RemoveFabric(ctx, one))
 
 	wantEqual(t, "the removed fabric's rows", fabricRows(ctx, p, one), noFabricRows)
 	wantEqual(t, "the other fabric's rows", fabricRows(ctx, p, two), allFabricRows)
-	if _, err := p.GetResumptionByID(ctx, resumptionRec(one, 7, one).ResumptionID); !errors.Is(err, store.ErrResumptionNotFound) {
+	if _, err := p.GetResumptionByID(ctx, resumptionRec(one, 7, byte(one)).ResumptionID); !errors.Is(err, store.ErrResumptionNotFound) {
 		t.Errorf("the removed fabric's resumption id still resolves: %v", err)
 	}
 
@@ -1074,7 +1145,7 @@ func fabricCascade(ctx context.Context, t *testing.T, p store.Port) {
 	if auth, saved, _ := p.LoadDoorLockAuth(ctx, "lock"); !saved || len(auth.Users) != 1 {
 		t.Error("RemoveFabric removed the door-lock records")
 	}
-	if _, ok, _ := p.GetSetting(ctx, "k"); !ok {
+	if _, ok, _ := p.GetSetting(ctx, store.Setting("k")); !ok {
 		t.Error("RemoveFabric removed a setting")
 	}
 }
@@ -1097,7 +1168,7 @@ func copiesCase(ctx context.Context, t *testing.T, p store.Port) {
 		t.Fatal("mutating a read FabricRecord changed the store")
 	}
 
-	entries := []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}, Targets: []store.ACLTarget{{Cluster: u32(6)}}}}
+	entries := []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}, Targets: []store.ACLTarget{{Cluster: ptr(datatype.ClusterID(6))}}}}
 	must(t, p.ReplaceACL(ctx, idx, entries))
 	entries[0].Subjects[0] = 99
 	*entries[0].Targets[0].Cluster = 99
@@ -1112,7 +1183,7 @@ func copiesCase(ctx context.Context, t *testing.T, p store.Port) {
 		t.Fatal("mutating a read ACL changed the store")
 	}
 
-	e := store.GroupTableEntry{FabricIndex: idx, GroupID: 1, Endpoints: []uint16{1}}
+	e := store.GroupTableEntry{FabricIndex: idx, GroupID: 1, Endpoints: []datatype.EndpointNumber{1}}
 	must(t, p.UpsertGroupTableEntry(ctx, e))
 	e.Endpoints[0] = 9
 	if table, _ := p.ListGroupTable(ctx, idx); table[0].Endpoints[0] != 1 {
@@ -1158,7 +1229,7 @@ func copiesCase(ctx context.Context, t *testing.T, p store.Port) {
 
 // copiesResumption: a resumption record written and read is copied both
 // ways — its id, its secret and its CATs (review II, port unit).
-func copiesResumption(ctx context.Context, t *testing.T, p store.Port, idx uint8) {
+func copiesResumption(ctx context.Context, t *testing.T, p store.Port, idx datatype.FabricIndex) {
 	res := resumptionRec(idx, 7, 1)
 	res.CASEAuthTags = []uint32{0x00010001}
 	must(t, p.UpsertResumption(ctx, res))
@@ -1208,7 +1279,7 @@ func copiesVIDCase(ctx context.Context, t *testing.T, p store.Port) {
 // concurrentCase runs writers and readers of several areas at once; under
 // the race detector it is the check that the implementation synchronises.
 func concurrentCase(ctx context.Context, t *testing.T, p store.Port) {
-	fabrics := []uint8{addFabric(ctx, t, p, 1), addFabric(ctx, t, p, 2), addFabric(ctx, t, p, 3), addFabric(ctx, t, p, 4)}
+	fabrics := []datatype.FabricIndex{addFabric(ctx, t, p, 1), addFabric(ctx, t, p, 2), addFabric(ctx, t, p, 3), addFabric(ctx, t, p, 4)}
 	var wg sync.WaitGroup
 	errs := make(chan error, 64)
 	for i, f := range fabrics {
@@ -1217,11 +1288,11 @@ func concurrentCase(ctx context.Context, t *testing.T, p store.Port) {
 			defer wg.Done()
 			for j := range 10 {
 				key := fmt.Sprintf("k%d", i)
-				if err := p.SetSetting(ctx, key, strconv.Itoa(j)); err != nil {
+				if err := p.SetSetting(ctx, store.Setting(key), strconv.Itoa(j)); err != nil {
 					errs <- err
 					return
 				}
-				if _, _, err := p.GetSetting(ctx, key); err != nil {
+				if _, _, err := p.GetSetting(ctx, store.Setting(key)); err != nil {
 					errs <- err
 					return
 				}
@@ -1306,17 +1377,16 @@ func constraintsCase(ctx context.Context, t *testing.T, p store.Port) {
 }
 
 // keyLengthsCase: both backends refuse on write a key a read would refuse —
-// an IPK that is not 16 bytes, an empty private key, an epoch key that is
-// not 16 bytes, a resumption secret that is not 32 bytes — and store an
-// empty EpochKey1 / EpochKey2 as absent (nil, its start 0).
+// an IPK that is not 16 bytes, an epoch key that is not 16 bytes, a
+// resumption secret that is not 32 bytes — and store an empty EpochKey1 /
+// EpochKey2 as absent (nil, its start 0). An empty private key is stored
+// and read back empty: a host's operational keystore keeps the key.
 func keyLengthsCase(ctx context.Context, t *testing.T, p store.Port) {
 	f := addFabric(ctx, t, p, 1)
 	ipk, key := bytes.Repeat([]byte{4}, 16), bytes.Repeat([]byte{3}, 32)
 	for name, rec := range map[string]store.IdentityRecord{
-		"a 15-byte IPK":  {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: ipk[:15]},
-		"a 17-byte IPK":  {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: append(bytes.Clone(ipk), 0)},
-		"an empty key":   {FabricIndex: f, NOC: []byte{1}, PrivateKey: []byte{}, IPK: ipk},
-		"no private key": {FabricIndex: f, NOC: []byte{1}, IPK: ipk},
+		"a 15-byte IPK": {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: ipk[:15]},
+		"a 17-byte IPK": {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: append(bytes.Clone(ipk), 0)},
 	} {
 		if err := p.UpsertIdentity(ctx, rec); err == nil {
 			t.Errorf("UpsertIdentity with %s succeeded", name)
@@ -1325,6 +1395,16 @@ func keyLengthsCase(ctx context.Context, t *testing.T, p store.Port) {
 	if _, err := p.GetIdentity(ctx, f); !errors.Is(err, store.ErrIdentityNotFound) {
 		t.Errorf("a refused identity was stored: %v", err)
 	}
+	for name, k := range map[string][]byte{"an empty key": {}, "no private key": nil} {
+		if err := p.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: f, NOC: []byte{1}, PrivateKey: k, IPK: ipk}); err != nil {
+			t.Fatalf("UpsertIdentity with %s: %v", name, err)
+		}
+		if got, err := p.GetIdentity(ctx, f); err != nil || len(got.PrivateKey) != 0 {
+			t.Errorf("GetIdentity after %s = %x, %v; want an empty key", name, got.PrivateKey, err)
+		}
+	}
+	must(t, p.RemoveFabric(ctx, f))
+	f = addFabric(ctx, t, p, 1)
 	good := keySet(f, 1)
 	for name, ks := range map[string]store.GroupKeySet{
 		"a 15-byte EpochKey0": func() store.GroupKeySet { k := good; k.EpochKey0 = k.EpochKey0[:15]; return k }(),

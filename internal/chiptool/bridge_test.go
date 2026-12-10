@@ -24,6 +24,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // bridgeBinEnv pins the reference-daemon binary the suite spawns. Without
@@ -547,7 +549,7 @@ func (b *bridgeProcess) factoryReset(t *testing.T) *bridgeProcess {
 // endpointFor returns the first endpoint advertising deviceType, read from
 // the topology block the daemon prints after its banner; 0 when deviceType
 // is 0 or no endpoint carries it.
-func (b *bridgeProcess) endpointFor(t *testing.T, deviceType uint32) uint16 {
+func (b *bridgeProcess) endpointFor(t *testing.T, deviceType datatype.DeviceTypeID) uint16 {
 	t.Helper()
 	if deviceType == 0 {
 		return 0
@@ -581,7 +583,7 @@ func (b *bridgeProcess) endpointFor(t *testing.T, deviceType uint32) uint16 {
 // fresh store a parent's part is numbered right after it; the topology
 // block lists the endpoints in ascending order
 // (examples/reference-bridge/main.go printTopology).
-func (b *bridgeProcess) endpointAfter(t *testing.T, parent, deviceType uint32) uint16 {
+func (b *bridgeProcess) endpointAfter(t *testing.T, parent, deviceType datatype.DeviceTypeID) uint16 {
 	t.Helper()
 	above := b.endpointFor(t, parent)
 	out := b.snapshotStdout()

@@ -9,7 +9,7 @@ import (
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/internal/specseam"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The typed server's optional interfaces of the self-held EnergyEvse
@@ -27,7 +27,7 @@ var (
 // [EvseServer.SetFault] and the commands, the enable deadlines from the
 // Enable / Disable commands, the charge limits from the hardware, circuit,
 // cable and user limits, the session from the charging state.
-var evseDerived = map[uint32]bool{
+var evseDerived = map[datatype.AttributeID]bool{
 	evse.AttrState: true, evse.AttrSupplyState: true, evse.AttrFaultState: true,
 	evse.AttrChargingEnabledUntil: true, evse.AttrDischargingEnabledUntil: true,
 	evse.AttrMinimumChargeCurrent: true, evse.AttrMaximumChargeCurrent: true, evse.AttrMaximumDischargeCurrent: true,
@@ -45,7 +45,8 @@ var evseDerived = map[uint32]bool{
 // are. The attributes the state machine computes are refused
 // ([specserver.ErrNotHeld]): its inputs are [EvseServer.SetHardwareState],
 // [EvseServer.SetFault] and the commands.
-func (s *EvseServer) SetAttributes(values map[uint32]any) error {
+func (s *EvseServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err
@@ -71,8 +72,8 @@ func (s *EvseServer) SetAttributes(values map[uint32]any) error {
 	}
 	// One set, one commit: the stores collect in tx, told once when the
 	// set closes it, after the state lock is released (F-db91886c-10).
-	tx := specseam.Begin(s.srv)
-	defer tx.Close()
+	tx := s.srv.Begin()
+	defer tx.Commit()
 	s.lock()
 	defer s.unlock()
 	recompute := false

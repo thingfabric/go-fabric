@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // FabricRecord mirrors the Fabric Descriptor from Matter Core Spec
@@ -20,12 +22,12 @@ type FabricRecord struct {
 	// FabricIndex is the stack-assigned identifier in [1, 254]. The
 	// special value 0 means "not yet assigned" — callers passing a
 	// zero index to [Store.AddFabric] receive a freshly allocated one.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// FabricID is the 64-bit fabric identifier set by the commissioner.
-	FabricID uint64
+	FabricID datatype.FabricID
 	// NodeID is the 64-bit operational node identifier of this bridge
 	// inside the fabric.
-	NodeID uint64
+	NodeID datatype.NodeID
 	// RootPublicKey is the trust anchor — the issuing root CA public
 	// key in uncompressed P-256 form (65 bytes, 0x04 prefix). Cached
 	// alongside RootCert so the CASE sigma key lookup +
@@ -47,7 +49,7 @@ type FabricRecord struct {
 	RootCert []byte
 	// VendorID is the 16-bit IANA-assigned vendor identifier embedded
 	// in the NOC.
-	VendorID uint16
+	VendorID datatype.VendorID
 	// Label is the user-visible fabric name (max 32 utf-8 chars per
 	// Matter spec; not enforced here — that's a cluster-server concern).
 	Label string
@@ -80,10 +82,11 @@ type FabricCredentials struct {
 	// ICAC is the new intermediate certificate; nil means none.
 	ICAC []byte
 	// PrivateKey is the operational key matching the NOC, stored as
-	// [IdentityRecord.PrivateKey] is; it must not be empty.
+	// [IdentityRecord.PrivateKey] is: the default operational keystore's
+	// storage, empty when the host's keystore holds the key.
 	PrivateKey []byte
 	// NodeID is the node id of the new NOC.
-	NodeID uint64
+	NodeID datatype.NodeID
 }
 
 // FabricVendorUpdate is what one SetVIDVerificationStatement changes on a
@@ -91,7 +94,7 @@ type FabricCredentials struct {
 // the VID verification data, or both.
 type FabricVendorUpdate struct {
 	// VendorID, when not nil, replaces the row's vendor id.
-	VendorID *uint16
+	VendorID *datatype.VendorID
 	// SetVIDData replaces the row's VID verification statement and VVSC
 	// with Statement and VVSC (nil or empty: none); false keeps both.
 	SetVIDData bool
@@ -170,7 +173,7 @@ func (p FabricPending) String() string {
 // transaction's first statement writes it to take the write lock, so a
 // database without it ([Apply] creates it) fails the call (review II,
 // R2-P7-sec-03).
-func (s *Store) AddFabric(ctx context.Context, rec FabricRecord) (uint8, error) {
+func (s *Store) AddFabric(ctx context.Context, rec FabricRecord) (datatype.FabricIndex, error) {
 	if err := insertablePending(rec.Pending); err != nil {
 		return 0, err
 	}
@@ -212,8 +215,8 @@ INSERT INTO matter_fabrics
      pending, vid_statement, vvsc)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		idx,
-		uint64ToBE(rec.FabricID),
-		uint64ToBE(rec.NodeID),
+		uint64ToBE(uint64(rec.FabricID)),
+		uint64ToBE(uint64(rec.NodeID)),
 		rec.RootPublicKey,
 		rec.RootCert,
 		rec.VendorID,
@@ -233,12 +236,12 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		// Collect currently-occupied indices (including the just-inserted
 		// one) so bumpNextFabricIndex can skip them all.
 		rows, _ := tx.QueryContext(ctx, `SELECT fabric_index FROM matter_fabrics ORDER BY fabric_index ASC`)
-		var occupied []uint8
+		var occupied []datatype.FabricIndex
 		if rows != nil {
 			for rows.Next() {
 				var fi int
 				if scanErr := rows.Scan(&fi); scanErr == nil && fi >= 1 && fi <= 254 {
-					occupied = append(occupied, uint8(fi)) //nolint:gosec // bounded by check; see #20
+					occupied = append(occupied, datatype.FabricIndex(fi)) //nolint:gosec // bounded by check; see #20
 				}
 			}
 			_ = rows.Close()
@@ -254,7 +257,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 
 // GetFabric returns the fabric record for fabricIndex. Returns
 // [ErrFabricNotFound] when no row exists.
-func (s *Store) GetFabric(ctx context.Context, fabricIndex uint8) (FabricRecord, error) {
+func (s *Store) GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (FabricRecord, error) {
 	row := s.db.QueryRowContext(ctx, `
 SELECT `+fabricColumns+`
 FROM matter_fabrics WHERE fabric_index = ?`, fabricIndex)
@@ -294,7 +297,7 @@ FROM matter_fabrics ORDER BY fabric_index ASC`)
 
 // UpdateFabricLabel rewrites the label for fabricIndex. Returns
 // [ErrFabricNotFound] when no row exists.
-func (s *Store) UpdateFabricLabel(ctx context.Context, fabricIndex uint8, label string) error {
+func (s *Store) UpdateFabricLabel(ctx context.Context, fabricIndex datatype.FabricIndex, label string) error {
 	res, err := s.db.ExecContext(ctx, `
 UPDATE matter_fabrics SET label = ?, updated_at = CURRENT_TIMESTAMP
 WHERE fabric_index = ?`, label, fabricIndex)
@@ -315,7 +318,7 @@ WHERE fabric_index = ?`, label, fabricIndex)
 // VendorID a SetVIDVerificationStatement supplies, which matter.js
 // Fabric.updateVendorVerificationData stores as the fabric's rootVendorId.
 // Returns [ErrFabricNotFound] when no row exists.
-func (s *Store) UpdateFabricVendorID(ctx context.Context, fabricIndex uint8, vendorID uint16) error {
+func (s *Store) UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error {
 	res, err := s.db.ExecContext(ctx, `
 UPDATE matter_fabrics SET vendor_id = ?, updated_at = CURRENT_TIMESTAMP
 WHERE fabric_index = ?`, vendorID, fabricIndex)
@@ -339,10 +342,10 @@ WHERE fabric_index = ?`, vendorID, fabricIndex)
 // the new certificate. Mirrors matter.js Fabric.ts:579-596, :629-637
 // at db021da0 lifting nodeId from the new NOC into the rebuilt
 // fabric. Returns [ErrFabricNotFound] when no row exists.
-func (s *Store) UpdateFabricNodeID(ctx context.Context, fabricIndex uint8, nodeID uint64) error {
+func (s *Store) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	res, err := s.db.ExecContext(ctx, `
 UPDATE matter_fabrics SET node_id = ?, updated_at = CURRENT_TIMESTAMP
-WHERE fabric_index = ?`, uint64ToBE(nodeID), fabricIndex)
+WHERE fabric_index = ?`, uint64ToBE(uint64(nodeID)), fabricIndex)
 	if err != nil {
 		return fmt.Errorf("store: update fabric node id: %w", err)
 	}
@@ -359,7 +362,7 @@ WHERE fabric_index = ?`, uint64ToBE(nodeID), fabricIndex)
 // UpdateFabricVIDVerification implements [Fabrics]: one UPDATE of the
 // row's live vid_statement and vvsc; the prior_* columns of a pending
 // update are not touched.
-func (s *Store) UpdateFabricVIDVerification(ctx context.Context, fabricIndex uint8, statement, vvsc []byte) error {
+func (s *Store) UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error {
 	res, err := s.db.ExecContext(ctx, `
 UPDATE matter_fabrics SET vid_statement = ?, vvsc = ?, updated_at = CURRENT_TIMESTAMP
 WHERE fabric_index = ?`, noneIfEmpty(statement), noneIfEmpty(vvsc), fabricIndex)
@@ -380,7 +383,7 @@ WHERE fabric_index = ?`, noneIfEmpty(statement), noneIfEmpty(vvsc), fabricIndex)
 // row's live vendor_id, vid_statement and vvsc; a part the update does not
 // name keeps its column, and the prior_* columns of a pending update are
 // not touched.
-func (s *Store) UpdateFabricVendorVerification(ctx context.Context, fabricIndex uint8, u FabricVendorUpdate) error {
+func (s *Store) UpdateFabricVendorVerification(ctx context.Context, fabricIndex datatype.FabricIndex, u FabricVendorUpdate) error {
 	var vendorID any
 	if u.VendorID != nil {
 		vendorID = *u.VendorID
@@ -414,10 +417,11 @@ WHERE fabric_index = ?`,
 // SQLITE_BUSY_SNAPSHOT instead (storetest's fabrics/concurrent-updates).
 // CommitFabric and RollbackFabric open with their write for the same
 // reason.
-func (s *Store) UpdateFabricCredentials(ctx context.Context, fabricIndex uint8, c FabricCredentials) error {
-	if len(c.NOC) == 0 || len(c.PrivateKey) == 0 {
-		return errors.New("store: update fabric credentials: a NOC and a private key are required")
+func (s *Store) UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c FabricCredentials) error {
+	if len(c.NOC) == 0 {
+		return errors.New("store: update fabric credentials: a NOC is required")
 	}
+	c.PrivateKey = nonNilKey(c.PrivateKey)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: update fabric credentials: begin tx: %w", err)
@@ -457,7 +461,7 @@ WHERE fabric_index = ? AND pending = ?`, FabricPendingUpdate, fabricIndex, Fabri
 	if _, err := tx.ExecContext(ctx, `
 UPDATE matter_fabrics
 SET node_id = ?, updated_at = CURRENT_TIMESTAMP
-WHERE fabric_index = ?`, uint64ToBE(c.NodeID), fabricIndex); err != nil {
+WHERE fabric_index = ?`, uint64ToBE(uint64(c.NodeID)), fabricIndex); err != nil {
 		return fmt.Errorf("store: update fabric credentials: fabric: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -472,7 +476,7 @@ WHERE fabric_index = ?`, uint64ToBE(c.NodeID), fabricIndex); err != nil {
 // sealed is refused: its key would move into prior_private_key, whose aad
 // it was not sealed under, and the new key would sit clear under the
 // sealed mark.
-func (s *Store) updateClearCredentials(ctx context.Context, tx *sql.Tx, fabricIndex uint8, marked bool, c FabricCredentials) error {
+func (s *Store) updateClearCredentials(ctx context.Context, tx *sql.Tx, fabricIndex datatype.FabricIndex, marked bool, c FabricCredentials) error {
 	var sealed bool
 	if err := tx.QueryRowContext(ctx, `SELECT sealed FROM matter_node_identities WHERE fabric_index = ?`, fabricIndex).Scan(&sealed); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("store: update fabric credentials: identity: %w", err)
@@ -507,7 +511,7 @@ WHERE fabric_index = ?`, c.NOC, nullableBytes(c.ICAC), c.PrivateKey, fabricIndex
 // sealed again as prior_private_key (a value sealed for private_key does
 // not open there), and the NOC and ICAC kept as the prior ones; the new
 // key is sealed. A row without the seal mark is refused ([ErrUnseal]).
-func (s *Store) updateSealedCredentials(ctx context.Context, tx *sql.Tx, fabricIndex uint8, marked bool, c FabricCredentials) error {
+func (s *Store) updateSealedCredentials(ctx context.Context, tx *sql.Tx, fabricIndex datatype.FabricIndex, marked bool, c FabricCredentials) error {
 	var (
 		key, prior []byte
 		sealed     bool
@@ -528,7 +532,9 @@ func (s *Store) updateSealedCredentials(ctx context.Context, tx *sql.Tx, fabricI
 		if err != nil {
 			return fmt.Errorf("store: update fabric credentials: %w", err)
 		}
-		if prior, err = s.sealColumn(live, identityTable, "prior_private_key", fabricIndex); err != nil {
+		// A host keystore's empty key opens as nil: it is kept as a sealed
+		// empty value, as it was stored, not as NULL.
+		if prior, err = s.sealColumn(nonNilKey(live), identityTable, "prior_private_key", fabricIndex); err != nil {
 			return fmt.Errorf("store: update fabric credentials: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `
@@ -549,7 +555,7 @@ WHERE fabric_index = ?`, c.NOC, nullableBytes(c.ICAC), key, nullableBytes(prior)
 }
 
 // CommitFabric implements [Fabrics] in one transaction, the write first.
-func (s *Store) CommitFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *Store) CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: commit fabric: begin tx: %w", err)
@@ -598,7 +604,7 @@ WHERE fabric_index = ?`, fabricIndex); err != nil {
 // vendor id that is not there (a row no UpdateFabricCredentials marked)
 // keeps the live one rather than failing the NOT NULL column; an identity
 // without a prior NOC keeps its credentials.
-func (s *Store) RollbackFabric(ctx context.Context, fabricIndex uint8) (FabricPending, error) {
+func (s *Store) RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (FabricPending, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return FabricCommitted, fmt.Errorf("store: rollback fabric: begin tx: %w", err)
@@ -666,7 +672,7 @@ WHERE fabric_index = ?`, FabricCommitted, fabricIndex); err != nil {
 // columns are cleared. Under a sealer the prior key is opened and sealed
 // again as private_key, and a row without the seal mark is refused; without
 // one a sealed row is refused.
-func (s *Store) restorePriorIdentity(ctx context.Context, tx *sql.Tx, fabricIndex uint8) error {
+func (s *Store) restorePriorIdentity(ctx context.Context, tx *sql.Tx, fabricIndex datatype.FabricIndex) error {
 	var (
 		prior  []byte
 		sealed bool
@@ -698,7 +704,10 @@ WHERE fabric_index = ? AND prior_noc IS NOT NULL`, fabricIndex)
 	if err != nil {
 		return err
 	}
-	key, err := s.sealColumn(live, identityTable, "private_key", fabricIndex)
+	// A host keystore's empty key opens as nil (or was kept as NULL by a
+	// release before this one): it goes back as a sealed empty value, since
+	// private_key is NOT NULL.
+	key, err := s.sealColumn(nonNilKey(live), identityTable, "private_key", fabricIndex)
 	if err != nil {
 		return err
 	}
@@ -734,8 +743,8 @@ FROM matter_owed_fabric_events ORDER BY id ASC`)
 			return nil, fmt.Errorf("store: owed fabric event %d: malformed row", id)
 		}
 		ev.ID = uint64(id)
-		f.FabricID = binary.BigEndian.Uint64(fabricBlob)
-		f.NodeID = binary.BigEndian.Uint64(nodeBlob)
+		f.FabricID = datatype.FabricID(binary.BigEndian.Uint64(fabricBlob))
+		f.NodeID = datatype.NodeID(binary.BigEndian.Uint64(nodeBlob))
 		copy(f.CompressedID[:], cb)
 		out = append(out, ev)
 	}
@@ -776,7 +785,7 @@ var fabricOwnedTables = []string{
 
 // deleteFabricOwnedRows deletes the fabric's rows of every
 // [fabricOwnedTables] table on tx.
-func deleteFabricOwnedRows(ctx context.Context, tx *sql.Tx, fabricIndex uint8) error {
+func deleteFabricOwnedRows(ctx context.Context, tx *sql.Tx, fabricIndex datatype.FabricIndex) error {
 	for _, table := range fabricOwnedTables {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE fabric_index = ?`, fabricIndex); err != nil { //nolint:gosec // the package's constants
 			return fmt.Errorf("%s: %w", table, err)
@@ -789,7 +798,7 @@ func deleteFabricOwnedRows(ctx context.Context, tx *sql.Tx, fabricIndex uint8) e
 // every table [Fabrics] lists (fabricOwnedTables) — in one transaction,
 // whether or not the handle has foreign keys on. Returns
 // [ErrFabricNotFound], and changes nothing, when no row exists.
-func (s *Store) RemoveFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *Store) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: remove fabric: begin tx: %w", err)
@@ -821,7 +830,7 @@ func (s *Store) RemoveFabric(ctx context.Context, fabricIndex uint8) error {
 // Returns [ErrFabricExhausted] when all 254 slots are taken.
 // Mirrors matter.js FabricManager.ts:178-179 at db021da0 — allocate from
 // #nextFabricIndex then bump.
-func nextFabricIndexFromCounter(ctx context.Context, tx *sql.Tx) (uint8, error) {
+func nextFabricIndexFromCounter(ctx context.Context, tx *sql.Tx) (datatype.FabricIndex, error) {
 	candidate, err := getNextFabricIndexFromMetadata(ctx, tx)
 	if err != nil {
 		return 0, err
@@ -834,14 +843,14 @@ func nextFabricIndexFromCounter(ctx context.Context, tx *sql.Tx) (uint8, error) 
 	}
 	defer func() { _ = rows.Close() }()
 
-	occupied := make(map[uint8]struct{}, 16)
+	occupied := make(map[datatype.FabricIndex]struct{}, 16)
 	for rows.Next() {
 		var got int
 		if scanErr := rows.Scan(&got); scanErr != nil {
 			return 0, fmt.Errorf("store: next fabric index (counter): scan: %w", scanErr)
 		}
 		if got >= 1 && got <= 254 {
-			occupied[uint8(got)] = struct{}{} //nolint:gosec // bounded by check; see #20
+			occupied[datatype.FabricIndex(got)] = struct{}{} //nolint:gosec // bounded by check; see #20
 		}
 	}
 	if rErr := rows.Err(); rErr != nil {
@@ -868,14 +877,14 @@ func nextFabricIndexFromCounter(ctx context.Context, tx *sql.Tx) (uint8, error) 
 
 // nextFreeFabricIndex scans 1..254 for the lowest unused index in tx.
 // Returns [ErrFabricExhausted] when all slots are taken.
-func nextFreeFabricIndex(ctx context.Context, tx *sql.Tx) (uint8, error) {
+func nextFreeFabricIndex(ctx context.Context, tx *sql.Tx) (datatype.FabricIndex, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT fabric_index FROM matter_fabrics ORDER BY fabric_index ASC`)
 	if err != nil {
 		return 0, fmt.Errorf("store: next fabric index: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 
-	want := uint8(1)
+	want := datatype.FabricIndex(1)
 	for rows.Next() {
 		var got int
 		if err := rows.Scan(&got); err != nil {
@@ -886,7 +895,7 @@ func nextFreeFabricIndex(ctx context.Context, tx *sql.Tx) (uint8, error) {
 		if got < 1 || got > 254 {
 			return 0, fmt.Errorf("store: next fabric index: stored value %d out of range", got)
 		}
-		if uint8(got) != want { //nolint:gosec // bounded by the range check above; see #20
+		if datatype.FabricIndex(got) != want { //nolint:gosec // bounded by the range check above; see #20
 			return want, nil
 		}
 		if want == 254 {
@@ -937,8 +946,8 @@ func scanFabric(r scanRow) (FabricRecord, error) {
 	if len(compID) != 8 {
 		return FabricRecord{}, fmt.Errorf("store: compressed_id length=%d, want 8", len(compID))
 	}
-	rec.FabricID = binary.BigEndian.Uint64(fabricID)
-	rec.NodeID = binary.BigEndian.Uint64(nodeID)
+	rec.FabricID = datatype.FabricID(binary.BigEndian.Uint64(fabricID))
+	rec.NodeID = datatype.NodeID(binary.BigEndian.Uint64(nodeID))
 	copy(rec.CompressedID[:], compID)
 	return rec, nil
 }

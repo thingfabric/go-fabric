@@ -12,6 +12,8 @@ import (
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -34,7 +36,8 @@ var (
 // check them, stored and reported; the Listener is not called.
 // SpinSpeeds and SupportedRinses are the configuration's: a different
 // value is refused ([specserver.ErrNotHeld]).
-func (s *WasherServer) SetAttributes(values map[uint32]any) error {
+func (s *WasherServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -55,12 +58,12 @@ func (s *WasherServer) SetAttributes(values map[uint32]any) error {
 			}
 		case lwc.AttrNumberOfRinses:
 			n, _ := v.(uint8)
-			if err := s.checkRinses(NumberOfRinses(n)); err != nil {
+			if err := s.checkRinses(lwc.NumberOfRinsesEnum(n)); err != nil {
 				return err
 			}
 		}
 	}
-	return s.srv.SetAttributes(values)
+	return s.srv.SetAttributes(specbase.Values(values))
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
@@ -68,7 +71,8 @@ func (s *WasherServer) SetAttributes(values map[uint32]any) error {
 // checks it, stored and reported; the Listener is not called.
 // SupportedDrynessLevels is the configuration's: a different value is
 // refused ([specserver.ErrNotHeld]).
-func (s *DryerServer) SetAttributes(values map[uint32]any) error {
+func (s *DryerServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -76,13 +80,13 @@ func (s *DryerServer) SetAttributes(values map[uint32]any) error {
 		}
 		switch id {
 		case ldc.AttrSupportedDrynessLevels:
-			if !s.isConfigured(id, v) {
+			if !s.isConfigured(uint32(id), v) {
 				return fmt.Errorf("%w: laundrydryercontrols: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 			}
 		case ldc.AttrSelectedDrynessLevel:
-			var level *DrynessLevel
+			var level *ldc.DrynessLevelEnum
 			if n, ok := v.(uint8); ok {
-				l := DrynessLevel(n)
+				l := ldc.DrynessLevelEnum(n)
 				level = &l
 			}
 			if err := s.checkLevel(level); err != nil {
@@ -90,25 +94,25 @@ func (s *DryerServer) SetAttributes(values map[uint32]any) error {
 			}
 		}
 	}
-	return s.srv.SetAttributes(values)
+	return s.srv.SetAttributes(specbase.Values(values))
 }
 
 // isConfigured reports whether v, a value [specserver.Elements.CheckSet]
 // returned for SpinSpeeds or SupportedRinses, is the configured list:
 // compared entry by entry, whether it arrives as the plain slice or in the
 // list form the server stores.
-func (s *WasherServer) isConfigured(id uint32, v any) bool {
+func (s *WasherServer) isConfigured(id datatype.AttributeID, v any) bool {
 	if id == lwc.AttrSpinSpeeds {
 		got, ok := v.([]string)
 		return ok && slices.Equal(got, s.speeds)
 	}
-	got, ok := listOf[NumberOfRinses](v)
+	got, ok := listOf[lwc.NumberOfRinsesEnum](v)
 	return ok && slices.Equal(got, s.rinses)
 }
 
 // isConfigured is [WasherServer.isConfigured] for SupportedDrynessLevels.
 func (s *DryerServer) isConfigured(_ uint32, v any) bool {
-	got, ok := listOf[DrynessLevel](v)
+	got, ok := listOf[ldc.DrynessLevelEnum](v)
 	return ok && slices.Equal(got, s.levels)
 }
 

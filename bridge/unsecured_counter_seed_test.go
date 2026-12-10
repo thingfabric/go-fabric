@@ -3,7 +3,11 @@
 
 package bridge
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // TestUnsecuredCounterAndExchangeIDStartRandom — the unsecured message
 // counter and the device-initiated exchange ids start at a random value,
@@ -48,13 +52,13 @@ func TestOutboundExchangeIDUsesTheFull16Bits(t *testing.T) {
 	b := newUnstartedBridge(t)
 	b.outboundExchangeID.Store(0x7FFE)
 	for _, want := range []uint16{0x7FFF, 0x8000, 0x8001} {
-		if got := b.nextOutboundExchangeID(); got != want {
+		if got := b.nextOutboundExchangeID(); got != datatype.ExchangeID(want) {
 			t.Fatalf("exchange id = %#04x, want %#04x", got, want)
 		}
 	}
 	b.outboundExchangeID.Store(0xFFFE)
 	for _, want := range []uint16{0xFFFF, 0x0000, 0x0001} {
-		if got := b.nextOutboundExchangeID(); got != want {
+		if got := b.nextOutboundExchangeID(); got != datatype.ExchangeID(want) {
 			t.Fatalf("exchange id after the wrap = %#04x, want %#04x", got, want)
 		}
 	}

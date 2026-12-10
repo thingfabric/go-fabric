@@ -18,6 +18,8 @@ import (
 	"math/rand/v2"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // baseProperties is PhysicalDevicePropertiesTest.ts:15-25 BASE_PROPERTIES:
@@ -91,7 +93,7 @@ func TestPhysicalDevicePropertiesMinIntervalFloorParity(t *testing.T) {
 		}(), nil, 0},
 		{"uses Instant (0) for a pre-1.3 Thread device that has a Generic Switch endpoint", func() Properties {
 			p := threadPre13()
-			p.DeviceTypes = []uint32{genericSwitchDeviceType}
+			p.DeviceTypes = []datatype.DeviceTypeID{genericSwitchDeviceType}
 			return p
 		}(), nil, 0},
 		{"respects a custom floor requested for a non-ICD device", baseProperties(), dur(30 * time.Second), 30 * time.Second},

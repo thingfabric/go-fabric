@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/camera"
 	"thingfabric.dev/go-fabric/controller/camera/cameratest"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/setup"
@@ -55,8 +56,6 @@ func TestServiceOnTheFabric(t *testing.T) {
 	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
 	cfg.Camera = &controller.CameraConfig{}
 	cfg.TCP = controller.TCPConfig{Incoming: true, Outgoing: true}
-	var reports camera.Reports
-	reports.Install(&cfg)
 	run := func(fn func(ctx context.Context) error) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -76,11 +75,6 @@ func TestServiceOnTheFabric(t *testing.T) {
 	var c *controller.Controller
 	run(func(ctx context.Context) (err error) { c, err = controller.New(ctx, cfg); return err })
 	defer run(c.Close)
-
-	// Without outgoing TCP the service refuses; without Reports too.
-	if _, err := camera.New(context.Background(), c, camera.Config{}); !errors.Is(err, camera.ErrReportsNotInstalled) {
-		t.Fatalf("New without Reports: %v", err)
-	}
 
 	var n *client.Node
 	run(func(ctx context.Context) (err error) {
@@ -114,7 +108,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 		mu      sync.Mutex
 		endings []camera.SessionEnd
 	)
-	svc, err := camera.New(context.Background(), c, camera.Config{Reports: &reports, Observer: camera.Observer{
+	svc, err := camera.New(context.Background(), c, camera.Config{Observer: camera.Observer{
 		SessionEnded: func(e camera.SessionEnd) { mu.Lock(); endings = append(endings, e); mu.Unlock() },
 	}})
 	if err != nil {
@@ -149,7 +143,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	video := first.Streams[0]
 
 	// The answer reached the session, narrowed to the offer's directions.
-	if sig := next(t, first.Signals()); sig.Kind != camera.SignalAnswer || !strings.Contains(sig.SDP, "a=sendonly") {
+	if sig := next(t, first.Signals()); sig.Kind != controller.CameraSignalAnswer || !strings.Contains(sig.SDP, "a=sendonly") {
 		t.Fatalf("answer %+v", sig)
 	}
 	eventually("the camera's Answer came back", func() bool { sent, _ := port.AnsweredAfterResponse(first.ID); return sent })
@@ -160,7 +154,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	run(func(ctx context.Context) error {
 		return cam.IceCandidates(ctx, first.ID, []wpdef.ICECandidateStruct{{Candidate: "candidate:1 1 UDP 1 192.0.2.1 9 typ host", SdpMid: spec.Nullable[string]{Value: "0"}}})
 	})
-	if sig := next(t, first.Signals()); sig.Kind != camera.SignalICECandidates || len(sig.Candidates) != 1 {
+	if sig := next(t, first.Signals()); sig.Kind != controller.CameraSignalICECandidates || len(sig.Candidates) != 1 {
 		t.Fatalf("candidates %+v", sig)
 	}
 	run(func(ctx context.Context) error {
@@ -200,7 +194,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	// The camera ends the second: End arrives, then Signals close and the
 	// observer hears the peer's end.
 	run(func(ctx context.Context) error { return cam.End(ctx, second.ID, 3) })
-	if sig := next(t, second.Signals()); sig.Kind != camera.SignalEnd || sig.Reason != 3 {
+	if sig := next(t, second.Signals()); sig.Kind != controller.CameraSignalEnd || sig.Reason != 3 {
 		t.Fatalf("end %+v", sig)
 	}
 	if _, open := <-second.Signals(); open {
@@ -234,7 +228,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 		t.Fatalf("mode %s", solicited.Mode)
 	}
 	run(func(ctx context.Context) error { return cam.Offer(ctx, solicited.ID, "v=0 camera offer") })
-	if sig := next(t, solicited.Signals()); sig.Kind != camera.SignalOffer {
+	if sig := next(t, solicited.Signals()); sig.Kind != controller.CameraSignalOffer {
 		t.Fatalf("offer %+v", sig)
 	}
 	run(func(ctx context.Context) error { return solicited.ProvideAnswer(ctx, "v=0 host answer") })
@@ -305,7 +299,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	run(func(ctx context.Context) error {
 		return cam.IceCandidates(ctx, solicited.ID, []wpdef.ICECandidateStruct{{Candidate: "candidate:3 1 UDP 1 192.0.2.3 9 typ host", SdpMid: spec.Nullable[string]{Value: "0"}}})
 	})
-	if sig := next(t, solicited.Signals()); sig.Kind != camera.SignalICECandidates {
+	if sig := next(t, solicited.Signals()); sig.Kind != controller.CameraSignalICECandidates {
 		t.Fatalf("after the restart %+v", sig)
 	}
 	// The controller's peer set adopts the session the camera opened as it
@@ -333,15 +327,13 @@ func TestServiceRefusesWithoutTCP(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
 	cfg.Camera = &controller.CameraConfig{}
-	var reports camera.Reports
-	reports.Install(&cfg)
 	ctx := context.Background()
 	var c *controller.Controller
 	if err := site.Run(ctx, func(ctx context.Context) (err error) { c, err = controller.New(ctx, cfg); return err }); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = site.Run(ctx, c.Close) }()
-	if _, err := camera.New(ctx, c, camera.Config{Reports: &reports}); !errors.Is(err, camera.ErrTCPRequired) {
+	if _, err := camera.New(ctx, c, camera.Config{}); !errors.Is(err, camera.ErrTCPRequired) {
 		t.Fatalf("New: %v", err)
 	}
 }
@@ -353,15 +345,13 @@ func TestServiceRefusesWithoutRequestor(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
 	cfg.TCP = controller.TCPConfig{Outgoing: true}
-	var reports camera.Reports
-	reports.Install(&cfg)
 	ctx := context.Background()
 	var c *controller.Controller
 	if err := site.Run(ctx, func(ctx context.Context) (err error) { c, err = controller.New(ctx, cfg); return err }); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = site.Run(ctx, c.Close) }()
-	if _, err := camera.New(ctx, c, camera.Config{Reports: &reports}); !errors.Is(err, camera.ErrNoRequestor) {
+	if _, err := camera.New(ctx, c, camera.Config{}); !errors.Is(err, camera.ErrNoRequestor) {
 		t.Fatalf("New: %v", err)
 	}
 }
@@ -373,7 +363,7 @@ func errString(err error) string {
 	return err.Error()
 }
 
-func next(t *testing.T, signals <-chan camera.Signal) camera.Signal {
+func next(t *testing.T, signals <-chan controller.CameraSignal) controller.CameraSignal {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -385,7 +375,7 @@ func next(t *testing.T, signals <-chan camera.Signal) camera.Signal {
 		return sig
 	case <-ctx.Done():
 		t.Fatal("no signal")
-		return camera.Signal{}
+		return controller.CameraSignal{}
 	}
 }
 
@@ -398,7 +388,7 @@ func requestorHolds(c *controller.Controller, id uint16) bool {
 	return false
 }
 
-func sessionListed(n *client.Node, ep, id uint16) bool {
+func sessionListed(n *client.Node, ep datatype.EndpointNumber, id uint16) bool {
 	e := n.Endpoint(ep)
 	if e == nil {
 		return false

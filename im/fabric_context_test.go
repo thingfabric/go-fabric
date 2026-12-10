@@ -7,7 +7,9 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityMatterJS_FabricFilterContextThreading verifies the
@@ -20,7 +22,7 @@ func TestParityMatterJS_FabricFilterContextThreading(t *testing.T) {
 
 	t.Run("no_filter_context_returns_defaults", func(t *testing.T) {
 		t.Parallel()
-		filtered, fabricIndex := im.FabricFilterFromContext(context.Background())
+		filtered, fabricIndex := contract.InternalSubject().FabricFiltered, contract.InternalSubject().Fabric
 		if filtered {
 			t.Errorf("filtered: got true, want false for plain context")
 		}
@@ -31,8 +33,8 @@ func TestParityMatterJS_FabricFilterContextThreading(t *testing.T) {
 
 	t.Run("filter_false_fabricIndex_zero", func(t *testing.T) {
 		t.Parallel()
-		ctx := im.WithFabricFilter(context.Background(), false, 0)
-		filtered, fabricIndex := im.FabricFilterFromContext(ctx)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
+		filtered, fabricIndex := contract.SubjectOf(ctx).FabricFiltered, contract.SubjectOf(ctx).Fabric
 		if filtered {
 			t.Errorf("filtered: got true, want false")
 		}
@@ -43,9 +45,9 @@ func TestParityMatterJS_FabricFilterContextThreading(t *testing.T) {
 
 	t.Run("filter_true_fabricIndex_nonzero", func(t *testing.T) {
 		t.Parallel()
-		const wantFabric uint8 = 3
-		ctx := im.WithFabricFilter(context.Background(), true, wantFabric)
-		filtered, fabricIndex := im.FabricFilterFromContext(ctx)
+		const wantFabric datatype.FabricIndex = 3
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: wantFabric, FabricFiltered: true})
+		filtered, fabricIndex := contract.SubjectOf(ctx).FabricFiltered, contract.SubjectOf(ctx).Fabric
 		if !filtered {
 			t.Errorf("filtered: got false, want true")
 		}
@@ -58,9 +60,9 @@ func TestParityMatterJS_FabricFilterContextThreading(t *testing.T) {
 		t.Parallel()
 		// Outer: fabric 1. Inner: fabric 2. The dispatcher may
 		// in theory re-wrap the context; inner must win.
-		outer := im.WithFabricFilter(context.Background(), true, 1)
-		inner := im.WithFabricFilter(outer, true, 2)
-		_, fabricIndex := im.FabricFilterFromContext(inner)
+		outer := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+		inner := contract.WithSubject(outer, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
+		fabricIndex := contract.SubjectOf(inner).Fabric
 		if fabricIndex != 2 {
 			t.Errorf("fabricIndex: got %d, want 2 (inner context should shadow outer)", fabricIndex)
 		}
@@ -72,8 +74,8 @@ func TestParityMatterJS_FabricFilterContextThreading(t *testing.T) {
 		// matter.js treats this as unfiltered. Our implementation
 		// preserves the raw values; the consumer (MatterReadFiltered)
 		// is responsible for treating fabricIndex==0 as unfiltered.
-		ctx := im.WithFabricFilter(context.Background(), true, 0)
-		filtered, fabricIndex := im.FabricFilterFromContext(ctx)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, FabricFiltered: true})
+		filtered, fabricIndex := contract.SubjectOf(ctx).FabricFiltered, contract.SubjectOf(ctx).Fabric
 		if !filtered {
 			t.Errorf("filtered: got false, want true")
 		}

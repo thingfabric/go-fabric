@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -30,14 +31,14 @@ func TestStructureDecodersSkipAnUnknownMemberWhole(t *testing.T) {
 		put(enc)
 		_ = enc.EndContainer()
 	}
-	cmdPath := func(enc *tlv.Encoder, tag uint8, ep uint16, cluster, cmd uint32) {
+	cmdPath := func(enc *tlv.Encoder, tag uint8, ep datatype.EndpointNumber, cluster datatype.ClusterID, cmd datatype.CommandID) {
 		enc.StartList(tlv.ContextTag(tag))
 		enc.PutUint(tlv.ContextTag(tagCmdPathEndpoint), uint64(ep))
 		enc.PutUint(tlv.ContextTag(tagCmdPathCluster), uint64(cluster))
 		enc.PutUint(tlv.ContextTag(tagCmdPathCommand), uint64(cmd))
 		_ = enc.EndContainer()
 	}
-	attrPath := func(enc *tlv.Encoder, tag tlv.Tag, ep uint16, cluster, attr uint32) {
+	attrPath := func(enc *tlv.Encoder, tag tlv.Tag, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) {
 		enc.StartList(tag)
 		enc.PutUint(tlv.ContextTag(tagAttrPathEndpoint), uint64(ep))
 		enc.PutUint(tlv.ContextTag(tagAttrPathCluster), uint64(cluster))

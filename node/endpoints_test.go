@@ -4,10 +4,12 @@
 package node_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -23,15 +25,15 @@ import (
 // schema's device-type revisions and the bridged devices' keys.
 func TestEndpointsEqualsTheWire(t *testing.T) {
 	t.Parallel()
-	lamp, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("lamp"), Name: "lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	part, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("owner/light"), Name: "light"})
+	part, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("owner/light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +55,7 @@ func TestEndpointsEqualsTheWire(t *testing.T) {
 	}
 	byNumber := map[uint16]node.EndpointInfo{}
 	for _, e := range eps {
-		byNumber[e.Endpoint] = e
+		byNumber[uint16(e.Endpoint)] = e
 	}
 	ctx := parityCtx(t)
 	for _, e := range eps {
@@ -68,14 +70,14 @@ func TestEndpointsEqualsTheWire(t *testing.T) {
 		types := make([]node.DeviceTypeInfo, 0, len(st.DeviceTypeList))
 		for _, dt := range st.DeviceTypeList {
 			types = append(types, node.DeviceTypeInfo{ID: dt.DeviceType, Revision: dt.Revision})
-			if want, ok := schema.DeviceTypeRevision(schema.DeviceTypeID(dt.DeviceType)); ok && dt.Revision != want {
+			if want, ok := schema.DeviceTypeRevision(dt.DeviceType); ok && dt.Revision != want {
 				t.Errorf("endpoint %d device type 0x%04X revision %d, schema %d", e.Endpoint, dt.DeviceType, dt.Revision, want)
 			}
 		}
 		if !slices.Equal(e.DeviceTypes, types) || len(types) == 0 {
 			t.Errorf("endpoint %d DeviceTypes %v, wire DeviceTypeList %v", e.Endpoint, e.DeviceTypes, types)
 		}
-		ids := make([]uint32, 0, len(e.Clusters))
+		ids := make([]datatype.ClusterID, 0, len(e.Clusters))
 		for _, c := range e.Clusters {
 			ids = append(ids, c.ID)
 		}
@@ -84,7 +86,7 @@ func TestEndpointsEqualsTheWire(t *testing.T) {
 		}
 		// The parent is a listing endpoint, and no endpoint between lists it.
 		if e.HasParent {
-			parent, ok := byNumber[e.Parent]
+			parent, ok := byNumber[uint16(e.Parent)]
 			if !ok || !slices.Contains(parent.Parts, e.Endpoint) {
 				t.Errorf("endpoint %d parent %d does not list it", e.Endpoint, e.Parent)
 			}
@@ -95,17 +97,17 @@ func TestEndpointsEqualsTheWire(t *testing.T) {
 	if len(topo.Devices) != 2 {
 		t.Fatalf("Topology %+v, want two bridged devices", topo)
 	}
-	agg := byNumber[topo.Aggregator]
+	agg := byNumber[uint16(topo.Aggregator)]
 	if !agg.HasParent || agg.Parent != 0 || agg.Key != nil {
 		t.Errorf("Aggregator %+v, want the root's child without a key", agg)
 	}
 	for _, d := range topo.Devices {
-		e := byNumber[d.Endpoint]
+		e := byNumber[uint16(d.Endpoint)]
 		if !e.HasParent || e.Parent != topo.Aggregator || e.Key == nil || e.Key.String() != d.Key.String() || e.Name != d.Name {
 			t.Errorf("bridged endpoint %+v, want the Aggregator's child keyed %v named %q", e, d.Key, d.Name)
 		}
 		for _, pt := range d.Parts {
-			if e := byNumber[pt.Endpoint]; !e.HasParent || e.Parent != d.Endpoint {
+			if e := byNumber[uint16(pt.Endpoint)]; !e.HasParent || e.Parent != d.Endpoint {
 				t.Errorf("part %+v, want the child of %d", e, d.Endpoint)
 			}
 		}

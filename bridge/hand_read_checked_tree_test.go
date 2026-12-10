@@ -13,10 +13,10 @@ import (
 )
 
 // TestHandReadRequestIgnoresAnUnknownContainerField (R2-P6-wire-0440): a
-// hand-read request with a context-tagged struct field its command does
-// not define reads as the same request without it — the reader reads the
-// checked tree's defined fields, never the unknown member's inner tags as
-// the command's own.
+// request — once hand-read, now decoded through its definition — with a
+// context-tagged struct field its command does not define reads as the
+// same request without it, never the unknown member's inner tags as the
+// command's own.
 func TestHandReadRequestIgnoresAnUnknownContainerField(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("x", 64)

@@ -10,6 +10,7 @@ import (
 
 	pscfgdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // PowerSourceConfigurationMaxSources is the most endpoints Sources lists:
@@ -37,17 +38,27 @@ type PowerSourceConfiguration struct {
 
 	// mu guards provider.
 	mu       sync.RWMutex
-	provider func() []uint16
+	provider func() []datatype.EndpointNumber
+}
+
+// PowerSourceConfigurationConfig is a PowerSourceConfiguration server's
+// configuration.
+type PowerSourceConfigurationConfig struct {
+	// Sources holds the PowerSource endpoint ids in priority order (the
+	// first is the most preferred); entries past the sixth are dropped.
+	// [PowerSourceConfiguration.SetSourcesProvider] answers it instead
+	// once the topology is known.
+	Sources []datatype.EndpointNumber
 }
 
 // NewPowerSourceConfiguration builds the server with Sources holding
-// sources, the PowerSource endpoint ids in priority order (the first is
-// the most preferred); entries past the sixth are dropped.
-func NewPowerSourceConfiguration(sources []uint16) (*PowerSourceConfiguration, error) {
+// cfg.Sources.
+func NewPowerSourceConfiguration(cfg PowerSourceConfigurationConfig) (*PowerSourceConfiguration, error) {
+	sources := cfg.Sources
 	p := &PowerSourceConfiguration{}
 	srv, err := specserver.New(pscfgdef.Definition, specserver.Selection{}, specserver.Config{
 		Source: pscfgSource{p},
-		Initial: map[uint32]any{
+		Initial: map[datatype.AttributeID]any{
 			pscfgdef.AttrSources: boundSources(sources),
 		},
 	})
@@ -63,7 +74,7 @@ func NewPowerSourceConfiguration(sources []uint16) (*PowerSourceConfiguration, e
 // the endpoints at read time (:65-90), for a host whose PowerSource
 // endpoints are numbered only once its topology is assembled. A nil fn
 // restores the constructed list.
-func (p *PowerSourceConfiguration) SetSourcesProvider(fn func() []uint16) {
+func (p *PowerSourceConfiguration) SetSourcesProvider(fn func() []datatype.EndpointNumber) {
 	p.mu.Lock()
 	p.provider = fn
 	p.mu.Unlock()
@@ -71,12 +82,12 @@ func (p *PowerSourceConfiguration) SetSourcesProvider(fn func() []uint16) {
 
 // boundSources keeps the first [PowerSourceConfigurationMaxSources]
 // entries of sources, as a fresh slice.
-func boundSources(sources []uint16) []uint16 {
+func boundSources(sources []datatype.EndpointNumber) []datatype.EndpointNumber {
 	if len(sources) > PowerSourceConfigurationMaxSources {
 		sources = sources[:PowerSourceConfigurationMaxSources]
 	}
 	if sources == nil {
-		return []uint16{}
+		return []datatype.EndpointNumber{}
 	}
 	return slices.Clone(sources)
 }
@@ -85,7 +96,7 @@ func boundSources(sources []uint16) []uint16 {
 type pscfgSource struct{ p *PowerSourceConfiguration }
 
 // MatterAttribute implements [specserver.Source].
-func (s pscfgSource) MatterAttribute(attrID uint32) (any, bool) {
+func (s pscfgSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	if attrID != pscfgdef.AttrSources {
 		return nil, false
 	}

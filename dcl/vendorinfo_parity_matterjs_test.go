@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 const vendorsPath = "/dcl/vendorinfo/vendors"
@@ -176,7 +177,7 @@ func TestDclVendorInfoServiceParity(t *testing.T) {
 		r.mock.addResponse("pagination.key=page2", vendorsPage(vendorRecord(4448, "Globex")))
 		s := r.open(t, nil)
 		for _, id := range []uint16{4447, 4448} {
-			if _, ok := s.InfoFor(id); !ok {
+			if _, ok := s.InfoFor(datatype.VendorID(id)); !ok {
 				t.Fatalf("vendor %d of the pages missing", id)
 			}
 		}

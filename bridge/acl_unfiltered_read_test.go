@@ -10,6 +10,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -29,9 +30,9 @@ func TestAccessControlUnfilteredReadsRedactOtherFabrics(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		var acl *mattercore.AccessControl
-		h := newSecureHarness(t, nil, func(st *store.Store, _ uint8) []contract.ClusterServer {
+		h := newSecureHarness(t, nil, func(st *store.Store, _ datatype.FabricIndex) []contract.ClusterServer {
 			var err error
-			if acl, err = mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: st}); err != nil {
+			if acl, err = mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st}); err != nil {
 				t.Fatal(err)
 			}
 			return []contract.ClusterServer{acl}
@@ -46,19 +47,19 @@ func TestAccessControlUnfilteredReadsRedactOtherFabrics(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		for fabric, data := range map[uint8][]byte{h.fabric: {0x17, 0x18}, other: {0x17, 0x24, 0x01, 0x07, 0x18}} {
-			fctx := im.WithFabricFilter(ctx, true, fabric)
-			if err := acl.MatterWrite(fctx, 0x0001, []mattercore.AccessControlExtensionEntry{{Data: data}}); err != nil {
+		for fabric, data := range map[uint8][]byte{uint8(h.fabric): {0x17, 0x18}, uint8(other): {0x17, 0x24, 0x01, 0x07, 0x18}} {
+			fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), FabricFiltered: true})
+			if _, err := acl.MatterWrite(fctx, 0x0001, []mattercore.AccessControlExtensionEntry{{Data: data}}); err != nil {
 				t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 			}
 		}
 
 		for _, attr := range []uint32{0x0000, 0x0001} { // Acl, Extension
-			filtered := aclRead(t, h, attr, true)
+			filtered := aclRead(t, h, datatype.AttributeID(attr), true)
 			if !slices.Equal(fabricIndexesOf(t, filtered), []uint64{uint64(h.fabric)}) {
 				t.Errorf("attribute 0x%04X fabric-filtered: fabrics %v, want only %d", attr, fabricIndexesOf(t, filtered), h.fabric)
 			}
-			all := aclRead(t, h, attr, false)
+			all := aclRead(t, h, datatype.AttributeID(attr), false)
 			want := make([]uint64, 1, len(all.Children))
 			want[0] = uint64(h.fabric)
 			for range len(all.Children) - 1 {
@@ -86,12 +87,12 @@ func TestAccessControlUnfilteredReadsRedactOtherFabrics(t *testing.T) {
 		// filtered or not.
 		if err := h.store.ReplaceACL(ctx, h.fabric, []store.ACLEntry{{
 			FabricIndex: h.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE,
-			Subjects: []uint64{harnessControllerNodeID},
+			Subjects: []uint64{uint64(harnessControllerNodeID)},
 		}}); err != nil {
 			t.Fatal(err)
 		}
 		for _, attr := range []uint32{0x0000, 0x0001} {
-			if _, status, isStatus := h.readAttribute(0, aclClusterID, attr); !isStatus || status != im.StatusUnsupportedAccess {
+			if _, status, isStatus := h.readAttribute(0, aclClusterID, datatype.AttributeID(attr)); !isStatus || status != im.StatusUnsupportedAccess {
 				t.Errorf("Operate read of 0x%04X = status %v (isStatus %v), want UnsupportedAccess", attr, status, isStatus)
 			}
 		}
@@ -99,10 +100,10 @@ func TestAccessControlUnfilteredReadsRedactOtherFabrics(t *testing.T) {
 }
 
 // aclRead reads one AccessControl attribute on the root endpoint.
-func aclRead(t *testing.T, h *secureHarness, attr uint32, fabricFiltered bool) tlvNode {
+func aclRead(t *testing.T, h *secureHarness, attr datatype.AttributeID, fabricFiltered bool) tlvNode {
 	t.Helper()
 	return h.readAttributeData(t, 0, aclClusterID, attr, fabricFiltered)
 }
 
 // aclClusterID is AccessControl (access-control.element.ts).
-const aclClusterID uint32 = 0x001F
+const aclClusterID datatype.ClusterID = 0x001F

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestCommissionGivenUpBeforeTheFlowFreesThePASESession: a commissioning
@@ -30,7 +31,7 @@ func TestCommissionGivenUpBeforeTheFlowFreesThePASESession(t *testing.T) {
 	defer cancel()
 	_, err := c.com.Commission(ctx, Options{
 		Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{addr},
-		ClaimNodeIDAfterPASE: func() (uint64, bool) { return 0, false },
+		ClaimNodeIDAfterPASE: func() (datatype.NodeID, bool) { return 0, false },
 	})
 	if !errors.Is(err, ErrCommissioning) {
 		t.Fatalf("Commission with the claim refused: %v", err)

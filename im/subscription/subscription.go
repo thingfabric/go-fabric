@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -40,15 +41,15 @@ type Subscription struct {
 	// returned in SubscribeResponse (Matter §8.5.5).
 	ID uint32
 	// FabricIndex scopes the subscription to one fabric.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// PeerNodeID is the commissioner node that owns the subscription.
-	PeerNodeID uint64
+	PeerNodeID datatype.NodeID
 	// sessionID is the operational session id this subscription reports
 	// on ([Subscription.CurrentSessionID]). [Manager.CloseSession] tears
 	// down every subscription with a matching id. It changes when a newer
 	// session of the subscriber supersedes it ([Manager.MoveSession]); it
 	// is written under the manager's and the subscription's lock.
-	sessionID uint16
+	sessionID datatype.SessionID
 
 	// MinIntervalFloor / MaxIntervalCeiling come from the request
 	// (Matter §10.6.9). The negotiated cadence the bridge advertises
@@ -115,17 +116,17 @@ type Subscription struct {
 	// (#handleAddedEvents keeps #outstandingEventsMinNumber) and :541-542
 	// (#sendUpdate takes it and reads the log).
 	eventsPending bool
-	eventsMin     uint64
+	eventsMin     datatype.EventNumber
 	eventsUrgent  bool
 	// eventsReported is the highest event number a drain has handed out
 	// (valid while eventsHaveReported): a firing at or below it was read
 	// from the log by an earlier drain already — the bridge appends an
 	// event before it fans it out — and is not owed again.
-	eventsReported     uint64
+	eventsReported     datatype.EventNumber
 	eventsHaveReported bool
 	// primingEventsMax is the highest event number queued while the
 	// subscription was priming ([Subscription.PrimedEvents]).
-	primingEventsMax uint64
+	primingEventsMax datatype.EventNumber
 	closed           bool
 	// leftSessionRequeue is set when the data of a report sent on a session
 	// the subscription has left since ([Manager.MoveSession]) is owed again
@@ -145,7 +146,7 @@ type Subscription struct {
 // subscriber supersedes that session ([Manager.MoveSession]). Mirrors
 // matter.js packages/node/src/node/server/ServerSubscription.ts:214-219 at
 // db91886c (the session getter).
-func (s *Subscription) CurrentSessionID() uint16 {
+func (s *Subscription) CurrentSessionID() datatype.SessionID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.sessionID
@@ -367,7 +368,7 @@ func (s *Subscription) EndPriming(now time.Time) {
 // plus one, or cleared — "We already sent out the latest event number").
 // A priming report that carried no event does not call it. Review II,
 // R2-P1-req2-03.
-func (s *Subscription) PrimedEvents(latest uint64) {
+func (s *Subscription) PrimedEvents(latest datatype.EventNumber) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.eventsHaveReported || latest > s.eventsReported {
@@ -415,7 +416,7 @@ type dueWork struct {
 	stamped, prev time.Time
 	// sentOn is the session the subscription reported on when the pass
 	// took its data: the session the report goes out on.
-	sentOn uint16
+	sentOn datatype.SessionID
 }
 
 // drainDue decides whether a report of the subscription is due at now and
@@ -544,7 +545,7 @@ func (s *Subscription) takeLeftSessionResend(sent dueWork, now time.Time, src Ev
 // own lock. A failure on the session it left says nothing about the new
 // one: the requeue flag of a report sent before the move stays, the
 // keep-alive owed by it too.
-func (s *Subscription) moveTo(sessionID uint16) {
+func (s *Subscription) moveTo(sessionID datatype.SessionID) {
 	s.mu.Lock()
 	s.sessionID = sessionID
 	s.mu.Unlock()
@@ -618,7 +619,7 @@ func (s *Subscription) requestPathIndex(p im.ConcreteAttributePath) int {
 // #prepareDataUpdate runs only for an urgent one, :396-398); the minimum
 // rather than the first number keeps a firing that lost a race to a later
 // one in the report.
-func (s *Subscription) queueEvent(number uint64, urgent bool) {
+func (s *Subscription) queueEvent(number datatype.EventNumber, urgent bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -674,7 +675,7 @@ func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent
 // It counts one failed update: a flush that waited for the report sends
 // nothing more ([Manager.FlushFabric]). A report that was aborted, not
 // failed, is owed again with [Subscription.RequeueAbortedEvents].
-func (s *Subscription) RequeueEvents(fromNumber uint64) {
+func (s *Subscription) RequeueEvents(fromNumber datatype.EventNumber) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -690,7 +691,7 @@ func (s *Subscription) RequeueEvents(fromNumber uint64) {
 // are owed again the same way, but no failed update is counted, so a
 // flush that waited for the report still sends what the subscription
 // owes (review II, R2-P7-req-06, decision 274).
-func (s *Subscription) RequeueAbortedEvents(fromNumber uint64) {
+func (s *Subscription) RequeueAbortedEvents(fromNumber datatype.EventNumber) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -702,7 +703,7 @@ func (s *Subscription) RequeueAbortedEvents(fromNumber uint64) {
 
 // requeueEventsLocked owes the events from fromNumber on again; s.mu is
 // held.
-func (s *Subscription) requeueEventsLocked(fromNumber uint64) {
+func (s *Subscription) requeueEventsLocked(fromNumber datatype.EventNumber) {
 	if !s.eventsPending || fromNumber < s.eventsMin {
 		s.eventsMin = fromNumber
 	}
@@ -847,7 +848,7 @@ func (s *Subscription) DeferReports(now time.Time, delay time.Duration) {
 // selectsAnyEndpoint reports whether a path of the subscription selects
 // one of endpoints, or every endpoint (matter.js
 // ServerSubscription.selectsAnyEndpoint).
-func (s *Subscription) selectsAnyEndpoint(endpoints map[uint16]bool) bool {
+func (s *Subscription) selectsAnyEndpoint(endpoints map[datatype.EndpointNumber]bool) bool {
 	for _, p := range s.AttributePaths {
 		if !p.HasEndpoint || endpoints[p.Endpoint] {
 			return true

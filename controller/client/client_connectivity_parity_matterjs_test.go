@@ -24,9 +24,10 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -38,7 +39,7 @@ func (cp *clientPair) toggle(t *testing.T, n *client.Node) error {
 	t.Helper()
 	var ierr error
 	if err := cp.site.Run(parityCtx(t), func(ctx context.Context) error {
-		_, ierr = n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoff.ClusterID, Command: onoff.CmdToggle}, nil, interaction.InvokeOptions{})
+		_, ierr = n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}, nil, interaction.InvokeOptions{})
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -49,7 +50,7 @@ func (cp *clientPair) toggle(t *testing.T, n *client.Node) error {
 // subscriptionID is the id of the controller's underlying subscription of
 // the pair's peer, 0 (NoSubscription) without one.
 func (cp *clientPair) subscriptionID() uint32 {
-	for _, s := range fabrictestseam.Subscriptions(cp.pair.Controller).Active() {
+	for _, s := range fabrictestseam.ControllerOf(cp.pair.Controller).Subscriptions().Active() {
 		return s.ID()
 	}
 	return interaction.NoSubscription
@@ -59,7 +60,7 @@ func (cp *clientPair) subscriptionID() uint32 {
 func (cp *clientPair) onOffIs(t *testing.T, n *client.Node, want bool) {
 	t.Helper()
 	cp.eventually(t, "OnOff in the image", func() bool {
-		v, ok := imageValue(n, cp.lightPath(onoff.ClusterID, onoff.AttrOnOff))
+		v, ok := imageValue(n, cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnOff))
 		return ok && v.El.Bool == want
 	})
 }
@@ -124,7 +125,7 @@ func TestClientConnectivityParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		// toggle(undefined, { connectionTimeout: Minutes(5) })
-		fabrictestseam.Peers(cp.pair.Controller).SetTiming(peer.Timing{DefaultConnectionTimeout: 5 * time.Minute})
+		fabrictestseam.ControllerOf(cp.pair.Controller).Peers().SetTiming(peer.Timing{DefaultConnectionTimeout: 5 * time.Minute})
 		if err := cp.toggle(t, cp.node); err != nil {
 			t.Fatalf("the command after the device came back: %v", err)
 		}
@@ -139,12 +140,12 @@ func TestClientConnectivityParity(t *testing.T) {
 		t.Parallel()
 		var mu sync.Mutex
 		alive := 0
-		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-			rc.Node.Hooks.SubscriptionAlive = func() {
+		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+			observeHooks(r, nodeHooks{SubscriptionAlive: func() {
 				mu.Lock()
 				alive++
 				mu.Unlock()
-			}
+			}})
 		}}})
 		if err := cp.pair.Device.Stop(parityCtx(t)); err != nil {
 			t.Fatal(err)

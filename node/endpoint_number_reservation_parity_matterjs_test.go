@@ -21,6 +21,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -34,9 +35,9 @@ func reservationDevice(t *testing.T) *fabrictest.Device {
 }
 
 // addLights adds a kit light per key and returns their numbers.
-func addLights(t *testing.T, d *fabrictest.Device, keys ...string) map[string]uint16 {
+func addLights(t *testing.T, d *fabrictest.Device, keys ...string) map[string]datatype.EndpointNumber {
 	t.Helper()
-	out := map[string]uint16{}
+	out := map[string]datatype.EndpointNumber{}
 	for _, k := range keys {
 		if err := d.Act(func(n *node.Node) error { return n.Aggregator().Add(context.Background(), kitLight(t, k)) }); err != nil {
 			t.Fatal(err)
@@ -138,7 +139,7 @@ func TestEndpointNumberReservationParityMatterJS(t *testing.T) {
 		t.Parallel()
 		d := reservationDevice(t)
 		subtree := func() *device.BridgedNode {
-			owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("subtree-owner"), Name: "subtree-owner"})
+			owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("subtree-owner"), Name: "subtree-owner"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -147,7 +148,7 @@ func TestEndpointNumberReservationParityMatterJS(t *testing.T) {
 			}
 			return owner
 		}
-		add := func() (owner, child uint16) {
+		add := func() (owner, child datatype.EndpointNumber) {
 			t.Helper()
 			aggregatorDo(t, d, func(a *node.Aggregator) error { return a.Add(context.Background(), subtree()) })
 			for _, bd := range d.Node().Topology().Devices {
@@ -179,7 +180,7 @@ func TestEndpointNumberReservationParityMatterJS(t *testing.T) {
 		t.Parallel()
 		d := reservationDevice(t)
 		ctx := context.Background()
-		var number uint16
+		var number datatype.EndpointNumber
 		aggregatorDo(t, d, func(a *node.Aggregator) error {
 			p := a.Partition("hub")
 			if err := p.Add(ctx, kitLight(t, "hub:light")); err != nil {

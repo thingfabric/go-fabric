@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -121,8 +123,25 @@ func (r *evictRig) nextEnd(t *testing.T) endCall {
 	return endCall{}
 }
 
-func fabricsOf(p *camera.Provider) map[uint8]int {
-	held := map[uint8]int{}
+// nextEndSettled is [evictRig.nextEnd], returned once the End queue holds
+// no End: the queue gives a slot back only after the End's send returned
+// (endQueue.run), and an eviction that finds its fabric's share still held
+// sends no End (camera.provider.evict.no_end), so a test that evicts right
+// after a received End would race the release. Only for a test that has
+// no other End outstanding.
+func (r *evictRig) nextEndSettled(t *testing.T) endCall {
+	t.Helper()
+	c := r.nextEnd(t)
+	for deadline := time.Now().Add(10 * time.Second); camera.EndsHeld(r.p) > 0; runtime.Gosched() {
+		if time.Now().After(deadline) {
+			t.Fatalf("the End queue still holds %d Ends after the send", camera.EndsHeld(r.p))
+		}
+	}
+	return c
+}
+
+func fabricsOf(p *camera.Provider) map[datatype.FabricIndex]int {
+	held := map[datatype.FabricIndex]int{}
 	for _, s := range p.Sessions() {
 		held[s.FabricIndex]++
 	}
@@ -232,7 +251,7 @@ func TestProviderEvictSolicitOffer(t *testing.T) {
 	if err != nil || r.port.offerCount() != offers {
 		t.Fatalf("SolicitOffer at the bound, nothing idle = %+v, %v; want answered without the port", refused, err)
 	}
-	if c := r.nextEnd(t); c.req.WebRtcSessionId != refused.WebRtcSessionId || c.endpoint != 3 || c.req.Reason != endOutOfResources {
+	if c := r.nextEndSettled(t); c.req.WebRtcSessionId != refused.WebRtcSessionId || c.endpoint != 3 || c.req.Reason != endOutOfResources {
 		t.Fatalf("End of the refused SolicitOffer %+v", c)
 	}
 	r.clk.Advance(30 * time.Second)
@@ -253,7 +272,7 @@ func TestProviderEvictSolicitOffer(t *testing.T) {
 type evictTrace struct {
 	responses []any
 	codes     []im.StatusCode
-	sessions  []camera.ProviderSession
+	sessions  []wpdef.WebRTCSessionStruct
 	offers    int
 	ended     []portEnd
 }
@@ -279,7 +298,7 @@ func TestProviderEvictIdleZeroByteForByte(t *testing.T) {
 					offers := r.port.offerCount()
 					resp, err = r.p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicitReq(1))
 					if err == nil && r.port.offerCount() == offers {
-						r.nextEnd(t) // the refusal's End is out before the next command
+						r.nextEndSettled(t) // the refusal's End is out, its slot back, before the next command
 					}
 				} else {
 					resp, err = r.p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newSessionOffer())
@@ -313,7 +332,7 @@ func TestProviderEvictIdleZeroByteForByte(t *testing.T) {
 	}
 }
 
-func solicitReq(endpoint uint16) wpdef.SolicitOfferRequest {
+func solicitReq(endpoint datatype.EndpointNumber) wpdef.SolicitOfferRequest {
 	return solicit(wpdef.StreamUsageLiveView, func(r *wpdef.SolicitOfferRequest) { r.OriginatingEndpointId = endpoint })
 }
 
@@ -485,14 +504,20 @@ func TestProviderEvictWithoutEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantEnded(t, q.port, held)
+	// A later refusal of another fabric, whose share of the queue is its
+	// own, queues its End behind anything the eviction queued: the queue
+	// is sent in order, so the End after the first refusal's is this one
+	// unless the eviction queued one. It is asked while the gate holds
+	// the sender, not after the first End is sent: that End's slot is
+	// released only once its Invoke returned, after the End is handed
+	// over, so a refusal of fabric 1 asked then would race the release.
+	again, err := solicitNew(peer(2, 0x66), t, q.p, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
 	close(q.peers.gate)
 	if c := q.nextEnd(t); c.req.WebRtcSessionId != refused.WebRtcSessionId {
 		t.Fatalf("End %+v, want the refused SolicitOffer's", c)
-	}
-	// The next End is a later refusal's: the eviction queued none.
-	again, err := solicitNew(a, t, q.p, 1)
-	if err != nil {
-		t.Fatal(err)
 	}
 	if c := q.nextEnd(t); c.req.WebRtcSessionId != again.WebRtcSessionId {
 		t.Fatalf("End %+v, want the second refusal's (%d): the eviction sent one", c, again.WebRtcSessionId)
@@ -995,7 +1020,7 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 	victim := r.open(a, t)
 	r.clk.Advance(evictIdle)
 	once := false
-	camera.SetEvictHook(r.p, func(v camera.ProviderSession) {
+	camera.SetEvictHook(r.p, func(v wpdef.WebRTCSessionStruct) {
 		if !once {
 			once = true
 			r.p.RemoveSession(v.Id)
@@ -1020,7 +1045,7 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 	q.open(a, t)
 	q.clk.Advance(evictIdle)
 	refill := uint16(200)
-	camera.SetEvictHook(q.p, func(v camera.ProviderSession) {
+	camera.SetEvictHook(q.p, func(v wpdef.WebRTCSessionStruct) {
 		q.p.RemoveSession(v.Id)
 		if err := q.p.UpsertSession(hostSession(refill, 1)); err != nil {
 			t.Error(err)

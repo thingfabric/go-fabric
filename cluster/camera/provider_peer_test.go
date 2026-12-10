@@ -19,15 +19,16 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 type peerCall struct {
-	fabric   uint8
-	node     uint64
-	endpoint uint16
-	cluster  uint32
-	command  uint32
+	fabric   datatype.FabricIndex
+	node     datatype.NodeID
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
+	command  datatype.CommandID
 	fields   spec.Encodable
 }
 
@@ -42,18 +43,18 @@ type fakePeers struct {
 
 type fakePeerSession struct {
 	f      *fakePeers
-	fabric uint8
-	node   uint64
+	fabric datatype.FabricIndex
+	node   datatype.NodeID
 }
 
-func (f *fakePeers) ConnectPeer(_ context.Context, fabric uint8, node uint64) (camera.PeerSession, error) {
+func (f *fakePeers) ConnectPeer(_ context.Context, fabric datatype.FabricIndex, node datatype.NodeID) (camera.PeerSession, error) {
 	if f.connectErr != nil {
 		return nil, f.connectErr
 	}
 	return &fakePeerSession{f: f, fabric: fabric, node: node}, nil
 }
 
-func (s *fakePeerSession) Invoke(_ context.Context, endpoint uint16, cluster, command uint32, fields spec.Encodable) (*spec.Node, error) {
+func (s *fakePeerSession) Invoke(_ context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	s.f.mu.Lock()
 	defer s.f.mu.Unlock()
 	s.f.calls = append(s.f.calls, peerCall{fabric: s.fabric, node: s.node, endpoint: endpoint, cluster: cluster, command: command, fields: fields})
@@ -77,9 +78,9 @@ func (e statusErr) Error() string                   { return "status " + e.code.
 func (e statusErr) MatterStatusCode() im.StatusCode { return e.code }
 
 const (
-	sigPeerNode     uint64 = 0x1122334455667788
-	sigPeerEndpoint uint16 = 3
-	sigPeerFabric   uint8  = 2
+	sigPeerNode     uint64                  = 0x1122334455667788
+	sigPeerEndpoint datatype.EndpointNumber = 3
+	sigPeerFabric   uint8                   = 2
 )
 
 // signalProvider is a provider holding session 5 of the peer, with the
@@ -89,8 +90,8 @@ func signalProvider(t *testing.T) (*camera.Provider, *fakePeers) {
 	p, _ := newProvider(t, nil)
 	peers := &fakePeers{}
 	p.AttachPeerConnector(peers)
-	if err := p.UpsertSession(camera.ProviderSession{
-		Id: 5, PeerNodeId: sigPeerNode, PeerEndpointId: sigPeerEndpoint, FabricIndex: sigPeerFabric, StreamUsage: wpdef.StreamUsageLiveView,
+	if err := p.UpsertSession(wpdef.WebRTCSessionStruct{
+		Id: 5, PeerNodeId: datatype.NodeID(sigPeerNode), PeerEndpointId: sigPeerEndpoint, FabricIndex: datatype.FabricIndex(sigPeerFabric), StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", R2-P6-par-1304)
 	}); err != nil {
 		t.Fatal(err)
@@ -124,7 +125,7 @@ func TestProviderSignalsUnknownSession(t *testing.T) {
 		"Offer":  func() error { return p.Offer(context.Background(), 6, "v=0") },
 		"Answer": func() error { return p.Answer(context.Background(), 6, "v=0") },
 		"IceCandidates": func() error {
-			return p.IceCandidates(context.Background(), 6, []camera.ProviderICECandidate{{Candidate: "c"}})
+			return p.IceCandidates(context.Background(), 6, []wpdef.ICECandidateStruct{{Candidate: "c"}})
 		},
 		"End": func() error { return p.End(context.Background(), 6, 0) },
 	} {
@@ -143,9 +144,9 @@ func TestProviderSignalsUnknownSession(t *testing.T) {
 // ScopedNodeId of the request, requestArgs.originatingEndpointId).
 func TestProviderSignalsReachThePeer(t *testing.T) {
 	p, peers := signalProvider(t)
-	check := func(t *testing.T, c peerCall, command uint32) {
+	check := func(t *testing.T, c peerCall, command datatype.CommandID) {
 		t.Helper()
-		if c.fabric != sigPeerFabric || c.node != sigPeerNode || c.endpoint != sigPeerEndpoint || c.cluster != wrdef.ClusterID || c.command != command {
+		if c.fabric != datatype.FabricIndex(sigPeerFabric) || c.node != datatype.NodeID(sigPeerNode) || c.endpoint != sigPeerEndpoint || c.cluster != wrdef.ClusterID || c.command != command {
 			t.Fatalf("invoke %+v, want fabric %d node %#x endpoint %d cluster %#x command %#x", c, sigPeerFabric, sigPeerNode, sigPeerEndpoint, wrdef.ClusterID, command)
 		}
 	}
@@ -170,7 +171,7 @@ func TestProviderSignalsReachThePeer(t *testing.T) {
 		}
 	})
 	t.Run("IceCandidates", func(t *testing.T) {
-		in := []camera.ProviderICECandidate{
+		in := []wpdef.ICECandidateStruct{
 			{Candidate: "candidate:1", SdpMid: spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0)},
 			{Candidate: "candidate:2", SdpMid: spec.NullOf[string](), SdpmLineIndex: spec.NullOf[uint16]()},
 			// A candidate without a mid: chip :1261-1268 sends SDPMid null.

@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParity_ElectricalEnergyMeasurement_DataVersion_NonZero checks that
@@ -20,8 +21,8 @@ import (
 func TestParity_ElectricalEnergyMeasurement_DataVersion_NonZero(t *testing.T) {
 	t.Parallel()
 	src := fakeFloat{class: contract.MeasurementEnergy, val: 100, obs: true}
-	var s contract.ClusterServer = measurement.NewElectricalEnergyServer(src)
-	dv, ok := s.(interface{ MatterDataVersion() uint32 })
+	var s contract.ClusterServer = mustServer(measurement.NewElectricalEnergy(measurement.ElectricalEnergyConfig{Source: src}))
+	dv, ok := s.(interface{ MatterDataVersion() datatype.DataVersion })
 	if !ok {
 		t.Fatal("ElectricalEnergyServer does not implement MatterDataVersion")
 	}
@@ -38,8 +39,8 @@ func TestParity_ElectricalEnergyMeasurement_DataVersion_NonZero(t *testing.T) {
 func TestParity_ElectricalPowerMeasurement_DataVersion_NonZero(t *testing.T) {
 	t.Parallel()
 	src := fakeFloat{class: contract.MeasurementPower, val: 1500, obs: true}
-	var s contract.ClusterServer = measurement.NewElectricalPowerServer(src)
-	dv, ok := s.(interface{ MatterDataVersion() uint32 })
+	var s contract.ClusterServer = mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: src}))
+	dv, ok := s.(interface{ MatterDataVersion() datatype.DataVersion })
 	if !ok {
 		t.Fatal("ElectricalPowerServer does not implement MatterDataVersion")
 	}

@@ -26,8 +26,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // holdFixture is the "holdUnknownSignals" fixture (:712-822): a requestor
@@ -51,14 +53,14 @@ func newHoldFixture(t *testing.T) holdFixture {
 
 // signal invokes c as fabricIndex's node peerNodeID on its own goroutine
 // (signal, :767-781); the channel carries the outcome.
-func (f holdFixture) signal(c commandCase, id uint16, fabricIndex uint8, peerNodeID uint64) <-chan error {
+func (f holdFixture) signal(c commandCase, id uint16, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) <-chan error {
 	out := make(chan error, 1)
 	go func() { out <- c.invoke(peer(fabricIndex, peerNodeID), f.r, id) }()
 	return out
 }
 
 func (f holdFixture) offer(id uint16) <-chan error {
-	return f.signal(commandCases[0], id, fabric1, peerNode)
+	return f.signal(commandCases[0], id, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 }
 
 // held starts an offer for id and returns once it waits: its hold timer
@@ -85,7 +87,7 @@ func (f holdFixture) waitArmed(t *testing.T, n int) {
 
 func (f holdFixture) register(t *testing.T, id uint16) {
 	t.Helper()
-	upsert(t, f.r, makeSession(withID(id), withPeer(peerNode), withFabric(fabric1)))
+	upsert(t, f.r, makeSession(withID(id), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1)))
 }
 
 // pause is the tests' pause between looks: the fake clock's Yield, a
@@ -174,8 +176,8 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 	for _, c := range commandCases { // :823-841
 		t.Run("delivers "+c.name+" that arrives before the session is registered", func(t *testing.T) { // :824
 			f := newHoldFixture(t)
-			f.r.HoldUnknownSignals(fabric1, peerNode)
-			out := f.signal(c, sessionID, fabric1, peerNode)
+			f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
+			out := f.signal(c, sessionID, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 			f.waitArmed(t, 1)
 			pending(t, out)
 
@@ -205,7 +207,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 	}
 	t.Run("releases a held signal once its session is registered, while the hold remains", func(t *testing.T) { // :843
 		f := newHoldFixture(t)
-		f.r.HoldUnknownSignals(fabric1, peerNode)
+		f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, sessionID)
 		f.register(t, sessionID)
 		if err := settled(t, out); err != nil {
@@ -234,7 +236,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 			t.Fatal(err)
 		}
 		f := holdFixture{r: r, rec: &recorder{}, clk: clk}
-		r.HoldUnknownSignals(fabric1, peerNode)
+		r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, sessionID)
 		f.register(t, sessionID)
 		if err := settled(t, out); err != nil {
@@ -246,20 +248,20 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 	})
 	t.Run("refuses a held signal once the hold is disposed and its session is still unknown", func(t *testing.T) { // :889
 		f := newHoldFixture(t)
-		release := f.r.HoldUnknownSignals(fabric1, peerNode)
+		release := f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, 99)
 		f.register(t, sessionID)
 		pending(t, out)
 
 		release()
 		wantStatus(t, settled(t, out), im.StatusNotFound)
-		if want := []refusal{{camera.Signal("offer"), 99, fabric1, peerNode}}; !slices.Equal(f.rec.refused(), want) {
+		if want := []refusal{{wrdef.Signal("offer"), 99, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
 			t.Fatalf("refusals %+v, want %+v", f.rec.refused(), want)
 		}
 	})
 	t.Run("refuses a held signal at once when the hold is disposed without a registration", func(t *testing.T) { // :905
 		f := newHoldFixture(t)
-		release := f.r.HoldUnknownSignals(fabric1, peerNode)
+		release := f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, sessionID)
 		release()
 		wantStatus(t, settled(t, out), im.StatusNotFound)
@@ -269,8 +271,8 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 	})
 	t.Run("keeps holding while another hold for the same peer remains, even if one is disposed twice", func(t *testing.T) { // :917
 		f := newHoldFixture(t)
-		first := f.r.HoldUnknownSignals(fabric1, peerNode)
-		second := f.r.HoldUnknownSignals(fabric1, peerNode)
+		first := f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
+		second := f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, sessionID)
 		first()
 		first()
@@ -281,7 +283,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 	})
 	t.Run("refuses a held signal after the hold time from its arrival", func(t *testing.T) { // :931
 		f := newHoldFixture(t)
-		f.r.HoldUnknownSignals(fabric1, peerNode)
+		f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		f.clk.Advance(4 * time.Second)
 		out := f.held(t, sessionID)
 		f.clk.Advance(4 * time.Second)
@@ -292,13 +294,13 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 
 		f.clk.Advance(time.Second)
 		wantStatus(t, settled(t, out), im.StatusNotFound)
-		if want := []refusal{{camera.Signal("offer"), sessionID, fabric1, peerNode}}; !slices.Equal(f.rec.refused(), want) {
+		if want := []refusal{{wrdef.Signal("offer"), sessionID, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
 			t.Fatalf("refusals %+v, want %+v", f.rec.refused(), want)
 		}
 	})
 	t.Run("counts the hold time from the signal's arrival, not restarted by a registration of another session", func(t *testing.T) { // :950
 		f := newHoldFixture(t)
-		f.r.HoldUnknownSignals(fabric1, peerNode)
+		f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, sessionID)
 		f.clk.Advance(3 * time.Second)
 		f.register(t, sessionID+1)
@@ -312,11 +314,11 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 	})
 	t.Run("does not hold a signal from another peer node or fabric", func(t *testing.T) { // :965
 		f := newHoldFixture(t)
-		f.r.HoldUnknownSignals(fabric1, peerNode)
+		f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		for _, other := range []struct {
-			fabric uint8
-			node   uint64
-		}{{fabric1, 99}, {2, peerNode}} {
+			fabric datatype.FabricIndex
+			node   datatype.NodeID
+		}{{datatype.FabricIndex(fabric1), 99}, {2, datatype.NodeID(peerNode)}} {
 			wantStatus(t, settled(t, f.signal(commandCases[0], sessionID, other.fabric, other.node)), im.StatusNotFound)
 		}
 		if n := f.clk.Pending(); n != 0 {
@@ -328,25 +330,25 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 	// the bridge quiesces the server when it leaves the topology or stops.
 	t.Run("refuses a held signal when the node goes offline, the endpoint closes or resets", func(t *testing.T) { // :978, :1013, :1024
 		f := newHoldFixture(t)
-		f.r.HoldUnknownSignals(fabric1, peerNode)
+		f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, sessionID)
-		f.r.MatterQuiesce()
+		_ = f.r.MatterClose(context.Background())
 		wantStatus(t, settled(t, out), im.StatusNotFound)
-		if want := []refusal{{camera.Signal("offer"), sessionID, fabric1, peerNode}}; !slices.Equal(f.rec.refused(), want) {
+		if want := []refusal{{wrdef.Signal("offer"), sessionID, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
 			t.Fatalf("refusals %+v, want %+v", f.rec.refused(), want)
 		}
 	})
 	t.Run("does not hold signals with a hold taken before the node went offline", func(t *testing.T) { // :990
 		f := newHoldFixture(t)
-		release := f.r.HoldUnknownSignals(fabric1, peerNode)
-		f.r.MatterQuiesce()
+		release := f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
+		_ = f.r.MatterClose(context.Background())
 		wantStatus(t, settled(t, f.offer(sessionID)), im.StatusNotFound)
 		release() // a hold the quiesce ended is released without effect
 	})
 	t.Run("holds signals again after the node comes back online", func(t *testing.T) { // :1000
 		f := newHoldFixture(t)
-		f.r.MatterQuiesce()
-		f.r.HoldUnknownSignals(fabric1, peerNode)
+		_ = f.r.MatterClose(context.Background())
+		f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, sessionID)
 		f.register(t, sessionID)
 		if err := settled(t, out); err != nil {
@@ -358,11 +360,13 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 // offerProbe is a RequestorPort that runs onOffer at the Offer.
 type offerProbe struct{ onOffer func() }
 
-func (p *offerProbe) Offer(context.Context, camera.WebRTCSession, wrdef.OfferRequest) { p.onOffer() }
-func (*offerProbe) Answer(context.Context, camera.WebRTCSession, string)              {}
-func (*offerProbe) IceCandidates(context.Context, camera.WebRTCSession, []camera.ICECandidate) {
+func (p *offerProbe) Offer(context.Context, wrdef.WebRTCSessionStruct, wrdef.OfferRequest) {
+	p.onOffer()
 }
-func (*offerProbe) End(context.Context, camera.WebRTCSession, uint8) {}
+func (*offerProbe) Answer(context.Context, wrdef.WebRTCSessionStruct, string) {}
+func (*offerProbe) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
+}
+func (*offerProbe) End(context.Context, wrdef.WebRTCSessionStruct, uint8) {}
 
 // blockNextChange makes the requestor's next change notification wait
 // until the returned release, so the change holds the requestor's table
@@ -389,7 +393,7 @@ func blockNextChange(r *camera.Requestor) (entered <-chan struct{}, release func
 
 func goEnd(r *camera.Requestor, id uint16) <-chan error {
 	out := make(chan error, 1)
-	go func() { out <- end(r, fabric1, peerNode, id) }()
+	go func() { out <- end(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), id) }()
 	return out
 }
 
@@ -398,7 +402,7 @@ func wait(t *testing.T, ch <-chan struct{}) {
 	receive(t, "the signal", ch)
 }
 
-func ids(sessions []camera.WebRTCSession) []uint16 {
+func ids(sessions []wrdef.WebRTCSessionStruct) []uint16 {
 	out := make([]uint16, 0, len(sessions))
 	for _, s := range sessions {
 		out = append(out, s.Id)
@@ -411,8 +415,8 @@ func ids(sessions []camera.WebRTCSession) []uint16 {
 // about the requestor's lock: Go's is the publication lock a change of
 // the table holds through its notification.
 func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:gocognit,funlen // one subtest per matter.js case
-	session := func(id uint16) camera.WebRTCSession {
-		return makeSession(withID(id), withPeer(peerNode), withFabric(fabric1))
+	session := func(id uint16) wrdef.WebRTCSessionStruct {
+		return makeSession(withID(id), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1))
 	}
 	t.Run("waits for another transaction that holds the requestor before an end removes the session", func(t *testing.T) { // :1211
 		r := newRequestor(t, nil)
@@ -468,7 +472,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		// One change registers 8 and removes 7, as the other transaction
 		// of :1258-1260 does.
 		go func() {
-			_ = r.SetAttributes(map[uint32]any{wrdef.AttrCurrentSessions: spec.List[camera.WebRTCSession]{session(8)}})
+			_ = r.SetAttributes(specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
 		}()
 		wait(t, entered)
 		ended := goEnd(r, 7)
@@ -536,7 +540,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		wait(t, entered)
 		offered := make(chan error, 1)
 		go func() {
-			_, err := r.MatterInvoke(peer(fabric1, peerNode), wrdef.CmdOffer, wrdef.OfferRequest{WebRtcSessionId: 7, Sdp: "offer"})
+			_, err := r.MatterInvoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), wrdef.CmdOffer, wrdef.OfferRequest{WebRtcSessionId: 7, Sdp: "offer"})
 			offered <- err
 		}()
 		pending(t, offered)
@@ -576,12 +580,12 @@ func TestParityMatterJS_RequestorHeldSignalsOverTheWire(t *testing.T) {
 	ctrl := bridgetest.DefaultControllerNodeID
 	register := func(id uint16) {
 		t.Helper()
-		upsert(t, r, makeSession(withID(id), withPeer(ctrl), withFabric(own)))
+		upsert(t, r, makeSession(withID(id), withPeer(ctrl), withFabric(uint8(own))))
 	}
-	path := func(cmd uint32) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: ep, Cluster: wrdef.ClusterID, Command: cmd, HasEndpoint: true}
+	path := func(cmd datatype.CommandID) im.ConcreteCommandPath {
+		return im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(ep), Cluster: wrdef.ClusterID, Command: cmd, HasEndpoint: true}
 	}
-	invoke := func(cmd uint32, fields spec.Encodable) <-chan error {
+	invoke := func(cmd datatype.CommandID, fields spec.Encodable) <-chan error {
 		out := make(chan error, 1)
 		go func() {
 			res, err := fabrictest.Invoke(ctx, pair, path(cmd), fields)
@@ -640,7 +644,7 @@ func TestParityMatterJS_RequestorHeldSignalsOverTheWire(t *testing.T) {
 
 		candidates := invoke(wrdef.CmdIceCandidates, wrdef.IceCandidatesRequest{
 			WebRtcSessionId: 5,
-			IceCandidates:   []camera.ICECandidate{{Candidate: "c", SdpMid: spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0)}},
+			IceCandidates:   []wrdef.ICECandidateStruct{{Candidate: "c", SdpMid: spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0)}},
 		})
 		if err := receive(t, "the candidates, not behind the held offer", candidates); err != nil {
 			t.Fatal(err)

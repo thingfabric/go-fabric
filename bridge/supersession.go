@@ -6,7 +6,8 @@ package bridge
 import (
 	"log/slog"
 
-	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
@@ -35,7 +36,7 @@ import (
 // another fabric or subject node than the subscriptions on olderID, and
 // what moved onto a newerID the session lookup no longer holds — closed
 // before the move, its close hook already run — is closed here.
-func (b *Bridge) SessionSuperseded(olderID, newerID uint16) {
+func (b *Bridge) SessionSuperseded(olderID, newerID datatype.SessionID) {
 	if olderID == newerID {
 		return
 	}
@@ -82,7 +83,7 @@ func (b *Bridge) SessionSuperseded(olderID, newerID uint16) {
 // The nil branch is defensive only: AttachSessionLookup installs
 // noopSessionLookup for a nil lookup, which always misses, and a bridge
 // with that lookup has no secure session to move.
-func (b *Bridge) sessionLive(sessionID uint16) bool {
+func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
@@ -99,43 +100,36 @@ func (b *Bridge) sessionLive(sessionID uint16) bool {
 // both by id outside its lock: an id freed and allocated again in between
 // would name another subject's session, and nothing moves onto it.
 //
-// A newerID the session lookup still holds is judged: it takes nothing when
-// it is a PASE session, resolves to no fabric, or resolves to subject node
-// 0 — matter.js supersedes only with a CASE session of the same peer
-// (packages/protocol/src/session/SessionManager.ts:1242-1250 at db91886c:
-// !newer.isPase && newer.peerIs(older.peerAddress)), and a PASE session
-// the node facade adopted onto a fabric keeps peer node 0. Only what the bridge
-// cannot judge passes: a newerID the lookup no longer holds (what moves
-// onto it is closed by [Bridge.SessionSuperseded]), a lookup without a
-// fabric resolver, and a subject resolver that is not wired.
-func (b *Bridge) supersedingSubjectMatches(m *subscription.Manager, olderID, newerID uint16) bool {
+// A newerID the session lookup still holds is judged on one read of its
+// descriptor ([SessionDescriptorResolver]): it takes nothing when it is a
+// PASE session, is not a CASE session either, has no fabric in 1..254, or
+// names subject node 0 — matter.js supersedes only with a CASE session of
+// the same peer (packages/protocol/src/session/SessionManager.ts:1242-1250
+// at db91886c: !newer.isPase && newer.peerIs(older.peerAddress)), and a
+// PASE session the node facade adopted onto a fabric keeps peer node 0.
+// Only a newerID the lookup no longer holds passes (what moves onto it is
+// closed by [Bridge.SessionSuperseded]); one it holds but does not
+// describe has no subject and takes nothing — matter.js supersedes only on
+// a positive match (SessionManager.ts:1242-1244 at db91886c).
+func (b *Bridge) supersedingSubjectMatches(m *subscription.Manager, olderID, newerID datatype.SessionID) bool {
 	if !b.sessionLive(newerID) {
 		return true
 	}
-	if b.resolveSessionPASE(newerID) {
+	d, ok := b.describeSession(newerID)
+	if !ok {
+		b.logSupersessionRefused(olderID, newerID, "undescribed")
+		return false
+	}
+	if d.AuthMode == contract.AuthModePASE {
 		b.logSupersessionRefused(olderID, newerID, "pase")
 		return false
 	}
-	fabricIndex := b.resolveSessionFabric(newerID)
-	if fabricIndex == endpoint.FabricIndexUnresolvable {
-		return true
-	}
-	if fabricIndex == 0 {
+	fabricIndex, nodeID := d.Fabric, d.PeerNodeID
+	if !fabricIndex.IsValid() {
 		b.logSupersessionRefused(olderID, newerID, "no_fabric")
 		return false
 	}
-	b.mu.RLock()
-	sessions := b.sessions
-	b.mu.RUnlock()
-	resolver, wired := sessions.(SessionSubjectResolver)
-	if !wired {
-		return true
-	}
-	nodeID, _, ok := resolver.SubjectFor(newerID)
-	if !ok {
-		return true
-	}
-	if nodeID == 0 {
+	if d.AuthMode != contract.AuthModeCASE || nodeID == 0 {
 		b.logSupersessionRefused(olderID, newerID, "no_subject")
 		return false
 	}
@@ -155,7 +149,7 @@ func (b *Bridge) supersedingSubjectMatches(m *subscription.Manager, olderID, new
 
 // logSupersessionRefused records a supersession whose newer session
 // cannot take a subscription.
-func (b *Bridge) logSupersessionRefused(olderID, newerID uint16, reason string) {
+func (b *Bridge) logSupersessionRefused(olderID, newerID datatype.SessionID, reason string) {
 	if b.logger != nil {
 		b.logger.Warn("matter.subscribe.session_superseded.refused",
 			slog.Int("from_session_id", int(olderID)),
@@ -171,7 +165,7 @@ func (b *Bridge) logSupersessionRefused(olderID, newerID uint16, reason string) 
 // (peerSourceNodeID) stays: it names the subscriber's node, which newerID
 // shares. Ongoing reports open a fresh exchange each, so the Subscribe
 // exchange the route remembers is not used on newerID.
-func (b *Bridge) supersededTarget(target subTarget, newerID uint16) subTarget {
+func (b *Bridge) supersededTarget(target subTarget, newerID datatype.SessionID) subTarget {
 	target.src = b.currentPeerAddr(newerID, target.src)
 	target.sessionID = newerID
 	return target
@@ -237,7 +231,7 @@ func (b *Bridge) requeueLeftSession(sub *subscription.Subscription, owed *owedRe
 // on now. Mirrors matter.js
 // packages/node/src/node/server/ServerSubscription.ts:569-577 at db91886c
 // (sentOn !== this.session).
-func (b *Bridge) leftSession(subID uint32, sessionID uint16) bool {
+func (b *Bridge) leftSession(subID uint32, sessionID datatype.SessionID) bool {
 	raw, ok := b.routing.subTargets.Load(subID)
 	if !ok {
 		return false

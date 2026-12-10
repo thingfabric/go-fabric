@@ -4,6 +4,7 @@
 package measurement
 
 import (
+	"context"
 	"fmt"
 	"sync"
 
@@ -27,15 +28,26 @@ type HeldBooleanStateConfig struct {
 // reactTo stateValue$Changed). The store's four typed interfaces are
 // promoted; the server learns its endpoint at reassembly (SetEndpoint).
 //
-// The host's sets — [HeldBooleanState.Set], [HeldBooleanState.SetAttributes]
-// and [HeldBooleanState.SetAttributesFrom] — are serialised with the event
-// each emits, so StateChange carries the value its own set stored, also
-// when two host goroutines set StateValue at once (R2-P6-conc-1462).
+// With ChangeEvent every store runs through the server's reaction
+// ([specserver.Config.AroundStore]) — Set, SetAttributes,
+// SetAttributesFrom, SetAttributesKept, a [specserver.Tx]'s Set — and a
+// change of StateValue queues its StateChange in the hold that stores it,
+// so the events go out in the order of the stores and each carries the
+// value its own store stored, also when two host goroutines set
+// StateValue at once (R2-P6-conc-1462). No lock is held across the store:
+// a change listener that sets StateValue again runs its own store
+// (review PR 2, C-1).
 type HeldBooleanState struct {
 	*specserver.Server
 	emits bool
-	// setMu serialises a set with the StateChange it emits.
-	setMu sync.Mutex
+	// mu guards the StateValue kept last, the StateChange events queued
+	// and not yet emitted, and whether a store's caller is emitting them.
+	// It is taken under the server's lock (keep) and never held across a
+	// call of the server.
+	mu       sync.Mutex
+	kept     bool
+	queue    []bool
+	draining bool
 }
 
 // Compile-time assertions.
@@ -49,42 +61,76 @@ var (
 
 // NewHeldBooleanState builds the server, StateValue false.
 func NewHeldBooleanState(cfg HeldBooleanStateConfig) (*HeldBooleanState, error) {
-	srv, err := specserver.New(bsdef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{})
+	h := &HeldBooleanState{}
+	srv, err := specserver.New(bsdef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{AroundStore: h.aroundStore})
 	if err != nil {
 		return nil, fmt.Errorf("measurement: BooleanState: %w", err)
 	}
-	return &HeldBooleanState{Server: srv, emits: srv.Emits(bsdef.EventStateChange)}, nil
+	h.Server, h.emits = srv, srv.Emits(bsdef.EventStateChange)
+	v, _ := srv.Value(bsdef.AttrStateValue)
+	h.kept, _ = v.(bool)
+	return h, nil
 }
 
-// Set is [specserver.Server.Set], serialised with the StateChange it emits.
-func (s *HeldBooleanState) Set(attrID uint32, value any) error {
-	return s.SetAttributesFrom(contract.OriginHostSet, map[uint32]any{attrID: value})
-}
-
-// SetAttributes implements [specserver.AttributeSetter]
-// ([specserver.Server.SetAttributes]), serialised with the StateChange it emits.
-func (s *HeldBooleanState) SetAttributes(values map[uint32]any) error {
-	return s.SetAttributesFrom(contract.OriginHostSet, values)
-}
-
-// SetAttributesFrom is [specserver.Server.SetAttributesFrom]; with ChangeEvent a
-// change of StateValue then emits StateChange with the value this set
-// stored.
-func (s *HeldBooleanState) SetAttributesFrom(origin contract.Origin, values map[uint32]any) error {
-	s.setMu.Lock()
-	defer s.setMu.Unlock()
-	before, _ := s.Value(bsdef.AttrStateValue)
-	if err := s.Server.SetAttributesFrom(origin, values); err != nil {
-		return err
-	}
+// aroundStore is the server's reaction to every store
+// ([specserver.Config.AroundStore]): with ChangeEvent a change of
+// StateValue queues StateChange in the store's hold (keep), and the call
+// emits what is queued once its store returned (drain).
+func (s *HeldBooleanState) aroundStore(_ context.Context, _ specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
 	if !s.emits {
-		return nil
+		return store(nil)
 	}
-	after, _ := s.Value(bsdef.AttrStateValue)
-	if after == before {
-		return nil
+	err := store(s.keep)
+	s.drain()
+	return err
+}
+
+// keep queues StateChange when the stored StateValue differs from the one
+// kept last. It runs under the server's lock, in the hold that stores the
+// value, so the queue is in the order of the stores.
+func (s *HeldBooleanState) keep(stored specserver.Siblings) {
+	v, _ := stored(bsdef.AttrStateValue)
+	on, _ := v.(bool)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if on == s.kept {
+		return
 	}
-	on, _ := after.(bool)
-	_ = s.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: on})
-	return nil
+	s.kept = on
+	s.queue = append(s.queue, on)
+}
+
+// drain emits the queued StateChange events in order. One caller emits at
+// a time; a store made meanwhile — from a change listener, an event
+// receiver or another goroutine — leaves its event to that caller, which
+// emits until the queue is empty, so no event overtakes an earlier one.
+func (s *HeldBooleanState) drain() {
+	s.mu.Lock()
+	if s.draining {
+		s.mu.Unlock()
+		return
+	}
+	s.draining = true
+	emitting := false
+	defer func() {
+		// A panicking emitter: the next store's caller emits the rest.
+		if emitting {
+			s.mu.Lock()
+			s.draining = false
+			s.mu.Unlock()
+		}
+	}()
+	for len(s.queue) > 0 {
+		on := s.queue[0]
+		s.queue = s.queue[1:]
+		s.mu.Unlock()
+		emitting = true
+		_ = s.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: on})
+		emitting = false
+		s.mu.Lock()
+	}
+	// Ended in the hold that found the queue empty: a store queued after
+	// it finds no caller emitting and emits itself.
+	s.draining = false
+	s.mu.Unlock()
 }

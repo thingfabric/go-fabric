@@ -5,27 +5,19 @@ package levelcontrol
 
 import lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 
-// WireOf converts a generated request a LevelSource receives to the
-// cluster/wire struct the tests compare against; any other value is
-// returned as it is.
-func WireOf(req any) any {
+// PlainOf is a generated request a LevelSource receives as the plain
+// request its payload shares (a WithOnOff request as its plain form), so
+// tests compare one type per payload; any other value is returned as it is.
+func PlainOf(req any) any {
 	switch r := req.(type) {
-	case lvldef.MoveToLevelRequest:
-		return wireMoveToLevel(r)
 	case lvldef.MoveToLevelWithOnOffRequest:
-		return wireMoveToLevel(lvldef.MoveToLevelRequest(r))
-	case lvldef.MoveRequest:
-		return wireMove(r)
+		return lvldef.MoveToLevelRequest(r)
 	case lvldef.MoveWithOnOffRequest:
-		return wireMove(lvldef.MoveRequest(r))
-	case lvldef.StepRequest:
-		return wireStep(r)
+		return lvldef.MoveRequest(r)
 	case lvldef.StepWithOnOffRequest:
-		return wireStep(lvldef.StepRequest(r))
-	case lvldef.StopRequest:
-		return wireStop(r)
+		return lvldef.StepRequest(r)
 	case lvldef.StopWithOnOffRequest:
-		return wireStop(lvldef.StopRequest(r))
+		return lvldef.StopRequest(r)
 	default:
 		return req
 	}

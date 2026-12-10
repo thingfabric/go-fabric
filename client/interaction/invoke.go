@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -103,7 +104,7 @@ type InvokeOptions struct {
 type Result struct {
 	// Command is the response command id; HasFields reports whether the
 	// answer carried a response command, Fields its fields.
-	Command   uint32
+	Command   datatype.CommandID
 	HasFields bool
 	Fields    spec.Node
 	// Status is the command's status: Success with fields, or the
@@ -122,6 +123,11 @@ type Result struct {
 	// it into its result (ClientInteraction.ts:574-578 at db021da0)
 	// (review II, R2-P6-wire-2153).
 	Path im.ConcreteCommandPath
+	// Err is set on a Result of [Interaction.InvokeBatch] whose command
+	// went in a batch that failed: the batch's error, and no answer — its
+	// Status and fields mean nothing. A Result with Err nil is the peer's
+	// answer (review #144).
+	Err error
 }
 
 // Invoke invokes one command on a fresh exchange and returns the peer's

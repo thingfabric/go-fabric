@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -41,49 +42,49 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, DatastoreAccessControlEntryStruct{Privilege: DatastoreAccessControlEntryPrivilegeEnum(1), AuthMode: DatastoreAccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]DatastoreAccessControlTargetStruct{DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(uint32(1)), Endpoint: spec.ValueOf(uint16(1)), DeviceType: spec.ValueOf(uint32(1))}})}, spec.DecodeStruct[DatastoreAccessControlEntryStruct])
-	spectest.RoundTrip(t, DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(uint32(1)), Endpoint: spec.ValueOf(uint16(1)), DeviceType: spec.ValueOf(uint32(1))}, spec.DecodeStruct[DatastoreAccessControlTargetStruct])
-	spectest.RoundTrip(t, DatastoreACLEntryStruct{NodeId: uint64(1), ListId: uint16(1), AclEntry: DatastoreAccessControlEntryStruct{Privilege: DatastoreAccessControlEntryPrivilegeEnum(1), AuthMode: DatastoreAccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]DatastoreAccessControlTargetStruct{DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(uint32(1)), Endpoint: spec.ValueOf(uint16(1)), DeviceType: spec.ValueOf(uint32(1))}})}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}, spec.DecodeStruct[DatastoreACLEntryStruct])
+	spectest.RoundTrip(t, DatastoreAccessControlEntryStruct{Privilege: DatastoreAccessControlEntryPrivilegeEnum(1), AuthMode: DatastoreAccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]DatastoreAccessControlTargetStruct{DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(1)), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(1))}})}, spec.DecodeStruct[DatastoreAccessControlEntryStruct])
+	spectest.RoundTrip(t, DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(1)), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(1))}, spec.DecodeStruct[DatastoreAccessControlTargetStruct])
+	spectest.RoundTrip(t, DatastoreACLEntryStruct{NodeId: datatype.NodeID(1), ListId: uint16(1), AclEntry: DatastoreAccessControlEntryStruct{Privilege: DatastoreAccessControlEntryPrivilegeEnum(1), AuthMode: DatastoreAccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]DatastoreAccessControlTargetStruct{DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(1)), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(1))}})}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}, spec.DecodeStruct[DatastoreACLEntryStruct])
 	spectest.RoundTrip(t, DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}, spec.DecodeStruct[DatastoreStatusEntryStruct])
-	spectest.RoundTrip(t, DatastoreAdministratorInformationEntryStruct{NodeId: uint64(1), FriendlyName: "x", VendorId: uint16(1), Icac: []byte{1}}, spec.DecodeStruct[DatastoreAdministratorInformationEntryStruct])
-	spectest.RoundTrip(t, DatastoreBindingTargetStruct{Node: spectest.Ptr(uint64(1)), Group: spectest.Ptr(uint16(1)), Endpoint: spectest.Ptr(uint16(1)), Cluster: spectest.Ptr(uint32(1))}, spec.DecodeStruct[DatastoreBindingTargetStruct])
-	spectest.RoundTrip(t, DatastoreEndpointBindingEntryStruct{NodeId: uint64(1), EndpointId: uint16(1), ListId: uint16(1), Binding: DatastoreBindingTargetStruct{Node: spectest.Ptr(uint64(1)), Group: spectest.Ptr(uint16(1)), Endpoint: spectest.Ptr(uint16(1)), Cluster: spectest.Ptr(uint32(1))}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}, spec.DecodeStruct[DatastoreEndpointBindingEntryStruct])
-	spectest.RoundTrip(t, DatastoreEndpointEntryStruct{EndpointId: uint16(1), NodeId: uint64(1), FriendlyName: "x"}, spec.DecodeStruct[DatastoreEndpointEntryStruct])
-	spectest.RoundTrip(t, DatastoreEndpointGroupIDEntryStruct{NodeId: uint64(1), EndpointId: uint16(1), GroupId: uint16(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}, spec.DecodeStruct[DatastoreEndpointGroupIDEntryStruct])
+	spectest.RoundTrip(t, DatastoreAdministratorInformationEntryStruct{NodeId: datatype.NodeID(1), FriendlyName: "x", VendorId: datatype.VendorID(1), Icac: []byte{1}}, spec.DecodeStruct[DatastoreAdministratorInformationEntryStruct])
+	spectest.RoundTrip(t, DatastoreBindingTargetStruct{Node: spectest.Ptr(datatype.NodeID(1)), Group: spectest.Ptr(datatype.GroupID(1)), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Cluster: spectest.Ptr(datatype.ClusterID(1))}, spec.DecodeStruct[DatastoreBindingTargetStruct])
+	spectest.RoundTrip(t, DatastoreEndpointBindingEntryStruct{NodeId: datatype.NodeID(1), EndpointId: datatype.EndpointNumber(1), ListId: uint16(1), Binding: DatastoreBindingTargetStruct{Node: spectest.Ptr(datatype.NodeID(1)), Group: spectest.Ptr(datatype.GroupID(1)), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Cluster: spectest.Ptr(datatype.ClusterID(1))}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}, spec.DecodeStruct[DatastoreEndpointBindingEntryStruct])
+	spectest.RoundTrip(t, DatastoreEndpointEntryStruct{EndpointId: datatype.EndpointNumber(1), NodeId: datatype.NodeID(1), FriendlyName: "x"}, spec.DecodeStruct[DatastoreEndpointEntryStruct])
+	spectest.RoundTrip(t, DatastoreEndpointGroupIDEntryStruct{NodeId: datatype.NodeID(1), EndpointId: datatype.EndpointNumber(1), GroupId: datatype.GroupID(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}, spec.DecodeStruct[DatastoreEndpointGroupIDEntryStruct])
 	spectest.RoundTrip(t, DatastoreGroupInformationEntryStruct{GroupId: uint64(1), FriendlyName: "x", GroupKeySetId: spec.ValueOf(uint16(1)), GroupCat: spec.ValueOf(uint16(1)), GroupCatVersion: spec.ValueOf(uint16(1)), GroupPermission: DatastoreAccessControlEntryPrivilegeEnum(1)}, spec.DecodeStruct[DatastoreGroupInformationEntryStruct])
 	spectest.RoundTrip(t, DatastoreGroupKeySetStruct{GroupKeySetId: uint16(1), GroupKeySecurityPolicy: DatastoreGroupKeySecurityPolicyEnum(0), EpochKey0: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime0: spec.ValueOf(uint64(1)), EpochKey1: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime1: spec.ValueOf(uint64(1)), EpochKey2: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime2: spec.ValueOf(uint64(1)), GroupKeyMulticastPolicy: spectest.Ptr(DatastoreGroupKeyMulticastPolicyEnum(0))}, spec.DecodeStruct[DatastoreGroupKeySetStruct])
-	spectest.RoundTrip(t, DatastoreNodeInformationEntryStruct{NodeId: uint64(1), FriendlyName: "x", CommissioningStatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}, spec.DecodeStruct[DatastoreNodeInformationEntryStruct])
-	spectest.RoundTrip(t, DatastoreNodeKeySetEntryStruct{NodeId: uint64(1), GroupKeySetId: uint16(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}, spec.DecodeStruct[DatastoreNodeKeySetEntryStruct])
+	spectest.RoundTrip(t, DatastoreNodeInformationEntryStruct{NodeId: datatype.NodeID(1), FriendlyName: "x", CommissioningStatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}, spec.DecodeStruct[DatastoreNodeInformationEntryStruct])
+	spectest.RoundTrip(t, DatastoreNodeKeySetEntryStruct{NodeId: datatype.NodeID(1), GroupKeySetId: uint16(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}, spec.DecodeStruct[DatastoreNodeKeySetEntryStruct])
 	spectest.RoundTripCommand(t, Definition, CmdAddKeySet, spec.Request, AddKeySetRequest{GroupKeySet: DatastoreGroupKeySetStruct{GroupKeySetId: uint16(1), GroupKeySecurityPolicy: DatastoreGroupKeySecurityPolicyEnum(0), EpochKey0: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime0: spec.ValueOf(uint64(1)), EpochKey1: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime1: spec.ValueOf(uint64(1)), EpochKey2: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime2: spec.ValueOf(uint64(1)), GroupKeyMulticastPolicy: spectest.Ptr(DatastoreGroupKeyMulticastPolicyEnum(0))}})
 	spectest.RoundTripCommand(t, Definition, CmdUpdateKeySet, spec.Request, UpdateKeySetRequest{GroupKeySet: DatastoreGroupKeySetStruct{GroupKeySetId: uint16(1), GroupKeySecurityPolicy: DatastoreGroupKeySecurityPolicyEnum(0), EpochKey0: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime0: spec.ValueOf(uint64(1)), EpochKey1: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime1: spec.ValueOf(uint64(1)), EpochKey2: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime2: spec.ValueOf(uint64(1)), GroupKeyMulticastPolicy: spectest.Ptr(DatastoreGroupKeyMulticastPolicyEnum(0))}})
 	spectest.RoundTripCommand(t, Definition, CmdRemoveKeySet, spec.Request, RemoveKeySetRequest{GroupKeySetId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdAddGroup, spec.Request, AddGroupRequest{GroupId: uint16(1), FriendlyName: "x", GroupKeySetId: spec.ValueOf(uint16(1)), GroupCat: spec.ValueOf(uint16(1)), GroupCatVersion: spec.ValueOf(uint16(1)), GroupPermission: DatastoreAccessControlEntryPrivilegeEnum(1)})
-	spectest.RoundTripCommand(t, Definition, CmdUpdateGroup, spec.Request, UpdateGroupRequest{GroupId: uint16(1), FriendlyName: spec.ValueOf("x"), GroupKeySetId: spec.ValueOf(uint16(1)), GroupCat: spec.ValueOf(uint16(1)), GroupCatVersion: spec.ValueOf(uint16(1)), GroupPermission: spec.ValueOf(DatastoreAccessControlEntryPrivilegeEnum(1))})
-	spectest.RoundTripCommand(t, Definition, CmdRemoveGroup, spec.Request, RemoveGroupRequest{GroupId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdAddAdmin, spec.Request, AddAdminRequest{NodeId: uint64(1), FriendlyName: "x", VendorId: uint16(1), Icac: []byte{1}})
-	spectest.RoundTripCommand(t, Definition, CmdUpdateAdmin, spec.Request, UpdateAdminRequest{NodeId: uint64(1), FriendlyName: spectest.Ptr("x"), Icac: spectest.Ptr([]byte{1})})
-	spectest.RoundTripCommand(t, Definition, CmdRemoveAdmin, spec.Request, RemoveAdminRequest{NodeId: uint64(1)})
-	spectest.RoundTripCommand(t, Definition, CmdAddPendingNode, spec.Request, AddPendingNodeRequest{NodeId: uint64(1), FriendlyName: "x"})
-	spectest.RoundTripCommand(t, Definition, CmdRefreshNode, spec.Request, RefreshNodeRequest{NodeId: uint64(1)})
-	spectest.RoundTripCommand(t, Definition, CmdUpdateNode, spec.Request, UpdateNodeRequest{NodeId: uint64(1), FriendlyName: "x"})
-	spectest.RoundTripCommand(t, Definition, CmdRemoveNode, spec.Request, RemoveNodeRequest{NodeId: uint64(1)})
-	spectest.RoundTripCommand(t, Definition, CmdUpdateEndpointForNode, spec.Request, UpdateEndpointForNodeRequest{EndpointId: uint16(1), NodeId: uint64(1), FriendlyName: "x"})
-	spectest.RoundTripCommand(t, Definition, CmdAddGroupIdToEndpointForNode, spec.Request, AddGroupIdToEndpointForNodeRequest{NodeId: uint64(1), EndpointId: uint16(1), GroupId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdRemoveGroupIdFromEndpointForNode, spec.Request, RemoveGroupIdFromEndpointForNodeRequest{NodeId: uint64(1), EndpointId: uint16(1), GroupId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdAddBindingToEndpointForNode, spec.Request, AddBindingToEndpointForNodeRequest{NodeId: uint64(1), EndpointId: uint16(1), Binding: DatastoreBindingTargetStruct{Node: spectest.Ptr(uint64(1)), Group: spectest.Ptr(uint16(1)), Endpoint: spectest.Ptr(uint16(1)), Cluster: spectest.Ptr(uint32(1))}})
-	spectest.RoundTripCommand(t, Definition, CmdRemoveBindingFromEndpointForNode, spec.Request, RemoveBindingFromEndpointForNodeRequest{ListId: uint16(1), EndpointId: uint16(1), NodeId: uint64(1)})
-	spectest.RoundTripCommand(t, Definition, CmdAddAclToNode, spec.Request, AddAclToNodeRequest{NodeId: uint64(1), AclEntry: DatastoreAccessControlEntryStruct{Privilege: DatastoreAccessControlEntryPrivilegeEnum(1), AuthMode: DatastoreAccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]DatastoreAccessControlTargetStruct{DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(uint32(1)), Endpoint: spec.ValueOf(uint16(1)), DeviceType: spec.ValueOf(uint32(1))}})}})
-	spectest.RoundTripCommand(t, Definition, CmdRemoveAclFromNode, spec.Request, RemoveAclFromNodeRequest{ListId: uint16(1), NodeId: uint64(1)})
+	spectest.RoundTripCommand(t, Definition, CmdAddGroup, spec.Request, AddGroupRequest{GroupId: datatype.GroupID(1), FriendlyName: "x", GroupKeySetId: spec.ValueOf(uint16(1)), GroupCat: spec.ValueOf(uint16(1)), GroupCatVersion: spec.ValueOf(uint16(1)), GroupPermission: DatastoreAccessControlEntryPrivilegeEnum(1)})
+	spectest.RoundTripCommand(t, Definition, CmdUpdateGroup, spec.Request, UpdateGroupRequest{GroupId: datatype.GroupID(1), FriendlyName: spec.ValueOf("x"), GroupKeySetId: spec.ValueOf(uint16(1)), GroupCat: spec.ValueOf(uint16(1)), GroupCatVersion: spec.ValueOf(uint16(1)), GroupPermission: spec.ValueOf(DatastoreAccessControlEntryPrivilegeEnum(1))})
+	spectest.RoundTripCommand(t, Definition, CmdRemoveGroup, spec.Request, RemoveGroupRequest{GroupId: datatype.GroupID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdAddAdmin, spec.Request, AddAdminRequest{NodeId: datatype.NodeID(1), FriendlyName: "x", VendorId: datatype.VendorID(1), Icac: []byte{1}})
+	spectest.RoundTripCommand(t, Definition, CmdUpdateAdmin, spec.Request, UpdateAdminRequest{NodeId: datatype.NodeID(1), FriendlyName: spectest.Ptr("x"), Icac: spectest.Ptr([]byte{1})})
+	spectest.RoundTripCommand(t, Definition, CmdRemoveAdmin, spec.Request, RemoveAdminRequest{NodeId: datatype.NodeID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdAddPendingNode, spec.Request, AddPendingNodeRequest{NodeId: datatype.NodeID(1), FriendlyName: "x"})
+	spectest.RoundTripCommand(t, Definition, CmdRefreshNode, spec.Request, RefreshNodeRequest{NodeId: datatype.NodeID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdUpdateNode, spec.Request, UpdateNodeRequest{NodeId: datatype.NodeID(1), FriendlyName: "x"})
+	spectest.RoundTripCommand(t, Definition, CmdRemoveNode, spec.Request, RemoveNodeRequest{NodeId: datatype.NodeID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdUpdateEndpointForNode, spec.Request, UpdateEndpointForNodeRequest{EndpointId: datatype.EndpointNumber(1), NodeId: datatype.NodeID(1), FriendlyName: "x"})
+	spectest.RoundTripCommand(t, Definition, CmdAddGroupIdToEndpointForNode, spec.Request, AddGroupIdToEndpointForNodeRequest{NodeId: datatype.NodeID(1), EndpointId: datatype.EndpointNumber(1), GroupId: datatype.GroupID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdRemoveGroupIdFromEndpointForNode, spec.Request, RemoveGroupIdFromEndpointForNodeRequest{NodeId: datatype.NodeID(1), EndpointId: datatype.EndpointNumber(1), GroupId: datatype.GroupID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdAddBindingToEndpointForNode, spec.Request, AddBindingToEndpointForNodeRequest{NodeId: datatype.NodeID(1), EndpointId: datatype.EndpointNumber(1), Binding: DatastoreBindingTargetStruct{Node: spectest.Ptr(datatype.NodeID(1)), Group: spectest.Ptr(datatype.GroupID(1)), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Cluster: spectest.Ptr(datatype.ClusterID(1))}})
+	spectest.RoundTripCommand(t, Definition, CmdRemoveBindingFromEndpointForNode, spec.Request, RemoveBindingFromEndpointForNodeRequest{ListId: uint16(1), EndpointId: datatype.EndpointNumber(1), NodeId: datatype.NodeID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdAddAclToNode, spec.Request, AddAclToNodeRequest{NodeId: datatype.NodeID(1), AclEntry: DatastoreAccessControlEntryStruct{Privilege: DatastoreAccessControlEntryPrivilegeEnum(1), AuthMode: DatastoreAccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]DatastoreAccessControlTargetStruct{DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(1)), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(1))}})}})
+	spectest.RoundTripCommand(t, Definition, CmdRemoveAclFromNode, spec.Request, RemoveAclFromNodeRequest{ListId: uint16(1), NodeId: datatype.NodeID(1)})
 	spectest.RoundTripAttribute(t, Definition, AttrGroupKeySetList, spec.List[DatastoreGroupKeySetStruct]([]DatastoreGroupKeySetStruct{DatastoreGroupKeySetStruct{GroupKeySetId: uint16(1), GroupKeySecurityPolicy: DatastoreGroupKeySecurityPolicyEnum(0), EpochKey0: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime0: spec.ValueOf(uint64(1)), EpochKey1: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime1: spec.ValueOf(uint64(1)), EpochKey2: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime2: spec.ValueOf(uint64(1)), GroupKeyMulticastPolicy: spectest.Ptr(DatastoreGroupKeyMulticastPolicyEnum(0))}}))
 	spectest.RoundTripAttribute(t, Definition, AttrGroupList, spec.List[DatastoreGroupInformationEntryStruct]([]DatastoreGroupInformationEntryStruct{DatastoreGroupInformationEntryStruct{GroupId: uint64(1), FriendlyName: "x", GroupKeySetId: spec.ValueOf(uint16(1)), GroupCat: spec.ValueOf(uint16(1)), GroupCatVersion: spec.ValueOf(uint16(1)), GroupPermission: DatastoreAccessControlEntryPrivilegeEnum(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrNodeList, spec.List[DatastoreNodeInformationEntryStruct]([]DatastoreNodeInformationEntryStruct{DatastoreNodeInformationEntryStruct{NodeId: uint64(1), FriendlyName: "x", CommissioningStatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}))
-	spectest.RoundTripAttribute(t, Definition, AttrAdminList, spec.List[DatastoreAdministratorInformationEntryStruct]([]DatastoreAdministratorInformationEntryStruct{DatastoreAdministratorInformationEntryStruct{NodeId: uint64(1), FriendlyName: "x", VendorId: uint16(1), Icac: []byte{1}}}))
+	spectest.RoundTripAttribute(t, Definition, AttrNodeList, spec.List[DatastoreNodeInformationEntryStruct]([]DatastoreNodeInformationEntryStruct{DatastoreNodeInformationEntryStruct{NodeId: datatype.NodeID(1), FriendlyName: "x", CommissioningStatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}))
+	spectest.RoundTripAttribute(t, Definition, AttrAdminList, spec.List[DatastoreAdministratorInformationEntryStruct]([]DatastoreAdministratorInformationEntryStruct{DatastoreAdministratorInformationEntryStruct{NodeId: datatype.NodeID(1), FriendlyName: "x", VendorId: datatype.VendorID(1), Icac: []byte{1}}}))
 	spectest.RoundTripAttribute(t, Definition, AttrStatus, DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)})
-	spectest.RoundTripAttribute(t, Definition, AttrEndpointGroupIdList, spec.List[DatastoreEndpointGroupIDEntryStruct]([]DatastoreEndpointGroupIDEntryStruct{DatastoreEndpointGroupIDEntryStruct{NodeId: uint64(1), EndpointId: uint16(1), GroupId: uint16(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}))
-	spectest.RoundTripAttribute(t, Definition, AttrEndpointBindingList, spec.List[DatastoreEndpointBindingEntryStruct]([]DatastoreEndpointBindingEntryStruct{DatastoreEndpointBindingEntryStruct{NodeId: uint64(1), EndpointId: uint16(1), ListId: uint16(1), Binding: DatastoreBindingTargetStruct{Node: spectest.Ptr(uint64(1)), Group: spectest.Ptr(uint16(1)), Endpoint: spectest.Ptr(uint16(1)), Cluster: spectest.Ptr(uint32(1))}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}))
-	spectest.RoundTripAttribute(t, Definition, AttrNodeKeySetList, spec.List[DatastoreNodeKeySetEntryStruct]([]DatastoreNodeKeySetEntryStruct{DatastoreNodeKeySetEntryStruct{NodeId: uint64(1), GroupKeySetId: uint16(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}))
-	spectest.RoundTripAttribute(t, Definition, AttrNodeAclList, spec.List[DatastoreACLEntryStruct]([]DatastoreACLEntryStruct{DatastoreACLEntryStruct{NodeId: uint64(1), ListId: uint16(1), AclEntry: DatastoreAccessControlEntryStruct{Privilege: DatastoreAccessControlEntryPrivilegeEnum(1), AuthMode: DatastoreAccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]DatastoreAccessControlTargetStruct{DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(uint32(1)), Endpoint: spec.ValueOf(uint16(1)), DeviceType: spec.ValueOf(uint32(1))}})}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}))
-	spectest.RoundTripAttribute(t, Definition, AttrNodeEndpointList, spec.List[DatastoreEndpointEntryStruct]([]DatastoreEndpointEntryStruct{DatastoreEndpointEntryStruct{EndpointId: uint16(1), NodeId: uint64(1), FriendlyName: "x"}}))
+	spectest.RoundTripAttribute(t, Definition, AttrEndpointGroupIdList, spec.List[DatastoreEndpointGroupIDEntryStruct]([]DatastoreEndpointGroupIDEntryStruct{DatastoreEndpointGroupIDEntryStruct{NodeId: datatype.NodeID(1), EndpointId: datatype.EndpointNumber(1), GroupId: datatype.GroupID(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}))
+	spectest.RoundTripAttribute(t, Definition, AttrEndpointBindingList, spec.List[DatastoreEndpointBindingEntryStruct]([]DatastoreEndpointBindingEntryStruct{DatastoreEndpointBindingEntryStruct{NodeId: datatype.NodeID(1), EndpointId: datatype.EndpointNumber(1), ListId: uint16(1), Binding: DatastoreBindingTargetStruct{Node: spectest.Ptr(datatype.NodeID(1)), Group: spectest.Ptr(datatype.GroupID(1)), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Cluster: spectest.Ptr(datatype.ClusterID(1))}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}))
+	spectest.RoundTripAttribute(t, Definition, AttrNodeKeySetList, spec.List[DatastoreNodeKeySetEntryStruct]([]DatastoreNodeKeySetEntryStruct{DatastoreNodeKeySetEntryStruct{NodeId: datatype.NodeID(1), GroupKeySetId: uint16(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}))
+	spectest.RoundTripAttribute(t, Definition, AttrNodeAclList, spec.List[DatastoreACLEntryStruct]([]DatastoreACLEntryStruct{DatastoreACLEntryStruct{NodeId: datatype.NodeID(1), ListId: uint16(1), AclEntry: DatastoreAccessControlEntryStruct{Privilege: DatastoreAccessControlEntryPrivilegeEnum(1), AuthMode: DatastoreAccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]DatastoreAccessControlTargetStruct{DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(1)), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(1))}})}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}))
+	spectest.RoundTripAttribute(t, Definition, AttrNodeEndpointList, spec.List[DatastoreEndpointEntryStruct]([]DatastoreEndpointEntryStruct{DatastoreEndpointEntryStruct{EndpointId: datatype.EndpointNumber(1), NodeId: datatype.NodeID(1), FriendlyName: "x"}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -133,8 +134,8 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		AnchorRootCa:        new([]byte),
-		AnchorNodeId:        new(uint64),
-		AnchorVendorId:      new(uint16),
+		AnchorNodeId:        new(datatype.NodeID),
+		AnchorVendorId:      new(datatype.VendorID),
 		FriendlyName:        new(string),
 		GroupKeySetList:     new([]DatastoreGroupKeySetStruct),
 		GroupList:           new([]DatastoreGroupInformationEntryStruct),
@@ -150,29 +151,29 @@ func TestTypedServer(t *testing.T) {
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
 		AnchorRootCa:        spectest.Ptr([]byte{1}),
-		AnchorNodeId:        spectest.Ptr(uint64(1)),
-		AnchorVendorId:      spectest.Ptr(uint16(1)),
+		AnchorNodeId:        spectest.Ptr(datatype.NodeID(1)),
+		AnchorVendorId:      spectest.Ptr(datatype.VendorID(1)),
 		FriendlyName:        spectest.Ptr("x"),
 		GroupKeySetList:     spectest.Ptr([]DatastoreGroupKeySetStruct{DatastoreGroupKeySetStruct{GroupKeySetId: uint16(1), GroupKeySecurityPolicy: DatastoreGroupKeySecurityPolicyEnum(0), EpochKey0: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime0: spec.ValueOf(uint64(1)), EpochKey1: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime1: spec.ValueOf(uint64(1)), EpochKey2: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime2: spec.ValueOf(uint64(1)), GroupKeyMulticastPolicy: spectest.Ptr(DatastoreGroupKeyMulticastPolicyEnum(0))}}),
 		GroupList:           spectest.Ptr([]DatastoreGroupInformationEntryStruct{DatastoreGroupInformationEntryStruct{GroupId: uint64(1), FriendlyName: "x", GroupKeySetId: spec.ValueOf(uint16(1)), GroupCat: spec.ValueOf(uint16(1)), GroupCatVersion: spec.ValueOf(uint16(1)), GroupPermission: DatastoreAccessControlEntryPrivilegeEnum(1)}}),
-		NodeList:            spectest.Ptr([]DatastoreNodeInformationEntryStruct{DatastoreNodeInformationEntryStruct{NodeId: uint64(1), FriendlyName: "x", CommissioningStatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}),
-		AdminList:           spectest.Ptr([]DatastoreAdministratorInformationEntryStruct{DatastoreAdministratorInformationEntryStruct{NodeId: uint64(1), FriendlyName: "x", VendorId: uint16(1), Icac: []byte{1}}}),
+		NodeList:            spectest.Ptr([]DatastoreNodeInformationEntryStruct{DatastoreNodeInformationEntryStruct{NodeId: datatype.NodeID(1), FriendlyName: "x", CommissioningStatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}),
+		AdminList:           spectest.Ptr([]DatastoreAdministratorInformationEntryStruct{DatastoreAdministratorInformationEntryStruct{NodeId: datatype.NodeID(1), FriendlyName: "x", VendorId: datatype.VendorID(1), Icac: []byte{1}}}),
 		Status:              spectest.Ptr(DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}),
-		EndpointGroupIdList: spectest.Ptr([]DatastoreEndpointGroupIDEntryStruct{DatastoreEndpointGroupIDEntryStruct{NodeId: uint64(1), EndpointId: uint16(1), GroupId: uint16(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}),
-		EndpointBindingList: spectest.Ptr([]DatastoreEndpointBindingEntryStruct{DatastoreEndpointBindingEntryStruct{NodeId: uint64(1), EndpointId: uint16(1), ListId: uint16(1), Binding: DatastoreBindingTargetStruct{Node: spectest.Ptr(uint64(1)), Group: spectest.Ptr(uint16(1)), Endpoint: spectest.Ptr(uint16(1)), Cluster: spectest.Ptr(uint32(1))}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}),
-		NodeKeySetList:      spectest.Ptr([]DatastoreNodeKeySetEntryStruct{DatastoreNodeKeySetEntryStruct{NodeId: uint64(1), GroupKeySetId: uint16(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}),
-		NodeAclList:         spectest.Ptr([]DatastoreACLEntryStruct{DatastoreACLEntryStruct{NodeId: uint64(1), ListId: uint16(1), AclEntry: DatastoreAccessControlEntryStruct{Privilege: DatastoreAccessControlEntryPrivilegeEnum(1), AuthMode: DatastoreAccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]DatastoreAccessControlTargetStruct{DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(uint32(1)), Endpoint: spec.ValueOf(uint16(1)), DeviceType: spec.ValueOf(uint32(1))}})}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}),
-		NodeEndpointList:    spectest.Ptr([]DatastoreEndpointEntryStruct{DatastoreEndpointEntryStruct{EndpointId: uint16(1), NodeId: uint64(1), FriendlyName: "x"}}),
+		EndpointGroupIdList: spectest.Ptr([]DatastoreEndpointGroupIDEntryStruct{DatastoreEndpointGroupIDEntryStruct{NodeId: datatype.NodeID(1), EndpointId: datatype.EndpointNumber(1), GroupId: datatype.GroupID(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}),
+		EndpointBindingList: spectest.Ptr([]DatastoreEndpointBindingEntryStruct{DatastoreEndpointBindingEntryStruct{NodeId: datatype.NodeID(1), EndpointId: datatype.EndpointNumber(1), ListId: uint16(1), Binding: DatastoreBindingTargetStruct{Node: spectest.Ptr(datatype.NodeID(1)), Group: spectest.Ptr(datatype.GroupID(1)), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Cluster: spectest.Ptr(datatype.ClusterID(1))}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}),
+		NodeKeySetList:      spectest.Ptr([]DatastoreNodeKeySetEntryStruct{DatastoreNodeKeySetEntryStruct{NodeId: datatype.NodeID(1), GroupKeySetId: uint16(1), StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}),
+		NodeAclList:         spectest.Ptr([]DatastoreACLEntryStruct{DatastoreACLEntryStruct{NodeId: datatype.NodeID(1), ListId: uint16(1), AclEntry: DatastoreAccessControlEntryStruct{Privilege: DatastoreAccessControlEntryPrivilegeEnum(1), AuthMode: DatastoreAccessControlEntryAuthModeEnum(1), Subjects: spec.ValueOf([]uint64{uint64(1)}), Targets: spec.ValueOf([]DatastoreAccessControlTargetStruct{DatastoreAccessControlTargetStruct{Cluster: spec.ValueOf(datatype.ClusterID(1)), Endpoint: spec.ValueOf(datatype.EndpointNumber(1)), DeviceType: spec.ValueOf(datatype.DeviceTypeID(1))}})}, StatusEntry: DatastoreStatusEntryStruct{State: DatastoreStateEnum(0), UpdateTimestamp: uint32(1), FailureCode: Status(0)}}}),
+		NodeEndpointList:    spectest.Ptr([]DatastoreEndpointEntryStruct{DatastoreEndpointEntryStruct{EndpointId: datatype.EndpointNumber(1), NodeId: datatype.NodeID(1), FriendlyName: "x"}}),
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -220,7 +221,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleAddKeySet(func(context.Context, AddKeySetRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
@@ -288,7 +289,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleRemoveAclFromNode: a command the server does not accept was registered")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -328,7 +329,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 20 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdAddKeySet}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdAddKeySet}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

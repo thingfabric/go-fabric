@@ -7,8 +7,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -34,11 +36,11 @@ func TestFabricFilteredNOCsReadFailsWithoutTheFabricsIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddFabric: %v", err)
 	}
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	v, ok := oc.MatterReadFiltered(im.WithFabricFilter(ctx, true, idx), 0x0000 /* NOCs */)
+	v, ok := oc.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x0000 /* NOCs */)
 	if ok {
 		t.Fatalf("MatterReadFiltered(NOCs) with the fabric's identity unreadable: ok=true, value %#v; want (nil, false)", v)
 	}
@@ -57,7 +59,7 @@ func TestNOCsReadSkipsAFabricWhoseIdentityIsNotStoredYet(t *testing.T) {
 	var stored uint8
 	for i, withIdentity := range []bool{true, false} {
 		idx, err := fs.AddFabric(ctx, mstore.FabricRecord{
-			FabricID:      0xAAAA0001 + uint64(i),
+			FabricID:      datatype.FabricID(0xAAAA0001 + uint64(i)),
 			NodeID:        0xBBBB0001,
 			RootPublicKey: []byte{0x04, byte(i + 1)},
 			VendorID:      0x1234,
@@ -69,19 +71,19 @@ func TestNOCsReadSkipsAFabricWhoseIdentityIsNotStoredYet(t *testing.T) {
 			if err := fs.UpsertIdentity(ctx, mstore.IdentityRecord{FabricIndex: idx, NOC: []byte{0x15, 0x18}}); err != nil {
 				t.Fatalf("UpsertIdentity: %v", err)
 			}
-			stored = idx
+			stored = uint8(idx)
 		}
 	}
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	v, ok := oc.MatterRead(0x0000 /* NOCs */)
+	v, ok := oc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000 /* NOCs */)
 	if !ok {
 		t.Fatal("MatterRead(NOCs) with one fabric's identity not stored yet: ok=false, want the list without it")
 	}
 	nocs, _ := v.([]core.NOCStruct)
-	if len(nocs) != 1 || nocs[0].FabricIndex != stored {
+	if len(nocs) != 1 || nocs[0].FabricIndex != datatype.FabricIndex(stored) {
 		t.Fatalf("MatterRead(NOCs) = %#v, want the one entry of fabric %d", v, stored)
 	}
 }

@@ -6,8 +6,11 @@ package endpoint
 import (
 	"strings"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -44,39 +47,34 @@ type Spec struct {
 	// Two specs must never share one key. See [SourceKey] for the
 	// stability the rendering owes a paired controller.
 	StableKey SourceKey
-	// DeviceAddress names the physical device this endpoint belongs to,
-	// in the owner's own namespace. Carried through to
-	// [Endpoint.DeviceAddress], where it is what
-	// [Bridge.NotifyDeviceReachable] fans a device-level signal out
-	// over. Empty when the owner has no such notion.
-	DeviceAddress string
+	// DeviceKey names the physical device this endpoint belongs to
+	// ([DeviceKey]): the endpoints of one device share it, and a
+	// device-level operation reaches all of them. It never reaches the
+	// wire. The zero value makes the endpoint a device of its own.
+	DeviceKey DeviceKey
 	// DeviceType is the Matter Device Type ID the endpoint advertises
 	// as its primary type (e.g. 0x010A OnOffPlugInUnit).
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 	// VendorName is the bridged device's manufacturer, served as its
 	// BridgedDeviceBasicInformation VendorName as stated; one beyond the
 	// attribute's constraint refuses the assembly (R2-P6-wire-2502). The
-	// vendor is the host's knowledge, never the module's.
-	// Empty serves the node's own VendorName ([Config.VendorName]).
+	// vendor is the host's knowledge, never the module's: empty serves no
+	// VendorName (W2-D5a).
 	VendorName string
 	// BridgedBasicInformation is what the host states of the bridged
 	// device's BridgedDeviceBasicInformation (the typed declaration's
 	// Initial, device.New): an attribute it sets is served with that
-	// value, ahead of the assembler's fallbacks. SerialNumber is served
-	// only when stated, and NodeLabel only when stated here or as
-	// FriendlyName or a host name (review II, R2-P5-apidev-02,
-	// F-db021da0-28, decision 143). Reachable, UniqueId and
-	// ConfigurationVersion stay the assembler's.
+	// value. VendorName, VendorID, ProductName, ProductID, ProductLabel
+	// and SerialNumber are served only when stated — the module derives
+	// none of them (review E17, finding 128, W2-D5a) — and NodeLabel only
+	// when stated here or as FriendlyName or a host name (review II,
+	// R2-P5-apidev-02, F-db021da0-28, decision 143). Reachable, UniqueId
+	// and ConfigurationVersion stay the assembler's.
 	BridgedBasicInformation bdbidef.Patch
 	// FriendlyName is the finished BridgedDeviceBasicInformation
 	// NodeLabel. The assembly caps it at the Matter 32-byte maximum but
 	// never derives it — naming is the owner's authority.
 	FriendlyName string
-	// ChannelAddress is the source's address in the owner's own
-	// namespace, carried through verbatim for diagnostics
-	// ([Endpoint.ChannelAddress]). Empty when the owner has no such
-	// notion.
-	ChannelAddress string
 	// Availability probes the source's live reachability. nil reads as
 	// permanently reachable.
 	Availability AvailabilityProbe
@@ -110,15 +108,15 @@ type Spec struct {
 	// DeviceTypes are further device types the endpoint lists in its
 	// Descriptor DeviceTypeList after DeviceType and before BridgedNode
 	// ([Endpoint.DeviceTypes]); nil lists none.
-	DeviceTypes []uint16
+	DeviceTypes []datatype.DeviceTypeID
 	// Tags are the semantic tags the endpoint's Descriptor serves in
 	// TagList ([Endpoint.Tags]); nil leaves the TagList feature off.
-	Tags []mattercore.SemanticTag
+	Tags []descdef.Semtag
 	// ClientClusters are the client clusters the endpoint declares: the
 	// Descriptor's ClientList, as matter.js MutableEndpoint.ts:53-61
 	// registers a type's mandatory client clusters and
 	// DescriptorServer.ts:290-296 lists them. nil declares none.
-	ClientClusters []uint32
+	ClientClusters []datatype.ClusterID
 	// OptIn names the stack-mounted optional server clusters the endpoint
 	// opts into: Groups (0x0004) and ScenesManagement (0x0062), which the
 	// assembler mounts where the device type mandates them and, with this,
@@ -127,7 +125,7 @@ type Spec struct {
 	// type (packages/node/src/endpoint/type/MutableEndpoint.ts:95-112). An
 	// id the device type does not allow as a server cluster, and any other
 	// id, is ignored. nil opts into nothing.
-	OptIn []uint32
+	OptIn []datatype.ClusterID
 	// Parts are the endpoint's child endpoints — matter.js Endpoint
 	// `parts` — such as the PowerSource (0x0011) component a SmokeCoAlarm
 	// requires (matter.js examples/device-smoke-co-alarm). Each part is an
@@ -159,6 +157,15 @@ type Spec struct {
 	// DataVersions across every assembly, as before. node's Aggregator
 	// sets it for every endpoint it holds.
 	Instance any
+	// IdentifyType is the IdentifyType the endpoint's Identify server
+	// serves: how the device identifies itself when a controller asks it
+	// to (the typed declaration's Initial, device.New). The zero value is
+	// None, matter.js's default (IdentifyServer.ts:37-40 at db91886c); a
+	// value outside IdentifyTypeEnum refuses the assembly. The type is the
+	// host's knowledge, never the module's. An assembly that states
+	// another type for the key is served, once committed, by a new
+	// Identify server, which ends a running countdown.
+	IdentifyType identifydef.IdentifyTypeEnum
 }
 
 // ComposeNodeLabel appends the parameter suffix to the base label and

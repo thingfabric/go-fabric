@@ -15,50 +15,51 @@ package timesynchronization
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0038
-	Name             = "TimeSynchronization"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0038
+	Name                         = "TimeSynchronization"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrUtcTime              uint32 = 0x0000 // epoch-us, M, R V, X C
-	AttrGranularity          uint32 = 0x0001 // GranularityEnum, M, R V
-	AttrTimeSource           uint32 = 0x0002 // TimeSourceEnum, O, R V
-	AttrTrustedTimeSource    uint32 = 0x0003 // TrustedTimeSourceStruct, TSC, R V, X N
-	AttrDefaultNtp           uint32 = 0x0004 // string, NTPC, R V, X N
-	AttrTimeZone             uint32 = 0x0005 // list[TimeZoneStruct], TZ, R V, N
-	AttrDstOffset            uint32 = 0x0006 // list[DSTOffsetStruct], TZ, R V, N
-	AttrLocalTime            uint32 = 0x0007 // epoch-us, TZ, R V, X C
-	AttrTimeZoneDatabase     uint32 = 0x0008 // TimeZoneDatabaseEnum, TZ, R V, F
-	AttrNtpServerAvailable   uint32 = 0x0009 // bool, NTPS, R V
-	AttrTimeZoneListMaxSize  uint32 = 0x000A // uint8, TZ, R V, F
-	AttrDstOffsetListMaxSize uint32 = 0x000B // uint8, TZ, R V, F
-	AttrSupportsDnsResolve   uint32 = 0x000C // bool, NTPC, R V, F
+	AttrUtcTime              datatype.AttributeID = 0x0000 // epoch-us, M, R V, X C
+	AttrGranularity          datatype.AttributeID = 0x0001 // GranularityEnum, M, R V
+	AttrTimeSource           datatype.AttributeID = 0x0002 // TimeSourceEnum, O, R V
+	AttrTrustedTimeSource    datatype.AttributeID = 0x0003 // TrustedTimeSourceStruct, TSC, R V, X N
+	AttrDefaultNtp           datatype.AttributeID = 0x0004 // string, NTPC, R V, X N
+	AttrTimeZone             datatype.AttributeID = 0x0005 // list[TimeZoneStruct], TZ, R V, N
+	AttrDstOffset            datatype.AttributeID = 0x0006 // list[DSTOffsetStruct], TZ, R V, N
+	AttrLocalTime            datatype.AttributeID = 0x0007 // epoch-us, TZ, R V, X C
+	AttrTimeZoneDatabase     datatype.AttributeID = 0x0008 // TimeZoneDatabaseEnum, TZ, R V, F
+	AttrNtpServerAvailable   datatype.AttributeID = 0x0009 // bool, NTPS, R V
+	AttrTimeZoneListMaxSize  datatype.AttributeID = 0x000A // uint8, TZ, R V, F
+	AttrDstOffsetListMaxSize datatype.AttributeID = 0x000B // uint8, TZ, R V, F
+	AttrSupportsDnsResolve   datatype.AttributeID = 0x000C // bool, NTPC, R V, F
 )
 
 // Command ids.
 const (
-	CmdSetUtcTime           uint32 = 0x00 // request → status, M
-	CmdSetTrustedTimeSource uint32 = 0x01 // request → status, TSC
-	CmdSetTimeZone          uint32 = 0x02 // request → SetTimeZoneResponse, TZ
-	CmdSetTimeZoneResponse  uint32 = 0x03 // response, TZ
-	CmdSetDstOffset         uint32 = 0x04 // request → status, TZ
-	CmdSetDefaultNtp        uint32 = 0x05 // request → status, NTPC
+	CmdSetUtcTime           datatype.CommandID = 0x00 // request → status, M
+	CmdSetTrustedTimeSource datatype.CommandID = 0x01 // request → status, TSC
+	CmdSetTimeZone          datatype.CommandID = 0x02 // request → SetTimeZoneResponse, TZ
+	CmdSetTimeZoneResponse  datatype.CommandID = 0x03 // response, TZ
+	CmdSetDstOffset         datatype.CommandID = 0x04 // request → status, TZ
+	CmdSetDefaultNtp        datatype.CommandID = 0x05 // request → status, NTPC
 )
 
 // Event ids.
 const (
-	EventDstTableEmpty            uint32 = 0x00 // info, TZ
-	EventDstStatus                uint32 = 0x01 // info, TZ
-	EventTimeZoneStatus           uint32 = 0x02 // info, TZ
-	EventTimeFailure              uint32 = 0x03 // info, M
-	EventMissingTrustedTimeSource uint32 = 0x04 // info, TSC
+	EventDstTableEmpty            datatype.EventID = 0x00 // info, TZ
+	EventDstStatus                datatype.EventID = 0x01 // info, TZ
+	EventTimeZoneStatus           datatype.EventID = 0x02 // info, TZ
+	EventTimeFailure              datatype.EventID = 0x03 // info, M
+	EventMissingTrustedTimeSource datatype.EventID = 0x04 // info, TSC
 )
 
 // Feature is a TimeSynchronization FeatureMap bit.
@@ -106,23 +107,23 @@ var DSTOffsetStructDef = &spec.Struct{Name: "DSTOffsetStruct", Fields: []spec.Fi
 
 // FabricScopedTrustedTimeSourceStruct is the FabricScopedTrustedTimeSourceStruct struct.
 type FabricScopedTrustedTimeSourceStruct struct {
-	NodeId   uint64 // 0: node-id, M
-	Endpoint uint16 // 1: endpoint-no, M
+	NodeId   datatype.NodeID         // 0: node-id, M
+	Endpoint datatype.EndpointNumber // 1: endpoint-no, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v FabricScopedTrustedTimeSourceStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.Endpoint)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(1), v.Endpoint)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *FabricScopedTrustedTimeSourceStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "FabricScopedTrustedTimeSourceStruct",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
-		spec.Bind(1, "Endpoint", true, &v.Endpoint, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
+		spec.Bind(1, "Endpoint", true, &v.Endpoint, spec.DecodeUint[datatype.EndpointNumber](16)),
 	)
 }
 
@@ -277,26 +278,26 @@ var TimeZoneStructDef = &spec.Struct{Name: "TimeZoneStruct", Fields: []spec.Fiel
 
 // TrustedTimeSourceStruct is the TrustedTimeSourceStruct struct.
 type TrustedTimeSourceStruct struct {
-	FabricIndex uint8  // 0: fabric-idx, M
-	NodeId      uint64 // 1: node-id, M
-	Endpoint    uint16 // 2: endpoint-no, M
+	FabricIndex datatype.FabricIndex    // 0: fabric-idx, M
+	NodeId      datatype.NodeID         // 1: node-id, M
+	Endpoint    datatype.EndpointNumber // 2: endpoint-no, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v TrustedTimeSourceStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint8](enc, tlv.ContextTag(0), v.FabricIndex)
-	spec.PutUint[uint64](enc, tlv.ContextTag(1), v.NodeId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.Endpoint)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(0), v.FabricIndex)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(1), v.NodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(2), v.Endpoint)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *TrustedTimeSourceStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "TrustedTimeSourceStruct",
-		spec.Bind(0, "FabricIndex", true, &v.FabricIndex, spec.DecodeUint[uint8](8)),
-		spec.Bind(1, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
-		spec.Bind(2, "Endpoint", true, &v.Endpoint, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "FabricIndex", true, &v.FabricIndex, spec.DecodeUint[datatype.FabricIndex](8)),
+		spec.Bind(1, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
+		spec.Bind(2, "Endpoint", true, &v.Endpoint, spec.DecodeUint[datatype.EndpointNumber](16)),
 	)
 }
 
@@ -423,7 +424,7 @@ func (v *SetTimeZoneResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (SetTimeZoneResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (SetTimeZoneResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdSetTimeZoneResponse
 }
 

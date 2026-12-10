@@ -9,7 +9,9 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -32,7 +34,7 @@ func TestStoreResumptionOneRecordForBothRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	rs := handshake.NewStoreResumption(st)
-	peer := handshake.PeerAddress{FabricIndex: fi, NodeID: 0xABCD}
+	peer := exchange.PeerAddress{FabricIndex: fi, NodeID: 0xABCD}
 	if _, ok := rs.FindResumptionRecord(peer); ok {
 		t.Fatal("a record before any was saved")
 	}
@@ -95,11 +97,11 @@ type unopenedResumption struct {
 	removed int
 }
 
-func (*unopenedResumption) GetResumptionByPeer(context.Context, uint8, uint64) (store.ResumptionRecord, error) {
+func (*unopenedResumption) GetResumptionByPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (store.ResumptionRecord, error) {
 	return store.ResumptionRecord{}, store.ErrUnseal
 }
 
-func (u *unopenedResumption) RemoveResumption(context.Context, uint8, uint64) error {
+func (u *unopenedResumption) RemoveResumption(context.Context, datatype.FabricIndex, datatype.NodeID) error {
 	u.removed++
 	return nil
 }
@@ -110,7 +112,7 @@ func (u *unopenedResumption) RemoveResumption(context.Context, uint8, uint64) er
 func TestStoreResumptionDeletesARecordThatDoesNotOpen(t *testing.T) {
 	t.Parallel()
 	st := &unopenedResumption{}
-	ok, err := handshake.NewStoreResumption(st).DeleteResumptionRecord(handshake.PeerAddress{FabricIndex: 1, NodeID: 0xABCD})
+	ok, err := handshake.NewStoreResumption(st).DeleteResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: 0xABCD})
 	if err != nil || !ok {
 		t.Errorf("DeleteResumptionRecord = %v, %v; want true, nil", ok, err)
 	}

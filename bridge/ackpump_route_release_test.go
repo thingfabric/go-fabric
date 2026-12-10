@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -29,7 +31,7 @@ import (
 
 // routesOfExchange counts the reply routes held for (session, exchange),
 // either role.
-func routesOfExchange(b *Bridge, sessionID, exchangeID uint16) int {
+func routesOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) int {
 	n := 0
 	b.routing.exchangeSrcs.Range(func(k, _ any) bool {
 		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID && key.ExchangeID == exchangeID {
@@ -60,7 +62,7 @@ func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			b, peerAddr := start(t)
-			const exchangeID uint16 = 21
+			const exchangeID datatype.ExchangeID = 21
 			b.owedInboundAck(peerAddr, buildMsgHdr(700), buildNeedsAckProto(exchangeID, 700))
 			if n := routesOfExchange(b, 0, exchangeID); n != 1 {
 				t.Fatalf("routes after the inbound message = %d, want 1", n)
@@ -79,7 +81,7 @@ func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			b, peerAddr := start(t)
-			const exchangeID uint16 = 22
+			const exchangeID datatype.ExchangeID = 22
 			b.owedInboundAck(peerAddr, buildMsgHdr(701), buildNeedsAckProto(exchangeID, 701))
 			got := b.piggybackOwedAck(subTarget{sessionID: 0, exchangeID: exchangeID}, true)
 			if !got.hasAck || got.ackCounter != 701 {
@@ -100,8 +102,8 @@ func TestSubscribeExchangeLeavesNoReplyRoute(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			sessionID  uint16 = 91
-			exchangeID uint16 = 0x2191
+			sessionID  datatype.SessionID  = 91
+			exchangeID datatype.ExchangeID = 0x2191
 		)
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
@@ -150,7 +152,7 @@ func TestSubscribeExchangeLeavesNoReplyRoute(t *testing.T) {
 		}
 		answer := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
 			Opcode: im.OpcodeStatusResponse, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
-			HasAck: true, AckCounter: reportCounter,
+			HasAck: true, AckCounter: datatype.MessageCounter(reportCounter),
 		}, status)
 		if err := b.dispatch(context.Background(), answer, peerAddr); err != nil {
 			t.Fatalf("dispatch of the StatusResponse: %v", err)
@@ -176,7 +178,7 @@ func TestSubscribeExchangeLeavesNoReplyRoute(t *testing.T) {
 
 // pendingCounterOfExchange is the counter of the message of sessionID's
 // exchange that waits for its acknowledgement, if one does.
-func pendingCounterOfExchange(b *Bridge, sessionID, exchangeID uint16) (uint32, bool) {
+func pendingCounterOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeID datatype.ExchangeID) (uint32, bool) {
 	b.mu.RLock()
 	tracker := b.outboundReliable
 	b.mu.RUnlock()
@@ -184,7 +186,7 @@ func pendingCounterOfExchange(b *Bridge, sessionID, exchangeID uint16) (uint32, 
 	defer tracker.mu.Unlock()
 	for key, e := range tracker.pending {
 		if key.sessionID == sessionID && e.exchangeID == exchangeID {
-			return key.counter, true
+			return uint32(key.counter), true
 		}
 	}
 	return 0, false
@@ -203,8 +205,8 @@ func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			sessionID  uint16 = 92
-			exchangeID uint16 = 0x2192
+			sessionID  datatype.SessionID  = 92
+			exchangeID datatype.ExchangeID = 0x2192
 		)
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump

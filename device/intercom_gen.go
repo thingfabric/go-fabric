@@ -6,18 +6,20 @@
 package device
 
 import (
+	"context"
 	cameraavsettingsuserlevelmanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	cameraavstreammanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	webrtctransportproviderdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	webrtctransportrequestordef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Intercom device type identity: 0x0140, revision 2.
 const (
-	IntercomID       schema.DeviceTypeID = 0x0140
-	IntercomRevision uint16              = 2
+	IntercomID       datatype.DeviceTypeID = 0x0140
+	IntercomRevision uint16                = 2
 )
 
 // IntercomType returns the Intercom device type, matter.js's packages/node/src/devices/intercom.ts;
@@ -76,8 +78,8 @@ type Intercom struct{ *Device }
 // NewIntercom returns a Intercom device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type IntercomID (see [New]).
-func NewIntercom(opts Options, decls ...Declaration) (*Intercom, error) {
-	d, err := FromSpec(Spec{Type: IntercomID, Options: opts, Declarations: decls})
+func NewIntercom(ctx context.Context, opts Options, decls ...Declaration) (*Intercom, error) {
+	d, err := FromSpec(ctx, Spec{Type: IntercomID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

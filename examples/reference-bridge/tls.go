@@ -17,7 +17,9 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // --tls-sim (TESTING ONLY): TlsCertificateManagement and TlsClientManagement
@@ -34,12 +36,11 @@ import (
 // settings (tlsKeysSetting), so a daemon restarted on the same --db still
 // holds the key of every certificate its tables (the node's store) list.
 
-// tlsKeysSetting is the settings key the client keys are kept under. It
-// is not one the sealed store seals (store/seal.go sealedSettings): with
-// --seal-key these test keys stay in clear. A product keeps its private
-// keys in a key store of its own, or under a setting key the seal covers
-// (R2-P6-store-2603).
-const tlsKeysSetting = "tlssim.keys"
+// tlsKeysSetting is the settings key the client keys are kept under: a
+// secret, so with --seal-key the sealed store seals them (R2-P6-store-2603,
+// #50). A release before declared it a plain setting;
+// store.AdoptSecretSetting is its upgrade step, once.
+const tlsKeysSetting store.SecretSetting = "tlssim.keys"
 
 // tlsKeys is the CertificatePort of --tls-sim.
 type tlsKeys struct {
@@ -71,11 +72,11 @@ func (k *tlsKeys) tlsConfig() *node.TLSConfig {
 // keys it did decode serve, and nothing is persisted over the setting
 // (keptUnread) — a later write of the in-memory set would drop the private
 // key of every certificate the node's TLS tables still list.
-func (k *tlsKeys) attach(ctx context.Context, st settings) {
+func (k *tlsKeys) attach(ctx context.Context, st store.Settings) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.st = st
-	v, ok, err := st.GetSetting(ctx, tlsKeysSetting)
+	v, ok, err := store.AdoptSecretSetting(ctx, st, tlsKeysSetting, k.logger)
 	if err != nil {
 		k.keepUnreadLocked(fmt.Errorf("read %s: %w", tlsKeysSetting, err))
 		return
@@ -137,14 +138,14 @@ func (k *tlsKeys) persistLocked(ctx context.Context) {
 	}
 }
 
-func tlsKeyID(fabricIndex uint8, ccdid uint16) string {
+func tlsKeyID(fabricIndex datatype.FabricIndex, ccdid uint16) string {
 	return fmt.Sprintf("%d/%d", fabricIndex, ccdid)
 }
 
 // GenerateCSR makes (or reuses) ccdid's P-256 key and returns its DER
 // PKCS#10 request, signed ecdsa-with-SHA256, and the raw r‖s signature of
 // the nonce, as chip's P256Keypair::ECDSA_sign_msg returns it.
-func (k *tlsKeys) GenerateCSR(ctx context.Context, fabricIndex uint8, ccdid uint16, newKey bool, nonce []byte) (csr, nonceSignature []byte, err error) {
+func (k *tlsKeys) GenerateCSR(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16, newKey bool, nonce []byte) (csr, nonceSignature []byte, err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	id := tlsKeyID(fabricIndex, ccdid)
@@ -183,7 +184,7 @@ func (k *tlsKeys) CertificateValid(_ context.Context, certificate []byte) bool {
 }
 
 // ClientKeyMatches reports that the certificate carries ccdid's public key.
-func (k *tlsKeys) ClientKeyMatches(_ context.Context, fabricIndex uint8, ccdid uint16, certificate []byte) bool {
+func (k *tlsKeys) ClientKeyMatches(_ context.Context, fabricIndex datatype.FabricIndex, ccdid uint16, certificate []byte) bool {
 	cert, err := x509.ParseCertificate(certificate)
 	if err != nil {
 		return false
@@ -199,7 +200,7 @@ func (k *tlsKeys) ClientKeyMatches(_ context.Context, fabricIndex uint8, ccdid u
 }
 
 // RemoveClientKey drops ccdid's key.
-func (k *tlsKeys) RemoveClientKey(ctx context.Context, fabricIndex uint8, ccdid uint16) {
+func (k *tlsKeys) RemoveClientKey(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	id := tlsKeyID(fabricIndex, ccdid)

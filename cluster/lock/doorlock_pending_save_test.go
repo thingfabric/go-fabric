@@ -46,7 +46,7 @@ func TestRecordsNotSavedSurviveTheNextTransaction(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			auth := &failingAuth{memoryAuth: newMemoryAuth()}
-			f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) {
+			f := setUpScheduledLock(t, func(c *lock.Config) {
 				c.Auth, c.AuthKey = auth, "lock"
 			}, scheduledUser(lockdef.UserTypeDisposableUser, nil))
 			setFail := func(v bool) {

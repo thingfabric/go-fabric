@@ -7,6 +7,7 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -65,7 +66,7 @@ func farewells(t *testing.T, conn *fakeConn, peer *securePeer) int {
 		select {
 		case sent := <-conn.ch:
 			d := peer.decode(t, sent.bytes)
-			if d.proto.ProtocolID == mrp.SecureChannelProtocolID && d.proto.Opcode == mrp.SCOpcodeStatusReport {
+			if d.proto.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(d.proto.Opcode) == mrp.SCOpcodeStatusReport {
 				n++
 			}
 		default:
@@ -80,11 +81,11 @@ func rolloverSession(t *testing.T, m *Manager, initial uint32) (*Session, *secur
 	t.Helper()
 	const id = 0x0371
 	s, err := m.NewSecureSession(SecureSessionConfig{
-		ID: id, Addr: peerAddr, FabricIndex: 1, PeerParameters: PeerParameters(nil),
+		ID: id, Route: peerAddr, FabricIndex: 1, PeerParameters: PeerParameters(nil),
 		Channel: channel.Config{
 			EncryptKey: keyI2R, DecryptKey: keyR2I,
 			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7000 + id,
-			InitialCounter: initial,
+			InitialCounter: datatype.MessageCounter(initial),
 		},
 	})
 	if err != nil {

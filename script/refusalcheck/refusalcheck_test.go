@@ -71,7 +71,7 @@ var trees = []string{"cluster", "endpoint"}
 // package documentation on 2026-11-13 (review II, W6-test-17: 101 at
 // 95e03096, 100 after cluster/alarm's read-only write names
 // UNSUPPORTED_WRITE). Exact in both directions.
-const bareRefusalRatchet = 100
+const bareRefusalRatchet = 98
 
 // securityLeft are the sites left on the security paths, per test file,
 // measured on 2026-11-13: 22 at 95e03096, 15 after AccessControl's seven

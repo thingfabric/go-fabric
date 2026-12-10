@@ -10,8 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/internal/controllerseam"
 )
 
 // TestCloseStopsTheOTAProviderAfterServedRequests: Close first stops
@@ -28,12 +31,12 @@ func TestCloseStopsTheOTAProviderAfterServedRequests(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	var hold sync.Once
 	r := newOTARig(t, func(o *controller.OTAConfig) {
-		o.ScriptQueryImage = func(softwareupdate.Peer, softwareupdate.QueryImageRequest) (softwareupdate.QueryImageScript, bool) {
+		hooksOf(o).Script.QueryImage = func(exchange.PeerAddress, otasoftwareupdateprovider.QueryImageRequest) (controllerseam.QueryImageScript, bool) {
 			hold.Do(func() {
 				close(entered)
 				<-release
 			})
-			return softwareupdate.QueryImageScript{}, false
+			return controllerseam.QueryImageScript{}, false
 		}
 	})
 	r.storeImage(t, 2)

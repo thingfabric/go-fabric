@@ -9,8 +9,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
@@ -62,19 +64,19 @@ func TestOccupancyChangedEventFollowsObservedReadings(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		src := &observedOccupancy{}
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		snap := func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("occ"), DeviceAddress: "O", DeviceType: 0x0107,
-				FriendlyName: "Occupancy", ChannelAddress: "O:1", Measurement: src,
+				StableKey: endpoint.StringKey("occ"), DeviceType: 0x0107,
+				FriendlyName: "Occupancy", Measurement: src,
 			}}}})
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
-		var ep uint16
+		var ep datatype.EndpointNumber
 		for _, e := range b.Topology().Bridged() {
 			ep = e.ID
 		}

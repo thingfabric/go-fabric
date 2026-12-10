@@ -6,16 +6,18 @@
 package device
 
 import (
+	"context"
 	flowmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	operationalstatedef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // IrrigationSystem device type identity: 0x0040, revision 1.
 const (
-	IrrigationSystemID       schema.DeviceTypeID = 0x0040
-	IrrigationSystemRevision uint16              = 1
+	IrrigationSystemID       datatype.DeviceTypeID = 0x0040
+	IrrigationSystemRevision uint16                = 1
 )
 
 // IrrigationSystemType returns the IrrigationSystem device type, matter.js's packages/node/src/devices/irrigation-system.ts;
@@ -54,8 +56,8 @@ type IrrigationSystem struct{ *Device }
 // NewIrrigationSystem returns a IrrigationSystem device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type IrrigationSystemID (see [New]).
-func NewIrrigationSystem(opts Options, decls ...Declaration) (*IrrigationSystem, error) {
-	d, err := FromSpec(Spec{Type: IrrigationSystemID, Options: opts, Declarations: decls})
+func NewIrrigationSystem(ctx context.Context, opts Options, decls ...Declaration) (*IrrigationSystem, error) {
+	d, err := FromSpec(ctx, Spec{Type: IrrigationSystemID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

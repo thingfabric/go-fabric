@@ -11,6 +11,7 @@ import (
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func ptrOf[T any](v T) *T { return &v }
@@ -25,7 +26,7 @@ func TestTypedFilterServer(t *testing.T) {
 	h := &host{}
 	srv := full(t, h)
 	s := hepa.Wrap(srv)
-	var changed [][]uint32
+	var changed [][]datatype.AttributeID
 	defer s.OnChanged(func(_ hepa.State, change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })()
 
 	if err := s.Set(hepa.Patch{Condition: ptrOf(uint8(20)), ChangeIndication: ptrOf(hepa.ChangeIndicationCritical)}); err != nil {
@@ -48,7 +49,7 @@ func TestTypedFilterServer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), hepa.CmdResetCondition, nil); err != nil || host != 1 || h.resets != 0 {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.CmdResetCondition, nil); err != nil || host != 1 || h.resets != 0 {
 		t.Errorf("host ResetCondition: %v, host %d, resetter %d", err, host, h.resets)
 	}
 	if err := srv.Emit(1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
@@ -56,10 +57,10 @@ func TestTypedFilterServer(t *testing.T) {
 	}
 
 	refusal := errors.New("not now")
-	if err := s.OnWrite(func(context.Context, hepa.State, uint32) error { return refusal }); err != nil {
+	if err := s.OnWrite(func(context.Context, hepa.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), hepa.AttrLastChangedTime, uint64(1000)); !errors.Is(err, refusal) || len(h.written) != 0 {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000)); !errors.Is(err, refusal) || len(h.written) != 0 {
 		t.Errorf("a vetoed write: %v, writer saw %v", err, h.written)
 	}
 }

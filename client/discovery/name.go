@@ -25,15 +25,6 @@ import (
 // packages/general/src/net/dns-sd/DnssdName.ts:25 DEFAULT_TTL_GRACE_FACTOR.
 const DefaultTTLGraceFactor = 1.05
 
-// Record types a [Record] carries a value for.
-const (
-	TypeA    = mdns.DNSTypeA
-	TypePTR  = mdns.DNSTypePTR
-	TypeTXT  = mdns.DNSTypeTXT
-	TypeAAAA = mdns.DNSTypeAAAA
-	TypeSRV  = mdns.DNSTypeSRV
-)
-
 // Record is one cached DNS record: matter.js DnssdName.Record, the decoded
 // record plus the time it was installed and the time it expires. A Record
 // handed out by this package is a copy; its TXT slices must not be
@@ -100,9 +91,9 @@ func (r *Record) ipString() string { return r.IP.String() }
 // packages/general/src/codec/DnsCodec.ts:198-207 (SRV, TXT, A, AAAA).
 func isUnique(t mdns.DNSType) bool {
 	switch t {
-	case TypeSRV, TypeTXT, TypeA, TypeAAAA:
+	case mdns.DNSTypeSRV, mdns.DNSTypeTXT, mdns.DNSTypeA, mdns.DNSTypeAAAA:
 		return true
-	case TypePTR:
+	case mdns.DNSTypePTR:
 		return false
 	}
 	return false
@@ -116,16 +107,16 @@ func isUnique(t mdns.DNSType) bool {
 func recordKey(r *Record) string {
 	t := strconv.Itoa(int(r.Type))
 	switch r.Type {
-	case TypeA, TypeAAAA:
+	case mdns.DNSTypeA, mdns.DNSTypeAAAA:
 		if !r.IP.IsValid() {
 			return ""
 		}
 		return t + " " + r.ipString()
-	case TypePTR:
+	case mdns.DNSTypePTR:
 		return t + " " + r.PTR
-	case TypeSRV:
+	case mdns.DNSTypeSRV:
 		return t + " " + r.SRV.Target + ":" + strconv.Itoa(int(r.SRV.Port))
-	case TypeTXT:
+	case mdns.DNSTypeTXT:
 		keys := make([]string, 0, len(r.TXT))
 		for _, e := range r.TXT {
 			keys = append(keys, hex.EncodeToString(e))
@@ -338,7 +329,7 @@ func (n *Name) parameters() Parameters {
 	}
 	var txts []*Record
 	for _, r := range n.records.values() {
-		if r.Type == TypeTXT {
+		if r.Type == mdns.DNSTypeTXT {
 			txts = append(txts, r)
 		}
 	}
@@ -383,7 +374,7 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 		n.deleteIfUnused()
 		return false
 	}
-	if rec.Type == TypeSRV && !isAvailableService(rec.SRV) {
+	if rec.Type == mdns.DNSTypeSRV && !isAvailableService(rec.SRV) {
 		if !n.unavailableServiceReported {
 			n.unavailableServiceReported = true
 			n.names.logger.Info("matter.discovery.srv_unavailable",
@@ -397,7 +388,7 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 
 	if old, ok := n.records.get(key); ok {
 		n.names.unregisterForExpiration(old)
-	} else if rec.Type == TypeA || rec.Type == TypeAAAA {
+	} else if rec.Type == mdns.DNSTypeA || rec.Type == mdns.DNSTypeAAAA {
 		n.boundAddresses()
 	}
 
@@ -411,19 +402,19 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 	installed.InstalledAt = at
 	installed.ExpiresAt = at.Add(time.Duration(math.Round(float64(rec.TTL.Milliseconds())*n.names.ttlGraceFactor)) * time.Millisecond)
 	installed.SourceIntf = ""
-	if rec.Type == TypeAAAA {
+	if rec.Type == mdns.DNSTypeAAAA {
 		installed.SourceIntf = sourceIntf
 	}
 	n.records.set(key, &installed)
 
-	if rec.Type == TypeTXT {
+	if rec.Type == mdns.DNSTypeTXT {
 		n.params = nil
 	}
 
 	n.names.registerForExpiration(&installed)
 
 	// Keep the target host alive as long as an SRV references it.
-	if rec.Type == TypeSRV {
+	if rec.Type == mdns.DNSTypeSRV {
 		if _, ok := n.dependencies[key]; !ok {
 			dep := n.names.get(rec.SRV.Target)
 			if n.nullObserver == nil {
@@ -451,7 +442,7 @@ func (n *Name) boundAddresses() {
 		var oldest *Record
 		count := 0
 		for _, r := range n.records.values() {
-			if r.Type != TypeA && r.Type != TypeAAAA {
+			if r.Type != mdns.DNSTypeA && r.Type != mdns.DNSTypeAAAA {
 				continue
 			}
 			count++
@@ -526,7 +517,7 @@ func (n *Name) deleteRecord(rec *Record) {
 		return
 	}
 	n.records.del(key)
-	if rec.Type == TypeTXT {
+	if rec.Type == mdns.DNSTypeTXT {
 		n.params = nil
 	}
 	if dep, ok := n.dependencies[key]; ok {

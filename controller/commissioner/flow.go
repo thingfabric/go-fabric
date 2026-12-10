@@ -20,9 +20,9 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -32,6 +32,7 @@ import (
 	otareq "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	timesync "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -58,7 +59,7 @@ const (
 const canceledExpiryWait = 2 * time.Second
 
 // rootEndpoint is RootEndpointNumber (:307).
-const rootEndpoint uint16 = 0
+const rootEndpoint datatype.EndpointNumber = 0
 
 // initialBreadcrumb is the breadcrumb a flow starts with, lastBreadcrumb's
 // initial value (ControllerCommissioningFlow.ts:328 at db021da0).
@@ -107,13 +108,13 @@ type step struct {
 
 // networkFeature is one NetworkCommissioning instance's FeatureMap.
 type networkFeature struct {
-	endpoint   uint16
+	endpoint   datatype.EndpointNumber
 	featureMap uint32
 }
 
 // networkStatus is one NetworkCommissioning instance's Networks.
 type networkStatus struct {
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	networks []netcomm.NetworkInfoStruct
 }
 
@@ -127,14 +128,15 @@ type collectedData struct {
 	networkStatus          []networkStatus  // nil until collected
 	successfullyConnected  bool
 	rootPartsList          []uint16
-	rootServerList         []uint32
+	rootServerList         []datatype.ClusterID
 	// vendorID and productID are BasicInformation's, nil when the device
 	// did not report them (collectedCommissioningData, its vendorId and
 	// productId optional: DeviceAttestationValidator.ts:239-243 at
 	// db91886c).
-	vendorID, productID          *uint16
+	vendorID                     *datatype.VendorID
+	productID                    *uint16
 	supportsConcurrentConnection *bool
-	fabricIndex                  uint8
+	fabricIndex                  datatype.FabricIndex
 	// terms is the device's terms-and-conditions requirement, nil when
 	// its root GeneralCommissioning has no TC feature (readTerms).
 	terms *termsRequirement
@@ -151,7 +153,7 @@ type termsRequirement struct {
 }
 
 // transitionFunc is the flow's transitionToCase callback (:316-319).
-type transitionFunc func(ctx context.Context, addr handshake.PeerAddress, concurrent bool) (*interaction.Interaction, error)
+type transitionFunc func(ctx context.Context, addr exchange.PeerAddress, concurrent bool) (*interaction.Interaction, error)
 
 // flow is ControllerCommissioningFlow (:312-2141).
 type flow struct {
@@ -160,7 +162,7 @@ type flow struct {
 	ia         *interaction.Interaction
 	opts       Options
 	fabric     *Fabric
-	address    handshake.PeerAddress
+	address    exchange.PeerAddress
 	challenge  []byte
 	transition transitionFunc
 	// hint hands addresses the reconnect probe learned to the running
@@ -208,7 +210,7 @@ type flow struct {
 	data           collectedData
 }
 
-func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address handshake.PeerAddress, challenge []byte, transition transitionFunc) *flow {
+func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address exchange.PeerAddress, challenge []byte, transition transitionFunc) *flow {
 	f := &flow{
 		c: c, log: c.log, ia: ia, opts: opts, fabric: opts.Fabric, address: address,
 		challenge: append([]byte(nil), challenge...), transition: transition,
@@ -556,12 +558,12 @@ func (f *flow) interaction() *interaction.Interaction {
 }
 
 // invoke is #invokeCommand (:506-530) on the root endpoint.
-func (f *flow) invoke(ctx context.Context, cluster, command uint32, fields spec.Encodable, extended bool) (interaction.Result, error) {
+func (f *flow) invoke(ctx context.Context, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable, extended bool) (interaction.Result, error) {
 	return f.invokeWith(ctx, cluster, command, fields, interaction.InvokeOptions{ExtendedFailSafeTimeout: extended})
 }
 
 // invokeWith is #invokeCommand with the request options (:506-530).
-func (f *flow) invokeWith(ctx context.Context, cluster, command uint32, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error) {
+func (f *flow) invokeWith(ctx context.Context, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error) {
 	ia := f.interaction()
 	res, err := ia.Invoke(ctx, im.ConcreteCommandPath{Endpoint: rootEndpoint, Cluster: cluster, Command: command}, fields, opts)
 	return res, f.channelLoss(ia, err)
@@ -621,7 +623,7 @@ func (f *flow) readValues(ctx context.Context, paths ...im.ConcreteAttributePath
 	return values, ok, nil
 }
 
-func rootAttr(cluster, attribute uint32) im.ConcreteAttributePath {
+func rootAttr(cluster datatype.ClusterID, attribute datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: rootEndpoint, Cluster: cluster, Attribute: attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -712,11 +714,11 @@ func (f *flow) getInitialData(ctx context.Context) (stepResult, error) {
 		errs = append(errs, err)
 	}
 	if ok[3] {
-		d.rootServerList, err = spec.DecodeList(spec.DecodeUint[uint32](32))(v[3])
+		d.rootServerList, err = spec.DecodeList(spec.DecodeUint[datatype.ClusterID](32))(v[3])
 		errs = append(errs, err)
 	}
 	if ok[4] {
-		d.vendorID, err = spec.DecodeOptional(spec.DecodeUint[uint16](16))(v[4])
+		d.vendorID, err = spec.DecodeOptional(spec.DecodeUint[datatype.VendorID](16))(v[4])
 		errs = append(errs, err)
 	}
 	if ok[5] {
@@ -1031,7 +1033,7 @@ func (f *flow) boundAfterCancel(ctx context.Context, end context.CancelFunc) (st
 	var (
 		mu      sync.Mutex
 		stopped bool
-		timer   exchange.Timer
+		timer   clock.Timer
 	)
 	unwatch := context.AfterFunc(ctx, func() {
 		mu.Lock()
@@ -1084,9 +1086,10 @@ func deviceStoppedResponding(failure error) bool {
 	return isChannelDrop(failure)
 }
 
-// validateAttestation is attestation.Validate, whose wait ends with ctx:
-// the validation takes no context — a host's PAAStore may look a root or
-// a revocation up on the network — so only the wait for it is canceled,
+// validateAttestation is attestation.Validate, whose wait ends with ctx.
+// The validation takes ctx, and the trust store's lookups with it (E7);
+// a host's PAAStore that does not heed it — it may look a root or a
+// revocation up on the network — is not waited for: the wait is canceled,
 // and the validation runs on and its result is dropped. Mirrors matter.js
 // `Abort.attempt(this.#requestAbort, DeviceAttestationValidator.validate(…))`
 // (packages/protocol/src/peer/ControllerCommissioningFlow.ts:1375-1377 at
@@ -1111,7 +1114,7 @@ func (f *flow) validateAttestation(ctx context.Context, actx attestation.Context
 				done <- outcome{err: fmt.Errorf("commissioner: attestation validation panicked (%T)", r)}
 			}
 		}()
-		res, err := attestation.Validate(actx, data)
+		res, err := attestation.Validate(ctx, actx, data)
 		done <- outcome{res, err}
 	}()
 	select {
@@ -1327,7 +1330,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		if why, withheld := attestedPairWithheld(result); withheld {
 			f.log.Info("matter.controller.commissioning.attested_identity_not_recorded", slog.String("reason", why))
 		} else if f.data.vendorID != nil && f.data.productID != nil {
-			f.attested = &[2]uint16{*f.data.vendorID, *f.data.productID}
+			f.attested = &[2]uint16{uint16(*f.data.vendorID), *f.data.productID}
 		}
 	}
 
@@ -1472,7 +1475,7 @@ func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 	if _, err := f.invoke(ctx, opCredsCluster, opcredsdef.CmdAddTrustedRootCertificate, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: f.fabric.CA.RootCert()}, true); err != nil {
 		return 0, err
 	}
-	noc, err := f.fabric.CA.GenerateNOC(operationalKey, f.fabric.FabricID, f.address.NodeID, f.opts.CATs)
+	noc, err := f.fabric.CA.GenerateNOC(ctx, operationalKey, f.fabric.FabricID, f.address.NodeID, f.opts.CATs)
 	if err != nil {
 		return 0, err
 	}

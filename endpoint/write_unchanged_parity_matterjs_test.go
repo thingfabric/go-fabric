@@ -7,13 +7,17 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // TestUnchangedWriteKeepsTheDataVersionParity: on a bridged endpoint, whose
@@ -25,11 +29,11 @@ import (
 // db021da0) and holds an equal value — a list deep-equal to the one held
 // included — as no change (:1479). A list ADD always changes the list. A
 // host server that does not say whether a write changed anything
-// (contract.ChangeReportingWriter) advances the version with every
+// (contract.ClusterServer.MatterWrite) advances the version with every
 // successful write, as before.
 func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 	t.Parallel()
-	light, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+	light, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +47,7 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 	}
 	host := onTimeServer()
 	host.id = 0xFFF1FC01 // a manufacturer cluster beside OnOff
-	d := gateDispatcher(t, store.PrivilegeAdminister, light, labels, bridged, host)
+	d := gateDispatcher(t, contract.PrivilegeAdminister, light, labels, bridged, host)
 
 	label := func(l string) spec.List[userlabeldef.LabelStruct] {
 		return spec.List[userlabeldef.LabelStruct]{{Label: l, Value: "v"}}
@@ -52,10 +56,10 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 		p.HasListIndex, p.ListAppend = true, true
 		return p
 	}
-	onTime := concreteAttrPath(2, onoff.ClusterID, onoff.AttrOnTime)
+	onTime := concreteAttrPath(2, onoffdef.ClusterID, onoffdef.AttrOnTime)
 	labelList := concreteAttrPath(2, userlabeldef.ClusterID, userlabeldef.AttrLabelList)
 	nodeLabel := concreteAttrPath(2, bdbidef.ClusterID, bdbidef.AttrNodeLabel)
-	hostOnTime := concreteAttrPath(2, host.id, gateOnTime)
+	hostOnTime := concreteAttrPath(2, datatype.ClusterID(host.id), datatype.AttributeID(gateOnTime))
 	one := func(p im.ConcreteAttributePath, v any) []im.AttributeWrite { return []im.AttributeWrite{writeOf(p, v)} }
 	steps := []struct {
 		name    string
@@ -80,7 +84,7 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no DataVersion", s.name)
 		}
-		out := im.HandleWrite(caseCtx(false), d, im.WriteRequest{Writes: s.writes})
+		out := im.HandleWrite(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: s.writes})
 		resp := out.Response
 		if len(resp.Responses) != len(s.writes) {
 			t.Fatalf("%s: %+v", s.name, resp.Responses)

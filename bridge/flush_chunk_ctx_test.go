@@ -10,6 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -29,7 +33,7 @@ import (
 func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 92
+		const sessionID datatype.SessionID = 92
 		fake := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 		b, err := New(manyTempSensorsSnapshotterForTest(), mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: fake}, nil)
 		if err != nil {
@@ -39,6 +43,7 @@ func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 		defer testCancel()
 		nw := newTestNet()
 		serveOn(t, b, nw)
+		skipRequiredPortCheck(b)
 		if err := b.Start(testCtx); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -57,7 +62,7 @@ func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 		}
 		const subID uint32 = 0x1201
 		b.routing.subTargets.Store(subID, subTarget{
-			pase:                true, // not ACL-gated
+			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,

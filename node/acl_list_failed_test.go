@@ -76,7 +76,7 @@ func TestGrantedACLListFailureIsLogged(t *testing.T) {
 		{"webrtc requestor", "node.(*Node).ensureRequestorACL(", "webrtc.requestor.acl_list_failed", func(t *testing.T, cfg *node.Config) []node.Endpoint {
 			t.Helper()
 			cfg.WebRTCRequestor = &node.WebRTCRequestorConfig{GrantFabric: grantAll}
-			ctl, err := device.NewCameraController(device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
+			ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -96,7 +96,7 @@ func TestGrantedACLListFailureIsLogged(t *testing.T) {
 			}
 			var logged syncLog
 			cfg := minimalConfig(db)
-			cfg.Store.Credentials = &listFailingIn{Port: st, in: tc.in}
+			cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = &listFailingIn{Port: st, in: tc.in} })
 			cfg.Logger = slog.New(slog.NewTextHandler(&logged, nil))
 			eps := tc.adjust(t, &cfg)
 			n := newNode(t, cfg)
@@ -105,7 +105,8 @@ func TestGrantedACLListFailureIsLogged(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := n.Start(ctx); err != nil {
+			// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+			if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 				t.Fatal(err)
 			}
 			if out := logged.String(); !strings.Contains(out, tc.event) || !strings.Contains(out, "listing refused") {

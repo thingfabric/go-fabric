@@ -19,8 +19,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -45,15 +46,15 @@ func newUnstartedBridge(t *testing.T) *Bridge {
 // returning the window for status assertions.
 func openedWindow(t *testing.T, b *Bridge) *CommissioningWindow {
 	t.Helper()
-	w := NewCommissioningWindow()
+	w := NewDisarmedWindowForTest()
 	b.AttachCommissioningWindow(w)
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Discriminator:               0xABC,
 	}); err != nil {
 		t.Fatalf("OpenWindow: unexpected error: %v", err)
 	}
-	if got := w.CurrentWindow().Status; got != wire.WindowStatusEnhanced {
+	if got := w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
 		t.Fatalf("precondition: window Status = %v, want Enhanced (open)", got)
 	}
 	return w
@@ -74,7 +75,7 @@ func TestBridge_PaseFailures_RevokesWindowAtCap(t *testing.T) {
 			b.recordFailedAttempt(attemptPASEPairing)
 		}
 
-		if got := w.CurrentWindow().Status; got != wire.WindowStatusClosed {
+		if got := w.CurrentWindow().Status; got != core.WindowStatusClosed {
 			t.Errorf("Status after %d failures = %v, want Closed (revoked)", paseMaxErrors, got)
 		}
 		// Every failure counts, the cap engages one lockout.
@@ -99,7 +100,7 @@ func TestBridge_PaseFailures_BelowCapKeepsWindowOpen(t *testing.T) {
 			b.recordFailedAttempt(attemptPASEPairing)
 		}
 
-		if got := w.CurrentWindow().Status; got != wire.WindowStatusEnhanced {
+		if got := w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
 			t.Errorf("Status after %d failures = %v, want Enhanced (still open)", paseMaxErrors-1, got)
 		}
 	})
@@ -124,7 +125,7 @@ func TestBridge_PaseFailures_ResetGivesFreshBudget(t *testing.T) {
 			b.recordFailedAttempt(attemptPASEPairing)
 		}
 
-		if got := w.CurrentWindow().Status; got != wire.WindowStatusEnhanced {
+		if got := w.CurrentWindow().Status; got != core.WindowStatusEnhanced {
 			t.Errorf("Status after reset + %d more failures = %v, want Enhanced (fresh budget, still open)", paseMaxErrors-1, got)
 		}
 	})
@@ -166,14 +167,14 @@ func TestBridge_PaseLockoutClosesOnlyTheWindow(t *testing.T) {
 	w := openedWindow(t, b)
 	expirer := &countingFailSafeExpirer{}
 	closer := &countingPaseCloser{}
-	w.SetFailSafeExpirer(expirer)
+	w.SetFailSafeExpirerForTest(expirer)
 	w.SetPaseSessionCloser(closer)
 
 	for range paseMaxErrors {
 		b.recordFailedAttempt(attemptPASEPairing)
 	}
 
-	if got := w.CurrentWindow().Status; got != wire.WindowStatusClosed {
+	if got := w.CurrentWindow().Status; got != core.WindowStatusClosed {
 		t.Errorf("window Status = %v, want Closed (ended by the cap)", got)
 	}
 	if !b.paseLockedOut() {
@@ -278,7 +279,7 @@ func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 		}
 		// The window is revoked; the lockout, not the (now closed) window, is
 		// what holds PASE shut.
-		if got := w.CurrentWindow().Status; got != wire.WindowStatusClosed {
+		if got := w.CurrentWindow().Status; got != core.WindowStatusClosed {
 			t.Errorf("window Status = %v, want Closed (revoked by the cap)", got)
 		}
 		// The backoff streak must survive too — a streak reset to 0 by the
@@ -309,14 +310,14 @@ func TestBridge_PaseInFlightSlotReleasedOnPake1Failure(t *testing.T) {
 
 		const firstExchange = uint16(11)
 		reqBytes := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize))
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, firstExchange, false, 0), reqBytes); err != nil {
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(firstExchange), false, 0), reqBytes); err != nil {
 			t.Fatalf("dispatch PBKDFParamRequest: %v", err)
 		}
 		badPake1 := spake2.EncodePake1(make([]byte, 10)) // wrong pA length
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, firstExchange, false, 0), badPake1)
+		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, datatype.ExchangeID(firstExchange), false, 0), badPake1)
 
 		// The commissioner retries on a fresh exchange id.
-		if !b.claimPaseInFlight(onExchange(firstExchange + 1)) {
+		if !b.claimPaseInFlight(onExchange(datatype.ExchangeID(firstExchange + 1))) {
 			t.Fatal("single-active-PASE slot still held after a failed Pake1; a retry would be refused as pase_busy")
 		}
 	})
@@ -420,25 +421,25 @@ func TestBridge_PaseAbortedByPeerStatusReport(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		const exchange = uint16(21)
-		if !b.claimPaseInFlight(scKey(exchange)) {
+		if !b.claimPaseInFlight(scKey(datatype.ExchangeID(exchange))) {
 			t.Fatal("claim failed")
 		}
-		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
-		success := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil)
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
+		success := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeStatusReport, exchange+1, false, 0), failure)
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeStatusReport, exchange, false, 0), success)
-		if b.claimPaseInFlight(onExchange(exchange + 2)) {
+		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeStatusReport, datatype.ExchangeID(exchange+1), false, 0), failure)
+		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeStatusReport, datatype.ExchangeID(exchange), false, 0), success)
+		if b.claimPaseInFlight(onExchange(datatype.ExchangeID(exchange + 2))) {
 			t.Fatal("a report on another exchange, or a success report, released the handshake")
 		}
 		if got := b.failedAttempts.Load(); got != 0 {
 			t.Fatalf("failedAttempts = %d before the peer's failure report, want 0", got)
 		}
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeStatusReport, exchange, false, 0), failure)
+		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeStatusReport, datatype.ExchangeID(exchange), false, 0), failure)
 		if got := b.failedAttempts.Load(); got != 1 {
 			t.Errorf("failedAttempts = %d after the peer's failure report, want 1", got)
 		}
-		if !b.claimPaseInFlight(onExchange(exchange + 2)) {
+		if !b.claimPaseInFlight(onExchange(datatype.ExchangeID(exchange + 2))) {
 			t.Fatal("the slot is still held after the commissioner aborted the handshake; its retry would be dropped as busy")
 		}
 	})
@@ -448,16 +449,16 @@ func TestBridge_PaseAbortedByPeerStatusReport(t *testing.T) {
 // established handshake's last step does.
 type pake3ReplyHandler struct{}
 
-func (pake3ReplyHandler) ProcessPBKDFParamRequest([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeStatusReport, mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil), nil
+func (pake3ReplyHandler) ProcessPBKDFParamRequest([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
-func (pake3ReplyHandler) ProcessPake1([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeStatusReport, mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil), nil
+func (pake3ReplyHandler) ProcessPake1([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
-func (pake3ReplyHandler) ProcessPake3([]byte) (opcode uint8, payload []byte, err error) {
-	return mrp.SCOpcodeStatusReport, mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil), nil
+func (pake3ReplyHandler) ProcessPake3([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
 // TestBridge_PaseInFlightSlotReleasedBeforePake3Reply pins that the
@@ -475,7 +476,7 @@ func TestBridge_PaseInFlightSlotReleasedBeforePake3Reply(t *testing.T) {
 		src := peer.LocalAddr().(*net.UDPAddr)
 
 		const xid = uint16(21)
-		if err := b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, xid, false, 0), nil); err != nil {
+		if err := b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), false, 0), nil); err != nil {
 			t.Fatalf("PBKDFParamRequest: %v", err)
 		}
 		buf := make([]byte, 1500)
@@ -485,13 +486,13 @@ func TestBridge_PaseInFlightSlotReleasedBeforePake3Reply(t *testing.T) {
 		}
 		done := make(chan error, 1)
 		go func() {
-			done <- b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodePake3, xid, false, 0), nil)
+			done <- b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodePake3, datatype.ExchangeID(xid), false, 0), nil)
 		}()
 		if _, _, err := peer.ReadFromUDP(buf); err != nil {
 			t.Fatalf("no Pake3 reply: %v", err)
 		}
 		// The reply is read: the slot must already be free.
-		if !b.claimPaseInFlight(onExchange(xid + 1)) {
+		if !b.claimPaseInFlight(onExchange(datatype.ExchangeID(xid + 1))) {
 			t.Fatal("single-active-PASE slot still held when the Pake3 reply arrived; the next PASE would be refused as pase_busy")
 		}
 		if err := <-done; err != nil {

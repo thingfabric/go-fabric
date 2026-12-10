@@ -9,8 +9,10 @@ import (
 	"testing/synctest"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/energy"
+	"thingfabric.dev/go-fabric/contract"
+
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // heaterStep is one expectation of a replayed certification sequence.
@@ -18,7 +20,7 @@ type heaterStep struct {
 	step    string
 	do      func(t *testing.T, w *demoWaterHeater)
 	demand  bool // HeatDemand non-zero
-	boost   energy.BoostState
+	boost   whmdef.BoostStateEnum
 	percent int // TankPercentage; -1 skips the check
 }
 
@@ -41,17 +43,17 @@ func trigger(code uint64) func(*testing.T, *demoWaterHeater) {
 	}
 }
 
-func invoke(cmd uint32, fields any) func(*testing.T, *demoWaterHeater) {
+func invoke(cmd datatype.CommandID, fields any) func(*testing.T, *demoWaterHeater) {
 	return func(t *testing.T, w *demoWaterHeater) {
 		t.Helper()
-		if _, err := w.whm.Underlying().MatterInvoke(context.Background(), cmd, fields); err != nil {
+		if _, err := w.whm.Underlying().MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, fields); err != nil {
 			t.Fatalf("invoke 0x%02X: %v", cmd, err)
 		}
 	}
 }
 
 func boostFor(seconds uint32, percent, reheat *uint8) func(*testing.T, *demoWaterHeater) {
-	return invoke(whmdef.CmdBoost, whmdef.BoostRequest{BoostInfo: energy.BoostInfo{Duration: seconds, TargetPercentage: percent, TargetReheat: reheat}})
+	return invoke(whmdef.CmdBoost, whmdef.BoostRequest{BoostInfo: whmdef.WaterHeaterBoostInfoStruct{Duration: seconds, TargetPercentage: percent, TargetReheat: reheat}})
 }
 
 func replay(t *testing.T, w *demoWaterHeater, steps []heaterStep) {
@@ -74,7 +76,7 @@ func TestWaterHeaterTankPercentSequence(t *testing.T) {
 	t.Parallel()
 	w := builtHeater(t)
 	hundred, reheat := uint8(100), uint8(65)
-	active, inactive := energy.BoostStateActive, energy.BoostStateInactive
+	active, inactive := whmdef.BoostStateActive, whmdef.BoostStateInactive
 	replay(t, w, []heaterStep{
 		{"4", trigger(triggerWaterHeaterInstallation), false, inactive, 0},
 		{"5", boostFor(600, &hundred, nil), true, active, 0},
@@ -103,16 +105,16 @@ func TestWaterHeaterModeAndBoostSequence(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := builtHeater(t)
 		yes := true
-		active, inactive := energy.BoostStateActive, energy.BoostStateInactive
+		active, inactive := whmdef.BoostStateActive, whmdef.BoostStateInactive
 		replay(t, w, []heaterStep{
 			{"4", trigger(triggerWaterHeaterInstallation), false, inactive, -1},
 			{"5", trigger(triggerWaterHeaterManual), true, inactive, -1},
 			{"6", trigger(triggerWaterTemperature61C), false, inactive, -1},
 			{"7", trigger(triggerWaterTemperature20C), true, inactive, -1},
 			{"8", trigger(triggerWaterHeaterOff), false, inactive, -1},
-			{"9", invoke(whmdef.CmdBoost, whmdef.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 5, OneShot: &yes}}), true, active, -1},
+			{"9", invoke(whmdef.CmdBoost, whmdef.BoostRequest{BoostInfo: whmdef.WaterHeaterBoostInfoStruct{Duration: 5, OneShot: &yes}}), true, active, -1},
 			{"10", func(*testing.T, *demoWaterHeater) { time.Sleep(6 * time.Second); synctest.Wait() }, false, inactive, -1},
-			{"11", invoke(whmdef.CmdBoost, whmdef.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 600, OneShot: &yes}}), true, active, -1},
+			{"11", invoke(whmdef.CmdBoost, whmdef.BoostRequest{BoostInfo: whmdef.WaterHeaterBoostInfoStruct{Duration: 600, OneShot: &yes}}), true, active, -1},
 			// The one-shot boost ends when the water reaches its target.
 			{"12", trigger(triggerWaterTemperature61C), false, inactive, -1},
 			{"26", invoke(whmdef.CmdCancelBoost, whmdef.CancelBoostRequest{}), false, inactive, -1},

@@ -40,3 +40,10 @@ type Outer struct{ inner }
 // exemption (R2-C2-test-2802).
 // fabric:reachable:reason="the fixture's redundant exemption"
 func Annotated() {}
+
+// Number is a constraint: no value has its type, and a generic function
+// that names it reaches it.
+type Number interface{ ~int | ~uint }
+
+// Generic is called by the test, instantiated.
+func Generic[N Number](n N) N { return n }

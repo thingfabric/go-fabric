@@ -20,11 +20,14 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // fakeClock is the test clock, a [clocktest.Fake]: timers fire, in order,
@@ -196,11 +199,11 @@ func aaaaRR(name, ip string, ttl uint32) dns.RR {
 // by a controller/ca authority of its own.
 func testFabric(t *testing.T) handshake.Fabric {
 	t.Helper()
-	const fabricID, nodeID uint64 = 0x0F0B, 112233
+	const fabricID, nodeID = datatype.FabricID(0x0F0B), datatype.NodeID(112233)
 	// The CA issues at a fixed instant: the cases in synctest bubbles read
 	// 2000-01-01 UTC on the system clock, and a certificate backdated from
 	// there falls before the Matter epoch.
-	authority, err := ca.New(ca.Config{Clock: clocktest.New(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))})
+	authority, err := ca.New(context.Background(), ca.Config{Clock: clocktest.New(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +215,7 @@ func testFabric(t *testing.T) handshake.Fabric {
 	if err != nil {
 		t.Fatal(err)
 	}
-	noc, err := authority.GenerateNOC(pub, fabricID, nodeID, nil)
+	noc, err := authority.GenerateNOC(context.Background(), pub, fabricID, nodeID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +229,7 @@ func testFabric(t *testing.T) handshake.Fabric {
 		t.Fatal(err)
 	}
 	id := &sigma.Identity{
-		NOC: noc, ICAC: authority.ICACCert(), PrivateKey: key,
+		NOC: noc, ICAC: authority.ICACCert(), Signer: key,
 		NodeID: nodeID, FabricID: fabricID, CompressedFabricID: cfid, IPK: ipk, FabricIndex: 1,
 	}
 	return handshake.Fabric{Identity: id, RootPublicKey: root, Verifier: authority.Verifier()}
@@ -242,21 +245,21 @@ type harness struct {
 	clock  *fakeClock
 	fabric handshake.Fabric
 	store  *MemoryStore
-	resume *MemoryResumptionStore
+	resume *handshake.MemoryResumptionStore
 	qname  string
 	hostQ  string
 
 	mu      sync.Mutex
 	seen    map[uint32]bool
-	counter uint32
+	counter datatype.MessageCounter
 }
 
-const testNode uint64 = 0x1234
+const testNode datatype.NodeID = 0x1234
 
-var testAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: testNode}
+var testAddr = exchange.PeerAddress{FabricIndex: 1, NodeID: testNode}
 
 // harnessNetworks are the default profiles with "unknown" the fast one.
-func harnessNetworks(clk exchange.Clock) *NetworkProfiles {
+func harnessNetworks(clk clock.Clock) *NetworkProfiles {
 	t := DefaultTemplates()
 	t.Unknown = t.Fast
 	return NewNetworkProfiles(clk, &t, slog.New(slog.DiscardHandler))
@@ -264,7 +267,7 @@ func harnessNetworks(clk exchange.Clock) *NetworkProfiles {
 
 func newHarness(t *testing.T, edit func(*Context)) *harness {
 	t.Helper()
-	h := &harness{udp: newFakeUDP(), mdns: newFakeMDNS(), clock: newFakeClock(), fabric: testFabric(t), store: &MemoryStore{}, resume: &MemoryResumptionStore{}}
+	h := &harness{udp: newFakeUDP(), mdns: newFakeMDNS(), clock: newFakeClock(), fabric: testFabric(t), store: &MemoryStore{}, resume: &handshake.MemoryResumptionStore{}}
 	mgr, err := exchange.NewManager(h.udp, exchange.Config{Clock: h.clock, Rand: func() float64 { return 0.5 }})
 	if err != nil {
 		t.Fatal(err)
@@ -274,7 +277,7 @@ func newHarness(t *testing.T, edit func(*Context)) *harness {
 	c := Context{
 		Exchanges:  mgr,
 		Names:      h.names,
-		Fabrics:    func(a handshake.PeerAddress) (handshake.Fabric, bool) { return h.fabric, a.FabricIndex == 1 },
+		Fabrics:    func(a exchange.PeerAddress) (handshake.Fabric, bool) { return h.fabric, a.FabricIndex == 1 },
 		Resumption: h.resume,
 		Store:      h.store,
 		Clock:      h.clock,
@@ -296,7 +299,7 @@ func newHarness(t *testing.T, edit func(*Context)) *harness {
 	h.hostQ = "node1234.local"
 	t.Cleanup(func() {
 		set.Close(closingCtx())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		_ = h.names.Close()
 	})
 	return h
@@ -305,27 +308,49 @@ func newHarness(t *testing.T, edit func(*Context)) *harness {
 // secureSession registers a CASE-like session with the test node.
 func (h *harness) secureSession(t *testing.T, id uint16, addr *net.UDPAddr) *exchange.Session {
 	t.Helper()
-	s, _ := h.securePair(t, id, addr)
+	return h.secureSessionOn(t, id, route.FromUDPAddr(addr))
+}
+
+// secureSessionOn is secureSession on the route r.
+func (h *harness) secureSessionOn(t *testing.T, id uint16, r route.Route) *exchange.Session {
+	t.Helper()
+	s, _ := h.securePairOn(t, id, r)
 	return s
+}
+
+// attach attaches ch to the harness's manager and returns its route.
+func (h *harness) attach(t *testing.T, ch exchange.Channel) route.Route {
+	t.Helper()
+	r, err := h.mgr.AttachChannel(ch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
 }
 
 // securePair registers a CASE-like session with the test node and
 // returns the node's side of its keys.
 func (h *harness) securePair(t *testing.T, id uint16, addr *net.UDPAddr) (s *exchange.Session, node *channel.Session) {
 	t.Helper()
+	return h.securePairOn(t, id, route.FromUDPAddr(addr))
+}
+
+// securePairOn is securePair on the route r.
+func (h *harness) securePairOn(t *testing.T, id uint16, r route.Route) (s *exchange.Session, node *channel.Session) {
+	t.Helper()
 	key := make([]byte, 16)
 	_, _ = rand.Read(key)
 	s, err := h.mgr.NewSecureSession(exchange.SecureSessionConfig{
-		ID:             id,
-		Addr:           addr,
-		Channel:        channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 1, PeerNodeID: testNode, PeerSessionID: id},
+		ID:             datatype.SessionID(id),
+		Route:          r,
+		Channel:        channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 1, PeerNodeID: testNode, PeerSessionID: datatype.SessionID(id)},
 		PeerParameters: exchange.PeerParameters(nil),
 		FabricIndex:    1,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	node, err = channel.New(channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: testNode, PeerNodeID: 1, PeerSessionID: id})
+	node, err = channel.New(channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: testNode, PeerNodeID: 1, PeerSessionID: datatype.SessionID(id)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,3 +367,9 @@ func udpAddr(s string) *net.UDPAddr {
 
 // closingCtx is the context of a Close in a cleanup.
 func closingCtx() context.Context { return context.Background() }
+
+// onEveryUpdate registers fn for the descriptor saves of every peer that
+// joins s from now on.
+func onEveryUpdate(s *Set, fn func()) {
+	s.OnPeerAdded(func(p *Peer) { p.OnUpdated(fn) })
+}

@@ -3,7 +3,7 @@
 
 // Package threadbr holds the servers of a Thread Border Router endpoint
 // (device type 0x0091, ADR 0027): ThreadBorderRouterManagement (0x0452)
-// and ThreadNetworkDiagnostics (0x0035), both over one [BorderRouter] — the
+// and ThreadNetworkDiagnostics (0x0035), both over one [tbrm.BorderRouter] — the
 // existing OpenThread Border Router the host manages, which thread/otbr
 // reaches over its REST API. The module joins no Thread mesh.
 //
@@ -31,5 +31,5 @@
 //
 // The Thread variant of NetworkCommissioning that reflects the same
 // network is cluster/core's ThreadNetworkCommissioning over the same
-// [BorderRouter].
+// [tbrm.BorderRouter].
 package threadbr

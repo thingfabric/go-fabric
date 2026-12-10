@@ -21,20 +21,20 @@ import (
 // the read-only writes.
 func TestParityMatterJS_ServiceAreaServer(t *testing.T) {
 	t.Parallel()
-	for features := range servicearea.Feature(1 << 3) {
+	for features := range sa.Feature(1 << 3) {
 		for optional := range 1 << 3 {
 			cfg := servicearea.Config{
 				Features:       features,
 				Selector:       &device{},
-				SupportedAreas: []servicearea.Area{area(1, nil, "Kitchen")},
+				SupportedAreas: []sa.AreaStruct{area(1, nil, "Kitchen")},
 			}
-			if features&servicearea.FeatureMaps != 0 {
-				cfg.SupportedMaps = []servicearea.Map{{MapId: 0, Name: "Ground"}}
-				cfg.SupportedAreas = []servicearea.Area{area(1, ptr[uint32](0), "Kitchen")}
+			if features&sa.FeatureMaps != 0 {
+				cfg.SupportedMaps = []sa.MapStruct{{MapId: 0, Name: "Ground"}}
+				cfg.SupportedAreas = []sa.AreaStruct{area(1, ptr[uint32](0), "Kitchen")}
 			}
 			cfg.CurrentArea = optional&1 != 0
 			cfg.EstimatedEndTime = optional&3 == 3
-			if optional&4 != 0 && (cfg.CurrentArea || features&servicearea.FeatureProgressReporting != 0) {
+			if optional&4 != 0 && (cfg.CurrentArea || features&sa.FeatureProgressReporting != 0) {
 				cfg.Skipper = &device{}
 			}
 			srv, err := servicearea.New(cfg)
@@ -55,7 +55,7 @@ func TestParityMatterJS_ServiceAreaServer(t *testing.T) {
 func TestParityMatterJS_ServiceAreaSnapshot(t *testing.T) {
 	t.Parallel()
 	spectest.CheckDefinition(t, sa.Definition)
-	js := paritytest.ClusterSnapshot(t, servicearea.ClusterID)
+	js := paritytest.ClusterSnapshot(t, sa.ClusterID)
 	for name, conf := range map[string]string{
 		"SupportedMaps":    "MAPS",
 		"CurrentArea":      "desc",
@@ -75,7 +75,7 @@ func TestParityMatterJS_ServiceAreaSnapshot(t *testing.T) {
 	if c := js.Command(t, "SkipArea"); c.Conformance != "[CurrentArea | Progress]" || c.Response != "SkipAreaResponse" {
 		t.Errorf("SkipArea %+v", c)
 	}
-	if allowed, known := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(servicearea.DeviceTypeRoboticVacuumCleaner), servicearea.ClusterID); !allowed || !known {
+	if allowed, known := schema.DeviceTypeAllowsServerCluster(servicearea.DeviceTypeRoboticVacuumCleaner, sa.ClusterID); !allowed || !known {
 		t.Error("RoboticVacuumCleaner does not offer ServiceArea")
 	}
 }
@@ -86,9 +86,9 @@ func TestParityMatterJS_ServiceAreaPayloads(t *testing.T) {
 	t.Parallel()
 	spectest.RoundTripCommand(t, sa.Definition, sa.CmdSelectAreas, spec.Request, sa.SelectAreasRequest{NewAreas: []uint32{1, 2}})
 	spectest.RoundTripCommand(t, sa.Definition, sa.CmdSkipArea, spec.Request, sa.SkipAreaRequest{SkippedArea: 7})
-	spectest.RoundTripCommand(t, sa.Definition, sa.CmdSelectAreasResponse, spec.Response, sa.SelectAreasResponse{Status: servicearea.SelectAreasInvalidInMode, StatusText: "busy"})
-	spectest.RoundTripCommand(t, sa.Definition, sa.CmdSkipAreaResponse, spec.Response, sa.SkipAreaResponse{Status: servicearea.SkipAreaInvalidSkippedArea})
-	spectest.RoundTripAttribute(t, sa.Definition, sa.AttrSupportedAreas, spec.List[servicearea.Area]{area(1, ptr[uint32](0), "Kitchen"), landmark(2)})
-	spectest.RoundTripAttribute(t, sa.Definition, sa.AttrSupportedMaps, spec.List[servicearea.Map]{{MapId: 0, Name: "Ground"}})
-	spectest.RoundTripAttribute(t, sa.Definition, sa.AttrProgress, spec.List[servicearea.Progress]{{AreaId: 1, Status: servicearea.StatusOperating}})
+	spectest.RoundTripCommand(t, sa.Definition, sa.CmdSelectAreasResponse, spec.Response, sa.SelectAreasResponse{Status: sa.SelectAreasStatusInvalidInMode, StatusText: "busy"})
+	spectest.RoundTripCommand(t, sa.Definition, sa.CmdSkipAreaResponse, spec.Response, sa.SkipAreaResponse{Status: sa.SkipAreaStatusInvalidSkippedArea})
+	spectest.RoundTripAttribute(t, sa.Definition, sa.AttrSupportedAreas, spec.List[sa.AreaStruct]{area(1, ptr[uint32](0), "Kitchen"), landmark(2)})
+	spectest.RoundTripAttribute(t, sa.Definition, sa.AttrSupportedMaps, spec.List[sa.MapStruct]{{MapId: 0, Name: "Ground"}})
+	spectest.RoundTripAttribute(t, sa.Definition, sa.AttrProgress, spec.List[sa.ProgressStruct]{{AreaId: 1, Status: sa.OperationalStatusOperating}})
 }

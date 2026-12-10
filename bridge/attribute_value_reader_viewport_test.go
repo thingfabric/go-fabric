@@ -7,8 +7,11 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -44,8 +47,8 @@ func TestAttributeValueReader_Viewport(t *testing.T) {
 	}
 	sensor := csdef.VideoSensorParamsStruct{SensorWidth: 1920, SensorHeight: 1080, MaxFps: 30}
 	srv, err := camera.NewAvStream(camera.AvStreamConfig{
-		Features: camera.FeatureVideo, Video: viewportPorts{},
-		Initial: map[uint32]any{
+		Features: csdef.FeatureVideo, Video: viewportPorts{},
+		Initial: map[datatype.AttributeID]any{
 			csdef.AttrVideoSensorParams:     sensor,
 			csdef.AttrMinViewportResolution: csdef.VideoResolutionStruct{Width: 640, Height: 360},
 		},
@@ -53,7 +56,7 @@ func TestAttributeValueReader_Viewport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), csdef.AttrViewport, av.Value); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), csdef.AttrViewport, av.Value); err != nil {
 		t.Fatalf("the decoded Viewport %T was refused: %v", av.Value, err)
 	}
 }

@@ -16,6 +16,7 @@ package ca_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha1" //nolint:gosec // RFC 5280 method-1 key identifiers are SHA-1
 	"errors"
 	"math/big"
@@ -33,7 +34,7 @@ func newCA(t *testing.T, cfg ca.Config) *ca.CA {
 	if cfg.Clock == nil {
 		cfg.Clock = clocktest.New(issuedAt)
 	}
-	c, err := ca.New(cfg)
+	c, err := ca.New(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("ca.New: %v", err)
 	}
@@ -44,12 +45,12 @@ func newCA(t *testing.T, cfg ca.Config) *ca.CA {
 // configuration handed to a second CA.
 func copyStore(t *testing.T, st *ca.MemoryStore) *ca.MemoryStore {
 	t.Helper()
-	s, ok, err := st.Load()
+	s, ok, err := st.Load(context.Background())
 	if err != nil || !ok {
 		t.Fatalf("Load: %v (%v)", err, ok)
 	}
 	out := &ca.MemoryStore{}
-	if err := out.Save(s); err != nil {
+	if err := out.Save(context.Background(), s); err != nil {
 		t.Fatal(err)
 	}
 	return out
@@ -71,22 +72,22 @@ func TestCertificateAuthority2Tier(t *testing.T) {
 	t.Run("refuses a NOC whose node ID is outside the operational range", func(t *testing.T) {
 		t.Parallel()
 		c := newCA(t, ca.Config{})
-		noc, err := c.GenerateNOC(newKey(t), 1, 0xffff_ffff_0000_0001, nil) // :45
+		noc, err := c.GenerateNOC(context.Background(), newKey(t), 1, 0xffff_ffff_0000_0001, nil) // :45
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Verifier().VerifyAndExtractPubKey(noc, nil); !errors.Is(err, mattercert.ErrNonOperationalNodeID) {
+		if _, err := c.Verifier().Verify(noc, nil); !errors.Is(err, mattercert.ErrNonOperationalNodeID) {
 			t.Fatalf("verify = %v, want ErrNonOperationalNodeID (OperationalNodeIdError)", err)
 		}
 	})
 	t.Run("verifies a NOC whose node ID is in the operational range", func(t *testing.T) {
 		t.Parallel()
 		c := newCA(t, ca.Config{})
-		noc, err := c.GenerateNOC(newKey(t), 1, 100, nil) // :55
+		noc, err := c.GenerateNOC(context.Background(), newKey(t), 1, 100, nil) // :55
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Verifier().VerifyAndExtractPubKey(noc, nil); err != nil {
+		if _, err := c.Verifier().Verify(noc, nil); err != nil {
 			t.Fatalf("verify: %v", err)
 		}
 	})
@@ -125,7 +126,7 @@ func TestCertificateAuthority3Tier(t *testing.T) {
 			t.Fatal("the stored ICAC was not loaded")
 		}
 		// The loaded CA signs with the ICAC: the 3-tier setting took hold.
-		noc, err := ca2.GenerateNOC(newKey(t), 1, 100, nil)
+		noc, err := ca2.GenerateNOC(context.Background(), newKey(t), 1, 100, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -159,7 +160,7 @@ func TestCertificateAuthorityConfiguration(t *testing.T) {
 			t.Parallel()
 			st := &ca.MemoryStore{}
 			newCA(t, ca.Config{Store: st, IntermediateCA: r.first})
-			_, err := ca.New(ca.Config{Store: st, IntermediateCA: r.second, Clock: clocktest.New(issuedAt)})
+			_, err := ca.New(context.Background(), ca.Config{Store: st, IntermediateCA: r.second, Clock: clocktest.New(issuedAt)})
 			if !errors.Is(err, ca.ErrConfig) || !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(r.want)) {
 				t.Fatalf("err = %v, want ErrConfig %q", err, r.want)
 			}
@@ -173,11 +174,11 @@ func TestCertificateAuthorityCertificateIDs(t *testing.T) {
 	t.Run("increments certificate IDs correctly", func(t *testing.T) {
 		t.Parallel()
 		c := newCA(t, ca.Config{IntermediateCA: true})
-		noc1, err := c.GenerateNOC(newKey(t), 1, 100, nil)
+		noc1, err := c.GenerateNOC(context.Background(), newKey(t), 1, 100, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		noc2, err := c.GenerateNOC(newKey(t), 1, 101, nil)
+		noc2, err := c.GenerateNOC(context.Background(), newKey(t), 1, 101, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -189,7 +190,7 @@ func TestCertificateAuthorityCertificateIDs(t *testing.T) {
 	t.Run("allocates ICAC cert ID before NOC IDs", func(t *testing.T) {
 		t.Parallel()
 		c := newCA(t, ca.Config{IntermediateCA: true})
-		noc, err := c.GenerateNOC(newKey(t), 1, 100, nil)
+		noc, err := c.GenerateNOC(context.Background(), newKey(t), 1, 100, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -206,7 +207,7 @@ func TestCertificateAuthorityConfigurationExport(t *testing.T) {
 		t.Parallel()
 		st := &ca.MemoryStore{}
 		newCA(t, ca.Config{Store: st, IntermediateCA: true})
-		cfg, _, _ := st.Load()
+		cfg, _, _ := st.Load(context.Background())
 		switch {
 		case cfg.RootCertID != 0 || cfg.ICAC == nil || cfg.ICAC.CertID != 1: // :237-238
 			t.Fatalf("root id %d, ICAC %+v", cfg.RootCertID, cfg.ICAC)
@@ -250,7 +251,7 @@ func TestCertificateAuthoritySKI(t *testing.T) {
 	t.Run("derives NOC SKI as 160-bit SHA-1 of the public key", func(t *testing.T) {
 		t.Parallel()
 		c := newCA(t, ca.Config{})
-		raw, err := c.GenerateNOC(newKey(t), 1, 100, nil)
+		raw, err := c.GenerateNOC(context.Background(), newKey(t), 1, 100, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -272,7 +273,7 @@ func TestCertificateAuthorityCATs(t *testing.T) {
 		t.Parallel()
 		c := newCA(t, ca.Config{IntermediateCA: true})
 		cats := []uint32{0x00010001, 0x00020001} // :304
-		raw, err := c.GenerateNOC(newKey(t), 1, 100, cats)
+		raw, err := c.GenerateNOC(context.Background(), newKey(t), 1, 100, cats)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -293,7 +294,7 @@ func TestCertificateAuthorityCATs(t *testing.T) {
 func TestCertificateAuthorityDivergence_SerialIsDERIntegerContent(t *testing.T) {
 	t.Parallel()
 	c := caAtID(t, 128)
-	noc, err := c.GenerateNOC(newKey(t), 1, 100, nil)
+	noc, err := c.GenerateNOC(context.Background(), newKey(t), 1, 100, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

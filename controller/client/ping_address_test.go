@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ping runs n.PingAddress(addr) on the pair's site, its clock moved
@@ -90,7 +91,7 @@ func TestPingAddressRefusals(t *testing.T) {
 	t.Parallel()
 	addr := netip.MustParseAddrPort("[fd00::1]:5540")
 	s := newScripted(t)
-	bare, err := client.New(client.Config{ID: "peer1", Interaction: interaction.Bind(interaction.SessionProvider(s.mgr, nil), interaction.Config{})})
+	bare, err := client.New(context.Background(), client.Config{ID: "peer1", Interaction: interaction.Bind(interaction.SessionProvider(s.mgr, nil), interaction.Config{})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +117,7 @@ func TestDecommissionProbeParity(t *testing.T) {
 	t.Parallel()
 	cp := newClientPair(t, clientPairOptions{})
 	device := cp.pair.Device.Addr().AddrPort()
-	restore := client.PatchRemoveFabric(cp.pair.Controller.Registry(), func(uint8, func(uint8) (client.Result, error)) (client.Result, error) {
+	restore := client.PatchRemoveFabric(cp.pair.Controller.Registry(), func(datatype.FabricIndex, func(fabricIndex datatype.FabricIndex) (client.Result, error)) (client.Result, error) {
 		return client.Result{}, &exchange.PeerMessageMissingError{Timeout: 11 * time.Second}
 	})
 	err := cp.decommission(t)

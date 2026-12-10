@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -29,21 +30,21 @@ type dtCondition struct {
 type dtModel struct {
 	// deviceTypes are the device types with an id; base the device types
 	// classified "base".
-	deviceTypes map[uint32]*schema.DeviceTypeDefinition
+	deviceTypes map[datatype.DeviceTypeID]*schema.DeviceTypeDefinition
 	base        []*schema.DeviceTypeDefinition
 	// features, classification and bindable answer for a cluster id.
-	features       func(cluster uint32) []schema.ClusterFeature
-	classification func(cluster uint32) string
-	bindable       func(cluster uint32) bool
+	features       func(cluster datatype.ClusterID) []schema.ClusterFeature
+	classification func(cluster datatype.ClusterID) string
+	bindable       func(cluster datatype.ClusterID) bool
 }
 
 // standardDTModel is the schema's model.
 func standardDTModel() *dtModel {
 	m := &dtModel{
-		deviceTypes: map[uint32]*schema.DeviceTypeDefinition{},
+		deviceTypes: map[datatype.DeviceTypeID]*schema.DeviceTypeDefinition{},
 		base:        schema.BaseDeviceTypes(),
 		features:    schema.ClusterFeatures,
-		classification: func(cluster uint32) string {
+		classification: func(cluster datatype.ClusterID) string {
 			c, _ := schema.ClusterClassification(cluster)
 			return c
 		},
@@ -51,7 +52,7 @@ func standardDTModel() *dtModel {
 	}
 	for id := range schema.DeviceTypeRevisions {
 		if dt, ok := schema.DeviceTypeDefinitionOf(id); ok {
-			m.deviceTypes[uint32(id)] = dt
+			m.deviceTypes[id] = dt
 		}
 	}
 	return m
@@ -59,7 +60,7 @@ func standardDTModel() *dtModel {
 
 // all lists the base device types and every device type, in id order.
 func (m *dtModel) all() []*schema.DeviceTypeDefinition {
-	ids := make([]uint32, 0, len(m.deviceTypes))
+	ids := make([]datatype.DeviceTypeID, 0, len(m.deviceTypes))
 	for id := range m.deviceTypes {
 		ids = append(ids, id)
 	}
@@ -185,7 +186,7 @@ func (l *dtLookups) componentOf(r *schema.DeviceTypeRequirement) *schema.DeviceT
 	if r.Element != schema.RequirementDeviceType || !r.Referent.Resolved {
 		return nil
 	}
-	return l.m.deviceTypes[r.Referent.ID]
+	return l.m.deviceTypes[datatype.DeviceTypeID(r.Referent.ID)]
 }
 
 // componentsDeclaredBy is ModelLookups.componentsDeclaredBy: whether a
@@ -205,7 +206,7 @@ func componentsDeclaredBy(dt *schema.DeviceTypeDefinition) bool {
 // features of the cluster, features the features alone. dt is nil for a
 // component device type the model does not define; hasCluster is false for
 // a cluster requirement's own conformance.
-func (l *dtLookups) knownNames(dt *schema.DeviceTypeDefinition, cluster uint32, hasCluster bool) (all, features map[string]bool) {
+func (l *dtLookups) knownNames(dt *schema.DeviceTypeDefinition, cluster datatype.ClusterID, hasCluster bool) (all, features map[string]bool) {
 	features = map[string]bool{}
 	if hasCluster {
 		for _, f := range l.m.features(cluster) {
@@ -260,7 +261,7 @@ func (l *dtLookups) applicabilityOf(r *schema.DeviceTypeRequirement, trueNames m
 // may name.
 type reqScope struct {
 	dt         *schema.DeviceTypeDefinition
-	cluster    uint32
+	cluster    datatype.ClusterID
 	hasCluster bool
 	// unknown are names the endpoint's scope cannot answer yet: left out
 	// of the known names, so a conformance naming one is conditional
@@ -332,4 +333,4 @@ const (
 // interfaceConditions).
 var interfaceConditions = map[string]string{"WI": condWiFi, "TH": condThread, "ET": condEthernet}
 
-const networkCommissioningClusterID uint32 = 0x0031
+const networkCommissioningClusterID datatype.ClusterID = 0x0031

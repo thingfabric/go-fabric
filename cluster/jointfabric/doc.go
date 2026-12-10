@@ -18,9 +18,9 @@
 // The shared trust verification is client/jcm.
 //
 // The host's admin application stays host-side behind the ports of the
-// generated definitions: [DatastoreSync] reaches the member nodes,
-// [DatastoreStore] persists the tables, [AdministratorPort] holds the
-// administrator key, [CommissionerReach] reads the announcing
+// generated definitions: [dsdef.DatastoreSync] reaches the member nodes,
+// [dsdef.DatastoreStore] persists the tables, [jfadef.AdministratorPort] holds the
+// administrator key, [jfadef.CommissionerReach] reads the announcing
 // commissioner. The node hands the Administrator its fabric table, its
 // commissioning window and its fail-safe as the topology is assembled.
 package jointfabric

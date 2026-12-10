@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // failingICDStore fails the ICD client's registration writes while fail
@@ -24,11 +25,11 @@ type failingICDStore struct {
 	fail atomic.Bool
 }
 
-func (s *failingICDStore) Save(id string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
-	if cluster == client.ICDClusterID && s.fail.Load() {
+func (s *failingICDStore) SaveEntries(ctx context.Context, id string, entries map[store.SettingKey]map[uint32][]byte) error {
+	if _, ok := entries[client.ICDEntry]; ok && s.fail.Load() {
 		return errors.New("storage refused")
 	}
-	return s.Store.Save(id, ep, cluster, values, version)
+	return s.Store.SaveEntries(ctx, id, entries)
 }
 
 // TestIcdClientKeyStoreParity ports IcdClientTest's "offers no key and

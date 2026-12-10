@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestBoundExactArithmetic holds the exact bound an integer value is
@@ -30,7 +31,7 @@ func TestBoundExactArithmetic(t *testing.T) {
 		{ID: 5, Name: "Unserved"},
 	}}
 	inst := &Elements{def: def}
-	peers := func(id uint32) (any, bool) {
+	peers := func(id datatype.AttributeID) (any, bool) {
 		switch id {
 		case 1:
 			return uint64(math.MaxUint64), true

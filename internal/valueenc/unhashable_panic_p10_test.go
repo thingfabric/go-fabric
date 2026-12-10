@@ -30,13 +30,13 @@ func encodeEscapes(encode func() error) (escaped any, err error) {
 // panic escaped both entry points.
 func TestUnhashablePanicIsContainedAndCountedP10(t *testing.T) {
 	var s valueenc.Scratch
-	for name, encode := range map[string]func(func(*tlv.Encoder, tlv.Tag)) ([]byte, error){
+	for name, encode := range map[string]func(func(*tlv.Encoder, tlv.Tag) error) ([]byte, error){
 		"Encode":         valueenc.Encode,
 		"Scratch.Encode": s.Encode,
 	} {
 		before, _ := valueenc.UnexpectedPanics()
 		escaped, err := encodeEscapes(func() error {
-			_, err := encode(func(*tlv.Encoder, tlv.Tag) { panic(unhashableP10{V: []int{1}}) })
+			_, err := encode(func(*tlv.Encoder, tlv.Tag) error { panic(unhashableP10{V: []int{1}}) })
 			return err
 		})
 		if escaped != nil {
@@ -59,13 +59,13 @@ func TestUnhashablePanicIsContainedAndCountedP10(t *testing.T) {
 func TestDeclaredPanicControlsP10(t *testing.T) {
 	valueenc.ExpectPanic(unhashableP10{V: 1})
 	before, _ := valueenc.UnexpectedPanics()
-	if _, err := valueenc.Encode(func(*tlv.Encoder, tlv.Tag) { panic(unhashableP10{V: 1}) }); !errors.Is(err, valueenc.ErrPanic) {
+	if _, err := valueenc.Encode(func(*tlv.Encoder, tlv.Tag) error { panic(unhashableP10{V: 1}) }); !errors.Is(err, valueenc.ErrPanic) {
 		t.Fatalf("declared: err = %v, want ErrPanic", err)
 	}
 	if n, _ := valueenc.UnexpectedPanics(); n != before {
 		t.Fatalf("a declared panic was counted: %d, want %d", n, before)
 	}
-	if _, err := valueenc.Encode(func(*tlv.Encoder, tlv.Tag) { panic([]int{1}) }); !errors.Is(err, valueenc.ErrPanic) {
+	if _, err := valueenc.Encode(func(*tlv.Encoder, tlv.Tag) error { panic([]int{1}) }); !errors.Is(err, valueenc.ErrPanic) {
 		t.Fatalf("not comparable: err = %v, want ErrPanic", err)
 	}
 	if n, _ := valueenc.UnexpectedPanics(); n != before+1 {

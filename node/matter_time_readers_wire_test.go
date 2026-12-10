@@ -14,6 +14,7 @@ import (
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -80,7 +81,7 @@ func TestRootReadersFollowTheNodesUTC(t *testing.T) {
 	// The server re-reads the faults on its own goroutine: read until the
 	// event is there.
 	faults.set(uint8(gendiagdef.HardwareFaultSensor))
-	var events []fabrictest.EventData
+	var events []client.EventData
 	for range 100 {
 		var err error
 		events, err = fabrictest.Events(ctx, pair, im.ConcreteEventPath{Endpoint: 0, Cluster: gendiagdef.ClusterID, Event: gendiagdef.EventHardwareFaultChange, HasEndpoint: true, HasCluster: true, HasEvent: true})

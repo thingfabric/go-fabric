@@ -6,16 +6,18 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	soilmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // SoilSensor device type identity: 0x0045, revision 1.
 const (
-	SoilSensorID       schema.DeviceTypeID = 0x0045
-	SoilSensorRevision uint16              = 1
+	SoilSensorID       datatype.DeviceTypeID = 0x0045
+	SoilSensorRevision uint16                = 1
 )
 
 // SoilSensorType returns the SoilSensor device type, matter.js's packages/node/src/devices/soil-sensor.ts;
@@ -51,8 +53,8 @@ type SoilSensor struct{ *Device }
 // NewSoilSensor returns a SoilSensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type SoilSensorID (see [New]).
-func NewSoilSensor(opts Options, decls ...Declaration) (*SoilSensor, error) {
-	d, err := FromSpec(Spec{Type: SoilSensorID, Options: opts, Declarations: decls})
+func NewSoilSensor(ctx context.Context, opts Options, decls ...Declaration) (*SoilSensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: SoilSensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -26,7 +27,7 @@ func TestDeviceAdvertiserSessionDeletedHandler(t *testing.T) {
 		var fired atomic.Int32
 		var fabric atomic.Int32
 		fabric.Store(-1)
-		m.SetReannounceTrigger(func(fabricIndex uint8) {
+		m.SetReannounceTrigger(func(fabricIndex datatype.FabricIndex) {
 			fired.Add(1)
 			fabric.Store(int32(fabricIndex))
 		})
@@ -47,7 +48,7 @@ func TestDeviceAdvertiserSessionDeletedHandler(t *testing.T) {
 	t.Run("does NOT resume commissioning advertisement when a CASE session for a deleted fabric closes", func(t *testing.T) {
 		m := NewManager(nil)
 		var fired atomic.Int32
-		m.SetReannounceTrigger(func(uint8) { fired.Add(1) })
+		m.SetReannounceTrigger(func(datatype.FabricIndex) { fired.Add(1) })
 		var keys sigma.SessionKeys
 		for i := range keys.I2RKey {
 			keys.I2RKey[i] = byte(i)

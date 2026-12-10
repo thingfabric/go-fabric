@@ -5,6 +5,9 @@ package node
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -12,10 +15,10 @@ import (
 	"strconv"
 	"time"
 
-	"thingfabric.dev/go-fabric/bootid"
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/store"
@@ -75,11 +78,12 @@ func keyedSettingKeys(endpointKeys []string) []string {
 // an [endpoint.StringKey] under the string itself, so a database the
 // daemon wrote reads back; a host's own key type under what it prints.
 type persisted struct {
-	st     store.Settings
+	st     Settings
 	logger *slog.Logger
-	// salt is the UniqueID rotation salt uniqueID consults; nil is
-	// bootid.Salt (a test pins its own).
-	salt func() [16]byte
+	// salt is the node's UniqueID rotation salt
+	// ([Config].RotateUniqueIDs, drawn by [uniqueIDRotationSalt]); all
+	// zero, the default, is no rotation.
+	salt [16]byte
 }
 
 // EndpointState is the endpoint-level stack state the facade keeps for its
@@ -93,7 +97,7 @@ type persisted struct {
 // host restores a label by setting its endpoint.Spec's NodeLabel from
 // LoadNodeLabel before assembling, as the facade's [Aggregator] does.
 type EndpointState interface {
-	endpoint.Persistence
+	EndpointPersistence
 	// LoadNodeLabel returns the label stored for key, "" for none.
 	LoadNodeLabel(ctx context.Context, key device.SourceKey) (string, error)
 }
@@ -103,7 +107,7 @@ type EndpointState interface {
 // the assembler its [Config].Snapshotter runs) over a store the node later opens. st
 // must hold the store schema (store.Apply); a nil logger is
 // slog.Default(). A refused save is logged and returned.
-func NewEndpointState(st store.Settings, logger *slog.Logger) EndpointState {
+func NewEndpointState(st Settings, logger *slog.Logger) EndpointState {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -133,7 +137,7 @@ func keyString(key device.SourceKey) (string, bool) {
 // never decreases" (review II, R2-P6-store-2403). A value that does not
 // decode is logged and read as none.
 func (p persisted) loadUint32(ctx context.Context, key string) (uint32, error) {
-	v, ok, err := p.st.GetSetting(ctx, key)
+	v, ok, err := p.st.GetSetting(ctx, store.Setting(key))
 	if err != nil {
 		return 0, fmt.Errorf("node: load %s: %w", key, err)
 	}
@@ -160,19 +164,30 @@ func (p persisted) configVersion(ctx context.Context, key device.SourceKey) (uin
 
 // configVersionValues are the settings values of what
 // bridge.IncreaseConfigurationVersion raised, by key.
-func (p persisted) configVersionValues(topo *endpoint.Topology, v bridge.ConfigurationVersions) map[string]string {
-	values := map[string]string{}
+func (p persisted) configVersionValues(topo *endpoint.Topology, v bridge.ConfigurationVersions) map[store.SettingKey]string {
+	values := map[store.SettingKey]string{}
 	if v.Node != 0 {
-		values[rootConfigVersionKey] = strconv.FormatUint(uint64(v.Node), 10)
+		values[store.Setting(rootConfigVersionKey)] = strconv.FormatUint(uint64(v.Node), 10)
 	}
 	for id, n := range v.Bridged {
 		if ep := topo.FindByID(id); ep != nil {
 			if k, ok := keyString(ep.SourceKey); ok {
-				values[endpointConfigVersionKey+k] = strconv.FormatUint(uint64(n), 10)
+				values[store.Setting(endpointConfigVersionKey+k)] = strconv.FormatUint(uint64(n), 10)
 			}
 		}
 	}
 	return values
+}
+
+// settingKeys are the names keys as the keys of settings whose values are
+// not secrets: every key the node keeps of its own but the Rotating Device
+// Identifier's unique id (node.go).
+func settingKeys(keys []string) []store.SettingKey {
+	out := make([]store.SettingKey, len(keys))
+	for i, k := range keys {
+		out[i] = store.Setting(k)
+	}
+	return out
 }
 
 // storeConfigVersions persists what bridge.IncreaseConfigurationVersion
@@ -194,7 +209,7 @@ func (p persisted) SaveNodeLabel(ctx context.Context, key device.SourceKey, labe
 	if !ok {
 		return nil
 	}
-	if err := p.st.SetSetting(context.WithoutCancel(ctx), endpointLabelKeyRoot+k, label); err != nil {
+	if err := p.st.SetSetting(context.WithoutCancel(ctx), store.Setting(endpointLabelKeyRoot+k), label); err != nil {
 		p.logger.Warn("label.persist", slog.Any("err", err))
 		return fmt.Errorf("node: persist the NodeLabel of %s: %w", k, err)
 	}
@@ -208,7 +223,7 @@ func (p persisted) LoadNodeLabel(ctx context.Context, key device.SourceKey) (str
 	if !ok {
 		return "", nil
 	}
-	label, _, err := p.st.GetSetting(ctx, endpointLabelKeyRoot+k)
+	label, _, err := p.st.GetSetting(ctx, store.Setting(endpointLabelKeyRoot+k))
 	if err != nil {
 		return "", fmt.Errorf("node: load the NodeLabel of %s: %w", k, err)
 	}
@@ -221,15 +236,15 @@ func (p persisted) LoadNodeLabel(ctx context.Context, key device.SourceKey) (str
 // in the stored value's place would be stored over it at the next write
 // — one write stores both labels — and a version read as 0 would go down
 // (review II, R2-P6-store-2403).
-func (p persisted) restoreRoot(ctx context.Context, b *mattercore.BasicInformation) error {
-	v, ok, err := p.st.GetSetting(ctx, rootNodeLabelKey)
+func (p persisted) restoreRoot(ctx context.Context, b *BasicInformationServer) error {
+	v, ok, err := p.st.GetSetting(ctx, store.Setting(rootNodeLabelKey))
 	if err != nil {
 		return fmt.Errorf("node: load %s: %w", rootNodeLabelKey, err)
 	}
 	if ok {
 		_ = b.RestoreNodeLabel(v)
 	}
-	if v, ok, err = p.st.GetSetting(ctx, rootLocationKey); err != nil {
+	if v, ok, err = p.st.GetSetting(ctx, store.Setting(rootLocationKey)); err != nil {
 		return fmt.Errorf("node: load %s: %w", rootLocationKey, err)
 	}
 	if ok {
@@ -248,7 +263,7 @@ func (p persisted) restoreRoot(ctx context.Context, b *mattercore.BasicInformati
 	// (store.Settings.SetSettings): a refused write leaves neither changed,
 	// so a label that answered FAILURE is not served after a restart.
 	b.SetOnPersistentWrite(func(nodeLabel, location string) error {
-		err := p.st.SetSettings(context.WithoutCancel(ctx), map[string]string{rootNodeLabelKey: nodeLabel, rootLocationKey: location})
+		err := p.st.SetSettings(context.WithoutCancel(ctx), map[store.SettingKey]string{store.Setting(rootNodeLabelKey): nodeLabel, store.Setting(rootLocationKey): location})
 		if err != nil {
 			p.logger.Warn("label.persist", slog.Any("err", err))
 		}
@@ -265,7 +280,7 @@ func (p persisted) LoadScenes(ctx context.Context, key device.SourceKey) ([]byte
 	if !ok {
 		return nil, nil
 	}
-	v, found, err := p.st.GetSetting(ctx, scenesKeyRoot+k)
+	v, found, err := p.st.GetSetting(ctx, store.Setting(scenesKeyRoot+k))
 	if err != nil {
 		p.logger.Warn("scenes.load", slog.Any("err", err))
 		return nil, fmt.Errorf("node: load the scene table of %s: %w", k, err)
@@ -284,7 +299,7 @@ func (p persisted) SaveScenes(ctx context.Context, key device.SourceKey, table [
 	if !ok {
 		return nil
 	}
-	if err := p.st.SetSetting(context.WithoutCancel(ctx), scenesKeyRoot+k, string(table)); err != nil {
+	if err := p.st.SetSetting(context.WithoutCancel(ctx), store.Setting(scenesKeyRoot+k), string(table)); err != nil {
 		p.logger.Warn("scenes.persist", slog.Any("err", err))
 		return fmt.Errorf("node: persist the scene table of %s: %w", k, err)
 	}
@@ -297,17 +312,14 @@ func (p persisted) SaveScenes(ctx context.Context, key device.SourceKey, table [
 // uniqueId is created once when the state holds none and persisted
 // (quality N), so the attribute keeps its F quality across a config edit
 // to the label the derivation reads. The key is the daemon's
-// (store.SettingUniqueID). A boot with bootid rotation enabled derives a
-// per-boot value and neither reads nor writes the store, so the value a
-// boot without rotation pinned before is served again once rotation is
+// (store.SettingUniqueID). A boot with UniqueID rotation
+// ([Config].RotateUniqueIDs) serves the derived value under its salt
+// ([rotatedUniqueID]) and neither reads nor writes the store, so the value
+// a boot without rotation pinned before is served again once rotation is
 // off.
 func (p persisted) uniqueID(ctx context.Context, derive func() string) (string, error) {
-	salt := p.salt
-	if salt == nil {
-		salt = bootid.Salt
-	}
-	if salt() != [16]byte{} {
-		return derive(), nil
+	if p.salt != ([16]byte{}) {
+		return rotatedUniqueID(p.salt, derive()), nil
 	}
 	stored, found, err := p.st.GetSetting(ctx, store.SettingUniqueID)
 	if err != nil {
@@ -323,12 +335,33 @@ func (p persisted) uniqueID(ctx context.Context, derive func() string) (string, 
 	return id, nil
 }
 
+// uniqueIDRotationSalt is the UniqueID rotation salt of a node: 16 fresh
+// random bytes when rotate ([Config].RotateUniqueIDs), else all zero — no
+// rotation. Each node draws its own, so two nodes in one process rotate
+// independently.
+func uniqueIDRotationSalt(rotate bool) [16]byte {
+	var salt [16]byte
+	if rotate {
+		_, _ = rand.Read(salt[:]) // never fails: crypto/rand.Read crashes the program instead
+	}
+	return salt
+}
+
+// rotatedUniqueID is the UniqueID a boot under salt serves in place of the
+// stable derived one: the first 16 bytes of SHA-256(hex(salt) ‖ "|" ‖
+// derived), hex-encoded — 32 characters, the shape of
+// mattercore.DeriveUniqueID, and another value for every salt.
+func rotatedUniqueID(salt [16]byte, derived string) string {
+	h := sha256.Sum256([]byte(hex.EncodeToString(salt[:]) + "|" + derived))
+	return hex.EncodeToString(h[:16])
+}
+
 // countBoot returns this boot's RebootCount and persists it: 0 on the
 // first boot of a database, one more on every boot after — matter.js
 // GeneralDiagnosticsServer.ts initialize(), as the daemon's countBoot
 // (wiring.go:951-971 at b4ea1f96^).
-func countBoot(ctx context.Context, st store.Settings) (uint16, error) {
-	raw, ok, err := st.GetSetting(ctx, rebootCountSetting)
+func countBoot(ctx context.Context, st Settings) (uint16, error) {
+	raw, ok, err := st.GetSetting(ctx, store.Setting(rebootCountSetting))
 	if err != nil {
 		return 0, err
 	}
@@ -340,7 +373,7 @@ func countBoot(ctx context.Context, st store.Settings) (uint16, error) {
 		}
 		count = uint16(min(prev+1, math.MaxUint16))
 	}
-	if err := st.SetSetting(ctx, rebootCountSetting, strconv.FormatUint(uint64(count), 10)); err != nil {
+	if err := st.SetSetting(ctx, store.Setting(rebootCountSetting), strconv.FormatUint(uint64(count), 10)); err != nil {
 		return 0, err
 	}
 	return count, nil
@@ -349,8 +382,8 @@ func countBoot(ctx context.Context, st store.Settings) (uint16, error) {
 // loadOperationalTime is the operational time earlier boots accumulated,
 // in milliseconds, or in whole hours under the legacy key
 // (wiring.go:984-1010 at b4ea1f96^).
-func loadOperationalTime(ctx context.Context, st store.Settings) (time.Duration, error) {
-	raw, ok, err := st.GetSetting(ctx, operationalTimeSetting)
+func loadOperationalTime(ctx context.Context, st Settings) (time.Duration, error) {
+	raw, ok, err := st.GetSetting(ctx, store.Setting(operationalTimeSetting))
 	if err != nil {
 		return 0, err
 	}
@@ -361,7 +394,7 @@ func loadOperationalTime(ctx context.Context, st store.Settings) (time.Duration,
 		}
 		return time.Duration(ms) * time.Millisecond, nil //nolint:gosec // bounded above
 	}
-	raw, ok, err = st.GetSetting(ctx, legacyOperationalHoursSetting)
+	raw, ok, err = st.GetSetting(ctx, store.Setting(legacyOperationalHoursSetting))
 	if err != nil || !ok {
 		return 0, err
 	}
@@ -373,14 +406,14 @@ func loadOperationalTime(ctx context.Context, st store.Settings) (time.Duration,
 }
 
 // storeOperationalTime persists the operational time in milliseconds.
-func storeOperationalTime(ctx context.Context, st store.Settings, g *mattercore.GeneralDiagnostics) error {
+func storeOperationalTime(ctx context.Context, st Settings, g *GeneralDiagnosticsServer) error {
 	ms := g.TotalOperationalTime().Milliseconds()
-	return st.SetSetting(ctx, operationalTimeSetting, strconv.FormatInt(ms, 10))
+	return st.SetSetting(ctx, store.Setting(operationalTimeSetting), strconv.FormatInt(ms, 10))
 }
 
 // keepOperationalTime persists the operational time every interval until
 // ctx ends (wiring.go:1019-1036 at b4ea1f96^); Stop stores it once more.
-func keepOperationalTime(ctx context.Context, clk clock.Clock, st store.Settings, g *mattercore.GeneralDiagnostics, interval time.Duration, logger *slog.Logger) {
+func keepOperationalTime(ctx context.Context, clk Clock, st Settings, g *GeneralDiagnosticsServer, interval time.Duration, logger *slog.Logger) {
 	tick := clock.Or(clk).NewTicker(interval)
 	defer tick.Stop()
 	for {
@@ -410,11 +443,11 @@ func bindingKey(ep *endpoint.Endpoint) string {
 // storedBinding is one Binding entry as the store keeps it; an absent
 // field is its zero (core.TargetStruct's sentinels).
 type storedBinding struct {
-	Node        uint64 `json:"node,omitempty"`
-	Group       uint16 `json:"group,omitempty"`
-	Endpoint    uint16 `json:"endpoint,omitempty"`
-	Cluster     uint32 `json:"cluster,omitempty"`
-	FabricIndex uint8  `json:"fabricIndex"`
+	Node        datatype.NodeID         `json:"node,omitempty"`
+	Group       datatype.GroupID        `json:"group,omitempty"`
+	Endpoint    datatype.EndpointNumber `json:"endpoint,omitempty"`
+	Cluster     datatype.ClusterID      `json:"cluster,omitempty"`
+	FabricIndex datatype.FabricIndex    `json:"fabricIndex"`
 	// EndpointPresent / ClusterPresent keep a target naming endpoint 0
 	// or cluster 0 (core.TargetStruct's presence flags); absent in a list
 	// stored before they existed, which then reads as before.
@@ -440,7 +473,7 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 	return mattercore.BindingConfig{
 		Fabrics: fabrics,
 		Load: func() ([]mattercore.TargetStruct, error) {
-			v, ok, err := p.st.GetSetting(ctx, key)
+			v, ok, err := p.st.GetSetting(ctx, store.Setting(key))
 			if err != nil || !ok {
 				return nil, err
 			}
@@ -464,7 +497,7 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 			}
 			b, err := json.Marshal(stored)
 			if err == nil {
-				err = p.st.SetSetting(context.WithoutCancel(ctx), key, string(b))
+				err = p.st.SetSetting(context.WithoutCancel(ctx), store.Setting(key), string(b))
 			}
 			if err != nil {
 				p.logger.Warn("binding.persist", slog.String("key", key), slog.Any("err", err))

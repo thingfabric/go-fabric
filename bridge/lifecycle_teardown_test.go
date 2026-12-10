@@ -12,11 +12,16 @@ import (
 	"testing"
 	"time"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // closeCountingAdvertiser is a Noop advertiser that counts its Close calls.
@@ -30,16 +35,40 @@ func (a *closeCountingAdvertiser) Close() error {
 	return a.Noop.Close()
 }
 
-// quiesceCounter is a root cluster server that counts its quiesces.
-type quiesceCounter struct{ quiesced atomic.Int32 }
+// quiesceCounter is a root cluster server that counts its closes and
+// starts; closeErr is what its MatterClose returns.
+type quiesceCounter struct {
+	quiesced, started atomic.Int32
+	closeErr          error
+}
 
-func (*quiesceCounter) MatterClusterID() uint32                                { return 0xFFF1FC10 }
-func (*quiesceCounter) MatterRead(uint32) (any, bool)                          { return nil, false }
-func (*quiesceCounter) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*quiesceCounter) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*quiesceCounter) MatterReportable() []uint32                             { return nil }
-func (*quiesceCounter) MatterAttributes() []uint32                             { return nil }
-func (q *quiesceCounter) MatterQuiesce()                                       { q.quiesced.Add(1) }
+func (*quiesceCounter) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
+
+func (*quiesceCounter) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (*quiesceCounter) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (q *quiesceCounter) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0xFFF1FC10)
+	return d
+}
+
+func (q *quiesceCounter) MatterClose(context.Context) error {
+	q.quiesced.Add(1)
+	return q.closeErr
+}
+
+func (q *quiesceCounter) MatterStart(context.Context) error {
+	q.started.Add(1)
+	return nil
+}
 
 // doneWatchingContext closes asked the first time its Done channel is
 // asked for: a wait on the context has begun.
@@ -89,6 +118,7 @@ func TestReassembleInstallsTheNewestSnapshot(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -141,6 +171,7 @@ func TestReassembleWaitsForTheAssemblyUntilItsContextEnds(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -167,12 +198,12 @@ func TestReassembleWaitsForTheAssemblyUntilItsContextEnds(t *testing.T) {
 // Aggregator's Descriptor serve the bridge's live PartsList whether the
 // host attaches them before Start or after it — before, a Descriptor
 // attached after Start kept its static, empty list (review II,
-// R2-P6-api-0604) — and a provider the host attached stays.
+// R2-P6-api-0604).
 func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 	t.Parallel()
-	descriptor := func(t *testing.T, deviceType uint32) *mattercore.Descriptor {
+	descriptor := func(t *testing.T, deviceType datatype.DeviceTypeID) *mattercore.Descriptor {
 		t.Helper()
-		d, err := mattercore.NewDescriptor([]mattercore.DeviceTypeStruct{{DeviceType: deviceType, Revision: 1}}, []uint32{0x001D}, nil, nil)
+		d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D}})
 		if err != nil {
 			t.Fatalf("NewDescriptor: %v", err)
 		}
@@ -180,62 +211,49 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 	}
 	type endpointCase struct {
 		name       string
-		deviceType uint32
+		deviceType datatype.DeviceTypeID
 		attach     func(*Bridge, []contract.ClusterServer)
-		provide    func(*Bridge, func() []uint16) bool
-		want       []uint16
+		want       []datatype.EndpointNumber
 	}
 	endpoints := []endpointCase{
-		{"root", 0x0016, (*Bridge).AttachRootClusters, (*Bridge).AttachRootPartsListProvider, []uint16{1, 2}},
-		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, (*Bridge).AttachAggregatorPartsListProvider, []uint16{2}},
+		{"root", 0x0016, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachRootClusters(s) }, []datatype.EndpointNumber{1, 2}},
+		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, []datatype.EndpointNumber{2}},
 	}
 	for _, ep := range endpoints {
 		for _, afterStart := range []bool{false, true} {
-			for _, hostProvider := range []bool{false, true} {
-				name := ep.name + "/attached before Start"
-				if afterStart {
-					name = ep.name + "/attached after Start"
-				}
-				if hostProvider {
-					name += "/with the host's provider"
-				}
-				t.Run(name, func(t *testing.T) {
-					t.Parallel()
-					inBubble(t, func(t *testing.T) {
-						b, err := New(withBridgedEndpoint, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-						if err != nil {
-							t.Fatalf("New: %v", err)
-						}
-						serveInMemory(t, b)
-						d := descriptor(t, ep.deviceType)
-						attach := func() {
-							ep.attach(b, []contract.ClusterServer{d})
-							if hostProvider && !ep.provide(b, func() []uint16 { return []uint16{42} }) {
-								t.Fatal("the host's provider was not installed")
-							}
-						}
-						if !afterStart {
-							attach()
-						}
-						if err := b.Start(context.Background()); err != nil {
-							t.Fatalf("Start: %v", err)
-						}
-						t.Cleanup(func() { _ = b.Stop(context.Background()) })
-						if afterStart {
-							attach()
-						}
-						want := ep.want
-						if hostProvider {
-							want = []uint16{42}
-						}
-						v, ok := d.MatterRead(0x0003)
-						got, _ := v.([]uint16)
-						if !ok || !slices.Equal(got, want) {
-							t.Errorf("PartsList = %v (ok %v), want %v", v, ok, want)
-						}
-					})
-				})
+			name := ep.name + "/attached before Start"
+			if afterStart {
+				name = ep.name + "/attached after Start"
 			}
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				inBubble(t, func(t *testing.T) {
+					b, err := New(withBridgedEndpoint, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+					if err != nil {
+						t.Fatalf("New: %v", err)
+					}
+					serveInMemory(t, b)
+					d := descriptor(t, ep.deviceType)
+					attach := func() { ep.attach(b, []contract.ClusterServer{d}) }
+					if !afterStart {
+						attach()
+					}
+					skipRequiredPortCheck(b)
+					if err := b.Start(context.Background()); err != nil {
+						t.Fatalf("Start: %v", err)
+					}
+					t.Cleanup(func() { _ = b.Stop(context.Background()) })
+					if afterStart {
+						attach()
+					}
+					want := ep.want
+					v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
+					got, _ := v.([]datatype.EndpointNumber)
+					if !ok || !slices.Equal(got, want) {
+						t.Errorf("PartsList = %v (ok %v), want %v", v, ok, want)
+					}
+				})
+			})
 		}
 	}
 }
@@ -259,13 +277,13 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 				adv := &closeCountingAdvertiser{Noop: mdns.NewNoop()}
 				cfg := Config{Listen: "127.0.0.1:0"}
 				if failedStart {
-					cfg.Listen = "999.999.999.999:5540"
+					cfg.OpenListener = refusedListener
 				}
 				b, err := New(wbEmptySnapshotter, adv, cfg, nil)
 				if err != nil {
 					t.Fatalf("New: %v", err)
 				}
-				w := NewCommissioningWindow()
+				w := NewDisarmedWindowForTest()
 				b.AttachCommissioningWindow(w)
 				ctx := context.Background()
 				if err := b.AnnounceCommissioning(ctx, CommissioningAdvertisement{Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8000, CommissioningMode: 1}); err != nil {
@@ -275,8 +293,9 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 					t.Fatalf("OpenOwnWindow: %v", err)
 				}
 				if failedStart {
+					skipRequiredPortCheck(b)
 					if err := b.Start(ctx); err == nil {
-						t.Fatal("Start on an unresolvable address succeeded")
+						t.Fatal("Start on a refused listener succeeded")
 					}
 				}
 				for range 2 {
@@ -309,15 +328,16 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 // violations as reported (review II, R2-P6-api-0606).
 func TestFailedStartTakesItsAssemblyBack(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "999.999.999.999:5540"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{OpenListener: refusedListener}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	q := &quiesceCounter{}
-	b.AttachRootClusters([]contract.ClusterServer{q})
+	mustAttachRoot(t, b, []contract.ClusterServer{q})
 	b.SetDeviceTypeValidation(endpoint.DeviceTypeValidationWarn)
+	skipRequiredPortCheck(b)
 	if err := b.Start(context.Background()); err == nil {
-		t.Fatal("Start on an unresolvable address succeeded")
+		t.Fatal("Start on a refused listener succeeded")
 	}
 	if b.Topology() != nil {
 		t.Error("Topology() after a failed Start is not nil")
@@ -349,8 +369,7 @@ func TestStopLeavesNoPASECloseTimer(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b, mgr, clk := paseCloseBridge(t)
 			after := &im.AfterResponse{}
-			ctx := im.WithAfterResponse(context.Background(), after)
-			b.closePASESessionsOnCommissioningComplete(ctx, commissioningCompleteAnswer(mattercore.CommissioningErrorOK))
+			b.closePASESessionsOnCommissioningComplete()
 			if got := openPASESessions(mgr); got != 0 {
 				t.Fatalf("PASE sessions after CommissioningComplete = %d, want 0", got)
 			}
@@ -373,7 +392,7 @@ func TestStopLeavesNoPASECloseTimer(t *testing.T) {
 			after := &im.AfterResponse{}
 			ctx := im.WithAfterResponse(context.Background(), after)
 			var closings atomic.Int32
-			if ids := b.closePASESessions(ctx, func([]uint16) { closings.Add(1) }); len(ids) != 1 {
+			if ids := b.closePASESessions(ctx, func([]datatype.SessionID) { closings.Add(1) }); len(ids) != 1 {
 				t.Fatalf("closePASESessions named %v, want one session", ids)
 			}
 			if err := b.Stop(context.Background()); err != nil {
@@ -403,6 +422,7 @@ func TestStrictValidationSetAfterStartJudgesEveryEndpointAsAdded(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -442,6 +462,7 @@ func TestReassembleQueuedAcrossStopTakesNoSnapshot(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -464,4 +485,98 @@ func TestReassembleQueuedAcrossStopTakesNoSnapshot(t *testing.T) {
 			t.Errorf("snapshots taken = %d, want 2 (the queued Reassemble takes none)", got)
 		}
 	})
+}
+
+// refusedListener is a listener factory that fails, as a bind does on an
+// address the host does not have: Start fails at its socket without asking
+// the system resolver, whose state a lookup inside a synctest bubble would
+// tie to that bubble (net/dnsclient_unix.go, resolverConfig.init).
+func refusedListener() (*udp.Listener, error) {
+	return nil, errors.New("listen: address not available")
+}
+
+// TestStopReportsAServerCloseError (B6, E3): Start starts a served
+// server's [contract.Lifecycle]; Stop closes it, and an error of its
+// MatterClose makes Stop return ErrStopIncomplete joined with it, after
+// the teardown ran.
+func TestStopReportsAServerCloseError(t *testing.T) {
+	t.Parallel()
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	serveInMemory(t, b)
+	stuck := errors.New("background work still running")
+	q := &quiesceCounter{closeErr: stuck}
+	mustAttachRoot(t, b, []contract.ClusterServer{q})
+	skipRequiredPortCheck(b)
+	if err := b.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if q.started.Load() == 0 {
+		t.Error("Start did not start the served server")
+	}
+	err = b.Stop(context.Background())
+	if !errors.Is(err, ErrStopIncomplete) || !errors.Is(err, stuck) {
+		t.Fatalf("Stop with a server whose close failed = %v, want ErrStopIncomplete joined with it", err)
+	}
+	if q.quiesced.Load() == 0 {
+		t.Error("Stop did not close the server")
+	}
+}
+
+// TestAttachRootClustersAfterStartReconcilesTheReplacedServers pins
+// finding A-6 of the PR 2 review: an AttachRootClusters on a running
+// bridge closes the root servers it replaced — no topology serves them any
+// more, so Stop would not — and starts the ones it put on the root; a
+// server it keeps is started again, never closed.
+func TestAttachRootClustersAfterStartReconcilesTheReplacedServers(t *testing.T) {
+	t.Parallel()
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	serveInMemory(t, b)
+	old, kept, fresh := &quiesceCounter{}, &quiesceCounter{}, &quiesceCounter{}
+	mustAttachRoot(t, b, []contract.ClusterServer{old, kept})
+	skipRequiredPortCheck(b)
+	if err := b.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	t.Cleanup(func() { _ = b.Stop(context.Background()) })
+	mustAttachRoot(t, b, []contract.ClusterServer{kept, fresh})
+	if n := old.quiesced.Load(); n != 1 {
+		t.Errorf("the replaced server was closed %d time(s), want once", n)
+	}
+	if n := kept.quiesced.Load(); n != 0 {
+		t.Errorf("the kept server was closed %d time(s), want none", n)
+	}
+	if n := fresh.started.Load(); n != 1 {
+		t.Errorf("the new server was started %d time(s), want once", n)
+	}
+	if err := b.Stop(context.Background()); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+	if n := old.quiesced.Load(); n != 1 {
+		t.Errorf("Stop closed the replaced server again: %d closes", n)
+	}
+	if n := fresh.quiesced.Load(); n != 1 {
+		t.Errorf("Stop closed the new server %d time(s), want once", n)
+	}
+}
+
+// TestAttachRootClustersBeforeStartStartsNothing: before Start the attach
+// reconciles nothing — Start does.
+func TestAttachRootClustersBeforeStartStartsNothing(t *testing.T) {
+	t.Parallel()
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	q := &quiesceCounter{}
+	mustAttachRoot(t, b, []contract.ClusterServer{q})
+	mustAttachRoot(t, b, []contract.ClusterServer{&quiesceCounter{}})
+	if q.started.Load() != 0 || q.quiesced.Load() != 0 {
+		t.Fatalf("an attach before Start started (%d) or closed (%d) a server", q.started.Load(), q.quiesced.Load())
+	}
 }

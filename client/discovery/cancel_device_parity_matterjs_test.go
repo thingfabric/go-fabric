@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 )
@@ -118,7 +119,7 @@ func interruptMidPASE(t *testing.T, interrupt func(midPASE)) error {
 		return false
 	})
 
-	sc := discovery.NewScanner(fabrictestseam.Names(c))
+	sc := discovery.NewScanner(fabrictestseam.ControllerOf(c).Names())
 	defer sc.Close()
 	scanner := &failingScanner{Transport: discovery.IPTransport(sc), fail: make(chan error, 1)}
 	reg := c.Registry()
@@ -135,7 +136,7 @@ func interruptMidPASE(t *testing.T, interrupt func(midPASE)) error {
 			}
 			return n, reg.Commission(actx, n, client.CommissionOptions{Options: commissioner.Options{
 				Passcode:             dev.Passcode(),
-				ClaimNodeIDAfterPASE: func() (uint64, bool) { return 0, win() },
+				ClaimNodeIDAfterPASE: func() (datatype.NodeID, bool) { return 0, win() },
 			}})
 		})
 		select {

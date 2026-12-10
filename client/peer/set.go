@@ -16,6 +16,8 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // ErrorHandler is consulted when a connection attempt failed with an error
@@ -27,8 +29,10 @@ import (
 type ErrorHandler func(err error) (delay time.Duration, replace bool, fatal error)
 
 // Context is what a [Set] works with — matter.js PeerSetContext
-// (PeerSet.ts:43-51) and Peer.Context (Peer.ts:677-681). Exchanges, Names
-// and Fabrics are required.
+// (PeerSet.ts:43-51) and Peer.Context (Peer.ts:677-681): its
+// collaborators only; the set's and its peers' events are observed with
+// the On… registrations (observer.go). Exchanges, Names and Fabrics are
+// required.
 type Context struct {
 	// Exchanges is the controller's exchange manager: its socket is the one
 	// a peer connects over (matter.js PeerSet.#openSocket, PeerSet.ts:274-304,
@@ -38,9 +42,9 @@ type Context struct {
 	Names *discovery.Names
 	// Fabrics returns our side of the fabric of a peer address — matter.js
 	// SessionManager.fabricFor (session/SessionManager.ts:404-409).
-	Fabrics func(handshake.PeerAddress) (handshake.Fabric, bool)
+	Fabrics func(exchange.PeerAddress) (handshake.Fabric, bool)
 	// Resumption keeps the CASE resumption records; nil keeps none.
-	Resumption ResumptionStore
+	Resumption handshake.ResumptionStore
 	// Store keeps the peer descriptors; nil keeps none.
 	Store Store
 	// Timing overrides [DefaultTiming] field-wise; nil is the defaults.
@@ -52,56 +56,18 @@ type Context struct {
 	Logger *slog.Logger
 	// Clock paces the connection process and the address monitor; nil is
 	// the system clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Rand returns the jitter draw in [0, 1) of a Busy delay; nil is
 	// math/rand/v2.Float64.
 	Rand func() float64
 
-	// Disconnected is called when a peer's last session went — matter.js
-	// PeerSet.disconnected (PeerSet.ts:95-102).
-	Disconnected func(p *Peer)
-	// Updated is called after a peer's descriptor was saved — matter.js
-	// Peer.updated (Peer.ts:190-195, :575-579).
-	Updated func(p *Peer)
-	// SessionMigrated is called after the address monitor moved a session
-	// to another of the peer's addresses: subscriptions still target the
-	// old address for the peer's reports, so matter.js closes them to be
-	// re-established (PeerAddressMonitor.ts:244-246,
-	// ClientSubscriptions.closeForPeer) — interaction.Subscriptions.CloseForPeer.
-	// Nil ignores it.
-	SessionMigrated func(addr handshake.PeerAddress)
-	// EstablishmentUnresponsive is called when a CASE establishment
-	// attempt retransmitted past the MRP budget — matter.js
-	// Peer.establishmentUnresponsive (Peer.ts:197-204).
-	EstablishmentUnresponsive func(p *Peer)
-	// PeerAdded is called once for every peer that joins the set, right
-	// after it joined and outside the set's lock, before the peer's
-	// connection process starts and before the call that created it
-	// (AddKnownPeer, Adopt, For) gives it a session — so an [Observer]
-	// registered here sees the sessions the peer's own connection
-	// establishes. A session another goroutine hands the already
-	// published peer in between (an Adopt of the same address) may
-	// precede it. nil ignores it. This module's seam: matter.js's PeerSet
-	// emits no per-peer addition (the controller's diagnostic trace
-	// registers its observer here).
-	PeerAdded func(p *Peer)
-	// PeerRemoved is called once a closed peer left the set, outside its
-	// lock. Its sessions leave without a SessionDeleted (the peer's
-	// context ends first, Peer.Close), so a count of sessions over the set
-	// is taken again here. nil ignores it. This module's seam, as
-	// PeerAdded.
-	PeerRemoved func(p *Peer)
-	// SessionAdded is called when a peer takes a session — the
-	// SessionManager's sessions.added a controller's reboot armer watches
-	// (RebootResubscribeArmer.ts:117-150 at db021da0); nil ignores it.
-	SessionAdded func(p *Peer, s *exchange.Session)
 	// DialTCP opens a TCP connection for a connection attempt over TCP;
 	// nil is no TCP interface — an attempt over TCP fails as a network
 	// error (PeerSet.ts:284-288 at db91886c).
 	DialTCP DialTCP
 	// TransportPreference is the transport preference each new peer takes
-	// (PeerSet.ts:151-157, :178-180): [exchange.TransportTCP] or UDP.
-	TransportPreference exchange.Transport
+	// (PeerSet.ts:151-157, :178-180): [route.TransportTCP] or UDP.
+	TransportPreference route.Transport
 	// Networks are the network profiles that throttle the peers'
 	// connections and exchanges and pad their MRP backoff; nil is
 	// NewNetworkProfiles over the defaults on Clock (matter.js PeerSet's
@@ -115,7 +81,7 @@ type Context struct {
 type Set struct {
 	ctx   Context
 	log   *slog.Logger
-	clock exchange.Clock
+	clock clock.Clock
 	rand  func() float64
 
 	// networks is [Context].Networks or the default profiles.
@@ -123,6 +89,9 @@ type Set struct {
 	// initiated are the sessions a connection process of the set opened
 	// (Initiated).
 	initiated sync.Map
+
+	// events are the set's observers (observer.go).
+	events setEvents
 
 	// mu guards disconnected, handleError, peers and timing.
 	mu           sync.Mutex
@@ -145,7 +114,7 @@ func NewSet(c Context) (*Set, error) {
 		s.log = slog.Default()
 	}
 	if s.clock == nil {
-		s.clock = exchange.SystemClock{}
+		s.clock = clock.System{}
 	}
 	if s.rand == nil {
 		s.rand = rand.Float64
@@ -205,7 +174,7 @@ func (s *Set) isDisconnected() bool {
 // For returns the peer at addr, creating it when the set does not know it
 // (PeerSet.ts:159-175). It fails when no fabric of ours has the address's
 // fabric index (matter.js fabricFor throws).
-func (s *Set) For(addr handshake.PeerAddress) (*Peer, error) {
+func (s *Set) For(addr exchange.PeerAddress) (*Peer, error) {
 	if p := s.Get(addr); p != nil {
 		return p, nil
 	}
@@ -213,7 +182,7 @@ func (s *Set) For(addr handshake.PeerAddress) (*Peer, error) {
 }
 
 // Get returns the peer at addr, nil when unknown (PeerSet.ts:241-246).
-func (s *Set) Get(addr handshake.PeerAddress) *Peer {
+func (s *Set) Get(addr exchange.PeerAddress) *Peer {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, p := range s.peers {
@@ -225,7 +194,7 @@ func (s *Set) Get(addr handshake.PeerAddress) *Peer {
 }
 
 // Has reports whether the set knows addr (PeerSet.ts:183-185).
-func (s *Set) Has(addr handshake.PeerAddress) bool { return s.Get(addr) != nil }
+func (s *Set) Has(addr exchange.PeerAddress) bool { return s.Get(addr) != nil }
 
 // Peers returns the peers in the order they joined.
 func (s *Set) Peers() []*Peer {
@@ -271,13 +240,18 @@ func (s *Set) AddKnownPeer(d Descriptor) (*Peer, error) {
 		}
 	}
 	p := newPeer(s, d, fabric)
-	p.preferTCP = s.ctx.TransportPreference == exchange.TransportTCP
+	p.preferTCP = s.ctx.TransportPreference == route.TransportTCP
 	s.peers = append(s.peers, p)
 	s.mu.Unlock()
-	if fn := s.ctx.PeerAdded; fn != nil {
-		fn(p)
-	}
-	p.start()
+	func() {
+		// Deferred, so a peer-added observer that ends its goroutine
+		// (runtime.Goexit) leaves no session unannounced.
+		defer func() {
+			p.announce()
+			p.start()
+		}()
+		s.events.peerAdded.Emit(s.log, observerPanic, "peer_added", p)
+	}()
 	return p, nil
 }
 
@@ -293,8 +267,8 @@ func (s *Set) Adopt(session *exchange.Session) *Peer {
 	if session == nil || !session.IsSecure() || session.FabricIndex() == 0 || session.IsClosed() {
 		return nil
 	}
-	addr := handshake.PeerAddress{FabricIndex: session.FabricIndex(), NodeID: session.PeerNodeID()}
-	p, err := s.AddKnownPeer(Descriptor{Address: addr, OperationalAddress: session.Addr()})
+	addr := exchange.PeerAddress{FabricIndex: session.FabricIndex(), NodeID: session.PeerNodeID()}
+	p, err := s.AddKnownPeer(Descriptor{Address: addr, OperationalAddress: session.Route().UDPAddr()})
 	if err != nil {
 		s.log.Debug("matter.controller.peer.adopt_failed", slog.String("peer", addressString(addr)), slog.Any("err", err))
 		return nil
@@ -334,13 +308,13 @@ func (s *Set) remove(p *Peer) {
 	s.peers = slices.DeleteFunc(s.peers, func(x *Peer) bool { return x == p })
 	removed := len(s.peers) < n
 	s.mu.Unlock()
-	if fn := s.ctx.PeerRemoved; removed && fn != nil {
-		fn(p)
+	if removed {
+		s.events.peerRemoved.Emit(s.log, observerPanic, "peer_removed", p)
 	}
 }
 
 // addressString formats a peer address as matter.js PeerAddress.toString
 // does (PeerAddress.ts:59-63): "@<fabric index>:<node id>", both hex.
-func addressString(a handshake.PeerAddress) string {
+func addressString(a exchange.PeerAddress) string {
 	return fmt.Sprintf("@%x:%x", a.FabricIndex, a.NodeID)
 }

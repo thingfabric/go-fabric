@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -47,7 +48,7 @@ func TestCounter_NextNoRollover_ReturnsSequentialValues(t *testing.T) {
 		if err != nil {
 			t.Fatalf("call %d: NextNoRollover: unexpected error %v", i, err)
 		}
-		if got != want {
+		if got != datatype.MessageCounter(want) {
 			t.Fatalf("call %d: NextNoRollover = %d, want %d", i, got, want)
 		}
 	}

@@ -196,7 +196,7 @@ func TestInitiatorRefusesASigma2WithoutAResumptionID(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sig, err := signTranscript(respID.PrivateKey, respID.NOC, respID.ICAC, sigma2.ResponderEphPubKey, parsed.InitiatorEphPubKey)
+		sig, err := signTranscript(respID.Signer, respID.NOC, respID.ICAC, sigma2.ResponderEphPubKey, parsed.InitiatorEphPubKey)
 		if err != nil {
 			t.Fatal(err)
 		}

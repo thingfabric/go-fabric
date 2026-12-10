@@ -6,6 +6,8 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // TestHandleReadRequest_SuppressResponseTrue pins the plain-Read
@@ -28,7 +30,7 @@ func TestHandleReadRequest_SuppressResponseTrue(t *testing.T) {
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 		},
 	}
-	rd := HandleReadRequest(context.Background(), d, req)
+	rd := HandleReadRequest(context.Background(), d, contract.InternalSubject(), req)
 	if !rd.SuppressResponse {
 		t.Fatal("plain Read ReportData must carry SuppressResponse=true (matter.js handleReadRequest)")
 	}
@@ -39,7 +41,7 @@ func TestHandleReadRequest_SuppressResponseTrue(t *testing.T) {
 // the request names no attribute or event paths (InteractionServer.ts:344-350).
 func TestHandleReadRequest_SuppressResponseTrue_EmptyRead(t *testing.T) {
 	d := &fakeDispatcher{}
-	rd := HandleReadRequest(context.Background(), d, ReadRequest{})
+	rd := HandleReadRequest(context.Background(), d, contract.InternalSubject(), ReadRequest{})
 	if !rd.SuppressResponse {
 		t.Fatal("empty Read ReportData must still carry SuppressResponse=true")
 	}

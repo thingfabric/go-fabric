@@ -12,6 +12,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // State is the typed state of the TlsCertificateManagement cluster: one field per attribute
@@ -66,7 +68,7 @@ type Patch struct {
 // read answers for its attribute, converted to the field's type; an
 // attribute read does not answer, or answers with a value the field
 // cannot hold, leaves the field as it is.
-func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
+func (st *State) FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool)) {
 	if v, ok := read(AttrMaxRootCertificates); ok {
 		spec.Assign(&st.MaxRootCertificates, v)
 	}
@@ -87,15 +89,15 @@ func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
 // [Definition] and converted to its field's type as [Server.Get]
 // converts a stored one (spec.StateFrom). absent lists the attributes
 // of State the values do not hold; their fields stay at the zero value.
-func StateFrom(values spec.Values) (state State, absent []uint32) {
+func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {
 	return spec.StateFrom[State](Definition, values)
 }
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
-func (p Patch) AttributeValues() map[uint32]any {
-	v := map[uint32]any{}
+func (p Patch) AttributeValues() map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{}
 	if p.MaxRootCertificates != nil {
 		v[AttrMaxRootCertificates] = *p.MaxRootCertificates
 	}
@@ -156,7 +158,7 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...uint32) error {
+func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
@@ -179,7 +181,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 // is stored. nil removes the veto, never the server's own rule;
 // specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
-func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
+func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatype.AttributeID) error) error {
 	return specserver.OnWrite(s.Underlying(), fn)
 }
 
@@ -270,18 +272,18 @@ func (s *Server) HandleRemoveClientCertificate(fn func(ctx context.Context, req 
 // Mirrors connectedhomeip Tls::CertificateDependencyChecker
 // (tls-certificate-management-server/CertificateTable.h:212-237).
 type DependencyChecker interface {
-	RootCertificateInUse(fabricIndex uint8, caid uint16) bool
-	ClientCertificateInUse(fabricIndex uint8, ccdid uint16) bool
+	RootCertificateInUse(fabricIndex datatype.FabricIndex, caid uint16) bool
+	ClientCertificateInUse(fabricIndex datatype.FabricIndex, ccdid uint16) bool
 }
 
 // Host is the TlsCertificateManagement kit server's host methods: the ones Set, Get and
 // the typed handlers do not reach (cluster/tls CertificateManagement).
 type Host interface {
 	// RootCertificate returns a fabric's root certificate of the id.
-	RootCertificate(fabricIndex uint8, caid uint16) (TLSCertStruct, bool)
+	RootCertificate(fabricIndex datatype.FabricIndex, caid uint16) (TLSCertStruct, bool)
 	// ClientCertificate returns a fabric's client certificate of the
 	// id; ClientCertificate is null until it is provisioned.
-	ClientCertificate(fabricIndex uint8, ccdid uint16) (TLSClientCertificateDetailStruct, bool)
+	ClientCertificate(fabricIndex datatype.FabricIndex, ccdid uint16) (TLSClientCertificateDetailStruct, bool)
 	// SetDependencyChecker installs the check of a removal; without
 	// one every certificate may be removed.
 	SetDependencyChecker(checker DependencyChecker)
@@ -309,18 +311,18 @@ func (s *Server) Host() Host {
 // tables and calls the port after its own checks; a GenerateCSR
 // error answers its status, FAILURE without one.
 type CertificatePort interface {
-	GenerateCSR(ctx context.Context, fabricIndex uint8, ccdid uint16, newKey bool, nonce []byte) (csr, nonceSignature []byte, err error)
+	GenerateCSR(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16, newKey bool, nonce []byte) (csr, nonceSignature []byte, err error)
 	CertificateValid(ctx context.Context, certificate []byte) bool
-	ClientKeyMatches(ctx context.Context, fabricIndex uint8, ccdid uint16, certificate []byte) bool
-	RemoveClientKey(ctx context.Context, fabricIndex uint8, ccdid uint16)
+	ClientKeyMatches(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16, certificate []byte) bool
+	RemoveClientKey(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16)
 }
 
 // CertificateStore persists the certificate tables under the
 // device's StableKey; the node's store (node.Node.Store) is one.
 // Without one they stay in memory (cluster/tls Store).
 type CertificateStore interface {
-	GetSetting(ctx context.Context, key string) (value string, ok bool, err error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // Declare is the declaration of the TlsCertificateManagement cluster on a device:
@@ -339,10 +341,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []uint32
+	Commands []datatype.CommandID
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
-	OnWrite func(ctx context.Context, next State, attrID uint32) error
+	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
 	// HandleProvisionRootCertificate handles the ProvisionRootCertificate command in place of the server
 	// (Server.HandleProvisionRootCertificate), inline; an optional command it handles is accepted.
 	HandleProvisionRootCertificate func(ctx context.Context, req ProvisionRootCertificateRequest) (ProvisionRootCertificateResponse, error)
@@ -382,7 +384,7 @@ type Declare struct {
 }
 
 // ClusterID implements device.Declaration: the cluster declared.
-func (Declare) ClusterID() uint32 { return ClusterID }
+func (Declare) ClusterID() datatype.ClusterID { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.

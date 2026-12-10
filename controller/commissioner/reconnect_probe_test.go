@@ -15,13 +15,14 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gendiag "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	threaddiag "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -38,7 +39,7 @@ type probeState struct {
 	// meshPrefix is MeshLocalPrefix's ipv6pre bytes, nil for null.
 	meshPrefix []byte
 	// unsupported are attributes answered with UNSUPPORTED_ATTRIBUTE.
-	unsupported []uint32
+	unsupported []datatype.AttributeID
 }
 
 // probedDevice answers the reconnect probe's reads with its states in
@@ -74,8 +75,9 @@ func (d *probedDevice) handle(req imRequest) (opcode uint8, payload []byte, ok b
 	}
 	st := d.states[min(n, len(d.states)-1)]
 	type value struct {
-		cluster, attribute uint32
-		v                  spec.Encodable
+		cluster   datatype.ClusterID
+		attribute datatype.AttributeID
+		v         spec.Encodable
 	}
 	values := []value{
 		{netcomm.ClusterID, netcomm.AttrLastConnectErrorValue, termsValue(func(e *tlv.Encoder, tag tlv.Tag) { e.PutNull(tag) })},
@@ -190,7 +192,7 @@ func newProbeRig(t *testing.T, dev *probedDevice, concurrent bool) *probeRig {
 	r.f.data.supportsConcurrentConnection = &concurrent
 	// A failsafe long enough: the step arms nothing.
 	r.f.setFailSafeEnd(r.clock.Now().Add(time.Hour))
-	r.f.transition = func(context.Context, handshake.PeerAddress, bool) (*interaction.Interaction, error) {
+	r.f.transition = func(context.Context, exchange.PeerAddress, bool) (*interaction.Interaction, error) {
 		close(r.entered)
 		if err := <-r.release; err != nil {
 			return nil, err
@@ -731,7 +733,7 @@ func TestReconnectProbePathsFollowServerList(t *testing.T) {
 	if n := len(f.probePaths()); n != 9 {
 		t.Fatalf("%d paths without a ServerList, want 9", n)
 	}
-	f.data.rootServerList = []uint32{netcomm.ClusterID, gendiag.ClusterID}
+	f.data.rootServerList = []datatype.ClusterID{netcomm.ClusterID, gendiag.ClusterID}
 	paths := f.probePaths()
 	if len(paths) != 4 || slices.ContainsFunc(paths, func(p im.ConcreteAttributePath) bool { return p.Cluster == threaddiag.ClusterID }) {
 		t.Fatalf("paths %v", paths)
@@ -827,7 +829,7 @@ func TestReconnectProbeUnsupportedAttribute(t *testing.T) {
 	t.Parallel()
 	dev := &probedDevice{states: []probeState{{
 		status: ptr(netcomm.NetworkCommissioningStatusNetworkNotFound), name: "lab", channel: 15,
-		interfaces: []gendiag.NetworkInterface{}, unsupported: []uint32{threaddiag.AttrRoutingRole},
+		interfaces: []gendiag.NetworkInterface{}, unsupported: []datatype.AttributeID{threaddiag.AttrRoutingRole},
 	}}}
 	r := newProbeRig(t, dev, true)
 	r.probe(t, reconnectProbeFirst)

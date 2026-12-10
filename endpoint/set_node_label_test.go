@@ -109,21 +109,21 @@ func labelEndpoint(p Persistence) *Endpoint {
 // (Datasource.ts:1345-1350, :1446-1457, :1476-1481 at db021da0).
 func TestNodeLabelWritesOnTwoServerInstances(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	p := &labelStore{}
 	ep := labelEndpoint(p)
 	a, b := bdbiOf(t, ep), bdbiOf(t, ep)
-	if changed, err := a.MatterWriteChanged(ctx, bdbidef.AttrNodeLabel, "A"); err != nil || !changed {
-		t.Fatalf("first write: changed %v, %v", changed, err)
+	if changedIDs, err := a.MatterWrite(ctx, bdbidef.AttrNodeLabel, "A"); err != nil || len(changedIDs) == 0 {
+		t.Fatalf("first write: changed %v, %v", (len(changedIDs) > 0), err)
 	}
-	if changed, err := b.MatterWriteChanged(ctx, bdbidef.AttrNodeLabel, "A"); err != nil || changed {
-		t.Errorf("the same label on the second instance: changed %v, %v; want unchanged", changed, err)
+	if changedIDs, err := b.MatterWrite(ctx, bdbidef.AttrNodeLabel, "A"); err != nil || (len(changedIDs) > 0) {
+		t.Errorf("the same label on the second instance: changed %v, %v; want unchanged", (len(changedIDs) > 0), err)
 	}
 	if _, saves := p.stored(); saves != 1 {
 		t.Errorf("%d saves for two writes of one label, want 1", saves)
 	}
-	if changed, err := b.MatterWriteChanged(ctx, bdbidef.AttrNodeLabel, "spec"); err != nil || !changed {
-		t.Errorf("a write back to the built-with label: changed %v, %v; want changed", changed, err)
+	if changedIDs, err := b.MatterWrite(ctx, bdbidef.AttrNodeLabel, "spec"); err != nil || len(changedIDs) == 0 {
+		t.Errorf("a write back to the built-with label: changed %v, %v; want changed", (len(changedIDs) > 0), err)
 	}
 	if last, _ := p.stored(); last != "spec" || ep.NodeLabel() != "spec" {
 		t.Errorf("stored %q, served %q; want spec", last, ep.NodeLabel())
@@ -135,7 +135,7 @@ func TestNodeLabelWritesOnTwoServerInstances(t *testing.T) {
 // end with the label served equal to the label stored last.
 func TestNodeLabelServedIsStoredLast(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for round := range 50 {
 		p := &labelStore{}
 		ep := labelEndpoint(p)
@@ -150,7 +150,7 @@ func TestNodeLabelServedIsStoredLast(t *testing.T) {
 					return
 				}
 				// A controller's write, on a server instance of its own.
-				if _, err := bdbiOf(t, ep).MatterWriteChanged(ctx, bdbidef.AttrNodeLabel, label); err != nil {
+				if _, err := bdbiOf(t, ep).MatterWrite(ctx, bdbidef.AttrNodeLabel, label); err != nil {
 					t.Errorf("write: %v", err)
 				}
 			})

@@ -7,15 +7,16 @@ import (
 	"context"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The seams of the cache's fabric filter ports (ClientSubscribeTest.ts
 // "cache fabric filter" at 862ad75f).
 
-// SettingsClusterID and SettingCacheFabricFiltered locate the recorded
-// fabric filter in a [Store]: matter.js's `nodes.<id>.cache` record.
+// SettingsEntry and SettingCacheFabricFiltered locate the recorded fabric
+// filter in a [Store]: matter.js's `nodes.<id>.cache` record.
 const (
-	SettingsClusterID          = settingsCluster
+	SettingsEntry              = entrySettings
 	SettingCacheFabricFiltered = settingCacheFabricFiltered
 )
 
@@ -47,7 +48,7 @@ func AdoptFabricFilter(n *Node, filtered bool) error {
 
 // InvalidateVersion forgets one cluster's version in memory only, the
 // stored one kept — DatasourceCache.invalidateVersion.
-func InvalidateVersion(n *Node, ep uint16, cluster uint32) {
+func InvalidateVersion(n *Node, ep datatype.EndpointNumber, cluster datatype.ClusterID) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if e := n.s.endpoints[ep]; e != nil {
@@ -97,5 +98,9 @@ func KnownReadVersions(n *Node, req interaction.ReadRequest) []DataVersionFilter
 	return n.s.withKnownVersions(newScope(req.Attributes, req.NoFabricFilter), req.DataVersionFilters, true)
 }
 
-// ICDClusterID locates the ICD client's stored registration in a [Store].
-const ICDClusterID = icdCluster
+// ICDEntry and ICDKeysEntry locate the ICD client's stored registration in
+// a [Store]: its counters and its keys.
+const (
+	ICDEntry     = entryICD
+	ICDKeysEntry = entryICDKeys
+)

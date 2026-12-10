@@ -12,12 +12,16 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -27,8 +31,8 @@ import (
 type scopedOnOff struct {
 	*onoff.Server
 	mu      sync.Mutex
-	held    []uint8
-	dropped []uint8
+	held    []datatype.FabricIndex
+	dropped []datatype.FabricIndex
 	// refuseDrops refuses that many drops, keeping the state, as a server
 	// whose store refused the removal does.
 	refuseDrops int
@@ -36,7 +40,7 @@ type scopedOnOff struct {
 
 var _ contract.FabricScopedState = (*scopedOnOff)(nil)
 
-func (s *scopedOnOff) MatterDropFabric(_ context.Context, fabricIndex uint8) error {
+func (s *scopedOnOff) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.refuseDrops > 0 {
@@ -44,17 +48,17 @@ func (s *scopedOnOff) MatterDropFabric(_ context.Context, fabricIndex uint8) err
 		return errors.New("test: drop refused")
 	}
 	s.dropped = append(s.dropped, fabricIndex)
-	s.held = slices.DeleteFunc(s.held, func(f uint8) bool { return f == fabricIndex })
+	s.held = slices.DeleteFunc(s.held, func(f datatype.FabricIndex) bool { return f == fabricIndex })
 	return nil
 }
 
-func (s *scopedOnOff) MatterHeldFabrics() []uint8 {
+func (s *scopedOnOff) MatterHeldFabrics() []datatype.FabricIndex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.held)
 }
 
-func (s *scopedOnOff) drops() []uint8 {
+func (s *scopedOnOff) drops() []datatype.FabricIndex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.dropped)
@@ -67,9 +71,9 @@ type scopedPlug struct {
 	srv *scopedOnOff
 }
 
-func newScopedPlug(t *testing.T, key string, held ...uint8) *scopedPlug {
+func newScopedPlug(t *testing.T, key string, held ...datatype.FabricIndex) *scopedPlug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,12 +82,11 @@ func newScopedPlug(t *testing.T, key string, held ...uint8) *scopedPlug {
 
 func (p *scopedPlug) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey: endpoint.StringKey(p.key), DeviceAddress: p.key, ChannelAddress: p.key + ":0",
-		DeviceType: onoff.DeviceTypeOnOffPlugInUnit, FriendlyName: p.key, Source: p,
+		StableKey: endpoint.StringKey(p.key), DeviceType: device.OnOffPlugInUnitID, FriendlyName: p.key, Source: p,
 	}
 }
 
-func (p *scopedPlug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *scopedPlug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *scopedPlug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
@@ -130,13 +133,13 @@ func TestRemoveFabricDropsTheExtensionEntry(t *testing.T) {
 	fi := c.FabricIndex()
 	ac := n.Root().AccessControl
 	data := []byte{0x17, 0x18} // an anonymous list, then its end
-	if err := ac.MatterWrite(im.WithFabricFilter(ctx, true, fi), 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
+	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fi, FabricFiltered: true}), 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
 		t.Fatalf("write Extension: %v", err)
 	}
 	if err := n.RemoveFabric(ctx, fi); err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
-	v, _ := ac.MatterReadFiltered(im.WithFabricFilter(ctx, false, fi+1), 0x0001)
+	v, _ := ac.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fi + 1}), 0x0001)
 	if got, _ := v.([]core.AccessControlExtensionEntry); len(got) != 0 {
 		t.Errorf("unfiltered Extension after RemoveFabric(%d) = %+v, want none", fi, got)
 	}
@@ -176,10 +179,10 @@ func TestStartReconcilesFabricStateAgainstTheTable(t *testing.T) {
 	if err := n.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	if got := atStart.srv.drops(); !slices.Equal(got, []uint8{stale}) {
+	if got := atStart.srv.drops(); !slices.Equal(got, []datatype.FabricIndex{stale}) {
 		t.Errorf("drops at start %v, want [%d]", got, stale)
 	}
-	if held := atStart.srv.MatterHeldFabrics(); !slices.Equal(held, []uint8{fi}) {
+	if held := atStart.srv.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{fi}) {
 		t.Errorf("held after start %v, want [%d]", held, fi)
 	}
 
@@ -187,7 +190,7 @@ func TestStartReconcilesFabricStateAgainstTheTable(t *testing.T) {
 	if err := n.Aggregator().Add(ctx, joining); err != nil {
 		t.Fatal(err)
 	}
-	if got := joining.srv.drops(); !slices.Equal(got, []uint8{stale}) {
+	if got := joining.srv.drops(); !slices.Equal(got, []datatype.FabricIndex{stale}) {
 		t.Errorf("drops when the endpoint joined %v, want [%d]", got, stale)
 	}
 }
@@ -203,7 +206,7 @@ func TestStartDropsAnExtensionWhoseFabricIsGone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "node.db")
 	const key = "access_control.extension.7"
 	seed := newNode(t, minimalConfig(openDB(t, path)))
-	if err := seed.Store().SetSetting(ctx, key, "1718"); err != nil {
+	if err := seed.Store().SetSetting(ctx, store.Setting(key), "1718"); err != nil {
 		t.Fatal(err)
 	}
 	if err := seed.Stop(ctx); err != nil {
@@ -211,7 +214,7 @@ func TestStartDropsAnExtensionWhoseFabricIsGone(t *testing.T) {
 	}
 
 	n := newNode(t, minimalConfig(openDB(t, path)))
-	if held := n.Root().AccessControl.MatterHeldFabrics(); !slices.Equal(held, []uint8{7}) {
+	if held := n.Root().AccessControl.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{7}) {
 		t.Fatalf("restored Extension fabrics %v, want [7]", held)
 	}
 	if err := n.Start(ctx); err != nil {
@@ -220,7 +223,7 @@ func TestStartDropsAnExtensionWhoseFabricIsGone(t *testing.T) {
 	if held := n.Root().AccessControl.MatterHeldFabrics(); len(held) != 0 {
 		t.Errorf("Extension fabrics after start %v, want none", held)
 	}
-	if v, found, err := n.Store().GetSetting(ctx, key); err != nil || (found && v != "") {
+	if v, found, err := n.Store().GetSetting(ctx, store.Setting(key)); err != nil || (found && v != "") {
 		t.Errorf("setting %s after start = %q (found %v, err %v), want cleared", key, v, found, err)
 	}
 }
@@ -232,25 +235,25 @@ func TestRemoveFabricReachesTheAggregatorsServers(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
 	const stale = 200
-	agg := &scopedOnOff{Server: srv, held: []uint8{stale}}
+	agg := &scopedOnOff{Server: srv, held: []datatype.FabricIndex{stale}}
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 	cfg.AggregatorServers = []contract.ClusterServer{agg}
 	n, c, _ := commissioned(t, cfg)
 	fi := c.FabricIndex()
 	// The start's reconcile, then the commissioned fabric's add, which
 	// clears its index before announcing it (R2-P5-port-13).
-	if got := agg.drops(); !slices.Equal(got, []uint8{stale, fi}) {
+	if got := agg.drops(); !slices.Equal(got, []datatype.FabricIndex{stale, fi}) {
 		t.Fatalf("drops at start and add %v, want [%d %d]", got, stale, fi)
 	}
 	if err := n.RemoveFabric(ctx, fi); err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
-	if got := agg.drops(); !slices.Equal(got, []uint8{stale, fi, fi}) {
+	if got := agg.drops(); !slices.Equal(got, []datatype.FabricIndex{stale, fi, fi}) {
 		t.Errorf("drops after RemoveFabric(%d) %v, want [%d %d %d]", fi, got, stale, fi, fi)
 	}
 }
@@ -280,13 +283,13 @@ func TestReusedFabricIndexStartsWithoutTheRemovedFabricsState(t *testing.T) {
 	}
 	fi := c.FabricIndex()
 	p.srv.mu.Lock()
-	p.srv.held = []uint8{fi}
+	p.srv.held = []datatype.FabricIndex{fi}
 	p.srv.refuseDrops = 1
 	p.srv.mu.Unlock()
 	if err := n.RemoveFabric(ctx, fi); err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
-	if held := p.srv.MatterHeldFabrics(); !slices.Equal(held, []uint8{fi}) {
+	if held := p.srv.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{fi}) {
 		t.Fatalf("held after the refused drop %v, want [%d]", held, fi)
 	}
 	// The counter hands out the removed fabric's index again.
@@ -295,7 +298,7 @@ func TestReusedFabricIndexStartsWithoutTheRemovedFabricsState(t *testing.T) {
 	}
 	var (
 		mu      sync.Mutex
-		atAdded [][]uint8
+		atAdded [][]datatype.FabricIndex
 	)
 	n.Observe(node.Observers{OnFabricAdded: func(info node.FabricInfo) {
 		mu.Lock()

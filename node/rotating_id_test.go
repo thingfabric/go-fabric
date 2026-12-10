@@ -55,7 +55,7 @@ func TestRotatingDeviceIDRotates(t *testing.T) {
 	start := func() string {
 		adv := mdns.NewNoop()
 		cfg := minimalConfig(openDB(t, path))
-		cfg.Advertiser = adv
+		cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 		cfg.Commissioning.RotatingDeviceID = true
 		n, err := node.New(context.Background(), cfg)
 		if err != nil {
@@ -96,7 +96,7 @@ func TestRotatingDeviceIDRotates(t *testing.T) {
 	// The identity-derived unique id the RI must not be: the first 16
 	// bytes of SHA-256(vendor || product || serial || 0x00 || label).
 	h := sha256.New()
-	_ = binary.Write(h, binary.BigEndian, [2]uint16{pd.VendorID, pd.ProductID})
+	_ = binary.Write(h, binary.BigEndian, [2]uint16{uint16(pd.VendorID), pd.ProductID})
 	h.Write([]byte(bi.SerialNumber))
 	h.Write([]byte{0x00})
 	h.Write([]byte(bi.NodeLabel))

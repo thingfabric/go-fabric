@@ -7,9 +7,16 @@ import (
 	"context"
 	"testing"
 
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	onoffsrv "thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -18,7 +25,7 @@ import (
 // nopGroupStore is a group store with one fabric and nothing else.
 type nopGroupStore struct{}
 
-func (nopGroupStore) GetFabric(context.Context, uint8) (store.FabricRecord, error) {
+func (nopGroupStore) GetFabric(context.Context, datatype.FabricIndex) (store.FabricRecord, error) {
 	return store.FabricRecord{FabricIndex: 1}, nil
 }
 
@@ -26,50 +33,56 @@ func (nopGroupStore) ListFabrics(context.Context) ([]store.FabricRecord, error) 
 	return nil, nil
 }
 
-func (nopGroupStore) ListGroupKeySets(context.Context, uint8) ([]store.GroupKeySet, error) {
+func (nopGroupStore) ListGroupKeySets(context.Context, datatype.FabricIndex) ([]store.GroupKeySet, error) {
 	return nil, nil
 }
 
-func (nopGroupStore) ListGroupKeyMappings(context.Context, uint8) ([]store.GroupKeyMapping, error) {
+func (nopGroupStore) ListGroupKeyMappings(context.Context, datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	return nil, nil
 }
 
-func (nopGroupStore) ListGroupTable(context.Context, uint8) ([]store.GroupTableEntry, error) {
+func (nopGroupStore) ListGroupTable(context.Context, datatype.FabricIndex) ([]store.GroupTableEntry, error) {
 	return nil, nil
 }
 
 func (nopGroupStore) UpsertGroupTableEntry(context.Context, store.GroupTableEntry) error { return nil }
 
-func (nopGroupStore) RemoveGroupTableEntry(context.Context, uint8, uint16) error { return nil }
+func (nopGroupStore) RemoveGroupTableEntry(context.Context, datatype.FabricIndex, datatype.GroupID) error {
+	return nil
+}
 
-func (nopGroupStore) ListGroupcastGroups(context.Context, uint8) ([]store.GroupcastGroup, error) {
+func (nopGroupStore) ListGroupcastGroups(context.Context, datatype.FabricIndex) ([]store.GroupcastGroup, error) {
 	return nil, nil
 }
 
 func (nopGroupStore) UpsertGroupcastGroup(context.Context, store.GroupcastGroup) error { return nil }
 
-func (nopGroupStore) RemoveGroupcastGroup(context.Context, uint8, uint16) error { return nil }
+func (nopGroupStore) RemoveGroupcastGroup(context.Context, datatype.FabricIndex, datatype.GroupID) error {
+	return nil
+}
 
 // deviceTypeSource is a source of a given device type with given servers.
 type deviceTypeSource struct {
-	dt      uint16
+	dt      datatype.DeviceTypeID
 	servers []contract.ClusterServer
 }
 
-func (d deviceTypeSource) MatterDeviceType() uint16                       { return d.dt }
+func (d deviceTypeSource) MatterDeviceType() datatype.DeviceTypeID {
+	return d.dt
+}
 func (d deviceTypeSource) MatterClusterServers() []contract.ClusterServer { return d.servers }
 
-func clusterIDs(servers []contract.ClusterServer) []uint32 {
-	ids := make([]uint32, 0, len(servers))
+func clusterIDs(servers []contract.ClusterServer) []datatype.ClusterID {
+	ids := make([]datatype.ClusterID, 0, len(servers))
 	for _, s := range servers {
-		ids = append(ids, s.MatterClusterID())
+		ids = append(ids, s.MatterDescribe().ID)
 	}
 	return ids
 }
 
 func countCluster(servers []contract.ClusterServer, id uint32) (n int, stack bool) {
 	for _, s := range servers {
-		if s.MatterClusterID() == id {
+		if s.MatterDescribe().ID == datatype.ClusterID(id) {
 			n++
 			_, stack = s.(*mattercore.Groups)
 		}
@@ -90,11 +103,11 @@ func TestGroupsServerIsMountedWhereTheDeviceTypeMandatesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	onoff := fakeServer{id: 0x0006}
-	stub := fakeServer{id: mattercore.GroupsClusterID}
+	stub := fakeServer{id: uint32(groupsdef.ClusterID)}
 
 	cases := []struct {
 		name      string
-		dt        uint16
+		dt        datatype.DeviceTypeID
 		servers   []contract.ClusterServer
 		groups    *groups.Manager
 		wantCount int
@@ -113,12 +126,12 @@ func TestGroupsServerIsMountedWhereTheDeviceTypeMandatesIt(t *testing.T) {
 			Source: deviceTypeSource{dt: tc.dt, servers: tc.servers}, groups: tc.groups,
 		}
 		servers := ClusterServers(ep)
-		n, stack := countCluster(servers, mattercore.GroupsClusterID)
+		n, stack := countCluster(servers, uint32(groupsdef.ClusterID))
 		if n != tc.wantCount || (n > 0 && stack != tc.wantStack) {
 			t.Errorf("%s: Groups servers = %d (stack=%v), want %d (stack=%v); clusters %v", tc.name, n, stack, tc.wantCount, tc.wantStack, clusterIDs(servers))
 		}
 		if tc.wantStack {
-			if ids := clusterIDs(servers); len(ids) < 2 || ids[0] != 0x0003 || ids[1] != mattercore.GroupsClusterID {
+			if ids := clusterIDs(servers); len(ids) < 2 || ids[0] != 0x0003 || ids[1] != groupsdef.ClusterID {
 				t.Errorf("%s: cluster order %v, want Identify then Groups first", tc.name, ids)
 			}
 			// The ServerList the Descriptor serves names it once.
@@ -127,11 +140,11 @@ func TestGroupsServerIsMountedWhereTheDeviceTypeMandatesIt(t *testing.T) {
 				if !ok {
 					continue
 				}
-				v, _ := d.MatterRead(0x0001)
-				list, _ := v.([]uint32)
+				v, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
+				list, _ := v.([]datatype.ClusterID)
 				seen := 0
 				for _, id := range list {
-					if id == mattercore.GroupsClusterID {
+					if id == groupsdef.ClusterID {
 						seen++
 					}
 				}
@@ -163,7 +176,7 @@ func TestAssemblerStampsGroupState(t *testing.T) {
 	if len(bridged) != 1 || bridged[0].groups != mgr {
 		t.Fatalf("bridged endpoints %+v do not carry the group state", bridged)
 	}
-	if n, stack := countCluster(ClusterServers(bridged[0]), mattercore.GroupsClusterID); n != 1 || !stack {
+	if n, stack := countCluster(ClusterServers(bridged[0]), uint32(groupsdef.ClusterID)); n != 1 || !stack {
 		t.Fatal("assembled OnOffLight endpoint does not serve the stack's Groups server")
 	}
 }
@@ -178,7 +191,7 @@ func (s *oneEndpointStore) GetEndpoint(context.Context, SourceKey) (Record, erro
 	return *s.rec, nil
 }
 
-func (s *oneEndpointStore) UpsertEndpointAssigning(_ context.Context, rec Record) (uint16, error) {
+func (s *oneEndpointStore) UpsertEndpointAssigning(_ context.Context, rec Record) (datatype.EndpointNumber, error) {
 	if rec.EndpointID == 0 {
 		rec.EndpointID = 2
 	}
@@ -207,17 +220,17 @@ func TestScenesServerReplacesTheStub(t *testing.T) {
 	mgr, _ := groups.NewManager(nopGroupStore{}, nil)
 	ep := &Endpoint{
 		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
-		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{fakeServer{id: 0x0006}, fakeServer{id: mattercore.ScenesManagementClusterID}}}, // a source's own ScenesManagement stub
+		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{fakeServer{id: 0x0006}, fakeServer{id: uint32(scenesdef.ClusterID)}}}, // a source's own ScenesManagement stub
 		groups: mgr,
 	}
 	servers := ClusterServers(ep)
-	if n, stack := countCluster(servers, mattercore.GroupsClusterID); n != 1 || !stack {
+	if n, stack := countCluster(servers, uint32(groupsdef.ClusterID)); n != 1 || !stack {
 		t.Fatal("no stack Groups server")
 	}
 	var scenes contract.ClusterServer
 	n := 0
 	for _, s := range servers {
-		if s.MatterClusterID() == 0x0062 {
+		if s.MatterDescribe().ID == 0x0062 {
 			scenes = s
 			n++
 		}
@@ -228,10 +241,10 @@ func TestScenesServerReplacesTheStub(t *testing.T) {
 	if _, ok := scenes.(*mattercore.ScenesManagement); !ok {
 		t.Fatalf("ScenesManagement is %T, want the stack's server", scenes)
 	}
-	if v, _ := scenes.MatterRead(0x0001); v != uint16(128) {
+	if v, _ := scenes.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); v != uint16(128) {
 		t.Fatalf("SceneTableSize = %v, want 128", v)
 	}
-	if v, _ := scenes.MatterRead(0xFFFC); v != uint32(1) {
+	if v, _ := scenes.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v != uint32(1) {
 		t.Fatalf("FeatureMap = %v, want 1 (SceneNames)", v)
 	}
 }
@@ -246,32 +259,32 @@ func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const scenes = mattercore.ScenesManagementClusterID
+	const scenes = scenesdef.ClusterID
 	cases := []struct {
 		name       string
 		dt         uint16
-		optIn      []uint32
+		optIn      []datatype.ClusterID
 		wantGroups int
 		wantScenes int
 	}{
 		{"WindowCovering without opting in", 0x0202, nil, 0, 0},
-		{"WindowCovering opting into Groups", 0x0202, []uint32{mattercore.GroupsClusterID}, 1, 0},
-		{"Pump opting into both", 0x0303, []uint32{mattercore.GroupsClusterID, scenes}, 1, 1},
-		{"TemperatureSensor, which allows neither", 0x0302, []uint32{mattercore.GroupsClusterID, scenes}, 0, 0},
-		{"an id the assembler does not mount", 0x0202, []uint32{0x0008}, 0, 0},
+		{"WindowCovering opting into Groups", 0x0202, []datatype.ClusterID{groupsdef.ClusterID}, 1, 0},
+		{"Pump opting into both", 0x0303, []datatype.ClusterID{groupsdef.ClusterID, scenes}, 1, 1},
+		{"TemperatureSensor, which allows neither", 0x0302, []datatype.ClusterID{groupsdef.ClusterID, scenes}, 0, 0},
+		{"an id the assembler does not mount", 0x0202, []datatype.ClusterID{0x0008}, 0, 0},
 	}
 	for _, tc := range cases {
 		spec := Spec{OptIn: tc.optIn}
 		ep := &Endpoint{
-			ID: 7, DeviceType: tc.dt, FriendlyName: "Thing", SourceKey: StringKey("thing"),
-			Source: deviceTypeSource{dt: tc.dt, servers: []contract.ClusterServer{fakeServer{id: 0xFFF1_FC00}}},
+			ID: 7, DeviceType: datatype.DeviceTypeID(tc.dt), FriendlyName: "Thing", SourceKey: StringKey("thing"),
+			Source: deviceTypeSource{dt: datatype.DeviceTypeID(tc.dt), servers: []contract.ClusterServer{fakeServer{id: 0xFFF1_FC00}}},
 			OptIn:  spec.OptIn, groups: mgr,
 		}
 		servers := ClusterServers(ep)
-		if n, _ := countCluster(servers, mattercore.GroupsClusterID); n != tc.wantGroups {
+		if n, _ := countCluster(servers, uint32(groupsdef.ClusterID)); n != tc.wantGroups {
 			t.Errorf("%s: Groups servers %d, want %d (%v)", tc.name, n, tc.wantGroups, clusterIDs(servers))
 		}
-		if n, _ := countCluster(servers, scenes); n != tc.wantScenes {
+		if n, _ := countCluster(servers, uint32(scenes)); n != tc.wantScenes {
 			t.Errorf("%s: ScenesManagement servers %d, want %d (%v)", tc.name, n, tc.wantScenes, clusterIDs(servers))
 		}
 	}
@@ -287,7 +300,7 @@ func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 	t.Parallel()
 	mgr, _ := groups.NewManager(oneFabricGroupStore{}, nil)
-	light, err := onoffsrv.New(onoffsrv.Config{Features: onoffsrv.FeatureLT})
+	light, err := onoffsrv.New(onoffsrv.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,12 +321,12 @@ func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 	if !light.MatterInvalidatesScenes() {
 		t.Fatal("the OnOff server has no scenes port after the mount")
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	if _, err := scenes.MatterInvoke(ctx, 0x04, mattercore.SceneRef{GroupID: 0, SceneID: 1}); err != nil {
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	if _, err := scenes.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}
 	valid := func() bool {
-		v, _ := scenes.MatterReadFiltered(ctx, 0x0002)
+		v, _ := scenes.MatterRead(ctx, 0x0002)
 		si, _ := v.([]mattercore.SceneInfoStruct)
 		return len(si) == 1 && si[0].SceneValid
 	}
@@ -351,7 +364,7 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 		mgr, _ := groups.NewManager(oneFabricGroupStore{}, nil)
 		ep := &Endpoint{
 			ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
-			Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{commandServer{fakeServer: fakeServer{id: 0x0006}, accepted: []uint32{0}, invoked: &invoked, ep: 7}}},
+			Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{commandServer{fakeServer: fakeServer{id: 0x0006}, accepted: []datatype.CommandID{0}, invoked: &invoked, ep: 7}}},
 			groups: mgr,
 		}
 		var scenes *mattercore.ScenesManagement
@@ -363,12 +376,12 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 		if scenes == nil {
 			t.Fatal("no stack ScenesManagement server")
 		}
-		ctx := im.WithFabricFilter(context.Background(), true, 1)
-		if _, err := scenes.MatterInvoke(ctx, 0x04, mattercore.SceneRef{GroupID: 0, SceneID: 1}); err != nil {
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+		if _, err := scenes.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 			t.Fatal(err)
 		}
 		valid := func() bool {
-			v, _ := scenes.MatterReadFiltered(ctx, 0x0002)
+			v, _ := scenes.MatterRead(ctx, 0x0002)
 			si, _ := v.([]mattercore.SceneInfoStruct)
 			return len(si) == 1 && si[0].SceneValid
 		}
@@ -377,7 +390,7 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 		}
 		d := NewTopologyDispatcher(makeTopology(ep))
 		path := im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: !wildcard, Cluster: 0x0006, HasCluster: true, Command: 0x00, HasCommand: true}
-		if res := d.InvokeAuthorized(ctx, path, nil, nil); len(res) != 1 || res[0].Status != im.StatusSuccess {
+		if res := d.InvokeAuthorized(ctx, contract.SubjectOf(ctx), path, nil, nil); len(res) != 1 || res[0].Status != im.StatusSuccess {
 			t.Fatalf("wildcard=%v: results %+v", wildcard, res)
 		}
 		if valid() {

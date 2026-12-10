@@ -25,6 +25,7 @@ import (
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -39,43 +40,57 @@ const (
 // nopSync answers every push and fetch empty.
 type nopSync struct{}
 
-func (nopSync) SyncEndpointGroupID(context.Context, uint64, jointfabric.EndpointGroupIDEntry) error {
+func (nopSync) SyncEndpointGroupID(context.Context, datatype.NodeID, dsdef.DatastoreEndpointGroupIDEntryStruct) error {
 	return nil
 }
 
-func (nopSync) SyncNodeKeySet(context.Context, uint64, jointfabric.NodeKeySetEntry) error { return nil }
-
-func (nopSync) SyncBindings(context.Context, uint64, []jointfabric.EndpointBindingEntry) error {
+func (nopSync) SyncNodeKeySet(context.Context, datatype.NodeID, dsdef.DatastoreNodeKeySetEntryStruct) error {
 	return nil
 }
 
-func (nopSync) SyncEndpointBindings(context.Context, uint64, uint16, []jointfabric.EndpointBindingEntry) error {
+func (nopSync) SyncBindings(context.Context, datatype.NodeID, []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	return nil
 }
 
-func (nopSync) SyncACL(context.Context, uint64, jointfabric.ACLEntry) error { return nil }
+func (nopSync) SyncEndpointBindings(context.Context, datatype.NodeID, datatype.EndpointNumber, []dsdef.DatastoreEndpointBindingEntryStruct) error {
+	return nil
+}
 
-func (nopSync) SyncACLs(context.Context, uint64, []jointfabric.ACLEntry) error { return nil }
+func (nopSync) SyncACL(context.Context, datatype.NodeID, dsdef.DatastoreACLEntryStruct) error {
+	return nil
+}
 
-func (nopSync) SyncGroupKeySet(context.Context, uint64, jointfabric.GroupKeySet) error { return nil }
+func (nopSync) SyncACLs(context.Context, datatype.NodeID, []dsdef.DatastoreACLEntryStruct) error {
+	return nil
+}
 
-func (nopSync) FetchEndpointList(context.Context, uint64) ([]jointfabric.EndpointEntry, error) {
+func (nopSync) SyncGroupKeySet(context.Context, datatype.NodeID, dsdef.DatastoreGroupKeySetStruct) error {
+	return nil
+}
+
+func (nopSync) FetchEndpointList(context.Context, datatype.NodeID) ([]dsdef.DatastoreEndpointEntryStruct, error) {
 	return nil, nil
 }
 
-func (nopSync) FetchEndpointGroupList(context.Context, uint64, uint16) ([]jointfabric.GroupEntry, error) {
+func (nopSync) FetchEndpointGroupList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]dsdef.DatastoreGroupInformationEntryStruct, error) {
 	return nil, nil
 }
 
-func (nopSync) FetchEndpointBindingList(context.Context, uint64, uint16) ([]jointfabric.EndpointBindingEntry, error) {
+func (nopSync) FetchEndpointBindingList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]dsdef.DatastoreEndpointBindingEntryStruct, error) {
 	return nil, nil
 }
-func (nopSync) FetchGroupKeySetList(context.Context, uint64) ([]uint16, error) { return nil, nil }
-func (nopSync) FetchGroupKeySet(context.Context, uint64, uint16) (jointfabric.GroupKeySet, error) {
-	return jointfabric.GroupKeySet{}, nil
+
+func (nopSync) FetchGroupKeySetList(context.Context, datatype.NodeID) ([]uint16, error) {
+	return nil, nil
 }
 
-func (nopSync) FetchACLList(context.Context, uint64) ([]jointfabric.ACLEntry, error) { return nil, nil }
+func (nopSync) FetchGroupKeySet(context.Context, datatype.NodeID, uint16) (dsdef.DatastoreGroupKeySetStruct, error) {
+	return dsdef.DatastoreGroupKeySetStruct{}, nil
+}
+
+func (nopSync) FetchACLList(context.Context, datatype.NodeID) ([]dsdef.DatastoreACLEntryStruct, error) {
+	return nil, nil
+}
 
 // keyPort is the administrator key's CSR.
 type keyPort struct{ csr []byte }
@@ -98,7 +113,7 @@ func newKeyPort(t *testing.T) keyPort {
 func TestJointCommissioningOverTheWire(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	jfa, err := device.NewJointFabricAdministrator(device.Options{StableKey: endpoint.StringKey("jfa"), Name: "jfa"},
+	jfa, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: endpoint.StringKey("jfa"), Name: "jfa"},
 		dsdef.Declare{Sync: nopSync{}}, jfadef.Declare{AdministratorPort: newKeyPort(t)})
 	if err != nil {
 		t.Fatal(err)
@@ -132,9 +147,9 @@ func TestJointCommissioningOverTheWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := site.AddController(fabrictest.ControllerOptions{FabricID: 0x0C})
-	var refused commissioner.TrustInfo
+	var refused jcm.Info
 	_, err = c.Commission(ctx, dev, fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
-		o.JointFabric = &commissioner.JointFabricOptions{TrustAnchors: jcm.SelfAnchored, Consent: func(_ context.Context, info commissioner.TrustInfo) (bool, error) { refused = info; return false, nil }}
+		o.JointFabric = &commissioner.JointFabricOptions{TrustAnchors: jcm.SelfAnchored, Consent: func(_ context.Context, info jcm.Info) (bool, error) { refused = info; return false, nil }}
 	}})
 	if !errors.Is(err, commissioner.ErrJointFabric) {
 		t.Fatalf("refused consent: %v, want ErrJointFabric", err)
@@ -159,7 +174,7 @@ func TestJointCommissioningOverTheWire(t *testing.T) {
 		// administrator's vendor id at its own root (jcm.SelfAnchored).
 		o.JointFabric = &commissioner.JointFabricOptions{
 			TrustAnchors: jcm.SelfAnchored,
-			Consent:      func(context.Context, commissioner.TrustInfo) (bool, error) { asked = true; return true, nil },
+			Consent:      func(context.Context, jcm.Info) (bool, error) { asked = true; return true, nil },
 			Progress:     func(s jcm.Stage, _ jcm.Result) { stages = append(stages, s) },
 		}
 	}})

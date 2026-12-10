@@ -10,12 +10,13 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 )
 
 // SubscriptionsConfig configures [NewSubscriptions].
 type SubscriptionsConfig struct {
 	// Clock paces the liveness timer; nil is the system clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Logger receives the diagnostics; nil is slog.Default().
 	Logger *slog.Logger
 	// ReportStarted is called when a report the peer pushes starts
@@ -41,7 +42,7 @@ type SubscriptionsConfig struct {
 // ClientSubscriptions (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-278
 // at db021da0). It is safe for concurrent use.
 type Subscriptions struct {
-	clock         exchange.Clock
+	clock         clock.Clock
 	log           *slog.Logger
 	reportStarted func(s *exchange.Session)
 	// maxReport is [SubscriptionsConfig].MaxReportBytesPerSession.
@@ -51,7 +52,7 @@ type Subscriptions struct {
 	mu       sync.Mutex
 	active   map[*Subscription]struct{}
 	peers    map[exchange.PeerAddress]map[uint32]*Subscription
-	timer    exchange.Timer
+	timer    clock.Timer
 	blocked  bool
 	inFlight int
 	drained  chan struct{}
@@ -77,7 +78,7 @@ func NewSubscriptions(cfg SubscriptionsConfig) *Subscriptions {
 		peers:         make(map[exchange.PeerAddress]map[uint32]*Subscription),
 	}
 	if r.clock == nil {
-		r.clock = exchange.SystemClock{}
+		r.clock = clock.System{}
 	}
 	if r.log == nil {
 		r.log = slog.Default()
@@ -173,7 +174,7 @@ func (r *Subscriptions) AddPeer(s *Subscription) {
 	if displaced != nil && displaced != s {
 		displaced.log.Info("matter.controller.interaction.subscription_displaced",
 			slog.Uint64("subscription_id", uint64(s.ID())), slog.Int("fabric_index", int(s.peer.FabricIndex)),
-			slog.Uint64("node_id", s.peer.NodeID))
+			slog.Uint64("node_id", uint64(s.peer.NodeID)))
 		displaced.Close()
 	}
 	r.ResetTimer()
@@ -188,8 +189,8 @@ func (r *Subscriptions) GetPeer(addr exchange.PeerAddress, id uint32) *Subscript
 
 // CloseForPeer closes the peer subscriptions of addr, so they are
 // re-established — after a session migrated to a new address
-// (PeerAddressMonitor.ts:244-246), as ClientSubscriptions.closeForPeer
-// does (:160-171).
+// (PeerAddressMonitor.ts:243-246 at db91886c), as
+// ClientSubscriptions.closeForPeer does (ClientSubscriptions.ts:163-171).
 func (r *Subscriptions) CloseForPeer(addr exchange.PeerAddress) {
 	r.mu.Lock()
 	subs := make([]*Subscription, 0, len(r.peers[addr]))
@@ -392,16 +393,16 @@ func (s *Subscription) MaxInterval() time.Duration {
 func (s *Subscription) Done() <-chan struct{} { return s.done }
 
 // timeout is the liveness timeout: the maximum interval plus twice the
-// maximum peer response time (PeerSubscription.ts:38-40).
+// maximum peer response time (PeerSubscription.ts:43-45).
 func (s *Subscription) timeout() time.Duration {
 	return time.Duration(s.maxInterval)*time.Second + 2*s.maxPeerResponseTime
 }
 
-// timedOut closes a subscription past its deadline (PeerSubscription.ts:42-53).
+// timedOut closes a subscription past its deadline (PeerSubscription.ts:47-58).
 func (s *Subscription) timedOut() {
 	s.log.Info("matter.controller.interaction.subscription_timed_out",
 		slog.Uint64("subscription_id", uint64(s.ID())), slog.Int("fabric_index", int(s.peer.FabricIndex)),
-		slog.Uint64("node_id", s.peer.NodeID), slog.Duration("timeout", s.timeout()))
+		slog.Uint64("node_id", uint64(s.peer.NodeID)), slog.Duration("timeout", s.timeout()))
 	s.Close()
 }
 
@@ -437,7 +438,7 @@ func (s *Subscription) reportInterrupted(n int, interruption reportInterruption)
 	s.mu.Unlock()
 	attrs := []any{
 		slog.Uint64("subscription_id", uint64(id)), slog.Int("fabric_index", int(s.peer.FabricIndex)),
-		slog.Uint64("node_id", s.peer.NodeID), slog.String("interruption", string(interruption)),
+		slog.Uint64("node_id", uint64(s.peer.NodeID)), slog.String("interruption", string(interruption)),
 	}
 	switch {
 	case ignore:
@@ -465,7 +466,7 @@ func (s *Subscription) isClosedNow() bool {
 // subscription's loop ended. The peer is told nothing
 // (ClientRequest.ts:60-61): it learns from the InvalidSubscription its
 // next report gets. Mirrors ClientSubscription.close
-// (ClientSubscription.ts:60-92). It is idempotent.
+// (ClientSubscription.ts:65-97). It is idempotent.
 func (s *Subscription) Close() {
 	s.mu.Lock()
 	if s.isClosed {
@@ -485,7 +486,7 @@ func (s *Subscription) Close() {
 		close(s.done)
 	}
 	if s.sustained != nil {
-		// A sustained subscription's worker ends first (:76-82).
+		// A sustained subscription's worker ends first (:81-87).
 		go func() {
 			<-s.sustained.finished
 			finish()

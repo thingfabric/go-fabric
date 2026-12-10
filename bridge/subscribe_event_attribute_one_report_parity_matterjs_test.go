@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/contract"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -31,7 +33,7 @@ import (
 // answerOngoingReport answers the ongoing report of sessionID that waits
 // for the peer's StatusResponse with status, as an inbound StatusResponse
 // does (absorbStatusResponse → signalStatusResponseRX).
-func answerOngoingReport(t *testing.T, b *Bridge, sessionID uint16, status im.StatusCode) {
+func answerOngoingReport(t *testing.T, b *Bridge, sessionID datatype.SessionID, status im.StatusCode) {
 	t.Helper()
 	var key mrp.ExchangeKey
 	settle(t, "a report waiting for its StatusResponse", func() bool {
@@ -88,7 +90,7 @@ func readReportData(t *testing.T, peerConn deadlineConn, peerSess *channel.Sessi
 func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 79
+		const sessionID datatype.SessionID = 79
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
@@ -119,8 +121,8 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 			t.Fatalf("Subscribe: %v", err)
 		}
 		b.routing.subTargets.Store(sub.ID, subTarget{
-			pase: true, // a PASE subscriber: the report is not ACL-gated
-			src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
+			subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 31, sessionID: sessionID, peerInitiator: true,
 		})
 		t0 := time.Now()

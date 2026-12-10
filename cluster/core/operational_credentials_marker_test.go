@@ -10,8 +10,11 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -55,10 +58,10 @@ func TestOpcreds_RefusedAddNOCMarkerNeverRemovesACommittedFabric(t *testing.T) {
 
 func testRefusedAddNOCKeepsCommitted(t *testing.T, inner restartStore, crashAfter int) {
 	t.Helper()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	cs := &crashingStore{restartStore: inner, crashAfter: -1}
 	st := &listFailingStore{restartStore: cs}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +73,7 @@ func testRefusedAddNOCKeepsCommitted(t *testing.T, inner restartStore, crashAfte
 	}
 	// A new fail-safe; a second AddNOC for the same fabric under the same root.
 	oc.ClearPendingState()
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw}); err != nil {
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 	pub := issueCSRPendingPubKey(ctx, t, oc, false)
@@ -81,7 +84,7 @@ func testRefusedAddNOCKeepsCommitted(t *testing.T, inner restartStore, crashAfte
 	}
 	cs.mu.Unlock()
 	st.fail.Store(true)
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{NOCValue: noc, IPKValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorID: 0x1234})
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{NocValue: noc, IpkValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorId: 0x1234})
 	st.fail.Store(false)
 	if nr, _ := resp.(core.NOCResponse); err == nil && nr.StatusCode == core.NOCStatusOK {
 		t.Fatalf("AddNOC of a committed fabric's pair answered OK")
@@ -113,14 +116,14 @@ type nodeIDFailingStore struct {
 	fail atomic.Bool
 }
 
-func (s *nodeIDFailingStore) UpdateFabricNodeID(ctx context.Context, fabricIndex uint8, nodeID uint64) error {
+func (s *nodeIDFailingStore) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	if s.fail.Load() {
 		return errors.New("node id: busy")
 	}
 	return s.restartStore.UpdateFabricNodeID(ctx, fabricIndex, nodeID)
 }
 
-func (s *nodeIDFailingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex uint8, c mstore.FabricCredentials) error {
+func (s *nodeIDFailingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c mstore.FabricCredentials) error {
 	if s.fail.Load() {
 		return errors.New("node id: busy")
 	}
@@ -141,17 +144,17 @@ func TestOpcreds_RestartAfterFailedUpdateNOCAndAddNOC_RevertsBoth(t *testing.T) 
 			ctx := context.Background()
 			inner := open(t)
 			st := &nodeIDFailingStore{restartStore: inner}
-			oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 			if err != nil {
 				t.Fatal(err)
 			}
 			_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 			commitForTest(t, oc) // CommissioningComplete
 			before, _ := inner.GetIdentity(ctx, idx)
-			fabCtx := im.WithFabricFilter(ctx, true, idx)
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
 			st.fail.Store(true)
-			resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
+			resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 			st.fail.Store(false)
 			if nr, _ := resp.(core.NOCResponse); err != nil || nr.StatusCode != core.NOCStatusInvalidNOC {
 				t.Fatalf("UpdateNOC with a failing node id write: %+v, %v; want InvalidNOC", resp, err)

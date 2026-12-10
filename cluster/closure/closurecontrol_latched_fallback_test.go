@@ -7,9 +7,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
 )
 
 // TestClosureControlLatchedClosureIsNotDrivenByTheFallback: a MoveTo whose
@@ -22,31 +23,31 @@ import (
 func TestClosureControlLatchedClosureIsNotDrivenByTheFallback(t *testing.T) {
 	t.Parallel()
 	m := &reportingMover{}
-	srv, err := closure.New(closure.Config{
-		FeatureMap: wire.ClosureControlFeaturePositioning | wire.ClosureControlFeatureMotionLatching, Mover: m,
+	srv, err := closure.NewControl(closure.ControlConfig{
+		Features: closuredef.FeaturePositioning | closuredef.FeatureMotionLatching, Mover: m,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv.SetMainState(wire.ClosureMainStateStopped)
+	srv.SetMainState(closuredef.MainStateStopped)
 	fullyOpen := closuredef.TargetPositionMoveToFullyOpen
 	unlatch := false
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &fullyOpen, Latch: &unlatch}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &fullyOpen, Latch: &unlatch}); err != nil {
 		t.Fatal(err)
 	}
 	// The drive stopped short and latched: FullyOpen is still outstanding.
 	latched := true
 	srv.SetCurrentLatch(&latched)
-	srv.SetMainState(wire.ClosureMainStateStopped)
+	srv.SetMainState(closuredef.MainStateStopped)
 	moves := m.moves
 	auto := closuredef.ThreeLevelAutoAuto
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Speed: &auto}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Speed: &auto}); err != nil {
 		t.Fatalf("MoveTo with an ignored Speed: %v, want SUCCESS", err)
 	}
 	if m.moves != moves {
 		t.Errorf("the mover was driven to the outstanding target while latched (%d MoveTo calls, want %d)", m.moves, moves)
 	}
-	if v, _ := srv.MatterRead(wire.ClosureControlAttrMainState); v != uint8(wire.ClosureMainStateStopped) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); v != uint8(closuredef.MainStateStopped) {
 		t.Errorf("MainState %v, want Stopped unchanged", v)
 	}
 }

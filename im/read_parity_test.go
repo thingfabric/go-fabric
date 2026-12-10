@@ -17,6 +17,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -103,7 +106,7 @@ func TestReadParity_InvalidAttributePathRoundtrip(t *testing.T) {
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x07, HasCluster: true, Attribute: 1, HasAttribute: true},
 		},
 	}
-	rd := HandleReadRequest(unchecked(), d, req)
+	rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	// chip: delegate.mNumAttributeResponse == 0 (no data reports).
 	// We express the same invariant: the single report must be a
 	// status-only entry with UnsupportedCluster.
@@ -136,7 +139,7 @@ func TestReadParity_ReadWildcard(t *testing.T) {
 			{}, // full wildcard
 		},
 	}
-	rd := HandleReadRequest(unchecked(), d, req)
+	rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1", len(rd.Reports))
 	}
@@ -159,17 +162,17 @@ func TestReadParity_DataVersionFilterHit(t *testing.T) {
 	d := &dispatcherWithVersion{
 		readVal:     AttributeValue{Value: true},
 		readStat:    StatusSuccess,
-		dataVersion: clusterVersion,
+		dataVersion: datatype.DataVersion(clusterVersion),
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 		},
 		DataVersionFilters: []DataVersionFilter{
-			{Endpoint: 1, Cluster: 0x0006, DataVersion: clusterVersion},
+			{Endpoint: 1, Cluster: 0x0006, DataVersion: datatype.DataVersion(clusterVersion)},
 		},
 	}
-	rd := HandleReadRequest(unchecked(), d, req)
+	rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	// Filter matched — attribute must be suppressed.
 	if len(rd.Reports) != 0 {
 		t.Fatalf("DataVersionFilter hit: expected 0 reports, got %d", len(rd.Reports))
@@ -189,7 +192,7 @@ func TestReadParity_DataVersionFilterMiss(t *testing.T) {
 	d := &dispatcherWithVersion{
 		readVal:     AttributeValue{Value: true},
 		readStat:    StatusSuccess,
-		dataVersion: clusterVersion,
+		dataVersion: datatype.DataVersion(clusterVersion),
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
@@ -197,10 +200,10 @@ func TestReadParity_DataVersionFilterMiss(t *testing.T) {
 		},
 		// Filter is for a different cluster — must not suppress.
 		DataVersionFilters: []DataVersionFilter{
-			{Endpoint: 1, Cluster: 0x0007, DataVersion: clusterVersion},
+			{Endpoint: 1, Cluster: 0x0007, DataVersion: datatype.DataVersion(clusterVersion)},
 		},
 	}
-	rd := HandleReadRequest(unchecked(), d, req)
+	rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("DataVersionFilter miss: expected 1 report, got %d", len(rd.Reports))
 	}
@@ -384,20 +387,22 @@ func TestValidateReadPaths_PureWildcard_ReturnsSuccess(t *testing.T) {
 // dispatcherWithVersion is a Dispatcher variant that surfaces a non-zero
 // DataVersion so DataVersionFilter evaluation can be tested.
 type dispatcherWithVersion struct {
+	testCapabilities
+
 	readVal     AttributeValue
 	readStat    StatusCode
-	dataVersion uint32
+	dataVersion datatype.DataVersion
 }
 
-func (d *dispatcherWithVersion) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
+func (d *dispatcherWithVersion) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Value: d.readVal, Status: d.readStat, DataVersion: d.dataVersion, HasDataVersion: true}}
 }
 
-func (d *dispatcherWithVersion) Write(_ context.Context, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
+func (d *dispatcherWithVersion) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	return []WriteResult{{Path: p, Status: StatusSuccess}}
 }
 
-func (d *dispatcherWithVersion) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (d *dispatcherWithVersion) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p, Status: StatusSuccess}
 }
 
@@ -419,11 +424,12 @@ type aclDispatcher struct {
 	allowedCluster uint32
 }
 
-func (d *aclDispatcher) CheckACL(_ context.Context, fabricIndex uint8, _ uint64, _ []uint32, _ uint16, clusterID uint32, _ uint8) StatusCode {
+func (d *aclDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ uint8) StatusCode {
+	fabricIndex := subject.Fabric
 	if fabricIndex == 0 {
 		return StatusSuccess // PASE bypass
 	}
-	if clusterID == d.allowedCluster {
+	if clusterID == datatype.ClusterID(d.allowedCluster) {
 		return StatusSuccess
 	}
 	return StatusUnsupportedAccess
@@ -452,8 +458,8 @@ func TestHandleReadRequest_ACL_CASEDenied(t *testing.T) {
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x0300, HasCluster: true, Attribute: 0x0000, HasAttribute: true},
 		},
 	}
-	ctx := WithFabricFilter(context.Background(), true, 1) // fabricIndex=1
-	rd := HandleReadRequest(ctx, d, req)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}) // fabricIndex=1
+	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1", len(rd.Reports))
 	}
@@ -481,8 +487,8 @@ func TestHandleReadRequest_ACL_CASEAllowed(t *testing.T) {
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0x0000, HasAttribute: true},
 		},
 	}
-	ctx := WithFabricFilter(context.Background(), true, 1) // fabricIndex=1
-	rd := HandleReadRequest(ctx, d, req)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}) // fabricIndex=1
+	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1", len(rd.Reports))
 	}
@@ -511,8 +517,8 @@ func TestHandleReadRequest_ACL_PASEBypass(t *testing.T) {
 		},
 	}
 	// fabricIndex==0 and auth mode PASE → PASE session before AddNOC
-	ctx := WithAuthModePASE(WithFabricFilter(context.Background(), true, 0))
-	rd := HandleReadRequest(ctx, d, req)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, FabricFiltered: true})
+	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1", len(rd.Reports))
 	}
@@ -538,28 +544,32 @@ func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
 	}
 	attr := ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0x0000, HasAttribute: true}
 	cmd := ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Command: 0x01, HasCommand: true}
-	noFabric := WithFabricFilter(context.Background(), true, 0)
+	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, FabricFiltered: true})
 
-	rd := HandleReadRequest(noFabric, d, ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}})
+	rd := HandleReadRequest(noFabric, d, contract.SubjectOf(noFabric), ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}})
 	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != StatusUnsupportedAccess {
 		t.Errorf("read without fabric = %+v, want one UnsupportedAccess status", rd.Reports)
 	}
-	wr := HandleWriteRequest(noFabric, d, WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: true}}}})
+	wr := HandleWriteRequest(noFabric, d, contract.SubjectOf(noFabric), WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: true}}}})
 	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess {
 		t.Errorf("write without fabric = %+v, want one UnsupportedAccess status", wr.Responses)
 	}
-	ir := HandleInvokeRequest(noFabric, d, InvokeRequest{Invokes: []CommandInvocation{{Path: cmd}}})
+	ir := HandleInvokeRequest(noFabric, d, contract.SubjectOf(noFabric), InvokeRequest{Invokes: []CommandInvocation{{Path: cmd}}})
 	if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != StatusUnsupportedAccess {
 		t.Errorf("invoke without fabric = %+v, want one UnsupportedAccess status", ir.Responses)
 	}
 
 	// The same requests over PASE keep the commissioning channel's
 	// implicit Administer grant (FabricAccessControl.ts:189-191).
-	pase := WithAuthModePASE(noFabric)
-	if rd := HandleReadRequest(pase, d, ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}}); len(rd.Reports) != 1 || rd.Reports[0].IsStatus {
+	pase := contract.WithSubject(noFabric, func() contract.Subject {
+		s := contract.SubjectOf(noFabric)
+		s.AuthMode = contract.AuthModePASE
+		return s
+	}())
+	if rd := HandleReadRequest(pase, d, contract.SubjectOf(pase), ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}}); len(rd.Reports) != 1 || rd.Reports[0].IsStatus {
 		t.Errorf("read over PASE = %+v, want the value", rd.Reports)
 	}
-	if wr := HandleWriteRequest(pase, d, WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: true}}}}); len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess {
+	if wr := HandleWriteRequest(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: true}}}}); len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess {
 		t.Errorf("write over PASE = %+v, want Success", wr.Responses)
 	}
 }

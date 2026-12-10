@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -35,26 +36,26 @@ const (
 // report builds an interaction.Report.
 type report struct{ r interaction.Report }
 
-func (b *report) attr(ep uint16, cluster, attr uint32, v spec.Node, version uint32) *report {
+func (b *report) attr(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, v spec.Node, version uint32) *report {
 	b.r.Attributes = append(b.r.Attributes, interaction.AttributeData{
 		Path:        im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-		DataVersion: version, Value: v,
+		DataVersion: datatype.DataVersion(version), Value: v,
 	})
 	return b
 }
 
 // cluster adds a cluster's global attributes and the given values; its
 // AttributeList names them all.
-func (b *report) cluster(ep uint16, cluster uint32, featureMap uint64, values map[uint32]spec.Node, accepted ...uint64) *report {
+func (b *report) cluster(ep datatype.EndpointNumber, cluster datatype.ClusterID, featureMap uint64, values map[datatype.AttributeID]spec.Node, accepted ...uint64) *report {
 	ids := make([]uint64, 0, 5+len(values))
 	ids = append(ids, uint64(spec.AttrClusterRevision), uint64(spec.AttrFeatureMap), uint64(spec.AttrAttributeList), uint64(spec.AttrAcceptedCommandList), uint64(spec.AttrGeneratedCommandList))
 	keys := make([]uint32, 0, len(values))
 	for id := range values {
-		keys = append(keys, id)
+		keys = append(keys, uint32(id))
 	}
 	slices.Sort(keys)
 	for _, id := range keys {
-		b.attr(ep, cluster, id, values[id], 1)
+		b.attr(ep, cluster, datatype.AttributeID(id), values[datatype.AttributeID(id)], 1)
 		ids = append(ids, uint64(id))
 	}
 	b.attr(ep, cluster, spec.AttrClusterRevision, uintNode(1), 1)
@@ -94,12 +95,12 @@ func ids16(vs ...uint16) []uint64 {
 // endpoint adds an endpoint's Descriptor, and each server cluster with an
 // attribute 0 when it is not the Descriptor; dts nil leaves the
 // DeviceTypeList out.
-func (b *report) endpoint(ep uint16, dts []uint64, servers []uint32, parts ...uint16) *report {
+func (b *report) endpoint(ep datatype.EndpointNumber, dts []uint64, servers []uint32, parts ...uint16) *report {
 	sl := make([]uint64, 0, len(servers))
 	for _, c := range servers {
 		sl = append(sl, uint64(c))
 	}
-	values := map[uint32]spec.Node{
+	values := map[datatype.AttributeID]spec.Node{
 		descriptor.AttrServerList: listNode(sl...),
 		descriptor.AttrClientList: listNode(),
 		descriptor.AttrPartsList:  listNode(ids16(parts...)...),
@@ -109,8 +110,8 @@ func (b *report) endpoint(ep uint16, dts []uint64, servers []uint32, parts ...ui
 	}
 	b.cluster(ep, descriptor.ClusterID, 0, values)
 	for _, c := range servers {
-		if c != descriptor.ClusterID {
-			b.cluster(ep, c, 0, map[uint32]spec.Node{0: boolNode(false)})
+		if datatype.ClusterID(c) != descriptor.ClusterID {
+			b.cluster(ep, datatype.ClusterID(c), 0, map[datatype.AttributeID]spec.Node{0: boolNode(false)})
 		}
 	}
 	return b
@@ -124,10 +125,10 @@ func bridge(n int) *report {
 	for i := range n {
 		plugs = append(plugs, uint16(2+i)) //nolint:gosec // a small test count
 	}
-	b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID, clBasicInfo}, append([]uint16{1}, plugs...)...)
-	b.endpoint(1, []uint64{dtAggregator}, []uint32{descriptor.ClusterID}, plugs...)
+	b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID), clBasicInfo}, append([]uint16{1}, plugs...)...)
+	b.endpoint(1, []uint64{dtAggregator}, []uint32{uint32(descriptor.ClusterID)}, plugs...)
 	for _, p := range plugs {
-		b.endpoint(p, []uint64{dtBridged, dtPlug}, []uint32{descriptor.ClusterID, clBridgedBI, onoff.ClusterID})
+		b.endpoint(datatype.EndpointNumber(p), []uint64{dtBridged, dtPlug}, []uint32{uint32(descriptor.ClusterID), clBridgedBI, uint32(onoff.ClusterID)})
 	}
 	return b
 }
@@ -152,14 +153,13 @@ func (r *recorder) take() []string {
 	return out
 }
 
-func (r *recorder) hooks() Hooks {
-	return Hooks{
-		EndpointInstalled: func(ep *Endpoint) { r.add(fmt.Sprintf("endpoint %d", ep.Number())) },
-		ClusterInstalled:  func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("cluster %d/%s", ep.Number(), c.Name())) },
-		ClusterReplaced:   func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("replaced %d/%s", ep.Number(), c.Name())) },
-		ClusterDeleted:    func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("deleted %d/%s", ep.Number(), c.Name())) },
-		Changed:           func() { r.add("changed") },
-	}
+// observe registers the recorder on n (Config.observe).
+func (r *recorder) observe(n *Node) {
+	n.OnEndpointInstalled(func(ep *Endpoint) { r.add(fmt.Sprintf("endpoint %d", ep.Number())) })
+	n.OnClusterInstalled(func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("cluster %d/%s", ep.Number(), c.Name())) })
+	n.OnClusterReplaced(func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("replaced %d/%s", ep.Number(), c.Name())) })
+	n.OnClusterDeleted(func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("deleted %d/%s", ep.Number(), c.Name())) })
+	n.OnChanged(func() { r.add("changed") })
 }
 
 // logRecorder is a slog handler keeping the messages.
@@ -197,7 +197,7 @@ func testNode(t *testing.T, st Store) (*Node, *recorder, *logRecorder) {
 func loadedNode(t *testing.T, st Store) (*Node, *recorder, *logRecorder) {
 	t.Helper()
 	rec, logs := &recorder{}, &logRecorder{}
-	n, err := New(Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Hooks: rec.hooks(), Logger: slog.New(logs)})
+	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), observe: rec.observe, Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,11 +259,11 @@ func TestStructureTree(t *testing.T) {
 	t.Parallel()
 	n, _, logs := testNode(t, &MemoryStore{})
 	b := &report{}
-	b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID}, 1, 2, 3, 4)
-	b.endpoint(1, []uint64{dtOnOffLight}, []uint32{descriptor.ClusterID}, 3)
-	b.endpoint(2, []uint64{dtOnOffLight}, []uint32{descriptor.ClusterID}, 3)
-	b.endpoint(3, []uint64{dtOnOffLight}, []uint32{descriptor.ClusterID})
-	b.endpoint(4, []uint64{dtAggregator}, []uint32{descriptor.ClusterID}, 3)
+	b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID)}, 1, 2, 3, 4)
+	b.endpoint(1, []uint64{dtOnOffLight}, []uint32{uint32(descriptor.ClusterID)}, 3)
+	b.endpoint(2, []uint64{dtOnOffLight}, []uint32{uint32(descriptor.ClusterID)}, 3)
+	b.endpoint(3, []uint64{dtOnOffLight}, []uint32{uint32(descriptor.ClusterID)})
+	b.endpoint(4, []uint64{dtAggregator}, []uint32{uint32(descriptor.ClusterID)}, 3)
 	n.apply(wildcard, &b.r, true)
 	if got := tree(n); got != "0:0x16:- 1:0x100:0 2:0x100:0 3:0x100:1 4:0xe:0" {
 		t.Fatalf("tree %s", got)
@@ -279,9 +279,9 @@ func TestStructureUnknownCompositionWaits(t *testing.T) {
 	t.Parallel()
 	n, rec, _ := testNode(t, &MemoryStore{})
 	b := &report{}
-	b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID}, 1, 2)
-	b.endpoint(1, nil, []uint32{descriptor.ClusterID}, 2)
-	b.endpoint(2, []uint64{dtOnOffLight}, []uint32{descriptor.ClusterID})
+	b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID)}, 1, 2)
+	b.endpoint(1, nil, []uint32{uint32(descriptor.ClusterID)}, 2)
+	b.endpoint(2, []uint64{dtOnOffLight}, []uint32{uint32(descriptor.ClusterID)})
 	n.apply(wildcard, &b.r, true)
 	if got := tree(n); got != "0:0x16:- 1:0xffffffff:0" {
 		t.Fatalf("tree %s", got)
@@ -315,7 +315,7 @@ func TestStructureRootListErases(t *testing.T) {
 	if got := rec.take(); !slices.Equal(got, []string{"changed"}) {
 		t.Fatalf("hooks %v", got)
 	}
-	eps, _ := st.Load("n")
+	eps, _ := st.Load(context.Background(), "n")
 	for _, e := range eps {
 		if e.Number == 3 {
 			t.Fatal("the erased endpoint is still stored")
@@ -365,7 +365,7 @@ func TestStructureServerList(t *testing.T) {
 		t.Fatal("a cluster with data in the report was deleted")
 	}
 	// A cluster that comes back is installed afresh.
-	n.apply(wildcard, &(&report{}).cluster(3, onoff.ClusterID, 0, map[uint32]spec.Node{0: boolNode(true)}).r, true)
+	n.apply(wildcard, &(&report{}).cluster(3, onoff.ClusterID, 0, map[datatype.AttributeID]spec.Node{0: boolNode(true)}).r, true)
 	if got := rec.take(); !slices.Equal(got, []string{"changed", "cluster 3/OnOff", "changed"}) {
 		t.Fatalf("hooks %v", got)
 	}
@@ -379,7 +379,7 @@ func TestStructureAttributeListAndFeatures(t *testing.T) {
 	st := &MemoryStore{}
 	n, rec, _ := testNode(t, st)
 	b := bridge(1)
-	b.cluster(2, onoff.ClusterID, 0, map[uint32]spec.Node{onoff.AttrOnOff: boolNode(true), onoff.AttrOnTime: uintNode(5)})
+	b.cluster(2, onoff.ClusterID, 0, map[datatype.AttributeID]spec.Node{onoff.AttrOnOff: boolNode(true), onoff.AttrOnTime: uintNode(5)})
 	n.apply(wildcard, &b.r, true)
 	rec.take()
 	c := n.Endpoint(2).Cluster(onoff.ClusterID)
@@ -441,7 +441,7 @@ func TestStructureReload(t *testing.T) {
 	first, _, _ := testNode(t, st)
 	first.apply(wildcard, &bridge(2).r, true)
 	want := tree(first)
-	_ = st.Save("n", 3, onoff.ClusterID, map[uint32][]byte{0x7777: mustEncode(t, uintNode(1))}, ptr(uint32(5)))
+	_ = st.Save(context.Background(), "n", 3, onoff.ClusterID, map[datatype.AttributeID][]byte{0x7777: mustEncode(t, uintNode(1))}, new(datatype.DataVersion(5)))
 	second, rec, _ := loadedNode(t, st)
 	if got := tree(second); got != want {
 		t.Fatalf("reloaded tree %s, want %s", got, want)
@@ -464,7 +464,7 @@ func TestStructureReload(t *testing.T) {
 		t.Fatalf("after Erase %s", got)
 	}
 	// An unreadable stored value is skipped.
-	_ = st.Save("n", 1, descriptor.ClusterID, map[uint32][]byte{0: {0x15}}, nil)
+	_ = st.Save(context.Background(), "n", 1, descriptor.ClusterID, map[datatype.AttributeID][]byte{0: {0x15}}, nil)
 	if _, _, logs := testNode(t, st); !logs.has("matter.controller.client.cache_value_unreadable") {
 		t.Fatal("no warning for an unreadable value")
 	}
@@ -519,7 +519,7 @@ func TestStructureEvents(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNode(t, &MemoryStore{})
 	n.apply(wildcard, &bridge(2).r, true)
-	ev := func(ep uint16) interaction.EventData {
+	ev := func(ep datatype.EndpointNumber) interaction.EventData {
 		return interaction.EventData{Path: im.ConcreteEventPath{Endpoint: ep, Cluster: onoff.ClusterID, HasEndpoint: true, HasCluster: true, HasEvent: true}}
 	}
 	b := &report{}
@@ -544,8 +544,8 @@ func TestStructureEvents(t *testing.T) {
 // conditions #emitEvent gained (ClientStructure.ts:638-643).
 func TestParityMatterJS_ClientEventNotificationDelayed(t *testing.T) {
 	t.Parallel()
-	ev := func(ep uint16, cluster uint32, number uint64) interaction.EventData {
-		return interaction.EventData{Number: number, Path: im.ConcreteEventPath{Endpoint: ep, Cluster: cluster, HasEndpoint: true, HasCluster: true, HasEvent: true}}
+	ev := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, number uint64) interaction.EventData {
+		return interaction.EventData{Number: datatype.EventNumber(number), Path: im.ConcreteEventPath{Endpoint: ep, Cluster: cluster, HasEndpoint: true, HasCluster: true, HasEvent: true}}
 	}
 
 	// :1058 "emits an event that arrives before its cluster's data once the
@@ -602,7 +602,7 @@ func TestParityMatterJS_ClientEventNotificationDelayed(t *testing.T) {
 		var got []uint64
 		for i := range em {
 			if e := &em[i]; e.kind == emitEvent {
-				got = append(got, e.event.Number)
+				got = append(got, uint64(e.event.Number))
 			}
 		}
 		if !slices.Equal(got, []uint64{10, 11}) {
@@ -617,12 +617,14 @@ func TestStructureHookPanics(t *testing.T) {
 	t.Parallel()
 	logs := &logRecorder{}
 	boom := func(*Endpoint, *Cluster) { panic("boom") }
-	n, err := New(Config{ID: "n", Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs), Hooks: Hooks{
-		EndpointInstalled: func(*Endpoint) { panic("boom") }, ClusterInstalled: boom, ClusterReplaced: boom, ClusterDeleted: boom,
-	}})
+	n, err := New(context.Background(), Config{ID: "n", Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
+	n.OnEndpointInstalled(func(*Endpoint) { panic("boom") })
+	n.OnClusterInstalled(boom)
+	n.OnClusterReplaced(boom)
+	n.OnClusterDeleted(boom)
 	n.apply(wildcard, &bridge(1).r, true)
 	n.apply(wildcard, &(&report{}).attr(2, descriptor.ClusterID, descriptor.AttrServerList, listNode(uint64(descriptor.ClusterID)), 2).r, true)
 	n.apply(wildcard, &(&report{}).attr(0, descriptor.ClusterID, spec.AttrFeatureMap, uintNode(1), 2).r, true)
@@ -639,16 +641,18 @@ func TestStructureVersionFilters(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNode(t, &MemoryStore{})
 	b := bridge(1)
-	b.cluster(2, powerSource, 0, map[uint32]spec.Node{0: uintNode(1), 0x000B: uintNode(3300)})
-	b.cluster(1, powerSource, 0, map[uint32]spec.Node{0: uintNode(1)})
+	b.cluster(2, powerSource, 0, map[datatype.AttributeID]spec.Node{0: uintNode(1), 0x000B: uintNode(3300)})
+	b.cluster(1, powerSource, 0, map[datatype.AttributeID]spec.Node{0: uintNode(1)})
 	n.apply(wildcard, &b.r, true)
 	n.mu.Lock()
 	all := n.s.injectVersionFilters(wildcard, false)
 	refreshed := n.s.injectVersionFilters(wildcard, true)
 	plug := n.s.injectVersionFilters(newScope([]im.ConcreteAttributePath{{Endpoint: 2, HasEndpoint: true}}, false), false)
 	n.mu.Unlock()
-	has := func(fs []im.DataVersionFilter, ep uint16, c uint32) bool {
-		return slices.ContainsFunc(fs, func(f im.DataVersionFilter) bool { return f.Endpoint == ep && f.Cluster == c && f.DataVersion == 1 })
+	has := func(fs []im.DataVersionFilter, ep datatype.EndpointNumber, c uint32) bool {
+		return slices.ContainsFunc(fs, func(f im.DataVersionFilter) bool {
+			return f.Endpoint == ep && f.Cluster == datatype.ClusterID(c) && f.DataVersion == 1
+		})
 	}
 	if len(all) != 8 || !has(all, 2, powerSource) || !has(all, 1, powerSource) {
 		t.Fatalf("filters %+v", all)
@@ -670,8 +674,8 @@ func TestStructureVersionFilters(t *testing.T) {
 	}
 	// A named cluster (AccessControl has no generated definition) is judged
 	// by the schema's table: AuxiliaryAcl (0x0007) is "C".
-	n.apply(wildcard, &(&report{}).cluster(0, 0x001F, 0, map[uint32]spec.Node{0: listNode(), 0x0007: listNode()}).r, true)
-	n.apply(wildcard, &(&report{}).cluster(1, 0x001F, 0, map[uint32]spec.Node{0: listNode()}).r, true)
+	n.apply(wildcard, &(&report{}).cluster(0, 0x001F, 0, map[datatype.AttributeID]spec.Node{0: listNode(), 0x0007: listNode()}).r, true)
+	n.apply(wildcard, &(&report{}).cluster(1, 0x001F, 0, map[datatype.AttributeID]spec.Node{0: listNode()}).r, true)
 	n.mu.Lock()
 	refreshed = n.s.injectVersionFilters(wildcard, true)
 	n.mu.Unlock()
@@ -688,9 +692,9 @@ func TestStructureRetractedClaim(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNode(t, &MemoryStore{})
 	b := &report{}
-	b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID}, 1, 2)
-	b.endpoint(1, nil, []uint32{descriptor.ClusterID}, 2)
-	b.endpoint(2, []uint64{dtOnOffLight}, []uint32{descriptor.ClusterID})
+	b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID)}, 1, 2)
+	b.endpoint(1, nil, []uint32{uint32(descriptor.ClusterID)}, 2)
+	b.endpoint(2, []uint64{dtOnOffLight}, []uint32{uint32(descriptor.ClusterID)})
 	n.apply(wildcard, &b.r, true)
 	n.apply(wildcard, &(&report{}).attr(1, descriptor.ClusterID, descriptor.AttrPartsList, listNode(), 2).r, true)
 	if got := tree(n); got != "0:0x16:- 1:0xffffffff:0 2:0x100:0" {
@@ -711,21 +715,21 @@ func TestStructurePartsCycleRefused(t *testing.T) {
 	}{
 		{"root named by its child", func() *report {
 			b := &report{}
-			b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID}, 1)
-			b.endpoint(1, []uint64{dtOnOffLight}, []uint32{descriptor.ClusterID}, 0)
+			b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID)}, 1)
+			b.endpoint(1, []uint64{dtOnOffLight}, []uint32{uint32(descriptor.ClusterID)}, 0)
 			return b
 		}, "0:0x16:- 1:0x100:0"},
 		{"an endpoint naming itself", func() *report {
 			b := &report{}
-			b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID}, 1)
-			b.endpoint(1, []uint64{dtOnOffLight}, []uint32{descriptor.ClusterID}, 1)
+			b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID)}, 1)
+			b.endpoint(1, []uint64{dtOnOffLight}, []uint32{uint32(descriptor.ClusterID)}, 1)
 			return b
 		}, "0:0x16:- 1:0x100:0"},
 		{"two endpoints naming each other", func() *report {
 			b := &report{}
-			b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID}, 1, 2)
-			b.endpoint(1, []uint64{dtOnOffLight}, []uint32{descriptor.ClusterID}, 2)
-			b.endpoint(2, []uint64{dtOnOffLight}, []uint32{descriptor.ClusterID}, 1)
+			b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID)}, 1, 2)
+			b.endpoint(1, []uint64{dtOnOffLight}, []uint32{uint32(descriptor.ClusterID)}, 2)
+			b.endpoint(2, []uint64{dtOnOffLight}, []uint32{uint32(descriptor.ClusterID)}, 1)
 			return b
 		}, ""},
 	} {
@@ -784,7 +788,7 @@ func TestStructureWalksEndOnACycle(t *testing.T) {
 	root, agg := n.s.endpoints[0], n.s.endpoints[1]
 	agg.children = append(agg.children, root)
 	var visited []uint16
-	n.s.visitBelow(root, func(ep *Endpoint) { visited = append(visited, ep.number) })
+	n.s.visitBelow(root, func(ep *Endpoint) { visited = append(visited, uint16(ep.number)) })
 	if !slices.Equal(visited, []uint16{1, 2}) {
 		t.Fatalf("visited %v", visited)
 	}

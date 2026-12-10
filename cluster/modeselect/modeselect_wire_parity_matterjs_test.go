@@ -4,14 +4,18 @@
 package modeselect_test
 
 import (
+	"context"
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -30,9 +34,9 @@ var modeSelectWireFixturesJSON []byte
 func TestSupportedModesMatchMatterJS(t *testing.T) {
 	t.Parallel()
 	var fixtures []struct {
-		Label   string `json:"label"`
-		Cluster uint32 `json:"cluster"`
-		Element string `json:"element"`
+		Label   string             `json:"label"`
+		Cluster datatype.ClusterID `json:"cluster"`
+		Element string             `json:"element"`
 		Fixture []struct {
 			Label        string `json:"label"`
 			Mode         uint8  `json:"mode"`
@@ -52,16 +56,16 @@ func TestSupportedModesMatchMatterJS(t *testing.T) {
 			if f.Cluster != msdef.ClusterID || f.Element != "SupportedModes" {
 				t.Fatalf("fixture for 0x%04X %s", f.Cluster, f.Element)
 			}
-			src := &fakeSource{modes: []modeselect.ModeOptionStruct{}}
+			src := &fakeSource{modes: []msdef.ModeOptionStruct{}}
 			for _, m := range f.Fixture {
-				opt := modeselect.ModeOptionStruct{Label: m.Label, Mode: m.Mode, SemanticTags: []modeselect.SemanticTagStruct{}}
+				opt := msdef.ModeOptionStruct{Label: m.Label, Mode: m.Mode, SemanticTags: []msdef.SemanticTagStruct{}}
 				for _, st := range m.SemanticTags {
-					opt.SemanticTags = append(opt.SemanticTags, modeselect.SemanticTagStruct{MfgCode: st.MfgCode, Value: st.Value})
+					opt.SemanticTags = append(opt.SemanticTags, msdef.SemanticTagStruct{MfgCode: datatype.VendorID(st.MfgCode), Value: st.Value})
 				}
 				src.modes = append(src.modes, opt)
 			}
-			srv := modeselect.NewServer(modeselect.Config{Source: src})
-			v, ok := srv.MatterRead(modeselect.AttrSupportedModes)
+			srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrSupportedModes)
 			if !ok {
 				t.Fatal("SupportedModes not read")
 			}

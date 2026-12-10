@@ -123,14 +123,19 @@ already draws that line for itself: `internal/` holds three kinds of
 package, and Go makes all of them unimportable from outside — the one-way
 seams through which the facade, the test-support packages, the reference
 programs and the module's own tests reach package internals (`bridgeseam`,
-`coreseam`, `dclseam`, `deviceseam`, `exchangeseam`, `facadeseam`, `fabrictestseam`,
-`nodeseam`, `sealseam`, `sessionseam`, `specseam`, `surfaceseam`, `udpseam`, `vocabseam`, `inflight`, `clockvar`); shared
-internals behind them (`serialqueue`, `changetx`, `forward`, `netwatch`, `memnet`, `valuejson`, `attestids`, `reportchunk`, `valueenc`, `caseauth`, `deepcopy`, `commissionbound`);
-and test support (`paritytest`, `chipdm`, the chip-tool suite `chiptool`). Nothing else is private by convention, so nothing
+`controllerseam`, `coreseam`, `dclseam`, `deviceseam`, `exchangeseam`, `facadeseam`, `fabrictestseam`,
+`nodeseam`, `sealseam`, `sessionseam`, `surfaceseam`, `vocabseam`, `inflight`, `clockvar`; each in one of
+two forms, a resolver or a function variable its owner installs once,
+[ADR 0035](./docs/adr/0035-module-private-seams.md)); shared
+internals behind them (`serialqueue`, `observe`, `changetx`, `forward`, `netwatch`, `memnet`, `valuejson`, `attestids`, `reportchunk`, `valueenc`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `dclcert`, `dclfetch`, `specbase`, `serverlife`, `portbind`);
+and test support (`paritytest`, `failsafetest`, `chipdm`, the chip-tool suite `chiptool`). One
+package tree keeps an `internal/` of its own: `controller/internal/` holds
+the controller's update manager and the seam to the value package it
+serves, which only the controller's packages can import. Nothing else is private by convention, so nothing
 else may be changed as if it were.
 
-Depend freely on `bdx/`, `binding/`, `bootid/`, `bridge/`, `client/…`, `clock/`, `cluster/…`,
-`contract/`, `controller/…`, `dcl/`, `device/`, `diag/`, `diagevent/`,
+Depend freely on `bdx/`, `binding/`, `bridge/`, `client/…`, `clock/`, `cluster/…`,
+`contract/`, `controller/…`, `datatype/`, `dcl/`, `device/`, `diag/`, `diagevent/`,
 `eligibility/`, `endpoint/` (including `endpoint/sqlitestore`), `groups/`,
 `icd/`, `im/`, `im/subscription`, `logring/`, `mdns/`, `node/`,
 `parity/`, `schema/`, `secure/…`, `store/`, `surface/`, `thread/`, `tlv/` and `transport/…`. The
@@ -199,17 +204,6 @@ release its removal becomes permissible in:
 
 | Deprecated | Replacement | Removable in |
 | --- | --- | --- |
-
-**Retired register IDs.** An *Ahead of matter.js* register ID
-(`surface.Policies.Extensions`) is a public value too. When matter.js
-catches up with its row, the row closes and the ID is retired, not removed:
-`surface.RetiredExtensions` lists it with the window above — accepted in
-`Policies.Extensions`, listed by `node.AheadRows`, removable from the list
-in the second minor release after the one that retired it. Rule 2 does not
-apply to it as written: the elements a retired ID enabled compose without
-it, so naming it selects nothing, and it is left out of `Policies.Digest`
-and `Report.Extensions`. Retired now: `BD-chip-Thermostat-Schedules` (in
-`v0.29.0`, removable in `v0.31.0`; matter.js released MatterScheduleConfiguration).
 
 A patch release (`v0.x.y`) never removes or renames a public identifier and
 never changes a signature. Deprecations may be *marked* in a patch release;

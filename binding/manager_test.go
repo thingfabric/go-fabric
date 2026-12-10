@@ -10,10 +10,12 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestDropReasons: every entry the manager cannot use is dropped with
@@ -26,51 +28,51 @@ func TestDropReasons(t *testing.T) {
 		setup  func(h *harness)
 		cfg    func(*Config)
 		source uint16
-		entry  Entry
+		entry  mattercore.TargetStruct
 		want   string
 	}{
-		{name: "node and group", entry: Entry{FabricIndex: 1, Node: 2, Group: 3, Endpoint: 1}, want: "Binding entry must have exactly one of node/group"},
-		{name: "neither node nor group", entry: Entry{FabricIndex: 1, Endpoint: 1}, want: "Binding entry must have exactly one of node/group"},
+		{name: "node and group", entry: mattercore.TargetStruct{FabricIndex: 1, Node: 2, Group: 3, Endpoint: 1}, want: "Binding entry must have exactly one of node/group"},
+		{name: "neither node nor group", entry: mattercore.TargetStruct{FabricIndex: 1, Endpoint: 1}, want: "Binding entry must have exactly one of node/group"},
 		{
 			name: "no client declared", setup: func(h *harness) { h.topo.setClients(1) },
-			entry: Entry{FabricIndex: 1, Node: 2, Endpoint: 1}, want: "Ignoring binding entry: endpoint 1 has no client cluster declared",
+			entry: mattercore.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1}, want: "Ignoring binding entry: endpoint 1 has no client cluster declared",
 		},
 		{
 			name:  "no client for the cluster",
-			entry: Entry{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0x0008}, want: "Ignoring binding entry for cluster LevelControl: endpoint 1 has no client for this cluster declared",
+			entry: mattercore.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0x0008}, want: "Ignoring binding entry for cluster LevelControl: endpoint 1 has no client for this cluster declared",
 		},
 		{
 			name:  "no client for an unknown cluster",
-			entry: Entry{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0xFC00}, want: "Ignoring binding entry for cluster 0xfc00: endpoint 1 has no client for this cluster declared",
+			entry: mattercore.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0xFC00}, want: "Ignoring binding entry for cluster 0xfc00: endpoint 1 has no client for this cluster declared",
 		},
 		{
 			name: "one unbindable client", setup: func(h *harness) { h.topo.setClients(1, 0x0553) },
-			entry: Entry{FabricIndex: 1, Node: 2, Endpoint: 1}, want: "Ignoring binding entry for cluster WebRtcTransportProvider: we never use this client through a binding",
+			entry: mattercore.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1}, want: "Ignoring binding entry for cluster WebRtcTransportProvider: we never use this client through a binding",
 		},
 		{
 			name: "unbindable clients", setup: func(h *harness) { h.topo.setClients(1, 0x0553, 0x0554) },
-			entry: Entry{FabricIndex: 1, Node: 2, Endpoint: 1}, want: "Ignoring binding entry for clusters WebRtcTransportProvider, WebRtcTransportRequestor: we never use these clients through a binding",
+			entry: mattercore.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1}, want: "Ignoring binding entry for clusters WebRtcTransportProvider, WebRtcTransportRequestor: we never use these clients through a binding",
 		},
-		{name: "group on an unknown fabric", entry: Entry{FabricIndex: 9, Group: 5}, want: "Group binding fabric unknown"},
-		{name: "self-binding without endpoint", entry: Entry{FabricIndex: 1, Node: 100}, want: "Self-binding to non-existent endpoint"},
-		{name: "self-binding to a missing endpoint", entry: Entry{FabricIndex: 1, Node: 100, Endpoint: 7}, want: "Self-binding to non-existent endpoint"},
+		{name: "group on an unknown fabric", entry: mattercore.TargetStruct{FabricIndex: 9, Group: 5}, want: "Group binding fabric unknown"},
+		{name: "self-binding without endpoint", entry: mattercore.TargetStruct{FabricIndex: 1, Node: 100}, want: "Self-binding to non-existent endpoint"},
+		{name: "self-binding to a missing endpoint", entry: mattercore.TargetStruct{FabricIndex: 1, Node: 100, Endpoint: 7}, want: "Self-binding to non-existent endpoint"},
 		{
 			name:  "self-binding to a cluster not served",
-			entry: Entry{FabricIndex: 1, Node: 100, Endpoint: 2, Cluster: 0x0003}, want: "Self-binding references cluster not installed as server on target endpoint",
+			entry: mattercore.TargetStruct{FabricIndex: 1, Node: 100, Endpoint: 2, Cluster: 0x0003}, want: "Self-binding references cluster not installed as server on target endpoint",
 		},
-		{name: "client without endpoint", entry: Entry{FabricIndex: 1, Node: 2}, want: "Client binding entry missing endpoint"},
+		{name: "client without endpoint", entry: mattercore.TargetStruct{FabricIndex: 1, Node: 2}, want: "Client binding entry missing endpoint"},
 		{
 			name: "peer registration fails", setup: func(h *harness) { h.peers.err = errNoPeer },
-			entry: Entry{FabricIndex: 1, Node: 2, Endpoint: 1}, want: "Client binding peer registration failed",
+			entry: mattercore.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1}, want: "Client binding peer registration failed",
 		},
-		{name: "client stack disabled", cfg: func(c *Config) { c.Peers = nil }, entry: Entry{FabricIndex: 1, Node: 2, Endpoint: 1}, want: "client stack disabled"},
+		{name: "client stack disabled", cfg: func(c *Config) { c.Peers = nil }, entry: mattercore.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1}, want: "client stack disabled"},
 		{
 			name: "no group sender", cfg: func(c *Config) { c.Groups = nil }, setup: func(h *harness) { h.topo.setKey(1, 5, true) },
-			entry: Entry{FabricIndex: 1, Group: 5}, want: "Group binding peer registration failed",
+			entry: mattercore.TargetStruct{FabricIndex: 1, Group: 5}, want: "Group binding peer registration failed",
 		},
 		{
 			name: "group sender fails", setup: func(h *harness) { h.topo.setKey(1, 5, true); h.group.err = errors.New("no key") },
-			entry: Entry{FabricIndex: 1, Group: 5}, want: "Group binding peer registration failed",
+			entry: mattercore.TargetStruct{FabricIndex: 1, Group: 5}, want: "Group binding peer registration failed",
 		},
 	}
 	for _, c := range cases {
@@ -85,7 +87,7 @@ func TestDropReasons(t *testing.T) {
 			if source == 0 {
 				source = 1
 			}
-			h.m.Register(source, c.entry)
+			h.m.Register(datatype.EndpointNumber(source), c.entry)
 			h.flush()
 			if got := h.log.reasons(slog.LevelWarn); !slices.Equal(got, []string{c.want}) {
 				t.Fatalf("warnings %q, want %q", got, c.want)
@@ -103,8 +105,8 @@ func TestDropReasons(t *testing.T) {
 func TestDormantThenWoken(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
-	self := Entry{FabricIndex: 1, Node: 100, Endpoint: 2, Cluster: 0x0006}
-	group := Entry{FabricIndex: 1, Group: 5}
+	self := mattercore.TargetStruct{FabricIndex: 1, Node: 100, Endpoint: 2, Cluster: 0x0006}
+	group := mattercore.TargetStruct{FabricIndex: 1, Group: 5}
 	h.m.Register(1, self)
 	h.m.Register(1, group)
 	h.flush()
@@ -125,10 +127,10 @@ func TestDormantThenWoken(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("established %+v", got)
 	}
-	if r := got[0]; r.Kind != KindServer || r.Entry != self || r.SourceEndpoint != 1 || r.Endpoint != 2 || !slices.Equal(r.Clients, []uint32{0x0006}) || r.Peer != nil {
+	if r := got[0]; r.Kind != KindServer || r.Entry != self || r.SourceEndpoint != 1 || r.Endpoint != 2 || !slices.Equal(r.Clients, []datatype.ClusterID{0x0006}) || r.Peer != nil {
 		t.Fatalf("self-binding %+v", r)
 	}
-	if r := got[1]; r.Kind != KindGroup || r.Endpoint != 1 || r.Group != (fakeGroupTarget{1, 5}) || !slices.Equal(r.Clients, []uint32{0x0003, 0x0006}) {
+	if r := got[1]; r.Kind != KindGroup || r.Endpoint != 1 || r.Group != (fakeGroupTarget{1, 5}) || !slices.Equal(r.Clients, []datatype.ClusterID{0x0003, 0x0006}) {
 		t.Fatalf("group %+v", r)
 	}
 	if n := len(h.m.Established()); n != 2 {
@@ -142,7 +144,7 @@ func TestParkedAgainWithoutObserver(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
 	stop := h.listen()
-	e := Entry{FabricIndex: 1, Node: 2, Endpoint: 1}
+	e := mattercore.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1}
 	h.m.Register(1, e)
 	h.flush()
 	p, _ := h.peers.For(peerAddr(1, 2))
@@ -167,7 +169,7 @@ func TestClientEstablishedOnSession(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
 	h.listen()
-	e := Entry{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0x0006}
+	e := mattercore.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 1, Cluster: 0x0006}
 	h.m.Register(1, e)
 	h.flush()
 	p, _ := h.peers.For(peerAddr(1, 2))
@@ -188,7 +190,7 @@ func TestClientEstablishedOnSession(t *testing.T) {
 		t.Fatalf("established %+v", got)
 	}
 	r := got[0]
-	if r.Kind != KindClient || r.Peer != p || r.Interaction == nil || r.Endpoint != 1 || r.Entry != e || !slices.Equal(r.Clients, []uint32{0x0006}) {
+	if r.Kind != KindClient || r.Peer != p || r.Interaction == nil || r.Endpoint != 1 || r.Entry != e || !slices.Equal(r.Clients, []datatype.ClusterID{0x0006}) {
 		t.Fatalf("resolution %+v", r)
 	}
 	if h.link.observing(p) != 0 {
@@ -196,10 +198,10 @@ func TestClientEstablishedOnSession(t *testing.T) {
 	}
 	// A second entry to the same peer, which has a session: established at
 	// once.
-	e2 := Entry{FabricIndex: 1, Node: 2, Endpoint: 3}
+	e2 := mattercore.TargetStruct{FabricIndex: 1, Node: 2, Endpoint: 3}
 	h.m.Register(1, e2)
 	h.flush()
-	if got := h.takeEstablished(); len(got) != 1 || got[0].Entry != e2 || !slices.Equal(got[0].Clients, []uint32{0x0003, 0x0006}) {
+	if got := h.takeEstablished(); len(got) != 1 || got[0].Entry != e2 || !slices.Equal(got[0].Clients, []datatype.ClusterID{0x0003, 0x0006}) {
 		t.Fatalf("immediate %+v", got)
 	}
 }
@@ -211,8 +213,8 @@ func TestUnregister(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
 	h.listen()
-	est := Entry{FabricIndex: 1, Node: 100, Endpoint: 2}
-	pending := Entry{FabricIndex: 1, Node: 3, Endpoint: 1}
+	est := mattercore.TargetStruct{FabricIndex: 1, Node: 100, Endpoint: 2}
+	pending := mattercore.TargetStruct{FabricIndex: 1, Node: 3, Endpoint: 1}
 	h.m.Register(1, est)
 	h.m.Register(1, pending)
 	h.flush()
@@ -244,7 +246,7 @@ func TestGroupWaitsForKey(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
 	h.listen()
-	e := Entry{FabricIndex: 1, Group: 0x0101}
+	e := mattercore.TargetStruct{FabricIndex: 1, Group: 0x0101}
 	h.m.Register(1, e)
 	h.flush()
 	if got := h.log.reasons(slog.LevelInfo); !slices.Equal(got, []string{reasonGroupWaitsForKey}) {
@@ -288,7 +290,7 @@ func TestHandlerPanic(t *testing.T) {
 	h.m.OnEstablished(func(Resolution) { panic("established boom") })
 	h.listen()
 	h.m.OnRemoved(func(Resolution) { panic("removed boom") })
-	e := Entry{FabricIndex: 1, Node: 100, Endpoint: 2}
+	e := mattercore.TargetStruct{FabricIndex: 1, Node: 100, Endpoint: 2}
 	h.m.Register(1, e)
 	h.flush()
 	if len(h.takeEstablished()) != 1 {
@@ -314,9 +316,9 @@ func TestAttachDetachClose(t *testing.T) {
 	h.topo.setClients(3, 0x0006)
 	h.listen()
 	b := sourcedBinding()
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	a := mattercore.TargetStruct{Node: 100, Endpoint: 2}
-	if err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{a}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{a}); err != nil {
 		t.Fatal(err)
 	}
 	h.m.Attach(1, b)
@@ -326,7 +328,7 @@ func TestAttachDetachClose(t *testing.T) {
 		t.Fatalf("initial %+v", got)
 	}
 	c := mattercore.TargetStruct{Node: 100, Endpoint: 2, Cluster: 0x0006}
-	if err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{c}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{c}); err != nil {
 		t.Fatal(err)
 	}
 	h.flush()
@@ -337,7 +339,7 @@ func TestAttachDetachClose(t *testing.T) {
 		t.Fatalf("removed after the change %+v", got)
 	}
 	b3 := sourcedBinding()
-	if err := b3.MatterWrite(ctx, 0, []mattercore.TargetStruct{{Node: 100, Endpoint: 2}}); err != nil {
+	if _, err := b3.MatterWrite(ctx, 0, []mattercore.TargetStruct{{Node: 100, Endpoint: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	h.m.Attach(3, b3)
@@ -345,7 +347,7 @@ func TestAttachDetachClose(t *testing.T) {
 	if got := h.takeEstablished(); len(got) != 1 || got[0].SourceEndpoint != 3 {
 		t.Fatalf("second server %+v", got)
 	}
-	if !slices.Equal(h.m.Attached(), []uint16{1, 3}) {
+	if !slices.Equal(h.m.Attached(), []datatype.EndpointNumber{1, 3}) {
 		t.Fatalf("attached %v", h.m.Attached())
 	}
 	h.m.Detach(1)
@@ -354,7 +356,7 @@ func TestAttachDetachClose(t *testing.T) {
 		t.Fatalf("detach removed %+v", got)
 	}
 	// A detached server's writes reach nobody.
-	if err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{a}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{a}); err != nil {
 		t.Fatal(err)
 	}
 	h.flush()
@@ -380,9 +382,9 @@ func TestReplaceAttachedServer(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
 	h.listen()
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	first, second := sourcedBinding(), sourcedBinding()
-	if err := first.MatterWrite(ctx, 0, []mattercore.TargetStruct{{Node: 100, Endpoint: 2}}); err != nil {
+	if _, err := first.MatterWrite(ctx, 0, []mattercore.TargetStruct{{Node: 100, Endpoint: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	h.m.Attach(1, first)
@@ -405,7 +407,9 @@ func TestKindString(t *testing.T) {
 	if _, err := New(Config{}); !errors.Is(err, ErrNoTopology) {
 		t.Fatal(err)
 	}
-	var f GroupSenderFunc = func(context.Context, uint8, uint16) (GroupTarget, error) { return fakeGroupTarget{}, nil }
+	var f GroupSenderFunc = func(context.Context, datatype.FabricIndex, datatype.GroupID) (GroupTarget, error) {
+		return fakeGroupTarget{}, nil
+	}
 	if g, err := f.Sender(context.Background(), 1, 1); err != nil || g == nil {
 		t.Fatal(err)
 	}
@@ -414,7 +418,7 @@ func TestKindString(t *testing.T) {
 // sourcedBinding is NewBinding with every fabric as its source (a Binding
 // without one refuses every request write, decision 158).
 func sourcedBinding() *mattercore.Binding {
-	b := mattercore.NewBinding()
+	b := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
 	b.SetFabricSource(endpointtest.EveryFabric)
 	return b
 }

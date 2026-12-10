@@ -36,7 +36,7 @@ import (
 // commit, so the count only falls.
 const (
 	sleepRatchet = 57
-	afterRatchet = 102
+	afterRatchet = 100
 )
 
 // nestedRatchets holds, per nested module (a directory under the root

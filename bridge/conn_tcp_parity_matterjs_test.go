@@ -20,6 +20,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -37,7 +39,10 @@ func (c *tcpSessionBindingChannel) Remote() net.Addr {
 	return &net.TCPAddr{IP: net.IPv6loopback, Port: 5540}
 }
 func (c *tcpSessionBindingChannel) Reliable() bool { return true }
-func (c *tcpSessionBindingChannel) String() string { return "tcp://" + c.name }
+
+// MaxMessageSize names no maximum: replies keep the UDP limits.
+func (*tcpSessionBindingChannel) MaxMessageSize() int { return 0 }
+func (c *tcpSessionBindingChannel) String() string    { return "tcp://" + c.name }
 func (c *tcpSessionBindingChannel) Close() error {
 	c.mu.Lock()
 	c.closed = true
@@ -93,14 +98,14 @@ func tcpSessionBindingBridge(t *testing.T, logger *slog.Logger) (*Bridge, *fakeS
 
 // tcpSessionBindingSession binds session sid to ch, as the first
 // authenticated message on it does; returns ch's route.
-func tcpSessionBindingSession(b *Bridge, ch *tcpSessionBindingChannel, sid uint16) *connRoute {
+func tcpSessionBindingSession(b *Bridge, ch *tcpSessionBindingChannel, sid datatype.SessionID) *connRoute {
 	r, _ := b.routeFor(ch).(*connRoute)
 	b.bindSessionRoute(sid, r)
 	return r
 }
 
 // transportChannel is the connection session sid is bound to.
-func tcpSessionBindingChannelOf(b *Bridge, sid uint16) any {
+func tcpSessionBindingChannelOf(b *Bridge, sid datatype.SessionID) any {
 	raw, ok := b.sessionPeerAddrs.Load(sid)
 	if !ok {
 		return nil
@@ -111,10 +116,10 @@ func tcpSessionBindingChannelOf(b *Bridge, sid uint16) any {
 	return raw
 }
 
-func tcpSessionBindingClosed(reg *fakeSessionRegistry) []uint16 {
+func tcpSessionBindingClosed(reg *fakeSessionRegistry) []datatype.SessionID {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
-	return append([]uint16(nil), reg.closed...)
+	return append([]datatype.SessionID(nil), reg.closed...)
 }
 
 func TestTcpSessionBindingConnectionDropEvictsSessions(t *testing.T) {

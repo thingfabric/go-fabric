@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // spareCapSource returns the same slice on every call: one server and spare
@@ -16,7 +17,7 @@ import (
 // [contract.EndpointSource] does not forbid.
 type spareCapSource struct{ srvs []contract.ClusterServer }
 
-func (s spareCapSource) MatterDeviceType() uint16                       { return 0x0306 }
+func (s spareCapSource) MatterDeviceType() datatype.DeviceTypeID        { return 0x0306 }
 func (s spareCapSource) MatterClusterServers() []contract.ClusterServer { return s.srvs }
 
 // TestClusterServersLeavesTheSourceSliceAlone (R3-conc-3401, a regression of
@@ -51,7 +52,7 @@ func TestClusterServersLeavesTheSourceSliceAlone(t *testing.T) {
 	wg.Wait()
 	for i, srv := range backing[1:cap(backing)] {
 		if srv != nil {
-			t.Fatalf("the source's spare capacity at %d holds cluster %#x after ClusterServers", i+1, srv.MatterClusterID())
+			t.Fatalf("the source's spare capacity at %d holds cluster %#x after ClusterServers", i+1, srv.MatterDescribe().ID)
 		}
 	}
 	if got := len(ClusterServers(ep)); got < 2 {

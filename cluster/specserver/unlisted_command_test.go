@@ -10,8 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -36,38 +39,38 @@ var unlistedCluster = &spec.Cluster{
 // registers it; nil takes it out again. It is no unimplemented mandatory
 // command (R2-P5-apispec-04).
 func TestOptionalCommandListedOnlyWithHandler(t *testing.T) {
-	_, err := specserver.New(unlistedCluster, specserver.Selection{Commands: []uint32{1}}, specserver.Config{
-		Handlers: map[uint32]specserver.CommandHandler{0: noop},
+	_, err := specserver.New(unlistedCluster, specserver.Selection{Commands: []datatype.CommandID{1}}, specserver.Config{
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{0: noop},
 	})
 	if !errors.Is(err, specserver.ErrMissingHandler) || !strings.Contains(err.Error(), "Optional (0x01)") {
 		t.Errorf("an optional command selected without a handler = %v, want ErrMissingHandler naming Optional (0x01)", err)
 	}
-	if _, err := specserver.New(unlistedCluster, specserver.Selection{Commands: []uint32{1}}, specserver.Config{
-		Handlers: map[uint32]specserver.CommandHandler{0: noop, 1: noop},
+	if _, err := specserver.New(unlistedCluster, specserver.Selection{Commands: []datatype.CommandID{1}}, specserver.Config{
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{0: noop, 1: noop},
 	}); err != nil {
 		t.Errorf("an optional command selected with its handler: %v", err)
 	}
-	srv, err := specserver.New(unlistedCluster, specserver.Selection{Commands: []uint32{1}}, specserver.Config{
-		Handlers:      map[uint32]specserver.CommandHandler{0: noop},
+	srv, err := specserver.New(unlistedCluster, specserver.Selection{Commands: []datatype.CommandID{1}}, specserver.Config{
+		Handlers:      map[datatype.CommandID]specserver.CommandHandler{0: noop},
 		Unimplemented: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	lists := func(wantAccepted, wantGenerated []uint32) {
+	lists := func(wantAccepted, wantGenerated []datatype.CommandID) {
 		t.Helper()
-		if got := srv.MatterAcceptedCommands(); !slices.Equal(got, wantAccepted) {
+		if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, wantAccepted) {
 			t.Errorf("AcceptedCommandList %v, want %v", got, wantAccepted)
 		}
-		if got := srv.MatterGeneratedCommands(); !slices.Equal(got, wantGenerated) {
+		if got := srv.MatterDescribe().GeneratedCommands; !slices.Equal(got, wantGenerated) {
 			t.Errorf("GeneratedCommandList %v, want %v", got, wantGenerated)
 		}
 	}
-	lists([]uint32{0}, []uint32{})
+	lists([]datatype.CommandID{0}, []datatype.CommandID{})
 	if srv.Accepts(1) {
 		t.Error("Accepts(1) without a handler")
 	}
-	if _, err := srv.MatterInvoke(context.Background(), 1, nil); statusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 1, nil); statusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("invoke without a handler: %v", err)
 	}
 	if got := srv.UnimplementedMandatoryCommands(); len(got) != 0 {
@@ -76,9 +79,9 @@ func TestOptionalCommandListedOnlyWithHandler(t *testing.T) {
 	if err := srv.Handle(1, noop); err != nil {
 		t.Fatal(err)
 	}
-	lists([]uint32{0, 1}, []uint32{0x10})
+	lists([]datatype.CommandID{0, 1}, []datatype.CommandID{0x10})
 	if err := srv.Handle(1, nil); err != nil {
 		t.Fatal(err)
 	}
-	lists([]uint32{0}, []uint32{})
+	lists([]datatype.CommandID{0}, []datatype.CommandID{})
 }

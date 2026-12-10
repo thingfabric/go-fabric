@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -32,6 +33,28 @@ type controllerAdvertiser struct {
 }
 
 var _ mdns.Advertiser = (*controllerAdvertiser)(nil)
+
+// Enabled implements [mdns.Advertiser]: the site answers for the records,
+// as the network would for a responder's (the behaviour of an advertiser
+// that publishes).
+func (a *controllerAdvertiser) Enabled() bool { return true }
+
+// TriggerReannounce implements [mdns.Advertiser]: the site answers from
+// the records as they stand; there is nothing to announce.
+func (a *controllerAdvertiser) TriggerReannounce(context.Context) {}
+
+// ServiceConnected implements [mdns.Advertiser]: no broadcast schedule.
+func (a *controllerAdvertiser) ServiceConnected(string, string) {}
+
+// ServiceDisconnected implements [mdns.Advertiser]: no broadcast schedule.
+func (a *controllerAdvertiser) ServiceDisconnected(string, string) {}
+
+// ServiceRetransmission implements [mdns.Advertiser]: no broadcast
+// schedule.
+func (a *controllerAdvertiser) ServiceRetransmission(string, string) {}
+
+// Err implements [mdns.Advertiser]: the in-memory records cannot fail.
+func (a *controllerAdvertiser) Err() error { return nil }
 
 func (a *controllerAdvertiser) Publish(_ context.Context, svc mdns.Service) error {
 	a.mu.Lock()
@@ -93,7 +116,7 @@ func (a *controllerAdvertiser) address(svc *mdns.Service) *net.UDPAddr {
 // answersOperational returns the address of the controller when it
 // published the operational record of nodeID on compressedFabricID, nil
 // when it did not.
-func (a *controllerAdvertiser) answersOperational(compressedFabricID [8]byte, nodeID uint64) *net.UDPAddr {
+func (a *controllerAdvertiser) answersOperational(compressedFabricID [8]byte, nodeID datatype.NodeID) *net.UDPAddr {
 	want := fmt.Sprintf("%016X-%016X", compressedFabricID, nodeID)
 	services := a.Active()
 	for i := range services {

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -95,10 +96,10 @@ func (r *recorder) setHook(f func([]byte)) {
 // unsecuredStatusReports returns the Secure Channel StatusReports the
 // manager sent on the unsecured session, a retransmission (the same
 // message counter) once.
-func (r *recorder) unsecuredStatusReports() []exchange.StatusReport {
+func (r *recorder) unsecuredStatusReports() []mrp.StatusReport {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var out []exchange.StatusReport
+	var out []mrp.StatusReport
 	seen := map[uint32]bool{}
 	for _, d := range r.sent {
 		opcode, payload, ok := unsecuredMessage(d)
@@ -106,11 +107,11 @@ func (r *recorder) unsecuredStatusReports() []exchange.StatusReport {
 			continue
 		}
 		hdr, _, _ := message.UnmarshalHeader(d)
-		if seen[hdr.MessageCounter] {
+		if seen[uint32(hdr.MessageCounter)] {
 			continue
 		}
-		seen[hdr.MessageCounter] = true
-		if sr, ok := exchange.DecodeStatusReport(payload); ok {
+		seen[uint32(hdr.MessageCounter)] = true
+		if sr, ok := mrp.DecodeStatusReport(payload); ok {
 			out = append(out, sr)
 		}
 	}
@@ -118,10 +119,10 @@ func (r *recorder) unsecuredStatusReports() []exchange.StatusReport {
 }
 
 // opcodesSent lists the opcodes of the unsecured messages sent.
-func (r *recorder) opcodesSent() []uint8 {
+func (r *recorder) opcodesSent() []mrp.SCOpcode {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var out []uint8
+	var out []mrp.SCOpcode
 	for _, d := range r.sent {
 		if opcode, _, ok := unsecuredMessage(d); ok {
 			out = append(out, opcode)
@@ -131,7 +132,7 @@ func (r *recorder) opcodesSent() []uint8 {
 }
 
 // unsecuredMessage splits an unsecured datagram into opcode and payload.
-func unsecuredMessage(d []byte) (opcode uint8, payload []byte, ok bool) {
+func unsecuredMessage(d []byte) (opcode mrp.SCOpcode, payload []byte, ok bool) {
 	hdr, hl, err := message.UnmarshalHeader(d)
 	if err != nil || hdr.SessionID != 0 {
 		return 0, nil, false
@@ -140,7 +141,7 @@ func unsecuredMessage(d []byte) (opcode uint8, payload []byte, ok bool) {
 	if err != nil {
 		return 0, nil, false
 	}
-	return proto.Opcode, d[hl+pl:], true
+	return mrp.SCOpcode(proto.Opcode), d[hl+pl:], true
 }
 
 // newManager opens a controller socket on loopback and its manager.
@@ -159,10 +160,10 @@ func newManager(t *testing.T) (*exchange.Manager, *recorder) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = l.Serve(ctx, m.HandleDatagram)
+		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { m.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	t.Cleanup(func() {
-		m.Close()
+		_ = m.Close(context.Background())
 		cancel()
 		<-done
 	})
@@ -201,10 +202,10 @@ func readNodeLabel(t *testing.T, m *exchange.Manager, s *exchange.Session) {
 }
 
 // invalidParams counts the StatusReports (Failure, InvalidParam) sent.
-func invalidParams(reports []exchange.StatusReport) int {
+func invalidParams(reports []mrp.StatusReport) int {
 	n := 0
 	for _, r := range reports {
-		if r.GeneralCode == mrp.SCStatusGeneralFailure && r.ProtocolCode == mrp.SCStatusProtocolInvalidParameter {
+		if r.General == mrp.GeneralStatusFailure && mrp.SecureChannelStatusCode(r.Protocol) == mrp.SecureChannelStatusInvalidParam {
 			n++
 		}
 	}

@@ -39,8 +39,8 @@ func TestMonitorSuspectMigratesToAnAlternate(t *testing.T) {
 	if r := waitVerify(t, res); !r.ok {
 		t.Fatal("migration: want true")
 	}
-	if n.s.Addr().String() != addr2 || n.s.IsPeerLost() {
-		t.Fatalf("session at %v lost %v, want %s and kept", n.s.Addr(), n.s.IsPeerLost(), addr2)
+	if n.s.Route().String() != addr2 || n.s.IsPeerLost() {
+		t.Fatalf("session at %v lost %v, want %s and kept", n.s.Route(), n.s.IsPeerLost(), addr2)
 	}
 	eventually(t, "the operational address", func() bool { return p.Descriptor().OperationalAddress.String() == addr2 })
 	var dests []string

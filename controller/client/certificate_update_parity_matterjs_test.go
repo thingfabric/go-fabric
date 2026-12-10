@@ -22,10 +22,14 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/store"
+
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/node"
@@ -48,7 +52,7 @@ func (cp *clientPair) updateCertificate(t *testing.T) error {
 }
 
 // deviceFabricIndex is the device's index of the fabric (deviceFabric).
-func (cp *clientPair) deviceFabricIndex(t *testing.T) uint8 {
+func (cp *clientPair) deviceFabricIndex(t *testing.T) datatype.FabricIndex {
 	t.Helper()
 	fs, err := cp.pair.Device.Node().FabricInfos(parityCtx(t))
 	if err != nil || len(fs) != 1 {
@@ -58,14 +62,14 @@ func (cp *clientPair) deviceFabricIndex(t *testing.T) uint8 {
 }
 
 func (cp *clientPair) storeFabricIndex(i uint8) {
-	client.UpdateRecord(cp.node, func(r *client.Record) { r.FabricIndexOnPeer = i })
+	client.UpdateRecord(cp.node, func(r *client.Record) { r.FabricIndexOnPeer = datatype.FabricIndex(i) })
 }
 
 // busyBreadcrumb is device.setStateOf(GeneralCommissioningServer,
 // {breadcrumb: 7}): the update refuses to arm.
 func (cp *clientPair) busyBreadcrumb(t *testing.T) {
 	t.Helper()
-	if err := cp.pair.Device.Node().Root().GeneralCommissioning.MatterWrite(context.Background(), gencomm.AttrBreadcrumb, uint64(7)); err != nil {
+	if _, err := cp.pair.Device.Node().Root().GeneralCommissioning.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), gencomm.AttrBreadcrumb, uint64(7)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -106,11 +110,18 @@ type failingStore struct {
 	failing atomic.Bool
 }
 
-func (s *failingStore) Save(id string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
+func (s *failingStore) Save(ctx context.Context, id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	if s.failing.Load() {
 		return errors.New("simulated storage failure")
 	}
-	return s.Store.Save(id, ep, cluster, values, version)
+	return s.Store.Save(ctx, id, ep, cluster, values, version)
+}
+
+func (s *failingStore) SaveEntries(ctx context.Context, id string, entries map[store.SettingKey]map[uint32][]byte) error {
+	if s.failing.Load() {
+		return errors.New("simulated storage failure")
+	}
+	return s.Store.SaveEntries(ctx, id, entries)
 }
 
 func TestOperationalCertificateUpdateFacade(t *testing.T) {
@@ -190,12 +201,12 @@ func TestOperationalCertificateUpdateInteractionClose(t *testing.T) {
 	t.Run("closing one interaction leaves the subscriptions of another to the same peer open", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
-		subs := fabrictestseam.Subscriptions(cp.pair.Controller)
+		subs := fabrictestseam.ControllerOf(cp.pair.Controller).Subscriptions()
 		before := subs.Active()
 		if len(before) == 0 {
 			t.Fatal("no active subscription")
 		}
-		pr := fabrictestseam.Peers(cp.pair.Controller).Get(*cp.node.Record().PeerAddress)
+		pr := fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(*cp.node.Record().PeerAddress)
 		if pr == nil {
 			t.Fatal("no peer")
 		}

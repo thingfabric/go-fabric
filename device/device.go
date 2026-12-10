@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,9 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 	"thingfabric.dev/go-fabric/schema"
@@ -47,18 +50,20 @@ type Device struct {
 	// bridgedInfo is what the host declared of the device's
 	// BridgedDeviceBasicInformation ([endpoint.Spec.BridgedBasicInformation]).
 	bridgedInfo bdbidef.Patch
-	typ         *Type
-	opts        Options
-	servers     []contract.ClusterServer
+	// identifyType is the declared IdentifyType ([endpoint.Spec.IdentifyType]).
+	identifyType identifydef.IdentifyTypeEnum
+	typ          *Type
+	opts         Options
+	servers      []contract.ClusterServer
 	// source is what Spec hands the assembler: the device itself, or the
 	// device with the host's change notifier ([WithChangeNotifier]).
 	source contract.EndpointSource
 	// optIn are the assembler's optional clusters the host opted into
 	// (the Groups or ScenesManagement declaration).
-	optIn []uint32
+	optIn []datatype.ClusterID
 	// clients are the client clusters the host declared beyond the type's
 	// mandatory ones ([WithClientClusters]).
-	clients []uint32
+	clients []datatype.ClusterID
 	// measured is what the [Measurement] declarations resolved to: the
 	// sources Spec hands the assembler and the clusters they serve.
 	measured measured
@@ -83,8 +88,8 @@ type Device struct {
 	// hosted are the clusters whose server the host supplied (a declared
 	// HostServer); ports the host ports each declaration carries, by
 	// cluster ([Device.HoldsAttribute]). Both are set once, at New.
-	hosted map[uint32]bool
-	ports  map[uint32]any
+	hosted map[datatype.ClusterID]bool
+	ports  map[datatype.ClusterID]any
 
 	// bindings are the subscriptions the device's servers hold on host
 	// ports (defaultBuild.bind), set once at New. life serialises start,
@@ -102,7 +107,7 @@ type Device struct {
 	owner atomic.Pointer[Device]
 
 	// mu guards parts, host and the host statements of opts (Name,
-	// DeviceAddress, ChannelAddress: Rename, Update); parts change only
+	// Rename, Update); parts change only
 	// under composeMu too.
 	mu    sync.Mutex
 	parts []*Device
@@ -129,7 +134,7 @@ var _ contract.EndpointSource = (*Device)(nil)
 // server the source supplies is replaced by the stack's
 // (endpoint/materialize.go ClusterServers, partClusterServers,
 // mountGroups, mountScenes).
-var assemblerMounted = map[uint32]string{
+var assemblerMounted = map[datatype.ClusterID]string{
 	0x001D: "Descriptor",
 	0x0039: "BridgedDeviceBasicInformation",
 	0x0003: "Identify",
@@ -169,7 +174,7 @@ var assemblerMounted = map[uint32]string{
 // Mirrors matter.js's construction of an Endpoint from its generated
 // MutableEndpoint type (packages/node/src/devices/dimmable-light.ts:103-116,
 // packages/node/src/endpoint/Endpoint.ts:596-637 at db021da0).
-func New(t *Type, opts Options, decls ...Declaration) (*Device, error) {
+func New(ctx context.Context, t *Type, opts Options, decls ...Declaration) (*Device, error) {
 	if t == nil {
 		return nil, fmt.Errorf("%w: no device type", ErrConfiguration)
 	}
@@ -199,12 +204,12 @@ func New(t *Type, opts Options, decls ...Declaration) (*Device, error) {
 		return nil, fmt.Errorf("%s: %w", t.Name, err)
 	}
 	s.clock = &deviceClock{}
-	return buildDevice(t, opts, s)
+	return buildDevice(ctx, t, opts, s)
 }
 
 // buildDevice is New's construction once the declarations are collected; t is
 // the device's own copy.
-func buildDevice(t *Type, opts Options, s *settings) (*Device, error) {
+func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Device, error) {
 	clk, _ := s.clock.(*deviceClock)
 	// The Base device type's optional clusters (FixedLabel, UserLabel)
 	// are the type's too when a declaration names them (base.go); eff is
@@ -236,6 +241,7 @@ func buildDevice(t *Type, opts Options, s *settings) (*Device, error) {
 	if s.bridgedInfo != nil {
 		d.bridgedInfo = *s.bridgedInfo
 	}
+	d.identifyType = s.identifyType
 	d.reachable.Store(true)
 	for id := range optInMounted {
 		if s.optional[id] {
@@ -253,7 +259,7 @@ func buildDevice(t *Type, opts Options, s *settings) (*Device, error) {
 	// default that couples to the endpoint's other servers after them —
 	// mounted in the type's order.
 	s.measured = m.ids
-	if d.servers, d.report, err = compose(eff, s, opts); err != nil {
+	if d.servers, d.report, err = compose(ctx, eff, s, opts); err != nil {
 		if errors.Is(err, surface.ErrWithheld) {
 			// The level withheld the device: it serves nothing and
 			// reports its decisions; node.Aggregator.Add of it records
@@ -268,14 +274,14 @@ func buildDevice(t *Type, opts Options, s *settings) (*Device, error) {
 	if err := d.checkDeclaredCommands(s); err != nil {
 		return nil, err
 	}
-	d.hosted = make(map[uint32]bool, len(s.servers))
+	d.hosted = make(map[datatype.ClusterID]bool, len(s.servers))
 	for id := range s.servers {
 		d.hosted[id] = true
 	}
 	// An attribute matter.js requires a value of when the server
 	// initialises, which neither the model nor the kit gives one, is the
 	// host's to state (decision 17, R2-P5-apidev-10).
-	if refused := d.refusedInitial(); len(refused) > 0 && !s.skipInitialCheck {
+	if refused := d.refusedInitial(ctx); len(refused) > 0 && !s.skipInitialCheck {
 		return nil, initialError(t, refused)
 	}
 
@@ -299,11 +305,11 @@ func withMandatedElements(r *ClusterRequirement, opts specserver.Selection) spec
 		}
 		switch e.Element {
 		case schema.RequirementAttribute:
-			opts.Attributes = append(opts.Attributes, e.ID)
+			opts.Attributes = append(opts.Attributes, datatype.AttributeID(e.ID))
 		case schema.RequirementCommand:
-			opts.Commands = append(opts.Commands, e.ID)
+			opts.Commands = append(opts.Commands, datatype.CommandID(e.ID))
 		case schema.RequirementEvent:
-			opts.Events = append(opts.Events, e.ID)
+			opts.Events = append(opts.Events, datatype.EventID(e.ID))
 		default:
 		}
 	}
@@ -311,7 +317,7 @@ func withMandatedElements(r *ClusterRequirement, opts specserver.Selection) spec
 }
 
 // identifyClusterID is Identify (identify.element.ts, 0x0003).
-const identifyClusterID uint32 = 0x0003
+const identifyClusterID datatype.ClusterID = 0x0003
 
 // attachHooks installs every declaration's hooks on its cluster's server,
 // in cluster order.
@@ -346,7 +352,7 @@ func (n *notifyingSource) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 // not allow as a server — a host's server (a declared HostServer)
 // excepted — or one the assembler mounts itself.
 func checkOptedClusters(t *Type, s *settings) error {
-	ids := make([]uint32, 0, len(s.optional)+len(s.servers)+len(s.initial))
+	ids := make([]datatype.ClusterID, 0, len(s.optional)+len(s.servers)+len(s.initial))
 	for id := range s.optional {
 		ids = append(ids, id)
 	}
@@ -388,14 +394,14 @@ func checkOptedClusters(t *Type, s *settings) error {
 // optInMounted are the assembler's clusters a device opts into with
 // its declaration where its type lists them as optional: the assembler then
 // mounts the stack's server ([endpoint.Spec.OptIn]).
-var optInMounted = map[uint32]bool{
+var optInMounted = map[datatype.ClusterID]bool{
 	0x0004: true, // Groups
 	0x0062: true, // ScenesManagement
 }
 
 // onlyOptIn reports whether the host opts into id and states nothing else
 // about it.
-func onlyOptIn(s *settings, id uint32) bool {
+func onlyOptIn(s *settings, id datatype.ClusterID) bool {
 	_, host := s.servers[id]
 	_, initial := s.initial[id]
 	_, elements := s.elements[id]
@@ -406,7 +412,7 @@ func onlyOptIn(s *settings, id uint32) bool {
 // onlyHostServer reports whether the host supplies its own server for id
 // and states nothing else about it: no feature selection, initial values,
 // elements or opt-in, which need a requirement to apply to.
-func onlyHostServer(s *settings, id uint32) bool {
+func onlyHostServer(s *settings, id datatype.ClusterID) bool {
 	_, host := s.servers[id]
 	_, initial := s.initial[id]
 	_, elements := s.elements[id]
@@ -421,7 +427,7 @@ func onlyHostServer(s *settings, id uint32) bool {
 // `BaseServer.with(features).alter(...)` of the generated device file
 // (ClusterRequirements.ts:137-208, RequirementGenerator.ts:253-296).
 // sibling returns the device's servers built before it.
-func defaultServer(t *Type, r *ClusterRequirement, s *settings, sibling func(uint32) contract.ClusterServer) (contract.ClusterServer, error) {
+func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *settings, sibling func(datatype.ClusterID) contract.ClusterServer) (contract.ClusterServer, error) {
 	def := r.Definition
 	if def == nil {
 		return nil, fmt.Errorf("%w: %s requires %s (0x%04X, conformance %q) and no generated definition is committed for it",
@@ -455,13 +461,13 @@ func defaultServer(t *Type, r *ClusterRequirement, s *settings, sibling func(uin
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s %s: %w", ErrConfiguration, t.Name, r.Name, err)
 	}
-	initial := map[uint32]any{}
+	initial := map[datatype.AttributeID]any{}
 	for _, e := range r.Elements {
-		if e.Element != schema.RequirementAttribute || !e.HasDefault || !inst.Serves(e.ID) {
+		if e.Element != schema.RequirementAttribute || !e.HasDefault || !inst.Serves(datatype.AttributeID(e.ID)) {
 			continue
 		}
-		if v, ok := typedDefault(def.Attribute(e.ID), e.Default); ok {
-			initial[e.ID] = v
+		if v, ok := typedDefault(def.Attribute(datatype.AttributeID(e.ID)), e.Default); ok {
+			initial[datatype.AttributeID(e.ID)] = v
 		}
 	}
 	maps.Copy(initial, s.cut.initial(r.ID, s.initial[r.ID]))
@@ -473,19 +479,19 @@ func defaultServer(t *Type, r *ClusterRequirement, s *settings, sibling func(uin
 		heldInitial := maps.Clone(initial)
 		var bindings []func() func()
 		srv, err := factory(defaultBuild{
-			def: def, opts: opts, clock: s.clock, sibling: sibling, deviceType: uint16(t.ID), key: s.key, logger: s.logger,
+			ctx: ctx, def: def, opts: opts, clock: s.clock, sibling: sibling, deviceType: t.ID, key: s.key, logger: s.logger,
 			ports: s.ports[r.ID], transitions: s.transitions[r.ID], initial: heldInitial,
 			bind: func(subscribe func() func()) { bindings = append(bindings, subscribe) },
 		})
 		if err == nil {
-			err = checkSelection(r.Name, srv, opts)
+			err = checkSelection(ctx, r.Name, srv, opts)
 		}
 		if err == nil {
 			err = applyInitial(r.Name, srv, heldInitial)
 		}
 		switch {
 		case err == nil:
-			fillSelectDefaults(def, srv)
+			fillSelectDefaults(ctx, def, srv)
 			s.bindings = append(s.bindings, bindings...)
 			return srv, nil
 		case !errors.Is(err, ErrSelectionNotServed):
@@ -516,7 +522,7 @@ func defaultServer(t *Type, r *ClusterRequirement, s *settings, sibling func(uin
 	case err != nil:
 		return nil, fmt.Errorf("%w: %s %s: %w", ErrConfiguration, t.Name, r.Name, err)
 	}
-	fillSelectDefaults(def, srv)
+	fillSelectDefaults(ctx, def, srv)
 	s.generated[r.ID] = srv
 	return srv, nil
 }
@@ -582,7 +588,7 @@ func selection(t *Type, r *ClusterRequirement, s *settings) (uint32, error) {
 // id: its Initial with the default server's initialize values
 // ([initializeDefaults]), unimplemented commands until the host handles
 // them, and a PowerSource's own additions ([powerSource]).
-func generatedConfig(id, features uint32, initial map[uint32]any, self func() (uint16, bool)) specserver.Config {
+func generatedConfig(id datatype.ClusterID, features uint32, initial map[datatype.AttributeID]any, self func() (datatype.EndpointNumber, bool)) specserver.Config {
 	if init, ok := initializeDefaults[id]; ok {
 		init(features, initial)
 	}
@@ -597,7 +603,7 @@ func generatedConfig(id, features uint32, initial map[uint32]any, self func() (u
 // definition: matter.js's initialize defaults ([powerSourceDefaults]) and,
 // unless the declaration names its endpoints, the device's own endpoint as
 // EndpointList ([ownEndpointList]).
-func powerSource(cfg *specserver.Config, features uint32, self func() (uint16, bool)) {
+func powerSource(cfg *specserver.Config, features uint32, self func() (datatype.EndpointNumber, bool)) {
 	powerSourceDefaults(features, cfg.Initial)
 	if _, declared := cfg.Initial[powersourcedef.AttrEndpointList]; !declared && self != nil {
 		cfg.Source = ownEndpointList{self}
@@ -609,8 +615,8 @@ func powerSource(cfg *specserver.Config, features uint32, self func() (uint16, b
 // at db91886c): Status Unspecified; Description "Mains power" with WIRED,
 // else "Battery power" with BAT; with BAT, BatChargeLevel Ok and
 // BatReplaceability Unspecified; with WIRED, WiredCurrentType AC.
-func powerSourceDefaults(features uint32, initial map[uint32]any) {
-	set := func(id uint32, v any) {
+func powerSourceDefaults(features uint32, initial map[datatype.AttributeID]any) {
+	set := func(id datatype.AttributeID, v any) {
 		if _, ok := initial[id]; !ok {
 			initial[id] = v
 		}
@@ -642,17 +648,19 @@ func powerSourceDefaults(features uint32, initial map[uint32]any) {
 // (power-source-cluster.element.ts:130 at db91886c), so the application
 // fills it; the kit fills it as the measurement-projected server does
 // (cluster/measurement SetEndpoint).
-type ownEndpointList struct{ self func() (uint16, bool) }
+type ownEndpointList struct {
+	self func() (datatype.EndpointNumber, bool)
+}
 
 // MatterAttribute implements [specserver.Source].
-func (o ownEndpointList) MatterAttribute(attrID uint32) (any, bool) {
+func (o ownEndpointList) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	if attrID != powersourcedef.AttrEndpointList {
 		return nil, false
 	}
 	if n, ok := o.self(); ok {
-		return []uint16{n}, true
+		return []datatype.EndpointNumber{n}, true
 	}
-	return []uint16{}, true
+	return []datatype.EndpointNumber{}, true
 }
 
 // serverEnabledFeatures are the features matter.js's default server of a
@@ -663,7 +671,7 @@ func (o ownEndpointList) MatterAttribute(attrID uint32) (any, bool) {
 // BooleanStateServer.ts:11-13 at db021da0; the INTENTIONALLY_ENABLED
 // table of packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts:27-37).
 // They join the default selection only: a host's selection replaces it.
-var serverEnabledFeatures = map[uint32]uint32{
+var serverEnabledFeatures = map[datatype.ClusterID]uint32{
 	booleanstatedef.ClusterID: uint32(booleanstatedef.FeatureChangeEvent),
 }
 
@@ -731,9 +739,9 @@ func (d *Device) Type() *Type { return d.typ.clone() }
 // Server returns the device's server for clusterID, or nil when it mounts
 // none — a cluster served from a [Measurement] source included, whose
 // servers the assembler builds.
-func (d *Device) Server(clusterID uint32) contract.ClusterServer {
+func (d *Device) Server(clusterID datatype.ClusterID) contract.ClusterServer {
 	for _, srv := range d.servers {
-		if srv.MatterClusterID() == clusterID {
+		if srv.MatterDescribe().ID == clusterID {
 			return srv
 		}
 	}
@@ -745,7 +753,7 @@ func (d *Device) Server(clusterID uint32) contract.ClusterServer {
 func (d *Device) Servers() []contract.ClusterServer { return slices.Clone(d.servers) }
 
 // MatterDeviceType implements [contract.EndpointSource].
-func (d *Device) MatterDeviceType() uint16 { return uint16(d.typ.ID) }
+func (d *Device) MatterDeviceType() datatype.DeviceTypeID { return d.typ.ID }
 
 // MatterClusterServers implements [contract.EndpointSource]: the device's
 // servers, without the ones the assembler mounts.
@@ -1034,7 +1042,7 @@ func (d *Device) Parts() []*Device {
 // [endpoint.Spec.Parts].
 func (d *Device) Spec() endpoint.Spec {
 	d.mu.Lock()
-	name, deviceAddress, channelAddress := d.opts.Name, d.opts.DeviceAddress, d.opts.ChannelAddress
+	name := d.opts.Name
 	d.mu.Unlock()
 	// A declared NodeLabel is the name while no Rename gave another
 	// (Options.Name is refused beside it, R2-P5-apidev-02).
@@ -1043,12 +1051,12 @@ func (d *Device) Spec() endpoint.Spec {
 	}
 	s := endpoint.Spec{
 		BridgedBasicInformation: copyPatch(d.bridgedInfo),
+		IdentifyType:            d.identifyType,
 		StableKey:               d.opts.StableKey,
-		DeviceAddress:           deviceAddress,
-		DeviceType:              uint16(d.typ.ID),
+		DeviceKey:               d.opts.DeviceKey,
+		DeviceType:              d.typ.ID,
 		VendorName:              d.opts.Vendor,
 		FriendlyName:            name,
-		ChannelAddress:          channelAddress,
 		Availability:            d.available,
 		Source:                  d.source,
 		DeviceConditions:        slices.Clone(d.opts.Conditions),
@@ -1066,15 +1074,11 @@ func (d *Device) Spec() endpoint.Spec {
 }
 
 // deviceTypes are [Options].DeviceTypes as [endpoint.Spec.DeviceTypes].
-func (d *Device) deviceTypes() []uint16 {
+func (d *Device) deviceTypes() []datatype.DeviceTypeID {
 	if len(d.opts.DeviceTypes) == 0 {
 		return nil
 	}
-	out := make([]uint16, 0, len(d.opts.DeviceTypes))
-	for _, id := range d.opts.DeviceTypes {
-		out = append(out, uint16(id))
-	}
-	return out
+	return slices.Clone(d.opts.DeviceTypes)
 }
 
 // clientClusters are the client clusters the device type mandates — what
@@ -1083,8 +1087,8 @@ func (d *Device) deviceTypes() []uint16 {
 // DescriptorServer lists as ClientList (DescriptorServer.ts:290-296) —
 // followed by those the host declared ([WithClientClusters],
 // MutableEndpoint.ts:123-129), each once.
-func (d *Device) clientClusters() []uint32 {
-	var out []uint32
+func (d *Device) clientClusters() []datatype.ClusterID {
+	var out []datatype.ClusterID
 	for _, r := range d.typ.Clients {
 		if r.Mandatory {
 			out = append(out, r.ID)

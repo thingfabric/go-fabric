@@ -17,10 +17,10 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
-	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/mdns"
@@ -46,12 +46,12 @@ import (
 // SessionManager.sessions (session/SessionManager.ts:376) — and serves a
 // host no snapshot of it (BD-Matter-ControllerDiagnostics). Once Close has
 // begun it is the zero value.
-func (c *Controller) SessionDiagnostics() diag.SessionDiagnostics {
+func (c *Controller) SessionDiagnostics() SessionDiagnostics {
 	if _, ok := c.open(); !ok {
-		return diag.SessionDiagnostics{}
+		return SessionDiagnostics{}
 	}
 	now := c.clock.Now()
-	out := diag.SessionDiagnostics{AsOf: now}
+	out := SessionDiagnostics{AsOf: now}
 	set := c.peerSet.Load()
 	if set == nil {
 		return out
@@ -144,7 +144,7 @@ func ageAt(now, t time.Time) time.Duration {
 // statuses and refused camera signals — each with an operator sentence
 // (diagevent.Kind…). Its size is [Config].Diagnostics. None once Close has
 // begun.
-func (c *Controller) DiagnosticEvents() []diag.Event {
+func (c *Controller) DiagnosticEvents() []DiagnosticEvent {
 	if _, ok := c.open(); !ok {
 		return nil
 	}
@@ -161,7 +161,7 @@ func (c *Controller) DiagnosticEvents() []diag.Event {
 // no queued variant: the controller keeps no ordered callback queue (the
 // node's OnDiagnosticEventAsync runs on one). It returns the unsubscribe
 // function; once Close has begun it registers nothing.
-func (c *Controller) OnDiagnosticEvent(fn func(diag.Event)) (unsubscribe func()) {
+func (c *Controller) OnDiagnosticEvent(fn func(DiagnosticEvent)) (unsubscribe func()) {
 	if _, ok := c.open(); !ok || fn == nil {
 		return func() {}
 	}
@@ -169,7 +169,7 @@ func (c *Controller) OnDiagnosticEvent(fn func(diag.Event)) (unsubscribe func())
 }
 
 // newTrace is the controller's diagnostic ring, sized by d, on clk.
-func newTrace(d diag.Diagnostics, clk clock.Clock) *diagevent.Ring {
+func newTrace(d Diagnostics, clk Clock) *diagevent.Ring {
 	r := diagevent.NewRing(d.Effective())
 	r.SetClock(clk)
 	return r
@@ -197,7 +197,7 @@ func (c *Controller) record(kind diagevent.Kind, severity diagevent.Severity, me
 	for k, v := range detail {
 		detail[k] = printable(v)
 	}
-	c.diagRing.Record(diagevent.Event{Kind: kind, Severity: severity, Message: printable(message), Detail: detail})
+	c.diagRing.Record(DiagnosticEvent{Kind: kind, Severity: severity, Message: printable(message), Detail: detail})
 }
 
 // printable is s with each control character and invalid byte escaped
@@ -213,7 +213,7 @@ func printable(s string) string {
 
 // nodeHex is a node id as the trace writes it: 16 upper-case hex digits,
 // the operational instance name's form.
-func nodeHex(id uint64) string { return fmt.Sprintf("%016X", id) }
+func nodeHex(id datatype.NodeID) string { return fmt.Sprintf("%016X", id) }
 
 // pairTrace is one Pair's state in the trace: the step that failed
 // last, which names the pairing's failure.
@@ -326,8 +326,8 @@ func (c *Controller) recordPaired(n *client.Node) {
 	c.record(diagevent.KindPairing, diagevent.SeverityInfo, who+" was paired.", detail)
 }
 
-// peerAdded is the peer set's PeerAdded hook: the peer's sessions,
-// establishment and reachability verdicts enter the trace.
+// peerAdded observes a peer that joined the set (peer.Set.OnPeerAdded):
+// its sessions, establishment and reachability verdicts enter the trace.
 func (c *Controller) peerAdded(p *peer.Peer) {
 	addr := p.Address()
 	id := nodeHex(addr.NodeID)
@@ -335,82 +335,60 @@ func (c *Controller) peerAdded(p *peer.Peer) {
 	sessionDetail := func(s *exchange.Session) map[string]string {
 		return map[string]string{"node_id": id, "fabric_index": fabric, "session_id": strconv.Itoa(int(s.ID()))}
 	}
-	p.Observe(peer.Observer{
-		SessionAdded: func(s *exchange.Session) {
-			d := sessionDetail(s)
-			d["transport"], d["resumed"] = s.Transport().String(), strconv.FormatBool(s.Resumed())
-			c.record(diagevent.KindSession, diagevent.SeverityInfo, "A secure session with node "+id+" was established.", d)
-			c.gaugeSessions()
-		},
-		SessionDeleted: func(s *exchange.Session) {
-			if s.IsPeerLost() {
-				c.record(diagevent.KindSession, diagevent.SeverityWarning, "The secure session with node "+id+" was lost; the controller reconnects.", sessionDetail(s))
-			} else {
-				c.record(diagevent.KindSession, diagevent.SeverityInfo, "The secure session with node "+id+" was closed.", sessionDetail(s))
-			}
-			c.gaugeSessions()
-		},
-		EstablishmentUnresponsive: func() {
-			c.count(MetricCASEUnresponsive)
-			c.record(diagevent.KindSession, diagevent.SeverityWarning, "CASE with node "+id+" got no answer within the MRP budget.",
-				map[string]string{"node_id": id, "fabric_index": fabric})
-		},
-		ReachabilityVerified: func(reason peer.ReachabilityReason, ok bool, address string) {
-			c.count(MetricReachabilityProbes)
-			d := map[string]string{"node_id": id, "fabric_index": fabric, "reason": reason.String(), "address": address}
-			if ok {
-				c.record(diagevent.KindReachability, diagevent.SeverityInfo, fmt.Sprintf("Node %s answered a %s probe at %s.", id, reason, address), d)
-				return
-			}
-			c.record(diagevent.KindReachability, diagevent.SeverityWarning, fmt.Sprintf("Node %s answered no %s probe; the session is given up.", id, reason), d)
-		},
+	p.OnSessionAdded(func(s *exchange.Session) {
+		d := sessionDetail(s)
+		d["transport"], d["resumed"] = s.Transport().String(), strconv.FormatBool(s.Resumed())
+		c.record(diagevent.KindSession, diagevent.SeverityInfo, "A secure session with node "+id+" was established.", d)
+		c.gaugeSessions()
+	})
+	p.OnSessionDeleted(func(s *exchange.Session) {
+		if s.IsPeerLost() {
+			c.record(diagevent.KindSession, diagevent.SeverityWarning, "The secure session with node "+id+" was lost; the controller reconnects.", sessionDetail(s))
+		} else {
+			c.record(diagevent.KindSession, diagevent.SeverityInfo, "The secure session with node "+id+" was closed.", sessionDetail(s))
+		}
+		c.gaugeSessions()
+	})
+	p.OnEstablishmentUnresponsive(func() {
+		c.count(MetricCASEUnresponsive)
+		c.record(diagevent.KindSession, diagevent.SeverityWarning, "CASE with node "+id+" got no answer within the MRP budget.",
+			map[string]string{"node_id": id, "fabric_index": fabric})
+	})
+	p.OnReachabilityVerified(func(r peer.Reachability) {
+		c.count(MetricReachabilityProbes)
+		d := map[string]string{"node_id": id, "fabric_index": fabric, "reason": r.Reason.String(), "address": r.Address}
+		if r.OK {
+			c.record(diagevent.KindReachability, diagevent.SeverityInfo, fmt.Sprintf("Node %s answered a %s probe at %s.", id, r.Reason, r.Address), d)
+			return
+		}
+		c.record(diagevent.KindReachability, diagevent.SeverityWarning, fmt.Sprintf("Node %s answered no %s probe; the session is given up.", id, r.Reason), d)
 	})
 }
 
-// peerRemoved is the peer set's PeerRemoved hook: a closed peer's
-// sessions left without SessionDeleted, so the gauge is taken again.
+// peerRemoved observes a peer that left the set (peer.Set.OnPeerRemoved):
+// a closed peer's sessions left without a session-deleted event, so the
+// gauge is taken again.
 func (c *Controller) peerRemoved(*peer.Peer) { c.gaugeSessions() }
 
-// diagHooks chains the trace in front of inner's hooks: a connection-state
-// transition is recorded, a commissioned node's ICD Check-Ins are watched
-// and a decommissioned node's no longer; inner's hooks run after.
-func (c *Controller) diagHooks(inner func(id string) client.Hooks) func(id string) client.Hooks {
-	return func(id string) client.Hooks {
-		h := inner(id)
-		state := h.ConnectionStateChanged
-		h.ConnectionStateChanged = func(s client.ConnectionState) {
-			c.connectionStateChanged(id, s)
-			if state != nil {
-				state(s)
-			}
+// observeTrace observes every node for the trace, before the update
+// manager and the host (openRegistry): a connection-state transition is
+// recorded, a commissioned node's ICD Check-Ins are watched and a
+// decommissioned node's no longer.
+func (c *Controller) observeTrace(r *client.Registry) {
+	r.OnNodeConnectionStateChanged(func(n *client.Node, s client.ConnectionState) {
+		c.connectionStateChanged(n.ID(), s)
+	})
+	r.OnNodeCommissioned(func(n *client.Node) {
+		if c.nodeByID(n.ID()) == n {
+			c.watchICD(n)
 		}
-		commissioned := h.Commissioned
-		h.Commissioned = func() {
-			if n := c.nodeByID(id); n != nil {
-				c.watchICD(n)
-			}
-			if commissioned != nil {
-				commissioned()
-			}
+	})
+	r.OnNodeDecommissioned(func(n *client.Node) {
+		if c.nodeByID(n.ID()) == n {
+			c.unwatchICD(n)
 		}
-		decommissioned := h.Decommissioned
-		h.Decommissioned = func() {
-			if n := c.nodeByID(id); n != nil {
-				c.unwatchICD(n)
-			}
-			if decommissioned != nil {
-				decommissioned()
-			}
-		}
-		deleted := h.Deleted
-		h.Deleted = func() {
-			c.unwatchDeletedICD(id)
-			if deleted != nil {
-				deleted()
-			}
-		}
-		return h
-	}
+	})
+	r.OnNodeDeleted(func(n *client.Node) { c.unwatchDeletedICD(n.ID()) })
 }
 
 // nodeByID is the registry's node with local id, nil before the registry
@@ -591,22 +569,22 @@ func (c *Controller) watchDiscovery() func() {
 	}
 }
 
-// traceOTAStatus wraps the update manager's OnStatus: the status enters
-// the trace — Cancelled, an interrupted transfer, as a warning — and then
-// host runs.
-func (c *Controller) traceOTAStatus(host func(softwareupdate.Peer, softwareupdate.Status, uint32)) func(softwareupdate.Peer, softwareupdate.Status, uint32) {
-	return func(p softwareupdate.Peer, status softwareupdate.Status, version uint32) {
-		severity := diagevent.SeverityInfo
-		if status == mattercore.OTAUpdateCancelled {
-			severity = diagevent.SeverityWarning
-		}
-		id := nodeHex(p.NodeID)
-		c.record(diagevent.KindOTA, severity, fmt.Sprintf("Node %s's software update is %s (version %d).", id, status, version),
-			map[string]string{"node_id": id, "fabric_index": strconv.Itoa(int(p.FabricIndex)), "status": status.String(), "version": strconv.FormatUint(uint64(version), 10)})
-		if host != nil {
-			host(p, status, version)
-		}
+// traceOTAStatus is the trace's observer of the update manager: a status
+// the provider reports enters the trace — Cancelled, an interrupted
+// transfer, as a warning. The controller registers it before any host
+// observes the manager (openOTA).
+func (c *Controller) traceOTAStatus(ev OTAUpdateEvent) {
+	if ev.Kind != softwareupdate.UpdateStatus {
+		return
 	}
+	p, status, version := ev.Peer, ev.Status, ev.Version
+	severity := diagevent.SeverityInfo
+	if status == mattercore.OTAUpdateCancelled {
+		severity = diagevent.SeverityWarning
+	}
+	id := nodeHex(p.NodeID)
+	c.record(diagevent.KindOTA, severity, fmt.Sprintf("Node %s's software update is %s (version %d).", id, status, version),
+		map[string]string{"node_id": id, "fabric_index": strconv.Itoa(int(p.FabricIndex)), "status": status.String(), "version": strconv.FormatUint(uint64(version), 10)})
 }
 
 // DiagnoseMDNS reports what keeps the controller's DNS-SD from working:
@@ -617,11 +595,11 @@ func (c *Controller) traceOTAStatus(host func(softwareupdate.Peer, softwareupdat
 // [mdns.CodeNoOperationalNames] when a commissioned node waits for device
 // discovery and the DNS-SD cache holds none of the commissioned nodes'
 // operational records. The controller has no interface allow-list (the
-// node's MDNS.Interfaces), so mdns.DiagnoseInterfaces is not called.
+// node's MDNSResponder.Interfaces), so mdns.DiagnoseInterfaces is not called.
 // Errors come first, the order otherwise stable — the order of
 // node.Node.DiagnoseMDNS. It asks the DNS-SD cache: it must not be called
 // from a callback the cache runs.
-func (c *Controller) DiagnoseMDNS() []mdns.Finding {
+func (c *Controller) DiagnoseMDNS() []MDNSFinding {
 	out, names, ok := c.diagnoseAdvertised()
 	if !ok {
 		return nil
@@ -634,7 +612,7 @@ func (c *Controller) DiagnoseMDNS() []mdns.Finding {
 	if reg := c.registry.Load(); reg != nil && names != nil {
 		out = append(out, c.diagnoseBrowse(names, reg.Commissioned())...)
 	}
-	slices.SortStableFunc(out, func(a, b mdns.Finding) int {
+	slices.SortStableFunc(out, func(a, b MDNSFinding) int {
 		switch {
 		case a.Severity == b.Severity:
 			return 0
@@ -651,7 +629,7 @@ func (c *Controller) DiagnoseMDNS() []mdns.Finding {
 // diagnoseAdvertised is DiagnoseMDNS's part under the closed gate: the
 // findings of the advertised records and the DNS-SD cache, read while the
 // controller was open; false once Close has begun.
-func (c *Controller) diagnoseAdvertised() (out []mdns.Finding, names *discovery.Names, ok bool) {
+func (c *Controller) diagnoseAdvertised() (out []MDNSFinding, names *DiscoveryNames, ok bool) {
 	c.closeMu.RLock()
 	defer c.closeMu.RUnlock()
 	if c.closed {
@@ -670,7 +648,7 @@ func (c *Controller) diagnoseAdvertised() (out []mdns.Finding, names *discovery.
 
 // diagnoseBrowse counts the waiting nodes and those whose operational
 // record is in names, for mdns.DiagnoseOperationalBrowse.
-func (c *Controller) diagnoseBrowse(names *discovery.Names, nodes []*client.Node) []mdns.Finding {
+func (c *Controller) diagnoseBrowse(names *DiscoveryNames, nodes []*client.Node) []MDNSFinding {
 	cached := map[string]bool{}
 	for _, name := range names.DiscoveredNames() {
 		cached[strings.ToLower(name.QName())] = true

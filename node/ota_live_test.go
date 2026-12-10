@@ -19,9 +19,12 @@ import (
 	"net"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"github.com/miekg/dns"
 
@@ -29,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -38,18 +42,19 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/nodeseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 const (
-	otaLiveFabricID   uint64 = 0x0000_0000_0000_0A21
-	otaLiveController uint64 = 112233
-	otaLivePasscode   uint32 = 20202021
+	otaLiveFabricID   datatype.FabricID = 0x0000_0000_0000_0A21
+	otaLiveController datatype.NodeID   = 112233
+	otaLivePasscode   uint32            = 20202021
 )
 
 // liveFabric is the controller side of the proofs.
@@ -76,19 +81,19 @@ func newLiveFabric(t *testing.T) *liveFabric {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(serveCtx, mgr.HandleDatagram)
+		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	conn := &groupLiveMDNS{out: make(chan mdns.QueryResponse, 64)}
 	names := discovery.NewNames(conn, log)
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: otaLiveFabricID, RootNodeID: otaLiveController, VendorID: 0xFFF1, Label: "ota"})
+	fabric, err := commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: otaLiveFabricID, RootNodeID: otaLiveController, VendorID: 0xFFF1, Label: "ota"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumption := &peer.MemoryResumptionStore{}
+	resumption := &handshake.MemoryResumptionStore{}
 	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: resumption, Logger: log})
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +110,7 @@ func newLiveFabric(t *testing.T) *liveFabric {
 		_ = reg.Close(context.Background())
 		com.Close()
 		set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		stopServe()
 		<-served
 		_ = names.Close()
@@ -115,7 +120,7 @@ func newLiveFabric(t *testing.T) *liveFabric {
 
 // commission commissions n as nodeID and returns the controller's
 // interaction with it.
-func (f *liveFabric) commission(ctx context.Context, t *testing.T, n *node.Node, nodeID uint64, host string) *interaction.Interaction {
+func (f *liveFabric) commission(ctx context.Context, t *testing.T, n *node.Node, nodeID datatype.NodeID, host string) *interaction.Interaction {
 	t.Helper()
 	addr, err := net.ResolveUDPAddr("udp", n.Bridge().LocalAddr())
 	if err != nil {
@@ -133,7 +138,7 @@ func (f *liveFabric) commission(ctx context.Context, t *testing.T, n *node.Node,
 
 // operationalRecord is the DNS-SD answer for n's operational instance as
 // nodeID on the fabric, on host at n's address.
-func (f *liveFabric) operationalRecord(t *testing.T, n *node.Node, nodeID uint64, host string) mdns.QueryResponse {
+func (f *liveFabric) operationalRecord(t *testing.T, n *node.Node, nodeID datatype.NodeID, host string) mdns.QueryResponse {
 	t.Helper()
 	addr, err := net.ResolveUDPAddr("udp", n.Bridge().LocalAddr())
 	if err != nil {
@@ -166,16 +171,15 @@ func liveNode(t *testing.T, name string, edit func(*node.Config)) *node.Node {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	cfg := node.Config{
-		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true},
+		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 		Commissioning:      node.Commissioning{Passcode: otaLivePasscode, Discriminator: 3840, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},
 		BasicInformation: node.BasicInformation{
 			VendorName: "go-fabric test", ProductName: "ota live test", NodeLabel: name, SerialNumber: name,
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:      node.Store{DB: db},
-		Advertiser: mdns.NewNoop(),
-		Logger:     slog.New(slog.DiscardHandler),
+		Store:  node.StoreDB{DB: db},
+		Logger: slog.New(slog.DiscardHandler),
 	}
 	if edit != nil {
 		edit(&cfg)
@@ -213,8 +217,8 @@ func (l *statusLog) states() []mattercore.OTAUpdateStatus {
 // controller (AnnounceOTAProvider, reason UpdateAvailable) reaches it over
 // CASE as the initiator, QueryImage gets the image's BDX URI, the image
 // comes down as a receiver-driven transfer from the provider's BDX
-// responder, ApplyUpdateRequest answers Proceed and — the requestor in
-// harness mode applies in place — NotifyUpdateApplied reaches the
+// responder, ApplyUpdateRequest answers Proceed and — the requestor's
+// test applier applies in place — NotifyUpdateApplied reaches the
 // provider. The provider's log is the update's life (QueryImage →
 // Querying, the transfer → Downloading, WaitForApply, ApplyUpdateRequest →
 // Applying, NotifyUpdateApplied → Done); the requestor's StateTransition
@@ -244,27 +248,26 @@ func TestLiveOTAProvider(t *testing.T) {
 		}
 	})
 	provider.OnOTAProviderStatus(statuses.add)
+	// The test applier applies in place and reports the update as after a
+	// restart (ota_applier_test.go).
+	applier := newInPlaceOTAApplier()
+	// The requestor reaches the provider over its peer path, whose client
+	// stack finds the provider through DNS-SD (docs/adr/0032); the loopback
+	// test has none, so the stack's cache (Config.PeerClient) is handed the
+	// provider's operational record.
+	reqDNS := &groupLiveMDNS{out: make(chan mdns.QueryResponse, 64)}
+	reqNames := discovery.NewNames(reqDNS, slog.New(slog.DiscardHandler))
+	t.Cleanup(func() { _ = reqNames.Close() })
 	requestor := liveNode(t, "requestor", func(c *node.Config) {
-		// Harness mode applies in place and reports the update as after a
-		// restart (node/ota.go otaApplier).
-		c.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota")}
-		nodeseam.UseOTAHarness(c)
+		c.OTA = applier.otaConfig(filepath.Join(t.TempDir(), "ota"))
+		c.PeerClient = node.ClientConfig{Names: reqNames, Listen: "127.0.0.1:0"}
 	})
+	applier.bind(t, requestor)
 
 	f := newLiveFabric(t)
 	f.commission(ctx, t, provider, 0x4321, "provider")
 	reqCtl := f.commission(ctx, t, requestor, 0x4322, "requestor")
 
-	// The requestor reaches the provider over its peer path, whose client
-	// stack finds the provider through DNS-SD (docs/adr/0032); the loopback
-	// test has none, so the stack's cache is handed the provider's
-	// operational record.
-	reqDNS := &groupLiveMDNS{out: make(chan mdns.QueryResponse, 64)}
-	reqNames := discovery.NewNames(reqDNS, slog.New(slog.DiscardHandler))
-	t.Cleanup(func() { _ = reqNames.Close() })
-	if !nodeseam.UsePeerClient(requestor, reqNames, "127.0.0.1:0", nil) {
-		t.Fatal("the requestor's peer client was not set")
-	}
 	reqDNS.out <- f.operationalRecord(t, provider, 0x4321, "provider")
 
 	provEP := providerEndpoint(t, provider)
@@ -286,7 +289,7 @@ func TestLiveOTAProvider(t *testing.T) {
 	if got := statuses.states(); !slices.Equal(got, want) {
 		t.Fatalf("provider states %v, want %v", got, want)
 	}
-	if v, _ := requestor.Root().BasicInformation.MatterRead(0x0009); v != uint32(2) {
+	if v, _ := requestor.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
 		t.Errorf("requestor SoftwareVersion %v, want 2", v)
 	}
 	var transitions []otadef.UpdateStateEnum
@@ -328,28 +331,24 @@ func (c ctlBDX) Receive(ctx context.Context) (bdx.Message, error) {
 func (c ctlBDX) MaxPayloadSize() int { return 1178 }
 func (c ctlBDX) Close() error        { c.x.Close(); return nil }
 
-// memLogs is a LogProvider holding one log.
-type memLogs []byte
-
-func (m memLogs) Logs(context.Context, uint8) ([]byte, error) { return m, nil }
-
 // TestLiveDiagnosticLogsBDX: RetrieveLogsRequest(BDX, "logs.txt") on a
-// node holding 5 KiB of logs is answered Success once the controller's BDX
-// receiver accepted the node's SendInit, which arrived on a new exchange
-// of the same CASE session (connectedhomeip BDXDiagnosticLogsProvider.cpp
-// :67-79, :167-174 at the harness pin); the receiver gets the whole log.
-// A 100-byte log is answered Exhausted with the content in the response
-// and no transfer (DiagnosticLogsCluster.cpp:137-140).
+// node holding more than 5 KiB of logs — its diagnostic ring, which the
+// root DiagnosticLogs serves — is answered Success once the controller's
+// BDX receiver accepted the node's SendInit, which arrived on a new
+// exchange of the same CASE session (connectedhomeip
+// BDXDiagnosticLogsProvider.cpp:67-79, :167-174 at the harness pin); the
+// receiver gets the whole log. The response path of a log that fits
+// (DiagnosticLogsCluster.cpp:137-140) is cluster/core's
+// TestDiagLogsBDX_WithoutTransfer.
 func TestLiveDiagnosticLogsBDX(t *testing.T) {
 	// Not parallel: the nodes and commissioner here starve the package's other live tests of their handshake budget.
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	n := liveNode(t, "logs", nil)
-	logs := make([]byte, 5*1024)
-	for i := range logs {
-		logs[i] = "0123456789abcdef\n"[i%17]
+	marker := strings.Repeat("0123456789abcdef", 32) // 512 bytes
+	for range 10 {
+		node.RecordDiagnostic(n, node.DiagnosticEvent{Kind: "test", Message: marker})
 	}
-	n.Root().DiagnosticLogs.AttachProvider(memLogs(logs))
 
 	f := newLiveFabric(t)
 	type received struct {
@@ -392,29 +391,11 @@ func TestLiveDiagnosticLogsBDX(t *testing.T) {
 		if !r.init.TransferControl.SenderDrive || r.init.MaxBlockSize != 1024 || string(r.init.FileDesignator) != "logs.txt" {
 			t.Fatalf("SendInit %+v", r.init)
 		}
-		if !bytes.Equal(r.data, logs) {
-			t.Fatalf("received %d bytes, want %d", len(r.data), len(logs))
+		if len(r.data) < 5*1024 || strings.Count(string(r.data), marker) != 10 {
+			t.Fatalf("received %d bytes with %d of the 10 recorded events", len(r.data), strings.Count(string(r.data), marker))
 		}
 	case <-ctx.Done():
 		t.Fatal("no transfer")
-	}
-
-	small := bytes.Repeat([]byte("s"), 100)
-	n.Root().DiagnosticLogs.AttachProvider(memLogs(small))
-	res, err = ctl.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: diaglogsdef.ClusterID, Command: diaglogsdef.CmdRetrieveLogsRequest},
-		diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEndUserSupport, RequestedProtocol: diaglogsdef.TransferProtocolBdx, TransferFileDesignator: &designator},
-		interaction.InvokeOptions{})
-	if err != nil {
-		t.Fatalf("RetrieveLogsRequest (100 bytes): %v", err)
-	}
-	resp, err = spec.DecodeStruct[diaglogsdef.RetrieveLogsResponse](res.Fields)
-	if err != nil || resp.Status != diaglogsdef.StatusExhausted || !bytes.Equal(resp.LogContent, small) {
-		t.Fatalf("RetrieveLogsResponse (100 bytes) %+v %v", resp, err)
-	}
-	select {
-	case r := <-got:
-		t.Fatalf("a transfer for logs that fit the response: %+v", r)
-	case <-time.After(200 * time.Millisecond):
 	}
 }
 

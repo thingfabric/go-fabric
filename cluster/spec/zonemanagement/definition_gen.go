@@ -15,41 +15,42 @@ package zonemanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0550
-	Name             = "ZoneManagement"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0550
+	Name                         = "ZoneManagement"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrMaxUserDefinedZones uint32 = 0x0000 // uint8, USERDEFINED, R V, F
-	AttrMaxZones            uint32 = 0x0001 // uint8, M, R V, F
-	AttrZones               uint32 = 0x0002 // list[ZoneInformationStruct], M, R V, N
-	AttrTriggers            uint32 = 0x0003 // list[ZoneTriggerControlStruct], M, R V, N
-	AttrSensitivityMax      uint32 = 0x0004 // uint8, M, R V, F
-	AttrSensitivity         uint32 = 0x0005 // uint8, !PERZONESENS, RW VO, N
-	AttrTwoDCartesianMax    uint32 = 0x0006 // TwoDCartesianVertexStruct, TWODCART, R V, F
+	AttrMaxUserDefinedZones datatype.AttributeID = 0x0000 // uint8, USERDEFINED, R V, F
+	AttrMaxZones            datatype.AttributeID = 0x0001 // uint8, M, R V, F
+	AttrZones               datatype.AttributeID = 0x0002 // list[ZoneInformationStruct], M, R V, N
+	AttrTriggers            datatype.AttributeID = 0x0003 // list[ZoneTriggerControlStruct], M, R V, N
+	AttrSensitivityMax      datatype.AttributeID = 0x0004 // uint8, M, R V, F
+	AttrSensitivity         datatype.AttributeID = 0x0005 // uint8, !PERZONESENS, RW VO, N
+	AttrTwoDCartesianMax    datatype.AttributeID = 0x0006 // TwoDCartesianVertexStruct, TWODCART, R V, F
 )
 
 // Command ids.
 const (
-	CmdCreateTwoDCartesianZone         uint32 = 0x00 // request → CreateTwoDCartesianZoneResponse, TWODCART & USERDEFINED
-	CmdCreateTwoDCartesianZoneResponse uint32 = 0x01 // response, TWODCART & USERDEFINED
-	CmdUpdateTwoDCartesianZone         uint32 = 0x02 // request → status, TWODCART & USERDEFINED
-	CmdRemoveZone                      uint32 = 0x03 // request → status, USERDEFINED
-	CmdCreateOrUpdateTrigger           uint32 = 0x04 // request → status, M
-	CmdRemoveTrigger                   uint32 = 0x05 // request → status, M
+	CmdCreateTwoDCartesianZone         datatype.CommandID = 0x00 // request → CreateTwoDCartesianZoneResponse, TWODCART & USERDEFINED
+	CmdCreateTwoDCartesianZoneResponse datatype.CommandID = 0x01 // response, TWODCART & USERDEFINED
+	CmdUpdateTwoDCartesianZone         datatype.CommandID = 0x02 // request → status, TWODCART & USERDEFINED
+	CmdRemoveZone                      datatype.CommandID = 0x03 // request → status, USERDEFINED
+	CmdCreateOrUpdateTrigger           datatype.CommandID = 0x04 // request → status, M
+	CmdRemoveTrigger                   datatype.CommandID = 0x05 // request → status, M
 )
 
 // Event ids.
 const (
-	EventZoneTriggered uint32 = 0x00 // info, M
-	EventZoneStopped   uint32 = 0x01 // info, M
+	EventZoneTriggered datatype.EventID = 0x00 // info, M
+	EventZoneStopped   datatype.EventID = 0x01 // info, M
 )
 
 // Feature is a ZoneManagement FeatureMap bit.
@@ -381,7 +382,7 @@ func (v *CreateTwoDCartesianZoneResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (CreateTwoDCartesianZoneResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (CreateTwoDCartesianZoneResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdCreateTwoDCartesianZoneResponse
 }
 

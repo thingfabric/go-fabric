@@ -28,14 +28,14 @@ type keyRecorder struct {
 	keys []string
 }
 
-func (s *keyRecorder) SetSetting(ctx context.Context, key, value string) error {
-	s.record(key)
+func (s *keyRecorder) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	s.record(key.Name())
 	return s.Port.SetSetting(ctx, key, value)
 }
 
-func (s *keyRecorder) SetSettings(ctx context.Context, values map[string]string) error {
+func (s *keyRecorder) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
 	for k := range values {
-		s.record(k)
+		s.record(k.Name())
 	}
 	return s.Port.SetSettings(ctx, values)
 }
@@ -62,7 +62,7 @@ func (s *keyRecorder) mark() int {
 // bridgedWithParts is a bridged node under key with one light per part key.
 func bridgedWithParts(t *testing.T, key string, parts ...string) *device.BridgedNode {
 	t.Helper()
-	d, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey(key), Name: key})
+	d, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestForgetSparesEveryServedEndpoint(t *testing.T) {
 			eps := epmem.New()
 			creds := &keyRecorder{Port: memstore.New()}
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+			cfg.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 			n := newNode(t, cfg)
 			if err := n.Aggregator().Add(ctx, bridgedWithParts(t, "owner", partKey)); err != nil {
 				t.Fatal(err)
@@ -213,7 +213,7 @@ func TestForgetSparesEveryServedEndpoint(t *testing.T) {
 				t.Errorf("the Forget erased the endpoint record of the served key %s", partKey)
 			}
 			for _, k := range stored {
-				if v, found, err := creds.GetSetting(ctx, k); err != nil || found && v != "" {
+				if v, found, err := creds.GetSetting(ctx, store.Setting(k)); err != nil || found && v != "" {
 					t.Errorf("stored %s after the Forget: %q (found %v, %v), want erased", k, v, found, err)
 				}
 			}
@@ -236,7 +236,7 @@ func TestForgetBatchKeepsRetiredPartitionRetired(t *testing.T) {
 	for _, started := range []bool{false, true} {
 		ctx := t.Context()
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		n := newNode(t, cfg)
 		p := n.Aggregator().Partition("p")
 		if err := p.Add(ctx, kitLight(t, "p/one")); err != nil {
@@ -271,7 +271,7 @@ func TestForgetBatchBeforeStartKeepsTheRetirement(t *testing.T) {
 	eps := epmem.New()
 	creds := memstore.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+	cfg.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 	first := newNode(t, cfg)
 	p := first.Aggregator().Partition("p")
 	for _, k := range []string{"p/one", "p/two"} {
@@ -289,7 +289,7 @@ func TestForgetBatchBeforeStartKeepsTheRetirement(t *testing.T) {
 		t.Fatal("no record of p/two after the first run")
 	}
 	cfg2 := minimalConfig(nil)
-	cfg2.Store = node.Store{Credentials: creds, Endpoints: eps}
+	cfg2.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 	n := newNode(t, cfg2)
 	err := n.Aggregator().Partition("p").Batch(ctx, func(b *node.Batch) error {
 		if err := b.Forget(endpoint.StringKey("p/one")); err != nil {

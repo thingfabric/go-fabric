@@ -12,27 +12,25 @@ import (
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 )
 
-// reportingTransport reports the device's state through SetState from
+// reportingTransport reports the device's state through SetAttributes from
 // inside Play, as a player that answers at once would.
 type reportingTransport struct {
 	basicTransport
 	srv *media.PlaybackServer
 }
 
-func (r *reportingTransport) Play(ctx context.Context, st *media.PlaybackState) (mpdef.PlaybackResponse, error) {
-	dev := r.srv.State()
-	dev.CurrentState = mpdef.PlaybackStateBuffering
-	if err := r.srv.SetState(dev); err != nil {
+func (r *reportingTransport) Play(ctx context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
+	if err := r.srv.SetAttributes(mpdef.Patch{CurrentState: new(mpdef.PlaybackStateBuffering)}); err != nil {
 		return mpdef.PlaybackResponse{}, err
 	}
 	st.CurrentState = mpdef.PlaybackStatePlaying
 	return mpdef.PlaybackResponse{Status: mpdef.StatusSuccess}, nil
 }
 
-// TestPortMayCallSetState pins G1-16 (ADR 0026 P6): a command's port runs
-// with the state lock released, so a port that calls SetState does not
+// TestPortMayCallSetAttributes pins G1-16 (ADR 0026 P6): a command's port runs
+// with the state lock released, so a port that calls SetAttributes does not
 // deadlock, and the command's own state is the one committed.
-func TestPortMayCallSetState(t *testing.T) {
+func TestPortMayCallSetAttributes(t *testing.T) {
 	t.Parallel()
 	port := &reportingTransport{}
 	srv, err := media.NewPlayback(media.PlaybackConfig{Port: port})

@@ -34,7 +34,7 @@ func TestBatchReplaceUndoKeepsItsPartsReserved(t *testing.T) {
 			ctx := t.Context()
 			eps := epmem.New()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: eps}
+			cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: eps}
 			n := newNode(t, cfg)
 			agg := n.Aggregator()
 			for _, ep := range []node.Endpoint{bridgedWithParts(t, "o", "p"), bridgedWithParts(t, "x", "xp")} {
@@ -96,7 +96,7 @@ func TestKeylessPartRefusedAtAdd(t *testing.T) {
 		t.Run(strings.Repeat("keyless part ", keyless), func(t *testing.T) {
 			ctx := t.Context()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 			n := newNode(t, cfg)
 			spec := bridgedWithParts(t, "k", "a", "b").Spec()
 			for i := range keyless {
@@ -113,7 +113,7 @@ func TestKeylessPartRefusedAtAdd(t *testing.T) {
 	t.Run("key rendering empty", func(t *testing.T) {
 		ctx := t.Context()
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		n := newNode(t, cfg)
 		spec := bridgedWithParts(t, "k", "a").Spec()
 		spec.Parts[0].StableKey = endpoint.StringKey("")
@@ -134,8 +134,8 @@ type failingReadA9 struct {
 
 var errReadA9 = errors.New("read refused")
 
-func (s *failingReadA9) GetSetting(ctx context.Context, key string) (value string, found bool, err error) {
-	if key == s.fail && s.armed.Load() {
+func (s *failingReadA9) GetSetting(ctx context.Context, key store.SettingKey) (value string, found bool, err error) {
+	if key.Name() == s.fail && s.armed.Load() {
 		if s.skip.Add(-1) < 0 && s.armed.CompareAndSwap(true, false) {
 			return "", false, errReadA9
 		}
@@ -156,7 +156,7 @@ func TestForgetReadErrorErasesNothing(t *testing.T) {
 	eps := epmem.New()
 	creds := &failingReadA9{Port: memstore.New(), fail: "endpoint_number_reserved.owner"}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+	cfg.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 	n := newNode(t, cfg)
 	agg := n.Aggregator()
 	for _, ep := range []node.Endpoint{bridgedWithParts(t, "owner", partKey), bridgedWithParts(t, "x")} {

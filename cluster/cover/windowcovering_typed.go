@@ -12,6 +12,7 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -43,8 +44,9 @@ var (
 // ConfigStatus and the deprecated CurrentPosition…Percentage are derived,
 // and Type, EndProductType and SafetyStatus are the configuration's: a
 // value other than the one they read is refused with [specserver.ErrNotHeld].
-func (s *WindowCoveringServer) SetAttributes(values map[uint32]any) error {
-	checked := make(map[uint32]any, len(values))
+func (s *WindowCoveringServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
+	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.inst.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -54,7 +56,7 @@ func (s *WindowCoveringServer) SetAttributes(values map[uint32]any) error {
 		case wcdef.AttrConfigStatus, wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrCurrentPositionTiltPercentage:
 			return fmt.Errorf("%w: windowcovering: attribute 0x%04X is derived", specserver.ErrNotHeld, id)
 		case wcdef.AttrType, wcdef.AttrEndProductType, wcdef.AttrSafetyStatus:
-			if cur, _ := s.MatterRead(id); v != cur {
+			if cur, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != cur {
 				return fmt.Errorf("%w: windowcovering: attribute 0x%04X is the configuration's (%v)", specserver.ErrNotHeld, id, cur)
 			}
 			continue
@@ -64,7 +66,7 @@ func (s *WindowCoveringServer) SetAttributes(values map[uint32]any) error {
 	if len(checked) == 0 {
 		return nil
 	}
-	var report []uint32
+	var report []datatype.AttributeID
 	s.mu.Lock()
 	for _, a := range []*axis{s.lift, s.tilt} {
 		if a == nil {
@@ -99,13 +101,13 @@ func (s *WindowCoveringServer) SetAttributes(values map[uint32]any) error {
 
 // Handle implements [specserver.CommandRegistrar]; fn runs outside the server's
 // command queue.
-func (s *WindowCoveringServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *WindowCoveringServer) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. WindowCovering defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *WindowCoveringServer) EmitEvent(eventID uint32, data any) error {
+func (s *WindowCoveringServer) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
@@ -117,6 +119,6 @@ func (s *WindowCoveringServer) SetMatterEventEmitter(emitter contract.EventEmitt
 // SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write of Mode after the definition's and the server's
 // checks and before it is stored, with the value written as a uint8.
-func (s *WindowCoveringServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *WindowCoveringServer) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }

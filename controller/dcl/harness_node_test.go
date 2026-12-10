@@ -31,16 +31,15 @@ func startNode(t *testing.T, chain *secattestation.Chain) *net.UDPAddr {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	n, err := node.New(context.Background(), node.Config{
-		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true},
-		Advertiser:         mdns.NewNoop(),
+		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 		Commissioning:      node.Commissioning{Passcode: 20202021, Discriminator: 3840, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},
 		BasicInformation: node.BasicInformation{
 			VendorName: "go-fabric test", ProductName: "dcl test", NodeLabel: "dcl", SerialNumber: "DCL-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Attestation: node.Attestation{Chain: chain},
-		Store:       node.Store{DB: db},
+		Attestation: node.AttestationMaterial{Chain: chain},
+		Store:       node.StoreDB{DB: db},
 		Logger:      slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

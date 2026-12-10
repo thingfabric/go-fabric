@@ -8,8 +8,11 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestWindowCoveringWriteCommitNamesConfigStatus (F-db021da0-57): a Mode
@@ -19,21 +22,21 @@ import (
 // :1319 at db021da0).
 func TestWindowCoveringWriteCommitNamesConfigStatus(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	srv, err := cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)})
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, step := range []struct {
 		name string
 		mode wcdef.ModeBitmap
-		want []uint32
+		want []datatype.AttributeID
 	}{
-		{"MotorDirectionReversed moves ConfigStatus", wcdef.ModeMotorDirectionReversed, []uint32{wcdef.AttrConfigStatus, wcdef.AttrMode}},
+		{"MotorDirectionReversed moves ConfigStatus", wcdef.ModeMotorDirectionReversed, []datatype.AttributeID{wcdef.AttrConfigStatus, wcdef.AttrMode}},
 		{"the Mode in effect", wcdef.ModeMotorDirectionReversed, nil},
-		{"LedFeedback leaves ConfigStatus", wcdef.ModeMotorDirectionReversed | wcdef.ModeLedFeedback, []uint32{wcdef.AttrMode}},
+		{"LedFeedback leaves ConfigStatus", wcdef.ModeMotorDirectionReversed | wcdef.ModeLedFeedback, []datatype.AttributeID{wcdef.AttrMode}},
 	} {
-		got, err := srv.MatterWriteCommit(ctx, wcdef.AttrMode, uint64(step.mode))
+		got, err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(step.mode))
 		if err != nil {
 			t.Fatalf("%s: %v", step.name, err)
 		}

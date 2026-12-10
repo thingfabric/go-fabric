@@ -6,17 +6,19 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	waterheatermanagementdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	waterheatermodedef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // WaterHeater device type identity: 0x050F, revision 1.
 const (
-	WaterHeaterID       schema.DeviceTypeID = 0x050F
-	WaterHeaterRevision uint16              = 1
+	WaterHeaterID       datatype.DeviceTypeID = 0x050F
+	WaterHeaterRevision uint16                = 1
 )
 
 // WaterHeaterType returns the WaterHeater device type, matter.js's packages/node/src/devices/water-heater.ts;
@@ -58,8 +60,8 @@ type WaterHeater struct{ *Device }
 // NewWaterHeater returns a WaterHeater device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type WaterHeaterID (see [New]).
-func NewWaterHeater(opts Options, decls ...Declaration) (*WaterHeater, error) {
-	d, err := FromSpec(Spec{Type: WaterHeaterID, Options: opts, Declarations: decls})
+func NewWaterHeater(ctx context.Context, opts Options, decls ...Declaration) (*WaterHeater, error) {
+	d, err := FromSpec(ctx, Spec{Type: WaterHeaterID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

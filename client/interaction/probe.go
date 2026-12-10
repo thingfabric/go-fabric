@@ -6,10 +6,10 @@ package interaction
 import (
 	"context"
 	"log/slog"
-	"net"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // ProbeOptions configure [Interaction.Probe] — matter.js
@@ -25,8 +25,9 @@ type ProbeOptions struct {
 	Network string
 	// AddressOverride sends the probe to this address instead of the
 	// session's, without changing the session's address or any other
-	// exchange on it (ClientRequest.ts:34-40); nil is the session's.
-	AddressOverride *net.UDPAddr
+	// exchange on it (ClientRequest.ts:34-40); the zero route is the
+	// session's.
+	AddressOverride route.Route
 	// SuppressPeerLoss waives the peer-loss report of a failed probe, so
 	// the session stays alive.
 	SuppressPeerLoss bool

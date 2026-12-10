@@ -7,11 +7,13 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -30,33 +32,39 @@ const endOutOfResources = uint8(wrdef.WebRTCEndReasonOutOfResources)
 
 // endCall is one End the provider sent a requestor.
 type endCall struct {
-	fabric   uint8
-	node     uint64
-	endpoint uint16
-	command  uint32
+	fabric   datatype.FabricIndex
+	node     datatype.NodeID
+	endpoint datatype.EndpointNumber
+	command  datatype.CommandID
 	req      wrdef.EndRequest
 }
 
 // endPeers is a PeerConnector that hands every Invoke to calls; while gate
-// is non-nil each Invoke waits for it to be closed.
+// is non-nil each Invoke waits for it to be closed, and with untilDone
+// each Invoke waits for its context to end and hands nothing.
 type endPeers struct {
-	calls chan endCall
-	gate  chan struct{}
+	calls     chan endCall
+	gate      chan struct{}
+	untilDone bool
 }
 
 func newEndPeers() *endPeers { return &endPeers{calls: make(chan endCall, 64)} }
 
-func (e *endPeers) ConnectPeer(_ context.Context, fabric uint8, node uint64) (camera.PeerSession, error) {
+func (e *endPeers) ConnectPeer(_ context.Context, fabric datatype.FabricIndex, node datatype.NodeID) (camera.PeerSession, error) {
 	return endPeerSession{e: e, fabric: fabric, node: node}, nil
 }
 
 type endPeerSession struct {
 	e      *endPeers
-	fabric uint8
-	node   uint64
+	fabric datatype.FabricIndex
+	node   datatype.NodeID
 }
 
-func (s endPeerSession) Invoke(_ context.Context, endpoint uint16, _, command uint32, fields spec.Encodable) (*spec.Node, error) {
+func (s endPeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumber, _ datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
+	if s.e.untilDone {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	if s.e.gate != nil {
 		<-s.e.gate
 	}
@@ -79,7 +87,7 @@ func capProvider(t *testing.T, maxSessions, perFabric int) (*camera.Provider, *m
 // newSessionOffer is a ProvideOffer of a new LiveView session from
 // endpoint 1.
 func newSessionOffer() wpdef.ProvideOfferRequest {
-	u, ep := wpdef.StreamUsageLiveView, uint16(1)
+	u, ep := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1)
 	return wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: &u, OriginatingEndpointId: &ep, VideoStreamId: nnull()}
 }
 
@@ -92,7 +100,7 @@ func provideNew(ctx context.Context, t *testing.T, p *camera.Provider) (uint16, 
 	return resp.(wpdef.ProvideOfferResponse).WebRtcSessionId, nil
 }
 
-func solicitNew(ctx context.Context, t *testing.T, p *camera.Provider, endpoint uint16) (wpdef.SolicitOfferResponse, error) {
+func solicitNew(ctx context.Context, t *testing.T, p *camera.Provider, endpoint datatype.EndpointNumber) (wpdef.SolicitOfferResponse, error) {
 	t.Helper()
 	resp, err := p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageLiveView, func(r *wpdef.SolicitOfferRequest) { r.OriginatingEndpointId = endpoint }))
 	if err != nil {
@@ -128,8 +136,8 @@ func sameIDs(a, b []uint16) bool {
 	return true
 }
 
-func hostSession(id uint16, fabric uint8) camera.ProviderSession {
-	return camera.ProviderSession{Id: id, PeerNodeId: 0x99, FabricIndex: fabric, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}}
+func hostSession(id uint16, fabric datatype.FabricIndex) wpdef.WebRTCSessionStruct {
+	return wpdef.WebRTCSessionStruct{Id: id, PeerNodeId: 0x99, FabricIndex: fabric, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}}
 }
 
 // TestProviderMaxSessionsProvideOffer (red test 1): n new sessions
@@ -462,5 +470,34 @@ func TestProviderSessionBoundParityChip(t *testing.T) {
 	}
 	if len(p.Sessions()) != 5 {
 		t.Fatalf("%d sessions, want 5", len(p.Sessions()))
+	}
+}
+
+// TestProviderCloseEndsTheEndQueue (review #14): the End of a refused
+// SolicitOffer is sent after the answer under the provider's own context;
+// MatterClose cancels the send in flight and returns once the sender
+// ended, and the fabric's End slot is free again.
+func TestProviderCloseEndsTheEndQueue(t *testing.T) {
+	t.Parallel()
+	ctx := peer(1, 0x55)
+	p, _, peers := capProvider(t, 1, 0)
+	peers.untilDone = true
+	if err := p.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := solicitNew(ctx, t, p, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := solicitNew(ctx, t, p, 1); err != nil { // refused: its End blocks in flight
+		t.Fatal(err)
+	}
+	closeCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := p.MatterClose(closeCtx); err != nil {
+		t.Fatalf("MatterClose: %v, want the End's send ended and waited for", err)
+	}
+	peers.untilDone = false
+	if _, err := solicitNew(ctx, t, p, 1); err != nil {
+		t.Fatalf("SolicitOffer after MatterClose: %v, want the End slot free", err)
 	}
 }

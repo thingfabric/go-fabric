@@ -25,12 +25,12 @@ mount it on any device as the declaration's `HostServer`:
 
 ```go
 acs, err := sensing.NewAmbientContext(sensing.AmbientContextConfig{
-	Features: sensing.FeatureHumanActivity | sensing.FeatureObjectCounting | sensing.FeatureObjectIdentification,
+	Features: acsdef.FeatureHumanActivity | acsdef.FeatureObjectCounting | acsdef.FeatureObjectIdentification,
 	AmbientContextTypeSupported: supported, // the tags the sensor detects
 	HoldTime: persistedHoldTime,            // nil: HoldTimeLimits' default
 	Clock: clk,
 })
-d, err := device.NewContactSensor(opts, acsdef.Declare{HostServer: acs}) // acsdef: cluster/spec/ambientcontextsensing
+d, err := device.NewContactSensor(ctx, opts, acsdef.Declare{HostServer: acs}) // acsdef: cluster/spec/ambientcontextsensing
 ```
 
 The selection needs at least one of HumanActivity, ObjectCounting,

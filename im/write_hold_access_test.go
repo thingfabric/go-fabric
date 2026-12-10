@@ -6,14 +6,18 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // holdACLCluster and holdACLAttribute name AccessControl.ACL, an attribute
 // whose write access is fabric-scoped (schema.IsFabricScopedWrite).
 const (
-	holdACLCluster   uint32 = 0x001F
-	holdACLAttribute uint32 = 0
-	holdRefused      uint64 = 0xBAD
+	holdACLCluster   datatype.ClusterID   = 0x001F
+	holdACLAttribute datatype.AttributeID = 0
+	holdRefused      datatype.NodeID      = 0xBAD
 )
 
 // aclLabelDispatcher is a labelDispatcher whose ACL refuses one subject
@@ -22,8 +26,8 @@ type aclLabelDispatcher struct {
 	labelDispatcher
 }
 
-func (d *aclLabelDispatcher) CheckACL(_ context.Context, _ uint8, subject uint64, _ []uint32, _ uint16, _ uint32, _ uint8) StatusCode {
-	if subject == holdRefused {
+func (d *aclLabelDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+	if subject.NodeID == holdRefused {
 		return StatusUnsupportedAccess
 	}
 	return StatusSuccess
@@ -34,7 +38,7 @@ func (d *aclLabelDispatcher) CheckACL(_ context.Context, _ uint8, subject uint64
 type fabricExchange struct {
 	d       *aclLabelDispatcher
 	tx      *WriteTransaction
-	fabric  uint8
+	fabric  datatype.FabricIndex
 	subject uint64
 }
 
@@ -43,8 +47,8 @@ func (x fabricExchange) write(more bool, writes ...holdWrite) []StatusCode {
 	for _, w := range writes {
 		req.Writes = append(req.Writes, AttributeWrite{Path: w.path, Value: AttributeValue{Value: w.value}})
 	}
-	ctx := WithSubject(WithFabricFilter(context.Background(), false, x.fabric), x.subject, nil)
-	resp := HandleWriteRequest(WithWriteTransaction(ctx, x.tx), x.d, req)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: x.fabric, NodeID: datatype.NodeID(x.subject)})
+	resp := HandleWriteRequest(WithWriteTransaction(ctx, x.tx), x.d, contract.SubjectOf(WithWriteTransaction(ctx, x.tx)), req)
 	out := make([]StatusCode, 0, len(resp.Responses))
 	for _, r := range resp.Responses {
 		out = append(out, r.Status.Status)
@@ -52,10 +56,10 @@ func (x fabricExchange) write(more bool, writes ...holdWrite) []StatusCode {
 	return out
 }
 
-func newFabricHoldNode() (d *aclLabelDispatcher, exchange func(fabric uint8, subject uint64) fabricExchange) {
+func newFabricHoldNode() (d *aclLabelDispatcher, exchange func(fabric datatype.FabricIndex, subject uint64) fabricExchange) {
 	d = &aclLabelDispatcher{labelDispatcher{values: map[uint32]string{}}}
 	holds := &WriteHolds{}
-	return d, func(fabric uint8, subject uint64) fabricExchange {
+	return d, func(fabric datatype.FabricIndex, subject uint64) fabricExchange {
 		return fabricExchange{d: d, tx: NewWriteTransaction(holds), fabric: fabric, subject: subject}
 	}
 }
@@ -68,13 +72,13 @@ func newFabricHoldNode() (d *aclLabelDispatcher, exchange func(fabric uint8, sub
 // matter.js keys it (InteractionServer.ts:86-88 writePathKey at db021da0).
 func TestChunkedWriteHoldsOnlyWhatTheSubjectMayWrite(t *testing.T) {
 	t.Parallel()
-	nodeLabel := holdAttr(holdNodeLabel)
+	nodeLabel := holdAttr(datatype.AttributeID(holdNodeLabel))
 	aclAttr := ConcreteAttributePath{Endpoint: 0, Cluster: holdACLCluster, Attribute: holdACLAttribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 
 	t.Run("a write the subject is refused holds nothing", func(t *testing.T) {
 		t.Parallel()
 		_, exchange := newFabricHoldNode()
-		refused := exchange(1, holdRefused)
+		refused := exchange(1, uint64(holdRefused))
 		for _, p := range []ConcreteAttributePath{nodeLabel, aclAttr} {
 			wantStatuses(t, "the refused subject's chunk", refused.write(true, holdWrite{p, "x"}), StatusUnsupportedAccess)
 			wantStatuses(t, "another fabric's write after it", exchange(2, 0xB001).write(false, holdWrite{p, "y"}), StatusSuccess)
@@ -91,8 +95,8 @@ func TestChunkedWriteHoldsOnlyWhatTheSubjectMayWrite(t *testing.T) {
 		wild := aclAttr
 		wild.HasEndpoint = false
 		wantStatuses(t, "fabric 2's wildcard write", exchange(2, 0xB001).write(false, holdWrite{wild, "bw"}), StatusSuccess)
-		if d.values[holdACLAttribute] != "bw" {
-			t.Fatalf("ACL after fabric 2's wildcard write %q, want bw", d.values[holdACLAttribute])
+		if d.values[uint32(holdACLAttribute)] != "bw" {
+			t.Fatalf("ACL after fabric 2's wildcard write %q, want bw", d.values[uint32(holdACLAttribute)])
 		}
 		wantStatuses(t, "another exchange of fabric 1", exchange(1, 0xA0AE).write(false, holdWrite{aclAttr, "a2"}), StatusBusy)
 		if got := exchange(1, 0xA0AE).write(false, holdWrite{wild, "aw"}); len(got) != 0 {

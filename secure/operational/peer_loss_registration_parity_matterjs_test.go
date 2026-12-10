@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 const registrationPeer uint64 = 0x1234
@@ -40,7 +41,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 		if !older.CreatedAt().Equal(kept.CreatedAt()) {
 			t.Fatal("the clock moved")
 		}
-		if n := m.ClosePeerLostBefore(sessionManagerFabric, registrationPeer, kept.registration); n != 1 {
+		if n := m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(registrationPeer), kept.registration); n != 1 {
 			t.Fatalf("closed %d, want 1", n)
 		}
 		if !sessionManagerClosing(m, 0x0100) || sessionManagerClosing(m, 0x0200) || sessionManagerClosing(m, 0x0300) {
@@ -64,7 +65,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 		if !later.CreatedAt().Before(countTakenAt) || !later.CreatedAt().Before(lost.CreatedAt()) {
 			t.Fatal("the later session does not read as created before")
 		}
-		if n := m.ClosePeerLostBefore(sessionManagerFabric, registrationPeer, registeredBefore); n != 1 {
+		if n := m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(registrationPeer), registeredBefore); n != 1 {
 			t.Fatalf("closed %d, want 1", n)
 		}
 		if !sessionManagerClosing(m, 0x0100) || sessionManagerClosing(m, 0x0200) {
@@ -75,13 +76,13 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 		t.Parallel()
 		m, _ := newEstablishingManager(t)
 		var registeredDuringLoss *Entry
-		m.SetOnSessionClose(func(uint16) {
+		m.OnSessionClose(func(datatype.SessionID) {
 			if registeredDuringLoss == nil {
 				registeredDuringLoss = sessionManagerOpen(t, m, 0x0200, registrationPeer, 0x0200, false)
 			}
 		})
 		sessionManagerOpen(t, m, 0x0100, registrationPeer, 0x0100, false)
-		if n := m.ClosePeerLostBefore(sessionManagerFabric, registrationPeer, m.RegistrationCount()); n != 1 {
+		if n := m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(registrationPeer), m.RegistrationCount()); n != 1 {
 			t.Fatalf("closed %d, want 1", n)
 		}
 		if !sessionManagerClosing(m, 0x0100) || registeredDuringLoss == nil || sessionManagerClosing(m, 0x0200) {
@@ -108,10 +109,10 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 				0x0300: openEstablishing(t, m, 0x0300, registrationPeer),
 				0x0400: sessionManagerOpen(t, m, 0x0400, registrationPeer, 0x0400, false),
 			}
-			if !m.completeEstablishment(entries[0x0300]) {
+			if !m.CompleteEstablishment(entries[0x0300]) {
 				t.Fatal("the establishing session did not complete")
 			}
-			m.ClosePeerLostBefore(sessionManagerFabric, registrationPeer, entries[tc.since].registration)
+			m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(registrationPeer), entries[tc.since].registration)
 			var kept []uint16
 			for _, id := range []uint16{0x0100, 0x0200, 0x0300, 0x0400} {
 				if !sessionManagerClosing(m, id) {
@@ -141,7 +142,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := m.ClosePeerLostBefore(sessionManagerFabric, registrationPeer, m.RegistrationCount()); n != 1 {
+		if n := m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(registrationPeer), m.RegistrationCount()); n != 1 {
 			t.Fatalf("closed %d, want 1", n)
 		}
 		if !sessionManagerClosing(m, 0x0100) {
@@ -162,7 +163,7 @@ func TestRegistrationAtEveryKeyedInsert(t *testing.T) {
 	if c := m.RegistrationCount(); c != 0 {
 		t.Fatalf("count = %d before any session", c)
 	}
-	sigma, err := m.OpenFromSigma(sessionManagerFabric, sessionManagerLocal, registrationPeer, closeParityKeys(1))
+	sigma, err := m.OpenFromSigma(sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(registrationPeer), closeParityKeys(1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +187,7 @@ func TestRegistrationAtEveryKeyedInsert(t *testing.T) {
 	if c := m.RegistrationCount(); c != 4 {
 		t.Fatalf("count = %d, want 4", c)
 	}
-	if n := m.ClosePeerLostBefore(sessionManagerFabric, registrationPeer, 4); n != 2 {
+	if n := m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(registrationPeer), 4); n != 2 {
 		t.Fatalf("closed %d, want the two CASE sessions", n)
 	}
 	if sigma.registration != 0 || sigmaID.registration != 2 {

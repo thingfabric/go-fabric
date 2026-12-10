@@ -17,6 +17,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -36,8 +38,8 @@ type factDispatcher struct {
 	facts []bool
 }
 
-func (d *factDispatcher) Invoke(ctx context.Context, p im.ConcreteCommandPath, f any) im.InvokeResult {
-	large, known := im.LargeMessageSessionFromContext(ctx)
+func (d *factDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
+	large, known := subject.LargeMessage, subject.IsPeer()
 	d.mu.Lock()
 	d.facts = append(d.facts, large && known)
 	d.mu.Unlock()
@@ -92,7 +94,7 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 			ch := &tcpChannel{closed: make(chan struct{})}
 			t.Cleanup(func() { close(ch.closed) })
 			if _, err := s.mgr.NewSecureSession(exchange.SecureSessionConfig{
-				ID: 0x0106, Addr: s.mgr.AttachChannel(ch), FabricIndex: 1,
+				ID: 0x0106, Route: attachRoute(t, s.mgr, ch), FabricIndex: 1,
 				Channel: channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7106},
 			}); err != nil {
 				t.Fatal(err)
@@ -103,11 +105,11 @@ func TestServeInvokeLargeMessageGateParity(t *testing.T) {
 			}
 			hdr := message.Header{SessionID: 0x0106, MessageCounter: 0x500}
 			proto := message.ProtocolHeader{Initiator: true, Opcode: im.OpcodeInvokeRequest, ExchangeID: 0x7302, ProtocolID: im.InteractionModelProtocolID}
-			sealed, err := peer.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), provideOffer(t)...))
+			sealed, err := peer.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), provideOffer(t)...))
 			if err != nil {
 				t.Fatal(err)
 			}
-			s.mgr.HandleChannelMessage(ch, append(hdr.Marshal(), sealed.Ciphertext...))
+			s.mgr.HandleChannelMessage(ch, append(headerBytes(hdr), sealed.Ciphertext...))
 			synctest.Wait()
 			if ran := d.ran(); len(ran) != 1 || !ran[0] {
 				t.Errorf("over TCP the command ran %v, want once with the session stated as carrying large messages", ran)

@@ -6,14 +6,16 @@
 package device
 
 import (
+	"context"
 	otasoftwareupdaterequestordef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // OtaRequestor device type identity: 0x0012, revision 1.
 const (
-	OtaRequestorID       schema.DeviceTypeID = 0x0012
-	OtaRequestorRevision uint16              = 1
+	OtaRequestorID       datatype.DeviceTypeID = 0x0012
+	OtaRequestorRevision uint16                = 1
 )
 
 // OtaRequestorType returns the OtaRequestor device type, matter.js's packages/node/src/endpoints/ota-requestor.ts;
@@ -46,8 +48,8 @@ type OtaRequestor struct{ *Device }
 // NewOtaRequestor returns a OtaRequestor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type OtaRequestorID (see [New]).
-func NewOtaRequestor(opts Options, decls ...Declaration) (*OtaRequestor, error) {
-	d, err := FromSpec(Spec{Type: OtaRequestorID, Options: opts, Declarations: decls})
+func NewOtaRequestor(ctx context.Context, opts Options, decls ...Declaration) (*OtaRequestor, error) {
+	d, err := FromSpec(ctx, Spec{Type: OtaRequestorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

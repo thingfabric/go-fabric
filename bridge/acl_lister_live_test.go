@@ -8,15 +8,19 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // noGrantACL is an ACL source without entries: every request is denied.
 type noGrantACL struct{}
 
-func (noGrantACL) ListACL(context.Context, uint8) ([]store.ACLEntry, error) { return nil, nil }
+func (noGrantACL) ListACL(context.Context, datatype.FabricIndex) ([]contract.ACLEntry, error) {
+	return nil, nil
+}
 
 // TestAttachACLListerAppliesToTheRunningBridge: an ACL source attached
 // after Start is the one the next access check reads (review II,
@@ -35,7 +39,7 @@ func TestAttachACLListerAppliesToTheRunningBridge(t *testing.T) {
 		}
 		check := func() im.StatusCode {
 			// fabric 1, a CASE subject, endpoint 0 Descriptor, View.
-			return checker.CheckACL(context.Background(), 1, 0x1234, nil, 0, 0x001D, 1)
+			return checker.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, 0, 0x001D, 1)
 		}
 		if got := check(); got != im.StatusUnsupportedAccess {
 			t.Fatalf("CheckACL without a lister = %v, want UnsupportedAccess", got)
@@ -72,7 +76,7 @@ func TestAttachACLListerAppliesToTheRunningBridge(t *testing.T) {
 			t.Fatalf("Reassemble: %v", err)
 		}
 		rebuilt, _ := b.Dispatcher().(im.ACLChecker)
-		if got := rebuilt.CheckACL(context.Background(), 1, 0x1234, nil, 0, 0x001D, 1); got != im.StatusSuccess {
+		if got := rebuilt.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, 0, 0x001D, 1); got != im.StatusSuccess {
 			t.Errorf("CheckACL on the reassembled dispatcher = %v, want Success", got)
 		}
 	})

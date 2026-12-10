@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/device"
@@ -25,7 +26,7 @@ func TestFabricUpdateWithAFailedReloadStillEndsTheFabricsSessions(t *testing.T) 
 	t.Parallel()
 	ctx := parityCtx(t)
 	site := tcpSite(t)
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("l:1"), Name: "l"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("l:1"), Name: "l"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,13 +45,8 @@ func TestFabricUpdateWithAFailedReloadStillEndsTheFabricsSessions(t *testing.T) 
 	if onFabric() == 0 {
 		t.Fatal("no session on the commissioned fabric to end")
 	}
-	// The stored identity no longer parses: the reload fails.
-	rec, err := n.Store().GetIdentity(ctx, fabric.FabricIndex)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rec.PrivateKey = []byte{0x01}
-	if err := n.Store().UpsertIdentity(ctx, rec); err != nil {
+	// The keystore holds no key for the fabric any more: the reload fails.
+	if err := n.Root().OperationalCredentials.Keystore().Remove(ctx, fabric.FabricIndex); err != nil {
 		t.Fatal(err)
 	}
 	node.FabricUpdated(ctx, n, fabric.FabricIndex)

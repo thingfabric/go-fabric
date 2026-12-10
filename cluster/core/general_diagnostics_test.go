@@ -13,26 +13,29 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 func TestGenDiag_ClusterID(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	if got := g.MatterClusterID(); got != 0x0033 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0033", got)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	if got := g.MatterDescribe().ID; got != 0x0033 {
+		t.Fatalf("description ID = 0x%04X, want 0x0033", got)
 	}
 }
 
 func TestGenDiag_ClusterRevision(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	v, ok := g.MatterRead(cluster.AttrGlobalClusterRevision)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -47,8 +50,8 @@ func TestGenDiag_ClusterRevision(t *testing.T) {
 // (TestGeneralDiagnosticsNetworkInterfacesSelection holds the selection).
 func TestGenDiag_ReadNetworkInterfaces(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	v, ok := g.MatterRead(0x0000)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("NetworkInterfaces: ok=false")
 	}
@@ -69,8 +72,8 @@ func TestGenDiag_ReadNetworkInterfaces(t *testing.T) {
 
 func TestGenDiag_ReadRebootCount(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	v, ok := g.MatterRead(0x0001)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("RebootCount: ok=false")
 	}
@@ -80,17 +83,17 @@ func TestGenDiag_ReadRebootCount(t *testing.T) {
 		t.Fatalf("RebootCount = %v, want 0", v)
 	}
 	// The reportable attributes are served ones.
-	for _, id := range g.MatterReportable() {
-		if _, ok := g.MatterRead(id); !ok {
-			t.Errorf("MatterReportable lists 0x%04X, which MatterRead does not serve", id)
+	for _, id := range g.MatterDescribe().Reportable {
+		if _, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok {
+			t.Errorf("description Reportable lists 0x%04X, which MatterRead does not serve", id)
 		}
 	}
 }
 
 func TestGenDiag_ReadUpTimeNonNegative(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	v, ok := g.MatterRead(0x0002)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if !ok {
 		t.Fatal("UpTime: ok=false")
 	}
@@ -109,8 +112,8 @@ func TestGenDiag_BootReasonAttributeUnimplemented(t *testing.T) {
 	// The attribute on the wire causes Apple's MTRDevice-cache filter
 	// to refuse the GeneralDiagnostics cluster (verified empirically
 	// via byte-diff). EmitBootReason() remains the supported path.
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	if _, ok := g.MatterRead(0x0004); ok {
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	if _, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); ok {
 		t.Fatal("BootReason: attribute should be unimplemented (matter.js parity)")
 	}
 }
@@ -119,9 +122,9 @@ func TestGenDiag_FaultListsAttributesUnimplemented(t *testing.T) {
 	t.Parallel()
 	// ActiveHardwareFaults / ActiveRadioFaults / ActiveNetworkFaults
 	// are OPTIONAL per §11.12.6 and matter.js Sample does not emit them.
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 	for _, attrID := range []uint32{0x0005, 0x0006, 0x0007} {
-		if _, ok := g.MatterRead(attrID); ok {
+		if _, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID)); ok {
 			t.Fatalf("attr 0x%04X: should be unimplemented (matter.js parity)", attrID)
 		}
 	}
@@ -129,8 +132,8 @@ func TestGenDiag_FaultListsAttributesUnimplemented(t *testing.T) {
 
 func TestGenDiag_ReadTestEventTriggersEnabled(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	v, ok := g.MatterRead(0x0008)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0008)
 	if !ok {
 		t.Fatal("TestEventTriggersEnabled: ok=false")
 	}
@@ -141,13 +144,12 @@ func TestGenDiag_ReadTestEventTriggersEnabled(t *testing.T) {
 
 func TestGenDiag_UpTimeMonotonicallyNonDecreasing(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
 	fake := clocktest.New(time.Unix(1_700_000_000, 0))
-	g.SetClock(fake)
-	v1, _ := g.MatterRead(0x0002)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, Clock: fake}))
+	v1, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	up1 := v1.(uint64)
 	fake.Advance(10 * time.Second)
-	v2, _ := g.MatterRead(0x0002)
+	v2, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	up2 := v2.(uint64)
 	if up2 < up1 {
 		t.Fatalf("UpTime decreased: %d → %d", up1, up2)
@@ -156,16 +158,16 @@ func TestGenDiag_UpTimeMonotonicallyNonDecreasing(t *testing.T) {
 		t.Fatalf("UpTime %d → %d across a 10 s advance, want +10", up1, up2)
 	}
 	fake.StepWall(-time.Hour) // a wall-clock step back does not move UpTime back
-	if v3, _ := g.MatterRead(0x0002); v3.(uint64) < up2 {
+	if v3, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); v3.(uint64) < up2 {
 		t.Fatalf("UpTime %d → %d across a wall-clock step back", up2, v3)
 	}
 }
 
 func TestGenDiag_WriteReturnsError(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	ctx := context.Background()
-	err := g.MatterWrite(ctx, 0x0001, uint16(0))
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	_, err := g.MatterWrite(ctx, 0x0001, uint16(0))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("RebootCount write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -173,13 +175,13 @@ func TestGenDiag_WriteReturnsError(t *testing.T) {
 
 func TestGenDiag_InvokeReturnsError(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	ctx := context.Background()
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	// 0x00 TestEventTrigger and 0xFF (unknown) must reject; 0x01
 	// TimeSnapshot is implemented (Matter 1.5) — see
 	// TestGenDiag_TimeSnapshot.
 	for _, cmdID := range []uint32{0x00, 0xFF} {
-		_, err := g.MatterInvoke(ctx, cmdID, nil)
+		_, err := g.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if err == nil {
 			t.Errorf("MatterInvoke(0x%02X) expected error, got nil", cmdID)
 		}
@@ -202,9 +204,9 @@ type genDiagStatusCoder interface {
 // non-matching key (GeneralDiagnosticsServer.ts:99,104).
 func TestGenDiag_TestEventTrigger_ReturnsConstraintError(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 	key := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
-	_, err := g.MatterInvoke(context.Background(), 0x00, map[uint8]any{0: key, 1: uint64(1)})
+	_, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, map[uint8]any{0: key, 1: uint64(1)})
 	if err == nil {
 		t.Fatal("TestEventTrigger: expected error, got nil")
 	}
@@ -219,23 +221,23 @@ func TestGenDiag_TestEventTrigger_ReturnsConstraintError(t *testing.T) {
 
 // TestGenDiag_MatterAcceptedCommands_IncludesTestEventTrigger asserts that
 // TestEventTrigger (0x00, conformance M) is enumerated in
-// MatterAcceptedCommands alongside TimeSnapshot (0x01) — the mandatory
+// The description's AcceptedCommands alongside TimeSnapshot (0x01) — the mandatory
 // command must be advertised even though the handler always rejects it.
 func TestGenDiag_MatterAcceptedCommands_IncludesTestEventTrigger(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	list := g.MatterAcceptedCommands()
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	list := g.MatterDescribe().AcceptedCommands
 	for _, want := range []uint32{0x00, 0x01} {
-		if !slices.Contains(list, want) {
-			t.Errorf("MatterAcceptedCommands() = %v — missing 0x%02X", list, want)
+		if !slices.Contains(list, datatype.CommandID(want)) {
+			t.Errorf("description AcceptedCommands = %v — missing 0x%02X", list, want)
 		}
 	}
 }
 
 func TestGenDiag_TimeSnapshot(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	resp, err := g.MatterInvoke(context.Background(), 0x01, nil)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	resp, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x01, nil)
 	if err != nil {
 		t.Fatalf("TimeSnapshot: %v", err)
 	}
@@ -264,18 +266,18 @@ func TestGenDiag_TimeSnapshot(t *testing.T) {
 // (TC-IDM-1.4).
 func TestGenDiag_DataModelTest(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	if fm, _ := g.MatterRead(0xFFFC); fm != uint32(1) {
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	if fm, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(1) {
 		t.Errorf("FeatureMap = %v, want DMTEST (1)", fm)
 	}
-	if !slices.Contains(g.MatterAcceptedCommands(), 0x03) || !slices.Contains(g.MatterGeneratedCommands(), 0x04) {
+	if !slices.Contains(g.MatterDescribe().AcceptedCommands, 0x03) || !slices.Contains(g.MatterDescribe().GeneratedCommands, 0x04) {
 		t.Errorf("command lists %v / %v lack PayloadTestRequest / PayloadTestResponse",
-			g.MatterAcceptedCommands(), g.MatterGeneratedCommands())
+			g.MatterDescribe().AcceptedCommands, g.MatterDescribe().GeneratedCommands)
 	}
 	key := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
 	req := func(count uint64) map[uint8]any { return map[uint8]any{0: key, 1: uint64(0x5A), 2: count} }
 	status := func(fields any) (im.StatusCode, any) {
-		resp, err := g.MatterInvoke(context.Background(), 0x03, fields)
+		resp, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x03, fields)
 		if err == nil {
 			return im.StatusSuccess, resp
 		}
@@ -288,14 +290,15 @@ func TestGenDiag_DataModelTest(t *testing.T) {
 	if s, _ := status(req(4)); s != im.StatusConstraintError {
 		t.Errorf("triggers disabled: %v, want ConstraintError", s)
 	}
-	if err := g.EnableTestEventTriggers(key, func(context.Context, uint64) error { return nil }); err != nil {
-		t.Fatal(err)
-	}
+	g = mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{
+		BootReason: core.BootReasonPowerOnReboot, TestEnableKey: key,
+		TestEventTriggers: triggerFunc(func(context.Context, uint64) error { return nil }),
+	}))
 	s, resp := status(req(4))
 	if s != im.StatusSuccess {
 		t.Fatalf("enabled: %v", s)
 	}
-	if got := resp.(core.PayloadTestResponse).Payload; !bytes.Equal(got, []byte{0x5A, 0x5A, 0x5A, 0x5A}) {
+	if got := resp.(gendiagdef.PayloadTestResponse).Payload; !bytes.Equal(got, []byte{0x5A, 0x5A, 0x5A, 0x5A}) {
 		t.Errorf("payload %x", got)
 	}
 	if s, _ := status(req(2049)); s != im.StatusConstraintError {
@@ -312,16 +315,16 @@ func TestGenDiag_DataModelTest(t *testing.T) {
 }
 
 // TestGenDiag_MatterEventsContainsBootReason asserts that
-// MatterEvents() returns event-id 0x0003 (BootReason), satisfying the
+// The description's Events() returns event-id 0x0003 (BootReason), satisfying the
 // MatterClusterEventLister contract for the EventList attribute.
 func TestGenDiag_MatterEventsContainsBootReason(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	events := g.MatterEvents()
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	events := g.MatterDescribe().Events
 	if slices.Contains(events, 0x0003) {
 		return
 	}
-	t.Fatalf("MatterEvents() = %v — missing BootReason (0x0003)", events)
+	t.Fatalf("description Events = %v — missing BootReason (0x0003)", events)
 }
 
 // TestGenDiag_EmitBootReason_FiresEvent asserts that EmitBootReason
@@ -332,7 +335,7 @@ func TestGenDiag_MatterEventsContainsBootReason(t *testing.T) {
 // GeneralDiagnosticsServer.ts startup-event emission.
 func TestGenDiag_EmitBootReason_FiresEvent(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonSoftwareReset)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonSoftwareReset}))
 	emitter := &fakeEmitter{}
 	g.SetMatterEventEmitter(emitter)
 	g.SetEndpoint(0)
@@ -373,9 +376,8 @@ func TestGenDiag_EmitBootReason_FiresEvent(t *testing.T) {
 // no events.
 func TestGenDiag_EmitBootReason_NoOpWhenEmitterNil(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
 	var buf bytes.Buffer
-	g.SetLogger(slog.New(slog.NewTextHandler(&buf, nil)))
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, Logger: slog.New(slog.NewTextHandler(&buf, nil))}))
 	// No emitter wired — must not panic, and says so in the log.
 	g.EmitBootReason()
 	if !strings.Contains(buf.String(), "matter.general_diagnostics.emit_bootreason_skipped") {
@@ -395,7 +397,7 @@ func TestGenDiag_EmitBootReason_NoOpWhenEmitterNil(t *testing.T) {
 
 func TestGenDiag_UpTimeSeconds(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 	up := g.UpTimeSeconds()
 	if up > 1<<32 {
 		t.Fatalf("UpTimeSeconds suspiciously large: %d", up)
@@ -404,11 +406,10 @@ func TestGenDiag_UpTimeSeconds(t *testing.T) {
 
 func TestGenDiag_SetPersistedCounters(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	g.SetPersistedCounters(42, 1000)
-	v, ok := g.MatterRead(0x0001)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, RebootCount: 42}))
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
-		t.Fatal("RebootCount: ok=false after SetPersistedCounters")
+		t.Fatal("RebootCount: ok=false with Config.RebootCount")
 	}
 	if v.(uint16) != 42 {
 		t.Fatalf("RebootCount = %v, want 42", v)
@@ -417,7 +418,7 @@ func TestGenDiag_SetPersistedCounters(t *testing.T) {
 
 func TestGenDiag_MatterDataVersionNonZero(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 	// DataVersion is seeded at construction with a non-zero sentinel so
 	// DataVersionFilter=0 doesn't produce false-positive cache hits.
 	if g.MatterDataVersion() == 0 {
@@ -425,70 +426,59 @@ func TestGenDiag_MatterDataVersionNonZero(t *testing.T) {
 	}
 }
 
-func TestGenDiag_SetPersistedCountersBumpsDataVersion(t *testing.T) {
-	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	v0 := g.MatterDataVersion()
-	g.SetPersistedCounters(5, 100)
-	v1 := g.MatterDataVersion()
-	if v1 <= v0 {
-		t.Fatalf("DataVersion did not increase after SetPersistedCounters: %d → %d", v0, v1)
-	}
-}
-
 func TestGenDiag_MatterReportable(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	list := g.MatterReportable()
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	list := g.MatterDescribe().Reportable
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	// UpTime (0x0002) is always reportable.
 	if !have[0x0002] {
-		t.Errorf("MatterReportable() missing UpTime (0x0002)")
+		t.Errorf("description Reportable missing UpTime (0x0002)")
 	}
 }
 
 func TestGenDiag_MatterAttributes(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	list := g.MatterAttributes()
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	list := g.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001, 0x0002, 0x0008} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X", want)
+			t.Errorf("description Attributes missing attr 0x%04X", want)
 		}
 	}
 }
 
 func TestGenDiag_MatterAcceptedCommands(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	list := g.MatterAcceptedCommands()
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	list := g.MatterDescribe().AcceptedCommands
 	if slices.Contains(list, 0x01) {
 		return
 	}
-	t.Fatalf("MatterAcceptedCommands() = %v — missing TimeSnapshot (0x01)", list)
+	t.Fatalf("description AcceptedCommands = %v — missing TimeSnapshot (0x01)", list)
 }
 
 func TestGenDiag_MatterGeneratedCommands(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	list := g.MatterGeneratedCommands()
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	list := g.MatterDescribe().GeneratedCommands
 	if slices.Contains(list, 0x02) {
 		return
 	}
-	t.Fatalf("MatterGeneratedCommands() = %v — missing TimeSnapshotResponse (0x02)", list)
+	t.Fatalf("description GeneratedCommands = %v — missing TimeSnapshotResponse (0x02)", list)
 }
 
 func TestGenDiag_NetworkInterfacesHardwareAddressConstraint(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	v, ok := g.MatterRead(0x0000)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("NetworkInterfaces: ok=false")
 	}
@@ -505,40 +495,33 @@ func TestGenDiag_NetworkInterfacesHardwareAddressConstraint(t *testing.T) {
 // TestGenDiag_TotalOperationalTimeKeepsPartHours pins matter.js
 // GeneralDiagnosticsServer.ts: the persisted counter is a duration and the
 // attribute is Hours.of(counter + elapsed), floored — so 30 minutes from
-// each of two runs make an hour. The whole-hour seed of SetPersistedCounters
-// stays, and saturates instead of overflowing.
+// each of two runs make an hour. A negative seed counts as zero.
 func TestGenDiag_TotalOperationalTimeKeepsPartHours(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	g.SetPersistedOperationalTime(59*time.Minute + 59*time.Second)
-	if v, _ := g.MatterRead(0x0003); v != uint32(0) {
+	seeded := func(d time.Duration) *core.GeneralDiagnostics {
+		return mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, OperationalTime: d}))
+	}
+	g := seeded(59*time.Minute + 59*time.Second)
+	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v != uint32(0) {
 		t.Fatalf("TotalOperationalHours = %v at 59m59s; want 0", v)
 	}
 	if d := g.TotalOperationalTime(); d < 59*time.Minute+59*time.Second || d > time.Hour {
 		t.Fatalf("TotalOperationalTime = %v", d)
 	}
-	g.SetPersistedOperationalTime(2*time.Hour + 30*time.Minute)
-	if v, _ := g.MatterRead(0x0003); v != uint32(2) {
+	g = seeded(2*time.Hour + 30*time.Minute)
+	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v != uint32(2) {
 		t.Fatalf("TotalOperationalHours = %v at 2h30m; want 2", v)
 	}
-	g.SetPersistedOperationalTime(-time.Hour)
+	g = seeded(-time.Hour)
 	if d := g.TotalOperationalTime(); d < 0 || d > time.Minute {
 		t.Fatalf("a negative seed must count as zero; TotalOperationalTime = %v", d)
-	}
-	g.SetPersistedCounters(1, 7)
-	if v, _ := g.MatterRead(0x0003); v != uint32(7) {
-		t.Fatalf("TotalOperationalHours = %v after SetPersistedCounters(_, 7)", v)
-	}
-	g.SetPersistedCounters(1, 0xFFFFFFFF)
-	if v, _ := g.MatterRead(0x0003); v.(uint32) < 2_562_000 {
-		t.Fatalf("a huge hour seed overflowed: %v", v)
 	}
 }
 
 func TestGenDiag_TotalOperationalHoursReadable(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	v, ok := g.MatterRead(0x0003) // TotalOperationalHours
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003) // TotalOperationalHours
 	if !ok {
 		t.Fatal("TotalOperationalHours: ok=false")
 	}
@@ -553,31 +536,31 @@ func TestGenDiag_TotalOperationalHoursReadable(t *testing.T) {
 // default), and a handler's own status passes through.
 func TestGenDiag_TestEventTriggersEnabled(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	if v, _ := g.MatterRead(0x0008); v != false {
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
+	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0008); v != false {
 		t.Fatalf("TestEventTriggersEnabled before arming = %v", v)
 	}
 	key := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
 	var got uint64
-	err := g.EnableTestEventTriggers(key, func(_ context.Context, trigger uint64) error {
-		switch trigger {
-		case 0x005c00000000009c:
-			got = trigger
-			return nil
-		case 0xdead:
-			return im.ErrUnsupportedCommand
-		}
-		return errors.New("unsupported trigger")
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if v, _ := g.MatterRead(0x0008); v != true {
+	g = mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{
+		BootReason: core.BootReasonPowerOnReboot, TestEnableKey: key,
+		TestEventTriggers: triggerFunc(func(_ context.Context, trigger uint64) error {
+			switch trigger {
+			case 0x005c00000000009c:
+				got = trigger
+				return nil
+			case 0xdead:
+				return im.ErrUnsupportedCommand
+			}
+			return errors.New("unsupported trigger")
+		}),
+	}))
+	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0008); v != true {
 		t.Fatalf("TestEventTriggersEnabled after arming = %v", v)
 	}
 	status := func(fields any) im.StatusCode {
 		t.Helper()
-		_, err := g.MatterInvoke(context.Background(), 0x00, fields)
+		_, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
 		if err == nil {
 			return im.StatusSuccess
 		}
@@ -595,7 +578,7 @@ func TestGenDiag_TestEventTriggersEnabled(t *testing.T) {
 	if s := status(map[uint8]any{0: wrong, 1: uint64(0x005c00000000009c)}); s != im.StatusConstraintError {
 		t.Errorf("wrong key: %v, want ConstraintError", s)
 	}
-	if s := status(core.TestEventTriggerRequest{EnableKey: key, EventTrigger: 0x005c00000000009c}); s != im.StatusSuccess || got != 0x005c00000000009c {
+	if s := status(gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: 0x005c00000000009c}); s != im.StatusSuccess || got != 0x005c00000000009c {
 		t.Errorf("right key: %v, handler saw 0x%X", s, got)
 	}
 	if s := status(map[uint8]any{0: key, 1: uint64(7)}); s != im.StatusInvalidCommand {
@@ -605,11 +588,22 @@ func TestGenDiag_TestEventTriggersEnabled(t *testing.T) {
 		t.Errorf("handler status: %v, want the handler's UnsupportedCommand", s)
 	}
 	// An all-zero key is matter.js's "not enabled" (GeneralDiagnosticsServer.ts
-	// initialize, :143-157 at db021da0): it disables the test commands again.
-	if err := g.EnableTestEventTriggers(make([]byte, 16), func(context.Context, uint64) error { return nil }); err != nil {
-		t.Errorf("an all-zero key: %v", err)
+	// initialize, :144-154 at db91886c).
+	g, err := core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{
+		BootReason: core.BootReasonPowerOnReboot, TestEnableKey: make([]byte, 16),
+		TestEventTriggers: triggerFunc(func(context.Context, uint64) error { return nil }),
+	})
+	if err != nil {
+		t.Fatalf("an all-zero key: %v", err)
 	}
-	if v, _ := g.MatterRead(0x0008); v != false {
+	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0008); v != false {
 		t.Errorf("TestEventTriggersEnabled after an all-zero key = %v", v)
 	}
+}
+
+// triggerFunc is a function as a [contract.TestEventTriggerHandler].
+type triggerFunc func(ctx context.Context, trigger uint64) error
+
+func (f triggerFunc) HandleTestEventTrigger(ctx context.Context, trigger uint64) error {
+	return f(ctx, trigger)
 }

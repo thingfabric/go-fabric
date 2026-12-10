@@ -8,6 +8,9 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -28,7 +31,7 @@ import (
 func TestAttributeValueReader_BindingAppend(t *testing.T) {
 	t.Parallel()
 	item := im.ConcreteAttributePath{HasCluster: true, HasAttribute: true, Cluster: bindingdef.ClusterID, Attribute: bindingdef.AttrBinding, ListAppend: true}
-	node, ep, cl := uint64(0x1122334455667788), uint16(2), uint32(6)
+	node, ep, cl := datatype.NodeID(0x1122334455667788), datatype.EndpointNumber(2), datatype.ClusterID(6)
 	enc := tlv.NewEncoder()
 	bindingdef.TargetStruct{Node: &node, Endpoint: &ep, Cluster: &cl}.EncodeTLV(enc, tlv.AnonymousTag())
 	b, err := enc.Bytes()
@@ -44,14 +47,14 @@ func TestAttributeValueReader_BindingAppend(t *testing.T) {
 	if !ok || len(got) != 1 || got[0].Node != node || got[0].Endpoint != ep || got[0].Cluster != cl {
 		t.Fatalf("append item decoded %#v", av.Value)
 	}
-	srv := mattercore.NewBinding()
+	srv := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
 	srv.SetFabricSource(endpointtest.EveryFabric)
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	current, ok := srv.MatterReadFiltered(ctx, bindingdef.AttrBinding)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	current, ok := srv.MatterRead(ctx, bindingdef.AttrBinding)
 	if !ok || reflect.TypeOf(current) != reflect.TypeOf(av.Value) {
 		t.Fatalf("the server's list is %T, the appended entry %T: the dispatcher cannot append it", current, av.Value)
 	}
-	if err := srv.MatterWrite(im.WithListAppendWrite(ctx), bindingdef.AttrBinding, got); err != nil {
+	if _, err := srv.MatterWrite(im.WithListAppendWrite(ctx), bindingdef.AttrBinding, got); err != nil {
 		t.Fatalf("the server refused the appended entry: %v", err)
 	}
 	if e := srv.Entries(); len(e) != 1 || e[0].FabricIndex != 1 || *e[0].Node != node {

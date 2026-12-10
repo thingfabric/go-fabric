@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -72,7 +73,7 @@ func writesOf(received []chunkedWrite) []im.AttributeWrite {
 	return out
 }
 
-func versioned(w interaction.WriteRequest, v uint32) interaction.WriteRequest {
+func versioned(w interaction.WriteRequest, v datatype.DataVersion) interaction.WriteRequest {
 	w.DataVersion = &v
 	return w
 }
@@ -86,7 +87,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 		c := interaction.New(s.mgr, s.session, nil)
 		writes := make([]interaction.WriteRequest, 0, 10)
 		for i := range 10 {
-			writes = append(writes, icmWrite(uint32(i), icmOctets(icmEntry)))
+			writes = append(writes, icmWrite(datatype.AttributeID(i), icmOctets(icmEntry)))
 		}
 		done := writeAsync(c, writes, interaction.WriteOptions{})
 		received := respondChunks(t, s, nil, 0)
@@ -104,7 +105,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 			t.Fatalf("%d writes sent, %d statuses", len(sent), len(res.res))
 		}
 		for i := range 10 {
-			if sent[i].Path.Attribute != uint32(i) || res.res[i].Path.Attribute != uint32(i) {
+			if sent[i].Path.Attribute != datatype.AttributeID(i) || res.res[i].Path.Attribute != datatype.AttributeID(i) {
 				t.Fatalf("order at %d: sent %d, status %d", i, sent[i].Path.Attribute, res.res[i].Path.Attribute)
 			}
 		}
@@ -119,7 +120,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 		c := interaction.New(s.mgr, s.session, nil)
 		writes := make([]interaction.WriteRequest, 0, 10)
 		for i := range 10 {
-			writes = append(writes, icmWrite(uint32(i), icmOctets(icmEntry)))
+			writes = append(writes, icmWrite(datatype.AttributeID(i), icmOctets(icmEntry)))
 		}
 		done := writeAsync(c, writes, interaction.WriteOptions{OmitFalseFlags: true})
 		received := respondChunks(t, s, nil, 0)
@@ -141,7 +142,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 		boolean := spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}}
 		var writes []interaction.WriteRequest
 		for i := 0; ; i++ {
-			next := append(append([]interaction.WriteRequest(nil), writes...), icmWrite(uint32(i), boolean))
+			next := append(append([]interaction.WriteRequest(nil), writes...), icmWrite(datatype.AttributeID(i), boolean))
 			if requestSize(t, next) > exchange.MaxPayloadSize {
 				break
 			}
@@ -277,7 +278,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 		c := interaction.New(s.mgr, s.session, nil)
 		writes := make([]interaction.WriteRequest, 0, 10)
 		for i := range 10 {
-			writes = append(writes, icmWrite(uint32(i), icmOctets(icmEntry)))
+			writes = append(writes, icmWrite(datatype.AttributeID(i), icmOctets(icmEntry)))
 		}
 		done := writeAsync(c, writes, interaction.WriteOptions{})
 		received := respondChunks(t, s, nil, 2)
@@ -321,7 +322,10 @@ func requestSize(t *testing.T, writes []interaction.WriteRequest) int {
 		req.Writes = append(req.Writes, im.AttributeWrite{Path: w.Path, Value: im.AttributeValue{Value: w.Value}})
 	}
 	return len(encode(t, func(e *tlv.Encoder) {
-		req.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { v.Value.(spec.Encodable).EncodeTLV(e, tag) })
+		req.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+			v.Value.(spec.Encodable).EncodeTLV(e, tag)
+			return nil
+		})
 	}))
 }
 

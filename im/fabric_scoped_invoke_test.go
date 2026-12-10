@@ -6,6 +6,10 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestPASERefusesEveryFabricScopedClusterFamily invokes one fabric-scoped
@@ -18,8 +22,9 @@ import (
 func TestPASERefusesEveryFabricScopedClusterFamily(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name             string
-		cluster, command uint32
+		name    string
+		cluster datatype.ClusterID
+		command datatype.CommandID
 	}{
 		{"TlsCertificateManagement.ProvisionRootCertificate", 0x0801, 0x00},
 		{"TlsClientManagement.ProvisionEndpoint", 0x0802, 0x00},
@@ -28,9 +33,11 @@ func TestPASERefusesEveryFabricScopedClusterFamily(t *testing.T) {
 		{"WebRtcTransportProvider.SolicitOffer", 0x0553, 0x00},
 		{"PushAvStreamTransport.AllocatePushTransport", 0x0555, 0x00},
 	} {
-		pase := WithAuthModePASE(WithFabricFilter(context.Background(), false, 0))
+		// The session carries large messages, so the Large Message gate
+		// before this one lets the WebRTC and push-transport commands by.
+		pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, LargeMessage: true})
 		d := &grantingDispatcher{}
-		resp := HandleInvokeRequest(pase, d, InvokeRequest{Invokes: []CommandInvocation{{
+		resp := HandleInvokeRequest(pase, d, contract.SubjectOf(pase), InvokeRequest{Invokes: []CommandInvocation{{
 			Path: ConcreteCommandPath{Endpoint: 1, Cluster: c.cluster, Command: c.command, HasEndpoint: true, HasCluster: true, HasCommand: true},
 		}}})
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.invoked) != 0 {

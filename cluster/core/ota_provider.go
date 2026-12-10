@@ -16,11 +16,14 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
 )
@@ -68,8 +71,8 @@ type OTAProvider struct {
 // OTAPeer is the requestor a provider talks to: matter.js PeerAddress, its
 // node on one of this node's fabrics.
 type OTAPeer struct {
-	FabricIndex uint8
-	NodeID      uint64
+	FabricIndex datatype.FabricIndex
+	NodeID      datatype.NodeID
 }
 
 // OTAImage is the update an [OTAImageSource] offers: matter.js
@@ -212,7 +215,7 @@ type OTAProviderConfig struct {
 	// NodeID returns this node's id on a fabric, which the BDX URI names
 	// (OP:300: the session's associatedFabric.rootNodeId); mandatory with
 	// BDX.
-	NodeID func(fabricIndex uint8) (uint64, bool)
+	NodeID func(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool)
 	// OnAttemptStatus observes the requestors' update statuses, whichever
 	// manager runs: each status the provider reports and its manager
 	// records ([OTAUpdateManager].ReportAttemptStatus), the outcome of an
@@ -308,7 +311,7 @@ func NewOTAProvider(cfg OTAProviderConfig) (*OTAProvider, error) {
 		})
 	}
 	p := &OTAProvider{cfg: cfg, mgr: mgr, logger: logger, storage: &otaImageStorage{source: cfg.ImageSource}}
-	srv, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{
+	srv, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
 		provdef.CmdQueryImage: func(ctx context.Context, fields any) (any, error) {
 			req, err := fieldsAs[provdef.QueryImageRequest](fields)
 			if err != nil {
@@ -349,7 +352,7 @@ func fieldsAs[T any](fields any) (T, error) {
 		return f, nil
 	}
 	var zero T
-	return zero, otaStatusError{im.StatusInvalidCommand, fmt.Sprintf("command fields %T", fields)}
+	return zero, spec.Errorf(im.StatusInvalidCommand, "core: OtaSoftwareUpdateRequestor: command fields %T", fields)
 }
 
 // otaImageStorage is the provider's "ota" scope over the image source
@@ -365,12 +368,12 @@ func (s *otaImageStorage) Open(ctx context.Context, name string) (bdx.Blob, erro
 // requestor of a command, its fabric and node, and the session id the
 // command arrived on. CASE is told apart by internal/caseauth, the one
 // rule every CASE-only server of the module shares.
-func remotePeer(ctx context.Context) (OTAPeer, uint16, error) {
+func remotePeer(ctx context.Context) (OTAPeer, datatype.SessionID, error) {
 	if !caseauth.IsCASE(ctx) {
-		return OTAPeer{}, 0, otaStatusError{im.StatusUnsupportedAccess, "OTA provider commands need a CASE session"}
+		return OTAPeer{}, 0, spec.Errorf(im.StatusUnsupportedAccess, "core: OtaSoftwareUpdateRequestor: OTA provider commands need a CASE session")
 	}
-	_, fabric := im.FabricFilterFromContext(ctx)
-	node, _ := im.SubjectFromContext(ctx)
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
+	node := contract.SubjectOf(ctx).NodeID
 	return OTAPeer{FabricIndex: fabric, NodeID: node}, InvokeSessionIDFromContext(ctx), nil
 }
 
@@ -402,7 +405,7 @@ func (p *OTAProvider) QueryImage(ctx context.Context, req provdef.QueryImageRequ
 //
 // Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:161-315 at db91886c
 // (#answerQuery).
-func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageRequest, peer OTAPeer, sessionID uint16, attempt *OTAUpdateAttempt) (provdef.QueryImageResponse, error) {
+func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageRequest, peer OTAPeer, sessionID datatype.SessionID, attempt *OTAUpdateAttempt) (provdef.QueryImageResponse, error) {
 	img, ok, err := p.cfg.ImageSource.QueryImage(ctx, peer, req)
 	if err != nil {
 		return provdef.QueryImageResponse{}, err
@@ -502,7 +505,7 @@ func (p *OTAProvider) askConsent(ctx context.Context, req provdef.QueryImageRequ
 	if delay == 0 {
 		delay = otaConsentRetry
 	}
-	p.logger.Info("ota.provider.consent", slog.Uint64("node_id", peer.NodeID), slog.String("token", hex.EncodeToString(token)), slog.Int("state", int(state)))
+	p.logger.Info("ota.provider.consent", slog.Uint64("node_id", uint64(peer.NodeID)), slog.String("token", hex.EncodeToString(token)), slog.Int("state", int(state)))
 	switch state {
 	case OTAConsentGranted:
 		return provdef.QueryImageResponse{}, false, nil
@@ -538,7 +541,7 @@ func (p *OTAProvider) offerBDX(peer OTAPeer, img OTAImage, attempt *OTAUpdateAtt
 	}
 	if !responder.EnablePeerForScope(peer.bdx(), otaScope, p.storage, opts) {
 		p.scopeMu.Unlock()
-		p.logger.Info("ota.provider.bdx_not_enabled", slog.Uint64("node_id", peer.NodeID))
+		p.logger.Info("ota.provider.bdx_not_enabled", slog.Uint64("node_id", uint64(peer.NodeID)))
 		return "", true
 	}
 	if p.scopeOwner == nil {
@@ -614,7 +617,7 @@ func (p *OTAProvider) disableScopeLocked(peer OTAPeer, force bool) {
 // withdrawScopes withdraws the BDX scope of every requestor of
 // fabricIndex this provider enabled and has not withdrawn since, a
 // running transfer closed (owner decision 167; R3-conc-3103).
-func (p *OTAProvider) withdrawScopes(fabricIndex uint8) {
+func (p *OTAProvider) withdrawScopes(fabricIndex datatype.FabricIndex) {
 	if p.cfg.BDX == nil {
 		return
 	}
@@ -709,7 +712,7 @@ func (p *OTAProvider) observe(peer OTAPeer, status OTAUpdateStatus, version uint
 // withdraws the scope of every requestor of the fabric it enabled and has
 // not withdrawn since, whatever manager runs and whatever ended the
 // requestor's attempt (R3-conc-3103).
-func (p *OTAProvider) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (p *OTAProvider) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	var err error
 	if fs, ok := p.mgr.(contract.FabricScopedState); ok {
 		err = fs.MatterDropFabric(ctx, fabricIndex)
@@ -721,8 +724,8 @@ func (p *OTAProvider) MatterDropFabric(ctx context.Context, fabricIndex uint8) e
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // the manager holds update attempts of, when it reports them, and those
 // of the requestors whose BDX scope the provider holds enabled.
-func (p *OTAProvider) MatterHeldFabrics() []uint8 {
-	var out []uint8
+func (p *OTAProvider) MatterHeldFabrics() []datatype.FabricIndex {
+	var out []datatype.FabricIndex
 	if fs, ok := p.mgr.(contract.FabricScopedState); ok {
 		out = fs.MatterHeldFabrics()
 	}
@@ -738,12 +741,8 @@ func (p *OTAProvider) MatterHeldFabrics() []uint8 {
 	return slices.Compact(out)
 }
 
-// MatterAcceptedCommands implements contract.ClusterCommandLister.
-func (p *OTAProvider) MatterAcceptedCommands() []uint32 {
-	return otaProviderInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements contract.ClusterCommandLister.
-func (p *OTAProvider) MatterGeneratedCommands() []uint32 {
-	return otaProviderInst.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (p *OTAProvider) MatterDescribe() contract.ClusterDescription {
+	d := otaProviderInst.MatterDescribe()
+	return d
 }

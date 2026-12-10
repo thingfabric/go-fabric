@@ -57,6 +57,13 @@ Two halves, both mandatory:
    constraints, same status codes, same order, same wire shape — unless a
    divergence is deliberate and recorded.
 
+One exception reverses the order: where matter.js violates a mandatory
+requirement of the specification and a CSA certification case in
+connectedhomeip checks exactly that requirement, the module follows the
+specification — under the evidence, interop and record conditions of
+[ADR 0037](./adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md),
+each instance a row of the *Spec over matter.js* register in `by_design.md`.
+
 A change that "looks right" but was never checked against matter.js is not
 acceptable, no matter how reasonable it seems. The protocol's edge cases were
 encoded into matter.js through real interop testing against Apple Home, Google

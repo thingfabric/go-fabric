@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -72,7 +73,7 @@ type ConformanceReport struct {
 	Clients []DeviceTypeViolation
 	// Unjudged are the server clusters the ServerList names that were not
 	// judged inside, in id order.
-	Unjudged []uint32
+	Unjudged []datatype.ClusterID
 }
 
 // Conformance judges the endpoint's image against the device types its
@@ -124,7 +125,7 @@ func (e *Endpoint) Conformance() ConformanceReport {
 // imageTree is the image as the validator reads it.
 type imageTree struct {
 	tree     endpoint.DeviceTypeTree
-	subjects map[uint16]*imageSubject
+	subjects map[datatype.EndpointNumber]*imageSubject
 }
 
 // conformanceTree snapshots the installed tree e is on, under the image's
@@ -140,7 +141,7 @@ func (e *Endpoint) conformanceTree() (imageTree, bool) {
 	for root.owner != nil {
 		root = root.owner
 	}
-	t := imageTree{subjects: map[uint16]*imageSubject{}}
+	t := imageTree{subjects: map[datatype.EndpointNumber]*imageSubject{}}
 	var visit func(ep *Endpoint)
 	visit = func(ep *Endpoint) {
 		if _, seen := t.subjects[ep.number]; seen {
@@ -158,7 +159,7 @@ func (e *Endpoint) conformanceTree() (imageTree, bool) {
 		return imageTree{}, false
 	}
 	custom := !slices.Contains(t.subjects[root.number].servers, networkCommissioningClusterID)
-	t.tree.NodeConditions = func(uint16) []string {
+	t.tree.NodeConditions = func(datatype.EndpointNumber) []string {
 		if custom {
 			return []string{"CustomNetworkConfig"}
 		}
@@ -170,19 +171,19 @@ func (e *Endpoint) conformanceTree() (imageTree, bool) {
 // imageSubject is one endpoint of the image as the validator reads it, a
 // copy taken under the image's lock.
 type imageSubject struct {
-	number    uint16
+	number    datatype.EndpointNumber
 	described bool
-	types     []uint32
-	servers   []uint32
-	clients   []uint32
-	parts     []uint16
-	shapes    map[uint32]endpoint.ClusterShape
+	types     []datatype.DeviceTypeID
+	servers   []datatype.ClusterID
+	clients   []datatype.ClusterID
+	parts     []datatype.EndpointNumber
+	shapes    map[datatype.ClusterID]endpoint.ClusterShape
 }
 
 // snapshotSubject copies ep's Descriptor lists and its clusters' shapes;
 // the caller holds the lock.
 func snapshotSubject(ep *Endpoint) *imageSubject {
-	s := &imageSubject{number: ep.number, shapes: map[uint32]endpoint.ClusterShape{}}
+	s := &imageSubject{number: ep.number, shapes: map[datatype.ClusterID]endpoint.ClusterShape{}}
 	for _, part := range ep.partsLocked() {
 		s.parts = append(s.parts, part.number)
 	}
@@ -195,10 +196,10 @@ func snapshotSubject(ep *Endpoint) *imageSubject {
 			for _, dt := range deviceTypeEntries(dtl) {
 				s.types = append(s.types, dt.DeviceType)
 			}
-			s.servers = rawIDList(sl)
+			s.servers = rawIDList[datatype.ClusterID](sl)
 		}
 		if cl, ok := values[descriptor.AttrClientList]; ok {
-			s.clients = rawIDList(cl)
+			s.clients = rawIDList[datatype.ClusterID](cl)
 		}
 	}
 	for _, id := range s.servers {
@@ -215,7 +216,7 @@ func snapshotSubject(ep *Endpoint) *imageSubject {
 			sh.CommandsKnown = true
 		}
 		if v, ok := c.cache.values[spec.AttrEventList]; ok && isList(v) {
-			sh.Events, sh.EventsKnown = idList(v), true
+			sh.Events, sh.EventsKnown = idList[datatype.EventID](v), true
 		}
 		s.shapes[id] = sh
 	}
@@ -224,20 +225,20 @@ func snapshotSubject(ep *Endpoint) *imageSubject {
 
 // rawIDList is a list node's numeric entries in the peer's order, without
 // duplicates.
-func rawIDList(n spec.Node) []uint32 {
+func rawIDList[T ~uint32](n spec.Node) []T {
 	if !isList(n) {
 		return nil
 	}
 	// A set, not a search of out: the list is the peer's, as long as the
 	// image quota admits, and this runs under the image's read lock that
 	// report application waits for (review II, R2-P6-bound-2358).
-	out := make([]uint32, 0, len(n.Children))
-	seen := make(map[uint32]struct{}, len(n.Children))
+	out := make([]T, 0, len(n.Children))
+	seen := make(map[T]struct{}, len(n.Children))
 	for _, e := range n.Children {
 		if !isUint(e) || e.El.Uint > 0xFFFF_FFFF {
 			continue
 		}
-		id := uint32(e.El.Uint)
+		id := T(e.El.Uint)
 		if _, dup := seen[id]; !dup {
 			seen[id] = struct{}{}
 			out = append(out, id)
@@ -249,20 +250,16 @@ func rawIDList(n spec.Node) []uint32 {
 // modelled reports whether a device type the endpoint lists is in the
 // model — what the validator can judge it by.
 func (s *imageSubject) modelled() bool {
-	return slices.ContainsFunc(s.types, func(devtype uint32) bool {
-		id, ok := schema.DeviceTypeIDOf(devtype)
-		if !ok {
-			return false
-		}
-		_, ok = schema.DeviceTypeDefinitionOf(id)
+	return slices.ContainsFunc(s.types, func(devtype datatype.DeviceTypeID) bool {
+		_, ok := schema.DeviceTypeDefinitionOf(devtype)
 		return ok
 	})
 }
 
 // unjudged are the listed server clusters whose inside is not judged: no
 // shape, or no FeatureMap, AttributeList or AcceptedCommandList yet.
-func (s *imageSubject) unjudged() []uint32 {
-	var out []uint32
+func (s *imageSubject) unjudged() []datatype.ClusterID {
+	var out []datatype.ClusterID
 	for _, id := range s.servers {
 		sh, ok := s.shapes[id]
 		if !ok || !sh.FeaturesKnown || !sh.AttributesKnown || !sh.CommandsKnown {
@@ -273,14 +270,14 @@ func (s *imageSubject) unjudged() []uint32 {
 	return out
 }
 
-func (s *imageSubject) EndpointNumber() uint16     { return s.number }
-func (s *imageSubject) DeviceTypeIDs() []uint32    { return s.types }
-func (s *imageSubject) ServerClusterIDs() []uint32 { return s.servers }
-func (s *imageSubject) ClientClusterIDs() []uint32 { return s.clients }
-func (s *imageSubject) StatedConditions() []string { return nil }
-func (s *imageSubject) PartNumbers() []uint16      { return s.parts }
+func (s *imageSubject) EndpointNumber() datatype.EndpointNumber { return s.number }
+func (s *imageSubject) DeviceTypeIDs() []datatype.DeviceTypeID  { return s.types }
+func (s *imageSubject) ServerClusterIDs() []datatype.ClusterID  { return s.servers }
+func (s *imageSubject) ClientClusterIDs() []datatype.ClusterID  { return s.clients }
+func (s *imageSubject) StatedConditions() []string              { return nil }
+func (s *imageSubject) PartNumbers() []datatype.EndpointNumber  { return s.parts }
 
-func (s *imageSubject) ServerClusterShape(cluster uint32) (endpoint.ClusterShape, bool) {
+func (s *imageSubject) ServerClusterShape(cluster datatype.ClusterID) (endpoint.ClusterShape, bool) {
 	sh, ok := s.shapes[cluster]
 	return sh, ok
 }

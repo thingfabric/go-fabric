@@ -15,26 +15,27 @@ package applicationbasic
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x050D
-	Name             = "ApplicationBasic"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x050D
+	Name                         = "ApplicationBasic"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrVendorName         uint32 = 0x0000 // string, O, R V, F
-	AttrVendorId           uint32 = 0x0001 // vendor-id, O, R V, F
-	AttrApplicationName    uint32 = 0x0002 // string, M, R V, F
-	AttrProductId          uint32 = 0x0003 // uint16, O, R V, F
-	AttrApplication        uint32 = 0x0004 // ApplicationStruct, M, R V, F
-	AttrStatus             uint32 = 0x0005 // ApplicationStatusEnum, M, R V
-	AttrApplicationVersion uint32 = 0x0006 // string, M, R V, F
-	AttrAllowedVendorList  uint32 = 0x0007 // list[vendor-id], M, R A, F
+	AttrVendorName         datatype.AttributeID = 0x0000 // string, O, R V, F
+	AttrVendorId           datatype.AttributeID = 0x0001 // vendor-id, O, R V, F
+	AttrApplicationName    datatype.AttributeID = 0x0002 // string, M, R V, F
+	AttrProductId          datatype.AttributeID = 0x0003 // uint16, O, R V, F
+	AttrApplication        datatype.AttributeID = 0x0004 // ApplicationStruct, M, R V, F
+	AttrStatus             datatype.AttributeID = 0x0005 // ApplicationStatusEnum, M, R V
+	AttrApplicationVersion datatype.AttributeID = 0x0006 // string, M, R V, F
+	AttrAllowedVendorList  datatype.AttributeID = 0x0007 // list[vendor-id], M, R A, F
 )
 
 // ApplicationStatusEnum is the ApplicationStatusEnum enum8.

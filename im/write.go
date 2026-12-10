@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"sync"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -68,7 +70,7 @@ type AttributeWrite struct {
 	// DataVersion is optional per spec; when present (HasDataVersion,
 	// 0 included) the device MUST surface DataVersionMismatch if its
 	// current version differs.
-	DataVersion    uint32
+	DataVersion    datatype.DataVersion
 	HasDataVersion bool
 }
 
@@ -246,7 +248,7 @@ func readAttributeData(dec *tlv.Decoder, valueReader AttributeValueReader) (Attr
 		switch uint8(el.Tag.Number & 0xFF) {
 		case tagAttributeDataDataVersion:
 			// TlvUInt32, never masked (review 2026-11 W2-wire-03).
-			v, err := uint32Field(el)
+			v, err := idField[datatype.DataVersion](el)
 			if err != nil {
 				if err := later.keep(fmt.Errorf("%w: DataVersion: %w", ErrInvalidWriteRequest, err)); err != nil {
 					return AttributeWrite{}, err
@@ -335,13 +337,14 @@ func (wr WriteResponse) MarshalTLV(enc *tlv.Encoder) {
 // before each write path is dispatched, at the location the path resolves
 // to. The required privilege for a plain Write is Operate (3) per Matter
 // §9.10.4.4, raised per attribute by [AttributeWritePrivilegeProvider].
-// fabricIndex is extracted via [FabricFilterFromContext]; a PASE session
-// bypasses the ACL check — fabricIndex==0 before AddNOC, and
-// [IsPASEFromContext] after it, mirroring matter.js
+// subject is the requesting subject; the zero value — no subject — is
+// refused at the ACL gate with UnsupportedAccess (checkSubjectACL). A PASE
+// subject bypasses the ACL check by its auth mode
+// ([contract.AuthModePASE]), before AddNOC and after it, mirroring matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:189-191, which
 // keys the implicit Administer grant on the session's auth mode.
-func HandleWriteRequest(ctx context.Context, d Dispatcher, req WriteRequest) WriteResponse {
-	return HandleWrite(ctx, d, req).Response
+func HandleWriteRequest(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) WriteResponse {
+	return HandleWrite(ctx, d, subject, req).Response
 }
 
 // WriteOutcome is what [HandleWrite] returns: the response for the wire
@@ -363,34 +366,24 @@ type WriteOutcome struct {
 // attributes to its subscribers, or settles a host's notifications
 // against the write, reads which attributes changed from
 // [WriteResult.Commit].
-func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutcome { //nolint:gocyclo,gocognit,funlen // the write interaction's per-path gates in matter.js order
-	_, fabricIndex := FabricFilterFromContext(ctx)
-	subjectNodeID, subjectCATs := SubjectFromContext(ctx)
-	pase := IsPASEFromContext(ctx)
-	aclChecker, hasACL := aclCheckerOf(d), true
-	privProvider, hasPrivProvider := d.(AttributeWritePrivilegeProvider)
+func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) WriteOutcome { //nolint:gocyclo,gocognit,funlen // the write interaction's per-path gates in matter.js order
+	fabricIndex, _ := subject.AccessingFabric()
+	pase := subject.IsPASE()
+	var aclChecker ACLChecker = d
 	authWriter, hasAuthWriter := d.(AuthorizingWriter)
-	dvReader, hasDV := d.(DataVersionReader)
 	// PASE skips ACL: commissioning writes arrive before the fabric's ACL
 	// entry exists, and the commissioner keeps writing (AccessControl.ACL
 	// above all) over the same PASE channel after AddNOC adopted it onto
 	// the new fabric — hence the auth-mode term. Without a fabric and
 	// without PASE the gate stays active and fails closed
 	// (checkSubjectACL).
-	aclActive := hasACL && !pase
+	aclActive := !pase
 
 	// writePrivilege returns the minimum privilege needed to write the
-	// given resolved (endpoint, cluster, attribute). Falls back to
-	// Operate (3) — the Matter §9.10.4.4 default write privilege — when no
-	// AttributeWritePrivilegeProvider is wired or the attribute has no
-	// elevated requirement.
-	writePrivilege := func(endpoint uint16, clusterID, attrID uint32) uint8 {
-		const privilegeOperate uint8 = 3
-		if hasPrivProvider {
-			return privProvider.MinWritePrivilege(endpoint, clusterID, attrID)
-		}
-		return privilegeOperate
-	}
+	// given resolved (endpoint, cluster, attribute), Operate (3) — the
+	// Matter §9.10.4.4 default write privilege — for an attribute without
+	// an elevated requirement ([AttributeWritePrivilegeProvider]).
+	writePrivilege := d.MinWritePrivilege
 
 	// lastWritten is the concrete attribute the previous data element of
 	// this request was written to successfully. A data element for the
@@ -406,18 +399,18 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 	// authorizeWildcard gates each location a wildcard-endpoint write
 	// resolves to: an attribute another interaction holds is skipped
 	// (AttributeWriteResponse.ts:355-358), then the ACL decides.
-	authorizeWildcard := func(endpoint uint16, clusterID, attrID uint32) StatusCode {
+	authorizeWildcard := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode {
 		if tx.heldByOther(fabricIndex, endpoint, clusterID, attrID) {
 			return StatusBusy
 		}
 		if !aclActive {
 			return StatusSuccess
 		}
-		return checkSubjectACL(ctx, aclChecker, fabricIndex, subjectNodeID, subjectCATs, endpoint, clusterID, writePrivilege(endpoint, clusterID, attrID))
+		return checkSubjectACL(ctx, aclChecker, subject, endpoint, clusterID, writePrivilege(endpoint, clusterID, attrID))
 	}
 	lastWritten := tx.lastWritten
 	defer func() { tx.lastWritten = lastWritten }()
-	localNodeID, hasLocalNodeID := LocalNodeIDFromContext(ctx)
+	localNodeID := subject.LocalNodeID
 	var (
 		wr      WriteResponse
 		applied []WriteResult
@@ -450,9 +443,8 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 		// at db021da0, #processWildcard); a concrete one answers
 		// UnsupportedNode below, once the interaction has accepted it.
 		// The node is this node's id on the session's fabric
-		// ([WithLocalNodeID]; DataResponse.ts:54-63); without the stamp the
-		// field is not looked at.
-		otherNode := hasLocalNodeID && w.Path.HasNode && w.Path.Node != localNodeID
+		// ([contract.Subject.LocalNodeID]; DataResponse.ts:54-63).
+		otherNode := w.Path.HasNode && w.Path.Node != localNodeID
 		if otherNode && (!w.Path.HasEndpoint || !w.Path.HasCluster || !w.Path.HasAttribute) {
 			continue
 		}
@@ -501,7 +493,7 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 		}
 		if aclActive && w.Path.HasEndpoint && !sameAsLast {
 			priv := writePrivilege(w.Path.Endpoint, w.Path.Cluster, w.Path.Attribute)
-			if status := checkSubjectACL(ctx, aclChecker, fabricIndex, subjectNodeID, subjectCATs, w.Path.Endpoint, w.Path.Cluster, priv); !status.IsSuccess() {
+			if status := checkSubjectACL(ctx, aclChecker, subject, w.Path.Endpoint, w.Path.Cluster, priv); !status.IsSuccess() {
 				wr.Responses = append(wr.Responses, AttributeStatus{
 					Path:   w.Path,
 					Status: StatusIB{Status: status},
@@ -530,7 +522,7 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 			if !w.Path.HasEndpoint {
 				continue
 			}
-			if reachesWriteGates(ctx, d, w.Path) {
+			if reachesWriteGates(ctx, d, subject, w.Path) {
 				wr.Responses = append(wr.Responses, AttributeStatus{
 					Path:   w.Path,
 					Status: StatusIB{Status: StatusUnsupportedAccess},
@@ -567,7 +559,7 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 		// matter.js AttributeWriteResponse.ts:254-257 and chip
 		// WriteHandler.cpp DataVersion guard: a DataVersion that is present
 		// is compared, 0 included.
-		if namesStaleDataVersion(ctx, d, dvReader, hasDV, w) {
+		if namesStaleDataVersion(ctx, d, subject, w) {
 			wr.Responses = append(wr.Responses, AttributeStatus{
 				Path:   w.Path,
 				Status: StatusIB{Status: StatusDataVersionMismatch},
@@ -593,18 +585,18 @@ func HandleWrite(ctx context.Context, d Dispatcher, req WriteRequest) WriteOutco
 		gate := valueGateFor(w)
 		switch {
 		case w.Path.HasEndpoint && gate != nil && hasAuthWriter:
-			results = authWriter.WriteAuthorized(ctx, w.Path, w.Value, gate.wrap(nil))
+			results = authWriter.WriteAuthorized(ctx, subject, w.Path, w.Value, gate.wrap(nil))
 		case gate != nil && !hasAuthWriter:
 			// No dispatcher gate to wait for: the element ends here.
 			gate.reached = true
 		case w.Path.HasEndpoint:
-			results = d.Write(ctx, w.Path, w.Value)
+			results = d.Write(ctx, subject, w.Path, w.Value)
 		case hasAuthWriter && gate != nil:
-			results = authWriter.WriteAuthorized(ctx, w.Path, w.Value, gate.wrap(authorizeWildcard))
+			results = authWriter.WriteAuthorized(ctx, subject, w.Path, w.Value, gate.wrap(authorizeWildcard))
 		case hasAuthWriter:
-			results = authWriter.WriteAuthorized(ctx, w.Path, w.Value, authorizeWildcard)
+			results = authWriter.WriteAuthorized(ctx, subject, w.Path, w.Value, authorizeWildcard)
 		case !aclActive:
-			results = d.Write(ctx, w.Path, w.Value)
+			results = d.Write(ctx, subject, w.Path, w.Value)
 		default:
 			// ACL enforcement is on but this dispatcher cannot authorize
 			// the endpoints a wildcard resolves to. Fail closed rather
@@ -693,7 +685,7 @@ func valueGateFor(w AttributeWrite) *valueGate {
 // wrap returns the authorizer the dispatcher asks where the value would be
 // written: inner's verdict first, then the end of the interaction.
 func (g *valueGate) wrap(inner WriteAuthorizer) WriteAuthorizer {
-	return func(endpoint uint16, clusterID, attrID uint32) StatusCode {
+	return func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode {
 		if inner != nil {
 			if status := inner(endpoint, clusterID, attrID); !status.IsSuccess() {
 				return status
@@ -715,10 +707,10 @@ func (g *valueGate) wrap(inner WriteAuthorizer) WriteAuthorizer {
 // (`if (version !== undefined && version !== cluster.version)`) and
 // connectedhomeip src/app/WriteHandler.cpp:818-825
 // (`if (aPath.mDataVersion.HasValue())`).
-func namesStaleDataVersion(ctx context.Context, d Dispatcher, dvReader DataVersionReader, hasDV bool, w AttributeWrite) bool {
-	if hasDV && w.HasDataVersion && w.Path.HasEndpoint {
-		if current, ok := dvReader.CurrentDataVersion(ctx, w.Path.Endpoint, w.Path.Cluster); ok {
-			if current != w.DataVersion && reachesWriteGates(ctx, d, w.Path) {
+func namesStaleDataVersion(ctx context.Context, d Dispatcher, subject contract.Subject, w AttributeWrite) bool {
+	if w.HasDataVersion && w.Path.HasEndpoint {
+		if current, ok := d.CurrentDataVersion(ctx, w.Path.Endpoint, w.Path.Cluster); ok {
+			if current != w.DataVersion && reachesWriteGates(ctx, d, subject, w.Path) {
 				return true
 			}
 		}
@@ -735,14 +727,14 @@ func namesStaleDataVersion(ctx context.Context, d Dispatcher, dvReader DataVersi
 // the version), so the dispatcher's answer is left to those.
 // InteractionProtocolTest.ts:557-627 (WRITE_REQUEST: the read-only
 // ProductName with a version is UNSUPPORTED_WRITE).
-func reachesWriteGates(ctx context.Context, d Dispatcher, p ConcreteAttributePath) bool {
+func reachesWriteGates(ctx context.Context, d Dispatcher, subject contract.Subject, p ConcreteAttributePath) bool {
 	if writable, known := schema.AttributeWritable(p.Cluster, p.Attribute); known && !writable {
 		return false
 	}
-	if timed, known := TimedInteractionFromContext(ctx); known && !timed && schema.IsTimedWrite(p.Cluster, p.Attribute) {
+	if !subject.Timed && schema.IsTimedWrite(p.Cluster, p.Attribute) {
 		return false
 	}
-	for _, r := range d.Read(ctx, p) {
+	for _, r := range d.Read(ctx, subject, p) {
 		switch r.Status {
 		case StatusUnsupportedEndpoint, StatusUnsupportedCluster, StatusUnsupportedAttribute:
 			return false
@@ -797,16 +789,16 @@ func NewWriteTransaction(holds *WriteHolds) *WriteTransaction {
 // another fabric's write free (review II, owner decision 52; matter.js's
 // key carries no fabric, BD-chip-ChunkedWritesBounded).
 type writeHoldKey struct {
-	fabric    uint8
-	endpoint  uint16
-	cluster   uint32
-	attribute uint32
+	fabric    datatype.FabricIndex
+	endpoint  datatype.EndpointNumber
+	cluster   datatype.ClusterID
+	attribute datatype.AttributeID
 }
 
 // holdKey is the key of the attribute for an interaction of fabricIndex:
 // the fabric is part of it only when the attribute's write is fabric-scoped
 // (schema.IsFabricScopedWrite).
-func holdKey(fabricIndex uint8, endpoint uint16, cluster, attribute uint32) writeHoldKey {
+func holdKey(fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) writeHoldKey {
 	k := writeHoldKey{endpoint: endpoint, cluster: cluster, attribute: attribute}
 	if schema.IsFabricScopedWrite(cluster, attribute) {
 		k.fabric = fabricIndex
@@ -826,7 +818,7 @@ type WriteHolds struct {
 // Held reports whether a write interaction holds the attribute for an
 // interaction of fabricIndex: a chunked write of it is in progress — for
 // an attribute whose write is fabric-scoped, one of that fabric's.
-func (h *WriteHolds) Held(fabricIndex uint8, endpoint uint16, cluster, attribute uint32) bool {
+func (h *WriteHolds) Held(fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	_, ok := h.held[holdKey(fabricIndex, endpoint, cluster, attribute)]
@@ -835,7 +827,7 @@ func (h *WriteHolds) Held(fabricIndex uint8, endpoint uint16, cluster, attribute
 
 // heldByOther reports whether another interaction holds the attribute for
 // an interaction of fabricIndex (InteractionServer.ts:211-214).
-func (tx *WriteTransaction) heldByOther(fabricIndex uint8, endpoint uint16, cluster, attribute uint32) bool {
+func (tx *WriteTransaction) heldByOther(fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	if tx.holds == nil {
 		return false
 	}
@@ -856,7 +848,7 @@ func (tx *WriteTransaction) heldByOther(fabricIndex uint8, endpoint uint16, clus
 //     read-only list is BUSY too, and a BUSY path leaves the marker where
 //     it was (:511-531, the marker previousProcessedAttributePath
 //     :456-458, not moved by a BUSY path, :529).
-func (tx *WriteTransaction) busyBefore(p ConcreteAttributePath, fabricIndex uint8) bool {
+func (tx *WriteTransaction) busyBefore(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) bool {
 	if p.HasEndpoint && p.HasCluster && p.HasAttribute && tx.heldByOther(fabricIndex, p.Endpoint, p.Cluster, p.Attribute) {
 		return true
 	}
@@ -868,7 +860,7 @@ func (tx *WriteTransaction) busyBefore(p ConcreteAttributePath, fabricIndex uint
 // (InteractionServer.ts:533-537 at db021da0, a concrete path only). The
 // hold is taken apart from it, by [WriteTransaction.hold] once the write's
 // access is granted.
-func (tx *WriteTransaction) accept(p ConcreteAttributePath, fabricIndex uint8) {
+func (tx *WriteTransaction) accept(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) {
 	if !p.HasEndpoint {
 		return
 	}
@@ -880,7 +872,7 @@ func (tx *WriteTransaction) accept(p ConcreteAttributePath, fabricIndex uint8) {
 // interaction accepted last, the condition of a list ADD
 // (InteractionServer.ts:513-517 at db021da0); a path without an endpoint
 // never does.
-func (tx *WriteTransaction) followsLastQueued(p ConcreteAttributePath, fabricIndex uint8) bool {
+func (tx *WriteTransaction) followsLastQueued(p ConcreteAttributePath, fabricIndex datatype.FabricIndex) bool {
 	return tx.lastQueued != nil && p.HasEndpoint &&
 		*tx.lastQueued == holdKey(fabricIndex, p.Endpoint, p.Cluster, p.Attribute)
 }
@@ -892,7 +884,7 @@ func (tx *WriteTransaction) followsLastQueued(p ConcreteAttributePath, fabricInd
 // when another interaction holds the attribute — also for a write that
 // would take no hold itself: the check and the take are one step under
 // the table's lock. A path without an endpoint is never held.
-func (tx *WriteTransaction) hold(p ConcreteAttributePath, fabricIndex uint8, more bool) bool {
+func (tx *WriteTransaction) hold(p ConcreteAttributePath, fabricIndex datatype.FabricIndex, more bool) bool {
 	if tx.holds == nil || !p.HasEndpoint {
 		return true
 	}

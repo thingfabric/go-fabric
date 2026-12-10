@@ -17,6 +17,7 @@
 package node_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -29,6 +30,7 @@ import (
 	soil "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -42,7 +44,7 @@ var holdTimeLimits = occ.HoldTimeLimitsStruct{HoldTimeMin: 10, HoldTimeMax: 100,
 // occupancyDevice is OccupancyDevice (:28-34): PassiveInfrared, PIR, HoldTime 50.
 func occupancyDevice(site *fabrictest.Site, holdTime uint16) (node.Endpoint, error) {
 	limits := holdTimeLimits
-	return device.NewOccupancySensor(device.Options{StableKey: endpoint.StringKey("occupancy:1"), Name: "occupancy"},
+	return device.NewOccupancySensor(context.Background(), device.Options{StableKey: endpoint.StringKey("occupancy:1"), Name: "occupancy"},
 		occ.Declare{
 			Features: occ.FeaturePassiveInfrared,
 			Initial: occ.Patch{
@@ -56,7 +58,7 @@ func occupancyDevice(site *fabrictest.Site, holdTime uint16) (node.Endpoint, err
 // ambientEndpoint is AmbientContextSensingEndpoint (:36-45): device type
 // 0x0015, HumanActivity.
 func ambientEndpoint(*fabrictest.Site) (node.Endpoint, error) {
-	srv, err := specserver.New(ambient.Definition, specserver.Selection{Features: uint32(ambient.FeatureHumanActivity), Attributes: []uint32{ambient.AttrHoldTime, ambient.AttrHoldTimeLimits}}, specserver.Config{Initial: map[uint32]any{
+	srv, err := specserver.New(ambient.Definition, specserver.Selection{Features: uint32(ambient.FeatureHumanActivity), Attributes: []datatype.AttributeID{ambient.AttrHoldTime, ambient.AttrHoldTimeLimits}}, specserver.Config{Initial: map[datatype.AttributeID]any{
 		ambient.AttrHoldTime:       uint64(50),
 		ambient.AttrHoldTimeLimits: ambient.HoldTimeLimitsStruct{HoldTimeMin: new(uint16(10)), HoldTimeMax: new(uint16(100)), HoldTimeDefault: new(uint16(50))},
 	}})
@@ -85,8 +87,8 @@ func TestDotQualifiedConstraintParity(t *testing.T) {
 	for _, group := range []struct {
 		name    string
 		key     string
-		cluster uint32
-		attr    uint32
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
 		build   func(*fabrictest.Site) (node.Endpoint, error)
 	}{
 		{"OccupancySensing.HoldTime", "occupancy:1", occ.ClusterID, occ.AttrHoldTime, func(s *fabrictest.Site) (node.Endpoint, error) { return occupancyDevice(s, 50) }},
@@ -112,7 +114,7 @@ func TestDotQualifiedConstraintParity(t *testing.T) {
 		newSoil := func(t *testing.T) *specserver.Server {
 			t.Helper()
 			pct := uint16(1000)
-			d, err := device.NewSoilSensor(device.Options{StableKey: endpoint.StringKey("soil:1"), Name: "soil"},
+			d, err := device.NewSoilSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("soil:1"), Name: "soil"},
 				soil.Declare{Initial: soil.Patch{
 					SoilMoistureMeasurementLimits: &soil.MeasurementAccuracyStruct{
 						MeasurementType: soil.MeasurementTypeSoilMoisture, Measured: true, MinMeasuredValue: 20, MaxMeasuredValue: 80,

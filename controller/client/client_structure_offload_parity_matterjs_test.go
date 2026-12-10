@@ -11,14 +11,17 @@
 package client_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -31,7 +34,7 @@ func TestClientStructureOffloadParity(t *testing.T) {
 	t.Run("applies all values from a multi-cluster subscription priming", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
-		if v, ok := imageValue(cp.node, cp.lightPath(onoff.ClusterID, onoff.AttrOnOff)); !ok || v.El.Bool {
+		if v, ok := imageValue(cp.node, cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnOff)); !ok || v.El.Bool {
 			t.Fatalf("the light's OnOff %v %v, want false", v.El.Bool, ok)
 		}
 		v, ok := imageValue(cp.node, attributePath(0, basicinfo.ClusterID, basicinfo.AttrDataModelRevision))
@@ -43,7 +46,7 @@ func TestClientStructureOffloadParity(t *testing.T) {
 	t.Run("delivers events emitted during the same interaction as attribute data", func(t *testing.T) {
 		t.Parallel()
 		site := quietSite(t)
-		sw, err := device.NewGenericSwitch(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"},
+		sw, err := device.NewGenericSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"},
 			swdef.Declare{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease})
 		if err != nil {
 			t.Fatal(err)
@@ -52,14 +55,14 @@ func TestClientStructureOffloadParity(t *testing.T) {
 		var presses []any
 		p := site.UncommissionedPair(fabrictest.PairOptions{
 			Device: fabrictest.Topology{Bridged: []node.Endpoint{sw}},
-			Controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-				rc.Node.Hooks.Event = func(_ uint16, cluster, event uint32, _ interaction.EventData, v any) {
+			Controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+				observeHooks(r, nodeHooks{Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, v any) {
 					if cluster == swdef.ClusterID && event == swdef.EventInitialPress {
 						mu.Lock()
 						presses = append(presses, v)
 						mu.Unlock()
 					}
-				}
+				}})
 			}},
 		})
 		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{})

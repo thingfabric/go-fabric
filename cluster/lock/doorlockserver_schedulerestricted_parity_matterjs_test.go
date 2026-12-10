@@ -33,7 +33,7 @@ func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 	t.Run("grants a WeekDayScheduleUser inside a matching schedule and denies outside it", func(t *testing.T) {
 		day, hour, _ := currentLocal()
 		other := (day + 1) % 7
-		f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) {
+		f := setUpScheduledLock(t, func(c *lock.Config) {
 			c.Initial.WeekDaySchedules = []store.DoorLockWeekDaySchedule{{
 				WeekDayIndex: 1, UserIndex: 1, DaysMask: 1 << uint(other), StartHour: 0, StartMinute: 0, EndHour: 23, EndMinute: 59,
 			}}
@@ -51,7 +51,7 @@ func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 
 	t.Run("grants a YearDayScheduleUser inside a matching time window and denies outside it", func(t *testing.T) {
 		_, _, epochS := currentLocal()
-		f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) {
+		f := setUpScheduledLock(t, func(c *lock.Config) {
 			c.Initial.YearDaySchedules = []store.DoorLockYearDaySchedule{{
 				YearDayIndex: 1, UserIndex: 1, LocalStartTime: uint32(epochS - 7200), LocalEndTime: uint32(epochS - 3600),
 			}}
@@ -69,7 +69,7 @@ func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 	t.Run("requires both WeekDay AND YearDay schedules to match for a ScheduleRestrictedUser once both are set", func(t *testing.T) {
 		day, hour, epochS := currentLocal()
 		other := (day + 1) % 7
-		f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) {
+		f := setUpScheduledLock(t, func(c *lock.Config) {
 			c.Initial.WeekDaySchedules = []store.DoorLockWeekDaySchedule{{
 				WeekDayIndex: 1, UserIndex: 1, DaysMask: 1 << uint(day), StartHour: uint8(hour), StartMinute: 0, EndHour: 23, EndMinute: 59,
 			}}

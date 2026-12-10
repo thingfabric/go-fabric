@@ -11,8 +11,8 @@ import (
 	"time"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -34,7 +34,7 @@ func readCloseSessionTargets(t *testing.T, peer deadlineConn) []uint16 {
 		if err != nil {
 			t.Fatalf("datagram header: %v", err)
 		}
-		ids = append(ids, hdr.SessionID)
+		ids = append(ids, uint16(hdr.SessionID))
 	}
 }
 
@@ -58,29 +58,29 @@ func TestCloseFabricSessionsExcept_TellsEachOtherSession(t *testing.T) {
 			other    = uint16(0x0F04) // another fabric
 		)
 		for _, s := range []struct {
-			sid    uint16
-			fabric uint8
-		}{{invoking, resumeFabricIndex}, {sibling, resumeFabricIndex}, {unrouted, resumeFabricIndex}, {other, resumeFabricIndex + 1}} {
-			if _, err := sessionseam.OpenAt(dev.sessions, s.sid, false, s.fabric, resumeDeviceNode, resumeCtrlNode+uint64(s.sid), s.sid+0x100, nil, peerLossKeys(t)); err != nil {
+			sid    datatype.SessionID
+			fabric datatype.FabricIndex
+		}{{datatype.SessionID(invoking), resumeFabricIndex}, {datatype.SessionID(sibling), resumeFabricIndex}, {datatype.SessionID(unrouted), resumeFabricIndex}, {datatype.SessionID(other), resumeFabricIndex + 1}} {
+			if _, err := openAt(dev.sessions, s.sid, false, s.fabric, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode+uint64(s.sid)), s.sid+0x100, nil, peerLossKeys(t)); err != nil {
 				t.Fatal(err)
 			}
-			if s.sid != unrouted {
+			if s.sid != datatype.SessionID(unrouted) {
 				dev.br.bindSessionRoute(s.sid, peerAddr)
 			}
 		}
 
-		dev.br.CloseFabricSessionsExcept(resumeFabricIndex, invoking)
+		dev.br.CloseFabricSessionsExcept(resumeFabricIndex, datatype.SessionID(invoking))
 
 		if got := readCloseSessionTargets(t, peer); len(got) != 1 || got[0] != sibling+0x100 {
 			t.Fatalf("CloseSession sent on peer sessions %#x, want [%#x]", got, sibling+0x100)
 		}
 		for _, sid := range []uint16{sibling, unrouted} {
-			if _, err := dev.sessions.Get(sid); !errors.Is(err, operational.ErrSessionNotFound) {
+			if _, err := dev.sessions.Get(datatype.SessionID(sid)); !errors.Is(err, operational.ErrSessionNotFound) {
 				t.Errorf("session %#x after the rotation: %v, want closed", sid, err)
 			}
 		}
 		for _, sid := range []uint16{invoking, other} {
-			if _, err := dev.sessions.Get(sid); err != nil {
+			if _, err := dev.sessions.Get(datatype.SessionID(sid)); err != nil {
 				t.Errorf("session %#x must stay open: %v", sid, err)
 			}
 		}
@@ -104,22 +104,22 @@ func TestEmitFabricRemovedContext_InvokingSessionLast(t *testing.T) {
 			sibling  = uint16(0x1102)
 		)
 		for _, sid := range []uint16{invoking, sibling} {
-			if _, err := sessionseam.OpenAt(dev.sessions, sid, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode+uint64(sid), sid+0x100, nil, peerLossKeys(t)); err != nil {
+			if _, err := openAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode+uint64(sid)), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 				t.Fatal(err)
 			}
-			dev.br.bindSessionRoute(sid, peerAddr)
+			dev.br.bindSessionRoute(datatype.SessionID(sid), peerAddr)
 		}
 		after := &im.AfterResponse{}
-		ctx := mattercore.WithInvokeSessionID(im.WithAfterResponse(context.Background(), after), invoking)
+		ctx := mattercore.WithInvokeSessionID(im.WithAfterResponse(context.Background(), after), datatype.SessionID(invoking))
 		dev.br.EmitFabricRemovedContext(ctx, resumeFabricIndex)
-		if _, err := dev.sessions.Get(sibling); !errors.Is(err, operational.ErrSessionNotFound) {
+		if _, err := dev.sessions.Get(datatype.SessionID(sibling)); !errors.Is(err, operational.ErrSessionNotFound) {
 			t.Errorf("the other session before the response: %v, want closed", err)
 		}
-		if _, err := dev.sessions.Get(invoking); err != nil {
+		if _, err := dev.sessions.Get(datatype.SessionID(invoking)); err != nil {
 			t.Fatalf("the invoking session closed before its response: %v", err)
 		}
 		after.Run()
-		if _, err := dev.sessions.Get(invoking); !errors.Is(err, operational.ErrSessionNotFound) {
+		if _, err := dev.sessions.Get(datatype.SessionID(invoking)); !errors.Is(err, operational.ErrSessionNotFound) {
 			t.Errorf("the invoking session after the response: %v, want closed", err)
 		}
 		if got := readCloseSessionTargets(t, peer); len(got) != 1 || got[0] != sibling+0x100 {
@@ -128,32 +128,42 @@ func TestEmitFabricRemovedContext_InvokingSessionLast(t *testing.T) {
 
 		// Outside a command: every session of the fabric is told.
 		const lone = uint16(0x1103)
-		if _, err := sessionseam.OpenAt(dev.sessions, lone, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, lone+0x100, nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, datatype.SessionID(lone), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(lone+0x100), nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		dev.br.bindSessionRoute(lone, peerAddr)
+		dev.br.bindSessionRoute(datatype.SessionID(lone), peerAddr)
 		dev.br.EmitFabricRemovedContext(context.Background(), resumeFabricIndex)
 		if got := readCloseSessionTargets(t, peer); len(got) != 1 || got[0] != lone+0x100 {
 			t.Fatalf("CloseSession outside a command on %#x, want [%#x]", got, lone+0x100)
 		}
-		if _, err := dev.sessions.Get(lone); !errors.Is(err, operational.ErrSessionNotFound) {
+		if _, err := dev.sessions.Get(datatype.SessionID(lone)); !errors.Is(err, operational.ErrSessionNotFound) {
 			t.Errorf("session outside a command: %v, want closed", err)
 		}
 	})
 }
 
-// TestCloseFabricSessionsExcept_WithoutCapability: a registry that cannot
-// close by fabric leaves the sessions alone and sends nothing.
-func TestCloseFabricSessionsExcept_WithoutCapability(t *testing.T) {
+// TestFabricSessionClosesRunThroughTheRegistry: the fabric-wide closes
+// are required methods of a [SessionRegistry] (decision A8), so a
+// RemoveFabric and an UpdateNOC reach the registry on every bridge — the
+// removed fabric through CloseFabric, the rotated one through
+// CloseFabricExcept with the kept session — and fabric 0 (PASE) is never
+// told.
+func TestFabricSessionClosesRunThroughTheRegistry(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		reg := &fakeSessionRegistry{}
+		reg := &fabricClosingRegistry{}
 		b.AttachSessionRegistry(reg)
-		b.CloseFabricSessionsExcept(1, 0)
-		b.EmitFabricRemovedContext(context.Background(), 1)
+		b.CloseFabricSessionsExcept(1, 7)
+		b.EmitFabricRemovedContext(context.Background(), 2)
+		if got := reg.exceptCloses(); len(got) != 1 || got[0] != [2]uint16{1, 7} {
+			t.Fatalf("CloseFabricExcept calls %v, want [[1 7]]", got)
+		}
+		if got := reg.closedFabrics(); len(got) != 1 || got[0] != 2 {
+			t.Fatalf("CloseFabric calls %v, want [2]", got)
+		}
 		if got := reg.closedSessions(); len(got) != 0 {
-			t.Fatalf("sessions closed without the capability: %v", got)
+			t.Fatalf("single sessions closed: %v, want none", got)
 		}
 		b.notifyFabricSessionsClosing(0, 0) // fabric 0 (PASE) is never told
 	})
@@ -176,17 +186,17 @@ func TestCloseFabricSessionsAfterUpdate_ClosesTheInvokingSessionToo(t *testing.T
 			sibling  = uint16(0x0E02)
 		)
 		for _, sid := range []uint16{invoking, sibling} {
-			if _, err := sessionseam.OpenAt(dev.sessions, sid, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode+uint64(sid), sid+0x100, nil, peerLossKeys(t)); err != nil {
+			if _, err := openAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode+uint64(sid)), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 				t.Fatal(err)
 			}
-			dev.br.bindSessionRoute(sid, peerAddr)
+			dev.br.bindSessionRoute(datatype.SessionID(sid), peerAddr)
 		}
-		dev.br.CloseFabricSessionsAfterUpdate(mattercore.WithInvokeSessionID(context.Background(), invoking), resumeFabricIndex)
+		dev.br.CloseFabricSessionsAfterUpdate(mattercore.WithInvokeSessionID(context.Background(), datatype.SessionID(invoking)), resumeFabricIndex)
 		if got := readCloseSessionTargets(t, peer); len(got) != 1 || got[0] != sibling+0x100 {
 			t.Fatalf("CloseSession sent on peer sessions %#x, want only the sibling's [%#x]", got, sibling+0x100)
 		}
 		for _, sid := range []uint16{invoking, sibling} {
-			if _, err := dev.sessions.Get(sid); !errors.Is(err, operational.ErrSessionNotFound) {
+			if _, err := dev.sessions.Get(datatype.SessionID(sid)); !errors.Is(err, operational.ErrSessionNotFound) {
 				t.Errorf("session %#x after UpdateNOC: %v, want closed", sid, err)
 			}
 		}
@@ -197,7 +207,9 @@ func TestCloseFabricSessionsAfterUpdate_ClosesTheInvokingSessionToo(t *testing.T
 // established.
 type establishedReporter uint16
 
-func (e establishedReporter) establishedSession() (uint16, bool) { return uint16(e), true }
+func (e establishedReporter) establishedSession() (datatype.SessionID, bool) {
+	return datatype.SessionID(e), true
+}
 
 // TestSettleHandshake_BindsUDPSessionAtEstablishment: a session a UDP
 // handshake established has its peer address from the handshake on, so a
@@ -210,13 +222,13 @@ func TestSettleHandshake_BindsUDPSessionAtEstablishment(t *testing.T) {
 		nw := newTestNet()
 		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
 		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 47000}
-		ok := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil)
-		dev.br.settleHandshake(src, onExchange(0x51), establishedReporter(0x0D01), mrp.SCOpcodeStatusReport, ok, nil)
+		ok := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
+		dev.br.settleHandshake(src, onExchange(0x51), establishedReporter(0x0D01), mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: ok}, nil)
 		if got := dev.br.resolveSessionPeerAddr(0x0D01); got == nil || got.String() != src.String() {
 			t.Fatalf("peer address of the established UDP session = %v, want %v", got, src)
 		}
 		// A failed or unfinished step binds nothing.
-		dev.br.settleHandshake(src, onExchange(0x52), establishedReporter(0x0D02), mrp.SCOpcodeSigma2, []byte{1}, nil)
+		dev.br.settleHandshake(src, onExchange(0x52), establishedReporter(0x0D02), mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{1}}, nil)
 		if got := dev.br.resolveSessionPeerAddr(0x0D02); got != nil {
 			t.Errorf("a Sigma2 bound session 0x0D02 to %v", got)
 		}

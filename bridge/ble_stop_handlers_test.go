@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // blockingOnOffServer is an OnOff server on the root endpoint whose
@@ -20,15 +22,24 @@ type blockingOnOffServer struct {
 	finished atomic.Bool
 }
 
-func (*blockingOnOffServer) MatterClusterID() uint32                        { return 0x0006 }
-func (*blockingOnOffServer) MatterRead(uint32) (any, bool)                  { return nil, false }
-func (*blockingOnOffServer) MatterWrite(context.Context, uint32, any) error { return nil }
-func (*blockingOnOffServer) MatterReportable() []uint32                     { return nil }
+func (*blockingOnOffServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
-func (s *blockingOnOffServer) MatterInvoke(ctx context.Context, _ uint32, _ any) (any, error) {
-	close(s.entered)
-	s.block(ctx)
-	s.finished.Store(true)
+func (*blockingOnOffServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (b *blockingOnOffServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006)
+	return d
+}
+
+func (b *blockingOnOffServer) MatterInvoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
+	close(b.entered)
+	b.block(ctx)
+	b.finished.Store(true)
 	return nil, nil
 }
 
@@ -38,7 +49,7 @@ func (s *blockingOnOffServer) MatterInvoke(ctx context.Context, _ uint32, _ any)
 func startBLEInvoke(t *testing.T, srv *blockingOnOffServer) *tcpHarness {
 	t.Helper()
 	h, p := newBLEHarness(t, nil)
-	h.bridge.AttachRootClusters([]contract.ClusterServer{srv})
+	mustAttachRoot(t, h.bridge, []contract.ClusterServer{srv})
 	if err := h.bridge.Reassemble(t.Context()); err != nil {
 		t.Fatalf("Reassemble: %v", err)
 	}

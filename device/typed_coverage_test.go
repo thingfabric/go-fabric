@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"testing"
 
 	acdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
@@ -12,6 +13,7 @@ import (
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	otardef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The root clusters no generated
@@ -33,11 +35,11 @@ func hostServerOf(id uint32) contract.ClusterServer { return bareServer{id: id} 
 func TestRootNodeAccessorsWrapTheMountedServers(t *testing.T) {
 	t.Parallel()
 
-	root, err := newRootNode(testOptions("root"),
-		bidef.Declare{HostServer: hostServerOf(bidef.ClusterID)},
-		gcdef.Declare{HostServer: hostServerOf(gcdef.ClusterID)},
-		gddef.Declare{HostServer: hostServerOf(gddef.ClusterID)},
-		acdef.Declare{HostServer: hostServerOf(acdef.ClusterID)},
+	root, err := newRootNode(t.Context(), testOptions("root"),
+		bidef.Declare{HostServer: hostServerOf(uint32(bidef.ClusterID))},
+		gcdef.Declare{HostServer: hostServerOf(uint32(gcdef.ClusterID))},
+		gddef.Declare{HostServer: hostServerOf(uint32(gddef.ClusterID))},
+		acdef.Declare{HostServer: hostServerOf(uint32(acdef.ClusterID))},
 		mountServer(hostServerOf(accessControlID)),
 		mountServer(hostServerOf(operationalCredentialsID)),
 		mountServer(hostServerOf(groupKeyManagementID)),
@@ -52,12 +54,12 @@ func TestRootNodeAccessorsWrapTheMountedServers(t *testing.T) {
 		underlying contract.ClusterServer
 		id         uint32
 	}{
-		"BasicInformation":           {root.BasicInformation().Underlying(), bidef.ClusterID},
-		"GeneralCommissioning":       {root.GeneralCommissioning().Underlying(), gcdef.ClusterID},
-		"GeneralDiagnostics":         {root.GeneralDiagnostics().Underlying(), gddef.ClusterID},
-		"AdministratorCommissioning": {root.AdministratorCommissioning().Underlying(), acdef.ClusterID},
+		"BasicInformation":           {root.BasicInformation().Underlying(), uint32(bidef.ClusterID)},
+		"GeneralCommissioning":       {root.GeneralCommissioning().Underlying(), uint32(gcdef.ClusterID)},
+		"GeneralDiagnostics":         {root.GeneralDiagnostics().Underlying(), uint32(gddef.ClusterID)},
+		"AdministratorCommissioning": {root.AdministratorCommissioning().Underlying(), uint32(acdef.ClusterID)},
 	} {
-		if got.underlying == nil || got.underlying.MatterClusterID() != got.id {
+		if got.underlying == nil || got.underlying.MatterDescribe().ID != datatype.ClusterID(got.id) {
 			t.Errorf("%s: wraps %v, want the mounted server of 0x%04X", name, got.underlying, got.id)
 		}
 	}
@@ -86,11 +88,11 @@ func TestRootNodeAccessorsWrapTheMountedServers(t *testing.T) {
 func TestOtaRequestorAccessorWrapsTheHostsServer(t *testing.T) {
 	t.Parallel()
 
-	ota, err := NewOtaRequestor(testOptions("ota"), otardef.Declare{HostServer: hostServerOf(otardef.ClusterID)})
+	ota, err := NewOtaRequestor(context.Background(), testOptions("ota"), otardef.Declare{HostServer: hostServerOf(uint32(otardef.ClusterID))})
 	if err != nil {
 		t.Fatalf("NewOtaRequestor: %v", err)
 	}
-	if got := ota.OtaSoftwareUpdateRequestor().Underlying(); got == nil || got.MatterClusterID() != otardef.ClusterID {
+	if got := ota.OtaSoftwareUpdateRequestor().Underlying(); got == nil || got.MatterDescribe().ID != otardef.ClusterID {
 		t.Errorf("OtaSoftwareUpdateRequestor wraps %v", got)
 	}
 }

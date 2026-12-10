@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -17,14 +18,14 @@ func TestWireValues(t *testing.T) {
 	t.Parallel()
 	one := uint8(1)
 	var nilPtr *uint8
-	stored := map[uint32]any{
+	stored := map[datatype.AttributeID]any{
 		0: nil, 1: true, 2: int16(-3), 3: uint32(7), 4: float32(1.5), 5: 2.5,
 		6: "x", 7: []byte{1}, 8: &one, 9: nilPtr, 10: []uint16{1, 2}, 11: spec.Uint8(9),
 	}
 	v := spectest.WireValues(t, stored)
 	check := func(id uint32, want tlv.ElementType) {
 		t.Helper()
-		n, ok := v.Value(id)
+		n, ok := v.Value(datatype.AttributeID(id))
 		if !ok || n.El.Type != want {
 			t.Errorf("attribute %d: %v %v, want type %v", id, n.El.Type, ok, want)
 		}
@@ -40,7 +41,7 @@ func TestWireValues(t *testing.T) {
 	if n, _ := v.Value(8); n.El.Uint != 1 {
 		t.Errorf("pointer: %+v", n.El)
 	}
-	if errs := run(t, func(r *recorder) { spectest.WireValues(r, map[uint32]any{0: struct{ A int }{1}}) }); len(errs) == 0 {
+	if errs := run(t, func(r *recorder) { spectest.WireValues(r, map[datatype.AttributeID]any{0: struct{ A int }{1}}) }); len(errs) == 0 {
 		t.Error("a struct without EncodeTLV was encoded")
 	}
 }

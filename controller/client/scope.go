@@ -3,7 +3,10 @@
 
 package client
 
-import "thingfabric.dev/go-fabric/im"
+import (
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im"
+)
 
 // scope tells whether an endpoint and cluster are in scope of a read —
 // matter.js ReadScope (packages/protocol/src/action/client/ReadScope.ts:13-52
@@ -11,10 +14,10 @@ import "thingfabric.dev/go-fabric/im"
 type scope struct {
 	// isRelevant: the read covers some of the cluster, so a version filter
 	// for it applies (ReadScope.ts:14-19, :40-43).
-	isRelevant func(ep uint16, cluster uint32) bool
+	isRelevant func(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool
 	// isWildcard: the read covers all of the cluster's attributes, so the
 	// report's version is the cluster's (ReadScope.ts:21-26, :45-48).
-	isWildcard func(ep uint16, cluster uint32) bool
+	isWildcard func(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool
 	// fabricFiltered: the read's data was filtered by fabric —
 	// isFabricFiltered ?? true (ReadScope.ts:50).
 	fabricFiltered bool
@@ -23,12 +26,12 @@ type scope struct {
 	// what the request asked for beside what the peer's structure names
 	// ([structure.admit]; review II, R2-P3-ctl-dev-02, owner decision
 	// 54). Module's own: matter.js's ReadScope has no such tester.
-	asks func(ep uint16, cluster uint32) bool
+	asks func(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool
 	// asksAttribute: a path of the request names the attribute and neither
 	// an endpoint nor a cluster, so it asks for that attribute on every
 	// endpoint and cluster (review II, R2-P3-dr-ctl-04). Module's own, as
 	// asks.
-	asksAttribute func(attr uint32) bool
+	asksAttribute func(attr datatype.AttributeID) bool
 }
 
 // newScope is the scope of a read of paths — ReadScope(read)
@@ -44,45 +47,49 @@ func newScope(paths []im.ConcreteAttributePath, noFabricFilter bool) scope {
 }
 
 // attributeAskTester is scope.asksAttribute over paths.
-func attributeAskTester(paths []im.ConcreteAttributePath) func(attr uint32) bool {
-	attrs := map[uint32]bool{}
+func attributeAskTester(paths []im.ConcreteAttributePath) func(attr datatype.AttributeID) bool {
+	attrs := map[datatype.AttributeID]bool{}
 	for _, p := range paths {
 		if p.HasAttribute && !p.HasEndpoint && !p.HasCluster {
 			attrs[p.Attribute] = true
 		}
 	}
-	return func(attr uint32) bool { return attrs[attr] }
+	return func(attr datatype.AttributeID) bool { return attrs[attr] }
 }
 
 // askTester is scope.asks over paths.
-func askTester(paths []im.ConcreteAttributePath) func(ep uint16, cluster uint32) bool {
-	clusters := map[uint32]bool{}
-	endpoints := map[uint16]bool{}
-	pairs := map[[2]uint32]bool{}
+func askTester(paths []im.ConcreteAttributePath) func(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool {
+	clusters := map[datatype.ClusterID]bool{}
+	endpoints := map[datatype.EndpointNumber]bool{}
+	type pair struct {
+		ep      datatype.EndpointNumber
+		cluster datatype.ClusterID
+	}
+	pairs := map[pair]bool{}
 	for _, p := range paths {
 		switch {
 		case p.HasEndpoint && p.HasCluster:
-			pairs[[2]uint32{uint32(p.Endpoint), p.Cluster}] = true
+			pairs[pair{p.Endpoint, p.Cluster}] = true
 		case p.HasEndpoint:
 			endpoints[p.Endpoint] = true
 		case p.HasCluster:
 			clusters[p.Cluster] = true
 		}
 	}
-	return func(ep uint16, cluster uint32) bool {
-		return endpoints[ep] || clusters[cluster] || pairs[[2]uint32{uint32(ep), cluster}]
+	return func(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool {
+		return endpoints[ep] || clusters[cluster] || pairs[pair{ep, cluster}]
 	}
 }
 
 // scopeTester is generateScopeTester (ReadScope.ts:54-106): all is the
 // "all" requirement, any the "any" one.
-func scopeTester(paths []im.ConcreteAttributePath, all bool) func(ep uint16, cluster uint32) bool {
+func scopeTester(paths []im.ConcreteAttributePath, all bool) func(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool {
 	if len(paths) == 0 {
 		return isNever
 	}
-	var wildcardEndpointClusters map[uint32]bool
-	var specificEndpointClusters map[uint16]map[uint32]bool
-	wholeEndpoint := map[uint16]bool{}
+	var wildcardEndpointClusters map[datatype.ClusterID]bool
+	var specificEndpointClusters map[datatype.EndpointNumber]map[datatype.ClusterID]bool
+	wholeEndpoint := map[datatype.EndpointNumber]bool{}
 	for _, p := range paths {
 		// A path naming an attribute says nothing of "all" (:63-66).
 		if p.HasAttribute && all {
@@ -95,7 +102,7 @@ func scopeTester(paths []im.ConcreteAttributePath, all bool) func(ep uint16, clu
 			}
 			// A cluster across every endpoint (:76).
 			if wildcardEndpointClusters == nil {
-				wildcardEndpointClusters = map[uint32]bool{}
+				wildcardEndpointClusters = map[datatype.ClusterID]bool{}
 			}
 			wildcardEndpointClusters[p.Cluster] = true
 			continue
@@ -111,15 +118,15 @@ func scopeTester(paths []im.ConcreteAttributePath, all bool) func(ep uint16, clu
 				continue
 			}
 			if specificEndpointClusters == nil {
-				specificEndpointClusters = map[uint16]map[uint32]bool{}
+				specificEndpointClusters = map[datatype.EndpointNumber]map[datatype.ClusterID]bool{}
 			}
 			if specificEndpointClusters[p.Endpoint] == nil {
-				specificEndpointClusters[p.Endpoint] = map[uint32]bool{}
+				specificEndpointClusters[p.Endpoint] = map[datatype.ClusterID]bool{}
 			}
 			specificEndpointClusters[p.Endpoint][p.Cluster] = true
 		}
 	}
-	return func(ep uint16, cluster uint32) bool {
+	return func(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool {
 		if wildcardEndpointClusters[cluster] {
 			return true
 		}
@@ -127,6 +134,6 @@ func scopeTester(paths []im.ConcreteAttributePath, all bool) func(ep uint16, clu
 	}
 }
 
-func isNever(uint16, uint32) bool { return false }
+func isNever(datatype.EndpointNumber, datatype.ClusterID) bool { return false }
 
-func isAlways(uint16, uint32) bool { return true }
+func isAlways(datatype.EndpointNumber, datatype.ClusterID) bool { return true }

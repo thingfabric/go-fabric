@@ -10,6 +10,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -32,7 +34,7 @@ func TestAwaitFlushedReport(t *testing.T) {
 		if bound := b.chunkStatusResponseTimeout(nil, 0); bound <= flushStatusResponseTimeout {
 			t.Fatalf("the chunk bound %v does not exceed the flush bound %v; the test cannot tell them apart", bound, flushStatusResponseTimeout)
 		}
-		wait := func(ctx context.Context, exch uint16) <-chan struct{} {
+		wait := func(ctx context.Context, exch datatype.ExchangeID) <-chan struct{} {
 			ch := b.armStatusResponseWait(0, exch, true)
 			done := make(chan struct{})
 			go func() {

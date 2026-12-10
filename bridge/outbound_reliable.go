@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -38,8 +39,8 @@ import (
 // (ExchangeManager.ts:340). The inbound ACK path supplies the session
 // from the received message header.
 type outboundKey struct {
-	sessionID uint16
-	counter   uint32
+	sessionID datatype.SessionID
+	counter   datatype.MessageCounter
 }
 
 type outboundReliableTracker struct {
@@ -54,7 +55,7 @@ type outboundReliableTracker struct {
 	// entry in pending, the one tracked least recently first;
 	// [secureExchangeLimit] bounds it. secureByExchange is each such
 	// exchange's one entry ([outboundReliableTracker.track]).
-	secureOrder      map[uint16][]secureSlot
+	secureOrder      map[datatype.SessionID][]secureSlot
 	secureByExchange map[secureSlot]outboundKey
 	// abandoned remembers, for a secure session, the messages [Tick] gave
 	// up on, each until the instant it may be forgotten: a caller that
@@ -72,7 +73,7 @@ type outboundReliableTracker struct {
 	// session the resolver does not know, falls back to the spec idle
 	// default.
 	// Set once at construction; read without the mutex.
-	baseIntervalFor func(sessionID uint16, now time.Time) time.Duration
+	baseIntervalFor func(sessionID datatype.SessionID, now time.Time) time.Duration
 	// clock stamps sentWall for the round-trip diagnostic.
 	clock clock.Clock
 	// fixedBackoff (nanoseconds) pads every wait after the exponential
@@ -89,14 +90,14 @@ type outboundReliableTracker struct {
 	// its place to a newer one ([unsecuredEntryLimit]). The tracker reports
 	// it itself, so no call site can track at a full table unnoticed. Set
 	// once after construction; called without the mutex.
-	evicted func(exchangeID uint16, counter uint32)
+	evicted func(exchangeID datatype.ExchangeID, counter datatype.MessageCounter)
 	// secureEvicted, when set, is told of a secure-session entry that lost
 	// its place: to a newer message of its unnamed slot (superseded; only
 	// [outboundReliableTracker.Track] and
 	// [outboundReliableTracker.TrackWithMargin] track there), or to a newer
 	// exchange of its session ([secureExchangeLimit]). Set once after
 	// construction; called without the mutex.
-	secureEvicted func(sessionID, exchangeID uint16, counter uint32, superseded bool)
+	secureEvicted func(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, counter datatype.MessageCounter, superseded bool)
 	// freed holds, per named slot, the channel a sender waiting for the
 	// slot's message to be acknowledged waits on; dropLocked closes it when
 	// the slot's entry goes, by its acknowledgement or otherwise
@@ -112,8 +113,8 @@ type outboundReliableTracker struct {
 // ([outboundReliableTracker.TrackWithMargin]) share the unnamed slot of
 // their id.
 type secureSlot struct {
-	sessionID  uint16
-	exchangeID uint16
+	sessionID  datatype.SessionID
+	exchangeID datatype.ExchangeID
 	role       exchangeRole
 }
 
@@ -124,14 +125,14 @@ type secureSlot struct {
 // ends or moves past its replies. The sessionID feeds the per-peer MRP
 // interval selection on every retransmit.
 type outboundEntry struct {
-	counter    uint32
-	sessionID  uint16
-	exchangeID uint16
+	counter    datatype.MessageCounter
+	sessionID  datatype.SessionID
+	exchangeID datatype.ExchangeID
 	// initiator is, on the unsecured session, the node id of the
 	// handshake's initiator ([HandshakeKey]): exchange ids are the
 	// initiator's choice, so a handshake's entries are those of its
 	// initiator and its exchange. Zero on a secure session.
-	initiator  uint64
+	initiator  datatype.NodeID
 	datagram   []byte
 	dest       net.Addr
 	retries    int
@@ -160,7 +161,7 @@ type outboundEntry struct {
 	// installed is the secure session the reply's handshake installed
 	// before the peer acknowledged the reply, zero for none
 	// ([outboundReliableTracker.trackUnsecuredInstalled]).
-	installed uint16
+	installed datatype.SessionID
 	// sentWall is the tracker's clock reading when the datagram first
 	// left, used only to report the peer's round-trip in diagnostics. It is
 	// deliberately NOT the injected `now` the retransmit schedule runs on:
@@ -188,7 +189,7 @@ type outboundEntry struct {
 type exchangeKick struct {
 	bdx        bool
 	hasAck     bool
-	ackCounter uint32
+	ackCounter datatype.MessageCounter
 	ended      func() bool
 }
 
@@ -217,12 +218,12 @@ func capBDXWait(kick *exchangeKick, d time.Duration) time.Duration {
 // newOutboundReliableTracker returns a fresh, empty tracker.
 // baseIntervalFor may be nil — every send then uses the spec idle
 // default as its base interval.
-func newOutboundReliableTracker(baseIntervalFor func(sessionID uint16, now time.Time) time.Duration, clk clock.Clock) *outboundReliableTracker {
+func newOutboundReliableTracker(baseIntervalFor func(sessionID datatype.SessionID, now time.Time) time.Duration, clk clock.Clock) *outboundReliableTracker {
 	return &outboundReliableTracker{
 		clock:            clock.Or(clk),
 		pending:          make(map[outboundKey]*outboundEntry),
 		abandoned:        make(map[outboundKey]time.Time),
-		secureOrder:      make(map[uint16][]secureSlot),
+		secureOrder:      make(map[datatype.SessionID][]secureSlot),
 		secureByExchange: make(map[secureSlot]outboundKey),
 		baseIntervalFor:  baseIntervalFor,
 	}
@@ -231,7 +232,7 @@ func newOutboundReliableTracker(baseIntervalFor func(sessionID uint16, now time.
 // baseInterval resolves the MRP base interval for sessionID, falling
 // back to the spec SESSION_IDLE_INTERVAL default when no resolver is
 // wired (tests) or the session is unknown (session 0 / PASE).
-func (t *outboundReliableTracker) baseInterval(sessionID uint16, now time.Time) time.Duration {
+func (t *outboundReliableTracker) baseInterval(sessionID datatype.SessionID, now time.Time) time.Duration {
 	if t.baseIntervalFor != nil {
 		if d := t.baseIntervalFor(sessionID, now); d > 0 {
 			return d
@@ -298,7 +299,7 @@ func (p *handshakePeerTiming) base(now time.Time) time.Duration {
 }
 
 // entryBase is the base interval for the entry's next transmission.
-func (t *outboundReliableTracker) entryBase(sessionID uint16, peer *handshakePeerTiming, now time.Time) time.Duration {
+func (t *outboundReliableTracker) entryBase(sessionID datatype.SessionID, peer *handshakePeerTiming, now time.Time) time.Duration {
 	if peer != nil {
 		return peer.base(now)
 	}
@@ -311,7 +312,7 @@ func (t *outboundReliableTracker) entryBase(sessionID uint16, peer *handshakePee
 // caller pools / reuses are safe). Subsequent inbound HasAck with
 // AckCounter=counter clears the entry; otherwise the next ACK pump
 // tick resends it after the Matter §4.12.6 backoff.
-func (t *outboundReliableTracker) Track(counter uint32, sessionID, exchangeID uint16, datagram []byte, dest net.Addr, now time.Time) {
+func (t *outboundReliableTracker) Track(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, datagram []byte, dest net.Addr, now time.Time) {
 	t.TrackWithMargin(counter, sessionID, exchangeID, datagram, dest, now, 0)
 }
 
@@ -326,7 +327,7 @@ func (t *outboundReliableTracker) Track(counter uint32, sessionID, exchangeID ui
 // cannot send a new message"; review II, hs 4b). An exchange of the other
 // role that shares the id is another exchange, with its own slot
 // ([secureSlot]).
-func (t *outboundReliableTracker) TrackOnExchange(counter uint32, sessionID, exchangeID uint16, initiator bool, datagram []byte, dest net.Addr, now time.Time) error {
+func (t *outboundReliableTracker) TrackOnExchange(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, datagram []byte, dest net.Addr, now time.Time) error {
 	role := roleOf(initiator)
 	return t.track(counter, sessionID, exchangeID, 0, datagram, dest, now, 0, nil, role, nil)
 }
@@ -344,7 +345,7 @@ func (t *outboundReliableTracker) TrackOnExchange(counter uint32, sessionID, exc
 // ([outboundReliableTracker.waitExchangeFree]), so the refusal is left for
 // a concurrent send. The entry counts its first transmission under way
 // until [outboundReliableTracker.markSent].
-func (t *outboundReliableTracker) trackKickable(counter uint32, sessionID, exchangeID uint16, initiator bool, datagram []byte, dest net.Addr, now time.Time, margin time.Duration, kick *exchangeKick) error {
+func (t *outboundReliableTracker) trackKickable(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, datagram []byte, dest net.Addr, now time.Time, margin time.Duration, kick *exchangeKick) error {
 	return t.track(counter, sessionID, exchangeID, 0, datagram, dest, now, margin, nil, roleOf(initiator), kick)
 }
 
@@ -353,7 +354,7 @@ func (t *outboundReliableTracker) trackKickable(counter uint32, sessionID, excha
 // from now on a liveness kick may retransmit it. Mirrors matter.js
 // packages/protocol/src/protocol/MessageExchange.ts:840-842 at db91886c
 // (#lastTransmissionAt once the first send resolved).
-func (t *outboundReliableTracker) markSent(sessionID uint16, counter uint32, at time.Time) {
+func (t *outboundReliableTracker) markSent(sessionID datatype.SessionID, counter datatype.MessageCounter, at time.Time) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if p := t.pending[outboundKey{sessionID, counter}]; p != nil && p.kick != nil && p.sentAt.IsZero() {
@@ -375,7 +376,7 @@ func (t *outboundReliableTracker) markSent(sessionID uint16, counter uint32, at 
 // (#kickRetransmissionForLiveness),
 // packages/protocol/src/protocol/MessageExchange.ts:956-1040 at db91886c
 // (#retransmitMessage: counted, stamped, re-armed after the send).
-func (t *outboundReliableTracker) kickForLiveness(sessionID, exchangeID uint16, initiator bool, dupCounter uint32, now time.Time, active, threshold time.Duration, send func(net.Addr, []byte) error) bool {
+func (t *outboundReliableTracker) kickForLiveness(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, dupCounter datatype.MessageCounter, now time.Time, active, threshold time.Duration, send func(net.Addr, []byte) error) bool {
 	if t == nil || sessionID == 0 {
 		return false
 	}
@@ -457,7 +458,7 @@ var errExchangeAwaitsAck = errors.New("bridge: outbound retransmit: the exchange
 // (MessageExchange.ts:1259-1262 at db021da0) passed as
 // retransmissionIntervalOf's additionalDelay (MRP.ts, `baseInterval =
 // (isPeerActive ? activeInterval : idleInterval) + additionalDelay`).
-func (t *outboundReliableTracker) TrackWithMargin(counter uint32, sessionID, exchangeID uint16, datagram []byte, dest net.Addr, now time.Time, margin time.Duration) {
+func (t *outboundReliableTracker) TrackWithMargin(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, datagram []byte, dest net.Addr, now time.Time, margin time.Duration) {
 	_ = t.track(counter, sessionID, exchangeID, 0, datagram, dest, now, margin, nil, exchangeRoleUnnamed, nil)
 }
 
@@ -469,7 +470,7 @@ func (t *outboundReliableTracker) TrackWithMargin(counter uint32, sessionID, exc
 // It always tracks. At a full table the entry tracked first loses its place
 // ([unsecuredEntryLimit]) and the tracker reports it through its evicted
 // hook.
-func (t *outboundReliableTracker) trackUnsecured(counter uint32, key HandshakeKey, datagram []byte, dest net.Addr, now time.Time, peer *handshakePeerTiming) {
+func (t *outboundReliableTracker) trackUnsecured(counter datatype.MessageCounter, key HandshakeKey, datagram []byte, dest net.Addr, now time.Time, peer *handshakePeerTiming) {
 	t.trackUnsecuredInstalled(counter, key, datagram, dest, now, peer, 0)
 }
 
@@ -478,7 +479,7 @@ func (t *outboundReliableTracker) trackUnsecured(counter uint32, key HandshakeKe
 // peer acknowledged the reply (a Sigma2_Resume): [Tick] reports it with the
 // entry's give-up, and the bridge closes it
 // ([Bridge.closeUnacknowledgedResume]). Zero is none.
-func (t *outboundReliableTracker) trackUnsecuredInstalled(counter uint32, key HandshakeKey, datagram []byte, dest net.Addr, now time.Time, peer *handshakePeerTiming, installed uint16) {
+func (t *outboundReliableTracker) trackUnsecuredInstalled(counter datatype.MessageCounter, key HandshakeKey, datagram []byte, dest net.Addr, now time.Time, peer *handshakePeerTiming, installed datatype.SessionID) {
 	_ = t.track(counter, 0, key.ExchangeID, key.InitiatorNodeID, datagram, dest, now, 0, peer, exchangeRoleUnnamed, nil)
 	if installed == 0 {
 		return
@@ -493,7 +494,7 @@ func (t *outboundReliableTracker) trackUnsecuredInstalled(counter uint32, key Ha
 // forgetInstalled drops sessionID from every unsecured entry that names it
 // as installed: the session closed, and its id may be given to another
 // before the entry is given up ([Bridge.purgeSessionState]).
-func (t *outboundReliableTracker) forgetInstalled(sessionID uint16) {
+func (t *outboundReliableTracker) forgetInstalled(sessionID datatype.SessionID) {
 	if t == nil || sessionID == 0 {
 		return
 	}
@@ -609,7 +610,7 @@ var errUnsecuredEntryExpired = errors.New("bridge: outbound retransmit: the hand
 // after the tracker's mutex is released.
 type secureEviction struct {
 	key        outboundKey
-	exchangeID uint16
+	exchangeID datatype.ExchangeID
 	superseded bool
 }
 
@@ -628,7 +629,7 @@ func (t *outboundReliableTracker) evictSecureLocked(key outboundKey, superseded 
 // placeSecureLocked makes room for the entry key of exchangeID on a secure
 // session ([secureExchangeLimit]) and records it; it returns the entries
 // that lost their place. Caller holds t.mu, and key is not in pending.
-func (t *outboundReliableTracker) placeSecureLocked(key outboundKey, exchangeID uint16, role exchangeRole) []secureEviction {
+func (t *outboundReliableTracker) placeSecureLocked(key outboundKey, exchangeID datatype.ExchangeID, role exchangeRole) []secureEviction {
 	var out []secureEviction
 	slot := secureSlot{key.sessionID, exchangeID, role}
 	if prev, ok := t.secureByExchange[slot]; ok {
@@ -663,7 +664,7 @@ func (t *outboundReliableTracker) reportSecureEvictions(evs []secureEviction) {
 	}
 }
 
-func (t *outboundReliableTracker) track(counter uint32, sessionID, exchangeID uint16, initiator uint64, datagram []byte, dest net.Addr, now time.Time, margin time.Duration, peer *handshakePeerTiming, role exchangeRole, kick *exchangeKick) error {
+func (t *outboundReliableTracker) track(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator datatype.NodeID, datagram []byte, dest net.Addr, now time.Time, margin time.Duration, peer *handshakePeerTiming, role exchangeRole, kick *exchangeKick) error {
 	cp := make([]byte, len(datagram))
 	copy(cp, datagram)
 	// The initial wait before the first retransmit uses the full spec
@@ -801,7 +802,7 @@ var errIncorrectAck = errors.New("bridge: incorrect ack received")
 // exactly; more than one only when two dispatches of a handshake overlap,
 // where matter.js, with one outstanding message per exchange, has no state
 // to compare with, and an acknowledgement of either is taken.
-func (b *Bridge) outstandingOn(hdr *message.Header, proto message.ProtocolHeader) []uint32 {
+func (b *Bridge) outstandingOn(hdr *message.Header, proto message.ProtocolHeader) []datatype.MessageCounter {
 	b.mu.RLock()
 	tracker := b.outboundReliable
 	b.mu.RUnlock()
@@ -812,7 +813,7 @@ func (b *Bridge) outstandingOn(hdr *message.Header, proto message.ProtocolHeader
 		return tracker.pendingOnHandshake(handshakeKeyOf(hdr, proto.ExchangeID))
 	}
 	if c, ok := tracker.pendingOnExchange(hdr.SessionID, proto.ExchangeID, roleOf(!proto.Initiator)); ok {
-		return []uint32{c}
+		return []datatype.MessageCounter{c}
 	}
 	return nil
 }
@@ -822,7 +823,7 @@ func (b *Bridge) outstandingOn(hdr *message.Header, proto message.ProtocolHeader
 // acknowledgement — one tracked with its role named
 // ([outboundReliableTracker.TrackOnExchange],
 // [outboundReliableTracker.trackKickable]).
-func (t *outboundReliableTracker) pendingOnExchange(sessionID, exchangeID uint16, role exchangeRole) (uint32, bool) {
+func (t *outboundReliableTracker) pendingOnExchange(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, role exchangeRole) (datatype.MessageCounter, bool) {
 	if t == nil || sessionID == 0 || role == exchangeRoleUnnamed {
 		return 0, false
 	}
@@ -838,7 +839,7 @@ func (t *outboundReliableTracker) pendingOnExchange(sessionID, exchangeID uint16
 // pendingOnSession reports whether a message this node sent on the secure
 // session still waits for its acknowledgement — an entry of the session in
 // the retransmit table, whatever its exchange or role.
-func (t *outboundReliableTracker) pendingOnSession(sessionID uint16) bool {
+func (t *outboundReliableTracker) pendingOnSession(sessionID datatype.SessionID) bool {
 	if t == nil || sessionID == 0 {
 		return false
 	}
@@ -850,10 +851,10 @@ func (t *outboundReliableTracker) pendingOnSession(sessionID uint16) bool {
 // pendingOnHandshake is the counters of the messages of the handshake hk on
 // the unsecured session that still wait for their acknowledgement, in the
 // order they were tracked.
-func (t *outboundReliableTracker) pendingOnHandshake(hk HandshakeKey) []uint32 {
+func (t *outboundReliableTracker) pendingOnHandshake(hk HandshakeKey) []datatype.MessageCounter {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var out []uint32
+	var out []datatype.MessageCounter
 	for _, key := range t.unsecured {
 		if e, ok := t.pending[key]; ok && e.exchangeID == hk.ExchangeID && e.initiator == hk.InitiatorNodeID {
 			out = append(out, key.counter)
@@ -871,7 +872,7 @@ func (t *outboundReliableTracker) pendingOnHandshake(hk HandshakeKey) []uint32 {
 // ends it with errExchangeEnded, before or after a wake; ctx ending, with
 // ctx's error. blocked, when set, is called once before the first wait —
 // never when the exchange is free at once.
-func (t *outboundReliableTracker) waitExchangeFree(ctx context.Context, sessionID, exchangeID uint16, role exchangeRole, done <-chan struct{}, blocked func()) error {
+func (t *outboundReliableTracker) waitExchangeFree(ctx context.Context, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, role exchangeRole, done <-chan struct{}, blocked func()) error {
 	slot := secureSlot{sessionID, exchangeID, role}
 	told := false
 	var waited []outboundKey
@@ -923,7 +924,7 @@ var errExchangeEnded = errors.New("bridge: the exchange ended while its message 
 
 // Untrack drops a message Track registered whose send then failed: there is
 // nothing on the wire to retransmit or to wait for.
-func (t *outboundReliableTracker) Untrack(sessionID uint16, counter uint32) {
+func (t *outboundReliableTracker) Untrack(sessionID datatype.SessionID, counter datatype.MessageCounter) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.dropLocked(outboundKey{sessionID, counter})
@@ -972,7 +973,7 @@ func (t *outboundReliableTracker) AbandonUnsecuredExchange(hk HandshakeKey) int 
 // that also returns the secure sessions the dropped entries' handshake
 // installed before the peer acknowledged them
 // ([outboundReliableTracker.trackUnsecuredInstalled]).
-func (t *outboundReliableTracker) abandonUnsecuredExchange(hk HandshakeKey) (cleared int, installed []uint16) {
+func (t *outboundReliableTracker) abandonUnsecuredExchange(hk HandshakeKey) (cleared int, installed []datatype.SessionID) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, key := range slices.Clone(t.unsecured) {
@@ -997,7 +998,7 @@ func (t *outboundReliableTracker) abandonUnsecuredExchange(hk HandshakeKey) (cle
 // (MessageExchange.ts:1008-1014 at db021da0, the lines
 // [outboundReliableTracker.Tick] cites); review II,
 // R2-P2-sess-06.
-func (t *outboundReliableTracker) DropSession(sessionID uint16) int {
+func (t *outboundReliableTracker) DropSession(sessionID datatype.SessionID) int {
 	if t == nil || sessionID == 0 {
 		return 0
 	}
@@ -1024,7 +1025,7 @@ func (t *outboundReliableTracker) DropSession(sessionID uint16) int {
 // duplicate ACK. A test helper: the receive path acknowledges inside the
 // exchange the acknowledgement arrived on
 // ([outboundReliableTracker.AckOnExchange]).
-func (t *outboundReliableTracker) Ack(sessionID uint16, acked uint32) bool {
+func (t *outboundReliableTracker) Ack(sessionID datatype.SessionID, acked datatype.MessageCounter) bool {
 	return t.ack(outboundKey{sessionID, acked}, nil)
 }
 
@@ -1039,7 +1040,7 @@ func (t *outboundReliableTracker) Ack(sessionID uint16, acked uint32) bool {
 // the acknowledgement is evaluated inside the exchange only, against the
 // one message it sent that still awaits its acknowledgement (review II,
 // phase 7, decision 278).
-func (t *outboundReliableTracker) AckOnExchange(sessionID, exchangeID uint16, role exchangeRole, acked uint32) bool {
+func (t *outboundReliableTracker) AckOnExchange(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, role exchangeRole, acked datatype.MessageCounter) bool {
 	return t.ack(outboundKey{sessionID, acked}, func(e *outboundEntry) bool {
 		return e.exchangeID == exchangeID && (e.role == role || e.role == exchangeRoleUnnamed)
 	})
@@ -1085,7 +1086,7 @@ func (t *outboundReliableTracker) ack(key outboundKey, belongs func(*outboundEnt
 // (packages/protocol/src/protocol/ExchangeManager.ts:306-312 and :398-401,
 // MessageExchange.ts:521-537 at db021da0); an acknowledgement of another
 // handshake's counter is stray there and is here.
-func (t *outboundReliableTracker) AckUnsecured(hk HandshakeKey, acked uint32) bool {
+func (t *outboundReliableTracker) AckUnsecured(hk HandshakeKey, acked datatype.MessageCounter) bool {
 	return t.ack(outboundKey{0, acked}, func(e *outboundEntry) bool {
 		return e.exchangeID == hk.ExchangeID && e.initiator == hk.InitiatorNodeID
 	})
@@ -1107,7 +1108,7 @@ func (t *outboundReliableTracker) RTTStats() MRPRTTStats {
 // acknowledgement. A message that is still pending, was acknowledged, was
 // never tracked, or was abandoned so long ago that the tracker forgot it
 // ([outboundReliableTracker.abandoned]) is not.
-func (t *outboundReliableTracker) Abandoned(sessionID uint16, counter uint32) bool {
+func (t *outboundReliableTracker) Abandoned(sessionID datatype.SessionID, counter datatype.MessageCounter) bool {
 	if t == nil {
 		return false
 	}
@@ -1126,12 +1127,12 @@ func (t *outboundReliableTracker) Pending() int {
 
 // outboundTickResult enumerates the outcome of a single Tick sweep.
 type outboundTickResult struct {
-	SessionID  uint16
-	ExchangeID uint16
+	SessionID  datatype.SessionID
+	ExchangeID datatype.ExchangeID
 	// Initiator is the initiator node id of an unsecured-session entry's
 	// handshake: with ExchangeID it names the handshake ([HandshakeKey]).
-	Initiator uint64
-	Counter   uint32
+	Initiator datatype.NodeID
+	Counter   datatype.MessageCounter
 	// Role is this node's role in a secure entry's exchange, when its
 	// tracker call named it: a give-up ends only the exchange of that role
 	// (review II, phase 7, R2-P7-req-04).
@@ -1140,7 +1141,7 @@ type outboundTickResult struct {
 	// Installed is, for an unsecured entry given up or expired, the secure
 	// session its handshake installed before the peer acknowledged it
 	// ([outboundReliableTracker.trackUnsecuredInstalled]); zero for none.
-	Installed uint16
+	Installed datatype.SessionID
 	// LastInterval is, for an entry given up, the interval its last
 	// retransmission waited; zero otherwise. A CASE responder deducts it
 	// from its final wait ([Bridge.unsecuredReplyGivenUp]).

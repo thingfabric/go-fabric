@@ -29,6 +29,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -58,6 +60,7 @@ func newBenchBridge(tb testing.TB, snap Snapshotter) *Bridge {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	skipRequiredPortCheck(b)
 	if err := b.Start(ctx); err != nil {
 		tb.Fatalf("Start: %v", err)
 	}
@@ -87,7 +90,7 @@ func BenchmarkBuildInitialReportWildcard(b *testing.B) {
 	// A PASE subscriber: the commissioning channel's implicit Administer
 	// reads every attribute; fabric 0 without PASE is denied since review
 	// 2026-11 W2-sec-03, and the benchmark measures assembly, not the ACL.
-	ctx := im.WithAuthModePASE(context.Background())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	// One warm-up outside the timed region: the first call populates the
 	// per-endpoint DataVersion trackers the dispatcher lazily creates, and
 	// a running bridge answers its second subscribe against warm ones.
@@ -115,7 +118,7 @@ func BenchmarkEncodeReportData(b *testing.B) {
 		b.Fatal("dispatcher nil after Start — topology not assembled")
 	}
 	// A PASE subscriber, as BenchmarkBuildInitialReportWildcard.
-	report, matched := br.buildInitialReport(im.WithAuthModePASE(context.Background()), dispatcher, im.SubscribeRequest{
+	report, matched := br.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), dispatcher, im.SubscribeRequest{
 		AttributeRequests: []im.ConcreteAttributePath{{}},
 	})
 	if matched == 0 {
@@ -145,7 +148,7 @@ func BenchmarkChunkInitialReportWildcard(b *testing.B) {
 		b.Fatal("dispatcher nil after Start — topology not assembled")
 	}
 	// A PASE subscriber, as BenchmarkBuildInitialReportWildcard.
-	report, matched := br.buildInitialReport(im.WithAuthModePASE(context.Background()), dispatcher, im.SubscribeRequest{
+	report, matched := br.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), dispatcher, im.SubscribeRequest{
 		AttributeRequests: []im.ConcreteAttributePath{{}},
 	})
 	if matched == 0 {

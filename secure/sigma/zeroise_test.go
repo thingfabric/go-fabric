@@ -9,6 +9,8 @@ import (
 	"errors"
 	"io"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // CASE key material is overwritten once it has served or the handshake has
@@ -79,7 +81,7 @@ func count(seen []held, name string) int {
 }
 
 // fullHandshake runs Sigma1–Sigma3 between a fresh initiator and r.
-func fullHandshake(t *testing.T, f peerFixture, r *Responder, sessionID uint16) *Initiator {
+func fullHandshake(t *testing.T, f peerFixture, r *Responder, sessionID datatype.SessionID) *Initiator {
 	t.Helper()
 	i := f.initiator(t, sessionID, nil)
 	s1, err := i.GenerateSigma1()
@@ -213,7 +215,7 @@ func (failingSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) 
 // the ECDH — here the signer's — leaves no shared secret behind.
 func TestResponderOverwritesSharedSecretWhenSigma1StepFails(t *testing.T) {
 	f := newPeerFixture(t)
-	f.controller.Signer = failingSigner{pub: &f.controller.PrivateKey.PublicKey}
+	f.controller.Signer = failingSigner{pub: f.controller.Signer.Public()}
 	responder := f.responder(0x2222)
 	s1, err := f.initiator(t, 0x1111, nil).GenerateSigma1()
 	if err != nil {

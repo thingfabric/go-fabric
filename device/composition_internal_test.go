@@ -228,13 +228,13 @@ func TestUpdateKeepsAConcurrentRename(t *testing.T) {
 		if err := d.Rename(context.Background(), "Written"); err != nil {
 			t.Error(err)
 		}
-		st.DeviceAddress = "addr"
+		st.Name = "Stated"
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := d.Spec(); s.FriendlyName != "Written" || s.DeviceAddress != "addr" {
-		t.Errorf("FriendlyName %q, DeviceAddress %q; want Written, addr", s.FriendlyName, s.DeviceAddress)
+	if s := d.Spec(); s.FriendlyName != "Stated" {
+		t.Errorf("FriendlyName %q; want Stated", s.FriendlyName)
 	}
 }
 
@@ -309,7 +309,7 @@ func (h *refusingHost) Rename(context.Context, endpoint.SourceKey, string) error
 
 func mustOnOff(t *testing.T, name string) *Device {
 	t.Helper()
-	d, err := NewOnOffLight(testOptions(name))
+	d, err := NewOnOffLight(context.Background(), testOptions(name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func mustOnOff(t *testing.T, name string) *Device {
 
 func mustBridgedNode(t *testing.T, name string) *BridgedNode {
 	t.Helper()
-	d, err := NewBridgedNode(testOptions(name))
+	d, err := NewBridgedNode(context.Background(), testOptions(name))
 	if err != nil {
 		t.Fatal(err)
 	}

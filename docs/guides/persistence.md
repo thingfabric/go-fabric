@@ -3,9 +3,9 @@
 A node keeps its state behind a port, `store.Port`. The shipped backend is
 SQLite: the `store` package works on a `*sql.DB` it is handed — the host
 opens the database, picks the driver and owns the handle, or the node opens
-it for `Config.Store.Path` — and embeds the DDL its queries are written
+it for `node.StorePath` — and embeds the DDL its queries are written
 against and applies it. `store.OpenSQLite` is the module's opener (the
-pure-Go driver and its pragmas), which `Config.Store.Path` and
+pure-Go driver and its pragmas), which `node.StorePath` and
 `controller.OpenDB` use; `store.New` itself never opens a database. The second backend, `store/memstore`,
 keeps the same state in memory. This page describes the port and what a
 backend of a host's own must guarantee, then lists what SQLite stores
@@ -38,11 +38,11 @@ wires every consumer, holds a `store.Port`.
 
 **Two implementations.**
 
-- `store.New(db)`, SQLite. `Config.Store.Path` and `Config.Store.DB` build
-  it; `Config.Store.Credentials` takes one you built. The factory reset
+- `store.New(db)`, SQLite. `node.StorePath` and `node.StoreDB` build
+  it; their `Credentials` takes one you built. The factory reset
   erases the stores the node used — an override as it is, whether the node
   still runs or was stopped before. An endpoint-store override
-  (`Config.Store.Endpoints`) is erased row by row and not scrubbed: when it
+  (the variant's `Endpoints`) is erased row by row and not scrubbed: when it
   keeps its records in a database file of the host's own, scrubbing that
   file is the host's (`store.Scrub`).
 - `memstore.New()` (`store/memstore`), in memory, for tests and for a small
@@ -51,7 +51,7 @@ wires every consumer, holds a `store.Port`.
   again. Pair it with the in-memory endpoint store:
 
 ```go
-cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()} // epmem: endpoint/memstore
+cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()} // epmem: endpoint/memstore
 ```
 
 `fabrictest` devices run on these two by default; `fabrictest.Options`'s
@@ -97,6 +97,11 @@ cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()} // e
   data stay as the row holds them when it lands — and, on a committed row,
   first keeps those values and the vendor id and VID data as the prior and
   marks the row; a second update before the commit keeps the first prior.
+  The private key is empty when a host's operational keystore
+  (`node.Config.OperationalKeystore`, `contract.OperationalKeystore`)
+  keeps it: the store takes and returns an empty key, and the node's
+  default keystore, which reads the key from this row, signs nothing for
+  a row without one.
   `CommitFabric` commits and erases the prior values;
   `RollbackFabric` deletes a pending add with everything it owns, or moves
   a pending update's prior values back and deletes the fabric's resumption
@@ -121,7 +126,9 @@ cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()} // e
   `#nextFabricIndex`); SQLite keeps it as the metadata counter
   `next_fabric_index`. A metadata counter holds at most 2^62.
 - **The settings' keys are the callers'.** The store keeps any key as it
-  is given (the settings keys below); `ota_requestor.state` and
+  is given (the settings keys below), and each key says whether its value
+  is a secret: a `store.Setting` or a `store.SecretSetting`, declared by
+  the key's owner; `ota_requestor.state` and
   `door_lock.saved:<key>` are written by the store's own OTA and DoorLock
   methods.
 - **Lists in their order** (fabrics by index, key sets and the key map
@@ -171,8 +178,8 @@ db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy
 - Both pragmas go in the DSN. A pragma set with a statement applies to
   one pooled connection only.
 
-`Config.Store.Path` has the node open a file with exactly this DSN
-(modernc.org/sqlite) and close it on `Stop`; `Config.Store.DB` takes a
+`node.StorePath` has the node open a file with exactly this DSN
+(modernc.org/sqlite) and close it on `Stop`; `node.StoreDB` takes a
 handle you opened.
 
 `node.New` applies the device schemas (`store.Apply` and
@@ -188,7 +195,7 @@ idempotent.
 | Table | Since | Holds |
 | --- | --- | --- |
 | `matter_fabrics` | v1 (v0.1.0), columns added in v8 | each fabric: index, fabric id, node id, root certificate and key, vendor, label, compressed fabric id; since v8 its commit state (`pending`: 0 committed, 1 an uncommitted AddNOC, 2 an uncommitted UpdateNOC), its VID verification statement and VVSC, and while it is 2 the node id, vendor id and VID data the UpdateNOC replaced |
-| `matter_node_identities` | v1, columns added in v8 and v10 | per fabric: NOC, ICAC, the private key, the IPK as the commissioner sent it; since v8, while the fabric is a pending update, the NOC, ICAC and private key the UpdateNOC replaced (the prior key stored as the key is); since v10 the row's seal mark (`sealed`). The keys are in clear unless the store is `store.NewSealed`'s ([sealing at rest](../security.md#sealing-at-rest)) |
+| `matter_node_identities` | v1, columns added in v8 and v10 | per fabric: NOC, ICAC, the operational private key (empty when a host's `contract.OperationalKeystore` keeps it), the IPK as the commissioner sent it; since v8, while the fabric is a pending update, the NOC, ICAC and private key the UpdateNOC replaced (the prior key stored as the key is); since v10 the row's seal mark (`sealed`). The keys are in clear unless the store is `store.NewSealed`'s ([sealing at rest](../security.md#sealing-at-rest)) |
 | `matter_group_keys` | v1, a column added in v10 | group key sets per fabric, up to three epoch keys; since v10 the row's seal mark |
 | `matter_group_key_map` | v1, rebuilt in v3, a column added in v11 | GroupKeyMap: group id to key set; since v3 without a foreign key, so an entry may name a key set not yet written; since v11 the entry's place in the order the map was written (`position`), the order it reads back in |
 | `matter_acl_entries` | v1 | the AccessControl list per fabric, in order |
@@ -202,7 +209,7 @@ idempotent.
 | `matter_server_subscriptions` | v2, a column added in v8 | the subscriptions of active CASE sessions, to re-establish after a restart; since v8 the exact order they were saved in (`save_seq`), which the re-establishment walks newest first |
 | `matter_ota_default_providers` | v4 (v0.3.0) | the OTA requestor's DefaultOTAProviders |
 | `matter_thermostat_presets` | v5 (v0.8.3) | a Thermostat endpoint's presets and active preset handle |
-| `matter_doorlock_users`, `matter_doorlock_credentials`, `matter_doorlock_schedules` | v6 (v0.8.4), columns added in v10 | a lock endpoint's users, credentials (encrypted) and schedules; since v10 whether a Matter command created a user or credential and made its last change (`created_through_matter`, `modified_through_matter`: GetUser and GetCredentialStatus answer its fabric indexes only then; a record seeded through `DoorLockConfig.Initial` answers them null, a row from before v10 takes 1), and a credential row's seal mark |
+| `matter_doorlock_users`, `matter_doorlock_credentials`, `matter_doorlock_schedules` | v6 (v0.8.4), columns added in v10 | a lock endpoint's users, credentials (encrypted) and schedules; since v10 whether a Matter command created a user or credential and made its last change (`created_through_matter`, `modified_through_matter`: GetUser and GetCredentialStatus answer its fabric indexes only then; a record seeded through `lock.Config.Initial` answers them null, a row from before v10 takes 1), and a credential row's seal mark |
 | `matter_icd_registrations` | v7 (v0.12.0) | an ICD node's registered Check-In clients per fabric: check-in node id, monitored subject, key, client type; removed with the fabric. Since v0.12.1 the key is sealed at rest (AES-128-GCM under `icd_management.key`, bound to its row); `store.Upgrade` seals the keys an earlier release stored in clear. Since v10 the row's seal mark: under `store.NewSealed` the host's sealer seals the key instead |
 
 ### Tables of `endpoint/sqlitestore`
@@ -220,14 +227,21 @@ key renders, the row is orphaned and the source gets a new endpoint number.
 ### Settings keys
 
 `matter_settings` holds the controller-written attribute values and the
-facade's own state. A store from `store.NewSealed` seals the values of the
-keys that hold secrets — `netcomm.wifi.networks`, `door_lock.credential_key`,
-`icd_management.key`, the two `operational_credentials.pending_noc*` keys,
-`commissioning.rotating_device_id.unique_id` and every `jointfabric.datastore:` key — and marks their rows (`sealed`, v10);
-the other values stay as they are ([sealing at
-rest](../security.md#sealing-at-rest)). `store.seal_canary` is reserved:
-the seal canary `NewSealed` writes; the Settings methods neither write nor
-delete it.
+facade's own state. A store from `store.NewSealed` seals the value of every
+key that is a `store.SecretSetting` — in the module `netcomm.wifi.networks`,
+`door_lock.credential_key`, `icd_management.key`, the two
+`operational_credentials.pending_noc*` keys,
+`commissioning.rotating_device_id.unique_id`, every `jointfabric.datastore:`
+key and the controller's `controller.ca` and `controller.ca.fabric`, and a
+host's own — and marks their rows (`sealed`, v10); the other values stay as
+they are ([sealing at rest](../security.md#sealing-at-rest)). The row is the
+truth on a read: a sealed row read or overwritten through a `store.Setting`
+is `store.ErrSettingKind`, and a `SecretSetting` whose row a sealed store
+finds in clear is `store.ErrUnseal`. `store.seal_canary` and every key
+that begins with `store.secret_sealed:` are reserved: the seal canary
+`NewSealed` writes and the marks of `store.AdoptSecretSetting`. The
+Settings methods neither write them nor delete them by name; a mark goes
+with its value, in the same transaction, when the value is deleted.
 
 | Key | Written by | Holds |
 | --- | --- | --- |
@@ -242,7 +256,7 @@ delete it.
 | `aggregator.forget_pending` | the facade | the `Aggregator.Forget` batches whose erase is still owed, a JSON list with one element per forget: its key list, or `{"keys": […], "keep": […]}` when the forget leaves the endpoint records of a served endpoint it held back, which a forget the next `New` finishes spares too (a release before this one cannot read the second form); the next `New` finishes them, and a key added again leaves the record |
 | `user_label.root`, `user_label.aggregator` | the facade | the UserLabel lists of the root and the Aggregator |
 | `bridged_user_label.<key>` | the facade | a bridged endpoint's UserLabel list, when its device declares the cluster; a controller's write is stored before it answers, and a refused store write answers FAILURE; a write the server refuses puts the stored list back, and when the store refuses that too, the list the server holds is written when the node stops. `Aggregator.Forget` erases it |
-| `nonvolatile.<key>.<cluster>.<attribute>`, `nonvolatile.@<endpoint>.<cluster>.<attribute>` | the facade | the value a nonvolatile attribute the module holds was last changed to, the cluster and attribute id in hex: every attribute whose generated definition carries the N quality and write access, not fabric-scoped and not kept under a key of its own above, of a server the module holds — the root's own, not one the host mounts there (`Config.RootServers`) (ActiveLocale, HourFormat, ActiveCalendarType, TemperatureUnit, NetworkCommissioning's InterfaceEnabled, …) and, on a bridged endpoint, one its `device.Device` built itself where no declared host port takes the attribute (`Device.HoldsAttribute`: StartUpOnOff, StartUpCurrentLevel, StartUpColorTemperatureMireds, WindowCovering's Mode, the Thermostat's limits, …). The value is the TLV of the value, hex. Every change is stored, whatever made it. A controller's write is stored before the server takes it: a refused store write answers FAILURE and the value is not in effect, a write the server refuses puts the stored value back, and the value the server holds after it applied the write (WindowCovering's Mode without CalibrationMode under MaintenanceMode, a companion setpoint the write moved) replaces it, so a restart serves what was served. Any other change — a command (SetpointRaiseLower), the host's `Set`, a companion the server moves — is stored after the server committed it, from the server's change notification; a store that refuses it is logged and the value is written again at the next change of the attribute and when the node stops. A crash between such a commit and its store write leaves the value stored before the change, which the restart serves. Only writes of the same attribute wait for one another (a host's `OnWrite` veto included). It is restored before the endpoint is served and overrides the declaration's `Initial`, once per server: a `Device` the host removes and adds again keeps what it holds and its stored values; one the host forgets (`Aggregator.Forget`) is let go, its later changes are not stored, and every value stored under its key and its parts' keys is erased, so a device added under the key afterwards starts from its declaration's `Initial`. A controller's write that reaches a server no longer in its key's place — a `Device` the host replaced or forgot, answering on the topology the write was resolved on — is not stored. Under the Aggregator a restored StartUp attribute is read back, not applied |
+| `nonvolatile.<key>.<cluster>.<attribute>`, `nonvolatile.@<endpoint>.<cluster>.<attribute>` | the facade | the value a nonvolatile attribute the module holds was last changed to, the cluster and attribute id in hex: every attribute whose generated definition carries the N quality, writable or not, not fabric-scoped and neither kept under a key of its own above nor stated at every start by the configuration or the topology (FixedLabel, PowerSource's Order, PowerTopology, …: `keptElsewhere` in `node/nonvolatile.go`), of a server the module holds — the root's own, not one the host mounts there (`Config.RootServers`) (ActiveLocale, HourFormat, ActiveCalendarType, TemperatureUnit, NetworkCommissioning's InterfaceEnabled, …) and, on a bridged endpoint, one its `device.Device` built itself where no declared host port takes the attribute (`Device.HoldsAttribute`: OnOff, CurrentLevel and the colour, their StartUp attributes, WindowCovering's Mode and positions, the Thermostat's limits, the camera's allocated streams, stream priorities and push transports, the Chime's selection, …). The value is the TLV of the value, hex. Every change is stored, whatever made it. A controller's write is stored before the server takes it: a refused store write answers FAILURE and the value is not in effect, a write the server refuses puts the stored value back, and the value the server holds after it applied the write (WindowCovering's Mode without CalibrationMode under MaintenanceMode, a companion setpoint the write moved) replaces it, so a restart serves what was served. Any other change — a command (SetpointRaiseLower), the host's `Set`, a companion the server moves — is stored after the server committed it, from the server's change notification; a store that refuses it is logged and the value is written again at the next change of the attribute and when the node stops. A crash between such a commit and its store write leaves the value stored before the change, which the restart serves. Only writes of the same attribute wait for one another (a host's `OnWrite` veto included). It is restored before the endpoint is served and overrides the declaration's `Initial`, once per server: a `Device` the host removes and adds again keeps what it holds and its stored values; one the host forgets (`Aggregator.Forget`) is let go, its later changes are not stored, and every value stored under its key and its parts' keys is erased, so a device added under the key afterwards starts from its declaration's `Initial`. A controller's write that reaches a server no longer in its key's place — a `Device` the host replaced or forgot, answering on the topology the write was resolved on — is not stored. A server restores through its `specserver.Restorer` where it has one: the camera's allocated streams come back with their reference counts at 0, and a light's StartUp rule is applied to the restored values where its construction applies it. Under the Aggregator a restored StartUp attribute is read back, not applied. A value a host port holds (a state source's) is the port's: its restore is refused and logged at Debug |
 | `gendiag.reboot_count` | the facade | RebootCount: 0 on a database's first boot, then one more per boot |
 | `gendiag.operational_ms` | the facade | accumulated operational time (`gendiag.operational_hours` is read once as its legacy form) |
 | `ota_requestor.state` | `store` | the OTA requestor's state |
@@ -262,6 +276,7 @@ delete it.
 | `thermostat.suggestions.<key>`, `thermostat.overridden_suggestion.<key>` | `cluster/thermo` (`store.ThermostatSuggestionStore`) | a Thermostat endpoint's ThermostatSuggestions (the TLV of the list, hex) and the UniqueID of the entry a manual override holds (decimal, empty for none), written together, when the server is given `ThermostatConfig.SuggestionStore`; `<key>` is the endpoint key the host names, as for its `ThermostatPresetStore`. A start drops the stored entries that name no preset. Erased with the store |
 | `tls.certificates:<key>`, `tls.endpoints:<key>` | `cluster/tls` | the certificate tables of TlsCertificateManagement and the provisioned endpoints of TlsClientManagement, when the servers are given a `Store`; `<key>` is the server's `Key` |
 | `jointfabric.datastore:<key>` | `cluster/jointfabric` | the JointFabricDatastore server's record, when it is given a `Store`; `<key>` is the server's `Key`. It carries the joint fabric's group key sets; sealed under `store.NewSealed` |
+| `store.secret_sealed:<name>` | `store` | the mark `store.AdoptSecretSetting` keeps once the host secret `<name>` is sealed: from then on a clear row of `<name>` is refused, not adopted. Reserved: no Settings write sets it, and it is deleted only with `<name>` |
 
 `<key>` is the endpoint's stable key in `String()` form, the same identity
 endpoint numbers are kept under. `Aggregator.Forget` deletes, in one
@@ -294,7 +309,27 @@ documentation of `store`.
 
 A host may use the settings table for its own state, as the reference
 daemon does with `blind.position`. Pick a prefix that none of the keys
-above use.
+above use. A host's secret is a `store.SecretSetting`, sealed as the
+module's are (the reference daemon's `tlssim.keys` and
+`jointfabricsim.key`). A key that becomes a secret after a release wrote
+it in clear owes an upgrade step: a sealed store refuses the clear row
+through the `SecretSetting` (`store.ErrUnseal`). The owner reads the key
+through `store.AdoptSecretSetting`, which adopts the clear row once — it
+reads it through the `store.Setting` of the same name, writes it back
+sealed together with the mark `store.secret_sealed:<name>` in the same
+transaction, and logs the adoption — and marks a row it finds sealed. The
+adoption is the store's own (`store.SecretAdopter`, which `store.Store`
+has); over a store without it the key is read as it is, adopting nothing — a
+wrapper around `store.Store` must forward `AdoptSecret`, or the clear row stays
+`store.ErrUnseal`. Once the mark stands, a clear
+row is `store.ErrUnseal` again and is not adopted: a value written into
+the file in clear later is refused, not taken. The mark bounds the
+adoption to once; it is no protection against a writer of the file, who
+can delete it as well as the seal canary. Over the Settings port it goes
+only with its value: a factory reset that deletes `<name>` deletes the
+mark, and a delete of everything under `store.` leaves it. The reference daemon reads
+`tlssim.keys` and `jointfabricsim.key` this way
+(`examples/reference-bridge/tls.go`, `jointfabric.go`).
 
 *Source: `store/settings.go` (`SettingNodeLabel`, `SettingLocation`, `SettingUniqueID`, `SettingTermsAcceptance`), `node/persist.go` (`rootConfigVersionKey`, `endpointLabelKeyRoot`, `endpointConfigVersionKey`, `scenesKeyRoot`, `bindingKeyRoot`, `rebootCountSetting`, `operationalTimeSetting`, `legacyOperationalHoursSetting`), `node/nonvolatile.go`, `device/held.go`, `node/persist.go` (`countBoot`, `loadOperationalTime`, `storeOperationalTime`, `bindingKey`), `node/root.go` (`rootUserLabelsKey`, `aggregatorUserLabelsKey`), `node/user_labels.go` (`bridgedUserLabelKeyRoot`), `node/node.go` (`settingRotatingIDUniqueID`), `store/ota.go` (`otaRequestorStateKey`), `store/doorlock.go` (`SettingDoorLockCredentialKey`, `settingDoorLockSaved`), `store/icd.go`, `cluster/core/access_control.go` (`aclExtensionSettingKey`), `store/schema.go` (`vidSettingKey`), `cluster/core/operational_credentials_pending.go` (`pendingNOCSettingKey`, `pendingNOCUpdateSettingKey`), `node/surface_stability.go` (`rootSurfaceKey`, `endpointSurfaceKey`), `node/reserve.go` (`endpointReservedKeyRoot`, `forgetPendingKey`), `cluster/core/time_synchronization_features.go` (`timeSyncKeyTrustedTimeSource`, `timeSyncKeyDefaultNTP`, `timeSyncKeyTimeZone`, `timeSyncKeyDSTOffset`), `cluster/core/network_commissioning_wifi.go` (`wifiNetworksKey`), `cluster/thermo/thermostatuserinterfaceconfiguration.go` (`DefaultKeypadLockoutSetting`), `store/thermostat_suggestions.go` (`thermostatSuggestionsKeyRoot`, `thermostatOverrideKeyRoot`), `cluster/tls/persist.go` (`settingCertificates`, `settingEndpoints`), `cluster/jointfabric/datastore.go` (`settingPrefix`), `examples/reference-bridge/persist.go` (`blindPositionKey`).*
 
@@ -330,10 +365,13 @@ and `sqlstore.Apply`:
 | `matter_settings` `controller.ca` | the CA: root certificate, root key, certificate counter (JSON, matter.js field names) |
 | `matter_settings` `controller.ca.fabric` | our fabric: fabric id, root node id, IPK, index, label, our key and NOC |
 | `matter_settings` `controller.dcl.trust` | the DCL trust store (reference controller, with `--dcl`) |
+| `matter_settings` `controller.ota.consents` | the OTA update manager's consents, with `Config.OTA`: peer, target, transfer options, the time a failed update failed (JSON; no key while there is none) |
+| `matter_settings` `controller.ota.available` | the updates the OTA update manager's checks found, with `Config.OTA`: peer, the update's details, the node's version it was found against, when, whether the finding check asked the ledgers only, the last failed check of its product (JSON; no key while there is none) |
 | `matter_client_values` | each paired node's attribute values, as TLV |
 | `matter_client_versions` | each stored cluster's DataVersion |
-| `matter_client_values`, cluster `0xFFFFFFFD` | each node's ICD Check-In registration: key, pending key, counter state, monitored subject, client type |
-| `matter_client_values`, cluster `0xFFFFFFFC` | a node's onboarding code, when kept (`Config.KeepOnboardingCodes`) or attached: the code, its source, the time, the checks it passed — a secret, like the keys above |
+| `matter_client_entries` | each node's own entries, apart from its attribute values so no reported attribute can reach one: `settings` (disabled, auto-subscribe, default subscription), `record` (the commissioning record) |
+| `matter_client_entries`, `icd.keys` and `icd` | each node's ICD Check-In registration: the key and the pending key in `icd.keys` (a secret), counter state, monitored subject and client type in `icd` |
+| `matter_client_entries`, `onboarding.code` and `onboarding` | a node's onboarding code, when kept (`Config.KeepOnboardingCodes`) or attached: the code in `onboarding.code` — a secret, like the keys above — its source, the time and the checks it passed in `onboarding` |
 | `matter_client_metadata` | the registry's marks: `sqlstore.seal_scrub_owed` while a sealing's scrub of the file has not finished (`sqlstore.NewSealed`, `Store.ScrubOwed`), and the seal canary `sqlstore.seal_canary`, its sealed value in `data` (v3) |
 
 The two `controller.ca` keys are `ca.SettingStore`'s default; another
@@ -343,7 +381,7 @@ running full CASE. With `controller.Config.Sealer` the CA, the fabric, the
 resumption records, the group key sets, the kept onboarding codes and the
 ICD keys are sealed ([security](../security.md#sealing-at-rest)).
 
-*Source: `controller/ca/persist.go` (`SettingStore`, `DefaultSettingKey`), `controller/client/sqlstore/sqlstore.go` (`Store`, `New`), `controller/client/sqlstore/schema.sql` (`matter_client_values`, `matter_client_versions`, `matter_client_metadata`), `examples/reference-controller/cli/stack.go` (`dclTrustKey`, `selfKey`, `groupKeyPref`), `examples/reference-controller/README.md` (The database), `node/client.go` (`NewStoreResumption`).*
+*Source: `controller/ca/persist.go` (`SettingStore`, `DefaultSettingKey`), `controller/client/sqlstore/sqlstore.go` (`Store`, `New`), `controller/client/sqlstore/schema.sql` (`matter_client_values`, `matter_client_versions`, `matter_client_entries`, `matter_client_metadata`), `controller/client/entries.go` (the entries), `examples/reference-controller/cli/stack.go` (`dclTrustKey`, `selfKey`, `groupKeyPref`), `examples/reference-controller/README.md` (The database), `node/client.go` (`NewStoreResumption`).*
 
 ## Schema changes
 
@@ -357,7 +395,11 @@ Each schema ships three ways:
   that runs `Migrations()` with its own tool calls `store.Upgrade` once
   after it, for the moves. `sqlstore.Apply` likewise runs
   `sqlstore.Upgrade`, which adds v2's seal mark to `matter_client_values`
-  and v3's `data` column, the seal canary's, to `matter_client_metadata`.
+  and v3's `data` column, the seal canary's, to `matter_client_metadata`,
+  and runs v4, which moves the nodes' own entries out of
+  `matter_client_values` into `matter_client_entries` (the values a v3
+  release sealed move with the next `sqlstore.NewSealed`, which opens them
+  under the key it checks on the canary).
 - **`Migrations()`** returns the same schema as versioned steps (`v1`,
   `v2`, …), each with `Up` and `Down`, for a host that runs its own
   migration tool. A released step never changes. Pin
@@ -385,8 +427,10 @@ The schemas are independent and can be applied in either order.
 
 The module ships no backup tool. What a backup has to respect:
 
-- **The file holds private keys.** The node's operational keys and the
-  controller's CA key are stored unencrypted, unless the store seals
+- **The file holds private keys.** The node's operational keys — unless
+  a host's operational keystore (`node.Config.OperationalKeystore`) keeps
+  them, in which case they are not in the file — and the controller's CA
+  key are stored unencrypted, unless the store seals
   them (`store.NewSealed`; for a controller `controller.Config.Sealer`,
   [sealing at rest](../security.md#sealing-at-rest)). The store's documentation leaves file-system protection to the
   operator. Protect the database and every copy of it like the keys — and,

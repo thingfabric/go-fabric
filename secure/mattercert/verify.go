@@ -11,9 +11,9 @@ import (
 	"fmt"
 	"math/big"
 	"slices"
-	"time"
 
-	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
 // Verifier validates a NOC chain against a fabric root.
@@ -28,8 +28,16 @@ import (
 //     its own newly-issued NOC + ICAC against the trusted root
 //     supplied by AddTrustedRootCertificate.
 //
-// The verifier carries a clock so tests can pin "now" via a
-// [TimeSource] implementation; production code uses [clock.System].
+// What it checks: the TLV shape and the certificate profile, the
+// signatures up to the root, the identifier links (authorityKeyIdentifier
+// against the root's subjectKeyIdentifier when the root certificate is
+// known, the fabric ids along the chain) and the extensions. What it does
+// not check is the validity period: a verifier carries no clock, because
+// matter.js does not judge an operational certificate at the current time —
+// a notBefore in the future is only logged, the throw commented out, and
+// notAfter is not compared with anything
+// (packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106 at
+// db91886c). Its notBefore and notAfter need only name a representable time.
 type Verifier struct {
 	root *ecdsa.PublicKey
 	// rootSKID is the root certificate's subjectKeyIdentifier when the
@@ -43,23 +51,9 @@ type Verifier struct {
 	// certificate is known and carries one (optional on a root, §6.5.6.1):
 	// a NOC's fabric id must then equal it, as it must equal the ICAC's
 	// (matter.js Noc.ts:119-135 at db91886c).
-	rootFabricID    uint64
+	rootFabricID    datatype.FabricID
 	hasRootFabricID bool
-	now             TimeSource
 }
-
-// TimeSource returns the current time for NotBefore/NotAfter checks: the
-// one method of the module's time port, [clock.Clock], that a verifier
-// needs, so a [clock.Clock] is passed to [NewVerifier] as it is.
-type TimeSource interface {
-	Now() time.Time
-}
-
-// FixedTime returns a [TimeSource] that always reports t — for tests.
-type FixedTime struct{ T time.Time }
-
-// Now implements [TimeSource].
-func (f FixedTime) Now() time.Time { return f.T }
 
 // Verification errors.
 var (
@@ -241,21 +235,18 @@ func bytesEqual(a, b []byte) bool {
 // signs directly (no ICAC) is not checked against it, and an ICAC's
 // authorityKeyIdentifier is not either; the signature still binds the
 // chain to the root. [NewVerifierFromRCAC] checks both, as matter.js does.
-func NewVerifier(rootPubKey []byte, ts TimeSource) (*Verifier, error) {
-	if len(rootPubKey) != 65 || rootPubKey[0] != 0x04 {
-		return nil, fmt.Errorf("%w: root pub key length=%d prefix=%#x", ErrMalformed, len(rootPubKey), rootPubKey[0])
+func NewVerifier(rootPubKey []byte) (*Verifier, error) {
+	if len(rootPubKey) != 65 {
+		return nil, fmt.Errorf("%w: root pub key length=%d, want 65", ErrMalformed, len(rootPubKey))
+	}
+	if rootPubKey[0] != 0x04 {
+		return nil, fmt.Errorf("%w: root pub key prefix=%#x, want 0x04", ErrMalformed, rootPubKey[0])
 	}
 	root, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), rootPubKey)
 	if err != nil {
 		return nil, fmt.Errorf("%w: root pub key off-curve: %w", ErrMalformed, err)
 	}
-	if ts == nil {
-		ts = clock.System{}
-	}
-	return &Verifier{
-		root: root,
-		now:  ts,
-	}, nil
+	return &Verifier{root: root}, nil
 }
 
 // NewVerifierFromRCAC returns a verifier rooted at the root certificate
@@ -265,7 +256,7 @@ func NewVerifier(rootPubKey []byte, ts TimeSource) (*Verifier, error) {
 // Mirrors matter.js packages/protocol/src/certificate/kinds/Noc.ts:174-188
 // and Icac.ts:154-159 at db91886c, which compare against
 // `root.cert.extensions.subjectKeyIdentifier`.
-func NewVerifierFromRCAC(rcac []byte, ts TimeSource) (*Verifier, error) {
+func NewVerifierFromRCAC(rcac []byte) (*Verifier, error) {
 	if len(rcac) > MaxOperationalCertTLVBytes {
 		return nil, fmt.Errorf("%w: RCAC is %d bytes, over the %d-byte cap", ErrMalformed, len(rcac), MaxOperationalCertTLVBytes)
 	}
@@ -273,7 +264,7 @@ func NewVerifierFromRCAC(rcac []byte, ts TimeSource) (*Verifier, error) {
 	if err != nil {
 		return nil, fmt.Errorf("rcac: %w", err)
 	}
-	return NewVerifierFromCertificate(root, ts)
+	return NewVerifierFromCertificate(root)
 }
 
 // NewVerifierFromCertificate is [NewVerifierFromRCAC] on a decoded root
@@ -283,7 +274,7 @@ func NewVerifierFromRCAC(rcac []byte, ts TimeSource) (*Verifier, error) {
 // rootFabricId: "When any matter-fabric-id attributes are present in
 // either the Matter Root CA Certificate or the Matter ICA Certificate,
 // the value SHALL match the one present in the NOC").
-func NewVerifierFromCertificate(root *Certificate, ts TimeSource) (*Verifier, error) {
+func NewVerifierFromCertificate(root *Certificate) (*Verifier, error) {
 	if root == nil {
 		return nil, fmt.Errorf("%w: nil root certificate", ErrMalformed)
 	}
@@ -293,7 +284,7 @@ func NewVerifierFromCertificate(root *Certificate, ts TimeSource) (*Verifier, er
 	if !root.Extensions.HasSubjectKeyID || len(root.Extensions.SubjectKeyID) != 20 {
 		return nil, fmt.Errorf("%w: RCAC subjectKeyIdentifier must be 160 bit", ErrMalformed)
 	}
-	v, err := NewVerifier(root.PublicKey, ts)
+	v, err := NewVerifier(root.PublicKey)
 	if err != nil {
 		return nil, err
 	}
@@ -302,106 +293,53 @@ func NewVerifierFromCertificate(root *Certificate, ts TimeSource) (*Verifier, er
 	return v, nil
 }
 
-// PeerNodeIDFromNOC implements the [sigma.PeerNodeIDExtractor]
-// optional surface. It decodes noc and returns the operational
-// NodeID from the certificate subject. The Sigma responder pipes
-// this into [channel.Config.PeerNodeID] so the AES-CCM nonce on
-// the inbound secure channel (which uses the peer's own NodeID)
-// matches.
-func (v *Verifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
-	c, err := Decode(noc)
-	if err != nil {
-		return 0, fmt.Errorf("noc decode: %w", err)
-	}
-	if !c.Subject.HasNodeID {
-		return 0, fmt.Errorf("%w: NOC subject missing NodeID", ErrMalformed)
-	}
-	return c.Subject.MatterNodeID, nil
-}
-
-// PeerFabricIDFromNOC implements the [sigma.PeerFabricIDExtractor]
-// optional surface. It decodes noc and returns the matter-fabric-id
-// carried by the certificate subject (Matter §6.5.6.1).
+// Verify is the [sigma.PeerVerifier] surface. It decodes the supplied
+// NOC bytes, optionally walks an ICAC, verifies the chain back to the
+// verifier's root, and returns the peer identity read from the same
+// decoded NOC: the operational public key, the subject's node id and
+// fabric id, and its CASE Authenticated Tags (nil when it carries none).
+// The subject is part of the NOC shape check, so a NOC whose node id,
+// fabric id or CATs are missing or malformed fails here rather than
+// yielding part of an identity.
 //
-// The chain walk in [Verifier.VerifyAndExtractPubKey] proves only that
-// the peer NOC links back to this fabric's root — it never compares
-// the subject's fabric-id. Two fabrics provisioned from one trust root
-// would therefore accept each other's operational certificates, and a
-// controller holding a fabric-B NOC could open a session tagged with
-// fabric A and read fabric A's ACL-scoped data. The Sigma responder
-// makes that comparison, but only for verifiers exposing this method,
-// so dropping it here turns the check back into dead code. Mirrors
-// matter.js packages/protocol/src/session/case/CaseServer.ts
-// (`if (fabric.fabricId !== peerFabricId) throw new UnexpectedDataError`).
-func (v *Verifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
-	c, err := Decode(noc)
-	if err != nil {
-		return 0, fmt.Errorf("noc decode: %w", err)
-	}
-	if !c.Subject.HasFabricID {
-		return 0, fmt.Errorf("%w: NOC subject missing FabricID", ErrMalformed)
-	}
-	return c.Subject.MatterFabricID, nil
-}
-
-// PeerCATsFromNOC implements the [sigma.PeerCATsExtractor] optional
-// surface. It decodes noc and returns the list of CASE Authenticated
-// Tags from the certificate subject. The Sigma responder pipes this
-// into [channel.Config.PeerCATs] so the IM dispatcher's ACL gate can
-// evaluate per-subject ACEs that target administrator groups (Matter
-// §9.10.5.6 + chip src/access/AccessControl.cpp:481).
+// The chain walk proves only that the NOC links back to this fabric's
+// root — it never compares the subject's fabric-id with the caller's
+// fabric. Two fabrics provisioned from one trust root would accept each
+// other's operational certificates, so the handshake compares
+// PeerIdentity.FabricID itself.
 //
-// Returns nil + no error when the NOC subject carries no CATs — that
-// is the common case (single-admin fabrics). chip
-// src/lib/core/CASEAuthTag.h enforces (identifier, version) packing
-// inside a 32-bit CAT; the values stored here match that layout
-// verbatim so [matchesCATSubject] decoding in the dispatcher round-trips.
-func (v *Verifier) PeerCATsFromNOC(noc []byte) ([]uint32, error) {
-	c, err := Decode(noc)
-	if err != nil {
-		return nil, fmt.Errorf("noc decode: %w", err)
-	}
-	if len(c.Subject.CASEAuthTags) == 0 {
-		return nil, nil
-	}
-	out := make([]uint32, len(c.Subject.CASEAuthTags))
-	copy(out, c.Subject.CASEAuthTags)
-	return out, nil
-}
-
-// VerifyAndExtractPubKey is the [sigma.PeerVerifier] surface. It
-// decodes the supplied NOC bytes, optionally walks an ICAC, and
-// verifies the chain back to the verifier's root. Returns the
-// operational public key embedded in the NOC.
+// The CATs keep chip's (identifier, version) packing inside a 32-bit
+// value (src/lib/core/CASEAuthTag.h), so the dispatcher's CAT-subject
+// match round-trips them.
 //
 // Errors translate into [sigma.ErrSignatureInvalid] at the Sigma
 // layer; this method preserves the more specific error inside the
 // returned wrapper for diagnostics.
-func (v *Verifier) VerifyAndExtractPubKey(noc, icac []byte) (*ecdsa.PublicKey, error) {
+func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 	if len(noc) > MaxOperationalCertTLVBytes {
-		return nil, fmt.Errorf("%w: NOC is %d bytes, over the %d-byte cap", ErrMalformed, len(noc), MaxOperationalCertTLVBytes)
+		return sigma.PeerIdentity{}, fmt.Errorf("%w: NOC is %d bytes, over the %d-byte cap", ErrMalformed, len(noc), MaxOperationalCertTLVBytes)
 	}
 	if len(icac) > MaxOperationalCertTLVBytes {
-		return nil, fmt.Errorf("%w: ICAC is %d bytes, over the %d-byte cap", ErrMalformed, len(icac), MaxOperationalCertTLVBytes)
+		return sigma.PeerIdentity{}, fmt.Errorf("%w: ICAC is %d bytes, over the %d-byte cap", ErrMalformed, len(icac), MaxOperationalCertTLVBytes)
 	}
 	nocCert, err := Decode(noc)
 	if err != nil {
-		return nil, fmt.Errorf("noc: %w", err)
+		return sigma.PeerIdentity{}, fmt.Errorf("noc: %w", err)
 	}
 	if !nocCert.IsNOC() {
-		return nil, fmt.Errorf("%w: cert is not a NOC", ErrMalformed)
+		return sigma.PeerIdentity{}, fmt.Errorf("%w: cert is not a NOC", ErrMalformed)
 	}
 	if err := v.checkValidity(nocCert); err != nil {
-		return nil, fmt.Errorf("noc: %w", err)
+		return sigma.PeerIdentity{}, fmt.Errorf("noc: %w", err)
 	}
 	if err := checkNOCShape(nocCert); err != nil {
-		return nil, fmt.Errorf("noc: %w", err)
+		return sigma.PeerIdentity{}, fmt.Errorf("noc: %w", err)
 	}
 	// A root that names a fabric binds the NOC to it, with or without an
 	// ICAC in between — matter.js Noc.ts:119-128 at db91886c (the ICAC's
 	// fabric id is compared in checkICACShape).
 	if v.hasRootFabricID && v.rootFabricID != nocCert.Subject.MatterFabricID {
-		return nil, fmt.Errorf("%w: FabricId in NoC certificate does not match the fabricId in the parent certificate: root 0x%016X != NOC 0x%016X",
+		return sigma.PeerIdentity{}, fmt.Errorf("%w: FabricId in NoC certificate does not match the fabricId in the parent certificate: root 0x%016X != NOC 0x%016X",
 			ErrChainBroken, v.rootFabricID, nocCert.Subject.MatterFabricID)
 	}
 
@@ -409,30 +347,30 @@ func (v *Verifier) VerifyAndExtractPubKey(noc, icac []byte) (*ecdsa.PublicKey, e
 	if len(icac) > 0 {
 		icacCert, err := Decode(icac)
 		if err != nil {
-			return nil, fmt.Errorf("icac: %w", err)
+			return sigma.PeerIdentity{}, fmt.Errorf("icac: %w", err)
 		}
 		if !icacCert.IsICA() {
-			return nil, fmt.Errorf("%w: cert is not an ICAC", ErrMalformed)
+			return sigma.PeerIdentity{}, fmt.Errorf("%w: cert is not an ICAC", ErrMalformed)
 		}
 		if err := v.checkValidity(icacCert); err != nil {
-			return nil, fmt.Errorf("icac: %w", err)
+			return sigma.PeerIdentity{}, fmt.Errorf("icac: %w", err)
 		}
 		if err := checkICACShape(icacCert, nocCert); err != nil {
-			return nil, fmt.Errorf("icac: %w", err)
+			return sigma.PeerIdentity{}, fmt.Errorf("icac: %w", err)
 		}
 		// The ICAC's authorityKeyIdentifier names the root when the root
 		// certificate is known (matter.js Icac.ts:159-163).
 		if v.hasRootSKID && !bytesEqual(icacCert.Extensions.AuthorityKeyID, v.rootSKID[:]) {
-			return nil, fmt.Errorf("%w: ICAC authorityKeyIdentifier does not name the root", ErrChainBroken)
+			return sigma.PeerIdentity{}, fmt.Errorf("%w: ICAC authorityKeyIdentifier does not name the root", ErrChainBroken)
 		}
 		// ICAC must be signed by the root.
 		if err := VerifySignature(icacCert, v.root); err != nil {
-			return nil, fmt.Errorf("icac: %w", err)
+			return sigma.PeerIdentity{}, fmt.Errorf("icac: %w", err)
 		}
 		// NOC must be signed by ICAC.
 		icacPub, err := icacCert.PublicKeyECDSA()
 		if err != nil {
-			return nil, fmt.Errorf("icac: %w", err)
+			return sigma.PeerIdentity{}, fmt.Errorf("icac: %w", err)
 		}
 		// The NOC's issuer is the certificate whose subjectKeyIdentifier
 		// its authorityKeyIdentifier names: the ICAC, or the root when a
@@ -454,12 +392,12 @@ func (v *Verifier) VerifyAndExtractPubKey(noc, icac []byte) (*ecdsa.PublicKey, e
 			issuerKey = icacPub
 			// Chain link check: NOC.Issuer.MatterICACID == ICAC.Subject.MatterICACID.
 			if nocCert.Issuer.MatterICACID != icacCert.Subject.MatterICACID || !icacCert.Subject.HasICACID {
-				return nil, fmt.Errorf("%w: NOC issuer ICAC-ID does not match ICAC subject", ErrChainBroken)
+				return sigma.PeerIdentity{}, fmt.Errorf("%w: NOC issuer ICAC-ID does not match ICAC subject", ErrChainBroken)
 			}
 		case bytesEqual(nocCert.Extensions.AuthorityKeyID, rootSKID):
 			issuerKey = v.root
 		default:
-			return nil, fmt.Errorf("%w: NOC authorityKeyIdentifier names neither the root nor the ICAC", ErrChainBroken)
+			return sigma.PeerIdentity{}, fmt.Errorf("%w: NOC authorityKeyIdentifier names neither the root nor the ICAC", ErrChainBroken)
 		}
 	} else {
 		// NOC is signed directly by the root: its authorityKeyIdentifier
@@ -467,15 +405,27 @@ func (v *Verifier) VerifyAndExtractPubKey(noc, icac []byte) (*ecdsa.PublicKey, e
 		// certificate is known. Mirrors matter.js Noc.ts:174-188 at
 		// db91886c (no ICA: the issuer is the root or the NOC is refused).
 		if v.hasRootSKID && !bytesEqual(nocCert.Extensions.AuthorityKeyID, v.rootSKID[:]) {
-			return nil, fmt.Errorf("%w: NOC authorityKeyIdentifier does not name the root", ErrChainBroken)
+			return sigma.PeerIdentity{}, fmt.Errorf("%w: NOC authorityKeyIdentifier does not name the root", ErrChainBroken)
 		}
 		issuerKey = v.root
 	}
 
 	if err := VerifySignature(nocCert, issuerKey); err != nil {
-		return nil, fmt.Errorf("noc: %w", err)
+		return sigma.PeerIdentity{}, fmt.Errorf("noc: %w", err)
 	}
-	return nocCert.PublicKeyECDSA()
+	pub, err := nocCert.PublicKeyECDSA()
+	if err != nil {
+		return sigma.PeerIdentity{}, err
+	}
+	id := sigma.PeerIdentity{
+		PublicKey: pub,
+		NodeID:    nocCert.Subject.MatterNodeID,
+		FabricID:  nocCert.Subject.MatterFabricID,
+	}
+	if len(nocCert.Subject.CASEAuthTags) > 0 {
+		id.CATs = append([]uint32(nil), nocCert.Subject.CASEAuthTags...)
+	}
+	return id, nil
 }
 
 // MaxOperationalCertTLVBytes caps a Matter operational certificate (NOC,
@@ -662,10 +612,11 @@ func hasEKU(list []uint8, wanted ...uint8) bool {
 
 // checkValidity confirms the certificate's NotBefore/NotAfter fields name
 // representable times. It does NOT reject on the wall clock: matter.js
-// OperationalBase.ts:95-102 only warns when notBefore lies in the future
+// OperationalBase.ts:99-106 at db91886c only warns when notBefore lies in the future
 // and never checks notAfter ("TODO: implement real checks when we add
-// Last known Good UTC time"), and its own CA backdates every NOC by a
-// year for the same reason — a bridge whose clock is behind the
+// Last known Good UTC time"), and its own CA backdates every certificate
+// it issues by a year (CertificateAuthority.ts:233, :263, :304) — a
+// bridge whose clock is behind the
 // commissioner's (an RTC-less board before its first NTP sync, or a
 // controller that mints the NOC with NotBefore = its own now) must not
 // refuse AddNOC and every later CASE until the clock catches up. The

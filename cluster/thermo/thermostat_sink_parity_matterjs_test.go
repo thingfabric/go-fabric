@@ -14,6 +14,7 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -21,9 +22,9 @@ import (
 type sinkCall struct {
 	systemMode bool
 	mode       uint8
-	attrID     uint32
+	attrID     datatype.AttributeID
 	value      int16
-	companions []thermo.SetpointChange
+	companions []tdef.SetpointChange
 	// hold is a SetTemperatureSetpointHold call with holdValue.
 	hold      bool
 	holdValue uint8
@@ -43,7 +44,7 @@ func (r *recordingThermoSink) SetSystemMode(_ context.Context, mode uint8) error
 	return r.err
 }
 
-func (r *recordingThermoSink) SetSetpoint(_ context.Context, attrID uint32, value int16, companions []thermo.SetpointChange) error {
+func (r *recordingThermoSink) SetSetpoint(_ context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, sinkCall{attrID: attrID, value: value, companions: companions})
@@ -66,7 +67,7 @@ func (r *recordingThermoSink) recorded() []sinkCall {
 func newSinkHeatCool(sink thermo.Sink) *thermo.ThermostatServer {
 	cfg := thermo.DefaultThermostatConfig() // HEAT+COOL+AUTO, heat 2000, cool 2600, deadband 2.0 °C
 	cfg.Sink = sink
-	return thermo.NewThermostatServer(cfg)
+	return mustServer(thermo.NewThermostat(cfg))
 }
 
 func sinkStatus(t *testing.T, err error) im.StatusCode {
@@ -86,7 +87,7 @@ func TestSinkRefusalKeepsTheStoredSetpoint(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("radio timeout")}
 	srv := newSinkHeatCool(sink)
-	err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2500))
+	_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2500))
 	if err == nil {
 		t.Fatal("refused write answered success")
 	}
@@ -110,11 +111,11 @@ func TestSinkStatusErrorPassesThrough(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: spec.Errorf(im.StatusBusy, "device busy")}
 	srv := newSinkHeatCool(sink)
-	err := srv.MatterWrite(context.Background(), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat))
+	_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat))
 	if got := sinkStatus(t, err); got != im.StatusBusy {
 		t.Errorf("status = %s, want BUSY", got)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeAuto) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeAuto) {
 		t.Errorf("SystemMode = %v after a refusal, want Auto", v)
 	}
 }
@@ -129,21 +130,21 @@ func TestSinkSeesSystemModeAndTheCompanions(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}
 	srv := newSinkHeatCool(sink)
-	ctx := context.Background()
-	if err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeCool)); err != nil {
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeCool)); err != nil {
 		t.Fatalf("SystemMode: %v", err)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeCool) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeCool) {
 		t.Errorf("SystemMode = %v, want Cool", v)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
 		t.Fatalf("OccupiedHeatingSetpoint: %v", err)
 	}
 	want := []sinkCall{
 		{systemMode: true, mode: uint8(tdef.SystemModeCool)},
 		{
 			attrID: tdef.AttrOccupiedHeatingSetpoint, value: 2500,
-			companions: []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedCoolingSetpoint, Value: 2700}},
+			companions: []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedCoolingSetpoint, Value: 2700}},
 		},
 	}
 	if got := sink.recorded(); !reflect.DeepEqual(got, want) {
@@ -161,11 +162,11 @@ func TestSinkNotCalledForLimitsOrRefusedWrites(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}
 	srv := newSinkHeatCool(sink)
-	ctx := context.Background()
-	if err := srv.MatterWrite(ctx, tdef.AttrMaxHeatSetpointLimit, int16(2800)); err != nil {
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := srv.MatterWrite(ctx, tdef.AttrMaxHeatSetpointLimit, int16(2800)); err != nil {
 		t.Fatalf("MaxHeatSetpointLimit: %v", err)
 	}
-	err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2900))
+	_, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2900))
 	if got := sinkStatus(t, err); got != im.StatusConstraintError {
 		t.Errorf("setpoint above its limit: status %s, want CONSTRAINT_ERROR", got)
 	}
@@ -188,7 +189,7 @@ func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 	want := []sinkCall{
 		{
 			attrID: tdef.AttrOccupiedCoolingSetpoint, value: 2630,
-			companions: []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 2030}},
+			companions: []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 2030}},
 		},
 		{attrID: tdef.AttrOccupiedHeatingSetpoint, value: 2010},
 	}
@@ -204,7 +205,7 @@ func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 
 	refusing := &recordingThermoSink{err: errors.New("no")}
 	srv = newSinkHeatCool(refusing)
-	_, err := srv.MatterInvoke(context.Background(), tdef.CmdSetpointRaiseLower,
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 		tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeBoth, Amount: 3})
 	if got := sinkStatus(t, err); got != im.StatusFailure {
 		t.Errorf("refused SetpointRaiseLower: status %s, want FAILURE", got)
@@ -230,11 +231,11 @@ func TestUnchangedValueDoesNotCallTheSink(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("must not be called")}
 	srv := newSinkHeatCool(sink)
-	ctx := context.Background()
-	if err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
 		t.Errorf("unchanged OccupiedHeatingSetpoint: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeAuto)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeAuto)); err != nil {
 		t.Errorf("unchanged SystemMode: %v", err)
 	}
 	invokeSetpointRaiseLower(t, srv, tdef.SetpointRaiseLowerModeBoth, 0)
@@ -244,13 +245,13 @@ func TestUnchangedValueDoesNotCallTheSink(t *testing.T) {
 
 	coolSink := &recordingThermoSink{}
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureCOOL,
+		Features:                tdef.FeatureCooling,
 		AbsMinCoolSetpointLimit: 1600,
 		AbsMaxCoolSetpointLimit: 3200,
 		InitialCoolingSetpoint:  2600,
 		Sink:                    coolSink,
 	}
-	cool := thermo.NewThermostatServer(cfg)
+	cool := mustServer(thermo.NewThermostat(cfg))
 	invokeSetpointRaiseLower(t, cool, tdef.SetpointRaiseLowerModeBoth, 1)
 	want := []sinkCall{{attrID: tdef.AttrOccupiedCoolingSetpoint, value: 2610}}
 	if got := coolSink.recorded(); !reflect.DeepEqual(got, want) {
@@ -267,7 +268,7 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	sink := &recordingThermoSink{err: errors.New("must not be called")}
 	srv := newSinkHeatCool(sink)
 	var mu sync.Mutex
-	var reported []uint32
+	var reported []datatype.AttributeID
 	unsub := srv.OnAttributeChange(func(change contract.Change) {
 		ids := change.Attributes
 		mu.Lock()
@@ -277,7 +278,7 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	defer unsub()
 
 	srv.SetSystemMode(uint8(tdef.SystemModeHeat))
-	if v, _ := srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat", v)
 	}
 	srv.SetOccupiedHeatingSetpoint(2500)
@@ -292,9 +293,9 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 		t.Errorf("Sink called %d times by the inbound setters, want 0", n)
 	}
 	mu.Lock()
-	got := append([]uint32(nil), reported...)
+	got := append([]datatype.AttributeID(nil), reported...)
 	mu.Unlock()
-	want := []uint32{
+	want := []datatype.AttributeID{
 		tdef.AttrSystemMode,
 		tdef.AttrOccupiedHeatingSetpoint, tdef.AttrOccupiedCoolingSetpoint,
 		tdef.AttrOccupiedCoolingSetpoint,
@@ -310,11 +311,11 @@ func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()
 	srv.SetSystemMode(uint8(tdef.SystemModeCool))
-	if v, _ := srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat kept", v)
 	}
 	srv.SetOccupiedCoolingSetpoint(2000) // no COOL: ignored
-	if _, ok := srv.MatterRead(tdef.AttrOccupiedCoolingSetpoint); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedCoolingSetpoint); ok {
 		t.Error("OccupiedCoolingSetpoint served without COOL")
 	}
 }
@@ -334,11 +335,11 @@ func TestSetpointRaiseLowerKeepsTheDeadband(t *testing.T) {
 	want := []sinkCall{
 		{
 			attrID: tdef.AttrOccupiedCoolingSetpoint, value: 2700,
-			companions: []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 2500}},
+			companions: []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 2500}},
 		},
 		{
 			attrID: tdef.AttrOccupiedCoolingSetpoint, value: 2100,
-			companions: []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 1900}},
+			companions: []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 1900}},
 		},
 		{attrID: tdef.AttrOccupiedCoolingSetpoint, value: 2200},
 	}

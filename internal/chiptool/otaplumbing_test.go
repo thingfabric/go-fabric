@@ -221,8 +221,8 @@ func TestOtaPlumbing(t *testing.T) {
 		src, pattern string
 		want         uint64
 	}{
-		{main, `testVendorID\s+uint16 = 0x([0-9A-Fa-f]+)`, otaVendorID},
-		{main, `testProductID\s+uint16 = 0x([0-9A-Fa-f]+)`, otaProductID},
+		{main, `testVendorID\s+datatype\.VendorID = 0x([0-9A-Fa-f]+)`, otaVendorID},
+		{main, `testProductID\s+uint16\s*= 0x([0-9A-Fa-f]+)`, otaProductID},
 		{main, `SoftwareVersion:\s+(\d+),`, otaSoftwareVersion - 1},
 	} {
 		m := regexp.MustCompile(c.pattern).FindStringSubmatch(c.src)

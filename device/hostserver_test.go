@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -18,6 +19,7 @@ import (
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	uldef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestHostServerMountsAListOfServers (#220): a host whose servers are a
@@ -27,7 +29,7 @@ import (
 func TestHostServerMountsAListOfServers(t *testing.T) {
 	t.Parallel()
 
-	ids := []uint32{
+	ids := []datatype.ClusterID{
 		bidef.ClusterID, gcdef.ClusterID, gddef.ClusterID, acdef.ClusterID,
 		lcdef.ClusterID, tfldef.ClusterID, uldef.ClusterID,
 		accessControlID, operationalCredentialsID, groupKeyManagementID,
@@ -35,17 +37,17 @@ func TestHostServerMountsAListOfServers(t *testing.T) {
 	servers := make([]contract.ClusterServer, 0, len(ids))
 	decls := make([]Declaration, 0, len(ids))
 	for _, id := range ids {
-		srv := &hostServer{id: id}
+		srv := &hostServer{id: uint32(id)}
 		servers = append(servers, srv)
 		decls = append(decls, HostServer(srv))
 	}
-	root, err := newRootNode(testOptions("root"), decls...)
+	root, err := newRootNode(t.Context(), testOptions("root"), decls...)
 	if err != nil {
 		t.Fatalf("newRootNode over HostServer: %v", err)
 	}
 	for _, srv := range servers {
-		if got := root.Server(srv.MatterClusterID()); got != srv {
-			t.Errorf("cluster 0x%04X: mounted %v, want the host's server", srv.MatterClusterID(), got)
+		if got := root.Server(srv.MatterDescribe().ID); got != srv {
+			t.Errorf("cluster 0x%04X: mounted %v, want the host's server", srv.MatterDescribe().ID, got)
 		}
 	}
 	if u := root.BasicInformation().Underlying(); u != servers[0] {
@@ -60,13 +62,13 @@ func TestHostServerMountsAListOfServers(t *testing.T) {
 func TestHostServerResolvesTheGeneratedDeclaration(t *testing.T) {
 	t.Parallel()
 
-	srv := &hostServer{id: onoffdef.ClusterID}
+	srv := &hostServer{id: uint32(onoffdef.ClusterID)}
 	d, ok := HostServer(srv).(onoffdef.Declare)
 	if !ok || d.HostServer != srv {
 		t.Fatalf("HostServer(OnOff server) = %#v, want onoffdef.Declare{HostServer: srv}", HostServer(srv))
 	}
 	opts := testOptions("lamp")
-	if _, err := NewOnOffLight(opts, HostServer(srv), onoffdef.Declare{HostServer: srv}); !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), "declared twice") {
+	if _, err := NewOnOffLight(context.Background(), opts, HostServer(srv), onoffdef.Declare{HostServer: srv}); !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), "declared twice") {
 		t.Errorf("HostServer beside the typed Declare: %v, want declared twice", err)
 	}
 
@@ -75,10 +77,10 @@ func TestHostServerResolvesTheGeneratedDeclaration(t *testing.T) {
 	if !ok || o.decl.Server != vendor || !o.undeclared {
 		t.Errorf("HostServer(manufacturer-specific) = %#v, want WithServer's mount", HostServer(vendor))
 	}
-	if _, err := NewOnOffLight(opts, HostServer(vendor)); err != nil {
+	if _, err := NewOnOffLight(context.Background(), opts, HostServer(vendor)); err != nil {
 		t.Errorf("a manufacturer-specific server over HostServer: %v", err)
 	}
-	if _, err := NewOnOffLight(opts, HostServer(nil)); !errors.Is(err, ErrConfiguration) {
+	if _, err := NewOnOffLight(context.Background(), opts, HostServer(nil)); !errors.Is(err, ErrConfiguration) {
 		t.Errorf("HostServer(nil): %v, want ErrConfiguration", err)
 	}
 }
@@ -93,7 +95,7 @@ func TestHostServerTableCoversTheRegistry(t *testing.T) {
 		if spec.Lookup(id) == nil {
 			t.Errorf("0x%04X: no registered definition", id)
 		}
-		srv := &hostServer{id: id}
+		srv := &hostServer{id: uint32(id)}
 		d := declare(srv)
 		if d.ClusterID() != id || d.ClusterDeclaration().Server != srv {
 			t.Errorf("0x%04X: declares 0x%04X over %v", id, d.ClusterID(), d.ClusterDeclaration().Server)

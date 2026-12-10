@@ -7,7 +7,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -24,7 +27,7 @@ type erasingHook struct {
 	onDelete func()
 }
 
-func (s *erasingHook) DeleteSettings(ctx context.Context, keys ...string) error {
+func (s *erasingHook) DeleteSettings(ctx context.Context, keys ...store.SettingKey) error {
 	err := s.Port.DeleteSettings(ctx, keys...)
 	if f := s.onDelete; f != nil {
 		s.onDelete = nil
@@ -46,10 +49,10 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	const key = "switch:1"
 	st := &erasingHook{Port: memstore.New()}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	build := func() node.Endpoint {
-		sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey(key), Name: key})
+		sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +74,7 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	}
 	var late im.StatusCode
 	st.onDelete = func() {
-		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, path, im.AttributeValue{Value: "late"})
+		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, contract.SubjectOf(ctx), path, im.AttributeValue{Value: "late"})
 		if len(res) == 1 {
 			late = res[0].Status
 		}
@@ -82,7 +85,7 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	if late == im.StatusSuccess {
 		t.Errorf("a NodeLabel write at the erasure answered SUCCESS: the forgotten endpoint was still served")
 	}
-	if v, ok, err := st.GetSetting(ctx, "bridged_node_label."+key); err != nil || ok && v != "" {
+	if v, ok, err := st.GetSetting(ctx, store.Setting("bridged_node_label."+key)); err != nil || ok && v != "" {
 		t.Errorf("stored NodeLabel after Forget: %q (found %v, %v), want none", v, ok, err)
 	}
 	if err := n.Aggregator().Add(ctx, build()); err != nil {
@@ -116,7 +119,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 	}{
 		{"device", "switch:1", nil, func(t *testing.T) node.Endpoint {
 			t.Helper()
-			sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
+			sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -124,7 +127,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 		}, false},
 		{"device with part", "switch:1", []string{partKey}, func(t *testing.T) node.Endpoint {
 			t.Helper()
-			nd, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
+			nd, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -135,7 +138,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 		}, false},
 		{"device with part removed before the batch", "switch:1", []string{partKey}, func(t *testing.T) node.Endpoint {
 			t.Helper()
-			nd, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
+			nd, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -151,7 +154,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 			key := tc.key
 			st := memstore.New()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 			n := newNode(t, cfg)
 			if err := n.Aggregator().Add(ctx, tc.build(t)); err != nil {
 				t.Fatal(err)
@@ -166,7 +169,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s is not served before the batch", pk)
 				}
-				partsBefore[pk] = num
+				partsBefore[pk] = uint16(num)
 			}
 			if got := dispatchWrite(t, n, attrPath(before, bdbidef.ClusterID, bdbidef.AttrNodeLabel), "old"); got != im.StatusSuccess {
 				t.Fatalf("NodeLabel write: %v", got)
@@ -197,7 +200,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s is not served after the batch", pk)
 				}
-				if num == partsBefore[pk] {
+				if num == datatype.EndpointNumber(partsBefore[pk]) {
 					t.Errorf("part %s at endpoint %d after Forget and Add in one batch, want a fresh number", pk, num)
 				}
 			}
@@ -230,7 +233,7 @@ func TestForgetAndAddFormerPartKeyInOneBatch(t *testing.T) {
 		}},
 		{"part key", func(t *testing.T) node.Endpoint {
 			t.Helper()
-			nd, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("fresh"), Name: "fresh"})
+			nd, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("fresh"), Name: "fresh"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -246,9 +249,9 @@ func TestForgetAndAddFormerPartKeyInOneBatch(t *testing.T) {
 			st := memstore.New()
 			eps := epmem.New()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: st, Endpoints: eps}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: eps}
 			n := newNode(t, cfg)
-			owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+			owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -298,7 +301,7 @@ func TestForgetAndAddFormerPartKeyInOneBatch(t *testing.T) {
 }
 
 // servedNumberOf returns the endpoint number n serves key at, a part's key too.
-func servedNumberOf(n *node.Node, key string) (uint16, bool) {
+func servedNumberOf(n *node.Node, key string) (datatype.EndpointNumber, bool) {
 	eps := n.Endpoints()
 	for i := range eps {
 		if eps[i].Key != nil && eps[i].Key.String() == key {

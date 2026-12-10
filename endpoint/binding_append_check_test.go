@@ -10,7 +10,6 @@ import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // TestBindingEntryAppendedOverTheWireIsApplied: a Binding entry a
@@ -28,7 +27,7 @@ func TestBindingEntryAppendedOverTheWireIsApplied(t *testing.T) {
 	srv := sourcedBinding()
 	eps := []*Endpoint{{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, {ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}}
 	d := NewTopologyDispatcher(&Topology{Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000})
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, contract.PrivilegeAdminister, nil)}})
 	list := concreteAttrPath(2, bindingdef.ClusterID, bindingdef.AttrBinding)
 	item := list
 	item.ListAppend = true
@@ -42,7 +41,7 @@ func TestBindingEntryAppendedOverTheWireIsApplied(t *testing.T) {
 		for _, e := range entries {
 			writes = append(writes, writeOf(item, []mattercore.TargetStruct{e}))
 		}
-		resp := im.HandleWriteRequest(caseCtx(false), d, im.WriteRequest{Writes: writes})
+		resp := im.HandleWriteRequest(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: writes})
 		if len(resp.Responses) != len(writes) {
 			t.Fatalf("%s: %d responses to %d writes", what, len(resp.Responses), len(writes))
 		}

@@ -15,6 +15,7 @@ import (
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestMarkChangedInsideAWriteJoinsItsCommit holds MarkChanged to the
@@ -30,14 +31,14 @@ func TestMarkChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{Sink: sink})
 	var (
 		mu   sync.Mutex
-		told []uint32
+		told []datatype.AttributeID
 	)
 	srv.OnAttributeChange(func(c contract.Change) {
 		mu.Lock()
 		told = append(told, c.Attributes...)
 		mu.Unlock()
 	})
-	sink.fn = func(context.Context, uint32, any) error {
+	sink.fn = func(context.Context, datatype.AttributeID, any) error {
 		if err := srv.MarkChanged(hepa.AttrCondition); err != nil {
 			t.Errorf("MarkChanged inside the Sink: %v", err)
 		}
@@ -49,7 +50,7 @@ func TestMarkChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 		return nil
 	}
 	v0 := srv.MatterDataVersion()
-	changed, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint32(1000))
+	changed, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint32(1000))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,14 +98,14 @@ func TestMarkQuietChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 	}
 	var (
 		mu   sync.Mutex
-		told []uint32
+		told []datatype.AttributeID
 	)
 	srv.OnAttributeChange(func(c contract.Change) {
 		mu.Lock()
 		told = append(told, c.Attributes...)
 		mu.Unlock()
 	})
-	sink.fn = func(context.Context, uint32, any) error {
+	sink.fn = func(context.Context, datatype.AttributeID, any) error {
 		if err := srv.MarkQuietChanged(1); err != nil {
 			t.Errorf("MarkQuietChanged inside the Sink: %v", err)
 		}
@@ -115,7 +116,7 @@ func TestMarkQuietChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 		}
 		return nil
 	}
-	if _, err := srv.MatterWriteCommit(context.Background(), 0, uint8(5)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, uint8(5)); err != nil {
 		t.Fatal(err)
 	}
 	mu.Lock()

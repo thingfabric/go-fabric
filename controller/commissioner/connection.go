@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/clock"
 )
 
 // DelayBeforeNextAddress is how long the latest PASE attempt runs before
@@ -58,7 +59,7 @@ type connectionConfig struct {
 	// db021da0); the commissioner disarms it first. nil force-closes it
 	// with the cause.
 	giveUp func(s *exchange.Session, cause error)
-	clock  exchange.Clock
+	clock  clock.Clock
 	log    *slog.Logger
 }
 
@@ -98,7 +99,7 @@ type connection struct {
 	// (R2-P6-fsm-1806).
 	holdSince        time.Time
 	latest           *attemptState
-	timer            exchange.Timer
+	timer            clock.Timer
 	pending          int
 	lastErr          error
 	lastNonRetryable error

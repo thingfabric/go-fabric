@@ -6,11 +6,13 @@ package jcm
 import (
 	"fmt"
 	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // InvalidEndpointID is chip's kInvalidEndpointId: no administrator
 // endpoint known.
-const InvalidEndpointID uint16 = 0xFFFF
+const InvalidEndpointID datatype.EndpointNumber = 0xFFFF
 
 // Info is what a trust verification collects about the other side's
 // administrator: its JointFabricAdministrator endpoint and
@@ -18,10 +20,10 @@ const InvalidEndpointID uint16 = 0xFFFF
 // public key and certificate chain. Mirrors connectedhomeip
 // TrustVerification.h:39-63 (TrustVerificationInfo) at 6170af84.
 type Info struct {
-	AdminEndpointID  uint16
-	AdminFabricIndex uint8
-	AdminVendorID    uint16
-	AdminFabricID    uint64
+	AdminEndpointID  datatype.EndpointNumber
+	AdminFabricIndex datatype.FabricIndex
+	AdminVendorID    datatype.VendorID
+	AdminFabricID    datatype.FabricID
 	RootPublicKey    []byte
 	AdminRCAC        []byte
 	AdminICAC        []byte

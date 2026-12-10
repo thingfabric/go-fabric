@@ -52,7 +52,7 @@ func TestPeerDescriptorParity(t *testing.T) {
 		}
 		expect("the restored record", *restored.Record().ReportedSessionParameters)
 		// The reported parameters win over the advertised 500/300.
-		expect("the restored peer", fabrictestseam.Peers(cp.pair.Controller).Get(addr).SessionParameters())
+		expect("the restored peer", fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(addr).SessionParameters())
 	})
 
 	t.Run("restores the stored session parameters into the peer before its first session after a restart", func(t *testing.T) {
@@ -66,7 +66,7 @@ func TestPeerDescriptorParity(t *testing.T) {
 		if err := cp.pair.Controller.Restart(parityCtx(t)); err != nil {
 			t.Fatal(err)
 		}
-		p := fabrictestseam.Peers(cp.pair.Controller).Get(addr)
+		p := fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(addr)
 		if p == nil || p.HasSession() {
 			t.Fatal("the restored peer has a session")
 		}
@@ -81,7 +81,7 @@ func TestPeerDescriptorParity(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
 		addr, _ := cp.node.PeerAddress()
-		d := fabrictestseam.Peers(cp.pair.Controller).Get(addr).Descriptor()
+		d := fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(addr).Descriptor()
 		if d.ReportedSessionParameters == nil || d.ReportedSessionParameters.MaxTCPMessageSize != 0 {
 			t.Fatalf("reported parameters %+v", d.ReportedSessionParameters)
 		}

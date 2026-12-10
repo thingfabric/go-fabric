@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -22,9 +24,9 @@ func TestCompanionsMovedNamesTheWrittenSetpoint(t *testing.T) {
 	t.Parallel()
 	st := setpointState{occupHeat: 2500, occupCool: 2700}
 	next := setpointState{occupHeat: 2400, occupCool: 2700}
-	saw := []SetpointChange{{AttrID: thermoAttrOccupiedCoolingSetpoint, Value: 2700}}
+	saw := []tdef.SetpointChange{{AttrID: thermoAttrOccupiedCoolingSetpoint, Value: 2700}}
 	got := companionsMoved(thermoAttrOccupiedHeatingSetpoint, st, next, saw, nil)
-	if len(got) != 1 || got[0] != (SetpointChange{AttrID: thermoAttrOccupiedHeatingSetpoint, Value: 2400}) {
+	if len(got) != 1 || got[0] != (tdef.SetpointChange{AttrID: thermoAttrOccupiedHeatingSetpoint, Value: 2400}) {
 		t.Errorf("moved %v, want the written heating setpoint at 2400 alone", got)
 	}
 	if got := companionsMoved(thermoAttrOccupiedHeatingSetpoint, st, st, saw, nil); len(got) != 0 {
@@ -50,10 +52,10 @@ func TestSetpointRaiseLowerDeadbandRefusals(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			s := NewThermostatServer(DefaultThermostatConfig())
+			s := mustServer(NewThermostat(DefaultThermostatConfig()))
 			c.spoil(s)
 			heat, cool := s.occupHeat, s.occupCool
-			_, err := s.MatterInvoke(context.Background(), tdef.CmdSetpointRaiseLower,
+			_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 				tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeEnum(c.mode), Amount: c.amt})
 			var sc im.StatusCodeError
 			if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusInvalidCommand {

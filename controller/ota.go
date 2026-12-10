@@ -8,12 +8,13 @@ import (
 	"errors"
 	"time"
 
-	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
-	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // OTAConfig turns on the controller's OTA push — matter.js's
@@ -35,44 +36,45 @@ import (
 // into its fabric; a database of that time is migrated on its next start
 // (retireOwnNode), with or without OTAConfig. The provider is one implementation, the device-side
 // one.
+//
+// The manager's consents are kept in [Config].DB under the settings key
+// "controller.ota.consents" and restored when the controller comes back
+// on it ([softwareupdate.ConsentStore], ahead of matter.js, which keeps
+// them in memory: BD-Matter-OTAManager-ConsentsPersist); [Controller.Erase]
+// removes them. The updates its checks found
+// ([SoftwareUpdates.AvailableUpdates]) are kept the same way, under
+// "controller.ota.available" ([softwareupdate.AvailableUpdateStore],
+// BD-Matter-OTAManager-KnownUpdatesKept).
 type OTAConfig struct {
 	// Images is the image store and the ledger lookups; nil is an
-	// in-memory store without ledgers, which offers local images only.
-	Images *softwareupdate.Images
-	// AllowTestImages, UpdateCheckInterval, AnnounceAsDefaultProvider,
-	// AnnouncementInterval, MaxBDXBlockSize, BDXAdditionalMrpDelay and
-	// ApplyDelay are the manager's ([softwareupdate.Config]).
+	// in-memory store without ledgers, which finds only the images the
+	// host stores in it — a local one is offered only with
+	// AllowLocalImages, a test-net one only with AllowTestImages.
+	Images *OTAImages
+	// AllowTestImages, AllowLocalImages, UpdateCheck,
+	// AnnounceAsDefaultProvider, AnnouncementInterval, MaxBDXBlockSize,
+	// BDXAdditionalMrpDelay and ApplyDelay are the manager's. AllowTestImages offers test-net images,
+	// AllowLocalImages the images the host stored with
+	// [softwareupdate.ModeLocal]; neither implies the other.
 	AllowTestImages           bool
-	UpdateCheckInterval       time.Duration
+	AllowLocalImages          bool
+	UpdateCheck               OTACheckPolicy
 	AnnounceAsDefaultProvider bool
 	AnnouncementInterval      time.Duration
 	MaxBDXBlockSize           uint16
 	BDXAdditionalMrpDelay     *time.Duration
 	ApplyDelay                time.Duration
-	// DelegateConsentToRequestor is the manager's
-	// ([softwareupdate.Config].DelegateConsentToRequestor, default off):
+	// DelegateConsentToRequestor is the manager's (default off):
 	// on, a node whose QueryImage says it can obtain the user's consent
 	// itself is offered the newest applicable stored image without a
 	// consent given to the manager, with UserConsentNeeded, and may apply
 	// it.
 	DelegateConsentToRequestor bool
-	// RequestConsent, OnUpdateAvailable, OnUpdateApplying, OnUpdateDone,
-	// OnUpdateFailed and OnStatus are the manager's hooks. OnStatus may run
-	// on the receive path: a download's WaitForApply is reported when the
-	// node's final BlockAckEof arrives, on that session's turn of the
-	// controller's socket. It must not block and must not call back into
-	// the controller synchronously; a blocking hook stalls the session's
-	// datagrams.
-	RequestConsent                                 func(ctx context.Context, p softwareupdate.Peer, req softwareupdate.QueryImageRequest, d softwareupdate.AvailableDetails) (softwareupdate.ConsentState, time.Duration)
-	OnUpdateAvailable                              func(p softwareupdate.Peer, info softwareupdate.SoftwareUpdateInfo)
-	OnUpdateApplying, OnUpdateDone, OnUpdateFailed func(p softwareupdate.Peer)
-	OnStatus                                       func(p softwareupdate.Peer, status softwareupdate.Status, version uint32)
-	// ScriptQueryImage, ScriptApplyUpdate and OnProviderExchange are the
-	// manager's test-harness seam: they script the provider's answers and
-	// report what it answered ([softwareupdate.Config]).
-	ScriptQueryImage   func(p softwareupdate.Peer, req softwareupdate.QueryImageRequest) (softwareupdate.QueryImageScript, bool)
-	ScriptApplyUpdate  func(p softwareupdate.Peer, req provdef.ApplyUpdateRequestRequest) (softwareupdate.ApplyUpdateScript, bool)
-	OnProviderExchange func(x softwareupdate.ProviderExchange)
+	// RequestConsent asks the user for an update a requestor that cannot
+	// consent needs consent for; nil answers Unknown, which declines. The
+	// manager's events — an update available, applying, done or failed,
+	// each status the provider reports — reach [SoftwareUpdates.Observe].
+	RequestConsent func(ctx context.Context, p client.PeerAddress, req otasoftwareupdateprovider.QueryImageRequest, d OTAAvailableDetails) (OTAConsentState, time.Duration)
 }
 
 // openOTA builds the update manager and the provider server, which
@@ -83,10 +85,10 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 	if images == nil {
 		images = softwareupdate.NewImages(softwareupdate.ImagesConfig{Logger: c.log})
 	}
-	mgr, err := softwareupdate.New(softwareupdate.Config{
+	mgr, err := updates.New(updates.Config{
 		Registry: c.reg, Images: images, FabricIndex: c.fabricIndex(), ProviderNodeID: c.fabric.RootNodeID, ProviderEndpoint: OTAProviderEndpoint,
 		VendorID: c.fabric.RootVendorID, Armer: c.armer,
-		SessionID: func(p softwareupdate.Peer) (uint16, bool) {
+		SessionID: func(p client.PeerAddress) (datatype.SessionID, bool) {
 			peers := c.live.peers.Load()
 			if peers == nil {
 				return 0, false
@@ -98,18 +100,20 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 			}
 			return 0, false
 		},
-		AllowTestImages: o.AllowTestImages, UpdateCheckInterval: o.UpdateCheckInterval,
+		AllowTestImages: o.AllowTestImages, AllowLocalImages: o.AllowLocalImages, UpdateCheck: o.UpdateCheck,
 		AnnounceAsDefaultProvider: o.AnnounceAsDefaultProvider, AnnouncementInterval: o.AnnouncementInterval,
 		MaxBDXBlockSize: o.MaxBDXBlockSize, BDXAdditionalMrpDelay: o.BDXAdditionalMrpDelay, ApplyDelay: o.ApplyDelay,
 		DelegateConsentToRequestor: o.DelegateConsentToRequestor,
-		RequestConsent:             o.RequestConsent, OnUpdateAvailable: o.OnUpdateAvailable, OnUpdateApplying: o.OnUpdateApplying,
-		OnUpdateDone: o.OnUpdateDone, OnUpdateFailed: o.OnUpdateFailed, OnStatus: c.traceOTAStatus(o.OnStatus),
-		ScriptQueryImage: o.ScriptQueryImage, ScriptApplyUpdate: o.ScriptApplyUpdate, OnProviderExchange: o.OnProviderExchange,
-		Clock: c.clock, Logger: c.log,
+		RequestConsent:             o.RequestConsent,
+		Consents:                   otaConsents{st: c.st},
+		AvailableUpdates:           otaAvailable{st: c.st},
+		Clock:                      c.clock, Logger: c.log,
 	})
 	if err != nil {
 		return err
 	}
+	// The trace observes first, before any host can (traceOTAStatus).
+	mgr.Observe(c.traceOTAStatus)
 	c.ota.Store(mgr)
 	provider, err := c.newOTAProvider(ctx, mgr, o.BDXAdditionalMrpDelay)
 	if err != nil {
@@ -139,22 +143,24 @@ func (c *Controller) startOTA(ctx context.Context) error {
 	return nil
 }
 
-func (c *Controller) fabricIndex() uint8 { return c.fabric.AddressOf(0).FabricIndex }
+func (c *Controller) fabricIndex() datatype.FabricIndex { return c.fabric.AddressOf(0).FabricIndex }
 
-// SoftwareUpdates is the update manager — matter.js's SoftwareUpdateManager
-// (docs/OTA.md "Triggering an Update", "Monitoring Update Progress" at
-// 862ad75f): AddUpdateConsent, ForceUpdate, RemoveConsent, QueryUpdates,
-// QueuedUpdates; nil without [Config].OTA and once Close has begun.
-func (c *Controller) SoftwareUpdates() *softwareupdate.Manager {
+// SoftwareUpdates is the update manager as a host drives it
+// ([SoftwareUpdates]); nil without [Config].OTA and once Close has begun.
+func (c *Controller) SoftwareUpdates() *SoftwareUpdates {
 	if _, ok := c.open(); !ok {
 		return nil
 	}
-	return c.ota.Load()
+	m := c.ota.Load()
+	if m == nil {
+		return nil
+	}
+	return &SoftwareUpdates{m: m}
 }
 
 // BDX is the provider's BDX responder, the transfers a node downloads an
 // image through; nil without [Config.OTA] and once Close has begun.
-func (c *Controller) BDX() *bdx.Responder {
+func (c *Controller) BDX() *BDXResponder {
 	st, _ := c.open()
 	return st.bdx
 }
@@ -162,7 +168,7 @@ func (c *Controller) BDX() *bdx.Responder {
 // otaNodeDeleted hands the update manager's NodeDeleted for p to a
 // goroutine Close waits for, within its ctx (otaHandoffs); nothing once
 // Close began to close the manager.
-func (c *Controller) otaNodeDeleted(p softwareupdate.Peer) {
+func (c *Controller) otaNodeDeleted(p client.PeerAddress) {
 	m := c.ota.Load()
 	if m == nil {
 		return
@@ -187,7 +193,7 @@ func (c *Controller) armerContext() peer.RebootArmerContext {
 		// as handlePeerShutdown with that session does
 		// (RebootResubscribeArmer.ts:156-159, SessionManager.ts:722-735 at
 		// db91886c) — whatever their creation times.
-		ClosePeerSessionsRegisteredBefore: func(p exchange.PeerAddress, keep peer.ArmerSession) {
+		ClosePeerSessionsRegisteredBefore: func(p client.PeerAddress, keep peer.ArmerSession) {
 			mgr := c.live.mgr.Load()
 			as, ok := keep.(armerSession)
 			if mgr == nil || !ok {
@@ -212,12 +218,12 @@ func (c *Controller) armerContext() peer.RebootArmerContext {
 		// The armer's timers run on the clock's goroutines, which Close does
 		// not wait for: each reads the component it reaches from live and
 		// skips once Close cleared it (review II, R2-P6-conc-2305).
-		PeerLost: func(p exchange.PeerAddress) {
+		PeerLost: func(p client.PeerAddress) {
 			if mgr := c.live.mgr.Load(); mgr != nil {
 				mgr.HandlePeerLossBefore(p, errRebootReturnTimeout, nil)
 			}
 		},
-		CloseSubscriptions: func(p exchange.PeerAddress) {
+		CloseSubscriptions: func(p client.PeerAddress) {
 			if subs := c.live.subs.Load(); subs != nil {
 				subs.CloseForPeer(p)
 			}
@@ -242,7 +248,7 @@ type armerObserver struct {
 
 // sessionAdded feeds a peer's new session to the armer
 // (RebootResubscribeArmer.ts:133-164 at db91886c).
-func (c *Controller) sessionAdded(p *peer.Peer, s *exchange.Session) {
+func (c *Controller) sessionAdded(s *exchange.Session) {
 	if c.armer != nil && s.IsSecure() {
 		c.armer.SessionAdded(armerSession{s: s, c: c})
 	}
@@ -272,83 +278,58 @@ type armerSession struct {
 	c *Controller
 }
 
-func (a armerSession) Peer() exchange.PeerAddress {
-	return exchange.PeerAddress{FabricIndex: a.s.FabricIndex(), NodeID: a.s.PeerNodeID()}
+func (a armerSession) Peer() client.PeerAddress {
+	return client.PeerAddress{FabricIndex: a.s.FabricIndex(), NodeID: a.s.PeerNodeID()}
 }
 func (a armerSession) Initiator() bool      { return a.c.initiated(a.s) }
 func (a armerSession) CreatedAt() time.Time { return a.s.CreatedAt() }
 
-// otaHooks feeds every node's hooks to the update manager before the
-// program's — the manager is built after the registry, so each hook reads
-// it when it runs.
-func (c *Controller) otaHooks(user func(id string) client.Hooks) func(id string) client.Hooks {
-	return func(id string) client.Hooks {
-		var h client.Hooks
-		if user != nil {
-			h = user(id)
+// observeOTA feeds every node's events to the update manager, before the
+// host's observers (the controller registers first, openRegistry). The
+// manager is built after the registry, so each observer reads it when it
+// runs, and it acts only for a node the registry holds.
+func (c *Controller) observeOTA(r *client.Registry) {
+	held := func(n *client.Node) (*updates.Manager, bool) {
+		m := c.ota.Load()
+		if m == nil || r.Get(n.ID()) != n {
+			return nil, false
 		}
-		inner := h
-		nodeOf := func() *client.Node {
-			if r := c.registry.Load(); r != nil {
-				return r.Get(id)
-			}
-			return nil
+		// The node's address as the last observer saw it: Deleted runs
+		// once the registry no longer holds the node. A node no observer
+		// saw — restored and never started, or unavailable — has it from
+		// startOTA's seed (otaHandoffs.lastPeers).
+		if p, ok := n.PeerAddress(); ok {
+			c.otaHandoffs.cell(n.ID()).Store(&p)
 		}
-		// lastPeer is the node's address as the last hook saw it: Deleted
-		// runs once the registry no longer holds the node, so nodeOf is nil
-		// there. A node no hook saw — restored and never started, or
-		// unavailable — has it from startOTA's seed (otaHandoffs.lastPeers).
-		lastPeer := c.otaHandoffs.track(id)
-		seen := func(n *client.Node) {
-			if p, ok := n.PeerAddress(); ok {
-				lastPeer.Store(&p)
-			}
-		}
-		h.Changed = func() {
-			if m, n := c.ota.Load(), nodeOf(); m != nil && n != nil {
-				seen(n)
-				m.NodeChanged(n)
-			}
-			if inner.Changed != nil {
-				inner.Changed()
-			}
-		}
-		// The manager forgets a node that left the registry at once — its
-		// consent and its queued update, the update without an event (review
-		// II, R2-P6-bound-1914, decision 219; C-17). Deleted can run inside
-		// the registry's fabric operation (Erase, a peer's leave), and
-		// NodeDeleted's queue run may call the host's OnUpdateFailed for
-		// another node: it runs on its own goroutine, after the hook
-		// returned, so a host callback that starts a fabric operation does
-		// not wait for the one running. Close waits for it within its ctx
-		// (otaHandoffs).
-		h.Deleted = func() {
-			c.otaHandoffs.untrack(id, lastPeer)
-			if p := lastPeer.Load(); p != nil {
-				c.otaNodeDeleted(*p)
-			}
-			if inner.Deleted != nil {
-				inner.Deleted()
-			}
-		}
-		h.Event = func(endpoint uint16, cluster, event uint32, e client.EventData, value any) {
-			if m, n := c.ota.Load(), nodeOf(); m != nil && n != nil {
-				seen(n)
-				m.NodeEvent(n, endpoint, cluster, event, value)
-			}
-			if inner.Event != nil {
-				inner.Event(endpoint, cluster, event, e, value)
-			}
-		}
-		h.SubscriptionStatusChanged = func(active bool) {
-			if m, n := c.ota.Load(), nodeOf(); m != nil && n != nil {
-				seen(n)
-				m.NodeSubscription(n, active)
-			}
-			if inner.SubscriptionStatusChanged != nil {
-				inner.SubscriptionStatusChanged(active)
-			}
-		}
-		return h
+		return m, true
 	}
+	r.OnNodeChanged(func(n *client.Node) {
+		if m, ok := held(n); ok {
+			m.NodeChanged(n)
+		}
+	})
+	// The manager forgets a node that left the registry at once — its
+	// consent and its queued update, the update without an event (review
+	// II, R2-P6-bound-1914, decision 219; C-17). Deleted can run inside
+	// the registry's fabric operation (Erase, a peer's leave), and
+	// NodeDeleted's queue run may call the host's OnUpdateFailed for
+	// another node: it runs on its own goroutine, after the observer
+	// returned, so a host callback that starts a fabric operation does
+	// not wait for the one running. Close waits for it within its ctx
+	// (otaHandoffs).
+	r.OnNodeDeleted(func(n *client.Node) {
+		if p := c.otaHandoffs.take(n.ID()); p != nil {
+			c.otaNodeDeleted(*p)
+		}
+	})
+	r.OnNodeEvent(func(n *client.Node, e client.RecordedEvent) {
+		if m, ok := held(n); ok {
+			m.NodeEvent(n, e.Path.Endpoint, e.Path.Cluster, e.Path.Event, e.Decoded)
+		}
+	})
+	r.OnNodeSubscriptionStatusChanged(func(n *client.Node, active bool) {
+		if m, ok := held(n); ok {
+			m.NodeSubscription(n, active)
+		}
+	})
 }

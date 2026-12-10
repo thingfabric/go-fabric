@@ -15,18 +15,19 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 const (
-	sessionManagerFabric uint8  = 1
-	sessionManagerLocal  uint64 = 0xB0B
+	sessionManagerFabric datatype.FabricIndex = 1
+	sessionManagerLocal  uint64               = 0xB0B
 )
 
 // sessionManagerOpen is createSecureSession for a CASE session with peer:
 // isInitiator picks who established it.
-func sessionManagerOpen(t *testing.T, m *Manager, id uint16, peer uint64, peerSessionID uint16, isInitiator bool) *Entry {
+func sessionManagerOpen(t *testing.T, m *Manager, id uint16, peer uint64, peerSessionID datatype.SessionID, isInitiator bool) *Entry {
 	t.Helper()
-	e, err := m.openFromSigma(id, nil, sessionManagerFabric, sessionManagerLocal, peer, peerSessionID, nil, closeParityKeys(byte(id)), isInitiator, false)
+	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), peerSessionID, nil, closeParityKeys(byte(id)), isInitiator, false)
 	if err != nil {
 		t.Fatalf("open session %#x: %v", id, err)
 	}
@@ -41,7 +42,7 @@ func sessionManagerStamp(clk *clocktest.Fake, e *Entry) {
 }
 
 func sessionManagerClosing(m *Manager, id uint16) bool {
-	_, err := m.Get(id)
+	_, err := m.Get(datatype.SessionID(id))
 	return errors.Is(err, ErrSessionNotFound)
 }
 
@@ -73,7 +74,7 @@ func TestSessionManagerGetNextAvailableSessionID(t *testing.T) {
 		m := NewManager(newMinimalFakeStore())
 		m.nextID = 0 // nextSessionId = crypto.randomUint16 = 0
 		for _, want := range []uint16{1, 2} {
-			if gotStake, err := m.AllocateStake(); err != nil || gotStake.ID != want {
+			if gotStake, err := m.AllocateStake(); err != nil || gotStake.ID != datatype.SessionID(want) {
 				t.Fatalf("AllocateStake = %d, %v; want %d", gotStake.ID, err, want)
 			}
 		}
@@ -92,11 +93,11 @@ func TestSessionManagerMaybeSessionFor(t *testing.T) {
 		sessionManagerStamp(clk, ours) // the oldest
 		theirs := make([]uint16, 0, 6)
 		for i := range uint16(6) {
-			e := sessionManagerOpen(t, m, 0x0301+i, peer, 0x0031+i, false)
+			e := sessionManagerOpen(t, m, 0x0301+i, peer, datatype.SessionID(0x0031+i), false)
 			sessionManagerStamp(clk, e)
-			theirs = append(theirs, e.SessionID)
+			theirs = append(theirs, uint16(e.SessionID))
 		}
-		if sessionManagerClosing(m, ours.SessionID) {
+		if sessionManagerClosing(m, uint16(ours.SessionID)) {
 			t.Fatal("the session we initiated was evicted")
 		}
 		if !sessionManagerClosing(m, theirs[0]) {
@@ -116,7 +117,7 @@ func TestSessionManagerMaybeSessionFor(t *testing.T) {
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		for i := range uint16(6) {
-			sessionManagerStamp(clk, sessionManagerOpen(t, m, 0x0200+i, peer, 0x0011+i, true))
+			sessionManagerStamp(clk, sessionManagerOpen(t, m, 0x0200+i, peer, datatype.SessionID(0x0011+i), true))
 		}
 		for i := range uint16(6) {
 			if sessionManagerClosing(m, 0x0200+i) {
@@ -137,7 +138,7 @@ func TestSessionManagerEvictsOnlyForSessionsThePeerEstablished(t *testing.T) {
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
 	for i := range uint16(MaxSessionsPerPeer) {
-		sessionManagerStamp(clk, sessionManagerOpen(t, m, 0x0100+i, peer, 0x0001+i, false))
+		sessionManagerStamp(clk, sessionManagerOpen(t, m, 0x0100+i, peer, datatype.SessionID(0x0001+i), false))
 	}
 	sessionManagerOpen(t, m, 0x0200, peer, 0x0020, true)
 	for i := range uint16(MaxSessionsPerPeer) {
@@ -182,7 +183,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 	active, idle := activeMs*time.Millisecond, idleMs*time.Millisecond
 	open := func(t *testing.T, m *Manager, id uint16) *Entry {
 		t.Helper()
-		e := sessionManagerOpen(t, m, id, 0x1234, id, false)
+		e := sessionManagerOpen(t, m, id, 0x1234, datatype.SessionID(id), false)
 		e.SetPeerMRPIntervals(idleMs, activeMs, thresholdMs)
 		return e
 	}

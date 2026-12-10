@@ -154,3 +154,16 @@ fails when an entry goes stale.
   needs XY) and one it cannot fix without composed bridged endpoints
   (SmokeCoAlarm's PowerSource component); see
   `notes/parity/matter_behaviour_findings.md`.
+
+## Amendment of 2026-12-09 — the event list comes from the server's description
+
+PR D, review K8. The decision reads an endpoint's event list from
+"`contract.ClusterEventLister`". That capability was removed in `v0.36.0`
+(`CHANGELOG.md` [0.36.0], the server contract): every cluster server
+describes itself in one value, and the validator reads the events from it
+— `srv.MatterDescribe().Events`, `contract.ClusterDescription.Events`
+(`endpoint/devicetype_validation.go`, `contract/description.go`). What is
+judged is unchanged. The other names in this ADR that the tree does not
+hold — `baseWaiversOf`, `missingBaseServersOf`, `NodeScopeIndex`,
+`docs/DEVICE_TYPE_VALIDATION.md` — are those the ADR attributes to
+matter.js, not identifiers of this module.

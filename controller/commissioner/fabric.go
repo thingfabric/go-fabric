@@ -5,6 +5,7 @@ package commissioner
 
 import (
 	"bytes"
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -16,8 +17,10 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -25,13 +28,13 @@ import (
 // FabricConfig configures [NewFabric].
 type FabricConfig struct {
 	// FabricID is the fabric id; required, not 0.
-	FabricID uint64
+	FabricID datatype.FabricID
 	// RootNodeID is our node id on the fabric, the CaseAdminSubject AddNOC
 	// grants Administer to; required, an operational node id.
-	RootNodeID uint64
+	RootNodeID datatype.NodeID
 	// VendorID is the AdminVendorId of AddNOC (the fabric's root vendor);
 	// 0 is the test vendor 0xFFF1, and one above 0xFFF4 is refused.
-	VendorID uint16
+	VendorID datatype.VendorID
 	// IPK is the 16-byte identity protection key (the epoch key AddNOC
 	// carries); nil draws one from Rand.
 	IPK []byte
@@ -39,7 +42,7 @@ type FabricConfig struct {
 	// [MaxLabelLength] bytes, else [ErrLabel].
 	Label string
 	// FabricIndex is our index of the fabric; 0 is 1.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// CATs are the CASE Authenticated Tags of our own NOC.
 	CATs []uint32
 	// Rand is the randomness of our key and the IPK; nil is crypto/rand.
@@ -89,19 +92,23 @@ var ErrFabricMismatch = errors.New("commissioner: stored fabric does not match")
 // [Fabric.CurrentLabel] (review II, R2-P6-conc-1858).
 type Fabric struct {
 	handshake.Fabric
-	FabricID     uint64
-	RootNodeID   uint64
-	RootVendorID uint16
+	FabricID     datatype.FabricID
+	RootNodeID   datatype.NodeID
+	RootVendorID datatype.VendorID
 	IPK          []byte
 	// Label is the fabric label the fabric was built with; read the
 	// current one with [Fabric.CurrentLabel] once [Fabric.SetLabel] may
 	// run.
 	Label       string
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// CA is the authority that issues the fabric's NOCs.
 	CA *ca.CA
 
 	keyRef string // set: Identity.Signer is FabricConfig.OperationalSigner
+	// key is the operational key this package generated or loaded, nil
+	// when FabricConfig.OperationalSigner keeps it; Identity.Signer is
+	// key then, and fabricRecord persists it from here.
+	key *ecdsa.PrivateKey
 	// labelMu guards Label against SetLabel; setLabelMu serialises
 	// SetLabel across its save, so CurrentLabel never waits for the store
 	// (review II, R2-P6-conc-1858). store is FabricConfig.Store, where
@@ -175,9 +182,9 @@ func storedLabel(label string, log *slog.Logger) (_ string, shortened bool) {
 // Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts:93-101:
 // the shortened configs are written back at once when any changed, and a
 // failed write is warned — "they are shortened again at the next start".
-func saveCutLabel(store ca.FabricStore, rec ca.FabricRecord, label string, log *slog.Logger) {
+func saveCutLabel(ctx context.Context, store ca.FabricStore, rec ca.FabricRecord, label string, log *slog.Logger) {
 	rec.Label = label
-	if err := store.SaveFabric(rec); err != nil {
+	if err := store.SaveFabric(ctx, rec); err != nil {
 		if log == nil {
 			log = slog.New(slog.DiscardHandler)
 		}
@@ -205,7 +212,7 @@ func (f *Fabric) CurrentLabel() string {
 // commissioner gives the new
 // label to the nodes it commissions from then on; a client.Registry
 // reconciles it to the nodes commissioned before (Registry.SetFabricLabel).
-func (f *Fabric) SetLabel(label string) error {
+func (f *Fabric) SetLabel(ctx context.Context, label string) error {
 	if err := validLabel(label); err != nil {
 		return err
 	}
@@ -219,7 +226,7 @@ func (f *Fabric) SetLabel(label string) error {
 	if f.store != nil {
 		rec := fabricRecord(f, f.CA)
 		rec.Label = label
-		if err := f.store.SaveFabric(rec); err != nil {
+		if err := f.store.SaveFabric(ctx, rec); err != nil {
 			return fmt.Errorf("commissioner: save fabric: %w", err)
 		}
 	}
@@ -240,8 +247,8 @@ func (f *Fabric) SetLabel(label string) error {
 // the cut label; a failed save is warned and the load goes on, the cut
 // repeated at the next load. cfg.Label itself is still [ErrLabel] when
 // longer.
-func NewFabric(c *ca.CA, cfg FabricConfig) (*Fabric, error) {
-	f, err := newFabric(c, cfg)
+func NewFabric(ctx context.Context, c *ca.CA, cfg FabricConfig) (*Fabric, error) {
+	f, err := newFabric(ctx, c, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +257,7 @@ func NewFabric(c *ca.CA, cfg FabricConfig) (*Fabric, error) {
 }
 
 // newFabric is [NewFabric] without the store kept for SetLabel.
-func newFabric(c *ca.CA, cfg FabricConfig) (*Fabric, error) {
+func newFabric(ctx context.Context, c *ca.CA, cfg FabricConfig) (*Fabric, error) {
 	if c == nil {
 		return nil, errors.New("commissioner: NewFabric needs a CA")
 	}
@@ -258,12 +265,12 @@ func newFabric(c *ca.CA, cfg FabricConfig) (*Fabric, error) {
 		return nil, err
 	}
 	if cfg.Store != nil {
-		rec, ok, err := cfg.Store.LoadFabric()
+		rec, ok, err := cfg.Store.LoadFabric(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("commissioner: load fabric: %w", err)
 		}
 		if ok {
-			return loadFabric(c, cfg, rec)
+			return loadFabric(ctx, c, cfg, rec)
 		}
 	}
 	if cfg.FabricID == 0 {
@@ -312,7 +319,7 @@ func newFabric(c *ca.CA, cfg FabricConfig) (*Fabric, error) {
 			return nil, err
 		}
 	}
-	noc, err := c.GenerateNOC(pub, cfg.FabricID, cfg.RootNodeID, cfg.CATs)
+	noc, err := c.GenerateNOC(ctx, pub, cfg.FabricID, cfg.RootNodeID, cfg.CATs)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +328,7 @@ func newFabric(c *ca.CA, cfg FabricConfig) (*Fabric, error) {
 		return nil, err
 	}
 	if cfg.Store != nil {
-		if err := cfg.Store.SaveFabric(fabricRecord(f, c)); err != nil {
+		if err := cfg.Store.SaveFabric(ctx, fabricRecord(f, c)); err != nil {
 			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
 		}
 	}
@@ -336,7 +343,7 @@ func newFabric(c *ca.CA, cfg FabricConfig) (*Fabric, error) {
 // with the cut label after the fabric is built: by the save a path does
 // anyway (a minted identity, a signer record re-saved), else by
 // saveCutLabel (decision 597).
-func loadFabric(c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (*Fabric, error) {
+func loadFabric(ctx context.Context, c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (*Fabric, error) {
 	if cfg.FabricID != 0 && cfg.FabricID != rec.FabricID {
 		return nil, fmt.Errorf("%w: fabric id 0x%016X, stored 0x%016X", ErrFabricMismatch, cfg.FabricID, rec.FabricID)
 	}
@@ -366,9 +373,9 @@ func loadFabric(c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (*Fabric, error
 		return nil, fmt.Errorf("%w: %w: the stored fabric holds its operational key pair or its NOC without the other", ErrFabricMismatch, ca.ErrConfig)
 	}
 	if cfg.OperationalSigner != nil {
-		f, saved, err := loadSignerFabric(c, cfg, rec)
+		f, saved, err := loadSignerFabric(ctx, c, cfg, rec)
 		if err == nil && cut && !saved {
-			saveCutLabel(cfg.Store, stored, rec.Label, cfg.Logger)
+			saveCutLabel(ctx, cfg.Store, stored, rec.Label, cfg.Logger)
 		}
 		return f, err
 	}
@@ -380,11 +387,11 @@ func loadFabric(c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (*Fabric, error
 		cfg.IPK = rec.IPK
 		store := cfg.Store
 		cfg.Store = nil
-		f, err := newFabric(c, cfg)
+		f, err := newFabric(ctx, c, cfg)
 		if err != nil {
 			return nil, err
 		}
-		if err := store.SaveFabric(fabricRecord(f, c)); err != nil {
+		if err := store.SaveFabric(ctx, fabricRecord(f, c)); err != nil {
 			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
 		}
 		return f, nil
@@ -401,7 +408,7 @@ func loadFabric(c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (*Fabric, error
 		return nil, err
 	}
 	if cut {
-		saveCutLabel(cfg.Store, stored, rec.Label, cfg.Logger)
+		saveCutLabel(ctx, cfg.Store, stored, rec.Label, cfg.Logger)
 	}
 	return f, nil
 }
@@ -412,11 +419,11 @@ func loadFabric(c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (*Fabric, error
 // fail at the first CASE or AddNOC with an error that names nothing
 // (review II, R2-P6-store-1853 (c)).
 func checkStoredNOC(c *ca.CA, rec ca.FabricRecord, key *ecdsa.PublicKey) error {
-	nocKey, err := c.Verifier().VerifyAndExtractPubKey(rec.NOC, c.ICACCert())
+	peer, err := c.Verifier().Verify(rec.NOC, c.ICACCert())
 	if err != nil {
 		return fmt.Errorf("%w: the stored NOC does not verify under the CA: %w", ErrFabricMismatch, err)
 	}
-	if !nocKey.Equal(key) {
+	if !peer.PublicKey.Equal(key) {
 		return fmt.Errorf("%w: the stored NOC is not for the stored operational key", ErrFabricMismatch)
 	}
 	noc, err := mattercert.Decode(rec.NOC)
@@ -441,7 +448,7 @@ func checkStoredNOC(c *ca.CA, rec ca.FabricRecord, key *ecdsa.PublicKey) error {
 // under the stored ids; a record that still holds the private key the
 // signer now keeps is saved again without it. saved reports whether the
 // record was saved.
-func loadSignerFabric(c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (_ *Fabric, saved bool, _ error) {
+func loadSignerFabric(ctx context.Context, c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (_ *Fabric, saved bool, _ error) {
 	pub, err := ca.P256PublicKey(cfg.OperationalSigner)
 	if err != nil {
 		return nil, false, fmt.Errorf("commissioner: operational signer: %w", err)
@@ -473,12 +480,12 @@ func loadSignerFabric(c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) (_ *Fabri
 	} else {
 		cfg.IPK = rec.IPK
 		cfg.Store = nil
-		if f, err = newFabric(c, cfg); err != nil {
+		if f, err = newFabric(ctx, c, cfg); err != nil {
 			return nil, false, err
 		}
 	}
 	if fresh := fabricRecord(f, c); !keep || rec.KeyRef != fresh.KeyRef || (rec.KeyPair != nil && len(rec.KeyPair.PrivateKey) > 0) {
-		if err := store.SaveFabric(fresh); err != nil {
+		if err := store.SaveFabric(ctx, fresh); err != nil {
 			return nil, false, fmt.Errorf("commissioner: save fabric: %w", err)
 		}
 		return f, true, nil
@@ -493,14 +500,14 @@ func fabricRecord(f *Fabric, c *ca.CA) ca.FabricRecord {
 		FabricID: f.FabricID, RootNodeID: f.RootNodeID, RootVendorID: f.RootVendorID,
 		IPK: f.IPK, FabricIndex: f.FabricIndex, Label: f.Label, RootPublicKey: c.RootPublicKey(),
 	}
-	if id := f.Identity; id != nil && id.PrivateKey == nil && id.Signer != nil {
+	if id := f.Identity; id != nil && f.key == nil && id.Signer != nil {
 		pub, _ := ca.P256PublicKey(id.Signer) // checked when the fabric was built
 		r.KeyPair, r.NOC, r.KeyRef = &ca.KeyPair{PublicKey: pub}, id.NOC, f.keyRef
 		return r
 	}
-	if id := f.Identity; id != nil && id.PrivateKey != nil {
-		pub, _ := id.PrivateKey.PublicKey.Bytes() // a P-256 key this package generated or parsed
-		priv, _ := id.PrivateKey.Bytes()
+	if id := f.Identity; id != nil && f.key != nil {
+		pub, _ := f.key.PublicKey.Bytes() // a P-256 key this package generated or parsed
+		priv, _ := f.key.Bytes()
 		r.KeyPair, r.NOC = &ca.KeyPair{PublicKey: pub, PrivateKey: priv}, id.NOC
 	}
 	return r
@@ -521,15 +528,17 @@ func buildFabric(c *ca.CA, cfg FabricConfig, ipk []byte, key *ecdsa.PrivateKey, 
 		return nil, err
 	}
 	id := &sigma.Identity{
-		NOC: noc, ICAC: c.ICACCert(), PrivateKey: key,
+		NOC: noc, ICAC: c.ICACCert(),
 		NodeID: cfg.RootNodeID, FabricID: cfg.FabricID, CompressedFabricID: cfid,
 		IPK: opIPK, FabricIndex: cfg.FabricIndex,
 	}
 	var keyRef string
-	if key == nil {
-		if cfg.OperationalSigner == nil {
-			return nil, errors.New("commissioner: no operational key")
-		}
+	switch {
+	case key != nil:
+		id.Signer = key
+	case cfg.OperationalSigner == nil:
+		return nil, errors.New("commissioner: no operational key")
+	default:
 		id.Signer, keyRef = cfg.OperationalSigner, ca.KeyRefOf(cfg.OperationalSigner)
 	}
 	return &Fabric{
@@ -539,6 +548,7 @@ func buildFabric(c *ca.CA, cfg FabricConfig, ipk []byte, key *ecdsa.PrivateKey, 
 			Verifier:      c.Verifier(),
 		},
 		keyRef:       keyRef,
+		key:          key,
 		FabricID:     cfg.FabricID,
 		RootNodeID:   cfg.RootNodeID,
 		RootVendorID: cfg.VendorID,
@@ -551,13 +561,13 @@ func buildFabric(c *ca.CA, cfg FabricConfig, ipk []byte, key *ecdsa.PrivateKey, 
 
 // AddressOf is the peer address of nodeID on the fabric — matter.js
 // Fabric.addressOf (Fabric.ts:505-507).
-func (f *Fabric) AddressOf(nodeID uint64) handshake.PeerAddress {
-	return handshake.PeerAddress{FabricIndex: f.FabricIndex, NodeID: nodeID}
+func (f *Fabric) AddressOf(nodeID datatype.NodeID) exchange.PeerAddress {
+	return exchange.PeerAddress{FabricIndex: f.FabricIndex, NodeID: nodeID}
 }
 
 // Lookup is the fabric of a peer address when it is this fabric's — a
 // peer.Context.Fabrics for a set of one fabric.
-func (f *Fabric) Lookup(a handshake.PeerAddress) (handshake.Fabric, bool) {
+func (f *Fabric) Lookup(a exchange.PeerAddress) (handshake.Fabric, bool) {
 	if a.FabricIndex != f.FabricIndex {
 		return handshake.Fabric{}, false
 	}
@@ -568,18 +578,20 @@ func (f *Fabric) Lookup(a handshake.PeerAddress) (handshake.Fabric, bool) {
 const (
 	// defaultAdminVendorID is matter.js DEFAULT_ADMIN_VENDOR_ID
 	// (FabricAuthority.ts:47), the test vendor.
-	defaultAdminVendorID uint16 = 0xFFF1
+	defaultAdminVendorID datatype.VendorID = 0xFFF1
 	// maxOperationalVendorID is the upper bound of matter.js's VendorId
 	// constructor (packages/types/src/datatype/VendorId.ts:22). Its
 	// isOperational applies the bound (VendorId.ts:44).
-	maxOperationalVendorID uint16 = 0xFFF4
+	maxOperationalVendorID datatype.VendorID = 0xFFF4
 )
 
 // Operational node id range — matter.js packages/types/src/datatype/
 // NodeId.ts:27-28 (OPERATIONAL_NODE_MIN, OPERATIONAL_NODE_MAX) at db91886c.
 const (
-	operationalNodeMin uint64 = 0x0000_0000_0000_0001
-	operationalNodeMax uint64 = 0xFFFF_FFEF_FFFF_FFFF
+	operationalNodeMin datatype.NodeID = 0x0000_0000_0000_0001
+	operationalNodeMax datatype.NodeID = 0xFFFF_FFEF_FFFF_FFFF
 )
 
-func isOperationalNodeID(id uint64) bool { return id >= operationalNodeMin && id <= operationalNodeMax }
+func isOperationalNodeID(id datatype.NodeID) bool {
+	return id >= operationalNodeMin && id <= operationalNodeMax
+}

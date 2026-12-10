@@ -18,7 +18,7 @@
 // cluster servers) or [contract.MeasurementSource] (a measurement class
 // and the device type and cluster it projects to). A source whose
 // projection is lossy implements [contract.EligibilitySource] itself and
-// reports [StatePartial] with a reason an operator reads.
+// reports [contract.EligibilityPartial] with a reason an operator reads.
 //
 // The second half — [Compat], [EcosystemForVendor] and [VendorName] —
 // is CSA vendor-id knowledge: which controller commissioned a fabric,
@@ -28,21 +28,7 @@ package eligibility
 
 import (
 	"thingfabric.dev/go-fabric/contract"
-)
-
-// Verdict is a re-export of [contract.EligibilityVerdict] for
-// callers that only depend on this package.
-type Verdict = contract.EligibilityVerdict
-
-// State is a re-export of [contract.EligibilityState].
-type State = contract.EligibilityState
-
-// Re-exports of the state constants so callers don't need both
-// imports.
-const (
-	StateUnmappable = contract.EligibilityUnmappable
-	StateMappable   = contract.EligibilityMappable
-	StatePartial    = contract.EligibilityPartial
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ReasonNoProjection is the verdict reason for a source that carries no
@@ -58,9 +44,9 @@ const ReasonNoProjection = "no Matter projection on source type"
 // Classify returns the verdict for one source. It honours
 // [contract.EligibilitySource] when present, otherwise falls
 // back to [DeriveMatterEligibility] for the structural default.
-func Classify(src any) Verdict {
+func Classify(src any) contract.EligibilityVerdict {
 	if src == nil {
-		return Verdict{State: StateUnmappable, Reason: "nil source"}
+		return contract.EligibilityVerdict{State: contract.EligibilityUnmappable, Reason: "nil source"}
 	}
 	if eligible, ok := src.(contract.EligibilitySource); ok {
 		return eligible.MatterEligibility()
@@ -78,19 +64,19 @@ func Classify(src any) Verdict {
 // A source whose projection is lossy implements
 // [contract.EligibilitySource] and overrides the derivation; it
 // typically calls DeriveMatterEligibility for the base verdict and then
-// reports [StatePartial] with a reason.
-func DeriveMatterEligibility(src any) Verdict {
+// reports [contract.EligibilityPartial] with a reason.
+func DeriveMatterEligibility(src any) contract.EligibilityVerdict {
 	if ep, ok := src.(contract.EndpointSource); ok {
 		dt := ep.MatterDeviceType()
 		clusters := clusterIDs(ep.MatterClusterServers())
 		if dt == 0 || len(clusters) == 0 {
-			return Verdict{
-				State:  StateUnmappable,
+			return contract.EligibilityVerdict{
+				State:  contract.EligibilityUnmappable,
 				Reason: "source advertises no Matter device type or cluster",
 			}
 		}
-		return Verdict{
-			State:      StateMappable,
+		return contract.EligibilityVerdict{
+			State:      contract.EligibilityMappable,
 			DeviceType: dt,
 			Clusters:   clusters,
 		}
@@ -98,29 +84,29 @@ func DeriveMatterEligibility(src any) Verdict {
 	if ms, ok := src.(contract.MeasurementSource); ok {
 		class := ms.MatterMeasurementClass()
 		if class == contract.MeasurementNone {
-			return Verdict{State: StateUnmappable, Reason: "measurement class is None"}
+			return contract.EligibilityVerdict{State: contract.EligibilityUnmappable, Reason: "measurement class is None"}
 		}
 		dt := contract.MeasurementClassDeviceType(class)
 		cl := contract.MeasurementClassClusterID(class)
 		if cl == 0 {
-			return Verdict{State: StateUnmappable, Reason: "measurement class has no cluster equivalent"}
+			return contract.EligibilityVerdict{State: contract.EligibilityUnmappable, Reason: "measurement class has no cluster equivalent"}
 		}
-		return Verdict{
-			State:      StateMappable,
+		return contract.EligibilityVerdict{
+			State:      contract.EligibilityMappable,
 			DeviceType: dt, // 0 for measurements that ride on a host endpoint
-			Clusters:   []uint32{cl},
+			Clusters:   []datatype.ClusterID{cl},
 		}
 	}
-	return Verdict{State: StateUnmappable, Reason: ReasonNoProjection}
+	return contract.EligibilityVerdict{State: contract.EligibilityUnmappable, Reason: ReasonNoProjection}
 }
 
-func clusterIDs(servers []contract.ClusterServer) []uint32 {
-	out := make([]uint32, 0, len(servers))
+func clusterIDs(servers []contract.ClusterServer) []datatype.ClusterID {
+	out := make([]datatype.ClusterID, 0, len(servers))
 	for _, s := range servers {
 		if s == nil {
 			continue
 		}
-		out = append(out, s.MatterClusterID())
+		out = append(out, s.MatterDescribe().ID)
 	}
 	return out
 }

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestTheChangesOrigin is the origin audit of the ModeBase server: a
@@ -33,13 +34,13 @@ func TestTheChangesOrigin(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if _, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 1}); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 1}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.MatterWrite(context.Background(), modebase.AttrCurrentMode, uint8(1)); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode, uint8(1)); err == nil {
 				tb.Fatal("a write of the read-only CurrentMode succeeded")
 			}
 		}},
@@ -74,13 +75,13 @@ func TestTypedServer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 2}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 2}); err != nil {
 		t.Errorf("ChangeToMode through the host handler: %v", err)
 	}
 	if len(c.asked) != 0 {
 		t.Errorf("the changer was asked %v, want nothing", c.asked)
 	}
-	if err := typed.OnWrite(func(context.Context, rvcrunmode.State, uint32) error { return nil }); err != nil {
+	if err := typed.OnWrite(func(context.Context, rvcrunmode.State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Errorf("OnWrite: %v", err)
 	}
 	if err := srv.Emit(1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {

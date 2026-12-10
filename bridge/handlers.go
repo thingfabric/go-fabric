@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -92,12 +93,12 @@ type PaseAdapter struct {
 	// PBKDF response config — populated via [PaseAdapter.SetPBKDFParams].
 	pbkdfIterations    uint32
 	pbkdfSalt          []byte
-	responderSessionID uint16
+	responderSessionID datatype.SessionID
 	// established is set once Pake3 verified and the pickup callback
 	// registered the session under responderSessionID.
 	established bool
 	// onUnfinished and releasedStaked: see [PaseAdapter.SetOnUnfinished].
-	onUnfinished   func(sessionID uint16)
+	onUnfinished   func(sessionID datatype.SessionID)
 	releasedStaked bool
 	// randomSource feeds ResponderRandom in ProcessPBKDFParamRequest.
 	// Nil means crypto/rand. In-package tests assign a deterministic
@@ -122,7 +123,7 @@ type PaseAdapter struct {
 	// operational.Manager.OpenFromPase — the bridge needs to stamp
 	// this value (NOT its own local session id) into outbound
 	// Header.SessionID for any encrypted reply.
-	peerSessionID uint16
+	peerSessionID datatype.SessionID
 
 	// peerSessionParams retains the commissioner's SessionParameters
 	// (PBKDFParamRequest tag 5, nil when absent) so the PASE session
@@ -156,7 +157,7 @@ type PaseAdapter struct {
 // derived its keys overwrites it, as the node facade does (review II,
 // W1-sec-05); the adapter does not do so itself, because an implementation
 // may keep the slice.
-type PaseSessionEstablished func(sharedSecret []byte, peerSessionID uint16) error
+type PaseSessionEstablished func(sharedSecret []byte, peerSessionID datatype.SessionID) error
 
 // NewPaseAdapter wraps v as a single-shot adapter — the verifier is
 // reused for every Pake1 the adapter sees. Suitable for tests and
@@ -221,7 +222,7 @@ func (a *PaseAdapter) SetOnSessionEstablished(cb PaseSessionEstablished) {
 // (packages/protocol/src/session/SessionManager.ts:581-598 at db021da0);
 // an id staked for the PBKDFParamResponse goes back as soon as the
 // handshake can no longer finish. Pass nil to clear.
-func (a *PaseAdapter) SetOnUnfinished(fn func(sessionID uint16)) {
+func (a *PaseAdapter) SetOnUnfinished(fn func(sessionID datatype.SessionID)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.onUnfinished = fn
@@ -261,7 +262,7 @@ func (a *PaseAdapter) releaseStakedID() {
 // The values must match what was passed to
 // [spake2.NewVerifierContext] — otherwise the commissioner's (w0,w1)
 // derivation diverges from the bridge's and Pake1 verification fails.
-func (a *PaseAdapter) SetPBKDFParams(iterations uint32, salt []byte, responderSessionID uint16) {
+func (a *PaseAdapter) SetPBKDFParams(iterations uint32, salt []byte, responderSessionID datatype.SessionID) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.pbkdfIterations = iterations
@@ -307,16 +308,16 @@ func (a *PaseAdapter) PeerSessionParams() *sessionparams.Parameters {
 // Returns [ErrPBKDFParamsMissing] when [SetPBKDFParams] hasn't been
 // called yet — the SecureChannel router degrades to a debug log so
 // the bridge's pre-commissioner boot phase doesn't flood warnings.
-func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (opcode uint8, respPayload []byte, err error) {
+func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.HandshakeReply, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.pbkdfIterations == 0 || len(a.pbkdfSalt) == 0 {
-		return 0, nil, ErrPBKDFParamsMissing
+		return mrp.HandshakeReply{}, ErrPBKDFParamsMissing
 	}
 	req, err := spake2.DecodePBKDFParamRequest(payload)
 	if err != nil {
 		a.endHandshakeLocked()
-		return 0, nil, fmt.Errorf("bridge: PBKDFParamRequest decode: %w", err)
+		return mrp.HandshakeReply{}, fmt.Errorf("bridge: PBKDFParamRequest decode: %w", err)
 	}
 	// Reject a non-default PasscodeId before assembling the response.
 	// Commissioning uses DEFAULT_PASSCODE_ID (0); a non-zero id names a
@@ -329,7 +330,7 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (opcode uint8, re
 	// check) → :94-95 (catch → #pairingErrors++).
 	if req.PasscodeID != 0 {
 		a.endHandshakeLocked()
-		return 0, nil, fmt.Errorf("%w: %d", ErrUnsupportedPasscodeID, req.PasscodeID)
+		return mrp.HandshakeReply{}, fmt.Errorf("%w: %d", ErrUnsupportedPasscodeID, req.PasscodeID)
 	}
 	source := a.randomSource
 	if source == nil {
@@ -362,7 +363,7 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (opcode uint8, re
 	// Retain the commissioner's SessionParameters (tag 5) for the
 	// session opener — matter.js PaseServer.ts:155-157.
 	a.peerSessionParams = req.InitiatorSessionParams
-	return mrp.SCOpcodePBKDFParamResponse, respBytes, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodePBKDFParamResponse, Payload: respBytes}, nil
 }
 
 // randPBKDFRandom is the production random source for ResponderRandom.
@@ -388,19 +389,19 @@ func randPBKDFRandom() [spake2.PBKDFRandomSize]byte {
 // the channel during the PBKDF round. Without it the prover and
 // verifier compute different transcript hashes and the cB tag
 // verification on the prover side fails.
-func (a *PaseAdapter) ProcessPake1(payload []byte) (opcode uint8, respPayload []byte, err error) {
+func (a *PaseAdapter) ProcessPake1(payload []byte) (reply mrp.HandshakeReply, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.verifierFactory == nil {
-		return 0, nil, errors.New("bridge: PaseAdapter without verifier factory")
+		return mrp.HandshakeReply{}, errors.New("bridge: PaseAdapter without verifier factory")
 	}
 	context, err := a.computePaseContextLocked()
 	if err != nil {
-		return 0, nil, err
+		return mrp.HandshakeReply{}, err
 	}
 	v := a.verifierFactory(context)
 	if v == nil {
-		return 0, nil, errors.New("bridge: PaseAdapter factory returned nil verifier")
+		return mrp.HandshakeReply{}, errors.New("bridge: PaseAdapter factory returned nil verifier")
 	}
 	if a.verifier != v {
 		// A verifier of an earlier Pake1 on this adapter is dropped here.
@@ -419,7 +420,7 @@ func (a *PaseAdapter) ProcessPake1(payload []byte) (opcode uint8, respPayload []
 		// matter.js packages/protocol/src/session/pase/PaseServer.ts:172
 		// (readPasePake1) → :94-95 (catch → #pairingErrors++).
 		a.endHandshakeLocked()
-		return 0, nil, fmt.Errorf("bridge: Pake1 decode: %w", err)
+		return mrp.HandshakeReply{}, fmt.Errorf("bridge: Pake1 decode: %w", err)
 	}
 	out, err := v.ProcessPake1(pA)
 	if err != nil {
@@ -430,9 +431,9 @@ func (a *PaseAdapter) ProcessPake1(payload []byte) (opcode uint8, respPayload []
 		// packages/protocol/src/session/pase/PaseServer.ts:174
 		// (computeSecretAndVerifiersFromX) → :94-95 (catch → #pairingErrors++).
 		a.endHandshakeLocked()
-		return 0, nil, fmt.Errorf("bridge: Pake1 verify: %w", err)
+		return mrp.HandshakeReply{}, fmt.Errorf("bridge: Pake1 verify: %w", err)
 	}
-	return mrp.SCOpcodePake2, spake2.EncodePake2(out), nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodePake2, Payload: spake2.EncodePake2(out)}, nil
 }
 
 // endHandshakeLocked drops the state of the handshake a refused step — or
@@ -492,7 +493,7 @@ func (a *PaseAdapter) computePaseContextLocked() ([]byte, error) {
 // establishedSession names the PASE session the adapter's handshake
 // established, for the bridge to bind it to the connection the handshake
 // ran on.
-func (a *PaseAdapter) establishedSession() (uint16, bool) {
+func (a *PaseAdapter) establishedSession() (datatype.SessionID, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.responderSessionID, a.established
@@ -522,10 +523,10 @@ func (a *PaseAdapter) establishedSession() (uint16, bool) {
 // at b25ed960 (throw UnexpectedDataError on incorrect key confirmation) →
 // :100-106 (catch, cancelPairing) → :116-118 (pairingFailed, counted by
 // packages/protocol/src/protocol/DeviceCommissioner.ts:251).
-func (a *PaseAdapter) ProcessPake3(payload []byte) (opcode uint8, respPayload []byte, err error) {
+func (a *PaseAdapter) ProcessPake3(payload []byte) (reply mrp.HandshakeReply, err error) {
 	cb, sharedSecret, peerSessionID, err := a.consumePake3(payload)
 	if err != nil {
-		return 0, nil, err
+		return mrp.HandshakeReply{}, err
 	}
 	// The pickup callback runs OUTSIDE a.mu: the daemon's production
 	// callback calls back into adapter getters (PeerSessionParams), and a
@@ -539,7 +540,7 @@ func (a *PaseAdapter) ProcessPake3(payload []byte) (opcode uint8, respPayload []
 	// SC router's single-active-PASE claim serialises handshakes.
 	if cb != nil {
 		if err := cb(sharedSecret, peerSessionID); err != nil {
-			return 0, nil, fmt.Errorf("bridge: PASE session pickup: %w", err)
+			return mrp.HandshakeReply{}, fmt.Errorf("bridge: PASE session pickup: %w", err)
 		}
 		a.mu.Lock()
 		a.established = true
@@ -549,20 +550,15 @@ func (a *PaseAdapter) ProcessPake3(payload []byte) (opcode uint8, respPayload []
 	// handshake with a StatusReport(SUCCESS, SESSION_ESTABLISHMENT_SUCCESS).
 	// chip-tool retransmits Pake3 until it sees this; a bare MRP
 	// StandaloneAck is not enough.
-	body := mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolSessionEstablishmentSuccess,
-		nil,
-	)
-	return mrp.SCOpcodeStatusReport, body, nil
+	body := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: body}, nil
 }
 
 // consumePake3 decodes + verifies the commissioner's cA under a.mu
 // and tears down the per-handshake verifier state either way. It
 // returns the pickup callback plus its inputs so [ProcessPake3] can
 // fire the callback after the lock is released.
-func (a *PaseAdapter) consumePake3(payload []byte) (cb PaseSessionEstablished, sharedSecret []byte, peerSessionID uint16, err error) {
+func (a *PaseAdapter) consumePake3(payload []byte) (cb PaseSessionEstablished, sharedSecret []byte, peerSessionID datatype.SessionID, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	v := a.verifier
@@ -634,7 +630,7 @@ type CaseAdapter struct {
 	// is a new session whose keys must be installed even though the
 	// gate is already closed (the responder takes a fresh id for a
 	// resume on a finished handshake, matter.js CaseServer.ts:173).
-	establishedSessionID uint16
+	establishedSessionID datatype.SessionID
 	// lastSigma2 is the Sigma2 wire reply of the current handshake, so
 	// a Sigma1 that yields the same bytes is recognised as the
 	// responder's idempotent replay rather than a restart.
@@ -652,7 +648,7 @@ type CaseAdapter struct {
 	// R5-conc-5104).
 	stepPeer *sessionparams.Parameters
 	// onUnfinished and releasedStaked: see [CaseAdapter.SetOnUnfinished].
-	onUnfinished   func(sessionID uint16)
+	onUnfinished   func(sessionID datatype.SessionID)
 	releasedStaked bool
 	// detach, set by the [PerExchangeCaseProvider] that built the adapter,
 	// drops the adapter from the provider once its handshake failed
@@ -669,17 +665,17 @@ type CaseAdapter struct {
 	// droppedForTest, when set, is handed a step's session value as the
 	// adapter drops it ([CaseAdapter.dropEstablished]).
 	droppedForTest func(*sigma.Established)
-	// onCompletion, set by the host that installs its sessions
-	// establishing (node, through internal/bridgeseam), is told when the
-	// handshake of a session onSession installed completed or failed
-	// ([CaseAdapter.completeEstablishment]); nil installs established, and
-	// nothing is told.
-	onCompletion func(sessionID uint16, completed bool) bool
+	// onCompletion, set by a host that installs its sessions
+	// establishing ([CaseAdapter.SetOnEstablishmentCompletion]), is told
+	// when the handshake of a session onSession installed completed or
+	// failed ([CaseAdapter.completeEstablishment]); nil installs
+	// established, and nothing is told.
+	onCompletion func(sessionID datatype.SessionID, completed bool) bool
 	// awaitedResume is the resumed session whose Sigma2_Resume went out on
 	// the exchange awaitedResumeKey names and that waits for the
 	// initiator's Success ([CaseAdapter.awaitResumeSuccess]); zero for
 	// none.
-	awaitedResume    uint16
+	awaitedResume    datatype.SessionID
 	awaitedResumeKey HandshakeKey
 	// awaitedResumeTimer, once armed, ends the wait at its deadline
 	// ([CaseAdapter.armAwaitedResume]); stopped when the wait ends.
@@ -696,10 +692,36 @@ type CaseAdapter struct {
 	ended bool
 }
 
-// setOnCompletion installs fn, the host's hook that completes or ends the
-// establishment of a session onSession installed (internal/bridgeseam
-// SetCaseEstablishmentCompletion).
-func (a *CaseAdapter) setOnCompletion(fn func(sessionID uint16, completed bool) bool) {
+// SetOnEstablishmentCompletion installs fn, the hook of a host that
+// installs the sessions of this adapter establishing — its
+// [CaseAdapter.SetOnEstablished] callback calls
+// operational Manager.OpenEstablishing — and completes them when the
+// adapter reports their handshake's outcome:
+//
+//   - completed true: a new session's SigmaFinished (Success) went out for
+//     the first time — before its acknowledgement is awaited — or a
+//     resumed session's initiator sent its Success. The host completes the
+//     session (operational Manager.CompleteEstablishment) and saves the
+//     resumption record only then.
+//   - completed false: the handshake failed before that — the Success or
+//     the Sigma2_Resume could not be sent, or the resumed session's wait
+//     ended without the initiator's Success (a failure report, another
+//     message on the exchange, the deadline). The host closes the session
+//     it installed (operational Manager.CloseEntry) and saves nothing.
+//
+// fn reports whether the session is established: false also for one
+// closed while it was establishing. fn runs outside the adapter's lock.
+// With no hook (nil, the default) the host
+// installs its sessions established and nothing is reported. Install it
+// before the adapter's first handshake.
+//
+// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:331
+// (a new session completes once SigmaFinished went out), :333-336 (a
+// failure while establishing force-closes it), :205-211 (a resumption
+// completes at waitForSuccess; any failure force-closes it), :344 and
+// :372-376 (completeEstablishmentOf), and :216-217, :356-357 (the
+// resumption record saved after the completion).
+func (a *CaseAdapter) SetOnEstablishmentCompletion(fn func(sessionID datatype.SessionID, completed bool) bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.onCompletion = fn
@@ -715,7 +737,7 @@ func (a *CaseAdapter) setOnCompletion(fn func(sessionID uint16, completed bool) 
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:204-210
 // and :329-344 at b25ed960 (completeEstablishmentOf, and the force close of
 // a session whose handshake failed while it was establishing).
-func (a *CaseAdapter) completeEstablishment(sessionID uint16, completed bool) bool {
+func (a *CaseAdapter) completeEstablishment(sessionID datatype.SessionID, completed bool) bool {
 	a.mu.RLock()
 	fn := a.onCompletion
 	a.mu.RUnlock()
@@ -731,7 +753,7 @@ func (a *CaseAdapter) completeEstablishment(sessionID uint16, completed bool) bo
 // returned finds it ([Bridge.handleCase]). A wait it replaces is returned
 // (prev, true) for the caller to fail: no session is left waiting without
 // its deadline.
-func (a *CaseAdapter) awaitResumeSuccess(key HandshakeKey, sessionID uint16) (prev uint16, replaced bool) {
+func (a *CaseAdapter) awaitResumeSuccess(key HandshakeKey, sessionID datatype.SessionID) (prev datatype.SessionID, replaced bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.stopAwaitedResumeTimerLocked()
@@ -745,7 +767,7 @@ func (a *CaseAdapter) awaitResumeSuccess(key HandshakeKey, sessionID uint16) (pr
 // once d passed on clk, unless the wait ended before. A deadline armed
 // before is replaced, at the acknowledgement (atAck) once only; without a
 // wait on key nothing is armed.
-func (a *CaseAdapter) armAwaitedResume(key HandshakeKey, clk clock.Clock, d time.Duration, atAck bool, expire func(sessionID uint16)) {
+func (a *CaseAdapter) armAwaitedResume(key HandshakeKey, clk clock.Clock, d time.Duration, atAck bool, expire func(sessionID datatype.SessionID)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.awaitedResume == 0 || a.awaitedResumeKey != key || (atAck && a.awaitedResumeAcked) {
@@ -769,7 +791,7 @@ func (a *CaseAdapter) stopAwaitedResumeTimerLocked() {
 }
 
 // completesEstablishment reports whether a host hook completes or ends the
-// establishment of the adapter's sessions ([CaseAdapter.setOnCompletion]).
+// establishment of the adapter's sessions ([CaseAdapter.SetOnEstablishmentCompletion]).
 func (a *CaseAdapter) completesEstablishment() bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
@@ -778,7 +800,7 @@ func (a *CaseAdapter) completesEstablishment() bool {
 
 // takeAwaitedResume returns, once, the resumed session that waits for the
 // initiator's Success on the exchange key names.
-func (a *CaseAdapter) takeAwaitedResume(key HandshakeKey) (uint16, bool) {
+func (a *CaseAdapter) takeAwaitedResume(key HandshakeKey) (datatype.SessionID, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	id := a.awaitedResume
@@ -800,7 +822,7 @@ func (a *CaseAdapter) takeAwaitedResume(key HandshakeKey) (uint16, bool) {
 // reserves no id ahead of the session (packages/protocol/src/session/SessionManager.ts:581-598
 // at db021da0). A failed adapter leaves its provider at once, so the id
 // it returned is never announced again. Pass nil to clear.
-func (a *CaseAdapter) SetOnUnfinished(fn func(sessionID uint16)) {
+func (a *CaseAdapter) SetOnUnfinished(fn func(sessionID datatype.SessionID)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.onUnfinished = fn
@@ -889,8 +911,8 @@ func (a *CaseAdapter) endHandshake(completed bool) {
 	}
 	a.ended = true
 	var (
-		release func(uint16)
-		id      uint16
+		release func(datatype.SessionID)
+		id      datatype.SessionID
 	)
 	if !completed && r != nil && a.onUnfinished != nil && !a.releasedStaked {
 		id = r.SessionID()
@@ -909,7 +931,7 @@ func (a *CaseAdapter) endHandshake(completed bool) {
 }
 
 // markLeft records that the adapter's provider let it go, before the
-// provider's eviction hook runs ([PerExchangeCaseProvider.SetOnEvict]).
+// provider's eviction hook runs ([PerExchangeCaseProvider.OnEvict]).
 func (a *CaseAdapter) markLeft() {
 	a.mu.Lock()
 	a.left = true
@@ -934,7 +956,7 @@ func (a *CaseAdapter) heldByProvider() bool {
 // established under it: [CaseAdapter.endHandshake] returned the id the
 // responder held before the step. The host's hook releases only its
 // handshake's own stake, so a second release of one id is a no-op.
-func (a *CaseAdapter) endedDuringStepLocked(id uint16) bool {
+func (a *CaseAdapter) endedDuringStepLocked(id datatype.SessionID) bool {
 	if !a.ended {
 		return false
 	}
@@ -952,12 +974,7 @@ func (a *CaseAdapter) endedDuringStepLocked(id uint16) bool {
 // nothing here and is refused as a Sigma1 the responder refuses; the
 // initiator's next Sigma1 meets a fresh adapter.
 func endedRefusal() []byte {
-	return mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralFailure,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolInvalidParameter,
-		nil,
-	)
+	return secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 }
 
 // handshakeEnded reports whether the router ended the adapter's handshake
@@ -1028,7 +1045,7 @@ func (a *PaseAdapter) responderSessionParamsLocked() *sessionparams.Parameters {
 // 64000 bytes unless the host passes its own bound (SessionParameters.ts:58-63,
 // :152). A node without TCP states the bitmap as 0 and no size, as matter.js
 // does ([sessionparams.Parameters.Encode]; review II, R2-P6-par-2905).
-func SessionParametersFor(transports uint16, maxTCPMessageSize uint32) sigma.SessionParameters {
+func SessionParametersFor(transports uint16, maxTCPMessageSize uint32) sessionparams.Parameters {
 	p := DefaultSessionParameters()
 	p.SupportedTransports = transports
 	if p.SupportsTCP() {
@@ -1048,8 +1065,8 @@ func SessionParametersFor(transports uint16, maxTCPMessageSize uint32) sigma.Ses
 // revision and SpecificationVersion, and MaxPathsPerInvoke equal to what
 // BasicInformation advertises and the invoke path enforces
 // ([im.DefaultMaxPathsPerInvoke]).
-func DefaultSessionParameters() sigma.SessionParameters {
-	return sigma.SessionParameters{
+func DefaultSessionParameters() sessionparams.Parameters {
+	return sessionparams.Parameters{
 		SessionIdleInterval:      500,
 		SessionActiveInterval:    300,
 		SessionActiveThreshold:   4000,
@@ -1105,7 +1122,7 @@ func (a *CaseAdapter) PeerSessionParams() *sessionparams.Parameters {
 // establishedSession names the secure session the adapter's handshake
 // established (Sigma3 or a resume), for the bridge to bind it to the
 // connection the handshake ran on.
-func (a *CaseAdapter) establishedSession() (uint16, bool) {
+func (a *CaseAdapter) establishedSession() (datatype.SessionID, bool) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	return a.establishedSessionID, a.established
@@ -1148,9 +1165,9 @@ func (a *CaseAdapter) dropEstablished(est *sigma.Established) {
 // immediately — no Sigma3 is expected. Otherwise Full Sigma runs as before.
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts::#handleSigma1.
-func (a *CaseAdapter) ProcessSigma1(payload []byte) (opcode uint8, respPayload []byte, err error) {
-	opcode, respPayload, _, err = a.processSigma1(payload)
-	return opcode, respPayload, err
+func (a *CaseAdapter) ProcessSigma1(payload []byte) (reply mrp.HandshakeReply, err error) {
+	reply, _, err = a.processSigma1(payload)
+	return reply, err
 }
 
 // processSigma1 is [CaseAdapter.ProcessSigma1] with what this one call
@@ -1160,17 +1177,17 @@ func (a *CaseAdapter) ProcessSigma1(payload []byte) (opcode uint8, respPayload [
 // paces the reply by them: read back from the adapter afterwards either
 // could belong to another Sigma1 or a Sigma3 that ran on the adapter since
 // (R4-sec-4401, the shape of R3-sec-3404).
-func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload []byte, taken caseStepTaken, err error) {
+func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, taken caseStepTaken, err error) {
 	taken.peer = statedSigma1Params(payload)
 	r := a.snapshotResponder()
 	if r == nil {
-		return 0, nil, taken, errors.New("bridge: CaseAdapter without responder")
+		return mrp.HandshakeReply{}, taken, errors.New("bridge: CaseAdapter without responder")
 	}
 	if a.handshakeEnded() {
 		// The router ended this adapter's handshake while the Sigma1 was
 		// on its way to it: refused without a responder step. An end
 		// during the step is caught where the step commits, under a.mu.
-		return mrp.SCOpcodeStatusReport, endedRefusal(), taken, nil
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
 	}
 	result, err := r.ProcessSigma1WithResume(payload)
 	if err != nil {
@@ -1182,12 +1199,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 		// everything else is InvalidParameter — matter.js CaseServer.ts:
 		// 88-95 (FabricNotFoundError → NoSharedTrustRoots, else
 		// InvalidParam).
-		body := mrp.EncodeStatusReport(
-			mrp.SCStatusGeneralFailure,
-			uint32(mrp.SecureChannelProtocolID),
-			caseFailureProtocolCode(err),
-			nil,
-		)
+		body := secureChannelReport(mrp.GeneralStatusFailure, caseFailureProtocolCode(err))
 		// A refused Sigma1 changes nothing of the responder
 		// ([sigma.Responder.ProcessSigma1WithResume] commits only a
 		// Sigma1 it accepts), so it ends no handshake of this adapter:
@@ -1201,7 +1213,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 		if !begun {
 			a.handshakeFailed()
 		}
-		return mrp.SCOpcodeStatusReport, body, taken, nil //nolint:nilerr // Sigma1 failure is converted to a StatusReport wire frame; the caller receives nil err by design
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: body}, taken, nil //nolint:nilerr // Sigma1 failure is converted to a StatusReport wire frame; the caller receives nil err by design
 	}
 
 	if result.IsResume() {
@@ -1237,7 +1249,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 			// session value is dropped.
 			result.Claim.Release()
 			a.dropEstablished(result.Established)
-			return mrp.SCOpcodeStatusReport, endedRefusal(), taken, nil
+			return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
 		}
 		install := !a.established || sessionID != a.establishedSessionID
 		prevEstablished, prevSessionID, prevPeer := a.established, a.establishedSessionID, a.stepPeer
@@ -1285,7 +1297,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 				if !begun {
 					a.handshakeFailed()
 				}
-				return 0, nil, taken, fmt.Errorf("bridge: CASE resume session pickup: %w", err)
+				return mrp.HandshakeReply{}, taken, fmt.Errorf("bridge: CASE resume session pickup: %w", err)
 			}
 			// The installed session travels with this step, not in a slot
 			// of the adapter a resume that lands meanwhile overwrites
@@ -1294,7 +1306,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 		}
 		a.sigma1BeganHandshake()
 		taken.sessionID, taken.named = sessionID, true
-		return mrp.SCOpcodeSigma2Resume, out, taken, nil
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: out}, taken, nil
 	}
 
 	// Full Sigma path — reset established so the Sigma3 completion
@@ -1312,7 +1324,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 	a.mu.Lock()
 	if a.endedDuringStepLocked(result.Sigma2.ResponderSessionID) {
 		// No Sigma2 goes out.
-		return mrp.SCOpcodeStatusReport, endedRefusal(), taken, nil
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
 	}
 	if !bytes.Equal(out, a.lastSigma2) {
 		a.established = false
@@ -1321,7 +1333,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 	}
 	a.mu.Unlock()
 	a.sigma1BeganHandshake()
-	return mrp.SCOpcodeSigma2, out, taken, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: out}, taken, nil
 }
 
 // statedSigma1Params returns the initiator's SessionParameters a Sigma1
@@ -1338,7 +1350,7 @@ func statedSigma1Params(payload []byte) *sessionparams.Parameters {
 // pendingOnFabric reports whether the adapter's handshake resolved
 // fabricIndex and has not established its session
 // ([Bridge.abortFabricHandshakes]).
-func (a *CaseAdapter) pendingOnFabric(fabricIndex uint8) bool {
+func (a *CaseAdapter) pendingOnFabric(fabricIndex datatype.FabricIndex) bool {
 	r := a.snapshotResponder()
 	if r == nil {
 		return false
@@ -1356,11 +1368,11 @@ func (a *CaseAdapter) pendingOnFabric(fabricIndex uint8) bool {
 // Secure-Channel protocol code the StatusReport carries: a Sigma1 that
 // addresses no fabric this node holds is NoSharedTrustRoots, any other
 // failure InvalidParameter. Mirrors matter.js CaseServer.ts:88-95.
-func caseFailureProtocolCode(err error) uint16 {
+func caseFailureProtocolCode(err error) mrp.SecureChannelStatusCode {
 	if errors.Is(err, sigma.ErrNoSharedTrustRoots) {
-		return mrp.SCStatusProtocolNoSharedTrustRoots
+		return mrp.SecureChannelStatusNoSharedTrustRoots
 	}
-	return mrp.SCStatusProtocolInvalidParameter
+	return mrp.SecureChannelStatusInvalidParam
 }
 
 // ProcessSigma3 hands the wire payload to [sigma.Responder.ProcessSigma3].
@@ -1379,9 +1391,9 @@ func caseFailureProtocolCode(err error) uint16 {
 // reaches the responder nor changes the session (review II,
 // R2-P3-rr-dev-01, R2-P4-nv-03, R2-P4-nw-01; phase 7, decisions 284, 286;
 // [Bridge.dispatchSigma3]).
-func (a *CaseAdapter) ProcessSigma3(payload []byte) (opcode uint8, respPayload []byte, err error) {
-	opcode, respPayload, _, _, err = a.processSigma3(payload)
-	return opcode, respPayload, err
+func (a *CaseAdapter) ProcessSigma3(payload []byte) (reply mrp.HandshakeReply, err error) {
+	reply, _, _, err = a.processSigma3(payload)
+	return reply, err
 }
 
 // sigma3Outcome is what one Sigma3 did to the handshake it names.
@@ -1410,7 +1422,7 @@ const (
 // shared state either could belong to another, concurrent Sigma3 or a
 // Sigma1 that ran on the adapter since (R3-sec-3404, R4-sec-4401,
 // R4-sec-4402).
-func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload []byte, outcome sigma3Outcome, taken caseStepTaken, err error) {
+func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, outcome sigma3Outcome, taken caseStepTaken, err error) {
 	// Held across the responder's step so the check of an established
 	// handshake and the establishment itself are one step for concurrent
 	// Sigma3 datagrams; released before the callbacks.
@@ -1419,7 +1431,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 	r := a.responder
 	if r == nil {
 		a.mu.Unlock()
-		return 0, nil, sigma3Failed, taken, errors.New("bridge: CaseAdapter without responder")
+		return mrp.HandshakeReply{}, sigma3Failed, taken, errors.New("bridge: CaseAdapter without responder")
 	}
 	if a.ended {
 		// The router ended the handshake ([CaseAdapter.endHandshake]) while
@@ -1427,7 +1439,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 		// acknowledged and not answered, as a Sigma3 after the record's end
 		// is ([Bridge.dispatchSigma3]).
 		a.mu.Unlock()
-		return 0, nil, sigma3OfEnded, taken, nil
+		return mrp.HandshakeReply{}, sigma3OfEnded, taken, nil
 	}
 	if a.established {
 		// Every Sigma3 after establishment is acknowledged and not
@@ -1438,7 +1450,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 		// db91886c), and a repeat on its exchange is a duplicate that does
 		// not reach it (packages/protocol/src/protocol/MessageExchange.ts:514-524).
 		a.mu.Unlock()
-		return 0, nil, sigma3OfCompleted, taken, nil
+		return mrp.HandshakeReply{}, sigma3OfCompleted, taken, nil
 	}
 	est, err := r.ProcessSigma3Established(payload)
 	if err != nil {
@@ -1447,7 +1459,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 		// terminates the CASE exchange immediately instead of retransmitting
 		// Sigma3. Mirrors chip CASESession.cpp error-exit pattern.
 		a.handshakeFailed()
-		return mrp.SCOpcodeStatusReport, caseSigma3Refusal(), sigma3Failed, taken, nil //nolint:nilerr // Sigma3 failure is converted to a StatusReport wire frame; the caller receives nil err by design
+		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseSigma3Refusal()}, sigma3Failed, taken, nil //nolint:nilerr // Sigma3 failure is converted to a StatusReport wire frame; the caller receives nil err by design
 	}
 	// onEstablished must fire EXACTLY ONCE per CASE handshake. Apple's
 	// MRP-layer retransmits Sigma3 when our StatusReport ACK is
@@ -1465,7 +1477,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 	if est == nil {
 		a.mu.Unlock()
 		a.handshakeFailed()
-		return 0, nil, sigma3Failed, taken, errors.New("bridge: Sigma3 step established no session (the accepted retransmission of the finishing Sigma3)")
+		return mrp.HandshakeReply{}, sigma3Failed, taken, errors.New("bridge: Sigma3 step established no session (the accepted retransmission of the finishing Sigma3)")
 	}
 	a.established = true
 	sessionID := est.SessionID
@@ -1490,10 +1502,10 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 	} else if err := onEstablished(*est); err != nil {
 		a.dropEstablished(est)
 		a.sigma3PickupFailed()
-		return 0, nil, sigma3Failed, taken, fmt.Errorf("bridge: CASE session pickup: %w", err)
+		return mrp.HandshakeReply{}, sigma3Failed, taken, fmt.Errorf("bridge: CASE session pickup: %w", err)
 	}
 	taken.sessionID, taken.named = sessionID, true
-	return mrp.SCOpcodeStatusReport, caseEstablishedReport(), sigma3Established, taken, nil
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseEstablishedReport()}, sigma3Established, taken, nil
 }
 
 // sigma3PickupFailed ends a handshake whose Sigma3 the responder verified
@@ -1518,23 +1530,13 @@ func (a *CaseAdapter) sigma3PickupFailed() {
 // Apple Home keeps retransmitting Sigma1 and never sends a single packet
 // on the freshly-allocated session.
 func caseEstablishedReport() []byte {
-	return mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolSessionEstablishmentSuccess,
-		nil,
-	)
+	return secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 }
 
 // caseSigma3Refusal is the StatusReport(FAILURE, InvalidParameter) that
 // refuses a Sigma3.
 func caseSigma3Refusal() []byte {
-	return mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralFailure,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolInvalidParameter,
-		nil,
-	)
+	return secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 }
 
 // ProcessSigma2Resume handles an inbound Sigma2_Resume (opcode 0x33)
@@ -1544,8 +1546,8 @@ func caseSigma3Refusal() []byte {
 // (via ProcessSigma1 on the resume fast path) and does NOT receive it.
 // Implemented as a stub that rejects with an error; the commissioner
 // (if it ever sends 0x33 in error) falls back to a fresh Sigma1.
-func (a *CaseAdapter) ProcessSigma2Resume(_ []byte) (opcode uint8, respPayload []byte, err error) {
-	return 0, nil, errors.New("bridge: inbound Sigma2_Resume not supported (bridge is CASE responder)")
+func (a *CaseAdapter) ProcessSigma2Resume(_ []byte) (reply mrp.HandshakeReply, err error) {
+	return mrp.HandshakeReply{}, errors.New("bridge: inbound Sigma2_Resume not supported (bridge is CASE responder)")
 }
 
 // OperationalSessionLookup wraps a session-lookup function from the
@@ -1557,31 +1559,18 @@ func (a *CaseAdapter) ProcessSigma2Resume(_ []byte) (opcode uint8, respPayload [
 // `manager.Get` directly would fail because Get returns
 // `(*Entry, error)`. The adapter unwraps to `(*channel.Session, bool)`.
 //
-// Implements the optional [SessionFabricResolver] when wired with a
-// non-nil `fabricFor` closure — Subscribe, ACL checks and any other
-// fabric-scoped logic can then resolve `(sessionID → fabricIndex)`.
+// It carries the [SessionDescriptorResolver] [Bridge.Start] requires once
+// its closure is supplied ([OperationalSessionLookup.WithDescriptorResolver]);
+// the method is there unconditionally, so Start asks the adapter whether it
+// is wired ([OperationalSessionLookup.DescriptorResolutionWired]).
 type OperationalSessionLookup struct {
-	get           func(sessionID uint16) (*channel.Session, bool)
-	fabricFor     func(sessionID uint16) (uint8, bool)
-	subjectFor    func(sessionID uint16) (uint64, []uint32, bool)
-	paseFor       func(sessionID uint16) (bool, bool)
-	intervalFor   func(sessionID uint16, now time.Time) (time.Duration, bool)
-	transportsFor func(sessionID uint16) (uint16, uint32, bool)
-	scheduleFor   func(sessionID uint16) (idle, active, threshold time.Duration, peerActive, ok bool)
-	markRx        func(sessionID uint16)
-	markTx        func(sessionID uint16)
-}
-
-// SessionFabricResolver is an optional capability a [SessionLookup]
-// can implement so the bridge can resolve the operational FabricIndex
-// of an active session. Used by Subscribe (for fabric-scoped quotas),
-// the ACL access check, and the AdministratorCommissioning admin
-// fabric attribute. PASE / pre-fabric sessions yield (0, true).
-//
-// Returning (_, false) signals "session not known" — callers that
-// need a fabric usually fall back to 0 (pre-fabric semantics).
-type SessionFabricResolver interface {
-	FabricFor(sessionID uint16) (uint8, bool)
+	get           func(sessionID datatype.SessionID) (*channel.Session, bool)
+	descriptorFor func(sessionID datatype.SessionID) (SessionDescriptor, bool)
+	intervalFor   func(sessionID datatype.SessionID, now time.Time) (time.Duration, bool)
+	transportsFor func(sessionID datatype.SessionID) (uint16, uint32, bool)
+	scheduleFor   func(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool)
+	markRx        func(sessionID datatype.SessionID)
+	markTx        func(sessionID datatype.SessionID)
 }
 
 // SessionRetransmitIntervalResolver is an optional capability a
@@ -1593,7 +1582,7 @@ type SessionFabricResolver interface {
 // the resolver does not know (session 0 / PASE) return (_, false)
 // and the tracker falls back to the spec idle default.
 type SessionRetransmitIntervalResolver interface {
-	RetransmitBaseInterval(sessionID uint16, now time.Time) (time.Duration, bool)
+	RetransmitBaseInterval(sessionID datatype.SessionID, now time.Time) (time.Duration, bool)
 }
 
 // SessionActivityMarker is an optional capability a [SessionLookup] can
@@ -1609,34 +1598,8 @@ type SessionRetransmitIntervalResolver interface {
 // invoked from MessageExchange.ts:429 (receive, duplicates included)
 // and :562/:814 (sends).
 type SessionActivityMarker interface {
-	MarkActiveRx(sessionID uint16)
-	MarkActiveTx(sessionID uint16)
-}
-
-// SessionSubjectResolver is an optional capability a [SessionLookup]
-// can implement so the bridge can resolve the requesting peer subject
-// (operational NodeID + CASE Authenticated Tags) of an active CASE
-// session. Used by the IM dispatcher's ACL gate to evaluate
-// per-subject ACEs (Matter §9.10.5.6). Returning (_, _, false) signals
-// "session not known" — the ACL gate then matches only ACEs whose
-// Subjects list is empty (the fabric-wide wildcard).
-type SessionSubjectResolver interface {
-	SubjectFor(sessionID uint16) (nodeID uint64, cats []uint32, ok bool)
-}
-
-// SessionPASEResolver is an optional capability a [SessionLookup] can
-// implement so the bridge can tell whether a session was established
-// over PASE. It cannot be inferred from the FabricIndex: AddNOC adopts
-// the commissioner's PASE session onto the freshly built fabric
-// (matter.js packages/node/src/behaviors/operational-credentials/
-// OperationalCredentialsServer.ts:279-283 `session.fabric = fabric`),
-// after which the session reports a non-zero fabric while still being
-// PASE and still carrying the implicit Administer grant
-// (FabricAccessControl.ts:189-191). Returning (_, false) signals
-// "session not known" — the request is then evaluated by the ordinary
-// ACL path, never handed Administer.
-type SessionPASEResolver interface {
-	IsPASE(sessionID uint16) (pase, ok bool)
+	MarkActiveRx(sessionID datatype.SessionID)
+	MarkActiveTx(sessionID datatype.SessionID)
 }
 
 // NewOperationalSessionLookup builds the adapter. The `get` closure
@@ -1649,63 +1612,16 @@ type SessionPASEResolver interface {
 //	    }
 //	    return e.Session, true
 //	})
-func NewOperationalSessionLookup(get func(sessionID uint16) (*channel.Session, bool)) *OperationalSessionLookup {
+func NewOperationalSessionLookup(get func(sessionID datatype.SessionID) (*channel.Session, bool)) *OperationalSessionLookup {
 	return &OperationalSessionLookup{get: get}
 }
 
-// WithFabricResolver wires the optional FabricFor side of the
-// adapter. Pass a closure returning `(entry.FabricIndex, true)` for
-// known sessions and `(0, false)` for unknown ones. Returns the
-// receiver so callers can chain.
-func (l *OperationalSessionLookup) WithFabricResolver(fabricFor func(sessionID uint16) (uint8, bool)) *OperationalSessionLookup {
-	if l == nil {
-		return nil
-	}
-	l.fabricFor = fabricFor
-	return l
-}
-
 // Lookup implements [SessionLookup].
-func (l *OperationalSessionLookup) Lookup(sessionID uint16) (*channel.Session, bool) {
+func (l *OperationalSessionLookup) Lookup(sessionID datatype.SessionID) (*channel.Session, bool) {
 	if l == nil || l.get == nil {
 		return nil, false
 	}
 	return l.get(sessionID)
-}
-
-// FabricResolutionWired reports whether a fabric-resolver closure was
-// actually supplied.
-//
-// Implementing [SessionFabricResolver] is not the same as being able to
-// resolve: this adapter carries the method unconditionally, so a type
-// assertion says nothing about whether [WithFabricResolver] was ever called.
-// Without it every FabricFor answers (0, false), CheckACL reads that 0 as
-// "PASE, still commissioning" and waves the request through -- so the shape
-// that passes a type check is exactly the shape that bypasses access control.
-// Bridge.Start asks this question instead of asking the type system.
-func (l *OperationalSessionLookup) FabricResolutionWired() bool {
-	return l != nil && l.fabricFor != nil
-}
-
-// FabricFor implements [SessionFabricResolver]. Returns (0, false)
-// when the adapter was built without a fabric resolver closure.
-func (l *OperationalSessionLookup) FabricFor(sessionID uint16) (uint8, bool) {
-	if l == nil || l.fabricFor == nil {
-		return 0, false
-	}
-	return l.fabricFor(sessionID)
-}
-
-// WithSubjectResolver wires the optional SubjectFor side of the
-// adapter. Pass a closure returning `(peerNodeID, peerCATs, true)`
-// for known CASE sessions and `(0, nil, false)` for unknown ones.
-// Returns the receiver so callers can chain.
-func (l *OperationalSessionLookup) WithSubjectResolver(subjectFor func(sessionID uint16) (uint64, []uint32, bool)) *OperationalSessionLookup {
-	if l == nil {
-		return nil
-	}
-	l.subjectFor = subjectFor
-	return l
 }
 
 // WithRetransmitIntervalResolver wires the optional
@@ -1714,7 +1630,7 @@ func (l *OperationalSessionLookup) WithSubjectResolver(subjectFor func(sessionID
 // `operational.Entry.RetransmitBaseInterval`) for known sessions and
 // returns `(0, false)` for unknown ones. Returns the receiver so
 // callers can chain.
-func (l *OperationalSessionLookup) WithRetransmitIntervalResolver(intervalFor func(sessionID uint16, now time.Time) (time.Duration, bool)) *OperationalSessionLookup {
+func (l *OperationalSessionLookup) WithRetransmitIntervalResolver(intervalFor func(sessionID datatype.SessionID, now time.Time) (time.Duration, bool)) *OperationalSessionLookup {
 	if l == nil {
 		return nil
 	}
@@ -1725,7 +1641,7 @@ func (l *OperationalSessionLookup) WithRetransmitIntervalResolver(intervalFor fu
 // WithTransportResolver installs the closure [OperationalSessionLookup.TransportParametersFor]
 // answers from: the peer's SupportedTransports bitmap and MaxTcpMessageSize
 // a host keeps on its operational entry ([operational.Entry.PeerTransportParameters]).
-func (l *OperationalSessionLookup) WithTransportResolver(transportsFor func(sessionID uint16) (uint16, uint32, bool)) *OperationalSessionLookup {
+func (l *OperationalSessionLookup) WithTransportResolver(transportsFor func(sessionID datatype.SessionID) (uint16, uint32, bool)) *OperationalSessionLookup {
 	if l == nil {
 		return nil
 	}
@@ -1736,7 +1652,7 @@ func (l *OperationalSessionLookup) WithTransportResolver(transportsFor func(sess
 // TransportParametersFor implements [SessionTransportResolver]. Returns
 // (0, 0, false) when no resolver closure was supplied or the session is
 // unknown.
-func (l *OperationalSessionLookup) TransportParametersFor(sessionID uint16) (transports uint16, maxTCPMessageSize uint32, ok bool) {
+func (l *OperationalSessionLookup) TransportParametersFor(sessionID datatype.SessionID) (transports uint16, maxTCPMessageSize uint32, ok bool) {
 	if l == nil || l.transportsFor == nil {
 		return 0, 0, false
 	}
@@ -1754,14 +1670,14 @@ func (l *OperationalSessionLookup) TransportParametersFor(sessionID uint16) (tra
 // resolver does not know answer ok false; the bound then sums one base
 // interval ([SessionRetransmitIntervalResolver]).
 type SessionPeerScheduleResolver interface {
-	PeerMRPSchedule(sessionID uint16) (idle, active, threshold time.Duration, peerActive, ok bool)
+	PeerMRPSchedule(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool)
 }
 
 // WithPeerScheduleResolver wires the optional PeerMRPSchedule side of the
 // adapter ([SessionPeerScheduleResolver]). Pass a closure answering a known
 // session's schedule with ok true. Returns the receiver so callers can
 // chain.
-func (l *OperationalSessionLookup) WithPeerScheduleResolver(scheduleFor func(sessionID uint16) (idle, active, threshold time.Duration, peerActive, ok bool)) *OperationalSessionLookup {
+func (l *OperationalSessionLookup) WithPeerScheduleResolver(scheduleFor func(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool)) *OperationalSessionLookup {
 	if l == nil {
 		return nil
 	}
@@ -1772,7 +1688,7 @@ func (l *OperationalSessionLookup) WithPeerScheduleResolver(scheduleFor func(ses
 // PeerMRPSchedule implements [SessionPeerScheduleResolver]. ok is false
 // when the adapter was built without a schedule closure or the session
 // is unknown.
-func (l *OperationalSessionLookup) PeerMRPSchedule(sessionID uint16) (idle, active, threshold time.Duration, peerActive, ok bool) {
+func (l *OperationalSessionLookup) PeerMRPSchedule(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool) {
 	if l == nil || l.scheduleFor == nil {
 		return 0, 0, 0, false, false
 	}
@@ -1782,53 +1698,18 @@ func (l *OperationalSessionLookup) PeerMRPSchedule(sessionID uint16) (idle, acti
 // RetransmitBaseInterval implements [SessionRetransmitIntervalResolver].
 // Returns (0, false) when the adapter was built without an interval
 // resolver closure.
-func (l *OperationalSessionLookup) RetransmitBaseInterval(sessionID uint16, now time.Time) (time.Duration, bool) {
+func (l *OperationalSessionLookup) RetransmitBaseInterval(sessionID datatype.SessionID, now time.Time) (time.Duration, bool) {
 	if l == nil || l.intervalFor == nil {
 		return 0, false
 	}
 	return l.intervalFor(sessionID, now)
 }
 
-// SubjectFor implements [SessionSubjectResolver]. Returns (0, nil,
-// false) when the adapter was built without a subject resolver
-// closure or the session is unknown.
-func (l *OperationalSessionLookup) SubjectFor(sessionID uint16) (nodeID uint64, cats []uint32, ok bool) {
-	if l == nil || l.subjectFor == nil {
-		return 0, nil, false
-	}
-	return l.subjectFor(sessionID)
-}
-
-// WithPASEResolver wires the optional IsPASE side of the adapter. Pass
-// a closure returning `(entry.IsPASE(), true)` for known sessions and
-// `(false, false)` for unknown ones — typically
-// `operational.Entry.IsPASE`. Returns the receiver so callers can
-// chain. Without it every IsPASE answers (false, false) and a PASE
-// session adopted onto a fabric by AddNOC loses its implicit Administer
-// grant on the next request.
-func (l *OperationalSessionLookup) WithPASEResolver(paseFor func(sessionID uint16) (bool, bool)) *OperationalSessionLookup {
-	if l == nil {
-		return nil
-	}
-	l.paseFor = paseFor
-	return l
-}
-
-// IsPASE implements [SessionPASEResolver]. Returns (false, false) when
-// the adapter was built without a PASE resolver closure or the session
-// is unknown.
-func (l *OperationalSessionLookup) IsPASE(sessionID uint16) (pase, ok bool) {
-	if l == nil || l.paseFor == nil {
-		return false, false
-	}
-	return l.paseFor(sessionID)
-}
-
 // WithActivityMarkers wires the optional [SessionActivityMarker] side of
 // the adapter. Pass closures that resolve the operational entry and call
 // its MarkActiveRx / MarkActiveTx (unknown sessions are a no-op).
 // Returns the receiver so callers can chain.
-func (l *OperationalSessionLookup) WithActivityMarkers(markRx, markTx func(sessionID uint16)) *OperationalSessionLookup {
+func (l *OperationalSessionLookup) WithActivityMarkers(markRx, markTx func(sessionID datatype.SessionID)) *OperationalSessionLookup {
 	if l == nil {
 		return nil
 	}
@@ -1839,7 +1720,7 @@ func (l *OperationalSessionLookup) WithActivityMarkers(markRx, markTx func(sessi
 
 // MarkActiveRx implements [SessionActivityMarker]. No-op when the
 // adapter was built without activity-marker closures.
-func (l *OperationalSessionLookup) MarkActiveRx(sessionID uint16) {
+func (l *OperationalSessionLookup) MarkActiveRx(sessionID datatype.SessionID) {
 	if l == nil || l.markRx == nil {
 		return
 	}
@@ -1848,7 +1729,7 @@ func (l *OperationalSessionLookup) MarkActiveRx(sessionID uint16) {
 
 // MarkActiveTx implements [SessionActivityMarker]. No-op when the
 // adapter was built without activity-marker closures.
-func (l *OperationalSessionLookup) MarkActiveTx(sessionID uint16) {
+func (l *OperationalSessionLookup) MarkActiveTx(sessionID datatype.SessionID) {
 	if l == nil || l.markTx == nil {
 		return
 	}

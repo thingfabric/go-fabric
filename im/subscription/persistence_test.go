@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -139,10 +140,10 @@ func TestRestore_Refusals(t *testing.T) {
 type terminationRecorder struct {
 	mu      sync.Mutex
 	ids     []uint32
-	fabrics []uint8
+	fabrics []datatype.FabricIndex
 }
 
-func (r *terminationRecorder) record(id uint32, fabricIndex uint8) {
+func (r *terminationRecorder) record(id uint32, fabricIndex datatype.FabricIndex) {
 	r.mu.Lock()
 	r.ids = append(r.ids, id)
 	r.fabrics = append(r.fabrics, fabricIndex)
@@ -192,7 +193,7 @@ func TestTerminatedHook_SeparatesTerminationFromClose(t *testing.T) {
 			m.SetOnSubscriptionClosed(func(uint32) { closed++ })
 			sub, err := m.Subscribe(SubscribeArgs{
 				FabricIndex: 1, PeerNodeID: 0xC0, SessionID: 5, MinIntervalFloor: 1, MaxIntervalCeiling: 10,
-				AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: ep}},
+				AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: datatype.EndpointNumber(ep)}},
 			})
 			if err != nil {
 				t.Fatal(err)

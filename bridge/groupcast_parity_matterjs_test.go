@@ -19,8 +19,11 @@ import (
 	"strconv"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -39,15 +42,15 @@ type groupcastWireFixture struct {
 
 // gcFixtureFields is the union of the Groupcast payload fields.
 type gcFixtureFields struct {
-	GroupID          uint16   `json:"groupId"`
-	Endpoints        []uint16 `json:"endpoints"`
-	KeySetID         uint16   `json:"keySetId"`
-	Key              string   `json:"key"`
-	UseAuxiliaryACL  *bool    `json:"useAuxiliaryAcl"`
-	ReplaceEndpoints *bool    `json:"replaceEndpoints"`
-	McastAddrPolicy  *uint8   `json:"mcastAddrPolicy"`
-	TestOperation    uint8    `json:"testOperation"`
-	DurationSeconds  *uint16  `json:"durationSeconds"`
+	GroupID          datatype.GroupID          `json:"groupId"`
+	Endpoints        []datatype.EndpointNumber `json:"endpoints"`
+	KeySetID         uint16                    `json:"keySetId"`
+	Key              string                    `json:"key"`
+	UseAuxiliaryACL  *bool                     `json:"useAuxiliaryAcl"`
+	ReplaceEndpoints *bool                     `json:"replaceEndpoints"`
+	McastAddrPolicy  *uint8                    `json:"mcastAddrPolicy"`
+	TestOperation    uint8                     `json:"testOperation"`
+	DurationSeconds  *uint16                   `json:"durationSeconds"`
 }
 
 func hexBytes(t *testing.T, s string) []byte {
@@ -78,7 +81,7 @@ func encodeValue(t *testing.T, v any) string {
 // reads it unfiltered: the value writer's bytes with the read's scope
 // applied (im.MaskFabricScoped over schema.AttributeFabricScope), so
 // another fabric's entry keeps its FabricIndex alone.
-func encodeScoped(t *testing.T, v any, attrID uint32) string {
+func encodeScoped(t *testing.T, v any, attrID datatype.AttributeID) string {
 	t.Helper()
 	b, err := hex.DecodeString(encodeValue(t, v))
 	if err != nil {
@@ -124,33 +127,35 @@ func checkGroupcastCommandFixture(t *testing.T, f groupcastWireFixture) {
 	if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 		t.Fatal(err)
 	}
-	decoded := func(cmd uint32) any { return decodeCommandFields(t, mattercore.GroupcastClusterID, cmd, f.BytesHex) }
+	decoded := func(cmd datatype.CommandID) any {
+		return decodeCommandFields(t, mattercore.GroupcastClusterID, cmd, f.BytesHex)
+	}
 	switch f.Element {
 	case "JoinGroup":
-		got := decoded(0x00).(mattercore.JoinGroupRequest)
-		if got.GroupID != fx.GroupID || !slices.Equal(got.Endpoints, fx.Endpoints) || got.KeySetID != fx.KeySetID ||
-			!slices.Equal(got.Key, hexBytes(t, fx.Key)) || (got.Key == nil) != (fx.Key == "") ||
-			!eqPtr(got.UseAuxiliaryACL, fx.UseAuxiliaryACL) || !eqPtr(got.ReplaceEndpoints, fx.ReplaceEndpoints) || !eqPtr(got.McastAddrPolicy, fx.McastAddrPolicy) {
+		got := decoded(0x00).(groupcastdef.JoinGroupRequest)
+		if got.GroupId != fx.GroupID || !slices.Equal(got.Endpoints, fx.Endpoints) || got.KeySetId != fx.KeySetID ||
+			!slices.Equal(derefBytes(got.Key), hexBytes(t, fx.Key)) || (got.Key == nil) != (fx.Key == "") ||
+			!eqPtr(got.UseAuxiliaryAcl, fx.UseAuxiliaryACL) || !eqPtr(got.ReplaceEndpoints, fx.ReplaceEndpoints) || !eqPolicy(got.McastAddrPolicy, fx.McastAddrPolicy) {
 			t.Fatalf("decoded %+v, want %+v", got, fx)
 		}
 	case "LeaveGroup":
-		got := decoded(0x01).(mattercore.LeaveGroupRequest)
-		if got.GroupID != fx.GroupID || got.HasEndpoints != (fx.Endpoints != nil) || !slices.Equal(got.Endpoints, fx.Endpoints) {
+		got := decoded(0x01).(groupcastdef.LeaveGroupRequest)
+		if got.GroupId != fx.GroupID || (got.Endpoints != nil) != (fx.Endpoints != nil) || (got.Endpoints != nil && !slices.Equal(*got.Endpoints, fx.Endpoints)) {
 			t.Fatalf("decoded %+v, want %+v", got, fx)
 		}
 	case "UpdateGroupKey":
-		got := decoded(0x03).(mattercore.UpdateGroupKeyRequest)
-		if got.GroupID != fx.GroupID || got.KeySetID != fx.KeySetID || !slices.Equal(got.Key, hexBytes(t, fx.Key)) {
+		got := decoded(0x03).(groupcastdef.UpdateGroupKeyRequest)
+		if got.GroupId != fx.GroupID || got.KeySetId != fx.KeySetID || !slices.Equal(derefBytes(got.Key), hexBytes(t, fx.Key)) {
 			t.Fatalf("decoded %+v, want %+v", got, fx)
 		}
 	case "ConfigureAuxiliaryAcl":
-		got := decoded(0x04).(mattercore.ConfigureAuxiliaryACLRequest)
-		if got.GroupID != fx.GroupID || got.UseAuxiliaryACL != *fx.UseAuxiliaryACL {
+		got := decoded(0x04).(groupcastdef.ConfigureAuxiliaryAclRequest)
+		if got.GroupId != fx.GroupID || got.UseAuxiliaryAcl != *fx.UseAuxiliaryACL {
 			t.Fatalf("decoded %+v, want %+v", got, fx)
 		}
 	case "GroupcastTesting":
-		got := decoded(0x05).(mattercore.GroupcastTestingRequest)
-		if got.TestOperation != fx.TestOperation || !eqPtr(got.DurationSeconds, fx.DurationSeconds) {
+		got := decoded(0x05).(groupcastdef.GroupcastTestingRequest)
+		if uint8(got.TestOperation) != fx.TestOperation || !eqPtr(got.DurationSeconds, fx.DurationSeconds) {
 			t.Fatalf("decoded %+v, want %+v", got, fx)
 		}
 	case "LeaveGroupResponse":
@@ -174,12 +179,12 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 	switch f.Element {
 	case "Membership":
 		var fx []struct {
-			GroupID         uint16   `json:"groupId"`
-			Endpoints       []uint16 `json:"endpoints"`
-			KeySetID        *uint16  `json:"keySetId"`
-			HasAuxiliaryACL bool     `json:"hasAuxiliaryAcl"`
-			McastAddrPolicy uint8    `json:"mcastAddrPolicy"`
-			FabricIndex     uint8    `json:"fabricIndex"`
+			GroupID         datatype.GroupID          `json:"groupId"`
+			Endpoints       []datatype.EndpointNumber `json:"endpoints"`
+			KeySetID        *uint16                   `json:"keySetId"`
+			HasAuxiliaryACL bool                      `json:"hasAuxiliaryAcl"`
+			McastAddrPolicy uint8                     `json:"mcastAddrPolicy"`
+			FabricIndex     datatype.FabricIndex      `json:"fabricIndex"`
 		}
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
@@ -200,10 +205,10 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 			AuthMode  uint8    `json:"authMode"`
 			Subjects  []uint64 `json:"subjects"`
 			Targets   []struct {
-				Endpoint *uint16 `json:"endpoint"`
+				Endpoint *datatype.EndpointNumber `json:"endpoint"`
 			} `json:"targets"`
-			AuxiliaryType *uint8 `json:"auxiliaryType"`
-			FabricIndex   uint8  `json:"fabricIndex"`
+			AuxiliaryType *uint8               `json:"auxiliaryType"`
+			FabricIndex   datatype.FabricIndex `json:"fabricIndex"`
 		}
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
@@ -230,8 +235,8 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		checkACLAttributeFixture(t, f)
 	case "Extension":
 		var fx []struct {
-			Data        *string `json:"data"`
-			FabricIndex uint8   `json:"fabricIndex"`
+			Data        *string              `json:"data"`
+			FabricIndex datatype.FabricIndex `json:"fabricIndex"`
 		}
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
@@ -249,10 +254,10 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		}
 	case "GroupTable":
 		var fx []struct {
-			GroupID     uint16   `json:"groupId"`
-			Endpoints   []uint16 `json:"endpoints"`
-			GroupName   string   `json:"groupName"`
-			FabricIndex uint8    `json:"fabricIndex"`
+			GroupID     datatype.GroupID          `json:"groupId"`
+			Endpoints   []datatype.EndpointNumber `json:"endpoints"`
+			GroupName   string                    `json:"groupName"`
+			FabricIndex datatype.FabricIndex      `json:"fabricIndex"`
 		}
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
@@ -266,9 +271,9 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		}
 	case "GroupKeyMap":
 		var fx []struct {
-			GroupID       uint16 `json:"groupId"`
-			GroupKeySetID uint16 `json:"groupKeySetId"`
-			FabricIndex   uint8  `json:"fabricIndex"`
+			GroupID       datatype.GroupID     `json:"groupId"`
+			GroupKeySetID uint16               `json:"groupKeySetId"`
+			FabricIndex   datatype.FabricIndex `json:"fabricIndex"`
 		}
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
@@ -295,11 +300,11 @@ func checkACLAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		AuthMode  uint8    `json:"authMode"`
 		Subjects  []string `json:"subjects"`
 		Targets   []struct {
-			Cluster    *uint32 `json:"cluster"`
-			Endpoint   *uint16 `json:"endpoint"`
-			DeviceType *uint32 `json:"deviceType"`
+			Cluster    *datatype.ClusterID      `json:"cluster"`
+			Endpoint   *datatype.EndpointNumber `json:"endpoint"`
+			DeviceType *datatype.DeviceTypeID   `json:"deviceType"`
 		} `json:"targets"`
-		FabricIndex uint8 `json:"fabricIndex"`
+		FabricIndex datatype.FabricIndex `json:"fabricIndex"`
 	}
 	if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 		t.Fatal(err)
@@ -333,15 +338,15 @@ func checkGroupcastEventFixture(t *testing.T, f groupcastWireFixture) {
 	switch f.Element {
 	case "GroupcastTesting":
 		var fx struct {
-			SourceIPAddress      string  `json:"sourceIpAddress"`
-			DestinationIPAddress string  `json:"destinationIpAddress"`
-			GroupID              *uint16 `json:"groupId"`
-			EndpointID           *uint16 `json:"endpointId"`
-			ClusterID            *uint32 `json:"clusterId"`
-			ElementID            *uint32 `json:"elementId"`
-			AccessAllowed        *bool   `json:"accessAllowed"`
-			GroupcastTestResult  uint8   `json:"groupcastTestResult"`
-			FabricIndex          uint8   `json:"fabricIndex"`
+			SourceIPAddress      string                   `json:"sourceIpAddress"`
+			DestinationIPAddress string                   `json:"destinationIpAddress"`
+			GroupID              *datatype.GroupID        `json:"groupId"`
+			EndpointID           *datatype.EndpointNumber `json:"endpointId"`
+			ClusterID            *datatype.ClusterID      `json:"clusterId"`
+			ElementID            *datatype.CommandID      `json:"elementId"`
+			AccessAllowed        *bool                    `json:"accessAllowed"`
+			GroupcastTestResult  uint8                    `json:"groupcastTestResult"`
+			FabricIndex          datatype.FabricIndex     `json:"fabricIndex"`
 		}
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
@@ -356,8 +361,8 @@ func checkGroupcastEventFixture(t *testing.T, f groupcastWireFixture) {
 		}
 	case "AuxiliaryAccessUpdated":
 		var fx struct {
-			AdminNodeID *string `json:"adminNodeId"`
-			FabricIndex uint8   `json:"fabricIndex"`
+			AdminNodeID *string              `json:"adminNodeId"`
+			FabricIndex datatype.FabricIndex `json:"fabricIndex"`
 		}
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 			t.Fatal(err)
@@ -368,7 +373,8 @@ func checkGroupcastEventFixture(t *testing.T, f groupcastWireFixture) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ev.AdminNodeID = &n
+			an := datatype.NodeID(n)
+			ev.AdminNodeID = &an
 		}
 		if got := encodeValue(t, ev); got != f.BytesHex {
 			t.Fatalf("encoded %s\n  matter.js %s", got, f.BytesHex)
@@ -376,4 +382,20 @@ func checkGroupcastEventFixture(t *testing.T, f groupcastWireFixture) {
 	default:
 		t.Fatalf("unknown event %s", f.Element)
 	}
+}
+
+// derefBytes is *p, nil for nil.
+func derefBytes(p *[]byte) []byte {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+// eqPolicy compares a decoded McastAddrPolicy with the fixture's.
+func eqPolicy(got *groupcastdef.MulticastAddrPolicyEnum, want *uint8) bool {
+	if got == nil || want == nil {
+		return got == nil && want == nil
+	}
+	return uint8(*got) == *want
 }

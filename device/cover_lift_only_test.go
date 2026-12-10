@@ -11,6 +11,7 @@ import (
 
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -47,7 +48,7 @@ func (d *directions) Stop(context.Context) error {
 func TestWindowCoveringLiftAlone(t *testing.T) {
 	t.Parallel()
 	mover := &directions{}
-	wc, err := device.NewWindowCovering(device.Options{StableKey: device.StringKey("wc"), Name: "wc"},
+	wc, err := device.NewWindowCovering(context.Background(), device.Options{StableKey: device.StringKey("wc"), Name: "wc"},
 		wcdef.Declare{Features: wcdef.FeatureLift, Mover: mover})
 	if err != nil {
 		t.Fatal(err)
@@ -65,8 +66,8 @@ func TestWindowCoveringLiftAlone(t *testing.T) {
 	if st.CurrentPositionLiftPercent100ths != nil || st.TargetPositionLiftPercent100ths != nil {
 		t.Fatalf("a Lift-only cover serves positions: %+v", st)
 	}
-	for _, cmd := range []uint32{wcdef.CmdUpOrOpen, wcdef.CmdDownOrClose, wcdef.CmdStopMotion} {
-		if _, err := fabrictest.Invoke(ctx, pair, client.CommandAt(ep, wcdef.ClusterID, cmd), nil); err != nil {
+	for _, cmd := range []uint32{uint32(wcdef.CmdUpOrOpen), uint32(wcdef.CmdDownOrClose), uint32(wcdef.CmdStopMotion)} {
+		if _, err := fabrictest.Invoke(ctx, pair, client.CommandAt(ep, wcdef.ClusterID, datatype.CommandID(cmd)), nil); err != nil {
 			t.Fatalf("command 0x%02X: %v", cmd, err)
 		}
 	}

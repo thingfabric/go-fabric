@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/btp"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -52,7 +53,7 @@ const DisconnectTimeout = 5 * time.Second
 type DialOptions struct {
 	// Clock paces the BTP timers, the handshake timeout and the channel's
 	// exchanges.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Logger receives the channel's diagnostics.
 	Logger *slog.Logger
 	// LocalParameters are our session parameters in PASE.
@@ -79,9 +80,9 @@ type Channel struct {
 	peripheral Peripheral
 	conn       Connection
 	mgr        *exchange.Manager
-	addr       *net.UDPAddr
+	route      route.Route
 	log        *slog.Logger
-	clock      exchange.Clock
+	clock      clock.Clock
 	// gattCtx is the context of the session's GATT operations; they
 	// outlive Dial's context.
 	gattCtx context.Context
@@ -119,6 +120,8 @@ type Channel struct {
 
 	closeOnce sync.Once
 	closed    chan struct{}
+	// watched is closed when watch returned; Close waits for it.
+	watched chan struct{}
 }
 
 // lifetime is the channel's lifetime context and its cancel, behind one
@@ -195,7 +198,7 @@ func (h *handshakeState) onC2(data []byte) {
 // GATT connection closes the session and the channel.
 func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) (*Channel, error) {
 	if opts.Clock == nil {
-		opts.Clock = exchange.SystemClock{}
+		opts.Clock = clock.System{}
 	}
 	if opts.Logger == nil {
 		opts.Logger = slog.New(slog.DiscardHandler)
@@ -222,9 +225,11 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 	c := &Channel{
 		peripheral: p, conn: conn, log: opts.Logger, clock: opts.Clock, c2: h,
 		swapped: make(chan struct{}), stallReported: make(chan struct{}), closed: make(chan struct{}),
+		watched: make(chan struct{}),
 	}
-	// The address the manager names the peer by; the carrier ignores it.
-	c.addr = &net.UDPAddr{IP: net.IPv6zero, Zone: "ble-" + p.Address}
+	// The route the manager names the peer by: the sessions on it run
+	// no MRP (BTP is reliable, matter.js Ble.ts:38).
+	c.route = route.BLE(p.Address)
 	// The session's GATT operations outlive Dial's context.
 	c.gattCtx = context.WithoutCancel(ctx)
 	c.life = &lifetime{}
@@ -235,10 +240,11 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 		_ = conn.Disconnect()
 		return nil, err
 	}
-	c.mgr, err = exchange.NewManager(c, exchange.Config{Reliable: true, Clock: opts.Clock, Logger: opts.Logger, LocalParameters: opts.LocalParameters})
+	c.mgr, err = exchange.NewManager(c, exchange.Config{Clock: opts.Clock, Logger: opts.Logger, LocalParameters: opts.LocalParameters})
 	if err != nil {
 		c.life.end()
 		_ = session.Close()
+		close(c.watched)
 		return nil, err
 	}
 	h.attach(session)
@@ -253,7 +259,7 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 // landing, the timeout or the connection going settles it, and the
 // context ending fails it. "Deriving the BTP segment size from an unknown
 // MTU would pin the session to the 20-byte minimum for its whole life".
-func segmentSizeFor(ctx context.Context, conn Connection, clk exchange.Clock, log *slog.Logger, address string) (int, error) {
+func segmentSizeFor(ctx context.Context, conn Connection, clk clock.Clock, log *slog.Logger, address string) (int, error) {
 	mtu := conn.ATTMTU()
 	if mtu <= 0 {
 		if x, ok := conn.(MTUExchange); ok {
@@ -287,7 +293,7 @@ func segmentSizeFor(ctx context.Context, conn Connection, clk exchange.Clock, lo
 // (packages/nodejs-ble/src/NobleBleChannel.ts:573-588 at b25ed960): the
 // unsubscribe under [DisconnectTimeout] on the clock, so a peripheral that
 // vanished without a disconnect event cannot hold the caller.
-func unsubscribeC2(ctx context.Context, conn Connection, c exchange.Clock) error {
+func unsubscribeC2(ctx context.Context, conn Connection, c clock.Clock) error {
 	bounded, cancel := clock.WithTimeout(ctx, c, DisconnectTimeout)
 	defer cancel()
 	err := conn.UnsubscribeC2(bounded)
@@ -303,7 +309,7 @@ func unsubscribeC2(ctx context.Context, conn Connection, c exchange.Clock) error
 // await below must end on abort or timeout"), so a write that never
 // completes ends in [ErrHandshakeTimeout]. A context that ends meanwhile
 // is the caller's abort (:645-647 at 862ad75f).
-func handshake(ctx context.Context, conn Connection, h *handshakeState, segment int, c exchange.Clock) ([]byte, error) {
+func handshake(ctx context.Context, conn Connection, h *handshakeState, segment int, c clock.Clock) ([]byte, error) {
 	req := btp.EncodeHandshakeRequest(btp.HandshakeRequest{Versions: btp.SupportedVersions, ATTMTU: uint16(segment), ClientWindowSize: btp.MaximumWindowSize}) //nolint:gosec // a segment size, at most 244
 	attempt, cancel := clock.WithTimeout(ctx, c, btp.ConnRspTimeout)
 	defer cancel()
@@ -416,7 +422,8 @@ func (c *Channel) releaseGATT(unsubscribe bool) error {
 // already (:872-888).
 func (c *Channel) startRenegotiation(replay [][]byte) {
 	c.mu.Lock()
-	if c.renegotiation != nil {
+	// None starts once Close began: Close waits only for one it saw.
+	if c.renegotiation != nil || c.closing {
 		c.mu.Unlock()
 		return
 	}
@@ -442,7 +449,10 @@ func (c *Channel) startRenegotiation(replay [][]byte) {
 		} else {
 			c.log.Debug("matter.ble.renegotiation_ended_by_disconnect", slog.String("address", c.peripheral.Address), slog.Any("err", err))
 		}
-		if cerr := c.Close(); cerr != nil {
+		// Not Close: it waits for this renegotiation. Unbounded: what
+		// it waits for — the manager's handlers, the watcher — ends with
+		// the life the close ends, and Close's own ctx bounds its caller.
+		if cerr := c.close(context.Background(), false); cerr != nil {
 			c.log.Debug("matter.ble.close_after_renegotiation_failed", slog.Any("err", cerr))
 		}
 	}()
@@ -530,7 +540,12 @@ func (c *Channel) usableLocked() bool {
 // watch closes the channel when the current session closes or the
 // connection drops (NobleBleChannel.ts:738-754, :830-834); a session
 // swapped in by a renegotiation is watched in its turn.
+//
+// It returns, too, when the channel's life ended — by Close, or by the
+// loss the session's release reports (endLost) — so Close's wait for it
+// does not depend on the platform reporting the disconnect.
 func (c *Channel) watch() {
+	defer close(c.watched)
 	for {
 		c.mu.Lock()
 		s, swapped := c.session, c.swapped
@@ -541,6 +556,8 @@ func (c *Channel) watch() {
 			_ = s.Close()
 		case <-swapped:
 			continue
+		case <-c.life.ctx.Done():
+			return
 		}
 		c.endLost()
 		return
@@ -578,12 +595,17 @@ func (c *Channel) deliver(msg []byte) error {
 	if len(msg) > maxInboundMessage {
 		return &btp.ProtocolError{Message: fmt.Sprintf("BTP message of %d bytes exceeds the %d-byte inbound bound", len(msg), maxInboundMessage)}
 	}
-	c.mgr.HandleDatagram(msg, c.addr)
+	c.mgr.HandleMessage(msg, c.route)
 	return nil
 }
 
+// Transport is the channel's transport, [route.TransportBLE]: its
+// exchange manager binds BLE routes only.
+func (c *Channel) Transport() route.Transport { return route.TransportBLE }
+
 // Send is the exchange manager's carrier: one Matter message on the BTP
-// session; dst is the channel's own address. It waits for a renegotiation
+// session; dst, the socket address of the channel's BLE route, is nil
+// and ignored. It waits for a renegotiation
 // in flight — the replay goes first — as matter.js's send awaits it before
 // it takes the session: "A renegotiation replaces the session, so sending
 // into the outgoing one would be rejected as inactive"
@@ -633,8 +655,8 @@ func (c *Channel) Send(_ *net.UDPAddr, payload []byte) error {
 // Exchanges is the manager whose sessions run over the channel.
 func (c *Channel) Exchanges() *exchange.Manager { return c.mgr }
 
-// PeerAddress is the address the manager names the peripheral by.
-func (c *Channel) PeerAddress() *net.UDPAddr { return c.addr }
+// Route is the BLE route the manager names the peripheral by.
+func (c *Channel) Route() route.Route { return c.route }
 
 // Peripheral is the peripheral the channel runs to.
 func (c *Channel) Peripheral() Peripheral { return c.peripheral }
@@ -664,18 +686,67 @@ func (c *Channel) ClosedCause() error { return ErrChannelClosed }
 // is abandoned, its parked sends released, the C2 handler detached so
 // data that still arrives is dropped (:1010 #detachDataHandler), and the
 // connection a suspended session no longer owns is dropped here.
-func (c *Channel) Close() error {
+//
+// Close returns once the channel's goroutines have, or when ctx ends:
+// the exchange manager's handlers, the watcher of its session, which
+// ends with the channel's life, and a renegotiation in flight, whose
+// handshake runs under that life and whose GATT writes end with the
+// connection Close dropped (ADR 0026 principle 5). Everything is released
+// before the wait — the life ended, C2 detached, the manager, the BTP
+// session and the GATT connection closed — so a ctx already done still
+// closes the channel; Close then returns an error wrapping ctx's, joined
+// with a release error, as internal/serverlife.Life.Close does
+// (internal/serverlife/serverlife.go:141). It is not to be called from a
+// handler of the channel's exchange manager, which it waits for.
+func (c *Channel) Close(ctx context.Context) error {
+	return c.close(ctx, true)
+}
+
+// close is Close; a renegotiation that failed closes the channel without
+// waiting for itself (waitRenegotiation false).
+func (c *Channel) close(ctx context.Context, waitRenegotiation bool) error {
 	c.mu.Lock()
 	c.closing = true
-	s, h := c.session, c.c2
+	s, h, renegotiation := c.session, c.c2, c.renegotiation
 	c.mu.Unlock()
 	c.life.end()
 	h.detach()
-	c.mgr.Close()
+	// Release first, wait after: the manager's sessions and exchanges,
+	// the BTP session (which unsubscribes C2) and the GATT connection are
+	// closed before any wait, so a handler blocked in host code holds
+	// neither the link nor Closed (#739). The manager's Close below
+	// repeats the release as a no-op and waits for its handlers.
+	releaseManager(c.mgr, ctx)
 	err := s.Close()
 	if rerr := c.releaseGATT(false); err == nil {
 		err = rerr
 	}
 	c.closeOnce.Do(func() { close(c.closed) })
+	waitErr := c.mgr.Close(ctx)
+	if waitErr == nil {
+		waitErr = waitDone(ctx, c.watched)
+	}
+	if waitErr == nil && waitRenegotiation && renegotiation != nil {
+		waitErr = waitDone(ctx, renegotiation)
+	}
+	if waitErr != nil {
+		return errors.Join(err, fmt.Errorf("ble: close %s: %w", c.peripheral.Address, waitErr))
+	}
 	return err
+}
+
+// waitDone waits for done to close until ctx ends; it returns ctx's error
+// then, and nil for a done already closed whatever ctx.
+func waitDone(ctx context.Context, done <-chan struct{}) error {
+	select {
+	case <-done:
+		return nil
+	default:
+	}
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }

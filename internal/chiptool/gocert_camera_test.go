@@ -17,7 +17,6 @@ import (
 	"strings"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -25,7 +24,9 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/camera"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // The camera acceptance of phase 37 (issue 410, brief
@@ -123,7 +124,7 @@ type cameraRun struct {
 	ctrl  *gocontroller.Controller
 	n     *client.Node
 	svc   *camera.Service
-	ep    uint16
+	ep    datatype.EndpointNumber
 	first *camera.Session
 	video camera.Lease
 }
@@ -348,12 +349,10 @@ func (r *cameraRun) commission(th *goTH) error {
 	if r.app == nil {
 		return errors.New("step 1 started no camera-app")
 	}
-	var reports camera.Reports
 	ctrl, err := th.controllerWith("dut", func(c *gocontroller.Config) {
 		c.Camera = &gocontroller.CameraConfig{}
 		c.TCP = gocontroller.TCPConfig{Outgoing: true}
-		c.TransportPreference = exchange.TransportTCP
-		reports.Install(c)
+		c.TransportPreference = route.TransportTCP
 	})
 	if err != nil {
 		return err
@@ -366,7 +365,7 @@ func (r *cameraRun) commission(th *goTH) error {
 	ctx, cancel := context.WithTimeout(th.ctx, 3*time.Minute)
 	defer cancel()
 	// The default subscription stays on: the service reads the camera from
-	// its reports (camera.Reports).
+	// its reports (it observes the controller's registry).
 	if r.n, err = ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()}); err != nil {
 		return fmt.Errorf("the DUT commissions chip-camera-app: %w", err)
 	}
@@ -381,7 +380,7 @@ func (r *cameraRun) commission(th *goTH) error {
 	}) {
 		return errors.New("the camera's report shows no endpoint with WebRtcTransportProvider and CameraAvStreamManagement")
 	}
-	if r.svc, err = camera.New(th.ctx, ctrl, camera.Config{Reports: &reports, Logger: th.log}); err != nil {
+	if r.svc, err = camera.New(th.ctx, ctrl, camera.Config{Logger: th.log}); err != nil {
 		return fmt.Errorf("camera.New: %w", err)
 	}
 	caps, err := r.svc.Capabilities(ctx, r.n, r.ep)
@@ -490,17 +489,17 @@ func answerDirection(log string) string {
 }
 
 // nextSignal waits for the session's next signal.
-func nextSignal(th *goTH, s *camera.Session, d time.Duration) (camera.Signal, error) {
+func nextSignal(th *goTH, s *camera.Session, d time.Duration) (gocontroller.CameraSignal, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, d)
 	defer cancel()
 	select {
 	case sig, ok := <-s.Signals():
 		if !ok {
-			return camera.Signal{}, fmt.Errorf("session %d's Signals closed", s.ID)
+			return gocontroller.CameraSignal{}, fmt.Errorf("session %d's Signals closed", s.ID)
 		}
 		return sig, nil
 	case <-ctx.Done():
-		return camera.Signal{}, fmt.Errorf("no signal of session %d within %v", s.ID, d)
+		return gocontroller.CameraSignal{}, fmt.Errorf("no signal of session %d within %v", s.ID, d)
 	}
 }
 
@@ -512,7 +511,7 @@ func (r *cameraRun) answer(th *goTH) error {
 	if err != nil {
 		return err
 	}
-	if sig.Kind != camera.SignalAnswer || !strings.Contains(sig.SDP, "m=video") {
+	if sig.Kind != gocontroller.CameraSignalAnswer || !strings.Contains(sig.SDP, "m=video") {
 		return fmt.Errorf("the first signal is kind %d with SDP %q, want the Answer to the video offer", sig.Kind, sig.SDP)
 	}
 	mline, dir := "", ""
@@ -555,7 +554,7 @@ func (r *cameraRun) candidates(th *goTH) error {
 		if err != nil {
 			return fmt.Errorf("after ProvideICECandidates: %w", err)
 		}
-		if sig.Kind != camera.SignalICECandidates {
+		if sig.Kind != gocontroller.CameraSignalICECandidates {
 			return fmt.Errorf("after ProvideICECandidates the camera sent signal kind %d, want ICECandidates", sig.Kind)
 		}
 		candidates += len(sig.Candidates)
@@ -657,7 +656,7 @@ func (r *cameraRun) second(th *goTH) error {
 	if err != nil {
 		return fmt.Errorf("the second session's Answer: %w", err)
 	}
-	if sig.Kind != camera.SignalAnswer {
+	if sig.Kind != gocontroller.CameraSignalAnswer {
 		return fmt.Errorf("the second session's first signal is kind %d, want the Answer", sig.Kind)
 	}
 	line, err := r.stop(th, s)

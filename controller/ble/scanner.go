@@ -17,7 +17,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
@@ -74,7 +75,8 @@ type Device struct {
 	Discriminator uint16
 	// VendorID and ProductID are the advertisement's (VP), 0 in an
 	// extended announcement.
-	VendorID, ProductID uint16
+	VendorID  datatype.VendorID
+	ProductID uint16
 	// HasAdditionalAdvertisementData is the flag of C3 data.
 	HasAdditionalAdvertisementData bool
 }
@@ -118,7 +120,7 @@ type waiter struct {
 // ScannerOptions are a [Scanner]'s clock and logger; the zero value is
 // the system clock and no log.
 type ScannerOptions struct {
-	Clock  exchange.Clock
+	Clock  clock.Clock
 	Logger *slog.Logger
 }
 
@@ -128,7 +130,7 @@ type ScannerOptions struct {
 // the last. It is safe for concurrent use.
 type Scanner struct {
 	client Central
-	clock  exchange.Clock
+	clock  clock.Clock
 	log    *slog.Logger
 
 	// scans serializes the client's scan transitions in the order they
@@ -180,7 +182,7 @@ func (q *scanQueue) enqueue() func() {
 // callback.
 func NewScanner(client Central, opts ScannerOptions) *Scanner {
 	if opts.Clock == nil {
-		opts.Clock = exchange.SystemClock{}
+		opts.Clock = clock.System{}
 	}
 	if opts.Logger == nil {
 		opts.Logger = slog.New(slog.DiscardHandler)
@@ -219,7 +221,7 @@ func (s *Scanner) handleDiscovered(p Peripheral, serviceData []byte) {
 		s.log.Debug("matter.ble.scan.not_matter", slog.String("address", p.Address), slog.Any("err", err))
 		return
 	}
-	dev := Device{Peripheral: p, Discriminator: adv.Discriminator, VendorID: adv.VendorID, ProductID: adv.ProductID, HasAdditionalAdvertisementData: adv.HasAdditionalAdvertisementData}
+	dev := Device{Peripheral: p, Discriminator: adv.Discriminator, VendorID: datatype.VendorID(adv.VendorID), ProductID: adv.ProductID, HasAdditionalAdvertisementData: adv.HasAdditionalAdvertisementData}
 	listening, hasListening := s.listeningTime()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -704,11 +706,6 @@ func (s *Scanner) nextRound(ctx context.Context, id discovery.Identifier, end ti
 	return news, s.addWaiterLocked(id), expired, stop
 }
 
-// CommissionedIdentity identifies a commissioned device independently of
-// the transport that discovered it: [discovery.CommissionedIdentity], the
-// commissioner's (commissioner.CommissionedScanner).
-type CommissionedIdentity = discovery.CommissionedIdentity
-
 // ForgetCommissioned forgets the records of a device that was
 // commissioned: its advertisement described a commissioning window that is
 // now closed. peripheralAddresses are the BLE addresses it was reached
@@ -718,7 +715,7 @@ type CommissionedIdentity = discovery.CommissionedIdentity
 // again is discovered again. Mirrors matter.js
 // packages/protocol/src/common/BleScanner.ts:298-320 (forgetCommissionedDevice)
 // and :116-122 (matchesVendorProduct).
-func (s *Scanner) ForgetCommissioned(peripheralAddresses []string, identity *CommissionedIdentity) {
+func (s *Scanner) ForgetCommissioned(peripheralAddresses []string, identity *discovery.CommissionedIdentity) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, addr := range peripheralAddresses {

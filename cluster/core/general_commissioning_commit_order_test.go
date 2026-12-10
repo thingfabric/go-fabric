@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"testing"
 
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -18,7 +20,7 @@ import (
 // committed fabric whose UpdateNOC failed in the armed fail-safe, and an
 // AddNOC that fail-safe then admitted. It returns the rig, the updated
 // fabric with its credentials before the update, and the added fabric.
-func failedUpdateThenAdd(ctx context.Context, t *testing.T, st *rowStore) (r *rowRig, first uint8, oldNOC []byte, oldNode uint64, added uint8) {
+func failedUpdateThenAdd(ctx context.Context, t *testing.T, st *rowStore) (r *rowRig, first datatype.FabricIndex, oldNOC []byte, oldNode datatype.NodeID, added datatype.FabricIndex) {
 	t.Helper()
 	r = newRowRig(t, st, nil)
 	first, firstRoot := r.commission(ctx, t)
@@ -29,14 +31,14 @@ func failedUpdateThenAdd(ctx context.Context, t *testing.T, st *rowStore) (r *ro
 		t.Fatalf("UpdateNOC over a failing store answered OK")
 	}
 	st.setFault(nil)
-	_, _, added = commissionTestFabric(im.WithFabricFilter(ctx, true, first), t, r.oc)
+	_, _, added = commissionTestFabric(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: first, FabricFiltered: true}), t, r.oc)
 	return r, first, oldNOC, oldNode, added
 }
 
 // agreesWithAnswer restarts the server on st and fails the test unless the
 // added fabric is there exactly when CommissioningComplete answered success
 // and the updated fabric holds its credentials from before the update.
-func agreesWithAnswer(ctx context.Context, t *testing.T, st *rowStore, ok bool, first uint8, oldNOC []byte, oldNode uint64, added uint8) {
+func agreesWithAnswer(ctx context.Context, t *testing.T, st *rowStore, ok bool, first datatype.FabricIndex, oldNOC []byte, oldNode datatype.NodeID, added datatype.FabricIndex) {
 	t.Helper()
 	restartRow(t, st)
 	_, err := st.GetFabric(ctx, added)
@@ -58,7 +60,7 @@ func TestGencomm_CommissioningCompleteCommitsTheRowOrNothing(t *testing.T) {
 	for _, fault := range []bool{false, true} {
 		t.Run(fmt.Sprintf("fault %v", fault), func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := overPASE(context.Background())
 			st := newRowStore(memstore.New())
 			r, first, oldNOC, oldNode, added := failedUpdateThenAdd(ctx, t, st)
 			if fault {
@@ -84,7 +86,7 @@ func TestGencomm_CommissioningCompleteCrashPoints(t *testing.T) {
 	for landed := range 3 {
 		t.Run(fmt.Sprintf("down after %d writes", landed), func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := overPASE(context.Background())
 			st := newRowStore(memstore.New())
 			r, first, oldNOC, oldNode, added := failedUpdateThenAdd(ctx, t, st)
 			st.crashAfterWrites(landed)

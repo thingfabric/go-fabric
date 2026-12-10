@@ -11,13 +11,14 @@ import (
 
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
-func attr(ep uint16, cluster, id uint32) im.ConcreteAttributePath {
-	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: id, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+func attr(ep datatype.EndpointNumber, cluster datatype.ClusterID, id uint32) im.ConcreteAttributePath {
+	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: datatype.AttributeID(id), HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
 // TestHostViewOverTheWire commissions the two devices on an in-process
@@ -29,7 +30,7 @@ func TestHostViewOverTheWire(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	var mu sync.Mutex
 	var switched []bool
-	b, err := newBridge(func(on bool) {
+	b, err := newBridge(ctx, func(on bool) {
 		mu.Lock()
 		switched = append(switched, on)
 		mu.Unlock()
@@ -45,7 +46,7 @@ func TestHostViewOverTheWire(t *testing.T) {
 	if err := pair.Device.Act(func(*node.Node) error { return b.doorMoved(false) }); err != nil {
 		t.Fatal(err)
 	}
-	got, err := fabrictest.Read(ctx, pair, attr(doorEP, booleanstatedef.ClusterID, booleanstatedef.AttrStateValue))
+	got, err := fabrictest.Read(ctx, pair, attr(doorEP, booleanstatedef.ClusterID, uint32(booleanstatedef.AttrStateValue)))
 	if err != nil || got.Value.El.Bool {
 		t.Fatalf("StateValue = %+v, %v; want the host's false", got.Value.El, err)
 	}
@@ -71,12 +72,12 @@ func TestHostViewOverTheWire(t *testing.T) {
 func TestHostViewNode(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	b, err := newBridge(func(bool) {})
+	b, err := newBridge(ctx, func(bool) {})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := config(filepath.Join(t.TempDir(), "host-view.db"))
-	cfg.Network = node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNS{Off: true}}
+	cfg.Network = node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}}
 	n, err := newNode(ctx, cfg, b)
 	if err != nil {
 		t.Fatal(err)

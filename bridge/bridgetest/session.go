@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -52,11 +53,11 @@ type Session struct {
 }
 
 // PeerNodeID is the device's operational node id (0 on a PASE session).
-func (s *Session) PeerNodeID() uint64 { return s.s.PeerNodeID() }
+func (s *Session) PeerNodeID() datatype.NodeID { return s.s.PeerNodeID() }
 
 // LocalNodeID is the controller node id the session authenticates (0 on
 // a PASE session).
-func (s *Session) LocalNodeID() uint64 { return s.s.NodeID() }
+func (s *Session) LocalNodeID() datatype.NodeID { return s.s.NodeID() }
 
 // Close ends the session: a CloseSession StatusReport to the device, then
 // the keys are dropped. It is idempotent.
@@ -69,18 +70,27 @@ func (s *Session) Close() {
 	s.c.forget(s)
 }
 
-// closed reports whether the session is gone — closed by [Session.Close],
-// by the device's CloseSession (the exchange manager's Secure Channel
-// handler closes it) or by the commissioner.
-func (s *Session) closed() bool { return s.s.IsClosed() }
+// closed reports whether the session is gone or going — closed by
+// [Session.Close], by the device's CloseSession (the exchange manager's
+// Secure Channel handler closes it) or by the commissioner, or closing or
+// lost to its peer while its close waits for a last exchange. It is the
+// rule matter.js applies in choosing a session for a peer: one closing or
+// peer-lost is skipped (packages/protocol/src/peer/Peer.ts:578-580 at
+// db91886c).
+func (s *Session) closed() bool { return s.s.IsClosing() || s.s.IsPeerLost() }
 
 // failure maps an error of client/interaction onto this package's:
 // a status the device ended the interaction with is a [*StatusError], an
-// error on a session that closed meanwhile wraps [ErrSessionClosed].
+// error on a session that closed meanwhile, or the exchange manager's
+// refusal of an exchange on such a session ([exchange.ErrSessionClosed]),
+// wraps [ErrSessionClosed].
 func (s *Session) failure(err error) error {
 	var se *interaction.StatusError
 	if errors.As(err, &se) && se.Path == nil {
 		return &StatusError{Status: se.Status}
+	}
+	if errors.Is(err, exchange.ErrSessionClosed) {
+		return fmt.Errorf("%w: %w", ErrSessionClosed, err)
 	}
 	if s.closed() && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
 		return fmt.Errorf("%w: %w", ErrSessionClosed, err)
@@ -198,7 +208,7 @@ func (s *Session) Write(ctx context.Context, path im.ConcreteAttributePath, valu
 type InvokeResult struct {
 	// Command is the response command id; Fields its fields. Both are
 	// zero when the device answered with a status.
-	Command uint32
+	Command datatype.CommandID
 	Fields  TLV
 	// Status is the CommandStatusIB status; Success alongside Fields.
 	Status im.StatusCode

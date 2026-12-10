@@ -15,23 +15,24 @@ package meteridentification
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0B06
-	Name             = "MeterIdentification"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0B06
+	Name                         = "MeterIdentification"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrMeterType         uint32 = 0x0000 // MeterTypeEnum, M, R V, X
-	AttrPointOfDelivery   uint32 = 0x0001 // string, M, R V, X
-	AttrMeterSerialNumber uint32 = 0x0002 // string, M, R V, X
-	AttrProtocolVersion   uint32 = 0x0003 // string, O, R V, X
-	AttrPowerThreshold    uint32 = 0x0004 // PowerThresholdStruct, PWRTHLD, R V, X
+	AttrMeterType         datatype.AttributeID = 0x0000 // MeterTypeEnum, M, R V, X
+	AttrPointOfDelivery   datatype.AttributeID = 0x0001 // string, M, R V, X
+	AttrMeterSerialNumber datatype.AttributeID = 0x0002 // string, M, R V, X
+	AttrProtocolVersion   datatype.AttributeID = 0x0003 // string, O, R V, X
+	AttrPowerThreshold    datatype.AttributeID = 0x0004 // PowerThresholdStruct, PWRTHLD, R V, X
 )
 
 // Feature is a MeterIdentification FeatureMap bit.

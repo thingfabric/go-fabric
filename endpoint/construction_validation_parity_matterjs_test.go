@@ -31,6 +31,7 @@ import (
 
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -46,28 +47,34 @@ type fakeSubject struct {
 	ep *fakeEP
 }
 
-func (s fakeSubject) EndpointNumber() uint16     { return s.ep.id }
-func (s fakeSubject) DeviceTypeIDs() []uint32    { return s.ep.deviceTypes }
-func (s fakeSubject) ServerClusterIDs() []uint32 { return s.ep.order }
-func (s fakeSubject) ClientClusterIDs() []uint32 { return s.ep.clients }
-func (s fakeSubject) StatedConditions() []string { return s.ep.stated }
-func (s fakeSubject) PartNumbers() []uint16      { return s.f.partsOf(s.ep.id) }
-func (s fakeSubject) ServerClusterShape(cluster uint32) (ClusterShape, bool) {
+func (s fakeSubject) EndpointNumber() datatype.EndpointNumber {
+	return datatype.EndpointNumber(s.ep.id)
+}
+
+func (s fakeSubject) DeviceTypeIDs() []datatype.DeviceTypeID { return s.ep.deviceTypes }
+func (s fakeSubject) ServerClusterIDs() []datatype.ClusterID { return s.ep.order }
+func (s fakeSubject) ClientClusterIDs() []datatype.ClusterID { return s.ep.clients }
+func (s fakeSubject) StatedConditions() []string             { return s.ep.stated }
+func (s fakeSubject) PartNumbers() []datatype.EndpointNumber {
+	return s.f.partsOf(datatype.EndpointNumber(s.ep.id))
+}
+
+func (s fakeSubject) ServerClusterShape(cluster datatype.ClusterID) (ClusterShape, bool) {
 	return ClusterShape{UnimplementedCommands: s.ep.unimplemented[cluster]}, true
 }
 
 // unimplementedPass is pass with the fake servers' unimplemented commands
 // reported as [DeviceTypeValidator.Validate] reports a mounted server's.
 func (s *service) unimplementedPass() ([]string, error) {
-	shape := treeShape{parent: map[uint16]uint16{}}
+	shape := treeShape{parent: map[datatype.EndpointNumber]datatype.EndpointNumber{}}
 	all := make([]DeviceTypeViolation, 0, len(s.f.eps))
 	pass := newDTPass(s.f, s.l)
 	for _, ep := range s.f.order() {
-		shape.order = append(shape.order, ep.id)
+		shape.order = append(shape.order, datatype.EndpointNumber(ep.id))
 		if ep.parent != nil {
-			shape.parent[ep.id] = ep.parent.id
+			shape.parent[datatype.EndpointNumber(ep.id)] = datatype.EndpointNumber(ep.parent.id)
 		}
-		all = append(all, pass.judged(ep.id)...)
+		all = append(all, pass.judged(datatype.EndpointNumber(ep.id))...)
 		all = append(all, unimplementedOf(fakeSubject{s.f, ep})...)
 	}
 	verdict, err := s.v.judge(all, shape)
@@ -100,7 +107,7 @@ func nodelessModel() *dtLookups {
 // without SettableTemperatureControlServer's setTemperature).
 func stubCabinet(f *fakeTree, parent *fakeEP) *fakeEP {
 	ep := cabinetOf(f, parent, "cabinet")
-	ep.unimplemented = map[uint32][]uint32{clTempControl: {tcdef.CmdSetTemperature}}
+	ep.unimplemented = map[datatype.ClusterID][]datatype.CommandID{clTempControl: {tcdef.CmdSetTemperature}}
 	return ep
 }
 
@@ -230,7 +237,7 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 		t.Run("accepts a singleton on an endpoint configured as a node endpoint of its own", func(t *testing.T) {
 			s, f, root := standardNode(t, DeviceTypeValidationWarn)
 			nested := lightWithGKM(f, root, "nested")
-			nested.deviceTypes = []uint32{dtRootNode}
+			nested.deviceTypes = []datatype.DeviceTypeID{dtRootNode}
 			if _, err := s.pass(); err != nil {
 				t.Errorf("refused: %v", err)
 			}
@@ -270,7 +277,7 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 				t.Fatalf("pass = %v, want a refusal", err)
 			}
 			v := refusal.Violations[0]
-			if v.Endpoint != root.id || v.DeviceType != "RootNode" || v.Kind != ViolationMissing || v.Requirement != "NetworkCommissioning" {
+			if v.Endpoint != datatype.EndpointNumber(root.id) || v.DeviceType != "RootNode" || v.Kind != ViolationMissing || v.Requirement != "NetworkCommissioning" {
 				t.Fatalf("first violation = %+v (%v), want RootNode's missing NetworkCommissioning on the root", v, err)
 			}
 		})
@@ -282,8 +289,8 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !slices.Equal(srv.UnimplementedMandatoryCommands(), []uint32{tcdef.CmdSetTemperature}) || slices.Contains(srv.MatterAcceptedCommands(), tcdef.CmdSetTemperature) {
-				t.Fatalf("unimplemented %v, accepted %v", srv.UnimplementedMandatoryCommands(), srv.MatterAcceptedCommands())
+			if !slices.Equal(srv.UnimplementedMandatoryCommands(), []datatype.CommandID{tcdef.CmdSetTemperature}) || slices.Contains(srv.MatterDescribe().AcceptedCommands, tcdef.CmdSetTemperature) {
+				t.Fatalf("unimplemented %v, accepted %v", srv.UnimplementedMandatoryCommands(), srv.MatterDescribe().AcceptedCommands)
 			}
 
 			t.Run("refuses it in strict mode", func(t *testing.T) {

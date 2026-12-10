@@ -6,19 +6,21 @@
 package device
 
 import (
+	"context"
 	dishwasheralarmdef "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	dishwashermodedef "thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	operationalstatedef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	temperaturecontroldef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Dishwasher device type identity: 0x0075, revision 2.
 const (
-	DishwasherID       schema.DeviceTypeID = 0x0075
-	DishwasherRevision uint16              = 2
+	DishwasherID       datatype.DeviceTypeID = 0x0075
+	DishwasherRevision uint16                = 2
 )
 
 // DishwasherType returns the Dishwasher device type, matter.js's packages/node/src/devices/dishwasher.ts;
@@ -69,8 +71,8 @@ type Dishwasher struct{ *Device }
 // NewDishwasher returns a Dishwasher device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type DishwasherID (see [New]).
-func NewDishwasher(opts Options, decls ...Declaration) (*Dishwasher, error) {
-	d, err := FromSpec(Spec{Type: DishwasherID, Options: opts, Declarations: decls})
+func NewDishwasher(ctx context.Context, opts Options, decls ...Declaration) (*Dishwasher, error) {
+	d, err := FromSpec(ctx, Spec{Type: DishwasherID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

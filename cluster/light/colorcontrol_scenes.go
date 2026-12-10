@@ -7,6 +7,7 @@ import (
 	"context"
 
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // MatterApplySceneValues recalls a scene's ColorControl values: matter.js
@@ -31,20 +32,20 @@ import (
 // The hue of a hue and saturation scene comes from its EnhancedCurrentHue,
 // the one hue attribute with the "S" quality, as this module recalled it
 // before.
-func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values map[uint32]uint64, transitionMs uint32) {
+func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
-	tenths := float64(min(transitionMs/100, maxTransitionTime))
+	tenths := float64(min(int64(transitionMs/100), maxTransitionTime))
 
 	mode := ColorModeHueSaturation
 	if v, ok := values[ccdef.AttrEnhancedColorMode]; ok && v <= uint64(ColorModeEnhancedHueSaturation) {
-		mode = ColorMode(v)
-	} else if !ok && s.has(ColorFeatureColorTemperature) && !s.has(ColorFeatureHueSaturation) && !s.has(ColorFeatureXY) {
+		mode = ccdef.EnhancedColorModeEnum(v)
+	} else if !ok && s.has(ccdef.FeatureColorTemperature) && !s.has(ccdef.FeatureHueSaturation) && !s.has(ccdef.FeatureXy) {
 		// A scene stored without its mode on a CT-only light: the colour
 		// temperature is the only colour it has.
 		mode = ColorModeColorTemperature
 	}
-	if active, ok := values[ccdef.AttrColorLoopActive]; ok && active == colorLoopActiveActive && s.has(ColorFeatureColorLoop) {
+	if active, ok := values[ccdef.AttrColorLoopActive]; ok && active == colorLoopActiveActive && s.has(ccdef.FeatureColorLoop) {
 		direction := uint64(ccdef.ColorLoopDirectionDecrement)
 		if v, ok := values[ccdef.AttrColorLoopDirection]; ok {
 			direction = v

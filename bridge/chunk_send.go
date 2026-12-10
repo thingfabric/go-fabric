@@ -7,6 +7,8 @@ import (
 	"net"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -26,12 +28,13 @@ type chunkLeg struct {
 	src net.Addr
 	// sessionID, exchangeID and role key the StatusResponse wait: role
 	// is this node's initiator flag on the exchange.
-	sessionID, exchangeID uint16
-	role                  bool
+	sessionID  datatype.SessionID
+	exchangeID datatype.ExchangeID
+	role       bool
 	// send puts chunk i's encoded body on the wire with the
 	// acknowledgement the bridge owes on the exchange piggybacked, and
 	// returns the MRP counter it was tracked under (0: untracked).
-	send func(i int, body []byte) (counter uint32, err error)
+	send func(i int, body []byte) (counter datatype.MessageCounter, err error)
 	// timeout bounds the wait; zero is the exchange's chunk bound
 	// ([Bridge.chunkStatusResponseTimeout]).
 	timeout time.Duration
@@ -67,7 +70,7 @@ type chunkSent struct {
 	sent bool
 	// counter is the MRP counter the chunk was tracked under (0:
 	// untracked).
-	counter uint32
+	counter datatype.MessageCounter
 	// armed is the wait handed to the caller (chunkWaitCaller).
 	armed <-chan statusAnswer
 }

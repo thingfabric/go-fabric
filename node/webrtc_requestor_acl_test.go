@@ -5,11 +5,13 @@ package node_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
 
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -35,11 +37,11 @@ func newRequestorACLSite(t *testing.T) *requestorACLSite {
 	}
 	s := &requestorACLSite{t: t, st: store.New(db), cfg: func() node.Config { return minimalConfig(db) }}
 	for i := range 2 {
-		idx, err := s.st.AddFabric(ctx, store.FabricRecord{FabricID: uint64(0x0A00 + i), NodeID: uint64(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
+		idx, err := s.st.AddFabric(ctx, store.FabricRecord{FabricID: datatype.FabricID(0x0A00 + i), NodeID: datatype.NodeID(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.all = append(s.all, idx)
+		s.all = append(s.all, uint8(idx))
 	}
 	return s
 }
@@ -52,14 +54,15 @@ func (s *requestorACLSite) start(rc *node.WebRTCRequestorConfig) *node.Node {
 	cfg := s.cfg()
 	cfg.WebRTCRequestor = rc
 	n := newNode(s.t, cfg)
-	ctl, err := device.NewCameraController(device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
 	if err != nil {
 		s.t.Fatal(err)
 	}
 	if err := n.Aggregator().Add(ctx, ctl); err != nil {
 		s.t.Fatal(err)
 	}
-	if err := n.Start(ctx); err != nil {
+	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+	if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 		s.t.Fatal(err)
 	}
 	return n
@@ -70,7 +73,7 @@ func (s *requestorACLSite) start(rc *node.WebRTCRequestorConfig) *node.Node {
 func (s *requestorACLSite) holding() (out []uint8) {
 	s.t.Helper()
 	for _, idx := range s.all {
-		acl, err := s.st.ListACL(context.Background(), idx)
+		acl, err := s.st.ListACL(context.Background(), datatype.FabricIndex(idx))
 		if err != nil {
 			s.t.Fatal(err)
 		}
@@ -108,7 +111,7 @@ func TestWebRTCRequestorACLOnGrantedFabrics(t *testing.T) {
 	s := newRequestorACLSite(t)
 	var asked []uint8
 	s.start(&node.WebRTCRequestorConfig{GrantFabric: func(f node.FabricInfo) bool {
-		asked = append(asked, f.FabricIndex)
+		asked = append(asked, uint8(f.FabricIndex))
 		return f.FabricID == 0x0A01
 	}})
 	if !slices.Equal(asked, s.all) {
@@ -161,14 +164,15 @@ func TestWebRTCRequestorACLOnEndpointAddedAfterStart(t *testing.T) {
 	cfg := s.cfg()
 	cfg.WebRTCRequestor = &node.WebRTCRequestorConfig{GrantFabric: func(node.FabricInfo) bool { return true }}
 	n := newNode(t, cfg)
-	if err := n.Start(ctx); err != nil {
+	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+	if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
 	if got := s.holding(); len(got) != 0 {
 		t.Fatalf("before the controller is added fabrics %v hold the requestor's entry, want none", got)
 	}
-	ctl, err := device.NewCameraController(device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
 	if err != nil {
 		t.Fatal(err)
 	}

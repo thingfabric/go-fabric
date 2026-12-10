@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/schema"
@@ -51,7 +52,7 @@ func levelKept(reason string) bool {
 
 type elementKey struct {
 	endpoint string
-	cluster  uint32
+	cluster  datatype.ClusterID
 	kind     surface.Kind
 	id       uint32
 }
@@ -60,12 +61,12 @@ type elementKey struct {
 func servedElements(ep surface.Endpoint) []elementKey {
 	var out []elementKey
 	for _, c := range ep.Clusters {
-		out = append(out, elementKey{ep.Key, c.ID, surface.KindCluster, c.ID})
+		out = append(out, elementKey{ep.Key, datatype.ClusterID(c.ID), surface.KindCluster, c.ID})
 		for x := c.FeatureMap; x != 0; x &= x - 1 {
-			out = append(out, elementKey{ep.Key, c.ID, surface.KindFeature, uint32(1) << bits.TrailingZeros32(x)})
+			out = append(out, elementKey{ep.Key, datatype.ClusterID(c.ID), surface.KindFeature, uint32(1) << bits.TrailingZeros32(x)})
 		}
 		for _, id := range c.Attributes {
-			out = append(out, elementKey{ep.Key, c.ID, surface.KindAttribute, id})
+			out = append(out, elementKey{ep.Key, datatype.ClusterID(c.ID), surface.KindAttribute, id})
 		}
 		// The requests alone: a level judges a command as a request
 		// (surface.ElementLevels, the device layer's candidates are the
@@ -74,10 +75,10 @@ func servedElements(ep surface.Endpoint) []elementKey {
 		// Thermostat's AddThermostatSuggestionResponse 0x02 is the number
 		// of the request GetWeeklySchedule.
 		for _, id := range c.Accepted {
-			out = append(out, elementKey{ep.Key, c.ID, surface.KindCommand, id})
+			out = append(out, elementKey{ep.Key, datatype.ClusterID(c.ID), surface.KindCommand, id})
 		}
 		for _, id := range c.Events {
-			out = append(out, elementKey{ep.Key, c.ID, surface.KindEvent, id})
+			out = append(out, elementKey{ep.Key, datatype.ClusterID(c.ID), surface.KindEvent, id})
 		}
 	}
 	return out
@@ -99,13 +100,13 @@ func TestDaemonAtEveryLevel(t *testing.T) {
 		kept := map[elementKey]bool{}
 		for _, d := range rep.Decisions {
 			if d.Policy == "level" && d.Verdict == surface.Keep && levelKept(d.Reason) {
-				kept[elementKey{d.Endpoint, d.Cluster, d.Kind, d.ID}] = true
+				kept[elementKey{d.Endpoint, datatype.ClusterID(d.Cluster), d.Kind, d.ID}] = true
 			}
 		}
 		eps := append([]surface.Endpoint{rep.Effective.Root}, rep.Effective.Endpoints...)
 		for _, ep := range eps {
 			for _, k := range servedElements(ep) {
-				el := surface.Element{Endpoint: k.endpoint, Cluster: k.cluster, Kind: k.kind, ID: k.id}
+				el := surface.Element{Endpoint: k.endpoint, Cluster: uint32(k.cluster), Kind: k.kind, ID: k.id}
 				levels := surface.ElementLevels(el)
 				if levels == 0 || levels.Has(l) || kept[k] {
 					continue
@@ -203,7 +204,7 @@ func TestNilEndpointSeesATypedNil(t *testing.T) {
 	if !nilEndpoint(ep) || !nilEndpoint(nil) {
 		t.Fatal("nilEndpoint took a typed nil or a nil interface for a device")
 	}
-	sensor, err := device.NewTemperatureSensor(bridged("t", "t"), temperatureDeclaration(thermometerCelsius))
+	sensor, err := device.NewTemperatureSensor(context.Background(), bridged("t", "t"), temperatureDeclaration(thermometerCelsius))
 	if err != nil {
 		t.Fatal(err)
 	}

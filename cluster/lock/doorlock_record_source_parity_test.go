@@ -9,13 +9,14 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // TestParity_DoorLock_RecordSource (R2-P5-port-08, F-db021da0-33):
 // GetUser and GetCredentialStatus answer a record's creator and
 // last-modifier fabric only for what a Matter command made. A user and a
-// credential the host seeded (DoorLockConfig.Initial) answer both null; a
+// credential the host seeded (Config.Initial) answer both null; a
 // Matter change to the seeded user answers its last modifier and keeps the
 // creator null; a user and a credential a Matter command added answer
 // both. Each index follows its own source: connectedhomeip sets the
@@ -24,7 +25,7 @@ import (
 // CodegenIntegration.cpp:570-578, :967-974 at 6170af84).
 func TestParity_DoorLock_RecordSource(t *testing.T) {
 	t.Parallel()
-	srv, _ := newLocal(t, func(c *lock.DoorLockConfig) {
+	srv, _ := newLocal(t, func(c *lock.Config) {
 		for i := range c.Initial.Users {
 			c.Initial.Users[i].CreatedThroughMatter, c.Initial.Users[i].ModifiedThroughMatter = false, false
 		}
@@ -33,7 +34,7 @@ func TestParity_DoorLock_RecordSource(t *testing.T) {
 		}
 	})
 	ctx := withPairFabric()
-	null, pair := spec.NullOf[uint8](), spec.ValueOf[uint8](pairFabric)
+	null, pair := spec.NullOf[datatype.FabricIndex](), spec.ValueOf[datatype.FabricIndex](pairFabric)
 
 	getUser := func(index uint16) lockdef.GetUserResponse {
 		t.Helper()

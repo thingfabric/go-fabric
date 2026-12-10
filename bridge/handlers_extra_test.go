@@ -4,14 +4,13 @@
 package bridge
 
 // White-box tests for the CaseAdapter and OperationalSessionLookup methods
-// not covered by the existing handlers_test.go: SetResponder, snapshotResponder,
-// WithFabricResolver, FabricFor.
+// not covered by the existing handlers_test.go: SetResponder, snapshotResponder
+// (the descriptor resolver: session_descriptor_test.go).
 // Lives in package bridge to access unexported types.
 
 import (
 	"testing"
 
-	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -44,56 +43,6 @@ func TestCaseAdapter_SetResponder_Replaces(t *testing.T) {
 	a.SetResponder(r2)
 	if got := a.snapshotResponder(); got != r2 {
 		t.Errorf("snapshotResponder after replace: want r2, got %p", got)
-	}
-}
-
-// ─── OperationalSessionLookup.WithFabricResolver / FabricFor ────────────────
-
-func TestOperationalSessionLookup_FabricFor_NoResolver_ReturnsZero(t *testing.T) {
-	t.Parallel()
-	l := NewOperationalSessionLookup(func(_ uint16) (*channel.Session, bool) {
-		return nil, false
-	})
-	idx, ok := l.FabricFor(1)
-	if idx != 0 || ok {
-		t.Errorf("FabricFor without resolver: want (0,false), got (%d,%v)", idx, ok)
-	}
-}
-
-func TestOperationalSessionLookup_WithFabricResolver_Wires(t *testing.T) {
-	t.Parallel()
-	l := NewOperationalSessionLookup(nil).WithFabricResolver(func(id uint16) (uint8, bool) {
-		if id == 5 {
-			return 2, true
-		}
-		return 0, false
-	})
-	idx, ok := l.FabricFor(5)
-	if idx != 2 || !ok {
-		t.Errorf("FabricFor(5): want (2,true), got (%d,%v)", idx, ok)
-	}
-	idx, ok = l.FabricFor(99)
-	if idx != 0 || ok {
-		t.Errorf("FabricFor(99): want (0,false), got (%d,%v)", idx, ok)
-	}
-}
-
-func TestOperationalSessionLookup_WithFabricResolver_ReturnsReceiver(t *testing.T) {
-	t.Parallel()
-	l := NewOperationalSessionLookup(nil)
-	got := l.WithFabricResolver(nil)
-	if got != l {
-		t.Error("WithFabricResolver should return the receiver")
-	}
-}
-
-func TestOperationalSessionLookup_WithFabricResolver_NilSelf(t *testing.T) {
-	t.Parallel()
-	var l *OperationalSessionLookup
-	// Must not panic — nil receiver should return nil.
-	got := l.WithFabricResolver(nil)
-	if got != nil {
-		t.Errorf("nil receiver: want nil return, got %v", got)
 	}
 }
 

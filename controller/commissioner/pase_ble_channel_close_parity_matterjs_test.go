@@ -23,9 +23,12 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/btp"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -53,12 +56,11 @@ func (c *losingChannel) Send(*net.UDPAddr, []byte) error {
 	return nil
 }
 func (c *losingChannel) Exchanges() *exchange.Manager { return c.mgr }
-func (c *losingChannel) PeerAddress() *net.UDPAddr {
-	return &net.UDPAddr{IP: net.IPv6zero, Zone: "ble-test"}
-}
-func (c *losingChannel) Closed() <-chan struct{} { return c.closed }
-func (c *losingChannel) ClosedCause() error      { return errBLEGone }
-func (c *losingChannel) Close() error {
+func (c *losingChannel) Route() route.Route           { return route.BLE("test") }
+func (c *losingChannel) Closed() <-chan struct{}      { return c.closed }
+func (c *losingChannel) ClosedCause() error           { return errBLEGone }
+func (c *losingChannel) PeripheralAddress() string    { return "" }
+func (c *losingChannel) Close(context.Context) error {
 	c.closedAt.CompareAndSwap(0, time.Now().UnixNano())
 	c.closes.Add(1)
 	c.closeOnce.Do(func() { close(c.closed) })
@@ -76,12 +78,13 @@ type forwardingChannel struct {
 }
 
 func (c *forwardingChannel) Exchanges() *exchange.Manager { return c.mgr }
-func (c *forwardingChannel) PeerAddress() *net.UDPAddr    { return c.peer }
+func (c *forwardingChannel) Route() route.Route           { return route.FromUDPAddr(c.peer) }
 func (c *forwardingChannel) Closed() <-chan struct{}      { return c.closed }
 func (c *forwardingChannel) ClosedCause() error           { return errBLEGone }
+func (c *forwardingChannel) PeripheralAddress() string    { return "" }
 func (c *forwardingChannel) loseLink()                    { c.closeOnce.Do(func() { close(c.closed) }) }
 
-func (c *forwardingChannel) Close() error {
+func (c *forwardingChannel) Close(context.Context) error {
 	c.loseLink()
 	return nil
 }
@@ -102,14 +105,14 @@ func newForwardingChannel(t *testing.T, peer *net.UDPAddr, onInbound func(c *for
 	go func() {
 		defer close(served)
 		_ = l.Serve(ctx, func(b []byte, src *net.UDPAddr) {
-			mgr.HandleDatagram(b, src)
+			mgr.HandleMessage(b, route.FromUDPAddr(src))
 			if onInbound != nil {
 				onInbound(c, b)
 			}
 		})
 	}()
 	t.Cleanup(func() {
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		cancel()
 		<-served
 	})
@@ -131,11 +134,11 @@ func paseStatusReport(b []byte) bool {
 // manager: the commissioning runs over the channel.
 func channelCommissioner(t *testing.T) (*Commissioner, *Fabric) {
 	t.Helper()
-	authority, err := ca.New(ca.Config{})
+	authority, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := NewFabric(authority, FabricConfig{FabricID: 7, RootNodeID: 1, VendorID: 0xFFF1})
+	fabric, err := NewFabric(context.Background(), authority, FabricConfig{FabricID: 7, RootNodeID: 1, VendorID: 0xFFF1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,8 +146,8 @@ func channelCommissioner(t *testing.T) (*Commissioner, *Fabric) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(udpMgr.Close)
-	return &Commissioner{ctx: Context{Exchanges: udpMgr, Clock: exchange.SystemClock{}}, log: discard()}, fabric
+	t.Cleanup(func() { _ = udpMgr.Close(context.Background()) })
+	return &Commissioner{ctx: Context{Exchanges: udpMgr, Clock: clock.System{}}, log: discard()}, fabric
 }
 
 // commissionOverForwarding commissions a node on loopback over a
@@ -162,7 +165,7 @@ func commissionOverForwarding(t *testing.T, onInbound func(c *forwardingChannel,
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	_, err := c.Commission(ctx, Options{
-		Fabric: fabric, Passcode: nodePasscode, NodeID: commissionedNode, Channel: ch, Timeout: 20 * time.Second,
+		Fabric: fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Channel: ch, Timeout: 20 * time.Second,
 		Progress: func(s Step) {
 			if s.Name == StepPASE && s.Phase != StepStarted {
 				pase.Store(int32(s.Phase))
@@ -178,11 +181,11 @@ func TestPaseBleChannelClose(t *testing.T) {
 	t.Run("ends the PASE session as soon as its BLE channel closes and fails after the channel is released", func(t *testing.T) {
 		t.Parallel()
 		ch := &losingChannel{closed: make(chan struct{})}
-		mgr, err := exchange.NewManager(ch, exchange.Config{Reliable: true})
+		mgr, err := exchange.NewManager(ch, exchange.Config{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer mgr.Close()
+		defer func() { _ = mgr.Close(context.Background()) }()
 		ch.mgr = mgr
 		c, fabric := channelCommissioner(t)
 		// matter.js gives PASE 90 s; the caller's bound here is 10 s, so a

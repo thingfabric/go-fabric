@@ -22,8 +22,10 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -94,10 +96,10 @@ func TestStartChecksDataModelTest(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Start: %v", err)
 		}
-		if v, _ := n.Root().GeneralDiagnostics.MatterRead(cluster.AttrGlobalFeatureMap); v != uint32(0) {
+		if v, _ := n.Root().GeneralDiagnostics.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); v != uint32(0) {
 			t.Errorf("GeneralDiagnostics FeatureMap = %v, want 0", v)
 		}
-		if v, _ := n.Root().BasicInformation.MatterRead(bidef.AttrMaxPathsPerInvoke); v != uint16(1) {
+		if v, _ := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrMaxPathsPerInvoke); v != uint16(1) {
 			t.Errorf("BasicInformation MaxPathsPerInvoke = %v (%T), want 1", v, v)
 		}
 	})
@@ -137,7 +139,7 @@ func TestMaxPathsPerInvokeIsEnforced(t *testing.T) {
 			{Path: cmdPath(ep, 0x0006, 0x00), CommandRef: 1, HasCommandRef: true},
 			{Path: cmdPath(ep, 0x0006, 0x01), CommandRef: 2, HasCommandRef: true},
 		}})
-		msg, err := fabrictestseam.Exchange(parityCtx(t), p, im.OpcodeInvokeRequest, batch)
+		msg, err := fabrictestseam.PairOf(p).Exchange(parityCtx(t), im.OpcodeInvokeRequest, batch)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -166,7 +168,7 @@ func TestConfigCapabilityMinima(t *testing.T) {
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 	cfg.CapabilityMinima = mattercore.CapabilityMinimaStruct{CaseSessionsPerFabric: 5, ReadPathsSupported: 30}
 	n := newNode(t, cfg)
-	v, ok := n.Root().BasicInformation.MatterRead(bidef.AttrCapabilityMinima)
+	v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrCapabilityMinima)
 	if !ok {
 		t.Fatal("CapabilityMinima unreadable")
 	}
@@ -189,7 +191,7 @@ func TestAggregatorIncreaseConfigurationVersions(t *testing.T) {
 	a, b := newLight(t, site, "light:a"), newLight(t, site, "light:b")
 	d := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{a, b}})
 	rootVersion := func() uint32 {
-		v, _ := d.Node().Root().BasicInformation.MatterRead(bidef.AttrConfigurationVersion)
+		v, _ := d.Node().Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrConfigurationVersion)
 		return v.(uint32)
 	}
 	bridgedVersion := func(key string) uint32 {

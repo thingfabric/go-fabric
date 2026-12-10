@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"log/slog"
 	"runtime"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -20,7 +22,7 @@ import (
 func quotaNode(t *testing.T, st Store, quota int) (*Node, *logRecorder) {
 	t.Helper()
 	logs := &logRecorder{}
-	n, err := New(Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs), maxImageBytes: quota})
+	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs), maxImageBytes: quota})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,12 +43,12 @@ func blobList(count, size int) spec.Node {
 // on endpoints at or above from, and the number of such endpoints.
 func storedBytes(t *testing.T, st Store, from uint16) (total, endpoints int) {
 	t.Helper()
-	eps, err := st.Load("n")
+	eps, err := st.Load(context.Background(), "n")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range eps {
-		if e.Number < from {
+		if e.Number < datatype.EndpointNumber(from) {
 			continue
 		}
 		endpoints++
@@ -60,7 +62,7 @@ func storedBytes(t *testing.T, st Store, from uint16) (total, endpoints int) {
 }
 
 // askedFor is the scope of a read of one concrete cluster path.
-func askedFor(ep uint16, cluster uint32) scope {
+func askedFor(ep datatype.EndpointNumber, cluster datatype.ClusterID) scope {
 	return newScope([]im.ConcreteAttributePath{{Endpoint: ep, Cluster: cluster, HasEndpoint: true, HasCluster: true}}, false)
 }
 
@@ -117,7 +119,7 @@ func TestImageKeepsAnAttributeTheReadAskedForOnEveryEndpoint(t *testing.T) {
 	b.attr(2, onoff.ClusterID, 0, boolNode(true), 1)
 	n.apply(sc, &b.r, true)
 	for _, ep := range []uint16{1, 2} {
-		e := n.s.endpoints[ep]
+		e := n.s.endpoints[datatype.EndpointNumber(ep)]
 		if e == nil || e.clusters[onoff.ClusterID] == nil {
 			t.Fatalf("endpoint %d's ClusterRevision, which the read asked for, is not in the image", ep)
 		}
@@ -147,9 +149,9 @@ func TestImageQuotaRefusesAReportBeyondIt(t *testing.T) {
 	for i := range 40 {
 		ep := uint16(1000 + i) //nolint:gosec // test endpoint numbers
 		b := &report{}
-		b.attr(ep, 0xFFF1_FC00, 0, blobList(4, 1000), 1)
-		n.apply(askedFor(ep, 0xFFF1_FC00), &b.r, true)
-		if n.s.endpoints[ep] == nil {
+		b.attr(datatype.EndpointNumber(ep), 0xFFF1_FC00, 0, blobList(4, 1000), 1)
+		n.apply(askedFor(datatype.EndpointNumber(ep), 0xFFF1_FC00), &b.r, true)
+		if n.s.endpoints[datatype.EndpointNumber(ep)] == nil {
 			refused++
 		}
 	}
@@ -180,8 +182,8 @@ func TestImageBoundedAcrossReports(t *testing.T) {
 		for i := range 40 {
 			ep := uint16(1000 + i) //nolint:gosec // test endpoint numbers
 			b := &report{}
-			b.attr(ep, 0xFFF1_FC00, 0, blobList(1024, 1000), 1)
-			sc := askedFor(ep, 0xFFF1_FC00)
+			b.attr(datatype.EndpointNumber(ep), 0xFFF1_FC00, 0, blobList(1024, 1000), 1)
+			sc := askedFor(datatype.EndpointNumber(ep), 0xFFF1_FC00)
 			if wild {
 				sc = wildcard
 			}
@@ -208,8 +210,8 @@ func TestStoredImageBeyondQuotaIsCutBackAtLoad(t *testing.T) {
 	for i := range 4 {
 		ep := uint16(1000 + i) //nolint:gosec // test endpoint numbers
 		b := &report{}
-		b.attr(ep, 0xFFF1_FC00, 0, blobList(16, 1000), 1)
-		n.apply(askedFor(ep, 0xFFF1_FC00), &b.r, true)
+		b.attr(datatype.EndpointNumber(ep), 0xFFF1_FC00, 0, blobList(16, 1000), 1)
+		n.apply(askedFor(datatype.EndpointNumber(ep), 0xFFF1_FC00), &b.r, true)
 	}
 	if _, eps := storedBytes(t, st, 1000); eps != 4 {
 		t.Fatalf("the store holds %d asked-for endpoints before the reload; want 4", eps)
@@ -252,7 +254,7 @@ func TestStoredImageIsChargedAsTheImage(t *testing.T) {
 	n, _ := quotaNode(t, st, 0)
 	n.apply(wildcard, &bridge(3).r, true)
 	ApplyAsked(n, 1000, 0xFFF1_FC00, blobList(16, 100))
-	eps, err := st.Load("n")
+	eps, err := st.Load(context.Background(), "n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,13 +275,13 @@ type rowStore struct {
 	clusters  map[[2]uint32]bool
 }
 
-func (r *rowStore) Save(_ string, ep uint16, cluster uint32, values map[uint32][]byte, _ *uint32) error {
+func (r *rowStore) Save(ctx context.Context, _ string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, _ *datatype.DataVersion) error {
 	for _, v := range values {
 		if v != nil {
 			r.valueRows++
 		}
 	}
-	r.clusters[[2]uint32{uint32(ep), cluster}] = true
+	r.clusters[[2]uint32{uint32(ep), uint32(cluster)}] = true
 	return nil
 }
 
@@ -312,19 +314,19 @@ func TestImageQuotaBoundsMemoryAndRows(t *testing.T) { //nolint:paralleltest // 
 				k := uint32(r*perReport + i) //nolint:gosec // a small test count
 				switch mode {
 				case "fresh attributes":
-					b.attr(0, 0xFFF1_FC00, 0x1000+k, boolNode(true), 1)
+					b.attr(0, 0xFFF1_FC00, datatype.AttributeID(0x1000+k), boolNode(true), 1)
 				case "fresh clusters":
-					b.attr(0, 0x0001_0000+k, 0, boolNode(true), 1)
+					b.attr(0, datatype.ClusterID(0x0001_0000+k), 0, boolNode(true), 1)
 				case "fresh endpoints":
 					ep := uint16(2000 + k) //nolint:gosec // a small test count
-					b.attr(ep, 0xFFF1_FC00, 0, boolNode(true), 1)
+					b.attr(datatype.EndpointNumber(ep), 0xFFF1_FC00, 0, boolNode(true), 1)
 				case "lists of one-byte elements":
 					if i == 0 {
 						list := spec.Node{El: tlv.Element{Type: tlv.TypeArray, IsContainer: true}}
 						for range perReport {
 							list.Children = append(list.Children, boolNode(true))
 						}
-						b.attr(0, 0xFFF1_FC00, 0x1000+uint32(r), list, 1) //nolint:gosec // a small test count
+						b.attr(0, 0xFFF1_FC00, datatype.AttributeID(0x1000+uint32(r)), list, 1) //nolint:gosec // a small test count
 					}
 				}
 			}
@@ -405,10 +407,10 @@ func TestImageKeepsAnEndpointThatDescribesItself(t *testing.T) {
 		for i := range 40 {
 			ep := uint16(1000 + i) //nolint:gosec // test endpoint numbers
 			b := &report{}
-			b.attr(ep, descriptor.ClusterID, descriptor.AttrDeviceTypeList, deviceTypes(dtOnOffLight), 1)
-			b.attr(ep, 0xFFF1_FC00, 0, blobList(4, 1000), 1)
+			b.attr(datatype.EndpointNumber(ep), descriptor.ClusterID, descriptor.AttrDeviceTypeList, deviceTypes(dtOnOffLight), 1)
+			b.attr(datatype.EndpointNumber(ep), 0xFFF1_FC00, 0, blobList(4, 1000), 1)
 			n.apply(wildcard, &b.r, true)
-			if n.s.endpoints[ep] == nil {
+			if n.s.endpoints[datatype.EndpointNumber(ep)] == nil {
 				refused++
 			}
 		}

@@ -15,17 +15,18 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // colorSink records every colour the server pushes.
 type colorSink struct {
 	mu     sync.Mutex
-	colors []light.Color
+	colors []ccdef.Color
 	err    error
 }
 
-func (c *colorSink) SetColor(_ context.Context, col light.Color) error {
+func (c *colorSink) SetColor(_ context.Context, col ccdef.Color) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.err != nil {
@@ -35,11 +36,11 @@ func (c *colorSink) SetColor(_ context.Context, col light.Color) error {
 	return nil
 }
 
-func (c *colorSink) last() light.Color {
+func (c *colorSink) last() ccdef.Color {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.colors) == 0 {
-		return light.Color{}
+		return ccdef.Color{}
 	}
 	return c.colors[len(c.colors)-1]
 }
@@ -54,12 +55,12 @@ type reportLog struct {
 }
 
 type report struct {
-	attr  uint32
+	attr  datatype.AttributeID
 	value uint64
 	at    time.Duration
 }
 
-func watch(srv *light.ColorControlServer, attrs ...uint32) *reportLog {
+func watch(srv *light.ColorControlServer, attrs ...datatype.AttributeID) *reportLog {
 	r := &reportLog{start: time.Now()}
 	srv.OnAttributeReport(func(change contract.Change) { // the wire's view
 		ids := change.Attributes
@@ -67,7 +68,7 @@ func watch(srv *light.ColorControlServer, attrs ...uint32) *reportLog {
 			if !slices.Contains(attrs, id) {
 				continue
 			}
-			v, _ := srv.MatterRead(id)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 			var n uint64
 			switch x := v.(type) {
 			case uint8:
@@ -83,7 +84,7 @@ func watch(srv *light.ColorControlServer, attrs ...uint32) *reportLog {
 	return r
 }
 
-func (r *reportLog) values(attr uint32) []uint64 {
+func (r *reportLog) values(attr datatype.AttributeID) []uint64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var out []uint64
@@ -98,35 +99,35 @@ func (r *reportLog) values(attr uint32) []uint64 {
 // colorLight is matter.js ColorControlServerTest's colorLightState: every
 // feature, CT 153..370, in the hue and saturation mode, ExecuteIfOff set,
 // transitions managed.
-func colorLight(t *testing.T, features light.ColorFeature, managed bool) *light.ColorControlServer {
+func colorLight(t *testing.T, features ccdef.Feature, managed bool) *light.ColorControlServer {
 	t.Helper()
 	mode := light.ColorModeHueSaturation
-	if features&light.ColorFeatureHueSaturation == 0 {
+	if features&ccdef.FeatureHueSaturation == 0 {
 		mode = light.ColorModeXY
 	}
-	srv, err := light.NewColorControl(light.ColorControlServerConfig{
+	srv, err := light.New(light.Config{
 		Features: features, MinMireds: 153, MaxMireds: 370, InitialMireds: 250,
 		InitialColorMode: &mode, ManageTransitions: managed, OnOff: &onOff{on: true},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), ccdef.AttrOptions, uint64(1)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions, uint64(1)); err != nil {
 		t.Fatal(err)
 	}
 	return srv
 }
 
-func invoke(t *testing.T, srv *light.ColorControlServer, cmd uint32, fields any) {
+func invoke(t *testing.T, srv *light.ColorControlServer, cmd datatype.CommandID, fields any) {
 	t.Helper()
-	if _, err := srv.MatterInvoke(context.Background(), cmd, fields); err != nil {
+	if _, err := invokeWire(context.Background(), srv, cmd, fields); err != nil {
 		t.Fatalf("command 0x%02X: %v", cmd, err)
 	}
 }
 
-func read(t *testing.T, srv *light.ColorControlServer, attr uint32) uint64 {
+func read(t *testing.T, srv *light.ColorControlServer, attr datatype.AttributeID) uint64 {
 	t.Helper()
-	v, ok := srv.MatterRead(attr)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		t.Fatalf("0x%04X not served", attr)
 	}
@@ -184,7 +185,7 @@ func TestHueTransitionsDownwardsWithQuietReports(t *testing.T) {
 func TestRemainingTimeOnStops(t *testing.T) {
 	cases := []struct {
 		name     string
-		features light.ColorFeature
+		features ccdef.Feature
 		run      func(t *testing.T, srv *light.ColorControlServer)
 		want     []uint64
 	}{
@@ -204,7 +205,7 @@ func TestRemainingTimeOnStops(t *testing.T) {
 			invoke(t, srv, ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 32768, ColorY: 19660, TransitionTime: 100})
 			invoke(t, srv, ccdef.CmdMoveColor, ccdef.MoveColorRequest{})
 		}, []uint64{100, 0}},
-		{"StopMoveStep without the ColorLoop feature", allColorFeatures &^ light.ColorFeatureColorLoop, func(t *testing.T, srv *light.ColorControlServer) {
+		{"StopMoveStep without the ColorLoop feature", allColorFeatures &^ ccdef.FeatureColorLoop, func(t *testing.T, srv *light.ColorControlServer) {
 			t.Helper()
 			invoke(t, srv, ccdef.CmdMoveToColorTemperature, ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 370, TransitionTime: 100})
 			invoke(t, srv, ccdef.CmdStopMoveStep, ccdef.StopMoveStepRequest{})
@@ -238,7 +239,7 @@ func TestRemainingTimeOnStops(t *testing.T) {
 				if got := r.values(ccdef.AttrRemainingTime); !slices.Equal(got, tc.want) {
 					t.Errorf("RemainingTime reports %v, want %v", got, tc.want)
 				}
-				srv.MatterQuiesce()
+				_ = srv.MatterClose(context.Background())
 			})
 		})
 	}
@@ -270,7 +271,7 @@ func TestStopMoveStepLeavesTheColorLoop(t *testing.T) {
 		if read(t, srv, ccdef.AttrEnhancedCurrentHue) == before {
 			t.Error("the enhanced hue stopped looping")
 		}
-		srv.MatterQuiesce()
+		_ = srv.MatterClose(context.Background())
 	})
 }
 
@@ -279,7 +280,7 @@ func TestStopMoveStepLeavesTheColorLoop(t *testing.T) {
 // end.
 func TestRemainingTimeOfAHueTransition(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		srv := colorLight(t, light.ColorFeatureHueSaturation|light.ColorFeatureXY|light.ColorFeatureColorTemperature, true)
+		srv := colorLight(t, ccdef.FeatureHueSaturation|ccdef.FeatureXy|ccdef.FeatureColorTemperature, true)
 		invoke(t, srv, ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Hue: 200, Direction: ccdef.DirectionUp, TransitionTime: 150})
 		time.Sleep(time.Second)
 		if read(t, srv, ccdef.AttrRemainingTime) == 0 {
@@ -301,7 +302,7 @@ func TestRemainingTimeOfAHueTransition(t *testing.T) {
 // XY mode.
 func TestXYCommands(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		srv := colorLight(t, light.ColorFeatureXY|light.ColorFeatureColorTemperature, true)
+		srv := colorLight(t, ccdef.FeatureXy|ccdef.FeatureColorTemperature, true)
 		sink := &colorSink{}
 		srv.SetColorWriter(sink)
 		invoke(t, srv, ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 40000, ColorY: 20000, TransitionTime: 100})
@@ -339,7 +340,7 @@ func TestXYCommands(t *testing.T) {
 		if x, y2 := read(t, srv, ccdef.AttrCurrentX), read(t, srv, ccdef.AttrCurrentY); x != 0xFEFF-1000 || y2 != y+300 {
 			t.Errorf("StepColor at once: x %d y %d", x, y2)
 		}
-		_, err := srv.MatterInvoke(context.Background(), ccdef.CmdStepColor, ccdef.StepColorRequest{})
+		_, err := invokeWire(context.Background(), srv, ccdef.CmdStepColor, ccdef.StepColorRequest{})
 		if !statusIs(err, im.StatusInvalidCommand) {
 			t.Errorf("StepColor 0/0: %v, want INVALID_COMMAND", err)
 		}
@@ -377,7 +378,7 @@ func TestHueAndSaturationCommands(t *testing.T) {
 		t.Error("an unmanaged Move changed a value")
 	}
 	for name, tc := range map[string]struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 		want   im.StatusCode
 	}{
@@ -398,7 +399,7 @@ func TestHueAndSaturationCommands(t *testing.T) {
 		"ColorLoopSet direction 2": {ccdef.CmdColorLoopSet, ccdef.ColorLoopSetRequest{Direction: 2}, im.StatusConstraintError},
 		"MoveToHue no fields":      {ccdef.CmdMoveToHue, nil, im.StatusInvalidCommand},
 	} {
-		_, err := srv.MatterInvoke(context.Background(), tc.cmd, tc.fields)
+		_, err := invokeWire(context.Background(), srv, tc.cmd, tc.fields)
 		if !statusIs(err, tc.want) {
 			t.Errorf("%s: %v, want %v", name, err, tc.want)
 		}
@@ -560,7 +561,7 @@ func TestColorWriterRefusal(t *testing.T) {
 	t.Parallel()
 	srv := colorLight(t, allColorFeatures, false)
 	srv.SetColorWriter(&colorSink{err: errors.New("bulb gone")})
-	if _, err := srv.MatterInvoke(context.Background(), ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 100, ColorY: 100}); err == nil {
+	if _, err := invokeWire(context.Background(), srv, ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 100, ColorY: 100}); err == nil {
 		t.Fatal("a refused colour succeeded")
 	}
 	if read(t, srv, ccdef.AttrColorMode) != uint64(light.ColorModeHueSaturation) || read(t, srv, ccdef.AttrCurrentX) != 24939 {
@@ -579,9 +580,9 @@ func TestColorWriterRefusal(t *testing.T) {
 func TestNewCommandsExecuteIfOff(t *testing.T) {
 	t.Parallel()
 	o := &onOff{}
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures, OnOff: o})
+	srv := mustServer(light.New(light.Config{Features: allColorFeatures, OnOff: o}))
 	before := srv.Color()
-	for cmd, fields := range map[uint32]any{
+	for cmd, fields := range map[datatype.CommandID]any{
 		ccdef.CmdMoveToHue:                      ccdef.MoveToHueRequest{Hue: 9},
 		ccdef.CmdMoveToSaturation:               ccdef.MoveToSaturationRequest{Saturation: 9},
 		ccdef.CmdMoveToHueAndSaturation:         ccdef.MoveToHueAndSaturationRequest{Hue: 9, Saturation: 9},
@@ -628,28 +629,28 @@ func TestSceneRecall(t *testing.T) {
 	t.Parallel()
 	srv := colorLight(t, allColorFeatures, false)
 	ctx := context.Background()
-	srv.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrEnhancedColorMode: 1, ccdef.AttrCurrentX: 16000, ccdef.AttrCurrentY: 13000}, 0)
+	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: 1, ccdef.AttrCurrentX: 16000, ccdef.AttrCurrentY: 13000}, 0)
 	if c := srv.Color(); c.Mode != light.ColorModeXY || c.X != 16000 || c.Y != 13000 {
 		t.Errorf("XY scene: %+v", c)
 	}
-	srv.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrEnhancedColorMode: 2, ccdef.AttrColorTemperatureMireds: 250}, 0)
+	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: 2, ccdef.AttrColorTemperatureMireds: 250}, 0)
 	if c := srv.Color(); c.Mode != light.ColorModeColorTemperature || c.ColorTemperatureMireds != 250 {
 		t.Errorf("CT scene: %+v", c)
 	}
-	srv.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrEnhancedColorMode: 3, ccdef.AttrEnhancedCurrentHue: 12000, ccdef.AttrCurrentSaturation: 70}, 0)
+	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: 3, ccdef.AttrEnhancedCurrentHue: 12000, ccdef.AttrCurrentSaturation: 70}, 0)
 	if c := srv.Color(); c.Mode != light.ColorModeEnhancedHueSaturation || c.EnhancedHue != 12000 || c.Saturation != 70 {
 		t.Errorf("enhanced hue scene: %+v", c)
 	}
-	srv.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrEnhancedColorMode: 0, ccdef.AttrEnhancedCurrentHue: 0xC800, ccdef.AttrCurrentSaturation: 50}, 0)
+	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: 0, ccdef.AttrEnhancedCurrentHue: 0xC800, ccdef.AttrCurrentSaturation: 50}, 0)
 	if c := srv.Color(); c.Mode != light.ColorModeHueSaturation || c.Hue != 0xC8 || c.Saturation != 50 {
 		t.Errorf("hue and saturation scene: %+v", c)
 	}
-	srv.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrColorLoopActive: 1, ccdef.AttrColorLoopDirection: 1, ccdef.AttrColorLoopTime: 5}, 0)
+	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrColorLoopActive: 1, ccdef.AttrColorLoopDirection: 1, ccdef.AttrColorLoopTime: 5}, 0)
 	if read(t, srv, ccdef.AttrColorLoopActive) != 1 || read(t, srv, ccdef.AttrColorLoopTime) != 5 || read(t, srv, ccdef.AttrEnhancedColorMode) != 3 {
 		t.Error("loop scene did not start the colour loop")
 	}
-	ct := light.NewColorControlServer(light.DefaultColorControlServerConfig())
-	ct.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrColorTemperatureMireds: 200}, 0)
+	ct := mustServer(light.New(light.DefaultConfig()))
+	ct.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrColorTemperatureMireds: 200}, 0)
 	if read(t, ct, ccdef.AttrColorTemperatureMireds) != 200 {
 		t.Error("a CT-only light did not recall a scene stored without its mode")
 	}
@@ -671,10 +672,10 @@ func TestXYToHueSaturationConvertsTheColour(t *testing.T) {
 	t.Parallel()
 	gx, gy := ccdef.HSVToXY(120, 1)
 	mode := light.ColorModeXY
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{
+	srv := mustServer(light.New(light.Config{
 		Features: allColorFeatures, InitialColorMode: &mode,
 		InitialX: uint16(jsRound(gx * 65536)), InitialY: uint16(jsRound(gy * 65536)),
-	})
+	}))
 	invoke(t, srv, ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: ccdef.MoveModeStop})
 	if h := read(t, srv, ccdef.AttrCurrentHue); h < 84 || h > 86 {
 		t.Errorf("green x/y switched to CurrentHue %d, want 85", h)
@@ -695,10 +696,10 @@ func TestXYToHueSaturationConvertsTheColour(t *testing.T) {
 func TestRemainingTimeReportsAtCommandTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mode := light.ColorModeColorTemperature
-		srv := light.NewColorControlServer(light.ColorControlServerConfig{
+		srv := mustServer(light.New(light.Config{
 			Features: allColorFeatures, MinMireds: 153, MaxMireds: 500, InitialMireds: 153,
 			InitialColorMode: &mode, ManageTransitions: true,
-		})
+		}))
 		r := watch(srv, ccdef.AttrRemainingTime)
 		invoke(t, srv, ccdef.CmdMoveToColorTemperature, ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 250, TransitionTime: 100})
 		time.Sleep(5 * time.Second)

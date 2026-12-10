@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -43,10 +44,10 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 	if got := newMSCH(t, mschConfig(withSchedules(newBuiltIn))).Schedules(); len(got) != 1 || !got[0].BuiltIn.Value {
 		t.Errorf("schedules %+v, want the configured built-in schedule", got)
 	}
-	if _, err := thermo.New(mschConfig(withSchedules(builtInSchedule(0x01), builtInSchedule(0x01)))); !errors.Is(err, thermo.ErrSchedules) {
+	if _, err := thermo.NewThermostat(mschConfig(withSchedules(builtInSchedule(0x01), builtInSchedule(0x01)))); !errors.Is(err, thermo.ErrSchedules) {
 		t.Errorf("a repeated handle: %v, want ErrSchedules", err)
 	}
-	if _, err := thermo.New(mschConfig(func(cfg *thermo.ThermostatConfig) { cfg.ScheduleTypes = nil })); !errors.Is(err, thermo.ErrSchedules) {
+	if _, err := thermo.NewThermostat(mschConfig(func(cfg *thermo.ThermostatConfig) { cfg.ScheduleTypes = nil })); !errors.Is(err, thermo.ErrSchedules) {
 		t.Errorf("no schedule type: %v, want ErrSchedules (ScheduleTypes is 1 to 3)", err)
 	}
 
@@ -71,7 +72,7 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 	}
 	// Dropping the active schedule and the built-in one, adding a schedule
 	// with a handle of the host's own: accepted, the active handle cleared.
-	if err := srv.SetSchedules([]thermo.Schedule{builtInSchedule(0x03)}); err != nil {
+	if err := srv.SetSchedules([]tdef.ScheduleStruct{builtInSchedule(0x03)}); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActiveScheduleHandle(); h != nil {
@@ -80,14 +81,14 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 	if got := srv.Schedules(); len(got) != 1 || !bytes.Equal(got[0].ScheduleHandle.Value, []byte{0x03}) || !got[0].BuiltIn.Value {
 		t.Errorf("schedules %+v, want the host's built-in schedule 03", got)
 	}
-	want := []uint32{tdef.AttrActiveScheduleHandle, tdef.AttrSchedules, tdef.AttrActiveScheduleHandle}
+	want := []datatype.AttributeID{tdef.AttrActiveScheduleHandle, tdef.AttrSchedules, tdef.AttrActiveScheduleHandle}
 	if got := rec.attrs(contract.OriginHostSet); !slices.Equal(got, want) {
 		t.Errorf("reported %v, want %v", got, want)
 	}
 	if n, m := len(port.activeCalls()), len(port.commitCalls()); n != 0 || m != 0 {
 		t.Errorf("the setters called the port %d and %d times", n, m)
 	}
-	plain := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
+	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
 	if err := plain.SetSchedules(nil); err == nil {
 		t.Error("SetSchedules without MSCH succeeded")
 	}
@@ -102,20 +103,20 @@ func TestHostReplaceOfSchedules(t *testing.T) {
 	t.Parallel()
 	srv := newSchedulesServer(t, schedulesConfig(5, nil))
 	fixed := newSchedule(scHandle([]byte("P1")), scBuiltIn(true))
-	if err := srv.SetSchedules([]thermo.Schedule{fixed}); err != nil {
+	if err := srv.SetSchedules([]tdef.ScheduleStruct{fixed}); err != nil {
 		t.Fatalf("a new schedule with a fixed handle: %v", err)
 	}
 	if got := srv.Schedules(); len(got) != 1 || !bytes.Equal(got[0].ScheduleHandle.Value, []byte("P1")) || !got[0].BuiltIn.Value {
 		t.Fatalf("schedules %+v, want P1, built in", got)
 	}
-	wantStatusCode(t, srv.SetSchedules([]thermo.Schedule{fixed, newSchedule(scHandle([]byte("P2")), scPreset(filled(16, 9)))}), im.StatusConstraintError, "names no preset")
+	wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{fixed, newSchedule(scHandle([]byte("P2")), scPreset(filled(16, 9)))}), im.StatusConstraintError, "names no preset")
 	if got := srv.Schedules(); len(got) != 1 {
 		t.Errorf("schedules %+v after a refused replace, want P1 alone", got)
 	}
 	if err := srv.SetActiveScheduleHandle([]byte("P1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetSchedules([]thermo.Schedule{newSchedule(scHandle([]byte("P2")))}); err != nil {
+	if err := srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scHandle([]byte("P2")))}); err != nil {
 		t.Fatalf("a replace dropping the active schedule: %v", err)
 	}
 	if h := srv.ActiveScheduleHandle(); h != nil {
@@ -132,7 +133,7 @@ type confirmingSchedulePort struct {
 
 func (*confirmingSchedulePort) SetActiveSchedule(context.Context, []byte) error { return nil }
 
-func (c *confirmingSchedulePort) CommitSchedules(_ context.Context, list []thermo.Schedule) error {
+func (c *confirmingSchedulePort) CommitSchedules(_ context.Context, list []tdef.ScheduleStruct) error {
 	c.err = c.srv.SetSchedules(list)
 	return c.err
 }
@@ -145,7 +146,7 @@ func TestSchedulePortConfirmsACommit(t *testing.T) {
 	p := chipThermostat(t, func(cfg *thermo.ThermostatConfig) { cfg.SchedulePort = port })
 	port.srv = p.srv
 	p.atomic(t, p.pair, beginWrite, schedulesAttribute)
-	wantWrite(t, p.chipWrite(t, p.pair, []thermo.Schedule{chipSchedule()}), im.StatusSuccess)
+	wantWrite(t, p.chipWrite(t, p.pair, []tdef.ScheduleStruct{chipSchedule()}), im.StatusSuccess)
 	wantCommit(t, p.atomic(t, p.pair, commitWrite, schedulesAttribute), tdef.StatusSuccess, tdef.StatusSuccess)
 	if port.err != nil {
 		t.Errorf("the port's SetSchedules: %v", port.err)

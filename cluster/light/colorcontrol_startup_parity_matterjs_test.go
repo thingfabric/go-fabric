@@ -4,8 +4,11 @@
 package light_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
@@ -24,39 +27,39 @@ func TestStartUpColorTemperatureMiredsIsApplied(t *testing.T) {
 	t.Parallel()
 	xy := light.ColorModeXY
 	u16 := func(v uint16) *uint16 { return &v }
-	base := light.ColorControlServerConfig{
-		Features:  light.ColorFeatureColorTemperature | light.ColorFeatureXY,
+	base := light.Config{
+		Features:  ccdef.FeatureColorTemperature | ccdef.FeatureXy,
 		MinMireds: 153, MaxMireds: 370, InitialMireds: 370, InitialColorMode: &xy,
 	}
 	read := func(srv *light.ColorControlServer) string {
-		mode, _ := srv.MatterRead(ccdef.AttrColorMode)
-		enhanced, _ := srv.MatterRead(ccdef.AttrEnhancedColorMode)
-		mireds, _ := srv.MatterRead(ccdef.AttrColorTemperatureMireds)
+		mode, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorMode)
+		enhanced, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrEnhancedColorMode)
+		mireds, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorTemperatureMireds)
 		return fmt.Sprintf("mode %v enhanced %v mireds %v", mode, enhanced, mireds)
 	}
 	const untouched = "mode 1 enhanced 1 mireds 370"
 	for _, c := range []struct {
 		name string
-		edit func(*light.ColorControlServerConfig)
+		edit func(*light.Config)
 		want string
 	}{
-		{"applied", func(c *light.ColorControlServerConfig) { c.StartUpColorTemperatureMireds = u16(250) }, "mode 2 enhanced 2 mireds 250"},
-		{"cropped to the physical range", func(c *light.ColorControlServerConfig) { c.StartUpColorTemperatureMireds = u16(100) }, "mode 2 enhanced 2 mireds 153"},
-		{"null", func(*light.ColorControlServerConfig) {}, untouched},
-		{"equal to the current value", func(c *light.ColorControlServerConfig) { c.StartUpColorTemperatureMireds = u16(400) }, untouched},
-		{"bridged", func(c *light.ColorControlServerConfig) {
+		{"applied", func(c *light.Config) { c.StartUpColorTemperatureMireds = u16(250) }, "mode 2 enhanced 2 mireds 250"},
+		{"cropped to the physical range", func(c *light.Config) { c.StartUpColorTemperatureMireds = u16(100) }, "mode 2 enhanced 2 mireds 153"},
+		{"null", func(*light.Config) {}, untouched},
+		{"equal to the current value", func(c *light.Config) { c.StartUpColorTemperatureMireds = u16(400) }, untouched},
+		{"bridged", func(c *light.Config) {
 			c.StartUpColorTemperatureMireds, c.Bridged = u16(250), true
 		}, untouched},
-		{"after a software update", func(c *light.ColorControlServerConfig) {
+		{"after a software update", func(c *light.Config) {
 			c.StartUpColorTemperatureMireds, c.BootReason = u16(250), func() uint8 { return uint8(5) }
 		}, untouched},
-		{"another boot reason", func(c *light.ColorControlServerConfig) {
+		{"another boot reason", func(c *light.Config) {
 			c.StartUpColorTemperatureMireds, c.BootReason = u16(250), func() uint8 { return uint8(1) }
 		}, "mode 2 enhanced 2 mireds 250"},
 	} {
 		cfg := base
 		c.edit(&cfg)
-		srv, err := light.NewColorControl(cfg)
+		srv, err := light.New(cfg)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -64,7 +67,7 @@ func TestStartUpColorTemperatureMiredsIsApplied(t *testing.T) {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
 		if c.name == "applied" {
-			if v, _ := srv.MatterRead(ccdef.AttrStartUpColorTemperatureMireds); v != uint16(250) {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrStartUpColorTemperatureMireds); v != uint16(250) {
 				t.Errorf("StartUpColorTemperatureMireds reads %v, want 250", v)
 			}
 		}
@@ -90,14 +93,14 @@ func TestInitialMiredsCropsToTheEffectiveRange(t *testing.T) {
 		{153, 500, 600, 500},
 		{153, 0, 100, 153},
 	} {
-		srv, err := light.NewColorControl(light.ColorControlServerConfig{
-			Features:  light.ColorFeatureColorTemperature,
+		srv, err := light.New(light.Config{
+			Features:  ccdef.FeatureColorTemperature,
 			MinMireds: c.min, MaxMireds: c.max, InitialMireds: c.initial,
 		})
 		if err != nil {
 			t.Fatalf("min %d max %d: %v", c.min, c.max, err)
 		}
-		if got, _ := srv.MatterRead(ccdef.AttrColorTemperatureMireds); got != c.want {
+		if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorTemperatureMireds); got != c.want {
 			t.Errorf("min %d max %d initial %d: ColorTemperatureMireds %v, want %d", c.min, c.max, c.initial, got, c.want)
 		}
 	}

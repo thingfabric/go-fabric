@@ -9,17 +9,18 @@ import (
 	"testing"
 
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
-func announce(t *testing.T, h *otaHarness, fabric uint8, node uint64) {
+func announce(t *testing.T, h *otaHarness, fabric datatype.FabricIndex, node datatype.NodeID) {
 	t.Helper()
 	req := otadef.AnnounceOtaProviderRequest{ProviderNodeId: node, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonSimpleAnnouncement}
-	if _, err := h.r.MatterInvoke(fabricCtx(fabric), otadef.CmdAnnounceOtaProvider, req); err != nil {
+	if _, err := h.r.MatterInvoke(fabricCtx(uint8(fabric)), otadef.CmdAnnounceOtaProvider, req); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func (h *otaHarness) activeOf(fabric uint8) int {
+func (h *otaHarness) activeOf(fabric datatype.FabricIndex) int {
 	h.r.mu.Lock()
 	defer h.r.mu.Unlock()
 	n := 0
@@ -31,7 +32,7 @@ func (h *otaHarness) activeOf(fabric uint8) int {
 	return n
 }
 
-func (h *otaHarness) storedActiveOf(t *testing.T, fabric uint8) int {
+func (h *otaHarness) storedActiveOf(t *testing.T, fabric datatype.FabricIndex) int {
 	t.Helper()
 	h.store.mu.Lock()
 	defer h.store.mu.Unlock()
@@ -58,7 +59,7 @@ func TestOTARequestor_FabricRemovalDropsItsProviders(t *testing.T) {
 	h := newOtaHarness(t, nil)
 	announce(t, h, 1, 0x11)
 	announce(t, h, 2, 0x22)
-	if got := h.r.MatterHeldFabrics(); !slices.Equal(got, []uint8{1, 2}) {
+	if got := h.r.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Errorf("MatterHeldFabrics %v, want [1 2]", got)
 	}
 	h.r.mu.Lock()
@@ -87,7 +88,7 @@ func TestOTARequestor_FabricRemovalDropsItsProviders(t *testing.T) {
 	if len(deferred) != 1 || deferred[0].fabric != 1 {
 		t.Errorf("deferred announcements %+v, want fabric 1's alone", deferred)
 	}
-	if got := h.r.MatterHeldFabrics(); !slices.Equal(got, []uint8{1}) {
+	if got := h.r.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1}) {
 		t.Errorf("MatterHeldFabrics %v after the removal, want [1]", got)
 	}
 }
@@ -102,7 +103,7 @@ func TestOTARequestor_ActiveProvidersBoundedPerFabric(t *testing.T) {
 	h := newOtaHarness(t, nil)
 	announce(t, h, 2, 0x99)
 	for node := range uint64(50) {
-		announce(t, h, 1, 0x100+node)
+		announce(t, h, 1, datatype.NodeID(0x100+node))
 	}
 	if n := h.activeOf(1); n != otaActiveProvidersPerFabric {
 		t.Errorf("%d active providers of fabric 1 after 50 announcements, want %d", n, otaActiveProvidersPerFabric)
@@ -117,12 +118,12 @@ func TestOTARequestor_ActiveProvidersBoundedPerFabric(t *testing.T) {
 		announce(t, h, 1, 0x200)
 	}
 	for node := range uint64(50) {
-		announce(t, h, 3, 0x300+node)
+		announce(t, h, 3, datatype.NodeID(0x300+node))
 	}
 	h.r.mu.Lock()
 	perFabric := map[uint8]int{}
 	for _, a := range h.r.announcedDuringQuery {
-		perFabric[a.fabric]++
+		perFabric[uint8(a.fabric)]++
 	}
 	h.r.queryRunning = false
 	h.r.mu.Unlock()

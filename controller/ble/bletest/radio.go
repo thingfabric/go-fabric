@@ -448,7 +448,7 @@ func (s radioPeripheralSide) Indicate(ctx context.Context, value []byte) error {
 	}
 }
 
-func (s radioPeripheralSide) Disconnect() error { s.l.drop(); return nil }
+func (s radioPeripheralSide) Disconnect(context.Context) error { s.l.drop(); return nil }
 
 func (s radioPeripheralSide) Disconnected() <-chan struct{} { return s.l.gone }
 

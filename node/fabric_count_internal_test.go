@@ -32,7 +32,9 @@ func TestFabricCountIsCachedUntilAFabricChanges(t *testing.T) {
 	ctx := context.Background()
 	st := &listCountingStore{Port: memstore.New()}
 	cfg := mdnsTestConfig(t)
-	cfg.Store.Credentials = st
+	sp := cfg.Store.(StorePath)
+	sp.Credentials = st
+	cfg.Store = sp
 	n := newMDNSTestNode(t, cfg)
 	count := n.window.fabricCount
 

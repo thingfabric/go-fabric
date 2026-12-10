@@ -16,7 +16,9 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func FuzzCertificateUpserts(f *testing.F) {
@@ -55,7 +57,7 @@ func FuzzCertificateUpserts(f *testing.F) {
 		}
 		for len(ops) > 0 {
 			fabric := next()%3 + 1
-			ctx := peer(fabric)
+			ctx := peer(datatype.FabricIndex(fabric))
 			switch next() % 5 {
 			case 0: // RootUpsertDoesNotCrash
 				_, _ = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, tcmdef.ProvisionRootCertificateRequest{Certificate: blob(), Caid: id()})
@@ -82,28 +84,28 @@ func FuzzCertificateUpserts(f *testing.F) {
 // capacities, the bounds of every stored certificate.
 func checkTables(t *testing.T, c *tls.CertificateManagement) {
 	t.Helper()
-	roots := readAs[[]tcmdef.TLSCertStruct](t, c.MatterRead, tcmdef.AttrProvisionedRootCertificates)
+	roots := readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedRootCertificates)
 	seen, per := map[uint16]bool{}, map[uint8]int{}
 	for _, r := range roots {
 		if seen[r.Caid] || r.Caid > tls.MaxCertificateID || len(*r.Certificate) > tls.MaxCertificateBytes {
 			t.Fatalf("root table %+v", roots)
 		}
 		seen[r.Caid] = true
-		per[r.FabricIndex]++
-		if per[r.FabricIndex] > 5 {
-			t.Fatalf("fabric %d holds %d root certificates", r.FabricIndex, per[r.FabricIndex])
+		per[uint8(r.FabricIndex)]++
+		if per[uint8(r.FabricIndex)] > 5 {
+			t.Fatalf("fabric %d holds %d root certificates", r.FabricIndex, per[uint8(r.FabricIndex)])
 		}
 	}
-	clients := readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, c.MatterRead, tcmdef.AttrProvisionedClientCertificates)
+	clients := readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedClientCertificates)
 	seen, per = map[uint16]bool{}, map[uint8]int{}
 	for _, cl := range clients {
 		if seen[cl.Ccdid] || (cl.IntermediateCertificates != nil && len(*cl.IntermediateCertificates) > tls.MaxIntermediateCertificates) {
 			t.Fatalf("client table %+v", clients)
 		}
 		seen[cl.Ccdid] = true
-		per[cl.FabricIndex]++
-		if per[cl.FabricIndex] > 5 {
-			t.Fatalf("fabric %d holds %d client certificates", cl.FabricIndex, per[cl.FabricIndex])
+		per[uint8(cl.FabricIndex)]++
+		if per[uint8(cl.FabricIndex)] > 5 {
+			t.Fatalf("fabric %d holds %d client certificates", cl.FabricIndex, per[uint8(cl.FabricIndex)])
 		}
 	}
 }

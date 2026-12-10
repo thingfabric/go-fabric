@@ -12,6 +12,7 @@ package attestation
 // signer beyond the built-in ones).
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -20,6 +21,7 @@ import (
 	"regexp"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -53,9 +55,9 @@ func chipCDValidate(t *testing.T, v chipVector, store PAAStore) (Result, error) 
 	sig := make([]byte, 64)
 	r.FillBytes(sig[:32])
 	s.FillBytes(sig[32:])
-	return Validate(Context{Challenge: challenge, Store: store}, Data{
+	return Validate(context.Background(), Context{Challenge: challenge, Store: store}, Data{
 		DAC: unhex(t, v.DACCert), PAI: unhex(t, v.PAICert), Elements: elements, Signature: sig, Nonce: nonce,
-		VendorID: new(uint16(0xFFF1)), ProductID: new(v.BasicInfoPID),
+		VendorID: new(datatype.VendorID(0xFFF1)), ProductID: new(v.BasicInfoPID),
 	})
 }
 
@@ -136,7 +138,7 @@ func TestChipCDSigner(t *testing.T) {
 	})
 	t.Run("refuses struct_cd_signer_info_skid_invalid also without any DCL service", func(t *testing.T) {
 		t.Parallel()
-		_, err := chipCDValidate(t, chipVectorNamed(t, "struct_cd_signer_info_skid_invalid"), nil)
+		_, err := chipCDValidate(t, chipVectorNamed(t, "struct_cd_signer_info_skid_invalid"), Unchecked())
 		var ae *Error
 		if !errors.As(err, &ae) || ae.Check != CdSignerUnknown {
 			t.Fatalf("Validate = %v", err)
@@ -157,13 +159,13 @@ func TestChipCDSignerTrust(t *testing.T) {
 	t.Run("verifies CDs with the built-in keys without a DCL service", func(t *testing.T) {
 		t.Parallel()
 		for _, v := range []chipVector{csaSigned, chipVectorNamed(t, "struct_cd_cms_v3")} {
-			res, err := chipCDValidate(t, v, nil)
+			res, err := chipCDValidate(t, v, Unchecked())
 			if err != nil {
 				t.Fatal(err)
 			}
 			noFindingsAt(t, res, LevelError)
 		}
-		_, err := chipCDValidate(t, chipVectorNamed(t, "struct_cd_cms_signature"), nil)
+		_, err := chipCDValidate(t, chipVectorNamed(t, "struct_cd_cms_signature"), Unchecked())
 		var ae *Error
 		if !errors.As(err, &ae) || ae.Check != CertificationDeclarationSignatureInvalid {
 			t.Fatalf("forged CD: %v", err)

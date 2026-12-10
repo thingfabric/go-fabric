@@ -15,37 +15,38 @@ package icdmanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0046
-	Name             = "IcdManagement"
-	Revision  uint16 = 3
+	ClusterID datatype.ClusterID = 0x0046
+	Name                         = "IcdManagement"
+	Revision  uint16             = 3
 )
 
 // Attribute ids.
 const (
-	AttrIdleModeDuration                 uint32 = 0x0000 // uint32, M, R V, F
-	AttrActiveModeDuration               uint32 = 0x0001 // uint32, M, R V, F
-	AttrActiveModeThreshold              uint32 = 0x0002 // uint16, M, R V, F
-	AttrRegisteredClients                uint32 = 0x0003 // list[MonitoringRegistrationStruct], CIP, R F A, N
-	AttrIcdCounter                       uint32 = 0x0004 // uint32, CIP, R A, N C
-	AttrClientsSupportedPerFabric        uint32 = 0x0005 // uint16, CIP, R V, F
-	AttrUserActiveModeTriggerHint        uint32 = 0x0006 // UserActiveModeTriggerBitmap, UAT, R V, F
-	AttrUserActiveModeTriggerInstruction uint32 = 0x0007 // string, desc, R V, F
-	AttrOperatingMode                    uint32 = 0x0008 // OperatingModeEnum, LITS, R V
-	AttrMaximumCheckInBackoff            uint32 = 0x0009 // uint32, CIP, R V, F
+	AttrIdleModeDuration                 datatype.AttributeID = 0x0000 // uint32, M, R V, F
+	AttrActiveModeDuration               datatype.AttributeID = 0x0001 // uint32, M, R V, F
+	AttrActiveModeThreshold              datatype.AttributeID = 0x0002 // uint16, M, R V, F
+	AttrRegisteredClients                datatype.AttributeID = 0x0003 // list[MonitoringRegistrationStruct], CIP, R F A, N
+	AttrIcdCounter                       datatype.AttributeID = 0x0004 // uint32, CIP, R A, N C
+	AttrClientsSupportedPerFabric        datatype.AttributeID = 0x0005 // uint16, CIP, R V, F
+	AttrUserActiveModeTriggerHint        datatype.AttributeID = 0x0006 // UserActiveModeTriggerBitmap, UAT, R V, F
+	AttrUserActiveModeTriggerInstruction datatype.AttributeID = 0x0007 // string, desc, R V, F
+	AttrOperatingMode                    datatype.AttributeID = 0x0008 // OperatingModeEnum, LITS, R V
+	AttrMaximumCheckInBackoff            datatype.AttributeID = 0x0009 // uint32, CIP, R V, F
 )
 
 // Command ids.
 const (
-	CmdRegisterClient         uint32 = 0x00 // request → RegisterClientResponse, CIP
-	CmdRegisterClientResponse uint32 = 0x01 // response, CIP
-	CmdUnregisterClient       uint32 = 0x02 // request → status, CIP
-	CmdStayActiveRequest      uint32 = 0x03 // request → StayActiveResponse, LITS, O
-	CmdStayActiveResponse     uint32 = 0x04 // response, LITS, O
+	CmdRegisterClient         datatype.CommandID = 0x00 // request → RegisterClientResponse, CIP
+	CmdRegisterClientResponse datatype.CommandID = 0x01 // response, CIP
+	CmdUnregisterClient       datatype.CommandID = 0x02 // request → status, CIP
+	CmdStayActiveRequest      datatype.CommandID = 0x03 // request → StayActiveResponse, LITS, O
+	CmdStayActiveResponse     datatype.CommandID = 0x04 // response, LITS, O
 )
 
 // Feature is a IcdManagement FeatureMap bit.
@@ -76,32 +77,32 @@ var ClientTypeEnumDef = &spec.Enum{Name: "ClientTypeEnum", Bits: 8, Values: []sp
 
 // MonitoringRegistrationStruct is the MonitoringRegistrationStruct struct.
 type MonitoringRegistrationStruct struct {
-	CheckInNodeId    uint64         // 1: node-id, M, N
-	MonitoredSubject uint64         // 2: subject-id, M, N
-	Key              *[]byte        // 3: octstr, D, 16, N
-	ClientType       ClientTypeEnum // 4: ClientTypeEnum, M, N
-	FabricIndex      uint8          // 254: FabricIndex, M, 1 to 254
+	CheckInNodeId    datatype.NodeID      // 1: node-id, M, N
+	MonitoredSubject uint64               // 2: subject-id, M, N
+	Key              *[]byte              // 3: octstr, D, 16, N
+	ClientType       ClientTypeEnum       // 4: ClientTypeEnum, M, N
+	FabricIndex      datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v MonitoringRegistrationStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(1), v.CheckInNodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(1), v.CheckInNodeId)
 	spec.PutUint[uint64](enc, tlv.ContextTag(2), v.MonitoredSubject)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.Key, spec.PutBytes)
 	spec.PutUint[ClientTypeEnum](enc, tlv.ContextTag(4), v.ClientType)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *MonitoringRegistrationStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "MonitoringRegistrationStruct",
-		spec.Bind(1, "CheckInNodeId", true, &v.CheckInNodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(1, "CheckInNodeId", true, &v.CheckInNodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(2, "MonitoredSubject", true, &v.MonitoredSubject, spec.DecodeUint[uint64](64)),
 		spec.Bind(3, "Key", false, &v.Key, spec.DecodeOptional(spec.DecodeBytesIn(16, 16))),
 		spec.Bind(4, "ClientType", true, &v.ClientType, spec.DecodeUint[ClientTypeEnum](8)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -198,17 +199,17 @@ var UserActiveModeTriggerBitmapDef = &spec.Bitmap{Name: "UserActiveModeTriggerBi
 
 // RegisterClientRequest is the RegisterClient command payload.
 type RegisterClientRequest struct {
-	CheckInNodeId    uint64         // 0: node-id, M
-	MonitoredSubject uint64         // 1: subject-id, M
-	Key              []byte         // 2: octstr, M, 16
-	VerificationKey  *[]byte        // 3: octstr, O, 16
-	ClientType       ClientTypeEnum // 4: ClientTypeEnum, M
+	CheckInNodeId    datatype.NodeID // 0: node-id, M
+	MonitoredSubject uint64          // 1: subject-id, M
+	Key              []byte          // 2: octstr, M, 16
+	VerificationKey  *[]byte         // 3: octstr, O, 16
+	ClientType       ClientTypeEnum  // 4: ClientTypeEnum, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RegisterClientRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.CheckInNodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.CheckInNodeId)
 	spec.PutUint[uint64](enc, tlv.ContextTag(1), v.MonitoredSubject)
 	spec.PutBytes(enc, tlv.ContextTag(2), v.Key)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.VerificationKey, spec.PutBytes)
@@ -219,7 +220,7 @@ func (v RegisterClientRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *RegisterClientRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RegisterClient",
-		spec.Bind(0, "CheckInNodeId", true, &v.CheckInNodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "CheckInNodeId", true, &v.CheckInNodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(1, "MonitoredSubject", true, &v.MonitoredSubject, spec.DecodeUint[uint64](64)),
 		spec.Bind(2, "Key", true, &v.Key, spec.DecodeBytesIn(16, 16)),
 		// VerificationKey: the constraint "16" is the server's to judge (matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at db91886c).
@@ -278,20 +279,20 @@ func (v *RegisterClientResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (RegisterClientResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (RegisterClientResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdRegisterClientResponse
 }
 
 // UnregisterClientRequest is the UnregisterClient command payload.
 type UnregisterClientRequest struct {
-	CheckInNodeId   uint64  // 0: node-id, M
-	VerificationKey *[]byte // 1: octstr, O, 16
+	CheckInNodeId   datatype.NodeID // 0: node-id, M
+	VerificationKey *[]byte         // 1: octstr, O, 16
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v UnregisterClientRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.CheckInNodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.CheckInNodeId)
 	spec.PutOptional(enc, tlv.ContextTag(1), v.VerificationKey, spec.PutBytes)
 	_ = enc.EndContainer()
 }
@@ -299,7 +300,7 @@ func (v UnregisterClientRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *UnregisterClientRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "UnregisterClient",
-		spec.Bind(0, "CheckInNodeId", true, &v.CheckInNodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "CheckInNodeId", true, &v.CheckInNodeId, spec.DecodeUint[datatype.NodeID](64)),
 		// VerificationKey: the constraint "16" is the server's to judge (matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at db91886c).
 		spec.Bind(1, "VerificationKey", false, &v.VerificationKey, spec.DecodeOptional(spec.DecodeBytes)),
 	)
@@ -366,7 +367,7 @@ func (v *StayActiveResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (StayActiveResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (StayActiveResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdStayActiveResponse
 }
 

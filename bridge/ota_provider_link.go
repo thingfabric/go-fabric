@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -75,17 +76,6 @@ var (
 	errExchangeIDsExhausted = errors.New("bridge: every exchange id of the session is held by an open exchange")
 )
 
-// ErrPayloadTooLarge is an Invoke whose request does not fit one message
-// of the session it would go over: over UDP [exchangeMaxPayloadSize], over
-// a TCP connection the connection's largest message, bounded by the
-// MaxTcpMessageSize the session's peer stated
-// ([initiatedSecureExchange.MaxPayloadSize]); and a request for a session
-// that carries large messages ([PeerSessionRequirement]) on one that does
-// not. A node's peer path selects a TCP session for a Large Message command (docs/adr/0032). It is
-// [camera.ErrPayloadTooLarge], the value a camera host — which signals
-// through camera.Provider — recognises with cluster/camera alone.
-var ErrPayloadTooLarge = camera.ErrPayloadTooLarge
-
 // PeerSessionRequirement is what a session with a peer must offer to carry
 // a request: the zero value is any live session.
 type PeerSessionRequirement struct {
@@ -105,7 +95,7 @@ type PeerSessionRequirement struct {
 // newestSession (packages/protocol/src/peer/Peer.ts:440-460, :582-602 at
 // db021da0), whose peer holds every session of the fabric whoever opened it
 // (packages/protocol/src/peer/PeerSet.ts:104, :108-110, :116-125).
-func (b *Bridge) LivePeerSession(fabricIndex uint8, nodeID uint64, req PeerSessionRequirement) (*PeerSession, bool) {
+func (b *Bridge) LivePeerSession(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, req PeerSessionRequirement) (*PeerSession, bool) {
 	link, ok := b.livePeerLink(fabricIndex, nodeID, req)
 	if !ok {
 		return nil, false
@@ -124,10 +114,10 @@ type PeerSession struct {
 	req PeerSessionRequirement
 }
 
-// peerActivityReader is the optional [SessionRegistry] capability that
+// PeerActivityReader is the optional [SessionRegistry] capability that
 // reads a session's entry (secure/operational.Manager.Get).
-type peerActivityReader interface {
-	Get(sessionID uint16) (*operational.Entry, error)
+type PeerActivityReader interface {
+	Get(sessionID datatype.SessionID) (*operational.Entry, error)
 }
 
 // LastActivityMonotonic is when the peer last sent on the session, on the
@@ -140,7 +130,7 @@ func (s *PeerSession) LastActivityMonotonic() (time.Duration, bool) {
 	s.b.mu.RLock()
 	reg := s.b.sessionRegistry
 	s.b.mu.RUnlock()
-	r, ok := reg.(peerActivityReader)
+	r, ok := reg.(PeerActivityReader)
 	if !ok {
 		return 0, false
 	}
@@ -172,7 +162,7 @@ func (s *PeerSession) transport() string {
 // than Success.
 type invokeStatusError struct {
 	status  im.StatusIB
-	command uint32
+	command datatype.CommandID
 }
 
 func (e *invokeStatusError) Error() string {
@@ -195,10 +185,19 @@ func (e *invokeStatusError) MatterStatusCode() im.StatusCode { return e.status.S
 // A command answered with data returns its fields; one answered with
 // Success returns nil; any other status is an error carrying it
 // ([im.StatusCodeError]). A request larger than one message of the
-// session is [ErrPayloadTooLarge] and is not sent.
-func (s *PeerSession) Invoke(ctx context.Context, endpoint uint16, clusterID, commandID uint32, fields spec.Encodable) (*spec.Node, error) {
+// session is [camera.ErrPayloadTooLarge] and is not sent: over UDP a
+// request beyond [exchangeMaxPayloadSize], over a TCP connection one beyond
+// the connection's largest message, bounded by the MaxTcpMessageSize the
+// session's peer stated ([initiatedSecureExchange.MaxPayloadSize]); and a
+// request for a session that carries large messages
+// ([PeerSessionRequirement]) on one that does not. A node's peer path
+// selects a TCP session for a Large Message command (docs/adr/0032). The
+// sentinel has one home, cluster/camera, where a camera host — which
+// signals through camera.Provider — recognises it with that package alone
+// (#722).
+func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	if s.req.LargeMessage && !routeCarriesLargeMessages(s.link.addr) {
-		return nil, fmt.Errorf("%w: command 0x%02x needs a session that carries large messages", ErrPayloadTooLarge, commandID)
+		return nil, fmt.Errorf("%w: command 0x%02x needs a session that carries large messages", camera.ErrPayloadTooLarge, commandID)
 	}
 	ex, err := s.b.openInitiatedExchange(s.link)
 	if err != nil {
@@ -223,7 +222,7 @@ func (s *PeerSession) Invoke(ctx context.Context, endpoint uint16, clusterID, co
 		return nil, err
 	}
 	if limit := ex.MaxPayloadSize(); len(payload) > limit {
-		return nil, fmt.Errorf("%w: command 0x%02x of %d bytes, the session carries %d", ErrPayloadTooLarge, commandID, len(payload), limit)
+		return nil, fmt.Errorf("%w: command 0x%02x of %d bytes, the session carries %d", camera.ErrPayloadTooLarge, commandID, len(payload), limit)
 	}
 	if err := ex.Send(ctx, im.InteractionModelProtocolID, im.OpcodeInvokeRequest, payload); err != nil {
 		return nil, err
@@ -258,7 +257,7 @@ func (s *PeerSession) Invoke(ctx context.Context, endpoint uint16, clusterID, co
 // (packages/protocol/src/action/client/ClientInteraction.ts:513, :538-539
 // at db021da0). Comparing the path would be ahead of matter.js (review
 // II, R2-P6-err-0313).
-func decodeInvokeResult(payload []byte, commandID uint32) (*spec.Node, error) {
+func decodeInvokeResult(payload []byte, commandID datatype.CommandID) (*spec.Node, error) {
 	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(payload), func(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		if !el.IsContainer {
 			return nil, errors.New("bridge: command response fields are not a structure")
@@ -300,8 +299,8 @@ func (s *PeerSession) OpenExchange(context.Context) (bdx.Exchange, error) {
 // in resumptionState.initiated; the CASE handshake's unsecured exchanges
 // are keyed by their bare exchange id there, so the two never collide.
 type secureExchangeKey struct {
-	sessionID  uint16
-	exchangeID uint16
+	sessionID  datatype.SessionID
+	exchangeID datatype.ExchangeID
 }
 
 // initiatedSecureExchange is an exchange this node opened on a secure
@@ -309,9 +308,9 @@ type secureExchangeKey struct {
 // message the peer sends on it ([Bridge.deliverInitiatedSecure]).
 type initiatedSecureExchange struct {
 	b          *Bridge
-	sessionID  uint16
+	sessionID  datatype.SessionID
 	addr       net.Addr
-	exchangeID uint16
+	exchangeID datatype.ExchangeID
 	// session is the session the exchange was opened on. A session id is
 	// handed out again once its session closed, so the id alone does not
 	// name it: a message or a send under the id finds another session
@@ -329,7 +328,7 @@ type initiatedSecureExchange struct {
 	// exchange's own session registered before it, a session the peer
 	// established since did not and is not what went unanswered
 	// ([Bridge.closeLostPeer]). counted reports that the registry gave
-	// one ([peerLossOrder]).
+	// one ([PeerLossOrder]).
 	// Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:623 at db91886c
 	// (registeredBefore = registrationCount at the exchange context's creation).
 	registeredBefore uint64
@@ -476,7 +475,7 @@ func (e *initiatedSecureExchange) boundTo(sess *channel.Session, live bool) bool
 
 // sessionNow is the session the lookup holds under the exchange's session
 // id, and whether it holds one.
-func (b *Bridge) sessionNow(sessionID uint16) (*channel.Session, bool) {
+func (b *Bridge) sessionNow(sessionID datatype.SessionID) (*channel.Session, bool) {
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
@@ -503,7 +502,7 @@ func (b *Bridge) openInitiatedExchange(link peerLink) (*initiatedSecureExchange,
 		createdAt: b.clk().Now(), in: make(chan bdx.Message, 16), done: make(chan struct{}),
 	}
 	// The count is read after the lookup: the session found is below it.
-	if order, ok := registry.(peerLossOrder); ok {
+	if order, ok := registry.(PeerLossOrder); ok {
 		ex.registeredBefore, ex.counted = order.RegistrationCount(), true
 	}
 	ex.touch()
@@ -521,16 +520,16 @@ func (b *Bridge) openInitiatedExchange(link peerLink) (*initiatedSecureExchange,
 	return nil, errExchangeIDsExhausted
 }
 
-// peerLossOrder is the optional [SessionRegistry] capability that cuts a
+// PeerLossOrder is the optional [SessionRegistry] capability that cuts a
 // lost peer's sessions by registration order: the count an exchange takes
 // when it opens, and the sweep that force-closes every session of the peer
 // registered before it (secure/operational.Manager.RegistrationCount,
 // Manager.ClosePeerLostBefore). [Bridge.closeLostPeer] prefers it; a
 // registry without it loses only the lost exchange's session on a peer
 // loss, the peer's other sessions stay open.
-type peerLossOrder interface {
+type PeerLossOrder interface {
 	RegistrationCount() uint64
-	ClosePeerLostBefore(fabricIndex uint8, peerNodeID, registeredBefore uint64) int
+	ClosePeerLostBefore(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, registeredBefore uint64) int
 }
 
 // handleInitiatedPeerLoss is the outbound-reliable tracker giving up on a
@@ -553,7 +552,7 @@ type peerLossOrder interface {
 // (registeredBefore, ExchangeManager.ts:623; [Bridge.closeLostPeer]).
 // An exhausted counter of a subscription report is no peer loss
 // ([Bridge.noteReportUndelivered]).
-func (b *Bridge) handleInitiatedPeerLoss(sessionID, exchangeID uint16) {
+func (b *Bridge) handleInitiatedPeerLoss(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) {
 	raw, ok := b.resumption.initiated.Load(secureExchangeKey{sessionID: sessionID, exchangeID: exchangeID})
 	if !ok {
 		return
@@ -562,6 +561,12 @@ func (b *Bridge) handleInitiatedPeerLoss(sessionID, exchangeID uint16) {
 	if !ok {
 		return
 	}
+	// The exhaustion is the exchange's cause, recorded before the peer's
+	// sessions close: their close reaches [Bridge.SessionClosed], which
+	// ends the session's exchanges as gone, and the first cause recorded
+	// is the one the exchange reports.
+	exhausted := mrp.ErrMaxRetransmissionsReached
+	ex.cause.CompareAndSwap(nil, &exhausted)
 	if ex.received.Load() == 0 {
 		b.closeLostPeer(ex, "max retransmissions reached on an exchange this node opened")
 	} else if b.logger != nil {
@@ -603,7 +608,7 @@ func (b *Bridge) noteInitiatedReceived(hdr *message.Header, proto message.Protoc
 // registered before ex opened — every one with a commissioned peer, the
 // session alone without a fabric or node id. The sessions' subscriptions
 // fall with them through the registry's close hook. The registry's
-// registration order cuts them ([peerLossOrder]) when ex took a count from
+// registration order cuts them ([PeerLossOrder]) when ex took a count from
 // it; one without closes ex's session alone. why is the cause, for the log.
 // Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:635-645 at db91886c
 // (no fabric or node id: the session alone),
@@ -625,12 +630,13 @@ func (b *Bridge) closeLostPeer(ex *initiatedSecureExchange, why string) {
 		return
 	}
 	peerNodeID := sess.PeerNodeID()
-	var fabricIndex uint8
-	if resolver, ok := sessions.(SessionFabricResolver); ok {
-		fabricIndex, _ = resolver.FabricFor(sessionID)
-	}
+	// The fabric comes from the session's descriptor; the peer node from
+	// the session itself, which fixes it when the session is built. An
+	// unknown session has fabric 0.
+	d, _ := describeSessionWith(sessions, sessionID)
+	fabricIndex := d.Fabric
 	closed := 0
-	order, ordered := registry.(peerLossOrder)
+	order, ordered := registry.(PeerLossOrder)
 	commissioned := fabricIndex != 0 && peerNodeID != 0
 	switch {
 	case commissioned && ordered && ex.counted:
@@ -645,7 +651,7 @@ func (b *Bridge) closeLostPeer(ex *initiatedSecureExchange, why string) {
 			slog.Int("session_id", int(sessionID)),
 			slog.Int("exchange_id", int(exchangeID)),
 			slog.Int("fabric_index", int(fabricIndex)),
-			slog.Uint64("node_id", peerNodeID),
+			slog.Uint64("node_id", uint64(peerNodeID)),
 			slog.Int("closed", closed),
 			slog.String("hint", why+"; the peer's sessions are force-closed"))
 	}
@@ -659,7 +665,7 @@ func (b *Bridge) deliverInitiatedSecure(hdr *message.Header, proto message.Proto
 	if hdr.SessionID == 0 || proto.Initiator {
 		return false
 	}
-	if proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode {
+	if isStandaloneAck(proto) {
 		return false
 	}
 	raw, ok := b.resumption.initiated.Load(secureExchangeKey{sessionID: hdr.SessionID, exchangeID: proto.ExchangeID})
@@ -743,7 +749,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		// A give-up of the exchange's last message ends every later send,
 		// also one that begins between the tracker's drop and the
 		// exchange's end, where there is nothing left to wait on.
-		if last := e.lastTracked.Load(); last != 0 && tracker.Abandoned(e.sessionID, uint32(last-1)) { //nolint:gosec // last-1 is a counter stored from a uint32
+		if last := e.lastTracked.Load(); last != 0 && tracker.Abandoned(e.sessionID, datatype.MessageCounter(last-1)) { //nolint:gosec // last-1 is a counter stored from a uint32
 			if e.ended() {
 				return e.closedErr()
 			}
@@ -784,16 +790,19 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		proto.HasAck, proto.AckCounter = true, counter
 	}
 	e.protocol.CompareAndSwap(0, uint32(protocolID)+1)
-	body := append(proto.Marshal(), payload...) //nolint:gocritic // single-allocation join
-	hdr := message.Header{SessionID: e.sessionID}
-	if peerID := sess.PeerSessionID(); peerID != 0 {
-		hdr.SessionID = peerID
+	body, err := payloadBytes(proto, payload)
+	if err != nil {
+		return err
 	}
+	hdr := secureHeader(sess, e.sessionID)
 	enc, err := b.encryptSecureOutbound(sess, e.sessionID, &hdr, body)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrUnsolicitedEncrypt, err)
 	}
-	datagram := append(hdr.Marshal(), enc.Ciphertext...) //nolint:gocritic // single-allocation join
+	datagram, err := packetBytes(hdr, enc.Ciphertext)
+	if err != nil {
+		return err
+	}
 	sentAt := e.b.clk().Now()
 	if tracker != nil {
 		if err := e.track(tracker, proto, hdr.MessageCounter, datagram, dest, sentAt); err != nil {
@@ -824,7 +833,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 // track records the reliable message counter of the exchange, sent with
 // proto, for retransmission ([initiatedSecureExchange.Send]), with what the
 // liveness kick reads of the exchange ([exchangeKick]).
-func (e *initiatedSecureExchange) track(tracker *outboundReliableTracker, proto message.ProtocolHeader, counter uint32, datagram []byte, dest net.Addr, at time.Time) error {
+func (e *initiatedSecureExchange) track(tracker *outboundReliableTracker, proto message.ProtocolHeader, counter datatype.MessageCounter, datagram []byte, dest net.Addr, at time.Time) error {
 	kick := &exchangeKick{bdx: e.isBDX(), hasAck: proto.HasAck, ackCounter: proto.AckCounter, ended: e.ended}
 	if err := tracker.trackKickable(counter, e.sessionID, e.exchangeID, !e.responder, datagram, dest, at, time.Duration(e.peerMargin.Load()), kick); err != nil {
 		// A concurrent send on the exchange took its place since the
@@ -915,14 +924,14 @@ func (e *initiatedSecureExchange) MaxPayloadSize() int {
 }
 
 // invokeMaxPayloadSize is the largest payload one message of a request's
-// exchange carries, for the invoke context ([im.WithMaxPayloadSize]) and
+// exchange carries, for the invoke subject ([contract.Subject.MaxPayload]) and
 // for an exchange of the session this node opens or answers on
 // ([initiatedSecureExchange.MaxPayloadSize]): the route's message limit
 // ([Bridge.connMessageLimit] — over TCP the connection's maximum bounded
 // by the peer's, matter.js MessageChannel.maxPayloadSize) less
 // MATTER_MESSAGE_OVERHEAD (packages/protocol/src/protocol/MessageExchange.ts:465-469
 // at db021da0), and [exchangeMaxPayloadSize] over UDP; never below that.
-func (b *Bridge) invokeMaxPayloadSize(route net.Addr, sessionID uint16) int {
+func (b *Bridge) invokeMaxPayloadSize(route net.Addr, sessionID datatype.SessionID) int {
 	size, ok := b.connMessageLimit(route, sessionID)
 	if !ok {
 		return exchangeMaxPayloadSize

@@ -6,6 +6,9 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -17,17 +20,17 @@ func TestReadParity_DataVersionFilterOnEveryVersion(t *testing.T) {
 	t.Parallel()
 	path := ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
 	for _, v := range []uint32{0, 1, 2} {
-		d := &dataVersionDispatcher{readVal: AttributeValue{Value: true}, readStat: StatusSuccess, dataVersion: v}
-		rd := HandleReadRequest(unchecked(), d, ReadRequest{
+		d := &dataVersionDispatcher{readVal: AttributeValue{Value: true}, readStat: StatusSuccess, dataVersion: datatype.DataVersion(v)}
+		rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), ReadRequest{
 			AttributeRequests:  []ConcreteAttributePath{path},
-			DataVersionFilters: []DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: v}},
+			DataVersionFilters: []DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: datatype.DataVersion(v)}},
 		})
 		if len(rd.Reports) != 0 {
 			t.Fatalf("version %d named by the filter: %d reports, want 0", v, len(rd.Reports))
 		}
 	}
 	unversioned := &fakeDispatcher{readVal: AttributeValue{Value: true}, readStat: StatusSuccess}
-	rd := HandleReadRequest(unchecked(), unversioned, ReadRequest{
+	rd := HandleReadRequest(unchecked(), unversioned, contract.SubjectOf(unchecked()), ReadRequest{
 		AttributeRequests:  []ConcreteAttributePath{path},
 		DataVersionFilters: []DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: 0}},
 	})
@@ -47,7 +50,7 @@ func TestReadParity_DataVersionFilterForAnotherNodeIgnored(t *testing.T) {
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}},
 		DataVersionFilters: []DataVersionFilter{
-			{Endpoint: 1, Cluster: 0x0006, DataVersion: 5, NodeID: other, HasNodeID: true},
+			{Endpoint: 1, Cluster: 0x0006, DataVersion: 5, NodeID: datatype.NodeID(other), HasNodeID: true},
 		},
 	}
 	enc := tlv.NewEncoder()
@@ -60,16 +63,20 @@ func TestReadParity_DataVersionFilterForAnotherNodeIgnored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(decoded.DataVersionFilters) != 1 || !decoded.DataVersionFilters[0].HasNodeID || decoded.DataVersionFilters[0].NodeID != other {
+	if len(decoded.DataVersionFilters) != 1 || !decoded.DataVersionFilters[0].HasNodeID || decoded.DataVersionFilters[0].NodeID != datatype.NodeID(other) {
 		t.Fatalf("decoded filters %+v, want one naming node %#x", decoded.DataVersionFilters, other)
 	}
 	d := &dataVersionDispatcher{readVal: AttributeValue{Value: true}, readStat: StatusSuccess, dataVersion: 5}
-	ctx := WithLocalNodeID(unchecked(), local)
-	if rd := HandleReadRequest(ctx, d, decoded); len(rd.Reports) != 1 {
+	ctx := contract.WithSubject(unchecked(), func() contract.Subject {
+		s := contract.SubjectOf(unchecked())
+		s.LocalNodeID = datatype.NodeID(local)
+		return s
+	}())
+	if rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), decoded); len(rd.Reports) != 1 {
 		t.Fatalf("filter for another node: %d reports, want 1", len(rd.Reports))
 	}
-	decoded.DataVersionFilters[0].NodeID = local
-	if rd := HandleReadRequest(ctx, d, decoded); len(rd.Reports) != 0 {
+	decoded.DataVersionFilters[0].NodeID = datatype.NodeID(local)
+	if rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), decoded); len(rd.Reports) != 0 {
 		t.Fatalf("filter for this node: %d reports, want 0", len(rd.Reports))
 	}
 }

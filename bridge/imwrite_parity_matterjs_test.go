@@ -19,8 +19,10 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -40,9 +42,9 @@ func newIMPeer(t *testing.T, b *Bridge, n *memnet.Network) *imPeer {
 }
 
 // send dispatches one IM message on exchange as its initiator.
-func (p *imPeer) send(exchange uint16, opcode uint8, payload []byte) {
+func (p *imPeer) send(exchange datatype.ExchangeID, opcode uint8, payload []byte) {
 	p.t.Helper()
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: exchange, Initiator: true}.Marshal()
+	proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: exchange, Initiator: true})
 	if err := p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), p.conn.LocalAddr()); err != nil {
 		p.t.Fatalf("dispatch: %v", err)
 	}
@@ -69,7 +71,7 @@ func (p *imPeer) next(wait time.Duration) (message.ProtocolHeader, []byte, bool)
 		if err != nil {
 			p.t.Fatalf("UnmarshalProtocolHeader: %v", err)
 		}
-		if proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode {
+		if proto.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(proto.Opcode) == mrp.StandaloneAckOpcode {
 			continue
 		}
 		return proto, got[hdrLen+protoLen:], true
@@ -105,28 +107,34 @@ func writeRequestBytes(t *testing.T, req im.WriteRequest) []byte {
 type storeServer struct {
 	id    uint32
 	mu    sync.Mutex
-	vals  map[uint32]any
+	vals  map[datatype.AttributeID]any
 	write int
 }
 
-func (s *storeServer) MatterClusterID() uint32 { return s.id }
-func (s *storeServer) MatterRead(a uint32) (any, bool) {
+func (s *storeServer) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v, ok := s.vals[a]
 	return v, ok
 }
 
-func (s *storeServer) MatterWrite(_ context.Context, a uint32, v any) error {
+func (s *storeServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.write++
 	s.vals[a] = v
-	return nil
+	return []datatype.AttributeID{a}, nil
 }
 
-func (s *storeServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (s *storeServer) MatterReportable() []uint32                             { return nil }
+func (s *storeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *storeServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id))
+	return d
+}
 
 func (s *storeServer) writes() int {
 	s.mu.Lock()
@@ -139,8 +147,8 @@ func (s *storeServer) writes() int {
 func onTimeBridge(t *testing.T) (*Bridge, *storeServer, *memnet.Network) {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
-	srv := &storeServer{id: 0x0006, vals: map[uint32]any{0x4001: uint16(0)}}
-	b.AttachRootClusters([]contract.ClusterServer{srv})
+	srv := &storeServer{id: 0x0006, vals: map[datatype.AttributeID]any{0x4001: uint16(0)}}
+	mustAttachRoot(t, b, []contract.ClusterServer{srv})
 	return b, srv, nw
 }
 
@@ -167,7 +175,7 @@ func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 		if got := p.status(); got != im.StatusInvalidAction {
 			t.Fatalf("status %v, want INVALID_ACTION", got)
 		}
-		if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "7" || srv.writes() != 1 {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x4001); fmt.Sprint(v) != "7" || srv.writes() != 1 {
 			t.Fatalf("OnTime %v after %d writes, want 7 after one", v, srv.writes())
 		}
 	})
@@ -228,9 +236,9 @@ func TestWriteOtherNodeParity(t *testing.T) {
 
 // sendReliable dispatches one IM message on exchange with the R flag set,
 // as an initiator message or not, and returns dispatch's error.
-func (p *imPeer) sendReliable(exchange uint16, opcode uint8, initiator bool, payload []byte) error {
+func (p *imPeer) sendReliable(exchange datatype.ExchangeID, opcode uint8, initiator bool, payload []byte) error {
 	p.t.Helper()
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: exchange, Initiator: initiator, NeedsAck: true}.Marshal()
+	proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: exchange, Initiator: initiator, NeedsAck: true})
 	return p.b.dispatch(context.Background(), secureTestDatagram(p.t, p.b, proto, payload), p.conn.LocalAddr())
 }
 
@@ -255,7 +263,7 @@ func (p *imPeer) received(wait time.Duration) (acks int, others []uint8) {
 		if err != nil {
 			p.t.Fatalf("UnmarshalProtocolHeader: %v", err)
 		}
-		if proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode {
+		if proto.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(proto.Opcode) == mrp.StandaloneAckOpcode {
 			acks++
 			continue
 		}
@@ -291,7 +299,7 @@ func TestSecondTimedRequestParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
-		b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x003C}})
+		mustAttachRoot(t, b, []contract.ClusterServer{&noopCluster{id: 0x003C}})
 		p := newIMPeer(t, b, nw)
 		const x = 0x4201
 		p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
@@ -383,7 +391,7 @@ func TestWriteContinuationChunkParity(t *testing.T) {
 			if !p.silent(300 * time.Millisecond) {
 				t.Error("the bridge answered a suppressed continuation chunk")
 			}
-			if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "5" || srv.writes() != 1 {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x4001); fmt.Sprint(v) != "5" || srv.writes() != 1 {
 				t.Fatalf("OnTime %v after %d writes, want 5 after one", v, srv.writes())
 			}
 		})
@@ -402,7 +410,7 @@ func TestWriteContinuationChunkParity(t *testing.T) {
 			if proto, _, ok := p.next(2 * time.Second); !ok || proto.Opcode != im.OpcodeWriteResponse {
 				t.Fatalf("chunk 2: reply %+v (ok %t), want a WriteResponse", proto, ok)
 			}
-			if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "9" || srv.writes() != 2 {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x4001); fmt.Sprint(v) != "9" || srv.writes() != 2 {
 				t.Fatalf("OnTime %v after %d writes, want 9 after two", v, srv.writes())
 			}
 		})
@@ -422,7 +430,7 @@ func TestNonInitiatorRequestIgnoredParity(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		srv := &countingInvokeServer{id: 0x0006}
-		b.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, b, []contract.ClusterServer{srv})
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
 		p := newIMPeer(t, b, nw)
 		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true})
@@ -444,12 +452,21 @@ type countingInvokeServer struct {
 	invokes atomic.Int32
 }
 
-func (s *countingInvokeServer) MatterClusterID() uint32                        { return s.id }
-func (s *countingInvokeServer) MatterRead(uint32) (any, bool)                  { return nil, false }
-func (s *countingInvokeServer) MatterWrite(context.Context, uint32, any) error { return nil }
-func (s *countingInvokeServer) MatterReportable() []uint32                     { return nil }
+func (s *countingInvokeServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
-func (s *countingInvokeServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *countingInvokeServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *countingInvokeServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id))
+	return d
+}
+
+func (s *countingInvokeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.invokes.Add(1)
 	return nil, nil
 }

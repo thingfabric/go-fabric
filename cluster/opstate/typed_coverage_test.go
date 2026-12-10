@@ -6,12 +6,17 @@ package opstate_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -21,7 +26,9 @@ func phasedWasher(t *testing.T) (*opstate.Server, *recorder) {
 	t.Helper()
 	rec := &recorder{}
 	srv := newWasher(t, &device{}, func(cfg *opstate.Config) {
-		cfg.Phases, cfg.CountdownTime, cfg.OperationCompletion = []string{"wash", "rinse"}, true, true
+		cfg.Phases = []string{"wash", "rinse"}
+		cfg.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime}
+		cfg.Events = []datatype.EventID{opdef.EventOperationCompletion}
 		zero := uint8(0)
 		cfg.CurrentPhase = &zero
 	})
@@ -43,31 +50,31 @@ func TestSetAttributesRefusesWhatTheDefinitionOrTheRulesRefuse(t *testing.T) {
 	}{}
 	cases := []struct {
 		name   string
-		values map[uint32]any
+		values map[datatype.AttributeID]any
 		want   error
 	}{
-		{"an attribute the server does not serve", map[uint32]any{0xFFF0: uint8(1)}, specserver.ErrNotServed},
-		{"a state of the wrong type", map[uint32]any{opdef.AttrOperationalState: "running"}, specserver.ErrInvalidValue},
-		{"a state outside the list", map[uint32]any{opdef.AttrOperationalState: uint8(0x81)}, opstate.ErrStateNotListed},
-		{"an error state without an ID", map[uint32]any{opdef.AttrOperationalError: nilID}, specserver.ErrInvalidValue},
-		{"an error state with an unlisted ID", map[uint32]any{opdef.AttrOperationalError: opdef.ErrorStateStruct{ErrorStateId: 0x7F}}, specserver.ErrInvalidValue},
-		{"an error state with an invalid label", map[uint32]any{opdef.AttrOperationalError: opdef.ErrorStateStruct{
+		{"an attribute the server does not serve", map[datatype.AttributeID]any{0xFFF0: uint8(1)}, specserver.ErrNotServed},
+		{"a state of the wrong type", map[datatype.AttributeID]any{opdef.AttrOperationalState: "running"}, specserver.ErrInvalidValue},
+		{"a state outside the list", map[datatype.AttributeID]any{opdef.AttrOperationalState: uint8(0x81)}, opstate.ErrStateNotListed},
+		{"an error state without an ID", map[datatype.AttributeID]any{opdef.AttrOperationalError: nilID}, specserver.ErrInvalidValue},
+		{"an error state with an unlisted ID", map[datatype.AttributeID]any{opdef.AttrOperationalError: opdef.ErrorStateStruct{ErrorStateId: 0x7F}}, specserver.ErrInvalidValue},
+		{"an error state with an invalid label", map[datatype.AttributeID]any{opdef.AttrOperationalError: opdef.ErrorStateStruct{
 			ErrorStateId: opdef.ErrorStateUnableToStartOrResume, ErrorStateDetails: &badUTF8,
 		}}, opstate.ErrTooLong},
-		{"a phase list as an array", map[uint32]any{opdef.AttrPhaseList: [1]string{"wash"}}, specserver.ErrInvalidValue},
-		{"a phase list a phase beyond the current one", map[uint32]any{
+		{"a phase list as an array", map[datatype.AttributeID]any{opdef.AttrPhaseList: [1]string{"wash"}}, specserver.ErrInvalidValue},
+		{"a phase list a phase beyond the current one", map[datatype.AttributeID]any{
 			opdef.AttrPhaseList: []string{"a"}, opdef.AttrCurrentPhase: uint8(3),
 		}, opstate.ErrCurrentPhase},
-		{"a phase outside the list", map[uint32]any{opdef.AttrCurrentPhase: uint8(9)}, opstate.ErrCurrentPhase},
-		{"a countdown beyond the maximum", map[uint32]any{opdef.AttrCountdownTime: opstate.CountdownTimeMax + 1}, nil},
-		{"the configured list", map[uint32]any{opdef.AttrOperationalStateList: []opdef.OperationalStateStruct{{}}}, specserver.ErrNotHeld},
+		{"a phase outside the list", map[datatype.AttributeID]any{opdef.AttrCurrentPhase: uint8(9)}, opstate.ErrCurrentPhase},
+		{"a countdown beyond the maximum", map[datatype.AttributeID]any{opdef.AttrCountdownTime: opstate.CountdownTimeMax + 1}, nil},
+		{"the configured list", map[datatype.AttributeID]any{opdef.AttrOperationalStateList: []opdef.OperationalStateStruct{{}}}, specserver.ErrNotHeld},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			srv, rec := phasedWasher(t)
 			before := srv.MatterDataVersion()
-			err := srv.SetAttributes(c.values)
+			err := srv.SetAttributes(specbase.Values(c.values))
 			switch {
 			case err == nil:
 				t.Fatal("SetAttributes succeeded")
@@ -87,15 +94,15 @@ func TestSetAttributesPhaseListWithoutAPhase(t *testing.T) {
 	t.Parallel()
 
 	plain := newWasher(t, &device{}, nil)
-	err := plain.SetAttributes(map[uint32]any{opdef.AttrPhaseList: []string{"a"}})
+	err := plain.SetAttributes(specbase.Values{opdef.AttrPhaseList: []string{"a"}})
 	if !errors.Is(err, opstate.ErrCurrentPhase) {
 		t.Errorf("a phase list without a current phase: %v, want ErrCurrentPhase", err)
 	}
 	// Both together are accepted; an any-typed list is a list of strings.
-	if err := plain.SetAttributes(map[uint32]any{opdef.AttrPhaseList: []any{"a", "b"}, opdef.AttrCurrentPhase: uint8(1)}); err != nil {
+	if err := plain.SetAttributes(specbase.Values{opdef.AttrPhaseList: []any{"a", "b"}, opdef.AttrCurrentPhase: uint8(1)}); err != nil {
 		t.Errorf("SetAttributes(any list) = %v", err)
 	}
-	if v, _ := plain.MatterRead(opdef.AttrCurrentPhase); v != uint8(1) {
+	if v, _ := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCurrentPhase); v != uint8(1) {
 		t.Errorf("CurrentPhase %v, want 1", v)
 	}
 }
@@ -106,17 +113,17 @@ func TestSetAttributesPhaseListWithoutAPhase(t *testing.T) {
 func TestSetAttributesOvenCavityHoldsThePhasesToTheCluster(t *testing.T) {
 	t.Parallel()
 
-	srv, err := opstate.NewOvenCavityServer(opstate.Config{
+	srv, err := opstate.NewOvenCavityOperationalState(opstate.Config{
 		Handler: &device{}, States: washerStates, State: opstate.StateStopped,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = srv.SetAttributes(map[uint32]any{opdef.AttrPhaseList: []string{"baking"}, opdef.AttrCurrentPhase: uint8(0)})
+	err = srv.SetAttributes(specbase.Values{opdef.AttrPhaseList: []string{"baking"}, opdef.AttrCurrentPhase: uint8(0)})
 	if !errors.Is(err, opstate.ErrPhaseNotAllowed) {
 		t.Errorf("a phase outside the cluster's: %v, want ErrPhaseNotAllowed", err)
 	}
-	err = srv.SetAttributes(map[uint32]any{opdef.AttrPhaseList: opstate.OvenCavityPhases, opdef.AttrCurrentPhase: uint8(1)})
+	err = srv.SetAttributes(specbase.Values{opdef.AttrPhaseList: opstate.OvenCavityPhases, opdef.AttrCurrentPhase: uint8(1)})
 	if err != nil {
 		t.Errorf("the cluster's own phases: %v", err)
 	}
@@ -166,8 +173,8 @@ func TestSetBeforeWriteAcceptsAVeto(t *testing.T) {
 
 	srv, _ := phasedWasher(t)
 	ran := false
-	srv.SetBeforeWrite(func(context.Context, uint32, any) error { ran = true; return nil })
-	if err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint8(opstate.StatePaused)); err == nil {
+	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { ran = true; return nil })
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState, uint8(opstate.StatePaused)); err == nil {
 		t.Error("a write of the read-only OperationalState succeeded")
 	}
 	if ran {
@@ -183,7 +190,7 @@ func TestAHandlerReplyOutsideTheErrorStatesIsAFailure(t *testing.T) {
 
 	d := &device{reply: opstate.ErrorState{ID: 0x7F}}
 	srv := newWasher(t, d, nil)
-	_, err := srv.MatterInvoke(context.Background(), opdef.CmdStart, nil)
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil)
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure {
 		t.Fatalf("MatterInvoke = %v, want an IM Failure", err)
@@ -205,5 +212,65 @@ func TestStateChangeAdvancesTheDataVersion(t *testing.T) {
 	}
 	if srv.MatterDataVersion() == before {
 		t.Errorf("server version %d (was %d)", srv.MatterDataVersion(), before)
+	}
+}
+
+// TestDerivationsBuildTheirOwnGeneratedTypes: RvcOperationalState and
+// OvenCavityOperationalState answer the state list, the command response,
+// the OperationalError and the OperationCompletion events with their own
+// definition's types, not OperationalState's.
+func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		build func(opstate.Config) (*opstate.Server, error)
+		cmds  []datatype.CommandID
+		cmd   datatype.CommandID
+		want  string // the generated package's name
+	}{
+		{"rvc", opstate.NewRvcOperationalState, []datatype.CommandID{opdef.CmdPause, opdef.CmdResume}, opdef.CmdPause, "rvcoperationalstate."},
+		{"oven", opstate.NewOvenCavityOperationalState, []datatype.CommandID{opdef.CmdStop, opdef.CmdStart}, opdef.CmdStop, "ovencavityoperationalstate."},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			rec := &recorder{}
+			srv, err := c.build(opstate.Config{
+				Handler: &device{}, Commands: c.cmds, States: washerStates, State: opstate.StateRunning,
+				Events: []datatype.EventID{opdef.EventOperationCompletion},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			srv.SetMatterEventEmitter(rec)
+			typeOf := func(what string, v any) {
+				t.Helper()
+				if got := fmt.Sprintf("%T", v); !strings.Contains(got, c.want) {
+					t.Errorf("%s is a %s, want a type of %s", what, got, c.want)
+				}
+			}
+			list, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalStateList)
+			if !ok {
+				t.Fatal("OperationalStateList unreadable")
+			}
+			typeOf("OperationalStateList", list)
+			resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), c.cmd, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			typeOf("the command response", resp)
+			if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
+				t.Fatal(err)
+			}
+			if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); err != nil {
+				t.Fatal(err)
+			}
+			events := rec.all()
+			if len(events) != 2 {
+				t.Fatalf("events = %+v, want OperationalError and OperationCompletion", events)
+			}
+			typeOf("OperationalError", events[0].data)
+			typeOf("OperationCompletion", events[1].data)
+		})
 	}
 }

@@ -31,6 +31,7 @@ import (
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -375,7 +376,7 @@ func runGoCertCase(t *testing.T, bin string, flags map[string]bool, pics *commit
 			t.Fatalf("%s: the case's PICS %q names %v, which the Go controller as DUT declares nothing about (goTHPICS)", c.tc, expr, missing)
 		}
 		m := th.casePICS(expr)
-		if ok, err := th.picsHolds(m, th.caseEP()); err != nil || !ok {
+		if ok, err := th.picsHolds(m, datatype.EndpointNumber(th.caseEP())); err != nil || !ok {
 			t.Fatalf("%s: the case's PICS %q (mirrored %q) is false for the reference daemon (%v): the case does not apply", c.tc, expr, m, err)
 		}
 	}
@@ -450,7 +451,7 @@ type goTH struct {
 	dut   *bridgeProcess
 	log   *slog.Logger
 	// ep is the endpoint the running step's PICS were evaluated on.
-	ep    uint16
+	ep    datatype.EndpointNumber
 	notes []string
 	ctrls []*gocontroller.Controller
 	extra []*bridgeProcess
@@ -524,7 +525,7 @@ func (th *goTH) runStep(s goStep) goStepRecord {
 	}
 	if len(gate) > 0 {
 		expr := strings.Join(gate, " & ")
-		holds, err := th.picsHolds(expr, ep)
+		holds, err := th.picsHolds(expr, datatype.EndpointNumber(ep))
 		if err != nil {
 			rec.verdict, rec.detail = goFail, fmt.Sprintf("PICS %q: %v", expr, err)
 			return rec
@@ -544,7 +545,7 @@ func (th *goTH) runStep(s goStep) goStepRecord {
 		rec.verdict, rec.detail = goSkipped, fmt.Sprintf("long-running: %s; set %s=1 to run it", s.long, goCertLongEnv)
 		return rec
 	}
-	th.ep = ep
+	th.ep = datatype.EndpointNumber(ep)
 	th.notes = th.notes[:0]
 	err := th.call(s.run)
 	var skip errGoSkip
@@ -676,7 +677,7 @@ func (th *goTH) endpointOf(expr string) (uint16, bool) {
 		return 0, true
 	}
 	for _, ep := range th.pics.sorted {
-		if ok, _ := th.picsHolds(expr, ep); ok {
+		if ok, _ := th.picsHolds(expr, datatype.EndpointNumber(ep)); ok {
 			return ep, true
 		}
 	}
@@ -694,7 +695,7 @@ func (th *goTH) mustEP(code string) (uint16, error) {
 
 // picsHolds evaluates a server-side expression against the daemon's hand
 // declarations, its root slice and the slice of ep.
-func (th *goTH) picsHolds(expr string, ep uint16) (bool, error) {
+func (th *goTH) picsHolds(expr string, ep datatype.EndpointNumber) (bool, error) {
 	ast, err := parsePICSExpr(expr)
 	if err != nil {
 		return false, err
@@ -703,7 +704,7 @@ func (th *goTH) picsHolds(expr string, ep uint16) (bool, error) {
 	// on every other endpoint's slice: a code holds when the step's
 	// endpoint, the root or the hand declarations declare it.
 	values := map[string]string{}
-	for _, src := range []map[string]string{th.pics.base, th.pics.byEP[0], th.pics.byEP[ep]} {
+	for _, src := range []map[string]string{th.pics.base, th.pics.byEP[0], th.pics.byEP[uint16(ep)]} {
 		for k, v := range src {
 			if values[k] != "1" {
 				values[k] = v
@@ -896,11 +897,11 @@ func (th *goTH) pipeAsync(command map[string]any) (wait func() error, err error)
 
 // --- interactions --------------------------------------------------------------
 
-func attrPath(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+func attrPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
-func cmdPath(ep uint16, cluster, cmd uint32) client.CommandPath {
+func cmdPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, cmd datatype.CommandID) client.CommandPath {
 	return client.CommandPath{Endpoint: ep, Cluster: cluster, Command: cmd}
 }
 

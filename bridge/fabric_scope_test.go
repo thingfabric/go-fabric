@@ -15,9 +15,11 @@ import (
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -25,27 +27,36 @@ import (
 // contract.FabricScopedReader, no declaration — it returns every fabric's
 // entries whole, as a server does under the dispatcher's scope.
 type hostListServer struct {
-	cluster, attribute uint32
-	value              any
+	cluster   datatype.ClusterID
+	attribute datatype.AttributeID
+	value     any
 }
 
-func (s hostListServer) MatterClusterID() uint32 { return s.cluster }
-func (s hostListServer) MatterRead(attrID uint32) (any, bool) {
+func (s hostListServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID == s.attribute {
 		return s.value, true
 	}
 	return nil, false
 }
-func (hostListServer) MatterWrite(context.Context, uint32, any) error { return nil }
-func (hostListServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+
+func (hostListServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (hostListServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
-func (hostListServer) MatterReportable() []uint32 { return nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s hostListServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(s.cluster)
+	return d
+}
 
 // scopeSource serves its servers on one endpoint.
 type scopeSource struct{ servers []contract.ClusterServer }
 
-func (scopeSource) MatterDeviceType() uint16 { return 0x0100 }
+func (scopeSource) MatterDeviceType() datatype.DeviceTypeID { return 0x0100 }
 func (s scopeSource) MatterClusterServers() []contract.ClusterServer {
 	return s.servers
 }
@@ -53,12 +64,12 @@ func (s scopeSource) MatterClusterServers() []contract.ClusterServer {
 // Two fabrics' entries of a class-A list (Groupcast Membership: KeySetId,
 // tag 2, is fabric-sensitive) and of a class-B list (TlsClientManagement
 // ProvisionedEndpoints, access "S").
-func membershipOf(fabric uint8) gcdef.MembershipStruct {
-	endpoints := []uint16{1}
-	return gcdef.MembershipStruct{GroupId: 0x0100 + uint16(fabric), Endpoints: &endpoints, KeySetId: 0x0200 + uint16(fabric), FabricIndex: fabric}
+func membershipOf(fabric datatype.FabricIndex) gcdef.MembershipStruct {
+	endpoints := []datatype.EndpointNumber{1}
+	return gcdef.MembershipStruct{GroupId: datatype.GroupID(0x0100 + uint16(fabric)), Endpoints: &endpoints, KeySetId: 0x0200 + uint16(fabric), FabricIndex: fabric}
 }
 
-func tlsEndpointOf(fabric uint8) tcldef.TLSEndpointStruct {
+func tlsEndpointOf(fabric datatype.FabricIndex) tcldef.TLSEndpointStruct {
 	return tcldef.TLSEndpointStruct{EndpointId: uint16(fabric), Hostname: []byte("host.example"), Port: 443, Caid: 1, Ccdid: spec.Nullable[uint16]{Null: true}, FabricIndex: fabric}
 }
 
@@ -69,7 +80,7 @@ var (
 
 // scopeDispatcher is a topology of one endpoint serving servers.
 func scopeDispatcher(servers ...contract.ClusterServer) im.Dispatcher {
-	ep := &endpointpkg.Endpoint{ID: 1, DeviceType: 0x0100, SourceKey: endpointpkg.StringKey("scope"), Scope: "s", DeviceAddress: "d", Source: scopeSource{servers}}
+	ep := &endpointpkg.Endpoint{ID: 1, DeviceType: 0x0100, SourceKey: endpointpkg.StringKey("scope"), Scope: "s", Source: scopeSource{servers}}
 	return endpointpkg.NewTopologyDispatcher(&endpointpkg.Topology{Endpoints: []*endpointpkg.Endpoint{ep}})
 }
 
@@ -220,8 +231,8 @@ func TestDispatcherScopesAHostServersFabricScopedLists(t *testing.T) {
 		filtered bool
 		reader   uint8
 	}{{false, 2}, {true, 2}, {false, 0}, {true, 0}} {
-		ctx := im.WithAuthModePASE(im.WithFabricFilter(context.Background(), tc.filtered, tc.reader))
-		reports := im.NewReadReports(ctx, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath, tlsPath}})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: datatype.FabricIndex(tc.reader), FabricFiltered: tc.filtered})
+		reports := im.NewReadReports(ctx, d, contract.SubjectOf(ctx), im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath, tlsPath}})
 		var got []im.AttributeReport
 		for rep, ok := reports.Next(); ok; rep, ok = reports.Next() {
 			got = append(got, rep)
@@ -244,7 +255,7 @@ func TestDispatcherScopesPrimingAndChangeReports(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		d := hostDispatcher()
 		b := &Bridge{logger: slog.New(slog.DiscardHandler)}
-		ctx := im.WithAuthModePASE(im.WithFabricFilter(context.Background(), false, 2))
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2})
 		p := b.newPrimingSource(ctx, d, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath, tlsPath}})
 		var priming []im.AttributeReport
 		for rep, ok := p.next(); ok; rep, ok = p.next() {
@@ -256,7 +267,7 @@ func TestDispatcherScopesPrimingAndChangeReports(t *testing.T) {
 
 		sb := newStartedBridge(t)
 		sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{membershipPath, tlsPath}}
-		changes := sb.subscriptionAttributeReports(context.Background(), d, subTarget{fabricIndex: 2, pase: true}, sub, []im.ConcreteAttributePath{membershipPath, tlsPath})
+		changes := sb.subscriptionAttributeReports(context.Background(), d, subTarget{subject: contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2}}, sub, []im.ConcreteAttributePath{membershipPath, tlsPath})
 		wire := onWire(t, changes...)
 		if len(wire) != 2 {
 			t.Fatalf("change reports %+v, want both paths", wire)
@@ -276,17 +287,17 @@ func TestDispatcherScopesAListBeforeItIsSplit(t *testing.T) {
 	memberships := make([]gcdef.MembershipStruct, 0, 60)
 	endpoints := make([]tcldef.TLSEndpointStruct, 0, 60)
 	for i := range 60 {
-		memberships = append(memberships, membershipOf(uint8(1+i%2)))
-		endpoints = append(endpoints, tlsEndpointOf(uint8(1+i%2)))
+		memberships = append(memberships, membershipOf(datatype.FabricIndex(1+i%2)))
+		endpoints = append(endpoints, tlsEndpointOf(datatype.FabricIndex(1+i%2)))
 	}
 	d := scopeDispatcher(
 		hostListServer{gcdef.ClusterID, gcdef.AttrMembership, memberships},
 		hostListServer{tcldef.ClusterID, tcldef.AttrProvisionedEndpoints, endpoints},
 	)
-	ctx := im.WithFabricFilter(context.Background(), false, 2)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	var reports []im.AttributeReport
 	for _, path := range []im.ConcreteAttributePath{membershipPath, tlsPath} {
-		for _, rr := range d.Read(ctx, path) {
+		for _, rr := range d.Read(ctx, contract.SubjectOf(ctx), path) {
 			reports = append(reports, im.AttributeReport{Path: rr.Path, Value: rr.Value, FabricScope: rr.FabricScope})
 		}
 	}
@@ -297,7 +308,7 @@ func TestDispatcherScopesAListBeforeItIsSplit(t *testing.T) {
 	if len(chunks) < 3 {
 		t.Fatalf("%d chunks: the lists were not split", len(chunks))
 	}
-	counts := map[uint32]map[uint64]int{gcdef.ClusterID: {}, tcldef.ClusterID: {}}
+	counts := map[uint32]map[uint64]int{uint32(gcdef.ClusterID): {}, uint32(tcldef.ClusterID): {}}
 	for _, chunk := range chunks {
 		for _, part := range chunk.Reports {
 			if part.FabricScope != nil {
@@ -309,7 +320,7 @@ func TestDispatcherScopesAListBeforeItIsSplit(t *testing.T) {
 				}
 				entries, _ := rep.Value.Value.([]wireEntry)
 				for _, e := range entries {
-					counts[rep.Path.Cluster][e.fabric]++
+					counts[uint32(rep.Path.Cluster)][e.fabric]++
 					if e.fabric != 2 && slices.Contains(e.tags, 2) && rep.Path.Cluster == gcdef.ClusterID {
 						t.Errorf("%v: fabric %d's entry carries KeySetId", rep.Path, e.fabric)
 					}
@@ -317,7 +328,7 @@ func TestDispatcherScopesAListBeforeItIsSplit(t *testing.T) {
 			}
 		}
 	}
-	if counts[gcdef.ClusterID][1] != 30 || counts[gcdef.ClusterID][2] != 30 || counts[tcldef.ClusterID][1] != 0 || counts[tcldef.ClusterID][2] != 30 {
+	if counts[uint32(gcdef.ClusterID)][1] != 30 || counts[uint32(gcdef.ClusterID)][2] != 30 || counts[uint32(tcldef.ClusterID)][1] != 0 || counts[uint32(tcldef.ClusterID)][2] != 30 {
 		t.Errorf("entries per fabric on the wire %v, want 30/30 memberships and the 30 endpoints of fabric 2", counts)
 	}
 }
@@ -349,8 +360,8 @@ func TestFabricScopedEntryWithoutAnOwnerFailsThePath(t *testing.T) {
 	for _, index := range []*uint8{nil, &zero} {
 		d := scopeDispatcher(hostListServer{gcdef.ClusterID, gcdef.AttrMembership, []indexlessEntry{{&one}, {index}}})
 		for _, filtered := range []bool{false, true} {
-			ctx := im.WithAuthModePASE(im.WithFabricFilter(context.Background(), filtered, 1))
-			reports := im.NewReadReports(ctx, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath}})
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1, FabricFiltered: filtered})
+			reports := im.NewReadReports(ctx, d, contract.SubjectOf(ctx), im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath}})
 			rep, ok := reports.Next()
 			if !ok {
 				t.Fatal("no report")
@@ -373,14 +384,14 @@ func TestFabricScopedEntryWithoutAnOwnerFailsThePath(t *testing.T) {
 func TestDispatcherScopesTheGeneratedServersSensitiveList(t *testing.T) {
 	t.Parallel()
 	list := spec.List[tcldef.TLSEndpointStruct]{tlsEndpointOf(1), tlsEndpointOf(2)}
-	srv, err := specserver.New(tcldef.Definition, specserver.Selection{}, specserver.Config{Unimplemented: true, Initial: map[uint32]any{tcldef.AttrProvisionedEndpoints: list}})
+	srv, err := specserver.New(tcldef.Definition, specserver.Selection{}, specserver.Config{Unimplemented: true, Initial: map[datatype.AttributeID]any{tcldef.AttrProvisionedEndpoints: list}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	d := scopeDispatcher(srv)
 	for _, filtered := range []bool{false, true} {
-		ctx := im.WithAuthModePASE(im.WithFabricFilter(context.Background(), filtered, 2))
-		reports := im.NewReadReports(ctx, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{tlsPath}})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2, FabricFiltered: filtered})
+		reports := im.NewReadReports(ctx, d, contract.SubjectOf(ctx), im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{tlsPath}})
 		rep, ok := reports.Next()
 		if !ok {
 			t.Fatal("no report")
@@ -390,7 +401,7 @@ func TestDispatcherScopesTheGeneratedServersSensitiveList(t *testing.T) {
 		}
 	}
 	// A read with no request behind it — a local actor — reads both.
-	v, _ := srv.MatterRead(tcldef.AttrProvisionedEndpoints)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tcldef.AttrProvisionedEndpoints)
 	if got, _ := v.(spec.List[tcldef.TLSEndpointStruct]); len(got) != 2 {
 		t.Errorf("local read %v, want both fabrics' entries", v)
 	}

@@ -9,7 +9,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -21,7 +23,7 @@ type holdACLStoreA1 struct {
 	entered, release chan struct{}
 }
 
-func (s *holdACLStoreA1) ListACL(ctx context.Context, f uint8) ([]store.ACLEntry, error) {
+func (s *holdACLStoreA1) ListACL(ctx context.Context, f datatype.FabricIndex) ([]store.ACLEntry, error) {
 	rows, err := s.dropACLStore.ListACL(ctx, f)
 	if s.hold.CompareAndSwap(true, false) {
 		close(s.entered)
@@ -40,13 +42,13 @@ func (s *holdACLStoreA1) ListACL(ctx context.Context, f uint8) ([]store.ACLEntry
 func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	const f uint8 = 3
+	const f datatype.FabricIndex = 3
 	st := &holdACLStoreA1{
-		dropACLStore: &dropACLStore{acl: map[uint8][]store.ACLEntry{f: {dropAdmin(f)}}, fabrics: []uint8{f}},
+		dropACLStore: &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}, fabrics: []datatype.FabricIndex{f}},
 		entered:      make(chan struct{}),
 		release:      make(chan struct{}),
 	}
-	a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: st})
+	a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,10 +58,10 @@ func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
-		a.MatterReadFiltered(im.WithFabricFilter(ctx, true, f), accessControlAttrACL)
+		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL)
 	}()
 	<-st.entered // the read holds the rows it saw
-	st.removeFabric(f)
+	st.removeFabric(uint8(f))
 	dropDone := make(chan struct{})
 	go func() {
 		defer close(dropDone)
@@ -68,7 +70,7 @@ func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 	<-dropDone // the drop ran while the read held its rows
 	close(st.release)
 	<-readDone
-	if got := heard.take(); !slices.Equal(got, []uint32{accessControlAttrACL}) {
+	if got := heard.take(); !slices.Equal(got, []datatype.AttributeID{accessControlAttrACL}) {
 		t.Fatalf("the drop reported %v, want [Acl]", got)
 	}
 
@@ -84,33 +86,33 @@ func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 	}
 }
 
-// TestAccessControlLocalEntryMarksItsFabricA1 (R5-par-5003): an entry the
-// node itself appends to a fabric that held no Acl rows, reported with
-// the fabric-taking NotifyLocalEntryInstalledOn, marks the fabric: its
-// removal is reported as the Acl shrinking, and the DataVersion moved at
-// the notification.
+// TestAccessControlLocalEntryMarksItsFabricA1 (R5-par-5003): an entry a
+// local actor appends with EnsureEntry to a fabric that held no Acl rows
+// marks the fabric: its removal is reported as the Acl shrinking, and the
+// DataVersion moved at the append.
 func TestAccessControlLocalEntryMarksItsFabricA1(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	const f uint8 = 3
-	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{1: {dropAdmin(1)}}, fabrics: []uint8{1, f}}
-	a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: st})
+	const f datatype.FabricIndex = 3
+	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{1: {dropAdmin(1)}}, fabrics: []datatype.FabricIndex{1, f}}
+	a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	heard := threadChangeListener(t, a)
 	// The node's own Operate entry, as node/local_acl.go appends it.
-	st.acl[f] = append(st.acl[f], store.ACLEntry{FabricIndex: f, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE})
 	v0 := a.MatterDataVersion()
-	a.NotifyLocalEntryInstalledOn(ctx, f)
+	if added, err := a.EnsureEntry(ctx, contract.ACLEntry{FabricIndex: f, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeCASE}); err != nil || !added {
+		t.Fatalf("EnsureEntry = %v, %v; want the entry stored", added, err)
+	}
 	if a.MatterDataVersion() == v0 {
 		t.Error("the local entry did not move the DataVersion")
 	}
-	st.removeFabric(f)
+	st.removeFabric(uint8(f))
 	if err := a.MatterDropFabric(ctx, f); err != nil {
 		t.Fatal(err)
 	}
-	if got := heard.take(); !slices.Equal(got, []uint32{accessControlAttrACL}) {
+	if got := heard.take(); !slices.Equal(got, []datatype.AttributeID{accessControlAttrACL}) {
 		t.Errorf("the removal of a fabric holding only the node's own entry reported %v, want [Acl]", got)
 	}
 }
@@ -124,13 +126,13 @@ func TestAccessControlLocalEntryMarksItsFabricA1(t *testing.T) {
 func TestAccessControlReadMarkDoesNotOutliveAnEmptyWriteP8G(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	const f uint8 = 3
+	const f datatype.FabricIndex = 3
 	st := &holdACLStoreA1{
-		dropACLStore: &dropACLStore{acl: map[uint8][]store.ACLEntry{f: {dropAdmin(f)}}, fabrics: []uint8{f}},
+		dropACLStore: &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}, fabrics: []datatype.FabricIndex{f}},
 		entered:      make(chan struct{}),
 		release:      make(chan struct{}),
 	}
-	a, err := NewAccessControlWith(ctx, AccessControlConfig{Store: st})
+	a, err := NewAccessControl(ctx, AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,10 +142,10 @@ func TestAccessControlReadMarkDoesNotOutliveAnEmptyWriteP8G(t *testing.T) {
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
-		a.MatterReadFiltered(im.WithFabricFilter(ctx, true, f), accessControlAttrACL)
+		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL)
 	}()
 	<-st.entered // the read holds the rows it saw
-	if err := a.MatterWrite(im.WithFabricFilter(ctx, true, f), accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
+	if _, err := a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
 		t.Fatalf("empty Acl write: %v", err)
 	}
 	close(st.release)

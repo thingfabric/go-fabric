@@ -7,13 +7,14 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
 // TestSetOnPaseSessionClose pins the hook the bridge takes for the
 // commissioning re-advertisement: it fires once per closed session that
-// was established via PASE — after the SetOnSessionClose hook, whatever
+// was established via PASE — after the OnSessionClose observers, whatever
 // closed it, and still after AddNOC adopted the session onto a fabric —
 // and never for a CASE session. matter.js's DeviceAdvertiser keys the
 // same decision on `session.isPase` in its `sessions.deleted` observer
@@ -39,15 +40,15 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 		t.Helper()
 		m, _ = newTestManager()
 		c = &calls{}
-		m.SetOnSessionClose(func(uint16) {
+		m.OnSessionClose(func(datatype.SessionID) {
 			c.mu.Lock()
 			c.order = append(c.order, "close")
 			c.mu.Unlock()
 		})
-		m.SetOnPaseSessionClose(func(id uint16) {
+		m.SetOnPaseSessionClose(func(id datatype.SessionID) {
 			c.mu.Lock()
 			c.order = append(c.order, "pase")
-			c.pase = append(c.pase, id)
+			c.pase = append(c.pase, uint16(id))
 			c.mu.Unlock()
 		})
 		return m, c
@@ -65,7 +66,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 		}
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		if len(c.pase) != 1 || c.pase[0] != pase.SessionID {
+		if len(c.pase) != 1 || datatype.SessionID(c.pase[0]) != pase.SessionID {
 			t.Fatalf("PASE hook ids = %v, want [%d]", c.pase, pase.SessionID)
 		}
 		if len(c.order) != 2 || c.order[0] != "close" || c.order[1] != "pase" {
@@ -86,7 +87,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 		m.CloseFabric(2)
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		if len(c.pase) != 1 || c.pase[0] != pase.SessionID {
+		if len(c.pase) != 1 || datatype.SessionID(c.pase[0]) != pase.SessionID {
 			t.Fatalf("PASE hook ids after CloseFabric = %v, want [%d]", c.pase, pase.SessionID)
 		}
 	})

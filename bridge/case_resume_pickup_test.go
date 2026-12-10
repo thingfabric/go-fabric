@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -27,17 +28,17 @@ func TestResumePickupFailureEndsTheAdapter(t *testing.T) {
 		responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
 		a := NewCaseAdapter(responder)
 		a.SetOnEstablished(func(sigma.Established) error { return errors.New("stake lost") })
-		a.SetOnUnfinished(func(id uint16) { released = append(released, id) })
+		a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 		return a
 	})
 	var evicted []HandshakeKey
-	p.SetOnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
+	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	k := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}
 	a, ok := p.Resolve(k).(*CaseAdapter)
 	if !ok {
 		t.Fatal("no adapter")
 	}
-	if _, _, err := a.ProcessSigma1(sigma1Bytes); err == nil {
+	if _, err := a.ProcessSigma1(sigma1Bytes); err == nil {
 		t.Fatal("the resume's pickup error did not come back")
 	}
 	if p.Active() != 0 || len(evicted) != 1 || evicted[0] != k {

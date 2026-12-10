@@ -12,6 +12,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -27,7 +28,7 @@ const (
 )
 
 // propAttribute maps a property to its attribute.
-var propAttribute = map[string]uint32{
+var propAttribute = map[string]datatype.AttributeID{
 	propHue:              ccdef.AttrCurrentHue,
 	propEnhancedHue:      ccdef.AttrEnhancedCurrentHue,
 	propSaturation:       ccdef.AttrCurrentSaturation,
@@ -39,7 +40,7 @@ var propAttribute = map[string]uint32{
 // quietAttributes are the attributes with the "Q" quality the server
 // changes (color-control.element.ts): reported at most once a second
 // while they change, the end of a transition flushing the last value.
-var quietAttributes = []uint32{
+var quietAttributes = []datatype.AttributeID{
 	ccdef.AttrCurrentHue, ccdef.AttrCurrentSaturation, ccdef.AttrCurrentX, ccdef.AttrCurrentY,
 	ccdef.AttrColorTemperatureMireds, ccdef.AttrEnhancedCurrentHue,
 }
@@ -145,7 +146,7 @@ func (s *ColorControlServer) applyChanges(changes []transition.Change) error {
 }
 
 // update changes the colour state: it pushes the new colour temperature to
-// the [ColorTemperatureWriter] and the new colour to the [ColorWriter],
+// the [ccdef.ColorTemperatureWriter] and the new colour to the [ccdef.ColorWriter],
 // then makes the state the attributes' values and reports what changed —
 // the "Q" attributes by their quieter rules, the rest at once. A refused
 // value leaves every attribute where it was.
@@ -190,7 +191,7 @@ func (s *ColorControlServer) update(ctx context.Context, change func(st *colorSt
 }
 
 // write pushes what changed between prev and next to the writers.
-func (s *ColorControlServer) write(ctx context.Context, ct ColorTemperatureWriter, cw ColorWriter, prev, next colorState) error {
+func (s *ColorControlServer) write(ctx context.Context, ct ccdef.ColorTemperatureWriter, cw ccdef.ColorWriter, prev, next colorState) error {
 	if ct != nil && next.mireds != prev.mireds {
 		if err := ct.SetColorTemperatureMireds(ctx, next.mireds); err != nil {
 			return fmt.Errorf("light: ColorTemperatureMireds write-through: %w", err)
@@ -218,8 +219,8 @@ func (s *ColorControlServer) write(ctx context.Context, ct ColorTemperatureWrite
 // throttles after it.
 func (s *ColorControlServer) report(tx *changetx.Tx, origin contract.Origin, prev, next colorState) {
 	s.cause.Store(uint32(origin))
-	var all, quiet, plain []uint32
-	add := func(id uint32, changed, isQuiet bool) {
+	var all, quiet, plain []datatype.AttributeID
+	add := func(id datatype.AttributeID, changed, isQuiet bool) {
 		if !changed || !s.inst.Serves(id) {
 			return
 		}
@@ -272,14 +273,14 @@ func (s *ColorControlServer) OnAttributeReport(cb func(change contract.Change)) 
 	return s.changes.OnAttributeReport(cb)
 }
 
-// MatterSelfReportedAttributes implements
-// [contract.SelfReportedAttributeLister]: every attribute the server
+// The description's SelfReported implements
+// [contract.ClusterDescription]: every attribute the server
 // changes is reported by the server — the "Q" ones, RemainingTime, the
 // colour modes where the server has more than one, and the colour loop's.
-func (s *ColorControlServer) MatterSelfReportedAttributes() []uint32 {
+func (s *ColorControlServer) describeSelfReported() []datatype.AttributeID {
 	ids := append(slices.Clone(quietAttributes), ccdef.AttrRemainingTime)
 	modes := 0
-	for _, m := range []ColorMode{ColorModeHueSaturation, ColorModeXY, ColorModeColorTemperature, ColorModeEnhancedHueSaturation} {
+	for _, m := range []ccdef.EnhancedColorModeEnum{ColorModeHueSaturation, ColorModeXY, ColorModeColorTemperature, ColorModeEnhancedHueSaturation} {
 		if s.supportsColorMode(m) {
 			modes++
 		}
@@ -289,7 +290,7 @@ func (s *ColorControlServer) MatterSelfReportedAttributes() []uint32 {
 	}
 	ids = append(ids, ccdef.AttrColorLoopActive, ccdef.AttrColorLoopDirection, ccdef.AttrColorLoopTime,
 		ccdef.AttrColorLoopStartEnhancedHue, ccdef.AttrColorLoopStoredEnhancedHue)
-	out := []uint32{}
+	out := []datatype.AttributeID{}
 	for _, id := range ids {
 		if s.inst.Serves(id) {
 			out = append(out, id)
@@ -298,17 +299,22 @@ func (s *ColorControlServer) MatterSelfReportedAttributes() []uint32 {
 	return out
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: a transition stops
+// MatterClose implements [contract.Lifecycle]: a transition stops
 // where it is, without a report (matter.js ColorControlServer
 // [Symbol.asyncDispose]), and a report a quieter holds back is dropped
 // with its timer, so no timer of the server outlives it, as LevelControl's
-// MatterQuiesce drops its own (R2-P6-fsm-1403). The quieters stay usable.
-func (s *ColorControlServer) MatterQuiesce() {
+// MatterClose drops its own (R2-P6-fsm-1403). The quieters stay usable.
+func (s *ColorControlServer) MatterClose(ctx context.Context) error {
 	s.engine.StopAll()
 	for _, q := range s.quiet {
 		q.Stop()
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: ColorControlServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*ColorControlServer) MatterStart(context.Context) error { return nil }
 
 // executes is matter.js #optionsAllowExecution.
 func (s *ColorControlServer) executes(mask, override uint8) bool {

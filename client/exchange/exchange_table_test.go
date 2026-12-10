@@ -110,7 +110,7 @@ func TestNoExchangeRegistersOnAClosedSession(t *testing.T) {
 		}
 		u := &Session{m: m, inbound: true, exchanges: map[*Exchange]struct{}{}, closing: make(chan struct{})}
 		u.Close()
-		if x := m.accept(u, &Message{ExchangeID: 4, ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.SCOpcodeSigma1, Initiator: true}); x != nil {
+		if x := m.accept(u, &Message{ExchangeID: 4, ProtocolID: mrp.SecureChannelProtocolID, Opcode: uint8(mrp.SCOpcodeSigma1), Initiator: true}); x != nil {
 			t.Fatal("a handshake was accepted on a closed session")
 		}
 		if n := tableSize(m); n != 0 {

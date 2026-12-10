@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestDeviceTextIsNeutralised: a device's DebugText reaches the error a
@@ -20,7 +21,7 @@ func TestDeviceTextIsNeutralised(t *testing.T) {
 	t.Parallel()
 	f, _ := newTestFlow(t, func(imRequest) (uint8, []byte, bool) { return 0, nil, false })
 	hostile := "line\nbreak\x1b[31mred" + strings.Repeat("x", 300)
-	idx := uint8(1)
+	idx := datatype.FabricIndex(1)
 	for name, msg := range map[string]string{
 		"GeneralCommissioning":   f.ensureGeneralCommissioningSuccess("armFailSafe", gencomm.CommissioningErrorBusyWithOtherAdmin, hostile).Error(),
 		"OperationalCredentials": f.ensureOperationalCredentialsSuccess("addNoc", nocResponse{status: 3, fabricIndex: &idx, debugText: &hostile}).Error(),

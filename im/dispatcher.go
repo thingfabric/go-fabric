@@ -3,7 +3,12 @@
 
 package im
 
-import "context"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // AttributeValue carries the result of a Read or the input of a Write.
 // The bridge speaks cluster-native Go types ([bool], [uint8], [int16],
@@ -19,10 +24,10 @@ type AttributeValue struct {
 	IsNull bool
 }
 
-// DataVersionReader is an optional interface a [Dispatcher] implementation
-// may provide to support DataVersion-conditional writes. When the dispatcher
-// implements this interface, [HandleWriteRequest] calls CurrentDataVersion
-// before applying each write that carries a DataVersion field.
+// DataVersionReader is the part of a [Dispatcher] that supports
+// DataVersion-conditional writes: [HandleWriteRequest] calls
+// CurrentDataVersion before applying each write that carries a DataVersion
+// field.
 //
 // Mirrors matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:254-257
 // at db021da0 (a write whose DataVersion differs from the cluster's answers
@@ -32,7 +37,7 @@ type DataVersionReader interface {
 	// CurrentDataVersion returns the current DataVersion for the cluster at
 	// (endpoint, clusterID). Returns (0, false) when it has no version
 	// for the cluster; 0 with true is an ordinary version.
-	CurrentDataVersion(ctx context.Context, endpoint uint16, clusterID uint32) (uint32, bool)
+	CurrentDataVersion(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID) (datatype.DataVersion, bool)
 }
 
 // ACLChecker is the interface a [Dispatcher] implementation provides to
@@ -62,27 +67,24 @@ type ACLChecker interface {
 	// behalf of the requesting subject. Returns [StatusSuccess] when access
 	// is granted.
 	//
-	// fabricIndex is the requesting fabric index extracted from the session
-	// context (via [FabricFilterFromContext]); it names a fabric (1 to
-	// 254). The gates ask only for a request that is not on a PASE
-	// session — a PASE session keeps its implicit grant by its auth mode
-	// ([IsPASEFromContext]) — and refuse a request without an accessing
-	// fabric before the checker is asked ([HasAccessingFabric]; review II,
-	// R2-P6-doc-0561).
-	//
-	// subjectNodeID + subjectCATs identify the requesting peer for per-
-	// subject ACE matching (Matter §9.10.5.6). For CASE sessions both are
-	// lifted from the peer NOC; for PASE both are zero / nil and the
-	// PASE auth mode ([WithAuthModePASE]) grants. An ACL entry with an empty Subjects
-	// list matches any subject on the fabric.
+	// subject is the requesting subject ([contract.Subject]): its Fabric
+	// names a fabric (1 to 254), its NodeID and CATs — lifted from the peer
+	// NOC on a CASE session — identify the peer for per-subject ACE
+	// matching (Matter §9.10.5.6), and on a group message its Group is the
+	// group the Group entries match. The gates ask only for a peer that is
+	// not on a PASE session — a PASE session keeps its implicit grant by
+	// its auth mode ([contract.AuthModePASE]) — and refuse a subject that
+	// is no peer, or has no accessing fabric, before the checker is asked
+	// ([HasAccessingFabric]; review II, R2-P6-doc-0561). An ACL entry with
+	// an empty Subjects list matches any subject on the fabric.
 	//
 	// requiredPrivilege is the minimum Matter privilege level required:
 	//   1=View, 3=Operate, 4=Manage, 5=Administer.
-	CheckACL(ctx context.Context, fabricIndex uint8, subjectNodeID uint64, subjectCATs []uint32, endpoint uint16, clusterID uint32, requiredPrivilege uint8) StatusCode
+	CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege uint8) StatusCode
 }
 
-// AttributeReadPrivilegeProvider is an optional interface a [Dispatcher]
-// may implement to signal that a specific (endpoint, cluster, attribute)
+// AttributeReadPrivilegeProvider is the part of a [Dispatcher] that
+// signals that a specific (endpoint, cluster, attribute)
 // path requires a higher read privilege than the default View (1).
 // [HandleReadRequest] calls this before dispatching each concrete ACL
 // check so elevated-privilege attributes (e.g. AccessControl.ACL and
@@ -97,11 +99,11 @@ type AttributeReadPrivilegeProvider interface {
 	// required to read attrID on (endpoint, clusterID). Return 1
 	// (View) for the common case; return 5 (Administer) for
 	// fabric-security-sensitive attributes like ACL/Extension.
-	MinReadPrivilege(endpoint uint16, clusterID, attrID uint32) uint8
+	MinReadPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8
 }
 
-// AttributeWritePrivilegeProvider is an optional interface a [Dispatcher]
-// may implement to signal that a specific (endpoint, cluster, attribute)
+// AttributeWritePrivilegeProvider is the part of a [Dispatcher] that
+// signals that a specific (endpoint, cluster, attribute)
 // path requires a higher write privilege than the default Operate (3).
 // [HandleWriteRequest] calls this before the per-write ACL check so
 // elevated-privilege attributes (e.g. AccessControl.ACL / Extension which
@@ -114,7 +116,7 @@ type AttributeWritePrivilegeProvider interface {
 	// required to write attrID on (endpoint, clusterID). Return 3
 	// (Operate) for the common case; return 4 (Manage) / 5 (Administer)
 	// for elevated attributes.
-	MinWritePrivilege(endpoint uint16, clusterID, attrID uint32) uint8
+	MinWritePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8
 }
 
 // WriteAuthorizer decides whether the requesting subject may write the
@@ -127,7 +129,7 @@ type AttributeWritePrivilegeProvider interface {
 // resolves. Authorizing the un-expanded request instead would check a
 // zero-value endpoint and then apply the value to every endpoint the
 // wildcard reaches.
-type WriteAuthorizer func(endpoint uint16, clusterID, attrID uint32) StatusCode
+type WriteAuthorizer func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode
 
 // AuthorizingWriter is an optional interface a [Dispatcher] may implement
 // so [HandleWriteRequest] can gate every location a wildcard-endpoint
@@ -146,11 +148,11 @@ type AuthorizingWriter interface {
 	// is skipped silently (Matter §8.4.3.2 — a wildcard interaction
 	// discloses only authorized paths); a denied concrete path yields the
 	// denial status. A nil authorize dispatches exactly like Write.
-	WriteAuthorized(ctx context.Context, path ConcreteAttributePath, value AttributeValue, authorize WriteAuthorizer) []WriteResult
+	WriteAuthorized(ctx context.Context, subject contract.Subject, path ConcreteAttributePath, value AttributeValue, authorize WriteAuthorizer) []WriteResult
 }
 
-// CommandInvokePrivilegeProvider is an optional interface a [Dispatcher]
-// may implement to signal that a specific (endpoint, cluster, command)
+// CommandInvokePrivilegeProvider is the part of a [Dispatcher] that
+// signals that a specific (endpoint, cluster, command)
 // requires a higher invoke privilege than the default Operate (3).
 // [HandleInvokeRequest] calls this before the per-invoke ACL check so
 // administrative commands (e.g. OperationalCredentials.RemoveFabric,
@@ -163,23 +165,22 @@ type CommandInvokePrivilegeProvider interface {
 	// required to invoke cmdID on (endpoint, clusterID). Return 3
 	// (Operate) for the common case; return 4 (Manage) / 5 (Administer)
 	// for elevated commands.
-	MinInvokePrivilege(endpoint uint16, clusterID, cmdID uint32) uint8
+	MinInvokePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) uint8
 }
 
-// TimedCommandProvider is the optional [Dispatcher] capability
+// TimedCommandProvider is the [Dispatcher] capability
 // [HandleInvokeRequest] consults for whether a concrete command needs a
 // timed interaction: the dispatcher asks the cluster server it resolves
-// (contract.TimedCommander, answered from a generated definition's model)
+// (contract.ClusterDescription, answered from a generated definition's model)
 // and falls back to schema.IsTimedInvoke for a hand-written server or a
-// path it does not resolve. A dispatcher without it is answered by
-// schema.IsTimedInvoke alone. Mirrors matter.js
+// path it does not resolve. Mirrors matter.js
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295,
 // which reads `limits.timed` from the command's model.
 type TimedCommandProvider interface {
-	IsTimedCommand(endpoint uint16, clusterID, cmdID uint32) bool
+	IsTimedCommand(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) bool
 }
 
-// CommandPathChecker is the optional [Dispatcher] capability
+// CommandPathChecker is the [Dispatcher] capability
 // [HandleInvokeRequest] consults for a concrete command path's existence
 // before the payload check: UNSUPPORTED_ENDPOINT,
 // UNSUPPORTED_CLUSTER or UNSUPPORTED_COMMAND for a path the node does not
@@ -213,22 +214,49 @@ type CommandPathChecker interface {
 // implementation expands across every concrete value matching. The
 // returned Reads slice carries one (path, value, status) per concrete
 // match.
+//
+// Subject: every call names the subject it serves ([contract.Subject]).
+// The implementation hands it to the cluster server in the server's
+// context ([contract.WithSubject]) and refuses the zero value — no subject
+// — with [StatusUnsupportedAccess] (a wildcard read selects nothing). A
+// caller that is the node itself passes [contract.InternalSubject].
+//
+// Capabilities: a dispatcher carries every check the IM gates apply — the
+// access check ([ACLChecker]), the read, write and invoke privileges, the
+// timed quality of a command ([TimedCommandProvider]), the existence of a
+// concrete attribute or command path ([AttributePathChecker],
+// [CommandPathChecker]) and the DataVersion of a cluster
+// ([DataVersionReader]). None of them is optional, so a dispatcher cannot
+// lose a gate by leaving a method out. What a dispatcher may leave out is
+// what fails visibly when it is missing: [EndpointExpander],
+// [CommandTargeter], [EventPathChecker], [AuthorizingWriter] and
+// [AuthorizingInvoker] for a unicast request (a wildcard write without it
+// fails closed). A group message needs a [GroupDispatcher].
 type Dispatcher interface {
+	ACLChecker
+	AttributeReadPrivilegeProvider
+	AttributeWritePrivilegeProvider
+	CommandInvokePrivilegeProvider
+	TimedCommandProvider
+	AttributePathChecker
+	CommandPathChecker
+	DataVersionReader
+
 	// Read resolves attribute reads. The path may carry wildcards;
 	// the implementation expands them to one ReadResult per match.
-	Read(ctx context.Context, path ConcreteAttributePath) []ReadResult
+	Read(ctx context.Context, subject contract.Subject, path ConcreteAttributePath) []ReadResult
 
 	// Write resolves a single attribute write. Unlike Read, write
 	// paths are typically concrete; a wildcard write fans out to
 	// multiple WriteResults (one per matching attribute).
-	Write(ctx context.Context, path ConcreteAttributePath, value AttributeValue) []WriteResult
+	Write(ctx context.Context, subject contract.Subject, path ConcreteAttributePath, value AttributeValue) []WriteResult
 
 	// Invoke dispatches a single command. fields is the decoded
 	// cluster-native struct for the command's request payload (or
 	// nil for parameterless commands). The response value is the
 	// cluster-native struct for the command's response (or nil for
 	// status-only commands).
-	Invoke(ctx context.Context, path ConcreteCommandPath, fields any) InvokeResult
+	Invoke(ctx context.Context, subject contract.Subject, path ConcreteCommandPath, fields any) InvokeResult
 }
 
 // ReadResult is one (path, value, status) tuple produced by a Read.
@@ -244,7 +272,7 @@ type ReadResult struct {
 	// (packages/node/src/behavior/state/managed/Datasource.ts:597,
 	// :695-697). endpoint.TopologyDispatcher reports one for every
 	// cluster instance.
-	DataVersion uint32
+	DataVersion datatype.DataVersion
 	// HasDataVersion reports that DataVersion is the cluster's version.
 	// Without it the result has no version: it is never left out for a
 	// DataVersionFilter, and its AttributeDataIB carries 0.
@@ -283,14 +311,14 @@ type WriteResult struct {
 // written cluster's attributes the write changed, on the endpoint and
 // cluster of [WriteResult.Path]. The written attribute is among them only
 // when its value moved; another attribute the write moved with it is
-// named when the server names it (contract.ChangeNamingWriter) —
+// named when the server names it (contract.ClusterServer.MatterWrite) —
 // specserver.Server names a sibling its Sink set inside the write. An empty Changed is a write that changed nothing: no
 // DataVersion advance and no report. It is matter.js's per-commit change
 // list (packages/node/src/behavior/state/managed/Datasource.ts:1476-1484
 // at db021da0, a name noted only when its value differs; :1319, the list
 // handed on), carried in the result instead of an observer.
 type WriteCommit struct {
-	Changed []uint32
+	Changed []datatype.AttributeID
 }
 
 // InvokeResult is the outcome of a single command dispatch.
@@ -303,28 +331,4 @@ type InvokeResult struct {
 	// envelope semantics.
 	ClusterStatus    uint8
 	HasClusterStatus bool
-}
-
-// maxPayloadCtxKey carries the largest payload one message of the
-// request's exchange carries.
-type maxPayloadCtxKey struct{}
-
-// WithMaxPayloadSize stamps the largest payload one message of the
-// request's exchange carries: its channel's largest message less the
-// message overhead — matter.js MessageExchange.maxPayloadSize
-// (packages/protocol/src/protocol/MessageExchange.ts:465-469 at db021da0,
-// MATTER_MESSAGE_OVERHEAD :182), 1232 - 54 over UDP and BLE, the
-// connection's largest message less 54 over TCP. A server that sizes a
-// response by its exchange reads it with [MaxPayloadSizeFromContext], as
-// matter.js's GeneralDiagnostics payloadTestRequest reads
-// `exchange.maxPayloadSize`.
-func WithMaxPayloadSize(ctx context.Context, n int) context.Context {
-	return context.WithValue(ctx, maxPayloadCtxKey{}, n)
-}
-
-// MaxPayloadSizeFromContext reports the stamp of [WithMaxPayloadSize];
-// ok is false when the caller stamped nothing.
-func MaxPayloadSizeFromContext(ctx context.Context) (n int, ok bool) {
-	n, ok = ctx.Value(maxPayloadCtxKey{}).(int)
-	return n, ok
 }

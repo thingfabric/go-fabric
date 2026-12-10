@@ -8,6 +8,7 @@ import (
 
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -47,7 +48,7 @@ func TestFailSafeOfARemovedFabricEndsWithIt(t *testing.T) {
 					t.Fatalf("ArmFailSafe(%d): %v", seconds, err)
 				}
 			}
-			failSafe := func() (fabric uint8, armed bool) {
+			failSafe := func() (fabric datatype.FabricIndex, armed bool) {
 				_ = dev.Act(func(n *node.Node) error { fabric, armed = n.Root().GeneralCommissioning.FailSafeFabric(); return nil })
 				return fabric, armed
 			}

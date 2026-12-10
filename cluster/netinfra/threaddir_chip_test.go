@@ -9,9 +9,12 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -73,7 +76,7 @@ func storeDirectly(t *testing.T, s *netinfra.ThreadDirectoryServer, store *netin
 	mustT(t, s.ReloadNetworks(context.Background()))
 }
 
-func invoke(s *netinfra.ThreadDirectoryServer, cmd uint32, req any) (any, im.StatusCode) {
+func invoke(s *netinfra.ThreadDirectoryServer, cmd datatype.CommandID, req any) (any, im.StatusCode) {
 	resp, err := s.MatterInvoke(caseCtx(), cmd, req)
 	return resp, statusOf(err)
 }
@@ -94,16 +97,16 @@ func contains(t *testing.T, store *netinfra.MemoryThreadNetworkStore, extPanID [
 func TestThreadNetworkDirectoryCluster_TestMetadata(t *testing.T) {
 	t.Parallel()
 	s, _ := newDirectory(t, 0)
-	if got, want := clusterAttributes(s), []uint32{tdir.AttrPreferredExtendedPanId, tdir.AttrThreadNetworks, tdir.AttrThreadNetworkTableSize}; !slices.Equal(got, want) {
+	if got, want := clusterAttributes(s), []datatype.AttributeID{tdir.AttrPreferredExtendedPanId, tdir.AttrThreadNetworks, tdir.AttrThreadNetworkTableSize}; !slices.Equal(got, want) {
 		t.Errorf("attributes %v, want %v", got, want)
 	}
-	if got, want := s.MatterAcceptedCommands(), []uint32{tdir.CmdAddNetwork, tdir.CmdRemoveNetwork, tdir.CmdGetOperationalDataset}; !slices.Equal(got, want) {
+	if got, want := s.MatterDescribe().AcceptedCommands, []datatype.CommandID{tdir.CmdAddNetwork, tdir.CmdRemoveNetwork, tdir.CmdGetOperationalDataset}; !slices.Equal(got, want) {
 		t.Errorf("AcceptedCommandList %v, want %v", got, want)
 	}
-	if got := s.MatterGeneratedCommands(); !slices.Equal(got, []uint32{tdir.CmdOperationalDatasetResponse}) {
+	if got := s.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{tdir.CmdOperationalDatasetResponse}) {
 		t.Errorf("GeneratedCommandList %v", got)
 	}
-	if fm, _ := s.MatterRead(0xFFFC); fm != uint32(0) {
+	if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0 (:89-90)", fm)
 	}
 }
@@ -112,11 +115,11 @@ func TestThreadNetworkDirectoryCluster_TestMetadata(t *testing.T) {
 func TestThreadNetworkDirectoryCluster_TestReadTableSize(t *testing.T) {
 	t.Parallel()
 	s, _ := newDirectory(t, 3)
-	if v, _ := s.MatterRead(tdir.AttrThreadNetworkTableSize); v != uint8(3) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrThreadNetworkTableSize); v != uint8(3) {
 		t.Errorf("ThreadNetworkTableSize %v, want 3", v)
 	}
 	d, _ := newDirectory(t, 0)
-	if v, _ := d.MatterRead(tdir.AttrThreadNetworkTableSize); v != uint8(netinfra.DefaultThreadNetworkCapacity) {
+	if v, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrThreadNetworkTableSize); v != uint8(netinfra.DefaultThreadNetworkCapacity) {
 		t.Errorf("default ThreadNetworkTableSize %v, want %d", v, netinfra.DefaultThreadNetworkCapacity)
 	}
 }
@@ -128,27 +131,27 @@ func TestThreadNetworkDirectoryCluster_TestPreferredExtendedPanId(t *testing.T) 
 	t.Parallel()
 	s, store := newDirectory(t, 0)
 	ctx := caseCtx()
-	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("initial PreferredExtendedPanID %v, want null", v)
 	}
-	if err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != im.StatusConstraintError {
+	if _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("write of an unknown network: %v, want CONSTRAINT_ERROR", err)
 	}
 	storeDirectly(t, s, store, exPanID1, dataset1)
-	mustT(t, s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1))
-	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID1) {
+	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); return err }())
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID1) {
 		t.Errorf("PreferredExtendedPanID %X, want %X", v, exPanID1)
 	}
-	mustT(t, s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, nil))
-	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
+	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, nil); return err }())
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("PreferredExtendedPanID %v after the null write, want null", v)
 	}
-	mustT(t, s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1))
-	mustT(t, s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{}))
-	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
+	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); return err }())
+	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{}); return err }())
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("PreferredExtendedPanID %v after the empty write, want null", v)
 	}
-	if err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{1, 2, 3}); statusOf(err) != im.StatusConstraintError {
+	if _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{1, 2, 3}); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("write of 3 bytes: %v, want CONSTRAINT_ERROR", err)
 	}
 }
@@ -159,13 +162,13 @@ func asBytes(v any) []byte { b, _ := v.([]byte); return b }
 func TestThreadNetworkDirectoryCluster_TestThreadNetworksList(t *testing.T) {
 	t.Parallel()
 	s, store := newDirectory(t, 0)
-	if v, _ := s.MatterRead(tdir.AttrThreadNetworks); len(v.(spec.List[netinfra.ThreadNetwork])) != 0 {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrThreadNetworks); len(v.(spec.List[tdir.ThreadNetworkStruct])) != 0 {
 		t.Errorf("initial ThreadNetworks %v, want empty", v)
 	}
 	storeDirectly(t, s, store, exPanID1, dataset1)
 	storeDirectly(t, s, store, exPanID2, dataset2)
-	v, _ := s.MatterRead(tdir.AttrThreadNetworks)
-	list := v.(spec.List[netinfra.ThreadNetwork])
+	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrThreadNetworks)
+	list := v.(spec.List[tdir.ThreadNetworkStruct])
 	if len(list) != 2 {
 		t.Fatalf("ThreadNetworks %v, want two entries", list)
 	}
@@ -174,7 +177,7 @@ func TestThreadNetworkDirectoryCluster_TestThreadNetworksList(t *testing.T) {
 			t.Errorf("entry %+v", n)
 		}
 	}
-	want := netinfra.ThreadNetwork{ExtendedPanId: exPanID1, NetworkName: "OpenThread-5938", Channel: 15, ActiveTimestamp: 1}
+	want := tdir.ThreadNetworkStruct{ExtendedPanId: exPanID1, NetworkName: "OpenThread-5938", Channel: 15, ActiveTimestamp: 1}
 	if n := list[0]; !bytes.Equal(n.ExtendedPanId, want.ExtendedPanId) || n.NetworkName != want.NetworkName ||
 		n.Channel != want.Channel || n.ActiveTimestamp != want.ActiveTimestamp {
 		t.Errorf("first entry %+v, want %+v", n, want)
@@ -210,7 +213,7 @@ func TestThreadNetworkDirectoryCluster_TestAddNetworkCommand(t *testing.T) {
 	if st := add(dataset1); st != im.StatusSuccess {
 		t.Errorf("valid dataset: %v, want SUCCESS", st)
 	}
-	if !contains(t, store, exPanID1) || !dirty.has(tdir.AttrThreadNetworks) {
+	if !contains(t, store, exPanID1) || !dirty.has(uint32(tdir.AttrThreadNetworks)) {
 		t.Error("the network is not stored or ThreadNetworks not reported")
 	}
 	if st := add(dataset1); st != im.StatusInvalidInState {
@@ -242,11 +245,14 @@ func TestThreadNetworkDirectoryCluster_TestRemoveNetworkCommand(t *testing.T) {
 	if st := remove(exPanID2); st != im.StatusNotFound {
 		t.Errorf("unknown network: %v, want NOT_FOUND", st)
 	}
-	mustT(t, s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1))
+	mustT(t, func() error {
+		_, err := s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1)
+		return err
+	}())
 	if st := remove(exPanID1); st != im.StatusConstraintError {
 		t.Errorf("preferred network: %v, want CONSTRAINT_ERROR", st)
 	}
-	mustT(t, s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, nil))
+	mustT(t, func() error { _, err := s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, nil); return err }())
 	if st := remove(exPanID1); st != im.StatusSuccess {
 		t.Errorf("remove: %v, want SUCCESS", st)
 	}

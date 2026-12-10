@@ -19,6 +19,10 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fakeMessageCompleteEvent stands in for Messages.MessageCompleteEvent
@@ -26,12 +30,12 @@ import (
 type fakeMessageCompleteEvent struct {
 	MessageID                []byte
 	FutureMessagesPreference uint8
-	FabricIndex              uint8
+	FabricIndex              datatype.FabricIndex
 }
 
 const (
-	tstMessagesCluster        uint32 = 0x0097
-	tstMessageCompleteEventID uint32 = 0x0002
+	tstMessagesCluster        datatype.ClusterID = 0x0097
+	tstMessageCompleteEventID datatype.EventID   = 0x0002
 )
 
 func messageCompleteReport(recordFabric uint8) EventReport {
@@ -45,7 +49,7 @@ func messageCompleteReport(recordFabric uint8) EventReport {
 		Priority: EventPriorityInfo,
 		Data: AttributeValue{Value: fakeMessageCompleteEvent{
 			MessageID:   []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0x00, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff},
-			FabricIndex: recordFabric,
+			FabricIndex: datatype.FabricIndex(recordFabric),
 		}},
 	}
 }
@@ -63,12 +67,12 @@ func TestEventReadParity_FabricSensitiveFilteredToAccessingFabric(t *testing.T) 
 	}{
 		// EventReadResponseTest.ts:142-168: the session is on NO_FABRIC with
 		// Administer — here the PASE session before AddNOC.
-		{"PASE without a fabric: the record of fabric 5 is not disclosed", context.Background(), EventReadAuthorizer{Checker: checker, PASE: true}, 0},
-		{"PASE marked in ctx only, without a fabric", WithAuthModePASE(context.Background()), EventReadAuthorizer{Checker: checker}, 0},
-		{"PASE adopted onto fabric 2: the record of fabric 5 is not disclosed", context.Background(), EventReadAuthorizer{Checker: checker, FabricIndex: 2, PASE: true}, 0},
+		{"PASE without a fabric: the record of fabric 5 is not disclosed", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: contract.AuthModePASE}}, 0},
+		{"PASE marked in ctx only, without a fabric", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), EventReadAuthorizer{Checker: checker}, 0},
+		{"PASE adopted onto fabric 2: the record of fabric 5 is not disclosed", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2}}, 0},
 		// EventReadResponseTest.ts:172-219: the accessing fabric owns the record.
-		{"PASE adopted onto fabric 5: its own record", context.Background(), EventReadAuthorizer{Checker: checker, FabricIndex: 5, PASE: true}, 1},
-		{"CASE on fabric 5: its own record", context.Background(), EventReadAuthorizer{Checker: checker, FabricIndex: 5}, 1},
+		{"PASE adopted onto fabric 5: its own record", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 5}}, 1},
+		{"CASE on fabric 5: its own record", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 5}}, 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

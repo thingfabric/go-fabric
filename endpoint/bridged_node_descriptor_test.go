@@ -8,8 +8,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -24,7 +25,7 @@ import (
 // returned the inner clusters only, with no Descriptor (S4 report, observed).
 func TestBridgedEndpointWithoutNameServesDescriptor(t *testing.T) {
 	t.Parallel()
-	store := endpointtest.NewFakeStore()
+	store := memstore.New()
 	a, err := endpoint.New(store, endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -39,9 +40,9 @@ func TestBridgedEndpointWithoutNameServesDescriptor(t *testing.T) {
 	}
 	ep := topo.Bridged()[0]
 	d := endpoint.NewTopologyDispatcher(topo)
-	read := func(cluster, attr uint32) im.ReadResult {
+	read := func(cluster datatype.ClusterID, attr datatype.AttributeID) im.ReadResult {
 		t.Helper()
-		res := d.Read(context.Background(), im.ConcreteAttributePath{
+		res := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 			Endpoint: ep.ID, Cluster: cluster, Attribute: attr,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		})
@@ -68,7 +69,7 @@ func TestBridgedEndpointWithoutNameServesDescriptor(t *testing.T) {
 
 func hasCluster(servers []contract.ClusterServer, id uint32) bool {
 	for _, s := range servers {
-		if s.MatterClusterID() == id {
+		if s.MatterDescribe().ID == datatype.ClusterID(id) {
 			return true
 		}
 	}

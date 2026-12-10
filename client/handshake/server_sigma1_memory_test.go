@@ -4,6 +4,7 @@
 package handshake
 
 import (
+	"context"
 	"net"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func newSigma1Memory(t *testing.T, clk *clocktest.Fake) *CASEServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(mgr.Close)
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 	c, err := NewCASEServer(mgr, CASEServerConfig{Fabrics: FabricList{}})
 	if err != nil {
 		t.Fatal(err)

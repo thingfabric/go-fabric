@@ -170,7 +170,7 @@ type watcher interface {
 func New(names *discovery.Names, cfg Config) *Registry {
 	r := newRegistry(names, cfg)
 	for _, t := range []string{meshcopType, trelType} {
-		names.Solicitor().Solicit(discovery.Solicitation{Name: names.Get(t), RecordTypes: []mdns.DNSType{discovery.TypePTR}})
+		names.Solicitor().Solicit(discovery.Solicitation{Name: names.Get(t), RecordTypes: []mdns.DNSType{mdns.DNSTypePTR}})
 	}
 	return r
 }

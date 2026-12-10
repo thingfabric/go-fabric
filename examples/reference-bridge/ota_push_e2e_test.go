@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/controller"
@@ -40,9 +43,6 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 	const passcode, discriminator = 20202021, 3840
 	cfg := nodeConfig(flags{dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "reference-daemon", salt: "go-fabric-ref-salt", iterations: 1000},
 		passcode, discriminator, node.TCPConfig{}, applier, actions, logger)
-	if err := applyOTAHarness(&cfg, applier); err != nil {
-		t.Fatal(err)
-	}
 	daemon := site.AddNode(cfg)
 	n := daemon.Node()
 	applier.basicInfo = n.Root().BasicInformation
@@ -51,13 +51,7 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 	images := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
 	done := make(chan struct{}, 1)
 	ccfg := site.ControllerConfig(fabrictest.ControllerOptions{OTA: &controller.OTAConfig{
-		Images: images, AllowTestImages: true,
-		OnUpdateDone: func(softwareupdate.Peer) {
-			select {
-			case done <- struct{}{}:
-			default:
-			}
-		},
+		Images: images, AllowLocalImages: true,
 	}})
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -66,12 +60,21 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = site.Run(context.Background(), c.Close) })
+	t.Cleanup(c.SoftwareUpdates().Observe(func(ev softwareupdate.UpdateEvent) {
+		if ev.Kind != softwareupdate.UpdateDone {
+			return
+		}
+		select {
+		case done <- struct{}{}:
+		default:
+		}
+	}))
 	code, err := setup.ManualCode(discriminator, passcode)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var paired interface{ SubscriptionActive() bool }
-	var peer softwareupdate.Peer
+	var peer exchange.PeerAddress
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		cn, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
 		if err != nil {
@@ -105,7 +108,7 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 	if err := site.Eventually(ctx, "the update done", func() bool { return len(done) > 0 }); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := n.Root().BasicInformation.MatterRead(0x0009); v != uint32(2) {
+	if v, _ := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
 		t.Errorf("the daemon's SoftwareVersion %v, want 2", v)
 	}
 }

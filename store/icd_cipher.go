@@ -13,6 +13,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // SettingICDKey holds the key the ICD registrations' ICDToken keys are
@@ -21,9 +23,9 @@ import (
 // DoorLock credentials' scheme ([SettingDoorLockCredentialKey],
 // cluster/lock NewCredentialCipher: AES-128-GCM, a random nonce ahead of
 // the sealed data). matter.js keeps the ICD keys as nonvolatile behaviour
-// state in clear (IcdManagementServer.ts:787-791 at db91886c); the store
+// state in clear (IcdManagementServer.ts:788-792 at db91886c); the store
 // seals them (ADR 0029). In memory, [ICDRegistration].Key stays clear.
-const SettingICDKey = "icd_management.key" //nolint:gosec // the name of a settings key, not a credential
+const SettingICDKey SecretSetting = "icd_management.key" //nolint:gosec // the name of a settings key, not a credential
 
 // icdKeySize is the ICDToken's and the at-rest key's size.
 const icdKeySize = 16
@@ -52,7 +54,7 @@ func (s *Store) icdAEAD(ctx context.Context, q sqlExecQuerier) (cipher.AEAD, err
 	if !ok {
 		key := make([]byte, icdKeySize)
 		_, _ = rand.Read(key) // crypto/rand.Read never fails
-		if _, err := q.ExecContext(ctx, `INSERT OR IGNORE INTO matter_settings (key, value) VALUES (?, ?)`, SettingICDKey, hex.EncodeToString(key)); err != nil {
+		if _, err := q.ExecContext(ctx, `INSERT OR IGNORE INTO matter_settings (key, value) VALUES (?, ?)`, SettingICDKey.Name(), hex.EncodeToString(key)); err != nil {
 			return nil, fmt.Errorf("store: icd key: %w", err)
 		}
 		switch v, ok, err = read(); {
@@ -76,10 +78,10 @@ func (s *Store) icdAEAD(ctx context.Context, q sqlExecQuerier) (cipher.AEAD, err
 // icdAAD binds a sealed key to its registration: the fabric, the check-in
 // node and the monitored subject, so a sealed key moved to another row
 // does not open.
-func icdAAD(fabricIndex uint8, checkInNodeID, monitoredSubject uint64) []byte {
+func icdAAD(fabricIndex datatype.FabricIndex, checkInNodeID datatype.NodeID, monitoredSubject uint64) []byte {
 	b := make([]byte, 17)
-	b[0] = fabricIndex
-	binary.BigEndian.PutUint64(b[1:], checkInNodeID)
+	b[0] = byte(fabricIndex)
+	binary.BigEndian.PutUint64(b[1:], uint64(checkInNodeID))
 	binary.BigEndian.PutUint64(b[9:], monitoredSubject)
 	return b
 }
@@ -155,7 +157,7 @@ WHERE `+due, icdKeySize) //nolint:gosec // due is one of two constants
 		return fmt.Errorf("store: seal icd keys: %w", err)
 	}
 	type row struct {
-		fabric        uint8
+		fabric        datatype.FabricIndex
 		position      int
 		node, subject []byte
 		key           []byte
@@ -176,7 +178,7 @@ WHERE `+due, icdKeySize) //nolint:gosec // due is one of two constants
 		if len(r.node) != 8 || len(r.subject) != 8 {
 			return fmt.Errorf("store: seal icd keys: node id of %d, subject of %d bytes", len(r.node), len(r.subject))
 		}
-		sealed := sealICDKey(aead, r.key, icdAAD(r.fabric, binary.BigEndian.Uint64(r.node), binary.BigEndian.Uint64(r.subject)))
+		sealed := sealICDKey(aead, r.key, icdAAD(r.fabric, datatype.NodeID(binary.BigEndian.Uint64(r.node)), binary.BigEndian.Uint64(r.subject)))
 		if _, err := tx.ExecContext(ctx, `UPDATE matter_icd_registrations SET icd_key = ? WHERE fabric_index = ? AND position = ?`, sealed, r.fabric, r.position); err != nil {
 			return fmt.Errorf("store: seal icd keys: update: %w", err)
 		}

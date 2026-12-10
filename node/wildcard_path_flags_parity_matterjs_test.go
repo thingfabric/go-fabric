@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -51,7 +52,7 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 		}
 		return len(r.Attributes)
 	}
-	wildcardEndpoint := func(cluster, flags uint32) im.ConcreteAttributePath {
+	wildcardEndpoint := func(cluster datatype.ClusterID, flags uint32) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Cluster: cluster, HasCluster: true, WildcardPathFlags: flags}
 	}
 
@@ -59,7 +60,7 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 	// verbatim.
 	cases := []struct {
 		name    string
-		cluster uint32
+		cluster datatype.ClusterID
 		flags   uint32
 		count   int
 	}{

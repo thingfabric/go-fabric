@@ -20,6 +20,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fabricParityRootPubKey returns a fresh uncompressed P-256 public key
@@ -60,7 +62,7 @@ func TestParityMatterJS_CompressedFabricID_HKDF(t *testing.T) {
 		t.Fatalf("hex decode root pub key: %v", err)
 	}
 
-	got, err := computeCompressedFabricID(rootPubKey, fabricID)
+	got, err := computeCompressedFabricID(rootPubKey, datatype.FabricID(fabricID))
 	if err != nil {
 		t.Fatalf("computeCompressedFabricID: %v", err)
 	}
@@ -79,14 +81,14 @@ func TestParityMatterJS_CompressedFabricID_Shape(t *testing.T) {
 	key := fabricParityRootPubKey(t)
 	const fabricID = uint64(0xCAFEBABEDEADBEEF)
 
-	got, err := computeCompressedFabricID(key, fabricID)
+	got, err := computeCompressedFabricID(key, datatype.FabricID(fabricID))
 	if err != nil {
 		t.Fatalf("computeCompressedFabricID: %v", err)
 	}
 	if len(got) != 8 {
 		t.Errorf("output length=%d, want 8", len(got))
 	}
-	again, err := computeCompressedFabricID(key, fabricID)
+	again, err := computeCompressedFabricID(key, datatype.FabricID(fabricID))
 	if err != nil {
 		t.Fatalf("computeCompressedFabricID (2nd): %v", err)
 	}

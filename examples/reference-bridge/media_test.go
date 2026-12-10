@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	matterbridge "thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
@@ -25,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -33,7 +36,7 @@ import (
 func startMediaFleet(t *testing.T) (f *fleet, player, app *endpoint.Endpoint, br *matterbridge.Bridge) {
 	t.Helper()
 	f = newFleet()
-	m, err := newDemoMedia(surface.Policies{}, slog.New(slog.DiscardHandler), true)
+	m, err := newDemoMedia(t.Context(), surface.Policies{}, slog.New(slog.DiscardHandler), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,21 +48,21 @@ func startMediaFleet(t *testing.T) (f *fleet, player, app *endpoint.Endpoint, br
 		t.Fatal(err)
 	}
 	br = n.Bridge()
-	return f, mountedEndpoint(t, br, "demo-player-1"), mountedEndpoint(t, br, "demo-contentapp-1"), br
+	return f, mountedEndpoint(t, br, "demo:player:1"), mountedEndpoint(t, br, "demo:contentapp:1"), br
 }
 
 // invokeMounted invokes a command on the server ep mounts for clusterID.
-func invokeMounted(t *testing.T, ep *endpoint.Endpoint, clusterID, cmdID uint32, req spec.Encodable) any {
+func invokeMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.ClusterID, cmdID datatype.CommandID, req spec.Encodable) any {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != clusterID {
+		if srv == nil || srv.MatterDescribe().ID != clusterID {
 			continue
 		}
 		fields, err := spec.Lookup(clusterID).Command(cmdID, spec.Request).Decode(spectest.Decode(t, spectest.Encode(t, req)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp, err := srv.MatterInvoke(context.Background(), cmdID, fields)
+		resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmdID, fields)
 		if err != nil {
 			t.Fatalf("endpoint %d cluster 0x%04X command 0x%02X: %v", ep.ID, clusterID, cmdID, err)
 		}
@@ -83,7 +86,7 @@ func TestMediaFlag(t *testing.T) {
 	if player.DeviceType != 0x0023 || app.DeviceType != 0x0024 {
 		t.Fatalf("device types 0x%04X, 0x%04X", player.DeviceType, app.DeviceType)
 	}
-	esa := mountedEndpoint(t, br, "demo-esa-1")
+	esa := mountedEndpoint(t, br, "demo:esa:1")
 	if player.ID <= esa.ID || app.ID <= player.ID {
 		t.Errorf("endpoints player %d, app %d after the ESA %d: the media pair must come last", player.ID, app.ID, esa.ID)
 	}
@@ -93,10 +96,10 @@ func TestMediaFlag(t *testing.T) {
 		}
 	}
 	for _, id := range []uint32{0x0006, 0x0506, 0x0509, 0x050A, 0x050C, 0x0507, 0x050B, 0x0504, 0x0505, 0x0508, 0x0503} {
-		readMounted(t, player, id, 0xFFFD)
+		readMounted(t, player, datatype.ClusterID(id), 0xFFFD)
 	}
 	for _, id := range []uint32{0x050D, 0x050C, 0x050E, 0x0509} {
-		readMounted(t, app, id, 0xFFFD)
+		readMounted(t, app, datatype.ClusterID(id), 0xFFFD)
 	}
 	if v := readMounted(t, player, woldef.ClusterID, woldef.AttrMacAddress).(string); len(v) != 12 {
 		t.Errorf("MACAddress %q, want 12 hex digits (WAKEONLAN-4.1 minLength 12)", v)
@@ -166,8 +169,8 @@ func TestMediaPlaybackLikeTheTvApp(t *testing.T) {
 	for _, cmd := range []struct {
 		id  uint32
 		req spec.Encodable
-	}{{mpdef.CmdStartOver, mpdef.StartOverRequest{}}, {mpdef.CmdNext, mpdef.NextRequest{}}, {mpdef.CmdPrevious, mpdef.PreviousRequest{}}} {
-		if r := invokeMounted(t, player, mpdef.ClusterID, cmd.id, cmd.req).(mpdef.PlaybackResponse); r.Status != mpdef.StatusSuccess {
+	}{{uint32(mpdef.CmdStartOver), mpdef.StartOverRequest{}}, {uint32(mpdef.CmdNext), mpdef.NextRequest{}}, {uint32(mpdef.CmdPrevious), mpdef.PreviousRequest{}}} {
+		if r := invokeMounted(t, player, mpdef.ClusterID, datatype.CommandID(cmd.id), cmd.req).(mpdef.PlaybackResponse); r.Status != mpdef.StatusSuccess {
 			t.Errorf("0x%02X: %+v", cmd.id, r)
 		}
 	}
@@ -277,11 +280,11 @@ func TestMediaPlatformMovesTheAppStatus(t *testing.T) {
 		id  uint32
 		req spec.Encodable
 	}{
-		{launcherdef.CmdLaunchApp, launcherdef.LaunchAppRequest{Application: other}},
-		{launcherdef.CmdStopApp, launcherdef.StopAppRequest{Application: other}},
-		{launcherdef.CmdHideApp, launcherdef.HideAppRequest{Application: other}},
+		{uint32(launcherdef.CmdLaunchApp), launcherdef.LaunchAppRequest{Application: other}},
+		{uint32(launcherdef.CmdStopApp), launcherdef.StopAppRequest{Application: other}},
+		{uint32(launcherdef.CmdHideApp), launcherdef.HideAppRequest{Application: other}},
 	} {
-		if r := invokeMounted(t, player, launcherdef.ClusterID, cmd.id, cmd.req).(launcherdef.LauncherResponse); r.Status != launcherdef.StatusAppNotAvailable {
+		if r := invokeMounted(t, player, launcherdef.ClusterID, datatype.CommandID(cmd.id), cmd.req).(launcherdef.LauncherResponse); r.Status != launcherdef.StatusAppNotAvailable {
 			t.Errorf("0x%02X of an unknown app: %+v", cmd.id, r)
 		}
 	}

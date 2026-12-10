@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 type (
@@ -94,8 +95,8 @@ func TestParityTimingMerge(t *testing.T) {
 func TestParityErrorDelays(t *testing.T) {
 	t.Parallel()
 	timing := DefaultTiming()
-	status := func(general, code uint16, data []byte) error {
-		return &exchange.StatusReportError{Report: exchange.StatusReport{GeneralCode: general, ProtocolCode: code, ProtocolData: data}}
+	status := func(general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode, data []byte) error {
+		return &exchange.StatusReportError{Report: mrp.StatusReport{General: general, Protocol: uint16(code), Data: data}}
 	}
 	rows := []struct {
 		name      string

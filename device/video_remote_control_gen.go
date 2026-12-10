@@ -6,14 +6,16 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // VideoRemoteControl device type identity: 0x002A, revision 2.
 const (
-	VideoRemoteControlID       schema.DeviceTypeID = 0x002A
-	VideoRemoteControlRevision uint16              = 2
+	VideoRemoteControlID       datatype.DeviceTypeID = 0x002A
+	VideoRemoteControlRevision uint16                = 2
 )
 
 // VideoRemoteControlType returns the VideoRemoteControl device type, matter.js's packages/node/src/devices/video-remote-control.ts;
@@ -88,8 +90,8 @@ type VideoRemoteControl struct{ *Device }
 // NewVideoRemoteControl returns a VideoRemoteControl device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type VideoRemoteControlID (see [New]).
-func NewVideoRemoteControl(opts Options, decls ...Declaration) (*VideoRemoteControl, error) {
-	d, err := FromSpec(Spec{Type: VideoRemoteControlID, Options: opts, Declarations: decls})
+func NewVideoRemoteControl(ctx context.Context, opts Options, decls ...Declaration) (*VideoRemoteControl, error) {
+	d, err := FromSpec(ctx, Spec{Type: VideoRemoteControlID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

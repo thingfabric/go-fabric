@@ -34,21 +34,19 @@ func TestStopReturnsWithItsContextWhileAHookBlocks(t *testing.T) {
 		entered := make(chan struct{}, 1)
 		release := make(chan struct{})
 		sr := newScriptedRegistry(t, seedCommissioned(3), func(c *client.RegistryConfig) {
-			c.HooksFor = func(string) client.Hooks {
-				return client.Hooks{
-					Changed: func() {
-						if !armed.Load() {
-							return
-						}
-						select {
-						case entered <- struct{}{}:
-							<-release
-							returned.Store(true)
-						default:
-						}
-					},
-				}
-			}
+			withHooks(c, nodeHooks{
+				Changed: func() {
+					if !armed.Load() {
+						return
+					}
+					select {
+					case entered <- struct{}{}:
+						<-release
+						returned.Store(true)
+					default:
+					}
+				},
+			})
 		})
 		n := sr.reg.Get("peer1")
 		const id = 0x54
@@ -62,8 +60,9 @@ func TestStopReturnsWithItsContextWhileAHookBlocks(t *testing.T) {
 		sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: 0x7104, ProtocolID: im.InteractionModelProtocolID},
 			encode(t, func(e *tlv.Encoder) {
 				im.ReportData{SubscriptionID: id, HasSubscription: true, Reports: []im.AttributeReport{value(0, basicinfo.ClusterID, 2, 10, tlvNode(uintNode(0xFFF4)))}}.MarshalTLV(e,
-					func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+					func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 						interaction.Raw(v.Value.(spec.Node)).EncodeTLV(e, tag)
+						return nil
 					})
 			}))
 		status := sr.next(t)

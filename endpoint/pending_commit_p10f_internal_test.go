@@ -22,7 +22,7 @@ import (
 // commit returns.
 func TestCommitClosesDroppedStatesOutsideCommitMu(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	clk := clocktest.New(time.Unix(0, 0))
 	a, err := New(newInternalFakeStore(), Config{VendorID: 0xFFF1, ProductID: 0x8001, Clock: clk}, nil)
 	if err != nil {
@@ -44,7 +44,7 @@ func TestCommitClosesDroppedStatesOutsideCommitMu(t *testing.T) {
 		_, err := a.Assemble(ctx, withA) // keeps "a": this Assemble closes nothing
 		reassembled <- err
 	})
-	if err := identify.MatterWrite(ctx, 0x0000, uint16(1)); err != nil {
+	if _, err := identify.MatterWrite(ctx, 0x0000, uint16(1)); err != nil {
 		t.Fatal(err)
 	}
 	// The countdown's last tick notifies the listener, which then waits

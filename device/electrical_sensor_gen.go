@@ -6,16 +6,18 @@
 package device
 
 import (
+	"context"
 	electricalenergymeasurementdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 	electricalpowermeasurementdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	powertopologydef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ElectricalSensor device type identity: 0x0510, revision 1.
 const (
-	ElectricalSensorID       schema.DeviceTypeID = 0x0510
-	ElectricalSensorRevision uint16              = 1
+	ElectricalSensorID       datatype.DeviceTypeID = 0x0510
+	ElectricalSensorRevision uint16                = 1
 )
 
 // ElectricalSensorType returns the ElectricalSensor device type, matter.js's packages/node/src/endpoints/electrical-sensor.ts;
@@ -50,8 +52,8 @@ type ElectricalSensor struct{ *Device }
 // NewElectricalSensor returns a ElectricalSensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ElectricalSensorID (see [New]).
-func NewElectricalSensor(opts Options, decls ...Declaration) (*ElectricalSensor, error) {
-	d, err := FromSpec(Spec{Type: ElectricalSensorID, Options: opts, Declarations: decls})
+func NewElectricalSensor(ctx context.Context, opts Options, decls ...Declaration) (*ElectricalSensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: ElectricalSensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

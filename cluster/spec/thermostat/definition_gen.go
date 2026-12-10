@@ -15,103 +15,104 @@ package thermostat
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0201
-	Name             = "Thermostat"
-	Revision  uint16 = 11
+	ClusterID datatype.ClusterID = 0x0201
+	Name                         = "Thermostat"
+	Revision  uint16             = 11
 )
 
 // Attribute ids.
 const (
-	AttrLocalTemperature                       uint32 = 0x0000 // temperature, M, R V, X
-	AttrOutdoorTemperature                     uint32 = 0x0001 // temperature, O, R V, X
-	AttrOccupancy                              uint32 = 0x0002 // OccupancyBitmap, OCC, R V
-	AttrAbsMinHeatSetpointLimit                uint32 = 0x0003 // temperature, [HEAT], R V, F
-	AttrAbsMaxHeatSetpointLimit                uint32 = 0x0004 // temperature, [HEAT], R V, F
-	AttrAbsMinCoolSetpointLimit                uint32 = 0x0005 // temperature, [COOL], R V, F
-	AttrAbsMaxCoolSetpointLimit                uint32 = 0x0006 // temperature, [COOL], R V, F
-	AttrPiCoolingDemand                        uint32 = 0x0007 // uint8, D, R V
-	AttrPiHeatingDemand                        uint32 = 0x0008 // uint8, D, R V
-	AttrHvacSystemTypeConfiguration            uint32 = 0x0009 // HVACSystemTypeBitmap, D, R[W] VM
-	AttrLocalTemperatureCalibration            uint32 = 0x0010 // SignedTemperature, [!LTNE], RW VM, N
-	AttrOccupiedCoolingSetpoint                uint32 = 0x0011 // temperature, COOL, RW VO, N
-	AttrOccupiedHeatingSetpoint                uint32 = 0x0012 // temperature, HEAT, RW VO, N
-	AttrUnoccupiedCoolingSetpoint              uint32 = 0x0013 // temperature, COOL & OCC, RW VO, N
-	AttrUnoccupiedHeatingSetpoint              uint32 = 0x0014 // temperature, HEAT & OCC, RW VO, N
-	AttrMinHeatSetpointLimit                   uint32 = 0x0015 // temperature, [HEAT], RW VM, N
-	AttrMaxHeatSetpointLimit                   uint32 = 0x0016 // temperature, [HEAT], RW VM, N
-	AttrMinCoolSetpointLimit                   uint32 = 0x0017 // temperature, [COOL], RW VM, N
-	AttrMaxCoolSetpointLimit                   uint32 = 0x0018 // temperature, [COOL], RW VM, N
-	AttrMinSetpointDeadBand                    uint32 = 0x0019 // SignedTemperature, AUTO, R[W] VM, N
-	AttrRemoteSensing                          uint32 = 0x001A // RemoteSensingBitmap, O, RW VM, N
-	AttrControlSequenceOfOperation             uint32 = 0x001B // ControlSequenceOfOperationEnum, M, RW VM, N
-	AttrSystemMode                             uint32 = 0x001C // SystemModeEnum, M, RW VM, N
-	AttrThermostatRunningMode                  uint32 = 0x001E // ThermostatRunningModeEnum, TEVT & AUTO, [AUTO], R V
-	AttrTemperatureSetpointHold                uint32 = 0x0023 // TemperatureSetpointHoldEnum, O, RW VM, N
-	AttrTemperatureSetpointHoldDuration        uint32 = 0x0024 // uint16, O, RW VM, X N
-	AttrThermostatProgrammingOperationMode     uint32 = 0x0025 // ProgrammingOperationModeBitmap, D, RW VM
-	AttrThermostatRunningState                 uint32 = 0x0029 // RelayStateBitmap, O, R V
-	AttrSetpointChangeSource                   uint32 = 0x0030 // SetpointChangeSourceEnum, O, R V
-	AttrSetpointChangeAmount                   uint32 = 0x0031 // TemperatureDifference, O, R V, X
-	AttrSetpointChangeSourceTimestamp          uint32 = 0x0032 // epoch-s, O, R V
-	AttrOccupiedSetback                        uint32 = 0x0034 // UnsignedTemperature, D, RW VM, X N
-	AttrOccupiedSetbackMin                     uint32 = 0x0035 // UnsignedTemperature, D, R V, X F
-	AttrOccupiedSetbackMax                     uint32 = 0x0036 // UnsignedTemperature, D, R V, X F
-	AttrUnoccupiedSetback                      uint32 = 0x0037 // UnsignedTemperature, D, RW VM, X N
-	AttrUnoccupiedSetbackMin                   uint32 = 0x0038 // UnsignedTemperature, D, R V, X F
-	AttrUnoccupiedSetbackMax                   uint32 = 0x0039 // UnsignedTemperature, D, R V, X F
-	AttrEmergencyHeatDelta                     uint32 = 0x003A // UnsignedTemperature, O, RW VM, N
-	AttrAcType                                 uint32 = 0x0040 // ACTypeEnum, O, RW VM, N
-	AttrAcCapacity                             uint32 = 0x0041 // uint16, O, RW VM, N
-	AttrAcRefrigerantType                      uint32 = 0x0042 // ACRefrigerantTypeEnum, O, RW VM, N
-	AttrAcCompressorType                       uint32 = 0x0043 // ACCompressorTypeEnum, O, RW VM, N
-	AttrAcErrorCode                            uint32 = 0x0044 // ACErrorCodeBitmap, O, RW VM
-	AttrAcLouverPosition                       uint32 = 0x0045 // ACLouverPositionEnum, O, RW VM, N
-	AttrAcCoilTemperature                      uint32 = 0x0046 // temperature, O, R V, X
-	AttrAcCapacityFormat                       uint32 = 0x0047 // ACCapacityFormatEnum, O, RW VM, N
-	AttrPresetTypes                            uint32 = 0x0048 // list[PresetTypeStruct], PRES, R V, F
-	AttrScheduleTypes                          uint32 = 0x0049 // list[ScheduleTypeStruct], MSCH, R V, F
-	AttrNumberOfPresets                        uint32 = 0x004A // uint8, PRES, R V, F
-	AttrNumberOfSchedules                      uint32 = 0x004B // uint8, MSCH, R V, F
-	AttrNumberOfScheduleTransitions            uint32 = 0x004C // uint8, MSCH, R V, F
-	AttrNumberOfScheduleTransitionPerDay       uint32 = 0x004D // uint8, MSCH, R V, X F
-	AttrActivePresetHandle                     uint32 = 0x004E // octstr, PRES, R V, X N
-	AttrActiveScheduleHandle                   uint32 = 0x004F // octstr, MSCH, R V, X N
-	AttrPresets                                uint32 = 0x0050 // list[PresetStruct], PRES, RW VM, N T
-	AttrSchedules                              uint32 = 0x0051 // list[ScheduleStruct], MSCH, RW VM, N T
-	AttrSetpointHoldExpiryTimestamp            uint32 = 0x0052 // epoch-s, O, R V, X N
-	AttrMaxThermostatSuggestions               uint32 = 0x0053 // uint8, TSUGGEST, R V, F
-	AttrThermostatSuggestions                  uint32 = 0x0054 // list[ThermostatSuggestionStruct], TSUGGEST, R V, N
-	AttrCurrentThermostatSuggestion            uint32 = 0x0055 // ThermostatSuggestionStruct, TSUGGEST, R V, X
-	AttrThermostatSuggestionNotFollowingReason uint32 = 0x0056 // ThermostatSuggestionNotFollowingReasonBitmap, TSUGGEST, R V, X
+	AttrLocalTemperature                       datatype.AttributeID = 0x0000 // temperature, M, R V, X
+	AttrOutdoorTemperature                     datatype.AttributeID = 0x0001 // temperature, O, R V, X
+	AttrOccupancy                              datatype.AttributeID = 0x0002 // OccupancyBitmap, OCC, R V
+	AttrAbsMinHeatSetpointLimit                datatype.AttributeID = 0x0003 // temperature, [HEAT], R V, F
+	AttrAbsMaxHeatSetpointLimit                datatype.AttributeID = 0x0004 // temperature, [HEAT], R V, F
+	AttrAbsMinCoolSetpointLimit                datatype.AttributeID = 0x0005 // temperature, [COOL], R V, F
+	AttrAbsMaxCoolSetpointLimit                datatype.AttributeID = 0x0006 // temperature, [COOL], R V, F
+	AttrPiCoolingDemand                        datatype.AttributeID = 0x0007 // uint8, D, R V
+	AttrPiHeatingDemand                        datatype.AttributeID = 0x0008 // uint8, D, R V
+	AttrHvacSystemTypeConfiguration            datatype.AttributeID = 0x0009 // HVACSystemTypeBitmap, D, R[W] VM
+	AttrLocalTemperatureCalibration            datatype.AttributeID = 0x0010 // SignedTemperature, [!LTNE], RW VM, N
+	AttrOccupiedCoolingSetpoint                datatype.AttributeID = 0x0011 // temperature, COOL, RW VO, N
+	AttrOccupiedHeatingSetpoint                datatype.AttributeID = 0x0012 // temperature, HEAT, RW VO, N
+	AttrUnoccupiedCoolingSetpoint              datatype.AttributeID = 0x0013 // temperature, COOL & OCC, RW VO, N
+	AttrUnoccupiedHeatingSetpoint              datatype.AttributeID = 0x0014 // temperature, HEAT & OCC, RW VO, N
+	AttrMinHeatSetpointLimit                   datatype.AttributeID = 0x0015 // temperature, [HEAT], RW VM, N
+	AttrMaxHeatSetpointLimit                   datatype.AttributeID = 0x0016 // temperature, [HEAT], RW VM, N
+	AttrMinCoolSetpointLimit                   datatype.AttributeID = 0x0017 // temperature, [COOL], RW VM, N
+	AttrMaxCoolSetpointLimit                   datatype.AttributeID = 0x0018 // temperature, [COOL], RW VM, N
+	AttrMinSetpointDeadBand                    datatype.AttributeID = 0x0019 // SignedTemperature, AUTO, R[W] VM, N
+	AttrRemoteSensing                          datatype.AttributeID = 0x001A // RemoteSensingBitmap, O, RW VM, N
+	AttrControlSequenceOfOperation             datatype.AttributeID = 0x001B // ControlSequenceOfOperationEnum, M, RW VM, N
+	AttrSystemMode                             datatype.AttributeID = 0x001C // SystemModeEnum, M, RW VM, N
+	AttrThermostatRunningMode                  datatype.AttributeID = 0x001E // ThermostatRunningModeEnum, TEVT & AUTO, [AUTO], R V
+	AttrTemperatureSetpointHold                datatype.AttributeID = 0x0023 // TemperatureSetpointHoldEnum, O, RW VM, N
+	AttrTemperatureSetpointHoldDuration        datatype.AttributeID = 0x0024 // uint16, O, RW VM, X N
+	AttrThermostatProgrammingOperationMode     datatype.AttributeID = 0x0025 // ProgrammingOperationModeBitmap, D, RW VM
+	AttrThermostatRunningState                 datatype.AttributeID = 0x0029 // RelayStateBitmap, O, R V
+	AttrSetpointChangeSource                   datatype.AttributeID = 0x0030 // SetpointChangeSourceEnum, O, R V
+	AttrSetpointChangeAmount                   datatype.AttributeID = 0x0031 // TemperatureDifference, O, R V, X
+	AttrSetpointChangeSourceTimestamp          datatype.AttributeID = 0x0032 // epoch-s, O, R V
+	AttrOccupiedSetback                        datatype.AttributeID = 0x0034 // UnsignedTemperature, D, RW VM, X N
+	AttrOccupiedSetbackMin                     datatype.AttributeID = 0x0035 // UnsignedTemperature, D, R V, X F
+	AttrOccupiedSetbackMax                     datatype.AttributeID = 0x0036 // UnsignedTemperature, D, R V, X F
+	AttrUnoccupiedSetback                      datatype.AttributeID = 0x0037 // UnsignedTemperature, D, RW VM, X N
+	AttrUnoccupiedSetbackMin                   datatype.AttributeID = 0x0038 // UnsignedTemperature, D, R V, X F
+	AttrUnoccupiedSetbackMax                   datatype.AttributeID = 0x0039 // UnsignedTemperature, D, R V, X F
+	AttrEmergencyHeatDelta                     datatype.AttributeID = 0x003A // UnsignedTemperature, O, RW VM, N
+	AttrAcType                                 datatype.AttributeID = 0x0040 // ACTypeEnum, O, RW VM, N
+	AttrAcCapacity                             datatype.AttributeID = 0x0041 // uint16, O, RW VM, N
+	AttrAcRefrigerantType                      datatype.AttributeID = 0x0042 // ACRefrigerantTypeEnum, O, RW VM, N
+	AttrAcCompressorType                       datatype.AttributeID = 0x0043 // ACCompressorTypeEnum, O, RW VM, N
+	AttrAcErrorCode                            datatype.AttributeID = 0x0044 // ACErrorCodeBitmap, O, RW VM
+	AttrAcLouverPosition                       datatype.AttributeID = 0x0045 // ACLouverPositionEnum, O, RW VM, N
+	AttrAcCoilTemperature                      datatype.AttributeID = 0x0046 // temperature, O, R V, X
+	AttrAcCapacityFormat                       datatype.AttributeID = 0x0047 // ACCapacityFormatEnum, O, RW VM, N
+	AttrPresetTypes                            datatype.AttributeID = 0x0048 // list[PresetTypeStruct], PRES, R V, F
+	AttrScheduleTypes                          datatype.AttributeID = 0x0049 // list[ScheduleTypeStruct], MSCH, R V, F
+	AttrNumberOfPresets                        datatype.AttributeID = 0x004A // uint8, PRES, R V, F
+	AttrNumberOfSchedules                      datatype.AttributeID = 0x004B // uint8, MSCH, R V, F
+	AttrNumberOfScheduleTransitions            datatype.AttributeID = 0x004C // uint8, MSCH, R V, F
+	AttrNumberOfScheduleTransitionPerDay       datatype.AttributeID = 0x004D // uint8, MSCH, R V, X F
+	AttrActivePresetHandle                     datatype.AttributeID = 0x004E // octstr, PRES, R V, X N
+	AttrActiveScheduleHandle                   datatype.AttributeID = 0x004F // octstr, MSCH, R V, X N
+	AttrPresets                                datatype.AttributeID = 0x0050 // list[PresetStruct], PRES, RW VM, N T
+	AttrSchedules                              datatype.AttributeID = 0x0051 // list[ScheduleStruct], MSCH, RW VM, N T
+	AttrSetpointHoldExpiryTimestamp            datatype.AttributeID = 0x0052 // epoch-s, O, R V, X N
+	AttrMaxThermostatSuggestions               datatype.AttributeID = 0x0053 // uint8, TSUGGEST, R V, F
+	AttrThermostatSuggestions                  datatype.AttributeID = 0x0054 // list[ThermostatSuggestionStruct], TSUGGEST, R V, N
+	AttrCurrentThermostatSuggestion            datatype.AttributeID = 0x0055 // ThermostatSuggestionStruct, TSUGGEST, R V, X
+	AttrThermostatSuggestionNotFollowingReason datatype.AttributeID = 0x0056 // ThermostatSuggestionNotFollowingReasonBitmap, TSUGGEST, R V, X
 )
 
 // Command ids.
 const (
-	CmdSetpointRaiseLower              uint32 = 0x00 // request → status, M
-	CmdAddThermostatSuggestionResponse uint32 = 0x02 // response, TSUGGEST
-	CmdSetActiveScheduleRequest        uint32 = 0x05 // request → status, MSCH
-	CmdSetActivePresetRequest          uint32 = 0x06 // request → status, PRES
-	CmdAddThermostatSuggestion         uint32 = 0x07 // request → AddThermostatSuggestionResponse, TSUGGEST
-	CmdRemoveThermostatSuggestion      uint32 = 0x08 // request → status, TSUGGEST
-	CmdAtomicResponse                  uint32 = 0xFD // response, O
-	CmdAtomicRequest                   uint32 = 0xFE // request → AtomicResponse, PRES | MSCH
+	CmdSetpointRaiseLower              datatype.CommandID = 0x00 // request → status, M
+	CmdAddThermostatSuggestionResponse datatype.CommandID = 0x02 // response, TSUGGEST
+	CmdSetActiveScheduleRequest        datatype.CommandID = 0x05 // request → status, MSCH
+	CmdSetActivePresetRequest          datatype.CommandID = 0x06 // request → status, PRES
+	CmdAddThermostatSuggestion         datatype.CommandID = 0x07 // request → AddThermostatSuggestionResponse, TSUGGEST
+	CmdRemoveThermostatSuggestion      datatype.CommandID = 0x08 // request → status, TSUGGEST
+	CmdAtomicResponse                  datatype.CommandID = 0xFD // response, O
+	CmdAtomicRequest                   datatype.CommandID = 0xFE // request → AtomicResponse, PRES | MSCH
 )
 
 // Event ids.
 const (
-	EventSystemModeChange       uint32 = 0x00 // info, P, TEVT
-	EventLocalTemperatureChange uint32 = 0x01 // info, P, TEVT & !LTNE
-	EventOccupancyChange        uint32 = 0x02 // info, P, TEVT & OCC
-	EventSetpointChange         uint32 = 0x03 // info, P, TEVT
-	EventRunningStateChange     uint32 = 0x04 // info, P, TEVT
-	EventRunningModeChange      uint32 = 0x05 // info, P, TEVT & AUTO
-	EventActiveScheduleChange   uint32 = 0x06 // info, P, TEVT & MSCH
-	EventActivePresetChange     uint32 = 0x07 // info, P, TEVT & PRES
+	EventSystemModeChange       datatype.EventID = 0x00 // info, P, TEVT
+	EventLocalTemperatureChange datatype.EventID = 0x01 // info, P, TEVT & !LTNE
+	EventOccupancyChange        datatype.EventID = 0x02 // info, P, TEVT & OCC
+	EventSetpointChange         datatype.EventID = 0x03 // info, P, TEVT
+	EventRunningStateChange     datatype.EventID = 0x04 // info, P, TEVT
+	EventRunningModeChange      datatype.EventID = 0x05 // info, P, TEVT & AUTO
+	EventActiveScheduleChange   datatype.EventID = 0x06 // info, P, TEVT & MSCH
+	EventActivePresetChange     datatype.EventID = 0x07 // info, P, TEVT & PRES
 )
 
 // Feature is a Thermostat FeatureMap bit.
@@ -1093,14 +1094,14 @@ var StatusDef = &spec.Enum{Name: "status", Bits: 8, Values: []spec.EnumValue{
 
 // AtomicResponseAttributeStatusEntry is the anonymous struct AtomicResponseAttributeStatusEntry.
 type AtomicResponseAttributeStatusEntry struct {
-	AttributeId uint32 // 0: attrib-id, M
-	StatusCode  Status // 1: status, M
+	AttributeId datatype.AttributeID // 0: attrib-id, M
+	StatusCode  Status               // 1: status, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AtomicResponseAttributeStatusEntry) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint32](enc, tlv.ContextTag(0), v.AttributeId)
+	spec.PutUint[datatype.AttributeID](enc, tlv.ContextTag(0), v.AttributeId)
 	spec.PutUint[Status](enc, tlv.ContextTag(1), v.StatusCode)
 	_ = enc.EndContainer()
 }
@@ -1108,7 +1109,7 @@ func (v AtomicResponseAttributeStatusEntry) EncodeTLV(enc *tlv.Encoder, tag tlv.
 // DecodeTLV decodes the structure n into v.
 func (v *AtomicResponseAttributeStatusEntry) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AtomicResponseAttributeStatusEntry",
-		spec.Bind(0, "AttributeId", true, &v.AttributeId, spec.DecodeUint[uint32](32)),
+		spec.Bind(0, "AttributeId", true, &v.AttributeId, spec.DecodeUint[datatype.AttributeID](32)),
 		spec.Bind(1, "StatusCode", true, &v.StatusCode, spec.DecodeUint[Status](8)),
 	)
 }
@@ -1155,7 +1156,7 @@ func (v *AddThermostatSuggestionResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (AddThermostatSuggestionResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (AddThermostatSuggestionResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdAddThermostatSuggestionResponse
 }
 
@@ -1338,22 +1339,22 @@ func (v AtomicResponse) Clone() AtomicResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (AtomicResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (AtomicResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdAtomicResponse
 }
 
 // AtomicRequestRequest is the AtomicRequest command payload.
 type AtomicRequestRequest struct {
-	RequestType       uint8    // 0: enum8, M
-	AttributeRequests []uint32 // 1: list[attrib-id], M
-	Timeout           *uint16  // 2: uint16, O
+	RequestType       uint8                  // 0: enum8, M
+	AttributeRequests []datatype.AttributeID // 1: list[attrib-id], M
+	Timeout           *uint16                // 2: uint16, O
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AtomicRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[uint8](enc, tlv.ContextTag(0), v.RequestType)
-	spec.PutList(spec.PutUint[uint32])(enc, tlv.ContextTag(1), v.AttributeRequests)
+	spec.PutList(spec.PutUint[datatype.AttributeID])(enc, tlv.ContextTag(1), v.AttributeRequests)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.Timeout, spec.PutUint[uint16])
 	_ = enc.EndContainer()
 }
@@ -1362,7 +1363,7 @@ func (v AtomicRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *AtomicRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AtomicRequest",
 		spec.Bind(0, "RequestType", true, &v.RequestType, spec.DecodeUint[uint8](8)),
-		spec.Bind(1, "AttributeRequests", true, &v.AttributeRequests, spec.DecodeList(spec.DecodeUint[uint32](32))),
+		spec.Bind(1, "AttributeRequests", true, &v.AttributeRequests, spec.DecodeList(spec.DecodeUint[datatype.AttributeID](32))),
 		spec.Bind(2, "Timeout", false, &v.Timeout, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
 	)
 }
@@ -1372,11 +1373,11 @@ func (v *AtomicRequestRequest) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v AtomicRequestRequest) Clone() AtomicRequestRequest {
 	c := v
-	c.AttributeRequests = func(s []uint32) []uint32 {
+	c.AttributeRequests = func(s []datatype.AttributeID) []datatype.AttributeID {
 		if s == nil {
 			return nil
 		}
-		out := make([]uint32, len(s))
+		out := make([]datatype.AttributeID, len(s))
 		copy(out, s)
 		return out
 	}(v.AttributeRequests)

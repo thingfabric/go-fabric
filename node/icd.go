@@ -14,8 +14,9 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
-	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // ICDOperatingMode is an ICD's operating mode: a Short Idle Time or a Long
@@ -178,7 +179,7 @@ const (
 )
 
 // buildICDManagement builds the root's ICD Management server of cfg.ICD.
-func buildICDManagement(cfg *Config, st store.Port, logger *slog.Logger) (*mattercore.ICDManagement, error) {
+func buildICDManagement(cfg *Config, st StorePort, logger *slog.Logger) (*ICDManagementServer, error) {
 	cc, err := cfg.ICD.coreConfig()
 	if err != nil {
 		return nil, err
@@ -212,7 +213,7 @@ func (n *Node) wireICD() {
 	})
 	srv.SetSubscriptionSubjects(br.ActiveSubscriptionSubjects)
 	sender := icd.NewSender(icd.SenderContext{
-		ResolveAddress: func(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (*net.UDPAddr, error) {
+		ResolveAddress: func(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*net.UDPAddr, error) {
 			if addr := br.PeerSessionAddress(fabricIndex, peerNodeID); addr != nil {
 				return addr, nil
 			}
@@ -222,7 +223,7 @@ func (n *Node) wireICD() {
 			}
 			return br.ResolveOperationalAddress(ctx, f.identity.CompressedFabricID, peerNodeID)
 		},
-		SendUnsecured: func(_ context.Context, addr *net.UDPAddr, opcode uint8, payload []byte) (bool, error) {
+		SendUnsecured: func(_ context.Context, addr *net.UDPAddr, opcode mrp.SCOpcode, payload []byte) (bool, error) {
 			if err := br.SendUnsecured(addr, opcode, payload); err != nil {
 				return false, err
 			}
@@ -256,7 +257,7 @@ func (n *Node) reannounceFabrics(ctx context.Context) {
 // mode ([Config].ICD). Every method is safe for concurrent use.
 type ICD struct {
 	n   *Node
-	srv *mattercore.ICDManagement
+	srv *ICDManagementServer
 }
 
 // ICD returns the node's ICD handle; nil for a node that is no ICD.
@@ -328,11 +329,14 @@ func (i *ICD) OnModeChangeAsync(fn func(ICDModeEvent)) (unsubscribe func()) {
 
 // startICD enters active mode once the node's fabrics are announced: the
 // first Check-Ins go out (IcdManagementServer.ts:252-343, #online). A
-// node that is no ICD does nothing.
-func (n *Node) startICD(ctx context.Context) {
+// node that is no ICD does nothing. It returns the start's error, which
+// [Node.Start] reports in [ErrStartIncomplete].
+func (n *Node) startICD(ctx context.Context) error {
 	if srv := n.root.ICDManagement; srv != nil {
 		if err := srv.Start(ctx); err != nil {
 			n.logger.Warn("icd.start_failed", slog.Any("err", err))
+			return fmt.Errorf("node: ICD start: %w", err)
 		}
 	}
+	return nil
 }

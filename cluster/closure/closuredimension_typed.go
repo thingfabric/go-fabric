@@ -31,7 +31,8 @@ var (
 // ([DimensionServer.SetUnitRange]) and LimitRange
 // ([DimensionServer.SetLimitRange]). The other attributes are the
 // configuration's ([specserver.ErrNotHeld]).
-func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
+func (s *DimensionServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var apply []func(*changetx.Tx) error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
@@ -40,7 +41,7 @@ func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 		}
 		switch id {
 		case cd.AttrCurrentState, cd.AttrTargetState:
-			st, ok := optionalStruct[DimensionState](v)
+			st, ok := optionalStruct[cd.DimensionStateStruct](v)
 			if !ok {
 				return fmt.Errorf("%w: closure: attribute 0x%04X %T", specserver.ErrInvalidValue, id, v)
 			}
@@ -55,7 +56,7 @@ func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 				apply = append(apply, func(tx *changetx.Tx) error { return s.setTargetState(tx, st) })
 			}
 		case cd.AttrUnitRange:
-			r, ok := optionalStruct[UnitRange](v)
+			r, ok := optionalStruct[cd.UnitRangeStruct](v)
 			if !ok {
 				return fmt.Errorf("%w: closure: UnitRange %T", specserver.ErrInvalidValue, v)
 			}
@@ -64,7 +65,7 @@ func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 			}
 			apply = append(apply, func(tx *changetx.Tx) error { return s.setUnitRange(tx, r) })
 		case cd.AttrLimitRange:
-			r, ok := structValue[LimitRange](v)
+			r, ok := structValue[cd.RangePercent100thsStruct](v)
 			if !ok {
 				return fmt.Errorf("%w: closure: LimitRange %T", specserver.ErrInvalidValue, v)
 			}

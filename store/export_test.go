@@ -16,3 +16,6 @@ func FabricOwnedTables() []string { return append([]string(nil), fabricOwnedTabl
 
 // SettingSealCanary is the reserved settings key of the seal mark.
 const SettingSealCanary = settingSealCanary
+
+// ApplyScript is applyScript, for the rollback test.
+var ApplyScript = applyScript

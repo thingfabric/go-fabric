@@ -4,18 +4,20 @@
 package device
 
 import (
+	"context"
 	"testing"
 
 	tmdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
 // clusterIDs are the cluster ids of servers, in order.
-func clusterIDs(servers []contract.ClusterServer) []uint32 {
-	out := make([]uint32, 0, len(servers))
+func clusterIDs(servers []contract.ClusterServer) []datatype.ClusterID {
+	out := make([]datatype.ClusterID, 0, len(servers))
 	for _, srv := range servers {
-		out = append(out, srv.MatterClusterID())
+		out = append(out, srv.MatterDescribe().ID)
 	}
 	return out
 }
@@ -30,7 +32,7 @@ func clusterIDs(servers []contract.ClusterServer) []uint32 {
 func TestAMeasurementIsDeclaredAndSet(t *testing.T) {
 	t.Parallel()
 	lo, hi := int16(-4000), int16(12500)
-	d, err := NewTemperatureSensor(testOptions("t"), tmdef.Declare{
+	d, err := NewTemperatureSensor(context.Background(), testOptions("t"), tmdef.Declare{
 		Initial: tmdef.Patch{MinMeasuredValue: &lo, MaxMeasuredValue: &hi},
 	})
 	if err != nil {
@@ -54,13 +56,13 @@ func TestAMeasurementIsDeclaredAndSet(t *testing.T) {
 		}
 	}
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv.MatterClusterID() != tmdef.ClusterID {
+		if srv.MatterDescribe().ID != tmdef.ClusterID {
 			continue
 		}
-		if v, _ := srv.MatterRead(tmdef.AttrMeasuredValue); v != int16(2150) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tmdef.AttrMeasuredValue); v != int16(2150) {
 			t.Errorf("MeasuredValue %v (%T), want 2150", v, v)
 		}
-		if v, _ := srv.MatterRead(tmdef.AttrMinMeasuredValue); v != lo {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tmdef.AttrMinMeasuredValue); v != lo {
 			t.Errorf("MinMeasuredValue %v, want %d", v, lo)
 		}
 	}

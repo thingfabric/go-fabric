@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/store"
@@ -34,7 +35,7 @@ func TestEndpointNumberWrapParityMatterJS(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := sqlitestore.New(db)
-	add := func(key string) uint16 {
+	add := func(key string) datatype.EndpointNumber {
 		t.Helper()
 		id, err := s.UpsertEndpointAssigning(ctx, endpoint.Record{Key: endpoint.StringKey(key), Scope: "s", DeviceType: 0x0100})
 		if err != nil {

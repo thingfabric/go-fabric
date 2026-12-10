@@ -32,17 +32,12 @@ func TestPowerServersListNoEvent(t *testing.T) {
 		name string
 		srv  contract.ClusterServer
 	}{
-		{"PowerSource, battery level", measurement.NewPowerSourceServer(fakeBool{val: false, obs: true})},
-		{"PowerSource, battery percentage", measurement.NewPowerSourceServerFromFloat(fakeFloat{val: 50, obs: true})},
-		{"PowerSource, wired", measurement.NewWiredPowerSourceServer(contract.WiredCurrentAC)},
-		{"ElectricalPowerMeasurement", measurement.NewElectricalPowerServer(fakeFloat{class: contract.MeasurementPower, val: 1500, obs: true})},
+		{"PowerSource, battery level", mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryChargeLevel{Source: fakeBool{val: false, obs: true}}}))},
+		{"PowerSource, battery percentage", mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryPercentRemaining{Source: fakeFloat{val: 50, obs: true}}}))},
+		{"PowerSource, wired", mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.WiredSupply{Current: contract.WiredCurrentAC}}))},
+		{"ElectricalPowerMeasurement", mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{class: contract.MeasurementPower, val: 1500, obs: true}}))},
 	} {
-		lister, ok := tc.srv.(contract.ClusterEventLister)
-		if !ok {
-			t.Errorf("%s: the server does not list its events", tc.name)
-			continue
-		}
-		if got := lister.MatterEvents(); len(got) != 0 {
+		if got := tc.srv.MatterDescribe().Events; len(got) != 0 {
 			t.Errorf("%s: lists events %v, want none — the server emits none", tc.name, got)
 		}
 	}

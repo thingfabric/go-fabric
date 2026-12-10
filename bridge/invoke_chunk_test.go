@@ -7,7 +7,9 @@ import (
 	"bytes"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -20,10 +22,10 @@ import (
 // Found by the CHIP Python harness (TC-IDM-1.4 step 11).
 func TestChunkInvokeResponseSplitsWhatDoesNotFit(t *testing.T) {
 	t.Parallel()
-	entry := func(cmd uint32, n int) im.InvokeResponseEntry {
+	entry := func(cmd datatype.CommandID, n int) im.InvokeResponseEntry {
 		return im.InvokeResponseEntry{
 			Path:     im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0033, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true},
-			Response: mattercore.PayloadTestResponse{Payload: bytes.Repeat([]byte{'A'}, n)}, HasResponse: true,
+			Response: gendiagdef.PayloadTestResponse{Payload: bytes.Repeat([]byte{'A'}, n)}, HasResponse: true,
 			CommandRef: uint16(cmd), HasCommandRef: true,
 		}
 	}
@@ -79,10 +81,10 @@ func moreChunked(t *testing.T, body []byte) bool {
 // empty chunk, and one exactly the hard cap long is kept.
 func TestChunkInvokeResponseAtTheBudgetAndHardCap(t *testing.T) {
 	t.Parallel()
-	entry := func(cmd uint32, n int) im.InvokeResponseEntry {
+	entry := func(cmd datatype.CommandID, n int) im.InvokeResponseEntry {
 		return im.InvokeResponseEntry{
 			Path:     im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0033, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true},
-			Response: mattercore.PayloadTestResponse{Payload: bytes.Repeat([]byte{'A'}, n)}, HasResponse: true,
+			Response: gendiagdef.PayloadTestResponse{Payload: bytes.Repeat([]byte{'A'}, n)}, HasResponse: true,
 			CommandRef: uint16(cmd), HasCommandRef: true,
 		}
 	}

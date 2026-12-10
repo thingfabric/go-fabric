@@ -13,6 +13,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
@@ -33,12 +35,12 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 	t.Run("accepts local mode tags", func(t *testing.T) {
 		t.Parallel()
 		half := uint8(50)
-		host := &device{st: fandef.State{FanMode: fan.FanModeOn, PercentSetting: &half, PercentCurrent: 50}}
-		srv, err := fan.NewServer(fan.Config{Source: host, Sequence: fan.SequenceOffLowMedHigh})
+		host := &device{st: fandef.State{FanMode: fandef.FanModeOn, PercentSetting: &half, PercentCurrent: 50}}
+		srv, err := fan.New(fan.Config{Source: host, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 		if err != nil {
 			t.Fatalf("building the server: %v", err)
 		}
-		if v, ok := srv.MatterRead(fan.AttrFanMode); !ok || v != uint8(fan.FanModeOn) {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrFanMode); !ok || v != uint8(fandef.FanModeOn) {
 			t.Errorf("FanMode %v, %v, want On", v, ok)
 		}
 	})
@@ -47,7 +49,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 	// default feature set is not OffOnly, so On is accepted and completes.
 	t.Run("has not-off-only commands by default", func(t *testing.T) {
 		t.Parallel()
-		purifier, err := godevice.NewAirPurifier(godevice.Options{StableKey: endpoint.StringKey("purifier"), Name: "purifier"},
+		purifier, err := godevice.NewAirPurifier(context.Background(), godevice.Options{StableKey: endpoint.StringKey("purifier"), Name: "purifier"},
 			// The test's fanModeSequence (FanControlTest.ts:28 at db91886c),
 			// which device.New requires (decision 17).
 			onoffdef.Declare{}, fandef.Declare{Initial: fandef.Patch{FanModeSequence: new(fandef.FanModeSequenceOffLowMedHigh)}})
@@ -58,10 +60,10 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 		if srv == nil {
 			t.Fatal("the air purifier mounted no OnOff")
 		}
-		if !slices.Contains(srv.MatterAcceptedCommands(), onoff.CmdOn) {
-			t.Errorf("AcceptedCommandList %v lacks On", srv.MatterAcceptedCommands())
+		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, onoffdef.CmdOn) {
+			t.Errorf("AcceptedCommandList %v lacks On", srv.MatterDescribe().AcceptedCommands)
 		}
-		if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOn, nil); err != nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.CmdOn, nil); err != nil {
 			t.Fatalf("On: %v", err)
 		}
 	})

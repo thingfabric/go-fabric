@@ -21,6 +21,10 @@ import (
 	"context"
 	"slices"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 const (
@@ -32,15 +36,19 @@ const (
 // labelDispatcher stores string attributes of endpoint 0 and runs onWrite
 // after each write it applies.
 type labelDispatcher struct {
+	testCapabilities
+
 	values  map[uint32]string
-	onWrite func(attribute uint32, value string)
+	onWrite func(attribute datatype.AttributeID, value string)
 }
 
-func (d *labelDispatcher) Read(context.Context, ConcreteAttributePath) []ReadResult { return nil }
+func (d *labelDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
+	return nil
+}
 
-func (d *labelDispatcher) Write(_ context.Context, p ConcreteAttributePath, v AttributeValue) []WriteResult {
+func (d *labelDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, v AttributeValue) []WriteResult {
 	s, _ := v.Value.(string)
-	d.values[p.Attribute] = s
+	d.values[uint32(p.Attribute)] = s
 	if d.onWrite != nil {
 		d.onWrite(p.Attribute, s)
 	}
@@ -49,23 +57,23 @@ func (d *labelDispatcher) Write(_ context.Context, p ConcreteAttributePath, v At
 
 // WriteAuthorized expands a wildcard-endpoint path to endpoint 0 and skips
 // a location authorize denies, as endpoint.TopologyDispatcher does.
-func (d *labelDispatcher) WriteAuthorized(ctx context.Context, p ConcreteAttributePath, v AttributeValue, authorize WriteAuthorizer) []WriteResult {
+func (d *labelDispatcher) WriteAuthorized(ctx context.Context, subject contract.Subject, p ConcreteAttributePath, v AttributeValue, authorize WriteAuthorizer) []WriteResult {
 	if p.HasEndpoint {
-		return d.Write(ctx, p, v)
+		return d.Write(ctx, subject, p, v)
 	}
 	if authorize != nil && authorize(0, p.Cluster, p.Attribute) != StatusSuccess {
 		return nil
 	}
 	p.Endpoint, p.HasEndpoint = 0, true
-	return d.Write(ctx, p, v)
+	return d.Write(ctx, subject, p, v)
 }
 
-func (d *labelDispatcher) Invoke(context.Context, ConcreteCommandPath, any) InvokeResult {
+func (d *labelDispatcher) Invoke(context.Context, contract.Subject, ConcreteCommandPath, any) InvokeResult {
 	return InvokeResult{}
 }
 
-func holdAttr(attribute uint32) ConcreteAttributePath {
-	return ConcreteAttributePath{Endpoint: 0, Cluster: holdBasicInformation, Attribute: attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+func holdAttr(attribute datatype.AttributeID) ConcreteAttributePath {
+	return ConcreteAttributePath{Endpoint: 0, Cluster: datatype.ClusterID(holdBasicInformation), Attribute: attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
 type holdWrite struct {
@@ -84,7 +92,7 @@ func (x holdExchange) write(more bool, writes ...holdWrite) []StatusCode {
 	for _, w := range writes {
 		req.Writes = append(req.Writes, AttributeWrite{Path: w.path, Value: AttributeValue{Value: w.value}})
 	}
-	resp := HandleWriteRequest(WithWriteTransaction(unchecked(), x.tx), x.d, req)
+	resp := HandleWriteRequest(WithWriteTransaction(unchecked(), x.tx), x.d, contract.SubjectOf(WithWriteTransaction(unchecked(), x.tx)), req)
 	out := make([]StatusCode, 0, len(resp.Responses))
 	for _, r := range resp.Responses {
 		out = append(out, r.Status.Status)
@@ -107,7 +115,7 @@ func wantStatuses(t *testing.T, what string, got []StatusCode, want ...StatusCod
 
 func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 	t.Parallel()
-	nodeLabel, location := holdAttr(holdNodeLabel), holdAttr(holdLocation)
+	nodeLabel, location := holdAttr(datatype.AttributeID(holdNodeLabel)), holdAttr(datatype.AttributeID(holdLocation))
 
 	// InteractionProtocolTest.ts:1605-1665.
 	t.Run("answers BUSY to another exchange's write of an attribute while a chunked write holds it", func(t *testing.T) {
@@ -172,8 +180,8 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		d, exchange := newHoldNode()
 		holder, competing := exchange(), exchange()
 		var competingStatus []StatusCode
-		d.onWrite = func(attribute uint32, value string) {
-			if attribute == holdNodeLabel && value == "first" {
+		d.onWrite = func(attribute datatype.AttributeID, value string) {
+			if attribute == datatype.AttributeID(holdNodeLabel) && value == "first" {
 				competingStatus = competing.write(false, holdWrite{nodeLabel, "competing"})
 			}
 		}
@@ -193,8 +201,8 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		d, exchange := newHoldNode()
 		holder, competing := exchange(), exchange()
 		var competingStatus []StatusCode
-		d.onWrite = func(attribute uint32, value string) {
-			if attribute == holdNodeLabel && value == "second" && competingStatus == nil {
+		d.onWrite = func(attribute datatype.AttributeID, value string) {
+			if attribute == datatype.AttributeID(holdNodeLabel) && value == "second" && competingStatus == nil {
 				competingStatus = competing.write(false, holdWrite{nodeLabel, "competing"})
 			}
 		}
@@ -213,7 +221,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		d, exchange := newHoldNode()
 		first, competing := exchange(), exchange()
 		var competingStatus []StatusCode
-		d.onWrite = func(attribute uint32, value string) {
+		d.onWrite = func(attribute datatype.AttributeID, value string) {
 			if value == "first" {
 				competingStatus = competing.write(false, holdWrite{nodeLabel, "competing"})
 			}

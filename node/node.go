@@ -20,23 +20,23 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
-	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/serialqueue"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
-	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // ErrStopped is returned by [Node.Start] after [Node.Stop]: a node is not
@@ -44,6 +44,26 @@ import (
 // [Node.OpenBasicWindow] and [Node.CloseWindow] return it from the first
 // Stop on.
 var ErrStopped = errors.New("node: stopped")
+
+// ErrStartIncomplete is returned, joined with each step's error, by a
+// [Node.Start] that brought the node online while steps after the
+// bridge's start failed closed: the stored fabrics could not be listed or
+// a fabric's CASE identity did not load (the node is then not opened for
+// commissioning, and a fabric whose identity did not load is not
+// reachable over CASE), the ICD did not enter active mode, or — with a
+// Groups server assembled — the group send socket did not open
+// ([groups.Manager.Sender] answers groups.ErrNoInterface; without one the
+// failure is only logged). The node runs and counts as started — Stop
+// takes it down; [Node.Run] logs the error and keeps running (review
+// #110).
+var ErrStartIncomplete = errors.New("node: start incomplete: the node runs, but steps failed closed")
+
+// ErrStopIncomplete is wrapped by a [Node.Stop] whose bridge stopped
+// with a bounded wait cut short (bridge.ErrStopIncomplete): a handler of
+// the run may still be running. The node is stopped; a store it opened
+// for [StorePath].Path stays open, which the error says, and the next Stop
+// closes it (review #109).
+var ErrStopIncomplete = bridge.ErrStopIncomplete
 
 // ErrNotStarted is returned by a call that needs the running node's
 // assembled topology before [Node.Start] assembled it
@@ -65,14 +85,17 @@ const stopTimeout = 5 * time.Second
 type Node struct {
 	cfg    Config
 	logger *slog.Logger
-	st     store.Port
-	// ownedDB is the handle opened for Config.Store.Path, closed (and
+	st     StorePort
+	// store is Config.Store resolved; openStores fills its DB, Credentials
+	// and Endpoints.
+	store storeSpec
+	// ownedDB is the handle opened for a StorePath, closed (and
 	// cleared) by Stop; nil for a host's own. keepOwnedDB keeps it open
 	// across the stop a FactoryReset makes, which erases it afterwards.
 	ownedDB     *sql.DB
 	keepOwnedDB bool
 	// builtCredentials and builtEndpoints are set when New built the
-	// credential or the endpoint store on Store.DB or Store.Path itself,
+	// credential or the endpoint store on StoreDB.DB or StorePath.Path itself,
 	// not taken from a host override: a FactoryReset after Stop rebuilds
 	// exactly those on the reopened file and erases the overrides as they
 	// are.
@@ -80,7 +103,7 @@ type Node struct {
 
 	groups    *groups.Manager
 	assembler *endpoint.Assembler
-	br        *bridge.Bridge
+	br        *Bridge
 	root      *RootClusters
 	agg       *Aggregator
 	// aggServers are the Aggregator endpoint's servers ([Node.Surface]);
@@ -94,19 +117,19 @@ type Node struct {
 	// withheld are the endpoints the level withheld at Add or Replace,
 	// by rendered key ([Node.Surface]).
 	withheldMu sync.Mutex
-	withheld   map[string]surface.Report
+	withheld   map[string]SurfaceReport
 	// announceMu serialises the surface announcement (announceSurface);
 	// changed are the changes it announced, the last maxChanged, under
 	// changedMu ([Node.Surface]).
 	announceMu sync.Mutex
 	changedMu  sync.Mutex
-	changed    []surface.SurfaceChange
+	changed    []SurfaceChange
 	// deliverQ holds the announced changes deliverSurfaceChanges has not
 	// yet handed to the OnSurfaceChanged observers; delivering is set
 	// while one goroutine delivers. Both under deliverMu, which no
 	// observer runs under (decision 768).
 	deliverMu  sync.Mutex
-	deliverQ   []surface.SurfaceChange
+	deliverQ   []SurfaceChange
 	delivering bool
 	caseIDs    *caseIdentities
 	sec        *security
@@ -133,18 +156,25 @@ type Node struct {
 	owedMu      sync.Mutex
 	owedRunning int
 	advertiser  mdns.Advertiser
-	// ownsAdvertiser is set when New built the advertiser (a nil
-	// Config.Advertiser), so a failed New closes it.
+	// ownsAdvertiser is set when New built the advertiser (no
+	// MDNSAdvertiser), so a failed New closes it.
 	ownsAdvertiser bool
 	// sessionEvents turns session and subscription changes into the
 	// Observers' session hooks (sessions_events.go).
 	sessionEvents sessionEvents
 	// healthListeners and otaStatusListeners are the host's On…
-	// callbacks of the health probe and the OTA provider.
-	healthListeners    listeners[HealthSample]
-	otaStatusListeners listeners[otaProviderStatus]
-	// attestationErr is the load error of Attestation.Files under
-	// BlockCommissioningOnError (attestation.go).
+	// callbacks of the health probe and the OTA provider, in registration
+	// order. Every node event follows the one callback rule (ADR 0025
+	// principle 8): `On…` runs the callback inline on the event's
+	// goroutine, `On…Async` queues it on the node's callback goroutine, and
+	// both return the unsubscribe function — as matter.js's node events are
+	// Observables a handler attaches to with `on` and detaches from with
+	// `off` (packages/general/src/util/Observable.ts:55, :70 at db91886c).
+	// A callback's panic is contained and logged as observerPanic.
+	healthListeners    obs.Listeners[HealthSample]
+	otaStatusListeners obs.Listeners[otaProviderStatus]
+	// attestationErr is the load error of an AttestationFromFiles under
+	// its BlockCommissioningOnError (attestation.go).
 	attestationErr error
 	// health is the probe Start began (Config.Health); nil when none runs
 	// (health.go).
@@ -156,13 +186,20 @@ type Node struct {
 	// and Aggregator use: Config.EndpointState, else persisted.
 	endpoints EndpointState
 	// groupTx is the socket group messages leave through (groupsend.go).
-	groupTx *udp.Listener
-	client  *clientStack
+	groupTx *UDPListener
+	// groupSendAddr overrides the group send socket's bind address
+	// (groupSendAddr) in a test; empty binds the default.
+	groupSendAddr string
+	client        *clientStack
 	// peerClient is the peer path's own client stack when client is nil
 	// (client.go, peerStack).
 	peerClient peerClient
-	bindings   *binding.Manager
-	bindSync   bindingSync
+	// resolverNames is the DNS-SD cache the node opened at Start for its
+	// operational resolver when no client stack brought one
+	// (attachOperationalResolver); closed at Stop.
+	resolverNames *discovery.Names
+	bindings      *BindingManager
+	bindSync      bindingSync
 	// failSafe holds the topology's fail-safe participants (failsafe.go).
 	failSafe failSafeSync
 	// matterTime holds the topology's Matter time participants
@@ -254,7 +291,7 @@ type Node struct {
 	// (OnFabricAdded's hook ran). The row of an AddNOC that failed is in
 	// neither, so its rollback does not reach the host's OnFabricRemoved.
 	announcedMu sync.Mutex
-	announced   map[uint8]bool
+	announced   map[datatype.FabricIndex]bool
 }
 
 // New builds the node: everything the reference daemon builds before
@@ -263,10 +300,9 @@ type Node struct {
 //
 // Nothing is left as a noop except what the configuration omits on
 // purpose: a nil Advertiser is the node's own (Zeroconf with the subtype
-// responder, or Noop under Network.MDNS.Off), a nil OTA
-// mounts no OTA requestor. The TestEventTrigger enable key is not armed
-// (Root().GeneralDiagnostics.EnableTestEventTriggers is the host's), and
-// SetOnReassembled stays the bridge's nil-safe hook for the host (a
+// responder, or Noop under MDNSOff), a nil OTA
+// mounts no OTA requestor. The TestEventTrigger enable key is armed only
+// by the host's [TestEventTriggers], and SetOnReassembled stays the bridge's nil-safe hook for the host (a
 // fabric's installation is Config.Observers.OnFabricAdded).
 //
 // New opens and migrates the store, loads the group state and reads the
@@ -280,7 +316,7 @@ type Node struct {
 // the node was started. ctx bounds New only: the node's lifetime is its
 // own, ended by Stop. Mirrors matter.js ServerNode.create, the awaited
 // construction (packages/node/src/node/ServerNode.ts:107-127).
-func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // the composition root: one sequential wiring pass, as main.go
+func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyclo // the composition root: one sequential wiring pass, as main.go
 	// The root's surface is decided before anything is opened or built.
 	rootDecisions, rootCandidates, err := validateAndComposeRoot(&cfg)
 	if err != nil {
@@ -296,9 +332,11 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 	}
 	cfg.Clock = clock.Or(cfg.Clock)
 	n := &Node{
-		cfg: cfg, logger: cfg.Logger, advertiser: cfg.Advertiser, callbacks: newCallbackQueue(cfg.Clock, cfg.Logger), bootReason: cfg.BootReason,
+		cfg: cfg, logger: cfg.Logger, advertiser: hostAdvertiser(cfg.Network.MDNS), callbacks: newCallbackQueue(cfg.Clock, cfg.Logger), bootReason: cfg.BootReason,
 		attestationErr: attestationErr, lifecycle: make(chan struct{}, 1),
+		store: cfg.Store.spec(),
 	}
+	n.peerClient.template = cfg.PeerClient
 	n.life, n.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	n.windowLife, n.cancelWindow = context.WithCancel(n.life)
 	n.surfaceDigest = cfg.Surface.Digest()
@@ -309,21 +347,15 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 			n.abandon()
 		}
 	}()
-	// A nil advertiser is the node's own (mdns.go).
+	// A nil advertiser is the node's own (mdns.go), on the node's clock.
 	n.resolveAdvertiser()
-
-	// An advertiser that paces its own timers (mdns.Responder) runs them on
-	// the node's clock.
-	if a, ok := n.advertiser.(interface{ SetClock(clock.Clock) }); ok {
-		a.SetClock(n.cfg.Clock)
-	}
 
 	// --- persistence (main.go:146-165 at b4ea1f96^, persist.go openDB) ---------------
 	if err := n.openStores(ctx); err != nil {
 		return nil, err
 	}
-	n.cfg.Store.Credentials = n.st
-	n.persisted = persisted{st: n.st, logger: n.logger}
+	n.store.Credentials = n.st
+	n.persisted = persisted{st: n.st, logger: n.logger, salt: uniqueIDRotationSalt(cfg.RotateUniqueIDs)}
 	n.nonVolatile = &nonVolatile{n: n}
 	n.endpoints = cfg.endpointState(n.persisted)
 	// The host's group manager when it supplies one (its assembler mounts
@@ -342,10 +374,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 	pd, bi := cfg.ProductDescription, cfg.BasicInformation
 	snapshotter := cfg.Snapshotter
 	if snapshotter == nil {
-		n.assembler, err = endpoint.New(n.cfg.Store.Endpoints, endpoint.Config{
+		n.assembler, err = endpoint.New(n.store.Endpoints, endpoint.Config{
 			VendorID:    pd.VendorID,
 			ProductID:   pd.ProductID,
-			VendorName:  bi.VendorName,
 			Groups:      n.groups,
 			Persistence: n.endpoints,
 			// The node's fabric list: every Binding server checks a
@@ -357,6 +388,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 			// The bridged endpoints' Identify servers count down on the
 			// node's clock.
 			Clock: n.cfg.Clock,
+			// The bridged endpoints' UniqueIDs rotate with the root's
+			// (Config.RotateUniqueIDs).
+			UniqueIDSalt: n.persisted.salt,
 		}, n.logger)
 		if err != nil {
 			return nil, fmt.Errorf("node: endpoint assembler: %w", err)
@@ -369,15 +403,16 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 
 	// --- the bridge (main.go:188-228 at b4ea1f96^) -----------------------------------
 	n.br, err = bridge.New(snapshotter, n.advertiser, bridge.Config{
-		Listen:     cfg.Network.Listen,
-		PreferIPv4: cfg.Network.PreferIPv4,
-		TCP:        cfg.Network.TCP,
-		GATT:       cfg.Network.GATT,
-		Clock:      n.cfg.Clock,
+		Listen:       cfg.Network.Listen,
+		PreferIPv4:   cfg.Network.PreferIPv4,
+		OpenListener: cfg.Network.OpenListener,
+		TCP:          cfg.Network.TCP,
+		GATT:         cfg.Network.GATT,
+		Clock:        n.cfg.Clock,
 		// The invoke path refuses what BasicInformation does not advertise.
 		MaxPathsPerInvoke: cfg.Limits.MaxPathsPerInvoke,
 		// The operational record advertises the reported intervals.
-		SessionIntervals: cfg.Sessions.advertised(),
+		SessionIntervals: resolvedSessions(cfg.Sessions),
 	}, n.logger)
 	if err != nil {
 		return nil, fmt.Errorf("node: bridge: %w", err)
@@ -388,7 +423,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 
 	// Access control fails closed without a lister; the stored ACL is what
 	// a commissioner writes (main.go:230-233 at b4ea1f96^).
-	n.br.AttachACLLister(n.st)
+	if err := n.br.AttachACLLister(mattercore.StoredACL{Store: n.st}); err != nil {
+		return nil, fmt.Errorf("node: ACL lister: %w", err)
+	}
 	// Group messaging and the auxiliary ACL, over the restored group state
 	// (main.go:234-246 at b4ea1f96^).
 	if err := n.groups.Load(ctx); err != nil {
@@ -431,16 +468,18 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 		onFabricInstalled:       n.observedFabricInstalled,
 		onCommissioningComplete: n.commissioningCompleted,
 		onFailSafeExpired:       n.failSafeExpired,
+		advertised:              n.advertisedInterfaces(),
+		testEnableKey:           n.testEventTriggerConfig().EnableKey,
+		testEventTriggers:       n.testEventTriggers(),
+		logs:                    ringLogs{n.diagRing},
+		exchanges:               n.br,
 	}); err != nil {
 		return nil, err
 	}
 	n.bootReason = n.root.bootReason
-	n.setNetworkInterfaceRules()
-	// DiagnosticLogs hands logs over BDX on the requesting session
-	// (ADR 0021).
-	n.root.DiagnosticLogs.AttachExchangeOpener(n.br)
-	n.root.DiagnosticLogs.SetLogger(n.logger)
-	n.br.AttachRootClusters(n.root.Servers())
+	if err := n.br.AttachRootClusters(n.root.Servers()); err != nil { //nolint:contextcheck // before Start the attach reconciles nothing; on a running bridge it closes and starts servers on the run's context, which no request bounds
+		return nil, err
+	}
 	if n.commissionerControl, err = n.buildCommissionerControl(); err != nil {
 		return nil, err
 	}
@@ -448,7 +487,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 	if n.commissionerControl != nil {
 		aggExtra = append(slices.Clone(aggExtra), n.commissionerControl)
 	}
-	aggregatorServers, err := buildAggregatorClusters(ctx, n.st, n.logger, aggExtra, n.cfg.Clock)
+	aggregatorServers, err := buildAggregatorClusters(ctx, n.st, n.logger, aggExtra, cfg.AggregatorIdentify, n.cfg.Clock)
 	if err != nil {
 		return nil, fmt.Errorf("node: %w", err)
 	}
@@ -461,10 +500,13 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 
 	// --- sessions, PASE, CASE (main.go:323-328 at b4ea1f96^) -------------------------
 	cm := cfg.Commissioning
-	n.sec = wireSecurity(n.br, n.st, n.root, n.caseIDs, paseParams{ //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
+	n.sec, err = wireSecurity(n.br, n.st, n.root, n.caseIDs, paseParams{ //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
 		passcode: cm.Passcode, iterations: int(cm.PBKDFIterations), life: n.life,
 		salts: &windowSalt{passcode: cm.Passcode, iterations: int(cm.PBKDFIterations)},
 	}, responderSessionParams(cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents)
+	if err != nil {
+		return nil, err
+	}
 	n.sessionEvents.n = n
 	n.wireICD()
 
@@ -484,22 +526,29 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 	if cm.RotatingDeviceID {
 		n.window.rotatingID = (&rotatingDeviceID{st: n.st, logger: n.logger}).next
 	}
-	wireCommissioningWindow(n.windowLife, n.window, n.st) //nolint:contextcheck // the window lives as long as the node: windowLife, not New's ctx
+	if err := wireCommissioningWindow(n.windowLife, n.window, n.st); err != nil { //nolint:contextcheck // the window lives as long as the node: windowLife, not New's ctx
+		return nil, err
+	}
+
+	// Every CASE identity signs through the node's operational keystore.
+	n.caseIDs.keys = n.root.OperationalCredentials.Keystore()
 
 	// --- fabric hooks (main.go:362-414 at b4ea1f96^) ---------------------------------
 	// The host's observers run after each (observers.go).
-	n.root.OperationalCredentials.SetOnFabricLeaving(n.fabricLeaving)
-	// In the facade's own slot (internal/facadeseam): a host's
-	// SetOnFabricRemoved / SetOnFabricUpdated adds to them.
-	facadeSlot(facadeseam.SetOnFabricRemoved(n.root.OperationalCredentials, n.observedFabricRemoved), "OperationalCredentials fabric removed")
+	n.root.OperationalCredentials.OnFabricLeaving(n.fabricLeaving)
+	// The facade's callbacks are the server's first: the root is not yet
+	// reachable by a host ([Node.Root] hands it out after New), so every
+	// host callback registers after them, runs after them and cannot
+	// remove them — the stops are dropped.
+	n.root.OperationalCredentials.OnFabricRemoved(n.observedFabricRemoved)
+	n.root.OperationalCredentials.OnFabricUpdated(n.observedFabricUpdated)
 	// The node drops a removed fabric's state from every server itself
 	// (dropFabricState); the bridge's own drop stands aside.
-	facadeSlot(facadeseam.OwnFabricState(n.br), "bridge fabric state")
-	facadeSlot(facadeseam.SetOnFabricUpdated(n.root.OperationalCredentials, n.observedFabricUpdated), "OperationalCredentials fabric updated")
+	ownFabricState(n.br)
 	// A run-time rollback's owed event is acknowledged behind the
 	// ObserveAsync hooks it queued, as one delivered at start.
-	facadeSlot(facadeseam.SetOwedFabricEvent(n.root.OperationalCredentials, n.owedFabricEvent), "OperationalCredentials owed fabric event")
-	n.root.OperationalCredentials.SetOnFabricChanged(n.observedFabricChanged)
+	setOwedFabricEvent(n.root.OperationalCredentials, n.owedFabricEvent)
+	n.root.OperationalCredentials.OnFabricChanged(n.observedFabricChanged)
 
 	n.wireEventsUTC()
 
@@ -512,12 +561,12 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 		return nil, fmt.Errorf("node: event number ceiling: %w", err)
 	}
 	if found {
-		n.br.EventLog().SeedNumber(ceiling)
+		n.br.EventLog().SeedNumber(datatype.EventNumber(ceiling))
 	}
 	// A refused ceiling stays unwritten in the log too, which writes it
 	// again at the next event (im.EventLog.SetCeilingPersistence).
-	n.br.EventLog().SetCeilingPersistence(func(ceiling uint64) error { //nolint:contextcheck // runs per event-number ceiling, for the node's lifetime
-		err := n.st.SetMetadataCounter(context.Background(), store.MetadataKeyEventNumber, ceiling)
+	n.br.EventLog().SetCeilingPersistence(func(ceiling datatype.EventNumber) error { //nolint:contextcheck // runs per event-number ceiling, for the node's lifetime
+		err := n.st.SetMetadataCounter(context.Background(), store.MetadataKeyEventNumber, uint64(ceiling))
 		if err != nil {
 			n.logger.Warn("eventlog.persist_ceiling", slog.Any("err", err))
 		}
@@ -548,7 +597,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 }
 
 // blockOnAttestationError refuses commissioning while the configured
-// chain did not load (Attestation.BlockCommissioningOnError).
+// chain did not load (AttestationFromFiles.BlockCommissioningOnError).
 func (n *Node) blockOnAttestationError(ctx context.Context) {
 	if n.attestationErr == nil {
 		return
@@ -558,18 +607,27 @@ func (n *Node) blockOnAttestationError(ctx context.Context) {
 	n.SetCommissioningBlocked(ctx, n.attestationErr)
 }
 
-// openStores resolves cfg.Store: the overrides, or the two stores on DB
+// hostAdvertiser is the host's advertiser m names ([MDNSAdvertiser]); nil
+// when the node builds its own.
+func hostAdvertiser(m MDNS) Advertiser {
+	if a, ok := m.(MDNSAdvertiser); ok {
+		return a.Advertiser
+	}
+	return nil
+}
+
+// openStores resolves cfg.Store (n.store): the overrides, or the two stores on DB
 // with their schemas applied (persist.go:95-110).
 func (n *Node) openStores(ctx context.Context) error {
-	if path := n.cfg.Store.Path; path != "" {
+	if path := n.store.Path; path != "" {
 		db, err := openStorePath(path)
 		if err != nil {
 			return err
 		}
 		n.ownedDB = db
-		n.cfg.Store.DB = db
+		n.store.DB = db
 	}
-	sc := n.cfg.Store
+	sc := n.store
 	n.st = sc.Credentials
 	if sc.DB != nil {
 		if err := store.Apply(ctx, sc.DB); err != nil {
@@ -597,7 +655,7 @@ func (n *Node) openStores(ctx context.Context) error {
 			n.builtCredentials = true
 		}
 		if sc.Endpoints == nil {
-			n.cfg.Store.Endpoints = sqlitestore.New(sc.DB)
+			n.store.Endpoints = sqlitestore.New(sc.DB)
 			n.builtEndpoints = true
 		}
 	}
@@ -606,7 +664,7 @@ func (n *Node) openStores(ctx context.Context) error {
 
 // openCredentials builds the credential store on sc.DB, sealed with
 // sc.Sealer when one is set (store.NewSealed; the schema is applied).
-func openCredentials(ctx context.Context, sc Store) (*store.Store, error) {
+func openCredentials(ctx context.Context, sc storeSpec) (*store.Store, error) {
 	if sc.Sealer == nil {
 		return store.New(sc.DB), nil
 	}
@@ -651,7 +709,7 @@ func (n *Node) abandon() {
 	n.closeOwnedDB()
 }
 
-// closeOwnedDB closes the handle the node opened for Store.Path; a no-op
+// closeOwnedDB closes the handle the node opened for StorePath.Path; a no-op
 // for a host's own handle.
 func (n *Node) closeOwnedDB() {
 	if n.ownedDB == nil || n.keepOwnedDB {
@@ -684,19 +742,20 @@ func (n *Node) advertisement() (bridge.CommissioningAdvertisement, error) {
 		// RotatingID is set per advertised window
 		// (commissioningHost.rotatingID, [Commissioning].RotatingDeviceID).
 		CommissioningMode:  1, // §4.3.1.4 CM=1: standard commissioning window
-		DeviceTypeID:       uint32(pd.DeviceType),
+		DeviceTypeID:       pd.DeviceType,
 		Hints:              n.cfg.Commissioning.PairingHints,
 		PairingInstruction: n.cfg.Commissioning.PairingInstruction,
 	}, nil
 }
 
 // The Rotating Device Identifier's two values in the node's store: the
-// unique id (hex, drawn once) as a setting — sealed under store.NewSealed
-// (store's sealedSettings holds a copy of the key) — and the lifetime
+// unique id (hex, drawn once) as a secret setting — sealed under
+// store.NewSealed: whoever reads it computes every RI the node
+// advertises — and the lifetime
 // counter as a metadata counter ([Commissioning].RotatingDeviceID).
 const (
-	settingRotatingIDUniqueID          = "commissioning.rotating_device_id.unique_id"
-	metadataKeyRotatingLifetimeCounter = "rotating_device_id_lifetime_counter"
+	settingRotatingIDUniqueID          store.SecretSetting = "commissioning.rotating_device_id.unique_id"
+	metadataKeyRotatingLifetimeCounter string              = "rotating_device_id_lifetime_counter"
 )
 
 // rotatingDeviceID is the source of the commissionable record's RI. Follows
@@ -719,7 +778,7 @@ const (
 // module's rule, the counter advanced and persisted before the window's
 // record is published, as connectedhomeip advances before it advertises.
 type rotatingDeviceID struct {
-	st     store.Settings
+	st     Settings
 	logger *slog.Logger
 	// mu serialises next: two windows advertised at once take two
 	// counter values.
@@ -780,7 +839,7 @@ func (r *rotatingDeviceID) uniqueID(ctx context.Context) ([]byte, error) {
 // identity is rebuilt from the new fabric and its operational record
 // published — the only publish a freshly commissioned fabric gets
 // (main.go:263-289 at b4ea1f96^).
-func (n *Node) fabricInstalled(ctx context.Context, fabricIndex uint8, _, _ uint64, _ []byte) {
+func (n *Node) fabricInstalled(ctx context.Context, fabricIndex datatype.FabricIndex, _, _ uint64, _ []byte) {
 	n.invalidateFabricCount()
 	if err := n.caseIDs.load(ctx, n.st, fabricIndex); err != nil {
 		n.logger.Warn("case.identity.reload_failed", slog.Any("err", err))
@@ -807,7 +866,7 @@ func (n *Node) invalidateFabricCount() {
 // fabric's record does not stay published (review II, R2-P2-fabric-05).
 // The withdraw and the publish of one fabric are ordered by the identity:
 // a removal forgets it before it withdraws ([Node.fabricRemoved]).
-func (n *Node) announceInstalled(ctx context.Context, fabricIndex uint8) bool {
+func (n *Node) announceInstalled(ctx context.Context, fabricIndex datatype.FabricIndex) bool {
 	compressedID, nodeID, ok := n.caseIDs.announceIdentity(fabricIndex)
 	if !ok {
 		return false
@@ -827,7 +886,7 @@ func (n *Node) announceInstalled(ctx context.Context, fabricIndex uint8) bool {
 // (BasicInformationServer.ts:175, :186-188), then every session's
 // closeSubscriptions(true), then the delete. A fail-safe's revert
 // deletes without leaving (FailsafeContext.ts:271-274) and emits none.
-func (n *Node) fabricLeaving(ctx context.Context, fabricIndex uint8) {
+func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.root.BasicInformation.EmitLeave(fabricIndex)
 	n.br.EmitFabricLeavingContext(ctx, fabricIndex)
 }
@@ -842,7 +901,7 @@ func (n *Node) fabricLeaving(ctx context.Context, fabricIndex uint8) {
 // scenes, sessions and the host's hook, the event log, the participants,
 // the terms-and-conditions acceptance and the node's own window once the
 // last fabric is gone. The Leave event went out in [Node.fabricLeaving].
-func (n *Node) fabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.invalidateFabricCount()
 	n.dropFabricState(ctx, fabricIndex)
 	compressedID, nodeID, hadIdentity := n.caseIDs.forget(fabricIndex)
@@ -866,12 +925,12 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex uint8) {
 		// A fail-safe armed for the removed fabric expires with its
 		// rollback (review II, R2-P3-admin-06); one the rollback itself
 		// removed the fabric of is disarmed already.
-		srv.FabricRemoved(ctx, fabricIndex)
+		n.root.failSafe.FabricRemoved(ctx, fabricIndex)
 		switch fabrics, err := n.st.ListFabrics(ctx); {
 		case err != nil:
 			n.logger.Warn("node.terms.reset", slog.Any("err", err))
 		case len(fabrics) == 0:
-			if err := srv.LastFabricRemoved(ctx); err != nil {
+			if err := n.root.failSafe.LastFabricRemoved(ctx); err != nil {
 				n.logger.Warn("node.terms.reset", slog.Any("err", err))
 			}
 		}
@@ -992,7 +1051,7 @@ func (n *Node) goKeeper(fn func()) bool {
 // `await timedOp.associatedFabric.replaced(this.context.exchange)`
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:372-373
 // at db021da0; review II, R2-P6-doc-2910).
-func (n *Node) fabricUpdated(ctx context.Context, fabricIndex uint8) {
+func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	oldCompressed, oldNode, hadOld := n.caseIDs.announceIdentity(fabricIndex)
 	loadErr := n.caseIDs.load(ctx, n.st, fabricIndex)
 	if loadErr != nil {
@@ -1041,24 +1100,24 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex uint8) {
 
 // observedFabricInstalled is the facade's fabricInstalled, then the
 // host's OnFabricAdded with what the AddNOC hook carries.
-func (n *Node) observedFabricInstalled(ctx context.Context, fabricIndex uint8, fabricID, nodeID uint64, rootPublicKey []byte) {
+func (n *Node) observedFabricInstalled(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte) {
 	// An index handed out again (the counter wrapped, or an explicit
 	// index) starts without what a server still holds for the removed
 	// fabric of that index: no controller wrote for the new fabric yet,
 	// so whatever is held for the index is the old one's (review II,
 	// R2-P5-port-13).
 	n.dropFabricState(ctx, fabricIndex)
-	n.fabricInstalled(ctx, fabricIndex, fabricID, nodeID, rootPublicKey)
+	n.fabricInstalled(ctx, fabricIndex, uint64(fabricID), uint64(nodeID), rootPublicKey)
 	n.setAnnounced(fabricIndex, true)
-	obs := n.observerList()
-	if !slices.ContainsFunc(obs, func(o Observers) bool { return o.OnFabricAdded != nil }) {
+	list := n.observerList()
+	if !slices.ContainsFunc(list, func(o Observers) bool { return o.OnFabricAdded != nil }) {
 		return
 	}
 	info := FabricInfo{FabricIndex: fabricIndex, FabricID: fabricID, NodeID: nodeID, RootPublicKey: append([]byte(nil), rootPublicKey...)}
 	if stored, ok := n.fabricInfo(ctx, fabricIndex); ok {
 		info.CompressedFabricID = stored.CompressedFabricID
 	}
-	for _, o := range obs {
+	for _, o := range list {
 		if fn := o.OnFabricAdded; fn != nil {
 			observe(n.logger, "fabric_added", func() { fn(info) })
 		}
@@ -1069,7 +1128,7 @@ func (n *Node) observedFabricInstalled(ctx context.Context, fabricIndex uint8, f
 // OnFabricRemoved. The store no longer holds the fabric when the hook
 // fires, so its identity is read from the CASE identity the facade holds
 // until its own handler forgets it.
-func (n *Node) observedFabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (n *Node) observedFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	if !n.setAnnounced(fabricIndex, false) {
 		// The rolled-back row of an AddNOC that failed: the host never
 		// saw it added, so it is not told of a removal; the facade's
@@ -1088,30 +1147,33 @@ func (n *Node) observedFabricRemoved(ctx context.Context, fabricIndex uint8) {
 }
 
 // loadStoredFabrics loads the CASE identity of every fabric stored when
-// the node starts and returns those it loaded; every stored fabric counts
-// as one the host may know of.
-func (n *Node) loadStoredFabrics(ctx context.Context, fabrics []store.FabricRecord) []store.FabricRecord {
+// the node starts and returns those it loaded, and one error per fabric
+// whose identity did not load; every stored fabric counts as one the host
+// may know of.
+func (n *Node) loadStoredFabrics(ctx context.Context, fabrics []store.FabricRecord) ([]store.FabricRecord, []error) {
 	loaded := make([]store.FabricRecord, 0, len(fabrics))
+	var failed []error
 	for i := range fabrics {
 		n.setAnnounced(fabrics[i].FabricIndex, true)
 		if err := n.caseIDs.load(ctx, n.st, fabrics[i].FabricIndex); err != nil {
 			n.logger.Warn("case.identity.boot_load_failed", slog.Any("err", err))
+			failed = append(failed, fmt.Errorf("node: the CASE identity of fabric %d did not load: %w", fabrics[i].FabricIndex, err))
 			continue
 		}
 		loaded = append(loaded, fabrics[i])
 	}
-	return loaded
+	return loaded, failed
 }
 
 // setAnnounced records whether the host may know of fabricIndex and
 // returns whether it could before.
-func (n *Node) setAnnounced(fabricIndex uint8, known bool) bool {
+func (n *Node) setAnnounced(fabricIndex datatype.FabricIndex, known bool) bool {
 	n.announcedMu.Lock()
 	defer n.announcedMu.Unlock()
 	was := n.announced[fabricIndex]
 	if known {
 		if n.announced == nil {
-			n.announced = map[uint8]bool{}
+			n.announced = map[datatype.FabricIndex]bool{}
 		}
 		n.announced[fabricIndex] = true
 	} else {
@@ -1172,7 +1234,7 @@ func (n *Node) deliverOwedFabricEvents(ctx context.Context) {
 	if err != nil {
 		n.logger.Warn("fabric.owed_events.list_failed", slog.Any("err", err))
 	}
-	removed := map[uint8]bool{}
+	removed := map[datatype.FabricIndex]bool{}
 	for i := range owed {
 		ev := &owed[i]
 		idx := ev.Fabric.FabricIndex
@@ -1280,7 +1342,7 @@ func (n *Node) fabricRemovedWith(ctx context.Context, info FabricInfo) {
 
 // observedFabricUpdated is the facade's fabricUpdated, then the host's
 // OnFabricUpdated with the fabric as the store now holds it.
-func (n *Node) observedFabricUpdated(ctx context.Context, fabricIndex uint8) {
+func (n *Node) observedFabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.fabricUpdated(ctx, fabricIndex)
 	n.notifyFabricUpdated(ctx, fabricIndex)
 }
@@ -1293,14 +1355,14 @@ func (n *Node) observedFabricUpdated(ctx context.Context, fabricIndex uint8) {
 // fabric's persist emitting its replaced event (FabricManager.ts:265-278 at
 // db91886c), which the node hands on as fabricsChanged
 // (CommissioningServer.ts:118-141 at db91886c).
-func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex uint8) {
+func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.notifyFabricUpdated(ctx, fabricIndex)
 }
 
 // commissioningCompleted runs the host's OnCommissioningComplete; the
 // root's CommissioningComplete hook calls it after its own body
 // (root.go).
-func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex uint8) {
+func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.failSafeCommitted(ctx)
 	n.commissioned.Store(true)
 	n.leaveRadioWhenCommissioned() //nolint:contextcheck // the stop outlives the CommissioningComplete request on purpose (its response must not wait for the radio); it is bounded by the node's lifetime, n.life
@@ -1341,13 +1403,13 @@ func (n *Node) leaveRadioWhenCommissioned() {
 
 // notifyFabricUpdated runs every OnFabricUpdated with the fabric as the
 // store now holds it.
-func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex uint8) {
-	obs := n.observerList()
-	if !slices.ContainsFunc(obs, func(o Observers) bool { return o.OnFabricUpdated != nil }) {
+func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	list := n.observerList()
+	if !slices.ContainsFunc(list, func(o Observers) bool { return o.OnFabricUpdated != nil }) {
 		return
 	}
 	info, _ := n.fabricInfo(ctx, fabricIndex)
-	for _, o := range obs {
+	for _, o := range list {
 		if fn := o.OnFabricUpdated; fn != nil {
 			observe(n.logger, "fabric_updated", func() { fn(info) })
 		}
@@ -1367,7 +1429,7 @@ func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex uint8) {
 // leaves the node startable, as matter.js's Node.start does — it sets the
 // target state back to "offline" and rethrows (Node.ts:124-126 at
 // db91886c): the node is not started, a later Start runs the whole start
-// path again, and what New opened (the store file of Store.Path) stays
+// path again, and what New opened (the store file of StorePath.Path) stays
 // open until Stop.
 // Every step that can fail — the DataModelTest check, the PartsList
 // providers, the bridge's start (topology, sockets) — runs before
@@ -1384,6 +1446,11 @@ func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex uint8) {
 // [Node.OpenOwnWindow] or restarts it; [Observers].OnWindowTransition
 // reports the close. With [Commissioning].WindowOnDemand Start opens no
 // window at all.
+//
+// A step after the bridge's start that fails closed does not fail Start:
+// the node runs and counts as started, and Start returns
+// [ErrStartIncomplete] joined with each step's error, so the host decides
+// visibly whether a degraded node may run (review #110).
 func (n *Node) Start(ctx context.Context) error {
 	if err := n.enterLifecycle(ctx); err != nil {
 		return err
@@ -1395,16 +1462,31 @@ func (n *Node) Start(ctx context.Context) error {
 	case n.started.Load():
 		return nil
 	}
-	if err := n.startLocked(ctx); err != nil {
+	incomplete, err := n.startLocked(ctx)
+	if err != nil {
 		return err
 	}
 	n.started.Store(true)
+	if len(incomplete) > 0 {
+		return errors.Join(append([]error{ErrStartIncomplete}, incomplete...)...)
+	}
 	return nil
 }
 
+// reestablishFormerSubscriptions re-establishes the former subscriptions;
+// work, Start's count, is paused while it waits on the controllers.
+func (n *Node) reestablishFormerSubscriptions(ctx context.Context, work *countedWork) {
+	work.pause()
+	n.br.ReestablishFormerSubscriptions(ctx)
+	work.resume()
+}
+
 // startLocked is Start's work; the lifecycle slot is held. It fails only before it has
-// started anything (see Start): every fallible step comes first.
-func (n *Node) startLocked(ctx context.Context) error {
+// started anything (see Start): every fallible step comes first. A step
+// after the bridge's start that fails closed is returned in incomplete.
+//
+//nolint:funlen // the start sequence; its order is the contract
+func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) {
 	// The start is work in hand of the node's in-flight group but for its
 	// wait on the controllers of re-established subscriptions: a
 	// fabrictest site does not move its clock under the start's own work,
@@ -1418,7 +1500,7 @@ func (n *Node) startLocked(ctx context.Context) error {
 	// without the feature a MaxPathsPerInvoke above one fails the node's
 	// start, with it a limit of one is logged.
 	if err := n.checkDataModelTest(); err != nil {
-		return err
+		return nil, err
 	}
 	// The root's and the Aggregator's live PartsList are the bridge's own
 	// (bridge.Bridge.Start installs both providers).
@@ -1438,7 +1520,7 @@ func (n *Node) startLocked(ctx context.Context) error {
 	if err := n.br.Start(ctx); err != nil {
 		n.markDevicesLive(false)
 		n.callbacks.Stop()
-		return fmt.Errorf("node: bridge start: %w", err)
+		return nil, fmt.Errorf("node: bridge start: %w", err)
 	}
 	// The goroutines New leaves unstarted (ADR 0026 principle 5): the
 	// subscription engine, the session, PASE and CASE reapers — all
@@ -1453,10 +1535,11 @@ func (n *Node) startLocked(ctx context.Context) error {
 	if n.agg != nil {
 		n.agg.setStarted()
 	}
-	n.startGroupSender()
+	if err := n.startGroupSender(); err != nil {
+		incomplete = append(incomplete, err)
+	}
 	n.startHealthProbe()
 
-	n.root.DiagnosticLogs.AttachProvider(ringLogs{n.diagRing})
 	// BasicInformation StartUp, then GeneralDiagnostics BootReason, the
 	// order matter.js emits them in (main.go:439-444 at b4ea1f96^).
 	n.root.BasicInformation.EmitStartUp()
@@ -1489,6 +1572,7 @@ func (n *Node) startLocked(ctx context.Context) error {
 	fabrics, err := n.st.ListFabrics(ctx)
 	if err != nil {
 		n.logger.Warn("fabrics.list_failed", slog.Any("err", err))
+		incomplete = append(incomplete, fmt.Errorf("node: list the stored fabrics: %w; the node is not opened for commissioning", err))
 	}
 	stored := len(fabrics)
 	// A node with stored fabrics starts commissioned — marked from this
@@ -1498,10 +1582,12 @@ func (n *Node) startLocked(ctx context.Context) error {
 	// only on a node already marked commissioned; marking it at the end
 	// would mark it again from this stale count.
 	n.commissioned.Store(err == nil && stored > 0)
-	loaded := n.loadStoredFabrics(ctx, fabrics)
-	work.pause()
-	n.br.ReestablishFormerSubscriptions(ctx)
-	work.resume()
+	loaded, failed := n.loadStoredFabrics(ctx, fabrics)
+	incomplete = append(incomplete, failed...)
+	// The operational resolver is attached before anything that reaches a
+	// peer: the former subscriptions, an ICD check-in, a CASE initiator.
+	n.attachOperationalResolver()
+	n.reestablishFormerSubscriptions(ctx, work)
 	if n.root.OTARequestor != nil {
 		if err := n.root.OTARequestor.Start(ctx); err != nil {
 			n.logger.Warn("ota.requestor_start", slog.Any("err", err))
@@ -1519,7 +1605,9 @@ func (n *Node) startLocked(ctx context.Context) error {
 	if ts := n.root.TimeSynchronization; ts != nil {
 		ts.Start(n.life) //nolint:contextcheck // the time client runs for the node's lifetime, not the call's
 	}
-	n.startICD(ctx)
+	if err := n.startICD(ctx); err != nil {
+		incomplete = append(incomplete, err)
+	}
 	// The Binding servers register their entries once the node is online
 	// and its CASE identities are loaded (BindingManager.ts:65-78: the
 	// queue flushes on the node's online event).
@@ -1545,8 +1633,9 @@ func (n *Node) startLocked(ctx context.Context) error {
 		n.logger.Error("commissioning.no_fabric_loaded",
 			slog.Int("stored_fabrics", stored),
 			slog.String("hint", "every stored fabric failed to load its CASE identity; the node is not opened for commissioning"))
+		incomplete = append(incomplete, fmt.Errorf("node: none of the %d stored fabrics loaded its CASE identity; the node is not opened for commissioning", stored))
 	}
-	return nil
+	return incomplete, nil
 }
 
 // Stop takes the node offline and releases what New and Start began, in
@@ -1557,15 +1646,19 @@ func (n *Node) startLocked(ctx context.Context) error {
 // operational time stored once more, BasicInformation ShutDown (when the
 // node was started), the PASE providers, the CASE reaper, the session
 // table's idle reaper, the subscription engine, the re-announce loop, the health probe, the
-// bridge, the advertiser and the store the node opened for Store.Path.
+// bridge, the advertiser and the store the node opened for StorePath.Path.
 // Stop is idempotent
 // (matter.js Node.stop, Node.ts:193) and safe without Start. A context
 // already done cuts short only Stop's waits; Stop returns an error only
 // when the bridge did not stop (a bridge Start or Stop the host runs
 // itself held it until ctx ended, or a Start of the node's own was still
 // running when ctx ended), and then the node is not stopped yet: it keeps
-// its store and the next Stop finishes the work. Start is refused from the
-// first Stop on.
+// its store and the next Stop finishes the work; or when the bridge
+// stopped with a bounded wait cut short ([ErrStopIncomplete]), and then
+// the node is stopped, but a store it opened for [StorePath].Path stays open —
+// a handler of the run may still write to it — which the error says, and
+// the next Stop closes it (review #109). Start is refused from the first
+// Stop on.
 func (n *Node) Stop(ctx context.Context) error {
 	if err := n.enterLifecycle(ctx); err != nil {
 		return err
@@ -1604,24 +1697,29 @@ func (n *Node) leaveLifecycle() { <-n.lifecycle }
 // R2-P1-dr-req-01).
 func (n *Node) stopLocked(ctx context.Context) error {
 	if n.stopped {
+		// A store an incomplete stop left open closes now: the host
+		// asked again.
+		n.closeOwnedDB()
 		return nil
 	}
 	// The stop is work in hand of the node's in-flight group but for the
 	// client stack's close, which waits on its peers (see Start).
 	work := countWork(n.cfg.Clock, inflight.NodeStop)
 	defer work.pause()
+	var partsErr error
 	if !n.stopBegun {
 		n.stopBegun = true
-		n.stopParts(ctx, work)
+		partsErr = n.stopParts(ctx, work)
 	}
 	// A fail-safe rollback that began before the stop ends before the
 	// store goes (review II, R2-P2-stop-06); a ctx that ends first fails
 	// Stop, and the next Stop waits again.
-	if err := n.root.GeneralCommissioning.Close(ctx); err != nil {
+	if err := n.root.failSafe.Close(ctx); err != nil {
 		return fmt.Errorf("node: %w", err)
 	}
-	if err := n.br.Stop(ctx); err != nil {
-		return fmt.Errorf("node: bridge stop: %w", err)
+	brErr := n.br.Stop(ctx)
+	if brErr != nil && !errors.Is(brErr, bridge.ErrStopIncomplete) {
+		return fmt.Errorf("node: bridge stop: %w", brErr)
 	}
 	n.stopped = true
 	// The devices are unbound once no controller reaches them: each
@@ -1636,13 +1734,28 @@ func (n *Node) stopLocked(ctx context.Context) error {
 	n.keeperWG.Wait()
 	// A nonvolatile change the store refused is written once more.
 	n.nonVolatile.stop(ctx)
+	if brErr != nil {
+		// The bridge stopped, but a wait of its teardown was cut short: a
+		// handler of the run may still write to the store, so a store the
+		// node opened stays open until the next Stop, and the error says
+		// so instead of closing it under that handler.
+		if n.ownedDB != nil && !n.keepOwnedDB {
+			return fmt.Errorf("node: bridge stop: %w; the store stays open until the next Stop", brErr)
+		}
+		return fmt.Errorf("node: bridge stop: %w", brErr)
+	}
 	n.closeOwnedDB()
+	if partsErr != nil {
+		return fmt.Errorf("node: %w: %w", ErrStopIncomplete, partsErr)
+	}
 	return nil
 }
 
 // stopParts is the part of Stop before the bridge's, run once; work is
-// stopLocked's count.
-func (n *Node) stopParts(ctx context.Context, work *countedWork) {
+// stopLocked's count. Its error is a wait ctx cut short: the
+// CommissionerControl server's commissioning still runs in the host's
+// ReverseCommissioner.
+func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	// No keeper starts and no reopen opens the window from here on
 	// (keeperMu); a reopen in progress, which holds it, has its waits
 	// ended first (windowLife).
@@ -1665,8 +1778,8 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	// arm — an administrator's over CASE above all — takes the fail-safe
 	// again between the expiry and the store's close (facade residual 2a);
 	// a Close that ctx ends is Close's error again in stopLocked.
-	_ = n.root.GeneralCommissioning.Close(ctx)
-	n.root.GeneralCommissioning.ExpireFailSafe(context.WithoutCancel(ctx))
+	_ = n.root.failSafe.Close(ctx)
+	n.root.failSafe.ExpireFailSafe(context.WithoutCancel(ctx))
 	if n.root.OTARequestor != nil {
 		n.root.OTARequestor.Stop()
 	}
@@ -1676,9 +1789,6 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	}
 	if gd := n.root.GeneralDiagnostics; gd != nil {
 		gd.Stop()
-	}
-	if n.root.otaApplier != nil {
-		n.root.otaApplier.close()
 	}
 	if n.started.Load() {
 		if err := storeOperationalTime(ctx, n.st, n.root.GeneralDiagnostics); err != nil {
@@ -1690,6 +1800,9 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	// (BindingServer.ts:52, :160-163).
 	n.bindings.Close()
 	n.closeClientStacks(ctx, work)
+	if n.resolverNames != nil {
+		_ = n.resolverNames.Close()
+	}
 	n.sec.pase.Stop()
 	n.window.stop()
 	n.sec.casep.StopReaper()
@@ -1699,13 +1812,15 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	if n.bdx != nil {
 		n.bdx.Close()
 	}
+	var incomplete error
 	if n.commissionerControl != nil {
-		n.commissionerControl.Close()
+		incomplete = n.commissionerControl.Close(ctx)
 	}
 	n.stopHealthProbe()
 	if srv := n.root.ICDManagement; srv != nil {
 		srv.Stop()
 	}
+	return incomplete
 }
 
 // countedWork is one unit of a node's work in hand on the in-flight group
@@ -1717,7 +1832,7 @@ type countedWork struct {
 }
 
 // countWork counts one unit of name on the group clk carries.
-func countWork(clk clock.Clock, name string) *countedWork {
+func countWork(clk Clock, name string) *countedWork {
 	w := &countedWork{g: inflight.Of(clk), name: name}
 	w.resume()
 	return w
@@ -1743,7 +1858,7 @@ func (w *countedWork) resume() {
 // counts as work of the in-flight group clk carries until it returned
 // (internal/inflight DeviceCallbacks). Its warnings (a dropped callback,
 // the end of an overflow) go to the host's logger (R2-P6-bound-0209).
-func newCallbackQueue(clk clock.Clock, log *slog.Logger) *serialqueue.Queue {
+func newCallbackQueue(clk Clock, log *slog.Logger) *serialqueue.Queue {
 	q := serialqueue.New()
 	q.SetLogger(log)
 	g := inflight.Of(clk)
@@ -1758,7 +1873,11 @@ func newCallbackQueue(clk clock.Clock, log *slog.Logger) *serialqueue.Queue {
 // describes, and Run returns its error.
 func (n *Node) Run(ctx context.Context) error {
 	if err := n.Start(ctx); err != nil {
-		return errors.Join(err, n.boundedStop(ctx))
+		if !errors.Is(err, ErrStartIncomplete) {
+			return errors.Join(err, n.boundedStop(ctx))
+		}
+		// The node runs degraded; the host of Run sees it in the log.
+		n.logger.Warn("node.start_incomplete", slog.Any("err", err))
 	}
 	<-ctx.Done()
 	return n.boundedStop(ctx)
@@ -1772,15 +1891,30 @@ func (n *Node) boundedStop(ctx context.Context) error {
 }
 
 // Bridge returns the bridge, for a host that needs a port the facade does
-// not cover (ADR 0018 decision 5).
-func (n *Node) Bridge() *bridge.Bridge { return n.br }
+// not cover (ADR 0018 decision 5). The ports the facade wires are fixed
+// from [Node.Start] on: an Attach… of a required port answers
+// bridge.ErrRequiredPortFixed, and the root's GeneralCommissioning keeps
+// the bridge's CommissioningSessions port for its lifetime.
+func (n *Node) Bridge() *Bridge { return n.br }
 
 // LocalAddr returns the bound `host:port` of the node's operational UDP
 // listener — empty before [Node.Start] and after [Node.Stop]
 // (bridge.Bridge.LocalAddr). It is what the health probe checks.
 func (n *Node) LocalAddr() string { return n.br.LocalAddr() }
 
-// Root returns the root endpoint's servers.
+// Root returns the root endpoint's servers, for a host to read them and
+// register its own callbacks beside the facade's (ADR 0018 decision 5):
+// each On… adds to the facade's registration, runs after it and cannot
+// remove it. The fail-safe is not among what a host can replace or
+// drive: its rollback is the node's role, given to GeneralCommissioning at
+// construction (mattercore.FailSafeContext); its operations — the arms,
+// the expiries, the watcher's close and OperationalCredentials' start,
+// commit and rollback of the pending state — are its control
+// (mattercore.FailSafeControl), which the node keeps; the bridge's
+// CommissioningSessions port and AdministratorCommissioning's window
+// controller are attached once, and the commissioning window's link to
+// the fail-safe is its construction's. No server of the root offers a
+// setter that replaces a fail-safe hook the facade wired.
 func (n *Node) Root() *RootClusters { return n.root }
 
 // Aggregator returns the Aggregator endpoint's bridged-device set — nil
@@ -1810,7 +1944,7 @@ func (n *Node) Subscriptions() *SubscriptionManager { return n.sec.subs }
 // reaches it the same way from the host, Fabric.leave() (Fabric.ts:423-433),
 // the call the command itself makes (OperationalCredentialsServer.ts:425).
 // An unknown index is [ErrFabricNotFound].
-func (n *Node) RemoveFabric(ctx context.Context, fabricIndex uint8) error {
+func (n *Node) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return n.root.OperationalCredentials.RemoveFabric(ctx, fabricIndex)
 }
 
@@ -1856,26 +1990,19 @@ func (n *Node) FabricInfos(ctx context.Context) ([]FabricInfo, error) {
 
 // UniqueID returns the BasicInformation UniqueID the node serves: the
 // host's [BasicInformation].UniqueID, else the value the node pinned in
-// its store at the first boot (or, once bootid.EnableRotation ran in the
-// process, this boot's value).
+// its store at the first boot (or, with [Config].RotateUniqueIDs, this
+// boot's value).
 func (n *Node) UniqueID() string { return n.cfg.BasicInformation.UniqueID }
 
-// setNetworkInterfaceRules states GeneralDiagnostics NetworkInterfaces'
-// rules: the root's network type for every entry — matter.js's fallback for
-// an interface the platform gives no type (GeneralDiagnosticsServer.ts:527,
-// :477-494 at db021da0), which every entry takes here because the module
-// has no platform mapping; matter.js's Node.js platform types every
-// interface Ethernet unless configured (cluster/core
-// enumerateNetworkInterfaces) — and the interfaces the node's own
-// advertiser is restricted to as the operational ones (:496-503). A host's
-// advertiser restricts nothing the node knows of.
-func (n *Node) setNetworkInterfaceRules() {
-	if n.cfg.Network.WiFi != nil {
-		n.root.GeneralDiagnostics.SetNetworkInterfaceType(mattercore.InterfaceTypeWiFi)
+// advertisedInterfaces are the interfaces the node's own advertiser is
+// restricted to, GeneralDiagnostics' operational interfaces; nil, every
+// interface, for a host's advertiser, which restricts nothing the node
+// knows of.
+func (n *Node) advertisedInterfaces() []string {
+	if m, ok := responderOf(n.cfg.Network.MDNS); n.ownsAdvertiser && ok {
+		return m.Interfaces
 	}
-	if n.ownsAdvertiser && !n.cfg.Network.MDNS.Off {
-		n.root.GeneralDiagnostics.SetAdvertisedInterfaces(n.cfg.Network.MDNS.Interfaces)
-	}
+	return nil
 }
 
 // BootReason returns the GeneralDiagnostics BootReason the node was built
@@ -1887,7 +2014,7 @@ func (n *Node) setNetworkInterfaceRules() {
 func (n *Node) BootReason() uint8 { return n.bootReason }
 
 // Store returns the credential store the node runs on.
-func (n *Node) Store() store.Port { return n.st }
+func (n *Node) Store() StorePort { return n.st }
 
 // EndpointState is the endpoint-level state (scene tables, bridged
 // NodeLabels) the facade's assembler uses: [Config].EndpointState when
@@ -1953,7 +2080,7 @@ func (r ringLogs) Logs(ctx context.Context, intent uint8) ([]byte, error) {
 		return nil, nil
 	}
 	accessing := ""
-	if idx, _, ok := contract.AccessingFabric(ctx); ok && idx != 0 {
+	if idx, _ := contract.SubjectOf(ctx).AccessingFabric(); idx != 0 {
 		accessing = strconv.Itoa(int(idx))
 	}
 	var b strings.Builder
@@ -1986,13 +2113,4 @@ func (n *Node) checkDataModelTest() error {
 		return fmt.Errorf("node: %w", err)
 	}
 	return nil
-}
-
-// facadeSlot fails loudly when a facade seam did not take its handler: the
-// seam's setter is handed the server it serves, so false is a wiring
-// defect of this package, not a runtime condition.
-func facadeSlot(ok bool, what string) {
-	if !ok {
-		panic("node: the facade's slot of the " + what + " hook was not set")
-	}
 }

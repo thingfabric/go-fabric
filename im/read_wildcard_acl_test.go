@@ -6,6 +6,10 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // endpointScopedACLDispatcher expands a wildcard-endpoint read into concrete
@@ -15,10 +19,12 @@ import (
 // than once against endpoint 0. Mirrors the resolve-then-authorize order in
 // matter.js AttributeReadResponse.ts:238-274.
 type endpointScopedACLDispatcher struct {
+	testCapabilities
+
 	allowedEndpoint uint16
 }
 
-func (d *endpointScopedACLDispatcher) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
+func (d *endpointScopedACLDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	if p.HasEndpoint {
 		r := p
 		if !r.HasAttribute {
@@ -31,26 +37,27 @@ func (d *endpointScopedACLDispatcher) Read(_ context.Context, p ConcreteAttribut
 	out := make([]ReadResult, 0, 3)
 	for _, ep := range []uint16{1, 2, 3} {
 		r := p
-		r.Endpoint, r.HasEndpoint = ep, true
+		r.Endpoint, r.HasEndpoint = datatype.EndpointNumber(ep), true
 		r.Attribute, r.HasAttribute = 0, true
 		out = append(out, ReadResult{Path: r, Value: AttributeValue{Value: true}, Status: StatusSuccess})
 	}
 	return out
 }
 
-func (d *endpointScopedACLDispatcher) Write(_ context.Context, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
+func (d *endpointScopedACLDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	return []WriteResult{{Path: p, Status: StatusSuccess}}
 }
 
-func (d *endpointScopedACLDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (d *endpointScopedACLDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p, Status: StatusSuccess}
 }
 
-func (d *endpointScopedACLDispatcher) CheckACL(_ context.Context, fabricIndex uint8, _ uint64, _ []uint32, endpoint uint16, _ uint32, _ uint8) StatusCode {
+func (d *endpointScopedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+	fabricIndex := subject.Fabric
 	if fabricIndex == 0 {
 		return StatusSuccess // PASE bypass
 	}
-	if endpoint == d.allowedEndpoint {
+	if endpoint == datatype.EndpointNumber(d.allowedEndpoint) {
 		return StatusSuccess
 	}
 	return StatusUnsupportedAccess
@@ -80,9 +87,9 @@ func TestHandleReadRequest_WildcardEndpoint_PerEndpointACL(t *testing.T) {
 			{Cluster: 0x0006, HasCluster: true},
 		},
 	}
-	ctx := WithFabricFilter(context.Background(), true, 1) // fabricIndex=1
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}) // fabricIndex=1
 
-	rd := HandleReadRequest(ctx, d, req)
+	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1 (only the authorized endpoint), got %+v", len(rd.Reports), rd.Reports)
@@ -110,9 +117,9 @@ func TestHandleReadRequest_ConcreteDenied_StillReturnsStatus(t *testing.T) {
 			{Endpoint: 3, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 		},
 	}
-	ctx := WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
-	rd := HandleReadRequest(ctx, d, req)
+	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1 status report", len(rd.Reports))
@@ -137,9 +144,9 @@ func TestHandleReadRequest_WildcardEndpoint_AllDenied_OmitsAll(t *testing.T) {
 			{Cluster: 0x0006, HasCluster: true},
 		},
 	}
-	ctx := WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
-	rd := HandleReadRequest(ctx, d, req)
+	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 
 	if len(rd.Reports) != 0 {
 		t.Fatalf("reports=%d, want 0 (all wildcard-expanded results omitted), got %+v", len(rd.Reports), rd.Reports)

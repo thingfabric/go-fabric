@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -32,9 +34,11 @@ func FlushingBatches(c *Interaction) int { return int(c.flushing.Load()) }
 // SetTimedWrite makes isTimedWrite name (cluster, attribute) timed and
 // returns the restore; for a sequential test only (no attribute of the
 // snapshot carries the timed quality at the pin).
-func SetTimedWrite(cluster, attribute uint32) (restore func()) {
+func SetTimedWrite(cluster datatype.ClusterID, attribute datatype.AttributeID) (restore func()) {
 	prev := isTimedWrite
-	isTimedWrite = func(c, a uint32) bool { return (c == cluster && a == attribute) || prev(c, a) }
+	isTimedWrite = func(c datatype.ClusterID, a datatype.AttributeID) bool {
+		return (c == cluster && a == attribute) || prev(c, a)
+	}
 	return func() { isTimedWrite = prev }
 }
 
@@ -172,13 +176,13 @@ func RegisterPeerSubscription(c *Interaction, id uint32) (*Subscription, error) 
 // with that failure recorded. The seam of ClientSubscriptionHandlerTest.ts:186-197
 // at db91886c, where the wait fails after the handler was blocked; a Go
 // shutdown would end the wait itself (BlockNewActivity cancels the reads).
-func BlockAtReportEnd(c exchange.Clock) (clock exchange.Clock, arm func(*Subscriptions)) {
+func BlockAtReportEnd(c clock.Clock) (clk clock.Clock, arm func(*Subscriptions)) {
 	b := &reportEndBlocker{Clock: c}
 	return b, func(r *Subscriptions) { b.reg.Store(r) }
 }
 
 type reportEndBlocker struct {
-	exchange.Clock
+	clock.Clock
 	reg atomic.Pointer[Subscriptions]
 }
 

@@ -14,16 +14,16 @@ import "context"
 // any other error) and leaves IdentifyTime as it was.
 //
 // matter.js's IdentifyServer runs the application's override of identify
-// and triggerEffect (packages/node/src/behaviors/identify/IdentifyServer.ts:129-135
-// at db021da0) and emits startIdentifying, stopIdentifying and
-// effectTriggered (:91-105, :133-135); here the assembler's server keeps
+// and triggerEffect (packages/node/src/behaviors/identify/IdentifyServer.ts:130-139
+// at db91886c) and emits startIdentifying, stopIdentifying and
+// effectTriggered (:93-107, :134-139 at db91886c); here the assembler's server keeps
 // the IdentifyTime countdown and the host's handler runs first.
 //
 // MatterIdentify runs with the server's IdentifyTime queue held: a request
 // holds it from the handler's call to the stored value, the countdown from
 // its decrement to the stop it reports with 0 (cluster/core, Identify.op —
 // matter.js runs its tick under the behaviour's lock and the handler as a
-// reactor of the same value, IdentifyServer.ts:54, :58 at db021da0). The
+// reactor of the same value, IdentifyServer.ts:55, :59 at db91886c). The
 // handler therefore must not set IdentifyTime on the same server from
 // inside the call — neither an IdentifyTime write nor the Identify command,
 // directly or by waiting for a goroutine that does: the nested request

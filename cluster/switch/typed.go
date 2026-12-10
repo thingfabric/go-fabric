@@ -27,7 +27,8 @@ var (
 // state.currentPosition, which the press logic and its events follow,
 // SwitchServer.ts:177-190); NumberOfPositions and MultiPressMax are the
 // configuration's ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var position uint8
 	set := false
 	for _, id := range slices.Sorted(maps.Keys(values)) {

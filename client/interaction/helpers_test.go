@@ -5,6 +5,7 @@ package interaction_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"net"
 	"slices"
@@ -15,9 +16,11 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // fakeClock is the test clock, a [clocktest.Fake]: timers fire, in order,
@@ -67,7 +70,7 @@ func (c *fakeConn) Send(to *net.UDPAddr, payload []byte) error {
 		if c.to == nil {
 			c.to = map[uint32]*net.UDPAddr{}
 		}
-		c.to[hdr.MessageCounter] = to
+		c.to[uint32(hdr.MessageCounter)] = to
 	}
 	c.mu.Unlock()
 	c.ch <- append([]byte(nil), payload...)
@@ -97,7 +100,7 @@ type scripted struct {
 	conn    *fakeConn
 	session *exchange.Session
 	peer    *channel.Session
-	counter uint32
+	counter datatype.MessageCounter
 }
 
 func newScripted(t *testing.T) *scripted {
@@ -114,7 +117,14 @@ func newScriptedWith(t *testing.T, reported *sessionparams.Parameters) *scripted
 
 // newScriptedOn is newScriptedWith on a session of fabricIndex — 0 for a
 // session that is not CASE, as a PASE session with a commissionee is.
-func newScriptedOn(t *testing.T, reported *sessionparams.Parameters, fabricIndex uint8) *scripted {
+func newScriptedOn(t *testing.T, reported *sessionparams.Parameters, fabricIndex datatype.FabricIndex) *scripted {
+	t.Helper()
+	return newScriptedFor(t, reported, fabricIndex, 0x2222)
+}
+
+// newScriptedFor is newScriptedOn with the session's peer node id stated:
+// 0 for a session that names no peer node.
+func newScriptedFor(t *testing.T, reported *sessionparams.Parameters, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) *scripted {
 	t.Helper()
 	conn := &fakeConn{ch: make(chan []byte, 1024)}
 	clock := newFakeClock()
@@ -122,17 +132,17 @@ func newScriptedOn(t *testing.T, reported *sessionparams.Parameters, fabricIndex
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	i2r, r2i := bytes.Repeat([]byte{0x11}, 16), bytes.Repeat([]byte{0x22}, 16)
 	s, err := m.NewSecureSession(exchange.SecureSessionConfig{
-		ID: 0x0101, Addr: peerAddr, FabricIndex: fabricIndex,
-		Channel:        channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7101},
+		ID: 0x0101, Route: route.FromUDPAddr(peerAddr), FabricIndex: fabricIndex,
+		Channel:        channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0x1111, PeerNodeID: peerNodeID, PeerSessionID: 0x7101},
 		PeerParameters: exchange.PeerParameters(reported),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	peer, err := channel.New(channel.Config{EncryptKey: r2i, DecryptKey: i2r, LocalNodeID: 0x2222, PeerNodeID: 0x1111, PeerSessionID: 0x0101})
+	peer, err := channel.New(channel.Config{EncryptKey: r2i, DecryptKey: i2r, LocalNodeID: peerNodeID, PeerNodeID: 0x1111, PeerSessionID: 0x0101})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +179,7 @@ func (s *scripted) next(t *testing.T) msg {
 			if proto.ProtocolID == 0 && proto.Opcode == 0x10 { // standalone ack
 				continue
 			}
-			return msg{hdr: hdr, proto: proto, payload: plain[pl:], to: s.conn.dest(hdr.MessageCounter)}
+			return msg{hdr: hdr, proto: proto, payload: plain[pl:], to: s.conn.dest(uint32(hdr.MessageCounter))}
 		case <-time.After(5 * time.Second):
 			t.Fatal("the manager sent nothing")
 			return msg{}
@@ -194,9 +204,20 @@ func (s *scripted) send(t *testing.T, proto message.ProtocolHeader, payload []by
 	t.Helper()
 	s.counter++
 	hdr := message.Header{SessionID: 0x0101, MessageCounter: 0x100 + s.counter}
-	sealed, err := s.peer.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
+	sealed, err := s.peer.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.mgr.HandleDatagram(append(hdr.Marshal(), sealed.Ciphertext...), peerAddr)
+	s.mgr.HandleMessage(append(headerBytes(hdr), sealed.Ciphertext...), route.FromUDPAddr(peerAddr))
+}
+
+// attachRoute attaches ch to mgr and returns its route; a refusal fails
+// the test.
+func attachRoute(t *testing.T, mgr *exchange.Manager, ch exchange.Channel) route.Route {
+	t.Helper()
+	r, err := mgr.AttachChannel(ch)
+	if err != nil {
+		t.Error(err)
+	}
+	return r
 }

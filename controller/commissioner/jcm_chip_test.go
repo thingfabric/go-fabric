@@ -26,6 +26,7 @@ import (
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
@@ -35,17 +36,18 @@ const jfbAdminCAT uint32 = 0xFFFF_0001
 
 // jfbFabric is the device's JF-B fabric (SetupForJFTests).
 type jfbFabric struct {
-	index            uint8
-	fabricID, nodeID uint64
-	vendorID         uint16
-	rcac, icac, noc  []byte
-	rootPub          []byte
-	key              *ecdsa.PrivateKey
+	index           uint8
+	fabricID        datatype.FabricID
+	nodeID          datatype.NodeID
+	vendorID        datatype.VendorID
+	rcac, icac, noc []byte
+	rootPub         []byte
+	key             *ecdsa.PrivateKey
 }
 
 func newJFBFabric(t *testing.T) *jfbFabric {
 	t.Helper()
-	c, err := ca.New(ca.Config{IntermediateCA: true})
+	c, err := ca.New(context.Background(), ca.Config{IntermediateCA: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +60,7 @@ func newJFBFabric(t *testing.T) *jfbFabric {
 		t.Fatal(err)
 	}
 	f := &jfbFabric{index: 2, fabricID: 0x0B0B, nodeID: 0x2222, vendorID: 0xFFF1, rcac: c.RootCert(), icac: c.ICACCert(), rootPub: c.RootPublicKey(), key: key}
-	if f.noc, err = c.GenerateNOC(pub, f.fabricID, f.nodeID, []uint32{jfbAdminCAT}); err != nil {
+	if f.noc, err = c.GenerateNOC(context.Background(), pub, f.fabricID, f.nodeID, []uint32{jfbAdminCAT}); err != nil {
 		t.Fatal(err)
 	}
 	return f
@@ -83,22 +85,22 @@ func nodeOf(t *testing.T, fn func(e *tlv.Encoder)) spec.Node {
 func (f *jfbFabric) report(t *testing.T) *interaction.Report {
 	t.Helper()
 	anon := tlv.AnonymousTag()
-	attr := func(ep uint16, cluster, id uint32, n spec.Node) interaction.AttributeData {
-		return interaction.AttributeData{Path: im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: id, HasEndpoint: true, HasCluster: true, HasAttribute: true}, Value: n}
+	attr := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, id uint32, n spec.Node) interaction.AttributeData {
+		return interaction.AttributeData{Path: im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: datatype.AttributeID(id), HasEndpoint: true, HasCluster: true, HasAttribute: true}, Value: n}
 	}
-	noc := opcredsdef.NOCStruct{Noc: f.noc, FabricIndex: f.index}
+	noc := opcredsdef.NOCStruct{Noc: f.noc, FabricIndex: datatype.FabricIndex(f.index)}
 	noc.Icac.Value = f.icac
 	return &interaction.Report{Attributes: []interaction.AttributeData{
-		attr(1, jfadef.ClusterID, jfadef.AttrAdministratorFabricIndex, nodeOf(t, func(e *tlv.Encoder) { e.PutUint(anon, uint64(f.index)) })),
-		attr(0, opCredsCluster, opcredsdef.AttrTrustedRootCertificates, nodeOf(t, func(e *tlv.Encoder) {
+		attr(1, jfadef.ClusterID, uint32(jfadef.AttrAdministratorFabricIndex), nodeOf(t, func(e *tlv.Encoder) { e.PutUint(anon, uint64(f.index)) })),
+		attr(0, opCredsCluster, uint32(opcredsdef.AttrTrustedRootCertificates), nodeOf(t, func(e *tlv.Encoder) {
 			e.StartArray(anon)
 			e.PutOctets(anon, f.rcac)
 			_ = e.EndContainer()
 		})),
-		attr(0, opCredsCluster, opcredsdef.AttrFabrics, nodeOf(t, func(e *tlv.Encoder) {
-			spec.List[opcredsdef.FabricDescriptorStruct]{{RootPublicKey: f.rootPub, VendorId: f.vendorID, FabricId: f.fabricID, NodeId: f.nodeID, FabricIndex: f.index}}.EncodeTLV(e, anon)
+		attr(0, opCredsCluster, uint32(opcredsdef.AttrFabrics), nodeOf(t, func(e *tlv.Encoder) {
+			spec.List[opcredsdef.FabricDescriptorStruct]{{RootPublicKey: f.rootPub, VendorId: f.vendorID, FabricId: f.fabricID, NodeId: f.nodeID, FabricIndex: datatype.FabricIndex(f.index)}}.EncodeTLV(e, anon)
 		})),
-		attr(0, opCredsCluster, opcredsdef.AttrNocs, nodeOf(t, func(e *tlv.Encoder) { spec.List[opcredsdef.NOCStruct]{noc}.EncodeTLV(e, anon) })),
+		attr(0, opCredsCluster, uint32(opcredsdef.AttrNocs), nodeOf(t, func(e *tlv.Encoder) { spec.List[opcredsdef.NOCStruct]{noc}.EncodeTLV(e, anon) })),
 	}}
 }
 
@@ -109,7 +111,7 @@ type jfbSigner struct {
 	challenge []byte
 }
 
-func (s jfbSigner) SignVIDVerification(_ context.Context, fabricIndex uint8, client []byte) (opcredsdef.SignVidVerificationResponse, []byte, error) {
+func (s jfbSigner) SignVIDVerification(_ context.Context, fabricIndex datatype.FabricIndex, client []byte) (opcredsdef.SignVidVerificationResponse, []byte, error) {
 	rcac, err := mattercert.Decode(s.f.rcac)
 	if err != nil {
 		return opcredsdef.SignVidVerificationResponse{}, nil, err
@@ -137,17 +139,20 @@ type delegate struct {
 	asked        bool
 	lookedUp     bool
 	consent      bool
-	lastVendorID uint16
+	lastVendorID datatype.VendorID
 }
 
 func (d *delegate) options() *JointFabricOptions {
 	return &JointFabricOptions{
 		Progress: func(s jcm.Stage, r jcm.Result) { d.progress++; d.lastStage, d.lastResult = s, r },
-		Consent: func(_ context.Context, info TrustInfo) (bool, error) {
+		Consent: func(_ context.Context, info jcm.Info) (bool, error) {
 			d.asked, d.lastVendorID = true, info.AdminVendorID
 			return d.consent, nil
 		},
-		TrustAnchors: func(context.Context, uint16, []byte) ([]byte, error) { d.lookedUp = true; return nil, errLookup },
+		TrustAnchors: func(context.Context, datatype.VendorID, []byte) ([]byte, error) {
+			d.lookedUp = true
+			return nil, errLookup
+		},
 	}
 }
 
@@ -161,7 +166,10 @@ func newTrust(t *testing.T, d *delegate) (*jcmTrust, *jfbFabric) {
 	challenge := make([]byte, 16)
 	_, _ = rand.Read(challenge)
 	opts := d.options()
-	opts.TrustAnchors = func(context.Context, uint16, []byte) ([]byte, error) { d.lookedUp = true; return f.rcac, nil }
+	opts.TrustAnchors = func(context.Context, datatype.VendorID, []byte) ([]byte, error) {
+		d.lookedUp = true
+		return f.rcac, nil
+	}
 	return &jcmTrust{opts: opts, info: jcm.NewInfo(), challenge: challenge, signer: jfbSigner{f: f, challenge: challenge}}, f
 }
 
@@ -209,7 +217,7 @@ func TestParseAdminFabricIndexAndEndpointId(t *testing.T) {
 	if err := tr.parseAdminFabricIndexAndEndpointID(f.report(t)); err != nil {
 		t.Fatal(err)
 	}
-	if tr.info.AdminFabricIndex != f.index || tr.info.AdminEndpointID != 1 {
+	if tr.info.AdminFabricIndex != datatype.FabricIndex(f.index) || tr.info.AdminEndpointID != 1 {
 		t.Fatalf("info %+v", tr.info)
 	}
 }
@@ -254,7 +262,7 @@ func TestParseExtraCommissioningInfo(t *testing.T) {
 	if err := tr.parse(f.report(t)); err != nil {
 		t.Fatal(err)
 	}
-	if tr.info.AdminFabricIndex != f.index || tr.info.AdminEndpointID != 1 || len(tr.info.RootPublicKey) != 65 ||
+	if tr.info.AdminFabricIndex != datatype.FabricIndex(f.index) || tr.info.AdminEndpointID != 1 || len(tr.info.RootPublicKey) != 65 ||
 		tr.info.AdminVendorID != f.vendorID || tr.info.AdminFabricID != f.fabricID || len(tr.info.AdminNOC) != len(f.noc) ||
 		len(tr.info.AdminICAC) != len(f.icac) || len(tr.info.AdminRCAC) != len(f.rcac) {
 		t.Fatalf("info %+v", tr.info)

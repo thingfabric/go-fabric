@@ -12,9 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
-	"thingfabric.dev/go-fabric/internal/specseam"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -40,44 +39,6 @@ import (
 // The C++ storage scaffolding (double-buffered values, the deep copies,
 // the containers) is not ported: a [Tariff] is a Go value, copied on the
 // way in.
-
-// ClusterIDCommodityTariff is the CommodityTariff cluster id.
-const ClusterIDCommodityTariff = ct.ClusterID
-
-// The CommodityTariff datatypes, the generated ones.
-type (
-	// TariffFeature is a CommodityTariff FeatureMap bit.
-	TariffFeature = ct.Feature
-	// TariffInformation is the TariffInformationStruct.
-	TariffInformation = ct.TariffInformationStruct
-	// TariffDayEntry is the DayEntryStruct.
-	TariffDayEntry = ct.DayEntryStruct
-	// TariffDayPattern is the DayPatternStruct.
-	TariffDayPattern = ct.DayPatternStruct
-	// TariffComponent is the TariffComponentStruct.
-	TariffComponent = ct.TariffComponentStruct
-	// TariffPeriod is the TariffPeriodStruct.
-	TariffPeriod = ct.TariffPeriodStruct
-	// TariffDay is the DayStruct.
-	TariffDay = ct.DayStruct
-	// TariffCalendarPeriod is the CalendarPeriodStruct.
-	TariffCalendarPeriod = ct.CalendarPeriodStruct
-	// TariffUnit is the Globals TariffUnitEnum as CommodityTariff carries
-	// it.
-	TariffUnit = ct.TariffUnitEnum
-	// DayEntryRandomizationType is the DayEntryRandomizationTypeEnum.
-	DayEntryRandomizationType = ct.DayEntryRandomizationTypeEnum
-)
-
-// CommodityTariff features.
-const (
-	TariffFeaturePricing        = ct.FeaturePricing        // PRICE
-	TariffFeatureFriendlyCredit = ct.FeatureFriendlyCredit // FCRED
-	TariffFeatureAuxiliaryLoad  = ct.FeatureAuxiliaryLoad  // AUXLD
-	TariffFeaturePeakPeriod     = ct.FeaturePeakPeriod     // PEAKP
-	TariffFeaturePowerThreshold = ct.FeaturePowerThreshold // PWRTHLD
-	TariffFeatureRandomization  = ct.FeatureRandomization  // RNDM
-)
 
 // The limits (Consts.h:24-46).
 const (
@@ -132,23 +93,23 @@ var (
 // chip's CreateNewListValue refuses a list of size 0
 // (DataMgmt.h:555-588).
 type Tariff struct {
-	TariffUnit                 *TariffUnit
+	TariffUnit                 *ct.TariffUnitEnum
 	StartDate                  *uint32
 	DefaultRandomizationOffset *int16
-	DefaultRandomizationType   *DayEntryRandomizationType
-	TariffInfo                 *TariffInformation
-	DayEntries                 []TariffDayEntry
-	DayPatterns                []TariffDayPattern
-	TariffComponents           []TariffComponent
-	TariffPeriods              []TariffPeriod
-	IndividualDays             []TariffDay
-	CalendarPeriods            []TariffCalendarPeriod
+	DefaultRandomizationType   *ct.DayEntryRandomizationTypeEnum
+	TariffInfo                 *ct.TariffInformationStruct
+	DayEntries                 []ct.DayEntryStruct
+	DayPatterns                []ct.DayPatternStruct
+	TariffComponents           []ct.TariffComponentStruct
+	TariffPeriods              []ct.TariffPeriodStruct
+	IndividualDays             []ct.DayStruct
+	CalendarPeriods            []ct.CalendarPeriodStruct
 }
 
 // tariffAttrs is the attribute of each Tariff field, in chip's
 // CommodityTariffAttrTypeEnum order (commodity-tariff-server.h:103-116),
 // the order the update validates and commits them in.
-var tariffAttrs = [...]uint32{
+var tariffAttrs = [...]datatype.AttributeID{
 	ct.AttrTariffUnit, ct.AttrStartDate, ct.AttrDefaultRandomizationOffset, ct.AttrDefaultRandomizationType,
 	ct.AttrTariffInfo, ct.AttrDayEntries, ct.AttrDayPatterns, ct.AttrTariffComponents, ct.AttrTariffPeriods,
 	ct.AttrIndividualDays, ct.AttrCalendarPeriods,
@@ -196,7 +157,7 @@ func (t *Tariff) values() [len(tariffAttrs)]any {
 
 // CommodityTariffConfig carries the construction parameters.
 type CommodityTariffConfig struct {
-	Features TariffFeature
+	Features ct.Feature
 	// Clock is the clock the tariff's current day and day entry are read
 	// from, and the time sync runs on. Nil is [clock.System]. Inside a
 	// node the node's Matter time is read instead, unless ClockDeclared.
@@ -212,7 +173,7 @@ type CommodityTariffConfig struct {
 	// SyncInterval is the time sync's period: every interval the server
 	// runs [CommodityTariffServer.SyncTime] itself — chip's energy-gateway
 	// app polls every 30 s (CommodityTariffInstance.h:27
-	// kTimerPollIntervalInSec) — from construction until MatterQuiesce,
+	// kTimerPollIntervalInSec) — from construction until MatterClose,
 	// and again from the next tariff update. Zero leaves SyncTime to the
 	// host.
 	SyncInterval time.Duration
@@ -240,7 +201,7 @@ type CommodityTariffServer struct {
 	// mu guards active, assigned, pending, syncTimer and quiesced.
 	mu        sync.Mutex
 	syncTimer clock.Timer
-	// quiesced is set by a MatterQuiesce that stopped the sync;
+	// quiesced is set by a MatterClose that stopped the sync;
 	// SetEndpoint starts it again.
 	quiesced bool
 	// active is a tariff the current attributes are derived from —
@@ -255,12 +216,9 @@ type CommodityTariffServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*CommodityTariffServer)(nil)
-	_ contract.ClusterDataVersion            = (*CommodityTariffServer)(nil)
-	_ contract.ClusterAttributeLister        = (*CommodityTariffServer)(nil)
-	_ contract.ClusterCommandLister          = (*CommodityTariffServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*CommodityTariffServer)(nil)
-	_ contract.AttributeChangeNotifier       = (*CommodityTariffServer)(nil)
+	_ contract.ClusterServer           = (*CommodityTariffServer)(nil)
+	_ contract.ClusterDataVersion      = (*CommodityTariffServer)(nil)
+	_ contract.AttributeChangeNotifier = (*CommodityTariffServer)(nil)
 )
 
 // NewCommodityTariff builds a CommodityTariff server. Every attribute
@@ -268,11 +226,11 @@ var (
 // (the data-management objects start without a value, DataMgmt.h:538,
 // and the current attributes are reset, Server.cpp:575-586).
 func NewCommodityTariff(cfg CommodityTariffConfig) (*CommodityTariffServer, error) {
-	initial := map[uint32]any{}
+	initial := map[datatype.AttributeID]any{}
 	for _, id := range tariffAttrs {
 		initial[id] = nil
 	}
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		ct.AttrCurrentDay, ct.AttrNextDay, ct.AttrCurrentDayEntry, ct.AttrCurrentDayEntryDate,
 		ct.AttrNextDayEntry, ct.AttrNextDayEntryDate, ct.AttrCurrentTariffComponents, ct.AttrNextTariffComponents,
 	} {
@@ -284,7 +242,7 @@ func NewCommodityTariff(cfg CommodityTariffConfig) (*CommodityTariffServer, erro
 	}
 	clk := clock.Or(cfg.Clock)
 	s := &CommodityTariffServer{now: clk.Now, clock: clk, syncEvery: cfg.SyncInterval, declared: cfg.ClockDeclared}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		ct.CmdGetTariffComponent: s.getTariffComponent,
 		ct.CmdGetDayEntry:        s.getDayEntry,
 	}
@@ -311,7 +269,7 @@ func (s *CommodityTariffServer) nowEpoch() (uint32, bool) {
 }
 
 // value reads a stored attribute.
-func (s *CommodityTariffServer) value(attrID uint32) any {
+func (s *CommodityTariffServer) value(attrID datatype.AttributeID) any {
 	v, _ := s.srv.Value(attrID)
 	return v
 }
@@ -322,7 +280,7 @@ func (s *CommodityTariffServer) value(attrID uint32) any {
 // what one attribute's validation leaves for the next and for the cross
 // validation.
 type tariffUpdateCtx struct {
-	features    TariffFeature
+	features    ct.Feature
 	blockMode   ct.BlockModeEnum
 	tariffStart *uint32
 	updateTS    uint32
@@ -333,7 +291,7 @@ type tariffUpdateCtx struct {
 	patternRefsFromCalendar map[uint32]bool
 	// componentFeatures maps each component id to the features its
 	// fields use (TariffComponentKeyIDsFeatureMap).
-	componentFeatures map[uint32]TariffFeature
+	componentFeatures map[uint32]ct.Feature
 }
 
 func invalid(format string, args ...any) error {
@@ -367,8 +325,8 @@ func (s *CommodityTariffServer) UpdateTariff(t Tariff) error {
 }
 
 // updateTariff is [CommodityTariffServer.UpdateTariff] as a part of the
-// host set tx collects (internal/changetx); nil outside one.
-func (s *CommodityTariffServer) updateTariff(tx *changetx.Tx, t Tariff) error {
+// host set tx collects; nil outside one.
+func (s *CommodityTariffServer) updateTariff(tx *specserver.Tx, t Tariff) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.startSyncLocked()
@@ -380,11 +338,11 @@ func (s *CommodityTariffServer) updateTariff(tx *changetx.Tx, t Tariff) error {
 		return ErrNoTime
 	}
 	ctx := &tariffUpdateCtx{
-		features: TariffFeature(s.FeatureMap()), blockMode: ct.BlockModeNoBlock,
+		features: ct.Feature(s.FeatureMap()), blockMode: ct.BlockModeNoBlock,
 		tariffStart: t.StartDate, updateTS: now,
 		dayEntryRefsFromDays: map[uint32]bool{}, dayEntryRefsFromPeriods: map[uint32]bool{},
 		componentRefsByPeriods: map[uint32]bool{}, patternRefsFromCalendar: map[uint32]bool{},
-		componentFeatures: map[uint32]TariffFeature{},
+		componentFeatures: map[uint32]ct.Feature{},
 	}
 	if err := validateTariff(&t, ctx); err != nil {
 		return err
@@ -407,8 +365,8 @@ func (s *CommodityTariffServer) updateTariff(tx *changetx.Tx, t Tariff) error {
 // finishLocked is TariffDataUpd_Finish(true) (Server.cpp:290-314): every
 // carried attribute whose value changed is committed and reported, and a
 // change runs TariffDataUpdatedCb.
-func (s *CommodityTariffServer) finishLocked(tx *changetx.Tx, values [len(tariffAttrs)]any, assigned [len(tariffAttrs)]bool) error {
-	changed := map[uint32]any{}
+func (s *CommodityTariffServer) finishLocked(tx *specserver.Tx, values [len(tariffAttrs)]any, assigned [len(tariffAttrs)]bool) error {
+	changed := map[datatype.AttributeID]any{}
 	for i, id := range tariffAttrs {
 		if !assigned[i] || !s.Serves(id) {
 			continue
@@ -432,16 +390,16 @@ func (s *CommodityTariffServer) finishLocked(tx *changetx.Tx, values [len(tariff
 // and while TariffUnit, StartDate, TariffInfo, DayEntries, TariffPeriods
 // and TariffComponents all carry a value, they are derived again
 // (InitCurrentAttrs, :906-914, whose failure chip only logs).
-func (s *CommodityTariffServer) dataUpdatedLocked(tx *changetx.Tx, erased bool) error {
+func (s *CommodityTariffServer) dataUpdatedLocked(tx *specserver.Tx, erased bool) error {
 	s.active = false
-	if err := s.setAll(tx, map[uint32]any{ // ResetCurrentAttributes, :575-586
+	if err := s.setAll(tx, map[datatype.AttributeID]any{ // ResetCurrentAttributes, :575-586
 		ct.AttrCurrentDay: nil, ct.AttrNextDay: nil, ct.AttrCurrentDayEntry: nil, ct.AttrNextDayEntry: nil,
 		ct.AttrCurrentDayEntryDate: nil, ct.AttrNextDayEntryDate: nil,
 		ct.AttrCurrentTariffComponents: nil, ct.AttrNextTariffComponents: nil,
 	}); err != nil {
 		return err
 	}
-	for _, id := range []uint32{ct.AttrTariffUnit, ct.AttrStartDate, ct.AttrTariffInfo, ct.AttrDayEntries, ct.AttrTariffPeriods, ct.AttrTariffComponents} {
+	for _, id := range []datatype.AttributeID{ct.AttrTariffUnit, ct.AttrStartDate, ct.AttrTariffInfo, ct.AttrDayEntries, ct.AttrTariffPeriods, ct.AttrTariffComponents} {
 		if s.value(id) == nil { // :599-604
 			return nil
 		}
@@ -465,12 +423,12 @@ func (s *CommodityTariffServer) ClearTariff() error {
 }
 
 // clearTariff is [CommodityTariffServer.ClearTariff] as a part of the host
-// set tx collects (internal/changetx); nil outside one.
-func (s *CommodityTariffServer) clearTariff(tx *changetx.Tx) error {
+// set tx collects; nil outside one.
+func (s *CommodityTariffServer) clearTariff(tx *specserver.Tx) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pending = nil
-	changed := map[uint32]any{}
+	changed := map[datatype.AttributeID]any{}
 	for _, id := range tariffAttrs {
 		if s.Serves(id) && s.value(id) != nil {
 			changed[id] = nil
@@ -591,7 +549,7 @@ func validateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyclo,cy
 // mode the components' thresholds are held to (NoBlock when null); with
 // PRICE the Currency present and, when not null, below 999; without
 // PRICE no Currency.
-func validateTariffInfo(info *TariffInformation, ctx *tariffUpdateCtx) error {
+func validateTariffInfo(info *ct.TariffInformationStruct, ctx *tariffUpdateCtx) error {
 	if !info.TariffLabel.Null && len(info.TariffLabel.Value) > tariffMaxString { // :670-671
 		return invalid("TariffLabel too long")
 	}
@@ -622,7 +580,7 @@ func validateTariffInfo(info *TariffInformation, ctx *tariffUpdateCtx) error {
 // DayEntryStruct (:421-444): 1 to 672 entries, ids unique, StartTime
 // below 1500; with RNDM both randomization fields present and the type
 // in the enum.
-func validateDayEntries(entries []TariffDayEntry, ctx *tariffUpdateCtx) error {
+func validateDayEntries(entries []ct.DayEntryStruct, ctx *tariffUpdateCtx) error {
 	if len(entries) > tariffMaxListLength { // :729-733
 		return fmt.Errorf("%w: DayEntries", ErrTariffListLength)
 	}
@@ -652,7 +610,7 @@ func validateDayEntries(entries []TariffDayEntry, ctx *tariffUpdateCtx) error {
 // DayEntryIDs each, no day entry in two patterns (the ids join the update's
 // day references), and the days of week either none at all (a single
 // rotating day) or the full week.
-func validateDayPatterns(patterns []TariffDayPattern, ctx *tariffUpdateCtx) error {
+func validateDayPatterns(patterns []ct.DayPatternStruct, ctx *tariffUpdateCtx) error {
 	if len(patterns) > tariffMaxDayPatterns { // :772-776
 		return fmt.Errorf("%w: DayPatterns", ErrTariffListLength)
 	}
@@ -682,7 +640,7 @@ func validateDayPatterns(patterns []TariffDayPattern, ctx *tariffUpdateCtx) erro
 // BlockMode is not NoBlock; a Label of at most 128; each feature field
 // only with its feature, its enum in range and its amounts positive; the
 // id unique, recorded with the features its fields use.
-func validateTariffComponent(c TariffComponent, ctx *tariffUpdateCtx) error { //nolint:gocyclo,cyclop // one rule per field, as chip states them
+func validateTariffComponent(c ct.TariffComponentStruct, ctx *tariffUpdateCtx) error { //nolint:gocyclo,cyclop // one rule per field, as chip states them
 	if c.TariffComponentId == 0 { // :452
 		return invalid("TariffComponentID 0")
 	}
@@ -692,8 +650,8 @@ func validateTariffComponent(c TariffComponent, ctx *tariffUpdateCtx) error { //
 	if c.Label != nil && !c.Label.Null && len(c.Label.Value) > tariffMaxString { // :460-464
 		return invalid("TariffComponent %d Label too long", c.TariffComponentId)
 	}
-	var features TariffFeature
-	need := func(f TariffFeature, field string) error {
+	var features ct.Feature
+	need := func(f ct.Feature, field string) error {
 		if ctx.features&f == 0 {
 			return invalid("TariffComponent %d %s without its feature", c.TariffComponentId, field)
 		}
@@ -750,7 +708,7 @@ func validateTariffComponent(c TariffComponent, ctx *tariffUpdateCtx) error { //
 // (DataMgmt.cpp:559-599): a non-null Label of 1 to 128 characters; 1 to 20
 // DayEntryIDs, none in another period; 1 to 20 TariffComponentIDs, unique
 // within the period.
-func validateTariffPeriod(p TariffPeriod, ctx *tariffUpdateCtx) error {
+func validateTariffPeriod(p ct.TariffPeriodStruct, ctx *tariffUpdateCtx) error {
 	if !p.Label.Null && (len(p.Label.Value) > tariffMaxString || p.Label.Value == "") { // :564-576
 		return invalid("TariffPeriod Label %q", p.Label.Value)
 	}
@@ -776,7 +734,7 @@ func validateTariffPeriod(p TariffPeriod, ctx *tariffUpdateCtx) error {
 // strictly increasing (and so above 0), DayType in the enum, 1 to 96
 // DayEntryIDs each, none already referenced by a day pattern or another
 // day.
-func validateIndividualDays(days []TariffDay, ctx *tariffUpdateCtx) error {
+func validateIndividualDays(days []ct.DayStruct, ctx *tariffUpdateCtx) error {
 	if len(days) > tariffMaxIndividualDays { // :887-891
 		return fmt.Errorf("%w: IndividualDays", ErrTariffListLength)
 	}
@@ -803,7 +761,7 @@ func validateIndividualDays(days []TariffDay, ctx *tariffUpdateCtx) error {
 // StartDate; 1 to 7 DayPatternIDs per period, none in another period; the
 // first period's StartDate unset (null or 0) exactly when the tariff's
 // StartDate is 0; every later one set and after the one before.
-func validateCalendarPeriods(periods []TariffCalendarPeriod, ctx *tariffUpdateCtx) error {
+func validateCalendarPeriods(periods []ct.CalendarPeriodStruct, ctx *tariffUpdateCtx) error {
 	if ctx.tariffStart == nil { // :947-951
 		return invalid("CalendarPeriods without the tariff's StartDate")
 	}
@@ -843,11 +801,11 @@ func crossValidateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyc
 	if t.TariffInfo == nil || t.DayEntries == nil || t.TariffComponents == nil || t.TariffPeriods == nil { // :143-146
 		return ErrTariffMissing
 	}
-	dayEntries := map[uint32]*TariffDayEntry{}
+	dayEntries := map[uint32]*ct.DayEntryStruct{}
 	for i := range t.DayEntries {
 		dayEntries[t.DayEntries[i].DayEntryId] = &t.DayEntries[i]
 	}
-	components := map[uint32]*TariffComponent{}
+	components := map[uint32]*ct.TariffComponentStruct{}
 	for i := range t.TariffComponents {
 		components[t.TariffComponents[i].TariffComponentId] = &t.TariffComponents[i]
 	}
@@ -886,7 +844,7 @@ func crossValidateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyc
 	type startDuration struct{ start, duration uint16 }
 	type threshold struct {
 		value    int64
-		features TariffFeature
+		features ct.Feature
 	}
 	for _, p := range t.TariffPeriods { // :232-285
 		seen := map[startDuration]bool{}
@@ -922,29 +880,29 @@ func crossValidateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyc
 // --- the derived attributes ---------------------------------------------------
 
 // updateCurrentLocked is Instance::UpdateCurrentAttrs (Server.cpp:925-949).
-func (s *CommodityTariffServer) updateCurrentLocked(tx *changetx.Tx, now uint32) error {
+func (s *CommodityTariffServer) updateCurrentLocked(tx *specserver.Tx, now uint32) error {
 	if err := s.updateDayLocked(tx, now); err != nil {
 		return err
 	}
 	return s.updateDayEntryLocked(tx, now)
 }
 
-func (s *CommodityTariffServer) dayEntries() []TariffDayEntry {
-	l, _ := s.value(ct.AttrDayEntries).([]TariffDayEntry)
+func (s *CommodityTariffServer) dayEntries() []ct.DayEntryStruct {
+	l, _ := s.value(ct.AttrDayEntries).([]ct.DayEntryStruct)
 	return l
 }
 
-func (s *CommodityTariffServer) tariffComponents() []TariffComponent {
-	l, _ := s.value(ct.AttrTariffComponents).([]TariffComponent)
+func (s *CommodityTariffServer) tariffComponents() []ct.TariffComponentStruct {
+	l, _ := s.value(ct.AttrTariffComponents).([]ct.TariffComponentStruct)
 	return l
 }
 
-func (s *CommodityTariffServer) tariffPeriods() []TariffPeriod {
-	l, _ := s.value(ct.AttrTariffPeriods).([]TariffPeriod)
+func (s *CommodityTariffServer) tariffPeriods() []ct.TariffPeriodStruct {
+	l, _ := s.value(ct.AttrTariffPeriods).([]ct.TariffPeriodStruct)
 	return l
 }
 
-func (s *CommodityTariffServer) dayEntryByID(id uint32) *TariffDayEntry {
+func (s *CommodityTariffServer) dayEntryByID(id uint32) *ct.DayEntryStruct {
 	for _, e := range s.dayEntries() {
 		if e.DayEntryId == id {
 			return &e
@@ -953,7 +911,7 @@ func (s *CommodityTariffServer) dayEntryByID(id uint32) *TariffDayEntry {
 	return nil
 }
 
-func (s *CommodityTariffServer) componentByID(id uint32) *TariffComponent {
+func (s *CommodityTariffServer) componentByID(id uint32) *ct.TariffComponentStruct {
 	for _, c := range s.tariffComponents() {
 		if c.TariffComponentId == id {
 			return &c
@@ -976,21 +934,21 @@ func dayOfWeek(epochS uint32) ct.DayPatternDayOfWeekBitmap {
 // StartDate is unset — and in it the first day pattern covering the
 // weekday, as a Standard day. ok is false when neither yields a day
 // (DayIsValid, :732-739).
-func (s *CommodityTariffServer) findDay(ts uint32) (TariffDay, bool) {
+func (s *CommodityTariffServer) findDay(ts uint32) (ct.DayStruct, bool) {
 	dayStart := ts - ts%tariffSecondsPerDay
-	if days, _ := s.value(ct.AttrIndividualDays).([]TariffDay); days != nil { // :677-686
+	if days, _ := s.value(ct.AttrIndividualDays).([]ct.DayStruct); days != nil { // :677-686
 		for _, d := range days {
 			if d.Date >= dayStart && d.Date < dayStart+tariffSecondsPerDay {
 				return d, d.Date != 0
 			}
 		}
 	}
-	calendar, _ := s.value(ct.AttrCalendarPeriods).([]TariffCalendarPeriod)
+	calendar, _ := s.value(ct.AttrCalendarPeriods).([]ct.CalendarPeriodStruct)
 	if calendar == nil {
-		return TariffDay{}, false
+		return ct.DayStruct{}, false
 	}
 	start, _ := s.value(ct.AttrStartDate).(uint32)
-	var period *TariffCalendarPeriod
+	var period *ct.CalendarPeriodStruct
 	first := true
 	for i := range calendar { // :693-710
 		entry := &calendar[i]
@@ -1007,31 +965,31 @@ func (s *CommodityTariffServer) findDay(ts uint32) (TariffDay, bool) {
 		}
 	}
 	if period == nil {
-		return TariffDay{}, false
+		return ct.DayStruct{}, false
 	}
-	patterns, _ := s.value(ct.AttrDayPatterns).([]TariffDayPattern)
+	patterns, _ := s.value(ct.AttrDayPatterns).([]ct.DayPatternStruct)
 	weekday := dayOfWeek(ts)
 	for _, id := range period.DayPatternIds { // :714-725
 		for _, p := range patterns {
 			if p.DayPatternId == id && p.DaysOfWeek&weekday != 0 {
-				return TariffDay{Date: dayStart, DayType: ct.DayTypeStandard, DayEntryIds: slices.Clone(p.DayEntryIds)}, dayStart != 0
+				return ct.DayStruct{Date: dayStart, DayType: ct.DayTypeStandard, DayEntryIds: slices.Clone(p.DayEntryIds)}, dayStart != 0
 			}
 		}
 	}
-	return TariffDay{}, false
+	return ct.DayStruct{}, false
 }
 
 // updateDayLocked is Instance::UpdateDayInformation (Server.cpp:951-989):
 // CurrentDay is the day of now — no such day is an error and changes
 // nothing; it is replaced when its date differs. NextDay is the day just
 // after midnight, replaced when it exists and its date differs.
-func (s *CommodityTariffServer) updateDayLocked(tx *changetx.Tx, now uint32) error {
+func (s *CommodityTariffServer) updateDayLocked(tx *specserver.Tx, now uint32) error {
 	current, ok := s.findDay(now)
 	if !ok { // :959-963
 		return fmt.Errorf("energy: CommodityTariff: no current day at %d", now)
 	}
-	differs := func(day TariffDay, attr uint32) bool {
-		old, isDay := s.value(attr).(TariffDay)
+	differs := func(day ct.DayStruct, attr datatype.AttributeID) bool {
+		old, isDay := s.value(attr).(ct.DayStruct)
 		return !isDay || old.Date != day.Date
 	}
 	if differs(current, ct.AttrCurrentDay) { // :973-977
@@ -1052,7 +1010,7 @@ func (s *CommodityTariffServer) updateDayLocked(tx *changetx.Tx, now uint32) err
 // day; the first entry covering minutes is current and the entry after it
 // next, with the minutes it has left. No covering entry leaves the last
 // one walked as current and no next, as chip's loop does.
-func (s *CommodityTariffServer) findDayEntry(ids []uint32, minutes uint16) (current, next *TariffDayEntry, remain uint16) {
+func (s *CommodityTariffServer) findDayEntry(ids []uint32, minutes uint16) (current, next *ct.DayEntryStruct, remain uint16) {
 	for i, id := range ids {
 		next = nil
 		current = s.dayEntryByID(id)
@@ -1082,8 +1040,8 @@ func (s *CommodityTariffServer) findDayEntry(ids []uint32, minutes uint16) (curr
 
 // updateDayEntryLocked is Instance::UpdateDayEntryInformation
 // (Server.cpp:991-1091).
-func (s *CommodityTariffServer) updateDayEntryLocked(tx *changetx.Tx, now uint32) error {
-	day, ok := s.value(ct.AttrCurrentDay).(TariffDay)
+func (s *CommodityTariffServer) updateDayEntryLocked(tx *specserver.Tx, now uint32) error {
+	day, ok := s.value(ct.AttrCurrentDay).(ct.DayStruct)
 	if !ok { // :993-996
 		return errors.New("energy: CommodityTariff: no current day")
 	}
@@ -1100,7 +1058,7 @@ func (s *CommodityTariffServer) updateDayEntryLocked(tx *changetx.Tx, now uint32
 				return err
 			}
 		}
-		if err := s.setAll(tx, map[uint32]any{ct.AttrCurrentDayEntry: entry, ct.AttrCurrentDayEntryDate: date}); err != nil {
+		if err := s.setAll(tx, map[datatype.AttributeID]any{ct.AttrCurrentDayEntry: entry, ct.AttrCurrentDayEntryDate: date}); err != nil {
 			return err
 		}
 	}
@@ -1117,7 +1075,7 @@ func (s *CommodityTariffServer) updateDayEntryLocked(tx *changetx.Tx, now uint32
 				return err
 			}
 		}
-		return s.setAll(tx, map[uint32]any{ct.AttrNextDayEntry: entry, ct.AttrNextDayEntryDate: date})
+		return s.setAll(tx, map[datatype.AttributeID]any{ct.AttrNextDayEntry: entry, ct.AttrNextDayEntryDate: date})
 	}
 	return nil
 }
@@ -1126,8 +1084,8 @@ func (s *CommodityTariffServer) updateDayEntryLocked(tx *changetx.Tx, now uint32
 // (Server.cpp:835-891): the components of the first tariff period
 // referencing the day entry — 1 to 20, each one the tariff carries — go
 // to attr.
-func (s *CommodityTariffServer) setPeriodComponentsLocked(tx *changetx.Tx, dayEntryID, attr uint32) error {
-	var period *TariffPeriod
+func (s *CommodityTariffServer) setPeriodComponentsLocked(tx *specserver.Tx, dayEntryID uint32, attr datatype.AttributeID) error {
+	var period *ct.TariffPeriodStruct
 	for _, p := range s.tariffPeriods() { // FindTariffPeriodByDayEntryId, :800-814
 		if slices.Contains(p.DayEntryIds, dayEntryID) {
 			period = &p
@@ -1140,7 +1098,7 @@ func (s *CommodityTariffServer) setPeriodComponentsLocked(tx *changetx.Tx, dayEn
 	if len(period.TariffComponentIds) == 0 || len(period.TariffComponentIds) > tariffMaxPeriodItemIDs { // :852
 		return fmt.Errorf("%w: period components", ErrTariffListLength)
 	}
-	out := make([]TariffComponent, 0, len(period.TariffComponentIds))
+	out := make([]ct.TariffComponentStruct, 0, len(period.TariffComponentIds))
 	for _, id := range period.TariffComponentIds {
 		c := s.componentByID(id)
 		if c == nil { // :862
@@ -1165,20 +1123,20 @@ func (s *CommodityTariffServer) getTariffComponent(_ context.Context, fields any
 		id = r.TariffComponentId
 	case *ct.GetTariffComponentRequest:
 		if r == nil {
-			return nil, statusError{im.StatusInvalidCommand, "energy: GetTariffComponent without fields"}
+			return nil, spec.Errorf(im.StatusInvalidCommand, "energy: GetTariffComponent without fields")
 		}
 		id = r.TariffComponentId
 	default:
-		return nil, statusError{im.StatusInvalidCommand, fmt.Sprintf("energy: GetTariffComponent fields %T", fields)}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "energy: GetTariffComponent fields %T", fields)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.active { // :1104-1107
-		return nil, statusError{im.StatusFailure, "energy: GetTariffComponent: the tariff is not available"}
+		return nil, spec.Errorf(im.StatusFailure, "energy: GetTariffComponent: the tariff is not available")
 	}
 	component := s.componentByID(id)
 	if component == nil { // :1110-1114
-		return nil, statusError{im.StatusNotFound, fmt.Sprintf("energy: GetTariffComponent: no component %d", id)}
+		return nil, spec.Errorf(im.StatusNotFound, "energy: GetTariffComponent: no component %d", id)
 	}
 	var label []byte
 	ids := []uint32{}
@@ -1228,20 +1186,20 @@ func (s *CommodityTariffServer) getDayEntry(_ context.Context, fields any) (any,
 		id = r.DayEntryId
 	case *ct.GetDayEntryRequest:
 		if r == nil {
-			return nil, statusError{im.StatusInvalidCommand, "energy: GetDayEntry without fields"}
+			return nil, spec.Errorf(im.StatusInvalidCommand, "energy: GetDayEntry without fields")
 		}
 		id = r.DayEntryId
 	default:
-		return nil, statusError{im.StatusInvalidCommand, fmt.Sprintf("energy: GetDayEntry fields %T", fields)}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "energy: GetDayEntry fields %T", fields)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.active { // :1217-1220
-		return nil, statusError{im.StatusFailure, "energy: GetDayEntry: the tariff is not available"}
+		return nil, spec.Errorf(im.StatusFailure, "energy: GetDayEntry: the tariff is not available")
 	}
 	entry := s.dayEntryByID(id)
 	if entry == nil { // :1223-1232
-		return nil, statusError{im.StatusNotFound, fmt.Sprintf("energy: GetDayEntry: no day entry %d", id)}
+		return nil, spec.Errorf(im.StatusNotFound, "energy: GetDayEntry: no day entry %d", id)
 	}
 	return ct.GetDayEntryResponse{DayEntry: *entry}, nil
 }
@@ -1249,7 +1207,9 @@ func (s *CommodityTariffServer) getDayEntry(_ context.Context, fields any) (any,
 // --- plumbing -------------------------------------------------------------
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *CommodityTariffServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *CommodityTariffServer) MatterDataVersion() datatype.DataVersion {
+	return s.srv.MatterDataVersion()
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *CommodityTariffServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -1258,23 +1218,19 @@ func (s *CommodityTariffServer) OnAttributeChange(cb func(change contract.Change
 
 // MatterRead resolves an attribute; a list as its generated list
 // (commodityWireValue).
-func (s *CommodityTariffServer) MatterRead(attrID uint32) (any, bool) {
-	return commodityRead(s.srv.MatterRead(attrID))
+func (s *CommodityTariffServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return commodityRead(s.srv.MatterRead(ctx, attrID))
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
-func (s *CommodityTariffServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *CommodityTariffServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *CommodityTariffServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
-}
-
 // MatterInvoke dispatches GetTariffComponent and GetDayEntry.
-func (s *CommodityTariffServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *CommodityTariffServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
@@ -1282,13 +1238,13 @@ func (s *CommodityTariffServer) MatterInvoke(ctx context.Context, cmdID uint32, 
 var _ ct.Host = (*CommodityTariffServer)(nil)
 
 // set stores v for attrID as the host's, as a part of the host set tx
-// collects (internal/changetx); nil outside one.
-func (s *CommodityTariffServer) set(tx *changetx.Tx, attrID uint32, v any) error {
-	return s.setAll(tx, map[uint32]any{attrID: v})
+// collects; nil outside one.
+func (s *CommodityTariffServer) set(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
+	return s.setAll(tx, map[datatype.AttributeID]any{attrID: v})
 }
 
 // setAll stores values as the host's, as a part of the host set tx
-// collects (internal/changetx); nil outside one.
-func (s *CommodityTariffServer) setAll(tx *changetx.Tx, values map[uint32]any) error {
-	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, values)
+// collects; nil outside one.
+func (s *CommodityTariffServer) setAll(tx *specserver.Tx, values map[datatype.AttributeID]any) error {
+	return setIn(s.srv, tx, contract.OriginHostSet, attrs(values))
 }

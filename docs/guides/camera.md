@@ -161,8 +161,8 @@ and reuses the newest live session with the peer, of either transport; a
 signal that does not fit one message of the session it would go over —
 over TCP the connection's largest message, at most the MaxTcpMessageSize
 the peer stated — is refused with `camera.ErrPayloadTooLarge` and not sent
-(`bridge.ErrPayloadTooLarge` is the same value; a camera host needs
-`cluster/camera` alone). connectedhomeip's session setup takes TCP for a
+(the one name of that error, which the bridge's peer path returns too; a
+camera host needs `cluster/camera` alone). connectedhomeip's session setup takes TCP for a
 session asked for with `TransportPayloadCapability::kLargePayload` when the
 peer advertises a TCP server (`src/transport/SessionManager.h:72-74`,
 `src/app/OperationalSessionSetup.cpp:324-329` at `6170af84`), and its
@@ -229,8 +229,9 @@ outside that range answers `CONSTRAINT_ERROR`, and an unknown id answers
 command for any other stream answers `NOT_FOUND`. `DptzRelativeMove`
 returns the viewport it reached, and the stream reports that viewport.
 
-**Limits.** `SetPanMin`, `SetPanMax`, `SetTiltMin`, `SetTiltMax` and
-`SetZoomMax` hold each limit to its constraint. `SetPosition` records a
+**Limits.** `SetAttributes` with the cluster's `Patch` (`PanMin`,
+`PanMax`, `TiltMin`, `TiltMax`, `ZoomMax`) holds each limit to its
+constraint and its feature. `SetPosition` records a
 position the device reached by itself.
 
 ## The stream model
@@ -580,7 +581,7 @@ in `notes/parity/by_design.md`):
 ctrl, _ := controller.New(ctx, controller.Config{ /* … */
 	Camera: &controller.CameraConfig{}, TCP: controller.TCPConfig{Outgoing: true},
 })
-svc, _ := camera.New(ctx, ctrl, camera.Config{Reports: reports, Observer: obs})
+svc, _ := camera.New(ctx, ctrl, camera.Config{Observer: obs}) // observes ctrl.Registry() until svc.Close
 sess, err := svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: 1, Usage: camera.UsageLiveView, Offer: &offer})
 for sig := range sess.Signals() { /* Answer, ICECandidates, End */ }
 _, _ = sess.Stop()
@@ -596,14 +597,18 @@ needs `TCP.Outgoing` and the camera a TCP server; `camera.New` refuses with
 (evicting a lower-priority one when allowed), narrows the SDP to what the
 camera can deliver and registers the session with the controller's
 requestor; `Snapshot`, `ReleaseStream`, `StopSession`, `Provider` (the raw
-commands) and `Observer` (a session's end with its cause, an eviction, a
+commands, one typed method each — `ProvideOffer`, `SolicitOffer`,
+`ProvideAnswer`, `ProvideICECandidates`, `EndSession` — every request held
+to the cluster's model before it is sent; `CheckProviderRequest` is that
+check on its own, sending nothing, for a host that refuses a request when it
+arrives, such as ICE candidates it queues behind a session still starting) and `Observer` (a session's end with its cause, an eviction, a
 signal no session holds) complete the surface. Typed errors map one-to-one
 onto matterjs-server's `camera_*` error codes (`*IncompatibleError`,
 `*ExhaustedError`, `*InUseError`, `*NotSupportedError`, `*PrivacyError`,
 `ErrInvalidArgument`). The quirks of real cameras matterjs-server records
 (`docs/CAMERA_LIMITATIONS.md`) are cited constants of the package.
 
-*Source: `controller/serve.go`, `controller/camera/service.go`, `session.go`, `manager*.go`, `provider_sessions.go`, `session_watch.go`, `errors.go`; `client/interaction/server.go`.*
+*Source: `controller/serve.go`, `controller/camera/service.go`, `session.go`, `manager*.go`, `provider_route.go`, `provider_arguments.go`, `provider_sessions.go`, `session_watch.go`, `errors.go`; `client/interaction/server.go`.*
 
 **The camera's signals on the controller.** The camera's commands reach
 the controller's requestor, and `Controller.OnCameraSignal` hands each to
@@ -617,7 +622,7 @@ not read ends the session (`camera.EndSignalOverflow`, the
 does not hold — chip's camera app only logs a refused Answer and sends
 nothing else — so the refusal is logged (`camera.requestor.refused`, with
 the command, the session id and the node) and surfaces as
-`CameraSignalRefused` (`camera.SignalRefused`), the refused command in
+`controller.CameraSignalRefused`, the refused command in
 `CameraSignal.Refused`; the service passes it to `Observer.Signal`. A new
 session is registered with the requestor when the ProvideOffer or
 SolicitOffer response arrives, on the receive path
@@ -631,11 +636,11 @@ clients takes the names from the package rather than writing them out:
 `ImageCodecByName` (JPEG, HEIC), `StreamUsageName` / `StreamUsageByName`
 and `TwoWayTalkSupportName` — a value without a name is its decimal
 spelling, a byName matches ignoring case and, for a codec, accepts that
-decimal spelling back; a usage takes member names only. `ParseICECandidates`
-turns a client's `ice_candidates` list into the structs
-`Session.ProvideICECandidates` takes, through the converter `Provider.Send`
-runs, so a refusal reads as there. `client.ValueOf` turns what
-`Provider.Send` returns (a generated response such as
+decimal spelling back; a usage takes member names only. Parsing a
+client's JSON — its key spellings, its JSON types and nulls — is the
+host's: the package takes the generated structs and holds them to the
+cluster's model. `client.ValueOf` turns what `Provider.ProvideOffer` or
+`Provider.SolicitOffer` returns (a generated response such as
 `webrtctransportproviderdef.ProvideOfferResponse`) into a value `client.DecodeJSON` renders. In
 `VideoBounds` and `AudioBounds` a nil field is unstated and a stated one is
 held to its field's range, so a stated 0 is refused where the model's floor
@@ -653,7 +658,7 @@ as soon as the offer's response is out, as chip's camera app does
 the camera's own signals with `cam.Offer`, `cam.Answer`, `cam.IceCandidates`
 and `cam.End` inside `Site.Run` — no import of `cluster/camera`.
 
-*Source: `controller/camera/wire_names.go`, `provider_arguments.go` (`ParseICECandidates`), `session.go` (`VideoBounds`, `checkRange`), `cameratest/cameratest.go`; `controller/client/json.go` (`ValueOf`).*
+*Source: `controller/camera/wire_names.go`, `session.go` (`VideoBounds`, `checkRange`), `cameratest/cameratest.go`; `controller/client/json.go` (`ValueOf`).*
 
 ## The ecosystem gate
 

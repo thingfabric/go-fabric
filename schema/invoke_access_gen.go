@@ -7,10 +7,12 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // fabricScopedInvokePaths lists every request command whose effective
 // access in parity/schema.json is fabric-scoped ("F"): invoked on a
 // session with no accessing fabric it answers UNSUPPORTED_ACCESS.
-var fabricScopedInvokePaths = map[uint32]map[uint32]struct{}{
+var fabricScopedInvokePaths = map[datatype.ClusterID]map[datatype.CommandID]struct{}{
 	0x0004: { // Groups
 		0x00: {}, // AddGroup
 		0x01: {}, // ViewGroup
@@ -108,7 +110,7 @@ var fabricScopedInvokePaths = map[uint32]map[uint32]struct{}{
 // elevatedInvokePrivileges lists every request command whose effective
 // invoke privilege (writePriv) in parity/schema.json is above the Operate
 // default: 4 Manage ("M") or 5 Administer ("A").
-var elevatedInvokePrivileges = map[uint32]map[uint32]uint8{
+var elevatedInvokePrivileges = map[datatype.ClusterID]map[datatype.CommandID]uint8{
 	0x0003: { // Identify
 		0x00: PrivilegeManage, // Identify
 		0x40: PrivilegeManage, // TriggerEffect

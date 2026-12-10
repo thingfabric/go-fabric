@@ -9,13 +9,16 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/internal/controllerseam"
 )
 
 // deletedWithQueuedUpdate is queuedWithHeldQuery with the node forgotten:
 // the update manager's NodeDeleted runs on its hand-off goroutine.
-func deletedWithQueuedUpdate(t *testing.T, onFailed func(r *otaRig, p softwareupdate.Peer)) (r *otaRig, release func()) {
+func deletedWithQueuedUpdate(t *testing.T, onFailed func(r *otaRig, p exchange.PeerAddress)) (r *otaRig, release func()) {
 	t.Helper()
 	r, release = queuedWithHeldQuery(t, onFailed)
 	reg := r.c.Registry()
@@ -26,7 +29,7 @@ func deletedWithQueuedUpdate(t *testing.T, onFailed func(r *otaRig, p softwareup
 // queuedWithHeldQuery is an OTA rig whose node has an update queued — its
 // QueryImage held in the provider until the returned release — with
 // onFailed as the host's OnUpdateFailed.
-func queuedWithHeldQuery(t *testing.T, onFailed func(r *otaRig, p softwareupdate.Peer)) (r *otaRig, release func()) {
+func queuedWithHeldQuery(t *testing.T, onFailed func(r *otaRig, p exchange.PeerAddress)) (r *otaRig, release func()) {
 	t.Helper()
 	entered, held := make(chan struct{}), make(chan struct{})
 	var hold, once sync.Once
@@ -34,14 +37,14 @@ func queuedWithHeldQuery(t *testing.T, onFailed func(r *otaRig, p softwareupdate
 	t.Cleanup(release)
 	var rig *otaRig
 	r = newOTARig(t, func(o *controller.OTAConfig) {
-		o.ScriptQueryImage = func(softwareupdate.Peer, softwareupdate.QueryImageRequest) (softwareupdate.QueryImageScript, bool) {
+		hooksOf(o).Script.QueryImage = func(exchange.PeerAddress, otasoftwareupdateprovider.QueryImageRequest) (controllerseam.QueryImageScript, bool) {
 			hold.Do(func() {
 				close(entered)
 				<-held
 			})
-			return softwareupdate.QueryImageScript{}, false
+			return controllerseam.QueryImageScript{}, false
 		}
-		o.OnUpdateFailed = func(p softwareupdate.Peer) { onFailed(rig, p) }
+		hooksOf(o).OnUpdateFailed = func(p exchange.PeerAddress) { onFailed(rig, p) }
 	})
 	rig = r
 	r.storeImage(t, 2)
@@ -72,8 +75,8 @@ func queuedWithHeldQuery(t *testing.T, onFailed func(r *otaRig, p softwareupdate
 // controller.
 func TestCloseAfterADeletedNodeWithAQueuedUpdate(t *testing.T) {
 	t.Parallel()
-	called := make(chan softwareupdate.Peer, 4)
-	r, release := deletedWithQueuedUpdate(t, func(_ *otaRig, p softwareupdate.Peer) {
+	called := make(chan exchange.PeerAddress, 4)
+	r, release := deletedWithQueuedUpdate(t, func(_ *otaRig, p exchange.PeerAddress) {
 		called <- p
 		select {} // a host callback that never returns
 	})
@@ -102,7 +105,7 @@ func TestOnUpdateFailedMayCloseTheController(t *testing.T) {
 	var once sync.Once
 	var release func()
 	set := make(chan struct{})
-	r, release := queuedWithHeldQuery(t, func(r *otaRig, _ softwareupdate.Peer) {
+	r, release := queuedWithHeldQuery(t, func(r *otaRig, _ exchange.PeerAddress) {
 		once.Do(func() {
 			<-set // release is assigned
 			release()

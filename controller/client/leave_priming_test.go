@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -31,7 +32,7 @@ func TestLeaveOfPrimingReportReactedLate(t *testing.T) {
 	reg := p.Controller.Registry()
 	held := make(chan bool, 1)
 	ctx := parityCtx(t)
-	client.SetReactionGate(reg, func(n *client.Node, event uint32) {
+	client.SetReactionGate(reg, func(n *client.Node, event datatype.EventID) {
 		if event != basicinformation.EventLeave {
 			return
 		}

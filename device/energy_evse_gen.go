@@ -6,17 +6,19 @@
 package device
 
 import (
+	"context"
 	energyevsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	energyevsemodedef "thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // EnergyEvse device type identity: 0x050C, revision 2.
 const (
-	EnergyEvseID       schema.DeviceTypeID = 0x050C
-	EnergyEvseRevision uint16              = 2
+	EnergyEvseID       datatype.DeviceTypeID = 0x050C
+	EnergyEvseRevision uint16                = 2
 )
 
 // EnergyEvseType returns the EnergyEvse device type, matter.js's packages/node/src/devices/energy-evse.ts;
@@ -56,8 +58,8 @@ type EnergyEvse struct{ *Device }
 // NewEnergyEvse returns a EnergyEvse device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type EnergyEvseID (see [New]).
-func NewEnergyEvse(opts Options, decls ...Declaration) (*EnergyEvse, error) {
-	d, err := FromSpec(Spec{Type: EnergyEvseID, Options: opts, Declarations: decls})
+func NewEnergyEvse(ctx context.Context, opts Options, decls ...Declaration) (*EnergyEvse, error) {
+	d, err := FromSpec(ctx, Spec{Type: EnergyEvseID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

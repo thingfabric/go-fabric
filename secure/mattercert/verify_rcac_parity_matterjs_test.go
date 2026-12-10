@@ -13,7 +13,6 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -32,11 +31,11 @@ func TestVerifierFromRCACRefusesARootSignedNOCWithAForeignAKID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode root: %v", err)
 	}
-	fromRCAC, err := mattercert.NewVerifierFromRCAC(chain.rootRaw, clock.System{})
+	fromRCAC, err := mattercert.NewVerifierFromRCAC(chain.rootRaw)
 	if err != nil {
 		t.Fatalf("NewVerifierFromRCAC: %v", err)
 	}
-	if _, err := fromRCAC.VerifyAndExtractPubKey(chain.nocRaw, nil); err != nil {
+	if _, err := fromRCAC.Verify(chain.nocRaw, nil); err != nil {
 		t.Fatalf("root-signed NOC naming the root: %v", err)
 	}
 
@@ -54,14 +53,14 @@ func TestVerifierFromRCACRefusesARootSignedNOCWithAForeignAKID(t *testing.T) {
 		extAKID:            foreign,
 	}, chain.rootPriv)
 
-	if _, err := fromRCAC.VerifyAndExtractPubKey(noc, nil); !errors.Is(err, mattercert.ErrChainBroken) {
+	if _, err := fromRCAC.Verify(noc, nil); !errors.Is(err, mattercert.ErrChainBroken) {
 		t.Fatalf("root-signed NOC with a foreign AKID = %v, want ErrChainBroken", err)
 	}
-	fromKey, err := mattercert.NewVerifier(root.PublicKey, clock.System{})
+	fromKey, err := mattercert.NewVerifier(root.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
-	if _, err := fromKey.VerifyAndExtractPubKey(noc, nil); err != nil {
+	if _, err := fromKey.Verify(noc, nil); err != nil {
 		t.Fatalf("NewVerifier (no root SKID) refused the signature-valid chain: %v", err)
 	}
 }
@@ -72,11 +71,11 @@ func TestVerifierFromRCACRefusesARootSignedNOCWithAForeignAKID(t *testing.T) {
 func TestVerifierFromRCACRefusesAnICACWithAForeignAKID(t *testing.T) {
 	t.Parallel()
 	chain := buildChainWithICA(t)
-	fromRCAC, err := mattercert.NewVerifierFromRCAC(chain.rootRaw, clock.System{})
+	fromRCAC, err := mattercert.NewVerifierFromRCAC(chain.rootRaw)
 	if err != nil {
 		t.Fatalf("NewVerifierFromRCAC: %v", err)
 	}
-	if _, err := fromRCAC.VerifyAndExtractPubKey(chain.nocRaw, chain.icacRaw); err != nil {
+	if _, err := fromRCAC.Verify(chain.nocRaw, chain.icacRaw); err != nil {
 		t.Fatalf("chain via ICAC: %v", err)
 	}
 	icacPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -89,7 +88,7 @@ func TestVerifierFromRCACRefusesAnICACWithAForeignAKID(t *testing.T) {
 		pubKey:           marshalPub(icacPriv),
 		extAKID:          bytes.Repeat([]byte{0xC3}, 20),
 	}, chain.rootPriv)
-	if _, err := fromRCAC.VerifyAndExtractPubKey(chain.nocRaw, icac); !errors.Is(err, mattercert.ErrChainBroken) {
+	if _, err := fromRCAC.Verify(chain.nocRaw, icac); !errors.Is(err, mattercert.ErrChainBroken) {
 		t.Fatalf("ICAC with a foreign AKID = %v, want ErrChainBroken", err)
 	}
 }
@@ -98,10 +97,10 @@ func TestVerifierFromRCACRefusesAnICACWithAForeignAKID(t *testing.T) {
 func TestNewVerifierFromRCACRefusesANonRoot(t *testing.T) {
 	t.Parallel()
 	chain := buildChainNoICA(t)
-	if _, err := mattercert.NewVerifierFromRCAC(chain.nocRaw, nil); !errors.Is(err, mattercert.ErrMalformed) {
+	if _, err := mattercert.NewVerifierFromRCAC(chain.nocRaw); !errors.Is(err, mattercert.ErrMalformed) {
 		t.Fatalf("NewVerifierFromRCAC(NOC) = %v, want ErrMalformed", err)
 	}
-	if _, err := mattercert.NewVerifierFromRCAC([]byte{0x15}, nil); err == nil {
+	if _, err := mattercert.NewVerifierFromRCAC([]byte{0x15}); err == nil {
 		t.Fatal("NewVerifierFromRCAC accepted a truncated certificate")
 	}
 }

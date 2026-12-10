@@ -9,6 +9,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -24,10 +26,10 @@ func TestInitiatingMessageOutlivesTheReleaseOfTheSessionItFound(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		m, conn, _ := newTestManager(t, Config{})
-		checkIn := func(counter uint32) {
+		checkIn := func(counter datatype.MessageCounter) {
 			hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: 0xBBBB}
-			proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodeIcdCheckIn, ExchangeID: 0x5000 + uint16(counter), ProtocolID: mrp.SecureChannelProtocolID}
-			m.HandleDatagram(append(append(hdr.Marshal(), proto.Marshal()...), byte(counter)), peerAddr)
+			proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodeIcdCheckIn), ExchangeID: datatype.ExchangeID(0x5000 + uint16(counter)), ProtocolID: mrp.SecureChannelProtocolID}
+			m.HandleMessage(append(append(headerBytes(hdr), headerBytes(proto)...), byte(counter)), peerAddr)
 		}
 		release := make(chan struct{})
 		var mu sync.Mutex

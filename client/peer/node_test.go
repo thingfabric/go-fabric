@@ -20,12 +20,14 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -34,12 +36,12 @@ import (
 // §5), with their own copies of the DNS-SD helpers of helpers_test.go.
 
 const (
-	nodePasscode uint32 = 20202021
-	nodeFabricID uint64 = 0x0000_0000_0000_0F0B
-	testNode     uint64 = 0x1234
+	nodePasscode uint32            = 20202021
+	nodeFabricID datatype.FabricID = 0x0000_0000_0000_0F0B
+	testNode     datatype.NodeID   = 0x1234
 )
 
-var testAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: testNode}
+var testAddr = exchange.PeerAddress{FabricIndex: 1, NodeID: testNode}
 
 // fakeMDNS is an mDNS socket that sends nowhere; announce injects responses.
 type fakeMDNS struct{ out chan mdns.QueryResponse }
@@ -99,7 +101,7 @@ func startNode(t *testing.T, adv mdns.Advertiser, listen string) (*node.Node, *n
 	d := site.AddDevice(fabrictest.Topology{Configure: func(c *node.Config) {
 		c.Network = node.Network{Listen: listen, PreferIPv4: listen == "127.0.0.1:0"}
 		if adv != nil {
-			c.Advertiser = adv
+			c.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 		}
 		c.Commissioning.Passcode = nodePasscode
 		c.BasicInformation = node.BasicInformation{
@@ -149,7 +151,7 @@ func commissioned(t *testing.T, adv mdns.Advertiser, listen string) (*node.Node,
 	s.Close()
 	id := c.ControllerIdentity(bridgetest.DefaultControllerNodeID)
 	id.FabricIndex = 1
-	v, err := mattercert.NewVerifier(c.RootPublicKey(), clock.System{})
+	v, err := mattercert.NewVerifier(c.RootPublicKey())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +162,7 @@ func commissioned(t *testing.T, adv mdns.Advertiser, listen string) (*node.Node,
 type liveSet struct {
 	set    *peer.Set
 	mgr    *exchange.Manager
-	resume *peer.MemoryResumptionStore
+	resume *handshake.MemoryResumptionStore
 	names  *discovery.Names
 }
 
@@ -178,13 +180,13 @@ func newLiveSet(t *testing.T, names *discovery.Names, fabric handshake.Fabric, l
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(ctx, mgr.HandleDatagram)
+		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
-	ls := &liveSet{mgr: mgr, resume: &peer.MemoryResumptionStore{}, names: names}
+	ls := &liveSet{mgr: mgr, resume: &handshake.MemoryResumptionStore{}, names: names}
 	c := peer.Context{
 		Exchanges:  mgr,
 		Names:      names,
-		Fabrics:    func(a handshake.PeerAddress) (handshake.Fabric, bool) { return fabric, a.FabricIndex == 1 },
+		Fabrics:    func(a exchange.PeerAddress) (handshake.Fabric, bool) { return fabric, a.FabricIndex == 1 },
 		Resumption: ls.resume,
 		Logger:     slog.New(slog.DiscardHandler),
 	}
@@ -197,7 +199,7 @@ func newLiveSet(t *testing.T, names *discovery.Names, fabric handshake.Fabric, l
 	}
 	t.Cleanup(func() {
 		ls.set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		cancel()
 		<-served
 		_ = names.Close()
@@ -220,7 +222,8 @@ func TestConnectToANodeThroughTheProcess(t *testing.T) {
 	conn := newFakeMDNS()
 	names := discovery.NewNames(conn, slog.New(slog.DiscardHandler))
 	var disconnected atomic.Int32
-	ls := newLiveSet(t, names, fabric, "127.0.0.1:0", func(c *peer.Context) { c.Disconnected = func(*peer.Peer) { disconnected.Add(1) } })
+	ls := newLiveSet(t, names, fabric, "127.0.0.1:0", nil)
+	ls.set.OnDisconnected(func(*peer.Peer) { disconnected.Add(1) })
 	p, err := ls.set.For(testAddr)
 	if err != nil {
 		t.Fatal(err)

@@ -4,11 +4,13 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"testing"
 
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestUnconvertibleInitialIsRefused (R2-P6-err-2506): a declared Initial
@@ -19,15 +21,15 @@ func TestUnconvertibleInitialIsRefused(t *testing.T) {
 	t.Parallel()
 	for name, build := range map[string]func() error{
 		"LevelControl OnLevel int -1": func() error {
-			_, err := NewDimmableLight(testOptions("on-level"), withInitial(lvldef.ClusterID, map[uint32]any{lvldef.AttrOnLevel: -1}))
+			_, err := NewDimmableLight(context.Background(), testOptions("on-level"), withInitial(lvldef.ClusterID, map[datatype.AttributeID]any{lvldef.AttrOnLevel: -1}))
 			return err
 		},
 		"LevelControl Options 300": func() error {
-			_, err := NewDimmableLight(testOptions("options"), withInitial(lvldef.ClusterID, map[uint32]any{lvldef.AttrOptions: uint64(300)}))
+			_, err := NewDimmableLight(context.Background(), testOptions("options"), withInitial(lvldef.ClusterID, map[datatype.AttributeID]any{lvldef.AttrOptions: uint64(300)}))
 			return err
 		},
 		"ColorControl ColorTempPhysicalMinMireds 70000": func() error {
-			_, err := NewColorTemperatureLight(testOptions("mireds"), withInitial(ccdef.ClusterID, map[uint32]any{ccdef.AttrColorTempPhysicalMinMireds: uint64(70000)}))
+			_, err := NewColorTemperatureLight(context.Background(), testOptions("mireds"), withInitial(ccdef.ClusterID, map[datatype.AttributeID]any{ccdef.AttrColorTempPhysicalMinMireds: uint64(70000)}))
 			return err
 		},
 	} {
@@ -41,10 +43,10 @@ func TestUnconvertibleInitialIsRefused(t *testing.T) {
 // attribute from the Initial only when it takes the value.
 func TestConsumeKeepsWhatItDoesNotTake(t *testing.T) {
 	t.Parallel()
-	initial := map[uint32]any{1: int64(-1), 2: "x", 3: uint64(300), 4: uint64(7)}
+	initial := map[datatype.AttributeID]any{1: int64(-1), 2: "x", 3: uint64(300), 4: uint64(7)}
 	for _, id := range []uint32{1, 2} {
-		if _, ok := consume(initial, id); ok {
-			t.Errorf("consume(%d) took %v", id, initial[id])
+		if _, ok := consume(initial, datatype.AttributeID(id)); ok {
+			t.Errorf("consume(%d) took %v", id, initial[datatype.AttributeID(id)])
 		}
 	}
 	if _, ok := consume8(initial, 3); ok {
@@ -54,7 +56,7 @@ func TestConsumeKeepsWhatItDoesNotTake(t *testing.T) {
 		t.Errorf("consume8(7) = %d, %v", v, ok)
 	}
 	for _, id := range []uint32{1, 2, 3} {
-		if _, kept := initial[id]; !kept {
+		if _, kept := initial[datatype.AttributeID(id)]; !kept {
 			t.Errorf("attribute %d was dropped without being taken", id)
 		}
 	}

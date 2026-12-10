@@ -6,6 +6,7 @@ package im
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -64,10 +65,10 @@ const (
 // ConcreteEventPath identifies one event. Has* flags distinguish
 // "field present, value below" from "wildcard".
 type ConcreteEventPath struct {
-	Node     uint64
-	Endpoint uint16
-	Cluster  uint32
-	Event    uint32
+	Node     datatype.NodeID
+	Endpoint datatype.EndpointNumber
+	Cluster  datatype.ClusterID
+	Event    datatype.EventID
 
 	HasNode     bool
 	HasEndpoint bool
@@ -111,7 +112,7 @@ func (p ConcreteEventPath) Matches(other ConcreteEventPath) bool {
 func (p ConcreteEventPath) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartList(tag)
 	if p.HasNode {
-		enc.PutUint(tlv.ContextTag(tagEventPathNode), p.Node)
+		enc.PutUint(tlv.ContextTag(tagEventPathNode), uint64(p.Node))
 	}
 	if p.HasEndpoint {
 		enc.PutUint(tlv.ContextTag(tagEventPathEndpoint), uint64(p.Endpoint))
@@ -137,7 +138,7 @@ func (p ConcreteEventPath) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // that the IM layer eventually encodes into EventDataIB / EventStatusIB.
 type EventReport struct {
 	Path      ConcreteEventPath
-	Number    uint64 // Monotonic event number per cluster
+	Number    datatype.EventNumber // Monotonic event number per cluster
 	Priority  EventPriority
 	Timestamp uint64 // EpochTimestamp: POSIX milliseconds (encoded at tag 3)
 	Data      AttributeValue
@@ -168,8 +169,10 @@ type ReceivedEventData struct {
 }
 
 // EventDataWriter writes the event-specific Data payload into TLV. It
-// mirrors AttributeValueWriter — the IM layer stays cluster-blind.
-type EventDataWriter func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue)
+// mirrors AttributeValueWriter — the IM layer stays cluster-blind — and
+// fails as it does: a payload it cannot encode is [ErrUnencodableValue],
+// and the event answers EventStatusIB FAILURE in its place.
+type EventDataWriter func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) error
 
 // readEventPathArray walks an Array of EventPathIB elements until
 // EndContainer.
@@ -226,16 +229,16 @@ func readEventPathFields(dec *tlv.Decoder) (ConcreteEventPath, error) {
 		// src/app/MessageDef/EventPathIB.cpp:160 ParsePath.
 		switch uint8(el.Tag.Number & 0xFF) {
 		case tagEventPathNode:
-			p.Node, err = uint64Field(el)
+			p.Node, err = idField[datatype.NodeID](el)
 			p.HasNode = true
 		case tagEventPathEndpoint:
-			p.Endpoint, err = uint16Field(el)
+			p.Endpoint, err = idField[datatype.EndpointNumber](el)
 			p.HasEndpoint = true
 		case tagEventPathCluster:
-			p.Cluster, err = uint32Field(el)
+			p.Cluster, err = idField[datatype.ClusterID](el)
 			p.HasCluster = true
 		case tagEventPathEvent:
-			p.Event, err = uint32Field(el)
+			p.Event, err = idField[datatype.EventID](el)
 			p.HasEvent = true
 		case tagEventPathIsUrgent:
 			// TlvOptionalField(4, TlvBoolean), TlvEventPath.ts:22.
@@ -252,6 +255,7 @@ func readEventPathFields(dec *tlv.Decoder) (ConcreteEventPath, error) {
 }
 
 func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
+	mark := enc.Mark()
 	enc.StartStruct(tlv.AnonymousTag())
 	if rep.IsStatus {
 		enc.StartStruct(tlv.ContextTag(tagEventReportStatus))
@@ -275,7 +279,7 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 		// two through TLVReader::Get(uint64_t&), which takes any unsigned
 		// width (src/app/MessageDef/EventDataIB.cpp:169-177,
 		// src/lib/core/TLVReader.cpp:240-255 at 6170af84).
-		enc.PutUint64(tlv.ContextTag(tagEventDataNumber), rep.Number)
+		enc.PutUint64(tlv.ContextTag(tagEventDataNumber), uint64(rep.Number))
 		enc.PutUint(tlv.ContextTag(tagEventDataPriority), uint64(rep.Priority))
 		enc.PutUint64(tlv.ContextTag(tagEventDataEpochTimestamp), rep.Timestamp)
 		// Tag 7 carries the cluster-specific event payload (TlvAny).
@@ -283,7 +287,14 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 		// field as optional and an explicit `null` at tag 7 is still
 		// preferable to emitting at the wrong tag.
 		if !rep.Data.IsNull && rep.Data.Value != nil {
-			valueWriter(enc, tlv.ContextTag(tagEventDataData), rep.Data)
+			if err := valueWriter(enc, tlv.ContextTag(tagEventDataData), rep.Data); err != nil {
+				// The payload cannot be encoded: the event answers
+				// EventStatusIB FAILURE, as the report chunker answers
+				// it (internal/reportchunk, resolver.event).
+				rewindOrPanic(enc, mark)
+				EventReport{Path: rep.Path, IsStatus: true, Status: StatusIB{Status: StatusFailure}}.marshal(enc, valueWriter)
+				return
+			}
 		}
 		_ = enc.EndContainer()
 	}

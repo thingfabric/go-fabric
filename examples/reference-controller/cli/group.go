@@ -22,6 +22,7 @@ import (
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -38,10 +39,10 @@ const epochStartTime0 = 1_110_000
 // does not seal, would keep the secret in clear beside it
 // (R2-P6-store-2603). groupEpochKey reads it from there.
 type groupRecord struct {
-	GroupID   uint16   `json:"groupId"`
-	KeySetID  uint16   `json:"keySetId"`
-	Nodes     []uint64 `json:"nodes"`
-	Endpoints []uint16 `json:"endpoints"`
+	GroupID   datatype.GroupID          `json:"groupId"`
+	KeySetID  uint16                    `json:"keySetId"`
+	Nodes     []uint64                  `json:"nodes"`
+	Endpoints []datatype.EndpointNumber `json:"endpoints"`
 }
 
 // legacyEpochKeyField is the field a record written before
@@ -49,11 +50,11 @@ type groupRecord struct {
 // record without it.
 const legacyEpochKeyField = "epochKey"
 
-func groupKey(id uint16) string { return groupKeyPref + strconv.Itoa(int(id)) }
+func groupKey(id datatype.GroupID) string { return groupKeyPref + strconv.Itoa(int(id)) }
 
-func loadGroup(ctx context.Context, s *stack, id uint16) (groupRecord, error) {
+func loadGroup(ctx context.Context, s *stack, id datatype.GroupID) (groupRecord, error) {
 	var g groupRecord
-	v, ok, err := s.settings.GetSetting(ctx, groupKey(id))
+	v, ok, err := s.settings.GetSetting(ctx, store.Setting(groupKey(id)))
 	if err != nil {
 		return g, err
 	}
@@ -81,7 +82,7 @@ func saveGroup(ctx context.Context, s *stack, g groupRecord) error {
 	if err != nil {
 		return err
 	}
-	return s.settings.SetSetting(ctx, groupKey(g.GroupID), string(b))
+	return s.settings.SetSetting(ctx, store.Setting(groupKey(g.GroupID)), string(b))
 }
 
 // groupEpochKey is the epoch key of g's key set, read from the
@@ -114,10 +115,10 @@ func keySetWrite(keySet uint16, key []byte) gkmdef.KeySetWriteRequest {
 // set, with the auxiliary ACL entry for a member — none for a sender-only
 // node. node/groupsend_live_test.go's joinGroup, in the generated request
 // type.
-func joinGroup(group, keySet uint16, endpoints []uint16, aux bool) groupcastdef.JoinGroupRequest {
+func joinGroup(group datatype.GroupID, keySet uint16, endpoints []datatype.EndpointNumber, aux bool) groupcastdef.JoinGroupRequest {
 	req := groupcastdef.JoinGroupRequest{GroupId: group, Endpoints: endpoints, KeySetId: keySet}
 	if req.Endpoints == nil {
-		req.Endpoints = []uint16{}
+		req.Endpoints = []datatype.EndpointNumber{}
 	}
 	if aux {
 		req.UseAuxiliaryAcl = new(true)
@@ -132,7 +133,7 @@ type invoker interface {
 
 // invokeOK invokes command 0x00 of a root-endpoint cluster (KeySetWrite,
 // JoinGroup) and wants Success.
-func invokeOK(ctx context.Context, n invoker, cluster uint32, fields spec.Encodable) error {
+func invokeOK(ctx context.Context, n invoker, cluster datatype.ClusterID, fields spec.Encodable) error {
 	res, err := n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: cluster, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true}, fields, interaction.InvokeOptions{})
 	if err != nil {
 		return err
@@ -158,7 +159,7 @@ func cmdGroup(e *env, args []string) error {
 	return fmt.Errorf("usage: %s", commands["group"].usage)
 }
 
-func parseList[T uint16 | uint64](s string, bits int) ([]T, error) {
+func parseList[T ~uint16 | ~uint64](s string, bits int) ([]T, error) {
 	if s == "" {
 		return nil, nil
 	}
@@ -197,7 +198,7 @@ func cmdGroupCreate(e *env, args []string) error {
 	if err != nil || gid == 0 {
 		return fmt.Errorf("group id %q", pos[0])
 	}
-	g := groupRecord{GroupID: gid, KeySetID: gid}
+	g := groupRecord{GroupID: datatype.GroupID(gid), KeySetID: gid}
 	if keySetArg != "" {
 		ks, err := parseU16(keySetArg)
 		if err != nil || ks == 0 {
@@ -214,7 +215,7 @@ func cmdGroupCreate(e *env, args []string) error {
 	if g.Nodes, err = parseList[uint64](nodesArg, 64); err != nil {
 		return err
 	}
-	if g.Endpoints, err = parseList[uint16](epsArg, 16); err != nil {
+	if g.Endpoints, err = parseList[datatype.EndpointNumber](epsArg, 16); err != nil {
 		return err
 	}
 	return withStack(e, func(s *stack) error {
@@ -293,7 +294,7 @@ func cmdGroupSend(e *env, args []string) error {
 	return withStack(e, func(s *stack) error {
 		ctx, cancel := e.timeoutCtx()
 		defer cancel()
-		sender, err := s.ctl.Groups().Sender(ctx, s.ctl.Fabric().FabricIndex, gid)
+		sender, err := s.ctl.Groups().Sender(ctx, s.ctl.Fabric().FabricIndex, datatype.GroupID(gid))
 		if err != nil {
 			return fmt.Errorf("group %d: %w (group create keeps the controller's key set)", gid, err)
 		}
@@ -340,7 +341,7 @@ func servesGroupcast(ctx context.Context, n *client.Node) (bool, error) {
 // (context tag 0) is Success, for the group asked — decoded by tag
 // (groupsdef.AddGroupResponse.DecodeTLV), not by the members' position
 // (R2-P6-wire-2609); TestGroupMessaging.yaml:145-150 expects Status 0.
-func addGroupOK(res interaction.Result, groupID uint16) error {
+func addGroupOK(res interaction.Result, groupID datatype.GroupID) error {
 	if !res.HasFields || res.Command != groupsdef.CmdAddGroupResponse {
 		return fmt.Errorf("no AddGroupResponse (status %s, command 0x%02X)", res.Status, res.Command)
 	}
@@ -375,7 +376,7 @@ func legacyJoin(ctx context.Context, n *client.Node, g groupRecord) error {
 			return fmt.Errorf("AddGroup on endpoint %d: %w", ep, err)
 		}
 		targets = append(targets, acldef.AccessControlTargetStruct{
-			Cluster: spec.NullOf[uint32](), Endpoint: spec.ValueOf(ep), DeviceType: spec.NullOf[uint32](),
+			Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.ValueOf(ep), DeviceType: spec.NullOf[datatype.DeviceTypeID](),
 		})
 	}
 	entry := acldef.AccessControlEntryStruct{

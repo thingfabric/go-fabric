@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestConstraintValuesParityMatterJS mirrors the value tests of
@@ -28,7 +29,7 @@ func TestConstraintValuesParityMatterJS(t *testing.T) {
 	}}
 	inst := mustInstance(t, def, 0)
 	for _, c := range []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value int64
 		ok    bool
 	}{

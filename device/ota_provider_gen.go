@@ -6,14 +6,16 @@
 package device
 
 import (
+	"context"
 	otasoftwareupdateproviderdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // OtaProvider device type identity: 0x0014, revision 1.
 const (
-	OtaProviderID       schema.DeviceTypeID = 0x0014
-	OtaProviderRevision uint16              = 1
+	OtaProviderID       datatype.DeviceTypeID = 0x0014
+	OtaProviderRevision uint16                = 1
 )
 
 // OtaProviderType returns the OtaProvider device type, matter.js's packages/node/src/endpoints/ota-provider.ts;
@@ -45,8 +47,8 @@ type OtaProvider struct{ *Device }
 // NewOtaProvider returns a OtaProvider device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type OtaProviderID (see [New]).
-func NewOtaProvider(opts Options, decls ...Declaration) (*OtaProvider, error) {
-	d, err := FromSpec(Spec{Type: OtaProviderID, Options: opts, Declarations: decls})
+func NewOtaProvider(ctx context.Context, opts Options, decls ...Declaration) (*OtaProvider, error) {
+	d, err := FromSpec(ctx, Spec{Type: OtaProviderID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

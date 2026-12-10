@@ -9,7 +9,9 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 type peerReq struct {
@@ -45,7 +47,7 @@ func TestInvokeHeldResolvesSiblingAttributes(t *testing.T) {
 			t.Parallel()
 			calls := 0
 			count := func(context.Context, any) (any, error) { calls++; return nil, nil }
-			cfg := specserver.Config{Handlers: map[uint32]specserver.CommandHandler{0: noop}}
+			cfg := specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{0: noop}}
 			if path == "server logic" {
 				cfg.Handlers[0] = count
 			}
@@ -60,7 +62,7 @@ func TestInvokeHeldResolvesSiblingAttributes(t *testing.T) {
 				}
 			}
 			ctx := context.Background()
-			if err := held.SetAttributes(map[uint32]any{0: uint8(5)}); err != nil {
+			if err := held.SetAttributes(specbase.Values{0: uint8(5)}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := wireInvokeHeld(ctx, srv, &held, 0, peerReq{Level: 5}); err != nil || calls != 1 {
@@ -69,7 +71,7 @@ func TestInvokeHeldResolvesSiblingAttributes(t *testing.T) {
 			if _, err := wireInvokeHeld(ctx, srv, &held, 0, peerReq{Level: 6}); statusOf(err) != im.StatusInvalidCommand || calls != 1 {
 				t.Fatalf("level 6 over Limit 5: %v, %d calls; want INVALID_COMMAND before the handler", err, calls)
 			}
-			if err := held.SetAttributes(map[uint32]any{0: uint8(6)}); err != nil {
+			if err := held.SetAttributes(specbase.Values{0: uint8(6)}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := wireInvokeHeld(ctx, srv, &held, 0, peerReq{Level: 6}); err != nil || calls != 2 {

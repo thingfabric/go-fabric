@@ -16,19 +16,21 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/mattercert"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
-
-	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
 // ---- In-memory StoreFacade (opcreds + group key) ----
 
 type fakeStore struct {
 	mu        sync.RWMutex
-	fabrics   map[uint8]mstore.FabricRecord
+	fabrics   map[datatype.FabricIndex]mstore.FabricRecord
 	nextIdx   uint8
 	identity  map[uint8]mstore.IdentityRecord
 	groupKeys map[[2]uint64]mstore.GroupKeySet     // key: [fabric, gks-id]
@@ -55,7 +57,7 @@ type fakePrior struct {
 
 func newFakeStore() *fakeStore {
 	return &fakeStore{
-		fabrics:   make(map[uint8]mstore.FabricRecord),
+		fabrics:   make(map[datatype.FabricIndex]mstore.FabricRecord),
 		nextIdx:   1,
 		identity:  make(map[uint8]mstore.IdentityRecord),
 		groupKeys: make(map[[2]uint64]mstore.GroupKeySet),
@@ -69,30 +71,30 @@ func newFakeStore() *fakeStore {
 	}
 }
 
-func (f *fakeStore) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+func (f *fakeStore) GetSetting(_ context.Context, key mstore.SettingKey) (value string, ok bool, err error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	value, ok = f.settings[key]
+	value, ok = f.settings[key.Name()]
 	return value, ok, nil
 }
 
-func (f *fakeStore) SetSetting(_ context.Context, key, value string) error {
+func (f *fakeStore) SetSetting(_ context.Context, key mstore.SettingKey, value string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.settings[key] = value
+	f.settings[key.Name()] = value
 	return nil
 }
 
-func (f *fakeStore) SetSettings(_ context.Context, values map[string]string) error {
+func (f *fakeStore) SetSettings(_ context.Context, values map[mstore.SettingKey]string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for k, v := range values {
-		f.settings[k] = v
+		f.settings[k.Name()] = v
 	}
 	return nil
 }
 
-func (f *fakeStore) UpdateFabricVendorID(_ context.Context, fabricIndex uint8, vendorID uint16) error {
+func (f *fakeStore) UpdateFabricVendorID(_ context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	r, ok := f.fabrics[fabricIndex]
@@ -104,7 +106,7 @@ func (f *fakeStore) UpdateFabricVendorID(_ context.Context, fabricIndex uint8, v
 	return nil
 }
 
-func (f *fakeStore) UpdateFabricVIDVerification(_ context.Context, fabricIndex uint8, statement, vvsc []byte) error {
+func (f *fakeStore) UpdateFabricVIDVerification(_ context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	r, ok := f.fabrics[fabricIndex]
@@ -125,29 +127,29 @@ func noneIfEmpty(b []byte) []byte {
 
 // UpdateFabricCredentials keeps the prior values on a committed row and
 // marks it pending, as store.Fabrics describes.
-func (f *fakeStore) UpdateFabricCredentials(_ context.Context, fabricIndex uint8, c mstore.FabricCredentials) error {
+func (f *fakeStore) UpdateFabricCredentials(_ context.Context, fabricIndex datatype.FabricIndex, c mstore.FabricCredentials) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	r, ok := f.fabrics[fabricIndex]
 	if !ok {
 		return mstore.ErrFabricNotFound
 	}
-	id, ok := f.identity[fabricIndex]
+	id, ok := f.identity[uint8(fabricIndex)]
 	if !ok {
 		return mstore.ErrIdentityNotFound
 	}
 	if r.Pending == mstore.FabricCommitted {
-		f.prior[fabricIndex] = fakePrior{identity: id, fabric: r}
+		f.prior[uint8(fabricIndex)] = fakePrior{identity: id, fabric: r}
 		r.Pending = mstore.FabricPendingUpdate
 	}
 	id.NOC, id.ICAC, id.PrivateKey = c.NOC, c.ICAC, c.PrivateKey
 	r.NodeID = c.NodeID
-	f.identity[fabricIndex] = id
+	f.identity[uint8(fabricIndex)] = id
 	f.fabrics[fabricIndex] = r
 	return nil
 }
 
-func (f *fakeStore) CommitFabric(_ context.Context, fabricIndex uint8) error {
+func (f *fakeStore) CommitFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	r, ok := f.fabrics[fabricIndex]
@@ -156,11 +158,11 @@ func (f *fakeStore) CommitFabric(_ context.Context, fabricIndex uint8) error {
 	}
 	r.Pending = mstore.FabricCommitted
 	f.fabrics[fabricIndex] = r
-	delete(f.prior, fabricIndex)
+	delete(f.prior, uint8(fabricIndex))
 	return nil
 }
 
-func (f *fakeStore) RollbackFabric(ctx context.Context, fabricIndex uint8) (mstore.FabricPending, error) {
+func (f *fakeStore) RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.FabricPending, error) {
 	f.mu.Lock()
 	r, ok := f.fabrics[fabricIndex]
 	if !ok {
@@ -174,7 +176,7 @@ func (f *fakeStore) RollbackFabric(ctx context.Context, fabricIndex uint8) (msto
 	switch r.Pending {
 	case mstore.FabricCommitted:
 	case mstore.FabricPendingAdd:
-		delete(f.acls, fabricIndex)
+		delete(f.acls, uint8(fabricIndex))
 		for k := range f.table {
 			if k[0] == uint64(fabricIndex) {
 				delete(f.table, k)
@@ -183,9 +185,9 @@ func (f *fakeStore) RollbackFabric(ctx context.Context, fabricIndex uint8) (msto
 		f.mu.Unlock()
 		return mstore.FabricPendingAdd, f.RemoveFabric(ctx, fabricIndex)
 	case mstore.FabricPendingUpdate:
-		p := f.prior[fabricIndex]
-		delete(f.prior, fabricIndex)
-		f.identity[fabricIndex] = p.identity
+		p := f.prior[uint8(fabricIndex)]
+		delete(f.prior, uint8(fabricIndex))
+		f.identity[uint8(fabricIndex)] = p.identity
 		r.NodeID, r.VendorID = p.fabric.NodeID, p.fabric.VendorID
 		r.VIDVerificationStatement, r.VVSC = p.fabric.VIDVerificationStatement, p.fabric.VVSC
 		was := r.Pending
@@ -198,7 +200,7 @@ func (f *fakeStore) RollbackFabric(ctx context.Context, fabricIndex uint8) (msto
 	return r.Pending, nil
 }
 
-func (f *fakeStore) ListGroupcastGroups(_ context.Context, fabricIndex uint8) ([]mstore.GroupcastGroup, error) {
+func (f *fakeStore) ListGroupcastGroups(_ context.Context, fabricIndex datatype.FabricIndex) ([]mstore.GroupcastGroup, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	var out []mstore.GroupcastGroup
@@ -217,7 +219,7 @@ func (f *fakeStore) UpsertGroupcastGroup(_ context.Context, g mstore.GroupcastGr
 	return nil
 }
 
-func (f *fakeStore) RemoveGroupcastGroup(_ context.Context, fabricIndex uint8, groupID uint16) error {
+func (f *fakeStore) RemoveGroupcastGroup(_ context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.gcast, [2]uint64{uint64(fabricIndex), uint64(groupID)})
@@ -234,7 +236,7 @@ func (f *fakeStore) ListFabrics(_ context.Context) ([]mstore.FabricRecord, error
 	return out, nil
 }
 
-func (f *fakeStore) GetFabric(_ context.Context, fabricIndex uint8) (mstore.FabricRecord, error) {
+func (f *fakeStore) GetFabric(_ context.Context, fabricIndex datatype.FabricIndex) (mstore.FabricRecord, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	r, ok := f.fabrics[fabricIndex]
@@ -244,17 +246,17 @@ func (f *fakeStore) GetFabric(_ context.Context, fabricIndex uint8) (mstore.Fabr
 	return r, nil
 }
 
-func (f *fakeStore) AddFabric(_ context.Context, rec mstore.FabricRecord) (uint8, error) {
+func (f *fakeStore) AddFabric(_ context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	idx := f.nextIdx
 	f.nextIdx++
-	rec.FabricIndex = idx
-	f.fabrics[idx] = rec
-	return idx, nil
+	rec.FabricIndex = datatype.FabricIndex(idx)
+	f.fabrics[datatype.FabricIndex(idx)] = rec
+	return datatype.FabricIndex(idx), nil
 }
 
-func (f *fakeStore) UpdateFabricLabel(_ context.Context, fabricIndex uint8, label string) error {
+func (f *fakeStore) UpdateFabricLabel(_ context.Context, fabricIndex datatype.FabricIndex, label string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	r, ok := f.fabrics[fabricIndex]
@@ -266,7 +268,7 @@ func (f *fakeStore) UpdateFabricLabel(_ context.Context, fabricIndex uint8, labe
 	return nil
 }
 
-func (f *fakeStore) UpdateFabricNodeID(_ context.Context, fabricIndex uint8, nodeID uint64) error {
+func (f *fakeStore) UpdateFabricNodeID(_ context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	r, ok := f.fabrics[fabricIndex]
@@ -278,14 +280,14 @@ func (f *fakeStore) UpdateFabricNodeID(_ context.Context, fabricIndex uint8, nod
 	return nil
 }
 
-func (f *fakeStore) RemoveFabric(_ context.Context, fabricIndex uint8) error {
+func (f *fakeStore) RemoveFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.fabrics[fabricIndex]; !ok {
 		return mstore.ErrFabricNotFound
 	}
 	delete(f.fabrics, fabricIndex)
-	delete(f.identity, fabricIndex)
+	delete(f.identity, uint8(fabricIndex))
 	// Mirror FK CASCADE: remove all group keys for this fabric.
 	for k := range f.groupKeys {
 		if k[0] == uint64(fabricIndex) {
@@ -305,7 +307,7 @@ func (f *fakeStore) RemoveFabric(_ context.Context, fabricIndex uint8) error {
 	return nil
 }
 
-func (f *fakeStore) RemoveGroupKeysByFabric(_ context.Context, fabricIndex uint8) error {
+func (f *fakeStore) RemoveGroupKeysByFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for k := range f.groupKeys {
@@ -324,14 +326,14 @@ func (f *fakeStore) RemoveGroupKeysByFabric(_ context.Context, fabricIndex uint8
 func (f *fakeStore) UpsertIdentity(_ context.Context, rec mstore.IdentityRecord) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.identity[rec.FabricIndex] = rec
+	f.identity[uint8(rec.FabricIndex)] = rec
 	return nil
 }
 
-func (f *fakeStore) GetIdentity(_ context.Context, fabricIndex uint8) (mstore.IdentityRecord, error) {
+func (f *fakeStore) GetIdentity(_ context.Context, fabricIndex datatype.FabricIndex) (mstore.IdentityRecord, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	r, ok := f.identity[fabricIndex]
+	r, ok := f.identity[uint8(fabricIndex)]
 	if !ok {
 		return mstore.IdentityRecord{}, mstore.ErrIdentityNotFound
 	}
@@ -340,30 +342,30 @@ func (f *fakeStore) GetIdentity(_ context.Context, fabricIndex uint8) (mstore.Id
 
 // ReplaceACL is the AddNOC default-entry insertion path. Entries are
 // kept so a test can assert on what AddNOC actually persisted.
-func (f *fakeStore) ReplaceACL(_ context.Context, fabricIndex uint8, entries []mstore.ACLEntry) error {
+func (f *fakeStore) ReplaceACL(_ context.Context, fabricIndex datatype.FabricIndex, entries []mstore.ACLEntry) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(entries) == 0 {
-		delete(f.acls, fabricIndex)
+		delete(f.acls, uint8(fabricIndex))
 		return nil
 	}
-	f.acls[fabricIndex] = append([]mstore.ACLEntry(nil), entries...)
+	f.acls[uint8(fabricIndex)] = append([]mstore.ACLEntry(nil), entries...)
 	return nil
 }
 
 // ListACL returns the entries persisted for fabricIndex.
-func (f *fakeStore) ListACL(_ context.Context, fabricIndex uint8) ([]mstore.ACLEntry, error) {
+func (f *fakeStore) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	return append([]mstore.ACLEntry(nil), f.acls[fabricIndex]...), nil
+	return append([]mstore.ACLEntry(nil), f.acls[uint8(fabricIndex)]...), nil
 }
 
 // GroupStoreFacade methods.
-func gksKey(fabricIndex uint8, groupKeySetID uint16) [2]uint64 {
+func gksKey(fabricIndex datatype.FabricIndex, groupKeySetID uint16) [2]uint64 {
 	return [2]uint64{uint64(fabricIndex), uint64(groupKeySetID)}
 }
 
-func gmKey(fabricIndex uint8, groupID uint16) [2]uint64 {
+func gmKey(fabricIndex datatype.FabricIndex, groupID datatype.GroupID) [2]uint64 {
 	return [2]uint64{uint64(fabricIndex), uint64(groupID)}
 }
 
@@ -374,7 +376,7 @@ func (f *fakeStore) UpsertGroupKeySet(_ context.Context, rec mstore.GroupKeySet)
 	return nil
 }
 
-func (f *fakeStore) GetGroupKeySet(_ context.Context, fabricIndex uint8, groupKeySetID uint16) (mstore.GroupKeySet, error) {
+func (f *fakeStore) GetGroupKeySet(_ context.Context, fabricIndex datatype.FabricIndex, groupKeySetID uint16) (mstore.GroupKeySet, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	r, ok := f.groupKeys[gksKey(fabricIndex, groupKeySetID)]
@@ -384,7 +386,7 @@ func (f *fakeStore) GetGroupKeySet(_ context.Context, fabricIndex uint8, groupKe
 	return r, nil
 }
 
-func (f *fakeStore) ListGroupKeySets(_ context.Context, fabricIndex uint8) ([]mstore.GroupKeySet, error) {
+func (f *fakeStore) ListGroupKeySets(_ context.Context, fabricIndex datatype.FabricIndex) ([]mstore.GroupKeySet, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	var out []mstore.GroupKeySet
@@ -396,7 +398,7 @@ func (f *fakeStore) ListGroupKeySets(_ context.Context, fabricIndex uint8) ([]ms
 	return out, nil
 }
 
-func (f *fakeStore) RemoveGroupKeySet(_ context.Context, fabricIndex uint8, groupKeySetID uint16) error {
+func (f *fakeStore) RemoveGroupKeySet(_ context.Context, fabricIndex datatype.FabricIndex, groupKeySetID uint16) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.groupKeys, gksKey(fabricIndex, groupKeySetID))
@@ -426,7 +428,7 @@ func (f *fakeStore) AckOwedFabricEvent(_ context.Context, id uint64) error {
 }
 
 // UpdateFabricVendorVerification writes both parts under the one lock.
-func (f *fakeStore) UpdateFabricVendorVerification(_ context.Context, fabricIndex uint8, u mstore.FabricVendorUpdate) error {
+func (f *fakeStore) UpdateFabricVendorVerification(_ context.Context, fabricIndex datatype.FabricIndex, u mstore.FabricVendorUpdate) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	r, ok := f.fabrics[fabricIndex]
@@ -444,7 +446,7 @@ func (f *fakeStore) UpdateFabricVendorVerification(_ context.Context, fabricInde
 }
 
 // ReplaceGroupKeyMappings swaps the fabric's map under the one lock.
-func (f *fakeStore) ReplaceGroupKeyMappings(_ context.Context, fabricIndex uint8, mappings []mstore.GroupKeyMapping) error {
+func (f *fakeStore) ReplaceGroupKeyMappings(_ context.Context, fabricIndex datatype.FabricIndex, mappings []mstore.GroupKeyMapping) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for k := range f.groupMaps {
@@ -472,14 +474,14 @@ func (f *fakeStore) SetGroupKeyMapping(_ context.Context, m mstore.GroupKeyMappi
 	return nil
 }
 
-func (f *fakeStore) RemoveGroupKeyMapping(_ context.Context, fabricIndex uint8, groupID uint16) error {
+func (f *fakeStore) RemoveGroupKeyMapping(_ context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.groupMaps, gmKey(fabricIndex, groupID))
 	return nil
 }
 
-func (f *fakeStore) ListGroupKeyMappings(_ context.Context, fabricIndex uint8) ([]mstore.GroupKeyMapping, error) {
+func (f *fakeStore) ListGroupKeyMappings(_ context.Context, fabricIndex datatype.FabricIndex) ([]mstore.GroupKeyMapping, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	var out []mstore.GroupKeyMapping
@@ -497,19 +499,19 @@ func (f *fakeStore) ListGroupKeyMappings(_ context.Context, fabricIndex uint8) (
 func (f *fakeStore) UpsertGroupTableEntry(_ context.Context, e mstore.GroupTableEntry) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	e.Endpoints = append([]uint16(nil), e.Endpoints...)
+	e.Endpoints = append([]datatype.EndpointNumber(nil), e.Endpoints...)
 	f.table[gmKey(e.FabricIndex, e.GroupID)] = e
 	return nil
 }
 
-func (f *fakeStore) RemoveGroupTableEntry(_ context.Context, fabricIndex uint8, groupID uint16) error {
+func (f *fakeStore) RemoveGroupTableEntry(_ context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.table, gmKey(fabricIndex, groupID))
 	return nil
 }
 
-func (f *fakeStore) ListGroupTable(_ context.Context, fabricIndex uint8) ([]mstore.GroupTableEntry, error) {
+func (f *fakeStore) ListGroupTable(_ context.Context, fabricIndex datatype.FabricIndex) ([]mstore.GroupTableEntry, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	var out []mstore.GroupTableEntry
@@ -534,8 +536,8 @@ const (
 	// than repeating the hex literal) so tests that must keep the same
 	// FabricID stable across an AddNOC → UpdateNOC pair — while varying
 	// NodeID — reference one source of truth.
-	testDefaultFabricID uint64 = 0xBBBB
-	testDefaultNodeID   uint64 = 0xAAAA
+	testDefaultFabricID datatype.FabricID = 0xBBBB
+	testDefaultNodeID   datatype.NodeID   = 0xAAAA
 )
 
 func marshalTestPub(priv *ecdsa.PrivateKey) []byte {
@@ -546,7 +548,7 @@ func marshalTestPub(priv *ecdsa.PrivateKey) []byte {
 // stamping the caller-supplied fabricID/nodeID into the NOC subject.
 // isRoot==true ignores both (root certs carry an RCAC-ID subject, not
 // a FabricID/NodeID pair).
-func buildCoreTestTBSForSubject(t *testing.T, pub []byte, isRoot bool, fabricID, nodeID uint64) []byte {
+func buildCoreTestTBSForSubject(t *testing.T, pub []byte, isRoot bool, fabricID datatype.FabricID, nodeID datatype.NodeID) []byte {
 	t.Helper()
 	e := tlv.NewEncoder()
 	e.StartStruct(tlv.AnonymousTag())
@@ -569,8 +571,8 @@ func buildCoreTestTBSForSubject(t *testing.T, pub []byte, isRoot bool, fabricID,
 		e.PutUint(tlv.ContextTag(20), uint64(0x0001)) // RCAC-ID → IsRoot()
 	} else {
 		// NOC: NodeID (tag 17) + FabricID (tag 21)
-		e.PutUint(tlv.ContextTag(17), nodeID)
-		e.PutUint(tlv.ContextTag(21), fabricID)
+		e.PutUint(tlv.ContextTag(17), uint64(nodeID))
+		e.PutUint(tlv.ContextTag(21), uint64(fabricID))
 	}
 	if err := e.EndContainer(); err != nil {
 		t.Fatalf("EndContainer subject: %v", err)
@@ -596,7 +598,7 @@ func buildCoreTestTBSForSubject(t *testing.T, pub []byte, isRoot bool, fabricID,
 // certificate carries (matter.js CertificateAuthority.ts): the RCAC is a CA
 // with keyCertSign|cRLSign; the NOC is not a CA, has keyUsage
 // digitalSignature, EKU serverAuth+clientAuth and a 20-byte SKID — the
-// predicates mattercert.VerifyAndExtractPubKey enforces on AddNOC. Both
+// predicates mattercert.Verifier.Verify enforces on AddNOC. Both
 // cert builders in this file use it so the signed TBS and the re-emitted
 // certificate carry identical bytes.
 func putCoreTestExtensions(t *testing.T, e *tlv.Encoder, isRoot bool) {
@@ -652,14 +654,14 @@ func buildCoreSignedCert(t *testing.T, priv *ecdsa.PrivateKey, isRoot bool, sign
 // which UpdateNOC-flow tests need to hold FabricID stable across
 // AddNOC → UpdateNOC while varying NodeID (UpdateNOC permits a NodeID
 // change but rejects a FabricID change per Matter §11.18.6.9).
-func buildCoreSignedCertForPubKey(t *testing.T, pub []byte, isRoot bool, signerPriv *ecdsa.PrivateKey, fabricID, nodeID uint64) []byte {
+func buildCoreSignedCertForPubKey(t *testing.T, pub []byte, isRoot bool, signerPriv *ecdsa.PrivateKey, fabricID datatype.FabricID, nodeID datatype.NodeID) []byte {
 	t.Helper()
 	return buildCoreSignedCertForSubject(t, pub, isRoot, signerPriv, fabricID, nodeID)
 }
 
 // buildCoreSignedCertForSubject is the shared implementation behind
 // [buildCoreSignedCert] and [buildCoreSignedCertForPubKey].
-func buildCoreSignedCertForSubject(t *testing.T, pub []byte, isRoot bool, signerPriv *ecdsa.PrivateKey, fabricID, nodeID uint64) []byte {
+func buildCoreSignedCertForSubject(t *testing.T, pub []byte, isRoot bool, signerPriv *ecdsa.PrivateKey, fabricID datatype.FabricID, nodeID datatype.NodeID) []byte {
 	t.Helper()
 	tbs := buildCoreTestTBSForSubject(t, pub, isRoot, fabricID, nodeID)
 
@@ -712,8 +714,8 @@ func buildCoreSignedCertForSubject(t *testing.T, pub []byte, isRoot bool, signer
 	if isRoot {
 		e.PutUint(tlv.ContextTag(20), uint64(0x0001))
 	} else {
-		e.PutUint(tlv.ContextTag(17), nodeID)
-		e.PutUint(tlv.ContextTag(21), fabricID)
+		e.PutUint(tlv.ContextTag(17), uint64(nodeID))
+		e.PutUint(tlv.ContextTag(21), uint64(fabricID))
 	}
 	if err := e.EndContainer(); err != nil {
 		t.Fatalf("EndContainer subject2: %v", err)
@@ -825,7 +827,7 @@ func extractPendingCSRPubKey(t *testing.T, nocsrElements []byte) (raw []byte, pu
 // issueCSRPendingPubKey invokes CSRRequest (opcode 0x04) against oc and
 // returns the raw 65-byte EC-P256 public key from the returned
 // CSRResponse — the key a real commissioner would sign the follow-up
-// NOC over. forUpdate mirrors [core.CSRRequest.IsForUpdateNOC]; callers
+// NOC over. forUpdate mirrors [opcredsdef.CsrRequestRequest.IsForUpdateNOC]; callers
 // issuing an UpdateNOC-bound CSR pass a ctx that already carries the
 // CASE fabric filter (see [im.WithFabricFilter]).
 // sessionChallengeCtx names a session attestation challenge on ctx unless
@@ -833,19 +835,36 @@ func extractPendingCSRPubKey(t *testing.T, nocsrElements []byte) (raw []byte, pu
 // SignVIDVerificationRequest sign over the challenge of the session the
 // invoke arrived on and refuse a request that carries none (the bridge
 // stamps it, [core.WithInvokeAttestationChallenge]).
+//
+// The challenge is a session's: a ctx whose subject is not a peer is
+// sent over PASE ([overPASE]).
 func sessionChallengeCtx(ctx context.Context) context.Context {
+	ctx = overPASE(ctx)
 	if core.InvokeAttestationChallengeFromContext(ctx) != nil {
 		return ctx
 	}
 	return core.WithInvokeAttestationChallenge(ctx, bytes.Repeat([]byte{0xA5}, 16))
 }
 
+// overPASE is ctx as a commissioner's PASE session sends it: a ctx whose
+// subject is not a peer gets a PASE subject (no fabric yet), a peer's
+// subject stays. The fail-safe commands count only a PASE subject as the
+// session without a fabric (core.FailSafeArmedFor, Fable W7 C6 A60-R); a
+// test that commissions from context.Background() or the node's own
+// subject states the session here.
+func overPASE(ctx context.Context) context.Context {
+	if contract.SubjectOf(ctx).IsPeer() {
+		return ctx
+	}
+	return contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
+}
+
 func issueCSRPendingPubKey(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, forUpdate bool) []byte {
 	t.Helper()
 
-	resp, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04, core.CSRRequest{
-		CSRNonce:       make([]byte, 32),
-		IsForUpdateNOC: forUpdate,
+	resp, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04, opcredsdef.CsrRequestRequest{
+		CsrNonce:       make([]byte, 32),
+		IsForUpdateNoc: new(forUpdate),
 	})
 	if err != nil {
 		t.Fatalf("CSRRequest(IsForUpdateNOC=%v): %v", forUpdate, err)
@@ -865,8 +884,9 @@ func issueCSRPendingPubKey(ctx context.Context, t *testing.T, oc *core.Operation
 // the FabricIndex AddNOC installed. Fails the test immediately if
 // AddNOC does not return NOCStatusOK, so callers can treat the return
 // values as a successfully committed fabric.
-func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.OperationalCredentials) (rootRaw []byte, rootPriv *ecdsa.PrivateKey, fabricIndex uint8) {
+func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.OperationalCredentials) (rootRaw []byte, rootPriv *ecdsa.PrivateKey, fabricIndex datatype.FabricIndex) {
 	t.Helper()
+	ctx = overPASE(ctx)
 
 	var err error
 	rootPriv, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -875,8 +895,8 @@ func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.Operationa
 	}
 	rootRaw = buildCoreSignedCert(t, rootPriv, true, rootPriv)
 
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{
-		RootCACertificate: rootRaw,
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
+		RootCaCertificate: rootRaw,
 	}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
@@ -884,11 +904,11 @@ func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.Operationa
 	pendingPub := issueCSRPendingPubKey(ctx, t, oc, false)
 	nocRaw := buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID)
 
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue:         nocRaw,
-		IPKValue:         make([]byte, 16),
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+		NocValue:         nocRaw,
+		IpkValue:         make([]byte, 16),
 		CaseAdminSubject: 0xABCD,
-		AdminVendorID:    0x1234,
+		AdminVendorId:    0x1234,
 	})
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
@@ -911,7 +931,7 @@ func commissionTestFabric(ctx context.Context, t *testing.T, oc *core.Operationa
 // fabCtx. Used by UpdateNOC behaviour tests that need to vary the
 // signer / FabricID / NodeID independently while still minting over
 // the cluster's real pending key.
-func mintUpdateNOC(fabCtx context.Context, t *testing.T, oc *core.OperationalCredentials, signerPriv *ecdsa.PrivateKey, fabricID, nodeID uint64) []byte {
+func mintUpdateNOC(fabCtx context.Context, t *testing.T, oc *core.OperationalCredentials, signerPriv *ecdsa.PrivateKey, fabricID datatype.FabricID, nodeID datatype.NodeID) []byte {
 	t.Helper()
 
 	// A real UpdateNOC runs in a fresh FailSafe window: the commissioner
@@ -921,9 +941,9 @@ func mintUpdateNOC(fabCtx context.Context, t *testing.T, oc *core.OperationalCre
 	// OperationalCredentialsServer.ts:132-138 (failsafeContext.fabricIndex !==
 	// undefined). Simulate the re-arm here so the helper reflects the real flow:
 	// the new window is armed by the fabric that updates its NOC.
-	_, updating := im.FabricFilterFromContext(fabCtx)
+	updating := contract.SubjectOf(fabCtx).Fabric
 	commitForTest(t, oc)
-	oc.SetFailSafe(armedFailSafe(updating))
+	oc.ReplaceFailSafeForTest(armedFailSafe(updating))
 	oc.ClearPendingState()
 	pendingPub := issueCSRPendingPubKey(fabCtx, t, oc, true)
 	return buildCoreSignedCertForPubKey(t, pendingPub, false, signerPriv, fabricID, nodeID)

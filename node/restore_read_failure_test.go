@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -36,7 +37,7 @@ func TestRootRestoreReadFailureFailsNew(t *testing.T) {
 			st := &refusingKeys{Port: memstore.New(), keys: []string{key}}
 			st.refuseRead.Store(true)
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 			n, err := node.New(t.Context(), cfg)
 			if err == nil {
 				_ = n.Stop(t.Context())
@@ -72,15 +73,15 @@ func TestBridgedRestoreReadFailureFailsTheAssembly(t *testing.T) {
 			if _, err := mem.AddFabric(ctx, store.FabricRecord{FabricID: 1, NodeID: 2, VendorID: 0xFFF1, RootPublicKey: make([]byte, 65)}); err != nil {
 				t.Fatal(err)
 			}
-			if err := mem.SetSetting(ctx, prefix+key, stored); err != nil {
+			if err := mem.SetSetting(ctx, store.Setting(prefix+key), stored); err != nil {
 				t.Fatal(err)
 			}
 			st := &refusingKeys{Port: mem, keys: []string{prefix + key}}
 			st.refuseRead.Store(true)
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 			n := newNode(t, cfg)
-			sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
+			sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -91,10 +92,11 @@ func TestBridgedRestoreReadFailureFailsTheAssembly(t *testing.T) {
 				t.Fatalf("Start with the read of %s failing: %v, want the store's error", prefix+key, err)
 			}
 			st.refuseRead.Store(false)
-			if err := n.Start(ctx); err != nil {
+			// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+			if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 				t.Fatalf("Start after the store recovered: %v", err)
 			}
-			if v, ok, err := mem.GetSetting(ctx, prefix+key); err != nil || !ok || v != stored {
+			if v, ok, err := mem.GetSetting(ctx, store.Setting(prefix+key)); err != nil || !ok || v != stored {
 				t.Errorf("stored %q (found %v, %v), want %q kept", v, ok, err, stored)
 			}
 		})

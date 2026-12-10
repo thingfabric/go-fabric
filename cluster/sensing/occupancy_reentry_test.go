@@ -12,6 +12,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // returns runs f and fails the test when it has not returned within ten
@@ -36,7 +38,7 @@ func returns(t *testing.T, what string, f func()) {
 
 // onceListener registers a change listener that runs set once, on the
 // first change of attrID.
-func onceListener(o *sensing.Occupancy, attrID uint32, set func()) {
+func onceListener(o *sensing.Occupancy, attrID datatype.AttributeID, set func()) {
 	fired := false
 	o.OnAttributeChange(func(c contract.Change) {
 		if fired || !slices.Contains(c.Attributes, attrID) {
@@ -65,7 +67,7 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 		t.Parallel()
 		o, em := newOcc(t, cfg(sensing.OccupancyConfig{Clock: newFake()}))
 		onceListener(o, occdef.AttrOccupancy, func() {
-			_ = o.SetAttributes(map[uint32]any{occdef.AttrOccupancy: occdef.OccupancyBitmap(0)})
+			_ = o.SetAttributes(specbase.Values{occdef.AttrOccupancy: occdef.OccupancyBitmap(0)})
 		})
 		occ := occdef.OccupancyOccupied
 		var err error
@@ -88,7 +90,7 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 		setOccupied(t, o, true)
 		setOccupied(t, o, false) // arms the 5-s hold timer
 		onceListener(o, occdef.AttrOccupancy, func() {
-			_ = o.SetAttributes(map[uint32]any{occdef.AttrOccupancy: occdef.OccupancyOccupied})
+			_ = o.SetAttributes(specbase.Values{occdef.AttrOccupancy: occdef.OccupancyOccupied})
 		})
 		returns(t, "hold timer", func() { clk.Advance(5 * time.Second) })
 		if !occupied(t, o) {
@@ -103,14 +105,14 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 		t.Parallel()
 		o, _ := newOcc(t, cfg(sensing.OccupancyConfig{Clock: newFake()}))
 		onceListener(o, occdef.AttrHoldTime, func() {
-			_ = o.SetAttributes(map[uint32]any{occdef.AttrHoldTime: uint16(8)})
+			_ = o.SetAttributes(specbase.Values{occdef.AttrHoldTime: uint16(8)})
 		})
 		var err error
-		returns(t, "HoldTime write", func() { err = writeU16(o, occdef.AttrHoldTime, 7) })
+		returns(t, "HoldTime write", func() { err = writeU16(o, uint32(occdef.AttrHoldTime), 7) })
 		if err != nil {
 			t.Fatal(err)
 		}
-		if attr := readU16(t, o, occdef.AttrHoldTime); attr != 8 || o.HoldTime() != 8 {
+		if attr := readU16(t, o, uint32(occdef.AttrHoldTime)); attr != 8 || o.HoldTime() != 8 {
 			t.Fatalf("HoldTime attribute %d, hold time %d; want both 8, the listener's later set", attr, o.HoldTime())
 		}
 	})

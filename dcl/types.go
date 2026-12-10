@@ -7,6 +7,8 @@ import (
 	"math"
 	"regexp"
 	"strconv"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The ledger's records, in the wire form of DclRestApiTypes.ts at 0ceb202d:
@@ -42,8 +44,8 @@ type Certificate struct {
 	SubjectKeyID    string `json:"subjectKeyId"`
 	CertificateType string `json:"certificateType"`
 	// VID is 0 for a PAA not scoped to one vendor.
-	VID           uint16 `json:"vid"`
-	SchemaVersion int    `json:"schemaVersion"`
+	VID           datatype.VendorID `json:"vid"`
+	SchemaVersion int               `json:"schemaVersion"`
 }
 
 // DeviceModel is a device model record — DeviceModelDclSchema
@@ -51,37 +53,37 @@ type Certificate struct {
 // once DclClient.mapRawDeviceModel (DclClient.ts:337-358) has cleared
 // those that only count when their URL is set.
 type DeviceModel struct {
-	VID                                        uint16 `json:"vid"`
-	PID                                        uint16 `json:"pid"`
-	DeviceTypeID                               uint32 `json:"deviceTypeId"`
-	ProductName                                string `json:"productName"`
-	ProductLabel                               string `json:"productLabel"`
-	PartNumber                                 string `json:"partNumber"`
-	DiscoveryCapabilitiesBitmask               uint32 `json:"discoveryCapabilitiesBitmask"`
-	CommissioningCustomFlow                    uint8  `json:"commissioningCustomFlow"`
-	CommissioningCustomFlowURL                 string `json:"commissioningCustomFlowUrl"`
-	CommissioningModeInitialStepsHint          uint32 `json:"commissioningModeInitialStepsHint"`
-	CommissioningModeInitialStepsInstruction   string `json:"commissioningModeInitialStepsInstruction"`
-	CommissioningModeSecondaryStepsHint        uint32 `json:"commissioningModeSecondaryStepsHint"`
-	CommissioningModeSecondaryStepsInstruction string `json:"commissioningModeSecondaryStepsInstruction"`
-	CommissioningFallbackURL                   string `json:"commissioningFallbackUrl"`
-	UserManualURL                              string `json:"userManualUrl"`
-	SupportURL                                 string `json:"supportUrl"`
-	ProductURL                                 string `json:"productUrl"`
-	LSFURL                                     string `json:"lsfUrl"`
-	LSFRevision                                uint32 `json:"lsfRevision"`
-	EnhancedSetupFlowOptions                   uint32 `json:"enhancedSetupFlowOptions"`
-	EnhancedSetupFlowTCURL                     string `json:"enhancedSetupFlowTCUrl"`
-	EnhancedSetupFlowTCRevision                uint32 `json:"enhancedSetupFlowTCRevision"`
-	EnhancedSetupFlowTCDigest                  string `json:"enhancedSetupFlowTCDigest"`
-	EnhancedSetupFlowTCFileSize                uint64 `json:"enhancedSetupFlowTCFileSize"`
-	MaintenanceURL                             string `json:"maintenanceUrl"`
-	ICDUserActiveModeTriggerHint               uint32 `json:"icdUserActiveModeTriggerHint"`
-	ICDUserActiveModeTriggerInstruction        string `json:"icdUserActiveModeTriggerInstruction"`
-	FactoryResetStepsHint                      uint32 `json:"factoryResetStepsHint"`
-	FactoryResetStepsInstruction               string `json:"factoryResetStepsInstruction"`
-	Creator                                    string `json:"creator"`
-	SchemaVersion                              int    `json:"schemaVersion"`
+	VID                                        datatype.VendorID     `json:"vid"`
+	PID                                        uint16                `json:"pid"`
+	DeviceTypeID                               datatype.DeviceTypeID `json:"deviceTypeId"`
+	ProductName                                string                `json:"productName"`
+	ProductLabel                               string                `json:"productLabel"`
+	PartNumber                                 string                `json:"partNumber"`
+	DiscoveryCapabilitiesBitmask               uint32                `json:"discoveryCapabilitiesBitmask"`
+	CommissioningCustomFlow                    uint8                 `json:"commissioningCustomFlow"`
+	CommissioningCustomFlowURL                 string                `json:"commissioningCustomFlowUrl"`
+	CommissioningModeInitialStepsHint          uint32                `json:"commissioningModeInitialStepsHint"`
+	CommissioningModeInitialStepsInstruction   string                `json:"commissioningModeInitialStepsInstruction"`
+	CommissioningModeSecondaryStepsHint        uint32                `json:"commissioningModeSecondaryStepsHint"`
+	CommissioningModeSecondaryStepsInstruction string                `json:"commissioningModeSecondaryStepsInstruction"`
+	CommissioningFallbackURL                   string                `json:"commissioningFallbackUrl"`
+	UserManualURL                              string                `json:"userManualUrl"`
+	SupportURL                                 string                `json:"supportUrl"`
+	ProductURL                                 string                `json:"productUrl"`
+	LSFURL                                     string                `json:"lsfUrl"`
+	LSFRevision                                uint32                `json:"lsfRevision"`
+	EnhancedSetupFlowOptions                   uint32                `json:"enhancedSetupFlowOptions"`
+	EnhancedSetupFlowTCURL                     string                `json:"enhancedSetupFlowTCUrl"`
+	EnhancedSetupFlowTCRevision                uint32                `json:"enhancedSetupFlowTCRevision"`
+	EnhancedSetupFlowTCDigest                  string                `json:"enhancedSetupFlowTCDigest"`
+	EnhancedSetupFlowTCFileSize                uint64                `json:"enhancedSetupFlowTCFileSize"`
+	MaintenanceURL                             string                `json:"maintenanceUrl"`
+	ICDUserActiveModeTriggerHint               uint32                `json:"icdUserActiveModeTriggerHint"`
+	ICDUserActiveModeTriggerInstruction        string                `json:"icdUserActiveModeTriggerInstruction"`
+	FactoryResetStepsHint                      uint32                `json:"factoryResetStepsHint"`
+	FactoryResetStepsInstruction               string                `json:"factoryResetStepsInstruction"`
+	Creator                                    string                `json:"creator"`
+	SchemaVersion                              int                   `json:"schemaVersion"`
 }
 
 // mapped is mapRawDeviceModel (DclClient.ts:337-358): the LSF revision only
@@ -100,7 +102,7 @@ func (m DeviceModel) mapped() DeviceModel {
 // SoftwareVersion is a software version record — DeviceSoftwareVersionModelDclSchema
 // (packages/types/src/dcl/device-software-version.ts:20-159).
 type SoftwareVersion struct {
-	VID                   uint16
+	VID                   datatype.VendorID
 	PID                   uint16
 	SoftwareVersion       uint32
 	SoftwareVersionString string
@@ -129,23 +131,23 @@ type SoftwareVersion struct {
 // rawSoftwareVersion is DclDeviceSoftwareVersionModelRaw
 // (DclRestApiTypes.ts:144-148): the uint64 otaFileSize as a decimal string.
 type rawSoftwareVersion struct {
-	VID                          uint16  `json:"vid"`
-	PID                          uint16  `json:"pid"`
-	SoftwareVersion              uint32  `json:"softwareVersion"`
-	SoftwareVersionString        string  `json:"softwareVersionString"`
-	CDVersionNumber              uint32  `json:"cdVersionNumber"`
-	Creator                      string  `json:"creator"`
-	FirmwareInformation          string  `json:"firmwareInformation"`
-	SoftwareVersionValid         bool    `json:"softwareVersionValid"`
-	OTAURL                       string  `json:"otaUrl"`
-	OTAFileSize                  string  `json:"otaFileSize"`
-	OTAChecksum                  string  `json:"otaChecksum"`
-	OTAChecksumType              uint8   `json:"otaChecksumType"`
-	MinApplicableSoftwareVersion uint32  `json:"minApplicableSoftwareVersion"`
-	MaxApplicableSoftwareVersion *uint32 `json:"maxApplicableSoftwareVersion"`
-	ReleaseNotesURL              string  `json:"releaseNotesUrl"`
-	SpecificationVersion         uint32  `json:"specificationVersion"`
-	SchemaVersion                int     `json:"schemaVersion"`
+	VID                          datatype.VendorID `json:"vid"`
+	PID                          uint16            `json:"pid"`
+	SoftwareVersion              uint32            `json:"softwareVersion"`
+	SoftwareVersionString        string            `json:"softwareVersionString"`
+	CDVersionNumber              uint32            `json:"cdVersionNumber"`
+	Creator                      string            `json:"creator"`
+	FirmwareInformation          string            `json:"firmwareInformation"`
+	SoftwareVersionValid         bool              `json:"softwareVersionValid"`
+	OTAURL                       string            `json:"otaUrl"`
+	OTAFileSize                  string            `json:"otaFileSize"`
+	OTAChecksum                  string            `json:"otaChecksum"`
+	OTAChecksumType              uint8             `json:"otaChecksumType"`
+	MinApplicableSoftwareVersion uint32            `json:"minApplicableSoftwareVersion"`
+	MaxApplicableSoftwareVersion *uint32           `json:"maxApplicableSoftwareVersion"`
+	ReleaseNotesURL              string            `json:"releaseNotesUrl"`
+	SpecificationVersion         uint32            `json:"specificationVersion"`
+	SchemaVersion                int               `json:"schemaVersion"`
 }
 
 var decimal = regexp.MustCompile(`^\d+$`)
@@ -180,13 +182,13 @@ func (r rawSoftwareVersion) mapped() SoftwareVersion {
 // (packages/types/src/dcl/vendor.ts:16-61); the optional preferred name
 // and landing page are "" when unset (DclClient.ts:315-321).
 type Vendor struct {
-	VendorID             uint16 `json:"vendorID"`
-	VendorName           string `json:"vendorName"`
-	CompanyLegalName     string `json:"companyLegalName"`
-	CompanyPreferredName string `json:"companyPreferredName"`
-	VendorLandingPageURL string `json:"vendorLandingPageURL"`
-	Creator              string `json:"creator"`
-	SchemaVersion        int    `json:"schemaVersion"`
+	VendorID             datatype.VendorID `json:"vendorID"`
+	VendorName           string            `json:"vendorName"`
+	CompanyLegalName     string            `json:"companyLegalName"`
+	CompanyPreferredName string            `json:"companyPreferredName"`
+	VendorLandingPageURL string            `json:"vendorLandingPageURL"`
+	Creator              string            `json:"creator"`
+	SchemaVersion        int               `json:"schemaVersion"`
 }
 
 // ComplianceInfo is a compliance record — DeviceSoftwareComplianceDclSchema
@@ -194,7 +196,7 @@ type Vendor struct {
 // fields the specification deprecates are not read, as mapRawComplianceInfo
 // drops them (DclClient.ts:360-381); an unset optional field is "" or 0.
 type ComplianceInfo struct {
-	VID                                uint16                  `json:"vid"`
+	VID                                datatype.VendorID       `json:"vid"`
 	PID                                uint16                  `json:"pid"`
 	SoftwareVersion                    uint32                  `json:"softwareVersion"`
 	SoftwareVersionString              string                  `json:"softwareVersionString"`
@@ -235,7 +237,7 @@ const RevocationTypeCRL = 1
 // DeviceAttestationPkiRevocationDclSchema
 // (packages/types/src/dcl/device-attestation-revocation.ts:24-148).
 type RevocationPoint struct {
-	VID uint16
+	VID datatype.VendorID
 	// PID is 0 when absent.
 	PID   uint16
 	IsPAA bool
@@ -261,19 +263,19 @@ type RevocationPoint struct {
 // (DclRestApiTypes.ts:165-179): issuerSubjectKeyID and dataURL with their
 // capital endings, dataFileSize a decimal string.
 type rawRevocationPoint struct {
-	VID                  uint16 `json:"vid"`
-	PID                  uint16 `json:"pid"`
-	IsPAA                bool   `json:"isPAA"`
-	Label                string `json:"label"`
-	CRLSignerDelegator   string `json:"crlSignerDelegator"`
-	CRLSignerCertificate string `json:"crlSignerCertificate"`
-	IssuerSubjectKeyID   string `json:"issuerSubjectKeyID"`
-	DataURL              string `json:"dataURL"`
-	DataFileSize         string `json:"dataFileSize"`
-	DataDigest           string `json:"dataDigest"`
-	DataDigestType       uint8  `json:"dataDigestType"`
-	RevocationType       int    `json:"revocationType"`
-	SchemaVersion        int    `json:"schemaVersion"`
+	VID                  datatype.VendorID `json:"vid"`
+	PID                  uint16            `json:"pid"`
+	IsPAA                bool              `json:"isPAA"`
+	Label                string            `json:"label"`
+	CRLSignerDelegator   string            `json:"crlSignerDelegator"`
+	CRLSignerCertificate string            `json:"crlSignerCertificate"`
+	IssuerSubjectKeyID   string            `json:"issuerSubjectKeyID"`
+	DataURL              string            `json:"dataURL"`
+	DataFileSize         string            `json:"dataFileSize"`
+	DataDigest           string            `json:"dataDigest"`
+	DataDigestType       uint8             `json:"dataDigestType"`
+	RevocationType       int               `json:"revocationType"`
+	SchemaVersion        int               `json:"schemaVersion"`
 }
 
 // mapped is mapRawRevocationPoint (DclClient.ts:406-422); a file size that

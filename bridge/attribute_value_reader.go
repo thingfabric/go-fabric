@@ -15,6 +15,7 @@ import (
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -237,7 +238,7 @@ func refusedValue(def *spec.Cluster, err error) any {
 // container opener, already consumed. For a list-append write (item) el
 // opens one entry, which is decoded as a one-element list for the
 // dispatcher to append.
-func generatedAttributeValue(def *spec.Cluster, attrID uint32, el tlv.Element, dec *tlv.Decoder, item bool) (im.AttributeValue, error) {
+func generatedAttributeValue(def *spec.Cluster, attrID datatype.AttributeID, el tlv.Element, dec *tlv.Decoder, item bool) (im.AttributeValue, error) {
 	n, err := spec.ReadContainer(dec, el)
 	if errors.Is(err, spec.ErrArrayElementTag) {
 		// A value its schema does not decode, read through to its end:
@@ -450,7 +451,7 @@ func listItemValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decod
 		return generatedAttributeValue(userlabeldef.Definition, path.Attribute, el, dec, true)
 	case path.Cluster == bindingdef.ClusterID && path.Attribute == bindingdef.AttrBinding && el.IsContainer:
 		// The appended entry in the element type of the Binding server's
-		// own list (mattercore.TargetStruct, Binding.MatterReadFiltered):
+		// own list (mattercore.TargetStruct, Binding.MatterRead):
 		// the dispatcher appends it to that list (appendListValue), as
 		// matter.js applies a ListIndex-null write to the current value
 		// (AttributeWriteResponse.ts). The generated decoder judged it.

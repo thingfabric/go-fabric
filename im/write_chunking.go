@@ -3,15 +3,17 @@
 
 package im
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // The AccessControl attributes whose list values are never chunked.
 // Mirrors matter.js packages/protocol/src/action/request/Write.ts:24-27 at
 // db021da0 (isAclOrExtensionPath: AccessControl 0x001F, Acl 0x0000,
 // Extension 0x0001 — model/src/standard/elements/access-control.element.ts:20,
 // :31, :35), the connectedhomeip #38263 exemption of Write.ts:155-166.
 const (
-	accessControlCluster   uint32 = 0x001F
-	accessControlACL       uint32 = 0x0000
-	accessControlExtension uint32 = 0x0001
+	accessControlCluster   datatype.ClusterID   = 0x001F
+	accessControlACL       datatype.AttributeID = 0x0000
+	accessControlExtension datatype.AttributeID = 0x0001
 )
 
 // ListChunkedByDefault reports whether a client writes a list value of
@@ -19,6 +21,6 @@ const (
 // append per element — by default: every attribute but AccessControl ACL
 // and Extension (Write.ts:24-27 isAclOrExtensionPath, :155-166). Unicast
 // (client/interaction) and group (groups) writes share it.
-func ListChunkedByDefault(cluster, attribute uint32) bool {
+func ListChunkedByDefault(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	return cluster != accessControlCluster || (attribute != accessControlACL && attribute != accessControlExtension)
 }

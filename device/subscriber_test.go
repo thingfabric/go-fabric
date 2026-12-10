@@ -14,9 +14,9 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -57,17 +57,24 @@ type dial struct {
 	cbs   []func()
 }
 
-func (*dial) MatterClusterID() uint32 { return 0xFFF1_FC04 }
-
-func (d *dial) MatterRead(attrID uint32) (any, bool) {
+func (d *dial) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.value, attrID == 0
 }
 
-func (*dial) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*dial) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*dial) MatterReportable() []uint32                             { return []uint32{0} }
+func (*dial) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+func (*dial) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (d *dial) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0xFFF1_FC04,
+		Reportable: []datatype.AttributeID{0},
+	}
+}
 
 func (d *dial) OnMatterValueChanged(cb func()) func() {
 	d.mu.Lock()
@@ -102,7 +109,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	n, err := node.New(context.Background(), node.Config{
-		Network:       node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNS{Off: true}},
+		Network:       node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}},
 		Commissioning: node.Commissioning{Passcode: 20202021, Discriminator: 3840, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{
 			VendorID: 0xFFF1, ProductID: 0x8001,
@@ -111,7 +118,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 			VendorName: "go-fabric test", ProductName: "device test", NodeLabel: "device test", SerialNumber: "DEVICE-TEST-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:  node.Store{DB: db},
+		Store:  node.StoreDB{DB: db},
 		Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
@@ -120,7 +127,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
 
 	knob := &dial{}
-	lamp, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"}, device.HostServer(knob))
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"}, device.HostServer(knob))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,10 +135,17 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 	if err := n.Aggregator().Add(ctx, lamp); err != nil {
 		t.Fatal(err)
 	}
+	// The test's subscription manager is attached before Start: from
+	// Start on the bridge's required ports are fixed
+	// (bridge.ErrRequiredPortFixed).
+	mgr := subscription.NewManager(subscription.Config{}, nil)
+	if err := n.Bridge().AttachSubscriptionManager(mgr); err != nil {
+		t.Fatal(err)
+	}
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	var ep uint16
+	var ep datatype.EndpointNumber
 	for _, e := range n.Bridge().Topology().Bridged() {
 		if e.SourceKey != nil && e.SourceKey.String() == "lamp" {
 			ep = e.ID
@@ -141,8 +155,8 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 		t.Fatal("lamp not assembled")
 	}
 
-	onOffPath := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: ep, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff}
-	knobPath := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: ep, Cluster: knob.MatterClusterID(), Attribute: 0}
+	onOffPath := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: ep, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnOff}
+	knobPath := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: ep, Cluster: knob.MatterDescribe().ID, Attribute: 0}
 	for name, c := range map[string]struct {
 		path   im.ConcreteAttributePath
 		change func()
@@ -151,20 +165,19 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 		"host server":      {knobPath, func() { knob.turn(5) }},
 	} {
 		spy := &reportSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, nil)
-		mgr.SetReportSender(spy.send)
+		mgr.SetReportSender(spy.send) // in place of the bridge's sender
+		const sessionID = 1
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
+			PeerNodeID: 1, SessionID: sessionID, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{c.path},
 		}); err != nil {
 			t.Fatal(err)
 		}
-		n.Bridge().AttachSubscriptionManager(mgr)
-		mgr.SetReportSender(spy.send) // in place of the bridge's sender, which the attach installed
 		c.change()
 		mgr.Tick(ctx, time.Now().Add(2*time.Second))
 		if got := spy.reported(); !slices.Contains(got, c.path) {
 			t.Errorf("%s: reported %v, want %v", name, got, c.path)
 		}
+		mgr.CloseSession(sessionID)
 	}
 }

@@ -11,22 +11,23 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/idvalue"
 )
 
 // TestParityMatterJS_BridgedVendorNameComesFromTheHost pins where a bridged
 // endpoint's BridgedDeviceBasicInformation VendorName (0x0001) comes from:
-// the host's Spec.VendorName, else the node's own VendorName
-// (Config.VendorName). With neither, the attribute is not served — matter.js
-// treats vendorName as optional on a bridged device
-// (basic-information-validators.ts) and its bridge example
-// (examples/device-bridge-onoff/src/BridgedDevicesNode.ts) sets none.
+// the host's Spec.VendorName, and nothing else: without it the attribute is
+// not served (review E17, finding 128, W2-D5a). matter.js's bridged server
+// backfills uniqueId alone (BridgedDeviceBasicInformationServer.ts:39-45
+// at db91886c), and validateBasicInfoAttributes sets nothing
+// (basic-information-validators.ts:29-57).
 func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {
 	t.Parallel()
 	read := func(t *testing.T, cfg endpoint.Config, spec endpoint.Spec) (any, bool) {
 		t.Helper()
-		a, err := endpoint.New(endpointtest.NewFakeStore(), cfg, nil)
+		a, err := endpoint.New(memstore.New(), cfg, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -36,12 +37,12 @@ func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {
 		}
 		d := endpoint.NewTopologyDispatcher(topo)
 		ep := topo.Bridged()[0].ID
-		list := d.Read(context.Background(), im.ConcreteAttributePath{
+		list := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 			Endpoint: ep, Cluster: 0x0039, Attribute: 0xFFFB,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		})
-		ids, _ := list[0].Value.Value.([]uint32)
-		res := d.Read(context.Background(), im.ConcreteAttributePath{
+		ids, _ := idvalue.Plain(list[0].Value.Value).([]uint32)
+		res := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 			Endpoint: ep, Cluster: 0x0039, Attribute: 0x0001,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		})
@@ -63,21 +64,15 @@ func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {
 		}
 	}
 	base := endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}
-	withNode := base
-	withNode.VendorName = "Node Vendor"
-
-	if v, ok := read(t, withNode, spec("Device Maker")); !ok || v != "Device Maker" {
+	if v, ok := read(t, base, spec("Device Maker")); !ok || v != "Device Maker" {
 		t.Errorf("VendorName with a host value = %v (served %v), want the host's", v, ok)
-	}
-	if v, ok := read(t, withNode, spec("")); !ok || v != "Node Vendor" {
-		t.Errorf("VendorName without a host value = %v (served %v), want the node's", v, ok)
 	}
 	if v, ok := read(t, base, spec("")); ok {
 		t.Errorf("VendorName with neither = %v, want the attribute not served", v)
 	}
 	// A VendorName beyond the constraint refuses the assembly rather than
 	// being served cut (R2-P6-wire-2502, decision 201).
-	a, err := endpoint.New(endpointtest.NewFakeStore(), base, nil)
+	a, err := endpoint.New(memstore.New(), base, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

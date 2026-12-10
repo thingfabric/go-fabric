@@ -19,12 +19,13 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -53,7 +54,7 @@ func encodeTLV(f func(e *tlv.Encoder)) []byte {
 }
 
 // reportOf encodes a ReportData with one value on the root endpoint.
-func reportOf(cluster, attribute uint32, value spec.Encodable) []byte {
+func reportOf(cluster datatype.ClusterID, attribute datatype.AttributeID, value spec.Encodable) []byte {
 	return encodeTLV(func(e *tlv.Encoder) {
 		e.StartStruct(tlv.AnonymousTag())
 		e.StartArray(tlv.ContextTag(1))
@@ -130,23 +131,23 @@ func newLossyTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool)
 	s := newScriptedSession(t, mgr, dev)
 	go dev.run()
 	t.Cleanup(func() { close(dev.stop) })
-	t.Cleanup(mgr.Close)
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 	// The CA issues on a clock of its own: inside a synctest bubble
 	// (runDriven's callers) the wall clock starts at 2000-01-01, and the CA's
 	// back-dated notBefore would leave the Matter epoch.
-	authority, err := ca.New(ca.Config{Clock: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))})
+	authority, err := ca.New(context.Background(), ca.Config{Clock: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := NewFabric(authority, FabricConfig{FabricID: 7, RootNodeID: 112233, VendorID: 0xFFF1, Label: "test"})
+	fabric, err := NewFabric(context.Background(), authority, FabricConfig{FabricID: 7, RootNodeID: 112233, VendorID: 0xFFF1, Label: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Commissioner{ctx: Context{Exchanges: mgr, Clock: clock, Rand: rand.Reader, Logger: discard()}, log: discard()}
+	c := &Commissioner{ctx: Context{Exchanges: mgr, Attestation: attestation.Unchecked(), Clock: clock, Rand: rand.Reader, Logger: discard()}, log: discard()}
 	loc := DefaultRegulatoryLocation
 	f = newFlow(c, interaction.New(mgr, s, discard()), Options{Fabric: fabric, RegulatoryLocation: &loc, RegulatoryCountryCode: "XX"},
 		fabric.AddressOf(0x55), s.AttestationChallenge(),
-		func(context.Context, handshake.PeerAddress, bool) (*interaction.Interaction, error) { return nil, nil })
+		func(context.Context, exchange.PeerAddress, bool) (*interaction.Interaction, error) { return nil, nil })
 	return f, clock
 }
 
@@ -638,7 +639,7 @@ func TestFlowReconnectAbort(t *testing.T) {
 		f, _ := newTestFlow(t, handle)
 		logged := &syncBuffer{}
 		f.log = slog.New(slog.NewTextHandler(logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
-		f.transition = func(ctx context.Context, _ handshake.PeerAddress, _ bool) (*interaction.Interaction, error) {
+		f.transition = func(ctx context.Context, _ exchange.PeerAddress, _ bool) (*interaction.Interaction, error) {
 			return nil, transition(ctx, f)
 		}
 		f.steps = []step{

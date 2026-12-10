@@ -9,8 +9,13 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -35,7 +40,7 @@ func TestSubscriptionAttributeReportsCarryNoStatus(t *testing.T) {
 			gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
 		}
 		sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{{}}}
-		reports := b.subscriptionAttributeReports(context.Background(), dispatcher, subTarget{pase: true}, sub, []im.ConcreteAttributePath{gone, served})
+		reports := b.subscriptionAttributeReports(context.Background(), dispatcher, subTarget{subject: contract.Subject{AuthMode: contract.AuthModePASE}}, sub, []im.ConcreteAttributePath{gone, served})
 		if len(reports) != 1 || reports[0].IsStatus || reports[0].Path != served {
 			t.Fatalf("reports %+v, want the value of %+v alone", reports, served)
 		}
@@ -58,7 +63,7 @@ func TestPrimingReportStatusesFirst(t *testing.T) {
 			served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: im.StatusSuccess}},
 			gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
 		}
-		report, matched := b.buildInitialReport(im.WithAuthModePASE(context.Background()), dispatcher, im.SubscribeRequest{
+		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), dispatcher, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{served, gone},
 		})
 		if matched != 1 || len(report.Reports) != 2 {
@@ -74,15 +79,57 @@ func TestPrimingReportStatusesFirst(t *testing.T) {
 // it, any other path with nothing.
 type pathDispatcher map[im.ConcreteAttributePath][]im.ReadResult
 
-func (d pathDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
+// caps is the part of an [im.Dispatcher] pathDispatcher does not model.
+var caps paritytest.DispatcherCapabilities
+
+func (pathDispatcher) CheckACL(ctx context.Context, s contract.Subject, e datatype.EndpointNumber, c datatype.ClusterID, p uint8) im.StatusCode {
+	return caps.CheckACL(ctx, s, e, c, p)
+}
+
+func (pathDispatcher) MinReadPrivilege(e datatype.EndpointNumber, c datatype.ClusterID, a datatype.AttributeID) uint8 {
+	return caps.MinReadPrivilege(e, c, a)
+}
+
+func (pathDispatcher) MinWritePrivilege(e datatype.EndpointNumber, c datatype.ClusterID, a datatype.AttributeID) uint8 {
+	return caps.MinWritePrivilege(e, c, a)
+}
+
+func (pathDispatcher) MinInvokePrivilege(e datatype.EndpointNumber, c datatype.ClusterID, cmd datatype.CommandID) uint8 {
+	return caps.MinInvokePrivilege(e, c, cmd)
+}
+
+func (pathDispatcher) IsTimedCommand(e datatype.EndpointNumber, c datatype.ClusterID, cmd datatype.CommandID) bool {
+	return caps.IsTimedCommand(e, c, cmd)
+}
+
+// AttributePathStatus answers a path with the status its held results
+// carry, so a status goes first as the read decides it.
+func (d pathDispatcher) AttributePathStatus(_ context.Context, _ contract.Subject, p im.ConcreteAttributePath) im.StatusCode {
+	for _, r := range d[p] {
+		if r.Status != im.StatusSuccess {
+			return r.Status
+		}
+	}
+	return im.StatusSuccess
+}
+
+func (pathDispatcher) CommandPathStatus(p im.ConcreteCommandPath) im.StatusCode {
+	return caps.CommandPathStatus(p)
+}
+
+func (pathDispatcher) CurrentDataVersion(ctx context.Context, e datatype.EndpointNumber, c datatype.ClusterID) (datatype.DataVersion, bool) {
+	return caps.CurrentDataVersion(ctx, e, c)
+}
+
+func (d pathDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	return d[p]
 }
 
-func (pathDispatcher) Write(context.Context, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
+func (pathDispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
 	return nil
 }
 
-func (pathDispatcher) Invoke(context.Context, im.ConcreteCommandPath, any) im.InvokeResult {
+func (pathDispatcher) Invoke(context.Context, contract.Subject, im.ConcreteCommandPath, any) im.InvokeResult {
 	return im.InvokeResult{}
 }
 
@@ -94,11 +141,11 @@ type countingTopology struct {
 	reads map[im.ConcreteAttributePath]int
 }
 
-func (d *countingTopology) Read(ctx context.Context, p im.ConcreteAttributePath) []im.ReadResult {
+func (d *countingTopology) Read(ctx context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	d.mu.Lock()
 	d.reads[p]++
 	d.mu.Unlock()
-	return d.TopologyDispatcher.Read(ctx, p)
+	return d.TopologyDispatcher.Read(ctx, subject, p)
 }
 
 // TestPrimingReportReadsEachPathOnce (review II, R2-P5-write-06): a
@@ -111,19 +158,19 @@ func (d *countingTopology) Read(ctx context.Context, p im.ConcreteAttributePath)
 func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
 		if err != nil {
 			t.Fatal(err)
 		}
 		h := newAppHarness(t, appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x0100]
-		at := func(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+		at := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 			return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
-		onOff, onTime := at(epID, onoff.ClusterID, onoff.AttrOnOff), at(epID, onoff.ClusterID, onoff.AttrOnTime)
-		noCluster, noEndpoint := at(epID, 0x0999, 0), at(99, onoff.ClusterID, onoff.AttrOnOff)
+		onOff, onTime := at(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnOff), at(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnTime)
+		noCluster, noEndpoint := at(datatype.EndpointNumber(epID), 0x0999, 0), at(99, onoffdef.ClusterID, onoffdef.AttrOnOff)
 		d := &countingTopology{TopologyDispatcher: endpointpkg.NewTopologyDispatcher(h.bridge.Topology()), reads: map[im.ConcreteAttributePath]int{}}
-		report, matched := h.bridge.buildInitialReport(im.WithAuthModePASE(context.Background()), d, im.SubscribeRequest{
+		report, matched := h.bridge.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), d, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{onOff, noCluster, onTime, noEndpoint},
 		})
 		if matched != 2 || len(report.Reports) != 4 {

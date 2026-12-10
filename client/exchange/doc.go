@@ -10,7 +10,8 @@
 //
 // A [Manager] owns the socket's send side, the session table and the
 // exchange table, and is fed every received datagram through
-// [Manager.HandleDatagram] (a transport/udp Handler). A [Session] is
+// [Manager.HandleMessage] on the message's route (a transport/udp Handler
+// passes route.FromUDPAddr of the datagram's source). A [Session] is
 // either the unsecured session of a handshake ([Manager.NewUnsecuredSession])
 // or a secure PASE / CASE session ([Manager.NewSecureSession]) whose
 // encryption is a secure/channel Session. An [Exchange] is one exchange

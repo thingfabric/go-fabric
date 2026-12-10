@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -63,7 +64,7 @@ const privacyHeaderOffset = 4
 // packages/protocol/src/session/GroupSession.ts:300-309 at db021da0
 // ("Receivers derive the nonce from the header, so the header's source
 // node ID is the only one used").
-func EncryptGroup(operationalKey []byte, sourceNodeID uint64, header message.Header, payload []byte) (headerBytes, ciphertext []byte, err error) {
+func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header message.Header, payload []byte) (headerBytes, ciphertext []byte, err error) {
 	if header.SessionType != message.SessionGroup || header.DestSize != message.DestGroup {
 		return nil, nil, ErrNotGroupHeader
 	}
@@ -71,11 +72,11 @@ func EncryptGroup(operationalKey []byte, sourceNodeID uint64, header message.Hea
 	if err != nil {
 		return nil, nil, fmt.Errorf("channel: group encode: %w", err)
 	}
-	if sourceNodeID != header.SourceNodeID {
+	if sourceNodeID != datatype.NodeID(header.SourceNodeID) {
 		return nil, nil, fmt.Errorf("%w: %#x, header names %#x", ErrSourceNodeMismatch, sourceNodeID, header.SourceNodeID)
 	}
 	securityFlags := headerBytes[3]
-	nonce := buildNonce(securityFlags, header.MessageCounter, header.SourceNodeID)
+	nonce := buildNonce(securityFlags, header.MessageCounter, datatype.NodeID(header.SourceNodeID))
 	ccm, err := aesccm.New(operationalKey)
 	if err != nil {
 		return nil, nil, fmt.Errorf("channel: group key: %w", err)
@@ -102,7 +103,7 @@ func EncryptGroup(operationalKey []byte, sourceNodeID uint64, header message.Hea
 //     region.
 //
 // The input slices are not modified.
-func ObfuscateGroupHeader(privacyKey []byte, sessionID uint16, headerBytes, ciphertext []byte) ([]byte, error) {
+func ObfuscateGroupHeader(privacyKey []byte, sessionID datatype.SessionID, headerBytes, ciphertext []byte) ([]byte, error) {
 	if len(headerBytes) < privacyHeaderOffset {
 		return nil, fmt.Errorf("channel: group header is %d bytes", len(headerBytes))
 	}
@@ -127,12 +128,12 @@ func ObfuscateGroupHeader(privacyKey []byte, sessionID uint16, headerBytes, ciph
 // big-endian, then the last 11 bytes of the 16-byte MIC. Mirrors matter.js
 // MessagePrivacy.buildNonce (MessagePrivacy.ts:38-47), which refuses a MIC
 // of any other length (:40-42).
-func PrivacyNonce(sessionID uint16, mic []byte) ([]byte, error) {
+func PrivacyNonce(sessionID datatype.SessionID, mic []byte) ([]byte, error) {
 	if len(mic) != privacyMICLength {
 		return nil, fmt.Errorf("%w: privacy nonce requires a %d-byte MIC, got %d", ErrPrivacyMICShort, privacyMICLength, len(mic))
 	}
 	nonce := make([]byte, 0, PrivacyNonceSize)
-	nonce = binary.BigEndian.AppendUint16(nonce, sessionID)                   // :44
+	nonce = binary.BigEndian.AppendUint16(nonce, uint16(sessionID))           // :44
 	return append(nonce, mic[privacyMICLength-privacyNonceMICBytes:]...), nil // :45 NONCE_MIC_OFFSET = 16 - 11
 }
 

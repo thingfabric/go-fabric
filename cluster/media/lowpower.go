@@ -11,15 +11,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
-// LowPower is the LowPower host port (the generated [lowpowerdef.LowPower],
-// the declaration's LowPower): Sleep (low-power.element.ts:19, status
-// only) puts the device into its low-power mode.
-type LowPower = lowpowerdef.LowPower
-
 // LowPowerConfig carries the construction parameters of a LowPower server.
 type LowPowerConfig struct {
 	// Port carries out Sleep; required.
-	Port LowPower
+	Port lowpowerdef.LowPower
 }
 
 // LowPowerServer is a LowPower (0x0508) server.

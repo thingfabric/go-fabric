@@ -44,8 +44,11 @@ the first. `Config` takes:
   `controller.ProductionTrust()` is the production set of the DCL snapshot
   embedded in the module, without the test roots and without a network;
   `controller.Trust(mode)` builds the store of any `attestation.TrustMode`
-  in one call (`Development` adds the CSA test PAAs to the snapshot), so a
-  host with a trust flag hands `attestation.ParseTrustMode`'s result to it;
+  in one call (`Development` adds the CSA test PAAs to the snapshot) and
+  returns an error for the zero value or an unknown mode, so a mode left
+  unset never becomes a store; `attestation.None` gives
+  `attestation.Unchecked()`, the named store that checks no chain. A host
+  with a trust flag hands `attestation.ParseTrustMode`'s result to it;
   a controller that also asks the online ledger layers a
   `dcl.CertificateStore` over it with `attestation.Trust`.
 - `Listen`, `VendorID` (0 is the test vendor 0xFFF1), `Label`, `Logger`,
@@ -661,24 +664,33 @@ The calls below cover what a resident controller program (a daemon that
 serves other clients) needs beyond pairing and the four interactions.
 Each names its matter.js counterpart in its doc comment.
 
-### Hooks per node
+### Observers per node
 
-`Config.Node.Hooks` is one set of hooks for every node.
-`Config.HooksFor(id)` returns the hooks of the node with that local id
-instead, so a host attributes a report, an event or a subscription signal
-to its node, as matter.js gives each paired node its own events.
+Each event of a node has its own registration: `Node.OnChanged`,
+`Node.OnEvent`, `Node.OnSubscriptionAlive`, `Node.OnConnectionStateChanged`
+and the rest, each `func(…) (stop func())`, as matter.js gives each paired
+node its own events. `Controller.Registry()` carries the same events for
+every node of the registry, the node first (`Registry.OnNodeChanged(func(n
+*client.Node))`, `Registry.OnNodeEvent(func(n *client.Node, e
+client.RecordedEvent))`, …), so a host attributes a report, an event or a
+subscription signal to its node. Observers run in the order they were
+registered, a node's own before the registry's; the controller's trace and
+update manager register first. A registration sees the events from the
+moment it is made: a host that observes its nodes from their start sets
+`Config.ManualStart`, registers, and calls `Registry().Start`. A panicking
+observer is contained and logged; the others still run.
 
-The hooks of a subscription report run on the node's ordered job queue,
+The observers of a subscription report run on the node's ordered job queue,
 after the report's StatusResponse, so a hook may block without holding the
 peer's exchange. `Node.Stop` and `Node.Close` (and with them
 `Registry.Stop`, `Decommission`, `Forget` and `Close`) drain that queue
-within their context, so a hook must not call them. A hook still blocked
+within their context, so an observer must not call them. An observer still blocked
 when the context ends makes them return the context's error: the node is
 offline and its flush timer stopped, and the queue runs its jobs to their
 end and then the store's final flush as its last job — the stop completes
-by itself when the hook returns. A second `Node.Stop`, `Node.Close`,
+by itself when the observer returns. A second `Node.Stop`, `Node.Close`,
 `Registry.Stop` or `Registry.Close` waits for it within its own context
-and returns nil once it is complete. A database closed before the hook
+and returns nil once it is complete. A database closed before the observer
 returned loses that final flush; the write is refused once and not
 retried. A node whose stop failed is not erased and stays in the
 registry. `Node.Start` and `Node.SetDefaultSubscription` wait for the
@@ -688,7 +700,7 @@ node, a `SetDefaultSubscription` that does has not replaced the default
 subscription — the one a started node held has ended — and either call
 can be made again.
 
-*Source: `controller/client/config.go` (`Hooks`), `controller/client/node.go` (`Node.Stop`), `controller/client/jobs.go`.*
+*Source: `controller/client/observers.go`, `controller/client/node.go` (`Node.Stop`), `controller/client/jobs.go`.*
 
 ### JSON values
 
@@ -913,13 +925,17 @@ commands go in batches of the peer's `Node.MaxPathsPerInvoke()` (its
 session parameters; 1 when it reported none), each batch on an exchange of
 its own, in parallel, as matter.js splits an invoke. A command's own status
 is its `Result.Status` — `NoCommandResponse` for a command the peer did not
-answer — and not an error; the error is an exchange that failed.
+answer — and not an error; the error is an exchange that failed. Every
+command of a batch whose exchange failed has that failure as its
+`Result.Err`, and its `Status` means nothing: read a `Result` only when its
+`Err` is nil. With `SuppressResponse` no answer comes back and the results
+are nil.
 
 ### OTA push
 
 `controller.Config.OTA` (`controller.OTAConfig`) runs matter.js's
-software-update manager: `Controller.SoftwareUpdates()` is a
-`softwareupdate.Manager` — `AddUpdateConsent` queues a node's update and
+software-update manager: `Controller.SoftwareUpdates()` is its facade,
+`controller.SoftwareUpdates` — `AddUpdateConsent` queues a node's update and
 announces the provider to it, `ForceUpdate` announces at once,
 `RemoveConsent` cancels, `QueryUpdates` and `CheckForUpdates` look for
 updates in the `softwareupdate.Images` store and the DCL ledgers (a product
@@ -927,7 +943,11 @@ whose check fails is passed over; its failure joins the returned error
 as a `*softwareupdate.ProductCheckError` naming the product and its nodes,
 which `softwareupdate.ProductCheckErrors` lists; the error is nil only when
 every product's check succeeded, while the updates found for the others are
-still returned), `QueuedUpdates` shows the queue. The provider is the controller itself: the
+still returned), `QueuedUpdates` shows the queue and `AvailableUpdates`
+the updates the checks found. Once the controller's
+`Close` has begun, the five that change or check return the controller's
+closed error (wrapping `controller.ErrConfiguration`) and change nothing.
+The provider is the controller itself: the
 OTA provider server sits at `controller.OTAProviderEndpoint` of the
 controller's own endpoint tree, served as RootNodeID over the sessions the
 controller holds (matter.js's provider on the controller's node), and the
@@ -935,20 +955,74 @@ announced provider is that identity; `Controller.BDX()` is its transfer
 responder. The update needs the node's default subscription: the manager
 judges a node on current data only.
 
-`Manager.Observe(fn)` reports the manager's state as it moves, as a
+The consents are kept in the controller's database (`Config.DB`, settings
+key `controller.ota.consents`, unsealed — a consent names no secret), so a
+restart in the middle of an update does not revoke them; matter.js keeps
+them in memory only. Each change of the consents is saved once it took
+effect, a failed update with its time, so its 24-hour retention runs on
+across the restart. The controller that comes back restores them as the
+manager judges them at run time: a consent of a node the registry no
+longer holds, or for a version the node already runs, is dropped, and an
+applicable node's update is queued again. A restored consent is reported
+as `UpdateConsentChanged`. `Controller.Erase` removes them with the rest
+of the database. A node commissioned again is a new peer and gets no
+consent of the old one.
+
+`AvailableUpdates` lists, per node, the update a check found
+(`softwareupdate.AvailableUpdate`): its details, the version the node ran
+when it was found, `CheckedAt`, and the last failed check of the node's
+product since (`CheckFailedAt`, `CheckError`). A host reads it after a
+restart or when a page opens, without checking again. The list stays honest:
+an update is withdrawn when the node's Basic Information reports its version
+or a higher one (also while the check that found it runs, which then reports
+no `UpdateAvailable` either: that event is the edge of an update entering the
+list, though a consent for the product still queues the node, as in
+matter.js) or another vendor or product than the update's, and when a check
+of the node's product succeeds without an update within the scope the update
+was found in — a check without the stored images (`QueryUpdates` with
+`includeStored` false) withdraws only an update such a check found
+(`LedgerOnly`), a check with them either — both reported as
+`UpdateWithdrawn`. It leaves without that event when the node's queued
+update completes (`UpdateDone`, also when that update's version is below the
+one found, as matter.js drops it) or the node is deleted. A
+later check that finds another version replaces it (`UpdateAvailable`); a
+check of the product that fails keeps it and records the failure. The list
+is kept in the controller's database too (settings key
+`controller.ota.available`, unsealed) and restored at the next start
+without events, dropping by the same rule the update of a node the registry
+no longer holds, whose vendor or product changed, or that runs the version by
+then. A stored list that cannot be read is logged, dropped and overwritten
+by the next save; a database that cannot be read leaves it untouched.
+matter.js keeps the same per node in memory only and offers no getter.
+Neither list changes the periodic check: it still runs 5 to 10 minutes
+after the start and then every 24 hours, as `UpdateCheck` says.
+
+`SoftwareUpdates().Observe(fn)` reports the manager's state as it moves, as a
 `softwareupdate.UpdateEvent` with the peer, the target and, where it
 applies, an error. `UpdateAvailable`, `UpdateApplying`, `UpdateDone` and
 `UpdateFailed` are matter.js's `updateAvailable`, `updateApplying`,
 `updateDone` and `updateFailed`. `UpdateConsentChanged` (a consent added,
-removed or expired, or dropped with its node), `UpdateCheckFinished` (a check's end, with the nodes it
-found an update for), `UpdateQueued` (an update entered the queue) and
+restored at the start, removed or expired, or dropped with its node), `UpdateCheckFinished` (a check's end, with the nodes it
+found an update for), `UpdateQueued` (an update entered the queue),
 `UpdateTransferStarted` (the node began downloading it, once per update,
-not again for a retry) are this module's own. One update reports queued,
-transfer started, applying, then done or failed. A failed update carries
+not again for a retry), `UpdateStatus` (each status the provider
+reports, with the attempt's version), `UpdateTransferProgress` (the
+download moved) and `UpdateWithdrawn` (an update `AvailableUpdates` listed
+is no longer available) are this module's own. `UpdateTransferProgress` carries
+`Transferred` and `Length` (nil while unknown), the values `QueuedUpdates`
+reports as `BDXTransferred` and `BDXDataLength`, so a progress bar needs no
+polling. It is throttled to one event a second per update on the
+manager's clock, each with the newest value; the transfer's final value is
+always reported, so the count reaches its end before `UpdateApplying`. A
+retry's new transfer counts from its own start, so `Transferred` may fall
+below the value last reported. One update reports queued, transfer
+started, transfer progress while the image transfers, applying, then done
+or failed; nothing of the transfer follows applying, done or failed. A failed update carries
 `ErrNotApplied` or `ErrUpdateCancelled`. Events arrive in order on a
 goroutine of the manager's that holds none of its locks, so `fn` may call
-back into the manager. The returned function unsubscribes and is
-idempotent. The `OTAConfig.OnUpdate…` callbacks remain.
+back into the manager and may close the controller; a panicking `fn` is
+logged and the others run. The returned function unsubscribes and is
+idempotent. The controller's diagnostic trace observes first.
 
 The queue follows matter.js's phases: an update is queued, announcing,
 announced or in progress; a failed update stays queued. An announcement the node does not answer is aborted
@@ -958,21 +1032,33 @@ hours and is not announced again; `QueuedUpdates` does not list it, and
 `UpdateFailed` is reported once per consent. After the 24 hours, or when
 the node is deleted, the update ends without an event. `AddUpdateConsent`
 and `ForceUpdate` answer `ErrNoNode` (an `ErrNotApplicable`) for an
-address no node has. With `AllowTestImages` off the update check reports
-and QueryImage offers stored production images only.
+address no node has. The update check reports and QueryImage offers the
+same stored images: production ones always, test-net ones with
+`AllowTestImages`, the host's own local ones with `AllowLocalImages`. The
+two switches are independent — `AllowTestImages` alone no longer offers a
+local image; matter.js's `allowTestOtaImages` is both of them on.
 
-*Source: `controller/softwareupdate/manager.go` (`updatePhase`, `unlock`, `runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
+*Source: `controller/internal/updates/manager.go` (`updatePhase`, `unlock`, `runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
 
 ```go
 images := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
 c, err := controller.New(ctx, controller.Config{ /* … */
-	OTA: &controller.OTAConfig{Images: images, AllowTestImages: true},
+	OTA: &controller.OTAConfig{Images: images, AllowLocalImages: true},
 })
 _, _ = images.Store(ctx, image, softwareupdate.ModeLocal, nil)
 _, err = c.SoftwareUpdates().AddUpdateConsent(ctx, peer, softwareupdate.Target{
 	VendorID: 0xFFF1, ProductID: 0x8000, TargetSoftwareVersion: 2,
 })
 ```
+
+`Images.Store` takes the image as a byte slice. `Images.StoreFrom(ctx, r,
+mode, info)` takes it from a reader — an upload's body, a staging file —
+and, on a `softwareupdate.BlobStreamer` backend, writes it into a new file
+as it reads it, checks it on the way, and commits only an image that
+passes: a refused one leaves no file and a stored image of the same name
+as it was. Its records and errors are `Store`'s for the same bytes; it does
+not bound the size, so the caller limits the reader. Without a
+`BlobStreamer` it reads the image whole and calls `Store`.
 
 A store without a ledger offers stored images only. `ImagesConfig.Ledger`
 (a `dcl.OTAVersions` with a `dcl.Client` for the production ledger, the

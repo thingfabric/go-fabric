@@ -14,6 +14,7 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Parity with matter.js
@@ -39,7 +40,7 @@ func veCluster(t *testing.T, commands, attributes map[string]veElement) *spec.Cl
 	for _, n := range sortedKeys(attributes) {
 		e := attributes[n]
 		def.Attributes = append(def.Attributes, spec.Attribute{
-			ID: e.id, Name: n, Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: specConformance(t, e.conformance),
+			ID: datatype.AttributeID(e.id), Name: n, Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: specConformance(t, e.conformance),
 			Access: spec.Access{RW: "R", Read: spec.PrivilegeView},
 		})
 	}
@@ -49,7 +50,7 @@ func veCluster(t *testing.T, commands, attributes map[string]veElement) *spec.Cl
 		if e.response {
 			dir = spec.Response
 		}
-		c := spec.Command{ID: e.id, Name: n, Direction: dir, Conformance: specConformance(t, e.conformance), Access: spec.Access{Write: spec.PrivilegeOperate}}
+		c := spec.Command{ID: datatype.CommandID(e.id), Name: n, Direction: dir, Conformance: specConformance(t, e.conformance), Access: spec.Access{Write: spec.PrivilegeOperate}}
 		if !e.response {
 			c.Response = "status"
 		}
@@ -84,7 +85,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 	}
 	t.Run("optional fallback when dep absent and element implemented", func(t *testing.T) {
 		t.Parallel()
-		inst, err := specserver.NewElements(fallback(t), specserver.Selection{Commands: []uint32{cmdB}})
+		inst, err := specserver.NewElements(fallback(t), specserver.Selection{Commands: []datatype.CommandID{cmdB}})
 		if err != nil || !inst.Accepts(cmdB) {
 			t.Fatalf("Accepts(CmdB) = %v, err %v", err == nil && inst.Accepts(cmdB), err)
 		}
@@ -104,7 +105,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 	}
 	t.Run("cyclic pair both implemented", func(t *testing.T) {
 		t.Parallel()
-		inst, err := specserver.NewElements(cyclic(t), specserver.Selection{Commands: []uint32{cmdA, cmdB}})
+		inst, err := specserver.NewElements(cyclic(t), specserver.Selection{Commands: []datatype.CommandID{cmdA, cmdB}})
 		if err != nil || !inst.Accepts(cmdA) || !inst.Accepts(cmdB) {
 			t.Fatalf("pair not both present (err %v)", err)
 		}
@@ -126,12 +127,12 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 			"Stop": {id: 3, conformance: "M"}, "Start": {id: 4, conformance: "Stop"},
 			"OperationalCommandResponse": {id: 5, conformance: "Pause | Stop | Start | Resume", response: true},
 		}, nil)
-		handlers := map[uint32]specserver.CommandHandler{1: noop, 2: noop, 3: noop, 4: noop}
-		srv, err := specserver.New(def, specserver.Selection{Commands: []uint32{1, 2, 4}}, specserver.Config{Handlers: handlers})
+		handlers := map[datatype.CommandID]specserver.CommandHandler{1: noop, 2: noop, 3: noop, 4: noop}
+		srv, err := specserver.New(def, specserver.Selection{Commands: []datatype.CommandID{1, 2, 4}}, specserver.Config{Handlers: handlers})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []uint32{1, 2, 3, 4}) {
+		if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{1, 2, 3, 4}) {
 			t.Errorf("AcceptedCommandList %v", got)
 		}
 	})
@@ -143,11 +144,11 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 	t.Run("errors when mandatory element not implemented", func(t *testing.T) {
 		t.Parallel()
 		def := veCluster(t, map[string]veElement{"CmdA": {id: cmdA, conformance: "M"}, "CmdB": {id: cmdB, conformance: "M"}}, nil)
-		srv, err := specserver.New(def, specserver.Selection{}, specserver.Config{Unimplemented: true, Handlers: map[uint32]specserver.CommandHandler{cmdA: noop}})
+		srv, err := specserver.New(def, specserver.Selection{}, specserver.Config{Unimplemented: true, Handlers: map[datatype.CommandID]specserver.CommandHandler{cmdA: noop}})
 		if err != nil {
 			t.Fatalf("a stub is fatal: %v", err)
 		}
-		if got := srv.UnimplementedMandatoryCommands(); !slices.Equal(got, []uint32{cmdB}) {
+		if got := srv.UnimplementedMandatoryCommands(); !slices.Equal(got, []datatype.CommandID{cmdB}) {
 			t.Errorf("unimplemented %v, want [CmdB]", got)
 		}
 	})
@@ -157,7 +158,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		t.Parallel()
 		resultFor := func(flag string) (bool, error) {
 			def := veCluster(t, map[string]veElement{"CmdA": {id: cmdA, conformance: "O"}, "CmdB": {id: cmdB, conformance: flag + ", CmdA"}}, nil)
-			inst, err := specserver.NewElements(def, specserver.Selection{Commands: []uint32{cmdA, cmdB}})
+			inst, err := specserver.NewElements(def, specserver.Selection{Commands: []datatype.CommandID{cmdA, cmdB}})
 			if err != nil {
 				return false, err
 			}
@@ -177,7 +178,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 	t.Run("handles attributes with element references", func(t *testing.T) {
 		t.Parallel()
 		def := veCluster(t, nil, map[string]veElement{"AttrA": {id: 1, conformance: "M"}, "AttrB": {id: 2, conformance: "AttrA"}})
-		inst, err := specserver.NewElements(def, specserver.Selection{Attributes: []uint32{2}})
+		inst, err := specserver.NewElements(def, specserver.Selection{Attributes: []datatype.AttributeID{2}})
 		if err != nil || !inst.Serves(1) || !inst.Serves(2) {
 			t.Fatalf("attributes not both served (err %v)", err)
 		}
@@ -192,7 +193,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 			"CmdC": {id: cmdC, conformance: "OT"}, "CmdD": {id: cmdD, conformance: "CmdA"},
 		}, nil)
 	}
-	ft := specserver.Selection{Features: 1 << 0, Commands: []uint32{cmdD}}
+	ft := specserver.Selection{Features: 1 << 0, Commands: []datatype.CommandID{cmdD}}
 
 	// :528-544: a server that leaves its mandatory commands without a
 	// handler is refused naming each, not the first alone — Go's strict
@@ -218,7 +219,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 	// :557-566: CmdB, required by the supported feature FT.
 	t.Run("is fatal for a conditionally required command without implementation", func(t *testing.T) {
 		t.Parallel()
-		_, err := specserver.New(mandatory(t), ft, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{cmdA: noop}})
+		_, err := specserver.New(mandatory(t), ft, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{cmdA: noop}})
 		if !errors.Is(err, specserver.ErrMissingHandler) || !strings.Contains(err.Error(), "CmdB") {
 			t.Fatalf("err = %v, want ErrMissingHandler naming CmdB", err)
 		}
@@ -238,11 +239,11 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 	// :585-592.
 	t.Run("accepts a cluster that implements its mandatory commands in strict mode", func(t *testing.T) {
 		t.Parallel()
-		srv, err := specserver.New(mandatory(t), ft, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{cmdA: noop, cmdB: noop, cmdD: noop}})
+		srv, err := specserver.New(mandatory(t), ft, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{cmdA: noop, cmdB: noop, cmdD: noop}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []uint32{cmdA, cmdB, cmdD}) {
+		if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{cmdA, cmdB, cmdD}) {
 			t.Errorf("AcceptedCommandList %v", got)
 		}
 	})

@@ -8,6 +8,7 @@
 package camera_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"sync"
@@ -19,10 +20,11 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
-func pushInvoke(p *camera.PushTransport, cmd uint32, req any) (any, error) {
+func pushInvoke(p *camera.PushTransport, cmd datatype.CommandID, req any) (any, error) {
 	return p.MatterInvoke(peer(1, 0x55), cmd, req)
 }
 
@@ -43,7 +45,7 @@ func TestPushOptionRules(t *testing.T) {
 	str := func(n int) string { return strings.Repeat("s", n) }
 	cases := []struct {
 		name     string
-		features camera.PushFeature
+		features padef.Feature
 		edit     func(*padef.TransportOptionsStruct)
 		want     im.StatusCode
 	}{
@@ -259,7 +261,7 @@ func TestPushConnectionRules(t *testing.T) {
 	wantCode(t, "find none", statusOf(err), im.StatusNotFound) // :1590-1594
 	_, err = pushInvoke(p, padef.CmdFindTransport, padef.FindTransportRequest{ConnectionId: spec.ValueOf[uint16](77)})
 	wantCode(t, "find unknown", statusOf(err), im.StatusNotFound) // :1580-1585
-	if v, _ := p.MatterReadFiltered(other, padef.AttrCurrentConnections); len(v.(spec.List[padef.TransportConfigurationStruct])) != 0 {
+	if v, _ := p.MatterRead(other, padef.AttrCurrentConnections); len(v.(spec.List[padef.TransportConfigurationStruct])) != 0 {
 		t.Fatal("another fabric reads the connection")
 	}
 
@@ -329,7 +331,7 @@ type eventLog struct {
 	events []any
 }
 
-func (l *eventLog) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (l *eventLog) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	l.mu.Lock()
 	l.events = append(l.events, data)
 	l.mu.Unlock()
@@ -402,7 +404,7 @@ func TestPushEmptyStreamListIsStoredAbsent(t *testing.T) {
 	p, _ := newPush(t)
 	read := func(id uint16) padef.TransportOptionsStruct {
 		t.Helper()
-		v, _ := p.MatterRead(padef.AttrCurrentConnections)
+		v, _ := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), padef.AttrCurrentConnections)
 		var conns []padef.TransportConfigurationStruct
 		if !spec.Assign(&conns, v) {
 			t.Fatalf("CurrentConnections %v", v)

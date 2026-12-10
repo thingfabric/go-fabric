@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -29,12 +30,12 @@ func (panickingRuntimeErrorP10) Error() string { panic("Error panics") }
 func TestPanickingRuntimeErrorIsContainedP10(t *testing.T) {
 	valueenc.ExpectPanic(panickingRuntimeErrorP10{})
 	var s valueenc.Scratch
-	for name, encode := range map[string]func(func(*tlv.Encoder, tlv.Tag)) ([]byte, error){
+	for name, encode := range map[string]func(func(*tlv.Encoder, tlv.Tag) error) ([]byte, error){
 		"Encode":         valueenc.Encode,
 		"Scratch.Encode": s.Encode,
 	} {
 		escaped, err := encodeEscapes(func() error {
-			_, err := encode(func(*tlv.Encoder, tlv.Tag) { panic(panickingRuntimeErrorP10{}) })
+			_, err := encode(func(*tlv.Encoder, tlv.Tag) error { panic(panickingRuntimeErrorP10{}) })
 			return err
 		})
 		var pe *valueenc.PanicError
@@ -44,14 +45,15 @@ func TestPanickingRuntimeErrorIsContainedP10(t *testing.T) {
 		}
 	}
 
-	w := func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+	w := func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 		if v.Value == "boom" {
 			panic(panickingRuntimeErrorP10{})
 		}
 		enc.PutUTF8(tag, v.Value.(string))
+		return nil
 	}
 	path := func(id uint32) im.ConcreteAttributePath {
-		return im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: id, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		return im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: datatype.AttributeID(id), HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
 	reps := []im.AttributeReport{
 		{Path: path(1), Value: im.AttributeValue{Value: "ok"}},

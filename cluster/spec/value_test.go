@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -117,7 +118,7 @@ type probeState struct {
 	Level *uint8
 }
 
-func (st *probeState) FromAttributeValues(read func(uint32) (any, bool)) {
+func (st *probeState) FromAttributeValues(read func(datatype.AttributeID) (any, bool)) {
 	if v, ok := read(0); ok {
 		spec.Assign(&st.OnOff, v)
 	}

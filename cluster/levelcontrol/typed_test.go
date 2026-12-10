@@ -18,6 +18,8 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // typedOnOff is the endpoint's On/Off state a held server couples to: it
@@ -52,7 +54,7 @@ func (o *typedOnOff) OnAttributeChange(cb func(contract.Change)) func() {
 
 func heldServer(t *testing.T, onOff *typedOnOff) (typed *lvldef.Server, srv *levelcontrol.Server) {
 	t.Helper()
-	cfg := levelcontrol.HeldConfig{Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0))}
+	cfg := levelcontrol.HeldConfig{Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0))}
 	if onOff != nil {
 		cfg.OnOff = onOff
 	}
@@ -75,7 +77,7 @@ func levelOf(st lvldef.State) int {
 func TestHeldTypedSetGetOnChanged(t *testing.T) {
 	t.Parallel()
 	s, _ := heldServer(t, nil)
-	var changed [][]uint32
+	var changed [][]datatype.AttributeID
 	defer s.OnChanged(func(_ lvldef.State, change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })()
 
 	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(uint8(100)), OnLevel: ptr(uint8(50))}); err != nil {
@@ -85,7 +87,7 @@ func TestHeldTypedSetGetOnChanged(t *testing.T) {
 	if levelOf(st) != 100 || st.OnLevel == nil || *st.OnLevel != 50 || st.MinLevel != 1 || st.MaxLevel != 254 {
 		t.Errorf("state %+v", st)
 	}
-	var all []uint32
+	var all []datatype.AttributeID
 	for _, ids := range changed {
 		all = append(all, ids...)
 	}
@@ -113,7 +115,7 @@ func TestHeldServerRunsTheCommands(t *testing.T) {
 	t.Parallel()
 	onOff := &typedOnOff{on: true}
 	s, srv := heldServer(t, onOff)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200}); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +171,7 @@ func TestHeldServerFollowsOnOff(t *testing.T) {
 func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 	t.Parallel()
 	s, srv := heldServer(t, nil)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var got []lvldef.MoveToLevelRequest
 	if err := s.HandleMoveToLevel(func(_ context.Context, req lvldef.MoveToLevelRequest) (struct{}, error) {
 		got = append(got, req)
@@ -197,7 +199,7 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 	}
 
 	refusal := errors.New("not now")
-	if err := s.OnWrite(func(_ context.Context, next lvldef.State, attrID uint32) error {
+	if err := s.OnWrite(func(_ context.Context, next lvldef.State, attrID datatype.AttributeID) error {
 		if attrID == lvldef.AttrOnLevel && next.OnLevel != nil && *next.OnLevel > 100 {
 			return refusal
 		}
@@ -205,10 +207,10 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(150)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(150)); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(60)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(60)); err != nil {
 		t.Errorf("an allowed write: %v", err)
 	}
 	if st := s.Get(); st.OnLevel == nil || *st.OnLevel != 60 {
@@ -217,11 +219,11 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 	// A write of the held value calls no veto and changes nothing
 	// (R2-P5-apispec-02): the veto sits behind the comparison.
 	calls := 0
-	if err := s.OnWrite(func(context.Context, lvldef.State, uint32) error { calls++; return refusal }); err != nil {
+	if err := s.OnWrite(func(context.Context, lvldef.State, datatype.AttributeID) error { calls++; return refusal }); err != nil {
 		t.Fatal(err)
 	}
 	for _, w := range []struct {
-		attr uint32
+		attr datatype.AttributeID
 		v    any
 	}{{lvldef.AttrOnLevel, uint64(60)}, {lvldef.AttrOptions, uint64(0)}} {
 		e := serve(t, srv)
@@ -239,7 +241,7 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 // level is the port's, so the host's Set of CurrentLevel is refused.
 func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 	t.Parallel()
-	s := lvldef.Wrap(levelcontrol.NewServer(levelcontrol.Config{Source: &fakeHost{}}))
+	s := lvldef.Wrap(mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}})))
 	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(uint8(3))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("CurrentLevel over a port: %v", err)
 	}
@@ -259,14 +261,14 @@ func TestSetAttributesReportsWhatChanged(t *testing.T) {
 			t.Parallel()
 			l10 := uint8(10)
 			srv, err := levelcontrol.New(levelcontrol.HeldConfig{
-				Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0)),
+				Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0)),
 				CurrentLevel: &l10, ManageTransitions: managed,
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
 			var mu sync.Mutex
-			var reported []uint32
+			var reported []datatype.AttributeID
 			var reports int
 			defer srv.OnAttributeChange(func(c contract.Change) {
 				mu.Lock()
@@ -276,40 +278,40 @@ func TestSetAttributesReportsWhatChanged(t *testing.T) {
 			})()
 			for _, c := range []struct {
 				name     string
-				set      map[uint32]any
+				set      map[datatype.AttributeID]any
 				reports  int // change reports the set makes
-				reported []uint32
+				reported []datatype.AttributeID
 			}{
-				{"CurrentLevel alone", map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(20)}, 1, []uint32{levelcontrol.AttrCurrentLevel}},
-				{"OnLevel alone", map[uint32]any{levelcontrol.AttrOnLevel: uint8(50)}, 1, []uint32{levelcontrol.AttrOnLevel}},
+				{"CurrentLevel alone", map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(20)}, 1, []datatype.AttributeID{lvldef.AttrCurrentLevel}},
+				{"OnLevel alone", map[datatype.AttributeID]any{lvldef.AttrOnLevel: uint8(50)}, 1, []datatype.AttributeID{lvldef.AttrOnLevel}},
 				{
 					// One set, one commit (F-db91886c-10): one change,
 					// its attributes ascending.
 					"CurrentLevel and OnLevel",
-					map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60)},
+					map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(30), lvldef.AttrOnLevel: uint8(60)},
 					1,
-					[]uint32{levelcontrol.AttrCurrentLevel, levelcontrol.AttrOnLevel},
+					[]datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrOnLevel},
 				},
-				{"the same two again", map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60)}, 0, nil},
-				{"OnLevel unchanged", map[uint32]any{levelcontrol.AttrOnLevel: uint8(60)}, 0, nil},
-				{"CurrentLevel unchanged", map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(30)}, 0, nil},
-				{"Options unchanged", map[uint32]any{levelcontrol.AttrOptions: uint8(0)}, 0, nil},
-				{"StartUpCurrentLevel unchanged", map[uint32]any{levelcontrol.AttrStartUpCurrentLevel: nil}, 0, nil},
+				{"the same two again", map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(30), lvldef.AttrOnLevel: uint8(60)}, 0, nil},
+				{"OnLevel unchanged", map[datatype.AttributeID]any{lvldef.AttrOnLevel: uint8(60)}, 0, nil},
+				{"CurrentLevel unchanged", map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: uint8(30)}, 0, nil},
+				{"Options unchanged", map[datatype.AttributeID]any{lvldef.AttrOptions: uint8(0)}, 0, nil},
+				{"StartUpCurrentLevel unchanged", map[datatype.AttributeID]any{lvldef.AttrStartUpCurrentLevel: nil}, 0, nil},
 				{
 					"OnLevel to null and StartUpCurrentLevel",
-					map[uint32]any{levelcontrol.AttrOnLevel: nil, levelcontrol.AttrStartUpCurrentLevel: uint8(7)},
+					map[datatype.AttributeID]any{lvldef.AttrOnLevel: nil, lvldef.AttrStartUpCurrentLevel: uint8(7)},
 					1,
-					[]uint32{levelcontrol.AttrOnLevel, levelcontrol.AttrStartUpCurrentLevel},
+					[]datatype.AttributeID{lvldef.AttrOnLevel, lvldef.AttrStartUpCurrentLevel},
 				},
 			} {
 				mu.Lock()
 				reported, reports = nil, 0
 				mu.Unlock()
-				if err := srv.SetAttributes(c.set); err != nil {
+				if err := srv.SetAttributes(specbase.Values(c.set)); err != nil {
 					t.Fatalf("%s: %v", c.name, err)
 				}
 				for id, v := range c.set {
-					if got := servedValue(srv, id); got != v {
+					if got := servedValue(srv, uint32(id)); got != v {
 						t.Errorf("%s: 0x%04X serves %v (%T), want %v", c.name, id, got, got, v)
 					}
 				}
@@ -332,7 +334,7 @@ func ptr[T any](v T) *T { return &v }
 // servedValue is attribute id as srv serves it, a nullable level as a
 // uint8 or nil and Options as its uint8 bits, the form a set names it in.
 func servedValue(srv *levelcontrol.Server, id uint32) any {
-	v, _ := srv.MatterRead(id)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 	switch x := v.(type) {
 	case *uint8:
 		if x == nil {

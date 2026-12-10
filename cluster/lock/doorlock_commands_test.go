@@ -8,9 +8,12 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -18,14 +21,14 @@ import (
 // reaches it ([wireInvoke]: the request gate, then the server; the
 // matter.js sources each case mirrors are cited on the server's code).
 
-func newLocal(t *testing.T, edit func(*lock.DoorLockConfig)) (*lock.DoorLockServer, *fakeEventEmitter) {
+func newLocal(t *testing.T, edit func(*lock.Config)) (*lock.DoorLockServer, *fakeEventEmitter) {
 	t.Helper()
 	cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
-	cfg.Features |= lock.FeatureDPS
+	cfg.Features |= lockdef.FeatureDoorPositionSensor
 	if edit != nil {
 		edit(&cfg)
 	}
-	srv, err := lock.New(cfg)
+	srv, err := lock.New(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +39,7 @@ func newLocal(t *testing.T, edit func(*lock.DoorLockConfig)) (*lock.DoorLockServ
 }
 
 //nolint:revive // t first, as every helper of the package
-func invokeStatus(t *testing.T, srv *lock.DoorLockServer, ctx context.Context, cmd uint32, req any) (any, im.StatusCode) {
+func invokeStatus(t *testing.T, srv *lock.DoorLockServer, ctx context.Context, cmd datatype.CommandID, req any) (any, im.StatusCode) {
 	t.Helper()
 	res, err := wireInvoke(ctx, srv, cmd, req)
 	if err == nil {
@@ -62,14 +65,14 @@ func TestUserCommandStatuses(t *testing.T) {
 	t.Parallel()
 	srv, _ := newLocal(t, nil)
 	ctx := withPairFabric()
-	other := im.WithFabricFilter(context.Background(), false, 2)
+	other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 
 	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdSetUser, setUserReq(lockdef.DataOperationTypeAdd, 1)); st != im.StatusFailure {
 		t.Errorf("Add on an occupied slot: 0x%02X, want FAILURE (cluster status Occupied)", st)
 	}
 	_, err := srv.MatterInvoke(ctx, lockdef.CmdSetUser, setUserReq(lockdef.DataOperationTypeAdd, 1))
 	var cs im.MatterClusterStatusError
-	if !errors.As(err, &cs) || cs.MatterClusterStatus() != uint8(lockdef.StatusCodeOccupied) {
+	if !errors.As(err, &cs) || func() bool { c, ok := cs.MatterClusterStatus(); return !ok || c != uint8(lockdef.StatusCodeOccupied) }() {
 		t.Errorf("Add on an occupied slot: %v, want cluster status Occupied", err)
 	}
 	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdSetUser, setUserReq(lockdef.DataOperationTypeModify, 5)); st != im.StatusInvalidCommand {
@@ -153,12 +156,12 @@ func TestUserCommandStatuses(t *testing.T) {
 
 func TestCredentialCommandStatuses(t *testing.T) {
 	t.Parallel()
-	srv, _ := newLocal(t, func(c *lock.DoorLockConfig) {
-		c.Features |= lock.FeatureRID
+	srv, _ := newLocal(t, func(c *lock.Config) {
+		c.Features |= lockdef.FeatureRfidCredential
 		c.NumberOfRfidUsersSupported, c.MinRfidCodeLength, c.MaxRfidCodeLength = 4, 2, 8
 	})
 	ctx := withPairFabric()
-	other := im.WithFabricFilter(context.Background(), false, 2)
+	other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	status := func(res any) lockdef.Status { return res.(lockdef.SetCredentialResponse).Status }
 
 	res, _ := invokeStatus(t, srv, ctx, lockdef.CmdGetCredentialStatus, lockdef.GetCredentialStatusRequest{Credential: credential(lockdef.CredentialTypePin, 1)})
@@ -374,25 +377,25 @@ func TestDoorStateAndAlarms(t *testing.T) {
 	if err := srv.SetDoorState(lockdef.DoorStateDoorJammed); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(lockdef.AttrDoorState); v != uint8(lockdef.DoorStateDoorJammed) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrDoorState); v != uint8(lockdef.DoorStateDoorJammed) {
 		t.Errorf("DoorState %v", v)
 	}
 	srv.ReportAlarm(lockdef.AlarmCodeLockJammed)
 	if err := srv.SetLockState(lockdef.LockStateNotFullyLocked); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(lockdef.AttrLockState); v != uint8(lockdef.LockStateNotFullyLocked) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState); v != uint8(lockdef.LockStateNotFullyLocked) {
 		t.Errorf("LockState %v", v)
 	}
 	ids := make([]uint32, 0, len(em.calls))
 	for _, c := range em.calls {
-		ids = append(ids, c.event)
+		ids = append(ids, uint32(c.event))
 	}
-	want := []uint32{lockdef.EventDoorStateChange, lockdef.EventDoorStateChange, lockdef.EventDoorLockAlarm}
-	if len(ids) != len(want) || ids[0] != want[0] || ids[2] != want[2] || em.calls[0].endpoint != 3 {
+	want := []datatype.EventID{lockdef.EventDoorStateChange, lockdef.EventDoorStateChange, lockdef.EventDoorLockAlarm}
+	if len(ids) != len(want) || datatype.EventID(ids[0]) != want[0] || datatype.EventID(ids[2]) != want[2] || em.calls[0].endpoint != 3 {
 		t.Errorf("events %v on %d, want %v on 3", ids, em.calls[0].endpoint, want)
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 }
 
 func TestLockCommandFields(t *testing.T) {
@@ -401,7 +404,7 @@ func TestLockCommandFields(t *testing.T) {
 	ctx := withPairFabric()
 	code := pin("1234")
 	for _, c := range []struct {
-		cmd uint32
+		cmd datatype.CommandID
 		req any
 	}{
 		{lockdef.CmdUnlockDoor, &lockdef.UnlockDoorRequest{PinCode: &code}},
@@ -449,8 +452,8 @@ func TestDoorStateUnchangedIsNoChange(t *testing.T) {
 	if n != 1 {
 		t.Errorf("%d DoorStateChange events for one change, want 1", n)
 	}
-	if v, ok := srv.MatterRead(lockdef.AttrDoorOpenEvents); ok && v != uint32(1) {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrDoorOpenEvents); ok && v != uint32(1) {
 		t.Errorf("DoorOpenEvents %v, want 1", v)
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 }

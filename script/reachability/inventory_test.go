@@ -87,7 +87,7 @@ import (
 // unreached methods with the rest of the marked surface,
 // bridge.Bridge.SubscriptionFlushReporter and
 // cluster/core.AccessControl.NotifyLocalEntryInstalled.
-const reachabilityUnreachedRatchet = 20
+const reachabilityUnreachedRatchet = 19
 
 // reachabilityWhitelistRatchet holds, per class, the exemptions that take an
 // exported identifier out of the measure by a decision rather than by what its
@@ -112,11 +112,18 @@ const reachabilityUnreachedRatchet = 20
 // by secure/operational at init and called by node/security.go.
 // The mock-fake-stub class 21 since phase 7: clock/clocktest's
 // Fake.AdvanceToNext, test support that production code never calls.
+// The mock-fake-stub class 15 since wave v0.36.0, C7: endpointtest.FakeStore
+// and its five methods are gone; tests use
+// endpoint/memstore.Store, which its own tests reach.
 // By hand 4 since decision 549 (review II, R2-C2-test-2802): the 57 hand
 // annotations a test reaches all the same are dropped; the 4 left are the
 // ones no test reaches: the constraint interfaces cluster/spec.Signed,
 // Unsigned and StateReader, and store.Eraser, the method set store.Port
 // embeds.
+// By hand 2 since issue 748: the analyzer reaches a constraint through the
+// generic function a test instantiates, so cluster/spec.Signed and Unsigned
+// are reached and their annotations dropped; StateReader and store.Eraser
+// stay.
 // Generated 0 since the clustergen half of R2-C2-test-2802 (decision R3-3):
 // script/clustergen writes no annotation; the 52 generated types that only
 // it had covered — the empty Feature of a cluster without features and the
@@ -125,8 +132,8 @@ const reachabilityUnreachedRatchet = 20
 // so a generated annotation that returns is a visible change.
 var reachabilityWhitelistRatchet = map[string]int{
 	whitelistClassGenerated:         0,
-	whitelistClassHand:              4,
-	string(autoWhitelistMockPrefix): 21,
+	whitelistClassHand:              2,
+	string(autoWhitelistMockPrefix): 15,
 }
 
 // reachabilityRedundantRatchet is the number of annotated identifiers a test

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -89,7 +90,7 @@ func (c *Controller) ensureFabricRow(ctx context.Context, st *store.Store) error
 // Groups is the controller's group manager: the key sets it holds for the
 // groups it created and the senders over them ([groups.Manager.Sender]).
 // Nil once Close has begun.
-func (c *Controller) Groups() *groups.Manager {
+func (c *Controller) Groups() *Groups {
 	st, _ := c.open()
 	return st.groups
 }
@@ -101,7 +102,7 @@ func (c *Controller) Groups() *groups.Manager {
 // nothing and returns [ErrConfiguration]. An invalid key set — EpochKey0
 // not 16 bytes, or EpochKey1 / EpochKey2 present and not 16 bytes — is
 // refused by the store and nothing is written.
-func (c *Controller) SetGroupKey(ctx context.Context, keySet store.GroupKeySet, groupID uint16) error {
+func (c *Controller) SetGroupKey(ctx context.Context, keySet GroupKeySet, groupID datatype.GroupID) error {
 	mgr, fabricIndex, err := c.writeGroupKey(ctx, keySet, groupID)
 	if err != nil {
 		return err
@@ -119,7 +120,7 @@ func (c *Controller) SetGroupKey(ctx context.Context, keySet store.GroupKeySet, 
 // and returns the group manager they are for. Close takes closeMu before
 // it lets the group manager go, so no write lands on a closed controller
 // (review II, R2-P1-ctl-06).
-func (c *Controller) writeGroupKey(ctx context.Context, keySet store.GroupKeySet, groupID uint16) (*groups.Manager, uint8, error) {
+func (c *Controller) writeGroupKey(ctx context.Context, keySet GroupKeySet, groupID datatype.GroupID) (*Groups, datatype.FabricIndex, error) {
 	c.closeMu.RLock()
 	defer c.closeMu.RUnlock()
 	if c.closed || c.groups == nil {

@@ -302,7 +302,7 @@ var ports = map[string]portSet{
 		methods: []string{
 			"IsJammed() bool",
 			"IsLocked() (locked, observed bool)",
-			"LockInvoke(ctx context.Context, cmdID uint32) error",
+			"LockInvoke(ctx context.Context, cmdID datatype.CommandID) error",
 		},
 	}, {
 		name: "AuthStore",
@@ -310,11 +310,13 @@ var ports = map[string]portSet{
 			"AuthStore persists the lock's users, credentials and schedules",
 			"under the device's StableKey, and its credential key; the node's",
 			"store (node.Node.Store) is one. Without one they stay in memory",
-			"(cluster/lock AuthStore).",
+			"(cluster/lock AuthStore). CreateSetting creates the credential",
+			"key atomically (store.Settings), so locks that start together on",
+			"one store end on one key.",
 		},
 		methods: []string{
-			"GetSetting(ctx context.Context, key string) (value string, ok bool, err error)",
-			"SetSetting(ctx context.Context, key, value string) error",
+			"GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)",
+			"CreateSetting(ctx context.Context, key store.SettingKey, value string) (stored string, created bool, err error)",
 			"LoadDoorLockAuth(ctx context.Context, endpointKey string) (auth store.DoorLockAuth, saved bool, err error)",
 			"SaveDoorLockAuth(ctx context.Context, endpointKey string, auth store.DoorLockAuth) error",
 		},
@@ -345,7 +347,7 @@ var ports = map[string]portSet{
 			},
 			methods: []string{
 				"SetSystemMode(ctx context.Context, mode uint8) error",
-				"SetSetpoint(ctx context.Context, attrID uint32, value int16, companions []SetpointChange) error",
+				"SetSetpoint(ctx context.Context, attrID datatype.AttributeID, value int16, companions []SetpointChange) error",
 				"SetTemperatureSetpointHold(ctx context.Context, hold uint8) error",
 			},
 		}, {
@@ -379,7 +381,7 @@ var ports = map[string]portSet{
 			"// SetpointChange is one setpoint a Sink's setpoint change moves with",
 			"// it: the attribute and its new value.",
 			"type SetpointChange struct {",
-			"\tAttrID uint32",
+			"\tAttrID datatype.AttributeID",
 			"\tValue  int16",
 			"}",
 		},
@@ -496,16 +498,16 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 		w.p("\t// (no kit server for the selection), a command declared here")
 		w.p("\t// without its Handle field is refused when the device is built")
 		w.p("\t// (device.New), not left out of AcceptedCommandList unannounced.")
-		w.p("\tCommands []uint32")
+		w.p("\tCommands []datatype.CommandID")
 	}
 	if len(g.hullEvents()) > 0 {
 		w.p("\t// Events are optional events the server emits beyond the ones the")
 		w.p("\t// selection mandates (Server.Record<Event>).")
-		w.p("\tEvents []uint32")
+		w.p("\tEvents []datatype.EventID")
 	}
 	w.p("\t// OnWrite vetoes a controller's write before it is stored")
 	w.p("\t// (Server.OnWrite); it runs inline.")
-	w.p("\tOnWrite func(ctx context.Context, next State, attrID uint32) error")
+	w.p("\tOnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error")
 	if doc, ok := transitionClusters[c.Name]; ok {
 		for _, line := range doc {
 			w.p("\t// %s", line)
@@ -544,7 +546,7 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 	w.p("}")
 	w.p("")
 	w.p("// ClusterID implements device.Declaration: the cluster declared.")
-	w.p("func (Declare) ClusterID() uint32 { return ClusterID }")
+	w.p("func (Declare) ClusterID() datatype.ClusterID { return ClusterID }")
 	w.p("")
 	w.p("// ClusterDeclaration implements device.Declaration: the declaration in")
 	w.p("// the form the device kit applies it.")

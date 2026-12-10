@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package core_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/core"
+	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/im"
+)
+
+// TestAdmCommMatchesTheGeneratedDefinition holds AdministratorCommissioning
+// against matter.js administrator-commissioning.element.ts:
+// FeatureMap and ClusterRevision, the mandatory attributes, commands and
+// events listed and nothing disallowed, matter.js's invoke privileges,
+// UNSUPPORTED_WRITE on every read-only attribute.
+func TestAdmCommMatchesTheGeneratedDefinition(t *testing.T) {
+	t.Parallel()
+	spectest.CheckServer(t, core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed}), admdef.Definition, 0)
+}
+
+// TestAdmCommTakesTheGeneratedOpenWindowRequest pins that an in-process
+// caller may hand OpenCommissioningWindow the generated request: it
+// reaches the same PAKE checks as the OpenWindowParams the bridge
+// decodes.
+func TestAdmCommTakesTheGeneratedOpenWindowRequest(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
+	ac.SetControllerForTest(&fakeWindowController{})
+	for _, fields := range []any{
+		admdef.OpenCommissioningWindowRequest{Iterations: 1},
+		&admdef.OpenCommissioningWindowRequest{Iterations: 1},
+	} {
+		_, err := ac.MatterInvoke(ctx, admdef.CmdOpenCommissioningWindow, fields)
+		if sce, ok := errors.AsType[im.MatterClusterStatusError](err); !ok || !clusterStatusIs(sce, uint8(admdef.StatusCodePakeParameterError)) {
+			t.Errorf("%T: %v, want PAKEParameterError", fields, err)
+		}
+	}
+	for _, fields := range []any{nil, (*admdef.OpenCommissioningWindowRequest)(nil), (*core.OpenWindowParams)(nil)} {
+		_, err := ac.MatterInvoke(ctx, admdef.CmdOpenCommissioningWindow, fields)
+		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
+			t.Errorf("%T: %v, want INVALID_COMMAND", fields, err)
+		}
+	}
+}

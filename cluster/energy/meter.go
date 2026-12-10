@@ -8,25 +8,13 @@ import (
 
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-)
-
-// ClusterIDMeterIdentification is the MeterIdentification cluster id.
-const ClusterIDMeterIdentification = mtrid.ClusterID
-
-// MeterType is the MeterTypeEnum.
-type MeterType = mtrid.MeterTypeEnum
-
-// Meter types.
-const (
-	MeterTypeUtility = mtrid.MeterTypeUtility
-	MeterTypePrivate = mtrid.MeterTypePrivate
-	MeterTypeGeneric = mtrid.MeterTypeGeneric
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // MeterConfig identifies a meter. Every attribute is nullable ("X"); a
 // nil field reads as null. ProtocolVersion is optional: served when set.
 type MeterConfig struct {
-	MeterType         *MeterType
+	MeterType         *mtrid.MeterTypeEnum
 	PointOfDelivery   *string
 	MeterSerialNumber *string
 	ProtocolVersion   *string
@@ -40,7 +28,7 @@ type MeterConfig struct {
 // is the server's [specserver.Server.Set].
 func NewMeterIdentification(cfg MeterConfig) (*specserver.Server, error) {
 	opts := specserver.Selection{}
-	initial := map[uint32]any{
+	initial := map[datatype.AttributeID]any{
 		mtrid.AttrMeterType:         nil,
 		mtrid.AttrPointOfDelivery:   nil,
 		mtrid.AttrMeterSerialNumber: nil,
@@ -55,7 +43,7 @@ func NewMeterIdentification(cfg MeterConfig) (*specserver.Server, error) {
 		initial[mtrid.AttrMeterSerialNumber] = *cfg.MeterSerialNumber
 	}
 	if cfg.ProtocolVersion != nil {
-		opts.Attributes = []uint32{mtrid.AttrProtocolVersion}
+		opts.Attributes = []datatype.AttributeID{mtrid.AttrProtocolVersion}
 		initial[mtrid.AttrProtocolVersion] = *cfg.ProtocolVersion
 	}
 	srv, err := specserver.New(mtrid.Definition, opts, specserver.Config{Initial: initial})

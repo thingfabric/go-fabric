@@ -16,19 +16,20 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // hookWriter is a ColorWriter and ColorTemperatureWriter that hands every
 // value to a hook, on the writer's goroutine, before it records it.
 type hookWriter struct {
 	mu     sync.Mutex
-	colors []light.Color
+	colors []ccdef.Color
 	mireds []uint16
 	onCT   func(m uint16)
-	onCol  func(c light.Color)
+	onCol  func(c ccdef.Color)
 }
 
-func (w *hookWriter) SetColor(_ context.Context, c light.Color) error {
+func (w *hookWriter) SetColor(_ context.Context, c ccdef.Color) error {
 	if w.onCol != nil {
 		w.onCol(c)
 	}
@@ -66,7 +67,7 @@ func TestSetStoresAndReportsWithoutTheWriter(t *testing.T) {
 		srv.SetWriter(w)
 		r := watch(srv, ccdef.AttrCurrentHue, ccdef.AttrCurrentSaturation, ccdef.AttrColorMode, ccdef.AttrEnhancedColorMode)
 
-		srv.Set(light.Color{Mode: light.ColorModeHueSaturation, Hue: 100, Saturation: 200})
+		srv.Set(ccdef.Color{Mode: light.ColorModeHueSaturation, Hue: 100, Saturation: 200})
 		synctest.Wait()
 		if got := srv.Color(); got.Mode != light.ColorModeHueSaturation || got.Hue != 100 || got.Saturation != 200 {
 			t.Errorf("Color() = %+v", got)
@@ -85,7 +86,7 @@ func TestSetStoresAndReportsWithoutTheWriter(t *testing.T) {
 		}
 
 		// Out-of-range fields are cropped to the attributes' ranges.
-		srv.Set(light.Color{Mode: light.ColorModeHueSaturation, Hue: 255, Saturation: 255})
+		srv.Set(ccdef.Color{Mode: light.ColorModeHueSaturation, Hue: 255, Saturation: 255})
 		if got := srv.Color(); got.Hue != 254 || got.Saturation != 254 {
 			t.Errorf("hue/saturation 255 stored as %d/%d, want 254/254", got.Hue, got.Saturation)
 		}
@@ -93,7 +94,7 @@ func TestSetStoresAndReportsWithoutTheWriter(t *testing.T) {
 		// The same colour again is no change.
 		time.Sleep(2 * time.Second) // past the quiet interval
 		before := len(r.values(ccdef.AttrCurrentHue))
-		srv.Set(light.Color{Mode: light.ColorModeHueSaturation, Hue: 254, Saturation: 254})
+		srv.Set(ccdef.Color{Mode: light.ColorModeHueSaturation, Hue: 254, Saturation: 254})
 		synctest.Wait()
 		if len(r.values(ccdef.AttrCurrentHue)) != before {
 			t.Error("an unchanged colour was reported")
@@ -110,48 +111,48 @@ func TestSetSwitchesTheModeAsACommandDoes(t *testing.T) {
 	cases := []struct {
 		name  string
 		setup []any // commands run on both servers first: {cmd, fields}
-		cmd   uint32
+		cmd   datatype.CommandID
 		req   any
-		color light.Color
+		color ccdef.Color
 	}{
 		{
 			"HS to XY", nil, ccdef.CmdMoveToColor,
 			ccdef.MoveToColorRequest{ColorX: 30000, ColorY: 20000},
-			light.Color{Mode: light.ColorModeXY, X: 30000, Y: 20000},
+			ccdef.Color{Mode: light.ColorModeXY, X: 30000, Y: 20000},
 		},
 		{
 			"XY to CT, cropped to the physical maximum",
 			[]any{ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 21000, ColorY: 21500}},
 			ccdef.CmdMoveToColorTemperature,
 			ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 999},
-			light.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 999},
+			ccdef.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 999},
 		},
 		{
 			"CT to HS",
 			[]any{ccdef.CmdMoveToColorTemperature, ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 300}},
 			ccdef.CmdMoveToHueAndSaturation,
 			ccdef.MoveToHueAndSaturationRequest{Hue: 40, Saturation: 120},
-			light.Color{Mode: light.ColorModeHueSaturation, Hue: 40, Saturation: 120},
+			ccdef.Color{Mode: light.ColorModeHueSaturation, Hue: 40, Saturation: 120},
 		},
 		{
 			"HS to enhanced HS", nil, ccdef.CmdEnhancedMoveToHueAndSaturation,
 			ccdef.EnhancedMoveToHueAndSaturationRequest{EnhancedHue: 40000, Saturation: 90},
-			light.Color{Mode: light.ColorModeEnhancedHueSaturation, EnhancedHue: 40000, Saturation: 90},
+			ccdef.Color{Mode: light.ColorModeEnhancedHueSaturation, EnhancedHue: 40000, Saturation: 90},
 		},
 		{
 			"enhanced HS to CT",
 			[]any{ccdef.CmdEnhancedMoveToHueAndSaturation, ccdef.EnhancedMoveToHueAndSaturationRequest{EnhancedHue: 1000, Saturation: 254}},
 			ccdef.CmdMoveToColorTemperature,
 			ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 10},
-			light.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 10},
+			ccdef.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 10},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			bySet, byCmd := colorLight(t, allColorFeatures, false), colorLight(t, allColorFeatures, false)
 			for i := 0; i < len(tc.setup); i += 2 {
-				invoke(t, bySet, tc.setup[i].(uint32), tc.setup[i+1])
-				invoke(t, byCmd, tc.setup[i].(uint32), tc.setup[i+1])
+				invoke(t, bySet, tc.setup[i].(datatype.CommandID), tc.setup[i+1])
+				invoke(t, byCmd, tc.setup[i].(datatype.CommandID), tc.setup[i+1])
 			}
 			r := watch(bySet, ccdef.AttrColorMode, ccdef.AttrEnhancedColorMode)
 			oldMode, oldEnhanced := read(t, bySet, ccdef.AttrColorMode), read(t, bySet, ccdef.AttrEnhancedColorMode)
@@ -160,7 +161,7 @@ func TestSetSwitchesTheModeAsACommandDoes(t *testing.T) {
 			if got, want := bySet.Color(), byCmd.Color(); got != want {
 				t.Errorf("after Set %+v\n  want %+v (the command's)", got, want)
 			}
-			for _, attr := range []uint32{ccdef.AttrColorMode, ccdef.AttrEnhancedColorMode} {
+			for _, attr := range []datatype.AttributeID{ccdef.AttrColorMode, ccdef.AttrEnhancedColorMode} {
 				if a, b := read(t, bySet, attr), read(t, byCmd, attr); a != b {
 					t.Errorf("0x%04X reads %d after Set, %d after the command", attr, a, b)
 				}
@@ -193,7 +194,7 @@ func TestSetDuringATransition(t *testing.T) {
 		remaining := read(t, srv, ccdef.AttrRemainingTime)
 		before := read(t, srv, ccdef.AttrColorTemperatureMireds)
 		calls := w.calls()
-		srv.Set(light.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 160})
+		srv.Set(ccdef.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 160})
 		if m := read(t, srv, ccdef.AttrColorTemperatureMireds); m != 160 {
 			t.Fatalf("ColorTemperatureMireds reads %d right after the Set, want the device's 160", m)
 		}
@@ -227,11 +228,11 @@ func TestSetIgnoresAnUnservedMode(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
 	defer slog.SetDefault(prev)
 
-	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig()) // CT only
+	srv := mustServer(light.New(light.DefaultConfig())) // CT only
 	r := watch(srv, ccdef.AttrColorTemperatureMireds)
 	before := srv.Color()
-	srv.Set(light.Color{Mode: light.ColorModeXY, X: 100, Y: 100})
-	srv.Set(light.Color{Mode: light.ColorMode(7)})
+	srv.Set(ccdef.Color{Mode: light.ColorModeXY, X: 100, Y: 100})
+	srv.Set(ccdef.Color{Mode: ccdef.EnhancedColorModeEnum(7)})
 	if srv.Color() != before {
 		t.Errorf("Color() = %+v, want the unchanged %+v", srv.Color(), before)
 	}
@@ -266,8 +267,8 @@ func within(t *testing.T, what string, fn func()) {
 func TestSetFromInsideTheWriter(t *testing.T) {
 	t.Run("from a command", func(t *testing.T) {
 		srv := colorLight(t, allColorFeatures, false)
-		w := &hookWriter{onCol: func(light.Color) {
-			srv.Set(light.Color{Mode: light.ColorModeXY, X: 1234, Y: 4321})
+		w := &hookWriter{onCol: func(ccdef.Color) {
+			srv.Set(ccdef.Color{Mode: light.ColorModeXY, X: 1234, Y: 4321})
 		}}
 		srv.SetColorWriter(w)
 		within(t, "MoveToColor with a Set in the writer", func() {
@@ -286,7 +287,7 @@ func TestSetFromInsideTheWriter(t *testing.T) {
 	})
 	t.Run("the device confirms the written colour", func(t *testing.T) {
 		srv := colorLight(t, allColorFeatures, false)
-		w := &hookWriter{onCol: func(c light.Color) { srv.Set(c) }}
+		w := &hookWriter{onCol: func(c ccdef.Color) { srv.Set(c) }}
 		srv.SetColorWriter(w)
 		ref := colorLight(t, allColorFeatures, false)
 		ref.SetColorWriter(&hookWriter{})
@@ -298,27 +299,27 @@ func TestSetFromInsideTheWriter(t *testing.T) {
 		if got, want := srv.Color(), ref.Color(); got != want || got.X != 30000 || got.Y != 20000 {
 			t.Errorf("Color() = %+v, want %+v", got, want)
 		}
-		for _, attr := range []uint32{ccdef.AttrCurrentX, ccdef.AttrColorMode} {
+		for _, attr := range []datatype.AttributeID{ccdef.AttrCurrentX, ccdef.AttrColorMode} {
 			if got, want := r.values(attr), rr.values(attr); !slices.Equal(got, want) {
 				t.Errorf("0x%04X reports %v, a writer that does not confirm %v", attr, got, want)
 			}
 		}
 	})
 	t.Run("from a transition step", func(t *testing.T) {
-		srv, err := light.NewColorControl(light.ColorControlServerConfig{
+		srv, err := light.New(light.Config{
 			MinMireds: 153, MaxMireds: 370, InitialMireds: 250, ManageTransitions: true,
 			TransitionStepInterval: 10 * time.Millisecond,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer srv.MatterQuiesce()
+		defer func() { _ = srv.MatterClose(context.Background()) }()
 		returned := make(chan struct{})
 		var once sync.Once
 		w := &hookWriter{}
 		w.onCT = func(uint16) {
 			once.Do(func() {
-				srv.Set(light.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 160})
+				srv.Set(ccdef.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 160})
 				close(returned)
 			})
 		}

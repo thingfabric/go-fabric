@@ -8,13 +8,14 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // connectPeerForTest reaches the node peerNodeID on fabricIndex through
 // the bridge's CASE initiator — a live session of any transport, else CASE
 // over UDP — within [peerConnectTimeout]: the initiator path the
 // re-establishment of former subscriptions runs, driven directly.
-func connectPeerForTest(ctx context.Context, b *Bridge, fabricIndex uint8, peerNodeID uint64) (*PeerSession, error) {
+func connectPeerForTest(ctx context.Context, b *Bridge, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*PeerSession, error) {
 	ctx, cancel := clock.WithTimeout(ctx, b.clk(), peerConnectTimeout)
 	defer cancel()
 	link, err := b.connectPeer(ctx, fabricIndex, peerNodeID)
@@ -28,7 +29,7 @@ func connectPeerForTest(ctx context.Context, b *Bridge, fabricIndex uint8, peerN
 // [connectPeerForTest].
 type initiatorOtaConnector struct{ b *Bridge }
 
-func (c initiatorOtaConnector) ConnectOtaProvider(ctx context.Context, fabricIndex uint8, providerNodeID uint64) (core.OtaProviderSession, error) {
+func (c initiatorOtaConnector) ConnectOtaProvider(ctx context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (core.OtaProviderSession, error) {
 	s, err := connectPeerForTest(ctx, c.b, fabricIndex, providerNodeID)
 	if err != nil {
 		return nil, err

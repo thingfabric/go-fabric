@@ -7,6 +7,13 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/im"
+
+	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // setpointState is the part of the Thermostat state the setpoint and
@@ -51,10 +58,10 @@ const (
 
 func (s *ThermostatServer) setpointState() setpointState {
 	st := setpointState{
-		heat:       s.features&ThermostatFeatureHEAT != 0,
-		cool:       s.features&ThermostatFeatureCOOL != 0,
-		auto:       s.features&ThermostatFeatureAUTO != 0,
-		occ:        s.features&ThermostatFeatureOCC != 0,
+		heat:       s.features&tdef.FeatureHeating != 0,
+		cool:       s.features&tdef.FeatureCooling != 0,
+		auto:       s.features&tdef.FeatureAutoMode != 0,
+		occ:        s.features&tdef.FeatureOccupancy != 0,
 		absMinHeat: int(s.absMinHeat), absMaxHeat: int(s.absMaxHeat),
 		absMinCool: int(s.absMinCool), absMaxCool: int(s.absMaxCool),
 		minHeat: int(s.minHeat), maxHeat: int(s.maxHeat),
@@ -69,7 +76,7 @@ func (s *ThermostatServer) setpointState() setpointState {
 }
 
 // assign sets the setpoint or user limit attrID to v.
-func (st *setpointState) assign(attrID uint32, v int) {
+func (st *setpointState) assign(attrID datatype.AttributeID, v int) {
 	switch attrID {
 	case thermoAttrOccupiedHeatingSetpoint:
 		st.occupHeat = v
@@ -92,7 +99,7 @@ func (st *setpointState) assign(attrID uint32, v int) {
 
 // value is the setpoint attrID (Occupied or Unoccupied, Heating or
 // Cooling).
-func (st *setpointState) value(attrID uint32) int {
+func (st *setpointState) value(attrID datatype.AttributeID) int {
 	switch attrID {
 	case thermoAttrOccupiedHeatingSetpoint:
 		return st.occupHeat
@@ -118,7 +125,7 @@ func (st *setpointState) setSetpoint(heat, unoccupied bool, v int) {
 
 // setpointAttr is the attribute of the heating or cooling setpoint of the
 // occupied or the unoccupied pair.
-func setpointAttr(heat, unoccupied bool) uint32 {
+func setpointAttr(heat, unoccupied bool) datatype.AttributeID {
 	switch {
 	case heat && unoccupied:
 		return thermoAttrUnoccupiedHeatingSetpoint
@@ -133,7 +140,7 @@ func setpointAttr(heat, unoccupied bool) uint32 {
 // assignMoved is st with every setpoint of set that next moves against
 // cur assigned next's value, reconciled with those setpoints as the
 // changed ones, in set's order.
-func (st setpointState) assignMoved(cur, next setpointState, set []uint32) (setpointState, error) {
+func (st setpointState) assignMoved(cur, next setpointState, set []datatype.AttributeID) (setpointState, error) {
 	var keys []string
 	for _, id := range set {
 		if v := next.value(id); v != cur.value(id) {
@@ -150,7 +157,7 @@ func (st setpointState) assignMoved(cur, next setpointState, set []uint32) (setp
 }
 
 // setpointKeyOf is the reconcile key of the setpoint attrID.
-func setpointKeyOf(attrID uint32) string {
+func setpointKeyOf(attrID datatype.AttributeID) string {
 	switch attrID {
 	case thermoAttrOccupiedHeatingSetpoint:
 		return spOccupiedHeating
@@ -177,9 +184,9 @@ func setpointKey(heat, unoccupied bool) string {
 }
 
 // commit stores st and returns the attributes whose value it changed.
-func (s *ThermostatServer) commitSetpoints(st setpointState) []uint32 {
-	var changed []uint32
-	set := func(dst *int16, v int, id uint32) {
+func (s *ThermostatServer) commitSetpoints(st setpointState) []datatype.AttributeID {
+	var changed []datatype.AttributeID
+	set := func(dst *int16, v int, id datatype.AttributeID) {
 		if int(*dst) != v {
 			s.queueSetpointEventLocked(id, *dst, int16(v)) //nolint:gosec // reconciled values stay within the int16 absolute limits
 			*dst = int16(v)                                //nolint:gosec // reconciled values stay within the int16 absolute limits
@@ -199,11 +206,11 @@ func (s *ThermostatServer) commitSetpoints(st setpointState) []uint32 {
 
 // setpointDiff lists what next changes against cur, in commitSetpoints'
 // order.
-func setpointDiff(cur, next setpointState) []SetpointChange {
-	var out []SetpointChange
-	add := func(was, is int, id uint32) {
+func setpointDiff(cur, next setpointState) []tdef.SetpointChange {
+	var out []tdef.SetpointChange
+	add := func(was, is int, id datatype.AttributeID) {
 		if was != is {
-			out = append(out, SetpointChange{AttrID: id, Value: int16(is)}) //nolint:gosec // reconciled values stay within the int16 absolute limits
+			out = append(out, tdef.SetpointChange{AttrID: id, Value: int16(is)}) //nolint:gosec // reconciled values stay within the int16 absolute limits
 		}
 	}
 	add(cur.minHeat, next.minHeat, thermoAttrMinHeatSetpointLimit)
@@ -244,7 +251,7 @@ func (st *setpointState) assertLimitWithinAbs(heat bool, v int) error {
 		absMin, absMax, scope = st.absMinHeat, st.absMaxHeat, "Heat"
 	}
 	if v < absMin || v > absMax {
-		return thermoConstraintErr{fmt.Sprintf("%sSetpointLimit (%d) must be within absolute limits [%d, %d]", scope, v, absMin, absMax)}
+		return spec.Errorf(im.StatusConstraintError, "%sSetpointLimit (%d) must be within absolute limits [%d, %d]", scope, v, absMin, absMax)
 	}
 	return nil
 }
@@ -252,6 +259,11 @@ func (st *setpointState) assertLimitWithinAbs(heat bool, v int) error {
 // assertSetpointWithinLimits is matter.js #assertSetpointWithinLimits
 // (ThermostatServer.ts:890-903 at db021da0): a directly written setpoint
 // within the effective limits. The text is matter.js's.
+//
+// A setpoint or SystemMode write that violates limit constraints answers
+// CONSTRAINT_ERROR. Mirrors matter.js
+// ThermostatServer.ts:#assertSetpointWithinLimits and
+// #assertSystemModeChanging which both throw ConstraintErrorError.
 func (st *setpointState) assertSetpointWithinLimits(heat, unoccupied bool, v int) error {
 	lo, hi := st.effectiveLimits(heat)
 	scope, kind := "Cool", "Occupied"
@@ -262,10 +274,10 @@ func (st *setpointState) assertSetpointWithinLimits(heat, unoccupied bool, v int
 		kind = "Unoccupied"
 	}
 	if v < lo {
-		return thermoConstraintErr{fmt.Sprintf("%s%sSetpoint (%d) must be greater than or equal to min%sSetpointLimit (%d)", scope, kind, v, scope, lo)}
+		return spec.Errorf(im.StatusConstraintError, "%s%sSetpoint (%d) must be greater than or equal to min%sSetpointLimit (%d)", scope, kind, v, scope, lo)
 	}
 	if v > hi {
-		return thermoConstraintErr{fmt.Sprintf("%s%sSetpoint (%d) must be less than or equal to max%sSetpointLimit (%d)", scope, kind, v, scope, hi)}
+		return spec.Errorf(im.StatusConstraintError, "%s%sSetpoint (%d) must be less than or equal to max%sSetpointLimit (%d)", scope, kind, v, scope, hi)
 	}
 	return nil
 }
@@ -281,11 +293,11 @@ func (st *setpointState) assertUserSetpointLimits(heat bool) error {
 	minV, maxV := st.userLimits(heat)
 	switch {
 	case absMin > minV:
-		return thermoConstraintErr{fmt.Sprintf("absMin%sSetpointLimit (%d) must be less than or equal to min%sSetpointLimit (%d)", scope, absMin, scope, minV)}
+		return spec.Errorf(im.StatusConstraintError, "absMin%sSetpointLimit (%d) must be less than or equal to min%sSetpointLimit (%d)", scope, absMin, scope, minV)
 	case minV > maxV:
-		return thermoConstraintErr{fmt.Sprintf("min%sSetpointLimit (%d) must be less than or equal to max%sSetpointLimit (%d)", scope, minV, scope, maxV)}
+		return spec.Errorf(im.StatusConstraintError, "min%sSetpointLimit (%d) must be less than or equal to max%sSetpointLimit (%d)", scope, minV, scope, maxV)
 	case maxV > absMax:
-		return thermoConstraintErr{fmt.Sprintf("max%sSetpointLimit (%d) must be less than or equal to absMax%sSetpointLimit (%d)", scope, maxV, scope, absMax)}
+		return spec.Errorf(im.StatusConstraintError, "max%sSetpointLimit (%d) must be less than or equal to absMax%sSetpointLimit (%d)", scope, maxV, scope, absMax)
 	}
 	return nil
 }
@@ -370,7 +382,7 @@ func (st *setpointState) reconcile(changed string) error {
 	}
 	st.fixSetpoints(changedKeys{changed})
 	if remaining := st.violation(); remaining != "" {
-		return thermoConstraintErr{fmt.Sprintf("thermo: setpoints could not be reconciled within the configured limits: %s; after adjusting, %s", violation, remaining)}
+		return spec.Errorf(im.StatusConstraintError, "thermo: setpoints could not be reconciled within the configured limits: %s; after adjusting, %s", violation, remaining)
 	}
 	return nil
 }

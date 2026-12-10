@@ -9,7 +9,11 @@ package im
 // packages/protocol/src/events/OccurrenceManager.ts:250-254. Review 2026-11
 // W2-wire-05.
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 func TestEventFiltersForParity(t *testing.T) {
 	t.Parallel()
@@ -22,17 +26,17 @@ func TestEventFiltersForParity(t *testing.T) {
 		{"none", nil, 0},
 		{
 			"another node's filter first, then one without NodeID (the finding's input)",
-			[]EventMinimumNumber{{NodeID: other, HasNodeID: true, EventMin: 1}, {EventMin: 500}},
+			[]EventMinimumNumber{{NodeID: datatype.NodeID(other), HasNodeID: true, EventMin: 1}, {EventMin: 500}},
 			500,
 		},
-		{"this node's filter wins over a later one", []EventMinimumNumber{{NodeID: self, HasNodeID: true, EventMin: 40}, {EventMin: 3}}, 40},
+		{"this node's filter wins over a later one", []EventMinimumNumber{{NodeID: datatype.NodeID(self), HasNodeID: true, EventMin: 40}, {EventMin: 3}}, 40},
 		{"the first applicable, not the minimum", []EventMinimumNumber{{EventMin: 10}, {EventMin: 1}}, 10},
-		{"only other nodes' filters: no floor", []EventMinimumNumber{{NodeID: other, HasNodeID: true, EventMin: 99}}, 0},
+		{"only other nodes' filters: no floor", []EventMinimumNumber{{NodeID: datatype.NodeID(other), HasNodeID: true, EventMin: 99}}, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := minEventNumberFromFilters(EventFiltersFor(tc.filters, self)); got != tc.want {
+			if got := minEventNumberFromFilters(EventFiltersFor(tc.filters, datatype.NodeID(self))); got != datatype.EventNumber(tc.want) {
 				t.Errorf("floor = %d, want %d", got, tc.want)
 			}
 		})

@@ -6,11 +6,13 @@ package specserver_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // inlineQueue is a Queue that keeps what it is handed and runs it on
@@ -27,9 +29,9 @@ func (q *inlineQueue) drain() {
 }
 
 // emitted is an EventEmitter that counts its events.
-type countingEmitter struct{ events []uint32 }
+type countingEmitter struct{ events []datatype.EventID }
 
-func (c *countingEmitter) MatterEmitEvent(_ uint16, _, event uint32, _ any, _ contract.EventPriority) {
+func (c *countingEmitter) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	c.events = append(c.events, event)
 }
 
@@ -75,7 +77,7 @@ func TestSelfHeldPartsOverAnInstance(t *testing.T) {
 		t.Errorf("Check without a veto = %v", err)
 	}
 	veto := errors.New("vetoed")
-	v.Set(func(_ context.Context, attrID uint32, value any) error {
+	v.Set(func(_ context.Context, attrID datatype.AttributeID, value any) error {
 		if attrID != hepa.AttrCondition || value != uint8(1) {
 			t.Errorf("the veto saw 0x%04X %v", attrID, value)
 		}
@@ -163,7 +165,7 @@ func TestInstanceIsTimedCommand(t *testing.T) {
 	t.Parallel()
 
 	inst := hepaInstance(t)
-	if got := inst.IsTimedCommand(hepa.CmdResetCondition); got != inst.IsTimed(hepa.CmdResetCondition) {
+	if got := slices.Contains(inst.MatterDescribe().TimedCommands, hepa.CmdResetCondition); got != inst.IsTimed(hepa.CmdResetCondition) {
 		t.Errorf("IsTimedCommand = %v, IsTimed = %v", got, inst.IsTimed(hepa.CmdResetCondition))
 	}
 }

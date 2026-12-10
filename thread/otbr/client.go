@@ -105,9 +105,6 @@ func refuseRedirect(*http.Request, []*http.Request) error { return http.ErrUseLa
 // BaseURL is "http://host:port" (OtbrRestClient.ts:171-173).
 func (c *Client) BaseURL() string { return c.baseURL }
 
-// LeaderData is the /node leader record (OtbrRestClient.ts:13-19).
-type LeaderData = thread.LeaderData
-
 // NodeInfo is the /node summary (OtbrRestClient.ts:21-32), binary fields
 // as bytes. NumOfRouter is -1 on builds that send neither numOfRouter nor
 // its post-2024 alias routerCount.
@@ -119,7 +116,7 @@ type NodeInfo struct {
 	ExtAddress  []byte
 	NetworkName string
 	Rloc16      uint16
-	LeaderData  LeaderData
+	LeaderData  thread.LeaderData
 	ExtPANID    []byte
 }
 
@@ -265,14 +262,14 @@ func expectUint(rec map[string]any, key, where string, maxValue uint64) (uint64,
 }
 
 // leaderData reads a leader record (OtbrRestClient.ts:189-196, :338-351).
-func leaderData(rec map[string]any, where string) (LeaderData, error) {
+func leaderData(rec map[string]any, where string) (thread.LeaderData, error) {
 	var errs []error
 	get := func(key string, maxValue uint64) uint64 {
 		n, err := expectUint(rec, key, where, maxValue)
 		errs = append(errs, err)
 		return n
 	}
-	ld := LeaderData{
+	ld := thread.LeaderData{
 		PartitionID:       uint32(get("partitionId", math.MaxUint32)),     //nolint:gosec // bounded by expectUint
 		Weighting:         uint8(get("weighting", math.MaxUint8)),         //nolint:gosec // bounded by expectUint
 		DataVersion:       uint8(get("dataVersion", math.MaxUint8)),       //nolint:gosec // bounded by expectUint
@@ -280,7 +277,7 @@ func leaderData(rec map[string]any, where string) (LeaderData, error) {
 		LeaderRouterID:    uint8(get("leaderRouterId", math.MaxUint8)),    //nolint:gosec // bounded by expectUint
 	}
 	if err := errors.Join(errs...); err != nil {
-		return LeaderData{}, err
+		return thread.LeaderData{}, err
 	}
 	return ld, nil
 }
@@ -522,10 +519,10 @@ func (c *Client) BorderAgentID(ctx context.Context) ([]byte, error) {
 }
 
 // LeaderData fetches /node/leader-data (OtbrRestClient.ts:335-351).
-func (c *Client) LeaderData(ctx context.Context) (LeaderData, error) {
+func (c *Client) LeaderData(ctx context.Context) (thread.LeaderData, error) {
 	rec, err := c.record(ctx, "/node/leader-data")
 	if err != nil {
-		return LeaderData{}, err
+		return thread.LeaderData{}, err
 	}
 	return leaderData(rec, "/node/leader-data")
 }

@@ -6,14 +6,16 @@
 package device
 
 import (
+	"context"
 	"fmt"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // FloodlightCamera device type identity: 0x0144, revision 1.
 const (
-	FloodlightCameraID       schema.DeviceTypeID = 0x0144
-	FloodlightCameraRevision uint16              = 1
+	FloodlightCameraID       datatype.DeviceTypeID = 0x0144
+	FloodlightCameraRevision uint16                = 1
 )
 
 // FloodlightCameraType returns the FloodlightCamera device type, matter.js's packages/node/src/devices/floodlight-camera.ts;
@@ -25,7 +27,7 @@ func FloodlightCameraType() *Type { return typeFloodlightCamera.clone() }
 var typeFloodlightCamera = Type{
 	ID: FloodlightCameraID, Name: "FloodlightCamera", Revision: FloodlightCameraRevision,
 	Classification: "simple", Composition: schema.CompositionTree,
-	components: []schema.DeviceTypeID{OnOffLightID, CameraID},
+	components: []datatype.DeviceTypeID{OnOffLightID, CameraID},
 }
 
 // FloodlightCamera is an endpoint of the FloodlightCamera device type, a composite: its
@@ -42,11 +44,11 @@ type FloodlightCamera struct {
 // component must be given; further parts join with [Device.AddPart].
 // The components move all or none: a refused one leaves each where it
 // was.
-func NewFloodlightCamera(opts Options, onOffLight *OnOffLight, camera *Camera, decls ...Declaration) (*FloodlightCamera, error) {
+func NewFloodlightCamera(ctx context.Context, opts Options, onOffLight *OnOffLight, camera *Camera, decls ...Declaration) (*FloodlightCamera, error) {
 	if onOffLight == nil || camera == nil {
 		return nil, fmt.Errorf("%w: FloodlightCamera needs its components OnOffLight and Camera", ErrComposition)
 	}
-	d, err := newOfSpec(Spec{Type: FloodlightCameraID, Options: opts, Declarations: decls})
+	d, err := newOfSpec(ctx, Spec{Type: FloodlightCameraID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

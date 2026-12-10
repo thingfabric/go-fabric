@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -323,7 +324,7 @@ func TestOwedFabricRemovalReplaysAfterACrashBehindTheHook(t *testing.T) {
 
 	db := openDB(t, path)
 	cfg := minimalConfig(db)
-	cfg.Store.Credentials = ackRefusingStore{store.New(db)}
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = ackRefusingStore{store.New(db)} })
 	if first := startObserved(t, cfg); len(first) != 1 || first[0].FabricIndex != seeded.FabricIndex {
 		t.Fatalf("OnFabricRemoved in the first process: %+v; want once", first)
 	}
@@ -344,8 +345,8 @@ type lookupFailingStore struct {
 	acks  atomic.Int32
 }
 
-func (s *lookupFailingStore) GetFabric(ctx context.Context, fabricIndex uint8) (store.FabricRecord, error) {
-	if fabricIndex == s.index {
+func (s *lookupFailingStore) GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (store.FabricRecord, error) {
+	if fabricIndex == datatype.FabricIndex(s.index) {
 		return store.FabricRecord{}, errors.New("test: the store could not answer")
 	}
 	return s.Port.GetFabric(ctx, fabricIndex)
@@ -370,8 +371,8 @@ func TestOwedFabricRemovalWaitsWhenTheStoreCannotAnswer(t *testing.T) {
 
 	db := openDB(t, path)
 	cfg := minimalConfig(db)
-	failing := &lookupFailingStore{Port: store.New(db), index: seeded.FabricIndex}
-	cfg.Store.Credentials = failing
+	failing := &lookupFailingStore{Port: store.New(db), index: uint8(seeded.FabricIndex)}
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = failing })
 	if first := startObserved(t, cfg); len(first) != 0 {
 		t.Fatalf("OnFabricRemoved while the store could not answer: %+v; want none", first)
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestInPeerReadsTheSiblingSet: an "in" constraint admits a value that
@@ -21,7 +22,7 @@ func TestInPeerReadsTheSiblingSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	peers := func(set any, ok bool) Siblings {
-		return func(uint32) (any, bool) { return set, ok }
+		return func(datatype.AttributeID) (any, bool) { return set, ok }
 	}
 	for _, c := range []struct {
 		name  string

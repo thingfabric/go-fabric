@@ -17,9 +17,9 @@ import (
 // told to serve a vendor identity must not pair as the test vendor.
 func attestationConfig(dir string) node.Attestation {
 	if dir == "" {
-		return node.Attestation{}
+		return nil
 	}
-	return node.Attestation{Files: &node.AttestationFiles{
+	return node.AttestationFromFiles{Files: node.AttestationFiles{
 		DACPath:    filepath.Join(dir, "dac.pem"),
 		DACKeyPath: filepath.Join(dir, "dac-key.pem"),
 		PAIPath:    filepath.Join(dir, "pai.pem"),

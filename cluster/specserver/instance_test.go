@@ -12,6 +12,7 @@ import (
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // testCluster exercises every resolution rule: a mandatory, an optional, a
@@ -54,32 +55,32 @@ func TestNewResolvesElements(t *testing.T) {
 	t.Parallel()
 	inst, err := specserver.NewElements(testCluster, specserver.Selection{
 		Features:   0b010101, // AA, CC, EE
-		Attributes: []uint32{1},
-		Commands:   []uint32{2, 3, 5},
-		Events:     []uint32{1},
+		Attributes: []datatype.AttributeID{1},
+		Commands:   []datatype.CommandID{2, 3, 5},
+		Events:     []datatype.EventID{1},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := inst.MatterAttributes(); !slices.Equal(got, []uint32{0, 1, 2}) {
+	if got := inst.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{0, 1, 2}) {
 		t.Errorf("attributes %v", got)
 	}
-	if got := inst.MatterReportable(); !slices.Equal(got, []uint32{0, 1}) {
+	if got := inst.MatterDescribe().Reportable; !slices.Equal(got, []datatype.AttributeID{0, 1}) {
 		t.Errorf("reportable %v (Gated is fixed)", got)
 	}
-	if got := inst.MatterAcceptedCommands(); !slices.Equal(got, []uint32{0, 2, 3, 5}) {
+	if got := inst.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0, 2, 3, 5}) {
 		t.Errorf("accepted %v", got)
 	}
-	if got := inst.MatterGeneratedCommands(); !slices.Equal(got, []uint32{1}) {
+	if got := inst.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{1}) {
 		t.Errorf("generated %v", got)
 	}
-	if got := inst.MatterEvents(); !slices.Equal(got, []uint32{0, 1}) {
+	if got := inst.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0, 1}) {
 		t.Errorf("events %v", got)
 	}
 	if !inst.Serves(2) || inst.Serves(3) || !inst.Accepts(0) || inst.Accepts(4) || !inst.Emits(1) || inst.Emits(2) {
 		t.Error("membership")
 	}
-	if inst.MatterClusterID() != 0xFFF1_FC01 || inst.Revision() != 3 || inst.FeatureMap() != 0b010101 || inst.Definition() != testCluster {
+	if inst.MatterDescribe().ID != 0xFFF1_FC01 || inst.Revision() != 3 || inst.FeatureMap() != 0b010101 || inst.Definition() != testCluster {
 		t.Error("identity")
 	}
 	if !inst.HasFeature("AA") || !inst.HasFeature("Gamma") || inst.HasFeature("BB") || inst.HasFeature("nope") {
@@ -94,13 +95,13 @@ func TestNewResolvesElements(t *testing.T) {
 	if _, ok := inst.ReadGlobal(spec.AttrAttributeList); ok {
 		t.Error("AttributeList is the dispatcher's")
 	}
-	if inst.MinReadPrivilege(0) != 1 || inst.MinReadPrivilege(99) != 1 {
+	if max(contract.PrivilegeView, inst.MatterDescribe().ReadPrivilege[0]) != 1 || max(contract.PrivilegeView, inst.MatterDescribe().ReadPrivilege[99]) != 1 {
 		t.Error("read privilege")
 	}
-	if inst.MinWritePrivilege(1) != 4 || inst.MinWritePrivilege(0) != 3 || inst.MinWritePrivilege(99) != 3 {
+	if max(contract.PrivilegeOperate, inst.MatterDescribe().WritePrivilege[1]) != 4 || max(contract.PrivilegeOperate, inst.MatterDescribe().WritePrivilege[0]) != 3 || max(contract.PrivilegeOperate, inst.MatterDescribe().WritePrivilege[99]) != 3 {
 		t.Error("write privilege")
 	}
-	if inst.MinInvokePrivilege(0) != 5 || inst.MinInvokePrivilege(2) != 3 || inst.MinInvokePrivilege(99) != 3 {
+	if max(contract.PrivilegeOperate, inst.MatterDescribe().InvokePrivilege[0]) != 5 || max(contract.PrivilegeOperate, inst.MatterDescribe().InvokePrivilege[2]) != 3 || max(contract.PrivilegeOperate, inst.MatterDescribe().InvokePrivilege[99]) != 3 {
 		t.Error("invoke privilege")
 	}
 	if !inst.IsTimed(0) || inst.IsTimed(2) || inst.IsTimed(99) {
@@ -125,13 +126,13 @@ func TestNewRejects(t *testing.T) {
 	}{
 		{"nil definition", nil, specserver.Selection{}, specserver.ErrNoDefinition},
 		{"feature selection", testCluster, specserver.Selection{Features: 0b010000}, spec.ErrFeatureSelection},
-		{"unknown attribute", testCluster, specserver.Selection{Features: 0b010001, Attributes: []uint32{9}}, specserver.ErrUnknownElement},
-		{"disallowed attribute", testCluster, specserver.Selection{Features: 0b010001, Attributes: []uint32{3}}, specserver.ErrDisallowed},
-		{"unknown command", testCluster, specserver.Selection{Features: 0b010001, Commands: []uint32{9}}, specserver.ErrUnknownElement},
-		{"response as accepted", testCluster, specserver.Selection{Features: 0b010001, Commands: []uint32{1}}, specserver.ErrUnknownElement},
-		{"disallowed command", testCluster, specserver.Selection{Features: 0b010001, Commands: []uint32{4}}, specserver.ErrDisallowed},
-		{"unknown event", testCluster, specserver.Selection{Features: 0b010001, Events: []uint32{9}}, specserver.ErrUnknownElement},
-		{"disallowed event", testCluster, specserver.Selection{Features: 0b010001, Events: []uint32{2}}, specserver.ErrDisallowed},
+		{"unknown attribute", testCluster, specserver.Selection{Features: 0b010001, Attributes: []datatype.AttributeID{9}}, specserver.ErrUnknownElement},
+		{"disallowed attribute", testCluster, specserver.Selection{Features: 0b010001, Attributes: []datatype.AttributeID{3}}, specserver.ErrDisallowed},
+		{"unknown command", testCluster, specserver.Selection{Features: 0b010001, Commands: []datatype.CommandID{9}}, specserver.ErrUnknownElement},
+		{"response as accepted", testCluster, specserver.Selection{Features: 0b010001, Commands: []datatype.CommandID{1}}, specserver.ErrUnknownElement},
+		{"disallowed command", testCluster, specserver.Selection{Features: 0b010001, Commands: []datatype.CommandID{4}}, specserver.ErrDisallowed},
+		{"unknown event", testCluster, specserver.Selection{Features: 0b010001, Events: []datatype.EventID{9}}, specserver.ErrUnknownElement},
+		{"disallowed event", testCluster, specserver.Selection{Features: 0b010001, Events: []datatype.EventID{2}}, specserver.ErrDisallowed},
 	}
 	for _, tc := range cases {
 		if _, err := specserver.NewElements(tc.def, tc.opts); !errors.Is(err, tc.want) {
@@ -150,12 +151,12 @@ func TestGeneratedPump(t *testing.T) {
 	}
 	inst, err := specserver.NewElements(pumpdef.Definition, specserver.Selection{
 		Features:   uint32(pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic),
-		Attributes: []uint32{pumpdef.AttrMinConstSpeed, pumpdef.AttrMaxConstSpeed},
+		Attributes: []datatype.AttributeID{pumpdef.AttrMinConstSpeed, pumpdef.AttrMaxConstSpeed},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []uint32{pumpdef.AttrMinConstFlow, pumpdef.AttrMinConstSpeed} {
+	for _, id := range []datatype.AttributeID{pumpdef.AttrMinConstFlow, pumpdef.AttrMinConstSpeed} {
 		if !inst.Serves(id) {
 			t.Errorf("0x%04X not served", id)
 		}

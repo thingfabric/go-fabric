@@ -8,6 +8,7 @@ import (
 
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/thread/otbr"
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
 )
@@ -15,7 +16,7 @@ import (
 // threadbrCases are TestSelfHeldDefaults' cases of the Thread Border
 // Router servers: a ThreadBorderRouter on a fake OTBR.
 func threadbrCases() (cases []struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	build   func() (*Device, error)
 	want    any
 },
@@ -33,7 +34,7 @@ func threadbrCases() (cases []struct {
 		return newWith(ThreadBorderRouterType(), testOptions("tbr"), tbrmdef.Declare{BorderRouter: br})
 	}
 	return []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		build   func() (*Device, error)
 		want    any
 	}{

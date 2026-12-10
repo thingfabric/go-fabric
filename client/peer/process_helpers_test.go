@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // pending are the remaining durations of the live timers, sorted.
@@ -96,15 +97,15 @@ func (h *harness) sigma1(t *testing.T, addr string) unsecured {
 	for {
 		d := h.udp.nextTo(t, addr)
 		u := decodeUnsecured(t, d.bytes)
-		if u.proto.Opcode != mrp.SCOpcodeSigma1 {
+		if mrp.SCOpcode(u.proto.Opcode) != mrp.SCOpcodeSigma1 {
 			continue
 		}
 		h.mu.Lock()
-		seen := h.seen[u.hdr.MessageCounter]
+		seen := h.seen[uint32(u.hdr.MessageCounter)]
 		if h.seen == nil {
 			h.seen = map[uint32]bool{}
 		}
-		h.seen[u.hdr.MessageCounter] = true
+		h.seen[uint32(u.hdr.MessageCounter)] = true
 		h.mu.Unlock()
 		if !seen {
 			return u
@@ -123,9 +124,9 @@ func (h *harness) noSigma1(t *testing.T, addr string) {
 		case d := <-h.udp.ch:
 			u := decodeUnsecured(t, d.bytes)
 			h.mu.Lock()
-			seen := h.seen[u.hdr.MessageCounter]
+			seen := h.seen[uint32(u.hdr.MessageCounter)]
 			h.mu.Unlock()
-			if d.to.String() == addr && u.proto.Opcode == mrp.SCOpcodeSigma1 && !seen {
+			if d.to.String() == addr && mrp.SCOpcode(u.proto.Opcode) == mrp.SCOpcodeSigma1 && !seen {
 				t.Fatalf("unexpected Sigma1 to %s", addr)
 			}
 		default:
@@ -135,20 +136,20 @@ func (h *harness) noSigma1(t *testing.T, addr string) {
 }
 
 // reply answers a Sigma1 on its exchange, acknowledging it.
-func (h *harness) reply(to unsecured, from string, opcode uint8, payload []byte) {
+func (h *harness) reply(to unsecured, from string, opcode mrp.SCOpcode, payload []byte) {
 	h.mu.Lock()
 	h.counter++
 	c := h.counter
 	h.mu.Unlock()
 	hdr := message.Header{MessageCounter: c, DestSize: message.DestNodeID, DestNodeID: to.hdr.SourceNodeID}
-	proto := message.ProtocolHeader{Opcode: opcode, ExchangeID: to.proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: to.hdr.MessageCounter}
-	b := append(hdr.Marshal(), proto.Marshal()...)
-	h.mgr.HandleDatagram(append(b, payload...), udpAddr(from))
+	proto := message.ProtocolHeader{Opcode: uint8(opcode), ExchangeID: to.proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, HasAck: true, AckCounter: to.hdr.MessageCounter}
+	b := append(headerBytes(hdr), headerBytes(proto)...)
+	h.mgr.HandleMessage(append(b, payload...), route.FromUDPAddr(udpAddr(from)))
 }
 
 // status answers a Sigma1 with a StatusReport.
-func (h *harness) status(to unsecured, from string, general, code uint16, data []byte) {
-	r := exchange.StatusReport{GeneralCode: general, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: code, ProtocolData: data}
+func (h *harness) status(to unsecured, from string, general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode, data []byte) {
+	r := mrp.StatusReport{General: general, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code), Data: data}
 	h.reply(to, from, mrp.SCOpcodeStatusReport, r.Encode())
 }
 

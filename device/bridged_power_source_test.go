@@ -17,6 +17,7 @@ import (
 	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -28,7 +29,7 @@ import (
 // controller reads its BatPercentRemaining and an EndpointList naming the
 // device's own endpoint, and the host's Set reaches the next read.
 func TestBridgedDeviceDeclaresPowerSource(t *testing.T) {
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "light"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"},
 		psdef.Declare{Features: psdef.FeatureBattery, Initial: psdef.Patch{
 			Order: new(uint8(0)), BatReplacementNeeded: new(false), BatPercentRemaining: new(uint8(160)),
 		}})
@@ -60,7 +61,7 @@ func TestBridgedDeviceDeclaresPowerSource(t *testing.T) {
 	if state.BatPercentRemaining == nil || *state.BatPercentRemaining != 160 {
 		t.Fatalf("BatPercentRemaining %v, want 160", state.BatPercentRemaining)
 	}
-	if !slices.Equal(state.EndpointList, []uint16{ep}) {
+	if !slices.Equal(state.EndpointList, []datatype.EndpointNumber{ep}) {
 		t.Fatalf("EndpointList %v, want [%d]", state.EndpointList, ep)
 	}
 	if state.Description != "Battery power" || state.BatChargeLevel != psdef.BatChargeLevelOk {
@@ -95,7 +96,7 @@ func TestBridgedDeviceDeclaresPowerSource(t *testing.T) {
 // builds, and a type that lists no PowerSource states no condition
 // without the declaration.
 func TestElectricalSensorDeclaresPowerSource(t *testing.T) {
-	_, err := device.NewElectricalSensor(device.Options{StableKey: device.StringKey("store"), Name: "store"},
+	_, err := device.NewElectricalSensor(context.Background(), device.Options{StableKey: device.StringKey("store"), Name: "store"},
 		required("ElectricalSensor", ptdef.Declare{Features: ptdef.FeatureNodeTopology}, epmdef.Declare{Features: epmdef.FeatureAlternatingCurrent},
 			// BatChargeState is required (decision 17): test input, no
 			// reference value.
@@ -103,7 +104,7 @@ func TestElectricalSensorDeclaresPowerSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("plain"), Name: "plain"})
+	plain, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("plain"), Name: "plain"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,11 +116,11 @@ func TestElectricalSensorDeclaresPowerSource(t *testing.T) {
 // TestPartRefusesBridgedPowerSource: the rule is BridgedNode's, and a part
 // is no bridged node.
 func TestPartRefusesBridgedPowerSource(t *testing.T) {
-	owner, err := device.NewDimmableLight(device.Options{StableKey: device.StringKey("owner"), Name: "owner"})
+	owner, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: device.StringKey("owner"), Name: "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	part, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("part"), Name: "part"},
+	part, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("part"), Name: "part"},
 		psdef.Declare{Features: psdef.FeatureBattery})
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +172,7 @@ func (b *notifyingBattery) set(level float64) {
 // notifier (cluster/measurement PowerSourceServer.OnMatterValueChanged).
 func TestMeasurementBatteryReportsItsChanges(t *testing.T) {
 	bat := &notifyingBattery{level: 50}
-	sensor, err := device.NewElectricalSensor(device.Options{StableKey: device.StringKey("store"), Name: "store"},
+	sensor, err := device.NewElectricalSensor(context.Background(), device.Options{StableKey: device.StringKey("store"), Name: "store"},
 		required("ElectricalSensor", ptdef.Declare{Features: ptdef.FeatureNodeTopology}, epmdef.Declare{Features: epmdef.FeatureAlternatingCurrent},
 			device.Measurement(bat))...)
 	if err != nil {
@@ -185,10 +186,10 @@ func TestMeasurementBatteryReportsItsChanges(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	reports := make(chan *fabrictest.Report, 16)
-	sub, err := fabrictest.Subscribe(ctx, pair, fabrictest.SubscribeRequest{
-		Attributes: []fabrictest.AttributePath{client.AttributeAt(ep, psdef.ClusterID, psdef.AttrBatPercentRemaining)},
-		Updated:    func(r *fabrictest.Report) error { reports <- r; return nil },
+	reports := make(chan *client.Report, 16)
+	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribePaths{
+		Attributes: []client.AttributePath{client.AttributeAt(ep, psdef.ClusterID, psdef.AttrBatPercentRemaining)},
+		Updated:    func(r *client.Report) error { reports <- r; return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

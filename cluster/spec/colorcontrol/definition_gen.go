@@ -17,93 +17,94 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0300
-	Name             = "ColorControl"
-	Revision  uint16 = 9
+	ClusterID datatype.ClusterID = 0x0300
+	Name                         = "ColorControl"
+	Revision  uint16             = 9
 )
 
 // Attribute ids.
 const (
-	AttrCurrentHue                      uint32 = 0x0000 // uint8, HS, R V, N Q
-	AttrCurrentSaturation               uint32 = 0x0001 // uint8, HS, R V, N S Q
-	AttrRemainingTime                   uint32 = 0x0002 // uint16, O, R V, Q
-	AttrCurrentX                        uint32 = 0x0003 // uint16, XY, R V, N S Q
-	AttrCurrentY                        uint32 = 0x0004 // uint16, XY, R V, N S Q
-	AttrDriftCompensation               uint32 = 0x0005 // DriftCompensationEnum, O, R V
-	AttrCompensationText                uint32 = 0x0006 // string, O, R V
-	AttrColorTemperatureMireds          uint32 = 0x0007 // uint16, CT, R V, N S Q
-	AttrColorMode                       uint32 = 0x0008 // ColorModeEnum, M, R V, N
-	AttrOptions                         uint32 = 0x000F // OptionsBitmap, M, RW VO
-	AttrNumberOfPrimaries               uint32 = 0x0010 // uint8, M, R V, X F
-	AttrPrimary1X                       uint32 = 0x0011 // uint16, NumberOfPrimaries > 0, O, R V, F
-	AttrPrimary1Y                       uint32 = 0x0012 // uint16, NumberOfPrimaries > 0, O, R V, F
-	AttrPrimary1Intensity               uint32 = 0x0013 // uint8, NumberOfPrimaries > 0, O, R V, X F
-	AttrPrimary2X                       uint32 = 0x0015 // uint16, NumberOfPrimaries > 1, O, R V, F
-	AttrPrimary2Y                       uint32 = 0x0016 // uint16, NumberOfPrimaries > 1, O, R V, F
-	AttrPrimary2Intensity               uint32 = 0x0017 // uint8, NumberOfPrimaries > 1, O, R V, X F
-	AttrPrimary3X                       uint32 = 0x0019 // uint16, NumberOfPrimaries > 2, O, R V, F
-	AttrPrimary3Y                       uint32 = 0x001A // uint16, NumberOfPrimaries > 2, O, R V, F
-	AttrPrimary3Intensity               uint32 = 0x001B // uint8, NumberOfPrimaries > 2, O, R V, X F
-	AttrPrimary4X                       uint32 = 0x0020 // uint16, NumberOfPrimaries > 3, O, R V, F
-	AttrPrimary4Y                       uint32 = 0x0021 // uint16, NumberOfPrimaries > 3, O, R V, F
-	AttrPrimary4Intensity               uint32 = 0x0022 // uint8, NumberOfPrimaries > 3, O, R V, X F
-	AttrPrimary5X                       uint32 = 0x0024 // uint16, NumberOfPrimaries > 4, O, R V, F
-	AttrPrimary5Y                       uint32 = 0x0025 // uint16, NumberOfPrimaries > 4, O, R V, F
-	AttrPrimary5Intensity               uint32 = 0x0026 // uint8, NumberOfPrimaries > 4, O, R V, X F
-	AttrPrimary6X                       uint32 = 0x0028 // uint16, NumberOfPrimaries > 5, O, R V, F
-	AttrPrimary6Y                       uint32 = 0x0029 // uint16, NumberOfPrimaries > 5, O, R V, F
-	AttrPrimary6Intensity               uint32 = 0x002A // uint8, NumberOfPrimaries > 5, O, R V, X F
-	AttrWhitePointX                     uint32 = 0x0030 // uint16, O, R V
-	AttrWhitePointY                     uint32 = 0x0031 // uint16, O, R V
-	AttrColorPointRx                    uint32 = 0x0032 // uint16, O, R V
-	AttrColorPointRy                    uint32 = 0x0033 // uint16, O, R V
-	AttrColorPointRIntensity            uint32 = 0x0034 // uint8, O, R V, X
-	AttrColorPointGx                    uint32 = 0x0036 // uint16, O, R V
-	AttrColorPointGy                    uint32 = 0x0037 // uint16, O, R V
-	AttrColorPointGIntensity            uint32 = 0x0038 // uint8, O, R V, X
-	AttrColorPointBx                    uint32 = 0x003A // uint16, O, R V
-	AttrColorPointBy                    uint32 = 0x003B // uint16, O, R V
-	AttrColorPointBIntensity            uint32 = 0x003C // uint8, O, R V, X
-	AttrEnhancedCurrentHue              uint32 = 0x4000 // uint16, EHUE, R V, N S Q
-	AttrEnhancedColorMode               uint32 = 0x4001 // EnhancedColorModeEnum, M, R V, N S
-	AttrColorLoopActive                 uint32 = 0x4002 // enum8, CL, R V, N S
-	AttrColorLoopDirection              uint32 = 0x4003 // ColorLoopDirectionEnum, CL, R V, N S
-	AttrColorLoopTime                   uint32 = 0x4004 // uint16, CL, R V, N S
-	AttrColorLoopStartEnhancedHue       uint32 = 0x4005 // uint16, CL, R V
-	AttrColorLoopStoredEnhancedHue      uint32 = 0x4006 // uint16, CL, R V
-	AttrColorCapabilities               uint32 = 0x400A // ColorCapabilitiesBitmap, M, R V
-	AttrColorTempPhysicalMinMireds      uint32 = 0x400B // uint16, CT, R V
-	AttrColorTempPhysicalMaxMireds      uint32 = 0x400C // uint16, CT, R V
-	AttrCoupleColorTempToLevelMinMireds uint32 = 0x400D // uint16, CT, R V
-	AttrStartUpColorTemperatureMireds   uint32 = 0x4010 // uint16, CT, RW VM, X N
+	AttrCurrentHue                      datatype.AttributeID = 0x0000 // uint8, HS, R V, N Q
+	AttrCurrentSaturation               datatype.AttributeID = 0x0001 // uint8, HS, R V, N S Q
+	AttrRemainingTime                   datatype.AttributeID = 0x0002 // uint16, O, R V, Q
+	AttrCurrentX                        datatype.AttributeID = 0x0003 // uint16, XY, R V, N S Q
+	AttrCurrentY                        datatype.AttributeID = 0x0004 // uint16, XY, R V, N S Q
+	AttrDriftCompensation               datatype.AttributeID = 0x0005 // DriftCompensationEnum, O, R V
+	AttrCompensationText                datatype.AttributeID = 0x0006 // string, O, R V
+	AttrColorTemperatureMireds          datatype.AttributeID = 0x0007 // uint16, CT, R V, N S Q
+	AttrColorMode                       datatype.AttributeID = 0x0008 // ColorModeEnum, M, R V, N
+	AttrOptions                         datatype.AttributeID = 0x000F // OptionsBitmap, M, RW VO
+	AttrNumberOfPrimaries               datatype.AttributeID = 0x0010 // uint8, M, R V, X F
+	AttrPrimary1X                       datatype.AttributeID = 0x0011 // uint16, NumberOfPrimaries > 0, O, R V, F
+	AttrPrimary1Y                       datatype.AttributeID = 0x0012 // uint16, NumberOfPrimaries > 0, O, R V, F
+	AttrPrimary1Intensity               datatype.AttributeID = 0x0013 // uint8, NumberOfPrimaries > 0, O, R V, X F
+	AttrPrimary2X                       datatype.AttributeID = 0x0015 // uint16, NumberOfPrimaries > 1, O, R V, F
+	AttrPrimary2Y                       datatype.AttributeID = 0x0016 // uint16, NumberOfPrimaries > 1, O, R V, F
+	AttrPrimary2Intensity               datatype.AttributeID = 0x0017 // uint8, NumberOfPrimaries > 1, O, R V, X F
+	AttrPrimary3X                       datatype.AttributeID = 0x0019 // uint16, NumberOfPrimaries > 2, O, R V, F
+	AttrPrimary3Y                       datatype.AttributeID = 0x001A // uint16, NumberOfPrimaries > 2, O, R V, F
+	AttrPrimary3Intensity               datatype.AttributeID = 0x001B // uint8, NumberOfPrimaries > 2, O, R V, X F
+	AttrPrimary4X                       datatype.AttributeID = 0x0020 // uint16, NumberOfPrimaries > 3, O, R V, F
+	AttrPrimary4Y                       datatype.AttributeID = 0x0021 // uint16, NumberOfPrimaries > 3, O, R V, F
+	AttrPrimary4Intensity               datatype.AttributeID = 0x0022 // uint8, NumberOfPrimaries > 3, O, R V, X F
+	AttrPrimary5X                       datatype.AttributeID = 0x0024 // uint16, NumberOfPrimaries > 4, O, R V, F
+	AttrPrimary5Y                       datatype.AttributeID = 0x0025 // uint16, NumberOfPrimaries > 4, O, R V, F
+	AttrPrimary5Intensity               datatype.AttributeID = 0x0026 // uint8, NumberOfPrimaries > 4, O, R V, X F
+	AttrPrimary6X                       datatype.AttributeID = 0x0028 // uint16, NumberOfPrimaries > 5, O, R V, F
+	AttrPrimary6Y                       datatype.AttributeID = 0x0029 // uint16, NumberOfPrimaries > 5, O, R V, F
+	AttrPrimary6Intensity               datatype.AttributeID = 0x002A // uint8, NumberOfPrimaries > 5, O, R V, X F
+	AttrWhitePointX                     datatype.AttributeID = 0x0030 // uint16, O, R V
+	AttrWhitePointY                     datatype.AttributeID = 0x0031 // uint16, O, R V
+	AttrColorPointRx                    datatype.AttributeID = 0x0032 // uint16, O, R V
+	AttrColorPointRy                    datatype.AttributeID = 0x0033 // uint16, O, R V
+	AttrColorPointRIntensity            datatype.AttributeID = 0x0034 // uint8, O, R V, X
+	AttrColorPointGx                    datatype.AttributeID = 0x0036 // uint16, O, R V
+	AttrColorPointGy                    datatype.AttributeID = 0x0037 // uint16, O, R V
+	AttrColorPointGIntensity            datatype.AttributeID = 0x0038 // uint8, O, R V, X
+	AttrColorPointBx                    datatype.AttributeID = 0x003A // uint16, O, R V
+	AttrColorPointBy                    datatype.AttributeID = 0x003B // uint16, O, R V
+	AttrColorPointBIntensity            datatype.AttributeID = 0x003C // uint8, O, R V, X
+	AttrEnhancedCurrentHue              datatype.AttributeID = 0x4000 // uint16, EHUE, R V, N S Q
+	AttrEnhancedColorMode               datatype.AttributeID = 0x4001 // EnhancedColorModeEnum, M, R V, N S
+	AttrColorLoopActive                 datatype.AttributeID = 0x4002 // enum8, CL, R V, N S
+	AttrColorLoopDirection              datatype.AttributeID = 0x4003 // ColorLoopDirectionEnum, CL, R V, N S
+	AttrColorLoopTime                   datatype.AttributeID = 0x4004 // uint16, CL, R V, N S
+	AttrColorLoopStartEnhancedHue       datatype.AttributeID = 0x4005 // uint16, CL, R V
+	AttrColorLoopStoredEnhancedHue      datatype.AttributeID = 0x4006 // uint16, CL, R V
+	AttrColorCapabilities               datatype.AttributeID = 0x400A // ColorCapabilitiesBitmap, M, R V
+	AttrColorTempPhysicalMinMireds      datatype.AttributeID = 0x400B // uint16, CT, R V
+	AttrColorTempPhysicalMaxMireds      datatype.AttributeID = 0x400C // uint16, CT, R V
+	AttrCoupleColorTempToLevelMinMireds datatype.AttributeID = 0x400D // uint16, CT, R V
+	AttrStartUpColorTemperatureMireds   datatype.AttributeID = 0x4010 // uint16, CT, RW VM, X N
 )
 
 // Command ids.
 const (
-	CmdMoveToHue                      uint32 = 0x00 // request → status, HS
-	CmdMoveHue                        uint32 = 0x01 // request → status, HS
-	CmdStepHue                        uint32 = 0x02 // request → status, HS
-	CmdMoveToSaturation               uint32 = 0x03 // request → status, HS
-	CmdMoveSaturation                 uint32 = 0x04 // request → status, HS
-	CmdStepSaturation                 uint32 = 0x05 // request → status, HS
-	CmdMoveToHueAndSaturation         uint32 = 0x06 // request → status, HS
-	CmdMoveToColor                    uint32 = 0x07 // request → status, XY
-	CmdMoveColor                      uint32 = 0x08 // request → status, XY
-	CmdStepColor                      uint32 = 0x09 // request → status, XY
-	CmdMoveToColorTemperature         uint32 = 0x0A // request → status, CT
-	CmdEnhancedMoveToHue              uint32 = 0x40 // request → status, EHUE
-	CmdEnhancedMoveHue                uint32 = 0x41 // request → status, EHUE
-	CmdEnhancedStepHue                uint32 = 0x42 // request → status, EHUE
-	CmdEnhancedMoveToHueAndSaturation uint32 = 0x43 // request → status, EHUE
-	CmdColorLoopSet                   uint32 = 0x44 // request → status, CL
-	CmdStopMoveStep                   uint32 = 0x47 // request → status, HS | XY | CT
-	CmdMoveColorTemperature           uint32 = 0x4B // request → status, CT
-	CmdStepColorTemperature           uint32 = 0x4C // request → status, CT
+	CmdMoveToHue                      datatype.CommandID = 0x00 // request → status, HS
+	CmdMoveHue                        datatype.CommandID = 0x01 // request → status, HS
+	CmdStepHue                        datatype.CommandID = 0x02 // request → status, HS
+	CmdMoveToSaturation               datatype.CommandID = 0x03 // request → status, HS
+	CmdMoveSaturation                 datatype.CommandID = 0x04 // request → status, HS
+	CmdStepSaturation                 datatype.CommandID = 0x05 // request → status, HS
+	CmdMoveToHueAndSaturation         datatype.CommandID = 0x06 // request → status, HS
+	CmdMoveToColor                    datatype.CommandID = 0x07 // request → status, XY
+	CmdMoveColor                      datatype.CommandID = 0x08 // request → status, XY
+	CmdStepColor                      datatype.CommandID = 0x09 // request → status, XY
+	CmdMoveToColorTemperature         datatype.CommandID = 0x0A // request → status, CT
+	CmdEnhancedMoveToHue              datatype.CommandID = 0x40 // request → status, EHUE
+	CmdEnhancedMoveHue                datatype.CommandID = 0x41 // request → status, EHUE
+	CmdEnhancedStepHue                datatype.CommandID = 0x42 // request → status, EHUE
+	CmdEnhancedMoveToHueAndSaturation datatype.CommandID = 0x43 // request → status, EHUE
+	CmdColorLoopSet                   datatype.CommandID = 0x44 // request → status, CL
+	CmdStopMoveStep                   datatype.CommandID = 0x47 // request → status, HS | XY | CT
+	CmdMoveColorTemperature           datatype.CommandID = 0x4B // request → status, CT
+	CmdStepColorTemperature           datatype.CommandID = 0x4C // request → status, CT
 )
 
 // Feature is a ColorControl FeatureMap bit.

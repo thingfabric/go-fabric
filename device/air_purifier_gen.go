@@ -6,19 +6,21 @@
 package device
 
 import (
+	"context"
 	activatedcarbonfiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	hepafiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // AirPurifier device type identity: 0x002D, revision 3.
 const (
-	AirPurifierID       schema.DeviceTypeID = 0x002D
-	AirPurifierRevision uint16              = 3
+	AirPurifierID       datatype.DeviceTypeID = 0x002D
+	AirPurifierRevision uint16                = 3
 )
 
 // AirPurifierType returns the AirPurifier device type, matter.js's packages/node/src/devices/air-purifier.ts;
@@ -66,8 +68,8 @@ type AirPurifier struct{ *Device }
 // NewAirPurifier returns a AirPurifier device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type AirPurifierID (see [New]).
-func NewAirPurifier(opts Options, decls ...Declaration) (*AirPurifier, error) {
-	d, err := FromSpec(Spec{Type: AirPurifierID, Options: opts, Declarations: decls})
+func NewAirPurifier(ctx context.Context, opts Options, decls ...Declaration) (*AirPurifier, error) {
+	d, err := FromSpec(ctx, Spec{Type: AirPurifierID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -8,8 +8,10 @@ import (
 	"errors"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // --- fakes ---
@@ -18,7 +20,7 @@ type fakeSource struct {
 	servers []contract.ClusterServer
 }
 
-func (f fakeSource) MatterDeviceType() uint16 { return 0x010A }
+func (f fakeSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
 func (f fakeSource) MatterClusterServers() []contract.ClusterServer {
 	return f.servers
 }
@@ -32,19 +34,25 @@ func (fakeBoolMeasurement) MatterBoolValue() (value, observed bool) { return tru
 
 type fakeServer struct{ id uint32 }
 
-func (s fakeServer) MatterClusterID() uint32 { return s.id }
-func (s fakeServer) MatterRead(_ uint32) (any, bool) {
+func (s fakeServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (s fakeServer) MatterWrite(_ context.Context, _ uint32, _ any) error {
-	return errors.New("read-only")
+func (s fakeServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, errors.New("read-only")
 }
 
-func (s fakeServer) MatterInvoke(_ context.Context, _ uint32, _ any) (any, error) {
+func (s fakeServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, errors.New("no commands")
 }
-func (s fakeServer) MatterReportable() []uint32 { return nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s fakeServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Reportable: nil,
+	}
+}
 
 // --- tests ---
 
@@ -134,7 +142,7 @@ func TestClusterServersFromMeasurement(t *testing.T) {
 	}
 	servers := ClusterServers(ep)
 	// OccupancySensing cluster ID per Matter Application Cluster Spec 1.5.1.
-	const wantID uint32 = 0x0406
+	const wantID datatype.ClusterID = 0x0406
 	if ids := clusterIDsOf(servers); !hasID(ids, wantID) || !hasID(ids, 0x001D) || !hasID(ids, 0x0039) {
 		t.Errorf("ClusterServers() = %#x, want OccupancySensing 0x%04X, Descriptor and BridgedDeviceBasicInformation", ids, wantID)
 	}
@@ -162,7 +170,7 @@ func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 	t.Parallel()
 	// matter.js HEAD `bridged-node.element.ts` defaults revision = 3
 	// at Matter 1.5.1. The codegen'd schema lookup MUST match.
-	got := deviceTypeRevision(uint16(matterDeviceTypeBridgedNode))
+	got := deviceTypeRevision(matterDeviceTypeBridgedNode)
 	if got == 1 {
 		// `deviceTypeRevision` falls back to 1 when the schema entry
 		// is missing — that would be a regression. Schema codegen must
@@ -187,8 +195,8 @@ func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	topo, err := a.Assemble(context.Background(), []Snapshot{{Scope: "s", Endpoints: []Spec{{
-		StableKey: StringKey("node"), DeviceType: dt, FriendlyName: "Node",
-		Source: deviceTypeSource{dt: dt, servers: []contract.ClusterServer{dtServer{id: 0x0006}}},
+		StableKey: StringKey("node"), DeviceType: datatype.DeviceTypeID(dt), FriendlyName: "Node",
+		Source: deviceTypeSource{dt: datatype.DeviceTypeID(dt), servers: []contract.ClusterServer{dtServer{id: 0x0006}}},
 	}}}})
 	if err != nil {
 		t.Fatal(err)
@@ -198,11 +206,11 @@ func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 			continue
 		}
 		for _, srv := range ClusterServers(ep) {
-			if srv.MatterClusterID() != 0x001D {
+			if srv.MatterDescribe().ID != 0x001D {
 				continue
 			}
-			v, _ := srv.MatterRead(0x0000)
-			list, _ := v.([]mattercore.DeviceTypeStruct)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
+			list, _ := v.([]descdef.DeviceTypeStruct)
 			if len(list) != 1 || list[0].DeviceType != matterDeviceTypeBridgedNode {
 				t.Errorf("DeviceTypeList = %v, want BridgedNode once", list)
 			}
@@ -214,15 +222,15 @@ func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 }
 
 // clusterIDsOf lists the cluster ids of servers in order.
-func clusterIDsOf(servers []contract.ClusterServer) []uint32 {
-	ids := make([]uint32, 0, len(servers))
+func clusterIDsOf(servers []contract.ClusterServer) []datatype.ClusterID {
+	ids := make([]datatype.ClusterID, 0, len(servers))
 	for _, s := range servers {
-		ids = append(ids, s.MatterClusterID())
+		ids = append(ids, s.MatterDescribe().ID)
 	}
 	return ids
 }
 
-func hasID(ids []uint32, id uint32) bool {
+func hasID(ids []datatype.ClusterID, id datatype.ClusterID) bool {
 	for _, v := range ids {
 		if v == id {
 			return true

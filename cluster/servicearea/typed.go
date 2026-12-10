@@ -12,6 +12,7 @@ import (
 
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 )
@@ -33,15 +34,16 @@ var (
 // — before any is applied, and reported as one change; EstimatedEndTime
 // follows [Server.SetEstimatedEndTime] (its quiet reporting), and a null
 // CurrentArea makes it null too.
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var (
-		areas    []Area
-		mapList  []Map
+		areas    []sa.AreaStruct
+		mapList  []sa.MapStruct
 		selected []uint32
 		current  *uint32
 		end      *uint32
-		progress []Progress
-		set      = map[uint32]bool{}
+		progress []sa.ProgressStruct
+		set      = map[datatype.AttributeID]bool{}
 	)
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
@@ -51,9 +53,9 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		ok := true
 		switch id {
 		case sa.AttrSupportedAreas:
-			areas, ok = listValue[Area](v)
+			areas, ok = listValue[sa.AreaStruct](v)
 		case sa.AttrSupportedMaps:
-			mapList, ok = listValue[Map](v)
+			mapList, ok = listValue[sa.MapStruct](v)
 		case sa.AttrSelectedAreas:
 			selected, ok = listValue[uint32](v)
 		case sa.AttrCurrentArea:
@@ -61,7 +63,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		case sa.AttrEstimatedEndTime:
 			end = uint32Ptr(v)
 		case sa.AttrProgress:
-			progress, ok = listValue[Progress](v)
+			progress, ok = listValue[sa.ProgressStruct](v)
 		}
 		if !ok {
 			return fmt.Errorf("%w: servicearea: attribute 0x%04X %T", specserver.ErrInvalidValue, id, v)
@@ -87,11 +89,11 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 // setState checks and stores the list and CurrentArea values of a Set
 // under the lock, restoring the state when one is refused, and reports the
 // ones it stored.
-func (s *Server) setState(tx *changetx.Tx, set map[uint32]bool, areas []Area, mapList []Map, selected []uint32, current *uint32, progress []Progress) error {
+func (s *Server) setState(tx *changetx.Tx, set map[datatype.AttributeID]bool, areas []sa.AreaStruct, mapList []sa.MapStruct, selected []uint32, current *uint32, progress []sa.ProgressStruct) error {
 	s.mu.Lock()
 	oldAreas, oldMaps, oldSelected, oldCurrent, oldProgress := s.areas, s.maps, s.selected, s.current, s.progress
 	steps := []struct {
-		id    uint32
+		id    datatype.AttributeID
 		check func() error
 		store func()
 	}{
@@ -101,7 +103,7 @@ func (s *Server) setState(tx *changetx.Tx, set map[uint32]bool, areas []Area, ma
 		{sa.AttrCurrentArea, func() error { return s.checkCurrent(current) }, func() { s.current = clonePtr(current) }},
 		{sa.AttrProgress, func() error { return s.checkProgress(progress) }, func() { s.progress = deepcopy.Each(progress) }},
 	}
-	var changed []uint32
+	var changed []datatype.AttributeID
 	for _, st := range steps {
 		if !set[st.id] {
 			continue
@@ -148,17 +150,17 @@ func uint32Ptr(v any) *uint32 {
 }
 
 // Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]).
-func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. ServiceArea defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.Elements, eventID, data)
 }
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }

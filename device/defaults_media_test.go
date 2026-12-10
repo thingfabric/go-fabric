@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/media"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
@@ -24,36 +26,37 @@ import (
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The rest of the media ports on mediaPort (media_test.go): each command
 // succeeds and changes nothing.
 
-func (mediaPort) ChangeChannel(context.Context, *media.ChannelState, channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
+func (mediaPort) ChangeChannel(context.Context, *channeldef.State, channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
 	return channeldef.ChangeChannelResponse{}, nil
 }
 
-func (mediaPort) ChangeChannelByNumber(context.Context, *media.ChannelState, channeldef.ChangeChannelByNumberRequest) error {
+func (mediaPort) ChangeChannelByNumber(context.Context, *channeldef.State, channeldef.ChangeChannelByNumberRequest) error {
 	return nil
 }
 
-func (mediaPort) SkipChannel(context.Context, *media.ChannelState, channeldef.SkipChannelRequest) error {
+func (mediaPort) SkipChannel(context.Context, *channeldef.State, channeldef.SkipChannelRequest) error {
 	return nil
 }
 
-func (mediaPort) NavigateTarget(context.Context, *media.TargetState, targetdef.NavigateTargetRequest) (targetdef.NavigateTargetResponse, error) {
+func (mediaPort) NavigateTarget(context.Context, *targetdef.State, targetdef.NavigateTargetRequest) (targetdef.NavigateTargetResponse, error) {
 	return targetdef.NavigateTargetResponse{}, nil
 }
 
 func (mediaPort) Sleep(context.Context) error { return nil }
 
 // Enable and Disable are the ContentControl port: Enable sets Enabled.
-func (mediaPort) Enable(_ context.Context, st *media.ContentControlState) error {
+func (mediaPort) Enable(_ context.Context, st *ccdef.State) error {
 	st.Enabled = true
 	return nil
 }
 
-func (mediaPort) Disable(_ context.Context, st *media.ContentControlState) error {
+func (mediaPort) Disable(_ context.Context, st *ccdef.State) error {
 	st.Enabled = false
 	return nil
 }
@@ -70,7 +73,7 @@ func (mediaPort) Logout(context.Context, logindef.LogoutRequest) error { return 
 // TestSelfHeldDefaults: each declared with its port (ApplicationBasic and
 // WakeOnLan with none) on a device type that lists the cluster.
 func mediaCases() []struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	build   func() (*Device, error)
 	want    any
 } {
@@ -82,9 +85,9 @@ func mediaCases() []struct {
 	outputs := []outputdef.OutputInfoStruct{{Index: 1, OutputType: outputdef.OutputTypeHdmi, Name: "HDMI"}}
 	targets := []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}}
 	catalogs := []uint16{123}
-	vendors := []uint16{0xFFF1}
+	vendors := []datatype.VendorID{0xFFF1}
 	return []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		build   func() (*Device, error)
 		want    any
 	}{
@@ -119,7 +122,7 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 	t.Parallel()
 	inputs := []inputdef.InputInfoStruct{{Index: 1, Name: "HDMI"}, {Index: 2, Name: "HDMI"}}
 	current := uint8(1)
-	d, err := NewCastingVideoPlayer(testOptions("player"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}, Initial: inputdef.Patch{InputList: &inputs, CurrentInput: &current}})...)
+	d, err := NewCastingVideoPlayer(context.Background(), testOptions("player"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}, Initial: inputdef.Patch{InputList: &inputs, CurrentInput: &current}})...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,17 +133,17 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 	if err := d.MediaInput().Set(inputdef.Patch{InputList: &more}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Server(inputdef.ClusterID).MatterInvoke(context.Background(), inputdef.CmdSelectInput, inputdef.SelectInputRequest{Index: 3}); err != nil {
+	if _, err := d.Server(inputdef.ClusterID).MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), inputdef.CmdSelectInput, inputdef.SelectInputRequest{Index: 3}); err != nil {
 		t.Fatalf("SelectInput 3 after the typed Set: %v", err)
 	}
 	if st := d.MediaInput().Get(); st.CurrentInput != 3 || len(st.InputList) != 3 {
 		t.Errorf("MediaInput state %+v after the command", st)
 	}
 
-	if _, err := NewCastingVideoPlayer(testOptions("bare"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}})...); !errors.Is(err, ErrConfiguration) || !errors.Is(err, media.ErrMissingState) {
+	if _, err := NewCastingVideoPlayer(context.Background(), testOptions("bare"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}})...); !errors.Is(err, ErrConfiguration) || !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("a port without InputList: %v, want ErrConfiguration wrapping media.ErrMissingState", err)
 	}
-	app, err := NewContentApp(testOptions("app"), req("ContentApp")...)
+	app, err := NewContentApp(context.Background(), testOptions("app"), req("ContentApp")...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +155,7 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 // selectingInputs is a MediaInput port that selects a listed input.
 type selectingInputs struct{ mediaPort }
 
-func (selectingInputs) SelectInput(_ context.Context, st *media.InputState, req inputdef.SelectInputRequest) error {
+func (selectingInputs) SelectInput(_ context.Context, st *inputdef.State, req inputdef.SelectInputRequest) error {
 	for _, in := range st.InputList {
 		if in.Index == req.Index {
 			st.CurrentInput = req.Index

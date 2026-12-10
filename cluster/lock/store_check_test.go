@@ -158,7 +158,7 @@ func wantDisallowedEnum(t *testing.T, err error, member string) {
 // db91886c; derived, not run); the request gate does the same for a peer.
 func TestLocalStoreRefusesFeatureDisallowedEnumValues(t *testing.T) {
 	t.Parallel()
-	noCOTA := func(c *lock.DoorLockConfig) { c.Features &^= lock.FeatureCOTA }
+	noCOTA := func(c *lock.Config) { c.Features &^= lockdef.FeatureCredentialOverTheAirAccess }
 
 	t.Run("SetUser Add of RemoteOnlyUser without COTA", func(t *testing.T) {
 		t.Parallel()
@@ -214,7 +214,9 @@ func TestLocalStoreRefusesFeatureDisallowedEnumValues(t *testing.T) {
 
 	t.Run("SetUser Add of ScheduleRestrictedUser without WDSCH and YDSCH", func(t *testing.T) {
 		t.Parallel()
-		srv, _ := newLocal(t, func(c *lock.DoorLockConfig) { c.Features &^= lock.FeatureWDSCH | lock.FeatureYDSCH })
+		srv, _ := newLocal(t, func(c *lock.Config) {
+			c.Features &^= lockdef.FeatureWeekDayAccessSchedules | lockdef.FeatureYearDayAccessSchedules
+		})
 		req := setUserReq(lockdef.DataOperationTypeAdd, 2)
 		req.UserType = spec.ValueOf(lockdef.UserTypeScheduleRestrictedUser)
 		_, err := srv.MatterInvoke(withPairFabric(), lockdef.CmdSetUser, req)
@@ -234,7 +236,7 @@ func TestLocalStoreRefusesFeatureDisallowedEnumValues(t *testing.T) {
 				t.Errorf("user %d type %v, want %d", idx, got.UserType, typ)
 			}
 		}
-		fgp, _ := newLocal(t, func(c *lock.DoorLockConfig) { c.Features |= lock.FeatureFGP })
+		fgp, _ := newLocal(t, func(c *lock.Config) { c.Features |= lockdef.FeatureFingerCredentials })
 		req := addPin(1, "5678", noUser)
 		req.Credential = credential(lockdef.CredentialTypeFingerprint, 1)
 		res, err := fgp.MatterInvoke(withPairFabric(), lockdef.CmdSetCredential, req)

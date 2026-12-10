@@ -10,33 +10,36 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
-	mstore "thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // deferAuxSource is an auxiliary ACL source whose entries a test sets and
 // whose change it signals.
 type deferAuxSource struct {
 	mu      sync.Mutex
-	entries []mstore.ACLEntry
-	fn      func(context.Context, uint8)
+	entries []contract.ACLEntry
+	fn      func(context.Context, datatype.FabricIndex)
 }
 
-func (s *deferAuxSource) AuxiliaryACL(context.Context, uint8) ([]mstore.ACLEntry, error) {
+func (s *deferAuxSource) AuxiliaryACL(context.Context, datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]mstore.ACLEntry(nil), s.entries...), nil
+	return append([]contract.ACLEntry(nil), s.entries...), nil
 }
-func (s *deferAuxSource) Fabrics(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil }
-func (s *deferAuxSource) OnGroupcastChanged(fn func(context.Context, uint8)) {
+
+func (s *deferAuxSource) Fabrics(context.Context) ([]datatype.FabricIndex, error) {
+	return []datatype.FabricIndex{1, 2}, nil
+}
+
+func (s *deferAuxSource) OnGroupcastChanged(fn func(context.Context, datatype.FabricIndex)) {
 	s.mu.Lock()
 	s.fn = fn
 	s.mu.Unlock()
 }
 
-func (s *deferAuxSource) add(ctx context.Context, fabric uint8, signal bool) {
+func (s *deferAuxSource) add(ctx context.Context, fabric datatype.FabricIndex, signal bool) {
 	s.mu.Lock()
-	s.entries = append(s.entries, mstore.ACLEntry{FabricIndex: fabric, Privilege: mstore.PrivilegeView, AuthMode: mstore.AuthModeGroup, Subjects: []uint64{uint64(fabric)}})
+	s.entries = append(s.entries, contract.ACLEntry{FabricIndex: fabric, Privilege: contract.PrivilegeView, AuthMode: contract.AuthModeGroup, Subjects: []uint64{uint64(fabric)}})
 	fn := s.fn
 	s.mu.Unlock()
 	if signal {
@@ -46,13 +49,13 @@ func (s *deferAuxSource) add(ctx context.Context, fabric uint8, signal bool) {
 
 type deferAuxEvents struct {
 	mu  sync.Mutex
-	got map[uint8]*uint64
+	got map[uint8]*datatype.NodeID
 }
 
-func (e *deferAuxEvents) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (e *deferAuxEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	if ev, ok := data.(core.AuxiliaryAccessUpdatedEvent); ok {
 		e.mu.Lock()
-		e.got[ev.FabricIndex] = ev.AdminNodeID
+		e.got[uint8(ev.FabricIndex)] = ev.AdminNodeID
 		e.mu.Unlock()
 	}
 }
@@ -63,17 +66,17 @@ func (e *deferAuxEvents) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ cont
 // (review II, R2-P6-conc-1007).
 func TestAuxiliaryEventOfADeferredChangeNamesItsOwnNode(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev := &deferAuxEvents{got: map[uint8]*uint64{}}
+	ev := &deferAuxEvents{got: map[uint8]*datatype.NodeID{}}
 	ac.SetMatterEventEmitter(ev)
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA, adminB = 0xA1, 0xB2
-	ctxA := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), adminA, nil)
-	ctxB := im.WithSubject(im.WithFabricFilter(context.Background(), false, 2), adminB, nil)
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
+	ctxB := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: adminB})
 	ac.BeginAuxiliaryBatch()
 	src.add(ctxB, 2, true)  // another source's change of fabric 2, deferred
 	src.add(ctxA, 1, false) // the batch's own change of fabric 1
@@ -94,16 +97,16 @@ func TestAuxiliaryEventOfADeferredChangeNamesItsOwnNode(t *testing.T) {
 // names the command's node (review II, R2-P6-err-1701 R3-1).
 func TestAuxiliaryChangeWithoutARequestKeepsTheBatchsNode(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev := &deferAuxEvents{got: map[uint8]*uint64{}}
+	ev := &deferAuxEvents{got: map[uint8]*datatype.NodeID{}}
 	ac.SetMatterEventEmitter(ev)
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA = 0xA1
-	ctxA := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), adminA, nil)
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
 	ac.BeginAuxiliaryBatch()
 	src.add(ctxA, 1, true)                 // the command's own change
 	src.add(context.Background(), 1, true) // a retry's notification

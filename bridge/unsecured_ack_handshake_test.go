@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -40,7 +41,7 @@ func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 					r.b.attachSharedCaseHandler(sigma2ThenSuccessHandler{})
 					commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
 					stranger := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
-					if err := commissioner.send(mrp.SCOpcodeSigma1, exchange, []byte{0x15, 0x18}, nil); err != nil {
+					if err := commissioner.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(exchange), []byte{0x15, 0x18}, nil); err != nil {
 						t.Fatalf("Sigma1: %v", err)
 					}
 					_, counter, _ := commissioner.recv(mrp.SCOpcodeSigma2, "the Sigma2")
@@ -48,10 +49,10 @@ func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 					if tc.fromOther {
 						acker = stranger
 					}
-					if err := acker.send(mrp.StandaloneAckOpcode, tc.onExchange, nil, &counter); err != nil {
+					if err := acker.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(tc.onExchange), nil, &counter); err != nil {
 						t.Fatalf("ack: %v", err)
 					}
-					if kept := pendingOnUnsecuredExchange(r.b, exchange) == 1; kept != tc.wantKept {
+					if kept := pendingOnUnsecuredExchange(r.b, datatype.ExchangeID(exchange)) == 1; kept != tc.wantKept {
 						t.Errorf("the Sigma2 still waits for its acknowledgement: %v, want %v", kept, tc.wantKept)
 					}
 				})
@@ -79,10 +80,10 @@ func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 						dest ^= 1
 					}
 					ack := message.ProtocolHeader{
-						Opcode: mrp.StandaloneAckOpcode, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+						Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 						HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
 					}
-					if err := r.b.dispatch(ctx, responderDatagram(600, dest, ack, nil), r.peer.LocalAddr()); err != nil {
+					if err := r.b.dispatch(ctx, responderDatagram(600, datatype.NodeID(dest), ack, nil), r.peer.LocalAddr()); err != nil {
 						t.Fatalf("dispatch(ack): %v", err)
 					}
 					if kept := len(r.tracked(t, sigma1.ExchangeID)) == 1; kept != tc.wantKept {

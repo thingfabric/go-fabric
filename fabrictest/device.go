@@ -14,15 +14,14 @@ import (
 	"sync"
 	"sync/atomic"
 
-	_ "modernc.org/sqlite" // the device's SQLite stores with Options.StoreOnDisk (node.Store.DB)
+	_ "modernc.org/sqlite" // the device's SQLite stores with Options.StoreOnDisk (node.StoreDB)
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/datatype"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/inflight"
-	"thingfabric.dev/go-fabric/internal/nodeseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -158,7 +157,7 @@ func (s *Site) addDevice(topo Topology, base *node.Config) *Device {
 	d := &Device{site: s, index: s.index(), topo: topo, base: base}
 	d.group = s.newGroup("device " + strconv.Itoa(d.index))
 	var db *sql.DB
-	if base != nil && (base.Store.Path != "" || base.Store.DB != nil || base.Store.Credentials != nil || base.Store.Endpoints != nil) {
+	if base != nil && base.Store != nil {
 		d.store = base.Store
 	} else if s.opts.StoreOnDisk {
 		path := filepath.Join(s.dir, "device"+strconv.Itoa(d.index)+".db")
@@ -166,9 +165,9 @@ func (s *Site) addDevice(topo Topology, base *node.Config) *Device {
 		if db, err = store.OpenSQLite(path); err != nil {
 			s.tb.Fatalf("fabrictest: device store: %v", err)
 		}
-		d.store = node.Store{DB: db}
+		d.store = node.StoreDB{DB: db}
 	} else {
-		d.store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		d.store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	}
 	s.mu.Lock()
 	s.devices = append(s.devices, d)
@@ -227,13 +226,24 @@ func (d *Device) startLocked(ctx context.Context) error {
 	}
 	defer leaveBuild()
 	cfg := d.config()
+	// operational is the bridge's socket on the in-memory network, which
+	// the node's group messages leave through once it started.
+	var operational *udp.Listener
+	if nw := d.site.net; nw != nil {
+		if cfg.Network.TCP.Incoming {
+			return errors.New("fabrictest: the in-memory network carries UDP only (node.Network.TCP.Incoming is set)")
+		}
+		addr := hostAddr(d.index)
+		cfg.Network.OpenListener = func() (*udp.Listener, error) {
+			l, err := nw.listen(addr, d.group)
+			operational = l
+			return l, err
+		}
+	}
 	n, err := node.New(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("node: %w", err)
 	}
-	// operational is the bridge's socket on the in-memory network, which
-	// the node's group messages leave through once it started.
-	var operational *udp.Listener
 	// A step that fails from here stops the node it built — its client
 	// socket among what node.New opened — and closes the bridge's socket,
 	// so the next Start finds the site's addresses free (R2-P6-err-2510).
@@ -256,18 +266,7 @@ func (d *Device) startLocked(ctx context.Context) error {
 			_ = operational.Close()
 		}
 	}()
-	if nw := d.site.net; nw != nil {
-		addr := hostAddr(d.index)
-		if !bridgeseam.UseListener(n.Bridge(), func() (*udp.Listener, error) {
-			l, err := nw.listen(addr, d.group)
-			operational = l
-			return l, err
-		}) {
-			return errors.New("fabrictest: the in-memory network carries UDP only (node.Network.TCP.Incoming is set)")
-		}
-	}
 	n.Bridge().AttachOperationalResolver(siteResolver{d.site})
-	d.sitePeerClient(n)
 	if agg := n.Aggregator(); agg != nil {
 		for _, ep := range d.topo.Bridged {
 			if err := agg.Add(ctx, ep); err != nil {
@@ -302,7 +301,7 @@ func (d *Device) startLocked(ctx context.Context) error {
 	}
 	started = true
 	d.mu.Lock()
-	d.n, d.adv, d.addr, d.cfg, d.running = n, cfg.Advertiser, addr, cfg, true
+	d.n, d.adv, d.addr, d.cfg, d.running = n, hostAdvertiser(cfg), addr, cfg, true
 	d.mu.Unlock()
 	return nil
 }
@@ -316,7 +315,7 @@ func (d *Device) config() node.Config {
 	}
 	i := strconv.Itoa(d.index)
 	cfg := node.Config{
-		Network: node.Network{Listen: "[::1]:0"},
+		Network: node.Network{Listen: "[::1]:0", MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 		Commissioning: node.Commissioning{
 			Passcode: DefaultPasscode, Discriminator: DefaultDiscriminator,
 			PBKDFIterations: DefaultPBKDFIterations, Salt: defaultSalt,
@@ -327,7 +326,6 @@ func (d *Device) config() node.Config {
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
 		Store:       d.store,
-		Advertiser:  mdns.NewNoop(),
 		Snapshotter: d.topo.Snapshotter,
 		Logger:      d.site.log,
 		Clock:       d.site.hostClock(d.group),
@@ -335,12 +333,13 @@ func (d *Device) config() node.Config {
 	if d.topo.Configure != nil {
 		d.topo.Configure(&cfg)
 	}
-	if cfg.Advertiser == nil {
-		cfg.Advertiser = mdns.NewNoop()
+	if cfg.Network.MDNS == nil {
+		cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}
 	}
 	if cfg.Client != nil {
 		d.siteClient(&cfg)
 	}
+	d.sitePeerClient(&cfg)
 	if d.topo.BLE {
 		cfg.Network.GATT = d.blePeripheral(cfg).Radio()
 	}
@@ -355,9 +354,8 @@ func (d *Device) programConfig() node.Config {
 	cfg.Network.Listen = "[::1]:0"
 	cfg.Network.TCP = node.TCPConfig{}
 	// The site's advertiser replaces the program's own, which its MDNS
-	// configured (node.Config.Advertiser excludes it).
-	cfg.Network.MDNS = node.MDNS{}
-	cfg.Advertiser = mdns.NewNoop()
+	// configured.
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}
 	if cfg.Logger == nil {
 		cfg.Logger = d.site.log
 	}
@@ -368,6 +366,10 @@ func (d *Device) programConfig() node.Config {
 		cfg.Client = &c
 		d.siteClient(&cfg)
 	}
+	// The program's peer path is on the real network; the site's replaces
+	// it whole.
+	cfg.PeerClient = node.ClientConfig{}
+	d.sitePeerClient(&cfg)
 	return cfg
 }
 
@@ -381,51 +383,49 @@ func (d *Device) siteClient(cfg *node.Config) {
 	// stays as it set it.
 	c := *cfg.Client
 	cfg.Client = &c
-	if cfg.Client.Names == nil {
-		d.mu.Lock()
-		if d.names == nil {
-			d.names = discovery.NewNames(newQueryConn(d.site), d.site.log)
-			names := d.names
-			d.site.onClose(func() { d.site.logTeardown("close the DNS-SD cache", names.Close()) })
-		}
-		cfg.Client.Names = d.names
-		d.mu.Unlock()
+	d.siteClientConfig(cfg.Client)
+}
+
+// siteClientConfig puts one client stack's configuration onto the site:
+// its DNS-SD cache asks the site, unless the topology set one, and its
+// socket is the device's client address on the in-memory network
+// (OpenListener) or a real socket on [::1] on loopback.
+func (d *Device) siteClientConfig(c *node.ClientConfig) {
+	if c.Names == nil {
+		c.Names = d.siteNames()
 	}
 	nw := d.site.net
 	if nw == nil {
-		if cfg.Client.Listen == "" {
-			cfg.Client.Listen = "[::1]:0"
+		if c.Listen == "" {
+			c.Listen = "[::1]:0"
 		}
 		return
 	}
 	addr := hostAddr(d.index)
 	addr.Port = clientPort
-	nodeseam.UseClientListener(cfg, func() (*udp.Listener, error) { return nw.listen(addr, d.group) })
+	c.OpenListener = func() (*udp.Listener, error) { return nw.listen(addr, d.group) }
 }
 
-// sitePeerClient puts the client stack a node without a configured one
-// builds for its peer path (docs/adr/0032) onto the site, as siteClient
-// does for a configured one: its DNS-SD cache asks the site, its socket is
-// the device's client address on the in-memory network or a real socket on
-// [::1] on loopback.
-func (d *Device) sitePeerClient(n *node.Node) {
+// siteNames is the device's DNS-SD cache on the site, opened at its first
+// use and closed with the site.
+func (d *Device) siteNames() *discovery.Names {
 	d.mu.Lock()
+	defer d.mu.Unlock()
 	if d.names == nil {
 		d.names = discovery.NewNames(newQueryConn(d.site), d.site.log)
 		names := d.names
 		d.site.onClose(func() { d.site.logTeardown("close the DNS-SD cache", names.Close()) })
 	}
-	names := d.names
-	d.mu.Unlock()
-	nw := d.site.net
-	if nw == nil {
-		nodeseam.UsePeerClient(n, names, "[::1]:0", nil)
-		return
-	}
-	addr := hostAddr(d.index)
-	addr.Port = clientPort
-	nodeseam.UsePeerClient(n, names, "", func() (*udp.Listener, error) { return nw.listen(addr, d.group) })
+	return d.names
 }
+
+// sitePeerClient puts the client stack a node without a configured one
+// builds for its peer path (docs/adr/0032, node.Config.PeerClient) onto
+// the site, as siteClient does for a configured one: its DNS-SD cache asks
+// the site, its socket is the device's client address on the in-memory
+// network or a real socket on [::1] on loopback.
+// A Names the topology set stays the topology's.
+func (d *Device) sitePeerClient(cfg *node.Config) { d.siteClientConfig(&cfg.PeerClient) }
 
 // Stop stops the node; its store and address stay the device's. A
 // stopped device is not an error.
@@ -538,9 +538,9 @@ func (d *Device) Node() *node.Node {
 // The device completes its side of CASE after it sent the status report
 // that ends the handshake and lets the peer go on, and lists no session
 // still establishing; [Controller.Commission] waits the same way.
-func (d *Device) AwaitCASESession(ctx context.Context, fabricIndex uint8, peerNodeID uint64) error {
+func (d *Device) AwaitCASESession(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error {
 	return d.site.Eventually(ctx, fmt.Sprintf("device %d's CASE session with node %#x on fabric %d", d.index, peerNodeID, fabricIndex), func() bool {
-		return d.listsCASESession(func(fabric uint8, peer, _ uint64) bool {
+		return d.listsCASESession(func(fabric datatype.FabricIndex, peer, _ datatype.NodeID) bool {
 			return fabric == fabricIndex && peer == peerNodeID
 		})
 	})
@@ -548,7 +548,7 @@ func (d *Device) AwaitCASESession(ctx context.Context, fabricIndex uint8, peerNo
 
 // fabricIndexOf returns the index of the device's fabric with
 // compressedFabricID on which it is node nodeID; false when it holds none.
-func (d *Device) fabricIndexOf(ctx context.Context, compressedFabricID [8]byte, nodeID uint64) (uint8, bool) {
+func (d *Device) fabricIndexOf(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (datatype.FabricIndex, bool) {
 	n := d.Node()
 	if n == nil {
 		return 0, false
@@ -569,7 +569,7 @@ func (d *Device) fabricIndexOf(ctx context.Context, compressedFabricID [8]byte, 
 // established CASE session match accepts, by its fabric index, peer node
 // id and local node id. Sessions omits a session still establishing
 // (operational.Manager.Sessions).
-func (d *Device) listsCASESession(match func(fabric uint8, peer, local uint64) bool) bool {
+func (d *Device) listsCASESession(match func(fabric datatype.FabricIndex, peer, local datatype.NodeID) bool) bool {
 	n := d.Node()
 	if n == nil {
 		return false
@@ -606,7 +606,7 @@ func (d *Device) Discriminator() uint16 {
 
 // EndpointOf is the number of the bridged endpoint whose StableKey renders
 // as key; false when the node serves none.
-func (d *Device) EndpointOf(key string) (uint16, bool) {
+func (d *Device) EndpointOf(key string) (datatype.EndpointNumber, bool) {
 	t := d.Node().Bridge().Topology()
 	if t == nil {
 		return 0, false
@@ -655,7 +655,7 @@ func (d *Device) advertised() (mdns.Advertiser, net.IP, string) {
 // when it re-establishes a subscription (bridge.OperationalResolver).
 type siteResolver struct{ s *Site }
 
-func (r siteResolver) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID uint64) ([]*net.UDPAddr, error) {
+func (r siteResolver) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
 	for _, c := range r.s.Controllers() {
 		if c.answers(compressedFabricID, nodeID) {
 			return []*net.UDPAddr{c.Addr()}, nil
@@ -679,7 +679,7 @@ func (r siteResolver) ResolveOperational(ctx context.Context, compressedFabricID
 
 // answers reports whether the running device is node nodeID of the fabric
 // with compressedFabricID.
-func (d *Device) answers(ctx context.Context, compressedFabricID [8]byte, nodeID uint64) bool {
+func (d *Device) answers(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) bool {
 	d.mu.Lock()
 	n, running := d.n, d.running
 	d.mu.Unlock()
@@ -696,4 +696,12 @@ func (d *Device) answers(ctx context.Context, compressedFabricID [8]byte, nodeID
 		}
 	}
 	return false
+}
+
+// hostAdvertiser is the host advertiser cfg's MDNS names, nil for none.
+func hostAdvertiser(cfg node.Config) mdns.Advertiser {
+	if a, ok := cfg.Network.MDNS.(node.MDNSAdvertiser); ok {
+		return a.Advertiser
+	}
+	return nil
 }

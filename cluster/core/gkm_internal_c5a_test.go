@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -19,9 +20,9 @@ import (
 func TestGroupKeyMappingRemovalClearsTheMarkA1(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	const f uint8 = 2
+	const f datatype.FabricIndex = 2
 	st := memstore.New()
-	if _, err := st.AddFabric(ctx, store.FabricRecord{FabricIndex: f, FabricID: 0x0FA2, CompressedID: [8]byte{f, 2, 3, 4, 5, 6, 7, 8}}); err != nil {
+	if _, err := st.AddFabric(ctx, store.FabricRecord{FabricIndex: f, FabricID: 0x0FA2, CompressedID: [8]byte{byte(f), 2, 3, 4, 5, 6, 7, 8}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: f, GroupKeySetID: 0x42, EpochKey0: make([]byte, 16), EpochStart0: 1}); err != nil {
@@ -30,7 +31,7 @@ func TestGroupKeyMappingRemovalClearsTheMarkA1(t *testing.T) {
 	if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: 0x101, GroupKeySetID: 0x42}); err != nil {
 		t.Fatal(err)
 	}
-	g, err := NewGroupKeyManagement(st, GroupKeyMgmtConfig{})
+	g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,6 +23,7 @@ import (
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The kit's media servers (cluster/media, ADR 0022) on the ports their
@@ -38,7 +39,7 @@ import (
 // accepted when the port implements it, as cluster/media accepts it.
 
 func init() {
-	for id, f := range map[uint32]serverFactory{
+	for id, f := range map[datatype.ClusterID]serverFactory{
 		mpdef.ClusterID:       newMediaPlaybackServer,
 		keypaddef.ClusterID:   newKeypadInputServer,
 		launchdef.ClusterID:   newContentLauncherServer,

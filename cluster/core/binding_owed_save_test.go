@@ -8,7 +8,10 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -37,7 +40,7 @@ func (s *owedBindingStore) config() BindingConfig {
 
 func persistedBinding(t *testing.T, s *owedBindingStore) *Binding {
 	t.Helper()
-	b := NewBinding()
+	b := mustNew(NewBinding(BindingConfig{}))
 	if err := b.Persist(s.config()); err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +57,7 @@ func TestBindingDropOwesAFailedSave(t *testing.T) {
 	ctx := context.Background()
 	s := &owedBindingStore{}
 	b := persistedBinding(t, s)
-	if err := b.SetAttributes(map[uint32]any{bindingAttrBinding: []TargetStruct{{Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{{Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	s.failNext = true
@@ -89,12 +92,12 @@ func TestBindingWriteSettlesAnOwedSave(t *testing.T) {
 	s := &owedBindingStore{}
 	b := persistedBinding(t, s)
 	kept := TargetStruct{Node: 0x55, Endpoint: 1, FabricIndex: 1}
-	if err := b.SetAttributes(map[uint32]any{bindingAttrBinding: []TargetStruct{kept, {Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept, {Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	s.failNext = true
 	_ = b.MatterDropFabric(ctx, 3)
-	if err := b.SetAttributes(map[uint32]any{bindingAttrBinding: []TargetStruct{kept}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept}}); err != nil {
 		t.Fatal(err)
 	}
 	if held := persistedBinding(t, s).MatterHeldFabrics(); len(held) != 1 || held[0] != 1 {
@@ -108,7 +111,7 @@ type owedFabrics []uint8
 func (p owedFabrics) ListFabrics(context.Context) ([]store.FabricRecord, error) {
 	out := make([]store.FabricRecord, len(p))
 	for i, f := range p {
-		out[i].FabricIndex = f
+		out[i].FabricIndex = datatype.FabricIndex(f)
 	}
 	return out, nil
 }
@@ -116,36 +119,36 @@ func (p owedFabrics) ListFabrics(context.Context) ([]store.FabricRecord, error) 
 // TestBindingUnchangedWritesSettleAnOwedSave (R4-store-4001) holds every
 // write route to the promise of the saveOwed field: a write that changes
 // nothing still stores the list when a drop's save is owed. A local
-// MatterWriteChanged and a controller's request write compare the held
+// MatterWrite and a controller's request write compare the held
 // entries before replace and returned there without the settle.
 func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 	t.Parallel()
 	kept := TargetStruct{Node: 0x55, Endpoint: 1, FabricIndex: 1}
 	routes := map[string]func(ctx context.Context, b *Binding) error{
 		"SetAttributes": func(_ context.Context, b *Binding) error {
-			return b.SetAttributes(map[uint32]any{bindingAttrBinding: []TargetStruct{kept}})
+			return b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept}})
 		},
-		"local MatterWriteChanged": func(ctx context.Context, b *Binding) error {
-			_, err := b.MatterWriteChanged(ctx, bindingAttrBinding, []TargetStruct{kept})
+		"local MatterWrite": func(ctx context.Context, b *Binding) error {
+			_, err := b.MatterWrite(ctx, bindingAttrBinding, []TargetStruct{kept})
 			return err
 		},
 		"request write of the remaining fabric": func(ctx context.Context, b *Binding) error {
-			_, err := b.MatterWriteChanged(im.WithFabricFilter(ctx, true, 1), bindingAttrBinding, []TargetStruct{kept})
+			_, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), bindingAttrBinding, []TargetStruct{kept})
 			return err
 		},
 	}
 	for name, write := range routes {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 			s := &owedBindingStore{}
 			cfg := s.config()
 			cfg.Fabrics = owedFabrics{1}
-			b := NewBinding()
+			b := mustNew(NewBinding(BindingConfig{}))
 			if err := b.Persist(cfg); err != nil {
 				t.Fatal(err)
 			}
-			if err := b.SetAttributes(map[uint32]any{bindingAttrBinding: []TargetStruct{kept, {Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+			if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept, {Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
 				t.Fatal(err)
 			}
 			s.failNext = true
@@ -189,11 +192,11 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 		return inner(l)
 	}
 	cfg.Fabrics = owedFabrics{3}
-	b := NewBinding()
+	b := mustNew(NewBinding(BindingConfig{}))
 	if err := b.Persist(cfg); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.SetAttributes(map[uint32]any{bindingAttrBinding: []TargetStruct{{Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{{Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	fail = 2
@@ -203,7 +206,7 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 	if err := b.MatterDropFabric(ctx, 3); err == nil {
 		t.Fatal("the install's drop answered nil")
 	}
-	if _, err := b.MatterWriteChanged(im.WithFabricFilter(ctx, true, 3), bindingAttrBinding, []TargetStruct{}); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true}), bindingAttrBinding, []TargetStruct{}); err != nil {
 		t.Fatal(err)
 	}
 	if held := persistedBinding(t, s).MatterHeldFabrics(); len(held) != 0 {

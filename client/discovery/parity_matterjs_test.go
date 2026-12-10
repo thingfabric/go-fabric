@@ -14,6 +14,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -27,13 +28,13 @@ func TestParityDiscovery_RecordKeys(t *testing.T) {
 		rec  Record
 		want string
 	}{
-		{Record{Type: TypeA, IP: netip.MustParseAddr("192.0.2.1")}, "1 192.0.2.1"},
-		{Record{Type: TypeAAAA, IP: netip.MustParseAddr("fd00::1")}, "28 fd00::1"},
-		{Record{Type: TypePTR, PTR: "X._matterc._udp.local"}, "12 X._matterc._udp.local"},
-		{Record{Type: TypeSRV, SRV: mdns.DNSSRV{Target: "host.local", Port: 5540, Priority: 9}}, "33 host.local:5540"},
-		{Record{Type: TypeTXT, TXT: [][]byte{[]byte("D=1"), []byte("CM=1")}}, "16 434d3d31 443d31"},
-		{Record{Type: TypeTXT, TXT: [][]byte{[]byte("CM=1"), []byte("D=1")}}, "16 434d3d31 443d31"},
-		{Record{Type: TypeA}, ""},
+		{Record{Type: mdns.DNSTypeA, IP: netip.MustParseAddr("192.0.2.1")}, "1 192.0.2.1"},
+		{Record{Type: mdns.DNSTypeAAAA, IP: netip.MustParseAddr("fd00::1")}, "28 fd00::1"},
+		{Record{Type: mdns.DNSTypePTR, PTR: "X._matterc._udp.local"}, "12 X._matterc._udp.local"},
+		{Record{Type: mdns.DNSTypeSRV, SRV: mdns.DNSSRV{Target: "host.local", Port: 5540, Priority: 9}}, "33 host.local:5540"},
+		{Record{Type: mdns.DNSTypeTXT, TXT: [][]byte{[]byte("D=1"), []byte("CM=1")}}, "16 434d3d31 443d31"},
+		{Record{Type: mdns.DNSTypeTXT, TXT: [][]byte{[]byte("CM=1"), []byte("D=1")}}, "16 434d3d31 443d31"},
+		{Record{Type: mdns.DNSTypeA}, ""},
 		{Record{Type: mdns.DNSType(dns.TypeNSEC)}, ""},
 	}
 	for _, c := range cases {
@@ -267,18 +268,18 @@ func TestParityDiscovery_ServiceAddressShape(t *testing.T) {
 		rec  Record
 		want string
 	}{
-		{Record{Type: TypeAAAA, IP: mustAddr("fe80::1"), SourceIntf: "en0"}, "fe80::1%en0"},
-		{Record{Type: TypeAAAA, IP: mustAddr("fe80::1").WithZone("x"), SourceIntf: "en0"}, "fe80::1%x"},
-		{Record{Type: TypeAAAA, IP: mustAddr("fd00::1"), SourceIntf: "en0"}, "fd00::1"},
-		{Record{Type: TypeAAAA, IP: mustAddr("fe80::1")}, "fe80::1"},
-		{Record{Type: TypeA, IP: mustAddr("192.0.2.1")}, "192.0.2.1"},
+		{Record{Type: mdns.DNSTypeAAAA, IP: mustAddr("fe80::1"), SourceIntf: "en0"}, "fe80::1%en0"},
+		{Record{Type: mdns.DNSTypeAAAA, IP: mustAddr("fe80::1").WithZone("x"), SourceIntf: "en0"}, "fe80::1%x"},
+		{Record{Type: mdns.DNSTypeAAAA, IP: mustAddr("fd00::1"), SourceIntf: "en0"}, "fd00::1"},
+		{Record{Type: mdns.DNSTypeAAAA, IP: mustAddr("fe80::1")}, "fe80::1"},
+		{Record{Type: mdns.DNSTypeA, IP: mustAddr("192.0.2.1")}, "192.0.2.1"},
 	} {
 		got, ok := ipOf(&c.rec)
 		if !ok || got.String() != c.want {
 			t.Errorf("ipOf(%+v) = %v %v, want %s", c.rec, got, ok, c.want)
 		}
 	}
-	for _, r := range []Record{{Type: TypePTR}, {Type: TypeA}, {Type: TypeAAAA}} {
+	for _, r := range []Record{{Type: mdns.DNSTypePTR}, {Type: mdns.DNSTypeA}, {Type: mdns.DNSTypeAAAA}} {
 		if _, ok := ipOf(&r); ok {
 			t.Errorf("ipOf(%v) gave an address", r.Type)
 		}
@@ -337,7 +338,7 @@ func TestParityDiscovery_RetrySchedule(t *testing.T) {
 	n, conn, clk := testNames(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	go func() {
-		_ = n.Solicitor().Discover(ctx, Discovery{Solicitation: Solicitation{Name: n.Get(instQ), RecordTypes: []mdns.DNSType{TypeSRV}}})
+		_ = n.Solicitor().Discover(ctx, Discovery{Solicitation: Solicitation{Name: n.Get(instQ), RecordTypes: []mdns.DNSType{mdns.DNSTypeSRV}}})
 	}()
 	waitFor(t, func() bool { return len(conn.queries(t)) == 1 })
 	clk.advance(n, 999*time.Millisecond)
@@ -404,8 +405,8 @@ func TestParityDiscovery_TXTData(t *testing.T) {
 		{"VP=1+65536", func(d TXTData) string { return str(d.VP) }, "1"},
 		{"VP=01+2", func(d TXTData) string { return str(d.VP) }, "<absent>"},
 		{"VP=1+2+3", func(d TXTData) string { return str(d.VP) }, "1+2"},
-		{"DT=4294967295", func(d TXTData) string { return num(d.DT) }, time.Duration(4294967295).String()},
-		{"DT=4294967296", func(d TXTData) string { return num(d.DT) }, "<absent>"},
+		{"DT=4294967295", func(d TXTData) string { return num((*uint32)(d.DT)) }, time.Duration(4294967295).String()},
+		{"DT=4294967296", func(d TXTData) string { return num((*uint32)(d.DT)) }, "<absent>"},
 		{"PH=33", func(d TXTData) string { return num(d.PH) }, time.Duration(33).String()},
 		{"PH=0", func(d TXTData) string { return num(d.PH) }, "<absent>"},
 		{"SII=3600000", func(d TXTData) string { return dur(d.SII) }, "1h0m0s"},
@@ -502,7 +503,7 @@ func TestParityDiscovery_QueryNames(t *testing.T) {
 func TestParityDiscovery_IdentifierMatches(t *testing.T) {
 	t.Parallel()
 	vp := func(s string) *string { return &s }
-	dt := uint32(257)
+	dt := datatype.DeviceTypeID(257)
 	dev := Device{InstanceID: "ABCD", D: 0xF00, CM: 1, TXTData: TXTData{VP: vp("65521+32769"), DT: &dt}}
 	vendorOnly := Device{InstanceID: "EF", D: 0x123, CM: 0, TXTData: TXTData{VP: vp("65521")}}
 	noVP := Device{InstanceID: "01", D: 1, CM: 2}
@@ -651,7 +652,7 @@ func TestParityDiscovery_ResolutionQueries(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true)})
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -661,7 +662,7 @@ func TestParityDiscovery_ResolutionQueries(t *testing.T) {
 	if got := questionsOf(q); !equalStrings(got, []string{"ctrl.local/A", "ctrl.local/AAAA", opQ + "/SRV", opQ + "/TXT"}) {
 		t.Errorf("questions = %v", got)
 	}
-	if len(q.Answers) != 1 || q.Answers[0].Type != TypeSRV {
+	if len(q.Answers) != 1 || q.Answers[0].Type != mdns.DNSTypeSRV {
 		t.Errorf("known answers = %+v", q.Answers)
 	}
 }

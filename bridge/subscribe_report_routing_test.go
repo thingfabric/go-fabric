@@ -14,6 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -83,16 +87,16 @@ func readOneIMDatagramFrom(t *testing.T, peerConn deadlineConn, from *net.UDPAdd
 
 // encryptIMFromPeer seals an IM message from the peer for the bridge's
 // local session id and returns the wire datagram.
-func encryptIMFromPeer(t *testing.T, peerSess *channel.Session, localSessionID uint16, proto message.ProtocolHeader, payload []byte) []byte {
+func encryptIMFromPeer(t *testing.T, peerSess *channel.Session, localSessionID datatype.SessionID, proto message.ProtocolHeader, payload []byte) []byte {
 	t.Helper()
 	proto.ProtocolID = im.InteractionModelProtocolID
-	body := append(proto.Marshal(), payload...)
+	body := append(headerBytes(proto), payload...)
 	hdr := message.Header{SessionID: localSessionID}
 	enc, err := peerSess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return append(hdr.Marshal(), enc.Ciphertext...)
+	return append(headerBytes(hdr), enc.Ciphertext...)
 }
 
 // TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange pins
@@ -108,7 +112,7 @@ func encryptIMFromPeer(t *testing.T, peerSess *channel.Session, localSessionID u
 func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 75
+		const sessionID datatype.SessionID = 75
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
@@ -117,11 +121,11 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 			subscribeExchange uint16 = 17
 		)
 		b.routing.subTargets.Store(subID, subTarget{
-			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          subscribeExchange,
+			exchangeID:          datatype.ExchangeID(subscribeExchange),
 			sessionID:           sessionID,
 			peerInitiator:       true,
 		})
@@ -138,7 +142,7 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 		if !proto.Initiator {
 			t.Error("event report sent with Initiator=false; an ongoing report must open a bridge-initiated exchange")
 		}
-		if proto.ExchangeID == subscribeExchange {
+		if proto.ExchangeID == datatype.ExchangeID(subscribeExchange) {
 			t.Errorf("event report sent on the commissioner's Subscribe exchange %d; want a fresh exchange id", subscribeExchange)
 		}
 	})
@@ -156,7 +160,7 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 76
+		const sessionID datatype.SessionID = 76
 		b, nw := newStartedBridgeNet(t)
 		oldConn, peerSess, oldAddr := chunkTestPeer(t, b, nw, sessionID)
 
@@ -165,7 +169,7 @@ func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 
 		const subID uint32 = 8686
 		b.routing.subTargets.Store(subID, subTarget{
-			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 oldAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,

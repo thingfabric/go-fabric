@@ -10,9 +10,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
@@ -20,7 +21,7 @@ import (
 // handoff is what the initiating commissioner's FinalizeCommissioning
 // hands over.
 type handoff struct {
-	addr   handshake.PeerAddress
+	addr   exchange.PeerAddress
 	dd     *discovery.Device
 	params *sessionparams.Parameters
 }
@@ -28,13 +29,13 @@ type handoff struct {
 // initiate runs the commissioner up to its operational hand-off — PASE,
 // attestation, the NOC — and returns what FinalizeCommissioning was
 // handed; neither CASE nor CommissioningComplete follows.
-func initiate(t *testing.T, site *fabrictest.Site, u *fabrictest.Pair, nodeID uint64) handoff {
+func initiate(t *testing.T, site *fabrictest.Site, u *fabrictest.Pair, nodeID datatype.NodeID) handoff {
 	t.Helper()
 	var h handoff
 	err := site.Run(parityCtx(t), func(ctx context.Context) error {
 		_, err := u.Controller.Commissioner().Commission(ctx, commissioner.Options{
 			Fabric: u.Controller.Fabric(), Passcode: u.Device.Passcode(), NodeID: nodeID, Addresses: []*net.UDPAddr{u.Device.Addr()},
-			FinalizeCommissioning: func(_ context.Context, addr handshake.PeerAddress, dd *discovery.Device, params *sessionparams.Parameters) error {
+			FinalizeCommissioning: func(_ context.Context, addr exchange.PeerAddress, dd *discovery.Device, params *sessionparams.Parameters) error {
 				h = handoff{addr, dd, params}
 				return nil
 			},

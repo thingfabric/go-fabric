@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -95,22 +96,22 @@ type brRun struct {
 	ctrl *gocontroller.Controller
 	n    *client.Node
 
-	aggregator uint16
+	aggregator datatype.EndpointNumber
 	// lights are LIGHTS (:74), lights[0] LIGHT_1 (:93).
-	lights []uint16
+	lights []datatype.EndpointNumber
 	// sensors are TEMPERATURE_SENSORS (:75): the two named ones, then the
 	// composed device's parts (COMPOSED_SENSORS, :77).
-	sensors         []uint16
-	composed        uint16
-	composedSensors []uint16
+	sensors         []datatype.EndpointNumber
+	composed        datatype.EndpointNumber
+	composedSensors []datatype.EndpointNumber
 	// named are NAMED_DEVICES (:84-86): every endpoint carrying
 	// BridgedDeviceBasicInformation.
-	named []uint16
+	named []datatype.EndpointNumber
 	// added is the light step 3c added (ADDED_LIGHT_ENDPOINT, :96).
-	added uint16
+	added datatype.EndpointNumber
 }
 
-func (r *brRun) light1() uint16 { return r.lights[0] }
+func (r *brRun) light1() datatype.EndpointNumber { return r.lights[0] }
 
 // commission is step 1a's `dut.commission({passcode, discriminator})`
 // (:254) with the TH's QR code and the DUT's default subscription up.
@@ -142,7 +143,7 @@ func (r *brRun) commission(th *goTH) error {
 // discover finds the simulated devices in the DUT's image by their
 // NodeLabels, before any read.
 func (r *brRun) discover(th *goTH) error {
-	byLabel := map[string][]uint16{}
+	byLabel := map[string][]datatype.EndpointNumber{}
 	for _, no := range heldEndpoints(r.n) {
 		if v, ok := held(r.n, no, bridgeddevicebasicinformation.ClusterID, bridgeddevicebasicinformation.AttrNodeLabel); ok {
 			byLabel[v.El.String] = append(byLabel[v.El.String], no)
@@ -154,7 +155,7 @@ func (r *brRun) discover(th *goTH) error {
 			r.aggregator = no
 		}
 	}
-	one := func(label string) (uint16, error) {
+	one := func(label string) (datatype.EndpointNumber, error) {
 		if got := byLabel[label]; len(got) == 1 {
 			return got[0], nil
 		}
@@ -181,7 +182,7 @@ func (r *brRun) discover(th *goTH) error {
 		return errors.New("the DUT holds no aggregator")
 	}
 	for _, p := range heldParts(r.n, r.composed) {
-		r.composedSensors = append(r.composedSensors, uint16(p)) //nolint:gosec // an endpoint number
+		r.composedSensors = append(r.composedSensors, datatype.EndpointNumber(p)) //nolint:gosec // an endpoint number
 	}
 	if len(r.composedSensors) != 2 {
 		return fmt.Errorf("the DUT holds parts %v of the composed device %d, want its two sensors", r.composedSensors, r.composed)
@@ -197,9 +198,9 @@ func (r *brRun) discover(th *goTH) error {
 
 // heldEndpoints are the endpoint numbers the DUT holds for the TH
 // (clientEndpoints, InProcessControllerAdapter.ts:1799-1818).
-func heldEndpoints(n *client.Node) []uint16 {
+func heldEndpoints(n *client.Node) []datatype.EndpointNumber {
 	eps := n.Endpoints()
-	out := make([]uint16, 0, len(eps))
+	out := make([]datatype.EndpointNumber, 0, len(eps))
 	for _, ep := range eps {
 		out = append(out, ep.Number())
 	}
@@ -208,7 +209,7 @@ func heldEndpoints(n *client.Node) []uint16 {
 
 // held is the DUT's own value of an attribute (clientAttribute,
 // :1791-1805): false where it holds no such endpoint or value.
-func held(n *client.Node, ep uint16, cluster, attr uint32) (spec.Node, bool) {
+func held(n *client.Node, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) (spec.Node, bool) {
 	e := n.Endpoint(ep)
 	if e == nil {
 		return spec.Node{}, false
@@ -218,14 +219,14 @@ func held(n *client.Node, ep uint16, cluster, attr uint32) (spec.Node, bool) {
 
 // heldDeviceTypes are the device types of the DUT's DeviceTypeList for ep
 // (clientEndpoints' deviceTypes, :1777, :1781-1783).
-func heldDeviceTypes(n *client.Node, ep uint16) []uint64 {
+func heldDeviceTypes(n *client.Node, ep datatype.EndpointNumber) []uint64 {
 	v, _ := held(n, ep, descriptor.ClusterID, descriptor.AttrDeviceTypeList)
 	return deviceTypesOf(v)
 }
 
 // heldParts is the DUT's PartsList for ep (clientEndpoints' parts, :1778,
 // :1784).
-func heldParts(n *client.Node, ep uint16) []uint64 {
+func heldParts(n *client.Node, ep datatype.EndpointNumber) []uint64 {
 	v, _ := held(n, ep, descriptor.ClusterID, descriptor.AttrPartsList)
 	return partsOf(v)
 }
@@ -261,13 +262,13 @@ func partsOf(v spec.Node) []uint64 {
 
 // heldBefore is heldBefore (:221-232): the DUT's values for attr on each
 // endpoint, taken before anything reads it.
-func heldBefore(n *client.Node, eps []uint16, cluster, attr uint32) map[uint16]*spec.Node {
+func heldBefore(n *client.Node, eps []datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) map[uint16]*spec.Node {
 	out := map[uint16]*spec.Node{}
 	for _, ep := range eps {
 		if v, ok := held(n, ep, cluster, attr); ok {
-			out[ep] = &v
+			out[uint16(ep)] = &v
 		} else {
-			out[ep] = nil
+			out[uint16(ep)] = nil
 		}
 	}
 	return out
@@ -301,7 +302,7 @@ type brRead struct{ r *client.Report }
 // cluster/attribute with a wildcard endpoint, and the TH's log of the
 // AttributePathIB it received (expectAttributePathIB, tc-support.ts:996),
 // the daemon's matter.rx.im.read_path at debug level.
-func (r *brRun) readEveryEndpoint(th *goTH, what string, cluster, attr uint32) (brRead, error) {
+func (r *brRun) readEveryEndpoint(th *goTH, what string, cluster datatype.ClusterID, attr datatype.AttributeID) (brRead, error) {
 	from := mark(th)
 	p := im.ConcreteAttributePath{Cluster: cluster, Attribute: attr, HasCluster: true, HasAttribute: true}
 	rep, err := th.read(r.n, p)
@@ -323,13 +324,13 @@ func (r *brRun) readEveryEndpoint(th *goTH, what string, cluster, attr uint32) (
 }
 
 // valueAt is valueAt (:134-138).
-func (b brRead) valueAt(ep uint16, cluster, attr uint32) (spec.Node, bool) {
+func (b brRead) valueAt(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) (spec.Node, bool) {
 	return b.r.Value(ep, cluster, attr)
 }
 
 // answering is endpointsAnswering (:141-146).
-func (b brRead) answering(cluster, attr uint32) []uint16 {
-	var out []uint16
+func (b brRead) answering(cluster datatype.ClusterID, attr datatype.AttributeID) []datatype.EndpointNumber {
+	var out []datatype.EndpointNumber
 	for i := range b.r.Attributes {
 		if a := &b.r.Attributes[i]; a.Path.Cluster == cluster && a.Path.Attribute == attr {
 			out = append(out, a.Path.Endpoint)
@@ -340,9 +341,9 @@ func (b brRead) answering(cluster, attr uint32) []uint16 {
 }
 
 // missing are the endpoints of want the read did not answer for.
-func (b brRead) missing(want []uint16, cluster, attr uint32) []uint16 {
+func (b brRead) missing(want []datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) []datatype.EndpointNumber {
 	answered := b.answering(cluster, attr)
-	var out []uint16
+	var out []datatype.EndpointNumber
 	for _, ep := range want {
 		if !slices.Contains(answered, ep) {
 			out = append(out, ep)
@@ -368,7 +369,7 @@ func describeHeld(h *spec.Node) string {
 // stateChecks is lightStateChecks / temperatureChecks (:937-1020): the
 // DUT's values for eps taken before a wildcard read of cluster/attr, every
 // endpoint answered, and the DUT already holding what the TH reports.
-func (r *brRun) stateChecks(th *goTH, what string, eps []uint16, cluster, attr uint32) error {
+func (r *brRun) stateChecks(th *goTH, what string, eps []datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) error {
 	before := heldBefore(r.n, eps, cluster, attr)
 	read, err := r.readEveryEndpoint(th, what, cluster, attr)
 	if err != nil {
@@ -380,8 +381,8 @@ func (r *brRun) stateChecks(th *goTH, what string, eps []uint16, cluster, attr u
 	var disagreeing []string
 	for _, ep := range eps {
 		v, ok := read.valueAt(ep, cluster, attr)
-		if !same(before[ep], v, ok) {
-			disagreeing = append(disagreeing, fmt.Sprintf("%d (held %s, read %s)", ep, describeHeld(before[ep]), describeNode(v)))
+		if !same(before[uint16(ep)], v, ok) {
+			disagreeing = append(disagreeing, fmt.Sprintf("%d (held %s, read %s)", ep, describeHeld(before[uint16(ep)]), describeNode(v)))
 		}
 	}
 	if len(disagreeing) > 0 {
@@ -389,7 +390,7 @@ func (r *brRun) stateChecks(th *goTH, what string, eps []uint16, cluster, attr u
 	}
 	vals := make([]string, 0, len(eps))
 	for _, ep := range eps {
-		vals = append(vals, fmt.Sprintf("%d: %s", ep, describeHeld(before[ep])))
+		vals = append(vals, fmt.Sprintf("%d: %s", ep, describeHeld(before[uint16(ep)])))
 	}
 	th.note("the TH logged the wildcard read of %s; every one of %v answered; the DUT already held the %s the TH reports (%s)",
 		what, eps, what, strings.Join(vals, ", "))
@@ -470,7 +471,7 @@ func (r *brRun) step1a(th *goTH) error {
 	if err != nil {
 		return err
 	}
-	expected := slices.Sorted(slices.Values(append(append([]uint16{0, r.aggregator, r.composed}, r.lights...), r.sensors...)))
+	expected := slices.Sorted(slices.Values(append(append([]datatype.EndpointNumber{0, r.aggregator, r.composed}, r.lights...), r.sensors...)))
 	if m := types.missing(expected, descriptor.ClusterID, descriptor.AttrDeviceTypeList); len(m) > 0 {
 		return fmt.Errorf("the DUT read DeviceTypeList from endpoints %v, none for %v", types.answering(descriptor.ClusterID, descriptor.AttrDeviceTypeList), m)
 	}
@@ -495,7 +496,7 @@ func (r *brRun) step1a(th *goTH) error {
 // aggregator (:335-376).
 func (r *brRun) step1b(th *goTH) error {
 	var wrong []string
-	check := func(eps []uint16, dt uint64) {
+	check := func(eps []datatype.EndpointNumber, dt uint64) {
 		for _, ep := range eps {
 			if !slices.Contains(heldDeviceTypes(r.n, ep), dt) {
 				wrong = append(wrong, fmt.Sprintf("%d holds %v, not 0x%04X", ep, hexTypes(heldDeviceTypes(r.n, ep)), dt))
@@ -504,8 +505,8 @@ func (r *brRun) step1b(th *goTH) error {
 	}
 	check(r.lights, brOnOffLight)
 	check(r.sensors, brTemperatureSensor)
-	check([]uint16{r.composed}, brPowerSource)
-	check([]uint16{r.aggregator}, brAggregator)
+	check([]datatype.EndpointNumber{r.composed}, brPowerSource)
+	check([]datatype.EndpointNumber{r.aggregator}, brAggregator)
 	if len(wrong) > 0 {
 		return fmt.Errorf("the DUT's device list: %s", strings.Join(wrong, "; "))
 	}
@@ -547,19 +548,19 @@ func (r *brRun) step1g(th *goTH) error {
 	before := heldBefore(r.n, r.sensors, temperaturemeasurement.ClusterID, temperaturemeasurement.AttrMeasuredValue)
 	expected := map[uint16]int64{}
 	for _, ep := range r.sensors {
-		v := before[ep]
+		v := before[uint16(ep)]
 		if v == nil || v.El.IsNull {
 			return fmt.Errorf("the DUT holds no MeasuredValue for endpoint %d (%s), so a warming it took in cannot be told from a first value arriving", ep, describeHeld(v))
 		}
-		expected[ep] = v.El.Int + brOneDegree
+		expected[uint16(ep)] = v.El.Int + brOneDegree
 	}
 	start := time.Now()
 	if err := backchannel(th, "warmBridgedTemperatureSensors"); err != nil {
 		return err
 	}
-	reached := func(ep uint16) bool {
+	reached := func(ep datatype.EndpointNumber) bool {
 		v, ok := held(r.n, ep, temperaturemeasurement.ClusterID, temperaturemeasurement.AttrMeasuredValue)
-		return ok && !v.El.IsNull && v.El.Int == expected[ep]
+		return ok && !v.El.IsNull && v.El.Int == expected[uint16(ep)]
 	}
 	noticed := until(th, func() bool {
 		for _, ep := range r.sensors {
@@ -572,7 +573,7 @@ func (r *brRun) step1g(th *goTH) error {
 	after := heldBefore(r.n, r.sensors, temperaturemeasurement.ClusterID, temperaturemeasurement.AttrMeasuredValue)
 	var vals []string
 	for _, ep := range r.sensors {
-		vals = append(vals, fmt.Sprintf("%d: %s (expected %d)", ep, describeHeld(after[ep]), expected[ep]))
+		vals = append(vals, fmt.Sprintf("%d: %s (expected %d)", ep, describeHeld(after[uint16(ep)]), expected[uint16(ep)]))
 	}
 	if !noticed {
 		return fmt.Errorf("the DUT still holds a temperature short of one warming after %s: %s", brNoticeWait, strings.Join(vals, ", "))
@@ -691,8 +692,8 @@ func (r *brRun) step3c(th *goTH) error {
 	if err := backchannel(th, "addBridgedLight"); err != nil {
 		return err
 	}
-	fresh := func() []uint16 {
-		var out []uint16
+	fresh := func() []datatype.EndpointNumber {
+		var out []datatype.EndpointNumber
 		for _, no := range heldEndpoints(r.n) {
 			if !slices.Contains(known, no) {
 				out = append(out, no)

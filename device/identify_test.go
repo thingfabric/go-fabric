@@ -13,6 +13,7 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -26,15 +27,15 @@ import (
 // leaves IdentifyTime alone. A declaration with OnWrite is refused.
 func TestIdentifyReachesTheHost(t *testing.T) {
 	t.Parallel()
-	if _, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("x")},
-		identifydef.Declare{OnWrite: func(context.Context, identifydef.State, uint32) error { return nil }}); !errors.Is(err, device.ErrConfiguration) {
+	if _, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("x")},
+		identifydef.Declare{OnWrite: func(context.Context, identifydef.State, datatype.AttributeID) error { return nil }}); !errors.Is(err, device.ErrConfiguration) {
 		t.Fatalf("an Identify OnWrite: %v, want ErrConfiguration", err)
 	}
 	var mu sync.Mutex
 	var times []uint16
 	var effects [][2]uint8
 	refuse := false
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "light"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"},
 		identifydef.Declare{HandleIdentify: func(_ context.Context, req identifydef.IdentifyRequest) (struct{}, error) {
 			mu.Lock()
 			defer mu.Unlock()

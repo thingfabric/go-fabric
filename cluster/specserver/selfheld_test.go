@@ -12,13 +12,15 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 func hepaInstance(t *testing.T) *specserver.Elements {
 	t.Helper()
 	inst, err := specserver.NewElements(hepa.Definition, specserver.Selection{
 		Features: uint32(hepa.FeatureCondition),
-		Commands: []uint32{hepa.CmdResetCondition},
+		Commands: []datatype.CommandID{hepa.CmdResetCondition},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -94,14 +96,14 @@ func TestWriteVeto(t *testing.T) {
 	}
 	refusal := errors.New("no")
 	var seen []any
-	w.Set(func(_ context.Context, attrID uint32, value any) error {
+	w.Set(func(_ context.Context, attrID datatype.AttributeID, value any) error {
 		seen = append(seen, attrID, value)
 		return refusal
 	})
 	if err := w.Check(ctx, 7, uint8(9)); err != refusal { //nolint:errorlint // returned as given
 		t.Errorf("veto = %v", err)
 	}
-	if len(seen) != 2 || seen[0] != uint32(7) || seen[1] != uint8(9) {
+	if len(seen) != 2 || seen[0] != datatype.AttributeID(7) || seen[1] != uint8(9) {
 		t.Errorf("the veto saw %v", seen)
 	}
 	w.Set(nil)
@@ -120,7 +122,7 @@ type heldServer struct {
 func newHeldServer(t *testing.T) *heldServer {
 	t.Helper()
 	s := &heldServer{}
-	s.srv = hepaServer(t, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{
+	s.srv = hepaServer(t, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
 		hepa.CmdResetCondition: func(context.Context, any) (any, error) {
 			return nil, s.srv.Set(hepa.AttrCondition, uint8(100))
 		},
@@ -136,14 +138,14 @@ func newHeldServer(t *testing.T) *heldServer {
 func TestSelfHeld(t *testing.T) {
 	t.Parallel()
 	s := newHeldServer(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var _ specserver.AttributeSetter = &s.SelfHeld
 	var _ specserver.CommandRegistrar = &s.SelfHeld
 	var _ specserver.EventEmitting = &s.SelfHeld
 	var _ specserver.BeforeWriteSetter = &s.SelfHeld
 	var _ contract.EventReceiver = &s.SelfHeld
 
-	if err := s.SetAttributes(map[uint32]any{hepa.AttrCondition: uint8(10)}); err != nil {
+	if err := s.SetAttributes(specbase.Values{hepa.AttrCondition: uint8(10)}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := s.srv.Value(hepa.AttrCondition); v != uint8(10) {
@@ -157,7 +159,7 @@ func TestSelfHeld(t *testing.T) {
 	if v, _ := s.srv.Value(hepa.AttrCondition); v != uint8(100) {
 		t.Errorf("Condition %v after the server's ResetCondition", v)
 	}
-	_ = s.SetAttributes(map[uint32]any{hepa.AttrCondition: uint8(10)})
+	_ = s.SetAttributes(specbase.Values{hepa.AttrCondition: uint8(10)})
 	called := false
 	if err := s.Handle(hepa.CmdResetCondition, func(context.Context, any) (any, error) { called = true; return nil, nil }); err != nil {
 		t.Fatal(err)
@@ -188,8 +190,8 @@ func TestSelfHeld(t *testing.T) {
 	}
 
 	refusal := errors.New("locked")
-	s.SetBeforeWrite(func(context.Context, uint32, any) error { return refusal })
-	if err := s.srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, refusal) {
+	s.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return refusal })
+	if _, err := s.srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, refusal) {
 		t.Errorf("vetoed write: %v", err)
 	}
 }
@@ -221,7 +223,7 @@ func TestRequestOf(t *testing.T) {
 func TestServerHandleRefusesAndRestores(t *testing.T) {
 	t.Parallel()
 	s := newHeldServer(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if err := s.srv.Handle(0x7F, nil); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("unaccepted: %v", err)
 	}

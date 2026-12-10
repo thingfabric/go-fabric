@@ -28,8 +28,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // handFormServer is a server of a cluster whose requests the bridge decodes
@@ -37,11 +38,20 @@ import (
 // read by the gate.
 type handFormServer struct{ id uint32 }
 
-func (s handFormServer) MatterClusterID() uint32                      { return s.id }
-func (handFormServer) MatterRead(uint32) (any, bool)                  { return nil, false }
-func (handFormServer) MatterWrite(context.Context, uint32, any) error { return nil }
-func (handFormServer) MatterReportable() []uint32                     { return nil }
-func (handFormServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (handFormServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
+
+func (handFormServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s handFormServer) MatterDescribe() contract.ClusterDescription {
+	return paritytest.Describe(datatype.ClusterID(s.id))
+}
+
+func (handFormServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
@@ -59,11 +69,9 @@ func (fanState) ApplyFanSettings(context.Context, fandef.Patch) error { return n
 // cluster/core servers — refuse a value an enum does not define with
 // CONSTRAINT_ERROR, and log a misfit that only gets a warning, before
 // their handler runs. judged states whether the gate judges the payload
-// (refuses it or logs a warning): a request a cluster/core hand-written
-// reader decoded arrives as a specserver.HandForm, whose generated form — the
-// definition's decoding of the same bytes — the gate judges; a bare hand
-// form is not judged, whatever its Go field names (A3 of the P2-H
-// post-read: no judgement by matching names).
+// (refuses it or logs a warning): a request in the definition's generated
+// form is judged; a server's own form is not judged, whatever its Go field
+// names (A3 of the P2-H post-read: no judgement by matching names).
 func TestRequestGateReachesEveryServer(t *testing.T) {
 	newOr := func(srv contract.ClusterServer, err error) contract.ClusterServer {
 		t.Helper()
@@ -73,25 +81,25 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		return srv
 	}
 	thermostat := func() contract.ClusterServer {
-		return newOr(thermo.New(thermo.ThermostatConfig{Features: thermo.ThermostatFeatureHEAT}))
+		return newOr(thermo.NewThermostat(thermo.ThermostatConfig{Features: tstatdef.FeatureHeating}))
 	}
 	covering := func() contract.ClusterServer {
-		return newOr(cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)}))
+		return newOr(cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift}))
 	}
 	fanServer := func() contract.ClusterServer {
-		return newOr(fan.NewServer(fan.Config{Features: fan.FeatureStep, Source: fanState{}}))
+		return newOr(fan.New(fan.Config{Features: fandef.FeatureStep, Source: fanState{}}))
 	}
 	level := func() contract.ClusterServer {
 		lvl := uint8(10)
-		return newOr(levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting, CurrentLevel: &lvl}))
+		return newOr(levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting, CurrentLevel: &lvl}))
 	}
 	color := func() contract.ClusterServer {
-		return newOr(cclight.NewColorControl(cclight.ColorControlServerConfig{Features: cclight.ColorFeatureHueSaturation}))
+		return newOr(cclight.New(cclight.Config{Features: ccdef.FeatureHueSaturation}))
 	}
 	icd := func() contract.ClusterServer {
 		return newOr(mattercore.NewICDManagement(mattercore.ICDManagementConfig{}))
 	}
-	identify := func() contract.ClusterServer { return mattercore.NewIdentify() }
+	identify := func() contract.ClusterServer { return mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{})) }
 	hand := func(id uint32) func() contract.ClusterServer {
 		return func() contract.ClusterServer { return handFormServer{id} }
 	}
@@ -99,7 +107,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		srv    func() contract.ClusterServer
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 		judged bool
 		status im.StatusCode // the gate's answer; Success: warning only
@@ -115,23 +123,22 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		{"Identify TriggerEffect, undefined EffectIdentifier (relaxed)", identify, identifydef.CmdTriggerEffect, identifydef.TriggerEffectRequest{EffectIdentifier: 0x42}, false, im.StatusSuccess},
 		// A request without fields is judged as {}: IdentifyTime is missing.
 		{"Identify Identify, without fields", identify, identifydef.CmdIdentify, nil, true, im.StatusSuccess},
-		// A hand-read request arrives as a specserver.HandForm: the gate judges the
-		// generated form the definition decoded from the same bytes.
+		// The generated form is judged, whichever server takes it.
 		{
-			"GeneralCommissioning SetRegulatoryConfig, hand-read", hand(gencommdef.ClusterID), gencommdef.CmdSetRegulatoryConfig,
-			specserver.HandForm{Generated: gencommdef.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}, Hand: mattercore.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}},
+			"GeneralCommissioning SetRegulatoryConfig, generated form", hand(uint32(gencommdef.ClusterID)), gencommdef.CmdSetRegulatoryConfig,
+			gencommdef.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9},
 			true, im.StatusSuccess,
 		},
 		{
-			"OperationalCredentials CertificateChainRequest, hand-read", hand(opcredsdef.ClusterID), opcredsdef.CmdCertificateChainRequest,
-			specserver.HandForm{Generated: opcredsdef.CertificateChainRequestRequest{CertificateType: 9}, Hand: mattercore.CertificateChainRequest{CertificateType: 9}},
+			"OperationalCredentials CertificateChainRequest, generated form", hand(uint32(opcredsdef.ClusterID)), opcredsdef.CmdCertificateChainRequest,
+			opcredsdef.CertificateChainRequestRequest{CertificateType: 9},
 			true, im.StatusInvalidCommand,
 		},
-		// A hand form alone is not judged, whatever its Go field names: the
-		// gate reads the definition's own form or a declared one only.
+		// A server's own form is not judged, whatever its Go field names:
+		// the gate reads the definition's own form or a declared one only.
 		{
-			"GeneralCommissioning SetRegulatoryConfig, a bare hand form", hand(gencommdef.ClusterID), gencommdef.CmdSetRegulatoryConfig,
-			mattercore.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9},
+			"GeneralCommissioning SetRegulatoryConfig, a server's own form", hand(uint32(gencommdef.ClusterID)), gencommdef.CmdSetRegulatoryConfig,
+			handRegulatory{NewRegulatoryConfig: 9},
 			false, im.StatusSuccess,
 		},
 	} {
@@ -142,8 +149,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 			defer slog.SetDefault(prev)
 
 			srv := c.srv()
-			judged, _ := specserver.SplitHandForm(c.fields)
-			err := requestHeld(context.Background(), srv, c.cmd, judged)
+			err := requestHeld(context.Background(), srv, c.cmd, c.fields)
 			if got := specserver.StatusOf(err); got != c.status {
 				t.Errorf("gate: %v (%v), want %v", got, err, c.status)
 			}
@@ -155,14 +161,18 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 				return
 			}
 			// Through the dispatcher: the refusal is the command's answer.
-			d := gateDispatcher(t, store.PrivilegeAdminister, srv)
-			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: srv.MatterClusterID(), Command: c.cmd}
-			if res := d.Invoke(caseCtx(false), path, c.fields); res.Status != c.status {
+			d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
+			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: srv.MatterDescribe().ID, Command: c.cmd}
+			if res := d.Invoke(caseCtx(false), contract.SubjectOf(caseCtx(false)), path, c.fields); res.Status != c.status {
 				t.Errorf("Invoke: %v, want %v", res.Status, c.status)
 			}
-			if res := d.InvokeAuthorized(caseCtx(false), im.ConcreteCommandPath{Cluster: path.Cluster, Command: c.cmd}, c.fields, nil); len(res) != 1 || res[0].Status != c.status {
+			if res := d.InvokeAuthorized(caseCtx(false), contract.SubjectOf(caseCtx(false)), im.ConcreteCommandPath{Cluster: path.Cluster, Command: c.cmd}, c.fields, nil); len(res) != 1 || res[0].Status != c.status {
 				t.Errorf("InvokeAuthorized (wildcard, group): %+v, want one %v", res, c.status)
 			}
 		})
 	}
 }
+
+// handRegulatory stands for a server's own request form: the gate never
+// reads it, whatever its field names.
+type handRegulatory struct{ NewRegulatoryConfig uint8 }

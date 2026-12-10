@@ -11,20 +11,24 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // afterEmit is an event emitter that runs fn when an event reaches it.
 type afterEmit func()
 
-func (f afterEmit) MatterEmitEvent(uint16, uint32, uint32, any, contract.EventPriority) { f() }
+func (f afterEmit) MatterEmitEvent(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
+	f()
+}
 
 // opServer is a washer-like server with a phase and a countdown served.
 func opServer(tb testing.TB) *Server {
 	tb.Helper()
 	zero := uint8(0)
-	srv, err := NewServer(Config{
+	srv, err := NewOperationalState(Config{
 		States: []StateEntry{{ID: StateStopped}, {ID: StateRunning}, {ID: StateError}},
-		Phases: []string{"wash"}, CurrentPhase: &zero, CountdownTime: true,
+		Phases: []string{"wash"}, CurrentPhase: &zero, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime},
 	})
 	if err != nil {
 		tb.Fatal(err)
@@ -49,12 +53,12 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 		// whole set is applied, so one that removes the cluster's error
 		// states on the phase list's report no longer runs between the
 		// phase list and the error, and the set is applied whole.
-		var told [][]uint32
+		var told [][]datatype.AttributeID
 		srv.OnAttributeChange(func(c contract.Change) {
 			told = append(told, c.Attributes)
 			srv.v.errors = &spec.Enum{}
 		})
-		err := srv.SetAttributes(map[uint32]any{
+		err := srv.SetAttributes(specbase.Values{
 			opdef.AttrPhaseList: []string{"rinse"}, opdef.AttrCurrentPhase: uint8(0), opdef.AttrOperationalError: failure,
 		})
 		if err != nil {
@@ -70,19 +74,19 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 	moved := []struct {
 		name string
 		move func(*Server)
-		set  map[uint32]any
+		set  map[datatype.AttributeID]any
 		want error
 	}{
-		{"the phase list", func(s *Server) { s.currentPhase = ptrTo(uint8(5)) }, map[uint32]any{opdef.AttrPhaseList: []string{"a", "b"}}, ErrCurrentPhase},
-		{"the current phase", func(s *Server) { s.phases = nil }, map[uint32]any{opdef.AttrCurrentPhase: uint8(0)}, ErrCurrentPhase},
-		{"the error state", func(s *Server) { s.v.errors = &spec.Enum{} }, map[uint32]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(StateError)}, ErrUnknownError},
+		{"the phase list", func(s *Server) { s.currentPhase = ptrTo(uint8(5)) }, map[datatype.AttributeID]any{opdef.AttrPhaseList: []string{"a", "b"}}, ErrCurrentPhase},
+		{"the current phase", func(s *Server) { s.phases = nil }, map[datatype.AttributeID]any{opdef.AttrCurrentPhase: uint8(0)}, ErrCurrentPhase},
+		{"the error state", func(s *Server) { s.v.errors = &spec.Enum{} }, map[datatype.AttributeID]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(StateError)}, ErrUnknownError},
 	}
 	for _, c := range moved {
 		t.Run("moved under "+c.name, func(t *testing.T) {
 			t.Parallel()
 			srv := opServer(t)
 			srv.checkedForTests = func() { srv.mu.Lock(); c.move(srv); srv.mu.Unlock() }
-			if err := srv.SetAttributes(c.set); !errors.Is(err, c.want) {
+			if err := srv.SetAttributes(specbase.Values(c.set)); !errors.Is(err, c.want) {
 				t.Errorf("SetAttributes = %v, want %v", err, c.want)
 			}
 		})
@@ -96,7 +100,7 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 		// (An error beside a state other than Error is refused up front,
 		// R2-P6-fsm-1568, so the state given is Error.)
 		srv.SetMatterEventEmitter(afterEmit(func() { srv.states = []StateEntry{{ID: StateRunning}} }))
-		err := srv.SetAttributes(map[uint32]any{
+		err := srv.SetAttributes(specbase.Values{
 			opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(StateError),
 		})
 		if !errors.Is(err, ErrStateNotListed) {
@@ -222,3 +226,20 @@ func TestStringsOf(t *testing.T) {
 }
 
 func ptrTo[T any](v T) *T { return &v }
+
+// TestLabelOfFollowsTheConformance pins the manufacturer-specific range
+// the OperationalStateLabel / ErrorStateLabel conformance names,
+// "OperationalStateID >= 128 & OperationalStateID <= 191"
+// (operational-state.element.ts:93-95, :110-113): the label is sent there
+// and nowhere else (moved from cluster/wire's TestHasOperationalStateLabel).
+func TestLabelOfFollowsTheConformance(t *testing.T) {
+	t.Parallel()
+	for id, want := range map[uint8]bool{0x00: false, 0x03: false, 0x46: false, 0x7F: false, 0x80: true, 0xBF: true, 0xC0: false, 0xFF: false} {
+		if got := labelOf(id, "x") != nil; got != want {
+			t.Errorf("labelOf(0x%02X) present = %v, want %v", id, got, want)
+		}
+	}
+	if detailsOf("") != nil || detailsOf("d") == nil {
+		t.Error("detailsOf: want absent for an empty string, present otherwise")
+	}
+}

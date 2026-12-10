@@ -8,6 +8,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -26,7 +28,7 @@ func TestDemoThermostatServesSuggestions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm, _ := d.Thermostat().Underlying().MatterRead(spec.AttrFeatureMap); fm.(uint32)&uint32(thermostatdef.FeatureThermostatSuggestions) == 0 {
+	if fm, _ := d.Thermostat().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm.(uint32)&uint32(thermostatdef.FeatureThermostatSuggestions) == 0 {
 		t.Errorf("FeatureMap 0x%X does not serve TSUGGEST by default", fm)
 	}
 	srv := d.Thermostat()
@@ -41,7 +43,7 @@ func TestDemoThermostatServesSuggestions(t *testing.T) {
 		t.Fatal("the demo thermostat takes no Matter time")
 	}
 	participant.AttachMatterTime(clock.MatterTimeOf(nil)) // the host clock, as a host attaches it
-	if _, err := srv.Underlying().MatterInvoke(context.Background(), thermostatdef.CmdAddThermostatSuggestion,
+	if _, err := srv.Underlying().MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), thermostatdef.CmdAddThermostatSuggestion,
 		thermostatdef.AddThermostatSuggestionRequest{PresetHandle: handle, EffectiveTime: spec.Nullable[uint32]{Null: true}, ExpirationInMinutes: 30}); err != nil {
 		t.Fatal(err)
 	}

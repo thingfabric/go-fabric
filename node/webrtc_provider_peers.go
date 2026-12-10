@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
@@ -83,7 +84,7 @@ func (n *Node) wireCameraPeerGone() {
 // went unanswered (bridge closeLostPeer) — is queued; every other cause
 // (the idle reaper, the peer's CloseSession, a closed TCP connection,
 // ClosePeer) is no evidence that the viewer is gone and ends nothing.
-func (n *Node) bridgePeerGone(fabricIndex uint8, peerNodeID uint64, cause operational.PeerGoneCause) {
+func (n *Node) bridgePeerGone(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, cause operational.PeerGoneCause) {
 	if cause != operational.PeerGoneLost {
 		return
 	}
@@ -200,7 +201,7 @@ func (n *Node) endLostPeer(addr exchange.PeerAddress) {
 			count, ran, err := p.EndLostPeer(n.life, addr.FabricIndex, addr.NodeID, uint8(wpdef.WebRTCEndReasonUnknownReason), gone)
 			if err != nil {
 				n.logger.Warn("matter.camera.peer_gone.end_failed",
-					slog.Int("fabric_index", int(addr.FabricIndex)), slog.Uint64("node_id", addr.NodeID), slog.Any("err", err))
+					slog.Int("fabric_index", int(addr.FabricIndex)), slog.Uint64("node_id", uint64(addr.NodeID)), slog.Any("err", err))
 			}
 			if !ran {
 				if n.stopBegan() || n.life.Err() != nil {
@@ -209,7 +210,7 @@ func (n *Node) endLostPeer(addr exchange.PeerAddress) {
 				}
 				cancelled = true
 				n.logger.Debug("matter.camera.peer_gone.cancelled",
-					slog.Int("fabric_index", int(addr.FabricIndex)), slog.Uint64("node_id", addr.NodeID),
+					slog.Int("fabric_index", int(addr.FabricIndex)), slog.Uint64("node_id", uint64(addr.NodeID)),
 					slog.String("hint", "a session with the peer is live again; its WebRTC sessions stay"))
 				return
 			}
@@ -221,7 +222,7 @@ func (n *Node) endLostPeer(addr exchange.PeerAddress) {
 	// any camera ends nothing (review II, R5-doc-5304).
 	if sessions > 0 {
 		n.logger.Info("matter.camera.peer_gone",
-			slog.Int("fabric_index", int(addr.FabricIndex)), slog.Uint64("node_id", addr.NodeID), slog.Int("sessions", sessions),
+			slog.Int("fabric_index", int(addr.FabricIndex)), slog.Uint64("node_id", uint64(addr.NodeID)), slog.Int("sessions", sessions),
 			slog.String("hint", "the requestor is lost and no session with it is left; its WebRTC sessions ended"))
 	}
 }

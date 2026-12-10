@@ -10,6 +10,7 @@ import (
 
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // UnitLocalizationConfig carries the construction parameters of a
@@ -84,7 +85,7 @@ func NewUnitLocalization(cfg UnitLocalizationConfig) (*specserver.Server, error)
 	}
 	srv, err := specserver.New(unitdef.Definition, specserver.Selection{Features: uint32(unitdef.FeatureTemperatureUnit)}, specserver.Config{
 		Sink: unitSink{onWrite: cfg.OnWrite},
-		Initial: map[uint32]any{
+		Initial: map[datatype.AttributeID]any{
 			unitdef.AttrTemperatureUnit:           unit,
 			unitdef.AttrSupportedTemperatureUnits: enumList[unitdef.TempUnitEnum](supported),
 		},
@@ -104,7 +105,7 @@ type unitSink struct {
 
 // MatterWriteAttribute implements [specserver.Sink]; TemperatureUnit, stored as
 // a uint8, is the only writable attribute.
-func (s unitSink) MatterWriteAttribute(ctx context.Context, _ uint32, value any) error {
+func (s unitSink) MatterWriteAttribute(ctx context.Context, _ datatype.AttributeID, value any) error {
 	v, _ := value.(uint8)
 	if s.onWrite != nil {
 		if err := s.onWrite(ctx, unitdef.TempUnitEnum(v)); err != nil {

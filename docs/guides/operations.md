@@ -12,7 +12,7 @@ a real daemon.
 ## Files
 
 The node keeps everything it must remember in one SQLite file when the host
-sets `node.Config.Store.Path`: it opens the file itself (creating it on
+sets `node.Config.Store` to `node.StorePath{Path: …}`: it opens the file itself (creating it on
 first use) with foreign keys on and a 5 s busy timeout, and closes it on
 `Stop`. It sets no journal mode, so SQLite's default rollback journal
 applies: a `<file>-journal` next to the database exists while a write is in
@@ -48,11 +48,11 @@ So the operator's rules are the persistence guide's
   upgrades (a volume, the add-on's data directory, the service's state
   directory);
 - protect it like a key: it holds the node's private operational keys
-  unencrypted unless `Store.Sealer` is set ([sealing at
-  rest](../security.md#sealing-at-rest)). A file the node creates through `Store.Path` (or
+  unencrypted unless the variant's `Sealer` is set ([sealing at
+  rest](../security.md#sealing-at-rest)). A file the node creates through `StorePath` (or
   `store.OpenSQLite`) is created with mode `0600`, and
   SQLite gives its `-wal` and `-shm` files the same mode; an existing file
-  keeps its mode, and a host that opens its own handle (`Store.DB`) sets the
+  keeps its mode, and a host that opens its own handle (`StoreDB`) sets the
   mode itself;
 - back it up consistently — stop the node, or copy it with SQLite's own
   online mechanisms (`VACUUM INTO`, the backup API), never a plain copy of
@@ -228,7 +228,7 @@ hook.
 
 ## mDNS
 
-With `node.Config.Advertiser` unset the node runs its own DNS-SD responder:
+With `node.Config.Network.MDNS` nil (or `node.MDNSResponder`) the node runs its own DNS-SD responder:
 it publishes `_matterc._udp` while a commissioning window is open and
 `_matter._tcp` once a controller has paired, one record per fabric. A
 second responder of the node's answers the discriminator subtype queries
@@ -273,7 +273,7 @@ the check refuses:
 
 A host that already runs avahi-daemon keeps it: this project's own
 chip-tool harness runs the node on hosts with a running avahi-daemon. A
-host that must not answer mDNS sets `Network.MDNS.Off`; no controller
+host that must not answer mDNS sets `Network.MDNS` to `node.MDNSOff{}`; no controller
 then discovers the node, and a controller reaches it by address alone.
 `Node.MDNSServices()` lists what the node advertises now, and
 `Node.DiagnoseMDNS()` reports what would keep a controller from finding or
@@ -282,7 +282,7 @@ commissioning it.
 The responder announces and answers on every multicast-capable interface,
 each with that interface's own addresses, and leaves container and
 virtualisation bridges out by name (`docker*`, `br-*`, `veth*`, `hassio*`,
-… — `mdns.DefaultInterfaceFilter`). `Network.MDNS.Interfaces` restricts it
+… — `mdns.DefaultInterfaceFilter`). `node.MDNSResponder.Interfaces` restricts it
 to the named interfaces: `[]string{"br30"}` announces and answers on `br30`
 alone. The default filter still applies to a named interface, so naming
 `docker0` or `hassio` does not publish its address. A name the host does

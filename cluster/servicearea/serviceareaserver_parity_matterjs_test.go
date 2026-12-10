@@ -28,6 +28,7 @@
 package servicearea_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -54,7 +55,7 @@ const (
 
 // mapsAndSelectWhileRunning is ServiceAreaServerTest.ts:16 DeviceType's
 // ServiceAreaServer.with("Maps", "SelectWhileRunning").
-const mapsAndSelectWhileRunning = servicearea.FeatureMaps | servicearea.FeatureSelectWhileRunning
+const mapsAndSelectWhileRunning = sadef.FeatureMaps | sadef.FeatureSelectWhileRunning
 
 // createNode is ServiceAreaServerTest.ts:20-55: a node serving a robotic
 // vacuum cleaner with the ServiceArea of cfg.
@@ -66,7 +67,7 @@ func createNode(t *testing.T, cfg servicearea.Config) error {
 		return err
 	}
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	rvc, err := devicelayer.NewRoboticVacuumCleaner(devicelayer.Options{StableKey: endpoint.StringKey("rvc:1"), Name: "rvc"},
+	rvc, err := devicelayer.NewRoboticVacuumCleaner(context.Background(), devicelayer.Options{StableKey: endpoint.StringKey("rvc:1"), Name: "rvc"},
 		sadef.Declare{HostServer: srv},
 		// createNode's run mode and operational state
 		// (ServiceAreaServerTest.ts:27-49 at db91886c), which device.New
@@ -91,21 +92,21 @@ func createNode(t *testing.T, cfg servicearea.Config) error {
 
 // locatedArea is one supportedAreas entry of ServiceAreaServerTest.ts:111-160
 // and :180-229: a location on a map, without a landmark.
-func locatedArea(id, mapID uint32, name string, floor int16, areaType uint8) servicearea.Area {
-	return servicearea.Area{
+func locatedArea(id, mapID uint32, name string, floor int16, areaType uint8) sadef.AreaStruct {
+	return sadef.AreaStruct{
 		AreaId: id,
 		MapId:  spec.ValueOf(mapID),
-		AreaInfo: servicearea.AreaInfo{
-			LocationInfo: spec.ValueOf(servicearea.LocationInfo{
+		AreaInfo: sadef.AreaInfoStruct{
+			LocationInfo: spec.ValueOf(sadef.Locationdesc{
 				LocationName: name, FloorNumber: spec.ValueOf(floor), AreaType: spec.ValueOf(areaType),
 			}),
-			LandmarkInfo: spec.NullOf[servicearea.LandmarkInfo](),
+			LandmarkInfo: spec.NullOf[sadef.LandmarkInfoStruct](),
 		},
 	}
 }
 
 // twoFloors is the supportedMaps of both supportedAreas cases.
-var twoFloors = []servicearea.Map{{MapId: 1, Name: "Ground floor"}, {MapId: 2, Name: "First floor"}}
+var twoFloors = []sadef.MapStruct{{MapId: 1, Name: "Ground floor"}, {MapId: 2, Name: "First floor"}}
 
 func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 	t.Run("allows undefined estimatedEndTime", func(t *testing.T) {
@@ -136,8 +137,8 @@ func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 		// ServiceAreaCluster.cpp:506-512 at 6170af84; R2-P6-fsm-1593, a
 		// divergence): the case runs with area 2 on map 1, and the
 		// map-3 form is refused.
-		areas := func(kitchenMap uint32) []servicearea.Area {
-			return []servicearea.Area{
+		areas := func(kitchenMap uint32) []sadef.AreaStruct {
+			return []sadef.AreaStruct{
 				locatedArea(1, 1, "Living", 0, tagLivingRoom),
 				locatedArea(2, kitchenMap, "Kitchen", 0, tagKitchen),
 				locatedArea(3, 2, "Bedroom", 1, tagBedroom),
@@ -160,7 +161,7 @@ func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 		err := createNode(t, servicearea.Config{
 			Features:      mapsAndSelectWhileRunning,
 			SupportedMaps: twoFloors,
-			SupportedAreas: []servicearea.Area{
+			SupportedAreas: []sadef.AreaStruct{
 				locatedArea(1, 1, "Living", 0, tagLivingRoom),
 				locatedArea(2, 1, "Kitchen", 0, tagKitchen),
 				locatedArea(3, 2, "Bedroom", 1, tagBedroom),

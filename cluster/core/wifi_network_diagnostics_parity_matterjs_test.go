@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -51,15 +52,15 @@ var wifiBSSID = []byte{0x02, 0x00, 0x5E, 0x10, 0x00, 0x01}
 // The attribute ids by group, element file
 // (wi-fi-network-diagnostics.element.ts:27-69).
 var (
-	wifiMandatory = []uint32{
+	wifiMandatory = []datatype.AttributeID{
 		wifidiagdef.AttrBssid, wifidiagdef.AttrSecurityType, wifidiagdef.AttrWiFiVersion,
 		wifidiagdef.AttrChannelNumber, wifidiagdef.AttrRssi,
 	}
-	wifiPacketCounters = []uint32{
+	wifiPacketCounters = []datatype.AttributeID{
 		wifidiagdef.AttrBeaconRxCount, wifidiagdef.AttrPacketMulticastRxCount, wifidiagdef.AttrPacketMulticastTxCount,
 		wifidiagdef.AttrPacketUnicastRxCount, wifidiagdef.AttrPacketUnicastTxCount,
 	}
-	wifiErrorCounters = []uint32{wifidiagdef.AttrBeaconLostCount, wifidiagdef.AttrOverrunCount}
+	wifiErrorCounters = []datatype.AttributeID{wifidiagdef.AttrBeaconLostCount, wifidiagdef.AttrOverrunCount}
 )
 
 // TestParityMatterJS_WiFiNetworkDiagnosticsDefinition: the generated
@@ -97,7 +98,7 @@ func TestParityMatterJS_WiFiNetworkDiagnosticsDefinition(t *testing.T) {
 		{0x0B, "CurrentMaxRate", "uint64", "O", true},
 		{0x0C, "OverrunCount", "uint64", "ERRCNT", true},
 	} {
-		a := def.Attribute(want.id)
+		a := def.Attribute(datatype.AttributeID(want.id))
 		if a == nil {
 			t.Errorf("attribute 0x%02X missing", want.id)
 			continue
@@ -111,7 +112,7 @@ func TestParityMatterJS_WiFiNetworkDiagnosticsDefinition(t *testing.T) {
 		t.Errorf("ResetCounts %+v, want conformance ERRCNT (element file :83)", c)
 	}
 	for id, name := range map[uint32]string{0: "Disconnection", 1: "AssociationFailure", 2: "ConnectionStatus"} {
-		if e := def.Event(id); e == nil || e.Name != name || e.Priority != spec.PriorityInfo {
+		if e := def.Event(datatype.EventID(id)); e == nil || e.Name != name || e.Priority != spec.PriorityInfo {
 			t.Errorf("event 0x%02X %+v, want %s, info (element file :70-82)", id, e, name)
 		}
 	}
@@ -124,29 +125,28 @@ func TestParityMatterJS_WiFiNetworkDiagnosticsDefinition(t *testing.T) {
 // ERRCNT alone (:224-248).
 func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	bare, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Reporter: &wifiLink{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, bare, wifidiagdef.Definition, 0)
-	if attrs := bare.MatterAttributes(); !slices.Equal(attrs, wifiMandatory) {
+	if attrs := bare.MatterDescribe().Attributes; !slices.Equal(attrs, wifiMandatory) {
 		t.Errorf("bare server serves %v, want the five mandatory %v", attrs, wifiMandatory)
 	}
-	for _, id := range slices.Concat(wifiPacketCounters, wifiErrorCounters, []uint32{wifidiagdef.AttrCurrentMaxRate}) {
-		if _, ok := bare.MatterRead(id); ok {
+	for _, id := range slices.Concat(wifiPacketCounters, wifiErrorCounters, []datatype.AttributeID{wifidiagdef.AttrCurrentMaxRate}) {
+		if _, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); ok {
 			t.Errorf("attribute 0x%04X served without its feature or opt-in", id)
 		}
 	}
-	if len(bare.MatterAcceptedCommands()) != 0 {
-		t.Errorf("bare server accepts %v", bare.MatterAcceptedCommands())
+	if len(bare.MatterDescribe().AcceptedCommands) != 0 {
+		t.Errorf("bare server accepts %v", bare.MatterDescribe().AcceptedCommands)
 	}
 	if _, err := bare.MatterInvoke(ctx, wifidiagdef.CmdResetCounts, wifidiagdef.ResetCountsRequest{}); statusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("ResetCounts without ERRCNT: %v", err)
 	}
 	for _, id := range wifiMandatory {
-		if v, ok := bare.MatterRead(id); !ok || v != nil {
+		if v, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != nil {
 			t.Errorf("unknown attribute 0x%04X = %v (%v), want null", id, v, ok)
 		}
 	}
@@ -154,13 +154,13 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	link := &wifiLink{known: true, bssid: wifiBSSID}
 	features := wifidiagdef.FeaturePacketCounts | wifidiagdef.FeatureErrorCounts
 	srv, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{
-		Reporter: link, Features: features, Attributes: []uint32{wifidiagdef.AttrCurrentMaxRate},
+		Reporter: link, Features: features, Attributes: []datatype.AttributeID{wifidiagdef.AttrCurrentMaxRate},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, wifidiagdef.Definition, uint32(features))
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		wifidiagdef.AttrSecurityType:           uint8(wifidiagdef.SecurityTypeWpa2),
 		wifidiagdef.AttrWiFiVersion:            uint8(wifidiagdef.WiFiVersionAx),
 		wifidiagdef.AttrChannelNumber:          uint16(36),
@@ -174,28 +174,28 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 		wifidiagdef.AttrCurrentMaxRate:         uint64(7),
 		wifidiagdef.AttrOverrunCount:           uint64(8),
 	} {
-		if v, ok := srv.MatterRead(id); !ok || v != want {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%T, %v), want %v (%T)", id, v, v, ok, want, want)
 		}
 	}
-	if v, ok := srv.MatterRead(wifidiagdef.AttrBssid); !ok || !bytes.Equal(v.([]byte), wifiBSSID) {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wifidiagdef.AttrBssid); !ok || !bytes.Equal(v.([]byte), wifiBSSID) {
 		t.Errorf("Bssid = %v (%v)", v, ok)
 	}
 	// connectedhomeip encodes an empty BSSID the provider read without an
 	// error as null (ReadWiFiBssId :68-74).
 	link.bssid = nil
-	if v, ok := srv.MatterRead(wifidiagdef.AttrBssid); !ok || v != nil {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wifidiagdef.AttrBssid); !ok || v != nil {
 		t.Errorf("empty Bssid = %v (%v), want null", v, ok)
 	}
 	link.known = false
-	for _, id := range slices.Concat(wifiPacketCounters, wifiErrorCounters, []uint32{wifidiagdef.AttrCurrentMaxRate, wifidiagdef.AttrRssi}) {
-		if v, ok := srv.MatterRead(id); !ok || v != nil {
+	for _, id := range slices.Concat(wifiPacketCounters, wifiErrorCounters, []datatype.AttributeID{wifidiagdef.AttrCurrentMaxRate, wifidiagdef.AttrRssi}) {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != nil {
 			t.Errorf("unknown attribute 0x%04X = %v (%v), want null", id, v, ok)
 		}
 	}
 
-	if !slices.Equal(srv.MatterAcceptedCommands(), []uint32{wifidiagdef.CmdResetCounts}) {
-		t.Errorf("accepted %v, want ResetCounts", srv.MatterAcceptedCommands())
+	if !slices.Equal(srv.MatterDescribe().AcceptedCommands, []datatype.CommandID{wifidiagdef.CmdResetCounts}) {
+		t.Errorf("accepted %v, want ResetCounts", srv.MatterDescribe().AcceptedCommands)
 	}
 	if res, err := srv.MatterInvoke(ctx, wifidiagdef.CmdResetCounts, wifidiagdef.ResetCountsRequest{}); err != nil || res != nil || link.resets != 1 {
 		t.Errorf("ResetCounts: %v %v, %d resets", res, err, link.resets)
@@ -206,11 +206,11 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := slices.Concat(wifiMandatory, []uint32{
+	if want := slices.Concat(wifiMandatory, []datatype.AttributeID{
 		wifidiagdef.AttrBeaconRxCount, wifidiagdef.AttrPacketMulticastRxCount,
 		wifidiagdef.AttrPacketMulticastTxCount, wifidiagdef.AttrPacketUnicastRxCount, wifidiagdef.AttrPacketUnicastTxCount,
-	}); !slices.Equal(pkt.MatterAttributes(), want) {
-		t.Errorf("PKTCNT server serves %v, want %v", pkt.MatterAttributes(), want)
+	}); !slices.Equal(pkt.MatterDescribe().Attributes, want) {
+		t.Errorf("PKTCNT server serves %v, want %v", pkt.MatterDescribe().Attributes, want)
 	}
 	if _, err := pkt.MatterInvoke(ctx, wifidiagdef.CmdResetCounts, nil); statusOf(err) != im.StatusUnsupportedCommand || link.resets != 1 {
 		t.Errorf("ResetCounts without ERRCNT: %v, %d resets", err, link.resets)
@@ -219,25 +219,25 @@ func TestParityMatterJS_WiFiNetworkDiagnostics(t *testing.T) {
 	if _, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{}); !errors.Is(err, ErrNilReporter) {
 		t.Errorf("no reporter: %v", err)
 	}
-	if _, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Reporter: link, Attributes: []uint32{wifidiagdef.AttrBeaconLostCount}}); err == nil {
+	if _, err := NewWiFiNetworkDiagnostics(WiFiNetworkDiagnosticsConfig{Reporter: link, Attributes: []datatype.AttributeID{wifidiagdef.AttrBeaconLostCount}}); err == nil {
 		t.Error("BeaconLostCount accepted without ERRCNT")
 	}
 }
 
 // wifiEvents records the emitted events.
 type wifiEvents struct {
-	endpoints []uint16
+	endpoints []datatype.EndpointNumber
 	ids       []uint32
 	payloads  []any
 	prios     []contract.EventPriority
 }
 
-func (e *wifiEvents) MatterEmitEvent(endpoint uint16, clusterID, eventID uint32, data any, priority contract.EventPriority) {
+func (e *wifiEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, priority contract.EventPriority) {
 	if clusterID != wifidiagdef.ClusterID {
 		return
 	}
 	e.endpoints = append(e.endpoints, endpoint)
-	e.ids = append(e.ids, eventID)
+	e.ids = append(e.ids, uint32(eventID))
 	e.payloads = append(e.payloads, data)
 	e.prios = append(e.prios, priority)
 }
@@ -258,8 +258,8 @@ func TestParityMatterJS_WiFiNetworkDiagnosticsEvents(t *testing.T) {
 	if err := srv.OnDisconnectionDetected(1); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(srv.MatterEvents(), []uint32{0, 1, 2}) {
-		t.Errorf("events %v, want the three", srv.MatterEvents())
+	if !slices.Equal(srv.MatterDescribe().Events, []datatype.EventID{0, 1, 2}) {
+		t.Errorf("events %v, want the three", srv.MatterDescribe().Events)
 	}
 	rec := &wifiEvents{}
 	srv.SetMatterEventEmitter(rec)
@@ -273,7 +273,7 @@ func TestParityMatterJS_WiFiNetworkDiagnosticsEvents(t *testing.T) {
 	if err := srv.OnConnectionStatusChanged(wifidiagdef.ConnectionStatusNotConnected); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(rec.ids, []uint32{0, 1, 2}) || !slices.Equal(rec.endpoints, []uint16{0, 0, 0}) {
+	if !slices.Equal(rec.ids, []uint32{0, 1, 2}) || !slices.Equal(rec.endpoints, []datatype.EndpointNumber{0, 0, 0}) {
 		t.Fatalf("emitted %v on %v", rec.ids, rec.endpoints)
 	}
 	wire := [][]byte{

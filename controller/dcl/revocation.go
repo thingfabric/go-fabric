@@ -26,6 +26,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 )
 
@@ -206,35 +207,44 @@ func matchRevocation(entries []revocationEntry, serial, issuerDN string) bool {
 	return false
 }
 
-// IsRevoked implements attestation.Revocations — isRevoked (:691-726):
-// the CRLs the ledger names for the authority akid, fetched and validated
-// on first use and cached for an hour, list serial (the DER INTEGER
-// content) under the issuer issuerDN (uppercase hex of its Name DER). An
-// offline store, or a lookup that failed, reports not revoked; a lookup
-// that was incomplete is not kept.
-func (s *CertificateStore) IsRevoked(akid, serial []byte, issuerDN string) (bool, error) {
+// IsRevoked implements attestation.PAAStore — isRevoked (:691-726): the
+// CRLs the ledger names for the authority akid, fetched and validated on
+// first use and cached for an hour, list serial (the DER INTEGER content)
+// under the issuer issuerDN (uppercase hex of its Name DER). An offline
+// store, or a lookup that failed, reports not revoked; a lookup that was
+// incomplete is not kept. A ctx that has ended is an error, never "not
+// revoked" (E7): the lookup, shared by every caller asking for akid
+// meanwhile, runs bounded by revocationLookupTimeout but detached from
+// this caller's cancellation, and the caller's ctx is checked after it.
+func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial []byte, issuerDN string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	// A closing store must not answer "not revoked" for a lookup it never
 	// ran. Mirrors matter.js
-	// packages/protocol/src/dcl/DclCertificateService.ts:706-710.
+	// packages/protocol/src/dcl/DclCertificateService.ts:714-717 at db91886c.
 	if s.isClosed() {
 		return false, ErrStoreClosed
 	}
 	id := hexUpper(akid)
 	// An installed set answers first, offline too; it can only add
 	// revocations. Mirrors matter.js
-	// packages/protocol/src/dcl/DclCertificateService.ts:713-724.
+	// packages/protocol/src/dcl/DclCertificateService.ts:726-728 at db91886c.
 	if s.revocations.installedMatch(id, canonicalSerial(hexUpper(serial)), issuerDN) {
 		return true, nil
 	}
 	if s.offline() {
 		return false, nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), revocationLookupTimeout)
+	lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revocationLookupTimeout)
 	defer cancel()
-	lookup, err := s.revocations.get(ctx, id)
+	lookup, err := s.revocations.get(lctx, id)
+	if cerr := ctx.Err(); cerr != nil {
+		return false, cerr
+	}
 	if err != nil {
 		// The fetch logged the cause; an unreachable CRL is not-revoked
-		// (:715-718).
+		// (:734-740 at db91886c).
 		return false, nil //nolint:nilerr // matter.js answers an unreachable CRL with not revoked
 	}
 	if !lookup.complete {
@@ -332,14 +342,14 @@ func (s *CertificateStore) fetchAndValidateRevocation(ctx context.Context, akid 
 // boundPoints is points up to maxCRLPointsPerIssuer — cut when some were
 // dropped, logged once — and the number of them per vendor, counted once
 // for step 7.2.
-func (s *CertificateStore) boundPoints(akid string, points []dcl.RevocationPoint) (_ []dcl.RevocationPoint, perVID map[uint16]int, cut bool) {
+func (s *CertificateStore) boundPoints(akid string, points []dcl.RevocationPoint) (_ []dcl.RevocationPoint, perVID map[datatype.VendorID]int, cut bool) {
 	if cut = len(points) > maxCRLPointsPerIssuer; cut {
 		s.log.Warn("dcl.revocation.too_many_points", slog.String("akid", akid), slog.Int("count", len(points)),
 			slog.Int("max", maxCRLPointsPerIssuer),
 			slog.String("message", fmt.Sprintf("DCL lists %d CRL points for AKID %s; the first %d are used and the lookup is incomplete", len(points), akid, maxCRLPointsPerIssuer)))
 		points = points[:maxCRLPointsPerIssuer]
 	}
-	perVID = map[uint16]int{}
+	perVID = map[datatype.VendorID]int{}
 	for i := range points {
 		perVID[points[i].VID]++
 	}
@@ -461,7 +471,7 @@ func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, pa
 		return revocationEntry{}, rejected("CRL carries unsupported critical extension %s", crl.unsupportedCriticalExtension)
 	}
 	// Step 7.1.
-	signerSKID := hexUpper(auth.signer.x509.SubjectKeyId)
+	signerSKID := hexUpper(auth.signer.X509.SubjectKeyId)
 	if crl.authorityKeyID != signerSKID {
 		got := crl.authorityKeyID
 		if got == "" {
@@ -471,7 +481,7 @@ func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, pa
 	}
 	// RFC 5280 §5.1.2.3: the CRL names the signer as its issuer.
 	issuer, ok := decodeHex(crl.issuerDN)
-	if crl.issuerDN == "" || !ok || !sameName(issuer, auth.signer.x509.RawSubject) {
+	if crl.issuerDN == "" || !ok || !sameName(issuer, auth.signer.X509.RawSubject) {
 		return revocationEntry{}, rejected("CRL issuer name is not the CRL signer's subject")
 	}
 	// Step 7.2.
@@ -486,7 +496,7 @@ func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, pa
 	if crl.tbs == nil || crl.signatureAlgorithm == nil || crl.signatureValue == nil {
 		return revocationEntry{}, rejected("CRL from %s carries no valid signature", p.DataURL)
 	}
-	if err := verifyCRLSignature(auth.signer.x509, crl.tbs, crl.signatureAlgorithm, crl.signatureValue); err != nil {
+	if err := verifyCRLSignature(auth.signer.X509, crl.tbs, crl.signatureAlgorithm, crl.signatureValue); err != nil {
 		return revocationEntry{}, rejectedBy(err, "CRL signature verification failed against CRLSignerCertificate")
 	}
 	// Steps 9-10: the revocations belong to the authority, whatever issuer
@@ -547,7 +557,7 @@ func (s *CertificateStore) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority,
 			return crlAuthority{}, err
 		}
 	}
-	selfSigned := sameName(signer.x509.RawSubject, signer.x509.RawIssuer) && signsItself(signer)
+	selfSigned := sameName(signer.X509.RawSubject, signer.X509.RawIssuer) && signsItself(signer)
 	if err := checkSignerForm(p, signer, delegator, selfSigned); err != nil {
 		return crlAuthority{}, err
 	}
@@ -555,10 +565,10 @@ func (s *CertificateStore) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority,
 	if err != nil {
 		return crlAuthority{}, err
 	}
-	if authoritySKID := hexUpper(authority.x509.SubjectKeyId); authoritySKID != entrySKID {
+	if authoritySKID := hexUpper(authority.X509.SubjectKeyId); authoritySKID != entrySKID {
 		return crlAuthority{}, rejected("CRL authority %s is not the entry's issuer %s", authoritySKID, entrySKID)
 	}
-	return crlAuthority{signer: signer, name: authority.x509.RawSubject}, nil
+	return crlAuthority{signer: signer, name: authority.X509.RawSubject}, nil
 }
 
 // checkSignerForm is :1642-1670: the signer forms of §11.23.11.6 and the
@@ -566,20 +576,20 @@ func (s *CertificateStore) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority,
 func checkSignerForm(p dcl.RevocationPoint, signer, delegator *trustCert, selfSigned bool) error {
 	// RFC 5280 §6.3.3(f) and the §11.23.11.6 formats: every signer may sign
 	// CRLs, and only a PAA or PAI signs as CA.
-	if signer.x509.KeyUsage&x509.KeyUsageCRLSign == 0 {
+	if signer.X509.KeyUsage&x509.KeyUsageCRLSign == 0 {
 		return rejected("CRL signer certificate lacks the cRLSign key usage")
 	}
 	delegated := delegator != nil
 	if p.IsPAA {
 		delegated = !selfSigned
 	}
-	if signer.x509.IsCA == delegated {
+	if signer.X509.IsCA == delegated {
 		if delegated {
 			return rejected("A delegated CRL signer must not be a CA certificate")
 		}
 		return rejected("A CRL signer that is not delegated must be the PAA or PAI itself")
 	}
-	if delegator != nil && !delegator.x509.IsCA {
+	if delegator != nil && !delegator.X509.IsCA {
 		return rejected("CRLSignerDelegator is not a PAI")
 	}
 	// Steps 3-4: a PAA may omit its VendorID (step 3.1); a PAI states
@@ -588,13 +598,13 @@ func checkSignerForm(p dcl.RevocationPoint, signer, delegator *trustCert, selfSi
 	if !p.IsPAA && delegator != nil {
 		vidHolder = delegator
 	}
-	if vid := vidHolder.vendorID; (vid != nil || !p.IsPAA) && (vid == nil || *vid != p.VID) {
+	if vid := vidHolder.VendorID; (vid != nil || !p.IsPAA) && (vid == nil || *vid != p.VID) {
 		return rejected("CRL signer VendorID %s does not match entry VendorID %d", idText(vid), p.VID)
 	}
 	// The PAI's ProductID; the entry's absent ProductID reads as 0, which a
 	// PAI may state too.
-	if !p.IsPAA && vidHolder.productID != nil && *vidHolder.productID != p.PID {
-		return rejected("CRL signer ProductID %d does not match entry ProductID %d", *vidHolder.productID, p.PID)
+	if !p.IsPAA && vidHolder.ProductID != nil && *vidHolder.ProductID != p.PID {
+		return rejected("CRL signer ProductID %d does not match entry ProductID %d", *vidHolder.ProductID, p.PID)
 	}
 	return nil
 }
@@ -605,7 +615,7 @@ func checkSignerForm(p dcl.RevocationPoint, signer, delegator *trustCert, selfSi
 func (s *CertificateStore) crlAuthorityOf(p dcl.RevocationPoint, signer *trustCert, signerDER []byte, delegator *trustCert, selfSigned bool) (*trustCert, error) {
 	switch {
 	case p.IsPAA && selfSigned:
-		approved, err := s.trustedPAADER(hexUpper(signer.x509.SubjectKeyId))
+		approved, err := s.trustedPAADER(hexUpper(signer.X509.SubjectKeyId))
 		if err != nil {
 			return nil, err
 		}
@@ -635,10 +645,10 @@ func (s *CertificateStore) crlAuthorityOf(p dcl.RevocationPoint, signer *trustCe
 			return nil, err
 		}
 	}
-	if len(pai.x509.AuthorityKeyId) == 0 {
+	if len(pai.X509.AuthorityKeyId) == 0 {
 		return nil, rejected("CRL signing PAI names no authority key identifier")
 	}
-	paa, err := s.trustedPAA(hexUpper(pai.x509.AuthorityKeyId))
+	paa, err := s.trustedPAA(hexUpper(pai.X509.AuthorityKeyId))
 	if err != nil {
 		return nil, err
 	}
@@ -657,7 +667,7 @@ func (s *CertificateStore) trustedPAA(skid string) (*trustCert, error) {
 	return parseCert(der, true)
 }
 
-func idText(id *uint16) string {
+func idText(id *datatype.VendorID) string {
 	if id == nil {
 		return "undefined"
 	}
@@ -666,8 +676,8 @@ func idText(id *uint16) string {
 
 // signsItself is #signsItself (:1716-1723).
 func signsItself(c *trustCert) bool {
-	key, err := attestation.P256Key(c.x509)
-	return err == nil && attestation.VerifySignedBy(c.x509, key) == nil
+	key, err := attestation.P256Key(c.X509)
+	return err == nil && attestation.VerifySignedBy(c.X509, key) == nil
 }
 
 // trustedPAADER is #trustedPaaDer (:1725-1731): the stored PAA with that
@@ -688,15 +698,15 @@ func (s *CertificateStore) trustedPAADER(skid string) ([]byte, error) {
 // certificates, matching names and its signature.
 func assertIssuedBy(subject, issuer *trustCert) error {
 	// RFC 5280 §6.1.4(n).
-	if issuer.x509.KeyUsage&x509.KeyUsageCertSign == 0 {
+	if issuer.X509.KeyUsage&x509.KeyUsageCertSign == 0 {
 		return rejected("CRL signer chain issuer lacks the keyCertSign key usage")
 	}
-	if !sameName(subject.x509.RawIssuer, issuer.x509.RawSubject) {
+	if !sameName(subject.X509.RawIssuer, issuer.X509.RawSubject) {
 		return rejected("CRL signer chain names do not match")
 	}
-	key, err := attestation.P256Key(issuer.x509)
+	key, err := attestation.P256Key(issuer.X509)
 	if err == nil {
-		err = attestation.VerifySignedBy(subject.x509, key)
+		err = attestation.VerifySignedBy(subject.X509, key)
 	}
 	if err != nil {
 		return rejectedBy(err, "CRL signer chain signature does not verify")

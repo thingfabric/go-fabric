@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // EventRecord is one persisted event entry.
@@ -23,15 +24,15 @@ type EventRecord struct {
 	// every emitted event. Matter §10.6.6.5 requires the number to be
 	// globally monotonic across the node; a single bridge-wide counter
 	// satisfies that constraint and is simpler than per-cluster counters.
-	Number uint64
+	Number datatype.EventNumber
 	// Priority is the Matter §10.6.6.1 priority class.
 	Priority EventPriority
 	// Endpoint is the Matter endpoint ID that emitted the event.
-	Endpoint uint16
+	Endpoint datatype.EndpointNumber
 	// Cluster is the Matter cluster ID.
-	Cluster uint32
+	Cluster datatype.ClusterID
 	// EventID is the event ID within the cluster.
-	EventID uint32
+	EventID datatype.EventID
 	// EpochMS is milliseconds since the Unix epoch (Matter §10.6.6.1
 	// EpochTimestamp, POSIX milliseconds).
 	EpochMS uint64
@@ -138,7 +139,7 @@ type EventLog struct {
 	// mu guards the fields below; it is not held while persistFn runs
 	// (ADR 0026 P6), so a query never waits for the store.
 	mu   sync.RWMutex
-	next uint64 // next event number; incremented before use so first event is 1
+	next datatype.EventNumber // next event number; incremented before use so first event is 1
 	// occurrences holds every buffered record across all priorities, in
 	// append order and therefore ascending by Number. One list rather than
 	// one per class is what lets the harvest spend a full-buffer budget on
@@ -164,9 +165,9 @@ type EventLog struct {
 	// number is handed out (an Append cannot fail) and the next Append
 	// tries the write again, so the stored ceiling covers the numbers
 	// once the store takes a write again.
-	persistCeiling uint64
-	persistEpoch   uint64
-	persistFn      func(ceiling uint64) error
+	persistCeiling datatype.EventNumber
+	persistEpoch   datatype.EventNumber
+	persistFn      func(ceiling datatype.EventNumber) error
 
 	// clock stamps a record that carries no timestamp; nil is
 	// [clock.System]. See [EventLog.SetClock].
@@ -192,7 +193,7 @@ func newEventLogWithBuffer(cfg bufferConfig) *EventLog {
 // the current wall-clock epoch timestamp, then returns the assigned Number.
 // The record joins the one buffer; a full buffer is harvested
 // ([EventLog.harvestLocked]).
-func (l *EventLog) Append(rec EventRecord) uint64 {
+func (l *EventLog) Append(rec EventRecord) datatype.EventNumber {
 	return l.AppendRecord(rec).Number
 }
 
@@ -296,7 +297,7 @@ func (l *EventLog) raiseCeiling() bool {
 // access is fabric-scoped or fabric-sensitive, bound to a fabric that is
 // not allowed, are removed), run when a fabric is deleted
 // (ServerEnvironment.ts:186-195). They stayed in the log.
-func (l *EventLog) DropFabric(fabricIndex uint8) int {
+func (l *EventLog) DropFabric(fabricIndex datatype.FabricIndex) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	kept := l.occurrences[:0]
@@ -398,7 +399,7 @@ func (l *EventLog) harvestLocked() {
 // number that may have been handed out before the previous shutdown
 // (Matter §7.14.2.1 monotonicity). A base at or below the current
 // counter is ignored — the counter never moves backwards.
-func (l *EventLog) SeedNumber(base uint64) {
+func (l *EventLog) SeedNumber(base datatype.EventNumber) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if base > l.next {
@@ -438,7 +439,7 @@ func (l *EventLog) SetUTCClock(utc func() (time.Time, bool)) {
 // An error from persist means the store does not hold the ceiling: the
 // ceiling in memory stays where it was and the next Append writes it
 // again. The Append that met the error still hands out its number.
-func (l *EventLog) SetCeilingPersistence(persist func(ceiling uint64) error, epoch uint64) {
+func (l *EventLog) SetCeilingPersistence(persist func(ceiling datatype.EventNumber) error, epoch datatype.EventNumber) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if epoch == 0 {
@@ -475,7 +476,7 @@ func (l *EventLog) SetCeilingPersistence(persist func(ceiling uint64) error, epo
 //
 // Results are returned in ascending Number order. Callers typically
 // pass minNumber=0 to retrieve all buffered events.
-func (l *EventLog) Query(endpoint uint16, cluster, eventID uint32, minNumber uint64) []EventRecord {
+func (l *EventLog) Query(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, eventID datatype.EventID, minNumber datatype.EventNumber) []EventRecord {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 
@@ -494,7 +495,7 @@ func (l *EventLog) Query(endpoint uint16, cluster, eventID uint32, minNumber uin
 // minNumber, in ascending Number order: [EventLog.Query] with the path's
 // wildcards taken from its Has* flags, so a concrete id equal to one of
 // Query's sentinels selects that id alone.
-func (l *EventLog) queryPath(path ConcreteEventPath, minNumber uint64) []EventRecord {
+func (l *EventLog) queryPath(path ConcreteEventPath, minNumber datatype.EventNumber) []EventRecord {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	var out []EventRecord
@@ -515,7 +516,7 @@ func (l *EventLog) queryPath(path ConcreteEventPath, minNumber uint64) []EventRe
 // matchRecord returns true when rec matches the wildcard-aware filter
 // and has a Number >= minNumber (EventMin is an inclusive lower bound —
 // see [EventLog.Query]).
-func matchRecord(rec EventRecord, endpoint uint16, cluster, eventID uint32, minNumber uint64) bool {
+func matchRecord(rec EventRecord, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, eventID datatype.EventID, minNumber datatype.EventNumber) bool {
 	if rec.Number < minNumber {
 		return false
 	}

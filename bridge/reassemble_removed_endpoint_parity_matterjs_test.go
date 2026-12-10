@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -49,7 +50,7 @@ func TestReassembleRemovingAnEndpointEndsNoSubscription(t *testing.T) {
 			reported = append(reported, paths...)
 		}, nil)
 		attachSpied(b, mgr)
-		onOff := func(ep uint16) im.ConcreteAttributePath {
+		onOff := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 			return im.ConcreteAttributePath{Endpoint: ep, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
 		sub, err := mgr.Subscribe(subscription.SubscribeArgs{

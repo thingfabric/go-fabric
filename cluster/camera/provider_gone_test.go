@@ -26,7 +26,7 @@ const unknownReason = uint8(wpdef.WebRTCEndReasonUnknownReason)
 func goneSessions(t *testing.T, p *camera.Provider) {
 	t.Helper()
 	video := []uint16{1}
-	for _, s := range []camera.ProviderSession{
+	for _, s := range []wpdef.WebRTCSessionStruct{
 		{Id: 1, PeerNodeId: 7, FabricIndex: 1, VideoStreams: &video},
 		{Id: 2, PeerNodeId: 8, FabricIndex: 1, VideoStreams: &video},
 		{Id: 3, PeerNodeId: 7, FabricIndex: 1, VideoStreams: &video},
@@ -479,7 +479,7 @@ func TestProviderEndLostPeerCountsOnlyRemoved(t *testing.T) {
 			// Between the snapshot and id 3's turn, the host removes 3
 			// and registers it for peer 8.
 			p.RemoveSession(3)
-			if err := p.UpsertSession(camera.ProviderSession{Id: 3, PeerNodeId: 8, FabricIndex: 1, VideoStreams: &video}); err != nil {
+			if err := p.UpsertSession(wpdef.WebRTCSessionStruct{Id: 3, PeerNodeId: 8, FabricIndex: 1, VideoStreams: &video}); err != nil {
 				t.Error(err)
 			}
 		}

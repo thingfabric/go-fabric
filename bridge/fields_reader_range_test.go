@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -100,10 +101,10 @@ func TestCertificateChainRequest_UndefinedTypeIsInvalidCommand(t *testing.T) {
 }
 
 // viaFieldsReader decodes the fields after the struct opener through
-// commandFieldsReader, the public path of a hand-read command: the
-// definition's check refuses an over-wide field before the hand reader
-// reads it (R2-P6-test-0811 — the readers' own width checks are gone).
-func viaFieldsReader(cluster, command uint32) func(*tlv.Decoder) error {
+// commandFieldsReader, the public path of a command: the definition's
+// decode refuses an over-wide field (R2-P6-test-0811 — the hand readers'
+// own width checks went with the readers).
+func viaFieldsReader(cluster datatype.ClusterID, command datatype.CommandID) func(*tlv.Decoder) error {
 	return func(d *tlv.Decoder) error {
 		path := im.ConcreteCommandPath{Cluster: cluster, Command: command, HasCluster: true, HasCommand: true}
 		_, err := commandFieldsReader(path, d, tlv.Element{Type: tlv.TypeStructure, IsContainer: true})
@@ -113,7 +114,7 @@ func viaFieldsReader(cluster, command uint32) func(*tlv.Decoder) error {
 
 // viaDefinition decodes the fields after the struct opener through the
 // cluster's registered definition, as commandFieldsReader does.
-func viaDefinition(cluster, command uint32) func(*tlv.Decoder) error {
+func viaDefinition(cluster datatype.ClusterID, command datatype.CommandID) func(*tlv.Decoder) error {
 	return func(d *tlv.Decoder) error {
 		path := im.ConcreteCommandPath{Cluster: cluster, Command: command}
 		_, ok, err := decodeByDefinition(path, d, structOpener)

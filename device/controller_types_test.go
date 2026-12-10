@@ -4,9 +4,11 @@
 package device
 
 import (
+	"context"
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -20,7 +22,8 @@ import (
 // has the same shape and is held here too.
 type controllerParity struct {
 	ty                              *Type
-	id, revision                    uint16
+	id                              datatype.DeviceTypeID
+	revision                        uint16
 	serverMandatory, serverOptional []string
 	clientMandatory, clientOptional []string
 }
@@ -135,10 +138,10 @@ func TestControllerDeviceTypesParity(t *testing.T) {
 		ty := c.ty
 		t.Run(ty.Name, func(t *testing.T) {
 			t.Parallel()
-			if uint16(ty.ID) != c.id || ty.Revision != c.revision {
+			if ty.ID != c.id || ty.Revision != c.revision {
 				t.Errorf("identity 0x%04X r%d, want 0x%04X r%d", ty.ID, ty.Revision, c.id, c.revision)
 			}
-			if got, ok := Lookup(uint32(schema.DeviceTypeID(c.id))); !ok || got.ID != ty.ID || got.Name != ty.Name {
+			if got, ok := Lookup(c.id); !ok || got.ID != ty.ID || got.Name != ty.Name {
 				t.Error("not in the registry")
 			}
 			sm, so := splitNames(ty.Servers)
@@ -149,7 +152,7 @@ func TestControllerDeviceTypesParity(t *testing.T) {
 			if !slices.Equal(cm, c.clientMandatory) || !slices.Equal(co, c.clientOptional) {
 				t.Errorf("clients %v / %v, want %v / %v", cm, co, c.clientMandatory, c.clientOptional)
 			}
-			def, ok := schema.DeviceTypeDefinitionOf(schema.DeviceTypeID(c.id))
+			def, ok := schema.DeviceTypeDefinitionOf(c.id)
 			if !ok {
 				t.Fatal("not in the snapshot")
 			}
@@ -165,7 +168,7 @@ func TestControllerDeviceTypesParity(t *testing.T) {
 				t.Errorf("%d client requirements, the snapshot states %d", len(ty.Clients), len(snapshot))
 			}
 			for _, r := range ty.Clients {
-				m, ok := snapshot[r.ID]
+				m, ok := snapshot[uint32(r.ID)]
 				if !ok || m != r.Mandatory {
 					t.Errorf("client %s (0x%04X): mandatory %v, the snapshot %v (stated %v)", r.Name, r.ID, r.Mandatory, m, ok)
 				}
@@ -188,21 +191,21 @@ func TestControllerDeviceTypesParity(t *testing.T) {
 // the module's Binding server.
 func TestControllerDeviceDeclaresClients(t *testing.T) {
 	t.Parallel()
-	d, err := NewOnOffLightSwitch(testOptions("switch"), WithClientClusters(0x0004, 0x0006))
+	d, err := NewOnOffLightSwitch(context.Background(), testOptions("switch"), WithClientClusters(0x0004, 0x0006))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := d.Spec().ClientClusters; !slices.Equal(got, []uint32{0x0003, 0x0006, 0x0004}) {
+	if got := d.Spec().ClientClusters; !slices.Equal(got, []datatype.ClusterID{0x0003, 0x0006, 0x0004}) {
 		t.Fatalf("ClientClusters %v", got)
 	}
 	if d.Binding() == nil {
 		t.Fatal("no Binding server")
 	}
-	plain, err := NewOnOffLightSwitch(Options{StableKey: testOptions("plain").StableKey})
+	plain, err := NewOnOffLightSwitch(context.Background(), Options{StableKey: testOptions("plain").StableKey})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := plain.Spec().ClientClusters; !slices.Equal(got, []uint32{0x0003, 0x0006}) {
+	if got := plain.Spec().ClientClusters; !slices.Equal(got, []datatype.ClusterID{0x0003, 0x0006}) {
 		t.Fatalf("ClientClusters %v", got)
 	}
 }

@@ -16,12 +16,13 @@ import (
 
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // heardAttrs collects the attributes a server's change listener hears.
 type heardAttrs struct {
 	mu    sync.Mutex
-	attrs []uint32
+	attrs []datatype.AttributeID
 }
 
 func (h *heardAttrs) listen(c contract.Change) {
@@ -31,7 +32,7 @@ func (h *heardAttrs) listen(c contract.Change) {
 }
 
 // take answers what was heard since the last take.
-func (h *heardAttrs) take() []uint32 {
+func (h *heardAttrs) take() []datatype.AttributeID {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := h.attrs
@@ -50,7 +51,7 @@ func threadChangeListener(t *testing.T, srv any) *heardAttrs {
 	return h
 }
 
-func hasAll(got []uint32, want ...uint32) bool {
+func hasAll(got []datatype.AttributeID, want ...datatype.AttributeID) bool {
 	for _, w := range want {
 		if !slices.Contains(got, w) {
 			return false
@@ -65,8 +66,7 @@ func hasAll(got []uint32, want ...uint32) bool {
 // re-attach after an abandoned ConnectNetwork move Networks' Connected.
 func TestThreadNetworkCommissioningReportsChangesOutsideACommand(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	t.Run("fail-safe expiry", func(t *testing.T) {
 		t.Parallel()
 		br := &simBorderRouter{}

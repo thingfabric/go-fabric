@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The sub-steps of "Discovery" 2.1 a Pair over both transports reports,
@@ -80,7 +81,7 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 		commissioner.ReportDiscovery(opts.Progress, PairingFailed, err)
 		return nil, err
 	}
-	r.report(commissioner.Step{Number: 2, Sub: 2, Name: commissioner.StepPASE, Phase: PairingFailed, Err: err})
+	r.report(PairingStep{Number: 2, Sub: 2, Name: commissioner.StepPASE, Phase: PairingFailed, Err: err})
 	return nil, err
 }
 
@@ -124,7 +125,9 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 		if err != nil {
 			return nil, false, err
 		}
-		defer func() { _ = ch.Close() }()
+		// Under unbounded, not actx: the channel outlives the
+		// connection's bound, and its close is released either way.
+		defer func() { _ = ch.Close(unbounded) }()
 		channel = ch
 		// The peripheral answered once it accepted the connection:
 		// ble.Dial marks the attempt (N3-rwrace-2).
@@ -135,7 +138,7 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 	}
 	o := c.pairOptions(passcode, channel, opts, r.attemptProgress)
 	claim, nodeID := o.ClaimNodeIDAfterPASE, o.NodeID
-	o.ClaimNodeIDAfterPASE = func() (uint64, bool) {
+	o.ClaimNodeIDAfterPASE = func() (datatype.NodeID, bool) {
 		if !win() {
 			return 0, false
 		}
@@ -214,7 +217,7 @@ func (r *pairRace) attemptStarted() {
 	r.mu.Unlock()
 	if first {
 		commissioner.ReportDiscovery(r.progress, PairingSucceeded, nil)
-		r.report(commissioner.Step{Number: 2, Sub: 2, Name: commissioner.StepPASE, Phase: PairingStarted})
+		r.report(PairingStep{Number: 2, Sub: 2, Name: commissioner.StepPASE, Phase: PairingStarted})
 	}
 }
 
@@ -243,14 +246,14 @@ func (r *pairRace) won(kind discovery.TransportKind, n *client.Node) {
 			if name == transportStep(kind) {
 				phase = PairingSucceeded
 			}
-			steps = append(steps, commissioner.Step{Number: 2, Sub: 1, Name: name, Phase: phase})
+			steps = append(steps, PairingStep{Number: 2, Sub: 1, Name: name, Phase: phase})
 		}
 	}
 	r.mu.Unlock()
 	for _, st := range steps {
 		r.report(st)
 	}
-	r.report(commissioner.Step{Number: 2, Sub: 2, Name: commissioner.StepPASE, Phase: PairingSucceeded})
+	r.report(PairingStep{Number: 2, Sub: 2, Name: commissioner.StepPASE, Phase: PairingSucceeded})
 }
 
 func transportStep(kind discovery.TransportKind) string {
@@ -271,7 +274,7 @@ type observedTransport struct {
 	name string
 }
 
-func (o observedTransport) FindContinuously(ctx context.Context, id discovery.Identifier, found func(discovery.Device)) error {
+func (o observedTransport) FindContinuously(ctx context.Context, id DiscoveryIdentifier, found func(discovery.Device)) error {
 	r := o.r
 	if r.multi {
 		r.mu.Lock()
@@ -280,7 +283,7 @@ func (o observedTransport) FindContinuously(ctx context.Context, id discovery.Id
 		}
 		r.searches[o.name] = true
 		r.mu.Unlock()
-		r.report(commissioner.Step{Number: 2, Sub: 1, Name: o.name, Phase: PairingStarted})
+		r.report(PairingStep{Number: 2, Sub: 1, Name: o.name, Phase: PairingStarted})
 	}
 	err := o.Transport.FindContinuously(ctx, id, found)
 	if r.multi && err != nil && !errors.Is(err, context.Canceled) {
@@ -289,7 +292,7 @@ func (o observedTransport) FindContinuously(ctx context.Context, id discovery.Id
 		r.results[o.name] = true
 		r.mu.Unlock()
 		if first {
-			r.report(commissioner.Step{Number: 2, Sub: 1, Name: o.name, Phase: PairingFailed, Err: err})
+			r.report(PairingStep{Number: 2, Sub: 1, Name: o.name, Phase: PairingFailed, Err: err})
 		}
 	}
 	return err

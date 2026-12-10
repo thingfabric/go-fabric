@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/store"
 )
 
 // failingSettings is an ACL store whose every settings read fails.
@@ -18,14 +20,14 @@ type failingSettings struct {
 	fail bool
 }
 
-func (s *failingSettings) GetSetting(context.Context, string) (value string, ok bool, err error) {
+func (s *failingSettings) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
 	if s.fail {
 		return "", false, errors.New("busy")
 	}
 	return "", false, nil
 }
 
-func (*failingSettings) SetSetting(context.Context, string, string) error { return nil }
+func (*failingSettings) SetSetting(context.Context, store.SettingKey, string) error { return nil }
 
 // countingHandler counts the records of one message.
 type countingHandler struct {
@@ -52,12 +54,12 @@ func (h *countingHandler) WithGroup(string) slog.Handler      { return h }
 func TestExtensionLoadFailureWarnsOnce(t *testing.T) {
 	t.Parallel()
 	st := &failingSettings{}
-	a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: st})
+	a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := &countingHandler{msg: "matter.access_control.extension_load_failed"}
-	a.SetLogger(slog.New(h))
+	a.log.Store(slog.New(h))
 	st.fail = true
 	a.loadExtensions(context.Background())
 	if h.count != 1 {

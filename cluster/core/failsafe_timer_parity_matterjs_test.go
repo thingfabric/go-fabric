@@ -18,9 +18,13 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // failsafeTimerFixture is a General Commissioning server on a fake clock
@@ -39,10 +43,10 @@ func newFailsafeTimerFixture(t *testing.T, maxSeconds, cumulativeSeconds uint16)
 	}
 	f.gc = newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability:           core.RegulatoryIndoor,
-		FailSafeMaxSeconds:           maxSeconds,
-		CumulativeFailSafeMaxSeconds: cumulativeSeconds,
+		FailSafeExpiryLengthSeconds:  maxSeconds,
+		MaxCumulativeFailsafeSeconds: cumulativeSeconds,
 		Clock:                        f.clk,
-		OnFailSafeExpired:            func(_ context.Context, idx uint8) { f.expired <- idx },
+		FailSafeContext:              core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) { f.expired <- uint8(idx) }),
 	})
 	return f
 }
@@ -51,7 +55,7 @@ func newFailsafeTimerFixture(t *testing.T, maxSeconds, cumulativeSeconds uint16)
 // starts has armed its timer, so a following Advance reaches it.
 func (f *failsafeTimerFixture) arm(ctx context.Context, t *testing.T, seconds uint16, watchers int) {
 	t.Helper()
-	resp, err := f.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+	resp, err := f.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 	if err != nil {
 		t.Fatalf("ArmFailSafe(%d): %v", seconds, err)
 	}
@@ -93,11 +97,11 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 		t.Parallel()
 		// FailsafeTimerTest.ts:45-56: armed for 3 s, re-armed with 0 after 1.5 s.
 		f := newFailsafeTimerFixture(t, 900, 900)
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 		f.arm(ctx, t, 3, 1)
 		f.clk.Advance(1500 * time.Millisecond)
 		f.wantNotExpired(t)
-		resp, err := f.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 0})
+		resp, err := f.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0})
 		if err != nil {
 			t.Fatalf("ArmFailSafe(0): %v", err)
 		}
@@ -120,7 +124,7 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 		// would run to 1125 s, the cumulative limit expires it at 900 s. The
 		// first window is the 900 s ceiling, as 1350 s is above it.
 		f := newFailsafeTimerFixture(t, 900, 900)
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 		f.arm(ctx, t, 900, 1)
 		f.clk.Advance(675 * time.Second)
 		f.wantNotExpired(t)
@@ -138,7 +142,7 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 		// expiry 1.5 s later does not call back. Completion is
 		// CommissioningComplete over the CASE session of the arming fabric.
 		f := newFailsafeTimerFixture(t, 900, 900)
-		ctx := im.WithFabricFilter(context.Background(), false, 1)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 		f.arm(ctx, t, 3, 1)
 		f.clk.Advance(1500 * time.Millisecond)
 		f.wantNotExpired(t)

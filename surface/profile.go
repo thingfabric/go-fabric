@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/surfaceseam"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -82,7 +83,7 @@ func (p ElementPattern) String() string {
 	case KindDeviceType:
 		return fmt.Sprintf("device-type 0x%04X", p.ID)
 	case KindFeature:
-		for _, f := range schema.ClusterFeatures(p.Cluster) {
+		for _, f := range schema.ClusterFeatures(datatype.ClusterID(p.Cluster)) {
 			if f.Bit < 32 && uint32(1)<<f.Bit == p.ID {
 				return fmt.Sprintf("cluster 0x%04X feature %s", p.Cluster, f.Name)
 			}
@@ -100,7 +101,7 @@ type ProfileRule struct {
 	Element ElementPattern
 	Effect  Effect
 	// Level is the level an [EffectLevel] row sets.
-	Level      Level
+	Level      schema.Level
 	Confidence Confidence
 	// Source names the evidence; Reason is the row's one sentence.
 	Source, Reason string
@@ -116,7 +117,7 @@ type Profile struct {
 	Name string
 	// Level is the level a register row sets for the profile; "" when no
 	// row sets one.
-	Level Level
+	Level schema.Level
 	Rules []ProfileRule
 }
 
@@ -187,7 +188,7 @@ func (p Policies) selectedProfiles() []Profile {
 // profileLevel returns the level the selected profiles agree on and the
 // names of the profiles that set it; "" when none sets one. ok is false
 // when two set different levels.
-func (p Policies) profileLevel() (level Level, from []string, ok bool) {
+func (p Policies) profileLevel() (level schema.Level, from []string, ok bool) {
 	for _, q := range p.selectedProfiles() {
 		if q.Level == "" {
 			continue
@@ -285,19 +286,14 @@ func (p Profile) describe() string {
 }
 
 func init() {
-	surfaceseam.WithProfiles = func(policies, profiles any) (any, bool) {
-		p, ok := policies.(Policies)
-		qs, ok2 := profiles.([]Profile)
-		if !ok || !ok2 {
-			return nil, false
-		}
+	surfaceseam.WithProfiles = func(p Policies, qs []Profile) Policies {
 		p.injected = slices.Clone(p.injected)
 		p.Profiles = slices.Clone(p.Profiles)
 		for _, q := range qs {
 			p.injected = append(p.injected, q.clone())
 			p.Profiles = append(p.Profiles, q.Name)
 		}
-		return p, true
+		return p
 	}
 }
 
@@ -311,7 +307,7 @@ func (p Policies) Report() Report {
 	if names := p.profileNames(); len(names) > 0 {
 		r.Profiles = names
 	}
-	if ids := p.Extensions.effectiveIDs(); len(ids) > 0 {
+	if ids := p.Extensions.IDs(); len(ids) > 0 {
 		r.Extensions = ids
 	}
 	return r

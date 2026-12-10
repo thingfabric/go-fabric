@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -39,13 +40,13 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
 	spectest.RoundTrip(t, MessageResponseOptionStruct{MessageResponseId: uint32(1), Label: "x"}, spec.DecodeStruct[MessageResponseOptionStruct])
-	spectest.RoundTrip(t, MessageStruct{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Priority: MessagePriorityEnum(0), MessageControl: MessageControlBitmap(1 << 0), StartTime: spec.ValueOf(uint32(1)), Duration: spec.ValueOf(uint64(1)), MessageText: "x", Responses: spectest.Ptr([]MessageResponseOptionStruct{MessageResponseOptionStruct{MessageResponseId: uint32(1), Label: "x"}}), FabricIndex: uint8(1)}, spec.DecodeStruct[MessageStruct])
+	spectest.RoundTrip(t, MessageStruct{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Priority: MessagePriorityEnum(0), MessageControl: MessageControlBitmap(1 << 0), StartTime: spec.ValueOf(uint32(1)), Duration: spec.ValueOf(uint64(1)), MessageText: "x", Responses: spectest.Ptr([]MessageResponseOptionStruct{MessageResponseOptionStruct{MessageResponseId: uint32(1), Label: "x"}}), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[MessageStruct])
 	spectest.RoundTripCommand(t, Definition, CmdPresentMessagesRequest, spec.Request, PresentMessagesRequestRequest{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Priority: MessagePriorityEnum(0), MessageControl: MessageControlBitmap(1 << 0), StartTime: spec.ValueOf(uint32(1)), Duration: spec.ValueOf(uint64(1)), MessageText: "x", Responses: spectest.Ptr([]MessageResponseOptionStruct{MessageResponseOptionStruct{MessageResponseId: uint32(1), Label: "x"}})})
 	spectest.RoundTripCommand(t, Definition, CmdCancelMessagesRequest, spec.Request, CancelMessagesRequestRequest{MessageIds: [][]byte{[]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}}})
-	spectest.RoundTripEvent(t, Definition, EventMessageQueued, MessageQueuedEvent{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, FabricIndex: uint8(1)})
-	spectest.RoundTripEvent(t, Definition, EventMessagePresented, MessagePresentedEvent{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, FabricIndex: uint8(1)})
-	spectest.RoundTripEvent(t, Definition, EventMessageComplete, MessageCompleteEvent{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, ResponseId: spectest.Ptr(spec.ValueOf(uint32(1))), Reply: spectest.Ptr(spec.ValueOf("x")), FutureMessagesPreference: spec.ValueOf(FutureMessagePreferenceEnum(0)), FabricIndex: uint8(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrMessages, spec.List[MessageStruct]([]MessageStruct{MessageStruct{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Priority: MessagePriorityEnum(0), MessageControl: MessageControlBitmap(1 << 0), StartTime: spec.ValueOf(uint32(1)), Duration: spec.ValueOf(uint64(1)), MessageText: "x", Responses: spectest.Ptr([]MessageResponseOptionStruct{MessageResponseOptionStruct{MessageResponseId: uint32(1), Label: "x"}}), FabricIndex: uint8(1)}}))
+	spectest.RoundTripEvent(t, Definition, EventMessageQueued, MessageQueuedEvent{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, FabricIndex: datatype.FabricIndex(1)})
+	spectest.RoundTripEvent(t, Definition, EventMessagePresented, MessagePresentedEvent{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, FabricIndex: datatype.FabricIndex(1)})
+	spectest.RoundTripEvent(t, Definition, EventMessageComplete, MessageCompleteEvent{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, ResponseId: spectest.Ptr(spec.ValueOf(uint32(1))), Reply: spectest.Ptr(spec.ValueOf("x")), FutureMessagesPreference: spec.ValueOf(FutureMessagePreferenceEnum(0)), FabricIndex: datatype.FabricIndex(1)})
+	spectest.RoundTripAttribute(t, Definition, AttrMessages, spec.List[MessageStruct]([]MessageStruct{MessageStruct{MessageId: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Priority: MessagePriorityEnum(0), MessageControl: MessageControlBitmap(1 << 0), StartTime: spec.ValueOf(uint32(1)), Duration: spec.ValueOf(uint64(1)), MessageText: "x", Responses: spectest.Ptr([]MessageResponseOptionStruct{MessageResponseOptionStruct{MessageResponseId: uint32(1), Label: "x"}}), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -90,7 +91,7 @@ func TestTypedServer(t *testing.T) {
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
@@ -99,7 +100,7 @@ func TestTypedServer(t *testing.T) {
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -120,7 +121,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandlePresentMessagesRequest(func(context.Context, PresentMessagesRequestRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
@@ -149,7 +150,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("Declare: NoFeatures beside Features is not refused")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -165,10 +166,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdPresentMessagesRequest}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdPresentMessagesRequest}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []uint32{EventMessageQueued}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: []datatype.EventID{EventMessageQueued}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

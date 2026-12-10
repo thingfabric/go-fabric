@@ -30,15 +30,12 @@ func TestScenesPendingRemovalsAreKeyed(t *testing.T) {
 		t.Fatal(err)
 	}
 	var saved []byte
-	st := NewPersistedScenesState(
-		func(context.Context) ([]byte, error) {
-			if fail.Load() {
-				return nil, errors.New("load refused")
-			}
-			return data, nil
-		},
-		func(_ context.Context, b []byte) error { saved = b; return nil },
-	)
+	st := mustNew(NewScenesState(ScenesStateConfig{Load: func(context.Context) ([]byte, error) {
+		if fail.Load() {
+			return nil, errors.New("load refused")
+		}
+		return data, nil
+	}, Save: func(_ context.Context, b []byte) error { saved = b; return nil }}))
 	for range 1000 {
 		st.RemoveScenesForFabric(1)
 	}
@@ -60,8 +57,8 @@ func TestScenesPendingRemovalsAreKeyed(t *testing.T) {
 		t.Errorf("pending after a group removal subsumed by a later fabric removal = %d, want 2", n)
 	}
 	fail.Store(false)
-	if !st.ready(context.Background()) {
-		t.Fatal("the table did not load")
+	if err := st.ready(context.Background()); err != nil {
+		t.Fatalf("the table did not load: %v", err)
 	}
 	var got []SceneEntry
 	if err := json.Unmarshal(saved, &got); err != nil {

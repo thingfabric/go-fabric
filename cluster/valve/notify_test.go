@@ -25,7 +25,7 @@ func (n *notifyingHost) OnMatterValueChanged(cb func()) func() {
 // change takes to a subscriber — and the change moves its data version.
 func TestTheSourcesChangeReachesTheBridge(t *testing.T) {
 	src := &notifyingHost{fakeHost: fullyObservedHost()}
-	srv := valve.NewServer(valve.Config{Source: src})
+	srv := mustServer(valve.New(valve.Config{Source: src}))
 	before := srv.MatterDataVersion()
 	heard := false
 	srv.OnMatterValueChanged(func() { heard = true })

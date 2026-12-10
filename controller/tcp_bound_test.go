@@ -45,7 +45,7 @@ func TestControllerTCPListenerHoldsTheConfiguredInboundBound(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = conn.Close() })
+		t.Cleanup(func() { _ = conn.Close(context.Background()) })
 		return conn
 	}
 	first, early := dial(), dial()

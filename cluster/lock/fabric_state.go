@@ -9,12 +9,13 @@ import (
 
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // undefinedFabricIndex is the index a removed fabric's creator and
 // last-modified fields take: connectedhomeip kUndefinedFabricIndex
 // (src/lib/core/DataModelTypes.h:69 at 6170af84).
-const undefinedFabricIndex uint8 = 0
+const undefinedFabricIndex datatype.FabricIndex = 0
 
 // The lock's users and credentials name the fabric that created and last
 // changed them, so the server takes part in the removal contract.
@@ -34,14 +35,14 @@ var _ contract.FabricScopedState = (*DoorLockServer)(nil)
 // keeps the index: DoorLockServer.ts reacts to no fabric's deletion at
 // db021da0 (BD-Matter-DoorLock-CreatorFabricIndexCleared). The error is the
 // AuthStore's; the records then keep the index until the next reconcile.
-func (s *DoorLockServer) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *DoorLockServer) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if fabricIndex == undefinedFabricIndex {
 		return nil
 	}
 	s.op.Lock()
 	defer s.op.Unlock()
 	return s.commit(ctx, func() error {
-		strip := func(creator, modifier *uint8) {
+		strip := func(creator, modifier *datatype.FabricIndex) {
 			if *creator == fabricIndex {
 				*creator, s.dirty = undefinedFabricIndex, true
 			}
@@ -65,11 +66,11 @@ func (s *DoorLockServer) MatterDropFabric(ctx context.Context, fabricIndex uint8
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // named as creator or last modifier of an occupied user or of a
 // credential, the undefined index 0 left out.
-func (s *DoorLockServer) MatterHeldFabrics() []uint8 {
+func (s *DoorLockServer) MatterHeldFabrics() []datatype.FabricIndex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []uint8
-	add := func(fabrics ...uint8) {
+	var out []datatype.FabricIndex
+	add := func(fabrics ...datatype.FabricIndex) {
 		for _, f := range fabrics {
 			if f != undefinedFabricIndex && !slices.Contains(out, f) {
 				out = append(out, f)

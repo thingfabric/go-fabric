@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // AttributeChanges is the listener set behind
@@ -84,7 +85,7 @@ func (c *AttributeChanges) add(report bool, cb func(contract.Change)) (unsubscri
 // Notify tells every listener that attrIDs changed, without saying where
 // the change came from ([contract.OriginUnknown]); [AttributeChanges.NotifyFrom]
 // says it.
-func (c *AttributeChanges) Notify(attrIDs ...uint32) {
+func (c *AttributeChanges) Notify(attrIDs ...datatype.AttributeID) {
 	c.NotifyFrom(contract.OriginUnknown, attrIDs...)
 }
 
@@ -93,27 +94,27 @@ func (c *AttributeChanges) Notify(attrIDs ...uint32) {
 // ([contract.Change]); each listener gets its own copy of the ids. It
 // calls them outside its lock, in registration order; an empty list
 // notifies nobody.
-func (c *AttributeChanges) NotifyFrom(origin contract.Origin, attrIDs ...uint32) {
+func (c *AttributeChanges) NotifyFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
 	c.notify(origin, attrIDs, true, true)
 }
 
 // ChangedFrom tells the change listeners alone that attrIDs changed: a
 // quieter attribute's change, which the host sees at once while its
 // report waits for the throttle ([AttributeChanges.ReportFrom]).
-func (c *AttributeChanges) ChangedFrom(origin contract.Origin, attrIDs ...uint32) {
+func (c *AttributeChanges) ChangedFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
 	c.notify(origin, attrIDs, true, false)
 }
 
 // ReportFrom tells the report listeners alone that attrIDs changed: the
 // emit of a quieter attribute's throttle, whose changes the change
 // listeners saw already ([AttributeChanges.ChangedFrom]).
-func (c *AttributeChanges) ReportFrom(origin contract.Origin, attrIDs ...uint32) {
+func (c *AttributeChanges) ReportFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
 	c.notify(origin, attrIDs, false, true)
 }
 
 // notify calls the change listeners when changes and the report listeners
 // when reports, outside the lock, in registration order.
-func (c *AttributeChanges) notify(origin contract.Origin, attrIDs []uint32, changes, reports bool) {
+func (c *AttributeChanges) notify(origin contract.Origin, attrIDs []datatype.AttributeID, changes, reports bool) {
 	if len(attrIDs) == 0 {
 		return
 	}
@@ -265,7 +266,7 @@ func (q *Quieter) flush(gen uint64) {
 
 // Stop disarms a deferred report and drops the change it held back,
 // without reporting it: the throttle's part of a server's
-// [contract.ClusterQuiescer]. The throttle stays usable; the next change
+// [contract.Lifecycle]. The throttle stays usable; the next change
 // reports as the rules above say.
 func (q *Quieter) Stop() {
 	q.mu.Lock()

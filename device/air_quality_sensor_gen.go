@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	airqualitydef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	carbondioxideconcentrationmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
 	carbonmonoxideconcentrationmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/carbonmonoxideconcentrationmeasurement"
@@ -20,13 +21,14 @@ import (
 	relativehumiditymeasurementdef "thingfabric.dev/go-fabric/cluster/spec/relativehumiditymeasurement"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	totalvolatileorganiccompoundsconcentrationmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // AirQualitySensor device type identity: 0x002C, revision 1.
 const (
-	AirQualitySensorID       schema.DeviceTypeID = 0x002C
-	AirQualitySensorRevision uint16              = 1
+	AirQualitySensorID       datatype.DeviceTypeID = 0x002C
+	AirQualitySensorRevision uint16                = 1
 )
 
 // AirQualitySensorType returns the AirQualitySensor device type, matter.js's packages/node/src/devices/air-quality-sensor.ts;
@@ -106,8 +108,8 @@ type AirQualitySensor struct{ *Device }
 // NewAirQualitySensor returns a AirQualitySensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type AirQualitySensorID (see [New]).
-func NewAirQualitySensor(opts Options, decls ...Declaration) (*AirQualitySensor, error) {
-	d, err := FromSpec(Spec{Type: AirQualitySensorID, Options: opts, Declarations: decls})
+func NewAirQualitySensor(ctx context.Context, opts Options, decls ...Declaration) (*AirQualitySensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: AirQualitySensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

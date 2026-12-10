@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/tlv"
@@ -523,13 +525,13 @@ func readCommandPathFields(dec *tlv.Decoder) (ConcreteCommandPath, error) {
 		// src/app/MessageDef/CommandPathIB.cpp:119-132 GetConcreteCommandPath.
 		switch uint8(el.Tag.Number & 0xFF) {
 		case tagCmdPathEndpoint:
-			p.Endpoint, err = uint16Field(el)
+			p.Endpoint, err = idField[datatype.EndpointNumber](el)
 			p.HasEndpoint = true
 		case tagCmdPathCluster:
-			p.Cluster, err = uint32Field(el)
+			p.Cluster, err = idField[datatype.ClusterID](el)
 			p.HasCluster = true
 		case tagCmdPathCommand:
-			p.Command, err = uint32Field(el)
+			p.Command, err = idField[datatype.CommandID](el)
 			p.HasCommand = true
 		default:
 			err = skipField(dec, el)
@@ -618,7 +620,7 @@ func ValidateInvokeBatchWithin(req InvokeRequest, maxPaths int) StatusCode {
 		if multiple && !inv.HasCommandRef {
 			return StatusInvalidAction
 		}
-		key := [3]uint32{uint32(inv.Path.Endpoint), inv.Path.Cluster, inv.Path.Command}
+		key := [3]uint32{uint32(inv.Path.Endpoint), uint32(inv.Path.Cluster), uint32(inv.Path.Command)}
 		if _, dup := seenPaths[key]; dup {
 			return StatusInvalidAction
 		}
@@ -701,14 +703,16 @@ func pathStatusEntry(inv CommandInvocation, status StatusCode) InvokeResponseEnt
 // verified before each command path is dispatched. The required
 // privilege for a plain Invoke is Operate (3) per Matter §9.10.4.4;
 // individual cluster servers may enforce additional Manage/Admin gates
-// internally for sensitive commands such as RemoveFabric. fabricIndex
-// is extracted via [FabricFilterFromContext]; a PASE session bypasses
-// the ACL check so commissioning invokes (ArmFailSafe,
-// CommissioningComplete) arrive before the fabric's ACL entry exists —
-// fabricIndex==0 before AddNOC, [IsPASEFromContext] after it adopted the
-// session onto the new fabric.
-func HandleInvokeRequest(ctx context.Context, d Dispatcher, req InvokeRequest) InvokeResponse {
-	g := newInvokeGate(ctx, d)
+// internally for sensitive commands such as RemoveFabric. subject is the
+// requesting subject; the zero value — no subject — is refused at the ACL
+// gate with UnsupportedAccess (checkSubjectACL). A PASE subject bypasses
+// the ACL check by its auth mode ([contract.AuthModePASE]) so commissioning
+// invokes (ArmFailSafe, CommissioningComplete) arrive before the fabric's
+// ACL entry exists — before AddNOC and after it adopted the session onto
+// the new fabric. subject.Timed and subject.LargeMessage answer the
+// command's timed and Large Message qualities.
+func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Subject, req InvokeRequest) InvokeResponse {
+	g := newInvokeGate(ctx, d, subject)
 	// The access check a cluster server may consult for a privilege
 	// beyond the command's own ([AuthorityAt]): the same gate the command
 	// itself passed — PASE holds the implicit Administer, a CASE subject
@@ -717,11 +721,11 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, req InvokeRequest) I
 	// keyed on the auth mode alone (matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 at
 	// db91886c, `authMode === Pase && isCommissioning`).
-	ctx = WithAuthority(ctx, func(endpoint uint16, clusterID uint32, privilege uint8) StatusCode {
+	ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
 		if g.pase {
 			return StatusSuccess
 		}
-		return checkSubjectACL(g.ctx, g.aclChecker, g.fabricIndex, g.subjectNodeID, g.subjectCATs, endpoint, clusterID, privilege)
+		return checkSubjectACL(g.ctx, g.aclChecker, g.subject, endpoint, clusterID, privilege)
 	})
 
 	var ir InvokeResponse
@@ -748,7 +752,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, req InvokeRequest) I
 				ir.Responses = append(ir.Responses, undecodedWildcardEntries(ctx, wild, g, inv)...)
 				continue
 			}
-			for _, res := range wild.InvokeAuthorized(ctx, inv.Path, inv.Fields, g.wildcardTarget) {
+			for _, res := range wild.InvokeAuthorized(ctx, subject, inv.Path, inv.Fields, g.wildcardTarget) {
 				if res.Status == StatusSuccess && isNoResponse(res.Response) {
 					// Answered with nothing at this endpoint ([NoResponse]),
 					// as a concrete command below (Fable's read of sub
@@ -771,7 +775,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, req InvokeRequest) I
 			ir.Responses = append(ir.Responses, pathStatusEntry(inv, inv.DecodeStatus))
 			continue
 		}
-		res := d.Invoke(ctx, inv.Path, inv.Fields)
+		res := d.Invoke(ctx, subject, inv.Path, inv.Fields)
 		if res.Status == StatusSuccess && isNoResponse(res.Response) {
 			// The handler answers the command with nothing ([NoResponse]).
 			continue
@@ -793,7 +797,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, req InvokeRequest) I
 // failure as that endpoint's status); no target, no status.
 func undecodedWildcardEntries(ctx context.Context, wild AuthorizingInvoker, g *invokeGate, inv CommandInvocation) []InvokeResponseEntry {
 	var out []InvokeResponseEntry
-	wild.InvokeAuthorized(ctx, inv.Path, nil, func(endpoint uint16, clusterID, commandID uint32) StatusCode {
+	wild.InvokeAuthorized(ctx, g.subject, inv.Path, nil, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
 		if status := g.wildcardTarget(endpoint, clusterID, commandID); !status.IsSuccess() {
 			return status
 		}
@@ -814,9 +818,9 @@ func undecodedWildcardEntries(ctx context.Context, wild AuthorizingInvoker, g *i
 // pass (packages/protocol/src/action/server/CommandInvokeResponse.ts:159-165
 // and :298 at db021da0) and handed to its dispatch hook before any command
 // runs (:101-103), the endpoints a DelayReportData defers.
-func DispatchEndpoints(ctx context.Context, d Dispatcher, req InvokeRequest) map[uint16]bool {
-	g := newInvokeGate(ctx, d)
-	out := map[uint16]bool{}
+func DispatchEndpoints(ctx context.Context, d Dispatcher, subject contract.Subject, req InvokeRequest) map[datatype.EndpointNumber]bool {
+	g := newInvokeGate(ctx, d, subject)
+	out := map[datatype.EndpointNumber]bool{}
 	for _, inv := range req.Invokes {
 		if !inv.Path.HasEndpoint {
 			if t, ok := d.(CommandTargeter); ok {
@@ -837,7 +841,7 @@ func DispatchEndpoints(ctx context.Context, d Dispatcher, req InvokeRequest) map
 // name the endpoints a wildcard-endpoint command would run on, without
 // running it: those [AuthorizingInvoker.InvokeAuthorized] dispatches to.
 type CommandTargeter interface {
-	CommandTargets(path ConcreteCommandPath, authorize CommandAuthorizer) []uint16
+	CommandTargets(path ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber
 }
 
 // invokeGate holds what an invoke is checked against before a command is
@@ -845,67 +849,50 @@ type CommandTargeter interface {
 // interaction, and the dispatcher's access, privilege, timed and path
 // sources.
 type invokeGate struct {
-	ctx             context.Context
-	fabricIndex     uint8
-	subjectNodeID   uint64
-	subjectCATs     []uint32
-	pase            bool
-	aclChecker      ACLChecker
-	hasACL          bool
-	privProvider    CommandInvokePrivilegeProvider
-	hasPrivProvider bool
-	pathChecker     CommandPathChecker
-	hasPathChecker  bool
-	timedProvider   TimedCommandProvider
-	hasTimed        bool
-	timed           bool
-	timedKnown      bool
-	// largeMessage / largeKnown: [LargeMessageSessionFromContext].
+	ctx           context.Context
+	subject       contract.Subject
+	fabricIndex   datatype.FabricIndex
+	pase          bool
+	aclChecker    ACLChecker
+	privProvider  CommandInvokePrivilegeProvider
+	pathChecker   CommandPathChecker
+	timedProvider TimedCommandProvider
+	timed         bool
+	// largeMessage: [contract.Subject.LargeMessage].
 	largeMessage bool
-	largeKnown   bool
 }
 
-func newInvokeGate(ctx context.Context, d Dispatcher) *invokeGate {
-	g := &invokeGate{ctx: ctx}
-	_, g.fabricIndex = FabricFilterFromContext(ctx)
-	g.subjectNodeID, g.subjectCATs = SubjectFromContext(ctx)
-	g.pase = IsPASEFromContext(ctx)
-	g.aclChecker, g.hasACL = aclCheckerOf(d), true
-	g.privProvider, g.hasPrivProvider = d.(CommandInvokePrivilegeProvider)
-	g.pathChecker, g.hasPathChecker = d.(CommandPathChecker)
-	g.timedProvider, g.hasTimed = d.(TimedCommandProvider)
-	g.timed, g.timedKnown = TimedInteractionFromContext(ctx)
-	g.largeMessage, g.largeKnown = LargeMessageSessionFromContext(ctx)
+func newInvokeGate(ctx context.Context, d Dispatcher, subject contract.Subject) *invokeGate {
+	fabric, _ := subject.AccessingFabric()
+	g := &invokeGate{ctx: ctx, subject: subject, fabricIndex: fabric, pase: subject.IsPASE()}
+	g.aclChecker, g.privProvider, g.pathChecker, g.timedProvider = d, d, d, d
+	g.timed, g.largeMessage = subject.Timed, subject.LargeMessage
 	return g
 }
 
 // refusesLargeMessage reports whether the command carries the Large
-// Message quality and the session stated it does not carry such messages
-// ([WithLargeMessageSession]); an unstated session refuses nothing.
-func (g *invokeGate) refusesLargeMessage(clusterID, commandID uint32) bool {
-	return g.largeKnown && !g.largeMessage && schema.CommandLargeMessage(clusterID, commandID)
+// Message quality and the session does not carry such messages
+// ([contract.Subject.LargeMessage]).
+func (g *invokeGate) refusesLargeMessage(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
+	return !g.largeMessage && schema.CommandLargeMessage(clusterID, commandID)
 }
 
 // isTimed reports whether the command needs a timed interaction: the
 // resolved server answers from its model first ([TimedCommandProvider]),
 // the generated schema table otherwise.
 func (g *invokeGate) isTimed(p ConcreteCommandPath) bool {
-	if g.hasTimed && p.HasEndpoint {
+	if p.HasEndpoint {
 		return g.timedProvider.IsTimedCommand(p.Endpoint, p.Cluster, p.Command)
 	}
 	return schema.IsTimedInvoke(p.Cluster, p.Command)
 }
 
 // invokePrivilege returns the minimum privilege needed to invoke the
-// given command. Falls back to Operate (3) — the Matter §9.10.4.4
-// default invoke privilege — when no CommandInvokePrivilegeProvider is
-// wired or the command has no elevated requirement.
+// given command, Operate (3) — the Matter §9.10.4.4 default invoke
+// privilege — for a command without an elevated requirement
+// ([CommandInvokePrivilegeProvider]).
 func (g *invokeGate) invokePrivilege(p ConcreteCommandPath) uint8 {
-	const privilegeOperate uint8 = 3
-	if g.hasPrivProvider {
-		return g.privProvider.MinInvokePrivilege(p.Endpoint, p.Cluster, p.Command)
-	}
-	return privilegeOperate
+	return g.privProvider.MinInvokePrivilege(p.Endpoint, p.Cluster, p.Command)
 }
 
 // concrete returns Success when the command of a concrete path may be
@@ -914,7 +901,7 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 	// ACL gate. PASE skips ACL: commissioning invokes arrive before
 	// the fabric's ACL entry exists (fabricIndex==0) and continue
 	// over the same PASE channel after AddNOC adopted it onto the
-	// new fabric ([IsPASEFromContext]) — matter.js
+	// new fabric ([contract.AuthModePASE]) — matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191
 	// keys the implicit Administer grant on the auth mode. The
 	// required privilege is per-command (RemoveFabric,
@@ -922,8 +909,8 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 	// Operate, so an Operate-only subject cannot invoke an
 	// administrative command.
 	// No fabric and not PASE fails closed (checkSubjectACL).
-	if g.hasACL && !g.pase {
-		if status := checkSubjectACL(g.ctx, g.aclChecker, g.fabricIndex, g.subjectNodeID, g.subjectCATs, inv.Path.Endpoint, inv.Path.Cluster, g.invokePrivilege(inv.Path)); !status.IsSuccess() {
+	if !g.pase {
+		if status := checkSubjectACL(g.ctx, g.aclChecker, g.subject, inv.Path.Endpoint, inv.Path.Cluster, g.invokePrivilege(inv.Path)); !status.IsSuccess() {
 			return status
 		}
 	}
@@ -941,7 +928,7 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 	// matter.js's Operate pass. A payload a generated decoder refused on a
 	// cluster the endpoint does not serve still answers UnsupportedCluster
 	// (TC-IDM-1.2).
-	if g.hasPathChecker && inv.Path.HasEndpoint {
+	if inv.Path.HasEndpoint {
 		if status := g.pathChecker.CommandPathStatus(inv.Path); !status.IsSuccess() {
 			return status
 		}
@@ -970,7 +957,7 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 	// A timed-required command ("T") outside a timed interaction answers
 	// NeedsTimedInteraction for its own path, after the access and
 	// fabric checks — matter.js CommandInvokeResponse.ts:292-295.
-	if g.timedKnown && !g.timed && g.isTimed(inv.Path) {
+	if !g.timed && g.isTimed(inv.Path) {
 		return StatusNeedsTimedInteraction
 	}
 	return StatusSuccess
@@ -980,10 +967,10 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 // endpoints: the command's privilege, its Large Message quality against the
 // session, its fabric scope and its timed quality at the endpoint (#wildcardTargetOf,
 // CommandInvokeResponse.ts:367-398 at db021da0).
-func (g *invokeGate) wildcardTarget(endpoint uint16, clusterID, commandID uint32) StatusCode {
+func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
 	at := ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID, HasEndpoint: true, HasCluster: true, HasCommand: true}
-	if g.hasACL && !g.pase {
-		if status := checkSubjectACL(g.ctx, g.aclChecker, g.fabricIndex, g.subjectNodeID, g.subjectCATs, endpoint, clusterID, g.invokePrivilege(at)); !status.IsSuccess() {
+	if !g.pase {
+		if status := checkSubjectACL(g.ctx, g.aclChecker, g.subject, endpoint, clusterID, g.invokePrivilege(at)); !status.IsSuccess() {
 			return status
 		}
 	}
@@ -998,7 +985,7 @@ func (g *invokeGate) wildcardTarget(endpoint uint16, clusterID, commandID uint32
 	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(clusterID, commandID) {
 		return StatusUnsupportedAccess
 	}
-	if g.timedKnown && !g.timed && g.isTimed(at) {
+	if !g.timed && g.isTimed(at) {
 		return StatusNeedsTimedInteraction
 	}
 	return StatusSuccess

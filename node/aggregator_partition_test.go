@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -18,7 +19,7 @@ import (
 
 // seedPartitions runs a node once with plug:a in partition "ccu1" and
 // plug:b in "ccu2", and returns their stored numbers.
-func seedPartitions(t *testing.T, path string) (idA, idB uint16) {
+func seedPartitions(t *testing.T, path string) (idA, idB datatype.EndpointNumber) {
 	t.Helper()
 	ctx := context.Background()
 	n := newNode(t, minimalConfig(openDB(t, path)))
@@ -248,7 +249,7 @@ func TestBatchRemoveUnbindsAfterTheReassembly(t *testing.T) {
 	ctx := context.Background()
 	n := startedAggNode(t)
 	key := endpoint.StringKey("light")
-	light, err := device.NewOnOffLight(device.Options{StableKey: key, Name: "Light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: key, Name: "Light"})
 	if err != nil {
 		t.Fatal(err)
 	}

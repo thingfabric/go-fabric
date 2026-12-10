@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestEventLog_PersistRunsWithoutTheLock pins G1-16 (ADR 0026 P6): the
@@ -40,7 +42,7 @@ func TestEventLog_PersistRunsWithoutTheLock(t *testing.T) {
 				for range 50 {
 					n := log.Append(EventRecord{Priority: EventPriorityInfo})
 					mu.Lock()
-					covered := n < stored
+					covered := n < datatype.EventNumber(stored)
 					mu.Unlock()
 					if !covered {
 						bad.Store(n, true)

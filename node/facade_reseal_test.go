@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // TestFacadeResealRotatesTheKey (#584, decision 561): a host that imports
@@ -35,17 +36,17 @@ func TestFacadeResealRotatesTheKey(t *testing.T) {
 	}
 	// The node opens Path itself; seal fills its Sealer, nil runs it
 	// without one.
-	start := func(seal func(*node.Store)) (*node.Node, error) {
+	start := func(seal func(*storeFields)) (*node.Node, error) {
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Path: path}
+		cfg.Store = node.StorePath{Path: path}
 		if seal != nil {
-			seal(&cfg.Store)
+			cfg.Store = withStore(cfg.Store, seal)
 		}
 		return node.New(ctx, cfg)
 	}
-	underFirst := func(s *node.Store) { s.Sealer = first }
-	underNext := func(s *node.Store) { s.Sealer = next }
-	const secret = "netcomm.wifi.networks" // a sealed setting (store_sealer_test.go)
+	underFirst := func(s *storeFields) { s.Sealer = first }
+	underNext := func(s *storeFields) { s.Sealer = next }
+	const secret store.SecretSetting = "netcomm.wifi.networks" // a secret setting (store_sealer_test.go)
 	n, err := start(underFirst)
 	if err != nil {
 		t.Fatalf("New under the first key: %v", err)

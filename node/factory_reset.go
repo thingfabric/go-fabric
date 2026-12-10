@@ -10,8 +10,6 @@ import (
 	"errors"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/bootid"
-	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -105,9 +103,9 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 // file whose credential store is a host override get the scrub on their
 // own (TestFactoryResetLeavesNoEndpointRecordResidue).
 func (n *Node) eraseStores(ctx context.Context) error {
-	st, endpoints, db := n.st, n.cfg.Store.Endpoints, n.cfg.Store.DB
-	if n.ownedDB == nil && n.cfg.Store.Path != "" && (n.builtCredentials || n.builtEndpoints) {
-		reopened, err := openStorePath(n.cfg.Store.Path)
+	st, endpoints, db := n.st, n.store.Endpoints, n.store.DB
+	if n.ownedDB == nil && n.store.Path != "" && (n.builtCredentials || n.builtEndpoints) {
+		reopened, err := openStorePath(n.store.Path)
 		if err != nil {
 			return fmt.Errorf("node: factory reset: %w", err)
 		}
@@ -152,12 +150,8 @@ func (n *Node) eraseStores(ctx context.Context) error {
 // createUniqueId :161-170 at db021da0), so its reset node serves a new
 // UniqueID (testing/node-helpers.ts:164-165). With UniqueID rotation on the
 // pin is never read, and none is written.
-func (n *Node) pinFreshUniqueID(ctx context.Context, st store.Settings) error {
-	salt := n.persisted.salt
-	if salt == nil {
-		salt = bootid.Salt
-	}
-	if salt() != [16]byte{} {
+func (n *Node) pinFreshUniqueID(ctx context.Context, st Settings) error {
+	if n.persisted.salt != ([16]byte{}) {
 		return nil
 	}
 	var b [16]byte
@@ -173,7 +167,7 @@ func (n *Node) pinFreshUniqueID(ctx context.Context, st store.Settings) error {
 // packages/node/src/storage/server/ServerNodeStore.ts erase (:137-142),
 // which erases the endpoint stores, and ServerEndpointStores.ts erase
 // (:63-80 at db91886c): storage.clearAll(), a fresh holder map, #nextNumber = 1.
-func eraseEndpointRecords(ctx context.Context, s endpoint.Store) error {
+func eraseEndpointRecords(ctx context.Context, s EndpointStore) error {
 	if err := s.EraseEndpoints(ctx); err != nil {
 		return fmt.Errorf("node: factory reset: erase endpoints: %w", err)
 	}

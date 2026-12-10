@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	pscdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -23,14 +25,14 @@ import (
 // them.
 func TestBaseOptionalServers(t *testing.T) {
 	t.Parallel()
-	ids := make([]uint32, 0, len(baseOptionalServers()))
+	ids := make([]datatype.ClusterID, 0, len(baseOptionalServers()))
 	for _, r := range baseOptionalServers() {
 		ids = append(ids, r.ID)
 		if r.Conformance != "O" || r.Definition == nil {
 			t.Errorf("%s: conformance %q, definition %v", r.Name, r.Conformance, r.Definition != nil)
 		}
 	}
-	if !slices.Equal(ids, []uint32{fixedlabeldef.ClusterID, userlabeldef.ClusterID}) {
+	if !slices.Equal(ids, []datatype.ClusterID{fixedlabeldef.ClusterID, userlabeldef.ClusterID}) {
 		t.Errorf("Base optional servers %#04x, want FixedLabel and UserLabel", ids)
 	}
 }
@@ -48,7 +50,7 @@ func TestBaseOptionalOnEveryType(t *testing.T) {
 		}
 		t.Run(ty.Name, func(t *testing.T) {
 			t.Parallel()
-			d, err := New(ty, testOptions(ty.Name), append([]Declaration{
+			d, err := New(context.Background(), ty, testOptions(ty.Name), append([]Declaration{
 				fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &fixed}},
 				userlabeldef.Declare{Initial: userlabeldef.Patch{LabelList: &user}},
 			}, initialFor(ty.Name)...)...)
@@ -81,7 +83,7 @@ func TestBaseOptionalOnEveryType(t *testing.T) {
 func TestBaseOptionalConformsAndRefuses(t *testing.T) {
 	t.Parallel()
 	fixed := []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
-	d, err := NewOnOffLight(testOptions("l"),
+	d, err := NewOnOffLight(context.Background(), testOptions("l"),
 		fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &fixed}}, userlabeldef.Declare{})
 	if err != nil {
 		t.Fatal(err)
@@ -90,10 +92,10 @@ func TestBaseOptionalConformsAndRefuses(t *testing.T) {
 		t.Errorf("device type violation: %s", v)
 	}
 	long := []fixedlabeldef.LabelStruct{{Label: strings.Repeat("x", 40), Value: "v"}}
-	if _, err := NewOnOffLight(testOptions("l"), fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &long}}); err == nil {
+	if _, err := NewOnOffLight(context.Background(), testOptions("l"), fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &long}}); err == nil {
 		t.Error("an over-long label was accepted")
 	}
-	_, err = NewOnOffLight(testOptions("l"), boolstatedef.Declare{})
+	_, err = NewOnOffLight(context.Background(), testOptions("l"), boolstatedef.Declare{})
 	if err == nil || !strings.Contains(err.Error(), "no server cluster requirement for cluster 0x0045") {
 		t.Errorf("BooleanState on an OnOffLight: %v, want the refusal", err)
 	}

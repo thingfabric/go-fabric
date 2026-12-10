@@ -15,6 +15,7 @@ import (
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -226,7 +227,7 @@ func (l *demoLock) IsLocked() (locked, observed bool) {
 
 // LockInvoke implements [lockdef.StateSource]. A jammed bolt refuses to
 // move.
-func (l *demoLock) LockInvoke(_ context.Context, cmdID uint32) error {
+func (l *demoLock) LockInvoke(_ context.Context, cmdID datatype.CommandID) error {
 	l.mu.Lock()
 	if l.jammed {
 		l.mu.Unlock()
@@ -273,7 +274,7 @@ func newDemoBlind(name string) *demoBlind { return &demoBlind{name: name} }
 // device builds the blind: a roller shade with Lift and PositionAwareLift.
 func (b *demoBlind) device(opts device.Options) (*device.WindowCovering, error) {
 	kind, product, position := wcdef.TypeRollershade, wcdef.EndProductTypeRollerShade, b.position
-	d, err := device.NewWindowCovering(opts, wcdef.Declare{
+	d, err := device.NewWindowCovering(context.Background(), opts, wcdef.Declare{
 		Features:    wcdef.FeatureLift | wcdef.FeaturePositionAwareLift,
 		Transitions: true,
 		Initial:     wcdef.Patch{Type: &kind, EndProductType: &product, CurrentPositionLiftPercent100ths: &position},

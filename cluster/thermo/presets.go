@@ -14,6 +14,7 @@ import (
 	"math"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
@@ -33,15 +34,9 @@ import (
 // setActivePresetRequest (:281-316) and the Presets accessor over
 // persistedPresets (:1660-1703).
 
-// Preset is the PresetStruct of the generated definition.
-type Preset = tdef.PresetStruct
-
-// PresetType is the PresetTypeStruct of the generated definition.
-type PresetType = tdef.PresetTypeStruct
-
 // ErrPresets reports a ThermostatConfig whose presets the server refuses:
 // a NumberOfPresets or PresetTypes outside their constraints, configured
-// presets the write rules refuse, or a [PresetStore] that fails to load —
+// presets the write rules refuse, or a [tdef.PresetStore] that fails to load —
 // with TSUGGEST also a [SuggestionStore] that fails to load or to save the
 // stored list pruned at the start.
 var ErrPresets = errors.New("thermo: preset configuration refused")
@@ -50,34 +45,17 @@ var ErrPresets = errors.New("thermo: preset configuration refused")
 // matter.js `entropy.randomBytes(16)` (ThermostatServer.ts:1526).
 const presetHandleLength = 16
 
-// PresetStore persists one thermostat endpoint's presets — matter.js's
-// PersistedPresets, quality N (ThermostatServer.ts:64-74), and the
-// ActivePresetHandle, "X N" in thermostat-cluster.element.ts. The presets travel as the TLV encoding of the
-// Presets list; the active handle is nil for null. Load reports ok=false
-// when nothing was saved, and the server then seeds from
-// [ThermostatConfig.Presets]. store.ThermostatPresetStore implements it on
-// the module's store.
-//
-// SavePresets runs while the server holds the presets' save in turn: every
-// change of Presets or ActivePresetHandle — a write, a command, the
-// host's direct setpoint change that ends the active preset — waits for
-// it, so each save writes the pair current when it runs
-// (R2-P6-store-1501). SavePresets must therefore not call back into the
-// server's setters, which would wait for itself, and should return in
-// bounded time: the wait takes no context.
-type PresetStore = tdef.PresetStore
-
-// EncodePresets is the TLV encoding of a Presets list a [PresetStore]
+// EncodePresets is the TLV encoding of a Presets list a [tdef.PresetStore]
 // keeps.
-func EncodePresets(presets []Preset) []byte {
+func EncodePresets(presets []tdef.PresetStruct) []byte {
 	enc := tlv.NewEncoder()
-	spec.List[Preset](presets).EncodeTLV(enc, tlv.AnonymousTag())
+	spec.List[tdef.PresetStruct](presets).EncodeTLV(enc, tlv.AnonymousTag())
 	b, _ := enc.Bytes() // an encoder of a well-formed list does not fail
 	return b
 }
 
 // DecodePresets decodes what [EncodePresets] encoded.
-func DecodePresets(b []byte) ([]Preset, error) {
+func DecodePresets(b []byte) ([]tdef.PresetStruct, error) {
 	n, err := spec.ReadElement(tlv.NewDecoder(b))
 	if err != nil {
 		return nil, fmt.Errorf("thermo: decode presets: %w", err)
@@ -86,8 +64,8 @@ func DecodePresets(b []byte) ([]Preset, error) {
 	if err != nil {
 		return nil, fmt.Errorf("thermo: decode presets: %w", err)
 	}
-	list, _ := v.(spec.List[Preset])
-	return []Preset(list), nil
+	list, _ := v.(spec.List[tdef.PresetStruct])
+	return []tdef.PresetStruct(list), nil
 }
 
 // asStatus is the IM status an error carries, if any ([specserver.CarriesStatus]:
@@ -101,11 +79,11 @@ func asStatus(err error) (im.StatusCode, bool) {
 
 // presetsValue is a Presets value as the server handles it: the bridge
 // decodes a write as spec.List, a host may pass a plain slice.
-func presetsValue(v any) ([]Preset, error) {
+func presetsValue(v any) ([]tdef.PresetStruct, error) {
 	switch x := v.(type) {
-	case spec.List[Preset]:
-		return []Preset(x), nil
-	case []Preset:
+	case spec.List[tdef.PresetStruct]:
+		return []tdef.PresetStruct(x), nil
+	case []tdef.PresetStruct:
 		return x, nil
 	}
 	return nil, spec.Errorf(im.StatusConstraintError, "thermo: Presets value %T is not a list of PresetStruct", v)
@@ -116,7 +94,7 @@ func handleKey(h []byte) string { return hex.EncodeToString(h) }
 
 // presetName is a preset's name, nil for "no name": absent and null are
 // one value (ThermostatServer.ts:1396-1398).
-func presetName(p Preset) *string {
+func presetName(p tdef.PresetStruct) *string {
 	if p.Name == nil || p.Name.Null {
 		return nil
 	}
@@ -143,7 +121,7 @@ type presetRules struct {
 	heatMin, heatMax int
 	coolMin, coolMax int
 	numberOfPresets  int
-	types            []PresetType
+	types            []tdef.PresetTypeStruct
 }
 
 // presetRules reads the rules from the server's state; the caller holds
@@ -169,14 +147,14 @@ func (s *ThermostatServer) presetRules() presetRules {
 // counts, then the duplicate name (:1913-1943 at b25ed960), so an unknown
 // handle in an over-long list is NOT_FOUND and one more unnamed preset for
 // a full scenario RESOURCE_EXHAUSTED.
-func (r presetRules) validatePresetWrite(presets, old []Preset, seeding bool, issued map[string]bool) error {
-	oldByHandle := map[string]Preset{}
+func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool) error {
+	oldByHandle := map[string]tdef.PresetStruct{}
 	for _, p := range old {
 		if !p.PresetHandle.Null {
 			oldByHandle[handleKey(p.PresetHandle.Value)] = p
 		}
 	}
-	types := map[tdef.PresetScenarioEnum]PresetType{}
+	types := map[tdef.PresetScenarioEnum]tdef.PresetTypeStruct{}
 	for _, t := range r.types {
 		types[t.PresetScenario] = t
 	}
@@ -280,7 +258,7 @@ func nameJSON(n *string) string {
 // seed or a new preset, the stored preset's value otherwise — and refuses
 // the removal of a built-in preset and of the active preset. presets is
 // normalised in place.
-func normalizePresetCommit(presets, old []Preset, seeding bool, issued map[string]bool, active []byte) error {
+func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool, active []byte) error {
 	handles := map[string]bool{}
 	for i := range presets {
 		p := &presets[i]
@@ -320,7 +298,7 @@ func normalizePresetCommit(presets, old []Preset, seeding bool, issued map[strin
 	}
 	// The specification refuses the removal of the active preset, not a
 	// handle that named no preset to begin with (:1567-1579).
-	if active != nil && !handles[handleKey(active)] && slices.ContainsFunc(old, func(o Preset) bool {
+	if active != nil && !handles[handleKey(active)] && slices.ContainsFunc(old, func(o tdef.PresetStruct) bool {
 		return !o.PresetHandle.Null && bytes.Equal(o.PresetHandle.Value, active)
 	}) {
 		return spec.Errorf(im.StatusInvalidInState, "Cannot remove preset %s while it is the active preset", handleKey(active))
@@ -335,9 +313,9 @@ func (s *ThermostatServer) unlockPersist() { <-s.persist }
 // savePresets hands presets and the active handle to the PresetStore; a
 // server without one keeps them in memory only. After construction the
 // caller holds persist, read the pair under it and stores what it saved
-// before it releases it (R2-P6-store-1501); see [PresetStore] for what
+// before it releases it (R2-P6-store-1501); see [tdef.PresetStore] for what
 // that asks of the store.
-func (s *ThermostatServer) savePresets(ctx context.Context, presets []Preset, active []byte) error {
+func (s *ThermostatServer) savePresets(ctx context.Context, presets []tdef.PresetStruct, active []byte) error {
 	if s.presetStore == nil {
 		return nil
 	}
@@ -358,7 +336,7 @@ func (s *ThermostatServer) savePresets(ctx context.Context, presets []Preset, ac
 // stored schedule names cannot be removed (#validatePresetCommit,
 // ThermostatServer.ts:2032-2080; its schedules half :2048-2065 at b25ed960); an atomic commit checked
 // that against its own unit's schedules before (atomicChanged).
-func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, presets []Preset, local bool) error {
+func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, presets []tdef.PresetStruct, local bool) error {
 	s.lockPersist()
 	defer s.unlockPersist()
 	s.mu.RLock()
@@ -399,7 +377,7 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, pr
 // checks them (:1300-1320) — the commit assigns the staged value, which
 // the Presets setter stores for a command (:1687-1690,
 // AtomicWriteHandler.ts:299). The caller holds s.op.
-func (s *ThermostatServer) commitPresets(ctx context.Context, staged []Preset) error {
+func (s *ThermostatServer) commitPresets(ctx context.Context, staged []tdef.PresetStruct) error {
 	return s.applyPresets(ctx, nil, deepcopy.Each(staged), false)
 }
 
@@ -410,16 +388,16 @@ func (s *ThermostatServer) commitPresets(ctx context.Context, staged []Preset) e
 // the device has not issued is NOT_FOUND, counts per type, names only with
 // SupportsNames, the setpoints within the limits), new presets get a
 // handle, a built-in preset and the active preset cannot be removed, and
-// the result is saved to the [PresetStore] and announced. The error is the
+// the result is saved to the [tdef.PresetStore] and announced. The error is the
 // refusal, with its IM status. presets is not modified.
-func (s *ThermostatServer) SetPresets(ctx context.Context, presets []Preset) error {
+func (s *ThermostatServer) SetPresets(ctx context.Context, presets []tdef.PresetStruct) error {
 	return s.setPresets(ctx, nil, presets)
 }
 
 // setPresets is [ThermostatServer.SetPresets] as a part of the host set tx collects
 // (internal/changetx); nil outside one.
-func (s *ThermostatServer) setPresets(ctx context.Context, tx *changetx.Tx, presets []Preset) error {
-	if s.features&ThermostatFeaturePRES == 0 {
+func (s *ThermostatServer) setPresets(ctx context.Context, tx *changetx.Tx, presets []tdef.PresetStruct) error {
+	if s.features&tdef.FeaturePresets == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: Presets needs the Presets feature")
 	}
 	s.op.Lock()
@@ -433,7 +411,7 @@ func (s *ThermostatServer) setPresets(ctx context.Context, tx *changetx.Tx, pres
 
 // Presets returns a copy of the stored presets (matter.js
 // persistedPresets).
-func (s *ThermostatServer) Presets() []Preset {
+func (s *ThermostatServer) Presets() []tdef.PresetStruct {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return deepcopy.Each(s.presets)
@@ -456,7 +434,7 @@ func (s *ThermostatServer) SetActivePresetHandle(ctx context.Context, handle []b
 // setActivePresetHandle is [ThermostatServer.SetActivePresetHandle] as a part of the host set tx collects
 // (internal/changetx); nil outside one.
 func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *changetx.Tx, handle []byte) error {
-	if s.features&ThermostatFeaturePRES == 0 {
+	if s.features&tdef.FeaturePresets == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: ActivePresetHandle needs the Presets feature")
 	}
 	if handle != nil {
@@ -490,7 +468,7 @@ func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *change
 // #applyPresetSetpoints, :556-567); the preset staying active is the
 // method's documented contract (:505-521).
 func (s *ThermostatServer) ActivatePreset(ctx context.Context, handle []byte) error {
-	if s.features&ThermostatFeaturePRES == 0 {
+	if s.features&tdef.FeaturePresets == 0 {
 		return spec.Errorf(im.StatusUnsupportedCommand, "thermo: SetActivePresetRequest needs the Presets feature")
 	}
 	handle = bytes.Clone(handle) // nil stays null, an empty handle empty
@@ -547,7 +525,7 @@ func (s *ThermostatServer) saveActiveHandle(ctx context.Context, tx *changetx.Tx
 // override (trackOverrideLocked): the caller re-evaluates the suggestions
 // then — at once when it holds s.op, else scheduled.
 func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, tx *changetx.Tx, unoccupied bool) (reevaluate bool) {
-	if s.features&ThermostatFeaturePRES == 0 {
+	if s.features&tdef.FeaturePresets == 0 {
 		return false
 	}
 	s.lockPersist()
@@ -635,7 +613,7 @@ func (s *ThermostatServer) handleSetActivePresetRequest(ctx context.Context, fie
 // thermostat suggestion runs too (suggestions.go). The caller holds s.op.
 func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) error {
 	s.mu.RLock()
-	var preset *Preset
+	var preset *tdef.PresetStruct
 	if handle != nil {
 		for i := range s.presets {
 			p := s.presets[i]
@@ -656,7 +634,7 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 	if preset != nil {
 		next := st
 		var moved []string
-		var set []uint32
+		var set []datatype.AttributeID
 		if st.heat && preset.HeatingSetpoint != nil {
 			lo, hi := st.effectiveLimits(true)
 			next.setSetpoint(true, unoccupied, min(max(int(*preset.HeatingSetpoint), lo), hi))
@@ -721,14 +699,14 @@ func (s *ThermostatServer) seedPresets(cfg ThermostatConfig) error {
 	} else if n, ok := v.(uint64); ok {
 		s.numberOfPresets = uint8(n) //nolint:gosec // a uint8 per CheckValue
 	}
-	if _, err := s.inst.CheckValue(tdef.AttrPresetTypes, spec.List[PresetType](cfg.PresetTypes), nil); err != nil {
+	if _, err := s.inst.CheckValue(tdef.AttrPresetTypes, spec.List[tdef.PresetTypeStruct](cfg.PresetTypes), nil); err != nil {
 		return fmt.Errorf("%w: PresetTypes: %w", ErrPresets, err)
 	}
 	s.presetTypes = slices.Clone(cfg.PresetTypes)
 	s.presetStore = cfg.PresetStore
 
 	active := bytes.Clone(cfg.ActivePresetHandle)
-	var presets []Preset
+	var presets []tdef.PresetStruct
 	loaded := false
 	if s.presetStore != nil {
 		b, h, ok, err := s.presetStore.LoadPresets(ctx)
@@ -746,7 +724,7 @@ func (s *ThermostatServer) seedPresets(cfg ThermostatConfig) error {
 	if !loaded {
 		presets = deepcopy.Each(cfg.Presets)
 		if presets == nil {
-			presets = []Preset{}
+			presets = []tdef.PresetStruct{}
 		}
 		issued := map[string]bool{}
 		if err := s.presetRules().validatePresetWrite(presets, nil, true, issued); err != nil {
@@ -758,7 +736,7 @@ func (s *ThermostatServer) seedPresets(cfg ThermostatConfig) error {
 	}
 	s.presets = presets
 	cleared := false
-	if active != nil && !slices.ContainsFunc(presets, func(p Preset) bool {
+	if active != nil && !slices.ContainsFunc(presets, func(p tdef.PresetStruct) bool {
 		return !p.PresetHandle.Null && bytes.Equal(p.PresetHandle.Value, active)
 	}) {
 		s.logger().Warn("matter.thermostat.active_preset_cleared",

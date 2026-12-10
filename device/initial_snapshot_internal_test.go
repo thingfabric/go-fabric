@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	// Every generated cluster definition is linked, so the walk below
 	// reads every struct attribute of the snapshot (spec.Lookup knows a
@@ -191,7 +192,7 @@ func TestRefusedStructsOfTheSnapshot(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no generated definitions (%v)", err)
 	}
-	re := regexp.MustCompile(`ClusterID\s+uint32\s*=\s*0x([0-9A-Fa-f]+)`)
+	re := regexp.MustCompile(`ClusterID\s+datatype\.ClusterID\s*=\s*0x([0-9A-Fa-f]+)`)
 	got := map[string]bool{}
 	structs := 0
 	for _, f := range files {
@@ -204,7 +205,7 @@ func TestRefusedStructsOfTheSnapshot(t *testing.T) {
 			t.Fatalf("%s states no ClusterID", f)
 		}
 		id, _ := strconv.ParseUint(string(m[1]), 16, 32)
-		def := spec.Lookup(uint32(id))
+		def := spec.Lookup(datatype.ClusterID(id))
 		if def == nil {
 			t.Errorf("%s (0x%04X) is not linked: add it to this file's imports", filepath.Dir(f), id)
 			continue

@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	cameraavsettingsuserlevelmanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	cameraavstreammanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -14,13 +15,14 @@ import (
 	webrtctransportproviderdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	webrtctransportrequestordef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	zonemanagementdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Camera device type identity: 0x0142, revision 1.
 const (
-	CameraID       schema.DeviceTypeID = 0x0142
-	CameraRevision uint16              = 1
+	CameraID       datatype.DeviceTypeID = 0x0142
+	CameraRevision uint16                = 1
 )
 
 // CameraType returns the Camera device type, matter.js's packages/node/src/devices/camera.ts;
@@ -87,8 +89,8 @@ type Camera struct{ *Device }
 // NewCamera returns a Camera device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type CameraID (see [New]).
-func NewCamera(opts Options, decls ...Declaration) (*Camera, error) {
-	d, err := FromSpec(Spec{Type: CameraID, Options: opts, Declarations: decls})
+func NewCamera(ctx context.Context, opts Options, decls ...Declaration) (*Camera, error) {
+	d, err := FromSpec(ctx, Spec{Type: CameraID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

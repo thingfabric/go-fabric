@@ -4,10 +4,14 @@
 package valve_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestReadHoldsHostValuesToTheAttribute (R2-C2-wire-1553): a host level
@@ -19,28 +23,28 @@ func TestReadHoldsHostValuesToTheAttribute(t *testing.T) {
 	h := newLevelHost()
 	h.current, h.target, h.targetKnown, h.defaultLevel = 150, 200, true, 0
 	h.currentState, h.targetState = 5, 7
-	srv := valve.NewServer(valve.Config{
-		Source: h, Features: valve.FeatureLevel, Attributes: []uint32{valvedef.AttrDefaultOpenLevel},
-	})
+	srv := mustServer(valve.New(valve.Config{
+		Source: h, Features: valvedef.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel},
+	}))
 	read := func(id uint32) any {
-		v, _ := srv.MatterRead(id)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		return v
 	}
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		valvedef.AttrCurrentLevel: uint8(100), valvedef.AttrTargetLevel: uint8(100), valvedef.AttrDefaultOpenLevel: uint8(1),
 		valvedef.AttrCurrentState: nil, valvedef.AttrTargetState: nil,
 	} {
-		if v := read(id); v != want {
+		if v := read(uint32(id)); v != want {
 			t.Errorf("attribute 0x%X reads %v before any defined state, want %v", id, v, want)
 		}
 	}
-	h.currentState, h.targetState = valve.StateOpen, valve.StateTransitioning
-	_, _ = read(valvedef.AttrCurrentState), read(valvedef.AttrTargetState)
+	h.currentState, h.targetState = valvedef.ValveStateOpen, valvedef.ValveStateTransitioning
+	_, _ = read(uint32(valvedef.AttrCurrentState)), read(uint32(valvedef.AttrTargetState))
 	h.currentState, h.targetState = 5, 7
-	if v := read(valvedef.AttrCurrentState); v != uint8(valve.StateOpen) {
-		t.Errorf("CurrentState reads %v after an undefined state, want the last defined %d", v, valve.StateOpen)
+	if v := read(uint32(valvedef.AttrCurrentState)); v != uint8(valvedef.ValveStateOpen) {
+		t.Errorf("CurrentState reads %v after an undefined state, want the last defined %d", v, valvedef.ValveStateOpen)
 	}
-	if v := read(valvedef.AttrTargetState); v != uint8(valve.StateTransitioning) {
-		t.Errorf("TargetState reads %v after an undefined state, want the last defined %d", v, valve.StateTransitioning)
+	if v := read(uint32(valvedef.AttrTargetState)); v != uint8(valvedef.ValveStateTransitioning) {
+		t.Errorf("TargetState reads %v after an undefined state, want the last defined %d", v, valvedef.ValveStateTransitioning)
 	}
 }

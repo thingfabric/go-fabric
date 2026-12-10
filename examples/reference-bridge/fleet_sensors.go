@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
@@ -138,7 +139,7 @@ func (r *demoReading) flowDeclaration() device.Declaration {
 
 // humiditySensor builds the HumiditySensor the reading drives.
 func (r *demoReading) humiditySensor(opts device.Options) (*device.HumiditySensor, error) {
-	d, err := device.NewHumiditySensor(opts, r.humidityDeclaration())
+	d, err := device.NewHumiditySensor(context.Background(), opts, r.humidityDeclaration())
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +153,7 @@ func (r *demoReading) humiditySensor(opts device.Options) (*device.HumiditySenso
 
 // flowSensor builds the FlowSensor the reading drives.
 func (r *demoReading) flowSensor(opts device.Options) (*device.FlowSensor, error) {
-	d, err := device.NewFlowSensor(opts, r.flowDeclaration())
+	d, err := device.NewFlowSensor(context.Background(), opts, r.flowDeclaration())
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +227,7 @@ func (b *demoBinary) occupancySensor(opts device.Options) (*device.OccupancySens
 	kind, bitmap := osdef.OccupancySensorTypeEnumPir, osdef.OccupancySensorTypeBitmapPir
 	hold := uint16(10)
 	limits := osdef.HoldTimeLimitsStruct{HoldTimeMin: 1, HoldTimeMax: 300, HoldTimeDefault: hold}
-	d, err := device.NewOccupancySensor(opts, osdef.Declare{
+	d, err := device.NewOccupancySensor(context.Background(), opts, osdef.Declare{
 		Features: osdef.FeaturePassiveInfrared | osdef.FeatureOccupancyEvent,
 		Initial: osdef.Patch{
 			Occupancy: &occupied, OccupancySensorType: &kind, OccupancySensorTypeBitmap: &bitmap,
@@ -298,7 +299,7 @@ const switchFeatures = swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwit
 // device builds the GenericSwitch: two positions, idle and pressed.
 func (b *demoButton) device(opts device.Options) (*device.GenericSwitch, error) {
 	positions, multi := uint8(2), uint8(demoButtonMultiPressMax)
-	d, err := device.NewGenericSwitch(opts, swdef.Declare{
+	d, err := device.NewGenericSwitch(context.Background(), opts, swdef.Declare{
 		Features: switchFeatures,
 		Initial:  swdef.Patch{NumberOfPositions: &positions, MultiPressMax: &multi},
 	})
@@ -434,7 +435,11 @@ const (
 // declarations declare the sensor's clusters: AirQuality, the ten
 // concentrations, and EcosystemInformation (BridgedNode: optional) with
 // the demo directory that names this sensor (fleet_node.go).
-func (a *demoAirQualitySensor) declarations() []device.Declaration {
+func (a *demoAirQualitySensor) declarations() ([]device.Declaration, error) {
+	eco, err := node.NewEcosystemInformation(demoEcosystem{name: a.name})
+	if err != nil {
+		return nil, err
+	}
 	quality := aqdef.AirQualityPoor
 	if co2PPM <= co2GoodBelow {
 		quality = aqdef.AirQualityGood
@@ -491,8 +496,17 @@ func (a *demoAirQualitySensor) declarations() []device.Declaration {
 			MeasuredValue: v(radonBQM3), MinMeasuredValue: lo, MaxMeasuredValue: hi,
 			MeasurementUnit: new(radondef.MeasurementUnitBqm3), MeasurementMedium: new(radondef.MeasurementMediumAir),
 		}},
-		ecodef.Declare{HostServer: node.NewEcosystemInformation(demoEcosystem{name: a.name})},
+		ecodef.Declare{HostServer: eco},
+	}, nil
+}
+
+// device builds the air quality sensor with its declarations.
+func (a *demoAirQualitySensor) device(opts device.Options) (*device.AirQualitySensor, error) {
+	decls, err := a.declarations()
+	if err != nil {
+		return nil, err
 	}
+	return device.NewAirQualitySensor(context.Background(), opts, decls...)
 }
 
 // --- device: a soil moisture sensor -------------------------------------------
@@ -536,7 +550,7 @@ func (s *demoSoilSensor) device(opts device.Options) (*device.SoilSensor, error)
 	s.mu.RLock()
 	value := s.value
 	s.mu.RUnlock()
-	d, err := device.NewSoilSensor(opts, soildef.Declare{
+	d, err := device.NewSoilSensor(context.Background(), opts, soildef.Declare{
 		Initial: soildef.Patch{SoilMoistureMeasurementLimits: &limits, SoilMoistureMeasuredValue: value},
 	})
 	if err != nil {
@@ -564,7 +578,7 @@ func (s *demoSoilSensor) reportFromDevice(value *uint8) {
 	s.mu.Unlock()
 	patch := soildef.Patch{SoilMoistureMeasuredValue: value}
 	if value == nil {
-		patch.Null = []uint32{soildef.AttrSoilMoistureMeasuredValue}
+		patch.Null = []datatype.AttributeID{soildef.AttrSoilMoistureMeasuredValue}
 		slog.Info("sensor.reported", slog.String("device", s.name), slog.String("value", "null"))
 	} else {
 		slog.Info("sensor.reported", slog.String("device", s.name), slog.Int("value", int(*value)))
@@ -597,7 +611,7 @@ func (c *demoContactSensor) device(opts device.Options) (*device.ContactSensor, 
 	closed := c.state()
 	levels, level := uint8(3), uint8(1)
 	visual := bscdef.AlarmModeVisual
-	d, err := device.NewContactSensor(opts,
+	d, err := device.NewContactSensor(context.Background(), opts,
 		bsdef.Declare{Features: bsdef.FeatureChangeEvent, Initial: bsdef.Patch{StateValue: &closed}},
 		bscdef.Declare{
 			Features: bscdef.FeatureSensitivityLevel | bscdef.FeatureVisual | bscdef.FeatureAlarmSuppress,
@@ -616,47 +630,6 @@ func (c *demoContactSensor) device(opts device.Options) (*device.ContactSensor, 
 	c.config = bscdef.WrapOn(d.Server(bscdef.ClusterID), nil)
 	c.mu.Unlock()
 	return d, nil
-}
-
-// The BooleanStateConfiguration test event triggers (connectedhomeip
-// src/app/clusters/boolean-state-configuration-server/
-// BooleanStateConfigurationTestEventTriggerHandler.h:25-29). The handler
-// clears the endpoint bits first (.cpp:26, clearEndpointInEventTrigger),
-// the same mask the SmokeCoAlarm triggers use here (control.go
-// smokeTriggerMask).
-const (
-	triggerBoolCfgSensorTrigger   uint64 = 0x0080_0000_0000_0000
-	triggerBoolCfgSensorUntrigger uint64 = 0x0080_0000_0000_0001
-)
-
-// testEventTrigger handles the BooleanStateConfiguration triggers as the
-// all-clusters app's HandleBooleanStateConfigurationTestEventTrigger does
-// (examples/all-clusters-app/all-clusters-common/src/boolcfg-stub.cpp:
-// 27-49): SensorTrigger raises every enabled alarm
-// (SetAllEnabledAlarmsActive, :35), SensorUntrigger clears the active and
-// suppressed alarms (ClearAllAlarms, :40), each through the typed Set. The
-// app ignores the result of either call (TEMPORARY_RETURN_IGNORED) and
-// reports the trigger handled; so does this. False for a trigger that is
-// not one of them.
-func (c *demoContactSensor) testEventTrigger(trigger uint64) bool {
-	c.mu.RLock()
-	config := c.config
-	c.mu.RUnlock()
-	var err error
-	switch trigger & smokeTriggerMask {
-	case triggerBoolCfgSensorTrigger:
-		enabled := config.Get().AlarmsEnabled
-		err = config.Set(bscdef.Patch{AlarmsActive: &enabled})
-	case triggerBoolCfgSensorUntrigger:
-		var none bscdef.AlarmModeBitmap
-		err = config.Set(bscdef.Patch{AlarmsActive: &none, AlarmsSuppressed: &none})
-	default:
-		return false
-	}
-	if err != nil {
-		slog.Warn("contact.trigger", slog.String("device", c.name), slog.Any("err", err))
-	}
-	return true
 }
 
 // contactConfigLog is the contact sensor's side of a controller's
@@ -697,7 +670,7 @@ func batteryDeclaration(percent float64) device.Declaration {
 	level, needed, replace := psdef.BatChargeLevelOk, false, psdef.BatReplaceabilityUserReplaceable
 	return psdef.Declare{Features: psdef.FeatureBattery, Initial: psdef.Patch{
 		Status: &status, Order: &order, Description: &description, BatPercentRemaining: &halves,
-		BatChargeLevel: &level, BatReplacementNeeded: &needed, BatReplaceability: &replace, EndpointList: &[]uint16{},
+		BatChargeLevel: &level, BatReplacementNeeded: &needed, BatReplaceability: &replace, EndpointList: &[]datatype.EndpointNumber{},
 	}}
 }
 
@@ -708,5 +681,5 @@ func powerSourceEndpointList(d *device.PowerSource) error {
 	if !ok {
 		return errors.New("the power source has no endpoint number yet")
 	}
-	return d.PowerSource().Set(psdef.Patch{EndpointList: &[]uint16{n}})
+	return d.PowerSource().Set(psdef.Patch{EndpointList: &[]datatype.EndpointNumber{n}})
 }

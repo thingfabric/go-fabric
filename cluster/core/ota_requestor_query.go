@@ -221,7 +221,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 	}
 	if err != nil {
 		// :632-637: handled as no update available.
-		r.logger.Warn("matter.ota.provider_failed", slog.Uint64("provider", provider.ProviderNodeId), slog.Any("err", err))
+		r.logger.Warn("matter.ota.provider_failed", slog.Uint64("provider", uint64(provider.ProviderNodeId)), slog.Any("err", err))
 		r.markActiveOtaProviderNoUpdate(ctx, *provider)
 	}
 	if outcome == outcomeFinished {
@@ -287,7 +287,7 @@ func (r *OTASoftwareUpdateRequestor) updateAvailableFromProvider(ctx context.Con
 	case provdef.StatusUpdateAvailable:
 	case provdef.StatusDownloadProtocolNotSupported:
 		// :691-698: no need to query this one again.
-		r.logger.Info("matter.ota.provider_removed_no_protocol", slog.Uint64("provider", loc.ProviderNodeId))
+		r.logger.Info("matter.ota.provider_removed_no_protocol", slog.Uint64("provider", uint64(loc.ProviderNodeId)))
 		r.removeOtaProvider(ctx, loc)
 		r.resetStateToIdle(otadef.ChangeReasonSuccess)
 		return nil, outcomeFinished, nil
@@ -314,7 +314,7 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 			return nil, outcomeFinished, err
 		}
 		if source != loc.ProviderNodeId {
-			r.logger.Info("matter.ota.uri_node_mismatch", slog.Uint64("uri_node", source), slog.Uint64("provider", loc.ProviderNodeId))
+			r.logger.Info("matter.ota.uri_node_mismatch", slog.Uint64("uri_node", uint64(source)), slog.Uint64("provider", uint64(loc.ProviderNodeId)))
 			r.markActiveOtaProviderNoUpdate(ctx, loc)
 			r.resetStateToIdle(otadef.ChangeReasonFailure)
 			return nil, outcomeFinished, nil
@@ -528,7 +528,7 @@ func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess Ot
 	v := version
 	switch {
 	case strings.HasPrefix(uri, "bdx://"):
-		if !slices.Contains(r.cfg.TransferProtocols, DownloadProtocolBDXSynchronous) {
+		if !slices.Contains(r.cfg.TransferProtocols, provdef.DownloadProtocolBdxSynchronous) {
 			return "", errors.New("core: BDX Synchronous not supported") // :1078-1083
 		}
 		r.updateState(otadef.UpdateStateDownloading, otadef.ChangeReasonSuccess, &v)
@@ -540,7 +540,7 @@ func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess Ot
 			return "", err
 		}
 	case strings.HasPrefix(uri, "https://"):
-		if !slices.Contains(r.cfg.TransferProtocols, DownloadProtocolHTTPS) {
+		if !slices.Contains(r.cfg.TransferProtocols, provdef.DownloadProtocolHttps) {
 			return "", errors.New("core: HTTPS not supported") // :1095-1096
 		}
 		r.updateState(otadef.UpdateStateDownloading, otadef.ChangeReasonSuccess, &v)

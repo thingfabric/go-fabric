@@ -9,10 +9,13 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -58,7 +61,7 @@ func TestDeclaredClosureAndValveAheadFeatures(t *testing.T) {
 	if _, err := newWith(ClosureType(), testOptions("cc-off"), ccDecl()); !errors.Is(err, surface.ErrExtensionNotEnabled) {
 		t.Errorf("ClosureControl LT|SP|CL without the extension: %v, want ErrExtensionNotEnabled", err)
 	}
-	if _, err := New(WaterValveType(), testOptions("v-off"), vDecl()); !errors.Is(err, surface.ErrExtensionNotEnabled) {
+	if _, err := New(context.Background(), WaterValveType(), testOptions("v-off"), vDecl()); !errors.Is(err, surface.ErrExtensionNotEnabled) {
 		t.Errorf("Valve LVL|TS without the extension: %v, want ErrExtensionNotEnabled", err)
 	}
 	on := func(name string) Options {
@@ -74,7 +77,7 @@ func TestDeclaredClosureAndValveAheadFeatures(t *testing.T) {
 	if !ok || srv.FeatureMap() != uint32(ccDecl().Features) {
 		t.Fatalf("ClosureControl server %T, FeatureMap %v", cc.Server(ccldef.ClusterID), srv)
 	}
-	v, err := New(WaterValveType(), on("v"), vDecl())
+	v, err := New(context.Background(), WaterValveType(), on("v"), vDecl())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,12 +85,12 @@ func TestDeclaredClosureAndValveAheadFeatures(t *testing.T) {
 	if !ok {
 		t.Fatalf("Valve server %T", v.Server(valvedef.ClusterID))
 	}
-	for _, id := range []uint32{valvedef.AttrAutoCloseTime, valvedef.AttrCurrentLevel, valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep} {
-		if !slices.Contains(vs.MatterAttributes(), id) {
-			t.Errorf("Valve AttributeList %v lacks 0x%X", vs.MatterAttributes(), id)
+	for _, id := range []datatype.AttributeID{valvedef.AttrAutoCloseTime, valvedef.AttrCurrentLevel, valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep} {
+		if !slices.Contains(vs.MatterDescribe().Attributes, id) {
+			t.Errorf("Valve AttributeList %v lacks 0x%X", vs.MatterDescribe().Attributes, id)
 		}
 	}
-	if got, _ := vs.MatterRead(valvedef.AttrLevelStep); got != step {
+	if got, _ := vs.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrLevelStep); got != step {
 		t.Errorf("LevelStep = %v, want %d from the declaration's Initial", got, step)
 	}
 }

@@ -17,21 +17,22 @@ import (
 	inputdef "thingfabric.dev/go-fabric/cluster/spec/mediainput"
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // mediaPort is one host port for every media server the three device
 // types mount: each command succeeds and changes nothing.
 type mediaPort struct{}
 
-func (mediaPort) Play(context.Context, *media.PlaybackState) (mpdef.PlaybackResponse, error) {
+func (mediaPort) Play(context.Context, *mpdef.State) (mpdef.PlaybackResponse, error) {
 	return mpdef.PlaybackResponse{}, nil
 }
 
-func (mediaPort) Pause(context.Context, *media.PlaybackState) (mpdef.PlaybackResponse, error) {
+func (mediaPort) Pause(context.Context, *mpdef.State) (mpdef.PlaybackResponse, error) {
 	return mpdef.PlaybackResponse{}, nil
 }
 
-func (mediaPort) Stop(context.Context, *media.PlaybackState) (mpdef.PlaybackResponse, error) {
+func (mediaPort) Stop(context.Context, *mpdef.State) (mpdef.PlaybackResponse, error) {
 	return mpdef.PlaybackResponse{}, nil
 }
 
@@ -39,35 +40,35 @@ func (mediaPort) SendKey(context.Context, keypaddef.SendKeyRequest) (keypaddef.S
 	return keypaddef.SendKeyResponse{}, nil
 }
 
-func (mediaPort) LaunchContent(context.Context, *media.ContentLauncherState, launchdef.LaunchContentRequest) (launchdef.LauncherResponse, error) {
+func (mediaPort) LaunchContent(context.Context, *launchdef.State, launchdef.LaunchContentRequest) (launchdef.LauncherResponse, error) {
 	return launchdef.LauncherResponse{}, nil
 }
 
-func (mediaPort) LaunchURL(context.Context, *media.ContentLauncherState, launchdef.LaunchUrlRequest) (launchdef.LauncherResponse, error) {
+func (mediaPort) LaunchURL(context.Context, *launchdef.State, launchdef.LaunchUrlRequest) (launchdef.LauncherResponse, error) {
 	return launchdef.LauncherResponse{}, nil
 }
 
-func (mediaPort) LaunchApp(context.Context, *media.AppLauncherState, launcherdef.LaunchAppRequest) (launcherdef.LauncherResponse, error) {
+func (mediaPort) LaunchApp(context.Context, *launcherdef.State, launcherdef.LaunchAppRequest) (launcherdef.LauncherResponse, error) {
 	return launcherdef.LauncherResponse{}, nil
 }
 
-func (mediaPort) StopApp(context.Context, *media.AppLauncherState, launcherdef.StopAppRequest) (launcherdef.LauncherResponse, error) {
+func (mediaPort) StopApp(context.Context, *launcherdef.State, launcherdef.StopAppRequest) (launcherdef.LauncherResponse, error) {
 	return launcherdef.LauncherResponse{}, nil
 }
 
-func (mediaPort) HideApp(context.Context, *media.AppLauncherState, launcherdef.HideAppRequest) (launcherdef.LauncherResponse, error) {
+func (mediaPort) HideApp(context.Context, *launcherdef.State, launcherdef.HideAppRequest) (launcherdef.LauncherResponse, error) {
 	return launcherdef.LauncherResponse{}, nil
 }
 
-func (mediaPort) SelectInput(context.Context, *media.InputState, inputdef.SelectInputRequest) error {
+func (mediaPort) SelectInput(context.Context, *inputdef.State, inputdef.SelectInputRequest) error {
 	return nil
 }
 
-func (mediaPort) ShowInputStatus(context.Context, *media.InputState) error { return nil }
+func (mediaPort) ShowInputStatus(context.Context, *inputdef.State) error { return nil }
 
-func (mediaPort) HideInputStatus(context.Context, *media.InputState) error { return nil }
+func (mediaPort) HideInputStatus(context.Context, *inputdef.State) error { return nil }
 
-func (mediaPort) SelectOutput(context.Context, *media.OutputState, outputdef.SelectOutputRequest) error {
+func (mediaPort) SelectOutput(context.Context, *outputdef.State, outputdef.SelectOutputRequest) error {
 	return nil
 }
 
@@ -99,12 +100,12 @@ func newMediaServers(t *testing.T) mediaServers {
 		launcher: built(media.NewContentLauncher(media.ContentLauncherConfig{Port: p, Features: launchdef.FeatureContentSearch | launchdef.FeatureUrlPlayback})),
 		apps: built(media.NewAppLauncher(media.AppLauncherConfig{
 			Port: p, Features: launcherdef.FeatureApplicationPlatform,
-			Initial: media.AppLauncherState{CatalogList: []uint16{123}},
+			Initial: launcherdef.State{CatalogList: []uint16{123}},
 		})),
-		inputs: built(media.NewInputs(media.InputsConfig{Port: p, Initial: media.InputState{
+		inputs: built(media.NewInputs(media.InputsConfig{Port: p, Initial: inputdef.State{
 			InputList: []inputdef.InputInfoStruct{{Index: 1, InputType: inputdef.InputTypeHdmi, Name: "HDMI", Description: "HDMI 1"}},
 		}})),
-		outputs: built(media.NewOutputs(media.OutputsConfig{Port: p, Initial: media.OutputState{
+		outputs: built(media.NewOutputs(media.OutputsConfig{Port: p, Initial: outputdef.State{
 			OutputList: []outputdef.OutputInfoStruct{{Index: 1, OutputType: outputdef.OutputTypeHdmi, Name: "HDMI"}},
 		}})),
 	}
@@ -114,8 +115,8 @@ func newMediaServers(t *testing.T) mediaServers {
 func wantServers(t *testing.T, d *Device, servers ...contract.ClusterServer) {
 	t.Helper()
 	for _, srv := range servers {
-		if got := d.Server(srv.MatterClusterID()); got != srv {
-			t.Errorf("cluster 0x%04X: %T, want the media server %T", srv.MatterClusterID(), got, srv)
+		if got := d.Server(srv.MatterDescribe().ID); got != srv {
+			t.Errorf("cluster 0x%04X: %T, want the media server %T", srv.MatterDescribe().ID, got, srv)
 		}
 	}
 }
@@ -135,7 +136,7 @@ func TestMediaDeviceTypesMountTheMediaServers(t *testing.T) {
 		s := newMediaServers(t)
 		opts := testOptions("casting")
 		opts.Conditions = []string{"ContentAppPlatform", "PhysicalInputs"}
-		d := built(NewCastingVideoPlayer(opts,
+		d := built(NewCastingVideoPlayer(context.Background(), opts,
 			withServer(s.playback), withServer(s.keypad), withServer(s.launcher),
 			withServer(s.apps), withServer(s.inputs), withServer(s.outputs)))
 		wantServers(t, d.Device, s.playback, s.keypad, s.launcher, s.apps, s.inputs, s.outputs)
@@ -151,7 +152,7 @@ func TestMediaDeviceTypesMountTheMediaServers(t *testing.T) {
 		s := newMediaServers(t)
 		opts := testOptions("casting-bare")
 		opts.Conditions = []string{"ContentAppPlatform"}
-		d := built(NewCastingVideoPlayer(opts, withServer(s.playback), withServer(s.keypad), withServer(s.launcher)))
+		d := built(NewCastingVideoPlayer(context.Background(), opts, withServer(s.playback), withServer(s.keypad), withServer(s.launcher)))
 		if v := violationsOf(assemble(t, d.Device)); len(v) == 0 {
 			t.Error("ContentAppPlatform without ApplicationLauncher: no violation")
 		}
@@ -161,7 +162,7 @@ func TestMediaDeviceTypesMountTheMediaServers(t *testing.T) {
 		s := newMediaServers(t)
 		opts := testOptions("basic")
 		opts.Conditions = []string{"PhysicalInputs"}
-		d := built(NewBasicVideoPlayer(opts, withServer(s.playback), withServer(s.keypad), withServer(s.inputs)))
+		d := built(NewBasicVideoPlayer(context.Background(), opts, withServer(s.playback), withServer(s.keypad), withServer(s.inputs)))
 		wantServers(t, d.Device, s.playback, s.keypad, s.inputs)
 		if v := violationsOf(assemble(t, d.Device)); len(v) != 0 {
 			t.Errorf("violations %v", v)
@@ -174,11 +175,11 @@ func TestMediaDeviceTypesMountTheMediaServers(t *testing.T) {
 		apps := built(media.NewAppLauncher(media.AppLauncherConfig{Port: p}))
 		basic := built(media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{
 			ApplicationName: "Example", Application: &basicdef.ApplicationStruct{CatalogVendorId: 123, ApplicationId: "exampleid"},
-			ApplicationVersion: "1.0", AllowedVendorList: []uint16{},
+			ApplicationVersion: "1.0", AllowedVendorList: []datatype.VendorID{},
 		}}))
 		opts := testOptions("app")
 		opts.Conditions = []string{"ObserverClient"}
-		d := built(NewContentApp(opts, withServer(keypad), withServer(apps), withServer(basic), WithClientClusters(0x0510)))
+		d := built(NewContentApp(context.Background(), opts, withServer(keypad), withServer(apps), withServer(basic), WithClientClusters(0x0510)))
 		wantServers(t, d.Device, keypad, apps, basic)
 		if v := violationsOf(assemble(t, d.Device)); len(v) != 0 {
 			t.Errorf("violations %v", v)

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -28,7 +30,7 @@ import (
 func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 78
+		const sessionID datatype.SessionID = 78
 		b, nw := newStartedBridgeNet(t)
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour))
 		mgr := subscription.NewManager(subscription.Config{}, nil)
@@ -64,7 +66,7 @@ func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 		}
 		datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
 			Opcode: im.OpcodeStatusResponse, ExchangeID: proto.ExchangeID, Initiator: false, NeedsAck: true,
-			HasAck: true, AckCounter: reportCounter,
+			HasAck: true, AckCounter: datatype.MessageCounter(reportCounter),
 		}, body)
 		if err := b.dispatch(context.Background(), datagram, peerAddr); err != nil {
 			t.Fatalf("dispatch: %v", err)
@@ -73,7 +75,7 @@ func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 		if !ok {
 			t.Fatal("the StatusResponse ending the report exchange was not acknowledged")
 		}
-		if ack.ProtocolID != mrp.SecureChannelProtocolID || ack.Opcode != mrp.StandaloneAckOpcode || !ack.HasAck || ack.ExchangeID != proto.ExchangeID {
+		if ack.ProtocolID != mrp.SecureChannelProtocolID || mrp.SCOpcode(ack.Opcode) != mrp.StandaloneAckOpcode || !ack.HasAck || ack.ExchangeID != proto.ExchangeID {
 			t.Fatalf("got %+v, want a standalone ack on exchange %d", ack, proto.ExchangeID)
 		}
 	})

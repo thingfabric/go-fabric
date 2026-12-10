@@ -7,8 +7,12 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -50,7 +54,9 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+				Store:            newFakeStore(),
+				FailSafe:         core.FixedFailSafe(0, false),
 				SupportedFabrics: 5,
 			})
 			if err != nil {
@@ -58,14 +64,14 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 			}
 			// The window is armed so the request at the cap reaches the
 			// handler's in-band answer (Matter §11.18.6.8).
-			oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+			oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
-			resp, err := oc.MatterInvoke(context.Background(), 0x06, core.AddNOCRequest{
-				NOCValue:         tc.noc,
-				ICACValue:        tc.icac,
-				IPKValue:         make([]byte, 16),
+			resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
+				NocValue:         tc.noc,
+				IcacValue:        new(tc.icac),
+				IpkValue:         make([]byte, 16),
 				CaseAdminSubject: 0x0001_0203_0405_0607,
-				AdminVendorID:    0x1234,
+				AdminVendorId:    0x1234,
 			})
 			if tc.overCap {
 				if got := specserver.StatusOf(err); got != im.StatusConstraintError {
@@ -100,21 +106,21 @@ func TestAddNOCRequestLengthsAreJudgedBeforeTheHandler(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name string
-		req  core.AddNOCRequest
+		req  opcredsdef.AddNocRequest
 	}{
-		{"an IPK of 15 bytes with a reserved AdminVendorId", core.AddNOCRequest{IPKValue: make([]byte, 15), AdminVendorID: 0}},
-		{"a NOC of 401 bytes with a reserved AdminVendorId", core.AddNOCRequest{NOCValue: make([]byte, 401), IPKValue: make([]byte, 16), AdminVendorID: 0}},
-		{"an ICAC of 401 bytes with a reserved AdminVendorId", core.AddNOCRequest{ICACValue: make([]byte, 401), IPKValue: make([]byte, 16), AdminVendorID: 0}},
-		{"a NOC of 401 bytes without an armed fail-safe", core.AddNOCRequest{NOCValue: make([]byte, 401), IPKValue: make([]byte, 16), AdminVendorID: 0xFFF1}},
+		{"an IPK of 15 bytes with a reserved AdminVendorId", opcredsdef.AddNocRequest{IpkValue: make([]byte, 15), AdminVendorId: 0}},
+		{"a NOC of 401 bytes with a reserved AdminVendorId", opcredsdef.AddNocRequest{NocValue: make([]byte, 401), IpkValue: make([]byte, 16), AdminVendorId: 0}},
+		{"an ICAC of 401 bytes with a reserved AdminVendorId", opcredsdef.AddNocRequest{IcacValue: new(make([]byte, 401)), IpkValue: make([]byte, 16), AdminVendorId: 0}},
+		{"a NOC of 401 bytes without an armed fail-safe", opcredsdef.AddNocRequest{NocValue: make([]byte, 401), IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 			if err != nil {
 				t.Fatalf("NewOperationalCredentials: %v", err)
 			}
-			_, err = oc.MatterInvoke(context.Background(), 0x06, tc.req)
+			_, err = oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, tc.req)
 			if got := specserver.StatusOf(err); got != im.StatusConstraintError {
 				t.Fatalf("AddNOC: status %v (err %v), want ConstraintError", got, err)
 			}

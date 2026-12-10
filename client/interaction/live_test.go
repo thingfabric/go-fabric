@@ -12,6 +12,9 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -20,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -29,9 +33,9 @@ import (
 )
 
 const (
-	liveFabricID   uint64 = 0x0000_0000_0000_0F0C
-	liveController uint64 = 112233
-	liveNode       uint64 = 0x0000_0000_0000_4322
+	liveFabricID   datatype.FabricID = 0x0000_0000_0000_0F0C
+	liveController datatype.NodeID   = 112233
+	liveNode       datatype.NodeID   = 0x0000_0000_0000_4322
 )
 
 // plug is a bridged OnOffPlugInUnit holding an onoff.Server.
@@ -39,12 +43,11 @@ type plug struct{ srv *onoff.Server }
 
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey: endpoint.StringKey("plug:1"), DeviceAddress: "plug:1", ChannelAddress: "plug:1:0",
-		DeviceType: onoff.DeviceTypeOnOffPlugInUnit, FriendlyName: "plug", Source: p,
+		StableKey: endpoint.StringKey("plug:1"), DeviceType: device.OnOffPlugInUnitID, FriendlyName: "plug", Source: p,
 	}
 }
 
-func (p *plug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
@@ -95,7 +98,7 @@ func newLiveOn(t *testing.T, regLog *slog.Logger, opts fabrictest.Options) *live
 	t.Helper()
 	holdSite(t)
 	site := fabrictest.NewSite(t, opts)
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, TimeSource: site.Clock()})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,12 +113,12 @@ func newLiveOn(t *testing.T, regLog *slog.Logger, opts fabrictest.Options) *live
 		Controller: fabrictest.ControllerOptions{FabricID: liveFabricID, NodeID: liveController, Label: "live", Logger: regLog},
 		Commission: fabrictest.CommissionOptions{NodeID: liveNode, Edit: func(o *commissioner.Options) { o.OnAttestationFailure = attestation.Accept() }},
 	})
-	lv := &live{site: site, pair: pair, reg: fabrictestseam.Subscriptions(pair.Controller), peer: fabrictestseam.Peer(pair), c: fabrictestseam.Interaction(pair)}
+	lv := &live{site: site, pair: pair, reg: fabrictestseam.ControllerOf(pair.Controller).Subscriptions(), peer: fabrictestseam.PairOf(pair).Peer(), c: fabrictestseam.PairOf(pair).Interaction()}
 	ep, ok := pair.Device.EndpointOf("plug:1")
 	if !ok {
 		t.Fatal("the plug has no endpoint")
 	}
-	lv.plugEP = ep
+	lv.plugEP = uint16(ep)
 	return lv
 }
 
@@ -131,7 +134,7 @@ func stringValue(v string) spec.Encodable {
 }
 
 func (lv *live) onOff() im.ConcreteAttributePath {
-	return im.ConcreteAttributePath{Endpoint: lv.plugEP, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	return im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(lv.plugEP), Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
 func (lv *live) toggle(t *testing.T) {
@@ -139,7 +142,7 @@ func (lv *live) toggle(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := lv.run(ctx, func(ctx context.Context) error {
-		_, err := lv.c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: lv.plugEP, Cluster: onoff.ClusterID, Command: onoff.CmdToggle}, nil, interaction.InvokeOptions{})
+		_, err := lv.c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(lv.plugEP), Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}, nil, interaction.InvokeOptions{})
 		return err
 	}); err != nil {
 		t.Fatalf("Toggle: %v", err)
@@ -156,7 +159,7 @@ func waitOnOff(t *testing.T, lv *live, reports <-chan *interaction.Report, want 
 		for {
 			select {
 			case r := <-reports:
-				if v, ok := r.Value(lv.plugEP, onoff.ClusterID, onoff.AttrOnOff); ok && v.El.Bool == want {
+				if v, ok := r.Value(datatype.EndpointNumber(lv.plugEP), onoffdef.ClusterID, onoffdef.AttrOnOff); ok && v.El.Bool == want {
 					return true
 				}
 			default:
@@ -378,10 +381,10 @@ func TestLiveSustainedSurvivesRestart(t *testing.T) {
 	// peer right after; the test waits for it rather than read it once.
 	lv.wait(t, "the node's inbound session in the peer", 10*time.Second, func() bool {
 		s := lv.peer.NewestSession()
-		return s != nil && s.Addr().String() == lv.pair.Device.Node().Bridge().LocalAddr()
+		return s != nil && s.Route().String() == lv.pair.Device.Node().Bridge().LocalAddr()
 	})
 	s := lv.peer.NewestSession()
-	if s == nil || s.Addr().String() != lv.pair.Device.Node().Bridge().LocalAddr() {
+	if s == nil || s.Route().String() != lv.pair.Device.Node().Bridge().LocalAddr() {
 		t.Fatalf("the peer's newest session is not the node's inbound one: %v", s)
 	}
 	if sub.ID() != id || !sub.Active() {

@@ -6,16 +6,18 @@
 package device
 
 import (
+	"context"
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	occupancysensingdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // OccupancySensor device type identity: 0x0107, revision 4.
 const (
-	OccupancySensorID       schema.DeviceTypeID = 0x0107
-	OccupancySensorRevision uint16              = 4
+	OccupancySensorID       datatype.DeviceTypeID = 0x0107
+	OccupancySensorRevision uint16                = 4
 )
 
 // OccupancySensorType returns the OccupancySensor device type, matter.js's packages/node/src/devices/occupancy-sensor.ts;
@@ -51,8 +53,8 @@ type OccupancySensor struct{ *Device }
 // NewOccupancySensor returns a OccupancySensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type OccupancySensorID (see [New]).
-func NewOccupancySensor(opts Options, decls ...Declaration) (*OccupancySensor, error) {
-	d, err := FromSpec(Spec{Type: OccupancySensorID, Options: opts, Declarations: decls})
+func NewOccupancySensor(ctx context.Context, opts Options, decls ...Declaration) (*OccupancySensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: OccupancySensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

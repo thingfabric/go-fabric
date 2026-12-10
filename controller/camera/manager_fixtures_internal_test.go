@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -28,7 +29,7 @@ const (
 	liveView  = csdef.StreamUsageLiveView
 )
 
-var tTarget = target{tNode, tEndpoint}
+var tTarget = target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}
 
 func boolp(b bool) *bool { return &b }
 
@@ -100,7 +101,7 @@ type fakeIO struct {
 	sessions  []DeviceSession
 	abandoned []uint16
 	invokes   []recordedInvoke
-	missing   []uint32
+	missing   []datatype.ClusterID
 	hasMiss   bool
 	respond   func(*recordedInvoke) (any, error)
 }
@@ -133,14 +134,14 @@ func (f *fakeIO) readCameraState(context.Context, target) (*cameraState, error) 
 	return f.state, nil
 }
 
-func (f *fakeIO) missingCameraClusters(context.Context, target) []uint32 {
+func (f *fakeIO) missingCameraClusters(context.Context, target) []datatype.ClusterID {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.hasMiss {
 		return f.missing
 	}
 	if f.state == nil {
-		return []uint32{csdef.ClusterID, wpdef.ClusterID}
+		return []datatype.ClusterID{csdef.ClusterID, wpdef.ClusterID}
 	}
 	return nil
 }

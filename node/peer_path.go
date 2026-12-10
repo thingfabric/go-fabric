@@ -12,14 +12,15 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // peerPath is the node's one path to a peer a device-side server reaches:
@@ -51,24 +52,24 @@ var (
 )
 
 // ConnectOtaProvider implements [mattercore.OtaProviderConnector].
-func (p peerPath) ConnectOtaProvider(_ context.Context, fabricIndex uint8, providerNodeID uint64) (mattercore.OtaProviderSession, error) {
+func (p peerPath) ConnectOtaProvider(_ context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (mattercore.OtaProviderSession, error) {
 	return p.to(fabricIndex, providerNodeID), nil
 }
 
 // ConnectPeer implements [camera.PeerConnector].
-func (p peerPath) ConnectPeer(_ context.Context, fabricIndex uint8, peerNodeID uint64) (camera.PeerSession, error) {
+func (p peerPath) ConnectPeer(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (camera.PeerSession, error) {
 	return p.to(fabricIndex, peerNodeID), nil
 }
 
-func (p peerPath) to(fabricIndex uint8, nodeID uint64) *peerPathSession {
-	return &peerPathSession{n: p.n, addr: handshake.PeerAddress{FabricIndex: fabricIndex, NodeID: nodeID}}
+func (p peerPath) to(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) *peerPathSession {
+	return &peerPathSession{n: p.n, addr: exchange.PeerAddress{FabricIndex: fabricIndex, NodeID: nodeID}}
 }
 
 // peerPathSession is the peer a [peerPath] reaches; it implements
 // [mattercore.OtaProviderSession] and [camera.PeerSession].
 type peerPathSession struct {
 	n    *Node
-	addr handshake.PeerAddress
+	addr exchange.PeerAddress
 }
 
 // serverSession returns the bridge's live session with the peer that meets
@@ -89,7 +90,7 @@ func (s *peerPathSession) serverSession(req bridge.PeerSessionRequirement) *brid
 	}
 	var cl *exchange.Session
 	if req.LargeMessage {
-		cl = pr.NewestSessionOn(exchange.TransportTCP)
+		cl = pr.NewestSessionOn(route.TransportTCP)
 	} else {
 		cl = pr.NewestSession()
 	}
@@ -132,7 +133,7 @@ func (s *peerPathSession) clientPeer(ctx context.Context, req bridge.PeerSession
 	}
 	opts := peer.ConnectOptions{}
 	if req.LargeMessage {
-		tcp := exchange.TransportTCP
+		tcp := route.TransportTCP
 		opts.RequiredTransport = &tcp
 	}
 	if _, err := pr.Connect(ctx, opts); err != nil {
@@ -149,7 +150,7 @@ func (s *peerPathSession) clientPeer(ctx context.Context, req bridge.PeerSession
 // it. A command answered with data returns its fields, one answered with
 // Success nil, any other status an error carrying it
 // ([im.StatusCodeError]).
-func (s *peerPathSession) Invoke(ctx context.Context, endpoint uint16, clusterID, commandID uint32, fields spec.Encodable) (*spec.Node, error) {
+func (s *peerPathSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	req := bridge.PeerSessionRequirement{LargeMessage: schema.CommandLargeMessage(clusterID, commandID)}
 	if srv := s.serverSession(req); srv != nil {
 		return srv.Invoke(ctx, endpoint, clusterID, commandID, fields)
@@ -209,7 +210,7 @@ func (e peerStatusError) Unwrap() error { return e.StatusError }
 // peerActivity is the server stack's session activity, for the OTA
 // provider's check of a transfer's session against a query's
 // ([mattercore.OTAStandaloneManagerConfig].SessionActivity).
-func (n *Node) peerActivity(sessionID uint16) (time.Time, bool) {
+func (n *Node) peerActivity(sessionID datatype.SessionID) (time.Time, bool) {
 	e, err := n.sec.sessions.Get(sessionID)
 	if err != nil || e == nil {
 		return time.Time{}, false

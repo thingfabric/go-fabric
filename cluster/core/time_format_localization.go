@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -41,7 +42,7 @@ type TimeFormatLocalizationConfig struct {
 	// checks — attrID is AttrHourFormat or AttrActiveCalendarType, value
 	// the new HourFormatEnum or CalendarTypeEnum — before it is stored;
 	// the host persists it here. An error refuses the write.
-	OnWrite func(ctx context.Context, attrID uint32, value uint8) error
+	OnWrite func(ctx context.Context, attrID datatype.AttributeID, value uint8) error
 }
 
 // NewTimeFormatLocalization builds a TimeFormatLocalization (0x002C)
@@ -88,7 +89,7 @@ func NewTimeFormatLocalization(cfg TimeFormatLocalizationConfig) (*specserver.Se
 	if cfg.HourFormat == nil {
 		return nil, fmt.Errorf("%w: TimeFormatLocalization: no HourFormat", ErrLocalizationConfig)
 	}
-	initial := map[uint32]any{tfldef.AttrHourFormat: *cfg.HourFormat}
+	initial := map[datatype.AttributeID]any{tfldef.AttrHourFormat: *cfg.HourFormat}
 	var features uint32
 	if cfg.NoFeatures {
 		if cfg.ActiveCalendarType != nil || len(cfg.SupportedCalendarTypes) > 0 {
@@ -128,12 +129,12 @@ func NewTimeFormatLocalization(cfg TimeFormatLocalizationConfig) (*specserver.Se
 // ActiveCalendarType in SupportedCalendarTypes is the runtime's "in"
 // constraint, refused before the sink is called.
 type calendarSink struct {
-	onWrite func(ctx context.Context, attrID uint32, value uint8) error
+	onWrite func(ctx context.Context, attrID datatype.AttributeID, value uint8) error
 }
 
 // MatterWriteAttribute implements [specserver.Sink]: value is the stored form,
 // a uint8 for both writable enums.
-func (s calendarSink) MatterWriteAttribute(ctx context.Context, attrID uint32, value any) error {
+func (s calendarSink) MatterWriteAttribute(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	v, _ := value.(uint8)
 	if s.onWrite != nil {
 		if err := s.onWrite(ctx, attrID, v); err != nil {

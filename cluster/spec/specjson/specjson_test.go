@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/specjson"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/valuejson"
 	"thingfabric.dev/go-fabric/tlv"
 
@@ -26,7 +27,7 @@ import (
 
 func commandField(t *testing.T, def *spec.Cluster, id uint32, dir spec.Direction) *spec.Field {
 	t.Helper()
-	c := def.Command(id, dir)
+	c := def.Command(datatype.CommandID(id), dir)
 	if c == nil {
 		t.Fatalf("no command %#x in %s", id, def.Name)
 	}
@@ -58,7 +59,7 @@ func object(t *testing.T, raw json.RawMessage) map[string]json.RawMessage {
 // camelCase name, and decodes back to null.
 func TestNullableRendersNull(t *testing.T) {
 	t.Parallel()
-	f := commandField(t, levelcontrol.Definition, levelcontrol.CmdMoveToLevel, spec.Request)
+	f := commandField(t, levelcontrol.Definition, uint32(levelcontrol.CmdMoveToLevel), spec.Request)
 	in := levelcontrol.MoveToLevelRequest{Level: 100, TransitionTime: spec.NullOf[uint16]()}
 	raw, err := specjson.Marshal(f, in)
 	if err != nil {
@@ -81,7 +82,7 @@ func TestNullableRendersNull(t *testing.T) {
 // a non-null zero, and a mandatory member left out is refused.
 func TestNullResponseMemberDecodesNull(t *testing.T) {
 	t.Parallel()
-	f := commandField(t, doorlock.Definition, doorlock.CmdGetUserResponse, spec.Response)
+	f := commandField(t, doorlock.Definition, uint32(doorlock.CmdGetUserResponse), spec.Response)
 	raw := []byte(`{"userIndex":1,"userName":null,"userUniqueId":null,"userStatus":null,"userType":null,
 		"credentialRule":null,"credentials":null,"creatorFabricIndex":null,"lastModifiedFabricIndex":null,"nextUserIndex":null}`)
 	var out doorlock.GetUserResponse
@@ -172,7 +173,7 @@ func TestEveryGeneratedCommand(t *testing.T) {
 	t.Parallel()
 	var clusters, checked, skipped int
 	for id := range uint32(0x8000) {
-		def := spec.Lookup(id)
+		def := spec.Lookup(datatype.ClusterID(id))
 		if def == nil {
 			continue
 		}

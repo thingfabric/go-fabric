@@ -12,6 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/store"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -76,19 +79,18 @@ func TestOperationalHoursSurviveARestart(t *testing.T) {
 	}
 
 	// An earlier release's whole hours migrate to milliseconds.
-	if err := st.SetSetting(ctx, legacyOperationalHoursSetting, "3"); err != nil {
+	if err := st.SetSetting(ctx, store.Setting(legacyOperationalHoursSetting), "3"); err != nil {
 		t.Fatal(err)
 	}
 	d, err := loadOperationalTime(ctx, st)
 	if err != nil || d != 3*time.Hour {
 		t.Fatalf("legacy hours loaded as %v, %v; want 3h", d, err)
 	}
-	g := mattercore.NewGeneralDiagnostics(mattercore.BootReasonPowerOnReboot)
-	g.SetPersistedOperationalTime(d + 59*time.Minute)
+	g := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot, OperationalTime: d + 59*time.Minute}))
 	if err := storeOperationalTime(ctx, st, g); err != nil {
 		t.Fatal(err)
 	}
-	if raw, _, _ := st.GetSetting(ctx, operationalTimeSetting); !strings.HasPrefix(raw, "14340") {
+	if raw, _, _ := st.GetSetting(ctx, store.Setting(operationalTimeSetting)); !strings.HasPrefix(raw, "14340") {
 		t.Fatalf("stored %q ms; want 3h59m = 14340000 ms and change", raw)
 	}
 	// The part-hour survives: a restart starting at 3h59m reads 3 hours,
@@ -97,22 +99,21 @@ func TestOperationalHoursSurviveARestart(t *testing.T) {
 	if err != nil || d < 3*time.Hour+59*time.Minute || d > 4*time.Hour {
 		t.Fatalf("operational time after a store = %v, %v; want 3h59m", d, err)
 	}
-	g2 := mattercore.NewGeneralDiagnostics(mattercore.BootReasonPowerOnReboot)
-	g2.SetPersistedOperationalTime(d + time.Minute)
-	if v, _ := g2.MatterRead(0x0003); v != uint32(4) {
+	g2 := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot, OperationalTime: d + time.Minute}))
+	if v, _ := g2.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v != uint32(4) {
 		t.Fatalf("TotalOperationalHours = %v after 3h59m + 1m; want 4", v)
 	}
 
-	if err := st.SetSetting(ctx, operationalTimeSetting, "x"); err != nil {
+	if err := st.SetSetting(ctx, store.Setting(operationalTimeSetting), "x"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := loadOperationalTime(ctx, st); err == nil {
 		t.Fatal("a corrupt millisecond count was accepted")
 	}
-	if err := st.SetSetting(ctx, operationalTimeSetting, "1"); err != nil {
+	if err := st.SetSetting(ctx, store.Setting(operationalTimeSetting), "1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetSetting(ctx, legacyOperationalHoursSetting, "x"); err != nil {
+	if err := st.SetSetting(ctx, store.Setting(legacyOperationalHoursSetting), "x"); err != nil {
 		t.Fatal(err)
 	}
 	if d, err := loadOperationalTime(ctx, st); err != nil || d != time.Millisecond {

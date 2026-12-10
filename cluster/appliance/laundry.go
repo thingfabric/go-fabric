@@ -14,26 +14,10 @@ import (
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
-
-// Cluster ids.
-const (
-	ClusterIDLaundryWasherControls = lwc.ClusterID
-	ClusterIDLaundryDryerControls  = ldc.ClusterID
-)
-
-// LaundryWasherControls features.
-const (
-	WasherFeatureSpin  = uint32(lwc.FeatureSpin)  // SPIN
-	WasherFeatureRinse = uint32(lwc.FeatureRinse) // RINSE
-)
-
-// NumberOfRinses is the NumberOfRinsesEnum.
-type NumberOfRinses = lwc.NumberOfRinsesEnum
-
-// DrynessLevel is the DrynessLevelEnum.
-type DrynessLevel = ldc.DrynessLevelEnum
 
 // ErrLaundryValue reports a configured or device-set value outside the cluster's
 // model.
@@ -46,13 +30,13 @@ var ErrLaundryValue = errors.New("appliance: laundry value outside the cluster's
 // :108-110). spin is nil for null.
 type WasherListener interface {
 	SpinSpeedCurrentChanged(spin *uint8)
-	NumberOfRinsesChanged(rinses NumberOfRinses)
+	NumberOfRinsesChanged(rinses lwc.NumberOfRinsesEnum)
 }
 
 // WasherConfig carries the construction parameters.
 type WasherConfig struct {
-	// Features: WasherFeatureSpin, WasherFeatureRinse, or both.
-	Features uint32
+	// Features: [lwc.FeatureSpin], [lwc.FeatureRinse], or both.
+	Features lwc.Feature
 	// SpinSpeeds (SPIN) names the spin speeds: at most 16, each at most
 	// 64 characters.
 	SpinSpeeds []string
@@ -61,10 +45,10 @@ type WasherConfig struct {
 	SpinSpeedCurrent *uint8
 	// SupportedRinses (RINSE) lists the rinse counts the device offers,
 	// at most 4.
-	SupportedRinses []NumberOfRinses
+	SupportedRinses []lwc.NumberOfRinsesEnum
 	// NumberOfRinses (RINSE) is the initial rinse count, one of
 	// SupportedRinses.
-	NumberOfRinses NumberOfRinses
+	NumberOfRinses lwc.NumberOfRinsesEnum
 	// Listener, optional, is told about a controller's changes.
 	Listener WasherListener
 }
@@ -79,7 +63,7 @@ type WasherServer struct {
 
 	srv      *specserver.Server
 	speeds   []string
-	rinses   []NumberOfRinses
+	rinses   []lwc.NumberOfRinsesEnum
 	listener WasherListener
 }
 
@@ -88,16 +72,16 @@ type WasherServer struct {
 // chip does (LaundryDryerControlsCluster.cpp:61-70); level is nil for
 // null.
 type DryerListener interface {
-	SelectedDrynessLevelChanged(level *DrynessLevel)
+	SelectedDrynessLevelChanged(level *ldc.DrynessLevelEnum)
 }
 
 // DryerConfig carries the construction parameters.
 type DryerConfig struct {
 	// SupportedDrynessLevels lists the levels the device offers, 1 to 4.
-	SupportedDrynessLevels []DrynessLevel
+	SupportedDrynessLevels []ldc.DrynessLevelEnum
 	// SelectedDrynessLevel is the initial level, one of
 	// SupportedDrynessLevels; nil is null.
-	SelectedDrynessLevel *DrynessLevel
+	SelectedDrynessLevel *ldc.DrynessLevelEnum
 	// Listener, optional, is told about a controller's changes.
 	Listener DryerListener
 }
@@ -110,41 +94,39 @@ type DryerServer struct {
 	specserver.SelfHeld
 
 	srv      *specserver.Server
-	levels   []DrynessLevel
+	levels   []ldc.DrynessLevelEnum
 	listener DryerListener
 }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*WasherServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*WasherServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*WasherServer)(nil)
-	_ contract.ClusterDataVersion             = (*WasherServer)(nil)
-	_ contract.ClusterServer                  = (*DryerServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*DryerServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*DryerServer)(nil)
-	_ contract.ClusterDataVersion             = (*DryerServer)(nil)
+	_ contract.ClusterServer           = (*WasherServer)(nil)
+	_ contract.AttributeChangeNotifier = (*WasherServer)(nil)
+	_ contract.ClusterDataVersion      = (*WasherServer)(nil)
+	_ contract.ClusterServer           = (*DryerServer)(nil)
+	_ contract.AttributeChangeNotifier = (*DryerServer)(nil)
+	_ contract.ClusterDataVersion      = (*DryerServer)(nil)
 )
 
 // NewLaundryWasherControls builds a LaundryWasherControls server.
 func NewLaundryWasherControls(cfg WasherConfig) (*WasherServer, error) {
 	s := &WasherServer{speeds: slices.Clone(cfg.SpinSpeeds), rinses: slices.Clone(cfg.SupportedRinses), listener: cfg.Listener}
-	srv, err := specserver.New(lwc.Definition, specserver.Selection{Features: cfg.Features},
+	srv, err := specserver.New(lwc.Definition, specserver.Selection{Features: uint32(cfg.Features)},
 		specserver.Config{Sink: washerRules{s}})
 	if err != nil {
 		return nil, fmt.Errorf("laundrywashercontrols: %w", err)
 	}
 	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
-	values := map[uint32]any{}
+	values := map[datatype.AttributeID]any{}
 	if s.HasFeature("SPIN") {
 		values[lwc.AttrSpinSpeeds] = slices.Clone(s.speeds)
 		values[lwc.AttrSpinSpeedCurrent] = nullable(cfg.SpinSpeedCurrent)
 	}
 	if s.HasFeature("RINSE") {
-		values[lwc.AttrSupportedRinses] = uintList[NumberOfRinses](slices.Clone(s.rinses))
+		values[lwc.AttrSupportedRinses] = uintList[lwc.NumberOfRinsesEnum](slices.Clone(s.rinses))
 		values[lwc.AttrNumberOfRinses] = cfg.NumberOfRinses
 	}
-	if err := srv.SetAttributes(values); err != nil {
+	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrLaundryValue, err)
 	}
 	if s.HasFeature("SPIN") {
@@ -174,7 +156,7 @@ func (s *WasherServer) checkSpin(spin *uint8) error {
 // an undefined rinse count included: the definition relaxes the enum of a
 // written NumberOfRinses for it (owner decision 69, the relaxation table
 // of script/clustergen), so TC-WASHERCTRL-2.2 step 6 gets chip's answer.
-func (s *WasherServer) checkRinses(r NumberOfRinses) error {
+func (s *WasherServer) checkRinses(r lwc.NumberOfRinsesEnum) error {
 	if !slices.Contains(s.rinses, r) {
 		return spec.Errorf(im.StatusInvalidInState, "laundrywashercontrols: NumberOfRinses %d not supported", r)
 	}
@@ -185,7 +167,7 @@ func (s *WasherServer) checkRinses(r NumberOfRinses) error {
 // definition's checks (specserver.Sink).
 type washerRules struct{ s *WasherServer }
 
-func (w washerRules) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
+func (w washerRules) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, value any) error {
 	switch attrID {
 	case lwc.AttrSpinSpeedCurrent:
 		var spin *uint8
@@ -195,13 +177,13 @@ func (w washerRules) MatterWriteAttribute(_ context.Context, attrID uint32, valu
 		return w.s.checkSpin(spin)
 	case lwc.AttrNumberOfRinses:
 		n, _ := value.(uint8)
-		return w.s.checkRinses(NumberOfRinses(n))
+		return w.s.checkRinses(lwc.NumberOfRinsesEnum(n))
 	}
 	return nil
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *WasherServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *WasherServer) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *WasherServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -209,22 +191,19 @@ func (s *WasherServer) OnAttributeChange(cb func(change contract.Change)) (unsub
 }
 
 // MatterRead resolves an attribute.
-func (s *WasherServer) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *WasherServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
+}
 
 // MatterWrite applies a controller's SpinSpeedCurrent or NumberOfRinses
 // write: the definition's checks, then chip's, then the listener hears of
 // a change (LaundryWasherControlsCluster.cpp:49-67, :83-113).
-func (s *WasherServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [WasherServer.MatterWrite] with the generated server's verdict,
+//
+// It names the attributes the generated server's write changed,
 // which also decides whether the listener hears of it.
-func (s *WasherServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
-	if err != nil || !changed || s.listener == nil {
+func (s *WasherServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.srv.MatterWrite(ctx, attrID, value)
+	if err != nil || len(changed) == 0 || s.listener == nil {
 		return changed, err
 	}
 	switch attrID {
@@ -233,11 +212,11 @@ func (s *WasherServer) MatterWriteChanged(ctx context.Context, attrID uint32, va
 	case lwc.AttrNumberOfRinses:
 		s.listener.NumberOfRinsesChanged(s.NumberOfRinses())
 	}
-	return true, nil
+	return changed, nil
 }
 
 // MatterInvoke answers every command: the cluster has none.
-func (s *WasherServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *WasherServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
@@ -252,10 +231,10 @@ func (s *WasherServer) SpinSpeedCurrent() *uint8 {
 }
 
 // NumberOfRinses returns the current rinse count.
-func (s *WasherServer) NumberOfRinses() NumberOfRinses {
+func (s *WasherServer) NumberOfRinses() lwc.NumberOfRinsesEnum {
 	v, _ := s.srv.Value(lwc.AttrNumberOfRinses)
 	n, _ := v.(uint8)
-	return NumberOfRinses(n)
+	return lwc.NumberOfRinsesEnum(n)
 }
 
 // SetSpinSpeedCurrent records a spin speed the device took (SPIN), checked
@@ -272,7 +251,7 @@ func (s *WasherServer) SetSpinSpeedCurrent(spin *uint8) error {
 
 // SetNumberOfRinses records a rinse count the device took (RINSE), checked
 // as a controller's write is.
-func (s *WasherServer) SetNumberOfRinses(r NumberOfRinses) error {
+func (s *WasherServer) SetNumberOfRinses(r lwc.NumberOfRinsesEnum) error {
 	if !s.HasFeature("RINSE") {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "laundrywashercontrols: NumberOfRinses needs RINSE")
 	}
@@ -295,8 +274,8 @@ func NewLaundryDryerControls(cfg DryerConfig) (*DryerServer, error) {
 	if cfg.SelectedDrynessLevel != nil {
 		level = *cfg.SelectedDrynessLevel
 	}
-	if err := srv.SetAttributes(map[uint32]any{
-		ldc.AttrSupportedDrynessLevels: uintList[DrynessLevel](slices.Clone(s.levels)),
+	if err := srv.SetAttributes(specbase.Values{
+		ldc.AttrSupportedDrynessLevels: uintList[ldc.DrynessLevelEnum](slices.Clone(s.levels)),
 		ldc.AttrSelectedDrynessLevel:   level,
 	}); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrLaundryValue, err)
@@ -310,7 +289,7 @@ func NewLaundryDryerControls(cfg DryerConfig) (*DryerServer, error) {
 // checkLevel is chip's SetSelectedDrynessLevel rule: null, or one of
 // SupportedDrynessLevels — CONSTRAINT_ERROR otherwise
 // (LaundryDryerControlsCluster.cpp:47-53).
-func (s *DryerServer) checkLevel(level *DrynessLevel) error {
+func (s *DryerServer) checkLevel(level *ldc.DrynessLevelEnum) error {
 	if level != nil && !slices.Contains(s.levels, *level) {
 		return spec.Errorf(im.StatusConstraintError, "laundrydryercontrols: SelectedDrynessLevel %d not supported", *level)
 	}
@@ -320,17 +299,17 @@ func (s *DryerServer) checkLevel(level *DrynessLevel) error {
 // dryerRules holds a controller's write to chip's rule (specserver.Sink).
 type dryerRules struct{ s *DryerServer }
 
-func (d dryerRules) MatterWriteAttribute(_ context.Context, _ uint32, value any) error {
-	var level *DrynessLevel
+func (d dryerRules) MatterWriteAttribute(_ context.Context, _ datatype.AttributeID, value any) error {
+	var level *ldc.DrynessLevelEnum
 	if n, ok := value.(uint8); ok {
-		l := DrynessLevel(n)
+		l := ldc.DrynessLevelEnum(n)
 		level = &l
 	}
 	return d.s.checkLevel(level)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *DryerServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *DryerServer) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *DryerServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -338,37 +317,34 @@ func (s *DryerServer) OnAttributeChange(cb func(change contract.Change)) (unsubs
 }
 
 // MatterRead resolves an attribute.
-func (s *DryerServer) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *DryerServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
+}
 
 // MatterWrite applies a controller's SelectedDrynessLevel write: the
 // definition's checks, then chip's, then the listener hears of a change
 // (LaundryDryerControlsCluster.cpp:115-128).
-func (s *DryerServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [DryerServer.MatterWrite] with the generated server's verdict,
+//
+// It names the attributes the generated server's write changed,
 // which also decides whether the listener hears of it.
-func (s *DryerServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
-	if err == nil && changed && s.listener != nil {
+func (s *DryerServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.srv.MatterWrite(ctx, attrID, value)
+	if err == nil && len(changed) > 0 && s.listener != nil {
 		s.listener.SelectedDrynessLevelChanged(s.SelectedDrynessLevel())
 	}
 	return changed, err
 }
 
 // MatterInvoke answers every command: the cluster has none.
-func (s *DryerServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *DryerServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // SelectedDrynessLevel returns the selected level; nil for null.
-func (s *DryerServer) SelectedDrynessLevel() *DrynessLevel {
+func (s *DryerServer) SelectedDrynessLevel() *ldc.DrynessLevelEnum {
 	v, _ := s.srv.Value(ldc.AttrSelectedDrynessLevel)
 	if n, ok := v.(uint8); ok {
-		l := DrynessLevel(n)
+		l := ldc.DrynessLevelEnum(n)
 		return &l
 	}
 	return nil
@@ -376,7 +352,7 @@ func (s *DryerServer) SelectedDrynessLevel() *DrynessLevel {
 
 // SetSelectedDrynessLevel records a level the device took, checked as a
 // controller's write is.
-func (s *DryerServer) SetSelectedDrynessLevel(level *DrynessLevel) error {
+func (s *DryerServer) SetSelectedDrynessLevel(level *ldc.DrynessLevelEnum) error {
 	if err := s.checkLevel(level); err != nil {
 		return err
 	}
@@ -394,3 +370,23 @@ func nullable(p *uint8) any {
 	}
 	return *p
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] DryerServer wraps, whose lifecycle a type assertion on DryerServer
+// would not otherwise find (decision A35).
+func (s *DryerServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] DryerServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *DryerServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] WasherServer wraps, whose lifecycle a type assertion on WasherServer
+// would not otherwise find (decision A35).
+func (s *WasherServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] WasherServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *WasherServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

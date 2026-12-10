@@ -7,13 +7,13 @@
 // attributes per Matter Application Cluster Specification §4.3, and the
 // selectable Occupancy (the unoccupied setpoints, occupancy from the host)
 // and Presets (presets, the active preset and the atomic writes a
-// controller changes them with, persisted through a [PresetStore])
+// controller changes them with, persisted through a [tdef.PresetStore])
 // features, as matter.js's ThermostatServer serves them, and on request
 // the optional TemperatureSetpointHold (with TemperatureSetpointHoldDuration)
 // and ThermostatRunningState. MatterScheduleConfiguration (the device's
 // week programs, the active one, SetActiveScheduleRequest and the atomic
 // write of Schedules) follows matter.js, which serves it released since
-// #5044 (no forward gate at db91886c), with a [SchedulePort]
+// #5044 (no forward gate at db91886c), with a [tdef.SchedulePort]
 // (schedules.go); and ThermostatSuggestions (the presets a
 // controller suggests for a span of time, the one the thermostat follows)
 // after connectedhomeip's ThermostatSuggestions, on the node's Matter time
@@ -57,6 +57,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -66,24 +67,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
-)
-
-// Thermostat cluster ID and revision of the generated definition
-// (thermostat-cluster.element.ts).
-const (
-	ThermostatClusterID       = tdef.ClusterID
-	ThermostatClusterRevision = tdef.Revision
-)
-
-// Feature bits (thermostat-cluster.element.ts).
-const (
-	ThermostatFeatureHEAT = uint32(tdef.FeatureHeating)                     // bit 0 — Heating
-	ThermostatFeatureCOOL = uint32(tdef.FeatureCooling)                     // bit 1 — Cooling
-	ThermostatFeatureAUTO = uint32(tdef.FeatureAutoMode)                    // bit 5 — AutoMode (requires HEAT+COOL)
-	ThermostatFeatureLTNE = uint32(tdef.FeatureLocalTemperatureNotExposed)  // bit 6 — LocalTemperatureNotExposed
-	ThermostatFeatureOCC  = uint32(tdef.FeatureOccupancy)                   // bit 2 — Occupancy
-	ThermostatFeaturePRES = uint32(tdef.FeaturePresets)                     // bit 8 — Presets
-	ThermostatFeatureMSCH = uint32(tdef.FeatureMatterScheduleConfiguration) // bit 7 — MatterScheduleConfiguration
 )
 
 // servedFeatures are the features whose elements the server serves.
@@ -97,14 +80,14 @@ const (
 // (#setupSuggestions, :2253, called at :367; suggestions.go).
 // ScheduleConfiguration (removed from the specification, refused,
 // :256-260) and Setback (deprecated, refused, :261-263) are not.
-const servedFeatures = ThermostatFeatureHEAT | ThermostatFeatureCOOL | ThermostatFeatureAUTO | ThermostatFeatureLTNE |
-	ThermostatFeatureOCC | ThermostatFeaturePRES | ThermostatFeatureMSCH | ThermostatFeatureTEVT | ThermostatFeatureTSUGGEST
+const servedFeatures = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode | tdef.FeatureLocalTemperatureNotExposed |
+	tdef.FeatureOccupancy | tdef.FeaturePresets | tdef.FeatureMatterScheduleConfiguration | tdef.FeatureEvents | tdef.FeatureThermostatSuggestions
 
 // ErrFeatures reports a ThermostatConfig.Features the server refuses.
 var ErrFeatures = errors.New("thermo: feature selection not served")
 
 // ErrSetpoints reports a ThermostatConfig whose setpoint limits and
-// initial setpoints violate the setpoint rules in a way [New] cannot
+// initial setpoints violate the setpoint rules in a way [NewThermostat] cannot
 // repair — an absolute minimum above its maximum, or an AUTO deadband the
 // absolute limits leave no room for.
 var ErrSetpoints = errors.New("thermo: setpoint configuration cannot be fixed")
@@ -144,13 +127,13 @@ const defaultMinSetpointDeadBand = 20
 // cluster server instance. All temperature values are in units of
 // 0.01°C (Matter signed int16), e.g. 2000 = 20.00°C.
 type ThermostatConfig struct {
-	// Features selects the active feature set. Use the
-	// ThermostatFeature* constants: HEAT, COOL or both (matter.js's
+	// Features selects the active feature set, from the generated
+	// [tdef.Feature] bits: HEAT, COOL or both (matter.js's
 	// "AUTO, O.a+" — at least one), optionally AUTO (cleared without
 	// HEAT+COOL), LTNE, OCC, PRES, MSCH, TEVT and TSUGGEST (TSUGGEST with
-	// PRES). [New] refuses any other selection — Setback and
+	// PRES). [NewThermostat] refuses any other selection — Setback and
 	// ScheduleConfiguration — with [ErrFeatures].
-	Features uint32
+	Features tdef.Feature
 	// AbsMinHeatSetpointLimit is the absolute minimum heating setpoint
 	// (conformance [HEAT]). Default: 700 (7.00°C).
 	AbsMinHeatSetpointLimit int16
@@ -172,7 +155,7 @@ type ThermostatConfig struct {
 	// MinHeatSetpointLimit, MaxHeatSetpointLimit, MinCoolSetpointLimit and
 	// MaxCoolSetpointLimit are the initial user setpoint limits; nil takes
 	// the absolute limit (matter.js #userLimit: an unset user limit is its
-	// absolute bound, ThermostatServer.ts:1379-1383 at b25ed960). [New] reconciles them
+	// absolute bound, ThermostatServer.ts:1379-1383 at b25ed960). [NewThermostat] reconciles them
 	// with the rest.
 	MinHeatSetpointLimit, MaxHeatSetpointLimit *int16
 	MinCoolSetpointLimit, MaxCoolSetpointLimit *int16
@@ -198,16 +181,16 @@ type ThermostatConfig struct {
 	// holds, the preset types it supports, the presets it ships with and
 	// the active preset's handle (nil for none). The configured presets are
 	// the stored ones on the first start — a preset without a handle gets
-	// one, a null BuiltIn is false — and a [PresetStore] that holds presets
+	// one, a null BuiltIn is false — and a [tdef.PresetStore] that holds presets
 	// replaces them (ThermostatServer.ts:294-305, the normalisation
 	// #normalizePresets :2001-2025, at b25ed960).
 	NumberOfPresets    uint8
-	PresetTypes        []PresetType
-	Presets            []Preset
+	PresetTypes        []tdef.PresetTypeStruct
+	Presets            []tdef.PresetStruct
 	ActivePresetHandle []byte
 	// PresetStore persists the presets and the active handle; nil keeps
 	// them in memory.
-	PresetStore PresetStore
+	PresetStore tdef.PresetStore
 	// TemperatureSetpointHold serves the optional TemperatureSetpointHold
 	// attribute (TemperatureSetpointHoldEnum: 0 SetpointHoldOff — follow the
 	// schedule, 1 SetpointHoldOn — hold the setpoint) starting at the value
@@ -239,15 +222,15 @@ type ThermostatConfig struct {
 	// no schedule is cleared with a warning). The
 	// device's later changes come back through [ThermostatServer.SetSchedules]
 	// and [ThermostatServer.SetActiveScheduleHandle].
-	ScheduleTypes                    []ScheduleType
+	ScheduleTypes                    []tdef.ScheduleTypeStruct
 	NumberOfSchedules                uint8
 	NumberOfScheduleTransitions      uint8
 	NumberOfScheduleTransitionPerDay *uint8
-	Schedules                        []Schedule
+	Schedules                        []tdef.ScheduleStruct
 	ActiveScheduleHandle             []byte
 	// SchedulePort switches the device's active schedule and stores the
 	// schedules a controller wrote, with MSCH; nil keeps them in memory.
-	SchedulePort SchedulePort
+	SchedulePort tdef.SchedulePort
 	// MaxThermostatSuggestions is how many thermostat suggestions the
 	// thermostat holds with ThermostatSuggestions (TSUGGEST, which needs
 	// PRES): at least 5, 0 for 5 — raised, with a notice, to cover the
@@ -260,7 +243,7 @@ type ThermostatConfig struct {
 	// LocalTemperatureChangeThreshold is the smallest change of
 	// LocalTemperature, in 0.01 °C as LocalTemperature, that the
 	// LocalTemperatureChange event reports; nil is the default, 50
-	// (0.5 °C). With the event (TEVT without LTNE) [New] refuses a value
+	// (0.5 °C). With the event (TEVT without LTNE) [NewThermostat] refuses a value
 	// of 0 or below; [ThermostatServer.SetLocalTemperatureChangeThreshold]
 	// changes it later.
 	LocalTemperatureChangeThreshold *int16
@@ -345,7 +328,7 @@ type Sink interface {
 	// notes no change for an equal value on commit, :1476-1481, and fires
 	// $Changing only for fields that changed, :1203-1213 with
 	// #computePreCommitChange :1405-1408, at db021da0).
-	SetSetpoint(ctx context.Context, attrID uint32, value int16, companions []SetpointChange) error
+	SetSetpoint(ctx context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) error
 	// SetTemperatureSetpointHold is a TemperatureSetpointHold write the
 	// definition admitted (0 SetpointHoldOff, 1 SetpointHoldOn), on a
 	// server that serves the hold. A value equal to the stored one is no
@@ -353,17 +336,11 @@ type Sink interface {
 	SetTemperatureSetpointHold(ctx context.Context, hold uint8) error
 }
 
-// SetpointChange is one attribute a setpoint change would move besides
-// the one asked for: its id and the new value — the generated
-// thermostat package's type, so a Sink declared there
-// (thermostatdef.Declare) is this Sink.
-type SetpointChange = tdef.SetpointChange
-
 // DefaultThermostatConfig returns a heating+cooling thermostat config with
 // sensible European defaults.
 func DefaultThermostatConfig() ThermostatConfig {
 	return ThermostatConfig{
-		Features:                ThermostatFeatureHEAT | ThermostatFeatureCOOL | ThermostatFeatureAUTO,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		AbsMinCoolSetpointLimit: 1600,
@@ -405,7 +382,7 @@ type ThermostatServer struct {
 	// clears it; a direct change that ends nothing saves the pair again
 	// while it is set (R3-store-3253).
 	presetsBehind bool
-	features      uint32
+	features      tdef.Feature
 	// matterTime is the Matter time TSUGGEST reads
 	// ([ThermostatServer.AttachMatterTime]); nil without one.
 	matterTime atomic.Pointer[clock.MatterTime]
@@ -439,11 +416,11 @@ type ThermostatServer struct {
 
 	// PRES-gated state: matter.js persistedPresets, presetTypes,
 	// numberOfPresets and activePresetHandle.
-	presets            []Preset
-	presetTypes        []PresetType
+	presets            []tdef.PresetStruct
+	presetTypes        []tdef.PresetTypeStruct
 	numberOfPresets    uint8
 	activePresetHandle []byte
-	presetStore        PresetStore
+	presetStore        tdef.PresetStore
 
 	systemMode uint8 // SystemModeEnum value
 
@@ -470,13 +447,13 @@ type ThermostatServer struct {
 
 	// MSCH-gated state (schedules.go): the configuration, the stored
 	// schedules, the active handle and the port.
-	scheduleTypes               []ScheduleType
+	scheduleTypes               []tdef.ScheduleTypeStruct
 	numberOfSchedules           uint8
 	numberOfScheduleTransitions uint8
 	transitionsPerDay           *uint8
-	schedules                   []Schedule
+	schedules                   []tdef.ScheduleStruct
 	activeScheduleHandle        []byte
-	schedulePort                SchedulePort
+	schedulePort                tdef.SchedulePort
 
 	// suggest is the TSUGGEST state (suggestions.go).
 	suggest suggestions
@@ -497,10 +474,10 @@ type ThermostatServer struct {
 // resolveFeatures is the served selection of a requested FeatureMap: AUTO
 // requires HEAT and COOL and is cleared without them; a bit the server
 // does not serve is ErrFeatures.
-func resolveFeatures(features uint32) (uint32, error) {
-	if features&ThermostatFeatureAUTO != 0 {
-		if features&ThermostatFeatureHEAT == 0 || features&ThermostatFeatureCOOL == 0 {
-			features &^= ThermostatFeatureAUTO
+func resolveFeatures(features tdef.Feature) (tdef.Feature, error) {
+	if features&tdef.FeatureAutoMode != 0 {
+		if features&tdef.FeatureHeating == 0 || features&tdef.FeatureCooling == 0 {
+			features &^= tdef.FeatureAutoMode
 		}
 	}
 	if features&^servedFeatures != 0 {
@@ -509,7 +486,7 @@ func resolveFeatures(features uint32) (uint32, error) {
 	return features, nil
 }
 
-// New constructs the cluster. AUTO is silently cleared from the feature
+// NewThermostat constructs the cluster. AUTO is silently cleared from the feature
 // set when HEAT+COOL are not both present. A selection with neither HEAT
 // nor COOL — which matter.js's FeatureSelectionErrors refuses, HEAT and
 // COOL being "AUTO, O.a+" (thermostat-cluster.element.ts) — or naming a
@@ -517,7 +494,7 @@ func resolveFeatures(features uint32) (uint32, error) {
 // ThermostatSuggestions without Presets is refused with [ErrFeatures]; a
 // MaxThermostatSuggestions below 5 too; a negative
 // MinSetpointDeadBand with [ErrSetpoints], a preset configuration the
-// write rules refuse — or a [PresetStore] or [SuggestionStore] that fails
+// write rules refuse — or a [tdef.PresetStore] or [SuggestionStore] that fails
 // to load — with [ErrPresets], a schedule configuration with
 // [ErrSchedules].
 //
@@ -532,12 +509,12 @@ func resolveFeatures(features uint32) (uint32, error) {
 // run from #setupValidations at :582-583, after the deadband is captured
 // at :154-164); here the deadband is [ThermostatConfig.MinSetpointDeadBand]
 // (the default without it), set before the reconcile.
-func New(cfg ThermostatConfig) (*ThermostatServer, error) {
+func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 	features, err := resolveFeatures(cfg.Features)
 	if err != nil {
 		return nil, err
 	}
-	inst, err := specserver.NewElements(tdef.Definition, specserver.Selection{Features: features, Attributes: servedOptionalFor(cfg, features), Events: servedEvents(features)})
+	inst, err := specserver.NewElements(tdef.Definition, specserver.Selection{Features: uint32(features), Attributes: servedOptionalFor(cfg, features), Events: servedEvents(features)})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrFeatures, err)
 	}
@@ -571,23 +548,23 @@ func New(cfg ThermostatConfig) (*ThermostatServer, error) {
 		return def
 	}
 
-	if features&ThermostatFeatureHEAT != 0 {
+	if features&tdef.FeatureHeating != 0 {
 		s.absMinHeat = cfg.AbsMinHeatSetpointLimit
 		s.absMaxHeat = cfg.AbsMaxHeatSetpointLimit
 		s.occupHeat = cfg.InitialHeatingSetpoint
 		s.minHeat = or(cfg.MinHeatSetpointLimit, cfg.AbsMinHeatSetpointLimit)
 		s.maxHeat = or(cfg.MaxHeatSetpointLimit, cfg.AbsMaxHeatSetpointLimit)
-		if features&ThermostatFeatureOCC != 0 {
+		if features&tdef.FeatureOccupancy != 0 {
 			s.unoccHeat = or(cfg.InitialUnoccupiedHeatingSetpoint, 2000)
 		}
 	}
-	if features&ThermostatFeatureCOOL != 0 {
+	if features&tdef.FeatureCooling != 0 {
 		s.absMinCool = cfg.AbsMinCoolSetpointLimit
 		s.absMaxCool = cfg.AbsMaxCoolSetpointLimit
 		s.occupCool = cfg.InitialCoolingSetpoint
 		s.minCool = or(cfg.MinCoolSetpointLimit, cfg.AbsMinCoolSetpointLimit)
 		s.maxCool = or(cfg.MaxCoolSetpointLimit, cfg.AbsMaxCoolSetpointLimit)
-		if features&ThermostatFeatureOCC != 0 {
+		if features&tdef.FeatureOccupancy != 0 {
 			s.unoccCool = or(cfg.InitialUnoccupiedCoolingSetpoint, 2600)
 		}
 	}
@@ -608,7 +585,7 @@ func New(cfg ThermostatConfig) (*ThermostatServer, error) {
 			slog.String("violation", violation),
 			slog.String("adjusted", adjustedText(adjusted)))
 	}
-	if features&ThermostatFeaturePRES != 0 {
+	if features&tdef.FeaturePresets != 0 {
 		if err := s.seedPresets(cfg); err != nil {
 			return nil, err
 		}
@@ -617,12 +594,12 @@ func New(cfg ThermostatConfig) (*ThermostatServer, error) {
 		}
 	}
 
-	if features&ThermostatFeatureMSCH != 0 {
+	if features&tdef.FeatureMatterScheduleConfiguration != 0 {
 		if err := s.seedSchedules(cfg); err != nil {
 			return nil, err
 		}
 	}
-	if features&ThermostatFeatureTSUGGEST != 0 {
+	if features&tdef.FeatureThermostatSuggestions != 0 {
 		if err := s.seedSuggestions(cfg); err != nil {
 			return nil, err
 		}
@@ -662,11 +639,11 @@ func (s *ThermostatServer) clearPresetMovedByReconcile(before, st setpointState)
 
 // defaultSystemMode is SystemMode's default: Auto with the AUTO feature,
 // Heat with HEAT, Cool when COOL-only.
-func defaultSystemMode(features uint32) uint8 {
+func defaultSystemMode(features tdef.Feature) uint8 {
 	switch {
-	case features&ThermostatFeatureAUTO != 0:
+	case features&tdef.FeatureAutoMode != 0:
 		return uint8(tdef.SystemModeAuto)
-	case features&ThermostatFeatureHEAT != 0:
+	case features&tdef.FeatureHeating != 0:
 		return uint8(tdef.SystemModeHeat)
 	default: // COOL-only; New refused a selection with neither
 		return uint8(tdef.SystemModeCool)
@@ -676,7 +653,7 @@ func defaultSystemMode(features uint32) uint8 {
 // servedOptionalFor is [servedOptional] with the optional attributes the
 // configuration asks for: TemperatureSetpointHold with its duration, and
 // ThermostatRunningState.
-func servedOptionalFor(cfg ThermostatConfig, features uint32) []uint32 {
+func servedOptionalFor(cfg ThermostatConfig, features tdef.Feature) []datatype.AttributeID {
 	optional := servedOptional(features)
 	if cfg.TemperatureSetpointHold != nil {
 		optional = append(optional, thermoAttrTemperatureSetpointHold, thermoAttrTemperatureSetpointHoldDur)
@@ -691,7 +668,7 @@ func servedOptionalFor(cfg ThermostatConfig, features uint32) []uint32 {
 // (ThermostatServer.ts:559-570 at db021da0) for a thermostat without an
 // OccupancySensing endpoint: externallyMeasuredOccupancy, else occupied.
 func (s *ThermostatServer) initOccupancy(occupied *bool) {
-	if s.features&ThermostatFeatureOCC == 0 {
+	if s.features&tdef.FeatureOccupancy == 0 {
 		return
 	}
 	if occupied == nil {
@@ -712,13 +689,13 @@ func (s *ThermostatServer) initOccupancy(occupied *bool) {
 // an attribute is implemented when its state is not undefined).
 func (s *ThermostatServer) initOptional(cfg ThermostatConfig) error {
 	if h := cfg.TemperatureSetpointHold; h != nil {
-		if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, *h, s.MatterRead); err != nil {
+		if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, *h, specserver.LocalRead(s)); err != nil {
 			return fmt.Errorf("thermo: TemperatureSetpointHold %d: %w", *h, err)
 		}
 		s.hold = *h
 	}
 	if r := cfg.ThermostatRunningState; r != nil {
-		if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, *r, s.MatterRead); err != nil {
+		if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, *r, specserver.LocalRead(s)); err != nil {
 			return fmt.Errorf("thermo: ThermostatRunningState 0x%04X: %w", *r, err)
 		}
 		s.runningState = *r
@@ -726,39 +703,25 @@ func (s *ThermostatServer) initOptional(cfg ThermostatConfig) error {
 	return nil
 }
 
-// NewThermostatServer constructs the cluster as [New] does; it panics on a
-// selection or setpoint configuration [New] refuses — a wiring error, not
-// a runtime condition.
-func NewThermostatServer(cfg ThermostatConfig) *ThermostatServer {
-	s, err := New(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
-
 // servedOptional lists the optional attributes the server serves for a
 // selection: the absolute and user setpoint limits of each of HEAT and
 // COOL ("[HEAT]" / "[COOL]"), LocalTemperatureCalibration without LTNE
 // ("[!LTNE]").
-func servedOptional(features uint32) []uint32 {
-	var out []uint32
-	if features&ThermostatFeatureHEAT != 0 {
+func servedOptional(features tdef.Feature) []datatype.AttributeID {
+	var out []datatype.AttributeID
+	if features&tdef.FeatureHeating != 0 {
 		out = append(out, thermoAttrAbsMinHeatSetpointLimit, thermoAttrAbsMaxHeatSetpointLimit,
 			thermoAttrMinHeatSetpointLimit, thermoAttrMaxHeatSetpointLimit)
 	}
-	if features&ThermostatFeatureCOOL != 0 {
+	if features&tdef.FeatureCooling != 0 {
 		out = append(out, thermoAttrAbsMinCoolSetpointLimit, thermoAttrAbsMaxCoolSetpointLimit,
 			thermoAttrMinCoolSetpointLimit, thermoAttrMaxCoolSetpointLimit)
 	}
-	if features&ThermostatFeatureLTNE == 0 {
+	if features&tdef.FeatureLocalTemperatureNotExposed == 0 {
 		out = append(out, thermoAttrLocalTemperatureCalibration)
 	}
 	return out
 }
-
-// MatterClusterID returns 0x0201.
-func (s *ThermostatServer) MatterClusterID() uint32 { return ThermostatClusterID }
 
 // SetLocalTemperature updates the LocalTemperature attribute (quality X —
 // nullable). Pass nil to set null (sensor unavailable). With LTNE the
@@ -766,7 +729,7 @@ func (s *ThermostatServer) MatterClusterID() uint32 { return ThermostatClusterID
 // (ThermostatServer.ts:516-519 at db021da0). The value is
 // stored as given — no calibration, no range check, no log — and not
 // announced through the change notifier: LocalTemperature is in
-// [ThermostatServer.MatterReportable]. With TEVT a changed value emits
+// [ThermostatServer.MatterDescribe]. With TEVT a changed value emits
 // LocalTemperatureChange (events.go). A host that reports what its sensor
 // measured calls [ThermostatServer.SetMeasuredTemperature], which applies
 // LocalTemperatureCalibration.
@@ -836,7 +799,7 @@ func (s *ThermostatServer) SetSystemMode(mode uint8) {
 	after := s.eventStateLocked()
 	s.mu.Unlock()
 	if changed {
-		ids := []uint32{thermoAttrSystemMode}
+		ids := []datatype.AttributeID{thermoAttrSystemMode}
 		if running {
 			ids = append(ids, tdef.AttrThermostatRunningMode)
 		}
@@ -852,7 +815,7 @@ func (s *ThermostatServer) SetSystemMode(mode uint8) {
 // hold ([ThermostatConfig.TemperatureSetpointHold] nil), or a value
 // outside TemperatureSetpointHoldEnum, is logged and changes nothing.
 func (s *ThermostatServer) SetTemperatureSetpointHold(hold uint8) {
-	if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, hold, s.MatterRead); err != nil {
+	if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, hold, specserver.LocalRead(s)); err != nil {
 		s.logger().Warn("matter.thermostat.inbound_setpoint_hold_ignored",
 			slog.String("attribute", "temperature_setpoint_hold"), slog.Int("value", int(hold)), slog.String("reason", err.Error()))
 		return
@@ -874,7 +837,7 @@ func (s *ThermostatServer) SetTemperatureSetpointHold(hold uint8) {
 // ([ThermostatConfig.ThermostatRunningState] nil), or a bitmap with a bit
 // RelayStateBitmap does not define, is logged and changes nothing.
 func (s *ThermostatServer) SetThermostatRunningState(state uint16) {
-	if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, state, s.MatterRead); err != nil {
+	if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, state, specserver.LocalRead(s)); err != nil {
 		s.logger().Warn("matter.thermostat.inbound_running_state_ignored",
 			slog.String("attribute", "thermostat_running_state"), slog.Int("value", int(state)), slog.String("reason", err.Error()))
 		return
@@ -906,9 +869,9 @@ func (s *ThermostatServer) SetOccupiedHeatingSetpoint(v int16) { s.setInboundSet
 func (s *ThermostatServer) SetOccupiedCoolingSetpoint(v int16) { s.setInboundSetpoint(false, v) }
 
 func (s *ThermostatServer) setInboundSetpoint(heat bool, v int16) {
-	key, feature, name := spOccupiedCooling, ThermostatFeatureCOOL, "occupied_cooling_setpoint"
+	key, feature, name := spOccupiedCooling, tdef.FeatureCooling, "occupied_cooling_setpoint"
 	if heat {
-		key, feature, name = spOccupiedHeating, ThermostatFeatureHEAT, "occupied_heating_setpoint"
+		key, feature, name = spOccupiedHeating, tdef.FeatureHeating, "occupied_heating_setpoint"
 	}
 	if s.features&feature == 0 {
 		s.logger().Warn("matter.thermostat.inbound_setpoint_ignored",
@@ -926,7 +889,7 @@ func (s *ThermostatServer) setInboundSetpoint(heat bool, v int16) {
 		st.occupCool = n
 	}
 	err := st.reconcile(key)
-	var changed []uint32
+	var changed []datatype.AttributeID
 	if err == nil {
 		changed = s.commitSetpoints(st)
 	}
@@ -960,20 +923,20 @@ func sinkError(what string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "thermo: %s refused: %v", what, err)
+	return spec.Errorf(im.StatusFailure, "thermo: %s refused: %w", what, err)
 }
 
-// MatterRead implements [contract.ClusterServer]. An attribute the
+// readPlain is MatterRead's read with no request behind it. An attribute the
 // selection does not serve returns (nil, false) — the IM dispatcher
 // handles the UnsupportedAttribute response.
-func (s *ThermostatServer) MatterRead(attrID uint32) (any, bool) {
+func (s *ThermostatServer) readPlain(attrID datatype.AttributeID) (any, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.readLocked(attrID)
 }
 
 // readLocked is [ThermostatServer.MatterRead] for a caller holding s.mu.
-func (s *ThermostatServer) readLocked(attrID uint32) (any, bool) {
+func (s *ThermostatServer) readLocked(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -985,7 +948,7 @@ func (s *ThermostatServer) readLocked(attrID uint32) (any, bool) {
 	}
 	switch attrID {
 	case thermoAttrLocalTemperature:
-		if s.localTemp == nil || s.features&ThermostatFeatureLTNE != 0 {
+		if s.localTemp == nil || s.features&tdef.FeatureLocalTemperatureNotExposed != 0 {
 			// nullable quality X: null value, attribute present. With
 			// LTNE the attribute stays null whatever the host reports.
 			// Mirrors matter.js
@@ -1031,7 +994,7 @@ func (s *ThermostatServer) readLocked(attrID uint32) (any, bool) {
 	case thermoAttrUnoccupiedCoolingSetpoint:
 		return s.unoccCool, true
 	case tdef.AttrPresetTypes:
-		return spec.List[PresetType](slices.Clone(s.presetTypes)), true
+		return spec.List[tdef.PresetTypeStruct](slices.Clone(s.presetTypes)), true
 	case tdef.AttrNumberOfPresets:
 		return s.numberOfPresets, true
 	case tdef.AttrActivePresetHandle:
@@ -1040,7 +1003,7 @@ func (s *ThermostatServer) readLocked(attrID uint32) (any, bool) {
 		}
 		return bytes.Clone(s.activePresetHandle), true
 	case tdef.AttrPresets:
-		return spec.List[Preset](deepcopy.Each(s.presets)), true
+		return spec.List[tdef.PresetStruct](deepcopy.Each(s.presets)), true
 	case tdef.AttrThermostatRunningMode:
 		return s.runningMode, true
 	case thermoAttrControlSequenceOfOperation:
@@ -1049,7 +1012,7 @@ func (s *ThermostatServer) readLocked(attrID uint32) (any, bool) {
 		// follows the device's immutable HEAT/COOL capability; a write is
 		// accepted and ignored, as the specification and matter.js have it
 		// (see MatterWrite). Being immutable it is (correctly) not in
-		// MatterReportable.
+		// The description's Reportable.
 		return controlSequenceOfOperation(s.features), true
 	default: // thermoAttrSystemMode, the last served attribute
 		return s.systemMode, true
@@ -1059,7 +1022,7 @@ func (s *ThermostatServer) readLocked(attrID uint32) (any, bool) {
 // readOptionalLocked reads the hold, its duration, the running state and
 // the MSCH attributes; false for any other attribute. The caller holds
 // s.mu and checked that the attribute is served.
-func (s *ThermostatServer) readOptionalLocked(attrID uint32) (any, bool) {
+func (s *ThermostatServer) readOptionalLocked(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case thermoAttrTemperatureSetpointHold:
 		return s.hold, true
@@ -1071,7 +1034,7 @@ func (s *ThermostatServer) readOptionalLocked(attrID uint32) (any, bool) {
 	case thermoAttrThermostatRunningState:
 		return s.runningState, true
 	case tdef.AttrScheduleTypes:
-		return spec.List[ScheduleType](slices.Clone(s.scheduleTypes)), true
+		return spec.List[tdef.ScheduleTypeStruct](slices.Clone(s.scheduleTypes)), true
 	case tdef.AttrNumberOfSchedules:
 		return s.numberOfSchedules, true
 	case tdef.AttrNumberOfScheduleTransitions:
@@ -1087,50 +1050,50 @@ func (s *ThermostatServer) readOptionalLocked(attrID uint32) (any, bool) {
 		}
 		return bytes.Clone(s.activeScheduleHandle), true
 	case tdef.AttrSchedules:
-		return spec.List[Schedule](deepcopy.Each(s.schedules)), true
+		return spec.List[tdef.ScheduleStruct](deepcopy.Each(s.schedules)), true
 	}
 	return s.readSuggestionLocked(attrID)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader] for the two
+// readScoped is MatterRead's read by its reader for the two
 // attributes whose value depends on the reader: Presets and Schedules,
 // which the peer holding an atomic write of them reads as it staged them —
 // matter.js's Presets and Schedules getters (ThermostatServer.ts:3196-3222,
 // :3244-3270 at b25ed960). Every other attribute falls through to
 // [ThermostatServer.MatterRead].
-func (s *ThermostatServer) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (s *ThermostatServer) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if (attrID != tdef.AttrPresets && attrID != tdef.AttrSchedules) || !s.inst.Serves(attrID) {
 		return nil, false
 	}
 	if v, ok := s.pendingAtomicValue(ctx, attrID); ok {
 		switch staged := v.(type) {
-		case []Preset:
-			return spec.List[Preset](deepcopy.Each(staged)), true
-		case []Schedule:
-			return spec.List[Schedule](deepcopy.Each(staged)), true
+		case []tdef.PresetStruct:
+			return spec.List[tdef.PresetStruct](deepcopy.Each(staged)), true
+		case []tdef.ScheduleStruct:
+			return spec.List[tdef.ScheduleStruct](deepcopy.Each(staged)), true
 		}
 	}
-	return s.MatterRead(attrID)
+	return s.readPlain(attrID)
 }
 
-// MatterWrite handles writable attributes (setpoints, setpoint limits,
-// LocalTemperatureCalibration, SystemMode, and the two optionally writable
-// ones it ignores). The definition checks every write first (matter.js
-// AttributeWriteResponse + ValueValidator): an attribute the selection does
-// not serve is UNSUPPORTED_ATTRIBUTE, a read-only one UNSUPPORTED_WRITE, a
-// value outside its type, its constraint or its enum's conformant values
-// CONSTRAINT_ERROR. The rules beyond it are the server's. With a
-// [Sink], a SystemMode or occupied-setpoint write reaches it after all of
-// that and before anything is stored ([Sink] has the answer to a refusal).
-func (s *ThermostatServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
+// MatterRead implements [contract.ClusterServer]: the read of
+// [ThermostatServer.readScoped] for a reader its value depends on, and
+// [ThermostatServer.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (s *ThermostatServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := s.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, s.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return s.readPlain(attrID)
 }
 
 // answers reports whether the server reads stored — a written value in its
 // stored form — for attrID: the comparison in front of the host's veto.
-func (s *ThermostatServer) answers(attrID uint32, stored any) bool {
-	cur, ok := s.MatterRead(attrID)
+func (s *ThermostatServer) answers(attrID datatype.AttributeID, stored any) bool {
+	cur, ok := s.readPlain(attrID)
 	if !ok || cur == nil || stored == nil {
 		return ok && cur == nil && stored == nil
 	}
@@ -1138,11 +1101,10 @@ func (s *ThermostatServer) answers(attrID uint32, stored any) bool {
 	return ok && reflect.DeepEqual(c.Interface(), stored)
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [ThermostatServer.MatterWrite], changed when it moved an
+// writeChanged applies the write, changed when it moved an
 // attribute — the comparisons that decide the change report. A staged
 // Presets or Schedules write and an ignored write change nothing.
-func (s *ThermostatServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return false, err
@@ -1236,6 +1198,25 @@ func (s *ThermostatServer) MatterWriteChanged(ctx context.Context, attrID uint32
 	}
 }
 
+// MatterWrite handles writable attributes (setpoints, setpoint limits,
+// LocalTemperatureCalibration, SystemMode, and the two optionally writable
+// ones it ignores). The definition checks every write first (matter.js
+// AttributeWriteResponse + ValueValidator): an attribute the selection does
+// not serve is UNSUPPORTED_ATTRIBUTE, a read-only one UNSUPPORTED_WRITE, a
+// value outside its type, its constraint or its enum's conformant values
+// CONSTRAINT_ERROR. The rules beyond it are the server's. With a
+// [Sink], a SystemMode or occupied-setpoint write reaches it after all of
+// that and before anything is stored ([Sink] has the answer to a refusal).
+//
+// It names the written attribute when [ThermostatServer.writeChanged] reports a change.
+func (s *ThermostatServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
+}
+
 // writePresets is a controller's write of Presets: outside the local
 // actor and a command, the Presets setter hands it to the atomic write
 // that holds the attribute (matter.js ThermostatServer.ts:1687-1702 at
@@ -1244,7 +1225,7 @@ func (s *ThermostatServer) MatterWriteChanged(ctx context.Context, attrID uint32
 // (:1289-1291) — and stages it. A list arrives element by element (the
 // REPLACE-ALL, then one append each): every step is validated and staged,
 // and the dispatcher appends to what the peer staged
-// ([ThermostatServer.MatterReadFiltered]).
+// ([ThermostatServer.MatterRead]).
 func (s *ThermostatServer) writePresets(ctx context.Context, v any) error {
 	presets, err := presetsValue(v)
 	if err != nil {
@@ -1359,8 +1340,8 @@ func equalDuration(a, b *uint16) bool {
 // without s.mu; afterwards the value goes onto the state as it is then
 // and the reconcile runs on that ([Sink] describes the rule). The caller
 // holds s.op.
-func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID uint32, v int) ([]uint32, error) {
-	t := map[uint32]struct {
+func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.AttributeID, v int) ([]datatype.AttributeID, error) {
+	t := map[datatype.AttributeID]struct {
 		heat   bool
 		limit  bool
 		key    string
@@ -1469,8 +1450,8 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID uint32, v i
 }
 
 // withoutChange drops attrID's entry from changes.
-func withoutChange(changes []SetpointChange, attrID uint32) []SetpointChange {
-	var out []SetpointChange
+func withoutChange(changes []tdef.SetpointChange, attrID datatype.AttributeID) []tdef.SetpointChange {
+	var out []tdef.SetpointChange
 	for _, c := range changes {
 		if c.AttrID != attrID {
 			out = append(out, c)
@@ -1485,15 +1466,15 @@ func withoutChange(changes []SetpointChange, attrID uint32) []SetpointChange {
 // whose stored value differs from the one the Sink's call assumed (st). A
 // host that echoed a companion makes no difference; one that stored
 // another value does.
-func companionsMoved(attrID uint32, st, next setpointState, saw, recomputed []SetpointChange) []SetpointChange {
-	named := map[uint32]bool{attrID: true}
+func companionsMoved(attrID datatype.AttributeID, st, next setpointState, saw, recomputed []tdef.SetpointChange) []tdef.SetpointChange {
+	named := map[datatype.AttributeID]bool{attrID: true}
 	for _, c := range saw {
 		named[c.AttrID] = true
 	}
 	for _, c := range recomputed {
 		named[c.AttrID] = true
 	}
-	var out []SetpointChange
+	var out []tdef.SetpointChange
 	for _, c := range setpointDiff(st, next) {
 		if named[c.AttrID] {
 			out = append(out, c)
@@ -1514,7 +1495,7 @@ func (s *ThermostatServer) OnAttributeChange(cb func(change contract.Change)) (u
 // RemoveThermostatSuggestion. Without PRES and without
 // MatterScheduleConfiguration AtomicRequest is unsupported (matter.js
 // ThermostatServer.ts:277-279 at b25ed960).
-func (s *ThermostatServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *ThermostatServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
 	}
@@ -1563,6 +1544,10 @@ func absInt(x int) int {
 // order, ThermostatServer.ts:219-220 at db021da0); in matter.js those
 // assignments pass occupied*Setpoint$Changing (:594-601), where a host
 // refuses. A refusal answers the command and stores neither setpoint.
+//
+// An invalid SetpointRaiseLower request answers INVALID_COMMAND.
+// Mirrors matter.js ThermostatServer.ts:setpointRaiseLower which throws
+// InvalidCommandError for unsupported modes.
 func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields any) error { //nolint:funlen // single-purpose setpoint command handler with many mode/feature branches
 	req, err := setpointRaiseLowerRequest(fields)
 	if err != nil {
@@ -1573,12 +1558,12 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	// matter.js ThermostatServer.ts:189-198: reject Heat/Cool modes when feature absent.
 	switch mode {
 	case tdef.SetpointRaiseLowerModeHeat:
-		if s.features&ThermostatFeatureHEAT == 0 {
-			return thermoInvalidCommandErr{"thermo: SetpointRaiseLower mode=Heat requires HEAT feature"}
+		if s.features&tdef.FeatureHeating == 0 {
+			return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower mode=Heat requires HEAT feature")
 		}
 	case tdef.SetpointRaiseLowerModeCool:
-		if s.features&ThermostatFeatureCOOL == 0 {
-			return thermoInvalidCommandErr{"thermo: SetpointRaiseLower mode=Cool requires COOL feature"}
+		if s.features&tdef.FeatureCooling == 0 {
+			return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower mode=Cool requires COOL feature")
 		}
 	case tdef.SetpointRaiseLowerModeBoth:
 		// Both needs neither feature here; the dispatch below moves what
@@ -1599,7 +1584,7 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	minHeat, maxHeat, minCool, maxCool := s.minHeat, s.maxHeat, s.minCool, s.maxCool
 	deadband := int(s.minSetpointDeadBand) * 10 // matter.js setpointDeadBand, 0.01 °C
 	s.mu.RUnlock()
-	auto := s.features&ThermostatFeatureAUTO != 0
+	auto := s.features&tdef.FeatureAutoMode != 0
 	prevHeat, prevCool := occupHeat, occupCool
 
 	// amount is in 0.1°C steps in the command; setpoints are in 0.01°C units.
@@ -1631,8 +1616,8 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 
 	switch mode {
 	case tdef.SetpointRaiseLowerModeBoth:
-		heat := s.features&ThermostatFeatureHEAT != 0
-		cool := s.features&ThermostatFeatureCOOL != 0
+		heat := s.features&tdef.FeatureHeating != 0
+		cool := s.features&tdef.FeatureCooling != 0
 		switch {
 		case heat && cool:
 			// Coordinated clamp that preserves the deadband: compute each
@@ -1673,7 +1658,7 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 		if auto && int(occupCool)-int(occupHeat) < deadband {
 			companion := int(occupHeat) + deadband
 			if companion < int(minCool) || companion > int(maxCool) {
-				return thermoInvalidCommandErr{"thermo: SetpointRaiseLower could not adjust the cooling setpoint to maintain the deadband"}
+				return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower could not adjust the cooling setpoint to maintain the deadband")
 			}
 			occupCool = int16(companion) //nolint:gosec // within [minCool, maxCool], checked above
 		}
@@ -1684,12 +1669,12 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 		if auto && int(occupCool)-int(occupHeat) < deadband {
 			companion := int(occupCool) - deadband
 			if companion < int(minHeat) || companion > int(maxHeat) {
-				return thermoInvalidCommandErr{"thermo: SetpointRaiseLower could not adjust the heating setpoint to maintain the deadband"}
+				return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower could not adjust the heating setpoint to maintain the deadband")
 			}
 			occupHeat = int16(companion) //nolint:gosec // within [minHeat, maxHeat], checked above
 		}
 	default:
-		return thermoInvalidCommandErr{fmt.Sprintf("thermo: SetpointRaiseLower unsupported mode %d", mode)}
+		return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower unsupported mode %d", mode)
 	}
 	return s.applyRaiseLower(ctx, unoccupied, prevHeat, prevCool, occupHeat, occupCool)
 }
@@ -1708,12 +1693,12 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 // then. The command runs no reconcile, before the Sink or after it. The
 // caller holds s.op.
 func (s *ThermostatServer) applyRaiseLower(ctx context.Context, unoccupied bool, prevHeat, prevCool, heat, cool int16) error {
-	moves := make([]SetpointChange, 0, 2)
+	moves := make([]tdef.SetpointChange, 0, 2)
 	if cool != prevCool {
-		moves = append(moves, SetpointChange{AttrID: setpointAttr(false, unoccupied), Value: cool})
+		moves = append(moves, tdef.SetpointChange{AttrID: setpointAttr(false, unoccupied), Value: cool})
 	}
 	if heat != prevHeat {
-		moves = append(moves, SetpointChange{AttrID: setpointAttr(true, unoccupied), Value: heat})
+		moves = append(moves, tdef.SetpointChange{AttrID: setpointAttr(true, unoccupied), Value: heat})
 	}
 	if len(moves) == 0 {
 		return nil
@@ -1728,7 +1713,7 @@ func (s *ThermostatServer) applyRaiseLower(ctx context.Context, unoccupied bool,
 		}
 	}
 	s.mu.Lock()
-	changed := make([]uint32, 0, len(moves))
+	changed := make([]datatype.AttributeID, 0, len(moves))
 	for _, m := range moves {
 		dst := &s.unoccHeat
 		switch m.AttrID {
@@ -1770,12 +1755,12 @@ func (s *ThermostatServer) applyRaiseLower(ctx context.Context, unoccupied bool,
 // one the re-run moves, ends at another value than the Sink was told, the
 // server logs matter.thermostat.sink_companions_moved; should the re-run
 // not reconcile, next is stored (R4-conc-4251).
-func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, cur, next setpointState, set []uint32, what string) error {
+func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, cur, next setpointState, set []datatype.AttributeID, what string) error {
 	moves := setpointDiff(cur, next)
 	if len(moves) == 0 {
 		return nil
 	}
-	slices.SortStableFunc(moves, func(a, b SetpointChange) int {
+	slices.SortStableFunc(moves, func(a, b tdef.SetpointChange) int {
 		return setpointOrder(a.AttrID) - setpointOrder(b.AttrID)
 	})
 	if s.sink != nil {
@@ -1815,7 +1800,7 @@ func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, cur, next 
 
 // setpointOrder puts the setpoints a command moves first, heating before
 // cooling, then the limits.
-func setpointOrder(attrID uint32) int {
+func setpointOrder(attrID datatype.AttributeID) int {
 	switch attrID {
 	case thermoAttrOccupiedHeatingSetpoint, thermoAttrUnoccupiedHeatingSetpoint:
 		return 0
@@ -1829,7 +1814,7 @@ func setpointOrder(attrID uint32) int {
 // db021da0): the occupancy with OCC, occupied otherwise. The caller holds
 // s.mu.
 func (s *ThermostatServer) occupiedLocked() bool {
-	return s.features&ThermostatFeatureOCC == 0 || s.occupied
+	return s.features&tdef.FeatureOccupancy == 0 || s.occupied
 }
 
 // SetOccupied records the occupancy the host measured — matter.js's
@@ -1840,7 +1825,7 @@ func (s *ThermostatServer) occupiedLocked() bool {
 // occupied or the unoccupied pair. With TEVT a change emits
 // OccupancyChange (events.go). Without OCC it is logged and ignored.
 func (s *ThermostatServer) SetOccupied(occupied bool) {
-	if s.features&ThermostatFeatureOCC == 0 {
+	if s.features&tdef.FeatureOccupancy == 0 {
 		s.logger().Warn("matter.thermostat.inbound_occupancy_ignored", slog.String("reason", "feature not served"))
 		return
 	}
@@ -1862,7 +1847,7 @@ func (s *ThermostatServer) SetOccupied(occupied bool) {
 // CONSTRAINT_ERROR — matter.js #assertUserSetpointLimits
 // (ThermostatServer.ts:830-853 at db021da0), which the absolute limits'
 // change reactors run. The attributes are read-only to a controller.
-func (s *ThermostatServer) SetAbsoluteSetpointLimit(attrID uint32, v int16) error {
+func (s *ThermostatServer) SetAbsoluteSetpointLimit(attrID datatype.AttributeID, v int16) error {
 	heat := attrID == thermoAttrAbsMinHeatSetpointLimit || attrID == thermoAttrAbsMaxHeatSetpointLimit
 	if !heat && attrID != thermoAttrAbsMinCoolSetpointLimit && attrID != thermoAttrAbsMaxCoolSetpointLimit {
 		return fmt.Errorf("thermo: 0x%04X is not an absolute setpoint limit", attrID)
@@ -1905,81 +1890,24 @@ func (s *ThermostatServer) SetAbsoluteSetpointLimit(attrID uint32, v int16) erro
 	return nil
 }
 
-// SetpointRaiseLower field tags (thermostat-cluster.element.ts:322-323).
-const (
-	setpointRaiseLowerFieldMode   uint8 = 0
-	setpointRaiseLowerFieldAmount uint8 = 1
-)
-
-// setpointRaiseLowerRequest normalises the command payload the bridge
-// hands over. The bridge decodes the command through the generated
-// definition, so a real invocation arrives as
-// [tdef.SetpointRaiseLowerRequest] (a missing field already answered
-// INVALID_COMMAND there, as matter.js's request schema answers it), by
-// value or by pointer — the primary form; a host that decodes the command
-// itself may pass the tag-keyed map of the bridge's generic salvage path
-// (bridge/fields_reader.go decodeGenericTagMap: unsigned as uint64, signed
-// as int64). The "mode" / "amount"
-// string-keyed map stays accepted for direct callers.
-//
-// Both fields are conformance M (element :322-323), so a payload without
-// Mode is refused rather than acknowledged as a no-op.
+// setpointRaiseLowerRequest reads the SetpointRaiseLower request: the
+// generated [tdef.SetpointRaiseLowerRequest], by value or by pointer
+// ([specserver.RequestOf]) — what the bridge's definition decoder hands
+// over and what an in-process caller builds. Any other payload, a nil
+// pointer included, is INVALID_COMMAND: both fields are conformance M
+// (element :322-323), so no payload is not a no-op.
 func setpointRaiseLowerRequest(fields any) (tdef.SetpointRaiseLowerRequest, error) {
 	if req, ok := specserver.RequestOf[tdef.SetpointRaiseLowerRequest](fields); ok {
 		return req, nil
 	}
-	switch v := fields.(type) {
-	case *tdef.SetpointRaiseLowerRequest: // nil: RequestOf takes a non-nil one
-		return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{"thermo: SetpointRaiseLower carried no fields"}
-	case map[uint8]any:
-		rawMode, ok := v[setpointRaiseLowerFieldMode]
-		if !ok {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{"thermo: SetpointRaiseLower is missing the mandatory Mode field"}
-		}
-		mode, ok := cluster.AsUint8(rawMode)
-		if !ok {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{fmt.Sprintf("thermo: SetpointRaiseLower Mode is %T, want an enum8", rawMode)}
-		}
-		rawAmount, ok := v[setpointRaiseLowerFieldAmount]
-		if !ok {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{"thermo: SetpointRaiseLower is missing the mandatory Amount field"}
-		}
-		amount, ok := cluster.AsInt16(rawAmount)
-		if !ok || amount < math.MinInt8 || amount > math.MaxInt8 {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{fmt.Sprintf("thermo: SetpointRaiseLower Amount %v (%T) is not an int8", rawAmount, rawAmount)}
-		}
-		return tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeEnum(mode), Amount: int8(amount)}, nil
-	case map[string]any:
-		var req tdef.SetpointRaiseLowerRequest
-		rawMode, has := v["mode"]
-		if !has {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{"thermo: SetpointRaiseLower is missing the mandatory Mode field"}
-		}
-		mode, ok := cluster.AsUint8(rawMode)
-		if !ok {
-			return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{fmt.Sprintf("thermo: SetpointRaiseLower mode is %T, want an enum8", rawMode)}
-		}
-		req.Mode = tdef.SetpointRaiseLowerModeEnum(mode)
-		if rawAmount, has := v["amount"]; has {
-			amount, ok := cluster.AsInt16(rawAmount)
-			if !ok || amount < math.MinInt8 || amount > math.MaxInt8 {
-				return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{fmt.Sprintf("thermo: SetpointRaiseLower amount %v (%T) is not an int8", rawAmount, rawAmount)}
-			}
-			req.Amount = int8(amount)
-		}
-		return req, nil
-	default:
-		return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{
-			fmt.Sprintf("thermo: SetpointRaiseLower expected thermostat.SetpointRaiseLowerRequest or map[uint8]any, got %T", fields),
-		}
-	}
+	return tdef.SetpointRaiseLowerRequest{}, spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower expected thermostat.SetpointRaiseLowerRequest, got %T", fields)
 }
 
 // controlSequenceOfOperation derives the ControlSequenceOfOperationEnum
 // from the advertised feature set.
-func controlSequenceOfOperation(features uint32) uint8 {
-	hasHeat := features&ThermostatFeatureHEAT != 0
-	hasCool := features&ThermostatFeatureCOOL != 0
+func controlSequenceOfOperation(features tdef.Feature) uint8 {
+	hasHeat := features&tdef.FeatureHeating != 0
+	hasCool := features&tdef.FeatureCooling != 0
 	switch {
 	case hasHeat && hasCool:
 		return uint8(tdef.ControlSequenceOfOperationCoolingAndHeating)
@@ -1990,52 +1918,24 @@ func controlSequenceOfOperation(features uint32) uint8 {
 	}
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// SetpointRaiseLower, the only mandatory command, with PRES
-// SetActivePresetRequest, with MSCH SetActiveScheduleRequest, and with
-// either AtomicRequest. Without the lister the dispatcher synthesised an empty
-// AcceptedCommandList, and a controller that reads the list before
-// invoking — Apple Home and Google Home both do — saw a thermostat that
-// accepts nothing. Found by the chip-tool data-model sweep.
-func (s *ThermostatServer) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
-// AtomicResponse with PRES; SetpointRaiseLower and SetActivePresetRequest
-// answer with a status only.
-func (s *ThermostatServer) MatterGeneratedCommands() []uint32 {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// the occupied setpoints are "RW VO", the rest "RW VM".
-func (s *ThermostatServer) MinWritePrivilege(attrID uint32) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege].
-func (s *ThermostatServer) MinInvokePrivilege(cmdID uint32) uint8 {
-	return s.inst.MinInvokePrivilege(cmdID)
-}
-
-// MatterReportable returns attributes that emit reports on change outside
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0201.
+//
+// The description's Reportable returns attributes that emit reports on change outside
 // a write: the room temperature and SystemMode.
-func (s *ThermostatServer) MatterReportable() []uint32 {
-	return []uint32{
+func (s *ThermostatServer) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = tdef.ClusterID
+	d.FilteredRead = true
+	d.Reportable = []datatype.AttributeID{
 		thermoAttrLocalTemperature,
 		thermoAttrSystemMode,
 	}
+	return d
 }
 
-// MatterAttributes returns the attributes the selection makes mandatory
-// and the optional ones the server serves for it (servedOptional) —
-// chip-tool and Apple Home validate AttributeList conformance.
-func (s *ThermostatServer) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
-
-// MatterEvents implements [contract.ClusterEventLister]: the TEVT events
-// the selection emits (servedEvents), none without TEVT.
-func (s *ThermostatServer) MatterEvents() []uint32 { return s.inst.MatterEvents() }
-
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops. It stops the
 // ThermostatSuggestions timer and drops a scheduled re-evaluation, so no
 // suggestion activates a preset on the host's Sink or reports a change
@@ -2050,7 +1950,7 @@ func (s *ThermostatServer) MatterEvents() []uint32 { return s.inst.MatterEvents(
 // command or MatterTimeChanged arms the suggestion timer again, and so
 // does the [ThermostatServer.SetEndpoint] of a reassembly that puts the
 // server back.
-func (s *ThermostatServer) MatterQuiesce() {
+func (s *ThermostatServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	if s.suggest.timer != nil {
 		s.suggest.timer.Stop()
@@ -2061,34 +1961,17 @@ func (s *ThermostatServer) MatterQuiesce() {
 	s.stopLocalTemperatureTimerLocked()
 	s.mu.Unlock()
 	s.atomic.closeAll()
+	return nil
 }
 
-// thermoConstraintErr is a typed [im.StatusCodeError] returned when a
-// setpoint or SystemMode write violates limit constraints.
-// Mirrors matter.js ThermostatServer.ts:#assertSetpointWithinLimits and
-// #assertSystemModeChanging which both throw ConstraintErrorError.
-type thermoConstraintErr struct{ msg string }
-
-func (e thermoConstraintErr) Error() string                 { return e.msg }
-func (thermoConstraintErr) MatterStatusCode() im.StatusCode { return im.StatusConstraintError }
-
-// thermoInvalidCommandErr is a typed [im.StatusCodeError] returned when a
-// SetpointRaiseLower request is invalid.
-// Mirrors matter.js ThermostatServer.ts:setpointRaiseLower which throws
-// InvalidCommandError for unsupported modes.
-type thermoInvalidCommandErr struct{ msg string }
-
-func (e thermoInvalidCommandErr) Error() string                 { return e.msg }
-func (thermoInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
+// MatterStart implements [contract.Lifecycle]: ThermostatServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*ThermostatServer) MatterStart(context.Context) error { return nil }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*ThermostatServer)(nil)
-	_ contract.ClusterAttributeLister = (*ThermostatServer)(nil)
-	_ contract.FabricScopedReader     = (*ThermostatServer)(nil)
-	_ contract.FabricScopedState      = (*ThermostatServer)(nil) // found by type assertion (node/fabric_state.go)
-	_ im.StatusCodeError              = thermoConstraintErr{}
-	_ im.StatusCodeError              = thermoInvalidCommandErr{}
+	_ contract.ClusterServer     = (*ThermostatServer)(nil)
+	_ contract.FabricScopedState = (*ThermostatServer)(nil) // found by type assertion (node/fabric_state.go)
 )
 
 // logger is the ThermostatServer's logger; a value built without its constructor

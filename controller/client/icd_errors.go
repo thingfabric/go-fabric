@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 )
 
@@ -20,7 +21,7 @@ import (
 // Foundation / Home Assistant (0x134b). Mirrors matter.js
 // packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:37-41
 // (TRUSTED_ECOSYSTEM_VENDORS).
-var TrustedEcosystemVendors = []uint16{0x1384, 0x110a, 0x134b}
+var TrustedEcosystemVendors = []datatype.VendorID{0x1384, 0x110a, 0x134b}
 
 // ICDMultiAdminError refuses an ICD registration on a peer administered
 // by more than one fabric of vendors not ignored: their Check-In clients
@@ -28,7 +29,7 @@ var TrustedEcosystemVendors = []uint16{0x1384, 0x110a, 0x134b}
 // Mirrors matter.js IcdMultiAdminError.ts:16-27.
 type ICDMultiAdminError struct {
 	// AdminVendorIDs are the counted vendors, each once.
-	AdminVendorIDs []uint16
+	AdminVendorIDs []datatype.VendorID
 }
 
 func (e *ICDMultiAdminError) Error() string {
@@ -42,11 +43,11 @@ func (e *ICDMultiAdminError) Unwrap() error { return ErrICDOperation }
 
 // AssertSingleAdmin refuses more than one administrator of vendors outside
 // ignored unless allowMultiAdmin. Mirrors IcdMultiAdminError.ts:56-73.
-func AssertSingleAdmin(vendorIDs, ignored []uint16, allowMultiAdmin bool) error {
+func AssertSingleAdmin(vendorIDs, ignored []datatype.VendorID, allowMultiAdmin bool) error {
 	if allowMultiAdmin {
 		return nil
 	}
-	var counted []uint16
+	var counted []datatype.VendorID
 	for _, v := range vendorIDs {
 		if !slices.Contains(ignored, v) {
 			counted = append(counted, v)
@@ -55,7 +56,7 @@ func AssertSingleAdmin(vendorIDs, ignored []uint16, allowMultiAdmin bool) error 
 	if len(counted) <= 1 {
 		return nil
 	}
-	var unique []uint16
+	var unique []datatype.VendorID
 	for _, v := range counted {
 		if !slices.Contains(unique, v) {
 			unique = append(unique, v)

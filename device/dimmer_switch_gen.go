@@ -6,15 +6,17 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // DimmerSwitch device type identity: 0x0104, revision 4.
 const (
-	DimmerSwitchID       schema.DeviceTypeID = 0x0104
-	DimmerSwitchRevision uint16              = 4
+	DimmerSwitchID       datatype.DeviceTypeID = 0x0104
+	DimmerSwitchRevision uint16                = 4
 )
 
 // DimmerSwitchType returns the DimmerSwitch device type, matter.js's packages/node/src/devices/dimmer-switch.ts;
@@ -68,8 +70,8 @@ type DimmerSwitch struct{ *Device }
 // NewDimmerSwitch returns a DimmerSwitch device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type DimmerSwitchID (see [New]).
-func NewDimmerSwitch(opts Options, decls ...Declaration) (*DimmerSwitch, error) {
-	d, err := FromSpec(Spec{Type: DimmerSwitchID, Options: opts, Declarations: decls})
+func NewDimmerSwitch(ctx context.Context, opts Options, decls ...Declaration) (*DimmerSwitch, error) {
+	d, err := FromSpec(ctx, Spec{Type: DimmerSwitchID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

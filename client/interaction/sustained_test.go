@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -162,10 +163,10 @@ func TestSustainedRefreshRequest(t *testing.T) {
 			RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
 				mu.Lock()
 				refreshes++
-				v := uint32(refreshes)
+				v := datatype.DataVersion(refreshes)
 				mu.Unlock()
 				r.DataVersionFilters = []im.DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: v}}
-				r.EventFilters = []im.EventMinimumNumber{{EventMin: uint64(v) + 100}}
+				r.EventFilters = []im.EventMinimumNumber{{EventMin: datatype.EventNumber(v) + 100}}
 				r.Closed, r.ActiveChanged = nil, nil
 				return r
 			},

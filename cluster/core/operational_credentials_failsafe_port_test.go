@@ -9,35 +9,48 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestOpCredsWithoutFailSafePortFailsClosed pins what a missing fail-safe
-// port means (review II, W2-sec-06): the four commands that need an armed
-// fail-safe answer FailsafeRequired. Before, a nil
-// [core.OpcredsConfig.FailSafe] skipped the guard, so a host that forgot
-// the port ran CSRRequest, AddTrustedRootCertificate, AddNOC and
-// UpdateNOC outside any fail-safe. chip's guard is unconditional —
+// TestOpCredsWithoutFailSafeControlIsRefused pins what a missing fail-safe
+// control means (review II, W2-sec-06; #64): the constructor refuses it —
+// nil or a zero control alike — so no server runs whose NOC commands could
+// not see the fail-safe or re-stamp it. A control over a disarmed
+// fail-safe gives the four commands that need an armed one
+// FailsafeRequired. Before W2-sec-06, a nil [core.OpcredsConfig.FailSafe]
+// skipped the guard, so a host that forgot the port ran CSRRequest,
+// AddTrustedRootCertificate, AddNOC and UpdateNOC outside any fail-safe;
+// until #64 it answered FailsafeRequired, and AddNOC's re-stamp was a
+// second port a host could leave out. chip's guard is unconditional —
 // OperationalCredentialsCluster.cpp:341 (CSRRequest), :472 (AddNOC), :640
 // (UpdateNOC), :760 (AddTrustedRootCertificate) at 6170af84,
 // `VerifyOrExit(failSafeContext.IsFailSafeArmed(…), … Status::FailsafeRequired)`.
-func TestOpCredsWithoutFailSafePortFailsClosed(t *testing.T) {
+func TestOpCredsWithoutFailSafeControlIsRefused(t *testing.T) {
 	t.Parallel()
+	for _, ctl := range []*core.FailSafeControl{nil, {}} {
+		if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: ctl, SupportedFabrics: 5}); err == nil {
+			t.Fatalf("NewOperationalCredentials with FailSafe %v succeeded, want an error", ctl)
+		}
+	}
 	type statusCoder interface{ MatterStatusCode() im.StatusCode }
 	for _, tc := range []struct {
 		name    string
-		command uint32
+		command datatype.CommandID
 		fields  any
 	}{
-		{"CSRRequest", 0x04, core.CSRRequest{CSRNonce: make([]byte, 32)}},
-		{"AddNOC", 0x06, core.AddNOCRequest{IPKValue: make([]byte, 16), AdminVendorID: 0xFFF1}},
-		{"UpdateNOC", 0x07, core.UpdateNOCRequest{}},
-		{"AddTrustedRootCertificate", 0x0B, core.AddTrustedRootCertificateRequest{}},
+		{"CSRRequest", 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}},
+		{"AddNOC", 0x06, opcredsdef.AddNocRequest{IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1}},
+		{"UpdateNOC", 0x07, opcredsdef.UpdateNocRequest{}},
+		{"AddTrustedRootCertificate", 0x0B, opcredsdef.AddTrustedRootCertificateRequest{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 			if err != nil {
 				t.Fatalf("NewOperationalCredentials: %v", err)
 			}
@@ -48,7 +61,7 @@ func TestOpCredsWithoutFailSafePortFailsClosed(t *testing.T) {
 			_, err = oc.MatterInvoke(sessionChallengeCtx(context.Background()), tc.command, tc.fields)
 			var sc statusCoder
 			if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusFailsafeRequired {
-				t.Fatalf("%s without a fail-safe port = %v, want FailsafeRequired (0xCA)", tc.name, err)
+				t.Fatalf("%s with a disarmed fail-safe = %v, want FailsafeRequired (0xCA)", tc.name, err)
 			}
 		})
 	}
@@ -66,27 +79,28 @@ func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 	type statusCoder interface{ MatterStatusCode() im.StatusCode }
 	for _, tc := range []struct {
 		name       string
-		command    uint32
+		command    datatype.CommandID
 		fields     any
 		pendingCSR bool
 	}{
-		{"CSRRequest", 0x04, core.CSRRequest{CSRNonce: make([]byte, 32)}, false},
-		{"AddNOC", 0x06, core.AddNOCRequest{IPKValue: make([]byte, 16), AdminVendorID: 0xFFF1}, false},
-		{"UpdateNOC", 0x07, core.UpdateNOCRequest{}, false},
-		{"UpdateNOC with a CSR key left from a closed window", 0x07, core.UpdateNOCRequest{}, true},
-		{"AddTrustedRootCertificate", 0x0B, core.AddTrustedRootCertificateRequest{}, false},
+		{"CSRRequest", 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}, false},
+		{"AddNOC", 0x06, opcredsdef.AddNocRequest{IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1}, false},
+		{"UpdateNOC", 0x07, opcredsdef.UpdateNocRequest{}, false},
+		{"UpdateNOC with a CSR key left from a closed window", 0x07, opcredsdef.UpdateNocRequest{}, true},
+		{"AddTrustedRootCertificate", 0x0B, opcredsdef.AddTrustedRootCertificateRequest{}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var armed atomic.Bool
-			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+				Store:            newFakeStore(),
 				SupportedFabrics: 5,
-				FailSafe: func() (uint8, bool) {
+				FailSafe: core.FuncFailSafe(func() (datatype.FabricIndex, bool) {
 					if armed.Load() {
 						return 1, true
 					}
 					return 0, false
-				},
+				}),
 			})
 			if err != nil {
 				t.Fatalf("NewOperationalCredentials: %v", err)
@@ -95,7 +109,7 @@ func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 			if tc.pendingCSR {
 				// A CSR for UpdateNOC is issued over CASE on the fabric the
 				// window was armed for.
-				ctx = core.WithInvokeSessionID(im.WithFabricFilter(ctx, true, 1), 100)
+				ctx = core.WithInvokeSessionID(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 100)
 				armed.Store(true)
 				issueCSRPendingPubKey(ctx, t, oc, true)
 				armed.Store(false)

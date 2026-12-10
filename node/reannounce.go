@@ -7,6 +7,7 @@ import (
 	"context"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -15,13 +16,12 @@ import (
 // not wait for the advertiser's broadcast schedule. It forwards to the
 // advertiser's TriggerReannounce (mdns.Responder.TriggerReannounce: one
 // publication of every published service per interface, with the goodbyes
-// of the addresses that left, matter.js MdnsServer.broadcast) and is a
-// no-op on an advertiser without one (mdns.Noop, a custom Advertiser). The
-// responder also follows the interfaces itself at
+// of the addresses that left, matter.js MdnsServer.broadcast); mdns.Noop's
+// is empty. The responder also follows the interfaces itself at
 // [Network].InterfaceCheck.
 func (n *Node) TriggerReannounce(ctx context.Context) {
-	if r, ok := n.advertiser.(interface{ TriggerReannounce(context.Context) }); ok {
-		r.TriggerReannounce(ctx)
+	if n.advertiser != nil {
+		n.advertiser.TriggerReannounce(ctx)
 	}
 }
 
@@ -30,13 +30,10 @@ func (n *Node) TriggerReannounce(ctx context.Context) {
 // advertisement of the new session (DeviceAdvertiser.ts:114-129 at
 // db021da0), whose DefaultBroadcastSchedule stops at the first connection
 // (broadcastAfterConnection Instant, MdnsAdvertiser.ts:230-231). The
-// service keeps answering queries. A no-op on an advertiser without
-// ServiceConnected (mdns.Noop, a custom Advertiser).
-func (n *Node) operationalConnected(fabricIndex uint8) {
-	a, ok := n.advertiser.(interface {
-		ServiceConnected(instanceName, serviceType string)
-	})
-	if !ok || n.caseIDs == nil || fabricIndex == 0 {
+// service keeps answering queries. mdns.Noop's ServiceConnected is empty.
+func (n *Node) operationalConnected(fabricIndex datatype.FabricIndex) {
+	a := n.advertiser
+	if a == nil || n.caseIDs == nil || fabricIndex == 0 {
 		return
 	}
 	compressedID, nodeID, ok := n.caseIDs.announceIdentity(fabricIndex)

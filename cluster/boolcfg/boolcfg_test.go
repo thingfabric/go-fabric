@@ -14,12 +14,13 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // event is one emitted event.
 type event struct {
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	id       uint32
 	data     any
 }
@@ -30,12 +31,12 @@ type emitter struct {
 	events []event
 }
 
-func (e *emitter) MatterEmitEvent(endpoint uint16, cluster, id uint32, data any, _ contract.EventPriority) {
-	if cluster != boolcfg.ClusterID {
+func (e *emitter) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
+	if cluster != def.ClusterID {
 		panic("foreign cluster")
 	}
 	e.mu.Lock()
-	e.events = append(e.events, event{endpoint, id, data})
+	e.events = append(e.events, event{endpoint, uint32(id), data})
 	e.mu.Unlock()
 }
 
@@ -69,15 +70,15 @@ func (d *delegate) CurrentSensitivityLevelChanged(context.Context, uint8) error 
 	return d.answer("level")
 }
 
-func (d *delegate) AlarmsEnabledChanged(context.Context, boolcfg.AlarmMode) error {
+func (d *delegate) AlarmsEnabledChanged(context.Context, def.AlarmModeBitmap) error {
 	return d.answer("enabled")
 }
 
-func (d *delegate) AlarmsActiveChanged(context.Context, boolcfg.AlarmMode) error {
+func (d *delegate) AlarmsActiveChanged(context.Context, def.AlarmModeBitmap) error {
 	return d.answer("active")
 }
 
-func (d *delegate) AlarmsSuppressedChanged(context.Context, boolcfg.AlarmMode) error {
+func (d *delegate) AlarmsSuppressedChanged(context.Context, def.AlarmModeBitmap) error {
 	return d.answer("suppressed")
 }
 
@@ -106,21 +107,21 @@ func newServer(t *testing.T, cfg boolcfg.Config) (*boolcfg.Server, *emitter) {
 	return srv, em
 }
 
-func full(d boolcfg.Delegate) boolcfg.Config {
+func full(d def.Delegate) boolcfg.Config {
 	return boolcfg.Config{
-		Features:                   boolcfg.FeatureVisual | boolcfg.FeatureAudible | boolcfg.FeatureAlarmSuppress | boolcfg.FeatureSensitivityLevel | boolcfg.FeatureFaultEvents,
-		Optional:                   boolcfg.OptionalDefaultSensitivityLevel | boolcfg.OptionalAlarmsEnabled | boolcfg.OptionalSensorFault,
+		Features:                   def.FeatureVisual | def.FeatureAudible | def.FeatureAlarmSuppress | def.FeatureSensitivityLevel | def.FeatureFaultEvents,
+		Attributes:                 []datatype.AttributeID{def.AttrDefaultSensitivityLevel, def.AttrAlarmsEnabled, def.AttrSensorFault},
 		SupportedSensitivityLevels: 3,
 		DefaultSensitivityLevel:    1,
-		AlarmsSupported:            boolcfg.AlarmVisual | boolcfg.AlarmAudible,
-		AlarmsEnabled:              boolcfg.AlarmVisual | boolcfg.AlarmAudible,
+		AlarmsSupported:            def.AlarmModeVisual | def.AlarmModeAudible,
+		AlarmsEnabled:              def.AlarmModeVisual | def.AlarmModeAudible,
 		Delegate:                   d,
 	}
 }
 
-func read(t *testing.T, srv *boolcfg.Server, attr uint32) any {
+func read(t *testing.T, srv *boolcfg.Server, attr datatype.AttributeID) any {
 	t.Helper()
-	v, ok := srv.MatterRead(attr)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attr)
 	}
@@ -159,27 +160,27 @@ func TestSensitivityLevels(t *testing.T) {
 
 	d := &delegate{}
 	srv, _ = newServer(t, full(d))
-	ctx := context.Background()
-	if got := status(t, srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(3))); got != im.StatusConstraintError {
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if got := status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(3)); return err }()); got != im.StatusConstraintError {
 		t.Errorf("write 3 of 3 levels: %v, want CONSTRAINT_ERROR", got)
 	}
-	if got := status(t, srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(1))); got != im.StatusSuccess || len(d.calls) != 0 {
+	if got := status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(1)); return err }()); got != im.StatusSuccess || len(d.calls) != 0 {
 		t.Errorf("unchanged write: %v, delegate %v; want success without a call", got, d.calls)
 	}
-	if got := status(t, srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2))); got != im.StatusSuccess {
+	if got := status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2)); return err }()); got != im.StatusSuccess {
 		t.Errorf("write 2: %v", got)
 	}
 	if v := read(t, srv, def.AttrCurrentSensitivityLevel); v != uint8(2) || srv.State().CurrentSensitivityLevel != 2 {
 		t.Errorf("CurrentSensitivityLevel = %v", v)
 	}
 	d.refuse = true
-	if got := status(t, srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(0))); got != im.StatusFailure {
+	if got := status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(0)); return err }()); got != im.StatusFailure {
 		t.Errorf("refused write: %v, want FAILURE", got)
 	}
 	if v := read(t, srv, def.AttrCurrentSensitivityLevel); v != uint8(2) {
 		t.Errorf("refused write changed the level to %v", v)
 	}
-	if got := status(t, srv.MatterWrite(ctx, def.AttrAlarmsActive, uint64(0))); got != im.StatusUnsupportedWrite {
+	if got := status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrAlarmsActive, uint64(0)); return err }()); got != im.StatusUnsupportedWrite {
 		t.Errorf("AlarmsActive write: %v", got)
 	}
 
@@ -189,7 +190,7 @@ func TestSensitivityLevels(t *testing.T) {
 	if err := srv.SetCurrentSensitivityLevel(3); !errors.Is(err, boolcfg.ErrInvalidConfig) {
 		t.Errorf("device level 3: %v", err)
 	}
-	plain, _ := newServer(t, boolcfg.Config{Features: boolcfg.FeatureVisual})
+	plain, _ := newServer(t, boolcfg.Config{Features: def.FeatureVisual})
 	if err := plain.SetCurrentSensitivityLevel(0); !errors.Is(err, boolcfg.ErrInvalidConfig) {
 		t.Errorf("level without SENSLVL: %v", err)
 	}
@@ -198,24 +199,24 @@ func TestSensitivityLevels(t *testing.T) {
 // TestEnableDisableAlarm follows chip .cpp:148-218.
 func TestEnableDisableAlarm(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &delegate{}
 	cfg := full(d)
-	cfg.AlarmsSupported = boolcfg.AlarmVisual
-	cfg.AlarmsEnabled = boolcfg.AlarmVisual
+	cfg.AlarmsSupported = def.AlarmModeVisual
+	cfg.AlarmsEnabled = def.AlarmModeVisual
 	srv, em := newServer(t, cfg)
-	invoke := func(alarms boolcfg.AlarmMode) error {
+	invoke := func(alarms def.AlarmModeBitmap) error {
 		_, err := srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm, def.EnableDisableAlarmRequest{AlarmsToEnableDisable: alarms})
 		return err
 	}
 
-	if got := status(t, invoke(boolcfg.AlarmAudible)); got != im.StatusConstraintError {
+	if got := status(t, invoke(def.AlarmModeAudible)); got != im.StatusConstraintError {
 		t.Errorf("unsupported mode: %v, want CONSTRAINT_ERROR", got)
 	}
-	if err := srv.SetAlarmsActive(boolcfg.AlarmVisual); err != nil {
+	if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: boolcfg.AlarmVisual}); err != nil {
+	if _, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: def.AlarmModeVisual}); err != nil {
 		t.Fatal(err)
 	}
 	em.take()
@@ -234,7 +235,7 @@ func TestEnableDisableAlarm(t *testing.T) {
 		t.Errorf("delegate calls %v", d.calls)
 	}
 	evs := em.take()
-	if len(evs) != 1 || evs[0].id != def.EventAlarmsStateChanged || evs[0].endpoint != 7 {
+	if len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventAlarmsStateChanged || evs[0].endpoint != 7 {
 		t.Fatalf("events %+v", evs)
 	}
 	if e := evs[0].data.(def.AlarmsStateChangedEvent); e.AlarmsActive != 0 || e.AlarmsSuppressed == nil || *e.AlarmsSuppressed != 0 {
@@ -246,7 +247,7 @@ func TestEnableDisableAlarm(t *testing.T) {
 
 	// Re-enabling changes AlarmsEnabled only: nothing active to clear, no
 	// event.
-	if err := invoke(boolcfg.AlarmVisual); err != nil {
+	if err := invoke(def.AlarmModeVisual); err != nil {
 		t.Fatal(err)
 	}
 	if evs := em.take(); len(evs) != 0 {
@@ -258,7 +259,7 @@ func TestEnableDisableAlarm(t *testing.T) {
 	if got := status(t, invoke(0)); got != im.StatusFailure {
 		t.Errorf("refused: %v", got)
 	}
-	if srv.State().AlarmsEnabled != boolcfg.AlarmVisual {
+	if srv.State().AlarmsEnabled != def.AlarmModeVisual {
 		t.Error("refused change applied")
 	}
 	if _, err := srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm, "bogus"); status(t, err) != im.StatusInvalidCommand {
@@ -270,18 +271,18 @@ func TestEnableDisableAlarm(t *testing.T) {
 // and the suppressed change (chip .cpp:192-195, :204-207).
 func TestEnableDisableAlarmRefusals(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, refuseAt := range []string{"active", "suppressed"} {
 		d := &refuser{at: refuseAt}
 		cfg := full(d)
 		srv, _ := newServer(t, cfg)
-		if err := srv.SetAlarmsActive(boolcfg.AlarmVisual); err != nil {
+		if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: boolcfg.AlarmVisual}); err != nil {
+		if _, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: def.AlarmModeVisual}); err != nil {
 			t.Fatal(err)
 		}
-		_, err := srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm, def.EnableDisableAlarmRequest{AlarmsToEnableDisable: boolcfg.AlarmAudible})
+		_, err := srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm, def.EnableDisableAlarmRequest{AlarmsToEnableDisable: def.AlarmModeAudible})
 		if got := status(t, err); got != im.StatusFailure {
 			t.Errorf("refuse %s: %v", refuseAt, got)
 		}
@@ -292,18 +293,18 @@ func TestEnableDisableAlarmRefusals(t *testing.T) {
 type refuser struct{ at string }
 
 func (r *refuser) CurrentSensitivityLevelChanged(context.Context, uint8) error { return nil }
-func (r *refuser) AlarmsEnabledChanged(context.Context, boolcfg.AlarmMode) error {
+func (r *refuser) AlarmsEnabledChanged(context.Context, def.AlarmModeBitmap) error {
 	return nil
 }
 
-func (r *refuser) AlarmsActiveChanged(context.Context, boolcfg.AlarmMode) error {
+func (r *refuser) AlarmsActiveChanged(context.Context, def.AlarmModeBitmap) error {
 	if r.at == "active" {
 		return errors.New("no")
 	}
 	return nil
 }
 
-func (r *refuser) AlarmsSuppressedChanged(_ context.Context, m boolcfg.AlarmMode) error {
+func (r *refuser) AlarmsSuppressedChanged(_ context.Context, m def.AlarmModeBitmap) error {
 	if r.at == "suppressed" && m == 0 {
 		return errors.New("no")
 	}
@@ -313,30 +314,30 @@ func (r *refuser) AlarmsSuppressedChanged(_ context.Context, m boolcfg.AlarmMode
 // TestSuppressAlarm follows chip .cpp:403-429.
 func TestSuppressAlarm(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &delegate{}
 	cfg := full(d)
-	cfg.AlarmsSupported = boolcfg.AlarmVisual
-	cfg.AlarmsEnabled = boolcfg.AlarmVisual
+	cfg.AlarmsSupported = def.AlarmModeVisual
+	cfg.AlarmsEnabled = def.AlarmModeVisual
 	srv, em := newServer(t, cfg)
-	suppress := func(alarms boolcfg.AlarmMode) error {
+	suppress := func(alarms def.AlarmModeBitmap) error {
 		_, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: alarms})
 		return err
 	}
-	if got := status(t, suppress(boolcfg.AlarmAudible)); got != im.StatusConstraintError {
+	if got := status(t, suppress(def.AlarmModeAudible)); got != im.StatusConstraintError {
 		t.Errorf("unsupported: %v, want CONSTRAINT_ERROR", got)
 	}
-	if got := status(t, suppress(boolcfg.AlarmVisual)); got != im.StatusInvalidInState {
+	if got := status(t, suppress(def.AlarmModeVisual)); got != im.StatusInvalidInState {
 		t.Errorf("inactive: %v, want INVALID_IN_STATE", got)
 	}
-	if err := srv.SetAlarmsActive(boolcfg.AlarmVisual); err != nil {
+	if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil {
 		t.Fatal(err)
 	}
 	em.take()
-	if err := suppress(boolcfg.AlarmVisual); err != nil {
+	if err := suppress(def.AlarmModeVisual); err != nil {
 		t.Fatal(err)
 	}
-	if v := read(t, srv, def.AttrAlarmsSuppressed); v != uint8(boolcfg.AlarmVisual) {
+	if v := read(t, srv, def.AttrAlarmsSuppressed); v != uint8(def.AlarmModeVisual) {
 		t.Errorf("AlarmsSuppressed = %v", v)
 	}
 	if evs := em.take(); len(evs) != 1 {
@@ -344,15 +345,15 @@ func TestSuppressAlarm(t *testing.T) {
 	}
 	// Already suppressed: success, nothing else.
 	d.calls = nil
-	if err := suppress(boolcfg.AlarmVisual); err != nil || len(d.calls) != 0 || len(em.take()) != 0 {
+	if err := suppress(def.AlarmModeVisual); err != nil || len(d.calls) != 0 || len(em.take()) != 0 {
 		t.Errorf("no-op suppress: %v, calls %v", err, d.calls)
 	}
 	srv.ClearAllAlarms()
-	if err := srv.SetAlarmsActive(boolcfg.AlarmVisual); err != nil {
+	if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil {
 		t.Fatal(err)
 	}
 	d.refuse = true
-	if got := status(t, suppress(boolcfg.AlarmVisual)); got != im.StatusFailure {
+	if got := status(t, suppress(def.AlarmModeVisual)); got != im.StatusFailure {
 		t.Errorf("refused: %v", got)
 	}
 	if _, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, 3); status(t, err) != im.StatusInvalidCommand {
@@ -361,7 +362,7 @@ func TestSuppressAlarm(t *testing.T) {
 
 	// Without SPRS the command is not accepted.
 	cfg = full(nil)
-	cfg.Features &^= boolcfg.FeatureAlarmSuppress
+	cfg.Features &^= def.FeatureAlarmSuppress
 	plain, _ := newServer(t, cfg)
 	if _, err := plain.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{}); status(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("SuppressAlarm without SPRS: %v", err)
@@ -373,21 +374,21 @@ func TestSuppressAlarm(t *testing.T) {
 func TestDeviceSideAlarms(t *testing.T) {
 	t.Parallel()
 	cfg := full(nil)
-	cfg.AlarmsEnabled = boolcfg.AlarmVisual
+	cfg.AlarmsEnabled = def.AlarmModeVisual
 	srv, em := newServer(t, cfg)
-	if err := srv.SetAlarmsActive(boolcfg.AlarmAudible); !errors.Is(err, boolcfg.ErrNotEnabled) {
+	if err := srv.SetAlarmsActive(def.AlarmModeAudible); !errors.Is(err, boolcfg.ErrNotEnabled) {
 		t.Errorf("not enabled: %v", err)
 	}
 	if err := srv.SetAllEnabledAlarmsActive(); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetAlarmsActive(boolcfg.AlarmVisual); err != nil { // unchanged: no event
+	if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil { // unchanged: no event
 		t.Fatal(err)
 	}
 	if evs := em.take(); len(evs) != 1 {
 		t.Errorf("events %+v", evs)
 	}
-	if v := read(t, srv, def.AttrAlarmsActive); v != uint8(boolcfg.AlarmVisual) {
+	if v := read(t, srv, def.AttrAlarmsActive); v != uint8(def.AlarmModeVisual) {
 		t.Errorf("AlarmsActive = %v", v)
 	}
 	srv.ClearAllAlarms()
@@ -396,16 +397,16 @@ func TestDeviceSideAlarms(t *testing.T) {
 		t.Errorf("events %+v", evs)
 	}
 
-	noAlarms, _ := newServer(t, boolcfg.Config{Features: boolcfg.FeatureSensitivityLevel})
+	noAlarms, _ := newServer(t, boolcfg.Config{Features: def.FeatureSensitivityLevel})
 	if err := noAlarms.SetAlarmsActive(0); !errors.Is(err, boolcfg.ErrNoAlarms) {
 		t.Errorf("no VIS/AUD: %v", err)
 	}
 
 	// Without SPRS the event carries no AlarmsSuppressed.
 	cfg = full(nil)
-	cfg.Features &^= boolcfg.FeatureAlarmSuppress
+	cfg.Features &^= def.FeatureAlarmSuppress
 	plain, em2 := newServer(t, cfg)
-	if err := plain.SetAlarmsActive(boolcfg.AlarmAudible); err != nil {
+	if err := plain.SetAlarmsActive(def.AlarmModeAudible); err != nil {
 		t.Fatal(err)
 	}
 	evs := em2.take()
@@ -418,22 +419,22 @@ func TestDeviceSideAlarms(t *testing.T) {
 func TestSensorFault(t *testing.T) {
 	t.Parallel()
 	srv, em := newServer(t, full(nil))
-	srv.SetSensorFault(boolcfg.SensorFaultGeneral)
-	if v := read(t, srv, def.AttrSensorFault); v != uint16(boolcfg.SensorFaultGeneral) {
+	srv.SetSensorFault(def.SensorFaultGeneralFault)
+	if v := read(t, srv, def.AttrSensorFault); v != uint16(def.SensorFaultGeneralFault) {
 		t.Errorf("SensorFault = %v", v)
 	}
 	evs := em.take()
-	if len(evs) != 1 || evs[0].id != def.EventSensorFault {
+	if len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventSensorFault {
 		t.Errorf("events %+v", evs)
 	}
-	if srv.State().SensorFault != boolcfg.SensorFaultGeneral {
+	if srv.State().SensorFault != def.SensorFaultGeneralFault {
 		t.Error("state")
 	}
 	// Without FAULTEV and without the attribute nothing is emitted or
 	// served, but the state still records it.
-	quiet, em2 := newServer(t, boolcfg.Config{Features: boolcfg.FeatureVisual})
-	quiet.SetSensorFault(boolcfg.SensorFaultGeneral)
-	if len(em2.take()) != 0 || quiet.State().SensorFault != boolcfg.SensorFaultGeneral {
+	quiet, em2 := newServer(t, boolcfg.Config{Features: def.FeatureVisual})
+	quiet.SetSensorFault(def.SensorFaultGeneralFault)
+	if len(em2.take()) != 0 || quiet.State().SensorFault != def.SensorFaultGeneralFault {
 		t.Error("FAULTEV off")
 	}
 }
@@ -442,10 +443,10 @@ func TestSensorFault(t *testing.T) {
 func TestConfigRefusals(t *testing.T) {
 	t.Parallel()
 	for name, cfg := range map[string]boolcfg.Config{
-		"unknown alarm mode":      {Features: boolcfg.FeatureVisual, AlarmsSupported: 4},
-		"enabled not supported":   {Features: boolcfg.FeatureVisual, AlarmsSupported: boolcfg.AlarmVisual, AlarmsEnabled: boolcfg.AlarmAudible},
-		"audible without AUD":     {Features: boolcfg.FeatureVisual, AlarmsSupported: boolcfg.AlarmAudible},
-		"SPRS without VIS or AUD": {Features: boolcfg.FeatureAlarmSuppress},
+		"unknown alarm mode":      {Features: def.FeatureVisual, AlarmsSupported: 4},
+		"enabled not supported":   {Features: def.FeatureVisual, AlarmsSupported: def.AlarmModeVisual, AlarmsEnabled: def.AlarmModeAudible},
+		"audible without AUD":     {Features: def.FeatureVisual, AlarmsSupported: def.AlarmModeAudible},
+		"SPRS without VIS or AUD": {Features: def.FeatureAlarmSuppress},
 	} {
 		if _, err := boolcfg.New(cfg); !errors.Is(err, boolcfg.ErrInvalidConfig) {
 			t.Errorf("%s: %v", name, err)
@@ -458,14 +459,14 @@ func TestConfigRefusals(t *testing.T) {
 func TestNotificationsAndVersion(t *testing.T) {
 	t.Parallel()
 	srv, _ := newServer(t, full(nil))
-	var seen []uint32
+	var seen []datatype.AttributeID
 	unsubscribe := srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; seen = append(seen, ids...) })
 	before := srv.MatterDataVersion()
-	if err := srv.SetAlarmsActive(boolcfg.AlarmVisual); err != nil {
+	if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil {
 		t.Fatal(err)
 	}
 	unsubscribe()
-	if !slices.Equal(seen, []uint32{def.AttrAlarmsActive}) || srv.MatterDataVersion() == before {
+	if !slices.Equal(seen, []datatype.AttributeID{def.AttrAlarmsActive}) || srv.MatterDataVersion() == before {
 		t.Errorf("notified %v, version %d → %d", seen, before, srv.MatterDataVersion())
 	}
 	if _, err := specserver.NewElements(def.Definition, specserver.Selection{}); err != nil {
@@ -479,59 +480,64 @@ func TestNotificationsAndVersion(t *testing.T) {
 // CurrentSensitivityLevel write, EnableDisableAlarm and SuppressAlarm.
 func TestDelegateStatusPassesThrough(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &delegate{}
 	srv, _ := newServer(t, full(d))
-	if err := srv.SetAlarmsActive(boolcfg.AlarmVisual); err != nil {
+	if err := srv.SetAlarmsActive(def.AlarmModeVisual); err != nil {
 		t.Fatal(err)
 	}
 	d.err = contract.StatusError{Status: uint8(im.StatusBusy), Message: "calibrating"}
-	if err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2)); specserver.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2)); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("CurrentSensitivityLevel write refused with a host status answered %v, want BUSY", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: boolcfg.AlarmVisual}); specserver.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: def.AlarmModeVisual}); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("SuppressAlarm refused with a host status answered %v, want BUSY", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm, def.EnableDisableAlarmRequest{AlarmsToEnableDisable: boolcfg.AlarmAudible}); specserver.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm, def.EnableDisableAlarmRequest{AlarmsToEnableDisable: def.AlarmModeAudible}); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("EnableDisableAlarm refused with a host status answered %v, want BUSY", err)
 	}
 }
 
-// TestCurrentSensitivityLevelWriteVerdict: MatterWriteChanged answers a
+// TestCurrentSensitivityLevelWriteVerdict: MatterWrite answers a
 // new level changed — the delegate is told once and a read returns it —
 // the same level again unchanged without a delegate call, and a level the
 // definition refuses, a delegate's refusal and a read-only attribute with
 // MatterWrite's status, unchanged.
 func TestCurrentSensitivityLevelWriteVerdict(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &delegate{}
 	srv, _ := newServer(t, full(d))
-	changed, err := srv.MatterWriteChanged(ctx, def.AttrCurrentSensitivityLevel, uint64(2))
+	changedIDs, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2))
+	changed := len(changedIDs) > 0
 	if !changed || err != nil || !slices.Equal(d.calls, []string{"level"}) {
 		t.Fatalf("write 2: changed %v, %v, delegate %v; want changed, one call", changed, err, d.calls)
 	}
 	if v := read(t, srv, def.AttrCurrentSensitivityLevel); v != uint8(2) {
 		t.Errorf("CurrentSensitivityLevel = %v after the write, want 2", v)
 	}
-	changed, err = srv.MatterWriteChanged(ctx, def.AttrCurrentSensitivityLevel, uint64(2))
+	changedIDs, err = srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2))
+	changed = len(changedIDs) > 0
 	if changed || err != nil || len(d.calls) != 1 {
 		t.Errorf("write 2 again: changed %v, %v, delegate %v; want unchanged without a call", changed, err, d.calls)
 	}
-	changed, err = srv.MatterWriteChanged(ctx, def.AttrCurrentSensitivityLevel, uint64(3))
-	if changed || status(t, err) != im.StatusConstraintError || status(t, srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(3))) != im.StatusConstraintError {
+	changedIDs, err = srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(3))
+	changed = len(changedIDs) > 0
+	if changed || status(t, err) != im.StatusConstraintError || status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(3)); return err }()) != im.StatusConstraintError {
 		t.Errorf("write 3 of 3 levels: changed %v, %v; want unchanged and CONSTRAINT_ERROR as MatterWrite", changed, err)
 	}
 	d.refuse = true
-	changed, err = srv.MatterWriteChanged(ctx, def.AttrCurrentSensitivityLevel, uint64(0))
+	changedIDs, err = srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(0))
+	changed = len(changedIDs) > 0
 	if changed || status(t, err) != im.StatusFailure {
 		t.Errorf("refused write: changed %v, %v; want unchanged and FAILURE", changed, err)
 	}
 	if v := read(t, srv, def.AttrCurrentSensitivityLevel); v != uint8(2) {
 		t.Errorf("a refused write changed the level to %v", v)
 	}
-	changed, err = srv.MatterWriteChanged(ctx, def.AttrAlarmsActive, uint64(0))
-	if changed || status(t, err) != im.StatusUnsupportedWrite || status(t, srv.MatterWrite(ctx, def.AttrAlarmsActive, uint64(0))) != im.StatusUnsupportedWrite {
+	changedIDs, err = srv.MatterWrite(ctx, def.AttrAlarmsActive, uint64(0))
+	changed = len(changedIDs) > 0
+	if changed || status(t, err) != im.StatusUnsupportedWrite || status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrAlarmsActive, uint64(0)); return err }()) != im.StatusUnsupportedWrite {
 		t.Errorf("AlarmsActive write: changed %v, %v; want unchanged and UNSUPPORTED_WRITE as MatterWrite", changed, err)
 	}
 }

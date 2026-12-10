@@ -15,6 +15,7 @@ import (
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -25,16 +26,18 @@ import (
 
 type tlsKeys struct{}
 
-func (tlsKeys) GenerateCSR(context.Context, uint8, uint16, bool, []byte) (csr, sig []byte, err error) {
+func (tlsKeys) GenerateCSR(context.Context, datatype.FabricIndex, uint16, bool, []byte) (csr, sig []byte, err error) {
 	return []byte{1}, []byte{2}, nil
 }
-func (tlsKeys) CertificateValid(context.Context, []byte) bool                { return true }
-func (tlsKeys) ClientKeyMatches(context.Context, uint8, uint16, []byte) bool { return true }
-func (tlsKeys) RemoveClientKey(context.Context, uint8, uint16)               {}
+func (tlsKeys) CertificateValid(context.Context, []byte) bool { return true }
+func (tlsKeys) ClientKeyMatches(context.Context, datatype.FabricIndex, uint16, []byte) bool {
+	return true
+}
+func (tlsKeys) RemoveClientKey(context.Context, datatype.FabricIndex, uint16) {}
 
 type pushPort struct{}
 
-func (pushPort) AllocatePushTransport(context.Context, uint16, uint8, padef.TransportOptionsStruct, padef.TLSCredentials) error {
+func (pushPort) AllocatePushTransport(context.Context, uint16, datatype.FabricIndex, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil
 }
 func (pushPort) DeallocatePushTransport(context.Context, uint16) error { return nil }
@@ -56,18 +59,18 @@ func (pushPort) ValidateBandwidthLimit(context.Context, padef.StreamUsageEnum, *
 func (pushPort) CMAFSessionNumber(uint16) (uint64, bool) { return 0, false }
 
 // serverOn returns the cluster's server on ep.
-func serverOn(ep *endpoint.Endpoint, clusterID uint32) contract.ClusterServer {
+func serverOn(ep *endpoint.Endpoint, clusterID datatype.ClusterID) contract.ClusterServer {
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv.MatterClusterID() == clusterID {
+		if srv.MatterDescribe().ID == clusterID {
 			return srv
 		}
 	}
 	return nil
 }
 
-func invokeOn(t *testing.T, srv contract.ClusterServer, cmd uint32, req any) (any, error) {
+func invokeOn(t *testing.T, srv contract.ClusterServer, cmd datatype.CommandID, req any) (any, error) {
 	t.Helper()
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x77, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	return srv.MatterInvoke(ctx, cmd, req)
 }
 
@@ -76,7 +79,7 @@ func invokeOn(t *testing.T, srv contract.ClusterServer, cmd uint32, req any) (an
 // PushAvStreamTransport, declared without TLS lookups, validates its
 // TLSEndpointID against them (brief 26-A3, owner decision 2026-10-28).
 func TestNodeServesTheTLSServers(t *testing.T) {
-	cam, err := device.NewCamera(device.Options{StableKey: endpoint.StringKey("cam"), Name: "cam"},
+	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam"), Name: "cam"},
 		padef.Declare{PushTransportPort: pushPort{}}, cameraRequired())
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +89,7 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 		Configure: func(cfg *node.Config) { cfg.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}} },
 	})
 	var root *endpoint.Endpoint
-	for _, ep := range fabrictestseam.Endpoints(d) {
+	for _, ep := range fabrictestseam.DeviceOf(d).Endpoints() {
 		if ep.IsRoot() {
 			root = ep
 		}
@@ -132,7 +135,7 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 		t.Fatal("the camera is not served")
 	}
 	var push *camera.PushTransport
-	for _, ep := range fabrictestseam.Endpoints(d) {
+	for _, ep := range fabrictestseam.DeviceOf(d).Endpoints() {
 		if ep.ID == num {
 			push, _ = serverOn(ep, padef.ClusterID).(*camera.PushTransport)
 		}
@@ -147,14 +150,20 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 	}
 	_, err = invokeOn(t, push, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: opts})
 	var cs im.MatterClusterStatusError
-	if !errors.As(err, &cs) || cs.MatterClusterStatus() != uint8(padef.StatusCodeInvalidTlsEndpoint) {
+	if !errors.As(err, &cs) || func() bool {
+		c, ok := cs.MatterClusterStatus()
+		return !ok || c != uint8(padef.StatusCodeInvalidTlsEndpoint)
+	}() {
 		t.Fatalf("an unprovisioned TLS endpoint: %v", err)
 	}
 	// The node's endpoint is valid: the check moves on to the stream usage,
 	// which the camera without streams does not support.
 	opts.TlsEndpointId = tlsEndpoint
 	_, err = invokeOn(t, push, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: opts})
-	if !errors.As(err, &cs) || cs.MatterClusterStatus() != uint8(padef.StatusCodeInvalidStreamUsage) {
+	if !errors.As(err, &cs) || func() bool {
+		c, ok := cs.MatterClusterStatus()
+		return !ok || c != uint8(padef.StatusCodeInvalidStreamUsage)
+	}() {
 		t.Fatalf("the node's TLS endpoint: %v", err)
 	}
 }

@@ -7,14 +7,16 @@ import (
 	"context"
 	"sync/atomic"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fillChunkWaitClaims takes n claims for fabric on sessions numbered from
 // base, maxChunkWaitsPerSession per session.
-func fillChunkWaitClaims(t *testing.T, c *chunkWaitClaims, base uint16, fabric uint8, n int) {
+func fillChunkWaitClaims(t *testing.T, c *chunkWaitClaims, base uint16, fabric datatype.FabricIndex, n int) {
 	t.Helper()
 	for i := range n {
-		if !c.claim(base+uint16(i/maxChunkWaitsPerSession), fabric, 0) {
+		if !c.claim(datatype.SessionID(base+uint16(i/maxChunkWaitsPerSession)), fabric, 0) {
 			t.Fatalf("fabric %d: claim %d refused while filling", fabric, i)
 		}
 	}
@@ -46,7 +48,7 @@ func TestChunkWaitShareExcludesFabricZero(t *testing.T) {
 	var c chunkWaitClaims
 	fillChunkWaitClaims(t, &c, 0x100, 0, chunkWaitFabricThreshold)
 	for i := range share + 1 {
-		if !c.claim(0x2000+uint16(i/maxChunkWaitsPerSession), 0, share) {
+		if !c.claim(datatype.SessionID(0x2000+uint16(i/maxChunkWaitsPerSession)), 0, share) {
 			t.Fatalf("fabric 0's claim %d beyond the threshold was refused by a share", i)
 		}
 	}
@@ -70,7 +72,7 @@ func TestClaimChunkWaitAsksNoCountForFabricZero(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
 		var asked atomic.Int32
 		b.SetFabricCounter(func(context.Context) (int, error) { asked.Add(1); return 2, nil })
-		lookup := fabricPeersLookup{fabric: map[uint16]uint8{0x10: 1}}
+		lookup := fabricPeersLookup{fabric: map[datatype.SessionID]uint8{0x10: 1}}
 		b.AttachSessionLookup(lookup)
 		fillChunkWaitClaims(t, &b.routing.chunkWaits, 0x100, 2, chunkWaitFabricThreshold)
 		release, ok := b.claimChunkWait(context.Background(), 0x20, true) // unresolved: fabric 0

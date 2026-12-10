@@ -7,7 +7,7 @@ import (
 	"encoding/hex"
 	"testing"
 
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +26,7 @@ func FuzzChangeToModeFieldsReader(f *testing.F) {
 			f.Add(b)
 		}
 	}
-	path := im.ConcreteCommandPath{Cluster: clusterwire.RvcRunModeClusterID, Command: clusterwire.ModeBaseCmdChangeToMode}
+	path := im.ConcreteCommandPath{Cluster: rvcrunmode.ClusterID, Command: rvcrunmode.CmdChangeToMode}
 	f.Fuzz(func(t *testing.T, payload []byte) {
 		dec := tlv.NewDecoder(payload)
 		open, err := dec.Next()
@@ -42,7 +42,7 @@ func FuzzChangeToModeFieldsReader(f *testing.F) {
 		if err != nil {
 			return // the generic salvage is stricter about nesting; nothing to compare
 		}
-		if _, ok := fields[clusterwire.ChangeToModeFieldNewMode]; !ok {
+		if _, ok := fields[requestFieldID(t, rvcrunmode.Definition, rvcrunmode.CmdChangeToMode, "NewMode")]; !ok {
 			t.Fatalf("ChangeToMode accepted without NewMode: %x", payload)
 		}
 	})

@@ -4,8 +4,6 @@
 package device
 
 import (
-	"context"
-
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	tdirdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	"thingfabric.dev/go-fabric/contract"
@@ -47,5 +45,5 @@ func newThreadDirectoryServer(b defaultBuild) (contract.ClusterServer, error) {
 		}
 		delete(b.initial, tdirdef.AttrPreferredExtendedPanId)
 	}
-	return netinfra.NewThreadDirectory(context.Background(), cfg)
+	return netinfra.NewThreadDirectory(b.ctx, cfg)
 }

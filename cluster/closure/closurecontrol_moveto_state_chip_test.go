@@ -8,9 +8,10 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -24,26 +25,26 @@ import (
 func TestClosureControlMoveToMainStateChip(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		state clusterwire.ClosureMainState
+		state closuredef.MainStateEnum
 		ok    bool
 	}{
-		{clusterwire.ClosureMainStateStopped, true},
-		{clusterwire.ClosureMainStateMoving, true},
-		{clusterwire.ClosureMainStateWaitingForMotion, true},
-		{clusterwire.ClosureMainStateError, false},
-		{clusterwire.ClosureMainStateCalibrating, false},
-		{clusterwire.ClosureMainStateProtected, false},
-		{clusterwire.ClosureMainStateDisengaged, false},
-		{clusterwire.ClosureMainStateSetupRequired, false},
+		{closuredef.MainStateStopped, true},
+		{closuredef.MainStateMoving, true},
+		{closuredef.MainStateWaitingForMotion, true},
+		{closuredef.MainStateError, false},
+		{closuredef.MainStateCalibrating, false},
+		{closuredef.MainStateProtected, false},
+		{closuredef.MainStateDisengaged, false},
+		{closuredef.MainStateSetupRequired, false},
 	} {
 		h := &recordingHandlers{}
-		s := closure.NewControlServer(h.config())
+		s := mustServer(closure.NewControl(h.config()))
 		s.SetMainState(c.state)
 		target := closuredef.TargetPositionMoveToFullyOpen
-		_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo, closuredef.MoveToRequest{Position: &target})
-		state, _ := s.MatterRead(clusterwire.ClosureControlAttrMainState)
+		_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &target})
+		state, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState)
 		if c.ok {
-			if err != nil || len(h.moved) != 1 || state != uint8(clusterwire.ClosureMainStateMoving) {
+			if err != nil || len(h.moved) != 1 || state != uint8(closuredef.MainStateMoving) {
 				t.Errorf("MainState %d: %v, moved %v, MainState after %v; want accepted and Moving", c.state, err, h.moved, state)
 			}
 			continue

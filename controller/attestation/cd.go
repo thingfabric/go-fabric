@@ -20,6 +20,7 @@ import (
 	"math"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -37,15 +38,15 @@ const (
 // cdContent is TlvDc (certification-declaration.ts:32-48).
 type cdContent struct {
 	formatVersion       uint16
-	vendorID            uint16
+	vendorID            datatype.VendorID
 	productIDs          []uint16
-	deviceTypeID        uint32
+	deviceTypeID        datatype.DeviceTypeID
 	certificateID       string
 	securityLevel       uint8
 	securityInformation uint16
 	versionNumber       uint16
 	certificationType   CertificationType
-	dacOriginVendorID   *uint16
+	dacOriginVendorID   *datatype.VendorID
 	dacOriginProductID  *uint16
 	authorizedPAAList   [][]byte // nil when absent
 }
@@ -270,20 +271,21 @@ func decodeCDContent(b []byte) (cdContent, error) {
 		return cdContent{}, err
 	}
 	var c cdContent
-	var origVID, origPID *uint16
+	var origVID *datatype.VendorID
+	var origPID *uint16
 	var paas *[][]byte
 	var certType uint8
 	err = spec.DecodeFields(n, "CertificationDeclaration",
 		spec.Bind(0, "formatVersion", true, &c.formatVersion, spec.DecodeUint[uint16](16)),
-		spec.Bind(1, "vendorId", true, &c.vendorID, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "vendorId", true, &c.vendorID, spec.DecodeUint[datatype.VendorID](16)),
 		spec.Bind(2, "produceIdArray", true, &c.productIDs, spec.DecodeListIn(spec.DecodeUint[uint16](16), 1, 100)),
-		spec.Bind(3, "deviceTypeId", true, &c.deviceTypeID, spec.DecodeUint[uint32](32)),
+		spec.Bind(3, "deviceTypeId", true, &c.deviceTypeID, spec.DecodeUint[datatype.DeviceTypeID](32)),
 		spec.Bind(4, "certificateId", true, &c.certificateID, spec.DecodeStringIn(19, 19)),
 		spec.Bind(5, "securityLevel", true, &c.securityLevel, spec.DecodeUint[uint8](8)),
 		spec.Bind(6, "securityInformation", true, &c.securityInformation, spec.DecodeUint[uint16](16)),
 		spec.Bind(7, "versionNumber", true, &c.versionNumber, spec.DecodeUint[uint16](16)),
 		spec.Bind(8, "certificationType", true, &certType, spec.DecodeUint[uint8](8)),
-		spec.Bind(9, "dacOriginVendorId", false, &origVID, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
+		spec.Bind(9, "dacOriginVendorId", false, &origVID, spec.DecodeOptional(spec.DecodeUint[datatype.VendorID](16))),
 		spec.Bind(10, "dacOriginProductId", false, &origPID, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
 		spec.Bind(11, "authorizedPaaList", false, &paas, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeBytesIn(20, 20), 1, 10))),
 	)

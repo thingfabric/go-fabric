@@ -64,7 +64,7 @@ func connectedPair(t *testing.T) (*clientPair, *stateLog) {
 	t.Helper()
 	log := &stateLog{}
 	cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{
-		Registry: func(rc *client.RegistryConfig) { rc.Node.Hooks.ConnectionStateChanged = log.record },
+		Observe: func(r *client.Registry) { observeHooks(r, nodeHooks{ConnectionStateChanged: log.record}) },
 	}})
 	return cp, log
 }
@@ -210,7 +210,7 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		mark := log.mark()
 		cp.run(t, func(ctx context.Context) error {
 			addr, _ := cp.node.PeerAddress()
-			fabrictestseam.Peers(cp.pair.Controller).Get(addr).Disconnect(ctx, context.Canceled)
+			fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(addr).Disconnect(ctx, context.Canceled)
 			return nil
 		})
 		cp.eventually(t, "a transition", func() bool { return len(log.since(mark)) > 0 })

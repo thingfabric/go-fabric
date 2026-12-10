@@ -33,7 +33,7 @@ func TestImagesRequireTheLedgersChecksum(t *testing.T) {
 		return slog.New(slog.NewTextHandler(&buf, nil)), &buf
 	}
 
-	for _, source := range []string{SourceProd, SourceTest} {
+	for _, source := range []string{dcl.SourceProduction, dcl.SourceTest} {
 		f := newFetchMock(t)
 		info := ledgerUpdate(f.add("/ota.bin", img), 0xfff1, 0x8000, 3, len(img), 0)
 		info.Source = source
@@ -107,7 +107,7 @@ func TestImagesServeStoredLedgerImagesBoundToTheirChecksum(t *testing.T) {
 	img := createOtaImage(t, 0xfff1, 0x8000, 3)
 	const name = "fff1.8000.prod.3"
 	offered := func(imgs *Images) bool {
-		u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true})
+		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}))
 		return ok && u.SoftwareVersion == 3
 	}
 	opens := func(imgs *Images) bool {
@@ -133,7 +133,7 @@ func TestImagesServeStoredLedgerImagesBoundToTheirChecksum(t *testing.T) {
 		if offered(strict) || opens(strict) {
 			t.Fatalf("offered %v, opened %v; want neither without the option", offered(strict), opens(strict))
 		}
-		u, ok := admitting.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true})
+		u, ok := found(admitting.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}))
 		if !ok || !opens(admitting) {
 			t.Fatalf("with the option: offered %v, opened %v; want both", ok, opens(admitting))
 		}
@@ -232,7 +232,7 @@ func TestImagesTakeTheLedgerPathUnlessHostSupplied(t *testing.T) {
 	}))
 	t.Cleanup(plain.Close)
 	imgs := NewImages(ImagesConfig{Ledger: &dcl.OTAVersions{}, Logger: quietLog()})
-	for _, source := range []string{SourceLocal, "unknown", ""} {
+	for _, source := range []string{dcl.SourceLocal, "unknown", ""} {
 		info := ledgerUpdate(plain.URL+"/ota.bin", 0xfff1, 0x8000, 3, len(img), 0)
 		info.Source = source
 		if _, err := imgs.DownloadUpdate(ctx, info, true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "states no checksum") {
@@ -245,48 +245,6 @@ func TestImagesTakeTheLedgerPathUnlessHostSupplied(t *testing.T) {
 	if n := plainHits.Load(); n != 0 {
 		t.Fatalf("%d request(s) over http; want none", n)
 	}
-}
-
-// TestManagerOffersOnlyServableStoredImages: the provider's candidates
-// (UpdateExistsFor) are the stored images the store serves — a stored
-// prod image not bound to a ledger checksum does not mask a lower one the
-// host stored; AllowUnverifiedLedgerImages admits it as the store does.
-func TestManagerOffersOnlyServableStoredImages(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	for _, admit := range []bool{false, true} {
-		blobs := &MemoryBlobs{}
-		imgs := NewImages(ImagesConfig{Blobs: blobs, Logger: quietLog(), AllowUnverifiedLedgerImages: admit})
-		if _, err := imgs.Store(ctx, createOtaImage(t, 0xfff1, 0x8000, 3), ModeProd, nil); err != nil {
-			t.Fatal(err)
-		}
-		if err := blobs.Put(ctx, "fff1.8000.prod.4", createOtaImage(t, 0xfff1, 0x8000, 4)); err != nil {
-			t.Fatal(err)
-		}
-		r := newManagerRig(t, func(c *Config) { c.Images = imgs })
-		candidates := r.m.storedCandidates(ctx, 0xfff1, 0x8000, 2)
-		got := make([]uint32, 0, len(candidates))
-		for _, c := range candidates {
-			got = append(got, c.SoftwareVersion)
-		}
-		want := []uint32{3}
-		if admit {
-			want = []uint32{4, 3}
-		}
-		if !slices.Equal(got, want) {
-			t.Fatalf("AllowUnverifiedLedgerImages %v: candidates %v; want %v", admit, got, want)
-		}
-	}
-}
-
-// failOriginPut fails every write of a provenance record.
-type failOriginPut struct{ *MemoryBlobs }
-
-func (f failOriginPut) Put(ctx context.Context, name string, data []byte) error {
-	if strings.HasSuffix(name, originSuffix) {
-		return errors.New("no room")
-	}
-	return f.MemoryBlobs.Put(ctx, name, data)
 }
 
 // TestImagesProvenanceNamesItsBytes: a stored image's former provenance
@@ -310,4 +268,14 @@ func TestImagesProvenanceNamesItsBytes(t *testing.T) {
 	if imgs.vouched(ctx, "fff1.8000.prod.3") {
 		t.Fatal("the former record vouches for an image whose record could not be written")
 	}
+}
+
+// failOriginPut fails every write of a provenance record.
+type failOriginPut struct{ *MemoryBlobs }
+
+func (f failOriginPut) Put(ctx context.Context, name string, data []byte) error {
+	if strings.HasSuffix(name, originSuffix) {
+		return errors.New("no room")
+	}
+	return f.MemoryBlobs.Put(ctx, name, data)
 }

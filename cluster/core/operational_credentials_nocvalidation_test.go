@@ -19,7 +19,11 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -30,7 +34,7 @@ import (
 // `existingOpKey->Pubkey().Matches(nocPubKey)`.
 func TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	oc := newOpcreds(t)
 
 	// buildTestNOCAndRoot mints nocRaw over a throwaway key that is NOT
@@ -38,20 +42,20 @@ func TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 	// this guard exists to reject.
 	rootRaw, nocRaw, _ := buildTestNOCAndRoot(t)
 
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{
-		RootCACertificate: rootRaw,
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
+		RootCaCertificate: rootRaw,
 	}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
-	if _, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04, core.CSRRequest{CSRNonce: make([]byte, 32)}); err != nil {
+	if _, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue:         nocRaw,
-		IPKValue:         make([]byte, 16),
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+		NocValue:         nocRaw,
+		IpkValue:         make([]byte, 16),
 		CaseAdminSubject: 0xABCD,
-		AdminVendorID:    0x1234,
+		AdminVendorId:    0x1234,
 	})
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
@@ -71,10 +75,9 @@ func TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 // pre-AddFabric duplicate check.
 func TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -88,19 +91,19 @@ func TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict(t *testing.T) {
 	commitForTest(t, oc)
 	oc.ClearPendingState()
 
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{
-		RootCACertificate: rootRaw,
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
+		RootCaCertificate: rootRaw,
 	}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate (round 2): %v", err)
 	}
 	pendingPub := issueCSRPendingPubKey(ctx, t, oc, false)
 	nocRaw2 := buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID)
 
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue:         nocRaw2,
-		IPKValue:         make([]byte, 16),
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+		NocValue:         nocRaw2,
+		IpkValue:         make([]byte, 16),
 		CaseAdminSubject: 0xABCD,
-		AdminVendorID:    0x1234,
+		AdminVendorId:    0x1234,
 	})
 	if err != nil {
 		t.Fatalf("AddNOC (round 2): %v", err)
@@ -123,7 +126,7 @@ func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 	ctx := context.Background()
 
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -135,10 +138,10 @@ func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 		t.Fatalf("GenerateKey other root: %v", err)
 	}
 
-	fabCtx := im.WithFabricFilter(ctx, true, fabricIndex)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, otherRootPriv, testDefaultFabricID, testDefaultNodeID)
 
-	resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
+	resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
@@ -159,27 +162,27 @@ func TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 	ctx := context.Background()
 
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
 
 	_, rootPriv, fabricIndex := commissionTestFabric(ctx, t, oc)
 
-	fabCtx := im.WithFabricFilter(ctx, true, fabricIndex)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
 	// A real UpdateNOC opens a fresh FailSafe window (ArmFailSafe →
 	// ClearPendingState) before its CSRRequest; without the reset the CSR
 	// lands in the AddNOC window and is rejected with ConstraintError
 	// (matter.js OperationalCredentialsServer.ts:132-138). The fabric
 	// that updates its NOC armed the new window.
-	oc.SetFailSafe(armedFailSafe(fabricIndex))
+	oc.ReplaceFailSafeForTest(armedFailSafe(fabricIndex))
 	commitForTest(t, oc)
 	oc.ClearPendingState()
 	// Issue the update CSR (sets a pending key) but mint the NOC over an
 	// unrelated throwaway key instead of the one the CSR carried.
-	if _, err := oc.MatterInvoke(sessionChallengeCtx(fabCtx), 0x04, core.CSRRequest{
-		CSRNonce:       make([]byte, 32),
-		IsForUpdateNOC: true,
+	if _, err := oc.MatterInvoke(sessionChallengeCtx(fabCtx), 0x04, opcredsdef.CsrRequestRequest{
+		CsrNonce:       make([]byte, 32),
+		IsForUpdateNoc: new(true),
 	}); err != nil {
 		t.Fatalf("CSRRequest (IsForUpdateNOC): %v", err)
 	}
@@ -189,7 +192,7 @@ func TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 	}
 	nocRaw := buildCoreSignedCert(t, wrongPriv, false, rootPriv)
 
-	resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
+	resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
@@ -210,18 +213,18 @@ func TestUpdateNOC_DifferentFabricIDRejectedAsInvalidNOC(t *testing.T) {
 	ctx := context.Background()
 
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
 
 	_, rootPriv, fabricIndex := commissionTestFabric(ctx, t, oc)
 
-	fabCtx := im.WithFabricFilter(ctx, true, fabricIndex)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
 	const differentFabricID = testDefaultFabricID + 1
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, differentFabricID, testDefaultNodeID)
 
-	resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
+	resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
@@ -246,13 +249,14 @@ func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 
 	var withdrawFired bool
 	var withdrawnCompressedID [8]byte
-	var withdrawnNodeID uint64
+	var withdrawnNodeID datatype.NodeID
 
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            fs,
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
-		OnFabricWithdraw: func(_ context.Context, compressedID [8]byte, nodeID uint64) {
+		OnFabricWithdraw: func(_ context.Context, compressedID [8]byte, nodeID datatype.NodeID) {
 			withdrawFired = true
 			withdrawnCompressedID = compressedID
 			withdrawnNodeID = nodeID
@@ -270,10 +274,10 @@ func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 	}
 
 	const newNodeID = testDefaultNodeID + 1
-	fabCtx := im.WithFabricFilter(ctx, true, fabricIndex)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, newNodeID)
 
-	resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
+	resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 	if err != nil {
 		t.Fatalf("UpdateNOC: %v", err)
 	}
@@ -318,17 +322,17 @@ func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 // the OnMDNSReannounce hook that did one).
 func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var order []string
 	var withdrawnCompressedID [8]byte
-	var withdrawnNodeID uint64
+	var withdrawnNodeID datatype.NodeID
 
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            fs,
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
-		OnFabricWithdraw: func(_ context.Context, compressedID [8]byte, nodeID uint64) {
+		OnFabricWithdraw: func(_ context.Context, compressedID [8]byte, nodeID datatype.NodeID) {
 			order = append(order, "withdraw")
 			withdrawnCompressedID = compressedID
 			withdrawnNodeID = nodeID
@@ -345,7 +349,7 @@ func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
 		t.Fatalf("GetFabric before RemoveFabric: %v", err)
 	}
 
-	resp, err := oc.MatterInvoke(ctx, 0x0A, core.RemoveFabricRequest{FabricIndex: fabricIndex})
+	resp, err := oc.MatterInvoke(ctx, 0x0A, opcredsdef.RemoveFabricRequest{FabricIndex: fabricIndex})
 	if err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
@@ -374,25 +378,25 @@ func TestAddNOC_SecondInSameFailSafeIsConstraintError(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
 	_, _, fabricIndex := commissionTestFabric(ctx, t, oc)
 	// The AddNOC re-stamped the window onto its fabric
 	// (OpcredsConfig.RearmFailSafeForFabric in a wired node).
-	oc.SetFailSafe(armedFailSafe(fabricIndex))
+	oc.ReplaceFailSafeForTest(armedFailSafe(fabricIndex))
 
-	assertConstraint := func(name string, cmd uint32, req any) {
+	assertConstraint := func(name string, cmd datatype.CommandID, req any) {
 		t.Helper()
-		_, err := oc.MatterInvoke(im.WithFabricFilter(ctx, true, fabricIndex), cmd, req)
+		_, err := oc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), cmd, req)
 		var sc interface{ MatterStatusCode() im.StatusCode }
 		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
 			t.Fatalf("%s after AddNOC: %v, want ConstraintError", name, err)
 		}
 	}
-	assertConstraint("AddNOC", 0x06, core.AddNOCRequest{IPKValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorID: 0x1234})
-	assertConstraint("UpdateNOC", 0x07, core.UpdateNOCRequest{NOCValue: []byte{1}})
+	assertConstraint("AddNOC", 0x06, opcredsdef.AddNocRequest{IpkValue: make([]byte, 16), CaseAdminSubject: 0xABCD, AdminVendorId: 0x1234})
+	assertConstraint("UpdateNOC", 0x07, opcredsdef.UpdateNocRequest{NocValue: []byte{1}})
 }
 
 // TestUpdateNOC_RevertedOnFailSafeExpiry pins matter.js FailsafeContext
@@ -405,20 +409,20 @@ func TestUpdateNOC_RevertedOnFailSafeExpiry(t *testing.T) {
 	ctx := context.Background()
 	fs := newFakeStore()
 	updated := 0
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc.SetOnFabricUpdated(func(context.Context, uint8) { updated++ })
+	oc.OnFabricUpdated(func(context.Context, datatype.FabricIndex) { updated++ })
 	_, rootPriv, fabricIndex := commissionTestFabric(ctx, t, oc)
 	before, _ := fs.GetIdentity(ctx, fabricIndex)
 	fabBefore, _ := fs.GetFabric(ctx, fabricIndex)
 
-	fabCtx := im.WithFabricFilter(ctx, true, fabricIndex)
-	update := func(nodeID uint64) {
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
+	update := func(nodeID datatype.NodeID) {
 		t.Helper()
 		nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, nodeID)
-		resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
+		resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 		if err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 			t.Fatalf("UpdateNOC: %v %+v", err, resp)
 		}
@@ -428,13 +432,11 @@ func TestUpdateNOC_RevertedOnFailSafeExpiry(t *testing.T) {
 	defer unsub()
 	update(testDefaultNodeID + 7)
 	// A statement set under the pending update goes with it (TC-OPCREDS-3.8).
-	if _, err := oc.MatterInvoke(fabCtx, 0x0C, core.SetVidVerificationStatementRequest{
-		HasVidVerificationStatement: true, VidVerificationStatement: bytes.Repeat([]byte{7}, 85),
-	}); err != nil {
+	if _, err := oc.MatterInvoke(fabCtx, 0x0C, opcredsdef.SetVidVerificationStatementRequest{VidVerificationStatement: new(bytes.Repeat([]byte{7}, 85))}); err != nil {
 		t.Fatalf("SetVIDVerificationStatement: %v", err)
 	}
 	oc.OnFailSafeExpiry(ctx, fabricIndex)
-	if v, _ := oc.MatterReadFiltered(fabCtx, 0x0001); v.([]core.FabricDescriptorStruct)[0].VidVerificationStatement != nil {
+	if v, _ := oc.MatterRead(fabCtx, 0x0001); v.([]core.FabricDescriptorStruct)[0].VidVerificationStatement != nil {
 		t.Error("a statement set under the expired update survived it")
 	}
 	if changes != 1 {

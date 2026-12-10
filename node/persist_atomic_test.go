@@ -44,10 +44,10 @@ func (s *refusingKeys) refused(key string) bool {
 	return false
 }
 
-func (s *refusingKeys) GetSetting(ctx context.Context, key string) (value string, found bool, err error) {
+func (s *refusingKeys) GetSetting(ctx context.Context, key store.SettingKey) (value string, found bool, err error) {
 	if s.refuseRead.Load() {
 		for _, k := range s.keys {
-			if strings.HasPrefix(key, k) {
+			if strings.HasPrefix(key.Name(), k) {
 				return "", false, errKeyRefused
 			}
 		}
@@ -55,25 +55,25 @@ func (s *refusingKeys) GetSetting(ctx context.Context, key string) (value string
 	return s.Port.GetSetting(ctx, key)
 }
 
-func (s *refusingKeys) SetSetting(ctx context.Context, key, value string) error {
-	if s.refused(key) {
+func (s *refusingKeys) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	if s.refused(key.Name()) {
 		return errKeyRefused
 	}
 	return s.Port.SetSetting(ctx, key, value)
 }
 
-func (s *refusingKeys) DeleteSettings(ctx context.Context, keys ...string) error {
+func (s *refusingKeys) DeleteSettings(ctx context.Context, keys ...store.SettingKey) error {
 	for _, k := range keys {
-		if s.refused(k) {
+		if s.refused(k.Name()) {
 			return errKeyRefused
 		}
 	}
 	return s.Port.DeleteSettings(ctx, keys...)
 }
 
-func (s *refusingKeys) SetSettings(ctx context.Context, values map[string]string) error {
+func (s *refusingKeys) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
 	for k := range values {
-		if s.refused(k) {
+		if s.refused(k.Name()) {
 			return errKeyRefused
 		}
 	}
@@ -89,13 +89,13 @@ func TestRootLabelWriteLandsWholeOrNotAtAll(t *testing.T) {
 	ctx := t.Context()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"basic_information.location"}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	st.refuse.Store(true)
 	if err := n.Root().BasicInformation.SetNodeLabel(ctx, "refused"); !errors.Is(err, errKeyRefused) {
 		t.Fatalf("SetNodeLabel with the Location write refused: %v, want the store's error", err)
 	}
-	if v, ok, err := st.GetSetting(ctx, "basic_information.node_label"); err != nil || (ok && v == "refused") {
+	if v, ok, err := st.GetSetting(ctx, store.Setting("basic_information.node_label")); err != nil || (ok && v == "refused") {
 		t.Errorf("stored NodeLabel %q (found %v, %v) after a write that answered FAILURE", v, ok, err)
 	}
 }
@@ -110,9 +110,9 @@ func TestSurfaceStoredOnlyWithItsRaisedVersions(t *testing.T) {
 
 	var p surface.Policies // MSCH composes under the zero value (matter.js released it, #5044)
 	refuse := func(cfg *node.Config) {
-		r := &refusingKeys{Port: cfg.Store.Credentials, keys: []string{"basic_information.configuration_version", "bridged_configuration_version."}}
+		r := &refusingKeys{Port: storeOf(cfg.Store).Credentials, keys: []string{"basic_information.configuration_version", "bridged_configuration_version."}}
 		r.refuse.Store(true)
-		cfg.Store.Credentials = r
+		cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = r })
 	}
 	run := startRun(t, db, p, refuse, light(t, "light", &p), thermostat(t, "thermo", true, &p))
 	served := rootVersion(t, run.n)
@@ -139,9 +139,9 @@ func TestSurfaceUnreadIsNotAFirstAssembly(t *testing.T) {
 
 	var p surface.Policies // MSCH composes under the zero value (matter.js released it, #5044)
 	unread := func(cfg *node.Config) {
-		r := &refusingKeys{Port: cfg.Store.Credentials, keys: []string{"bridged_surface_digest.thermo"}}
+		r := &refusingKeys{Port: storeOf(cfg.Store).Credentials, keys: []string{"bridged_surface_digest.thermo"}}
 		r.refuseRead.Store(true)
-		cfg.Store.Credentials = r
+		cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = r })
 	}
 	startRun(t, db, p, unread, light(t, "light", &p), thermostat(t, "thermo", true, &p)).stop(t)
 

@@ -9,9 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -28,7 +33,7 @@ import (
 func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 	t.Parallel()
 	arm := func(ctx context.Context, r failSafeRig) error {
-		_, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+		_, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		return err
 	}
 	for _, c := range []struct {
@@ -39,29 +44,29 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 		wantErr bool
 	}{
 		{"PASE auto-arm", func(ctx context.Context, r failSafeRig, _ uint8) error {
-			_ = r.gc.ArmOnPaseSession(ctx, 0)
+			_ = r.gc.Ctl().ArmOnPaseSession(ctx, 0)
 			return nil
 		}, false},
 		{"ArmFailSafe over PASE", func(ctx context.Context, r failSafeRig, _ uint8) error {
 			return arm(ctx, r)
 		}, true},
 		{"ArmFailSafe over CASE of the added fabric", func(ctx context.Context, r failSafeRig, idx uint8) error {
-			return arm(im.WithFabricFilter(ctx, true, idx), r)
+			return arm(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(idx), FabricFiltered: true}), r)
 		}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 			clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 			st := memstore.New()
 			r := newFailSafeRig(t, st, st, clk, nil)
 			var pasesClosed atomic.Int32
-			r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) { pasesClosed.Add(1) }))
+			r.gc.SetFailSafeSessionCloserForTest(closeNamingNone(func(context.Context) { pasesClosed.Add(1) }))
 			idx := r.armAndAddNOC(ctx, t)
-			defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
+			defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
 
 			clk.StepWall(61 * time.Second)
-			err := c.arm(ctx, r, idx)
+			err := c.arm(ctx, r, uint8(idx))
 			if c.wantErr && specserver.StatusOf(err) != im.StatusFailure {
 				t.Fatalf("the arm: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 			}
@@ -84,22 +89,22 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 // arms a fresh fail-safe for that fabric.
 func TestGencomm_ArmOverADueWindowFromASurvivingSessionArms(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 	st := memstore.New()
 	r := newFailSafeRig(t, st, st, clk, nil)
-	r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) {}))
+	r.gc.SetFailSafeSessionCloserForTest(closeNamingNone(func(context.Context) {}))
 	idx := r.armAndAddNOC(ctx, t)
 	if !r.commissioningComplete(ctx, t, idx) {
 		t.Fatal("CommissioningComplete failed")
 	}
-	defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
-	if resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+	defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe over PASE: %+v, %v", resp, err)
 	}
 
 	clk.StepWall(61 * time.Second)
-	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 	if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe over CASE of the committed fabric: %+v, %v; want OK", resp, err)
 	}
@@ -114,14 +119,14 @@ func TestGencomm_ArmOverADueWindowFromASurvivingSessionArms(t *testing.T) {
 // NoFailSafe and the window's AddNOC is rolled back.
 func TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := overPASE(context.Background())
 	clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 	st := memstore.New()
 	r := newFailSafeRig(t, st, st, clk, nil)
 	idx := r.armAndAddNOC(ctx, t)
-	defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
+	defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
 	clk.StepWall(61 * time.Second)
-	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x04, nil)
+	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x04, nil)
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
@@ -150,24 +155,24 @@ func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 		wantArmed  bool
 		wantFabric uint8
 	}{
-		{"armed over PASE", im.WithAuthModePASE(context.Background()), false, 0},
-		{"armed over CASE", im.WithFabricFilter(context.Background(), true, 2), true, 2},
+		{"armed over PASE", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), false, 0},
+		{"armed over CASE", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), true, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 			gc := newGencomm(t, core.GeneralCommissioningConfig{Clock: clk})
-			if resp, err := gc.MatterInvoke(c.ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 900, Breadcrumb: 7}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+			if resp, err := gc.MatterInvoke(c.ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900, Breadcrumb: 7}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 			}
-			defer func() { _ = gc.ArmFailSafeFor(context.Background(), 0, 0) }()
-			_ = gc.ArmOnPaseSession(context.Background(), 0)
-			if v, _ := gc.MatterRead(0x0000); v.(uint64) != 7 {
+			defer func() { _ = gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0) }()
+			_ = gc.Ctl().ArmOnPaseSession(context.Background(), 0)
+			if v, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v.(uint64) != 7 {
 				t.Fatalf("Breadcrumb after a new PASE session's arm = %v, want 7 (kept)", v)
 			}
 			clk.StepWall(61 * time.Second)
 			fabric, armed := gc.FailSafeFabric()
-			if armed != c.wantArmed || fabric != c.wantFabric {
+			if armed != c.wantArmed || fabric != datatype.FabricIndex(c.wantFabric) {
 				t.Fatalf("61 s after a new PASE session: FailSafeFabric = %d, %v; want %d, %v", fabric, armed, c.wantFabric, c.wantArmed)
 			}
 		})

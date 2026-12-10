@@ -17,8 +17,8 @@
 // closurecontrol, ADR 0013): ids, revision, the feature check, the
 // attribute, command and event lists, the event priorities, the write
 // statuses and the TargetPositionEnum values the selection allows. The
-// FeatureMap is derived from what the server serves ([DerivedFeatureMap]),
-// not taken on trust: a host FeatureMap naming a feature whose elements
+// FeatureMap is derived from what the server serves ([DerivedFeatures]),
+// not taken on trust: a host selection naming a feature whose elements
 // the server does not serve is refused at construction. MoveTo decodes
 // through the definition; the MoveTo and Stop rules, the state and the
 // events are the server's.
@@ -32,7 +32,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -41,25 +40,20 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
-// ClusterRevision is the ClosureControl cluster revision of the generated
-// definition. Pinned against matter.js HEAD by
-// TestParityMatterJS_ClosureControlClusterRevision.
-const ClusterRevision = closuredef.Revision
-
-// PositioningVentilationFeatureMap is the feature set a garage drive with
+// PositioningVentilationFeatures is the feature set a garage drive with
 // a ventilation stop advertises: Positioning plus Ventilation.
 //
 // Ventilation carries conformance "[PS]" (matter.js
 // closure-control.element.ts:29 at db91886c), so it is never advertised
 // alone.
-const PositioningVentilationFeatureMap = wire.ClosureControlFeaturePositioning |
-	wire.ClosureControlFeatureVentilation
+const PositioningVentilationFeatures = closuredef.FeaturePositioning |
+	closuredef.FeatureVentilation
 
 // servedFeatures are the features whose elements this server serves on
 // any mover.
@@ -73,12 +67,12 @@ const PositioningVentilationFeatureMap = wire.ClosureControlFeaturePositioning |
 // drive that has them (closure-control.element.ts, conformance of every
 // element). The capability features ([capabilityFeatures]) are served on
 // a mover that implements their interface.
-const servedFeatures = wire.ClosureControlFeaturePositioning |
-	wire.ClosureControlFeatureVentilation |
-	wire.ClosureControlFeaturePedestrian |
-	wire.ClosureControlFeatureProtection |
-	wire.ClosureControlFeatureManuallyOperable |
-	wire.ClosureControlFeatureInstantaneous
+const servedFeatures = closuredef.FeaturePositioning |
+	closuredef.FeatureVentilation |
+	closuredef.FeaturePedestrian |
+	closuredef.FeatureProtection |
+	closuredef.FeatureManuallyOperable |
+	closuredef.FeatureInstantaneous
 
 // capabilityFeatures are the features served on a mover that implements
 // the optional interface each needs: MotionLatching (LatchControlModes,
@@ -88,19 +82,19 @@ const servedFeatures = wire.ClosureControlFeaturePositioning |
 // of matter.js row (notes/parity/by_design.md
 // BD-chip-ClosureControl-RulesInServer; [AheadFeatures]).
 var capabilityFeatures = []struct {
-	bit   uint32
+	bit   closuredef.Feature
 	name  string
 	iface string
-	has   func(Mover) bool
+	has   func(closuredef.Mover) bool
 }{
-	{wire.ClosureControlFeatureMotionLatching, "MotionLatching", "closurecontrol.Latcher", func(m Mover) bool { _, ok := m.(closuredef.Latcher); return ok }},
-	{wire.ClosureControlFeatureSpeed, "Speed", "closurecontrol.SpeedMover", func(m Mover) bool { _, ok := m.(closuredef.SpeedMover); return ok }},
-	{wire.ClosureControlFeatureCalibration, "Calibration", "closurecontrol.Calibrator", func(m Mover) bool { _, ok := m.(closuredef.Calibrator); return ok }},
+	{closuredef.FeatureMotionLatching, "MotionLatching", "closurecontrol.Latcher", func(m closuredef.Mover) bool { _, ok := m.(closuredef.Latcher); return ok }},
+	{closuredef.FeatureSpeed, "Speed", "closurecontrol.SpeedMover", func(m closuredef.Mover) bool { _, ok := m.(closuredef.SpeedMover); return ok }},
+	{closuredef.FeatureCalibration, "Calibration", "closurecontrol.Calibrator", func(m closuredef.Mover) bool { _, ok := m.(closuredef.Calibrator); return ok }},
 }
 
 // servable is the feature set the server serves on m: [servedFeatures]
 // and each capability feature whose interface m implements.
-func servable(m Mover) uint32 {
+func servable(m closuredef.Mover) closuredef.Feature {
 	fm := servedFeatures
 	for _, c := range capabilityFeatures {
 		if m != nil && c.has(m) {
@@ -110,39 +104,25 @@ func servable(m Mover) uint32 {
 	return fm
 }
 
-// ErrFeatureMap reports a Config.FeatureMap the server does not serve.
-var ErrFeatureMap = errors.New("closure: FeatureMap names features this server does not serve")
+// ErrFeatures reports a ControlConfig.Features the server does not serve.
+var ErrFeatures = errors.New("closure: Features names features this server does not serve")
 
-// Mover is the drive (closurecontroldef.Mover): MoveTo applies a target
-// position the server checked, Stop halts motion.
-//
-// Either returns an error to refuse; the server maps that onto a Failure
-// status and leaves its target state untouched, so a controller that
-// could not reach the device does not see a target the device never
-// accepted.
-//
-// The mover owns the southbound urgency of the writes it performs: the
-// cluster contract carries no priority, so a host whose command queue
-// ranks by urgency names the value it wants there, where the device
-// vocabulary is already in scope.
-type Mover = closuredef.Mover
-
-// Config carries the handlers and initial state for a
+// ControlConfig carries the handlers and initial state for a
 // [ControlServer].
-type Config struct {
-	// FeatureMap is the advertised feature set. Zero selects
-	// [PositioningVentilationFeatureMap]. Any other value must be the one
-	// [DerivedFeatureMap] derives from it — Positioning plus a choice of
+type ControlConfig struct {
+	// Features is the advertised feature set (the FeatureMap). Zero
+	// selects [PositioningVentilationFeatures]. Any other value must be the
+	// one [DerivedFeatures] derives from it — Positioning plus a choice of
 	// Ventilation, Pedestrian, Protection, ManuallyOperable and
 	// Instantaneous, and MotionLatching, Speed and Calibration where the
-	// Mover implements their interface — or [New] refuses it. The
+	// Mover implements their interface — or [NewControl] refuses it. The
 	// conformance between them (Speed "[PS & !IS]") is the definition's.
-	FeatureMap uint32
+	Features closuredef.Feature
 	// Mover carries out MoveTo and Stop, and through its optional
 	// interfaces the latch, the speed and Calibrate. Nil makes the
 	// commands report Failure rather than accepting a command that
 	// reaches nothing.
-	Mover Mover
+	Mover closuredef.Mover
 }
 
 // ControlServer implements
@@ -150,7 +130,7 @@ type Config struct {
 // for the Matter ClosureControl cluster (0x0104).
 //
 // The server holds the state a controller reads and forwards commands to
-// the handlers in [Config]; the mapping between a Matter position and the
+// the handlers in [ControlConfig]; the mapping between a Matter position and the
 // device's own vocabulary lives in the rich-model projection, not here.
 type ControlServer struct {
 	// AttributeChanges tells the bridge which attributes moved, so a
@@ -178,20 +158,20 @@ type ControlServer struct {
 	mu sync.RWMutex
 
 	inst  *specserver.Elements
-	mover Mover
+	mover closuredef.Mover
 
 	// latchModes is LatchControlModes (LT, fixed), read from the
 	// mover's [closuredef.Latcher] at construction.
 	latchModes closuredef.LatchControlModesBitmap
 
-	mainState wire.ClosureMainState
-	errorList wire.ClosureErrorList
+	mainState closuredef.MainStateEnum
+	errorList []closuredef.ClosureErrorEnum
 
 	// currentPosition and targetPosition are nil until observed, which is
 	// the null the spec asks for on a quality-X field. A drive that has
 	// not reported yet must not read as FullyClosed.
-	currentPosition *wire.ClosureCurrentPosition
-	targetPosition  *wire.ClosureTargetPosition
+	currentPosition *closuredef.CurrentPositionEnum
+	targetPosition  *closuredef.TargetPositionEnum
 	secureState     *bool
 
 	// currentLatch and targetLatch are the Latch fields (LT): nil is
@@ -212,41 +192,41 @@ type ControlServer struct {
 	// emitter and endpoint address the events (closurecontrol_events.go);
 	// the bridge wires both at reassembly.
 	emitter  contract.EventEmitter
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 }
 
-// DerivedFeatureMap is the FeatureMap the server advertises for cfg: what
-// it serves. Zero selects [PositioningVentilationFeatureMap]; otherwise
-// Positioning is always served and the rest is taken from cfg.FeatureMap
+// DerivedFeatures is the feature set the server advertises for cfg: what
+// it serves. Zero selects [PositioningVentilationFeatures]; otherwise
+// Positioning is always served and the rest is taken from cfg.Features
 // as far as the server serves it on cfg.Mover (see servedFeatures and
-// capabilityFeatures). It differs from a non-zero cfg.FeatureMap exactly
+// capabilityFeatures). It differs from a non-zero cfg.Features exactly
 // when that one names a feature the server does not serve — or whose
 // interface the Mover lacks — or leaves out Positioning.
-func DerivedFeatureMap(cfg Config) uint32 {
-	if cfg.FeatureMap == 0 {
-		return PositioningVentilationFeatureMap
+func DerivedFeatures(cfg ControlConfig) closuredef.Feature {
+	if cfg.Features == 0 {
+		return PositioningVentilationFeatures
 	}
-	return wire.ClosureControlFeaturePositioning | cfg.FeatureMap&servable(cfg.Mover)
+	return closuredef.FeaturePositioning | cfg.Features&servable(cfg.Mover)
 }
 
-// New constructs a [ControlServer] from cfg. A cfg.FeatureMap other than
-// zero and the one [DerivedFeatureMap] derives is refused with
-// [ErrFeatureMap], naming each capability feature whose interface the
+// NewControl constructs a [ControlServer] from cfg. A cfg.Features other than
+// zero and the one [DerivedFeatures] derives is refused with
+// [ErrFeatures], naming each capability feature whose interface the
 // Mover lacks: advertising it would list attributes, commands or events
 // the server does not serve. A derived selection the definition's
 // conformance refuses (Speed with Instantaneous) is refused with the
 // definition's error.
-func New(cfg Config) (*ControlServer, error) {
-	fm := DerivedFeatureMap(cfg)
-	if cfg.FeatureMap != 0 && cfg.FeatureMap != fm {
+func NewControl(cfg ControlConfig) (*ControlServer, error) {
+	fm := DerivedFeatures(cfg)
+	if cfg.Features != 0 && cfg.Features != fm {
 		var msg strings.Builder
-		fmt.Fprintf(&msg, "0x%X, the server serves 0x%X", cfg.FeatureMap, fm)
+		fmt.Fprintf(&msg, "0x%X, the server serves 0x%X", uint32(cfg.Features), uint32(fm))
 		for _, c := range capabilityFeatures {
-			if cfg.FeatureMap&c.bit != 0 && fm&c.bit == 0 {
+			if cfg.Features&c.bit != 0 && fm&c.bit == 0 {
 				fmt.Fprintf(&msg, "; %s needs a Mover that implements %s", c.name, c.iface)
 			}
 		}
-		return nil, fmt.Errorf("%w: %s", ErrFeatureMap, msg.String())
+		return nil, fmt.Errorf("%w: %s", ErrFeatures, msg.String())
 	}
 	// Positioning holds "O.a+" and "[PS]"; Speed "[PS & !IS]" is the one
 	// conformance a served selection can break, and specserver.New refuses it.
@@ -257,18 +237,18 @@ func New(cfg Config) (*ControlServer, error) {
 		// and Stopped is a claim about a device we have not heard from.
 		// Mirrors matter.js closure-control.element.ts:114 at db91886c
 		// MainStateEnum.
-		mainState: wire.ClosureMainStateSetupRequired,
-		errorList: wire.ClosureErrorList{},
+		mainState: closuredef.MainStateSetupRequired,
+		errorList: []closuredef.ClosureErrorEnum{},
 	}
-	srv, err := newHeld(closuredef.Definition, specserver.Selection{Features: fm}, s.MatterRead, s.invoke)
+	srv, err := newHeld(closuredef.Definition, specserver.Selection{Features: uint32(fm)}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("closure: %w", err)
 	}
 	s.inst, s.held = srv.Elements, specserver.NewSelfHeld(srv)
-	if l, ok := cfg.Mover.(closuredef.Latcher); ok && s.has(wire.ClosureControlFeatureMotionLatching) {
+	if l, ok := cfg.Mover.(closuredef.Latcher); ok && s.has(closuredef.FeatureMotionLatching) {
 		s.latchModes = l.LatchControlModes()
 	}
-	if s.has(wire.ClosureControlFeatureSpeed) {
+	if s.has(closuredef.FeatureSpeed) {
 		cur, tgt := closuredef.ThreeLevelAutoAuto, closuredef.ThreeLevelAutoAuto
 		s.currentSpeed, s.targetSpeed = &cur, &tgt
 	}
@@ -278,45 +258,33 @@ func New(cfg Config) (*ControlServer, error) {
 // Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]): the
 // host's handler of cmdID replaces the server's own handling of it; nil
 // hands it back.
-func (s *ControlServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *ControlServer) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
 // EmitEvent emits eventID with data on the endpoint the server is mounted
 // on ([specserver.Events.EmitEvent]): the call the typed Record<Event> makes.
-func (s *ControlServer) EmitEvent(eventID uint32, data any) error {
+func (s *ControlServer) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).
 // Every ClosureControl attribute is read-only, so no write reaches it.
-func (s *ControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *ControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }
 
 // has reports whether the advertised FeatureMap carries feature.
-func (s *ControlServer) has(feature uint32) bool { return s.inst.FeatureMap()&feature != 0 }
-
-// NewControlServer constructs a [ControlServer] from cfg, as [New] does; it
-// panics on a cfg.FeatureMap [New] refuses — a wiring error, not a runtime
-// condition. A host that builds its FeatureMap at run time calls [New].
-func NewControlServer(cfg Config) *ControlServer {
-	s, err := New(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
+func (s *ControlServer) has(feature closuredef.Feature) bool {
+	return s.inst.FeatureMap()&uint32(feature) != 0
 }
-
-// MatterClusterID returns the ClosureControl cluster ID (0x0104).
-func (s *ControlServer) MatterClusterID() uint32 { return closuredef.ClusterID }
 
 // MatterRead resolves the mandatory ClosureControl attributes and the two
 // globals.
 //
 // CountdownTime (conformance "[PS & !IS]") is optional and not served;
 // LatchControlModes (conformance "LT") is answered with MotionLatching.
-func (s *ControlServer) MatterRead(attrID uint32) (value any, ok bool) {
+func (s *ControlServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool) {
 	// FeatureMap and ClusterRevision: every cluster server answers the two
 	// universal globals itself; nothing upstream fills them in. Without
 	// FeatureMap a controller cannot see the Ventilation feature, which is
@@ -328,20 +296,20 @@ func (s *ControlServer) MatterRead(attrID uint32) (value any, ok bool) {
 	defer s.mu.RUnlock()
 
 	switch attrID {
-	case wire.ClosureControlAttrMainState:
+	case closuredef.AttrMainState:
 		return uint8(s.mainState), true
-	case wire.ClosureControlAttrCurrentErrorList:
+	case closuredef.AttrCurrentErrorList:
 		// A copy: the caller must not be able to mutate cluster state
 		// through a value it read.
-		out := make(wire.ClosureErrorList, len(s.errorList))
+		out := make([]closuredef.ClosureErrorEnum, len(s.errorList))
 		copy(out, s.errorList)
 		return out, true
-	case wire.ClosureControlAttrOverallCurrentState:
+	case closuredef.AttrOverallCurrentState:
 		return s.currentStateLocked(), true
-	case wire.ClosureControlAttrOverallTargetState:
+	case closuredef.AttrOverallTargetState:
 		return s.targetStateLocked(), true
-	case wire.ClosureControlAttrLatchControlModes:
-		if !s.has(wire.ClosureControlFeatureMotionLatching) {
+	case closuredef.AttrLatchControlModes:
+		if !s.has(closuredef.FeatureMotionLatching) {
 			return nil, false
 		}
 		return uint8(s.latchModes), true
@@ -356,39 +324,16 @@ func (s *ControlServer) MatterRead(attrID uint32) (value any, ok bool) {
 // AttributeWriteResponse — a plain error read as FAILURE, which TC-ACE-2.2's
 // write-access checker refuses) and any other UNSUPPORTED_ATTRIBUTE. State
 // changes travel through MoveTo and Stop.
-func (s *ControlServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *ControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.veto.Check(ctx, attrID, spec.Stored(closuredef.Definition.Attribute(attrID).Type, v))
+	if err := s.veto.Check(ctx, attrID, spec.Stored(closuredef.Definition.Attribute(attrID).Type, v)); err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: every
-// attribute is read-only, so no write changes the server.
-func (s *ControlServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
-}
-
-// closureInvalidCommandErr is a typed [im.StatusCodeError] for a MoveTo
-// that carries none of its fields.
-type closureInvalidCommandErr struct{ msg string }
-
-func (e closureInvalidCommandErr) Error() string                 { return e.msg }
-func (closureInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
-func (closureInvalidCommandErr) Unwrap() error                   { return wire.ErrClosureControlMalformed }
-
-// closureConstraintErr is a typed [im.StatusCodeError] for a MoveTo
-// carrying a position outside the advertised feature set.
-type closureConstraintErr struct{ msg string }
-
-func (e closureConstraintErr) Error() string                 { return e.msg }
-func (closureConstraintErr) MatterStatusCode() im.StatusCode { return im.StatusConstraintError }
-
-// Compile-time assertions.
-var (
-	_ im.StatusCodeError = closureConstraintErr{}
-)
 
 // MatterInvoke handles the ClosureControl commands: MoveTo (conformance
 // M), Stop (conformance "!IS") and Calibrate (conformance "CL").
@@ -398,7 +343,7 @@ var (
 // HandleStop and HandleCalibrate do (ClosureControlCluster.cpp:535, :644
 // at 6170af84).
 func (s *ControlServer) MatterInvoke(
-	ctx context.Context, cmdID uint32, fields any,
+	ctx context.Context, cmdID datatype.CommandID, fields any,
 ) (response any, err error) {
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
@@ -407,7 +352,7 @@ func (s *ControlServer) MatterInvoke(
 // [specserver.InvokeHeld] runs when the host registered no handler with
 // [ControlServer.Handle]; the commands run one at a time (op); the
 // request's model check is the endpoint dispatcher's ([specserver.CheckRequest]).
-func (s *ControlServer) invoke(ctx context.Context, cmdID uint32, fields any) (response any, err error) {
+func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (response any, err error) {
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	// [specserver.InvokeHeld] hands over an accepted command only: MoveTo,
@@ -450,9 +395,6 @@ func (s *ControlServer) invoke(ctx context.Context, cmdID uint32, fields any) (r
 // speed, motion, latch.
 func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	req, err := moveToRequest(fields)
-	if errors.Is(err, wire.ErrClosureControlMalformed) {
-		return closureInvalidCommandErr{"closure: MoveTo carries none of Position, Latch and Speed"}
-	}
 	if err != nil {
 		return err
 	}
@@ -465,13 +407,13 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	// Latch and Speed of a feature the server does not advertise are
 	// ignored (cluster§5.4.8.2; chip :579, :592).
 	latch, speed := req.Latch, req.Speed
-	if !s.has(wire.ClosureControlFeatureMotionLatching) {
+	if !s.has(closuredef.FeatureMotionLatching) {
 		latch = nil
 	}
-	if !s.has(wire.ClosureControlFeatureSpeed) {
+	if !s.has(closuredef.FeatureSpeed) {
 		speed = nil
 	}
-	target := (*wire.ClosureTargetPosition)(req.Position)
+	target := req.Position
 	if target == nil && latch == nil && speed == nil && !latched {
 		// The fallback to the outstanding target moves the closure, which
 		// a latched closure may do only with Latch false in the request
@@ -499,7 +441,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	}
 	// chip :592-597: a Speed outside ThreeLevelAutoEnum is CONSTRAINT_ERROR.
 	if speed != nil && !slices.ContainsFunc(closuredef.ThreeLevelAutoEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(*speed) }) {
-		return closureConstraintErr{fmt.Sprintf("closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)}
+		return spec.Errorf(im.StatusConstraintError, "closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)
 	}
 	// Mirrors connectedhomeip
 	// src/app/clusters/closure-control-server/ClosureControlCluster.cpp:599-605
@@ -510,14 +452,14 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	// with Moving. One the host reports while the mover has the command
 	// is kept by the report counters below.
 	switch state {
-	case wire.ClosureMainStateMoving, wire.ClosureMainStateWaitingForMotion, wire.ClosureMainStateStopped:
+	case closuredef.MainStateMoving, closuredef.MainStateWaitingForMotion, closuredef.MainStateStopped:
 	default:
 		return spec.Errorf(im.StatusInvalidInState, "closure: MoveTo in MainState %d", state)
 	}
 	// Mirrors connectedhomeip ClosureControlCluster.cpp:607-620 at
 	// 6170af84: a Position change of a latched closure needs Latch false
 	// in the same request.
-	if latched && req.Position != nil && s.has(wire.ClosureControlFeatureMotionLatching) && (latch == nil || *latch) {
+	if latched && req.Position != nil && s.has(closuredef.FeatureMotionLatching) && (latch == nil || *latch) {
 		return spec.Errorf(im.StatusInvalidInState, "closure: MoveTo Position while latched needs Latch false")
 	}
 	if target == nil && latch == nil && speed == nil {
@@ -544,7 +486,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 // this write: a MainState it reported stays (stateReports moved), and a
 // target the position or latch it reported already fulfils is not left
 // outstanding (currentReports moved; the arrival rule of setCurrent).
-func (s *ControlServer) recordMove(target *wire.ClosureTargetPosition, latch *bool, speed *closuredef.ThreeLevelAutoEnum, stateReports, currentReports uint64) {
+func (s *ControlServer) recordMove(target *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.ThreeLevelAutoEnum, stateReports, currentReports uint64) {
 	s.mu.Lock()
 	if target != nil {
 		t := *target
@@ -559,10 +501,10 @@ func (s *ControlServer) recordMove(target *wire.ClosureTargetPosition, latch *bo
 	if s.currentReports != currentReports {
 		s.clearFulfilledTargetsLocked(true, true)
 	}
-	attrs := []uint32{wire.ClosureControlAttrOverallTargetState}
+	attrs := []datatype.AttributeID{closuredef.AttrOverallTargetState}
 	if s.stateReports == stateReports {
-		s.mainState = wire.ClosureMainStateMoving
-		attrs = []uint32{wire.ClosureControlAttrMainState, wire.ClosureControlAttrOverallTargetState}
+		s.mainState = closuredef.MainStateMoving
+		attrs = []datatype.AttributeID{closuredef.AttrMainState, closuredef.AttrOverallTargetState}
 	}
 	s.mu.Unlock()
 	s.NotifyFrom(contract.OriginCommand, attrs...)
@@ -574,7 +516,7 @@ func (s *ControlServer) recordMove(target *wire.ClosureTargetPosition, latch *bo
 // examples/closure-app/linux/ClosureManager.cpp HandlePanelUnlatchAction,
 // HandlePanelSetTargetAction at 6170af84). The capability interfaces are
 // present: the advertised features required them at construction.
-func (s *ControlServer) drive(ctx context.Context, target *wire.ClosureTargetPosition, latch *bool, speed *closuredef.ThreeLevelAutoEnum) error {
+func (s *ControlServer) drive(ctx context.Context, target *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.ThreeLevelAutoEnum) error {
 	latcher, _ := s.mover.(closuredef.Latcher)
 	if latch != nil && !*latch {
 		if err := latcher.Latch(ctx, false); err != nil {
@@ -587,7 +529,7 @@ func (s *ControlServer) drive(ctx context.Context, target *wire.ClosureTargetPos
 		}
 	}
 	if target != nil {
-		if err := s.mover.MoveTo(ctx, closuredef.TargetPositionEnum(*target)); err != nil {
+		if err := s.mover.MoveTo(ctx, *target); err != nil {
 			return err
 		}
 	}
@@ -616,9 +558,9 @@ func (s *ControlServer) invokeCalibrate(ctx context.Context) error {
 	state, stateReports := s.mainState, s.stateReports
 	s.mu.RUnlock()
 	switch state {
-	case wire.ClosureMainStateCalibrating:
+	case closuredef.MainStateCalibrating:
 		return nil
-	case wire.ClosureMainStateStopped, wire.ClosureMainStateSetupRequired:
+	case closuredef.MainStateStopped, closuredef.MainStateSetupRequired:
 	default:
 		return spec.Errorf(im.StatusInvalidInState, "closure: Calibrate in MainState %d", state)
 	}
@@ -636,11 +578,11 @@ func (s *ControlServer) invokeCalibrate(ctx context.Context) error {
 	s.mu.Lock()
 	written := s.stateReports == stateReports
 	if written {
-		s.mainState = wire.ClosureMainStateCalibrating
+		s.mainState = closuredef.MainStateCalibrating
 	}
 	s.mu.Unlock()
 	if written {
-		s.NotifyFrom(contract.OriginCommand, wire.ClosureControlAttrMainState)
+		s.NotifyFrom(contract.OriginCommand, closuredef.AttrMainState)
 	}
 	return nil
 }
@@ -669,7 +611,7 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 	state, stateReports := s.mainState, s.stateReports
 	s.mu.RUnlock()
 	switch state {
-	case wire.ClosureMainStateMoving, wire.ClosureMainStateWaitingForMotion, wire.ClosureMainStateCalibrating:
+	case closuredef.MainStateMoving, closuredef.MainStateWaitingForMotion, closuredef.MainStateCalibrating:
 	default:
 		if o, ok := s.mover.(closuredef.StopObserver); ok {
 			if err := o.StopIgnored(ctx); err != nil {
@@ -693,11 +635,11 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 	// (stateReports; R2-C2-fsm-1550).
 	written := s.stateReports == stateReports
 	if written {
-		s.mainState = wire.ClosureMainStateStopped
+		s.mainState = closuredef.MainStateStopped
 	}
 	s.mu.Unlock()
 	if written {
-		s.NotifyFrom(contract.OriginCommand, wire.ClosureControlAttrMainState)
+		s.NotifyFrom(contract.OriginCommand, closuredef.AttrMainState)
 	}
 	return nil
 }
@@ -708,102 +650,43 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 // three M (closure-control.element.ts, TargetPositionEnum). Accepting one
 // whose feature is not advertised would move the drive somewhere the
 // controller was never told about.
-func (s *ControlServer) checkPositionSupported(p wire.ClosureTargetPosition) error {
+func (s *ControlServer) checkPositionSupported(p closuredef.TargetPositionEnum) error {
 	if !slices.ContainsFunc(closuredef.TargetPositionEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(p) }) {
-		return closureConstraintErr{fmt.Sprintf("closure: MoveTo position %d is not a TargetPositionEnum value", p)}
+		return spec.Errorf(im.StatusConstraintError, "closure: MoveTo position %d is not a TargetPositionEnum value", p)
 	}
 	if !s.inst.EnumSupported(closuredef.TargetPositionEnumDef, uint64(p)) {
-		return closureConstraintErr{
-			fmt.Sprintf("closure: MoveTo position %d needs a feature this server does not advertise", p),
-		}
+		return spec.Errorf(im.StatusConstraintError, "closure: MoveTo position %d needs a feature this server does not advertise", p)
 	}
 	return nil
 }
 
-// moveToRequest normalises the command payload the bridge hands over. The
-// bridge decodes MoveTo through the generated definition, so a real
-// invocation arrives as [closuredef.MoveToRequest] (a field of the wrong
-// TLV type already answered INVALID_COMMAND there, as matter.js's request
-// schema answers it), by value or by pointer — the primary form; a host
-// that decodes the command itself may pass the tag-keyed map of the
-// bridge's generic salvage path (bridge/fields_reader.go
-// decodeGenericTagMap).
+// moveToRequest reads the MoveTo request: the generated
+// [closuredef.MoveToRequest], by value or by pointer
+// ([specserver.RequestOf]) — what the bridge's definition decoder hands
+// over (a field of the wrong TLV type already answered INVALID_COMMAND
+// there, as matter.js's request schema answers it) and what an in-process
+// caller builds. Any other payload, and a request carrying none of its
+// three "O.a+" fields (closure-control.element.ts:79-81), is
+// INVALID_COMMAND.
 func moveToRequest(fields any) (closuredef.MoveToRequest, error) {
-	if req, ok := specserver.RequestOf[closuredef.MoveToRequest](fields); ok {
-		if req.Position == nil && req.Latch == nil && req.Speed == nil {
-			return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
-		}
-		return req, nil
-	}
-	switch v := fields.(type) {
-	case map[uint8]any:
-		return moveToRequestFromTagMap(v)
-	case *closuredef.MoveToRequest: // nil: RequestOf takes a non-nil one
-		return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
-	}
-	return closuredef.MoveToRequest{}, fmt.Errorf(
-		"closure: MoveTo expected closurecontrol.MoveToRequest or map[uint8]any, got %T", fields,
-	)
-}
-
-// MoveTo field tags (closure-control.element.ts:79-81).
-const (
-	moveToFieldPosition uint8 = 0
-	moveToFieldLatch    uint8 = 1
-	moveToFieldSpeed    uint8 = 2
-)
-
-// moveToRequestFromTagMap reads the three "O.a+" MoveTo fields out of the
-// generic tag map. Unsigned TLV integers surface as uint64 and an explicit
-// null keeps its tag with a nil value (decodeGenericTagMap), which counts
-// as absent here — the same reading the generated decoder gives a
-// null element. A map carrying none of the three fields is malformed for
-// the same reason the TLV decoder says so: at least one is mandatory.
-func moveToRequestFromTagMap(m map[uint8]any) (closuredef.MoveToRequest, error) {
-	var req closuredef.MoveToRequest
-	if raw, present := m[moveToFieldPosition]; present && raw != nil {
-		// TargetPositionEnum is enum8: a wider value is a malformed field,
-		// not a large position.
-		n, ok := raw.(uint64)
-		if !ok || n > math.MaxUint8 {
-			return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
-		}
-		pos := closuredef.TargetPositionEnum(n)
-		req.Position = &pos
-	}
-	if raw, present := m[moveToFieldLatch]; present && raw != nil {
-		latch, ok := raw.(bool)
-		if !ok {
-			return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
-		}
-		req.Latch = &latch
-	}
-	if raw, present := m[moveToFieldSpeed]; present && raw != nil {
-		// ThreeLevelAutoEnum is enum8; same reasoning as Position.
-		n, ok := raw.(uint64)
-		if !ok || n > math.MaxUint8 {
-			return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
-		}
-		speed := closuredef.ThreeLevelAutoEnum(n)
-		req.Speed = &speed
+	req, ok := specserver.RequestOf[closuredef.MoveToRequest](fields)
+	if !ok {
+		return closuredef.MoveToRequest{}, spec.Errorf(im.StatusInvalidCommand, "closure: MoveTo expected closurecontrol.MoveToRequest, got %T", fields)
 	}
 	if req.Position == nil && req.Latch == nil && req.Speed == nil {
-		return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
+		return closuredef.MoveToRequest{}, spec.Errorf(im.StatusInvalidCommand, "closure: MoveTo carries none of Position, Latch and Speed")
 	}
 	return req, nil
 }
 
-// MatterReportable lists the served attributes (none is fixed). The
-// dispatcher reports CurrentErrorList like the others now: it moves with
-// [ControlServer.SetErrorList] and [ControlServer.ReportError].
-func (s *ControlServer) MatterReportable() []uint32 { return s.inst.MatterReportable() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister]: the
-// attributes the derived feature set makes mandatory. The dispatcher adds
-// the globals, FeatureMap and ClusterRevision among them, to AttributeList
-// (Core §7.13; matter.js lists them as every cluster's), and answers a
-// write to one with UNSUPPORTED_WRITE before it reaches the server.
-func (s *ControlServer) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns the ClosureControl cluster ID (0x0104).
+func (s *ControlServer) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = closuredef.ClusterID
+	return d
+}
 
 // FeatureMap reports the advertised (derived) feature set.
 func (s *ControlServer) FeatureMap() uint32 { return s.inst.FeatureMap() }
@@ -816,7 +699,7 @@ func (s *ControlServer) FeatureMap() uint32 { return s.inst.FeatureMap() }
 //
 // A change of SecureState — true exactly at FullyClosed, and latched
 // where the closure advertises MotionLatching — emits SecureStateChanged.
-func (s *ControlServer) SetCurrentPosition(pos *wire.ClosureCurrentPosition) {
+func (s *ControlServer) SetCurrentPosition(pos *closuredef.CurrentPositionEnum) {
 	s.setCurrent(nil, currentReport{position: pos, setPosition: true})
 }
 
@@ -826,7 +709,7 @@ func (s *ControlServer) SetCurrentPosition(pos *wire.ClosureCurrentPosition) {
 // clears its Position; SecureState follows ([ControlServer.SetCurrentPosition]).
 // Without MotionLatching it changes nothing.
 func (s *ControlServer) SetCurrentLatch(latch *bool) {
-	if !s.has(wire.ClosureControlFeatureMotionLatching) {
+	if !s.has(closuredef.FeatureMotionLatching) {
 		return
 	}
 	s.setCurrent(nil, currentReport{latch: latch, setLatch: true})
@@ -836,7 +719,7 @@ func (s *ControlServer) SetCurrentLatch(latch *bool) {
 // Speed, or with a value outside the enum, it changes nothing (chip
 // refuses an unknown speed, ClosureControlCluster.cpp:357-359 at 6170af84).
 func (s *ControlServer) SetCurrentSpeed(speed closuredef.ThreeLevelAutoEnum) {
-	if !s.has(wire.ClosureControlFeatureSpeed) || speed > closuredef.ThreeLevelAutoHigh {
+	if !s.has(closuredef.FeatureSpeed) || speed > closuredef.ThreeLevelAutoHigh {
 		return
 	}
 	s.setCurrent(nil, currentReport{speed: &speed})
@@ -845,7 +728,7 @@ func (s *ControlServer) SetCurrentSpeed(speed closuredef.ThreeLevelAutoEnum) {
 // currentReport is one report of OverallCurrentState's fields; a field
 // whose set flag (or pointer, for speed) is unset stays as it is.
 type currentReport struct {
-	position              *wire.ClosureCurrentPosition
+	position              *closuredef.CurrentPositionEnum
 	setPosition, setLatch bool
 	latch                 *bool
 	speed                 *closuredef.ThreeLevelAutoEnum
@@ -857,7 +740,7 @@ type currentReport struct {
 func (s *ControlServer) setCurrent(tx *changetx.Tx, r currentReport) {
 	var events []pendingEvent
 	defer func() { s.emit(events) }()
-	defer changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrOverallCurrentState, wire.ClosureControlAttrOverallTargetState)
+	defer changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrOverallCurrentState, closuredef.AttrOverallTargetState)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.currentReports++
@@ -875,7 +758,7 @@ func (s *ControlServer) setCurrent(tx *changetx.Tx, r currentReport) {
 	if s.secureState != nil && (prevSecure == nil || *prevSecure != *s.secureState) {
 		events = append(events, pendingEvent{
 			closuredef.EventSecureStateChanged,
-			SecureStateChangedEvent{SecureValue: *s.secureState},
+			closuredef.SecureStateChangedEvent{SecureValue: *s.secureState},
 			s.inst.EventPriority(closuredef.EventSecureStateChanged),
 		})
 	}
@@ -910,22 +793,55 @@ func (s *ControlServer) clearFulfilledTargetsLocked(position, latch bool) {
 // fresh struct per read whose fields copy the state, so a reader cannot
 // reach the server's state through it. The bridge compares two readings
 // by value, not by the struct's address. Caller holds s.mu.
-func (s *ControlServer) currentStateLocked() *wire.ClosureOverallCurrentState {
-	return &wire.ClosureOverallCurrentState{
-		Position: copyOf(s.currentPosition), SecureState: copyOf(s.secureState),
-		Latch: copyOf(s.currentLatch), HasLatch: s.has(wire.ClosureControlFeatureMotionLatching),
-		Speed: copyOf(s.currentSpeed),
+func (s *ControlServer) currentStateLocked() *closuredef.OverallCurrentStateStruct {
+	// Position is always present (the server always serves Positioning),
+	// null while unobserved; SecureState is mandatory and nullable; Latch
+	// is present with MotionLatching, null while unknown; Speed is
+	// present when set, which a server advertising Speed always does.
+	return &closuredef.OverallCurrentStateStruct{
+		Position:    nullablePtr(s.currentPosition),
+		SecureState: nullableOf(s.secureState),
+		Latch:       s.latchField(s.currentLatch),
+		Speed:       copyOf(s.currentSpeed),
 	}
 }
 
 // targetStateLocked is OverallTargetState as MatterRead answers it, built
 // like [ControlServer.currentStateLocked]. Caller holds s.mu.
-func (s *ControlServer) targetStateLocked() *wire.ClosureOverallTargetState {
-	return &wire.ClosureOverallTargetState{
-		Position: copyOf(s.targetPosition), Latch: copyOf(s.targetLatch),
-		HasLatch: s.has(wire.ClosureControlFeatureMotionLatching), Speed: copyOf(s.targetSpeed),
+func (s *ControlServer) targetStateLocked() *closuredef.OverallTargetStateStruct {
+	return &closuredef.OverallTargetStateStruct{
+		Position: nullablePtr(s.targetPosition),
+		Latch:    s.latchField(s.targetLatch),
+		Speed:    copyOf(s.targetSpeed),
 	}
 }
+
+// latchField is the Latch field of a state struct: absent without
+// MotionLatching (conformance LT), null for an unknown latch.
+func (s *ControlServer) latchField(latch *bool) *spec.Nullable[bool] {
+	if !s.has(closuredef.FeatureMotionLatching) {
+		return nil
+	}
+	return nullablePtr(latch)
+}
+
+// nullableOf is v as a nullable field: null for nil.
+func nullableOf[T any](v *T) spec.Nullable[T] {
+	if v == nil {
+		return spec.NullOf[T]()
+	}
+	return spec.ValueOf(*v)
+}
+
+// nullablePtr is v as a present nullable field: null for nil.
+func nullablePtr[T any](v *T) *spec.Nullable[T] {
+	n := nullableOf(v)
+	return &n
+}
+
+// errorListMax is the bound of CurrentErrorList's constraint ("max 10"),
+// read from the generated definition.
+var errorListMax = int(closuredef.Definition.Attribute(closuredef.AttrCurrentErrorList).Constraint.Max.Int)
 
 // secureLocked derives SecureState (matter.js closure-control.element.ts:135-138
 // at b25ed960) by the rules of closure-control.resource.ts:483-501 (Position
@@ -939,8 +855,8 @@ func (s *ControlServer) secureLocked() *bool {
 	if s.currentPosition == nil {
 		return nil
 	}
-	secure := *s.currentPosition == wire.ClosureCurrentPositionFullyClosed
-	if secure && s.has(wire.ClosureControlFeatureMotionLatching) {
+	secure := *s.currentPosition == closuredef.CurrentPositionFullyClosed
+	if secure && s.has(closuredef.FeatureMotionLatching) {
 		if s.currentLatch == nil {
 			return nil
 		}
@@ -952,18 +868,18 @@ func (s *ControlServer) secureLocked() *bool {
 // reachedTarget reports whether a CurrentPositionEnum is the position a
 // TargetPositionEnum moves to (closure-control.element.ts CurrentPositionEnum
 // and TargetPositionEnum at 862ad75f).
-func reachedTarget(pos wire.ClosureCurrentPosition, target wire.ClosureTargetPosition) bool {
+func reachedTarget(pos closuredef.CurrentPositionEnum, target closuredef.TargetPositionEnum) bool {
 	switch target {
-	case wire.ClosureTargetPositionMoveToFullyClosed:
-		return pos == wire.ClosureCurrentPositionFullyClosed
-	case wire.ClosureTargetPositionMoveToFullyOpen:
-		return pos == wire.ClosureCurrentPositionFullyOpened
-	case wire.ClosureTargetPositionMoveToPedestrianPosition:
-		return pos == wire.ClosureCurrentPositionOpenedForPedestrian
-	case wire.ClosureTargetPositionMoveToVentilationPosition:
-		return pos == wire.ClosureCurrentPositionOpenedForVentilation
-	case wire.ClosureTargetPositionMoveToSignaturePosition:
-		return pos == wire.ClosureCurrentPositionOpenedAtSignature
+	case closuredef.TargetPositionMoveToFullyClosed:
+		return pos == closuredef.CurrentPositionFullyClosed
+	case closuredef.TargetPositionMoveToFullyOpen:
+		return pos == closuredef.CurrentPositionFullyOpened
+	case closuredef.TargetPositionMoveToPedestrianPosition:
+		return pos == closuredef.CurrentPositionOpenedForPedestrian
+	case closuredef.TargetPositionMoveToVentilationPosition:
+		return pos == closuredef.CurrentPositionOpenedForVentilation
+	case closuredef.TargetPositionMoveToSignaturePosition:
+		return pos == closuredef.CurrentPositionOpenedAtSignature
 	}
 	return false
 }
@@ -973,47 +889,47 @@ func reachedTarget(pos wire.ClosureCurrentPosition, target wire.ClosureTargetPos
 // so a MoveTo or Calibrate the mover holds keeps it rather than
 // overwriting it with Moving or Calibrating (R2-P6-fsm-1580). The caller
 // holds s.mu.
-func (s *ControlServer) reportMainStateLocked(state wire.ClosureMainState) {
+func (s *ControlServer) reportMainStateLocked(state closuredef.MainStateEnum) {
 	s.mainState = state
 	s.stateReports++
 }
 
 // SetMainState overrides the operational state. A motion that ends —
 // Moving to Stopped — emits MovementCompleted (conformance !IS).
-func (s *ControlServer) SetMainState(state wire.ClosureMainState) {
+func (s *ControlServer) SetMainState(state closuredef.MainStateEnum) {
 	s.setMainState(nil, state)
 }
 
 // setMainState is [ControlServer.SetMainState] as a part of the host set
 // tx collects (internal/changetx); nil outside one.
-func (s *ControlServer) setMainState(tx *changetx.Tx, state wire.ClosureMainState) {
+func (s *ControlServer) setMainState(tx *changetx.Tx, state closuredef.MainStateEnum) {
 	s.mu.Lock()
 	prev := s.mainState
 	s.reportMainStateLocked(state)
 	s.mu.Unlock()
 	if prev != state {
-		changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrMainState)
+		changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrMainState)
 	}
-	if prev == wire.ClosureMainStateMoving && state == wire.ClosureMainStateStopped && s.inst.Emits(closuredef.EventMovementCompleted) {
-		s.emit([]pendingEvent{{closuredef.EventMovementCompleted, MovementCompletedEvent{}, s.inst.EventPriority(closuredef.EventMovementCompleted)}})
+	if prev == closuredef.MainStateMoving && state == closuredef.MainStateStopped && s.inst.Emits(closuredef.EventMovementCompleted) {
+		s.emit([]pendingEvent{{closuredef.EventMovementCompleted, closuredef.MovementCompletedEvent{}, s.inst.EventPriority(closuredef.EventMovementCompleted)}})
 	}
 }
 
 // SetErrorList replaces CurrentErrorList, truncating to the spec's
 // "max 10[all]" constraint.
-func (s *ControlServer) SetErrorList(list wire.ClosureErrorList) {
+func (s *ControlServer) SetErrorList(list []closuredef.ClosureErrorEnum) {
 	s.setErrorList(nil, list)
 }
 
 // setErrorList is [ControlServer.SetErrorList] as a part of the host set
 // tx collects (internal/changetx); nil outside one.
-func (s *ControlServer) setErrorList(tx *changetx.Tx, list wire.ClosureErrorList) {
-	if len(list) > wire.ClosureErrorListMax {
-		list = list[:wire.ClosureErrorListMax]
+func (s *ControlServer) setErrorList(tx *changetx.Tx, list []closuredef.ClosureErrorEnum) {
+	if len(list) > errorListMax {
+		list = list[:errorListMax]
 	}
 	s.mu.Lock()
-	s.errorList = make(wire.ClosureErrorList, len(list))
+	s.errorList = make([]closuredef.ClosureErrorEnum, len(list))
 	copy(s.errorList, list)
 	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrCurrentErrorList)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrCurrentErrorList)
 }

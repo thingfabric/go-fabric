@@ -13,12 +13,16 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -43,7 +47,7 @@ func newPairLive(t *testing.T) *pairLive {
 	t.Helper()
 	holdSite(t)
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, TimeSource: site.Clock()})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,12 +62,12 @@ func newPairLive(t *testing.T) *pairLive {
 		Controller: fabrictest.ControllerOptions{FabricID: liveFabricID, NodeID: liveController, Label: "live"},
 		Commission: fabrictest.CommissionOptions{NodeID: liveNode, Edit: func(o *commissioner.Options) { o.OnAttestationFailure = attestation.Accept() }},
 	})
-	lv := &pairLive{site: site, dev: pair.Device, srv: srv, reg: fabrictestseam.Subscriptions(pair.Controller), peer: fabrictestseam.Peer(pair), c: fabrictestseam.Interaction(pair)}
+	lv := &pairLive{site: site, dev: pair.Device, srv: srv, reg: fabrictestseam.ControllerOf(pair.Controller).Subscriptions(), peer: fabrictestseam.PairOf(pair).Peer(), c: fabrictestseam.PairOf(pair).Interaction()}
 	ep, ok := pair.Device.EndpointOf("plug:1")
 	if !ok {
 		t.Fatal("the plug has no endpoint")
 	}
-	lv.plugEP = ep
+	lv.plugEP = uint16(ep)
 	return lv
 }
 
@@ -91,31 +95,30 @@ func newLiveHooks() *liveHooks {
 	return &liveHooks{changed: make(chan struct{}, 1024), state: make(chan client.ConnectionState, 64)}
 }
 
-func (h *liveHooks) hooks() client.Hooks {
-	return client.Hooks{
-		EndpointInstalled: func(ep *client.Endpoint) {
-			h.mu.Lock()
-			h.installed = append(h.installed, ep.Number())
-			h.mu.Unlock()
-		},
-		ClusterDeleted: func(ep *client.Endpoint, c *client.Cluster) {
-			h.mu.Lock()
-			h.deleted = append(h.deleted, c.Name())
-			h.mu.Unlock()
-		},
-		Changed: func() {
-			select {
-			case h.changed <- struct{}{}:
-			default:
-			}
-		},
-		ConnectionStateChanged: func(s client.ConnectionState) { h.state <- s },
-		Event: func(uint16, uint32, uint32, interaction.EventData, any) {
-			h.mu.Lock()
-			h.events++
-			h.mu.Unlock()
-		},
-	}
+// observe registers the recorder on n.
+func (h *liveHooks) observe(n *client.Node) {
+	n.OnEndpointInstalled(func(ep *client.Endpoint) {
+		h.mu.Lock()
+		h.installed = append(h.installed, uint16(ep.Number()))
+		h.mu.Unlock()
+	})
+	n.OnClusterDeleted(func(ep *client.Endpoint, c *client.Cluster) {
+		h.mu.Lock()
+		h.deleted = append(h.deleted, c.Name())
+		h.mu.Unlock()
+	})
+	n.OnChanged(func() {
+		select {
+		case h.changed <- struct{}{}:
+		default:
+		}
+	})
+	n.OnConnectionStateChanged(func(s client.ConnectionState) { h.state <- s })
+	n.OnEvent(func(client.RecordedEvent) {
+		h.mu.Lock()
+		h.events++
+		h.mu.Unlock()
+	})
 }
 
 // waitState waits for the transition to want, moving the site's clock.
@@ -174,13 +177,14 @@ func TestLiveClientNode(t *testing.T) {
 	defer cancel()
 	st := &client.MemoryStore{}
 	h := newLiveHooks()
-	n, err := client.New(client.Config{
+	n, err := client.New(context.Background(), client.Config{
 		ID: "peer1", Peer: lv.peer, Interaction: lv.c, Store: st, AutoSubscribe: true, NewlyCommissioned: true,
-		Hooks: h.hooks(), Logger: discardLog(), Rand: func() float64 { return 0 },
+		Logger: discardLog(), Rand: func() float64 { return 0 },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.observe(n)
 	var mu sync.Mutex
 	var requests []interaction.SubscribeRequest
 	client.ObserveRequests(n, func(r interaction.SubscribeRequest) {
@@ -206,19 +210,19 @@ func TestLiveClientNode(t *testing.T) {
 	if _, ok := root.DeviceRevision(); ok {
 		t.Fatal("the root took a revision from its DeviceTypeList")
 	}
-	plugEP := n.Endpoint(lv.plugEP)
-	if plugEP == nil || plugEP.DeviceType() != uint32(onoff.DeviceTypeOnOffPlugInUnit) || plugEP.Name() != "OnOffPlugInUnit" {
+	plugEP := n.Endpoint(datatype.EndpointNumber(lv.plugEP))
+	if plugEP == nil || plugEP.DeviceType() != device.OnOffPlugInUnitID || plugEP.Name() != "OnOffPlugInUnit" {
 		t.Fatalf("plug endpoint %v", tree(n))
 	}
 	agg := plugEP.Owner()
 	if agg == nil || agg.DeviceType() != 0x000E || agg.Name() != "Aggregator" || agg.Owner() != root {
 		t.Fatalf("aggregator %v", tree(n))
 	}
-	c := plugEP.Cluster(onoff.ClusterID)
-	if c == nil || c.Definition() == nil || !c.Supports(onoff.AttrOnOff) || !c.SupportsCommand(onoff.CmdToggle) {
+	c := plugEP.Cluster(onoffdef.ClusterID)
+	if c == nil || c.Definition() == nil || !c.Supports(onoffdef.AttrOnOff) || !c.SupportsCommand(onoffdef.CmdToggle) {
 		t.Fatal("the plug's OnOff cluster")
 	}
-	if v, err := c.Decoded(onoff.AttrOnOff); err != nil || v != false {
+	if v, err := c.Decoded(onoffdef.AttrOnOff); err != nil || v != false {
 		t.Fatalf("OnOff %v %v", v, err)
 	}
 	// The client view: the generated device type, and the image judged
@@ -259,7 +263,7 @@ func TestLiveClientNode(t *testing.T) {
 
 	// A toggle on the node reaches the image.
 	lv.srv.Set(true)
-	h.waitFor(t, lv, "OnOff true", func() bool { v, _ := c.Decoded(onoff.AttrOnOff); return v == true })
+	h.waitFor(t, lv, "OnOff true", func() bool { v, _ := c.Decoded(onoffdef.AttrOnOff); return v == true })
 
 	// The node restarts on its database: the subscription delivers again.
 	if err := lv.dev.Restart(ctx); err != nil {
@@ -268,8 +272,8 @@ func TestLiveClientNode(t *testing.T) {
 	h.waitFor(t, lv, "the subscription after the restart", n.SubscriptionActive)
 	lv.srv.Set(false)
 	h.waitFor(t, lv, "OnOff false after the restart", func() bool {
-		cl := n.Endpoint(lv.plugEP).Cluster(onoff.ClusterID)
-		v, _ := cl.Decoded(onoff.AttrOnOff)
+		cl := n.Endpoint(datatype.EndpointNumber(lv.plugEP)).Cluster(onoffdef.ClusterID)
+		v, _ := cl.Decoded(onoffdef.AttrOnOff)
 		return v == false
 	})
 	mu.Lock()
@@ -300,7 +304,7 @@ func TestLiveClientNode(t *testing.T) {
 	if err := lv.dev.Node().Aggregator().Remove(ctx, endpoint.StringKey("plug:1")); err != nil {
 		t.Fatal(err)
 	}
-	h.waitFor(t, lv, "the plug's erasure", func() bool { return n.Endpoint(lv.plugEP) == nil })
+	h.waitFor(t, lv, "the plug's erasure", func() bool { return n.Endpoint(datatype.EndpointNumber(lv.plugEP)) == nil })
 	h.mu.Lock()
 	installed, deleted := h.installed, h.deleted
 	h.mu.Unlock()
@@ -314,7 +318,7 @@ func TestLiveClientNode(t *testing.T) {
 	if err := lv.site.Run(ctx, n.Close); err != nil {
 		t.Fatal(err)
 	}
-	second, err := client.New(client.Config{ID: "peer1", Peer: lv.peer, Interaction: lv.c, Store: st, Logger: discardLog()})
+	second, err := client.New(context.Background(), client.Config{ID: "peer1", Peer: lv.peer, Interaction: lv.c, Store: st, Logger: discardLog()})
 	if err != nil {
 		t.Fatal(err)
 	}

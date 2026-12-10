@@ -10,6 +10,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The scene-able attributes ("S" quality) of the clusters this module
@@ -19,14 +20,14 @@ import (
 // value against (#decodeValueFromAttributeValuePair). A bound given as other
 // attributes ("minLevel to maxLevel") is the type's.
 type sceneAttr struct {
-	id       uint32
+	id       datatype.AttributeID
 	tag      uint8 // AttributeValuePair field: 1 ValueUnsigned8, 3 ValueUnsigned16
 	boolean  bool
 	nullable bool
 	max      uint64
 }
 
-var sceneableAttributes = map[uint32][]sceneAttr{
+var sceneableAttributes = map[datatype.ClusterID][]sceneAttr{
 	0x0006: { // OnOff
 		{id: 0x0000, tag: 1, boolean: true},
 	},
@@ -50,35 +51,29 @@ var sceneableAttributes = map[uint32][]sceneAttr{
 // endpointSceneAttributes returns the scene-able attributes the endpoint's
 // sibling servers actually carry, per cluster (matter.js implementScenes
 // registers only attributes present on the endpoint).
-func (s *ScenesManagement) endpointSceneAttributes() map[uint32][]sceneAttr {
-	out := map[uint32][]sceneAttr{}
+func (s *ScenesManagement) endpointSceneAttributes() map[datatype.ClusterID][]sceneAttr {
+	out := map[datatype.ClusterID][]sceneAttr{}
 	if s.cfg.Siblings == nil {
 		return out
 	}
 	for _, srv := range s.cfg.Siblings() {
-		attrs, ok := sceneableAttributes[srv.MatterClusterID()]
+		attrs, ok := sceneableAttributes[srv.MatterDescribe().ID]
 		if !ok {
 			continue
 		}
 		listed := listedAttributes(srv)
 		for _, a := range attrs {
 			if listed[a.id] {
-				out[srv.MatterClusterID()] = append(out[srv.MatterClusterID()], a)
+				out[srv.MatterDescribe().ID] = append(out[srv.MatterDescribe().ID], a)
 			}
 		}
 	}
 	return out
 }
 
-func listedAttributes(srv contract.ClusterServer) map[uint32]bool {
-	out := map[uint32]bool{}
-	var ids []uint32
-	if l, ok := srv.(contract.ClusterAttributeLister); ok {
-		ids = l.MatterAttributes()
-	} else {
-		ids = srv.MatterReportable()
-	}
-	for _, id := range ids {
+func listedAttributes(srv contract.ClusterServer) map[datatype.AttributeID]bool {
+	out := map[datatype.AttributeID]bool{}
+	for _, id := range srv.MatterDescribe().Attributes {
 		out[id] = true
 	}
 	return out
@@ -118,7 +113,7 @@ func (s *ScenesManagement) decodeExtensionFieldSets(sets []ExtensionFieldSet) ([
 	return out, true
 }
 
-func slicesDeleteCluster(in []SceneClusterValues, clusterID uint32) []SceneClusterValues {
+func slicesDeleteCluster(in []SceneClusterValues, clusterID datatype.ClusterID) []SceneClusterValues {
 	out := in[:0]
 	for _, v := range in {
 		if v.ClusterID != clusterID {
@@ -193,7 +188,7 @@ func (s *ScenesManagement) encodeExtensionFieldSets(values []SceneClusterValues)
 	return out
 }
 
-func sceneAttrDef(clusterID, attrID uint32) (sceneAttr, bool) {
+func sceneAttrDef(clusterID datatype.ClusterID, attrID datatype.AttributeID) (sceneAttr, bool) {
 	for _, a := range sceneableAttributes[clusterID] {
 		if a.id == attrID {
 			return a, true
@@ -204,6 +199,8 @@ func sceneAttrDef(clusterID, attrID uint32) (sceneAttr, bool) {
 
 // captureValues is matter.js #collectSceneAttributeValues: the current
 // value of every scene-able attribute of the endpoint.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (s *ScenesManagement) captureValues() []SceneClusterValues {
 	if s.cfg.Siblings == nil {
 		return nil
@@ -211,13 +208,13 @@ func (s *ScenesManagement) captureValues() []SceneClusterValues {
 	known := s.endpointSceneAttributes()
 	var out []SceneClusterValues
 	for _, srv := range s.cfg.Siblings() {
-		attrs := known[srv.MatterClusterID()]
+		attrs := known[srv.MatterDescribe().ID]
 		if len(attrs) == 0 {
 			continue
 		}
-		cv := SceneClusterValues{ClusterID: srv.MatterClusterID()}
+		cv := SceneClusterValues{ClusterID: srv.MatterDescribe().ID}
 		for _, a := range attrs {
-			raw, ok := srv.MatterRead(a.id)
+			raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a.id)
 			if !ok {
 				continue
 			}
@@ -280,7 +277,7 @@ func asUint64(v any) (uint64, bool) {
 // the scene's transition in milliseconds. light.ColorControlServer,
 // levelcontrol.Server and onoff.Server implement it.
 type SceneValuesApplier interface {
-	MatterApplySceneValues(ctx context.Context, values map[uint32]uint64, transitionMs uint32)
+	MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32)
 }
 
 // SceneInvalidator is the optional capability of a scene-able cluster
@@ -297,8 +294,8 @@ type SceneInvalidator interface {
 }
 
 // presentValues returns a scene's non-null values by attribute id.
-func presentValues(cv SceneClusterValues) map[uint32]uint64 {
-	out := make(map[uint32]uint64, len(cv.Values))
+func presentValues(cv SceneClusterValues) map[datatype.AttributeID]uint64 {
+	out := make(map[datatype.AttributeID]uint64, len(cv.Values))
 	for _, v := range cv.Values {
 		if !v.Null {
 			out[v.AttributeID] = v.Unsigned
@@ -320,12 +317,12 @@ func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneCluste
 	if s.cfg.Siblings == nil {
 		return
 	}
-	servers := map[uint32]contract.ClusterServer{}
+	servers := map[datatype.ClusterID]contract.ClusterServer{}
 	for _, srv := range s.cfg.Siblings() {
-		servers[srv.MatterClusterID()] = srv
+		servers[srv.MatterDescribe().ID] = srv
 	}
 	tenths := uint16(min(transitionMs/100, 0xFFFE)) //nolint:gosec // clamped
-	get := func(cv SceneClusterValues, id uint32) (SceneAttributeValue, bool) {
+	get := func(cv SceneClusterValues, id datatype.AttributeID) (SceneAttributeValue, bool) {
 		for _, v := range cv.Values {
 			if v.AttributeID == id {
 				return v, true
@@ -345,11 +342,11 @@ func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneCluste
 		switch cv.ClusterID {
 		case 0x0006:
 			if v, ok := get(cv, 0x0000); ok && !v.Null {
-				current, _ := srv.MatterRead(0x0000)
+				current, _ := srv.MatterRead(ctx, 0x0000)
 				if b, isBool := current.(bool); isBool && b == (v.Unsigned == 1) {
 					continue
 				}
-				cmd := uint32(0x00) // Off
+				cmd := datatype.CommandID(0x00) // Off
 				if v.Unsigned == 1 {
 					cmd = 0x01 // On
 				}

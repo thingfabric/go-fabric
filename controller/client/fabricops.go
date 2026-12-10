@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
 )
 
@@ -265,8 +266,11 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 	// commissionedAt (packages/node/src/behavior/system/commissioning/
 	// CommissioningClient.ts:324-326 at db021da0) before PeerSet.for
 	// (:330) (review II, R2-P6-err-2318).
+	// A save that fails does not stop the flow: the device is ours, the
+	// node is bound and started, and [ErrNotPersisted] is returned at the
+	// end so the caller knows a restart would lose the node.
 	now := r.clock.Now()
-	n.updateRecord(func(rec *Record) {
+	perr := n.updateRecord(func(rec *Record) { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		a := res.Address
 		rec.PeerAddress = &a
 		rec.CommissionedAt = now
@@ -277,33 +281,31 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 	if p == nil {
 		//nolint:contextcheck // the peer's service resolves under the DNS-SD cache's context
 		if p, err = r.cfg.Peers.AddKnownPeer(peer.Descriptor{Address: res.Address}); err != nil {
-			return err
+			return errors.Join(err, perr)
 		}
 	}
 	d := p.Descriptor()
-	n.updateRecord(func(rec *Record) { rec.applyPeer(d) })
-	r.bindPeer(n, p)
+	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.applyPeer(d) })) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+	r.bindPeer(n, p)                                                                 //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	n.mu.Lock()
 	n.settings.defaultSubscription = o.DefaultSubscription.clone()
 	n.settings.autoSubscribe = o.AutoSubscribe == nil || *o.AutoSubscribe
 	n.cfg.NoInitialRead = o.NoInitialRead
 	n.newlyCommissioned = true
-	n.saveSettingsLocked()
+	perr = errors.Join(perr, n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	n.mu.Unlock()
 	if o.OnboardingCode != "" {
-		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode)
+		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	}
 	r.log.Info("matter.controller.client.registry.commissioned", slog.String("node", n.ID()), slog.String("peer", peerAddressString(res.Address)))
-	if h := n.cfg.Hooks.Commissioned; h != nil {
-		h()
-	}
+	fire(n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
 	commissioner.ReportSubscribe(o.Progress, commissioner.StepStarted, nil)
 	if err := n.Start(ctx); err != nil {
 		commissioner.ReportSubscribe(o.Progress, commissioner.StepFailed, err)
-		return err
+		return errors.Join(err, perr)
 	}
 	commissioner.ReportSubscribe(o.Progress, commissioner.StepSucceeded, nil)
-	return nil
+	return perr
 }
 
 // Decommission removes the node from its fabric and deletes it — matter.js
@@ -382,22 +384,21 @@ func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o 
 		if err != nil {
 			var ue *commissioner.CertificateUpdateError
 			if errors.As(err, &ue) && ue.FabricIndexOnPeer != 0 {
-				r.storeReportedFabricIndex(n, ue.FabricIndexOnPeer)
+				n.warnUnsaved(r.storeReportedFabricIndex(n, ue.FabricIndexOnPeer)) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 			}
 			return err
 		}
-		r.storeReportedFabricIndex(n, res.FabricIndexOnPeer)
-		return nil
+		return r.storeReportedFabricIndex(n, res.FabricIndexOnPeer) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	})
 }
 
 // storeReportedFabricIndex makes fabricIndex the node's FabricIndexOnPeer,
-// with a warning when another one was stored; a save failure is logged by
-// the record's save. Mirrors matter.js CommissioningClient
+// with a warning when another one was stored; a save failure is returned
+// as [ErrNotPersisted]. Mirrors matter.js CommissioningClient
 // .#storeReportedFabricIndex (CommissioningClient.ts:557-571 at b25ed960).
-func (r *Registry) storeReportedFabricIndex(n *Node, fabricIndex uint8) {
-	var known uint8
-	n.updateRecord(func(rec *Record) {
+func (r *Registry) storeReportedFabricIndex(n *Node, fabricIndex datatype.FabricIndex) error {
+	var known datatype.FabricIndex
+	perr := n.updateRecord(func(rec *Record) {
 		known = rec.FabricIndexOnPeer
 		rec.FabricIndexOnPeer = fabricIndex
 	})
@@ -405,12 +406,13 @@ func (r *Registry) storeReportedFabricIndex(n *Node, fabricIndex uint8) {
 		r.log.Warn("matter.controller.client.registry.fabric_index_replaced", slog.String("node", n.ID()),
 			slog.Int("reported", int(fabricIndex)), slog.Int("stored", int(known)))
 	}
+	return perr
 }
 
 // leaveLatch is the decommission's watch for the peer's leave event
 // (CommissioningClient.ts:426-437 at b25ed960).
 type leaveLatch struct {
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	seen        atomic.Bool
 }
 
@@ -420,7 +422,7 @@ type leaveLatch struct {
 // report's awaited emit, so a Leave of the priming report finds the
 // subscription inactive; live — whether it was active when the report
 // arrived — gives the Go listener the same answer (onLeave).
-func (r *Registry) noteLeave(n *Node, fabricIndex uint8, live bool) {
+func (r *Registry) noteLeave(n *Node, fabricIndex datatype.FabricIndex, live bool) {
 	r.mu.Lock()
 	l := r.leaves[n]
 	r.mu.Unlock()
@@ -482,7 +484,7 @@ func (r *Registry) decommission(ctx context.Context, n *Node) (PeerAddress, erro
 		r.mu.Unlock()
 	}()
 	r.log.Debug("matter.controller.client.registry.removing_fabric", slog.String("node", n.ID()), slog.String("peer", former), slog.Int("fabric_index", int(fabricIndex)))
-	invoke := func(fabricIndex uint8) (Result, error) {
+	invoke := func(fabricIndex datatype.FabricIndex) (Result, error) {
 		return n.Invoke(ctx, opCredsCommand(opCredsCmdRemoveFabric), removeFabricRequest(fabricIndex), InvokeOptions{})
 	}
 	r.mu.Lock()
@@ -521,23 +523,23 @@ func (r *Registry) decommission(ctx context.Context, n *Node) (PeerAddress, erro
 	if p := n.peer(); p != nil {
 		p.Disconnect(ctx, ErrPeerLeft)
 	}
-	n.updateRecord(func(rec *Record) {
+	// The record is erased by the delete that follows; a failed save of
+	// the cleared address is only logged.
+	n.warnUnsaved(n.updateRecord(func(rec *Record) { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		rec.PeerAddress = nil
 		rec.CommissionedAt = time.Time{}
 		rec.FabricIndexOnPeer = 0
 		rec.AttestedVendorID, rec.AttestedProductID = nil, nil
 		rec.ReportedSessionParameters = nil
 		rec.TCPUnsupported = false
-	})
+	}))
 	r.log.Info("matter.controller.client.registry.decommissioned", slog.String("node", n.ID()), slog.String("formerly", former))
 	// The cleared peer address is lifecycle.decommissioned
 	// (CommissioningClient.ts:637-646).
 	if n.icd != nil {
-		n.icd.onDecommissioned()
+		n.icd.onDecommissioned() //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	}
-	if h := n.cfg.Hooks.Decommissioned; h != nil {
-		h()
-	}
+	fire(n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
 	return addr, nil
 }
 

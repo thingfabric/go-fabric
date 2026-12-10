@@ -9,8 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -112,8 +115,8 @@ func TestGarageReportsActUnderTheLockThatTookThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := d.Server(ccldef.ClusterID)
-	ctx := context.Background()
-	invoke := func(cmd uint32, req any) {
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	invoke := func(cmd datatype.CommandID, req any) {
 		if _, err := srv.MatterInvoke(ctx, cmd, req); err != nil {
 			t.Error(err)
 		}
@@ -162,8 +165,8 @@ func TestCameraRecordingEndActsUnderTheLockThatTookIt(t *testing.T) {
 	var lock *fifoLock
 	c, _, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) {
 		lock = installFifo(&c.mu)
-		c.restored.Push = simConnections()
 	})
+	simRestorePush(t, c, simConnections())
 	go func() {
 		for range rec.ch { //nolint:revive // drains the events this test does not read
 		}

@@ -50,6 +50,11 @@ func Apply(ctx context.Context, db *sql.DB) error {
 //     creates, comes with the schema's CREATE TABLE IF NOT EXISTS).
 //   - matter_client_metadata gains migration v3's data column, which
 //     holds the seal canary, when it lacks it, with v3's statement.
+//   - migration v4's statements, once, while v4's mark
+//     (sqlstore.entries_moved in matter_client_metadata) is absent: they
+//     create matter_client_entries when the database lacks it, move the
+//     node's own entries out of the image (the values v3 sealed stay until
+//     [NewSealed] moves them) and write the mark.
 func Upgrade(ctx context.Context, db *sql.DB) error {
 	var tables int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'matter_client_values'`).Scan(&tables); err != nil {
@@ -73,8 +78,27 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 			return fmt.Errorf("sqlstore: upgrade: %s: %w", step.version, err)
 		}
 	}
+	// v4's table comes with the schema's CREATE TABLE IF NOT EXISTS, so
+	// its presence says nothing about the move: the step's own mark does.
+	// The move runs once and never again — after it, a row of endpoint 0
+	// under a v3 cluster id is a reported attribute of the image, which
+	// must not become an entry (issue 36).
+	var moved int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_metadata WHERE key = ?`, metadataKeyEntriesMoved).Scan(&moved); err != nil {
+		return fmt.Errorf("sqlstore: upgrade: %w", err)
+	}
+	if moved == 0 {
+		if _, err := db.ExecContext(ctx, mustMigrationFile("v4.up.sql")); err != nil {
+			return fmt.Errorf("sqlstore: upgrade: v4: %w", err)
+		}
+	}
 	return nil
 }
+
+// metadataKeyEntriesMoved is the matter_client_metadata row migration v4
+// writes with its move of the node's own entries; [Upgrade] runs the move
+// while it is absent.
+const metadataKeyEntriesMoved = "sqlstore.entries_moved"
 
 // hasColumn reports whether q's table has the column.
 func hasColumn(ctx context.Context, q interface {
@@ -109,7 +133,9 @@ type Migration struct {
 //     ([NewSealed]).
 //   - v3 — matter_client_metadata's data column, the seal canary's
 //     (R2-P6-store-2304).
-var migrationVersions = []string{"v1", "v2", "v3"}
+//   - v4 — matter_client_entries, the node's own entries in a key space
+//     of their own (issues 36 and 165).
+var migrationVersions = []string{"v1", "v2", "v3", "v4"}
 
 // Migrations returns the schema's steps in order. Applied one after the
 // other to an empty database they produce the schema [Apply] produces —

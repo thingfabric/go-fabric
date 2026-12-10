@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -33,24 +34,24 @@ import (
 // dtFacts is what device type validation reads of a tree of endpoints
 // (matter.js DeviceTypeFacts). Every endpoint it names is present.
 type dtFacts interface {
-	parentOf(ep uint16) (uint16, bool)
-	partsOf(ep uint16) []uint16
-	deviceTypeIDs(ep uint16) []uint32
-	serverClusters(ep uint16) []uint32
-	clientClusters(ep uint16) []uint32
+	parentOf(ep datatype.EndpointNumber) (datatype.EndpointNumber, bool)
+	partsOf(ep datatype.EndpointNumber) []datatype.EndpointNumber
+	deviceTypeIDs(ep datatype.EndpointNumber) []datatype.DeviceTypeID
+	serverClusters(ep datatype.EndpointNumber) []datatype.ClusterID
+	clientClusters(ep datatype.EndpointNumber) []datatype.ClusterID
 	// features are the codes of the features ep's server cluster supports.
-	features(ep uint16, cluster uint32) []string
+	features(ep datatype.EndpointNumber, cluster datatype.ClusterID) []string
 	// supports reports whether ep's server cluster implements the
 	// attribute, command or event with that id.
-	supports(ep uint16, cluster uint32, element schema.RequirementElement, id uint32) bool
+	supports(ep datatype.EndpointNumber, cluster datatype.ClusterID, element schema.RequirementElement, id uint32) bool
 	// judgeable reports whether a requirement of element nested in ep's
 	// server cluster can be judged: false while the cluster's FeatureMap,
 	// or the list the element is read from, is unknown — a client view
 	// still reading its peer (DeviceTypeSubject).
-	judgeable(ep uint16, cluster uint32, element schema.RequirementElement) bool
-	statedConditions(ep uint16) []string
-	nodeConditions(nodeEp uint16) []string
-	describe(ep uint16) string
+	judgeable(ep datatype.EndpointNumber, cluster datatype.ClusterID, element schema.RequirementElement) bool
+	statedConditions(ep datatype.EndpointNumber) []string
+	nodeConditions(nodeEp datatype.EndpointNumber) []string
+	describe(ep datatype.EndpointNumber) string
 }
 
 // dtPass is one validation pass (matter.js DeviceTypeValidationPass): the
@@ -58,24 +59,24 @@ type dtFacts interface {
 type dtPass struct {
 	facts       dtFacts
 	l           *dtLookups
-	resolved    map[uint16]*dtResolved
-	collections map[uint16]*dtScopeConditions
-	appCounts   map[uint16]map[uint32]int
-	components  map[uint16]map[*schema.DeviceTypeDefinition][]*dtComponent
-	failures    map[uint16]map[*schema.DeviceTypeRequirement][]DeviceTypeViolation
-	singletons  map[uint16]map[uint32]*dtSingleton
+	resolved    map[datatype.EndpointNumber]*dtResolved
+	collections map[datatype.EndpointNumber]*dtScopeConditions
+	appCounts   map[datatype.EndpointNumber]map[datatype.DeviceTypeID]int
+	components  map[datatype.EndpointNumber]map[*schema.DeviceTypeDefinition][]*dtComponent
+	failures    map[datatype.EndpointNumber]map[*schema.DeviceTypeRequirement][]DeviceTypeViolation
+	singletons  map[datatype.EndpointNumber]map[datatype.ClusterID]*dtSingleton
 }
 
 func newDTPass(facts dtFacts, l *dtLookups) *dtPass {
 	return &dtPass{
 		facts:       facts,
 		l:           l,
-		resolved:    map[uint16]*dtResolved{},
-		collections: map[uint16]*dtScopeConditions{},
-		appCounts:   map[uint16]map[uint32]int{},
-		components:  map[uint16]map[*schema.DeviceTypeDefinition][]*dtComponent{},
-		failures:    map[uint16]map[*schema.DeviceTypeRequirement][]DeviceTypeViolation{},
-		singletons:  map[uint16]map[uint32]*dtSingleton{},
+		resolved:    map[datatype.EndpointNumber]*dtResolved{},
+		collections: map[datatype.EndpointNumber]*dtScopeConditions{},
+		appCounts:   map[datatype.EndpointNumber]map[datatype.DeviceTypeID]int{},
+		components:  map[datatype.EndpointNumber]map[*schema.DeviceTypeDefinition][]*dtComponent{},
+		failures:    map[datatype.EndpointNumber]map[*schema.DeviceTypeRequirement][]DeviceTypeViolation{},
+		singletons:  map[datatype.EndpointNumber]map[datatype.ClusterID]*dtSingleton{},
 	}
 }
 
@@ -84,24 +85,24 @@ func newDTPass(facts dtFacts, l *dtLookups) *dtPass {
 // dtResolved is ResolvedEndpoint: the facts of one endpoint resolved in
 // the model.
 type dtResolved struct {
-	ep          uint16
+	ep          datatype.EndpointNumber
 	deviceTypes []*schema.DeviceTypeDefinition
-	servers     map[uint32]bool
-	clients     map[uint32]bool
-	features    map[uint32][]string
-	children    []uint16
-	scope       []uint16
-	scopeSet    map[uint16]bool
+	servers     map[datatype.ClusterID]bool
+	clients     map[datatype.ClusterID]bool
+	features    map[datatype.ClusterID][]string
+	children    []datatype.EndpointNumber
+	scope       []datatype.EndpointNumber
+	scopeSet    map[datatype.EndpointNumber]bool
 	scopeBuilt  bool
 	p           *dtPass
 }
 
-func (p *dtPass) of(ep uint16) *dtResolved {
+func (p *dtPass) of(ep datatype.EndpointNumber) *dtResolved {
 	if r, ok := p.resolved[ep]; ok {
 		return r
 	}
-	r := &dtResolved{ep: ep, p: p, servers: map[uint32]bool{}, clients: map[uint32]bool{}, features: map[uint32][]string{}}
-	listed := map[uint32]bool{}
+	r := &dtResolved{ep: ep, p: p, servers: map[datatype.ClusterID]bool{}, clients: map[datatype.ClusterID]bool{}, features: map[datatype.ClusterID][]string{}}
+	listed := map[datatype.DeviceTypeID]bool{}
 	for _, id := range p.facts.deviceTypeIDs(ep) {
 		// A device type the model does not define states no requirement
 		// that could be checked. One the list names twice counts once —
@@ -129,7 +130,7 @@ func (p *dtPass) of(ep uint16) *dtResolved {
 
 // featuresOf are the codes of the features the endpoint's server cluster
 // supports; none when it has no such server.
-func (r *dtResolved) featuresOf(cluster uint32) []string {
+func (r *dtResolved) featuresOf(cluster datatype.ClusterID) []string {
 	if !r.servers[cluster] {
 		return nil
 	}
@@ -188,13 +189,13 @@ func (r *dtResolved) composesFullFamily() bool {
 // compositionScope is the endpoints the PartsList reaches within the node
 // scope: children for the tree pattern, descendants for full-family,
 // never entering a node endpoint below.
-func (r *dtResolved) compositionScope() []uint16 {
+func (r *dtResolved) compositionScope() []datatype.EndpointNumber {
 	if r.scopeBuilt {
 		return r.scope
 	}
 	full := r.composesFullFamily()
-	var visit func(ep uint16)
-	visit = func(ep uint16) {
+	var visit func(ep datatype.EndpointNumber)
+	visit = func(ep datatype.EndpointNumber) {
 		for _, child := range r.p.of(ep).children {
 			if r.p.of(child).isNodeEndpoint() {
 				continue
@@ -206,7 +207,7 @@ func (r *dtResolved) compositionScope() []uint16 {
 		}
 	}
 	visit(r.ep)
-	r.scopeSet = map[uint16]bool{}
+	r.scopeSet = map[datatype.EndpointNumber]bool{}
 	for _, ep := range r.scope {
 		r.scopeSet[ep] = true
 	}
@@ -214,12 +215,12 @@ func (r *dtResolved) compositionScope() []uint16 {
 	return r.scope
 }
 
-func (r *dtResolved) composes(ep uint16) bool {
+func (r *dtResolved) composes(ep datatype.EndpointNumber) bool {
 	r.compositionScope()
 	return r.scopeSet[ep]
 }
 
-func (r *dtResolved) listsDeviceType(id uint32) bool {
+func (r *dtResolved) listsDeviceType(id datatype.DeviceTypeID) bool {
 	for _, dt := range r.deviceTypes {
 		if dt.ID == id {
 			return true
@@ -232,7 +233,7 @@ func (r *dtResolved) listsDeviceType(id uint32) bool {
 
 // nodeEndpointOf: the closest endpoint at or above ep whose device type is
 // classified a node; false when ep belongs to no node scope.
-func (p *dtPass) nodeEndpointOf(ep uint16) (uint16, bool) {
+func (p *dtPass) nodeEndpointOf(ep datatype.EndpointNumber) (datatype.EndpointNumber, bool) {
 	for cur := ep; ; {
 		if p.of(cur).isNodeEndpoint() {
 			return cur, true
@@ -246,7 +247,7 @@ func (p *dtPass) nodeEndpointOf(ep uint16) (uint16, bool) {
 }
 
 // treeRootOf: the root of ep's tree.
-func (p *dtPass) treeRootOf(ep uint16) uint16 {
+func (p *dtPass) treeRootOf(ep datatype.EndpointNumber) datatype.EndpointNumber {
 	for {
 		parent, ok := p.facts.parentOf(ep)
 		if !ok {
@@ -258,7 +259,7 @@ func (p *dtPass) treeRootOf(ep uint16) uint16 {
 
 // isInScope: whether ep is in the node scope of nodeEp — no node endpoint
 // between them.
-func (p *dtPass) isInScope(ep, nodeEp uint16) bool {
+func (p *dtPass) isInScope(ep, nodeEp datatype.EndpointNumber) bool {
 	for cur := ep; cur != nodeEp; {
 		parent, ok := p.facts.parentOf(cur)
 		if !ok || p.of(cur).isNodeEndpoint() {
@@ -271,10 +272,10 @@ func (p *dtPass) isInScope(ep, nodeEp uint16) bool {
 
 // nodeScopeOf: the node endpoint and its descendants, without a node
 // endpoint below it and that one's descendants.
-func (p *dtPass) nodeScopeOf(nodeEp uint16) []uint16 {
-	scope := []uint16{nodeEp}
-	var visit func(ep uint16)
-	visit = func(ep uint16) {
+func (p *dtPass) nodeScopeOf(nodeEp datatype.EndpointNumber) []datatype.EndpointNumber {
+	scope := []datatype.EndpointNumber{nodeEp}
+	var visit func(ep datatype.EndpointNumber)
+	visit = func(ep datatype.EndpointNumber) {
 		for _, child := range p.of(ep).children {
 			if p.of(child).isNodeEndpoint() {
 				continue
@@ -288,8 +289,8 @@ func (p *dtPass) nodeScopeOf(nodeEp uint16) []uint16 {
 }
 
 // applicationDeviceTypeIDs: the endpoint's application device types.
-func applicationDeviceTypeIDs(r *dtResolved) []uint32 {
-	var ids []uint32
+func applicationDeviceTypeIDs(r *dtResolved) []datatype.DeviceTypeID {
+	var ids []datatype.DeviceTypeID
 	for _, dt := range r.deviceTypes {
 		switch dt.Classification {
 		case "application", "simple", "dynamic":
@@ -302,7 +303,7 @@ func applicationDeviceTypeIDs(r *dtResolved) []uint32 {
 
 // isDuplicate is ConditionAssertions.isDuplicate: the endpoint and a
 // sibling share an application device type (Base's Duplicate condition).
-func (p *dtPass) isDuplicate(ep uint16) bool {
+func (p *dtPass) isDuplicate(ep datatype.EndpointNumber) bool {
 	parent, ok := p.facts.parentOf(ep)
 	if !ok {
 		return false
@@ -313,7 +314,7 @@ func (p *dtPass) isDuplicate(ep uint16) bool {
 	}
 	counts, ok := p.appCounts[parent]
 	if !ok {
-		counts = map[uint32]int{}
+		counts = map[datatype.DeviceTypeID]int{}
 		for _, child := range p.of(parent).children {
 			for _, id := range applicationDeviceTypeIDs(p.of(child)) {
 				counts[id]++
@@ -331,7 +332,7 @@ func (p *dtPass) isDuplicate(ep uint16) bool {
 
 // ownStructuralConditions are the structural conditions ep's own facts
 // decide: all but Duplicate.
-func (p *dtPass) ownStructuralConditions(ep uint16) map[string]bool {
+func (p *dtPass) ownStructuralConditions(ep datatype.EndpointNumber) map[string]bool {
 	r := p.of(ep)
 	conds := map[string]bool{}
 	for _, dt := range r.deviceTypes {
@@ -361,7 +362,7 @@ func (p *dtPass) ownStructuralConditions(ep uint16) map[string]bool {
 
 // conditionScopesOf: the device types whose conditions a stated name
 // resolves in — the endpoint's, or Base's when it lists none.
-func (p *dtPass) conditionScopesOf(ep uint16) []*schema.DeviceTypeDefinition {
+func (p *dtPass) conditionScopesOf(ep datatype.EndpointNumber) []*schema.DeviceTypeDefinition {
 	if dts := p.of(ep).deviceTypes; len(dts) > 0 {
 		return dts
 	}
@@ -369,7 +370,7 @@ func (p *dtPass) conditionScopesOf(ep uint16) []*schema.DeviceTypeDefinition {
 }
 
 // statedConditions are the conditions ep states, as declared.
-func (p *dtPass) statedConditions(ep uint16) []string {
+func (p *dtPass) statedConditions(ep datatype.EndpointNumber) []string {
 	var out []string
 	for _, name := range p.facts.statedConditions(ep) {
 		if c, _ := p.l.resolveStated(p.conditionScopesOf(ep), name); c != "" {
@@ -380,7 +381,7 @@ func (p *dtPass) statedConditions(ep uint16) []string {
 }
 
 // unknownStated is ConditionAssertions.unknownNames.
-func (p *dtPass) unknownStated(ep uint16) []DeviceTypeViolation {
+func (p *dtPass) unknownStated(ep datatype.EndpointNumber) []DeviceTypeViolation {
 	var out []DeviceTypeViolation
 	first := ""
 	if dts := p.of(ep).deviceTypes; len(dts) > 0 {
@@ -413,7 +414,7 @@ type dtAssertion struct {
 // of the endpoints of one node scope, derived per endpoint on request.
 type dtScopeConditions struct {
 	p              *dtPass
-	nodeEp         uint16
+	nodeEp         datatype.EndpointNumber
 	nodeConditions map[string]bool
 	// unknownNodeConditions are the network-interface conditions the scope
 	// cannot answer yet: a NetworkCommissioning server's FeatureMap has not
@@ -422,24 +423,24 @@ type dtScopeConditions struct {
 	// requirement nested in a cluster whose FeatureMap is unknown is
 	// ([ClusterShape]).
 	unknownNodeConditions map[string]bool
-	underived             map[uint16]map[string]bool
-	assertions            map[uint16][]dtAssertion
-	conditions            map[uint16]map[string]bool
+	underived             map[datatype.EndpointNumber]map[string]bool
+	assertions            map[datatype.EndpointNumber][]dtAssertion
+	conditions            map[datatype.EndpointNumber]map[string]bool
 	// rootAsserted are the names among the node endpoint's conditions that
 	// hold only because an endpoint of the scope asserts them at Root
 	// (ConditionAssertions ScopeConditions #rootAsserted).
 	rootAsserted map[string]bool
 }
 
-func (p *dtPass) collect(nodeEp uint16) *dtScopeConditions {
+func (p *dtPass) collect(nodeEp datatype.EndpointNumber) *dtScopeConditions {
 	if c, ok := p.collections[nodeEp]; ok {
 		return c
 	}
 	c := &dtScopeConditions{
 		p: p, nodeEp: nodeEp,
-		underived:    map[uint16]map[string]bool{},
-		assertions:   map[uint16][]dtAssertion{},
-		conditions:   map[uint16]map[string]bool{},
+		underived:    map[datatype.EndpointNumber]map[string]bool{},
+		assertions:   map[datatype.EndpointNumber][]dtAssertion{},
+		conditions:   map[datatype.EndpointNumber]map[string]bool{},
 		rootAsserted: map[string]bool{},
 	}
 	p.collections[nodeEp] = c
@@ -495,7 +496,7 @@ func (s *dtScopeConditions) unknownNodeConditionsOf() map[string]bool {
 
 // unknownConditionsOf: the conditions ep's node scope cannot answer yet;
 // none outside a node scope.
-func (p *dtPass) unknownConditionsOf(ep uint16) map[string]bool {
+func (p *dtPass) unknownConditionsOf(ep datatype.EndpointNumber) map[string]bool {
 	nodeEp, ok := p.nodeEndpointOf(ep)
 	if !ok {
 		return nil
@@ -504,7 +505,7 @@ func (p *dtPass) unknownConditionsOf(ep uint16) map[string]bool {
 }
 
 // underivedOf: structural, node and stated conditions of ep.
-func (s *dtScopeConditions) underivedOf(ep uint16) map[string]bool {
+func (s *dtScopeConditions) underivedOf(ep datatype.EndpointNumber) map[string]bool {
 	if u, ok := s.underived[ep]; ok {
 		return u
 	}
@@ -524,7 +525,7 @@ func (s *dtScopeConditions) underivedOf(ep uint16) map[string]bool {
 
 // assertionsOf: the condition requirements of ep's device types whose
 // conformance is mandatory for ep's underived conditions.
-func (s *dtScopeConditions) assertionsOf(ep uint16) []dtAssertion {
+func (s *dtScopeConditions) assertionsOf(ep datatype.EndpointNumber) []dtAssertion {
 	if a, ok := s.assertions[ep]; ok {
 		return a
 	}
@@ -550,10 +551,12 @@ func (s *dtScopeConditions) assertionsOf(ep uint16) []dtAssertion {
 	return out
 }
 
-func (s *dtScopeConditions) inScope(ep uint16) bool { return s.p.isInScope(ep, s.nodeEp) }
+func (s *dtScopeConditions) inScope(ep datatype.EndpointNumber) bool {
+	return s.p.isInScope(ep, s.nodeEp)
+}
 
 // conditionsOf: the conditions true for ep; none outside the node scope.
-func (s *dtScopeConditions) conditionsOf(ep uint16) map[string]bool {
+func (s *dtScopeConditions) conditionsOf(ep datatype.EndpointNumber) map[string]bool {
 	if c, ok := s.conditions[ep]; ok {
 		return c
 	}
@@ -570,7 +573,7 @@ func (s *dtScopeConditions) conditionsOf(ep uint16) map[string]bool {
 // node scope asserts them at Root; none for any endpoint but the node
 // endpoint. Mirrors packages/model/src/logic/device-types/
 // ConditionAssertions.ts:411-417 at db91886c.
-func (s *dtScopeConditions) rootAssertedOf(ep uint16) map[string]bool {
+func (s *dtScopeConditions) rootAssertedOf(ep datatype.EndpointNumber) map[string]bool {
 	if ep != s.nodeEp {
 		return nil
 	}
@@ -584,7 +587,7 @@ func (s *dtScopeConditions) rootAssertedOf(ep uint16) map[string]bool {
 // Root. Chains are not followed. A name only a Root assertion makes true
 // is recorded for rootAssertedOf (ConditionAssertions.ts:449-471 at
 // db91886c, #assertedOn).
-func (s *dtScopeConditions) assertedOn(ep uint16) map[string]bool {
+func (s *dtScopeConditions) assertedOn(ep datatype.EndpointNumber) map[string]bool {
 	conds := map[string]bool{}
 	for c := range s.underivedOf(ep) {
 		conds[c] = true
@@ -629,7 +632,7 @@ func (s *dtScopeConditions) assertedOn(ep uint16) map[string]bool {
 // descendantAssertionsOf: ep's asserted Descendant condition requirements,
 // each with the endpoints of the declaring device type its composition
 // reaches.
-func (s *dtScopeConditions) descendantAssertionsOf(ep uint16) []dtDescendantAssertion {
+func (s *dtScopeConditions) descendantAssertionsOf(ep datatype.EndpointNumber) []dtDescendantAssertion {
 	if !s.inScope(ep) {
 		return nil
 	}
@@ -638,7 +641,7 @@ func (s *dtScopeConditions) descendantAssertionsOf(ep uint16) []dtDescendantAsse
 		if a.req.Location != schema.LocationDescendant {
 			continue
 		}
-		var matches []uint16
+		var matches []datatype.EndpointNumber
 		if declarer := s.p.l.byName[a.declarer]; declarer != nil {
 			for _, m := range s.p.of(ep).compositionScope() {
 				if s.p.of(m).listsDeviceType(declarer.ID) {
@@ -653,7 +656,7 @@ func (s *dtScopeConditions) descendantAssertionsOf(ep uint16) []dtDescendantAsse
 
 type dtDescendantAssertion struct {
 	assertion dtAssertion
-	matches   []uint16
+	matches   []datatype.EndpointNumber
 }
 
 // --- DeviceTypeConformance.check -------------------------------------------------------
@@ -688,14 +691,14 @@ type dtContext struct {
 // (packages/node/src/node/server/DeviceTypeConformanceService.ts:480-484
 // at db91886c, #judge). check judges any endpoint, as
 // DeviceTypeConformance.check does.
-func (p *dtPass) judged(ep uint16) []DeviceTypeViolation {
+func (p *dtPass) judged(ep datatype.EndpointNumber) []DeviceTypeViolation {
 	if _, ok := p.nodeEndpointOf(ep); !ok {
 		return nil
 	}
 	return p.check(ep)
 }
 
-func (p *dtPass) check(ep uint16) []DeviceTypeViolation {
+func (p *dtPass) check(ep datatype.EndpointNumber) []DeviceTypeViolation {
 	facts := p.of(ep)
 	scopeRoot, ok := p.nodeEndpointOf(ep)
 	if !ok {
@@ -789,7 +792,7 @@ func (c *dtContext) checkCluster(r *schema.DeviceTypeRequirement, side string) {
 	if !ok || kind != "" || !present || side == "client" {
 		return
 	}
-	cluster := r.Referent.ID
+	cluster := datatype.ClusterID(r.Referent.ID)
 	// The features decide what the cluster's other elements require, so a
 	// cluster whose FeatureMap is not known yet is not judged inside.
 	if !c.p.facts.judgeable(c.facts.ep, cluster, schema.RequirementFeature) {
@@ -835,16 +838,16 @@ func (c *dtContext) judgeCluster(r *schema.DeviceTypeRequirement, side string) (
 		return false, "", "", false
 	}
 	if side == "server" {
-		present = c.facts.servers[r.Referent.ID]
+		present = c.facts.servers[datatype.ClusterID(r.Referent.ID)]
 		path = r.Referent.Name
 	} else {
-		present = c.facts.clients[r.Referent.ID]
+		present = c.facts.clients[datatype.ClusterID(r.Referent.ID)]
 		path = "client:" + r.Referent.Name
 	}
 	kind = c.judge(judgement{
 		req: r, applicability: c.p.l.applicabilityOf(r, c.conditions, reqScope{dt: c.scope, unknown: c.unknown}), trueNames: c.conditions,
 		present: present, path: path, subject: side + " cluster " + r.Referent.Name,
-		cluster: r.Referent.ID, hasCluster: true, clusterRequirement: true,
+		cluster: datatype.ClusterID(r.Referent.ID), hasCluster: true, clusterRequirement: true,
 	})
 	return present, path, kind, true
 }
@@ -857,7 +860,7 @@ type judgement struct {
 	present            bool
 	provisional        bool
 	path, subject      string
-	cluster            uint32
+	cluster            datatype.ClusterID
 	hasCluster         bool
 	clusterRequirement bool
 }
@@ -935,7 +938,7 @@ type dtComponent struct {
 // componentsOf: the component requirements of dt, a device type of
 // composing, grouped by component device type — memoized per composing
 // endpoint and device type, under the endpoint's own conditions.
-func (p *dtPass) componentsOf(composing uint16, dt *schema.DeviceTypeDefinition, conditions map[string]bool) []*dtComponent {
+func (p *dtPass) componentsOf(composing datatype.EndpointNumber, dt *schema.DeviceTypeDefinition, conditions map[string]bool) []*dtComponent {
 	byDT, ok := p.components[composing]
 	if !ok {
 		byDT = map[*schema.DeviceTypeDefinition][]*dtComponent{}
@@ -954,7 +957,7 @@ func (p *dtPass) componentsOf(composing uint16, dt *schema.DeviceTypeDefinition,
 // (DeviceTypeConformance.ts groupComponents).
 func (p *dtPass) groupComponents(dt *schema.DeviceTypeDefinition, conditions, unknown map[string]bool) []*dtComponent {
 	var found []*dtComponent
-	index := map[uint32]*dtComponent{}
+	index := map[datatype.DeviceTypeID]*dtComponent{}
 	for i := range dt.Requirements {
 		r := &dt.Requirements[i]
 		comp := p.l.componentOf(r)
@@ -1298,7 +1301,7 @@ type dtFilling struct {
 
 // fillingsOf: the component requirements of composer's device types that
 // facts' endpoint fills with at least one applying instance.
-func (p *dtPass) fillingsOf(composer uint16, facts *dtResolved, conditions map[string]bool) []dtFilling {
+func (p *dtPass) fillingsOf(composer datatype.EndpointNumber, facts *dtResolved, conditions map[string]bool) []dtFilling {
 	var filled []dtFilling
 	for _, dt := range p.of(composer).deviceTypes {
 		for _, comp := range p.componentsOf(composer, dt, conditions) {
@@ -1323,7 +1326,7 @@ func (p *dtPass) fillingsOf(composer uint16, facts *dtResolved, conditions map[s
 
 // unfilled is the violation of facts' endpoint filling f but satisfying none
 // of its instances, or false when it satisfies one.
-func (p *dtPass) unfilled(composer uint16, facts *dtResolved, f dtFilling, collection *dtScopeConditions) (DeviceTypeViolation, bool) {
+func (p *dtPass) unfilled(composer datatype.EndpointNumber, facts *dtResolved, f dtFilling, collection *dtScopeConditions) (DeviceTypeViolation, bool) {
 	fails := make([][]DeviceTypeViolation, len(f.instances))
 	for i, inst := range f.instances {
 		fails[i] = p.failuresOf(facts, inst.req, f.deviceType, collection)
@@ -1436,7 +1439,7 @@ func describeInstance(comp *dtComponent, inst *schema.DeviceTypeRequirement) str
 type dtSingleton struct {
 	cluster    string
 	deviceType string
-	endpoints  map[uint16]bool
+	endpoints  map[datatype.EndpointNumber]bool
 }
 
 // checkSingletons reports each server cluster of the endpoint that a device
@@ -1448,18 +1451,18 @@ func (p *dtPass) checkSingletons(violations *[]DeviceTypeViolation, facts *dtRes
 	}
 	singletons, ok := p.singletons[nodeEp]
 	if !ok {
-		singletons = map[uint32]*dtSingleton{}
+		singletons = map[datatype.ClusterID]*dtSingleton{}
 		for _, ep := range p.nodeScopeOf(nodeEp) {
 			p.declare(singletons, ep)
 		}
 		p.singletons[nodeEp] = singletons
 	}
-	ids := make([]uint32, 0, len(singletons))
+	ids := make([]datatype.ClusterID, 0, len(singletons))
 	for id := range singletons {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	var listed map[uint32]bool
+	var listed map[datatype.ClusterID]bool
 	for _, id := range ids {
 		s := singletons[id]
 		if s.endpoints[facts.ep] || !facts.servers[id] {
@@ -1480,17 +1483,17 @@ func (p *dtPass) checkSingletons(violations *[]DeviceTypeViolation, facts *dtRes
 }
 
 // declare adds the singletons ep's device types declare.
-func (p *dtPass) declare(singletons map[uint32]*dtSingleton, ep uint16) {
+func (p *dtPass) declare(singletons map[datatype.ClusterID]*dtSingleton, ep datatype.EndpointNumber) {
 	for _, dt := range p.of(ep).deviceTypes {
 		for i := range dt.Requirements {
 			r := &dt.Requirements[i]
 			if r.Element != schema.RequirementServerCluster || !r.Singleton || !r.Referent.Resolved {
 				continue
 			}
-			s, ok := singletons[r.Referent.ID]
+			s, ok := singletons[datatype.ClusterID(r.Referent.ID)]
 			if !ok {
-				s = &dtSingleton{cluster: r.Referent.Name, deviceType: dt.Name, endpoints: map[uint16]bool{}}
-				singletons[r.Referent.ID] = s
+				s = &dtSingleton{cluster: r.Referent.Name, deviceType: dt.Name, endpoints: map[datatype.EndpointNumber]bool{}}
+				singletons[datatype.ClusterID(r.Referent.ID)] = s
 			}
 			s.endpoints[ep] = true
 		}
@@ -1499,12 +1502,12 @@ func (p *dtPass) declare(singletons map[uint32]*dtSingleton, ep uint16) {
 
 // listedServerClusters: the server clusters the endpoint's device types
 // list, with any conformance.
-func listedServerClusters(facts *dtResolved) map[uint32]bool {
-	listed := map[uint32]bool{}
+func listedServerClusters(facts *dtResolved) map[datatype.ClusterID]bool {
+	listed := map[datatype.ClusterID]bool{}
 	for _, dt := range facts.deviceTypes {
 		for i := range dt.Requirements {
 			if r := &dt.Requirements[i]; r.Element == schema.RequirementServerCluster && r.Referent.Resolved {
-				listed[r.Referent.ID] = true
+				listed[datatype.ClusterID(r.Referent.ID)] = true
 			}
 		}
 	}

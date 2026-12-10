@@ -8,9 +8,10 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
-	mstore "thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // failOnceAuxSourceA1 is a deferAuxSource whose next AuxiliaryACL, once
@@ -20,7 +21,7 @@ type failOnceAuxSourceA1 struct {
 	fail atomic.Bool
 }
 
-func (s *failOnceAuxSourceA1) AuxiliaryACL(ctx context.Context, f uint8) ([]mstore.ACLEntry, error) {
+func (s *failOnceAuxSourceA1) AuxiliaryACL(ctx context.Context, f datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	if s.fail.CompareAndSwap(true, false) {
 		return nil, errInjectedIO
 	}
@@ -35,16 +36,16 @@ func (s *failOnceAuxSourceA1) AuxiliaryACL(ctx context.Context, f uint8) ([]msto
 // the reader's.
 func TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev := &deferAuxEvents{got: map[uint8]*uint64{}}
+	ev := &deferAuxEvents{got: map[uint8]*datatype.NodeID{}}
 	ac.SetMatterEventEmitter(ev)
 	src := &failOnceAuxSourceA1{deferAuxSource: &deferAuxSource{}}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA, reader = 0xA1, 0xB2
-	ctxA := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), adminA, nil)
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
 	src.fail.Store(true)
 	src.add(ctxA, 1, true) // the change's synchronisation fails
 	ev.mu.Lock()
@@ -55,8 +56,8 @@ func TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1(t *testing.T) {
 	}
 	v0 := ac.MatterDataVersion()
 
-	readCtx := im.WithSubject(im.WithFabricFilter(context.Background(), true, 2), reader, nil)
-	if _, ok := ac.MatterReadFiltered(readCtx, 0x0000); !ok {
+	readCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: reader, FabricFiltered: true})
+	if _, ok := ac.MatterRead(readCtx, 0x0000); !ok {
 		t.Fatal("the Acl read failed")
 	}
 	if v := ac.MatterDataVersion(); v == v0 {

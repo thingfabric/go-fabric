@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 )
@@ -64,7 +66,7 @@ func imageHandler(img []byte, contentLength bool) http.HandlerFunc {
 func newHTTPSHarness(t *testing.T, s *otaHTTPSServer, mutate func(*OTARequestorConfig)) *otaHTTPSHarness {
 	t.Helper()
 	h := newOtaHarness(t, func(c *OTARequestorConfig) {
-		c.TransferProtocols = []DownloadProtocol{DownloadProtocolBDXSynchronous, DownloadProtocolHTTPS}
+		c.TransferProtocols = []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous, provdef.DownloadProtocolHttps}
 		c.HTTPClient = s.srv.Client()
 		if mutate != nil {
 			mutate(c)
@@ -85,7 +87,7 @@ func (h *otaHarness) offering(uri string, version uint32) provdef.QueryImageResp
 }
 
 func (h *otaHarness) downloadErrors() []otadef.DownloadErrorEvent {
-	events := h.events.of(otadef.EventDownloadError)
+	events := h.events.of(uint32(otadef.EventDownloadError))
 	out := make([]otadef.DownloadErrorEvent, 0, len(events))
 	for _, e := range events {
 		out = append(out, e.(otadef.DownloadErrorEvent)) //nolint:forcetypeassert // test
@@ -94,7 +96,7 @@ func (h *otaHarness) downloadErrors() []otadef.DownloadErrorEvent {
 }
 
 func (h *otaHarness) progressValue() (uint8, bool) {
-	v, _ := h.r.MatterRead(otadef.AttrUpdateStateProgress)
+	v, _ := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateStateProgress)
 	p, ok := v.(uint8)
 	return p, ok
 }
@@ -423,9 +425,9 @@ func TestOTARequestorHTTPS_Refused(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		scheme    string
-		protocols []DownloadProtocol
+		protocols []provdef.DownloadProtocolEnum
 	}{
-		"http":              {"http", []DownloadProtocol{DownloadProtocolBDXSynchronous, DownloadProtocolHTTPS}},
+		"http":              {"http", []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous, provdef.DownloadProtocolHttps}},
 		"https-unannounced": {"https", nil},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -476,9 +478,9 @@ func TestOTARequestorHTTPS_FetchRejected(t *testing.T) {
 // alone (:1372).
 func TestOTARequestorHTTPS_BDXOfferStillWorks(t *testing.T) {
 	t.Parallel()
-	for name, protocols := range map[string][]DownloadProtocol{
+	for name, protocols := range map[string][]provdef.DownloadProtocolEnum{
 		"default":    nil,
-		"with-https": {DownloadProtocolBDXSynchronous, DownloadProtocolHTTPS},
+		"with-https": {provdef.DownloadProtocolBdxSynchronous, provdef.DownloadProtocolHttps},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -487,7 +489,7 @@ func TestOTARequestorHTTPS_BDXOfferStillWorks(t *testing.T) {
 			h.r.performUpdateQuery(context.Background())
 			want := protocols
 			if want == nil {
-				want = []DownloadProtocol{DownloadProtocolBDXSynchronous}
+				want = []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous}
 			}
 			if got := h.provider.queries[0].ProtocolsSupported; !slices.Equal(got, want) {
 				t.Fatalf("ProtocolsSupported %v, want %v", got, want)
@@ -503,7 +505,7 @@ func TestOTARequestorHTTPS_BDXOfferStillWorks(t *testing.T) {
 	// requestor's own copy.
 	s := newOtaHTTPSServer(t, http.NotFound)
 	h := newHTTPSHarness(t, s, nil)
-	h.r.cfg.TransferProtocols = []DownloadProtocol{DownloadProtocolHTTPS}
+	h.r.cfg.TransferProtocols = []provdef.DownloadProtocolEnum{provdef.DownloadProtocolHttps}
 	h.provider.answer = func(int) (provdef.QueryImageResponse, error) { return h.available(2), nil }
 	h.r.performUpdateQuery(context.Background())
 	if h.provider.transfers != 0 || len(h.applier.applied) != 0 {
@@ -518,28 +520,28 @@ func TestOTARequestorHTTPS_BDXOfferStillWorks(t *testing.T) {
 func TestOTARequestorHTTPS_Config(t *testing.T) {
 	t.Parallel()
 	base := OTARequestorConfig{NodeInformation: func() OtaNodeInformation { return OtaNodeInformation{} }, DownloadDir: t.TempDir()}
-	for _, p := range []DownloadProtocol{provdef.DownloadProtocolBdxAsynchronous, provdef.DownloadProtocolVendorSpecific} {
+	for _, p := range []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxAsynchronous, provdef.DownloadProtocolVendorSpecific} {
 		cfg := base
-		cfg.TransferProtocols = []DownloadProtocol{DownloadProtocolBDXSynchronous, p}
+		cfg.TransferProtocols = []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous, p}
 		if _, err := NewOTASoftwareUpdateRequestor(cfg); err == nil {
 			t.Fatalf("protocol %d accepted", p)
 		}
 	}
 	noBDX := base
-	noBDX.TransferProtocols = []DownloadProtocol{DownloadProtocolHTTPS}
+	noBDX.TransferProtocols = []provdef.DownloadProtocolEnum{provdef.DownloadProtocolHttps}
 	if _, err := NewOTASoftwareUpdateRequestor(noBDX); err == nil {
 		t.Fatal("a list without BDX synchronous accepted")
 	}
 	cfg := base
-	list := []DownloadProtocol{DownloadProtocolBDXSynchronous, DownloadProtocolHTTPS}
+	list := []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous, provdef.DownloadProtocolHttps}
 	cfg.TransferProtocols = list
 	r, err := NewOTASoftwareUpdateRequestor(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	list[1] = DownloadProtocolBDXSynchronous
+	list[1] = provdef.DownloadProtocolBdxSynchronous
 	hc, ok := r.cfg.HTTPClient.(*http.Client)
-	if r.cfg.TransferProtocols[1] != DownloadProtocolHTTPS || !ok || hc.Transport != nil || hc.CheckRedirect == nil ||
+	if r.cfg.TransferProtocols[1] != provdef.DownloadProtocolHttps || !ok || hc.Transport != nil || hc.CheckRedirect == nil ||
 		r.cfg.HTTPSMaxImageSize != defaultOtaHTTPSMaxImageSize || r.cfg.HTTPSIdleTimeout != defaultOtaHTTPSIdleTimeout {
 		t.Fatalf("config %+v", r.cfg)
 	}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -34,15 +35,15 @@ func TestIdleReaperSparesASessionWithASubscription(t *testing.T) {
 
 	var (
 		mu     sync.Mutex
-		closed []uint16
+		closed []datatype.SessionID
 	)
-	sessions.SetOnSessionClose(func(id uint16) {
+	sessions.OnSessionClose(func(id datatype.SessionID) {
 		subs.CloseSession(id)
 		mu.Lock()
 		closed = append(closed, id)
 		mu.Unlock()
 	})
-	snapshot := func() []uint16 {
+	snapshot := func() []datatype.SessionID {
 		mu.Lock()
 		defer mu.Unlock()
 		return slices.Clone(closed)

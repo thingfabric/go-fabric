@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -63,10 +64,10 @@ type Identifier struct {
 	instanceID string
 	long       uint16
 	short      uint8
-	vendor     uint16
+	vendor     datatype.VendorID
 	product    uint16
 	hasProduct bool
-	deviceType uint32
+	deviceType datatype.DeviceTypeID
 }
 
 // ByInstanceID selects the node with this instance name (the first label
@@ -85,15 +86,17 @@ func ByShortDiscriminator(d uint8) Identifier {
 }
 
 // ByVendor selects nodes of this vendor.
-func ByVendor(vendor uint16) Identifier { return Identifier{kind: identifyVendor, vendor: vendor} }
+func ByVendor(vendor datatype.VendorID) Identifier {
+	return Identifier{kind: identifyVendor, vendor: vendor}
+}
 
 // ByVendorProduct selects nodes of this vendor and product.
-func ByVendorProduct(vendor, product uint16) Identifier {
+func ByVendorProduct(vendor datatype.VendorID, product uint16) Identifier {
 	return Identifier{kind: identifyVendor, vendor: vendor, product: product, hasProduct: true}
 }
 
 // ByDeviceType selects nodes announcing this device type.
-func ByDeviceType(deviceType uint32) Identifier {
+func ByDeviceType(deviceType datatype.DeviceTypeID) Identifier {
 	return Identifier{kind: identifyDeviceType, deviceType: deviceType}
 }
 
@@ -268,7 +271,7 @@ func buildDevice(nm *Name) (Device, bool) {
 func hostnameOf(nm *Name) string {
 	var hosts []string
 	for _, r := range nm.records.values() {
-		if r.Type != TypeSRV {
+		if r.Type != mdns.DNSTypeSRV {
 			continue
 		}
 		h, _, _ := strings.Cut(r.SRV.Target, ".")
@@ -630,7 +633,7 @@ func (s *Scanner) startDiscovery(id Identifier) func() {
 	cancels := make([]func(), 0, len(qnames))
 	for _, qname := range qnames {
 		cancel, _ := s.names.solicitor.discover(
-			&solicitation{name: s.names.get(qname), types: []mdns.DNSType{TypePTR}},
+			&solicitation{name: s.names.get(qname), types: []mdns.DNSType{mdns.DNSTypePTR}},
 			&Retries{MaximumInterval: CommissioningRetryInterval},
 		)
 		cancels = append(cancels, cancel)
@@ -740,10 +743,10 @@ func (s *Scanner) onDiscovered(nm *Name) {
 	}
 
 	// Ask for what is missing now rather than at the next PTR retry.
-	types := []mdns.DNSType{TypeSRV, TypeTXT}
+	types := []mdns.DNSType{mdns.DNSTypeSRV, mdns.DNSTypeTXT}
 	for _, r := range nm.records.values() {
-		if r.Type == TypeSRV {
-			types = []mdns.DNSType{TypeTXT}
+		if r.Type == mdns.DNSTypeSRV {
+			types = []mdns.DNSType{mdns.DNSTypeTXT}
 			break
 		}
 	}
@@ -779,7 +782,7 @@ func (s *Scanner) onDiscovered(nm *Name) {
 // maxCachedRecords (review II, R2-C2-bound-2151).
 func (s *Scanner) followPointers(nm *Name) {
 	for _, r := range nm.records.values() {
-		if r.Type != TypePTR || strings.HasPrefix(r.PTR, "_") {
+		if r.Type != mdns.DNSTypePTR || strings.HasPrefix(r.PTR, "_") {
 			continue
 		}
 		target := s.names.maybeGet(r.PTR)
@@ -787,9 +790,9 @@ func (s *Scanner) followPointers(nm *Name) {
 		if target != nil {
 			for _, tr := range target.records.values() {
 				switch tr.Type {
-				case TypeSRV:
+				case mdns.DNSTypeSRV:
 					hasSRV = true
-				case TypeTXT:
+				case mdns.DNSTypeTXT:
 					hasTXT = true
 				default:
 				}
@@ -797,10 +800,10 @@ func (s *Scanner) followPointers(nm *Name) {
 		}
 		var types []mdns.DNSType
 		if !hasSRV {
-			types = append(types, TypeSRV)
+			types = append(types, mdns.DNSTypeSRV)
 		}
 		if !hasTXT {
-			types = append(types, TypeTXT)
+			types = append(types, mdns.DNSTypeTXT)
 		}
 		if len(types) == 0 {
 			continue
@@ -855,7 +858,7 @@ func (s *Scanner) cacheDevice(lower string, d Device, svc *Service, nm *Name) {
 func touchesTXT(ch Changes) bool {
 	for _, rs := range [][]*Record{ch.Updated, ch.Deleted} {
 		for _, r := range rs {
-			if r.Type == TypeTXT {
+			if r.Type == mdns.DNSTypeTXT {
 				return true
 			}
 		}
@@ -905,10 +908,10 @@ func sameTXT(a, b *Device) bool {
 // Mirrors matter.js 0ceb202d CommissionableMdnsScanner.ts:414-441.
 func (s *Scanner) solicitAndArmAddresses(c *cachedDevice) {
 	for _, r := range c.name.records.values() {
-		if r.Type != TypeSRV {
+		if r.Type != mdns.DNSTypeSRV {
 			continue
 		}
-		s.names.solicitor.solicit(&solicitation{name: s.names.get(r.SRV.Target), types: []mdns.DNSType{TypeA, TypeAAAA}})
+		s.names.solicitor.solicit(&solicitation{name: s.names.get(r.SRV.Target), types: []mdns.DNSType{mdns.DNSTypeA, mdns.DNSTypeAAAA}})
 	}
 	if c.onAddresses != nil {
 		return

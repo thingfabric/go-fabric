@@ -10,7 +10,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -53,20 +56,20 @@ func TestThreadConnectOutlivesFailSafe(t *testing.T) {
 	armed := true
 	var crumbs []uint64
 	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-		BorderRouter: br, FailSafe: func() (uint8, bool) { return 0, armed },
+		BorderRouter: br, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed },
 		SetBreadcrumb: func(v uint64) { crumbs = append(crumbs, v) },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	if _, err := n.MatterInvoke(ctx, netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: oldXP}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := n.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset}); err != nil {
 		t.Fatal(err)
 	}
-	statusBefore, _ := n.MatterRead(netcommAttrLastNetworkingStatus)
+	statusBefore, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkingStatus)
 	done := make(chan struct{})
 	var resp any
 	var respErr error
@@ -94,10 +97,10 @@ func TestThreadConnectOutlivesFailSafe(t *testing.T) {
 	if len(crumbs) > crumbsAtExpiry {
 		t.Errorf("Breadcrumb %v written after the fail-safe expired", crumbs[crumbsAtExpiry:])
 	}
-	if last, _ := n.MatterRead(netcommAttrLastNetworkID); last != nil {
+	if last, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkID); last != nil {
 		t.Errorf("LastNetworkID = %x after the abandoned ConnectNetwork, want it untouched (null)", last)
 	}
-	if st, _ := n.MatterRead(netcommAttrLastNetworkingStatus); st != statusBefore {
+	if st, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkingStatus); st != statusBefore {
 		t.Errorf("LastNetworkingStatus = %v after the abandoned ConnectNetwork, want %v", st, statusBefore)
 	}
 	nets := networksOf(t, n)
@@ -113,16 +116,18 @@ func TestThreadBreadcrumbListenerMayReadTheServer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		sim := &simBorderRouter{}
 		n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-			BorderRouter: sim, FailSafe: func() (uint8, bool) { return 0, true },
+			BorderRouter: sim, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true },
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		n.AttachFailSafe(nil, func(uint64) { n.MatterRead(netcommAttrNetworks) })
+		n.AttachFailSafe(nil, func(uint64) {
+			n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks)
+		})
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			_, _ = n.MatterInvoke(context.Background(), netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset, Breadcrumb: bc(3)})
+			_, _ = n.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset, Breadcrumb: bc(3)})
 		}()
 		select {
 		case <-done:
@@ -139,12 +144,12 @@ func TestThreadSecondConnectIsBusy(t *testing.T) {
 	sim := &simBorderRouter{}
 	br := &gatedBorderRouter{simBorderRouter: sim, hold: threadDataset, entered: make(chan struct{}), release: make(chan struct{})}
 	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-		BorderRouter: br, FailSafe: func() (uint8, bool) { return 0, true },
+		BorderRouter: br, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	if _, err := n.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset}); err != nil {
 		t.Fatal(err)
 	}

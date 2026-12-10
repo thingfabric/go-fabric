@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -35,10 +36,10 @@ func TestGroupEncodeMatchesMatterJS(t *testing.T) {
 			hdr := message.Header{
 				SessionID: f.GroupSessionID, MessageCounter: f.Counter,
 				HasSourceNodeID: true, SourceNodeID: source,
-				DestSize: message.DestGroup, DestGroupID: f.GroupID,
+				DestSize: message.DestGroup, DestGroupID: uint16(f.GroupID),
 				SessionType: message.SessionGroup, Privacy: f.Privacy,
 			}
-			raw, ct, err := channel.EncryptGroup(op, source, hdr, mustHex(t, f.Plaintext))
+			raw, ct, err := channel.EncryptGroup(op, datatype.NodeID(source), hdr, mustHex(t, f.Plaintext))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -56,15 +57,15 @@ func TestGroupEncodeMatchesMatterJS(t *testing.T) {
 			var compressed [8]byte
 			copy(compressed[:], mustHex(t, f.CompressedFabricID))
 			st := newMemStore()
-			st.addFabric(1, mustUint(t, f.FabricID), compressed)
+			st.addFabric(1, datatype.FabricID(mustUint(t, f.FabricID)), compressed)
 			st.putKeySet(1, store.GroupKeySet{GroupKeySetID: f.KeySetID, EpochKey0: mustHex(t, f.EpochKey), EpochStart0: 1})
-			st.mapGroup(1, f.GroupID, f.KeySetID)
+			st.mapGroup(1, uint16(f.GroupID), f.KeySetID)
 			m, err := NewManager(st, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			msg, err := m.Decode(context.Background(), datagram)
-			if err != nil || hex.EncodeToString(msg.Payload) != f.Plaintext || msg.SourceNodeID != source {
+			if err != nil || hex.EncodeToString(msg.Payload) != f.Plaintext || msg.SourceNodeID != datatype.NodeID(source) {
 				t.Fatalf("Decode of the encoded datagram: %+v, %v", msg, err)
 			}
 		})

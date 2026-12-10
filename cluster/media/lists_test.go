@@ -16,6 +16,8 @@ import (
 	inputdef "thingfabric.dev/go-fabric/cluster/spec/mediainput"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,7 +27,7 @@ type outputs struct {
 	renames []outputdef.RenameOutputRequest
 }
 
-func (o *outputs) SelectOutput(_ context.Context, st *media.OutputState, req outputdef.SelectOutputRequest) error {
+func (o *outputs) SelectOutput(_ context.Context, st *outputdef.State, req outputdef.SelectOutputRequest) error {
 	for _, out := range st.OutputList {
 		if out.Index == req.Index {
 			st.CurrentOutput = req.Index
@@ -35,7 +37,7 @@ func (o *outputs) SelectOutput(_ context.Context, st *media.OutputState, req out
 	return errPort
 }
 
-func (o *outputs) RenameOutput(_ context.Context, st *media.OutputState, req outputdef.RenameOutputRequest) error {
+func (o *outputs) RenameOutput(_ context.Context, st *outputdef.State, req outputdef.RenameOutputRequest) error {
 	o.renames = append(o.renames, req)
 	for i := range st.OutputList {
 		if st.OutputList[i].Index == req.Index {
@@ -47,7 +49,7 @@ func (o *outputs) RenameOutput(_ context.Context, st *media.OutputState, req out
 
 type selectOnlyOutputs struct{ inner outputs }
 
-func (s *selectOnlyOutputs) SelectOutput(ctx context.Context, st *media.OutputState, req outputdef.SelectOutputRequest) error {
+func (s *selectOnlyOutputs) SelectOutput(ctx context.Context, st *outputdef.State, req outputdef.SelectOutputRequest) error {
 	return s.inner.SelectOutput(ctx, st, req)
 }
 
@@ -67,7 +69,7 @@ func TestAudioOutput(t *testing.T) {
 	initial := hdmiOutputs()
 	srv, err := media.NewOutputs(media.OutputsConfig{
 		Port: port, Features: outputdef.FeatureNameUpdates,
-		Initial: media.OutputState{OutputList: initial, CurrentOutput: 1},
+		Initial: outputdef.State{OutputList: initial, CurrentOutput: 1},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -107,11 +109,11 @@ func TestAudioOutputConstruction(t *testing.T) {
 	}
 	if _, err := media.NewOutputs(media.OutputsConfig{
 		Port: &selectOnlyOutputs{}, Features: outputdef.FeatureNameUpdates,
-		Initial: media.OutputState{OutputList: hdmiOutputs()},
+		Initial: outputdef.State{OutputList: hdmiOutputs()},
 	}); !errors.Is(err, media.ErrNotImplemented) {
 		t.Errorf("NU without RenameOutput: %v", err)
 	}
-	srv, err := media.NewOutputs(media.OutputsConfig{Port: &outputs{}, Initial: media.OutputState{OutputList: hdmiOutputs()}})
+	srv, err := media.NewOutputs(media.OutputsConfig{Port: &outputs{}, Initial: outputdef.State{OutputList: hdmiOutputs()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,53 +122,48 @@ func TestAudioOutputConstruction(t *testing.T) {
 	if _, err := media.NewOutputs(media.OutputsConfig{}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
-	// A state the port leaves without its list fails the command and
-	// commits nothing.
-	if err := srv.SetState(media.OutputState{}); !errors.Is(err, media.ErrMissingState) {
-		t.Errorf("SetState without OutputList: %v", err)
-	}
 }
 
 // --- MediaInput --------------------------------------------------------
 
 type inputs struct{ shown, hidden int }
 
-func (p *inputs) SelectInput(_ context.Context, st *media.InputState, req inputdef.SelectInputRequest) error {
+func (p *inputs) SelectInput(_ context.Context, st *inputdef.State, req inputdef.SelectInputRequest) error {
 	st.CurrentInput = req.Index
 	return nil
 }
 
-func (p *inputs) ShowInputStatus(context.Context, *media.InputState) error {
+func (p *inputs) ShowInputStatus(context.Context, *inputdef.State) error {
 	p.shown++
 	return nil
 }
 
-func (p *inputs) HideInputStatus(context.Context, *media.InputState) error {
+func (p *inputs) HideInputStatus(context.Context, *inputdef.State) error {
 	p.hidden++
 	return nil
 }
 
-func (p *inputs) RenameInput(_ context.Context, st *media.InputState, req inputdef.RenameInputRequest) error {
+func (p *inputs) RenameInput(_ context.Context, st *inputdef.State, req inputdef.RenameInputRequest) error {
 	for i := range st.InputList {
 		if st.InputList[i].Index == req.Index {
 			st.InputList[i].Name = req.Name
 			return nil
 		}
 	}
-	return media.StatusError{Status: im.StatusInvalidCommand}
+	return contract.StatusError{Status: uint8(im.StatusInvalidCommand)}
 }
 
 type fixedInputs struct{ inner inputs }
 
-func (p *fixedInputs) SelectInput(ctx context.Context, st *media.InputState, req inputdef.SelectInputRequest) error {
+func (p *fixedInputs) SelectInput(ctx context.Context, st *inputdef.State, req inputdef.SelectInputRequest) error {
 	return p.inner.SelectInput(ctx, st, req)
 }
 
-func (p *fixedInputs) ShowInputStatus(ctx context.Context, st *media.InputState) error {
+func (p *fixedInputs) ShowInputStatus(ctx context.Context, st *inputdef.State) error {
 	return p.inner.ShowInputStatus(ctx, st)
 }
 
-func (p *fixedInputs) HideInputStatus(ctx context.Context, st *media.InputState) error {
+func (p *fixedInputs) HideInputStatus(ctx context.Context, st *inputdef.State) error {
 	return p.inner.HideInputStatus(ctx, st)
 }
 
@@ -181,7 +178,7 @@ func TestMediaInput(t *testing.T) {
 	}
 	srv, err := media.NewInputs(media.InputsConfig{
 		Port: port, Features: inputdef.FeatureNameUpdates,
-		Initial: media.InputState{InputList: list, CurrentInput: 1},
+		Initial: inputdef.State{InputList: list, CurrentInput: 1},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -193,7 +190,7 @@ func TestMediaInput(t *testing.T) {
 	if v := read(t, srv, inputdef.AttrCurrentInput); v != uint8(2) {
 		t.Errorf("CurrentInput %v", v)
 	}
-	for _, cmd := range []uint32{inputdef.CmdShowInputStatus, inputdef.CmdHideInputStatus} {
+	for _, cmd := range []datatype.CommandID{inputdef.CmdShowInputStatus, inputdef.CmdHideInputStatus} {
 		var req spec.Encodable = inputdef.ShowInputStatusRequest{}
 		if cmd == inputdef.CmdHideInputStatus {
 			req = inputdef.HideInputStatusRequest{}
@@ -216,7 +213,7 @@ func TestMediaInput(t *testing.T) {
 
 	if _, err := media.NewInputs(media.InputsConfig{
 		Port: &fixedInputs{}, Features: inputdef.FeatureNameUpdates,
-		Initial: media.InputState{InputList: list},
+		Initial: inputdef.State{InputList: list},
 	}); !errors.Is(err, media.ErrNotImplemented) {
 		t.Errorf("NU without RenameInput: %v", err)
 	}
@@ -232,7 +229,7 @@ func TestMediaInput(t *testing.T) {
 
 type targets struct{}
 
-func (targets) NavigateTarget(_ context.Context, st *media.TargetState, req targetdef.NavigateTargetRequest) (targetdef.NavigateTargetResponse, error) {
+func (targets) NavigateTarget(_ context.Context, st *targetdef.State, req targetdef.NavigateTargetRequest) (targetdef.NavigateTargetResponse, error) {
 	for _, tg := range st.TargetList {
 		if tg.Identifier == req.Target {
 			st.CurrentTarget = req.Target
@@ -248,9 +245,9 @@ func TestTargetNavigator(t *testing.T) {
 	t.Parallel()
 	srv, err := media.NewTargets(media.TargetsConfig{
 		Port:       targets{},
-		Attributes: []uint32{targetdef.AttrCurrentTarget},
-		Events:     []uint32{targetdef.EventTargetUpdated},
-		Initial: media.TargetState{
+		Attributes: []datatype.AttributeID{targetdef.AttrCurrentTarget},
+		Events:     []datatype.EventID{targetdef.EventTargetUpdated},
+		Initial: targetdef.State{
 			TargetList:    []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}, {Identifier: 2, Name: "settings"}},
 			CurrentTarget: 0xFF,
 		},
@@ -266,7 +263,7 @@ func TestTargetNavigator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, targetdef.Definition, targetdef.CmdNavigateTargetResponse, resp.(targetdef.NavigateTargetResponse),
+	wantResponse(t, targetdef.Definition, uint32(targetdef.CmdNavigateTargetResponse), resp.(targetdef.NavigateTargetResponse),
 		targetdef.NavigateTargetResponse{Status: targetdef.StatusSuccess, Data: spectest.Ptr("data response")})
 	if v := read(t, srv, targetdef.AttrCurrentTarget); v != uint8(2) {
 		t.Errorf("CurrentTarget %v", v)
@@ -295,7 +292,7 @@ type tuner struct {
 	recorded []string
 }
 
-func (tn *tuner) ChangeChannel(_ context.Context, st *media.ChannelState, req channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
+func (tn *tuner) ChangeChannel(_ context.Context, st *channeldef.State, req channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
 	var hits []channeldef.ChannelInfoStruct
 	for _, c := range st.ChannelList {
 		if c.Name != nil && *c.Name == req.Match {
@@ -312,7 +309,7 @@ func (tn *tuner) ChangeChannel(_ context.Context, st *media.ChannelState, req ch
 	return channeldef.ChangeChannelResponse{Status: channeldef.StatusMultipleMatches}, nil
 }
 
-func (tn *tuner) ChangeChannelByNumber(_ context.Context, st *media.ChannelState, req channeldef.ChangeChannelByNumberRequest) error {
+func (tn *tuner) ChangeChannelByNumber(_ context.Context, st *channeldef.State, req channeldef.ChangeChannelByNumberRequest) error {
 	for i, c := range st.ChannelList {
 		if c.MajorNumber == req.MajorNumber && c.MinorNumber == req.MinorNumber {
 			st.CurrentChannel = &st.ChannelList[i]
@@ -322,7 +319,7 @@ func (tn *tuner) ChangeChannelByNumber(_ context.Context, st *media.ChannelState
 	return errPort
 }
 
-func (tn *tuner) SkipChannel(_ context.Context, st *media.ChannelState, req channeldef.SkipChannelRequest) error {
+func (tn *tuner) SkipChannel(_ context.Context, st *channeldef.State, req channeldef.SkipChannelRequest) error {
 	i := slices.IndexFunc(st.ChannelList, func(c channeldef.ChannelInfoStruct) bool {
 		return st.CurrentChannel != nil && c.MajorNumber == st.CurrentChannel.MajorNumber && c.MinorNumber == st.CurrentChannel.MinorNumber
 	})
@@ -331,31 +328,31 @@ func (tn *tuner) SkipChannel(_ context.Context, st *media.ChannelState, req chan
 	return nil
 }
 
-func (tn *tuner) GetProgramGuide(_ context.Context, _ *media.ChannelState, _ channeldef.GetProgramGuideRequest) (channeldef.ProgramGuideResponse, error) {
+func (tn *tuner) GetProgramGuide(_ context.Context, _ *channeldef.State, _ channeldef.GetProgramGuideRequest) (channeldef.ProgramGuideResponse, error) {
 	return channeldef.ProgramGuideResponse{ProgramList: []channeldef.ProgramStruct{}}, nil
 }
 
-func (tn *tuner) RecordProgram(_ context.Context, _ *media.ChannelState, req channeldef.RecordProgramRequest) error {
+func (tn *tuner) RecordProgram(_ context.Context, _ *channeldef.State, req channeldef.RecordProgramRequest) error {
 	tn.recorded = append(tn.recorded, req.ProgramIdentifier)
 	return nil
 }
 
-func (tn *tuner) CancelRecordProgram(_ context.Context, _ *media.ChannelState, req channeldef.CancelRecordProgramRequest) error {
+func (tn *tuner) CancelRecordProgram(_ context.Context, _ *channeldef.State, req channeldef.CancelRecordProgramRequest) error {
 	tn.recorded = slices.DeleteFunc(tn.recorded, func(id string) bool { return id == req.ProgramIdentifier })
 	return nil
 }
 
 type basicTuner struct{ inner tuner }
 
-func (b *basicTuner) ChangeChannel(ctx context.Context, st *media.ChannelState, req channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
+func (b *basicTuner) ChangeChannel(ctx context.Context, st *channeldef.State, req channeldef.ChangeChannelRequest) (channeldef.ChangeChannelResponse, error) {
 	return b.inner.ChangeChannel(ctx, st, req)
 }
 
-func (b *basicTuner) ChangeChannelByNumber(ctx context.Context, st *media.ChannelState, req channeldef.ChangeChannelByNumberRequest) error {
+func (b *basicTuner) ChangeChannelByNumber(ctx context.Context, st *channeldef.State, req channeldef.ChangeChannelByNumberRequest) error {
 	return b.inner.ChangeChannelByNumber(ctx, st, req)
 }
 
-func (b *basicTuner) SkipChannel(ctx context.Context, st *media.ChannelState, req channeldef.SkipChannelRequest) error {
+func (b *basicTuner) SkipChannel(ctx context.Context, st *channeldef.State, req channeldef.SkipChannelRequest) error {
 	return b.inner.SkipChannel(ctx, st, req)
 }
 
@@ -376,8 +373,8 @@ func TestChannel(t *testing.T) {
 	srv, err := media.NewChannels(media.ChannelsConfig{
 		Port:       port,
 		Features:   channeldef.FeatureChannelList | channeldef.FeatureLineupInfo | channeldef.FeatureElectronicGuide | channeldef.FeatureRecordProgram,
-		Attributes: []uint32{channeldef.AttrCurrentChannel},
-		Initial: media.ChannelState{
+		Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
+		Initial: channeldef.State{
 			ChannelList:    list,
 			Lineup:         &channeldef.LineupInfoStruct{OperatorName: "Comcast", LineupInfoType: channeldef.LineupInfoTypeMso},
 			CurrentChannel: &list[0],
@@ -405,7 +402,7 @@ func TestChannel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, channeldef.Definition, channeldef.CmdChangeChannelResponse, resp.(channeldef.ChangeChannelResponse),
+	wantResponse(t, channeldef.Definition, uint32(channeldef.CmdChangeChannelResponse), resp.(channeldef.ChangeChannelResponse),
 		channeldef.ChangeChannelResponse{Status: channeldef.StatusSuccess})
 	resp, _ = invoke(t, srv, channeldef.Definition, channeldef.CmdChangeChannel, channeldef.ChangeChannelRequest{Match: "none"})
 	if resp.(channeldef.ChangeChannelResponse).Status != channeldef.StatusNoMatches {
@@ -438,7 +435,7 @@ func TestChannelDefaults(t *testing.T) {
 	t.Parallel()
 	srv, err := media.NewChannels(media.ChannelsConfig{
 		Port: &basicTuner{}, Features: channeldef.FeatureChannelList | channeldef.FeatureLineupInfo,
-		Attributes: []uint32{channeldef.AttrCurrentChannel},
+		Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
 	})
 	if err != nil {
 		t.Fatal(err)

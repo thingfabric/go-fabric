@@ -7,8 +7,12 @@ import (
 	"context"
 	"testing"
 
+	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
+	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
+
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -80,7 +84,7 @@ func TestFromMeasurementClassRunsAHostRegisteredKind(t *testing.T) {
 	t.Parallel()
 
 	want := &recordingServer{}
-	class := contract.RegisterMeasurementKind(contract.MeasurementKind{
+	class, err := contract.RegisterMeasurementKind("dev.thingfabric.test.measurement.registry-dispatch", contract.MeasurementKind{
 		Name:       "Registry Dispatch",
 		DeviceType: 0x0306,
 		ClusterID:  0x0404,
@@ -89,6 +93,9 @@ func TestFromMeasurementClassRunsAHostRegisteredKind(t *testing.T) {
 			return []contract.ClusterServer{want}
 		},
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	src := struct{}{}
 	got := measurement.FromMeasurementClass(class, src, contract.MeasurementContext{})
@@ -106,17 +113,25 @@ type recordingServer struct {
 	src any
 }
 
-func (s *recordingServer) MatterClusterID() uint32 { return 0x0404 }
+func (s *recordingServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
-func (s *recordingServer) MatterRead(uint32) (any, bool) { return nil, false }
+func (s *recordingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
-func (s *recordingServer) MatterWrite(context.Context, uint32, any) error { return nil }
-
-func (s *recordingServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *recordingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil //nolint:nilnil // command-less cluster
 }
 
-func (s *recordingServer) MatterReportable() []uint32 { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *recordingServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x0404,
+		Reportable: nil,
+	}
+}
 
 // TestEveryMeasurementDeviceTypeHasASchemaName: every device type a
 // built-in measurement class advertises is named by schema.DeviceTypeName,
@@ -129,7 +144,7 @@ func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
 		if dt == 0 {
 			continue
 		}
-		if name, ok := schema.DeviceTypeName(schema.DeviceTypeID(dt)); !ok || name == "" {
+		if name, ok := schema.DeviceTypeName(dt); !ok || name == "" {
 			t.Errorf("measurement class %d advertises 0x%04X, which schema does not name", class, dt)
 		}
 	}
@@ -144,10 +159,10 @@ func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
 func TestAirQualityServersOrder(t *testing.T) {
 	t.Parallel()
 	srvs := measurement.FromMeasurementClass(contract.MeasurementCO2, fakeFloat{class: contract.MeasurementCO2, val: 400, obs: true}, contract.MeasurementContext{})
-	if len(srvs) != 2 || srvs[0].MatterClusterID() != measurement.ClusterAirQuality || srvs[1].MatterClusterID() != measurement.ClusterCO2Concentration {
+	if len(srvs) != 2 || srvs[0].MatterDescribe().ID != aqdef.ClusterID || srvs[1].MatterDescribe().ID != co2def.ClusterID {
 		ids := make([]uint32, len(srvs))
 		for i, s := range srvs {
-			ids[i] = s.MatterClusterID()
+			ids[i] = uint32(s.MatterDescribe().ID)
 		}
 		t.Errorf("CO2 materialises clusters %#x, want AirQuality then CO2Concentration", ids)
 	}

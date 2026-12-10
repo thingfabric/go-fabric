@@ -5,8 +5,11 @@ package camera
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
+	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -193,7 +196,7 @@ func (m *manager) establishSession( //nolint:gocyclo // one function, as the sou
 	talkbackOffered := args.talkback && sdp != nil && len(sdp.sendingAudioSections) > 0
 	cameraTalks := st.twoWayTalkSupport != nil && (*st.twoWayTalkSupport == csdef.TwoWayTalkSupportTypeHalfDuplex || *st.twoWayTalkSupport == csdef.TwoWayTalkSupportTypeFullDuplex)
 	if talkbackOffered && !cameraTalks {
-		m.log.Info("camera.talkback.unsupported", slog.Uint64("node_id", t.nodeID), slog.Int("endpoint", int(t.endpointID)))
+		m.log.Info("camera.talkback.unsupported", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)))
 	}
 	var video, audio *resolvedStream
 	if args.videoState != trackDeclined {
@@ -242,7 +245,7 @@ func (m *manager) establishSession( //nolint:gocyclo // one function, as the sou
 		}
 	}
 	if talkbackOffered && cameraTalks && audio == nil {
-		m.log.Info("camera.talkback.no_audio", slog.Uint64("node_id", t.nodeID), slog.Int("endpoint", int(t.endpointID)))
+		m.log.Info("camera.talkback.no_audio", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)))
 	}
 	if video == nil && audio == nil {
 		return nil, &IncompatibleError{Reason: ReasonNoMedia, Device: []string{}, Requested: []string{}}
@@ -397,16 +400,16 @@ func (m *manager) endSessionForClient(ctx context.Context, t target, id uint16, 
 
 // releaseConnection ends every session a released owner owned. Mirrors
 // matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2327-2331
-// at 0bd06f2.
-func (m *manager) releaseConnection(ctx context.Context, owner string) {
-	m.releaseSessions(ctx, func(s sessionScope) bool { return s.connectionID == owner })
+// at 0bd06f2. The ends that failed are returned (releaseSessions).
+func (m *manager) releaseConnection(ctx context.Context, owner string) error {
+	return m.releaseSessions(ctx, func(s sessionScope) bool { return s.connectionID == owner })
 }
 
 // stopAll ends every tracked session regardless of owner, at shutdown.
 // Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2332-2336
-// at 0bd06f2.
-func (m *manager) stopAll(ctx context.Context) {
-	m.releaseSessions(ctx, func(sessionScope) bool { return true })
+// at 0bd06f2. The ends that failed are returned (releaseSessions).
+func (m *manager) stopAll(ctx context.Context) error {
+	return m.releaseSessions(ctx, func(sessionScope) bool { return true })
 }
 
 // shutdown is the Service's Close: every start that registers from now on
@@ -416,38 +419,67 @@ func (m *manager) stopAll(ctx context.Context) {
 // the manager usable, as a ported case starts again after it
 // (manager_slice_d_parity_matterjsserver_test.go). untracked, when not
 // nil, runs alongside stopAll: it ends the sessions the registry does not
-// hold.
-func (m *manager) shutdown(ctx context.Context, untracked func(ctx context.Context)) {
+// hold. The ends that failed, of both, are returned.
+func (m *manager) shutdown(ctx context.Context, untracked func(ctx context.Context) error) error {
 	m.sessions.closeStarts()
 	if untracked == nil {
-		m.stopAll(ctx)
-		return
+		return m.stopAll(ctx)
 	}
+	var uerr error
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		untracked(ctx)
+		uerr = untracked(ctx)
 	}()
-	m.stopAll(ctx)
+	err := m.stopAll(ctx)
 	<-done
+	return errors.Join(err, uerr)
+}
+
+// endFailures collects the failed ends of one release, each also logged
+// where it happens.
+type endFailures struct {
+	mu   sync.Mutex
+	errs []error
+}
+
+func (f *endFailures) add(err error) {
+	f.mu.Lock()
+	f.errs = append(f.errs, err)
+	f.mu.Unlock()
+}
+
+// err is the failures joined, with the cleanup budget's end when it cut
+// the wait short (cut not nil).
+func (f *endFailures) err(cut error) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if cut != nil {
+		return errors.Join(append(f.errs, fmt.Errorf("camera: sessions still ending: %w", cut))...)
+	}
+	return errors.Join(f.errs...)
 }
 
 // releaseUntracked ends, concurrently and within one cleanup budget, the
 // sessions the registry does not hold: each through the registry's stop,
-// so the end is announced as a release, with send's EndSession.
-func (m *manager) releaseUntracked(ctx context.Context, sessions []sessionKey, send func(t target, id uint16) func(context.Context) error) {
+// so the end is announced as a release, with send's EndSession. The ends
+// that failed, and the budget's end when it cut the wait short, are
+// returned.
+func (m *manager) releaseUntracked(ctx context.Context, sessions []sessionKey, send func(t target, id uint16) func(context.Context) error) error {
 	if len(sessions) == 0 {
-		return
+		return nil
 	}
 	cctx, cancel := m.cleanupContext(ctx)
 	defer cancel()
+	var failed endFailures
 	done := make(chan struct{}, len(sessions))
 	for _, k := range sessions {
 		go func() {
 			defer func() { done <- struct{}{} }()
 			t := target{k.nodeID, k.endpointID}
 			if _, err := m.sessions.stop(cctx, k.nodeID, k.endpointID, k.sessionID, sessionEnd{cause: endReleased}, send(t, k.sessionID)); err != nil {
-				m.log.Warn("camera.session.release_failed", slog.Int("webrtc_session_id", int(k.sessionID)), slog.Uint64("node_id", k.nodeID), slog.Any("err", err))
+				m.log.Warn("camera.session.release_failed", slog.Int("webrtc_session_id", int(k.sessionID)), slog.Uint64("node_id", uint64(k.nodeID)), slog.Any("err", err))
+				failed.add(fmt.Errorf("camera: ending session %d of node %d: %w", k.sessionID, k.nodeID, err))
 			}
 		}()
 	}
@@ -455,29 +487,33 @@ func (m *manager) releaseUntracked(ctx context.Context, sessions []sessionKey, s
 		select {
 		case <-done:
 		case <-cctx.Done():
-			return
+			return failed.err(cctx.Err())
 		}
 	}
+	return failed.err(nil)
 }
 
 // releaseSessions ends every session in scope, including ones still being
 // established (their starts end them; this waits for them), concurrently
 // and within one cleanup budget. Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2337-2361 at
-// 0bd06f2.
-func (m *manager) releaseSessions(ctx context.Context, matches func(sessionScope) bool) {
+// 0bd06f2. The ends that failed, and the budget's end when it cut the
+// wait short, are returned (review #151).
+func (m *manager) releaseSessions(ctx context.Context, matches func(sessionScope) bool) error {
 	claimed := m.sessions.claim(matches)
 	if len(claimed.tracked) == 0 && len(claimed.starting) == 0 {
-		return
+		return nil
 	}
 	cctx, cancel := m.cleanupContext(ctx)
 	defer cancel()
+	var failed endFailures
 	done := make(chan struct{}, len(claimed.tracked))
 	for _, s := range claimed.tracked {
 		go func() {
 			defer func() { done <- struct{}{} }()
 			if _, err := m.stopStream(cctx, target{s.nodeID, s.endpointID}, s.webRTCSessionID, ""); err != nil {
-				m.log.Warn("camera.session.release_failed", slog.Int("webrtc_session_id", int(s.webRTCSessionID)), slog.Uint64("node_id", s.nodeID), slog.Any("err", err))
+				m.log.Warn("camera.session.release_failed", slog.Int("webrtc_session_id", int(s.webRTCSessionID)), slog.Uint64("node_id", uint64(s.nodeID)), slog.Any("err", err))
+				failed.add(fmt.Errorf("camera: ending session %d of node %d: %w", s.webRTCSessionID, s.nodeID, err))
 			}
 		}()
 	}
@@ -485,14 +521,15 @@ func (m *manager) releaseSessions(ctx context.Context, matches func(sessionScope
 		select {
 		case <-done:
 		case <-cctx.Done():
-			return
+			return failed.err(cctx.Err())
 		}
 	}
 	for _, c := range claimed.starting {
 		select {
 		case <-c:
 		case <-cctx.Done():
-			return
+			return failed.err(cctx.Err())
 		}
 	}
+	return failed.err(nil)
 }

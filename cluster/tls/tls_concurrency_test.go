@@ -15,10 +15,14 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -46,7 +50,7 @@ func (h *hookKeys) CertificateValid(ctx context.Context, cert []byte) bool {
 	return h.mockKeys.CertificateValid(ctx, cert)
 }
 
-func (h *hookKeys) GenerateCSR(ctx context.Context, fabric uint8, ccdid uint16, fresh bool, nonce []byte) (csr, sig []byte, err error) {
+func (h *hookKeys) GenerateCSR(ctx context.Context, fabric datatype.FabricIndex, ccdid uint16, fresh bool, nonce []byte) (csr, sig []byte, err error) {
 	h.hmu.Lock()
 	h.calls++
 	call, f := h.calls, h.onCSR
@@ -77,7 +81,7 @@ func TestProvisionRootReplaceRacesRemove(t *testing.T) {
 	c, _ := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.Port = keys })
 	caid := provisionRoot(t, c, testCertificate(t, 1))
 	keys.onValid = func() {
-		_, err := c.MatterInvoke(peer(testFabric), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: caid})
+		_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: caid})
 		wantStatus(t, "concurrent RemoveRootCertificate", err, im.StatusSuccess)
 	}
 	var err error
@@ -87,13 +91,13 @@ func TestProvisionRootReplaceRacesRemove(t *testing.T) {
 				t.Errorf("ProvisionRootCertificate panicked: %v", p)
 			}
 		}()
-		_, err = c.MatterInvoke(peer(testFabric), tcmdef.CmdProvisionRootCertificate,
+		_, err = c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionRootCertificate,
 			tcmdef.ProvisionRootCertificateRequest{Certificate: testCertificate(t, 2), Caid: spec.ValueOf(caid)})
 	}()
 	wantStatus(t, "replace of a removed CAID", err, im.StatusNotFound)
 	// A lock the replace stranded hangs this read (the test binary's
 	// timeout reports it).
-	c.MatterReadFiltered(peer(testFabric), tcmdef.AttrProvisionedRootCertificates)
+	c.MatterRead(peer(datatype.FabricIndex(testFabric)), tcmdef.AttrProvisionedRootCertificates)
 }
 
 // TestProvisionRootRechecksAfterThePort (R2-P6-conc-1109): a second
@@ -109,20 +113,20 @@ func TestProvisionRootRechecksAfterThePort(t *testing.T) {
 		provisionRoot(t, c, testCertificate(t, int64(10+i)))
 	}
 	keys.onValid = func() { provisionRoot(t, c, testCertificate(t, 20)) }
-	_, err := c.MatterInvoke(peer(testFabric), tcmdef.CmdProvisionRootCertificate,
+	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionRootCertificate,
 		tcmdef.ProvisionRootCertificateRequest{Certificate: testCertificate(t, 21), Caid: spec.NullOf[uint16]()})
 	wantStatus(t, "the slot taken during the port call", err, im.StatusResourceExhausted)
 	if n := len(c.MatterHeldFabrics()); n != 1 {
 		t.Fatalf("held fabrics %d", n)
 	}
-	if n := len(readAs[[]tcmdef.TLSCertStruct](t, c.MatterRead, tcmdef.AttrProvisionedRootCertificates)); n != 5 {
+	if n := len(readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedRootCertificates)); n != 5 {
 		t.Fatalf("%d root certificates, capacity 5", n)
 	}
 
 	c2, _ := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.Port = keys })
 	same := testCertificate(t, 30)
 	keys.onValid = func() { provisionRoot(t, c2, same) }
-	_, err = c2.MatterInvoke(peer(testFabric), tcmdef.CmdProvisionRootCertificate,
+	_, err = c2.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionRootCertificate,
 		tcmdef.ProvisionRootCertificateRequest{Certificate: same, Caid: spec.NullOf[uint16]()})
 	wantStatus(t, "the certificate provisioned during the port call", err, im.StatusAlreadyExists)
 }
@@ -142,15 +146,15 @@ func TestClientCSRReservesItsSlot(t *testing.T) {
 	}
 	keys.onCSR = func(call int) error {
 		if call == 5 {
-			_, err := freshCSR(peer(testFabric), c)
+			_, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c)
 			wantStatus(t, "the CSR inside the reserved window", err, im.StatusResourceExhausted)
 		}
 		return nil
 	}
-	if _, err := freshCSR(peer(testFabric), c); err != nil {
+	if _, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, c.MatterRead, tcmdef.AttrProvisionedClientCertificates)); n != 5 {
+	if n := len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedClientCertificates)); n != 5 {
 		t.Fatalf("%d client certificates, capacity 5", n)
 	}
 
@@ -176,23 +180,23 @@ func TestClientCSRReservesItsSlot(t *testing.T) {
 	aDone, bDone := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(aDone)
-		if _, err := freshCSR(peer(testFabric), c2); statusOf(err) != im.StatusBusy {
+		if _, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c2); statusOf(err) != im.StatusBusy {
 			t.Errorf("A: %v", err)
 		}
 	}()
 	<-aIn
 	go func() {
 		defer close(bDone)
-		bResp, bErr = freshCSR(peer(testFabric), c2)
+		bResp, bErr = freshCSR(peer(datatype.FabricIndex(testFabric)), c2)
 	}()
 	<-bIn
 	close(aGo)
 	<-aDone
-	cResp, err := freshCSR(peer(testFabric), c2)
+	cResp, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dResp, err := freshCSR(peer(testFabric), c2)
+	dResp, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +221,7 @@ func TestClientCSRFailedSaveDropsTheKey(t *testing.T) {
 	st := &mapStore{}
 	c, keys := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.Store, cfg.Key = st, "k" })
 	st.failSet = true
-	_, err := freshCSR(peer(testFabric), c)
+	_, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c)
 	wantStatus(t, "failed save", err, im.StatusFailure)
 	keys.mu.Lock()
 	removed := append([]uint16(nil), keys.removed...)
@@ -235,7 +239,7 @@ type lookupHook struct {
 	after func()
 }
 
-func (l *lookupHook) RootCertificate(fabric uint8, caid uint16) (tcmdef.TLSCertStruct, bool) {
+func (l *lookupHook) RootCertificate(fabric datatype.FabricIndex, caid uint16) (tcmdef.TLSCertStruct, bool) {
 	r, ok := l.CertificateManagement.RootCertificate(fabric, caid)
 	if f := l.after; f != nil {
 		l.after = nil
@@ -248,11 +252,11 @@ func (l *lookupHook) RootCertificate(fabric uint8, caid uint16) (tcmdef.TLSCertS
 // check: the window between RemoveRootCertificate's in-use check and its
 // delete.
 type checkerHook struct {
-	tls.DependencyChecker
+	tcmdef.DependencyChecker
 	after func()
 }
 
-func (h *checkerHook) RootCertificateInUse(fabric uint8, caid uint16) bool {
+func (h *checkerHook) RootCertificateInUse(fabric datatype.FabricIndex, caid uint16) bool {
 	inUse := h.DependencyChecker.RootCertificateInUse(fabric, caid)
 	if f := h.after; f != nil {
 		h.after = nil
@@ -263,7 +267,7 @@ func (h *checkerHook) RootCertificateInUse(fabric uint8, caid uint16) bool {
 
 // danglingEndpoints are the endpoints whose root certificate is gone.
 func danglingEndpoints(m *tls.ClientManagement, c *tls.CertificateManagement) []uint16 {
-	v, _ := m.MatterRead(tcldef.AttrProvisionedEndpoints)
+	v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tcldef.AttrProvisionedEndpoints)
 	var eps []tcldef.TLSEndpointStruct
 	spec.Assign(&eps, v)
 	var out []uint16
@@ -287,9 +291,9 @@ func TestRemoveRootAndProvisionEndpointInterleave(t *testing.T) {
 			t.Fatal(err)
 		}
 		c.SetDependencyChecker(&checkerHook{DependencyChecker: m, after: func() {
-			_, _ = m.MatterInvoke(peer(testFabric), tcldef.CmdProvisionEndpoint, provisionRequest(caid))
+			_, _ = m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, provisionRequest(caid))
 		}})
-		_, _ = c.MatterInvoke(peer(testFabric), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: caid})
+		_, _ = c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: caid})
 		if d := danglingEndpoints(m, c); len(d) != 0 {
 			t.Fatalf("endpoints %v name a removed root certificate", d)
 		}
@@ -306,7 +310,7 @@ func TestRemoveRootAndProvisionEndpointInterleave(t *testing.T) {
 		removed := make(chan error, 1)
 		look.after = func() {
 			go func() {
-				_, err := c.MatterInvoke(peer(testFabric), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: caid})
+				_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: caid})
 				removed <- err
 			}()
 			// Wait until the remove has hidden the certificate: its mark
@@ -314,13 +318,13 @@ func TestRemoveRootAndProvisionEndpointInterleave(t *testing.T) {
 			// end) or, without one, its delete (the provision then inserts
 			// an endpoint naming a removed certificate).
 			for {
-				if _, ok := c.RootCertificate(testFabric, caid); !ok {
+				if _, ok := c.RootCertificate(datatype.FabricIndex(testFabric), caid); !ok {
 					break
 				}
 				runtime.Gosched()
 			}
 		}
-		_, _ = m.MatterInvoke(peer(testFabric), tcldef.CmdProvisionEndpoint, provisionRequest(caid))
+		_, _ = m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, provisionRequest(caid))
 		<-removed
 		if d := danglingEndpoints(m, c); len(d) != 0 {
 			t.Fatalf("endpoints %v name a removed root certificate", d)

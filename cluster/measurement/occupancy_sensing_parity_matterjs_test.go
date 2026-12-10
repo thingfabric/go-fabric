@@ -19,11 +19,12 @@
 package measurement_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -39,8 +40,8 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// it.
 	t.Run("instantiates", func(t *testing.T) {
 		t.Parallel()
-		s := measurement.NewOccupancySensingServer(src)
-		if v, ok := s.MatterRead(occdef.AttrOccupancySensorType); !ok || v != uint8(occdef.OccupancySensorTypeEnumPir) {
+		s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: src}))
+		if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occdef.AttrOccupancySensorType); !ok || v != uint8(occdef.OccupancySensorTypeEnumPir) {
 			t.Errorf("OccupancySensorType %v, %v, want Pir", v, ok)
 		}
 	})
@@ -48,11 +49,11 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// :25-31.
 	t.Run("chooses correct defaults", func(t *testing.T) {
 		t.Parallel()
-		s := measurement.NewOccupancySensingServer(src)
-		if slices.Contains(s.MatterAttributes(), occdef.AttrPirUnoccupiedToOccupiedThreshold) {
+		s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: src}))
+		if slices.Contains(s.MatterDescribe().Attributes, occdef.AttrPirUnoccupiedToOccupiedThreshold) {
 			t.Error("AttributeList holds PirUnoccupiedToOccupiedThreshold without HoldTime")
 		}
-		if v, ok := s.MatterRead(occdef.AttrPirUnoccupiedToOccupiedThreshold); ok {
+		if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occdef.AttrPirUnoccupiedToOccupiedThreshold); ok {
 			t.Errorf("PirUnoccupiedToOccupiedThreshold reads %v, want undefined", v)
 		}
 	})
@@ -62,13 +63,13 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// emits on each change.
 	t.Run("emits OccupancyChanged when occupancy changes and the OccupancyEvent feature is enabled", func(t *testing.T) {
 		t.Parallel()
-		s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: false, obs: true})
-		fm, _ := s.MatterRead(cluster.AttrGlobalFeatureMap)
+		s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: false, obs: true}}))
+		fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 		if fm != uint32(occdef.FeaturePassiveInfrared|occdef.FeatureOccupancyEvent) {
 			t.Errorf("FeatureMap %v, want PassiveInfrared|OccupancyEvent", fm)
 		}
-		if !slices.Contains(s.MatterEvents(), occdef.EventOccupancyChanged) {
-			t.Errorf("EventList %v lacks OccupancyChanged", s.MatterEvents())
+		if !slices.Contains(s.MatterDescribe().Events, occdef.EventOccupancyChanged) {
+			t.Errorf("EventList %v lacks OccupancyChanged", s.MatterDescribe().Events)
 		}
 	})
 }

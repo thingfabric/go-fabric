@@ -10,11 +10,11 @@ import (
 	"strings"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -29,8 +29,8 @@ import (
 // its own parts — empty for a device of one endpoint, its sub-endpoints
 // for a composed one.
 type Descriptor struct {
-	deviceTypes []DeviceTypeStruct
-	clientList  []uint32
+	deviceTypes []descdef.DeviceTypeStruct
+	clientList  []datatype.ClusterID
 
 	// mu guards the fields the topology assembler installs after the
 	// endpoint is already serving reads. The daemon attaches the
@@ -38,20 +38,20 @@ type Descriptor struct {
 	// commissioner re-establishing CASE can be inside MatterRead while
 	// the provider is written.
 	mu                 sync.RWMutex
-	serverList         []uint32
-	partsList          []uint16
-	partsListProvider  func() []uint16
-	serverListProvider func() []uint32
+	serverList         []datatype.ClusterID
+	partsList          []datatype.EndpointNumber
+	partsListProvider  func() []datatype.EndpointNumber
+	serverListProvider func() []datatype.ClusterID
 	// tagList is TagList, served only with the TagList feature selected
 	// (tagListOn, [Descriptor.EnableTagList]).
 	tagListOn bool
-	tagList   []SemanticTag
+	tagList   []descdef.Semtag
 
 	// version is the cluster's DataVersion, bumped whenever an observed
 	// DeviceTypeList / ServerList / PartsList / TagList differs from the
 	// last one; lastLists is that last observation. See MatterDataVersion.
 	versionMu sync.Mutex
-	version   cluster.DataVersionTracker
+	version   contract.DataVersionTracker
 	lastLists string
 }
 
@@ -69,10 +69,10 @@ type Descriptor struct {
 // cases (TC-IDM-2.2 step 13) fail exactly that. Mirrors matter.js, where
 // every cluster's Datasource carries a version that advances when its
 // state changes (Datasource.ts).
-func (d *Descriptor) MatterDataVersion() uint32 {
-	deviceTypes, _ := d.MatterRead(descriptorAttrDeviceTypeList)
-	server, _ := d.MatterRead(descriptorAttrServerList)
-	parts, _ := d.MatterRead(descriptorAttrPartsList)
+func (d *Descriptor) MatterDataVersion() datatype.DataVersion {
+	deviceTypes, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptorAttrDeviceTypeList)
+	server, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptorAttrServerList)
+	parts, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptorAttrPartsList)
 	lists := fmt.Sprint(deviceTypes, server, parts, d.tagListDigest())
 	d.versionMu.Lock()
 	defer d.versionMu.Unlock()
@@ -110,10 +110,6 @@ func (d *Descriptor) tagListDigest() string {
 	return b.String()
 }
 
-// DeviceTypeStruct is the Descriptor.DeviceTypeList entry, the generated
-// struct of descriptor.element.ts: (DeviceType, Revision).
-type DeviceTypeStruct = descdef.DeviceTypeStruct
-
 // Cluster ID, revision and attribute ids: the generated definition's
 // (cluster/spec/descriptor, ADR 0013). The attribute list and the write
 // statuses come from it as well; the lists' content is the topology's.
@@ -136,9 +132,6 @@ var descriptorInst = mustInstance(descdef.Definition, specserver.Selection{})
 // Descriptor [Descriptor.EnableTagList] opted in.
 var descriptorInstTagList = mustInstance(descdef.Definition, specserver.Selection{Features: uint32(descdef.FeatureTagList)})
 
-// SemanticTag is a TagList entry, the generated semtag struct.
-type SemanticTag = descdef.Semtag
-
 // ErrTagListNotEnabled is [Descriptor.AddTags] on a Descriptor without the
 // TagList feature. Mirrors matter.js DescriptorServer.ts:124-126.
 var ErrTagListNotEnabled = errors.New(`core: you must enable the descriptor "TagList" feature to set tags`)
@@ -147,19 +140,32 @@ var ErrTagListNotEnabled = errors.New(`core: you must enable the descriptor "Tag
 // Descriptor cluster has no writable attributes.
 var errDescriptorReadOnly = spec.Errorf(im.StatusUnsupportedWrite, "core: Descriptor is read-only")
 
-// NewDescriptor returns a Descriptor with the supplied static lists.
-// deviceTypes must contain at least one entry per Matter §9.5.5.1. A
-// device type listed twice is kept once, at the revision of its first
-// entry (see [dedupeDeviceTypes]).
-func NewDescriptor(deviceTypes []DeviceTypeStruct, serverList, clientList []uint32, partsList []uint16) (*Descriptor, error) {
+// DescriptorConfig is a Descriptor server's static lists.
+type DescriptorConfig struct {
+	// DeviceTypes is the DeviceTypeList; at least one entry (Matter
+	// §9.5.5.1). A device type listed twice is kept once, at the revision
+	// of its first entry (see [dedupeDeviceTypes]).
+	DeviceTypes []descdef.DeviceTypeStruct
+	// ServerList is the ServerList; nil serves an empty one until a
+	// provider is set ([Descriptor.SetServerListProvider]).
+	ServerList []datatype.ClusterID
+	// ClientList is the ClientList.
+	ClientList []datatype.ClusterID
+	// PartsList is the PartsList ([Descriptor.SetPartsList] changes it).
+	PartsList []datatype.EndpointNumber
+}
+
+// NewDescriptor returns a Descriptor with cfg's static lists.
+func NewDescriptor(cfg DescriptorConfig) (*Descriptor, error) {
+	deviceTypes, serverList, clientList, partsList := cfg.DeviceTypes, cfg.ServerList, cfg.ClientList, cfg.PartsList
 	if len(deviceTypes) == 0 {
 		return nil, errors.New("core: Descriptor requires at least one DeviceType entry")
 	}
 	return &Descriptor{
 		deviceTypes: dedupeDeviceTypes(deviceTypes),
-		serverList:  append([]uint32(nil), serverList...),
-		clientList:  append([]uint32(nil), clientList...),
-		partsList:   append([]uint16(nil), partsList...),
+		serverList:  append([]datatype.ClusterID(nil), serverList...),
+		clientList:  append([]datatype.ClusterID(nil), clientList...),
+		partsList:   append([]datatype.EndpointNumber(nil), partsList...),
 	}, nil
 }
 
@@ -172,8 +178,8 @@ func NewDescriptor(deviceTypes []DeviceTypeStruct, serverList, clientList []uint
 // listed revision", :86-87). It catches a bridged endpoint whose host
 // device type is BridgedNode itself, which endpoint.ClusterServers lists
 // next to the BridgedNode entry it adds (descriptorDeviceTypes).
-func dedupeDeviceTypes(deviceTypes []DeviceTypeStruct) []DeviceTypeStruct {
-	out := make([]DeviceTypeStruct, 0, len(deviceTypes))
+func dedupeDeviceTypes(deviceTypes []descdef.DeviceTypeStruct) []descdef.DeviceTypeStruct {
+	out := make([]descdef.DeviceTypeStruct, 0, len(deviceTypes))
 next:
 	for _, dt := range deviceTypes {
 		for _, listed := range out {
@@ -189,15 +195,12 @@ next:
 // Compile-time assertion: Descriptor satisfies MatterClusterServer.
 var _ contract.ClusterServer = (*Descriptor)(nil)
 
-// MatterClusterID implements [contract.ClusterServer].
-func (d *Descriptor) MatterClusterID() uint32 { return descriptorClusterID }
-
 // MatterRead returns the static lists. PartsList is mutable when the
 // topology changes — callers update it via [Descriptor.SetPartsList].
-func (d *Descriptor) MatterRead(attrID uint32) (any, bool) {
+func (d *Descriptor) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case descriptorAttrDeviceTypeList:
-		return append([]DeviceTypeStruct(nil), d.deviceTypes...), true
+		return append([]descdef.DeviceTypeStruct(nil), d.deviceTypes...), true
 	case descriptorAttrServerList:
 		// Apple Home reads ServerList post-CASE and rejects an endpoint
 		// as schematically inconsistent when a Subscribe AttributeReport
@@ -211,7 +214,7 @@ func (d *Descriptor) MatterRead(attrID uint32) (any, bool) {
 		// cluster set (Bug K).
 		d.mu.RLock()
 		provider := d.serverListProvider
-		var static []uint32
+		var static []datatype.ClusterID
 		if provider == nil {
 			// Copy only on the fallback path: every assembled endpoint
 			// installs a provider, so materialising the static list first
@@ -230,17 +233,17 @@ func (d *Descriptor) MatterRead(attrID uint32) (any, bool) {
 		// says default `[]`, not null) and drops the entire ClientList
 		// from the topology dictionary cache, which then propagates
 		// into HAPErrorDomain Code=14 "No Endpoints In Use".
-		out := make([]uint32, 0, len(d.clientList))
+		out := make([]datatype.ClusterID, 0, len(d.clientList))
 		out = append(out, d.clientList...)
 		return out, true
 	case descriptorAttrPartsList:
 		d.mu.RLock()
 		provider := d.partsListProvider
-		var out []uint16
+		var out []datatype.EndpointNumber
 		if provider == nil {
 			// Same as ServerList above: the copy is only needed when no
 			// provider answers the read.
-			out = make([]uint16, 0, len(d.partsList))
+			out = make([]datatype.EndpointNumber, 0, len(d.partsList))
 			out = append(out, d.partsList...)
 		}
 		d.mu.RUnlock()
@@ -258,13 +261,13 @@ func (d *Descriptor) MatterRead(attrID uint32) (any, bool) {
 		// only present when the TAGLIST feature bit is set in the
 		// FeatureMap. We advertise FeatureMap=0 (no TAGLIST), so the
 		// attribute MUST be reported as unsupported. Returning a
-		// generic `[]uint32{}` here makes Apple's iOS Matter SDK
+		// generic `[]datatype.ClusterID{}` here makes Apple's iOS Matter SDK
 		// reject the whole Descriptor cluster (Apple does not yet
 		// ship a `semtag` struct schema) and HAP-Service-Build
 		// aborts with HAPErrorDomain Code=14. matter.js / chip-tool
 		// tolerate the absence; re-enable when we surface tags.
 		return nil, false
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return d.def().ReadGlobal(attrID)
 	}
 	return nil, false
@@ -284,8 +287,8 @@ func (d *Descriptor) def() *specserver.Elements {
 // matter.js DescriptorServer.with("TagList") with a tagList state. FeatureMap
 // then carries TAGLIST and TagList is served. Without it neither is (the
 // default: Apple's Matter stack rejects a Descriptor serving TagList, see
-// MatterAttributes).
-func (d *Descriptor) EnableTagList(tags ...SemanticTag) {
+// The description's Attributes).
+func (d *Descriptor) EnableTagList(tags ...descdef.Semtag) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.tagListOn = true
@@ -297,7 +300,7 @@ func (d *Descriptor) EnableTagList(tags ...SemanticTag) {
 // a non-null label given with it replaces the listed label, a null or
 // missing label keeps it. It fails with [ErrTagListNotEnabled] without the
 // TagList feature. Mirrors matter.js DescriptorServer.ts addTags (:122-147).
-func (d *Descriptor) AddTags(tags ...SemanticTag) error {
+func (d *Descriptor) AddTags(tags ...descdef.Semtag) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if !d.tagListOn {
@@ -314,14 +317,14 @@ next:
 				continue next
 			}
 		}
-		d.tagList = append(d.tagList, cloneTags([]SemanticTag{t})...)
+		d.tagList = append(d.tagList, cloneTags([]descdef.Semtag{t})...)
 	}
 	return nil
 }
 
 // cloneTags copies tags, labels included.
-func cloneTags(tags []SemanticTag) []SemanticTag {
-	out := make([]SemanticTag, len(tags))
+func cloneTags(tags []descdef.Semtag) []descdef.Semtag {
+	out := make([]descdef.Semtag, len(tags))
 	for i, t := range tags {
 		out[i] = t.Clone() // the generated deep copy (decision 142)
 	}
@@ -332,30 +335,24 @@ func cloneTags(tags []SemanticTag) []SemanticTag {
 // served one answers UNSUPPORTED_WRITE and any other
 // UNSUPPORTED_ATTRIBUTE, as the definition judges them; the error still
 // matches errDescriptorReadOnly.
-func (d *Descriptor) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (d *Descriptor) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := d.def().ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errDescriptorReadOnly, attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (d *Descriptor) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return false, d.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite(fmt.Errorf("%w: 0x%04X", errDescriptorReadOnly, attrID), err)
 }
 
 // MatterInvoke always rejects — Descriptor has no commands.
-func (d *Descriptor) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (d *Descriptor) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, im.UnsupportedCommandf("core: Descriptor has no commands (got 0x%02X)", cmdID)
 }
 
-// MatterReportable returns the lists MatterDataVersion digests: PartsList
+// The description's Reportable returns the lists MatterDataVersion digests: PartsList
 // moves when the bridge adds or removes a bridged endpoint, ServerList with
 // the mounted cluster set, and TagList — listed only with the feature,
 // since an unserved attribute cannot be read back — with
 // [Descriptor.AddTags]. DeviceTypeList is fixed at construction and listed
 // with them.
-func (d *Descriptor) MatterReportable() []uint32 {
-	out := []uint32{descriptorAttrDeviceTypeList, descriptorAttrServerList, descriptorAttrPartsList}
+func (d *Descriptor) describeReportable() []datatype.AttributeID {
+	out := []datatype.AttributeID{descriptorAttrDeviceTypeList, descriptorAttrServerList, descriptorAttrPartsList}
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	if d.tagListOn {
@@ -364,7 +361,9 @@ func (d *Descriptor) MatterReportable() []uint32 {
 	return out
 }
 
-// MatterAttributes implements [contract.ClusterAttributeLister]
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Attributes ([contract.ClusterDescription])
 // so wildcard subscribe / read enumerates the full Descriptor surface.
 // Apple Home reads DeviceTypeList + ServerList + PartsList on every
 // endpoint to build the HAP topology — missing entries trigger
@@ -380,36 +379,43 @@ func (d *Descriptor) MatterReportable() []uint32 {
 // Mirrors chip src/app/clusters/descriptor/DescriptorCluster.cpp:191-205 (DescriptorCluster::ReadAttribute):
 // FeatureMap carries the TagList bit only when the endpoint has semantic tags, 0 otherwise, and
 // ClusterRevision is Descriptor::kRevision.
-func (d *Descriptor) MatterAttributes() []uint32 {
-	// TagList (0x0004) intentionally omitted: it is gated behind the
-	// TAGLIST FeatureMap bit (Matter 1.4 §9.5.4.1) which we do not
-	// advertise. Apple's iOS Matter SDK does not yet ship the
-	// `semtag` struct schema and rejects the whole Descriptor cluster
-	// when TagList shows up in the wildcard expansion → HAP build
-	// fails with Code=14.
-	return append(d.def().MatterAttributes(), cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision)
+//
+// The description's Reportable returns the lists MatterDataVersion digests: PartsList
+// moves when the bridge adds or removes a bridged endpoint, ServerList with
+// the mounted cluster set, and TagList — listed only with the feature,
+// since an unserved attribute cannot be read back — with
+// [Descriptor.AddTags]. DeviceTypeList is fixed at construction and listed
+// with them.
+func (d *Descriptor) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         descriptorClusterID,
+		Attributes: append(d.def().MatterDescribe().Attributes, spec.AttrFeatureMap, spec.AttrClusterRevision),
+		Reportable: d.describeReportable(),
+	}
 }
 
 // SetPartsList replaces the parts list under a copy. Used by the
 // endpoint assembler when the topology changes — typically only
 // relevant on the Root endpoint's Descriptor.
-func (d *Descriptor) SetPartsList(partsList []uint16) {
+func (d *Descriptor) SetPartsList(partsList []datatype.EndpointNumber) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.partsList = append([]uint16(nil), partsList...)
+	d.partsList = append([]datatype.EndpointNumber(nil), partsList...)
 }
 
-// SetPartsListProvider installs a closure consulted on every
+// setPartsListProvider installs a closure consulted on every
 // PartsList read; it overrides the static list set by [NewDescriptor]
-// and [SetPartsList]. The Root endpoint's Descriptor uses this so
-// the bridge's dynamic endpoint registry (populated post-Reassemble)
-// surfaces directly through `0:0x001D:0x0003` reads. Apple Home reads
+// and [Descriptor.SetPartsList]. The bridge installs its live list on the
+// root's and the Aggregator's Descriptor through it
+// (internal/coreseam.SetPartsListProvider), so the bridge's dynamic
+// endpoint registry (populated post-Reassemble) surfaces directly through
+// `0:0x001D:0x0003` reads. Apple Home reads
 // PartsList right after the initial subscribe; an empty list makes
 // the bridge look "empty" and Apple's iCloud-Heim sync rejects the
 // commissioning with a generic add-failed error.
 //
 // Pass nil to revert to the static list.
-func (d *Descriptor) SetPartsListProvider(p func() []uint16) {
+func (d *Descriptor) setPartsListProvider(p func() []datatype.EndpointNumber) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.partsListProvider = p
@@ -428,7 +434,7 @@ func (d *Descriptor) SetPartsListProvider(p func() []uint16) {
 //
 // Pass nil to revert to the static list (only used by unit tests that
 // pre-populate a synthetic ServerList).
-func (d *Descriptor) SetServerListProvider(p func() []uint32) {
+func (d *Descriptor) SetServerListProvider(p func() []datatype.ClusterID) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.serverListProvider = p

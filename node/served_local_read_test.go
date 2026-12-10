@@ -9,9 +9,9 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestReadServedFabricScopedListsWhole: the facade's read has no request
@@ -52,7 +52,7 @@ func TestReadServedFabricScopedListsWhole(t *testing.T) {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			switch srv.MatterClusterID() {
+			switch srv.MatterDescribe().ID {
 			case 0x001F:
 				acl = srv
 			case 0x003F:
@@ -64,16 +64,16 @@ func TestReadServedFabricScopedListsWhole(t *testing.T) {
 		t.Fatal("the root serves no AccessControl or GroupKeyManagement")
 	}
 	for _, f := range fabrics {
-		req := im.WithFabricFilter(ctx, false, f.FabricIndex)
-		if err := acl.MatterWrite(req, 0x0001, []core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
+		req := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f.FabricIndex})
+		if _, err := acl.MatterWrite(req, 0x0001, []core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension of fabric %d: %v", f.FabricIndex, err)
 		}
-		if err := gkm.MatterWrite(req, 0x0000, []core.GroupKeyMapStruct{{GroupID: 0x0101, GroupKeySetID: 0x0101}}); err != nil {
+		if _, err := gkm.MatterWrite(req, 0x0000, []core.GroupKeyMapStruct{{GroupID: 0x0101, GroupKeySetID: 0x0101}}); err != nil {
 			t.Fatalf("GroupKeyMap of fabric %d: %v", f.FabricIndex, err)
 		}
 	}
 
-	check := func(how string, attr uint32, v any) {
+	check := func(how string, attr datatype.AttributeID, v any) {
 		t.Helper()
 		var got []uint8
 		switch list := v.(type) {
@@ -82,28 +82,31 @@ func TestReadServedFabricScopedListsWhole(t *testing.T) {
 				if e.Privilege != 5 || len(e.Subjects) == 0 {
 					t.Errorf("%s Acl: the entry of fabric %d is not whole: %+v", how, e.FabricIndex, e)
 				}
-				got = append(got, e.FabricIndex)
+				got = append(got, uint8(e.FabricIndex))
 			}
 		case []core.AccessControlExtensionEntry:
 			for _, e := range list {
 				if len(e.Data) == 0 {
 					t.Errorf("%s Extension: the entry of fabric %d is not whole: %+v", how, e.FabricIndex, e)
 				}
-				got = append(got, e.FabricIndex)
+				got = append(got, uint8(e.FabricIndex))
 			}
 		case []core.GroupKeyMapStruct:
 			for _, e := range list {
-				got = append(got, e.FabricIndex)
+				got = append(got, uint8(e.FabricIndex))
 			}
 		default:
 			t.Fatalf("%s 0x%04X is %T", how, attr, v)
 		}
 		slices.Sort(got)
-		if !slices.Equal(got, []uint8{fabrics[0].FabricIndex, fabrics[1].FabricIndex}) {
+		if !slices.Equal(got, []uint8{uint8(fabrics[0].FabricIndex), uint8(fabrics[1].FabricIndex)}) {
 			t.Errorf("%s 0x%04X carries the entries of fabrics %v, want one of each of %d and %d", how, attr, got, fabrics[0].FabricIndex, fabrics[1].FabricIndex)
 		}
 	}
-	for _, p := range []struct{ cluster, attr uint32 }{{0x001F, 0x0000}, {0x001F, 0x0001}, {0x003F, 0x0000}} {
+	for _, p := range []struct {
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
+	}{{0x001F, 0x0000}, {0x001F, 0x0001}, {0x003F, 0x0000}} {
 		v, err := n.ReadAttribute(ctx, 0, p.cluster, p.attr)
 		if err != nil {
 			t.Fatalf("ReadAttribute 0x%04X/0x%04X: %v", p.cluster, p.attr, err)

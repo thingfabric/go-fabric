@@ -8,22 +8,25 @@ import (
 	"testing"
 	"time"
 
+	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
+
 	"thingfabric.dev/go-fabric/cluster/cover"
 	matterfan "thingfabric.dev/go-fabric/cluster/fan"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // stepAll is [clusterWatch.step] for several attributes: how far the
 // cluster's DataVersion advanced and how many times each of attrs was
 // reported meanwhile.
-func (w *clusterWatch) stepAll(what func(), attrs ...uint32) (advanced uint32, reports map[uint32]int) {
+func (w *clusterWatch) stepAll(what func(), attrs ...datatype.AttributeID) (advanced uint32, reports map[uint32]int) {
 	w.t.Helper()
 	what()
 	w.now = w.now.Add(2 * time.Second)
 	w.mgr.Tick(context.Background(), w.now)
 	v := w.ep.ClusterDataVersion(w.cluster)
-	advanced, w.version = v-w.version, v
+	advanced, w.version = uint32(v-datatype.DataVersion(w.version)), uint32(v)
 	reports = map[uint32]int{}
 	w.spy.mu.Lock()
 	defer w.spy.mu.Unlock()
@@ -34,7 +37,7 @@ func (w *clusterWatch) stepAll(what func(), attrs ...uint32) (advanced uint32, r
 			}
 			for _, a := range attrs {
 				if p.Attribute == a {
-					reports[a]++
+					reports[uint32(a)]++
 				}
 			}
 		}
@@ -44,7 +47,7 @@ func (w *clusterWatch) stepAll(what func(), attrs ...uint32) (advanced uint32, r
 }
 
 // TestWriteCommitSiblingsReportedOnceBesideAHostNotifier (F-db021da0-57):
-// a write whose MatterWriteCommit names siblings it moved — FanControl's
+// a write whose MatterWrite names siblings it moved — FanControl's
 // PercentSetting moving FanMode and SpeedSetting, WindowCovering's Mode
 // moving ConfigStatus — advances the cluster's DataVersion once and
 // reports the written attribute and each sibling once, while the host's
@@ -54,7 +57,7 @@ func (w *clusterWatch) stepAll(what func(), attrs ...uint32) (advanced uint32, r
 // commit's names alone report them.
 func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 	t.Parallel()
-	write := func(h *appHarness, epID uint16, cluster, attr uint32, v uint64) func() {
+	write := func(h *appHarness, epID datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, v uint64) func() {
 		return func() {
 			if st := h.writeAttribute(epID, cluster, attr, uintValue(v)); st != 0 {
 				t.Fatalf("write 0x%04X/0x%04X: status 0x%02X", cluster, attr, st)
@@ -65,32 +68,32 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 	fan := func(t *testing.T, notifying bool) {
 		t.Helper()
 		dev := &notifyingFanHost{}
-		var src matterfan.StateSource = &dev.fanDevice
+		var src fandef.StateSource = &dev.fanDevice
 		if notifying {
 			src = dev
 		}
-		srv, err := matterfan.NewServer(matterfan.Config{
+		srv, err := matterfan.New(matterfan.Config{
 			Source:   src,
-			Features: matterfan.FeatureMultiSpeed | matterfan.FeatureAuto | matterfan.FeatureStep,
-			Sequence: matterfan.SequenceOffLowMedHighAuto, SpeedMax: 4,
+			Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
+			Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
 			DeviceType: matterfan.DeviceTypeFan,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{srv}})
-		epID := h.endpoints[matterfan.DeviceTypeFan]
-		w := watchCluster(t, h, epID, matterfan.ClusterID)
+		epID := h.endpoints[uint16(matterfan.DeviceTypeFan)]
+		w := watchCluster(t, h, datatype.EndpointNumber(epID), fandef.ClusterID)
 		before := dev.FanState()
-		advanced, reports := w.stepAll(write(h, epID, matterfan.ClusterID, matterfan.AttrPercentSetting, 50),
-			matterfan.AttrFanMode, matterfan.AttrPercentSetting, matterfan.AttrSpeedSetting)
+		advanced, reports := w.stepAll(write(h, datatype.EndpointNumber(epID), fandef.ClusterID, fandef.AttrPercentSetting, 50),
+			fandef.AttrFanMode, fandef.AttrPercentSetting, fandef.AttrSpeedSetting)
 		after := dev.FanState()
-		moved := map[uint32]bool{
-			matterfan.AttrFanMode:        before.FanMode != after.FanMode,
-			matterfan.AttrPercentSetting: !sameSetting(before.PercentSetting, after.PercentSetting),
-			matterfan.AttrSpeedSetting:   !sameSetting(before.SpeedSetting, after.SpeedSetting),
+		moved := map[datatype.AttributeID]bool{
+			fandef.AttrFanMode:        before.FanMode != after.FanMode,
+			fandef.AttrPercentSetting: !sameSetting(before.PercentSetting, after.PercentSetting),
+			fandef.AttrSpeedSetting:   !sameSetting(before.SpeedSetting, after.SpeedSetting),
 		}
-		if !moved[matterfan.AttrFanMode] && !moved[matterfan.AttrSpeedSetting] {
+		if !moved[fandef.AttrFanMode] && !moved[fandef.AttrSpeedSetting] {
 			t.Fatalf("the PercentSetting write moved no sibling (before %+v, after %+v): the test checks nothing", before, after)
 		}
 		if advanced != 1 {
@@ -101,8 +104,8 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 			if m {
 				want = 1
 			}
-			if reports[attr] != want {
-				t.Errorf("attribute 0x%04X (moved %v) reported %d times, want %d", attr, m, reports[attr], want)
+			if reports[uint32(attr)] != want {
+				t.Errorf("attribute 0x%04X (moved %v) reported %d times, want %d", attr, m, reports[uint32(attr)], want)
 			}
 		}
 	}
@@ -124,7 +127,7 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 	t.Run("WindowCovering Mode, the endpoint source notifies after the write", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			srv, err := cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)})
+			srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -132,15 +135,15 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 			n := &hostNotifier{}
 			h := newNotifyingAppHarness(t, notifyingAppDevice{appDevice{deviceType: windowCovering, servers: []contract.ClusterServer{srv}}, n})
 			epID := h.endpoints[windowCovering]
-			w := watchCluster(t, h, epID, wcdef.ClusterID)
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), wcdef.ClusterID)
 			writeThenNotify := func() {
-				write(h, epID, wcdef.ClusterID, wcdef.AttrMode, uint64(wcdef.ModeMotorDirectionReversed))()
+				write(h, datatype.EndpointNumber(epID), wcdef.ClusterID, wcdef.AttrMode, uint64(wcdef.ModeMotorDirectionReversed))()
 				n.fire()
 			}
 			advanced, reports := w.stepAll(writeThenNotify, wcdef.AttrMode, wcdef.AttrConfigStatus)
-			if advanced != 1 || reports[wcdef.AttrMode] != 1 || reports[wcdef.AttrConfigStatus] != 1 {
+			if advanced != 1 || reports[uint32(wcdef.AttrMode)] != 1 || reports[uint32(wcdef.AttrConfigStatus)] != 1 {
 				t.Errorf("the Mode write: DataVersion advanced %d, Mode reported %d times, ConfigStatus %d; want 1, 1 and 1",
-					advanced, reports[wcdef.AttrMode], reports[wcdef.AttrConfigStatus])
+					advanced, reports[uint32(wcdef.AttrMode)], reports[uint32(wcdef.AttrConfigStatus)])
 			}
 			advanced, reports = w.stepAll(n.fire, wcdef.AttrMode, wcdef.AttrConfigStatus)
 			if advanced != 0 || len(reports) != 0 {

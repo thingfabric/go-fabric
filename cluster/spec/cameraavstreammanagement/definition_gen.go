@@ -15,78 +15,79 @@ package cameraavstreammanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0551
-	Name             = "CameraAvStreamManagement"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0551
+	Name                         = "CameraAvStreamManagement"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrMaxConcurrentEncoders            uint32 = 0x0000 // uint8, VDO | SNP, R V, F
-	AttrMaxEncodedPixelRate              uint32 = 0x0001 // uint32, VDO | SNP, R V, F
-	AttrVideoSensorParams                uint32 = 0x0002 // VideoSensorParamsStruct, VDO, R V, F
-	AttrNightVisionUsesInfrared          uint32 = 0x0003 // bool, NV, R V, F
-	AttrMinViewportResolution            uint32 = 0x0004 // VideoResolutionStruct, VDO, R V, F
-	AttrRateDistortionTradeOffPoints     uint32 = 0x0005 // list[RateDistortionTradeOffPointsStruct], VDO, R V, F
-	AttrMaxContentBufferSize             uint32 = 0x0006 // uint32, M, R V, F
-	AttrMicrophoneCapabilities           uint32 = 0x0007 // AudioCapabilitiesStruct, ADO, R V, F
-	AttrSpeakerCapabilities              uint32 = 0x0008 // AudioCapabilitiesStruct, SPKR, R V, F
-	AttrTwoWayTalkSupport                uint32 = 0x0009 // TwoWayTalkSupportTypeEnum, SPKR, R V, F
-	AttrSnapshotCapabilities             uint32 = 0x000A // list[SnapshotCapabilitiesStruct], SNP, R V, F
-	AttrMaxNetworkBandwidth              uint32 = 0x000B // uint32, M, R V, F
-	AttrCurrentFrameRate                 uint32 = 0x000C // uint16, VDO, R V
-	AttrHdrModeEnabled                   uint32 = 0x000D // bool, HDR, RW M, N
-	AttrSupportedStreamUsages            uint32 = 0x000E // list[StreamUsageEnum], M, R V, F
-	AttrAllocatedVideoStreams            uint32 = 0x000F // list[VideoStreamStruct], VDO, R V, N
-	AttrAllocatedAudioStreams            uint32 = 0x0010 // list[AudioStreamStruct], ADO, R V, N
-	AttrAllocatedSnapshotStreams         uint32 = 0x0011 // list[SnapshotStreamStruct], SNP, R V, N
-	AttrStreamUsagePriorities            uint32 = 0x0012 // list[StreamUsageEnum], M, R V, N
-	AttrSoftRecordingPrivacyModeEnabled  uint32 = 0x0013 // bool, PRIV, RW VO, N
-	AttrSoftLivestreamPrivacyModeEnabled uint32 = 0x0014 // bool, PRIV, RW VO, N
-	AttrHardPrivacyModeOn                uint32 = 0x0015 // bool, O, R V
-	AttrNightVision                      uint32 = 0x0016 // TriStateAutoEnum, NV, RW M, N
-	AttrNightVisionIllum                 uint32 = 0x0017 // TriStateAutoEnum, [NV], RW M, N
-	AttrViewport                         uint32 = 0x0018 // ViewportStruct, VDO, RW M, N
-	AttrSpeakerMuted                     uint32 = 0x0019 // bool, SPKR, RW M, N
-	AttrSpeakerVolumeLevel               uint32 = 0x001A // uint8, SPKR, RW M, N
-	AttrSpeakerMaxLevel                  uint32 = 0x001B // uint8, SPKR, R M
-	AttrSpeakerMinLevel                  uint32 = 0x001C // uint8, SPKR, R M
-	AttrMicrophoneMuted                  uint32 = 0x001D // bool, ADO, RW M, N
-	AttrMicrophoneVolumeLevel            uint32 = 0x001E // uint8, ADO, RW M, N
-	AttrMicrophoneMaxLevel               uint32 = 0x001F // uint8, ADO, R M
-	AttrMicrophoneMinLevel               uint32 = 0x0020 // uint8, ADO, R M
-	AttrMicrophoneAgcEnabled             uint32 = 0x0021 // bool, [ADO], RW M, N
-	AttrImageRotation                    uint32 = 0x0022 // uint16, [ICTL].b+, RW M, N
-	AttrImageFlipHorizontal              uint32 = 0x0023 // bool, [ICTL].b+, RW M, N
-	AttrImageFlipVertical                uint32 = 0x0024 // bool, [ICTL].b+, RW M, N
-	AttrLocalVideoRecordingEnabled       uint32 = 0x0025 // bool, VDO & STOR, RW M, N
-	AttrLocalSnapshotRecordingEnabled    uint32 = 0x0026 // bool, SNP & STOR, RW M, N
-	AttrStatusLightEnabled               uint32 = 0x0027 // bool, O, RW M, N
-	AttrStatusLightBrightness            uint32 = 0x0028 // ThreeLevelAutoEnum, O, RW M, N
-	AttrImageRotationDiscreteAngles      uint32 = 0x0029 // uint16, P, [Rev >= v2 & ICTL & !ImageRotation].b+, RW M, N
+	AttrMaxConcurrentEncoders            datatype.AttributeID = 0x0000 // uint8, VDO | SNP, R V, F
+	AttrMaxEncodedPixelRate              datatype.AttributeID = 0x0001 // uint32, VDO | SNP, R V, F
+	AttrVideoSensorParams                datatype.AttributeID = 0x0002 // VideoSensorParamsStruct, VDO, R V, F
+	AttrNightVisionUsesInfrared          datatype.AttributeID = 0x0003 // bool, NV, R V, F
+	AttrMinViewportResolution            datatype.AttributeID = 0x0004 // VideoResolutionStruct, VDO, R V, F
+	AttrRateDistortionTradeOffPoints     datatype.AttributeID = 0x0005 // list[RateDistortionTradeOffPointsStruct], VDO, R V, F
+	AttrMaxContentBufferSize             datatype.AttributeID = 0x0006 // uint32, M, R V, F
+	AttrMicrophoneCapabilities           datatype.AttributeID = 0x0007 // AudioCapabilitiesStruct, ADO, R V, F
+	AttrSpeakerCapabilities              datatype.AttributeID = 0x0008 // AudioCapabilitiesStruct, SPKR, R V, F
+	AttrTwoWayTalkSupport                datatype.AttributeID = 0x0009 // TwoWayTalkSupportTypeEnum, SPKR, R V, F
+	AttrSnapshotCapabilities             datatype.AttributeID = 0x000A // list[SnapshotCapabilitiesStruct], SNP, R V, F
+	AttrMaxNetworkBandwidth              datatype.AttributeID = 0x000B // uint32, M, R V, F
+	AttrCurrentFrameRate                 datatype.AttributeID = 0x000C // uint16, VDO, R V
+	AttrHdrModeEnabled                   datatype.AttributeID = 0x000D // bool, HDR, RW M, N
+	AttrSupportedStreamUsages            datatype.AttributeID = 0x000E // list[StreamUsageEnum], M, R V, F
+	AttrAllocatedVideoStreams            datatype.AttributeID = 0x000F // list[VideoStreamStruct], VDO, R V, N
+	AttrAllocatedAudioStreams            datatype.AttributeID = 0x0010 // list[AudioStreamStruct], ADO, R V, N
+	AttrAllocatedSnapshotStreams         datatype.AttributeID = 0x0011 // list[SnapshotStreamStruct], SNP, R V, N
+	AttrStreamUsagePriorities            datatype.AttributeID = 0x0012 // list[StreamUsageEnum], M, R V, N
+	AttrSoftRecordingPrivacyModeEnabled  datatype.AttributeID = 0x0013 // bool, PRIV, RW VO, N
+	AttrSoftLivestreamPrivacyModeEnabled datatype.AttributeID = 0x0014 // bool, PRIV, RW VO, N
+	AttrHardPrivacyModeOn                datatype.AttributeID = 0x0015 // bool, O, R V
+	AttrNightVision                      datatype.AttributeID = 0x0016 // TriStateAutoEnum, NV, RW M, N
+	AttrNightVisionIllum                 datatype.AttributeID = 0x0017 // TriStateAutoEnum, [NV], RW M, N
+	AttrViewport                         datatype.AttributeID = 0x0018 // ViewportStruct, VDO, RW M, N
+	AttrSpeakerMuted                     datatype.AttributeID = 0x0019 // bool, SPKR, RW M, N
+	AttrSpeakerVolumeLevel               datatype.AttributeID = 0x001A // uint8, SPKR, RW M, N
+	AttrSpeakerMaxLevel                  datatype.AttributeID = 0x001B // uint8, SPKR, R M
+	AttrSpeakerMinLevel                  datatype.AttributeID = 0x001C // uint8, SPKR, R M
+	AttrMicrophoneMuted                  datatype.AttributeID = 0x001D // bool, ADO, RW M, N
+	AttrMicrophoneVolumeLevel            datatype.AttributeID = 0x001E // uint8, ADO, RW M, N
+	AttrMicrophoneMaxLevel               datatype.AttributeID = 0x001F // uint8, ADO, R M
+	AttrMicrophoneMinLevel               datatype.AttributeID = 0x0020 // uint8, ADO, R M
+	AttrMicrophoneAgcEnabled             datatype.AttributeID = 0x0021 // bool, [ADO], RW M, N
+	AttrImageRotation                    datatype.AttributeID = 0x0022 // uint16, [ICTL].b+, RW M, N
+	AttrImageFlipHorizontal              datatype.AttributeID = 0x0023 // bool, [ICTL].b+, RW M, N
+	AttrImageFlipVertical                datatype.AttributeID = 0x0024 // bool, [ICTL].b+, RW M, N
+	AttrLocalVideoRecordingEnabled       datatype.AttributeID = 0x0025 // bool, VDO & STOR, RW M, N
+	AttrLocalSnapshotRecordingEnabled    datatype.AttributeID = 0x0026 // bool, SNP & STOR, RW M, N
+	AttrStatusLightEnabled               datatype.AttributeID = 0x0027 // bool, O, RW M, N
+	AttrStatusLightBrightness            datatype.AttributeID = 0x0028 // ThreeLevelAutoEnum, O, RW M, N
+	AttrImageRotationDiscreteAngles      datatype.AttributeID = 0x0029 // uint16, P, [Rev >= v2 & ICTL & !ImageRotation].b+, RW M, N
 )
 
 // Command ids.
 const (
-	CmdAudioStreamAllocate            uint32 = 0x00 // request → AudioStreamAllocateResponse, ADO
-	CmdAudioStreamAllocateResponse    uint32 = 0x01 // response, ADO
-	CmdAudioStreamDeallocate          uint32 = 0x02 // request → status, ADO
-	CmdVideoStreamAllocate            uint32 = 0x03 // request → VideoStreamAllocateResponse, VDO
-	CmdVideoStreamAllocateResponse    uint32 = 0x04 // response, VDO
-	CmdVideoStreamModify              uint32 = 0x05 // request → status, VDO & (WMARK | OSD)
-	CmdVideoStreamDeallocate          uint32 = 0x06 // request → status, VDO
-	CmdSnapshotStreamAllocate         uint32 = 0x07 // request → SnapshotStreamAllocateResponse, SNP
-	CmdSnapshotStreamAllocateResponse uint32 = 0x08 // response, SNP
-	CmdSnapshotStreamModify           uint32 = 0x09 // request → status, SNP & (WMARK | OSD)
-	CmdSnapshotStreamDeallocate       uint32 = 0x0A // request → status, SNP
-	CmdSetStreamPriorities            uint32 = 0x0B // request → status, M
-	CmdCaptureSnapshot                uint32 = 0x0C // request → CaptureSnapshotResponse, SNP
-	CmdCaptureSnapshotResponse        uint32 = 0x0D // response, SNP
+	CmdAudioStreamAllocate            datatype.CommandID = 0x00 // request → AudioStreamAllocateResponse, ADO
+	CmdAudioStreamAllocateResponse    datatype.CommandID = 0x01 // response, ADO
+	CmdAudioStreamDeallocate          datatype.CommandID = 0x02 // request → status, ADO
+	CmdVideoStreamAllocate            datatype.CommandID = 0x03 // request → VideoStreamAllocateResponse, VDO
+	CmdVideoStreamAllocateResponse    datatype.CommandID = 0x04 // response, VDO
+	CmdVideoStreamModify              datatype.CommandID = 0x05 // request → status, VDO & (WMARK | OSD)
+	CmdVideoStreamDeallocate          datatype.CommandID = 0x06 // request → status, VDO
+	CmdSnapshotStreamAllocate         datatype.CommandID = 0x07 // request → SnapshotStreamAllocateResponse, SNP
+	CmdSnapshotStreamAllocateResponse datatype.CommandID = 0x08 // response, SNP
+	CmdSnapshotStreamModify           datatype.CommandID = 0x09 // request → status, SNP & (WMARK | OSD)
+	CmdSnapshotStreamDeallocate       datatype.CommandID = 0x0A // request → status, SNP
+	CmdSetStreamPriorities            datatype.CommandID = 0x0B // request → status, M
+	CmdCaptureSnapshot                datatype.CommandID = 0x0C // request → CaptureSnapshotResponse, SNP
+	CmdCaptureSnapshotResponse        datatype.CommandID = 0x0D // response, SNP
 )
 
 // Feature is a CameraAvStreamManagement FeatureMap bit.
@@ -863,7 +864,7 @@ func (v *AudioStreamAllocateResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (AudioStreamAllocateResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (AudioStreamAllocateResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdAudioStreamAllocateResponse
 }
 
@@ -977,7 +978,7 @@ func (v *VideoStreamAllocateResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (VideoStreamAllocateResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (VideoStreamAllocateResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdVideoStreamAllocateResponse
 }
 
@@ -1126,7 +1127,7 @@ func (v *SnapshotStreamAllocateResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (SnapshotStreamAllocateResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (SnapshotStreamAllocateResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdSnapshotStreamAllocateResponse
 }
 
@@ -1295,7 +1296,7 @@ func (v CaptureSnapshotResponse) Clone() CaptureSnapshotResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (CaptureSnapshotResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (CaptureSnapshotResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdCaptureSnapshotResponse
 }
 

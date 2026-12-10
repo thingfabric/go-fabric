@@ -24,26 +24,3 @@ type FabricScope struct {
 	// fabric-sensitive ("S"): withheld from an entry another fabric owns.
 	Fields []uint32
 }
-
-// FabricScopeDeclarer is the optional capability a [ClusterServer]
-// implements to state the fabric scope of its attributes the module's
-// schema snapshot does not hold: those of a vendor cluster, and the
-// manufacturer-specific attributes (a non-zero vendor prefix) a server
-// adds to a cluster of the snapshot. The dispatcher asks it for such an
-// attribute on a request; ok false declares the attribute not
-// fabric-scoped.
-//
-// For a standard attribute of a cluster of the snapshot the snapshot's
-// scope table is the whole answer and the declarer is not asked: a server
-// cannot add, narrow or drop the scope the model states. The scope applies whatever the server returns,
-// from [ClusterServer.MatterRead] or [FabricScopedReader.MatterReadFiltered];
-// a server returns every fabric's entries whole (a filtered
-// MatterReadFiltered the accessing fabric's alone) and leaves the scoping
-// to the dispatcher. A list-append write of a scoped list appends to the
-// accessing fabric's entries: the dispatcher reads each entry's
-// FabricIndex from the entry's own encoding, so a declared list whose
-// entries do not encode themselves takes an append only through a
-// [FabricScopedReader].
-type FabricScopeDeclarer interface {
-	MatterFabricScope(attrID uint32) (scope FabricScope, ok bool)
-}

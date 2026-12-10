@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -32,7 +33,7 @@ func newBlockingPeersA3(blockConnect bool, err error) *blockingPeersA3 {
 	return &blockingPeersA3{blockConnect: blockConnect, entered: make(chan struct{}), release: make(chan struct{}), err: err}
 }
 
-func (b *blockingPeersA3) ConnectPeer(context.Context, uint8, uint64) (camera.PeerSession, error) {
+func (b *blockingPeersA3) ConnectPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (camera.PeerSession, error) {
 	if b.blockConnect {
 		close(b.entered)
 		<-b.release
@@ -41,7 +42,7 @@ func (b *blockingPeersA3) ConnectPeer(context.Context, uint8, uint64) (camera.Pe
 	return b, nil
 }
 
-func (b *blockingPeersA3) Invoke(context.Context, uint16, uint32, uint32, spec.Encodable) (*spec.Node, error) {
+func (b *blockingPeersA3) Invoke(context.Context, datatype.EndpointNumber, datatype.ClusterID, datatype.CommandID, spec.Encodable) (*spec.Node, error) {
 	close(b.entered)
 	<-b.release
 	return nil, b.err
@@ -66,8 +67,8 @@ func TestProviderEndRemovesBeforeTheSendA3(t *testing.T) {
 			p, _ := newProvider(t, nil)
 			peers := newBlockingPeersA3(tc.blockConnect, tc.err)
 			p.AttachPeerConnector(peers)
-			if err := p.UpsertSession(camera.ProviderSession{
-				Id: 5, PeerNodeId: sigPeerNode, PeerEndpointId: sigPeerEndpoint, FabricIndex: sigPeerFabric, StreamUsage: wpdef.StreamUsageLiveView,
+			if err := p.UpsertSession(wpdef.WebRTCSessionStruct{
+				Id: 5, PeerNodeId: datatype.NodeID(sigPeerNode), PeerEndpointId: sigPeerEndpoint, FabricIndex: datatype.FabricIndex(sigPeerFabric), StreamUsage: wpdef.StreamUsageLiveView,
 				VideoStreams: &[]uint16{1},
 			}); err != nil {
 				t.Fatal(err)
@@ -103,8 +104,8 @@ func TestProviderSignalLogsThroughTheConfigLoggerA3(t *testing.T) {
 	})
 	peers := &fakePeers{invokeErr: statusErr{im.StatusNotFound}}
 	p.AttachPeerConnector(peers)
-	if err := p.UpsertSession(camera.ProviderSession{
-		Id: 5, PeerNodeId: sigPeerNode, PeerEndpointId: sigPeerEndpoint, FabricIndex: sigPeerFabric, StreamUsage: wpdef.StreamUsageLiveView,
+	if err := p.UpsertSession(wpdef.WebRTCSessionStruct{
+		Id: 5, PeerNodeId: datatype.NodeID(sigPeerNode), PeerEndpointId: sigPeerEndpoint, FabricIndex: datatype.FabricIndex(sigPeerFabric), StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1},
 	}); err != nil {
 		t.Fatal(err)

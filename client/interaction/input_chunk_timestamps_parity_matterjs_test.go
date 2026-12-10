@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -29,7 +30,7 @@ type tsVariant struct {
 
 func tsEvent(number uint64, v tsVariant, path im.ConcreteEventPath) im.EventReport {
 	r := &im.ReceivedEventData{HasData: true}
-	ev := im.EventReport{Path: path, Number: number, Priority: 1, Received: r, Data: im.AttributeValue{Value: uintNode(1)}}
+	ev := im.EventReport{Path: path, Number: datatype.EventNumber(number), Priority: 1, Received: r, Data: im.AttributeValue{Value: uintNode(1)}}
 	switch {
 	case v.epoch != nil:
 		ev.Timestamp, r.HasEpochTimestamp = *v.epoch, true

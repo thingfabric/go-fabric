@@ -13,6 +13,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -43,7 +47,7 @@ func oneEventReport() []im.EventReport {
 func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const liveSessionID uint16 = 73
+		const liveSessionID datatype.SessionID = 73
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, liveSessionID)
 
@@ -51,7 +55,7 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 		// Point the target at a session the lookup does not know: the send
 		// fails with ErrUnsolicitedSessionMissing before any datagram leaves.
 		b.routing.subTargets.Store(subID, subTarget{
-			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
@@ -68,7 +72,7 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 
 		// Session re-adopted — the next report must reach the peer.
 		b.routing.subTargets.Store(subID, subTarget{
-			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
@@ -89,13 +93,13 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 func TestReportSubscriptionEventsEvictsAfterSendErrorCap(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 74
+		const sessionID datatype.SessionID = 74
 		b, nw := newStartedBridgeNet(t)
 		_, _, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		const subID uint32 = 8484
 		b.routing.subTargets.Store(subID, subTarget{
-			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,

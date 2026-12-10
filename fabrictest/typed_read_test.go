@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -25,7 +26,7 @@ type nullSink struct{}
 
 func (nullSink) SetSystemMode(context.Context, uint8) error { return nil }
 
-func (nullSink) SetSetpoint(context.Context, uint32, int16, []thermostatdef.SetpointChange) error {
+func (nullSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []thermostatdef.SetpointChange) error {
 	return nil
 }
 
@@ -39,13 +40,13 @@ func (nullSink) SetTemperatureSetpointHold(context.Context, uint8) error { retur
 func TestTypedReadOverTheWire(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewDimmableLight(device.Options{StableKey: device.StringKey("light"), Name: "Hall light"},
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Hall light"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(true)}},
 		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(uint8(42))}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	thermo, err := device.NewThermostat(device.Options{StableKey: device.StringKey("thermo"), Name: "Living room"},
+	thermo, err := device.NewThermostat(context.Background(), device.Options{StableKey: device.StringKey("thermo"), Name: "Living room"},
 		thermostatdef.Declare{
 			Features: thermostatdef.FeatureHeating,
 			Initial:  thermostatdef.Patch{LocalTemperature: new(int16(1950)), OccupiedHeatingSetpoint: new(int16(2100))},
@@ -60,7 +61,7 @@ func TestTypedReadOverTheWire(t *testing.T) {
 	lightEP, _ := light.EndpointNumber()
 	thermoEP, _ := thermo.EndpointNumber()
 
-	read := func(ep uint16, cluster uint32) spec.AttributeValues {
+	read := func(ep datatype.EndpointNumber, cluster datatype.ClusterID) spec.AttributeValues {
 		t.Helper()
 		v, err := fabrictest.ReadCluster(ctx, pair, ep, cluster)
 		if err != nil {
@@ -111,7 +112,7 @@ func TestTypedReadOverTheWire(t *testing.T) {
 // unserved fails t unless every attribute StateFrom reports absent is one
 // the peer's AttributeList does not list: a served attribute always
 // arrives in a whole-cluster read.
-func unserved(t *testing.T, v spec.AttributeValues, absent []uint32) {
+func unserved(t *testing.T, v spec.AttributeValues, absent []datatype.AttributeID) {
 	t.Helper()
 	n, ok := v.Value(spec.AttrAttributeList)
 	if !ok {
@@ -126,7 +127,7 @@ func unserved(t *testing.T, v spec.AttributeValues, absent []uint32) {
 		served[uint32(id.(uint64))] = true
 	}
 	for _, id := range absent {
-		if served[id] {
+		if served[uint32(id)] {
 			t.Errorf("attribute 0x%04X is served but absent", id)
 		}
 	}

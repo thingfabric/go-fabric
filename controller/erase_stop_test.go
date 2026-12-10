@@ -49,23 +49,22 @@ func TestEraseWaitsForTheNodesStop(t *testing.T) {
 	release := make(chan struct{})
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	var nodes *sqlstore.Store
-	site, dev, c, n := sitePair(t, fabrictest.Topology{}, func(cfg *controller.Config) {
+	site, dev, c, n := sitePairObserved(t, fabrictest.Topology{}, func(cfg *controller.Config) {
 		nodes = sqlstore.New(cfg.DB)
 		// The store is written by the queue's final flush, not by a timer
 		// that might run while the hook is held.
 		cfg.Node.FlushInterval = time.Hour
-		cfg.HooksFor = func(string) client.Hooks {
-			return client.Hooks{Changed: func() {
-				if !armed.Load() {
-					return
-				}
-				select {
-				case entered <- struct{}{}:
-					<-release
-				default:
-				}
-			}}
-		}
+	}, func(r *client.Registry) {
+		r.OnNodeChanged(func(*client.Node) {
+			if !armed.Load() {
+				return
+			}
+			select {
+			case entered <- struct{}{}:
+				<-release
+			default:
+			}
+		})
 	})
 	t.Cleanup(releaseOnce) // a failing test still lets the queue end
 
@@ -91,7 +90,7 @@ func TestEraseWaitsForTheNodesStop(t *testing.T) {
 	if err := c.Erase(ended); err == nil {
 		t.Fatal("Erase with the node still stopping returned nil")
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) == 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) == 0 {
 		t.Fatalf("stored nodes after the Erase that could not wait: %v (%v), want the paired one kept", ids, err)
 	}
 
@@ -100,7 +99,7 @@ func TestEraseWaitsForTheNodesStop(t *testing.T) {
 	if err := site.Run(ctx, c.Erase); err != nil {
 		t.Fatalf("Erase after the hook returned: %v", err)
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) != 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) != 0 {
 		t.Fatalf("stored nodes right after the Erase: %v (%v), want none", ids, err)
 	}
 	// Whatever the node's queue had left has run: a second Close of the
@@ -108,7 +107,7 @@ func TestEraseWaitsForTheNodesStop(t *testing.T) {
 	if err := site.Run(ctx, n.Close); err != nil {
 		t.Fatal(err)
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) != 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) != 0 {
 		t.Fatalf("erased node rows came back: %v (%v)", ids, err)
 	}
 }
@@ -126,21 +125,20 @@ func TestConcurrentErasesOfAStoppingNode(t *testing.T) {
 	release := make(chan struct{})
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	var nodes *sqlstore.Store
-	site, dev, c, _ := sitePair(t, fabrictest.Topology{}, func(cfg *controller.Config) {
+	site, dev, c, _ := sitePairObserved(t, fabrictest.Topology{}, func(cfg *controller.Config) {
 		nodes = sqlstore.New(cfg.DB)
 		cfg.Node.FlushInterval = time.Hour
-		cfg.HooksFor = func(string) client.Hooks {
-			return client.Hooks{Changed: func() {
-				if !armed.Load() {
-					return
-				}
-				select {
-				case entered <- struct{}{}:
-					<-release
-				default:
-				}
-			}}
-		}
+	}, func(r *client.Registry) {
+		r.OnNodeChanged(func(*client.Node) {
+			if !armed.Load() {
+				return
+			}
+			select {
+			case entered <- struct{}{}:
+				<-release
+			default:
+			}
+		})
 	})
 	t.Cleanup(releaseOnce)
 
@@ -179,7 +177,7 @@ func TestConcurrentErasesOfAStoppingNode(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("concurrent Erase: %v", err)
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) != 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) != 0 {
 		t.Fatalf("stored nodes after the Erases: %v (%v), want none", ids, err)
 	}
 }
@@ -195,21 +193,20 @@ func TestEraseDuringAnotherClose(t *testing.T) {
 	release := make(chan struct{})
 	releaseOnce := sync.OnceFunc(func() { close(release) })
 	var nodes *sqlstore.Store
-	site, dev, c, n := sitePair(t, fabrictest.Topology{}, func(cfg *controller.Config) {
+	site, dev, c, n := sitePairObserved(t, fabrictest.Topology{}, func(cfg *controller.Config) {
 		nodes = sqlstore.New(cfg.DB)
 		cfg.Node.FlushInterval = time.Hour
-		cfg.HooksFor = func(string) client.Hooks {
-			return client.Hooks{Changed: func() {
-				if !armed.Load() {
-					return
-				}
-				select {
-				case entered <- struct{}{}:
-					<-release
-				default:
-				}
-			}}
-		}
+	}, func(r *client.Registry) {
+		r.OnNodeChanged(func(*client.Node) {
+			if !armed.Load() {
+				return
+			}
+			select {
+			case entered <- struct{}{}:
+				<-release
+			default:
+			}
+		})
 	})
 	t.Cleanup(releaseOnce)
 
@@ -238,7 +235,7 @@ func TestEraseDuringAnotherClose(t *testing.T) {
 	if err := c.Erase(ended); err == nil {
 		t.Fatal("Erase during another Close returned nil")
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) == 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) == 0 {
 		t.Fatalf("stored nodes after the Erase during another Close: %v (%v), want the paired one kept", ids, err)
 	}
 	releaseOnce()
@@ -256,7 +253,7 @@ func TestEraseDuringAnotherClose(t *testing.T) {
 	if err := site.Run(ctx, n.Close); err != nil {
 		t.Fatal(err)
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) != 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) != 0 {
 		t.Fatalf("stored nodes after the Erase: %v (%v), want none", ids, err)
 	}
 }
@@ -271,20 +268,19 @@ func TestSecondCloseWaitsForTheNodesStop(t *testing.T) {
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
 	releaseOnce := sync.OnceFunc(func() { close(release) })
-	site, dev, c, _ := sitePair(t, fabrictest.Topology{}, func(cfg *controller.Config) {
+	site, dev, c, _ := sitePairObserved(t, fabrictest.Topology{}, func(cfg *controller.Config) {
 		cfg.Node.FlushInterval = time.Hour
-		cfg.HooksFor = func(string) client.Hooks {
-			return client.Hooks{Changed: func() {
-				if !armed.Load() {
-					return
-				}
-				select {
-				case entered <- struct{}{}:
-					<-release
-				default:
-				}
-			}}
-		}
+	}, func(r *client.Registry) {
+		r.OnNodeChanged(func(*client.Node) {
+			if !armed.Load() {
+				return
+			}
+			select {
+			case entered <- struct{}{}:
+				<-release
+			default:
+			}
+		})
 	})
 	t.Cleanup(releaseOnce)
 

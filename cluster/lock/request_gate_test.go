@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -22,7 +23,7 @@ func TestRefusedRequestNeverReachesTheHostHandler(t *testing.T) {
 	srv, _ := newLocal(t, nil)
 	calls := 0
 	host := func(context.Context, any) (any, error) { calls++; return nil, nil }
-	for _, cmd := range []uint32{lockdef.CmdSetUser, lockdef.CmdSetHolidaySchedule} {
+	for _, cmd := range []datatype.CommandID{lockdef.CmdSetUser, lockdef.CmdSetHolidaySchedule} {
 		if err := srv.Handle(cmd, host); err != nil {
 			t.Fatal(err)
 		}
@@ -37,7 +38,7 @@ func TestRefusedRequestNeverReachesTheHostHandler(t *testing.T) {
 	clearOp := setUser // OperationType outside the constraint's "add, modify"
 	clearOp.OperationType, clearOp.UserType = lockdef.DataOperationTypeClear, spec.NullOf[lockdef.UserTypeEnum]()
 	for name, c := range map[string]struct {
-		cmd uint32
+		cmd datatype.CommandID
 		req any
 	}{
 		"SetUser UserType 99":         {lockdef.CmdSetUser, setUser},
@@ -68,14 +69,14 @@ func TestRefusedRequestOfTheFiveNewRefusalCommandsNeverReachesTheHostHandler(t *
 	srv, _ := newLocal(t, nil)
 	calls := 0
 	host := func(context.Context, any) (any, error) { calls++; return nil, nil }
-	for _, cmd := range []uint32{lockdef.CmdClearCredential, lockdef.CmdGetCredentialStatus, lockdef.CmdGetWeekDaySchedule} {
+	for _, cmd := range []datatype.CommandID{lockdef.CmdClearCredential, lockdef.CmdGetCredentialStatus, lockdef.CmdGetWeekDaySchedule} {
 		if err := srv.Handle(cmd, host); err != nil {
 			t.Fatal(err)
 		}
 	}
 	undefined := lockdef.CredentialStruct{CredentialType: lockdef.CredentialTypeEnum(9), CredentialIndex: 1}
 	for name, c := range map[string]struct {
-		cmd uint32
+		cmd datatype.CommandID
 		req any
 	}{
 		"ClearCredential CredentialType 9":     {lockdef.CmdClearCredential, lockdef.ClearCredentialRequest{Credential: spec.ValueOf(undefined)}},

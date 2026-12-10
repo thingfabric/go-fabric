@@ -17,6 +17,7 @@ import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -55,7 +56,7 @@ func appendEntry(ctx context.Context, n *client.Node, path im.ConcreteAttributeP
 
 // listPath is the path of a list attribute 0x0000 (Binding, ACL,
 // GroupKeyMap — each its cluster's first attribute).
-func listPath(ep uint16, cluster uint32) im.ConcreteAttributePath {
+func listPath(ep datatype.EndpointNumber, cluster datatype.ClusterID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -145,7 +146,7 @@ func cmdBind(e *env, args []string) error {
 		ctx, cancel := e.timeoutCtx()
 		defer cancel()
 		if groupArg != "" {
-			return bindGroup(ctx, e, s, src, srcEP, groupArg)
+			return bindGroup(ctx, e, s, src, datatype.EndpointNumber(srcEP), groupArg)
 		}
 		parts := strings.Split(to, "/")
 		if len(parts) < 2 || len(parts) > 3 {
@@ -155,13 +156,14 @@ func cmdBind(e *env, args []string) error {
 		if err != nil {
 			return err
 		}
-		dstEP, err := parseU16(parts[1])
+		dstRaw, err := parseU16(parts[1])
+		dstEP := datatype.EndpointNumber(dstRaw)
 		if err != nil {
 			return fmt.Errorf("--to endpoint %q", parts[1])
 		}
 		target := bindingdef.TargetStruct{Node: &dstID, Endpoint: &dstEP}
 		aclTarget := acldef.AccessControlTargetStruct{
-			Cluster: spec.NullOf[uint32](), Endpoint: spec.ValueOf(dstEP), DeviceType: spec.NullOf[uint32](),
+			Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.ValueOf(dstEP), DeviceType: spec.NullOf[datatype.DeviceTypeID](),
 		}
 		if len(parts) == 3 {
 			cid, _, err := lookupCluster(parts[2])
@@ -170,14 +172,14 @@ func cmdBind(e *env, args []string) error {
 			}
 			target.Cluster, aclTarget.Cluster = &cid, spec.ValueOf(cid)
 		}
-		if err := appendEntry(ctx, src, listPath(srcEP, bindingdef.ClusterID), target, nil); err != nil {
+		if err := appendEntry(ctx, src, listPath(datatype.EndpointNumber(srcEP), bindingdef.ClusterID), target, nil); err != nil {
 			return fmt.Errorf("the Binding on node %d: %w", srcID, err)
 		}
 		// The operator entry of node/binding_live_test.go's aclList: the
 		// source node may Operate the target endpoint over CASE.
 		entry := acldef.AccessControlEntryStruct{
 			Privilege: acldef.AccessControlEntryPrivilegeOperate, AuthMode: acldef.AccessControlEntryAuthModeCase,
-			Subjects: spec.ValueOf([]uint64{srcID}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{aclTarget}),
+			Subjects: spec.ValueOf([]uint64{uint64(srcID)}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{aclTarget}),
 		}
 		if err := appendEntry(ctx, dst, listPath(0, acldef.ClusterID), entry, nil); err != nil {
 			return fmt.Errorf("ACL on node %d: %w", dstID, err)
@@ -187,8 +189,9 @@ func cmdBind(e *env, args []string) error {
 	})
 }
 
-func bindGroup(ctx context.Context, e *env, s *stack, src *client.Node, srcEP uint16, groupArg string) error {
-	gid, err := parseU16(groupArg)
+func bindGroup(ctx context.Context, e *env, s *stack, src *client.Node, srcEP datatype.EndpointNumber, groupArg string) error {
+	gidRaw, err := parseU16(groupArg)
+	gid := datatype.GroupID(gidRaw)
 	if err != nil || gid == 0 {
 		return fmt.Errorf("--group %q", groupArg)
 	}

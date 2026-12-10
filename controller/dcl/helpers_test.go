@@ -34,7 +34,9 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/dclguard"
 	"thingfabric.dev/go-fabric/internal/dclseam"
 )
 
@@ -50,7 +52,7 @@ func keyID(pub *ecdsa.PublicKey) []byte {
 	return s[:]
 }
 
-func matterName(cn string, vid, pid *uint16) pkix.Name {
+func matterName(cn string, vid *datatype.VendorID, pid *uint16) pkix.Name {
 	extra := []pkix.AttributeTypeAndValue{{Type: oidCN, Value: cn}}
 	if vid != nil {
 		extra = append(extra, pkix.AttributeTypeAndValue{Type: oidVID, Value: fmt.Sprintf("%04X", *vid)})
@@ -80,7 +82,8 @@ func (c testCert) pem() string {
 // certSpec describes a certificate to mint.
 type certSpec struct {
 	cn       string
-	vid, pid *uint16
+	vid      *datatype.VendorID
+	pid      *uint16
 	ca       bool
 	usage    x509.KeyUsage
 	serial   int64
@@ -342,7 +345,7 @@ func (f *fakeDCL) addBySKID(c testCert) {
 }
 
 // revocationPoint is a raw distribution point record.
-func revocationPoint(issuer, signer testCert, delegator *testCert, isPAA bool, vid, pid uint16, dataURL string, crl []byte) map[string]any {
+func revocationPoint(issuer, signer testCert, delegator *testCert, isPAA bool, vid datatype.VendorID, pid uint16, dataURL string, crl []byte) map[string]any {
 	digest := sha256.Sum256(crl)
 	p := map[string]any{
 		"vid": vid, "pid": pid, "isPAA": isPAA, "label": "crl", "crlSignerDelegator": "",
@@ -438,9 +441,9 @@ type testPKI struct {
 
 func newTestPKI(t *testing.T) testPKI {
 	t.Helper()
-	paa := mint(t, certSpec{cn: "Test PAA", vid: u16(0xFFF1), ca: true, noAKID: true}, nil)
-	pai := mint(t, certSpec{cn: "Test PAI", vid: u16(0xFFF1), pid: u16(0x8000), ca: true, serial: 0x2002}, &paa)
-	dac := mint(t, certSpec{cn: "Test DAC", vid: u16(0xFFF1), pid: u16(0x8000), usage: x509.KeyUsageDigitalSignature, serial: 0xC0FFEE}, &pai)
+	paa := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true}, nil)
+	pai := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, serial: 0x2002}, &paa)
+	dac := mint(t, certSpec{cn: "Test DAC", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), usage: x509.KeyUsageDigitalSignature, serial: 0xC0FFEE}, &pai)
 	return testPKI{paa: paa, pai: pai, dac: dac}
 }
 
@@ -492,14 +495,12 @@ func standInCSA(s *CertificateStore, signer testCert) {
 }
 
 // guardedClient is a ledger client whose ledger-named downloads go through
-// a destination guard built from cfg (dclseam.SetTestGuard): the guard is
+// a destination guard built from cfg (dclseam.Client.SetTestGuard): the guard is
 // dcl's, reached through the seam (review II, decision 577).
-func guardedClient(t *testing.T, cfg dclseam.GuardConfig) *dcl.Client {
+func guardedClient(t *testing.T, cfg dclguard.GuardConfig) *dcl.Client {
 	t.Helper()
 	c := &dcl.Client{}
-	if !dclseam.SetTestGuard(c, cfg) {
-		t.Fatal("dclseam.SetTestGuard refused a *dcl.Client")
-	}
+	dclseam.Of(c).SetTestGuard(cfg)
 	return c
 }
 

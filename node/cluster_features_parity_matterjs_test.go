@@ -4,11 +4,14 @@
 package node_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
 	accesscontroldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	generaldiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -18,6 +21,7 @@ import (
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	timeformatlocalizationdef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	unitlocalizationdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -36,11 +40,11 @@ import (
 // (review II, F-db021da0-23, R2-P5-apidev-12).
 func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("features:light"), Name: "light"})
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("features:light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	contact, err := device.NewContactSensor(device.Options{StableKey: endpoint.StringKey("features:contact"), Name: "contact"})
+	contact, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("features:contact"), Name: "contact"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,13 +64,13 @@ func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 			fm, isUint32 := v.(uint32)
 			if !ok || !isUint32 {
-				t.Errorf("endpoint %d cluster 0x%04X answers FeatureMap %v (%v)", ep.ID, srv.MatterClusterID(), v, ok)
+				t.Errorf("endpoint %d cluster 0x%04X answers FeatureMap %v (%v)", ep.ID, srv.MatterDescribe().ID, v, ok)
 				continue
 			}
-			featureMaps[srv.MatterClusterID()] = append(featureMaps[srv.MatterClusterID()], fm)
+			featureMaps[uint32(srv.MatterDescribe().ID)] = append(featureMaps[uint32(srv.MatterDescribe().ID)], fm)
 		}
 	}
 	for _, row := range []struct {
@@ -74,15 +78,15 @@ func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 		id       uint32
 		enabled  uint32
 	}{
-		{"AccessControlServer", accesscontroldef.ClusterID, uint32(accesscontroldef.FeatureExtension)},
-		{"BooleanStateServer", booleanstatedef.ClusterID, uint32(booleanstatedef.FeatureChangeEvent)},
-		{"GeneralDiagnosticsServer", generaldiagnosticsdef.ClusterID, uint32(generaldiagnosticsdef.FeatureDataModelTest)},
-		{"GroupcastServer", groupcastdef.ClusterID, uint32(groupcastdef.FeatureListener | groupcastdef.FeatureSender | groupcastdef.FeaturePerGroup)},
-		{"GroupsServer", groupsdef.ClusterID, uint32(groupsdef.FeatureGroupNames)},
-		{"IcdManagementServer", icdmanagementdef.ClusterID, uint32(icdmanagementdef.FeatureCheckInProtocolSupport)},
-		{"ScenesManagementServer", scenesmanagementdef.ClusterID, uint32(scenesmanagementdef.FeatureSceneNames)},
-		{"TimeFormatLocalizationServer", timeformatlocalizationdef.ClusterID, uint32(timeformatlocalizationdef.FeatureCalendarFormat)},
-		{"UnitLocalizationServer", unitlocalizationdef.ClusterID, uint32(unitlocalizationdef.FeatureTemperatureUnit)},
+		{"AccessControlServer", uint32(accesscontroldef.ClusterID), uint32(accesscontroldef.FeatureExtension)},
+		{"BooleanStateServer", uint32(booleanstatedef.ClusterID), uint32(booleanstatedef.FeatureChangeEvent)},
+		{"GeneralDiagnosticsServer", uint32(generaldiagnosticsdef.ClusterID), uint32(generaldiagnosticsdef.FeatureDataModelTest)},
+		{"GroupcastServer", uint32(groupcastdef.ClusterID), uint32(groupcastdef.FeatureListener | groupcastdef.FeatureSender | groupcastdef.FeaturePerGroup)},
+		{"GroupsServer", uint32(groupsdef.ClusterID), uint32(groupsdef.FeatureGroupNames)},
+		{"IcdManagementServer", uint32(icdmanagementdef.ClusterID), uint32(icdmanagementdef.FeatureCheckInProtocolSupport)},
+		{"ScenesManagementServer", uint32(scenesmanagementdef.ClusterID), uint32(scenesmanagementdef.FeatureSceneNames)},
+		{"TimeFormatLocalizationServer", uint32(timeformatlocalizationdef.ClusterID), uint32(timeformatlocalizationdef.FeatureCalendarFormat)},
+		{"UnitLocalizationServer", uint32(unitlocalizationdef.ClusterID), uint32(unitlocalizationdef.FeatureTemperatureUnit)},
 	} {
 		got := featureMaps[row.id]
 		if len(got) == 0 {
@@ -90,7 +94,7 @@ func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 			continue
 		}
 		for _, fm := range got {
-			if row.id == accesscontroldef.ClusterID {
+			if datatype.ClusterID(row.id) == accesscontroldef.ClusterID {
 				// The node registers an auxiliary entry provider (the
 				// groupcast state, node.go AttachAuxiliaryACL), which turns
 				// Auxiliary on (cluster/core access_control_auxiliary.go

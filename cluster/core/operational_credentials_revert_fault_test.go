@@ -10,8 +10,11 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -26,12 +29,12 @@ var errFault = errors.New("store fault")
 // fail-safe change, and the rollback must put back.
 type fabricCredentials struct {
 	noc, key        []byte
-	nodeID          uint64
-	vendorID        uint16
+	nodeID          datatype.NodeID
+	vendorID        datatype.VendorID
 	statement, vvsc []byte
 }
 
-func readCredentials(ctx context.Context, t *testing.T, st restartStore, idx uint8) fabricCredentials {
+func readCredentials(ctx context.Context, t *testing.T, st restartStore, idx datatype.FabricIndex) fabricCredentials {
 	t.Helper()
 	id, err := st.GetIdentity(ctx, idx)
 	if err != nil {
@@ -53,7 +56,7 @@ func (c fabricCredentials) equal(o fabricCredentials) bool {
 }
 
 // pendingOf is the commit state of fabric idx.
-func pendingOf(ctx context.Context, t *testing.T, st restartStore, idx uint8) mstore.FabricPending {
+func pendingOf(ctx context.Context, t *testing.T, st restartStore, idx datatype.FabricIndex) mstore.FabricPending {
 	t.Helper()
 	fab, err := st.GetFabric(ctx, idx)
 	if err != nil {
@@ -69,7 +72,7 @@ type rollbackFailingStore struct {
 	fail atomic.Bool
 }
 
-func (s *rollbackFailingStore) RollbackFabric(ctx context.Context, fabricIndex uint8) (mstore.FabricPending, error) {
+func (s *rollbackFailingStore) RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.FabricPending, error) {
 	if s.fail.Load() {
 		return mstore.FabricCommitted, errFault
 	}
@@ -90,7 +93,7 @@ func (s *identityFailingStore) UpsertIdentity(ctx context.Context, rec mstore.Id
 
 type removeFailingStore struct{ rollbackFailingStore }
 
-func (s *removeFailingStore) RemoveFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *removeFailingStore) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if s.fail.Load() {
 		return errFault
 	}
@@ -100,20 +103,17 @@ func (s *removeFailingStore) RemoveFabric(ctx context.Context, fabricIndex uint8
 // updateInFailSafe commits a fabric, then updates its NOC and sets a VID
 // statement and a vendor id inside the update's fail-safe; it returns the
 // fabric and its credentials before the update.
-func updateInFailSafe(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, st restartStore) (uint8, fabricCredentials) {
+func updateInFailSafe(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, st restartStore) (datatype.FabricIndex, fabricCredentials) {
 	t.Helper()
 	_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 	commitForTest(t, oc) // CommissioningComplete
 	before := readCredentials(ctx, t, st, idx)
-	fabCtx := im.WithFabricFilter(ctx, true, idx)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
-	if resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 		t.Fatalf("UpdateNOC: %+v, %v", resp, err)
 	}
-	if _, err := oc.MatterInvoke(fabCtx, 0x0C, core.SetVidVerificationStatementRequest{
-		HasVendorID: true, VendorID: 0x1235,
-		HasVidVerificationStatement: true, VidVerificationStatement: bytes.Repeat([]byte{7}, 85),
-	}); err != nil {
+	if _, err := oc.MatterInvoke(fabCtx, 0x0C, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(0x1235)), VidVerificationStatement: new(bytes.Repeat([]byte{7}, 85))}); err != nil {
 		t.Fatalf("SetVIDVerificationStatement: %v", err)
 	}
 	if readCredentials(ctx, t, st, idx).equal(before) {
@@ -137,7 +137,7 @@ func TestOpcreds_FailedUpdateRevertKeepsTheMarker(t *testing.T) {
 				ctx := context.Background()
 				inner := open(t)
 				st := &rollbackFailingStore{restartStore: inner}
-				oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+				oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -175,14 +175,14 @@ func TestOpcreds_OwedUpdateRevertOutlivesTheNextCommissioning(t *testing.T) {
 	ctx := context.Background()
 	inner := restartStores["memstore"](t)
 	st := &rollbackFailingStore{restartStore: inner}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	idx, before := updateInFailSafe(ctx, t, oc, inner)
 	st.fail.Store(true)
 	oc.OnFailSafeExpiry(ctx, idx)
-	oc.SetFailSafe(armedFailSafe(0))
+	oc.ReplaceFailSafeForTest(armedFailSafe(0))
 	oc.ClearPendingState() // the next fresh arm: the retry fails again
 	_, _, other := commissionTestFabric(ctx, t, oc)
 	commitForTest(t, oc) // that window's CommissioningComplete
@@ -209,7 +209,7 @@ func TestOpcreds_OwedAddRevertKeepsItsMarker(t *testing.T) {
 	ctx := context.Background()
 	inner := restartStores["memstore"](t)
 	st := &removeFailingStore{rollbackFailingStore{restartStore: inner}}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}

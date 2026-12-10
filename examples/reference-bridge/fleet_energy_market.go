@@ -4,11 +4,16 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"math/rand/v2"
 	"sync"
 	"time"
+
+	"thingfabric.dev/go-fabric/cluster/energy"
+	"thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
@@ -19,6 +24,7 @@ import (
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -42,23 +48,23 @@ const (
 // handler clears the endpoint bits first (clearEndpointInEventTrigger),
 // the mask control.go's smokeTriggerMask applies.
 const (
-	triggerPriceUpdate              uint64 = 0x0095_0000_0000_0000 // CommodityPriceTestEventTriggerHandler.h:48
-	triggerPriceForecastUpdate      uint64 = 0x0095_0000_0000_0001 // :53
-	triggerGridCurrentConditions    uint64 = 0x00A0_0000_0000_0000 // ElectricalGridConditionsTestEventTriggerHandler.h:49
-	triggerGridForecastConditions   uint64 = 0x00A0_0000_0000_0001 // :55
-	triggerTariffDataUpdated        uint64 = 0x0700_0000_0000_0000 // CommodityTariffTestEventTriggerHandler.h:46
-	triggerTariffDataClear          uint64 = 0x0700_0000_0000_0001 // :48
-	triggerTariffTimeShift24h       uint64 = 0x0700_0000_0000_0002 // :50
-	triggerTariffTimeShift4h        uint64 = 0x0700_0000_0000_0003 // :52
-	triggerTariffTimeShiftDisable   uint64 = 0x0700_0000_0000_0004 // :54
-	triggerMeteringAttributesUpdate uint64 = 0x0b07_0000_0000_0000 // CommodityMeteringTestEventTriggerHandler.h:48
-	triggerMeteringAttributesClear  uint64 = 0x0b07_0000_0000_0001 // :50
+	triggerPriceUpdate              = energy.TriggerCommodityPricePriceUpdate                   // CommodityPriceTestEventTriggerHandler.h:48
+	triggerPriceForecastUpdate      = energy.TriggerCommodityPriceForecastUpdate                // :53
+	triggerGridCurrentConditions    = energy.TriggerGridConditionsCurrentConditionsUpdate       // ElectricalGridConditionsTestEventTriggerHandler.h:49
+	triggerGridForecastConditions   = energy.TriggerGridConditionsForecastConditionsUpdate      // :55
+	triggerTariffDataUpdated        = energy.TriggerCommodityTariffTariffDataUpdated            // CommodityTariffTestEventTriggerHandler.h:46
+	triggerTariffDataClear          = energy.TriggerCommodityTariffTariffDataClear              // :48
+	triggerTariffTimeShift24h       = energy.TriggerCommodityTariffTimeShift24h                 // :50
+	triggerTariffTimeShift4h        = energy.TriggerCommodityTariffTimeShift4h                  // :52
+	triggerTariffTimeShiftDisable   = energy.TriggerCommodityTariffTimeShiftDisable             // :54
+	triggerMeteringAttributesUpdate = energy.TriggerCommodityMeteringAttributesValueUpdate      // CommodityMeteringTestEventTriggerHandler.h:48
+	triggerMeteringAttributesClear  = energy.TriggerCommodityMeteringAttributesValueUpdateClear // :50
 	// The EnergyReporting triggers (src/app/clusters/
 	// electrical-energy-measurement-server/EnergyReportingTestEventTriggerHandler.h
 	// at 6170af84), in the ElectricalEnergyMeasurement cluster id's space.
-	triggerFakeReadingsStop      uint64 = 0x0091_0000_0000_0000 // EnergyReportingTestEventTriggerHandler.h:47
-	triggerFakeReadingsLoadStart uint64 = 0x0091_0000_0000_0001 // :49, 1 kW load, 2 s updates
-	triggerFakeReadingsGenStart  uint64 = 0x0091_0000_0000_0002 // :51, 3 kW generator, 5 s updates
+	triggerFakeReadingsStop      = measurement.TriggerEnergyReportingFakeReadingsStop           // EnergyReportingTestEventTriggerHandler.h:47
+	triggerFakeReadingsLoadStart = measurement.TriggerEnergyReportingFakeReadingsLoadStart1kW2s // :49, 1 kW load, 2 s updates
+	triggerFakeReadingsGenStart  = measurement.TriggerEnergyReportingFakeReadingsGenStart3kW5s  // :51, 3 kW generator, 5 s updates
 )
 
 // --- the tariff's test clock ---------------------------------------------------
@@ -153,10 +159,10 @@ func newDemoEnergyTariff(name string) *demoEnergyTariff { return &demoEnergyTari
 // CommodityTariffInstance.h:27).
 func (d *demoEnergyTariff) device(opts device.Options) (*device.ElectricalEnergyTariff, error) {
 	currency, available := cp.Currency{Currency: 826, DecimalPoints: 5}, true
-	dev, err := device.NewElectricalEnergyTariff(opts,
+	dev, err := device.NewElectricalEnergyTariff(context.Background(), opts,
 		cp.Declare{
 			Features: cp.FeatureForecasting,
-			Commands: []uint32{cp.CmdGetDetailedPriceRequest, cp.CmdGetDetailedForecastRequest},
+			Commands: []datatype.CommandID{cp.CmdGetDetailedPriceRequest, cp.CmdGetDetailedForecastRequest},
 			Initial:  cp.Patch{Currency: &currency},
 		},
 		egc.Declare{Features: egc.FeatureForecasting, Initial: egc.Patch{LocalGenerationAvailable: &available}},
@@ -359,7 +365,7 @@ type tariffPreset struct {
 }
 
 // tariffAttributes are the eleven attributes a tariff sets.
-var tariffAttributes = []uint32{
+var tariffAttributes = []datatype.AttributeID{
 	ct.AttrTariffUnit, ct.AttrStartDate, ct.AttrDefaultRandomizationOffset, ct.AttrDefaultRandomizationType,
 	ct.AttrTariffInfo, ct.AttrDayEntries, ct.AttrDayPatterns, ct.AttrTariffComponents, ct.AttrTariffPeriods,
 	ct.AttrIndividualDays, ct.AttrCalendarPeriods,
@@ -533,7 +539,7 @@ var meteredQuantitySamples = [2][]commtr.MeteredQuantityStruct{
 }
 
 // meteringAttributes are the four CommodityMetering attributes.
-var meteringAttributes = []uint32{
+var meteringAttributes = []datatype.AttributeID{
 	commtr.AttrMeteredQuantity, commtr.AttrMeteredQuantityTimestamp, commtr.AttrTariffUnit, commtr.AttrMaximumMeteredQuantities,
 }
 
@@ -620,7 +626,7 @@ func (m *demoElectricalMeter) testEventTrigger(trigger uint64) bool {
 // the endpoint; endpoint bits of 0 address every endpoint.
 // Mirrors matter.js support/chip-testing/src/cluster/
 // FakeElectricalReadingsHandler.ts:13-14 at db91886c (TRIGGER_ENDPOINT_MASK).
-const fakeReadingsEndpointMask uint64 = 0x0000_ffff_0000_0000
+const fakeReadingsEndpointMask = contract.TestEventTriggerEndpointMask
 
 // The two fake loads of the start triggers: a 1 kW load read every 2 s and
 // a 3 kW generator read every 5 s. Mirrors matter.js
@@ -649,7 +655,7 @@ func (m *demoElectricalMeter) fakeReadingsTrigger(trigger uint64) bool {
 	if code != triggerFakeReadingsStop && code != triggerFakeReadingsLoadStart && code != triggerFakeReadingsGenStart {
 		return false
 	}
-	endpoint := uint16((trigger & fakeReadingsEndpointMask) >> 32) //nolint:gosec // the 16 endpoint bits
+	endpoint := datatype.EndpointNumber((trigger & fakeReadingsEndpointMask) >> 32) //nolint:gosec // the 16 endpoint bits
 	m.mu.Lock()
 	readings := m.readings
 	m.mu.Unlock()
@@ -687,11 +693,11 @@ func (m *demoElectricalMeter) fakeReadingsTrigger(trigger uint64) bool {
 // packages/model/src/standard/elements/electrical-meter.element.ts:21):
 // the meter's sensor is a part, as the charger's is (fleet_evse.go).
 func (m *demoElectricalMeter) device(opts device.Options) (*device.ElectricalMeter, error) {
-	meter, err := device.NewElectricalMeter(opts, append(electricalDeclarations(), commtr.Declare{})...)
+	meter, err := device.NewElectricalMeter(context.Background(), opts, append(electricalDeclarations(), commtr.Declare{})...)
 	if err != nil {
 		return withheldOr(meter, err)
 	}
-	sensor, err := device.NewElectricalSensor(partOf(opts, "demo:electricalmeter:sensor"), electricalSensorDeclarations()...)
+	sensor, err := device.NewElectricalSensor(context.Background(), partOf(opts, "demo:electricalmeter:sensor"), electricalSensorDeclarations()...)
 	if err != nil {
 		return nil, err
 	}
@@ -736,7 +742,7 @@ type fakeLoad struct {
 // endpoint number (device.Device.EndpointNumber; false before the node
 // assembled it).
 type measurementTarget struct {
-	endpoint func() (uint16, bool)
+	endpoint func() (datatype.EndpointNumber, bool)
 	power    *epmdef.Server
 	energy   *eemdef.Server
 }
@@ -775,7 +781,7 @@ func afterFunc(d time.Duration, fn func()) func() {
 }
 
 // at reports whether the readings are endpoint n's.
-func (r *fakeReadings) at(n uint16) bool {
+func (r *fakeReadings) at(n datatype.EndpointNumber) bool {
 	got, ok := r.target.endpoint()
 	return ok && got == n
 }
@@ -926,7 +932,7 @@ func electricalDeclarations() []device.Declaration {
 		entry(epmdef.MeasurementTypeActivePower),
 	}
 	types := uint8(len(power)) //nolint:gosec // G115: three entries
-	energy := eemdef.MeasurementAccuracyStruct{
+	energyAccuracy := eemdef.MeasurementAccuracyStruct{
 		MeasurementType: eemdef.MeasurementTypeElectricalEnergy, Measured: true,
 		MinMeasuredValue: accuracyMin, MaxMeasuredValue: accuracyMax,
 		AccuracyRanges: []eemdef.MeasurementAccuracyRangeStruct{{RangeMin: accuracyMin, RangeMax: accuracyMax, FixedMax: &fixed}},
@@ -936,12 +942,12 @@ func electricalDeclarations() []device.Declaration {
 			Features: epmdef.FeatureAlternatingCurrent,
 			Initial: epmdef.Patch{
 				PowerMode: &mode, NumberOfMeasurementTypes: &types, Accuracy: &power,
-				Null: []uint32{epmdef.AttrActivePower, epmdef.AttrVoltage, epmdef.AttrActiveCurrent, epmdef.AttrFrequency},
+				Null: []datatype.AttributeID{epmdef.AttrActivePower, epmdef.AttrVoltage, epmdef.AttrActiveCurrent, epmdef.AttrFrequency},
 			},
 		},
 		eemdef.Declare{
 			Features: eemdef.FeatureImportedEnergy | eemdef.FeatureCumulativeEnergy,
-			Initial:  eemdef.Patch{Accuracy: &energy, Null: []uint32{eemdef.AttrCumulativeEnergyImported}},
+			Initial:  eemdef.Patch{Accuracy: &energyAccuracy, Null: []datatype.AttributeID{eemdef.AttrCumulativeEnergyImported}},
 		},
 	}
 }

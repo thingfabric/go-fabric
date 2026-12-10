@@ -39,14 +39,14 @@ type bridge struct {
 
 // newBridge declares the devices. switched hears every change of the
 // light's OnOff that a controller made — not the host's own.
-func newBridge(switched func(on bool)) (*bridge, error) {
-	light, err := device.NewDimmableLight(device.Options{StableKey: key("light"), Name: "Kitchen light"},
+func newBridge(ctx context.Context, switched func(on bool)) (*bridge, error) {
+	light, err := device.NewDimmableLight(ctx, device.Options{StableKey: key("light"), Name: "Kitchen light"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(uint8(128))}})
 	if err != nil {
 		return nil, err
 	}
-	door, err := device.NewContactSensor(device.Options{StableKey: key("door"), Name: "Front door"},
+	door, err := device.NewContactSensor(ctx, device.Options{StableKey: key("door"), Name: "Front door"},
 		booleanstatedef.Declare{Initial: booleanstatedef.Patch{StateValue: new(true)}})
 	if err != nil {
 		return nil, err
@@ -101,12 +101,12 @@ func config(path string) node.Config {
 			VendorName: "host-view", ProductName: "host-view",
 			NodeLabel: "Host view bridge", SerialNumber: "HOSTVIEW-0001",
 		},
-		Store: node.Store{Path: path},
+		Store: node.StorePath{Path: path},
 	}
 }
 
 func run(ctx context.Context) error {
-	b, err := newBridge(func(on bool) { slog.Info("a controller switched the light", slog.Bool("on", on)) })
+	b, err := newBridge(ctx, func(on bool) { slog.Info("a controller switched the light", slog.Bool("on", on)) })
 	if err != nil {
 		return err
 	}
@@ -115,8 +115,13 @@ func run(ctx context.Context) error {
 		return err
 	}
 	if err := n.Start(ctx); err != nil {
-		_ = n.Stop(context.WithoutCancel(ctx)) // a failed Start leaves the node startable and its store open
-		return err
+		if !errors.Is(err, node.ErrStartIncomplete) {
+			_ = n.Stop(context.WithoutCancel(ctx)) // a failed Start leaves the node startable and its store open
+			return err
+		}
+		// The node runs, but steps failed closed (a fabric's identity, the
+		// group send socket, …): this host serves degraded and says so.
+		slog.Warn("start incomplete", slog.Any("err", err))
 	}
 	devices := n.Topology().Devices
 	for i := range devices {

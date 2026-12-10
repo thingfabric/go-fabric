@@ -4,7 +4,10 @@
 package fan_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
@@ -18,7 +21,7 @@ import (
 func TestReadServesOnlyAdmittedFanModeAndAirflow(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	srv, err := fan.NewServer(fan.Config{Source: d, Features: fan.FeatureAirflowDirection, Sequence: fan.SequenceOffLowMedHigh})
+	srv, err := fan.New(fan.Config{Source: d, Features: fandef.FeatureAirflowDirection, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,8 +31,8 @@ func TestReadServesOnlyAdmittedFanModeAndAirflow(t *testing.T) {
 		d.mu.Unlock()
 	}
 	read := func() (any, any) {
-		m, _ := srv.MatterRead(fan.AttrFanMode)
-		a, _ := srv.MatterRead(fan.AttrAirflowDirection)
+		m, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrFanMode)
+		a, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrAirflowDirection)
 		return m, a
 	}
 	report(9, 5)

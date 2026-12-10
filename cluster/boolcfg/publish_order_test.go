@@ -7,6 +7,9 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 )
@@ -20,13 +23,13 @@ import (
 func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	t.Parallel()
 	s, err := boolcfg.New(boolcfg.Config{
-		Features: boolcfg.FeatureVisual | boolcfg.FeatureAudible, Optional: boolcfg.OptionalAlarmsEnabled,
-		AlarmsSupported: boolcfg.AlarmVisual | boolcfg.AlarmAudible, AlarmsEnabled: boolcfg.AlarmVisual | boolcfg.AlarmAudible,
+		Features: def.FeatureVisual | def.FeatureAudible, Attributes: []datatype.AttributeID{def.AttrAlarmsEnabled},
+		AlarmsSupported: def.AlarmModeVisual | def.AlarmModeAudible, AlarmsEnabled: def.AlarmModeVisual | def.AlarmModeAudible,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetAlarmsActive(boolcfg.AlarmVisual | boolcfg.AlarmAudible); err != nil {
+	if err := s.SetAlarmsActive(def.AlarmModeVisual | def.AlarmModeAudible); err != nil {
 		t.Fatal(err)
 	}
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -36,8 +39,8 @@ func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		// Disabling Audible clears it from AlarmsActive: Visual stored.
-		_, err := s.MatterInvoke(context.Background(), def.CmdEnableDisableAlarm,
-			def.EnableDisableAlarmRequest{AlarmsToEnableDisable: boolcfg.AlarmVisual})
+		_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), def.CmdEnableDisableAlarm,
+			def.EnableDisableAlarmRequest{AlarmsToEnableDisable: def.AlarmModeVisual})
 		done <- err
 	}()
 	<-entered
@@ -50,7 +53,7 @@ func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := s.State().AlarmsActive
-	served, _ := s.MatterRead(def.AttrAlarmsActive)
+	served, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrAlarmsActive)
 	if served != any(uint8(state)) && served != any(state) {
 		t.Errorf("AlarmsActive serves %v while the server's state is 0x%02X", served, state)
 	}

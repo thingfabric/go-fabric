@@ -15,36 +15,37 @@ package ambientcontextsensing
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0431
-	Name             = "AmbientContextSensing"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0431
+	Name                         = "AmbientContextSensing"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrHumanActivityDetected       uint32 = 0x0000 // bool, P, HA, R V
-	AttrObjectIdentified            uint32 = 0x0001 // bool, P, OI, R V
-	AttrAudioContextDetected        uint32 = 0x0002 // bool, P, AUD, R V
-	AttrAmbientContextType          uint32 = 0x0003 // list[AmbientContextTypeStruct], P, HA | OI | AUD, R V
-	AttrAmbientContextTypeSupported uint32 = 0x0004 // list[semtag], P, HA | OI | AUD, R V
-	AttrObjectCountThresholdReached uint32 = 0x0005 // bool, P, OC & OI, R V
-	AttrObjectCountConfig           uint32 = 0x0006 // ObjectCountConfigStruct, P, OC & OI, RW VM, N
-	AttrObjectCount                 uint32 = 0x0007 // uint16, P, [OC & OI], R V
-	AttrSimultaneousDetectionLimit  uint32 = 0x0008 // uint8, P, M, R V, F
-	AttrHoldTime                    uint32 = 0x0009 // uint16, P, M, RW VM, N
-	AttrHoldTimeLimits              uint32 = 0x000A // HoldTimeLimitsStruct, P, M, R V, F
-	AttrPredictedActivity           uint32 = 0x000B // list[PredictedActivityStruct], P, PRED, R V
+	AttrHumanActivityDetected       datatype.AttributeID = 0x0000 // bool, P, HA, R V
+	AttrObjectIdentified            datatype.AttributeID = 0x0001 // bool, P, OI, R V
+	AttrAudioContextDetected        datatype.AttributeID = 0x0002 // bool, P, AUD, R V
+	AttrAmbientContextType          datatype.AttributeID = 0x0003 // list[AmbientContextTypeStruct], P, HA | OI | AUD, R V
+	AttrAmbientContextTypeSupported datatype.AttributeID = 0x0004 // list[semtag], P, HA | OI | AUD, R V
+	AttrObjectCountThresholdReached datatype.AttributeID = 0x0005 // bool, P, OC & OI, R V
+	AttrObjectCountConfig           datatype.AttributeID = 0x0006 // ObjectCountConfigStruct, P, OC & OI, RW VM, N
+	AttrObjectCount                 datatype.AttributeID = 0x0007 // uint16, P, [OC & OI], R V
+	AttrSimultaneousDetectionLimit  datatype.AttributeID = 0x0008 // uint8, P, M, R V, F
+	AttrHoldTime                    datatype.AttributeID = 0x0009 // uint16, P, M, RW VM, N
+	AttrHoldTimeLimits              datatype.AttributeID = 0x000A // HoldTimeLimitsStruct, P, M, R V, F
+	AttrPredictedActivity           datatype.AttributeID = 0x000B // list[PredictedActivityStruct], P, PRED, R V
 )
 
 // Event ids.
 const (
-	EventAmbientContextDetectStarted uint32 = 0x00 // info, P, HA | OI | AUD | OC & OI
-	EventAmbientContextDetectEnded   uint32 = 0x01 // info, P, HA | OI | AUD | OC & OI
+	EventAmbientContextDetectStarted datatype.EventID = 0x00 // info, P, HA | OI | AUD | OC & OI
+	EventAmbientContextDetectEnded   datatype.EventID = 0x01 // info, P, HA | OI | AUD | OC & OI
 )
 
 // Feature is a AmbientContextSensing FeatureMap bit.
@@ -109,16 +110,16 @@ var AmbientContextTypeStructDef = &spec.Struct{Name: "AmbientContextTypeStruct",
 
 // Semtag is the semtag struct.
 type Semtag struct {
-	MfgCode     spec.Nullable[uint16]  // 0: vendor-id, M, X
-	NamespaceId Namespace              // 1: namespace, M
-	Tag         uint8                  // 2: tag, M
-	Label       *spec.Nullable[string] // 3: string, O, max 64, X
+	MfgCode     spec.Nullable[datatype.VendorID] // 0: vendor-id, M, X
+	NamespaceId Namespace                        // 1: namespace, M
+	Tag         uint8                            // 2: tag, M
+	Label       *spec.Nullable[string]           // 3: string, O, max 64, X
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v Semtag) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(0), v.MfgCode)
+	spec.PutNullable(spec.PutUint[datatype.VendorID])(enc, tlv.ContextTag(0), v.MfgCode)
 	spec.PutUint[Namespace](enc, tlv.ContextTag(1), v.NamespaceId)
 	spec.PutUint[uint8](enc, tlv.ContextTag(2), v.Tag)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.Label, spec.PutNullable(spec.PutString))
@@ -128,7 +129,7 @@ func (v Semtag) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *Semtag) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "semtag",
-		spec.Bind(0, "MfgCode", true, &v.MfgCode, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
+		spec.Bind(0, "MfgCode", true, &v.MfgCode, spec.DecodeNullable(spec.DecodeUint[datatype.VendorID](16))),
 		spec.Bind(1, "NamespaceId", true, &v.NamespaceId, spec.DecodeUint[Namespace](8)),
 		spec.Bind(2, "Tag", true, &v.Tag, spec.DecodeUint[uint8](8)),
 		spec.Bind(3, "Label", false, &v.Label, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStringIn(0, 64)))),

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -41,7 +42,7 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTrip(t, ProductAppearanceStruct{Finish: ProductFinishEnum(0), PrimaryColor: spec.ValueOf(ColorEnum(0))}, spec.DecodeStruct[ProductAppearanceStruct])
 	spectest.RoundTripEvent(t, Definition, EventStartUp, StartUpEvent{SoftwareVersion: uint32(1)})
 	spectest.RoundTripEvent(t, Definition, EventShutDown, ShutDownEvent{})
-	spectest.RoundTripEvent(t, Definition, EventLeave, LeaveEvent{FabricIndex: uint8(1)})
+	spectest.RoundTripEvent(t, Definition, EventLeave, LeaveEvent{FabricIndex: datatype.FabricIndex(1)})
 	spectest.RoundTripEvent(t, Definition, EventReachableChanged, ReachableChangedEvent{ReachableNewValue: true})
 	spectest.RoundTripAttribute(t, Definition, AttrCapabilityMinima, CapabilityMinimaStruct{CaseSessionsPerFabric: uint16(3), SubscriptionsPerFabric: uint16(3), SimultaneousInvocationsSupported: spectest.Ptr(uint16(1)), SimultaneousWritesSupported: spectest.Ptr(uint16(1)), ReadPathsSupported: spectest.Ptr(uint16(9)), SubscribePathsSupported: spectest.Ptr(uint16(3))})
 	spectest.RoundTripAttribute(t, Definition, AttrProductAppearance, ProductAppearanceStruct{Finish: ProductFinishEnum(0), PrimaryColor: spec.ValueOf(ColorEnum(0))})
@@ -81,7 +82,7 @@ func TestTypedServer(t *testing.T) {
 	full := Patch{
 		DataModelRevision:     new(uint16),
 		VendorName:            new(string),
-		VendorId:              new(uint16),
+		VendorId:              new(datatype.VendorID),
 		ProductName:           new(string),
 		ProductId:             new(uint16),
 		NodeLabel:             new(string),
@@ -107,14 +108,14 @@ func TestTypedServer(t *testing.T) {
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
 		DataModelRevision:     spectest.Ptr(uint16(1)),
 		VendorName:            spectest.Ptr("x"),
-		VendorId:              spectest.Ptr(uint16(1)),
+		VendorId:              spectest.Ptr(datatype.VendorID(1)),
 		ProductName:           spectest.Ptr("x"),
 		ProductId:             spectest.Ptr(uint16(1)),
 		NodeLabel:             spectest.Ptr("x"),
@@ -139,7 +140,7 @@ func TestTypedServer(t *testing.T) {
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -160,7 +161,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
@@ -181,7 +182,7 @@ func TestTypedServer(t *testing.T) {
 		t.Errorf("RecordReachableChanged on a server without EmitEvent: %v", err)
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -189,7 +190,7 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
-	if decl := (Declare{Events: []uint32{EventStartUp}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: []datatype.EventID{EventStartUp}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

@@ -8,12 +8,17 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // unhandled is a server that lists a command it has no handler for.
 type unhandled struct{ *fake }
 
-func (unhandled) Handles(uint32) bool { return false }
+func (unhandled) Handles(datatype.CommandID) bool { return false }
+
+// UnimplementedMandatoryCommands completes
+// [specserver.CommandImplementationReporter]: no mandatory stub.
+func (unhandled) UnimplementedMandatoryCommands() []datatype.CommandID { return nil }
 
 // TestCheckServerReportsAnUnhandledCommand: an accepted command needs an
 // implementation (ValidatedElements.ts:341-343 at db91886c); CheckServer

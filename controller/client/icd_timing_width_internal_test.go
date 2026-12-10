@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,13 +25,13 @@ func TestICDTimingsBeyondTheirTypeAreAbsent(t *testing.T) {
 	t.Parallel()
 	n, _ := quotaNode(t, &MemoryStore{}, 0)
 	b := &report{}
-	b.cluster(0, descriptor.ClusterID, 0, map[uint32]spec.Node{
+	b.cluster(0, descriptor.ClusterID, 0, map[datatype.AttributeID]spec.Node{
 		descriptor.AttrServerList:     listNode(uint64(descriptor.ClusterID), uint64(icddef.ClusterID)),
 		descriptor.AttrPartsList:      listNode(),
 		descriptor.AttrDeviceTypeList: deviceTypes(dtRootNode),
 	})
 	wide := func(v uint64) spec.Node { return spec.Node{El: tlv.Element{Type: tlv.TypeUnsignedInt8, Uint: v}} }
-	b.cluster(0, icddef.ClusterID, 0, map[uint32]spec.Node{
+	b.cluster(0, icddef.ClusterID, 0, map[datatype.AttributeID]spec.Node{
 		icddef.AttrIdleModeDuration:    wide(1 << 34),
 		icddef.AttrActiveModeDuration:  wide(1 << 34),
 		icddef.AttrActiveModeThreshold: wide(1 << 17),

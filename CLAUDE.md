@@ -77,7 +77,7 @@ Two rules explain most of the layout.
 **Rich model, dumb bridge.** This module owns the Matter wire format and
 nothing about devices. Which data point becomes which cluster attribute, which
 product maps to which device type — that lives host-side, behind `contract/`.
-`contract/` therefore imports **stdlib only**: a port contract that names a
+`contract/` therefore imports **stdlib plus `datatype`** (the typed Matter identifiers): a port contract that names a
 host type drags that host's release cadence and dependency graph into this
 module, and the bridge is the one seam where that coupling is expensive.
 
@@ -88,12 +88,14 @@ imports a device model. Lifecycle is `New → Start → (Reassemble) → Stop`;
 every collaborator beyond the three constructor arguments arrives through an
 `Attach…`/`Set…` call afterwards, because the host's wiring has real
 chicken-and-egg cycles (the session manager needs the listener, the bridge
-needs the manager). The cost is that `New` installs a **noop** for each
-unattached port: a half-wired bridge still binds its socket, publishes mDNS
-and answers datagrams — it just answers them wrongly. `bridge/bridge.go`'s
-package doc lists every port, in call order, with what a skip costs and
-whether it fails closed (visible) or silently (not). Read it before wiring
-anything.
+needs the manager). Six ports are required — the ACL lister (or an explicit
+`endpoint.UnenforcedACL`), the session lookup (with its subject resolver), the session registry, the ack
+tracker, the subscription manager and the CASE handler provider, plus group
+messaging when a Groups server is assembled: `Start` refuses a missing one
+with its own error (each wraps `ErrPortMissing`) before it binds a socket, and from `Start` on an
+`Attach…` of a required port returns `ErrRequiredPortFixed`. The others are
+optional. `bridge/bridge.go`'s package doc lists every port, in call order,
+required or optional. Read it before wiring anything.
 
 **`client/` is the client machinery, `controller/` the role.** The
 discovery browser, exchanges, the PASE/CASE initiator, the client
@@ -212,6 +214,24 @@ departure. The spec still defines what is mandatory. The order of authority:
    the authority on tool and controller behaviour matter.js does not model.
 3. **The specification** is the frame both are read against; it is never
    committed (CSA licence).
+
+**The one exception: spec over matter.js**
+([ADR 0037](./docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md),
+owner 2026-12-09). Where matter.js violates a mandatory requirement of the
+specification (Mandatory conformance, required status code, mandatory
+attribute) and a CSA certification case checks exactly that requirement, the
+module follows the specification. The case is the one in connectedhomeip at
+the harness commit (YAML, Python or data-model check). Conditions, so it does
+not become a back door: (1) evidence, not a reading — the specification
+section and the certification case with `file:line`; (2) interop reservation
+— if matter.js's behaviour is a shown ecosystem adaptation (Apple, Google,
+Alexa), the exception does not apply and the question is a wizard for the
+owner; (3) Fable gives the verdict as a fact note with the lines of all three
+sources; (4) each instance is a `by_design.md` entry in the class *Spec over
+matter.js* with a row in its register (matter.js marker, certification case,
+specification section), re-read at every pin lift and closed when matter.js
+catches up; (5) on a security path it stays a critical decision for the
+owner's wizard.
 
 **Scope.** Everything the spec makes mandatory (certifiability,
 [ADR 0011](./docs/adr/0011-certifiability-is-a-goal.md)) plus what matter.js
@@ -437,6 +457,21 @@ its family (go-fabric-ui, go-fabric-server, the hosts) is held to:
   "questions for the owner" list; it ends with the wizard. Agents' reports
   may list questions; the assistant turns them into the wizard before it
   ends its turn.
+- **Only critical decisions are asked; every decision is recorded.** Set
+  2026-12-07 ("Frage nur bei kritischen Entscheidungen. Dokumentiere aber
+  trotzdem alle Entscheidungen, auch die bei denen du meine Zustimmung
+  angenommen hast"). Critical, and so put as a wizard: loosening a security
+  property on purpose (fail-open on ACL or sessions), a divergence from
+  matter.js on a security path, reopening a scope boundary, a new
+  dependency or licence, anything outward-facing (release, tag, merge to
+  `main`), a choice that contradicts an earlier owner decision, or effort
+  that breaks the wave plan. Every other decision the assistant takes
+  itself — the best and most forward-looking architecture, not the
+  cheapest — and records it under "Angenommene Entscheidungen" in the
+  running wave's plan: the question, the options, the choice, the reason,
+  what reversing it costs. The pull request points at that section, so the
+  owner reviews before the merge; before `v1.0.0` a reversal after a
+  release is a break.
 
 ## Which model does which work
 

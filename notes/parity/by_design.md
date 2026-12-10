@@ -114,6 +114,7 @@ unit removes the line with the row.
 | BD-chip-Chime-RulesInServer | `ChimeServer.ts:14` is the empty subclass (absence: the class body, 14 lines in all) | `packages/node/src/behaviors/chime/ChimeServer.ts` | `class ChimeServer` | connectedhomeip `src/app/clusters/chime-server/ChimeCluster.cpp` at `6170af84` (`IsSupportedChimeID` :176, `SetSelectedChime` :215, `SetEnabled` :228, `HandlePlayChimeSound` :258, `GenerateChimeStartedPlayingEvent` :291), tests `tests/TestChimeCluster.cpp` | no |
 | BD-chip-CameraAvSettings-RulesInServer | `CameraAvSettingsUserLevelManagementServer.ts:18` is the empty subclass (absence: the class body, 18 lines in all) | `packages/node/src/behaviors/camera-av-settings-user-level-management/CameraAvSettingsUserLevelManagementServer.ts` | `class CameraAvSettingsUserLevelManagementServer` | connectedhomeip `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.cpp` at `6170af84` (the handlers :721-1261, `OnPhysicalMovementComplete` :1265, the limit setters :339-407, the DPTZ streams :469-591), tests `tests/TestCameraAvSettingsUserLevelManagementCluster.cpp` | no |
 | BD-chip-CameraAvStreamManagement-RulesInServer | `CameraAvStreamManagementServer.ts:18` is the empty subclass (absence: the class body, 18 lines in all) | `packages/node/src/behaviors/camera-av-stream-management/CameraAvStreamManagementServer.ts` | `class CameraAvStreamManagementServer` | connectedhomeip `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp` at `6170af84` (`Init` :76, the reference counts :486-557, `SetViewport` :1137, the handlers :2065-2669, `IsResourceAvailableForStreamAllocation` :2717), `CameraAVStreamManagementCluster.h` (the delegate :159-372, `ValidateStreamForModifyOrDeallocateImpl` :794), tests `tests/TestCameraAVStreamManagementCluster.cpp` | no |
+| BD-chip-DiagLogs-BDX | `DiagnosticLogsServer.ts:14` at `db91886c` is the empty subclass (absence: the class body) | `packages/node/src/behaviors/diagnostic-logs/DiagnosticLogsServer.ts` | `class DiagnosticLogsServer` | connectedhomeip `src/app/clusters/diagnostic-logs-server/` at `6170af84` (`BDXDiagnosticLogsProvider.cpp`, EndLogCollection `:194`, `:282`) | no |
 | BD-chip-WebRtcTransportProvider-RulesInServer | `WebRtcTransportProviderServer.ts:14` is the empty subclass (absence: the class body, 14 lines in all) | `packages/node/src/behaviors/web-rtc-transport-provider/WebRtcTransportProviderServer.ts` | `class WebRtcTransportProviderServer` | connectedhomeip `src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.cpp` at `6170af84` (the validators :133-209, :400-592, the session table :295-398, the handlers :595-1213), the camera app's stream answers `examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp` and its signals to the requestor `examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp` (FindOrEstablishSession :860-942, SendOfferCommand :1093, SendAnswerCommand :1189, SendICECandidatesCommand :1221, SendEndCommand :1301), tests `tests/TestWebRTCTransportProviderCluster.cpp`; the delegate's session bound (`webrtc-provider-manager.cpp:39`, `:281-293`, `:472-477`), offered as `ProviderConfig.MaxSessions` (review II, #590 item 1). `ProviderConfig.MaxSessionsPerFabric` follows no reference: chip's count is one map across fabrics (`mWebrtcTransportMap`, keyed by session id, `:234`), owner decision 607. The eviction at the bounds (`ProviderConfig.EvictIdle`, `EvictAcrossFabrics`; issue #634) follows no reference either: chip's camera app refuses at its bound and evicts nothing (`webrtc-provider-manager.cpp:281-293`, `:472-477`), owner decisions 702-711 | no |
 | BD-chip-PushAvStreamTransport-RulesInServer | `PushAvStreamTransportServer.ts:14` is the empty subclass (absence: the class body, 14 lines in all) | `packages/node/src/behaviors/push-av-stream-transport/PushAvStreamTransportServer.ts` | `class PushAvStreamTransportServer` | connectedhomeip `src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp` at `6170af84` (`ValidateUrl` :293, `ValidateIncomingTransportOptions` :387, `ValidateStreamParameters` :665, the handlers :880-1603, the events :1903-2031), the camera app's answers `push-av-stream-manager.cpp`, tests `tests/TestPushAVStreamTransportCluster.cpp`, `tests/TestURLParsing.cpp`; the model's request check is relaxed for TransportOptionsStruct.VideoStreams and AudioStreams (`:672-678`) and TransportTriggerOptionsStruct.MotionSensitivity (`:571-577`), owner decision 69 | no |
 | BD-chip-TlsCertificateManagement-RulesInServer | `TlsCertificateManagementServer.ts:14` is the empty subclass (absence: the class body, 14 lines in all) | `packages/node/src/behaviors/tls-certificate-management/TlsCertificateManagementServer.ts` | `class TlsCertificateManagementServer` | connectedhomeip `src/app/clusters/tls-certificate-management-server/TLSCertificateManagementCluster.cpp` at `6170af84` (the constructor :61-73, the handlers :230-553, `OnFabricRemoved` :571-575), `CertificateTableImpl.cpp`, `IncrementingIdHelper.h`, the example delegate `examples/all-clusters-app/all-clusters-common/src/tls-certificate-management-instance.cpp`, tests `tests/TestTLSCertificateManagementCluster.cpp`, `tests/FuzzTLSCertificateManagementPW.cpp` | no |
@@ -188,11 +189,12 @@ unit removes the line with the row.
 | BD-chip-TCP-InboundConnectionsBounded | `TcpTransport.ts:81` at `db91886c`: an accepted connection is refused only when its peer address holds `MAX_CONNECTIONS_PER_PEER_IP` = 3 already (`:27-28`, presence); nothing at `:78-96` counts the connections in all. The accept is the platform listener's (`:73-76`), whose handling of a failed accept was not read (unverified) | `packages/protocol/src/transport/tcp/TcpTransport.ts` | `"                if (transport.#countConnectionsFromIp(channel.networkAddress.ip) >= MAX_CONNECTIONS_PER_PEER_IP) {"` | connectedhomeip at `6170af84`: `CHIP_CONFIG_MAX_ACTIVE_TCP_CONNECTIONS` (`src/transport/raw/TCPConfig.h:39-46`, `src/app/server/Server.h:100`), the reclaim of connections no message claimed when the pool is full (`src/transport/raw/TCP.cpp:133-163`), an accept error logged while the endpoint keeps listening (`src/inet/TCPEndPointImplSockets.cpp:796-805`, `src/transport/raw/TCP.cpp:680-683`); the retry's pace is Go's `net/http` (`src/net/http/server.go:3584-3593` at go1.27.4). The bound is a field of the TCP configuration, by default connectedhomeip's 4 on the device and 256 on the controller; at the bound the connection idle longest past the secure session's idle timeout gives its place — the 256, that rule and its 5 minutes are this module's own, chosen (owner decision 56, R2-P3-dr-net-02) | no |
 | BD-Matter-Controller-DclRequestsBounded | `DclCertificateService.ts:1587-1596` at `db91886c`: a revocation lookup starts the download of every distribution point at once, with no count of the downloads open and no bound on the lookup as a whole (presence); `Github.ts:131-133` gives a GitHub request a deadline only when a timeout is configured (presence) | `packages/protocol/src/dcl/DclCertificateService.ts`<br>`packages/general/src/util/Github.ts` | `"        const results = await Promise.allSettled("`<br>`"            if (this.#options?.timeout) {"` | this module's own rules (review II, R2-P3-net-05, R2-P3-net-06, R2-P3-net-07): 4 CRL downloads open at once and 10 s for a lookup, both chosen without a source; a download keeps `https` across redirects; a GitHub request without a configured timeout takes the ledger client's 5 s; at most 64 CRL points per issuer and lookup, the rest dropped and the lookup not cached (R2-P6-bound-1905), 64 chosen without a source. connectedhomeip was not read (unverified) | no |
 | BD-Matter-MdnsUnicastAnswersBounded | `InterfaceResponder.ts:352-354` at `db91886c`: an answer goes by unicast whenever every question asks for it and the quarter-TTL rule allows, with no count per source (presence) | `packages/protocol/src/mdns/InterfaceResponder.ts` | `"                queries.every(query => query.uniCastResponse) &&"` | this module's own rule (review II, R2-P3-lan-dev-06): one unicast answer per source and service a second, the interval of RFC 6762 §6 between multicasts of a record applied to the destination of a unicast answer. connectedhomeip was not read (unverified) | no |
+| BD-Matter-MdnsAdvertiserFailureReported | `NodeJsUdpSocket.ts:78` at `db91886c`: the error of a bound UDP socket is logged and nothing else — no state an owner can read (presence); the mDNS listener's own error is logged the same way (`packages/general/src/net/dns-sd/MdnsSocket.ts:46-49`) | `packages/nodejs/src/net/NodeJsUdpSocket.ts` | `"socket.on(\"error\", error => logger.error(\"UDP socket error\", error));"` | this module's own rule (review #156, wave v0.36.0 B3): a receive loop that gave up is the advertiser's `Err` and the first finding of `DiagnoseMDNS`. connectedhomeip was not read (unverified) | no |
 | BD-Matter-Controller-CommissioningRaceBounded | `ParallelPaseDiscovery.ts:111-112` at `db91886c`: an attempt's stagger is its registration index times `CROSS_DEVICE_STAGGER_DELAY`, one second (`:30`), whatever became of the attempts before it (presence), and `:119-125` starts every attempt after its stagger unless the race is decided — no count of the attempts running, no ceiling on the wait | `packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts` | `"        const stagger = Millis(attemptIndex * CROSS_DEVICE_STAGGER_DELAY);"` | this module's own rule (review II, R2-P3-ctl-lan-06, R2-P3-ble-01, owner decisions 55, 552, 559): an ended attempt holds no slot, at most 16 attempts hold a place at once (beside at most 16 ended ones still returning), a start waits at most 16 s after its device was found, and a candidate past that takes the place of the oldest attempt whose device has not answered PASE; 16 and 16 s are chosen without a source. connectedhomeip was not read (unverified) | no |
 | BD-Matter-BTP-SendQueueBounded | `packages/protocol/src/ble/BtpSessionHandler.ts:390` at `db91886c`: `sendMatterMessage` pushes every message onto `queuedOutgoingMatterMessages` (presence), an array declared without a limit (`:42`); nothing at `:379-391` counts it | `packages/protocol/src/ble/BtpSessionHandler.ts` | `"        this.queuedOutgoingMatterMessages.push(dataReader);"` | this module's own rule (review II, phase 3 rework): a session's send queue holds at most 255 messages — `MaximumWindowSize`, a number chosen without a source — and the message past them is refused. connectedhomeip at `6170af84` chains each message onto its send queue with no count (`src/ble/BLEEndPoint.cpp:591-602`) | no |
 | BD-Matter-OwedFabricEvents | `FabricManager.ts:71-108` at `db91886c`: the construction loads `"fabrics"` and `"nextFabricIndex"` and adds each fabric, reading no pending or commit marker (`:85-91`; `:93-102` only writes shortened labels back); the fail-safe's only storage access is `persistFabrics()` (`FailsafeContext.ts:146`) (absence: the load the construction runs, which a start-up revert would have to change) | `packages/protocol/src/fabric/FabricManager.ts` | `"                const stored = await this.#storage.get<Fabric.Config[]>(\"fabrics\", []);\n                const fabrics = stored.map(shortenStoredLabel);\n                for (const fabricConfig of fabrics) {\n                    this.#addNewFabric(await Fabric.create(crypto, fabricConfig));\n                }\n\n                this.#nextFabricIndex = await this.#storage.get(\"nextFabricIndex\", this.#nextFabricIndex);"` | this module's own durable record (owner decision 109); connectedhomeip at `6170af84` keeps one commit marker and delivers an aborted commit's removal after its next start (`src/credentials/FabricTable.cpp:1129-1148`, `:1952`, `:2079`; `src/app/server/Server.cpp:662-695`) | no |
 | BD-Matter-OTA-AttestedIdentityKept | `SoftwareUpdateManager.ts:615-629` at `db91886c`: `#matchingBasicInformation` checks a QueryImage's softwareVersion, vendorId and productId against the peer's cached BasicInformation only (`:621-628`, presence: the comparison itself), used by `updateExistsFor`; no attested pair is kept anywhere (`git grep -i attested` over `packages/protocol/src` and `packages/node/src`: no hit) | `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts` | `"        const basicInfo = this.#basicInformationOf(peerAddress);\n        if (\n            basicInfo?.softwareVersion === softwareVersion &&\n            basicInfo?.vendorId === vendorId &&\n            basicInfo?.productId === productId\n        ) {\n            return basicInfo;\n        }"` | this module's own rule (owner decision 105); connectedhomeip marks both ids unused (`src/app/clusters/ota-provider/OTAProviderCluster.cpp:189-190` at `6170af84`), so there is no behaviour to follow | no |
-| BD-Matter-SealedAtRest | `DoorLockServer.ts:1570-1574` at `db021da0`: the AES key of the lock's credential data, matter.js's one encryption at rest, is a nonvolatile field of the same State, persisted next to the ciphertext (presence) | `packages/node/src/behaviors/door-lock/DoorLockServer.ts` | `"        @field(octstr, nonvolatile)\n        credentialKey?: Bytes;"` | this module's own construction (owner decision 108); connectedhomeip stores the operational key through plain storage by default (`src/app/server/Server.h:295-300`, `src/crypto/PersistentStorageOperationalKeystore.cpp:83` at `6170af84`) and offers `Crypto::OperationalKeystore` as the hook for a protected keystore (`src/crypto/OperationalKeystore.h:28-31`), the reference for the key part only | no |
+| BD-Matter-SealedAtRest | `DoorLockServer.ts:1574-1578` at `db91886c`: the AES key of the lock's credential data, matter.js's one encryption at rest, is a nonvolatile field of the same State, persisted next to the ciphertext (presence) | `packages/node/src/behaviors/door-lock/DoorLockServer.ts` | `"        @field(octstr, nonvolatile)\n        credentialKey?: Bytes;"` | this module's own construction (owner decision 108); connectedhomeip stores the operational key through plain storage by default (`src/app/server/Server.h:295-300`, `src/crypto/PersistentStorageOperationalKeystore.cpp:83` at `6170af84`) and offers `Crypto::OperationalKeystore` as the hook for a protected keystore (`src/crypto/OperationalKeystore.h:28-31`), the reference for the key part only | no |
 | BD-chip-DoorLock-RecordSource | `LockAuth.ts:67-71` and `:97-101` at `db91886c`: a user's and a credential's creator and last-modified fabric are non-nullable fields, with no creation source beside them (presence) | `packages/node/src/behaviors/door-lock/LockAuth.ts` | `"        @field(fabricIdx)\n        creatorFabricIndex!: FabricIndex;\n\n        @field(fabricIdx)\n        lastModifiedFabricIndex!: FabricIndex;"` | connectedhomeip at `6170af84`: `src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578`, `:967-974` | no |
 | BD-chip-SessionEvictionFabricFirst | `SessionManager.ts:610-618` at `db91886c`: `findOldestInactiveSession` takes `#leastRecentlyUsedSession(this.#registeredSessions, () => true)` (`:613`; the helper `:600-608`) and filters by no fabric (presence) | `packages/protocol/src/session/SessionManager.ts` | `"        const oldest = this.#leastRecentlyUsedSession(this.#registeredSessions, () => true);"` | connectedhomeip at `6170af84`: `DefaultEvictionPolicy` (`src/transport/SecureSessionTable.cpp:228-337`), its Key1 (`:239-244`) and Key6 (`:333-335`) only; the trigger is this module's session id space (owner decision 134) | no |
 | BD-Matter-GroupReceptionBoundedPerKey | `MessagingState.ts:80-90` at `db91886c`: `receptionStateFor` stores a reception state for every new operational key and source node, with no size test and no eviction (presence) | `packages/protocol/src/groups/MessagingState.ts` | `"            keyMap.set(sourceNodeId, receptionState);"` | this module's own bound (owner decisions 22 and 133): 256 senders per operational key, a further sender refused, nobody evicted; connectedhomeip's per-fabric sender cache (`src/lib/core/CHIPConfig.h:832-844`, `src/transport/GroupPeerMessageCounter.cpp:59-98` at `6170af84`) evicts and is not the source of the number | no |
@@ -242,6 +244,29 @@ unit removes the line with the row.
 | BD-Matter-Controller-DclCertificatesPerAnswerBounded | `DclCertificateService.ts:1206-1249` at `db91886c`: every certificate of an answer that passes the loop's checks (a `subjectKeyId`, a PEM that converts, the SKID check, `:1207-1232`) is stored through `#storeCertificate` (`:1236-1245`), no cap (presence) | `packages/protocol/src/dcl/DclCertificateService.ts` | `"for (const cert of certs) {"` | this module's own rule (review II, R2-C2-bound-1903) | no |
 | BD-Matter-ScannerFollowsTXT | `CommissionableMdnsScanner.ts:344-346` at `db91886c`: `#onDiscovered` returns for a cached instance, so the device is built only at first sight; `refreshDiscoveredHost` (`:525-531`) restamps only the addresses and the hostname (presence: the early return) | `packages/protocol/src/mdns/CommissionableMdnsScanner.ts` | `"        if (this.#cache.has(lower)) {\n            return;\n        }"` | this module's own (go-fabric#669); connectedhomeip's controller behaviour not read (unverified) | no |
 | BD-Matter-EndpointNumber-Retained | `ServerEndpointStores.ts:26` at `db91886c`: the holders of the stored numbers are a private map, no listing on the node or endpoint API (presence; the storage layer's public `visit`, `ServerEndpointStore.ts:59-64`, walks the loaded stores but says nothing about which are installed); `:225-230`: `eraseStoreForEndpoint(endpoint: Endpoint)` erases only through an endpoint with an owner (presence) | `packages/node/src/storage/server/ServerEndpointStores.ts`<br>`packages/node/src/storage/server/ServerEndpointStores.ts` | `"#holders = new Map<number, ServerEndpointStore>();"`<br>`"async eraseStoreForEndpoint(endpoint: Endpoint) {"` | this module's own rule (issue 668); no behavioural authority in connectedhomeip was read (unverified whether one exists) | no |
+| BD-Matter-OTAManager-ConsentsPersist | `SoftwareUpdateManager.ts:1558` at `db91886c`: the doc of `addUpdateConsent` states that the consents are kept in memory only (`:1557-1558`; the store itself, `Internal.consents`, `:2211-2218`, "The content is not persisted.") (presence) | `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts` | `"The consents are not persisted."` | this module's own rule (owner decision 1, 2026-12-06, go-fabric#705); whether connectedhomeip has a counterpart was not read (unverified) | no |
+| BD-Matter-OTAManager-KnownUpdatesKept | `SoftwareUpdateManager.ts:2256` at `db91886c`: `Internal.knownUpdates` is a `PeerAddressMap<SoftwareUpdateInfo>` in memory, with no getter; `:854`: it is read only inside `queryUpdates`; `:886-888`: a check that finds nothing returns without clearing it (presence) | `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts`<br>`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts`<br>`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts` | `"knownUpdates = new PeerAddressMap<SoftwareUpdateInfo>();"`<br>`"const info = this.internal.knownUpdates.get(peer);"`<br>`"this.internal.suppressUpdates) {\n            return [];\n        }"` | this module's own rule (owner decision U-OTA-1, 2026-12-09, go-fabric#733); connectedhomeip has no cache of available updates (not read in depth) | no |
+| BD-Matter-ControllerProgressAndUpdateEvents | `OtaSoftwareUpdateProviderServer.ts:281` at `db91886c`: the provider subscribes to the BDX session's `progressInfo` only to keep the attempt alive and reads neither value; `SoftwareUpdateManager.Events` (`SoftwareUpdateManager.ts:2280-2314`) has no progress observable, the numbers are pull-only through `queuedUpdates` (`:426-427`) (presence: the listener that drops the values) | `packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts` | `"bdxSession.progressInfo.on(() => attempt.touch());"` | this module's own shape (issue #714; owner's choice of option (b) in go-fabric-ui #108); connectedhomeip not read (unverified) | no |
+| BD-Matter-Datatype-TransportIDsTyped | `MessageCodec.ts:39`, `:44`, `:58`, `:63`, `Session.ts:269-270`, `MessageExchange.ts:294` at `db91886c`: the session id, the message counter, the exchange id and the acknowledged counter of the header are plain numbers, and so are a session's id and peer session id and an exchange's id (presence) | `packages/protocol/src/codec/MessageCodec.ts`<br>`packages/protocol/src/session/Session.ts`<br>`packages/protocol/src/protocol/MessageExchange.ts` | `"sessionId: number"`<br>`"abstract peerSessionId: number"`<br>`"readonly #exchangeId: number"` | this module's own rule (owner decisions A7, O1, O2, 2026-12-06; ADR 0034); connectedhomeip was not read for it (unverified) | no |
+| BD-chip-GeneralCommissioning-FailSafeLimitsConsistent | `GeneralCommissioningServer.ts:37-48` at `db91886c` seeds `failSafeExpiryLengthSeconds` and `maxCumulativeFailsafeSeconds` only where undefined and compares them nowhere (absence: no comparison of the two values; the marker quotes `initialize` from `const bci` through the breadcrumb, :38-50) | `packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts` | `"const bci = this.state.basicCommissioningInfo;\n\n        if (bci.failSafeExpiryLengthSeconds === undefined) {\n            // One minute\n            bci.failSafeExpiryLengthSeconds = 60;\n        }\n\n        if (bci.maxCumulativeFailsafeSeconds === undefined) {\n            // 5 minutes, recommended by spec\n            bci.maxCumulativeFailsafeSeconds = 900;\n        }\n\n        this.state.breadcrumb = 0;"` | connectedhomeip `src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:186-187` at `6170af84` | no |
+| BD-chip-TestEventTriggers-PerServer | `GeneralDiagnosticsServer.ts:231-233` at `db91886c`: the one hook, `triggerTestEvent`, whose default answers InvalidCommand; no behaviour under `packages/node/src` overrides it or registers a code (presence: the default's message) | `packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts` | `"Unsupported test event trigger ${eventTrigger}"` | connectedhomeip at `6170af84`: the handler list `src/app/TestEventTriggerDelegate.h:75-95` (`last_error`, `AddHandler`), the handler and its endpoint mask `:29-48`, the status mapping `src/app/clusters/general-diagnostics-server/GeneralDiagnosticsCluster.cpp:119-130`, the codes of each cluster server's `…TestEventTriggerHandler.h`, the ICD codes in `src/app/icd/server/ICDManager.cpp:34-42`; BooleanStateConfiguration's action after the all-clusters app (`examples/all-clusters-app/all-clusters-common/src/boolcfg-stub.cpp:27-49`), not the cluster server, which has only the shell (`BooleanStateConfigurationTestEventTriggerHandler.cpp:24-32`); the choice by endpoint bits is this module's own | no |
+| BD-chip-OperationalKeystore-Port | `Fabric.ts:355-357` at `db91886c`: the fabric signs in the process with the key pair it holds (`#keyPair: Key`, `:75`) and persists that pair with its configuration (`get config()`, `keyPair: this.#keyPair.keyPair`, `:172`; "we currently use this for persistence", `:161`); that no seam stands between the fabric and its key is inferred (presence: `sign`) | `packages/protocol/src/fabric/Fabric.ts` | `"    sign(data: Bytes) {\n        return this.crypto.signEcdsa(this.#keyPair, data);\n    }"` | connectedhomeip `src/crypto/OperationalKeystore.h:28-249` at `6170af84` (class `OperationalKeystore`); parity `src/crypto/tests/TestPersistentStorageOpKeyStore.cpp:139-306` (`TestBasicLifeCycle`) | no |
+
+## Spec over matter.js — register
+
+Behaviour where this module follows the specification instead of matter.js
+([ADR 0037](../../docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md)):
+matter.js violates a mandatory requirement that a certification case in
+connectedhomeip at the harness commit checks. Each row names the matter.js
+marker (the line at the pin that shows the violation), the certification case
+(`file:line`) and the specification section, and points at its entry, whose
+verdict is a Fable fact note with the lines of all three. Every pin lift
+re-reads the rows; a marker that no longer holds closes the row and the code
+is reconciled onto matter.js. A conflict on a security path is never a row
+here without the owner's wizard decision. The register is empty.
+
+| Entry | matter.js marker | Certification case | Specification section |
+| --- | --- | --- | --- |
 
 ---
 
@@ -562,11 +587,10 @@ record (the claim that Google Home's brightness slider omits it came with
 the extraction commit `f2f65e6a`); the lenient decode follows chip,
 BD-Matter-LevelControl-LenientDecoders: when the mandatory-but-nullable
 TransitionTime field of LevelControl MoveToLevel / MoveToLevelWithOnOff /
-Step is absent (an absent context tag, not TLV Null), the bridge's generated LevelControl
-decoder fills the omitted field with its fallback, null
-(`bridge/fields_definition.go` `requestFallbacks`, BD-Matter-LevelControl-LenientDecoders),
-and `cluster/wire/levelcontrol.go` `DecodeMoveToLevel` / `DecodeStep` keep
-decoding that shape to `TransitionTime == nil`. matter.js HEAD itself decodes an absent struct
+Step is absent (an absent context tag, not TLV Null), the bridge adds the
+omitted field as its fallback, null, before the generated LevelControl
+decoder runs (`bridge/fields_definition.go` `requestFallbacks`, BD-Matter-LevelControl-LenientDecoders).
+matter.js HEAD itself decodes an absent struct
 member leniently (`packages/types/src/tlv/TlvObject.ts:205`
 `decodeTlvInternalValue` leaves it unset); the strict mandatory-field
 rejection (`ValidationMandatoryFieldMissingError`, `TlvObject.ts:261`)
@@ -579,8 +603,7 @@ claim that "real controllers emit spec-valid TLV, so the permissive path is
 never reached on the wire" is WRONG for command fields and is withdrawn.
 
 The wire shape is pinned by regression tests:
-`TestDecodeMoveToLevelOmitsTransitionTime`,
-`TestDecodeStepOmitsTransitionTime` (cluster/wire),
+`TestCommandFieldsReaderFieldCases`,
 `TestDecodeMoveToLevelRequest_AbsentTransitionTime`,
 `TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime`,
 `TestCommandFieldsReader_LevelControlStepAbsentTransitionTime`
@@ -592,10 +615,17 @@ core (HKDF salts/info/nonces, Sigma TLV tags, status codes, control octets)
 IS byte-verbatim with connectedhomeip HEAD.
 
 The leniency is the absent field only. A present field of the wrong type
-or above its width is refused — INVALID_ACTION and CONSTRAINT_ERROR, as
-matter.js's `TlvNumber.validate` refuses it (`TlvNumber.ts:145-156`,
-`ValidationError.ts:35-38`) — rather than masked into a different, valid
-value (`cluster/wire/field_bounds.go`, W3-clucore-08).
+is refused with INVALID_COMMAND and one above its width or range with
+CONSTRAINT_ERROR, as matter.js: a TLV element of another type fails the
+decode with an `UnexpectedDataError` (`packages/types/src/tlv/TlvNumber.ts:124-131`
+at `db91886c`), which the invoke answers INVALID_COMMAND
+(`packages/protocol/src/action/server/CommandInvokeResponse.ts:554-563`),
+and a value outside the bounds fails `validate` with a
+`ValidationOutOfBoundsError` (`TlvNumber.ts:151-156`), CONSTRAINT_ERROR
+(`ValidationError.ts:16-29`). No field error on an invoke is answered
+INVALID_ACTION: the invoke rewrites a `ValidationError` of that code to
+INVALID_COMMAND (`CommandInvokeResponse.ts:529-535`). Neither is masked
+into a different, valid value (W3-clucore-08).
 ### BD-Matter-TLVSchemaLayer — the generated codecs are the TLV schema layer; tlv/ has no TlvObject
 
 matter.js's TLV package is a schema layer: `TlvObject` / `TlvTaggedList`
@@ -677,7 +707,96 @@ too unless the thrown error is a `StatusResponseError`, whose code it
 answers (`CommandInvokeResponse.ts:512`, `:518-523`). Reasoning:
 `contract/` is a trust boundary matter.js does not have — a host encoder
 is code this module does not control — so one bad host value costs its
-own path, not a wildcard Read or a subscription.
+own path, not a wildcard Read or a subscription. Why an event payload is
+refused at emit while an attribute value answers a status is the time of
+encoding, not a missing answer path (decision 701's reasoning, corrected
+in wave v0.36.0, E6): an event read has its EventStatusIB, and a payload
+that fails at report time answers `Failure` there
+(`internal/reportchunk/reportchunk.go:633-643`); an event is encoded when
+it is emitted, where no requester exists, so it is dropped and logged
+without an event number (`bridge/subscribe.go:525-531`), and an attribute
+value is encoded when it is read, so its reader gets the status.
+
+### BD-Matter-UnencodableValueIsAFailure — a value of a type no writer knows answers FAILURE, never null
+
+A value the attribute writer has no encoding for — a host's struct or list
+without `EncodeTLV`, a non-empty `[]any` — is `im.ErrUnencodableValue`
+(wave v0.36.0, E6): its path answers an AttributeStatusIB `Failure` on a
+Read, a priming or an ongoing report (`internal/reportchunk/reportchunk.go:615-625`;
+on the direct `im.ReportData.MarshalTLV` path the encoder is rewound to the
+attribute and the status written in its place), an event payload of such a
+type is refused at emit as
+[BD-Matter-HostEncoderFailureCostsItsPath](#bd-matter-hostencoderfailurecostsitspath)
+refuses a failing one, and a client's `im.WriteRequest.MarshalTLVWith` fails
+before a byte is sent. A named scalar type without `EncodeTLV` — a Go type
+whose kind is bool, an integer, a float or a string, such as a host's enum
+— is no such value: the writers write it as the value of its kind
+(`internal/valueenc/kind.go`, owner decision A5), so `Failure` is left for
+a form with no known encoding. Until then the writer served it as a TLV null (a
+non-empty `[]any` as an empty list) — `bridge/reply.go`, which logged it
+once per Go type, and `cluster/wire/appcodec.go`, which did not, both
+before E6 — a divergence no entry recorded. matter.js at `db91886c` has
+no null fallback at any place read: it encodes at send time
+(`tlv.encodeTlv`,
+`packages/protocol/src/interaction/AttributeDataEncoder.ts:107`, called in
+`sendDataReport` without a catch, `InteractionMessenger.ts:582`, events
+`:627`), a throw there fails the Read, the priming report or the ongoing
+update as the entry above describes; what `encodeTlv` writes for a
+wrongly typed value that does not throw was not read. A state value of
+the wrong type is refused already when it is set — the property setter
+validates and reverts
+(`packages/node/src/behavior/state/managed/values/StructManager.ts:278-296`),
+unless the session accepts invalid values (`StructManager.ts:278`) —
+a `DatatypeError` with the default code `InvalidDataType`
+(`packages/protocol/src/action/errors.ts:55-59`, `:64-72`). The status per
+path instead of the aborted message is connectedhomeip's checkpoint and
+rollback (`src/app/reporting/Engine.cpp:449-450`, `:487`, `:498` at
+`6170af84`), already the entry above; the code is `Failure`, matter.js's
+code for an error without a status of its own (`InteractionMessenger.ts:432`)
+and the one this module answers for every failing encoder —
+`InvalidDataType` is matter.js's answer to a refused input, not a read
+status. Reasoning: a null in the value's place misstates the value to
+the controller, where a status says it could not be read.
+
+### BD-chip-WildcardReadSkipsFailedAttribute — a wildcard read leaves out an attribute whose read fails, where chip encodes FAILURE
+
+A read or subscription whose path leaves the endpoint, the cluster or the
+attribute open — a path that names its endpoint included — leaves out an
+attribute whose read does not succeed, the `FAILURE` of a listed attribute
+without a value (decision A34) as much as `UNSUPPORTED_ATTRIBUTE`:
+`im.AttributeExpansion` hands out a status for a fully concrete path alone
+(`im/read_expansion.go:248`, test `TestAttributeExpansionStatusOnlyForConcretePath`);
+a subscription's later reports carry values alone, whatever the path
+(`bridge/subscribe.go:1067`). matter.js at `db91886c` treats a path missing any of the three as a wildcard
+(`packages/protocol/src/action/server/AttributeReadResponse.ts:89-90`, a
+named endpoint too, `:192-198`) and skips a listed attribute without a value
+there (`:420-425`); connectedhomeip at `6170af84` encodes the failed
+`ReadAttribute` of an expanded path as a status
+(`src/app/reporting/Engine.cpp:490-498`). Kept: matter.js models the case
+and decides. The dispatcher keeps the status for a path that names its
+endpoint (`endpoint/dispatcher.go`, `readAt`) so that `node.Node.ReadCluster`
+reports it to the host; no wire path hands it out.
+
+### BD-chip-KeySetReadStoreFailureIsFailure — a KeySetRead whose store fails answers FAILURE, where chip answers NotFound
+
+A KeySetRead whose store cannot read the key set answers FAILURE; NotFound is
+the answer for a key set the store does not hold (`store.ErrGroupKeySetNotFound`)
+alone (`cluster/core/group_key_management.go`, `handleKeySetRead`; test
+`TestGKMSurfacesStoreFailures` "KeySetRead get fails"). connectedhomeip at
+`6170af84` answers NotFound for every error of `GetKeySet`
+(`src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:492-496`),
+a load failure of its provider included
+(`src/credentials/GroupDataProviderImpl.cpp:1723`); matter.js at `db91886c`
+reads the key set from memory and answers NotFound only for one it does not
+hold (`packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:388-398`),
+so it has no store failure to answer. Kept: a store outage reported as
+NotFound would have a controller write a fresh key set over one that may
+still be there, and FAILURE is how the module answers a store failure on
+every security path (review II, R2-P6-err-1027).
+
+### BD-Matter-Datatype-TransportIDsTyped — the session id, the exchange id and the message counter are types of their own
+
+matter.js brands none of the transport identifiers: the header's `sessionId`, `messageId`, `exchangeId` and `ackedMessageId` are plain numbers (`packages/protocol/src/codec/MessageCodec.ts:39`, `:44`, `:58`, `:63` at `db91886c`), as are a session's `id` and `peerSessionId` (`packages/protocol/src/session/Session.ts:269-270`), an exchange's id (`packages/protocol/src/protocol/MessageExchange.ts:294`) and a message counter (`packages/protocol/src/protocol/MessageCounter.ts:46`); outside `datatype/` its packages brand only `Type.ts:68`, `Timestamp.ts:17` and `Duration.ts:22`. Here `datatype.SessionID`, `datatype.ExchangeID` (`uint16`) and `datatype.MessageCounter` (`uint32`) carry them from the message header up (`datatype/transport.go`), at the widths matter.js reads and writes (`MessageCodec.ts:226`/`:509`, `:467`/`:536`, `:276`/`:511`, the acknowledged counter `:470`/`:541`), with the one constant matter.js names, `datatype.UnsecuredSessionID` (`UNICAST_UNSECURE_SESSION_ID = 0x0000`, `:33`). One `SessionID` names the local id and the peer's, kept apart by field name (owner decision O2: the wire has one field); `tlv` and the conversions at the wire stay raw, and a cluster's WebRTC session id is no transport id. Reason: owner decision A7 (2026-12-06, [ADR 0034](../../docs/adr/0034-one-transport-seam.md)) — the module's signatures carry several of these side by side, where a swapped argument compiles. Who sees it: a host that names one of these ids converts once; nothing on the wire changes. Pinned by `datatype:TestDatatypeWidthParityMatterJS`. Register row above; the row closes when matter.js brands them.
 
 ### BD-Matter-SetupCodecShape — the setup-code codecs always validate, take no flow and encode no TLV data
 
@@ -883,16 +1002,19 @@ it, and a refused write keeps the previous values.
 
 The FQ feature (CurrentFrequency, MinFrequency, MaxFrequency,
 MoveToClosestFrequency) is provisional in the model
-(`level-control.element.ts:26` at `862ad75f`, conformance `P`), and
+(`level-control.element.ts:26` at `db91886c`, conformance `P`), and
 matter.js's server excludes it (`LevelControlServer.ts:51`
 `LevelControlBehavior.with(LevelControl.Feature.OnOff, LevelControl.Feature.Lighting)`).
 connectedhomeip's server has no logic for it either: its frequency handling
 is commented out pending the feature leaving provisional status
 (`level-control/codegen/level-control.cpp:207-232` at `6170af84`), and no
 server under `src/app/clusters` handles MoveToClosestFrequency.
-`levelcontrol.New` therefore refuses the feature (`cluster/levelcontrol/held.go`
-`ErrFeatures`), and the device kit keeps the generated server for a
-LevelControl with FQ (`ErrSelectionNotServed`). Retire this entry when
+`levelcontrol.New` therefore refuses the feature in either variant, a
+`HeldConfig` or a `PortConfig` (`cluster/levelcontrol/held.go` `ErrFeatures`).
+The device kit answers a LevelControl the host declared with FQ — with or
+without a `LevelSource` — with `ErrSelectionNotServed` wrapping it, and the
+device is not built; only for the device type's default selection would the
+kit keep the generated server (`device/defaults.go:100-106`). Retire this entry when
 either reference implements the feature or the conformance leaves `P`
 (owner decision 2026-11-06, phase 38).
 
@@ -954,7 +1076,7 @@ the application: its test "accepts a primary a light supplies without
 stating the number of primaries"
 (`packages/node/test/behaviors/color-control/ColorControlServerTest.ts:74-86`
 at `db91886c`) serves `primary1X` beside `numberOfPrimaries: null`. Here
-`light.ColorControlServerConfig.Primaries` (and the kit's
+`light.Config.Primaries` (and the kit's
 `colorcontroldef.Patch` Primary1X … Primary6Intensity) supplies them, and
 NumberOfPrimaries reads their count, null without any. connectedhomeip
 derives the count from the supplied table (`ColorControlCluster.cpp:178-191`
@@ -968,26 +1090,11 @@ beside a served primary fails; the kit numbers the primaries without a gap
 for the same reason. Pinned by `cluster/light:TestParityMatterJS_ColorControlPrimaries`
 and `TestColorControlPrimaries`.
 
-### BD-Matter-BridgedVendorNameFallback — a bridged endpoint without a vendor serves the node's
+### BD-Matter-BridgedVendorNameFallback — withdrawn: a bridged endpoint without a vendor serves none
 
-matter.js treats BridgedDeviceBasicInformation `vendorName` as optional on a
-bridged device (`basic-information-validators.ts`) and its bridge example
-(`examples/device-bridge-onoff/src/BridgedDevicesNode.ts`) sets none, so an
-unset vendor is simply absent. The module serves the host's
-`endpoint.Spec.VendorName`, and when the host leaves it empty it falls back
-to the node's own BasicInformation VendorName (`endpoint.Config.VendorName`)
-instead of leaving the attribute out: Apple Home projects a bridged
-accessory only when VendorName, ProductName, VendorID and ProductID are all
-non-empty (`endpoint/materialize.go`). With neither value set the attribute
-is not served, as in matter.js. Pinned by
-`TestParityMatterJS_BridgedVendorNameComesFromTheHost`.
+**Withdrawn 2026-12-09 (review E17, finding 128, PR D W2-D5a): no divergence any more.** The entry recorded that a bridged endpoint whose host left `endpoint.Spec.VendorName` empty served the node's own BasicInformation VendorName (`endpoint.Config.VendorName`). That fallback and the field are gone: the attribute is served only when the host states it (`endpoint/materialize.go`), as matter.js's bridged server backfills `uniqueId` alone (`packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:39-43` at `db91886c`), `validateBasicInfoAttributes` sets nothing (`packages/node/src/behaviors/basic-information/basic-information-validators.ts:29-57`), and an optional attribute without a state value is not listed (`isImplemented = state[name] !== undefined`, `packages/node/src/behavior/cluster/ValidatedElements.ts:252`, skipped when not mandatory, `:269-274`). Pinned by `endpoint:TestParityMatterJS_BridgedVendorNameComesFromTheHost` ("and nothing else"). The entry's Apple Home sentence (a bridged accessory projected only when VendorName, ProductName, VendorID and ProductID are all set) stands in no reference source and is unverified.
 
-Review II, phase 4 (2026-11-14): matter.js's
-`examples/device-bridge-onoff/src/BridgedDevicesNode.ts` is outside the
-exports the review read and was not re-read; what this entry says of it is
-unverified.
-
-### BD-Matter-ControllerProgressAndUpdateEvents — two Go-named commissioning steps and two Go-only update events
+### BD-Matter-ControllerProgressAndUpdateEvents — two Go-named commissioning steps and the Go-only update events
 
 `controller.PairOptions.Progress` reports matter.js's commissioning steps by
 their names and numbers (`ControllerCommissioningFlow.ts:536-656` at
@@ -1000,18 +1107,31 @@ default subscription, `CommissioningClient.ts:343-361`), which the module
 reports as `Subscribe` 21.1 from `client.Registry.Commission`. It is never
 skipped, and as in matter.js a failed step is the last report.
 `softwareupdate.Manager.Observe` mirrors the four events of
-`SoftwareUpdateManager.ts:1420-1438` (`updateAvailable` :886, `updateApplying`
-:1317, `updateDone` :829/:1279, `updateFailed` :878/:1123) and adds two the
-host needs to drive a UI and matter.js does not emit: `consent_changed`
-(AddUpdateConsent / RemoveConsent) and `check_finished` (the end of
-QueryUpdates, with the per-product errors it logged and passed over). Both
-are marked Go-only in the doc comments. Two more are Go-only too:
-`queued`, where `#queueUpdate` (`:892-920`) adds an entry or gives a queued
-one a new target, and `transfer_started`, at the entry's first `Downloading`
-in `onOtaStatusChange` (`:1253-1321`), which the provider reports when the
-node's BDX session starts (`OtaSoftwareUpdateProviderServer.ts:308-327`).
+`SoftwareUpdateManager.ts:2280-2309` at `db91886c` (`updateAvailable` :1258,
+`updateApplying` :2047, `updateDone` and `updateFailed` through `#dequeue`
+:529-537 from :1128 and from :494/:1162/:1710, `updateFailed` also :1165) and
+adds two the host needs to drive a UI and matter.js does not emit:
+`consent_changed` (AddUpdateConsent / RemoveConsent) and `check_finished` (the
+end of QueryUpdates, with the per-product errors it logged and passed over).
+Both are marked Go-only in the doc comments. Three more are Go-only too:
+`queued`, where `#queueUpdate` (`:1266-1293`) adds an entry or gives a queued
+one a new target, `transfer_started`, at the entry's first `Downloading` as
+`#reportAttemptStatus` records it (`:2021-2050`), which the provider reports
+when the node's BDX session starts (`OtaSoftwareUpdateProviderServer.ts:271-279`),
+and `status` (BD-Matter-OTAManager-UpdateStatusEvent). One more is Go-only
+(issue #714): `transfer_progress`, throttled, from the BDX session's progress;
+matter.js's provider subscribes to the session's `progressInfo` only to keep the
+attempt alive and reads neither value (`OtaSoftwareUpdateProviderServer.ts:281`;
+the observable, `BdxSession.ts:42`, `:94-96`), its manager has no progress
+observable (`SoftwareUpdateManager.ts:2280-2314`) and exposes the numbers only
+through `queuedUpdates` (`:426-427`, the fields `:211-215`). The
+manager follows the responder's `ota` sessions itself and reports at most one
+event a second per update on its clock, the transfer's final value always,
+never after the update's `applying`, `done` or `failed`; a retry reports from
+its new counter without a mark of its own.
 Pinned by
-`controller/pair_progress_test.go` and `controller/softwareupdate/observe_test.go`.
+`controller/pair_progress_test.go`, `controller/internal/updates/observe_test.go`
+and `controller/internal/updates/progress_test.go`.
 
 > **Rule of thumb (CLAUDE.md):** matter.js HEAD is the gold standard for everything under ``. Cluster IDs / revisions / attribute IDs / constraints / defaults / wire shape are taken verbatim. Any item below is a **deliberate** divergence with a documented reason. Bug-class drift (hand-coded revisions etc.) does **not** belong here — it belongs in a fix.
 
@@ -1077,7 +1197,7 @@ matter.js orders a peer's discovered addresses by class, health and DNS priority
 
 ### BD-Matter-OnboardingCodeKept — the controller keeps a node's onboarding code and lists an inventory
 
-matter.js keeps no pairing code: `CommissioningClient.State` persists the discriminator, vendor and product of a peer (`CommissioningClient.ts:959` ff., `:1046` at db021da0) and hands the passcode to the commissioner only (`:290-291`). This module can keep the code the passcode came from — at pairing with `controller.Config.KeepOnboardingCodes`, or attached afterwards with `client.Node.SetOnboardingCode` — under its own store cluster id `0xFFFFFFFC` beside the record (not in `Record`, which diagnostics render), and lists it with `Controller.Inventory()`. A kept QR code yields both forms to show (`OnboardingCode.Codes`, `controller/client/onboarding.go:173-200`): the manual code is the short one, or the 21-digit one with the vendor and product ids when the code's commissioning flow is not Standard, as connectedhomeip generates it (`src/setup_payload/ManualSetupPayloadGenerator.cpp:116` at `6170af84`). An attached code is compared with the node's vendor, product and advertised discriminator and refused on a difference; its passcode stays unproven. A code is kept at pairing, and the advertised discriminator compared, only for a node seen in Basic commissioning mode (`CommissioningMode.ts:7-11`): in an Enhanced Commissioning Window both are the window's, and a node paired by address advertised nothing. Reason: the code is needed after a factory reset and cannot be read from a commissioned device; the controller's input is the only place it exists in software. matterjs-server at 0bd06f2 renders a QR code only for a window it opens (`WebSocketControllerHandler.ts:2324-2325`, `dashboard/src/pages/components/node-details.ts:435-436`); a grep for a stored device code found none there (grep only, not a full read).
+matter.js keeps no pairing code: `CommissioningClient.State` persists the discriminator, vendor and product of a peer (`CommissioningClient.ts:959` ff., `:1046` at db021da0) and hands the passcode to the commissioner only (`:290-291`). This module can keep the code the passcode came from — at pairing with `controller.Config.KeepOnboardingCodes`, or attached afterwards with `client.Node.SetOnboardingCode` — under its own secret store entry `onboarding.code` beside the record (sealed with a sealing store; `controller/client/entries.go`) (not in `Record`, which diagnostics render), and lists it with `Controller.Inventory()`. A kept QR code yields both forms to show (`OnboardingCode.Codes`, `controller/client/onboarding.go:173-200`): the manual code is the short one, or the 21-digit one with the vendor and product ids when the code's commissioning flow is not Standard, as connectedhomeip generates it (`src/setup_payload/ManualSetupPayloadGenerator.cpp:116` at `6170af84`). An attached code is compared with the node's vendor, product and advertised discriminator and refused on a difference; its passcode stays unproven. A code is kept at pairing, and the advertised discriminator compared, only for a node seen in Basic commissioning mode (`CommissioningMode.ts:7-11`): in an Enhanced Commissioning Window both are the window's, and a node paired by address advertised nothing. Reason: the code is needed after a factory reset and cannot be read from a commissioned device; the controller's input is the only place it exists in software. matterjs-server at 0bd06f2 renders a QR code only for a window it opens (`WebSocketControllerHandler.ts:2324-2325`, `dashboard/src/pages/components/node-details.ts:435-436`); a grep for a stored device code found none there (grep only, not a full read).
 
 ### BD-Matter-ScannerFollowsTXT — a cached commissionable instance follows its changed TXT record
 
@@ -1117,6 +1237,10 @@ unverified.
 
 matter.js keys a cached AAAA record by its address (`DnssdName.ts:348` at db91886c), keeps the interface of its last arrival, and zones a link-local address to it when the service reads the record (`IpService.ts:392-408`); an arrival on a second interface adds a second zoned address (`:315-328`), and the record's deletion removes only the variant of the last interface (`:330-340`). The other stays in the service's address set until the service closes. This module removes every zoned variant of the address with the record. Reason: issue 488 — a border router's link-local address, reflected onto a second host interface, stayed a connection candidate after its SRV target was gone. Retires when matter.js removes them.
 
+### BD-Matter-PortPairRetryWSAEACCES — on Windows an auto-assigned port pair is bound again when TCP refuses the port with WSAEACCES
+
+matter.js binds the TCP listener on the port its UDP socket got and, for an auto-assigned port only, closes the pair and tries again, `MAX_PORT_ASSIGNMENT_RETRIES` = 10 attempts in all (`ServerNetworkRuntime.ts:54`, `:165`, the loop `:167` at db91886c) — when the bind fails with `AddressInUseError` and nothing else (`:192`, `:220`; the TCP branch throws any other error, `:230`). For the TCP listener that error comes only from Node's `"EADDRINUSE"` code (`packages/general/src/net/Network.ts:76-77`); a code `tcpErrorFrom` does not list, `EACCES` among them, becomes a bare `NetworkError` (`:82-83`), so matter.js does not retry when the port is refused. This module's `internal/portbind.Taken`, which the bridge's `openTransports` (`bridge/tcp_listen.go`) and the controller's `bindTransports` (`controller/tcp.go`) retry on, also accepts Winsock's `WSAEACCES` (10013) on Windows (`internal/portbind/taken_windows.go`); on every other OS it is `EADDRINUSE` alone, as matter.js. The bound and the auto-assigned-only rule are matter.js's; only the error class is wider. Who sees it: a bridge or controller on Windows whose TCP incoming is on and whose port is auto-assigned — in practice `fabrictest` devices on a loopback site (#732, consumers' camera tests on GitHub's `windows-latest`). Reason: Windows excludes TCP port ranges (Hyper-V / WinNAT reservations, `netsh int ipv4 show excludedportrange protocol=tcp`) that UDP does not share, so the OS can hand the UDP socket a port whose TCP twin is unbindable while the next pair binds — the same situation matter.js's retry exists for (`ServerNetworkRuntime.ts:163-164`), arriving under another code. That a refused excluded port reports WSAEACCES rather than WSAEADDRINUSE is taken from #732's log, not measured on a runner, and how Node reports the same bind on Windows was not read (unverified). Not a security path: a port the host configured is never retried. The `WSAEADDRINUSE` (10048) half of the same helper is no divergence but a fix: Go's `syscall.EADDRINUSE` is an invented value on Windows that no socket call returns (`zerrors_windows.go:13-19`, go1.27.4), so the earlier `errors.Is(err, syscall.EADDRINUSE)` never matched there. Retires when matter.js retries a refused port on Windows.
+
 ### Idiomatic translations TypeScript → Go (not real divergence)
 
 | matter.js pattern | Go idiom in go-fabric | Files |
@@ -1152,23 +1276,23 @@ These rewrite TypeScript constructs into Go. Wire output is identical; the surfa
 | chip-tool C6 / F3 Voll-Wildcard | matter.js / chip-tool akzeptiert `(cluster=0xFFFFFFFF, attr=0xFFFFFFFF, ep=0xFFFF)` | `bridge/subscribe.go` + `endpoint/dispatcher.go` emittieren ~3000 Reports problemlos | chip-tool exit=1 bei Voll-Wildcard ohne Bridge-side-Fehler. Vermutet UDP-fragment- oder chip-tool-internes Buffer-Limit gegen unsere Bridge-Größe. Workaround: Cluster-spezifische Wildcards (`(cluster=0x001D, attr=*, ep=*)` oder `(cluster=*, attr=*, ep=0)`) — die laufen sauber. Kein Bridge-Fix möglich; Drift ist commissioner-side. |
 | L3-PFAD-7 | `packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts` — `Fabrics`/`NOCs` attributes backed by in-memory fabric state | `cluster/core/operational_credentials.go` — live-reads from SQLite store on every attribute access | Avoids stale-read races when a second commissioner modifies the fabric list concurrently. Functionally equivalent: the spec requires the attribute to reflect the current fabric list; reading from the authoritative store (not a cache) guarantees freshness without an explicit invalidation mechanism. |
 | L4-PFAD-1 | `packages/node/src/behavior/system/product-description/ProductDescriptionServer.ts:93-126` at `db91886c` — the commissionable device type is inferred when the application sets none: the first device type of a simple-class endpoint below RootNode, BridgedNode or Aggregator; sent as `DT` and `_T<id>` (`CommissionableMdnsAdvertisement.ts:48`, `:87`) | `mdns/service.go` sends the `DeviceTypeID` it is given (`:791`, `:847`); `node` infers it as matter.js while the host sets none (`node/commissionable_device_type.go:40-66`) | No divergence since owner decision 72 (review II, 2026-11-14). Until then this row read "hardcoded to `0x000E` (Aggregator)", which review II did not find in the code: the default was RootNode. What is left is `BD-Matter-CommissionableDeviceType-RootNodeWithoutApplicationEndpoint`. |
-| L7-PFAD-1 | `packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts` — `windowStatus` derived from internal commissioning state machine | `cluster/wire/admincommissioning.go` + `bridge/commissioning_window.go` — `windowStatus` driven by a separate `Bridge.WindowController` | Decouples cluster read path from commissioning logic. The cluster server reads window state from the controller interface; the controller owns the timer and PASE verifier lifecycle. This is a Go-idiomatic separation of concerns (hexagonal architecture) that produces identical wire output. |
+| L7-PFAD-1 | `packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts` — `windowStatus` derived from internal commissioning state machine | `cluster/core/administrator_commissioning.go` + `bridge/commissioning_window.go` — `windowStatus` driven by a separate `Bridge.WindowController` | Decouples cluster read path from commissioning logic. The cluster server reads window state from the controller interface; the controller owns the timer and PASE verifier lifecycle. This is a Go-idiomatic separation of concerns (hexagonal architecture) that produces identical wire output. |
 | L5-Apple-Width | `packages/types/src/tlv/TlvCodec.ts::encodeTlv` — SubscriptionID and DataVersion encoded as `TypeUnsignedInt` with magnitude-driven byte width (1/2/4 bytes) | `tlv/encode.go::PutUint32` — always encodes as explicit 4-byte unsigned integer | Apple MTRDevice rejected the magnitude-driven 1-byte encoding of SubscriptionID values below 256, causing Subscribe-Initial to be dropped with no error. The 4-byte explicit form is valid per Matter Core Spec §A.7.1 Table 74 (`UInt32` tag) and accepted by all tested commissioners (Apple Home, chip-tool). Verified via pair-debug session. |
 | L3-FQ64-Decoder | `packages/types/src/tlv/TlvCodec.ts:175-176` — `default: throw new NotImplementedError("Unexpected tagControl …")` — FullyQualified64 (TagControl 7) falls to the default throw branch; matter.js never decodes FQ64 tags | `tlv/decode.go::readTag` — `case TagKindFullyQualified8:` reads vendor+profile+uint32 tag number per Matter Core Spec §A.7.3 | go-fabric is more spec-compliant than matter.js for this tag form. FullyQualified64 is a valid Matter TLV tag class and chip's TLVReader.cpp supports it. No live impact: no IM message in a standard bridge exchange uses FQ64 tags. By design: go-fabric mirrors the spec; matter.js omits it. |
 | L3-ContainerTypeValidation | `chip src/lib/core/TLVWriter.cpp:685-688`, `:695-697` at `6170af84` — the writer returns `CHIP_ERROR_INVALID_TLV_TAG` for a context tag outside Structure / List and for an anonymous tag in a container other than none / Array / List | `tlv/encode.go::writeControlAndTag` (`:554-577`) checks one rule, a context tag inside an Array (it panics), and writes the other combinations; `internal/valueenc/valueenc.go:175-176` judges every value encoder's element by `tlv.Validate` (`tlv/decode.go:299-360`) and refuses a violation as `ErrMalformed` | The writer stays permissive but for the Array check, so codec tests can build malformed fixtures for the decoder's rejection path (`tlv/encode.go:579-586`). A host's `EncodeTLV` behind `contract/` is not hand-typed module code, so on the bridge's and the client stack's report and invoke paths each value encoder's element is checked by `tlv.Validate` before it reaches a message, and a violation costs that path a FAILURE (review II, P10-wire-6402); chip's writer would not have written such an element. Not checked: a direct `MarshalTLV` or `EncodeReportData` caller, and an invoke response that is already `Encoded` (`internal/reportchunk/invoke.go:57-59`). |
 | L3-ImplicitProfile-Decode | `packages/types/src/tlv/TlvCodec.ts:169-171` — `case TagControl.ImplicitProfile16: case TagControl.ImplicitProfile32: throw new UnexpectedDataError("Implicit profile tag … cannot be resolved")` (`NotImplementedError` until e21a1e72, #4514: the tag is now malformed peer data, so a message carrying one is rejected) | `tlv/decode.go::readTag` — silently decodes ImplicitProfile tags as raw `Tag{Kind, Number}` without profile resolution | go-fabric acts only as a TLV responder (never as an initiator that would need to generate ImplicitProfile tags); no incoming IM message in a standard commissioning or subscription exchange uses ImplicitProfile tags. Profile resolution (chip's `ImplicitProfileId` pattern) is deferred until a code path that needs it materialises. matter.js throws; go-fabric decodes without error and without resolution — both are non-breaking divergences from chip's conditional resolution. |
 
 | L7-D03 | matter.js `MdnsAdvertisement.ts:153` — MAC-derived hostname `<12hexUC>0000.local`; chip `ServiceNaming.cpp:89` `MakeHostName` from MAC/EUI-64 | `mdns/service.go::defaultHostName` — the first up, multicast-capable interface's MAC plus `0000`, as matter.js does (TC-SC-4.3); without a usable MAC a stable 16-hex-digit name hashed from the OS host name. **On macOS** the `Responder` keeps the OS host name in place of a builder-defaulted one when the system resolver answers `<name>.local` **for this host** (an address of a local interface) within 1 s (`hostNamePolicy.keptHostName`); the verdict is taken at Publish without an override, re-taken on every interface change and a moved name published on every interface (matter.js `MdnsServer.ts:40-43`, `:321-339` at db91886c), and not kept while no interface has addresses and a hardware address; otherwise the MAC-derived name with the module's own A/AAAA, matter.js's behaviour on every platform (`MdnsServer.ts:80` `hostnameFor`, `:608-610` `hostnameForMac` at db91886c) | The macOS exception is the divergence: there mDNSResponder owns the host's A/AAAA records, and a separately published name lost its address records, so Apple Home tore the fabric down after CommissioningComplete (`mdns/responder.go` Publish, `ownsHost`: the address records of the OS host name, and of the `Responder.HostName` override, are left to the OS responder and neither announced nor answered). The exception is conditional because mDNSResponder serves only the Bonjour LocalHostName, which a conflict rename moves off the kernel host name (`Lisa` vs `Lisa-3`, measured 2026-11-08, issue 465): deferring to a name nobody answers left a controller without an address for the node; the remaining window is between a rename by mDNSResponder and the next interface change, when the module still defers to a name nobody answers. A product certifies on its own platform; a macOS-hosted product sets `Config.HostName` to a MAC-derived name it publishes addresses for. Drift L7-D03 (LOW, macOS only). |
-| BD-Matter-UniqueID-Stable | matter.js `BasicInformationServer.createUniqueId()` — 32-char random persisted with Quality "FN" so the value survives bridge restarts | `cluster/core/basic_information.go::uniqueID` mixes `bootid.Salt()` into a deterministic SHA-256 derivation; `bootid/bootid.go` defaults `rotationEnabled = false`, so `Salt()` returns `[16]byte{}` and the hash collapses to a stable function of vendor/product/nodeLabel/serialNumber | go-fabric produces a stable UniqueID across daemon restarts by default. Rotation is opt-in via `matter.dev_rotate_unique_ids=true` and is intended for the dev/debug workflow where pair-iteration has corrupted Apple's HMHome state. Audit drift L1-D19 (in `audit_runs/2026-05-18_resolution_status.md`) is a **false positive**: it assumes `bootid.Salt()` rotates unconditionally, but the default zeroed salt means the production daemon's UniqueID is stable. The bootid package docstring spells out the contract; no code change required. |
+| BD-Matter-UniqueID-Stable | matter.js `BasicInformationServer.createUniqueId()` — 32-char random persisted with Quality "FN" so the value survives bridge restarts | `node/persist.go::uniqueID` pins the root UniqueID in the store (`store.SettingUniqueID`): derived once by `core.DeriveUniqueID` — SHA-256 over a zero salt slot, vendor, product, the configured label and the serial number (`cluster/core/basic_information.go`) — and read back on every later boot; a bridged endpoint's UniqueID is `endpoint/materialize.go::uniqueIDSalted` over `endpoint.Config.UniqueIDSalt`, all zero by default, and the endpoint's source key. | go-fabric produces a stable UniqueID across restarts by default. Rotation is opt-in per node, `node.Config.RotateUniqueIDs`, a development aid for the workflow where pair-iteration has corrupted Apple's HMHome state: the node draws 16 random bytes at `node.New` (`node/persist.go::uniqueIDRotationSalt`, `node/node.go:358`), serves its root UniqueID as `rotatedUniqueID(salt, derived)` without reading or writing the pin (`node/persist.go:321-323`), and hands the salt to its assembler as `endpoint.Config.UniqueIDSalt` (`node/node.go:393`). Audit drift L1-D19 (in `audit_runs/2026-05-18_resolution_status.md`) is a **false positive**: it assumes the salt rotates unconditionally, but the default zero salt means a production node's UniqueID is stable. `node.Config.RotateUniqueIDs`' documentation (`node/config.go:67-80`) spells out the contract; no code change required. |
 | BD-Matter-SoftwareVersion-StringDerived | matter.js derives SoftwareVersionString from the numeric SoftwareVersion default (`packages/node/src/behaviors/basic-information/BasicInformationServer.ts:71` — `setDefault("softwareVersionString", state.softwareVersion.toString())`) and has no string-to-numeric path; its consumers supply the numeric value directly | go-fabric's authoritative version is the human-readable daemon build string (`build.Version`), so `core.SoftwareVersionFromString` derives the numeric attribute from the string instead, using the stable monotonic encoding `major*1_000_000 + minor*1_000 + patch` (components clamped to 999; semver pre-release/build-metadata suffixes dropped, so "0.32.0-rc.1" → 32000; leading "v" tolerated; non-semver strings such as "dev" and all-zero results floor at 1, never advertising matter.js's development default 0 from `BasicInformationServer.ts:59`) | The matter.js invariant — both attributes describe the same release — is preserved; only the derivation direction differs. When the string is absent, the fallback mirrors matter.js exactly (decimal rendering of the numeric value). Guards: `TestSoftwareVersionFromString`, `TestBasicInfo_SoftwareVersionDerivedFromVersionString`, `TestParityMatterJS_BasicInfoServer_SoftwareVersionStringFallback`. |
 | BD-Matter-TimeSync-NoUTCFeature | matter.js `time-synchronization.element.ts:32-35` — `UtcTime` and `Granularity` both carry `conformance: "M"` unconditionally; no `UTC` feature flag exists | `cluster/core/time_synchronization.go::MatterRead` returns `FeatureMap = 0` while exposing UTCTime + Granularity | The matter-exhaustive audit drift L1-D14 ("UTC-Feature-Bit nicht gesetzt obwohl UTCTime exponiert wird") is a **false positive**: it presumes a non-existent UTC feature flag. UTCTime and Granularity are mandatory regardless of any feature flag; the optional TZ / NTPC / NTPS / TSC features gate additional attributes (TimeZone, DefaultNtp, TrustedTimeSource, …) that the node serves after connectedhomeip when the host selects them (wave 27-B, `BD-chip-TimeSynchronization-Features`); `FeatureMap` is that selection, 0 by default, so a node without a selection advertises no optional time-sync feature. |
 | BD-Matter-Dispatcher-Synthesises-Globals | matter.js's behaviour layer auto-generates the Matter §7.13.2 global attributes (FeatureMap, ClusterRevision, AttributeList, AcceptedCommandList, GeneratedCommandList) on every cluster server | `endpoint/dispatcher.go::attributesFor` seeds the five universal globals at the start of every wildcard-attribute expansion and dedupes them against the per-server `MatterAttributes()` extras (lines 269-300 + 378-405) | The audit drifts L1-D04 / L1-D06 / L1-D12 ("MatterAttributes lister fehlt FeatureMap + ClusterRevision") are **false positives**: per-cluster `MatterAttributes()` enumerations focus on cluster-specific attributes; the dispatcher universally adds the five Matter-1.3 globals (EventList intentionally omitted — Apple iOS Matter SDK schema-mismatch reject). Regression tripwire: `TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem`. The wildcard-expansion contract is centrally enforced; per-cluster servers neither need nor benefit from listing globals again. |
-| BD-Matter-EndpointID-Persistent | matter.js `@matter/node` Storage-Layer persists endpoint IDs across restarts so commissioners can re-use cached subscription targets | `endpoint/assembler.go::assignOrReuseID` looks the (source-key → endpoint-id) record up in the `store.EndpointStore` (SQLite) and reuses the persisted ID; a fresh allocation only happens when no record exists for that source key | Audit drift L6-D01 ("Endpoint-IDs werden beim Reassemble potenziell neu vergeben … bootid-basiert") is a **false positive**. Endpoint IDs come from the persistent endpoint store (not from `bootid.Salt()` — that one only feeds the UniqueID hash, see `BD-Matter-UniqueID-Stable`). A reassemble that finds the same source key reuses the same endpoint ID, so Apple's HAP-Mapper does not see a topology shuffle. Cross-restart durability of those store rows additionally depends on the boot-time GC gate documented in `BD-Matter-EndpointGC-ModelCompleteGate` (next row): before that gate landed, boot-time assembly against not-yet-loaded centrals erased every persisted row, and endpoint-number stability held only accidentally via deterministic re-allocation. |
+| BD-Matter-EndpointID-Persistent | matter.js `@matter/node` Storage-Layer persists endpoint IDs across restarts so commissioners can re-use cached subscription targets | `endpoint/assembler.go::assignOrReuseID` looks the (source-key → endpoint-id) record up in the `store.EndpointStore` (SQLite) and reuses the persisted ID; a fresh allocation only happens when no record exists for that source key | Audit drift L6-D01 ("Endpoint-IDs werden beim Reassemble potenziell neu vergeben … bootid-basiert") is a **false positive**. Endpoint IDs come from the persistent endpoint store (not from the UniqueID salt (`endpoint.Config.UniqueIDSalt`) — that one only feeds the UniqueID hash, see `BD-Matter-UniqueID-Stable`). A reassemble that finds the same source key reuses the same endpoint ID, so Apple's HAP-Mapper does not see a topology shuffle. Cross-restart durability of those store rows additionally depends on the boot-time GC gate documented in `BD-Matter-EndpointGC-ModelCompleteGate` (next row): before that gate landed, boot-time assembly against not-yet-loaded centrals erased every persisted row, and endpoint-number stability held only accidentally via deterministic re-allocation. |
 | BD-Matter-EndpointGC-ModelCompleteGate | matter.js has no boot-time "empty model" window: `packages/node/src/storage/server/ServerEndpointStores.ts` pre-allocates every persisted endpoint number at `load()` (`:33-45`) and `assignNumber` reuses the stored number (`:109-130`); the only release path is `eraseStoreForEndpoint`, invoked from `packages/node/src/node/server/ServerEndpointInitializer.ts::eraseDescendant` (`:59-69`) on explicit endpoint deletion (at `862ad75f`) | **Closed in v0.13.0** (brief CM §6, owner decision 2026-10-25). The assembler collects no stored identity absent from a snapshot: a stored key keeps its endpoint number until `Forget` (Aggregator, Partition, Batch) or `RetirePartition` erases it, the counterpart of `eraseStoreForEndpoint`; `node.Aggregator.MarkComplete`, `endpoint.Snapshot.ModelComplete` and `endpoint.Snapshot.Retain` are removed (migration guide, "Removed or changed in v0.13.0") | History, kept because the entry is cited: from v0.3 the module assembled from asynchronous host snapshots, and the gate — `ModelComplete` per snapshot, since v0.10.2 per partition (#229), since v0.12.2 with `Retain` as a reservation (brief CK §2) — kept a boot-time assembly against a not-yet-loaded source from erasing every row. The one divergence it left was a stored key neither re-added nor removed after a restart, which `MarkComplete` collected where matter.js keeps the number; with the gate gone the facade mirrors matter.js in full, and a host that knows a device is gone for good says so with `Forget`. Pinned by `TestStoredNumbersSurviveAbsence`, `TestEndpointNumberReservationParityMatterJS` and `TestRetirePartitionCollectsItsRecords` (node). |
 | BD-Matter-EndpointNumber-Monotonic | matter.js `packages/node/src/storage/server/ServerEndpointStores.ts::assignNumber` allocates from the persisted `#nextNumber` (`NEXT_NUMBER_KEY`) and skips numbers held in `#allocatedNumbers` / `#preAllocatedNumbers`; `eraseStoreForEndpoint` drops a number from those sets but never rewinds the counter, so a released number is not preferentially reissued | `endpoint/sqlitestore/sqlitestore.go::allocate` allocates from the `next_endpoint_id` row of `matter_endpoint_allocation` (refreshed 2026-11-01, review W2-api-08), lifts the counter above every number `matter_endpoints` already holds, skips occupied numbers and wraps only past 65534 | Mechanism divergence, behaviour parity: the counter lives in SQLite instead of an in-process field, and the occupancy skip-set is read per transaction rather than held in memory, because two writers (assembly and the retrying upsert path) share one database. The former allocator returned the smallest unused number, so a number freed by `Assembler.gcVanished` — device unpaired, or exposure revoked — went to the next unrelated source. That is invisible on the wire: the Aggregator's `Descriptor.PartsList` set is identical before and after, so Apple Home / Google Home keep the cached DeviceTypeList and cluster set for that number and render the new device under the removed device's identity. Until v0.12.1 a source key removed and re-added later got a fresh number; since v0.12.2 (brief CK §2) the facade's Aggregator keeps the number of a removed key and its parts as a reservation in the settings table and hands it back on `Add` of the same key, as matter.js keeps a closed endpoint's reservation (`ServerEndpointStores.ts:20-22`, `:117-123`; `ServerEndpointInitializer.ts:67-69` at `862ad75f`); only `Forget` (Aggregator, Partition, Batch) and `RetirePartition` free it, the counterpart of `eraseStoreForEndpoint` (`ServerEndpointInitializer.ts:59-65`); since v0.13.0 (brief CM §6) no assembly collects a stored number either, `MarkComplete` being gone. The counter itself stays monotonic. Pinned by `TestEndpointNumberReservationParityMatterJS` (node), `TestRowAboveTheCounterIsNotReissued` (endpoint/sqlitestore) and `TestRemovedNumberIsNotReissued` (endpoint/memstore). |
 | BD-Matter-SetReachable-LockReleased | matter.js BridgedDeviceBasicInformationServer emits ReachableChanged through its async `events.reachableChanged.emit` EventEmitter pattern | `cluster/core/bridged_device_basic_information.go::SetReachable` releases the internal `b.mu` **before** calling `emitter.MatterEmitEvent` (lines 438-455) so the emit path cannot deadlock against a Subscribe-Manager mutex acquired downstream | Audit drift L10-D06 ("ReachableChanged-Event synchron emittiert; Deadlock-Risiko wenn unter Lock") is a **false positive**: the emit runs after the unlock; there is no nesting of `b.mu` and any downstream lock. The synchronous-vs-asynchronous distinction is purely an internal-dispatch shape; observable behaviour is identical. |
 | BD-Matter-DN-TXT-Set | matter.js emits the `DN` TXT key (the commissionable advertisement, `packages/protocol/src/advertisement/mdns/`; `MdnsBroadcaster.ts` is gone at `862ad75f`) when a device name is supplied | `mdns/service.go::BuildCommissionableService` emits `DN` when `cfg.DeviceName != ""`; `bridge/bridge.go:1156` sets `DeviceName: params.NodeLabel` so the bridge's NodeLabel surfaces as the DN value | Audit drift L7-D03 ("DN TXT-Key fehlt im commissionable Record") is a **false positive**: the DN key is already wired through the bridge's parameter pipe; an empty DeviceName (and therefore an omitted DN) only happens when the bridge is started without a NodeLabel, which is rejected by `Config.Validate()`. |
-| BD-Matter-PBKDF2-Documented | matter.js `PasePairing.ts` makes the PBKDF2 iteration count configurable; spec default is 1000 (Matter §3.10) | `example.config.yaml:240` documents `iterations: 1000` with the spec-mandated 1000..100000 range comment | Audit drift L5-D02 ("PBKDF2-Iterationsanzahl nicht in example.config.yaml dokumentiert") is a **false positive**: the annotated value is already present. `cluster/wire/admincommissioning.go:403-404` enforces the spec floor/ceiling at runtime. |
+| BD-Matter-PBKDF2-Documented | matter.js `PasePairing.ts` makes the PBKDF2 iteration count configurable; spec default is 1000 (Matter §3.10) | `example.config.yaml:240` documents `iterations: 1000` with the spec-mandated 1000..100000 range comment | Audit drift L5-D02 ("PBKDF2-Iterationsanzahl nicht in example.config.yaml dokumentiert") is a **false positive**: the annotated value is already present. `cluster/core/administrator_commissioning.go:403-404` enforces the spec floor/ceiling at runtime. |
 | BD-Matter-CriticalEventBypassMin | matter.js takes an event's urgency from the subscriber's request, not from the event's priority: `#sendEventUrgently` reads `isUrgent` of the matching event path, and only an urgent event schedules a report (`packages/node/src/node/server/ServerSubscription.ts:396-398`, `:401-409` at `db021da0`); the scheduled report still waits for `lastUpdateTime + minIntervalFloor` and for a running deferral (`#prepareDataUpdate`, `:454-478`); every event is owed, urgent or not (`:392-394`), and leaves in the one report that takes the attribute changes (`:539-555`) | `im/subscription/subscription.go` — `eventUrgency` reads the subscriber's event paths, and `drainDue` holds an urgent event to MinIntervalFloor and a deferral as it holds a dirty path; a non-urgent event asks for no report and leaves with the next one, in the same ReportData as the attribute changes | **Status (2026-11): RESOLVED — no longer a divergence.** Mirrored since review II (W2-conc-05 and W2-conc-04, owner decision 2; `11405570`, `e81a115e`). Until then any event of `im.EventPriorityCritical` skipped both the floor and the deferral, and events left in a report of their own. Pinned by `im/subscription:TestEventReportParityMatterJS`. Two gaps on the same path are not deliberate and stand in [`matter_behaviour_findings.md`](./matter_behaviour_findings.md): the retry after a failed report and the send at activation (F-db021da0-3, F-db021da0-4). |
 | BD-Matter-RemainingAuditTestGaps | matter.js carries its own cluster-revision regression suite via `@matter/model` and per-behaviour parity tests | go-fabric has parity tests for the actively-pair-tested cluster surface (OnOff, LevelControl on Switch/Light/Siren projections, the BridgedDeviceBasicInformation surface, the Aggregator + Root composition) but not for every device-type-projection cluster | Audit drifts L1-D08 (DoorLock), L1-D09 (WindowCovering), L2-D04 (OnOffPlug→OnOffLight upgrade), L2-D05 (LevelControl OO feature-bit), L7-D06 (commissionable TXT golden test) are **PARITY-TEST-GAPs**, not code drifts. L2-D03 (Switch power-source-attachment) is closed rather than open: the cross-channel attachment it described no longer exists — the Device Library specifies neither electrical measurement cluster for OnOffPlugInUnit (0x010A), so the metering channel now projects its own ElectricalSensor (0x0510) endpoint and the Switch projection carries no measurement clusters at all. The corresponding production paths have been Apple-pair-verified end-to-end; adding parity tests is desirable but does not block release. Tracked as an open behavioural-parity-test gap; new cases are added per `docs/matter-parity-contract.md`. L1-D07 (Thermostat) is superseded: the formerly Apple-pair-verified SystemMode read path surfaced Auto(1) whenever the HM device sat in its factory-default CONTROL_MODE=AUTO, violating SystemModeEnum conformance — Auto has conformance "AUTO" (matter.js `packages/model/src/standard/elements/thermostat-cluster.element.ts:558`) while the projection advertises a HEAT-only FeatureMap. Pair-success never exercised the state-sync echo: a controller writing the read value back received ConstraintError from the projection's own write gate, and RunningMode could yield Auto(1), which is not a ThermostatRunningModeEnum member at all (`element.ts:568-573`). Fixed in `internal/model/custom/climate/matter.go` (`systemModeFromHmMode` / `runningModeFromHmMode` clamp reads to the FeatureMap); pinned by `TestParityMatterJS_SystemModeAutoRequiresAutoFeature` and `TestThermostatSystemModeReadClampsHmAutoToFeatureMap`. See `BD-Matter-Thermostat-NoAutoFeature` (next row). |
 | BD-Matter-Thermostat-NoAutoFeature | matter.js Thermostat composition may include the AUTO (AutoMode) feature, which mandates independent dual setpoints plus MinSetpointDeadBand (0x0019, conformance "AUTO" — `packages/model/src/standard/elements/thermostat-cluster.element.ts:100-104`) and requires HEAT+COOL (FeatureMap conformance "AUTO, O.a+", `element.ts:24-25,28`) | `internal/model/custom/climate/matter.go::featureMap` advertises HEAT always and COOL for SupportsCool profiles, but never AUTO — even on cooling-capable hybrids | HM climates are single-setpoint devices: the Matter Cool setpoint aliases the one HM setpoint and the projection implements no MinSetpointDeadBand, so advertising AUTO would be a conformance violation. HM's AUTO (week-program) mode is a single-setpoint schedule, not Matter AutoMode; SystemMode reads surface it as Heat(4), or Cool(3) when HEATING_COOLING==COOLING. ThermostatRunningMode stays feature-gated on AUTO ("TEVT & AUTO, [AUTO]", `element.ts:117-120`) and its value space is ThermostatRunningModeEnum (Off/Cool/Heat — no Auto member, `element.ts:568-573`). Precondition for lighting AUTO up: a true dual-setpoint surface plus MinSetpointDeadBand. Aligned with thermo.ThermostatServer's AUTO-clearing constructor; pinned by `TestParityMatterJS_SystemModeAutoRequiresAutoFeature`. |
@@ -1178,7 +1302,7 @@ These rewrite TypeScript constructs into Go. Wire output is identical; the surfa
 | BD-Matter-IdleSessionReaper | matter.js keeps established operational sessions indefinitely — reclaim happens only on same-peer replacement, explicit close, or session-id exhaustion (`packages/protocol/src/session/SessionManager.ts:564-572` `findOldestInactiveSession`, called when every session id is taken, `:591-598`, at `db021da0`) | go-fabric additionally runs a periodic idle reaper on the operational session manager (`node/security.go:550` starts it: `operational.SessionIdleTimeout`, 5 min, `secure/operational/manager.go:307`, swept every minute by `reapIdle`, `:1448`; until 2026-11-13 this cell named the reference host's daemon file, review II R2-P0-doc-A04); activity semantics mirror `packages/protocol/src/session/Session.ts:142-148` `notifyActivity` (at `db021da0`) exactly (refreshed on every authenticated receive including duplicates, and on every secure send), and reaped sessions ship the graceful CloseSession farewell | Headless long-running bridges accumulate dead CASE sessions from controllers that vanish without CloseSession. The TTL sits far above the subscription publisher heartbeat cadence, which `im/subscription/subscription.go` caps at `maxSendInterval` = 2 min (a deliberate divergence from matter.js, which needs no cap because it never reaps idle sessions; pinned by `TestSendInterval_LongMaxIntervalStillBeatsSessionIdleTimeout`). The idle reaper spares a session that carries a live subscription (`Manager.SetReapExemption`, wired by `bridge.AttachSessionRegistry` to the subscription manager; owner decision 43): a subscriber's MinIntervalFloor can hold back every report beyond the 5-minute timeout, and the floor is its rate limit, not shortened. The heartbeat cap keeps other subscribed sessions active anyway; a dead controller's session is reaped once the report retransmit cap has closed its last subscription. Pinned by `bridge:TestIdleReaperSparesASessionWithASubscription`. A session that never carried a message is reaped one idle timeout after its creation: for an unset `LastActivity()` `reapIdle` takes `CreatedAt()` (`idleSince`, `secure/operational/manager.go:1510-1519`), so a commissioning still in flight is inside the timeout. Until `d9a5ca68` such a session was exempt for good (review II, W1-sec-06). Pinned by `secure/operational:TestReapIdleTakesANeverUsedSessionAfterTheTimeout`. |
 | BD-Matter-PeerLoss-NoAsOfForm | matter.js still offers the deprecated timestamp form of a peer loss, `asOf` (`packages/protocol/src/peer/PeerLossContext.ts:42-48` at `db91886c`), and implements it (`packages/protocol/src/session/SessionManager.ts:832-834`); `SessionManagerTest.ts:1208-1217` tests it | `secure/operational.Manager` offers only `ClosePeerLostBefore`, the registration cut; the case at `SessionManagerTest.ts:1208` is not ported (`script/testparity/register.json`). Related: BD-Matter-PeerLoss-OwnSessionAtTheSameInstant (Retired entries) | The pre-1.0 policy removed `ClosePeerLostSince` (issue 682), and the registration cut is the one sweep. |
 | BD-mDNS-Goodbye-NoGap | matter.js `MdnsServer.ts:243-275` (`expireAnnouncements`) at `862ad75f` — the TTL-0 responses of several services go out 20–120 ms apart, as the announcements do (`:216-241`) | `mdns/announce.go::goodbyeLocked` sends the goodbyes of the services back to back; the announcements keep the gap (`broadcastAllLocked`) | A goodbye runs inside `Withdraw` and `Close`, which return once it is sent; a sleep under the responder's mutex would hold every other send. RFC 6762 §6 asks for the gap on multicast responses to queries, not on unsolicited goodbyes. |
-| L8-D03 | matter.js `packages/protocol/src/protocol/DeviceCommissioner.ts:309-314` at `db021da0` — the window a node without a fabric opens itself stays open for `MAXIMUM_COMMISSIONING_TIMEOUT`, 48 h (`packages/types/src/commissioning/CommissioningConstants.ts:11`); `AdministratorCommissioningServer.ts:283`, which this row named, is the 15-minute default of the command's cap (`:226-232`); chip `src/app/server/CommissioningWindowManager.cpp:318-326` at `6170af84` — `MaxCommissioningTimeout()` extends to 48 h for uncommissioned nodes | `bridge/commissioning_window.go` — the node's own window takes 48 h without a fabric and 15 min with one (`OwnWindowTimeoutUncommissioned`, `:395-401`, `:482-486`); `OpenWindowParams.IsUncommissioned` flag enables the 172800 s (48 h) cap via `commissioningWindowMaxSecUncommissioned` | Implemented (C-P2-4): the constant `commissioningWindowMaxSecUncommissioned = 172800` is wired into `OpenWindow`; the daemon must set `IsUncommissioned: fabricStore.Count() == 0` before calling OpenWindow. Default (IsUncommissioned=false) retains the 900-s cap. Wiring the fabric-count query into the commissioning-window open path is a daemon-side follow-up. Review II, phase 4 (2026-11-14): the 48 h cap on the *command* for a node without a fabric (`bridge/commissioning_window.go:663-671`, set at `cluster/wire/admincommissioning.go:471-474`) follows connectedhomeip's `MaxCommissioningTimeout` — 48 h with no fabric, under `CHIP_DEVICE_CONFIG_EXT_ADVERTISING` — and not matter.js, whose command cap is the 15-minute default of the first cell; the node's own window is the part that mirrors matter.js. Whether an OpenCommissioningWindow can arrive while the node has no fabric was not traced (unverified). |
+| L8-D03 | matter.js `packages/protocol/src/protocol/DeviceCommissioner.ts:309-314` at `db021da0` — the window a node without a fabric opens itself stays open for `MAXIMUM_COMMISSIONING_TIMEOUT`, 48 h (`packages/types/src/commissioning/CommissioningConstants.ts:11`); `AdministratorCommissioningServer.ts:283`, which this row named, is the 15-minute default of the command's cap (`:226-232`); chip `src/app/server/CommissioningWindowManager.cpp:318-326` at `6170af84` — `MaxCommissioningTimeout()` extends to 48 h for uncommissioned nodes | `bridge/commissioning_window.go` — the node's own window takes 48 h without a fabric and 15 min with one (`OwnWindowTimeoutUncommissioned`, `:395-401`, `:482-486`); `OpenWindowParams.IsUncommissioned` flag enables the 172800 s (48 h) cap via `commissioningWindowMaxSecUncommissioned` | Implemented (C-P2-4): the constant `commissioningWindowMaxSecUncommissioned = 172800` is wired into `OpenWindow`; the daemon must set `IsUncommissioned: fabricStore.Count() == 0` before calling OpenWindow. Default (IsUncommissioned=false) retains the 900-s cap. Wiring the fabric-count query into the commissioning-window open path is a daemon-side follow-up. Review II, phase 4 (2026-11-14): the 48 h cap on the *command* for a node without a fabric (`bridge/commissioning_window.go:663-671`, set at `cluster/core/administrator_commissioning.go:471-474`) follows connectedhomeip's `MaxCommissioningTimeout` — 48 h with no fabric, under `CHIP_DEVICE_CONFIG_EXT_ADVERTISING` — and not matter.js, whose command cap is the 15-minute default of the first cell; the node's own window is the part that mirrors matter.js. Whether an OpenCommissioningWindow can arrive while the node has no fabric was not traced (unverified). |
 | L9-D9 | AccessControl.MatterReadFiltered + UpdateFabricLabel + UpdateNOC fabric resolution | `cluster/core/operational_credentials.go:252-286, 1058-1065, 1003-1008` | Confirmed correct by audit 2026-05-12 (L9-D9): Bug M + Bug P fixes are wire-correct; all three paths use `im.FabricFilterFromContext` with `currentFabric` fallback. No action required. Drift L9-D9 (LOW, confirmed ✓). Revised 2026-10-06: the read path no longer falls back — a fabric-filtered request from a session without a fabric (PASE before AddNOC) reads no fabric's entries; the two commands keep the fallback, which a fabric-less request never reaches (`im.HandleInvokeRequest` refuses a fabric-scoped command without an accessing fabric). Revised 2026-11-14 (review II, R2-P4-nw-04): `currentFabric` scopes no read. A read with no request behind it (`im.LookupFabricFilter` reports none — the node facade, a host's `MatterRead`) is a local actor's and sees every fabric's entries whole, as matter.js's local actor does (`packages/protocol/src/action/server/AccessControl.ts:250-253`, `:342-345`; `packages/node/src/behavior/state/managed/values/ListManager.ts:609-616` at `db021da0`; `localListRead`, `cluster/core/access_control.go:555-566`); on AccessControl and GroupKeyManagement `currentFabric` names only the fabric a local write lands on (`writeFabric`, `cluster/core/access_control.go:666-680`, `cluster/core/group_key_management.go:539-550`) and the fabric of GroupKeyManagement's direct invoke. Pinned by `cluster/core:TestLocalReadSeesEveryFabricWhole` and `node:TestReadServedFabricScopedListsWhole`. |
 | BD-Matter-Dispatcher-StringHeuristic | matter.js `InteractionServer.ts` and chip `WriteHandler.cpp` / `CommandHandler.cpp` map typed errors via `StatusCodeError` / `MatterClusterStatusError` interfaces only | `endpoint/dispatcher.go::writeErrorStatus` / `invokeErrorStatus` (lines ~447-509) keep a string-contains fallback for "read-only", "unknown attribute", "constraint", "resource exhausted", "unknown command", "invalid command argument" | The 2026-05-19 chip-audit drift M-DRIFT-02 / L4-D03 is a **defense-in-depth** entry: every production cluster server already returns typed errors that implement `im.StatusCodeError` (verified via `grep -rn 'errors.New(' cluster/` — zero hits in production paths; the matches in `tests/` and `endpoint/*_test.go` are intentional fake-server fixtures). The string heuristic survives so legacy fakes keep working; removing it would only break tests, not production wire behaviour. New cluster code is expected to return typed errors via the `StatusCodeError` pattern. |
 | BD-Matter-Groups-Already-Mounted | chip + matter.js mandate Groups (0x0004) + ScenesManagement (0x0062) on every OnOff-mapped device-type (OnOffPlugInUnit 0x010A, OnOffLight 0x0100) | Since [ADR 0009](../../docs/adr/0009-groups-and-group-messaging.md) the assembler mounts the real Groups server itself wherever a device type mandates it (`endpoint.Config.Groups`) and replaces a host-supplied Groups stub; the host still supplies the ScenesManagement stub. The record below is the reference host's former wiring: it mounted both stub servers on `Switch` (`internal/model/custom/switch/matter.go:74-75`), `Light` (both dimmable and non-dimmable branches in `internal/model/custom/light/matter.go:114-115, 120-121`), `Siren` (`internal/model/custom/siren/matter.go:131-132`), and the generic-DP OnOff projection (`internal/model/generic/switch_matter.go::MatterClusterServers`) | Audit drift L2-D01-NEW is a **false positive** for the custom-DP projections. The generic-DP projection — the assembler's Path 1, taken for any channel with a writable STATE and no custom-DP wrapper — was the one exception and mounted OnOff alone while still advertising OnOffPlugInUnit; it now mounts both stubs and advertises the mandatory LT feature with its four attributes and three commands. Climate / Cover / Lock correctly have no Groups attachment (non-OnOff device types). |
@@ -1331,8 +1455,9 @@ leaves the event out — and OccupancySensorType and its bitmap follow the
 detectors as matter.js's initialize sets them
 (`OccupancySensingServer.ts:27-65` at `862ad75f`). HoldTime and the
 delay attributes it gates (PIROccupiedToUnoccupiedDelay 0x0010 among them)
-are not served there: the projected server is rebuilt on every dispatch
-and holds no timer; the device kit's server (`cluster/sensing.Occupancy`,
+are not served there: the projected server is materialised anew for each
+request (a subscription: each run) and does not outlive it, so it holds no
+timer; the device kit's server (`cluster/sensing.Occupancy`,
 BD-chip-OccupancySensing-HoldTimer) serves them. The entry formerly
 claimed PIROccupiedToUnoccupiedDelay served as a constant 0; the code had
 not served it since the generated definition replaced the hand list.
@@ -1438,7 +1563,10 @@ when Actions or another optional cluster lands.
 - matter.js Aggregator hierarchy via `parts: { child: { ... }}` nested ↔
   Go flat slice + `ParentEndpointID` hint (verifyable via Descriptor).
 - matter.js auto-persisted UniqueID per endpoint via `@matter/node`
-  storage ↔ Go bootid.Salt mixed in.
+  storage ↔ Go: the root's derived once and pinned in the store
+  (`node/persist.go::uniqueID`), a bridged endpoint's derived from its
+  source key with `endpoint.Config.UniqueIDSalt` mixed in (zero by default;
+  a node sets it from `node.Config.RotateUniqueIDs`).
 - chip C++ atomic ExchangeID seeding ↔ Go `atomic.Uint16`.
 
 **L3 — TLV Wire Codec (Systematic Parity Run #02 — 2026-05-12):**
@@ -1770,6 +1898,30 @@ implementation wave.
 
 ---
 
+### BD-Matter-MissingSubjectIsNoOne — a request without a stated subject is no one, and the node itself names itself
+
+**Go path:** `contract/subject.go` — `Subject` (`AuthModeNone`, `AuthModeInternal`), `InternalSubject`, `SubjectOf`, `Subject.FabricView`; `im/fabric_context.go` — `checkSubjectACL`; `endpoint/dispatcher.go` — `refusesSubject`; `bridge/subject.go` — `sessionSubject`.
+
+**matter.js:** a missing subject is the local actor: `hasLocalActor` is `session?.subject === undefined`, a missing session included (`packages/protocol/src/action/server/AccessControl.ts:38-42` at db91886c), and `LocalActorSession` has no fabric and no subject — "A local actor session has no authenticated subject and access controls are bypassed" (`:203-209`).
+
+**Go:** a missing subject is the zero `contract.Subject`, `AuthModeNone`, and no one: every im gate, the endpoint dispatcher and the bridge's report gates refuse it, and a server reads a fabric-scoped list for it filtered to no fabric (`Subject.FabricView`) — no entry. The node itself names itself with `contract.InternalSubject()` (`AuthModeInternal`), which reads every fabric's entries whole and which the im gates refuse as no peer. This follows connectedhomeip, whose `SubjectDescriptor` defaults its `authMode` to `kNone`, "kNone if no access" (`src/access/SubjectDescriptor.h:35-36` at 6170af84), and names internal access as an auth mode of its own, `kInternalDeviceAccess` (`src/access/AuthMode.h:31`). What the local actor may do is mirrored; the divergence is the form only.
+
+**Rationale:** in Go the missing stamp is the zero value of every forgotten argument and every unstamped context; read as the local actor it would bypass access control wherever a caller forgot it — fail-open — so the bypass has to be asked for by name.
+
+---
+
+### BD-Matter-NonPASEZeroNodeIsNoOne — a session that is not PASE and names no peer node is no one
+
+**Go path:** `bridge/subject.go` — `sessionSubject`; `internal/caseauth/caseauth.go` — `IsCASE`; `client/interaction/handler.go` — the refusal of a session without a CASE subject.
+
+**matter.js:** a peer node id of 0 is the PASE branch of the subject resolution (`packages/protocol/src/interaction/FabricAccessControl.ts:320-327` at db91886c); a node subject without a fabric is refused (`:337-341`). A non-PASE session with node id 0 does not arise there as a separate case.
+
+**Go:** a session that the PASE resolver does not answer as PASE and that names no fabric in 1..254 or no peer node (node id 0) becomes the zero `contract.Subject` — no one — and every gate refuses it (`BD-Matter-MissingSubjectIsNoOne`). The fabric condition mirrors matter.js; the node-id condition outside PASE is this module's rule, stricter than matter.js, in line with connectedhomeip, which names a session CASE only for an operational peer node id, which excludes 0 (`src/transport/SecureSession.cpp:161-168`, `src/lib/core/NodeId.h:61-64` at 6170af84), and otherwise leaves the descriptor at `kNone` (`src/access/SubjectDescriptor.h:35-36`).
+
+**Rationale:** an operational CASE session always carries a non-zero peer node id; a session that claims to be CASE without one is malformed, and treating it as a CASE subject would match ACEs with an empty subject list instead of refusing it — the stricter rule keeps the security path fail-closed. Owner decision 2026-12-07 (wizard, B7 N3).
+
+---
+
 ### BD-Matter-ChunkedWriteAuthorizedOnce — a chunked list write is authorized once, against the ACL it began with
 
 **Go path:** `im/write.go` — `HandleWriteRequest` (`lastWritten`, `WriteTransaction`); `bridge/exchange_routing.go` — `writeTransaction`.
@@ -1931,8 +2083,8 @@ What stays:
 - **Per-attribute timed-write enforcement — retired in phase 30.** The
   write path now enforces it as matter.js does
   (`AttributeWriteResponse.ts:243-247`, wildcard skip `:343-345`): the
-  transport stamps the timed window on the write context
-  (`im.WithTimedInteraction`) and `endpoint.TopologyDispatcher` answers an
+  transport states the timed window in the write's subject
+  (`contract.Subject.Timed`) and `endpoint.TopologyDispatcher` answers an
   attribute `schema.IsTimedWrite` marks with NEEDS_TIMED_INTERACTION
   outside one, after the writability verdict and the access check
   (`endpoint/timed_write_parity_matterjs_test.go`, with a synthetic timed
@@ -1941,24 +2093,6 @@ What stays:
   2026-11-03, so the next regeneration that adds one is enforced without
   a code change.
 - **Subscribe per-fabric quota (rewritten 2026-11-14; review II, R2-P3-admin-03, owner decision 53).** matter.js has no subscription quota: a search for `ResourceExhausted` under `packages/node/src/node/server` and `packages/protocol/src/interaction` at `db021da0` finds no line. go-fabric keeps its own, 16 per fabric (`im/subscription` `DefaultMaxSubscriptionsPerFabric`, `Config.MaxSubscriptionsPerFabric`), and at the limit follows connectedhomeip at `6170af84`. There a SubscribeRequest whose subject may read none of its attribute paths, and has no event path that may be valid, is answered InvalidAction first (`src/app/InteractionModelEngine.cpp:861-868`), and only then are the resources ensured (`:870-875`; `EnsureResourceForSubscription`, `:1249-1361`): with room the request is served (`:1295-1300`); a request for more than 3 paths that the path pool cannot serve is refused (`:1302-1308`; `kMinSupportedPathsPerSubscription`, `src/app/InteractionModelEngine.h:110-114`); otherwise subscriptions are evicted from the fabrics over their share (`InteractionModelEngine.cpp:1325-1339`) and then from the requesting fabric until there is room (`:1341-1351`) — the candidate being first a subscription whose attribute or event paths exceed the per-fabric path capacity and only then, among those on the same side of it, the oldest by transaction start (`TrimFabricForSubscriptions`, `:1173-1247`, the choice at `:1211-1230`) — so that a request within the minima is never refused for want of room (`:1353-1360`). On a build with heap pools and without the forced quota check its caps are unlimited (`:1252-1261`, the caps at `:1269-1271`). Here the quota is per fabric, with no node-wide pool and no path share, so the phase across fabrics has no counterpart, and of connectedhomeip's two keys for the candidate the first has none either — this module keeps no path pool, which leaves the oldest: the access check comes first; a SubscribeRequest whose subject may read one of its paths is admitted at the quota and the requesting fabric's oldest subscription ends, terminated (`subscription.SubscribeArgs.EvictAtQuota`, `bridge/subscribe.go`); one whose subject may read none is answered InvalidAction, as with room; and a subscription re-established after a restart, which is no SubscribeRequest, is still not restored at the quota. **The rule gives no share per peer inside a fabric**, in connectedhomeip and here: the requesting fabric's oldest subscription goes, whoever holds it, so a subject with no more than View that subscribes again and again takes the places of the fabric's older subscriptions one by one, an administrator's among them. The remedy is the fabric's own: removing that subject's ACL entry ends its subscriptions at the second report after it — each at most a MaxInterval after the one before, `BD-Matter-SubscriptionEndsWithoutReadablePath` — and its next SubscribeRequest is answered InvalidAction; a subscriber that lost its place subscribes again and is admitted. Pinned by `fabrictest:TestFabricAtItsSubscriptionQuotaMakesRoom` and `im/subscription:TestSubscribe_EvictAtQuotaEndsTheFabricsOldest`.
-
-### BD-Matter-CaseInitiatorPeerCATs — the CASE initiator takes the responder's CATs from its NOC
-
-matter.js `packages/protocol/src/session/case/CaseClient.ts:#doPair` gives a
-fully handshaken initiator session the CATs it was *configured* with, falling
-back to the resumption record's — on the subscription re-establishment path
-(`SubscriptionsServer.reestablishFormerSubscriptions` → `peer.connect`) that
-is none on a full handshake. go-fabric's initiator (`secure/sigma/initiator.go`,
-`Initiator.processSigma2`) lifts the responder's CATs out of its NOC once the
-transcript signature authenticated it, as chip's `CASESession::HandleSigma2`
-does and as Matter §6.6.2.1.2 defines a subject's CATs.
-
-By design. The session the device opens is one the controller can reuse for
-its own requests, and the ACL gate matches CAT subjects from the session.
-Taking them from the NOC is what the responder side already does
-(`Responder.verifySigma3Locked`); leaving them empty would deny a
-CAT-scoped controller on the one session that exists right after a restart.
-Pinned by `TestPeerInitiator_FullHandshakeAgainstResponder`.
 
 ---
 
@@ -2149,8 +2283,8 @@ provider itself asks no ledger.
 
 ### BD-chip-DiagLogs-BDX — DiagnosticLogs serves BDX as chip does, with one EndLogCollection and the pinned image's manual case
 
-matter.js has no DiagnosticLogs server (`DiagnosticLogsServer.ts:9-14`
-at `0ceb202d`, an empty class); chip's `diagnostic-logs-server` at the
+matter.js has no DiagnosticLogs server (`DiagnosticLogsServer.ts:14`
+at `db91886c`, an empty class); chip's `diagnostic-logs-server` at the
 harness pin is the reference: the BDX initiator and sender on the
 requesting session, Exhausted when the log fits the response, Denied on
 a provider failure, Busy during a transfer, InvalidCommand without a
@@ -2430,7 +2564,7 @@ registry is `thread/brdiscovery`'s (issue #461), a port of matter.js's
 at `db021da0`) on the controller's DNS-SD cache, which admits `_meshcop`
 and `_trel`; parity with matter.js, so no row of its own. Left out: the
 route-table supplement. Differences in the Go form: the node-change hook
-(`client.Hooks.Changed`) carries no path, so every applied report schedules
+(`client.Node.OnChanged`, through the registry's `OnNodeChanged`) carries no path, so every applied report schedules
 a debounced rebuild where matterjs-server filters to clusters 49/51/53/54;
 the network type falls back to `client.Properties` while the root's
 NetworkCommissioning is not in the image; a refresh's reads in flight are
@@ -2640,10 +2774,11 @@ Review II, phase 6a (owner decision 150), read at `6170af84`:
 matter.js's `OtaSoftwareUpdateRequestorServer`
 (`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts`)
 is a behaviour whose fabric-scoped DefaultOtaProviders the behaviour
-framework scopes for it. `spec.NewServer` refuses a fabric-scoped attribute
-(`spec.ErrFabricScoped`), so `cluster/core/ota_software_update_requestor.go`
-embeds `spec.Instance` and implements `contract.FabricScopedReader` itself
-(`MatterReadFiltered`), as EcosystemInformation does; the rules are
+framework scopes for it. `specserver.New` refuses a fabric-scoped attribute
+(`specserver.ErrFabricScoped`), so `cluster/core/ota_software_update_requestor.go`
+embeds `specserver.Elements` and reads the fabric-scoped attribute in its own
+`MatterRead(ctx, …)`, by the reader's subject (`ClusterDescription.FilteredRead`),
+as EcosystemInformation does; the rules are
 transcribed from the behaviour line for line (the table in
 `ota_software_update_requestor_test.go` names each). Two further surface
 differences:
@@ -2667,6 +2802,28 @@ extension points, `OtaProviderConnector` for its node's peer connection, a
 host directory for its blob store. The HTTPS download is
 `BD-Matter-OTARequestor-HTTPS`. Retire the `spec.Instance` half when
 `spec.Server` learns fabric-scoped attributes.
+
+### BD-Matter-OTARequestor-ApplierRequired — a node with an OTA requestor needs its applier at construction; matter.js fails when it applies
+
+matter.js's requestor has no installing default: the default `applyUpdate`
+throws `ImplementationError("To apply the update the applyUpdate() method
+must be implemented.")`, and `requestUserConsent` likewise
+(`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1293-1295`,
+`:1297-1304` at `db91886c`); the error is logged, `updateInProgressDetails`
+cleared and the state returns to Idle with `ChangeReason.Failure`
+(`:1273-1281`) — the node finds out when it applies, after the download.
+Here `node.OTAConfig.Applier` is mandatory: `Config.Validate` refuses an
+`OTAConfig` without it (`node.ErrOTAApplierRequired`, wrapped in
+`ErrInvalidConfig`), so `node.New` fails before a requestor that could
+download an image and never install it is mounted, and the in-place
+applier the node built before is gone (wave v0.36.0, E19; its twin stays
+the reference daemon's, `examples/reference-bridge/ota.go`). The consent
+switch is matter.js's state field: `OTAConfig.CanConsent`, false by default
+as `canConsent` is (`:1376-1381`; an update that needs consent is ignored
+without it, `:739-742`; `requestorCanConsent` is sent only with it, `:855`).
+By design: the failure is the same — no update is installed without an
+applier — and reported at the earliest point, to the host that can fix it.
+Pinned by `node:TestOTAWithoutApplierFailsNew`.
 
 ### BD-Matter-OTARequestor-HTTPS — the HTTPS download is opt-in as in matter.js, bounded in size and stall time where matter.js's `fetch` is not, and the module's client refuses a redirect to `http://`
 
@@ -3001,6 +3158,12 @@ owner, the assembler, so that a device without the option is unchanged.
 `New` runs the materialiser once (endpoint id 0) to learn the cluster set
 (report T, question 5). The reference daemon's sensors use it.
 
+### BD-Matter-UdpMaxMessageSizeIsTheSendCap — a UDP connection states the datagram cap, not matter.js's 1232
+
+matter.js's UDP channel states `maxPayloadSize = MAX_UDP_MESSAGE_SIZE`, 1232 (`packages/nodejs/src/net/NodeJsUdpSocket.ts:171`; `packages/general/src/net/udp/UdpSocket.ts:12`), the value an exchange sizes its chunks by (`packages/protocol/src/protocol/MessageExchange.ts:478-481`); it is no send limit there — a larger message over UDP is sent with a warning (`packages/protocol/src/protocol/MessageChannel.ts:106-116`). Here `udp.Conn.MaxMessageSize` answers `udp.MaxDatagramSize`, 2048 (`transport/udp/conn.go:41-43`, `transport/udp/listener.go:39`), the size above which `Listener.Send` refuses (`listener.go:398-399`), and the UDP chunk sizes are the bridge's own constants — a budget of 1100 and a ceiling of 1848 for an entry alone in its chunk (`bridge/reply.go:457`, `:468`) — which the bridge does not derive from the connection (`connMessageLimit` reads it for a reliable connection only, `bridge/reply.go:524-531`). Who sees it: code that sizes a UDP message by `transport.Conn.MaxMessageSize` gets 2048 where matter.js's channel says 1232; nothing in the module does. Reason: a single attribute that does not fit the 1280-byte budget cannot be sub-split by the chunker, and a hard 1280 cap dropped that chunk of the Subscribe priming report, on which Apple Home pairing failed (the constant's comment, `transport/udp/listener.go:26-38`; not re-measured for this entry).
+
+Pinned by `transport/udp` (`udp.Conn.MaxMessageSize`); recorded with the follow-up of PR D (decision FU-assert-b).
+
 ### BD-Matter-TCP-ExchangePayloadSize — an exchange over TCP takes the smaller of the connection's maximum and the size the peer stated: no cap for a peer that stated none, and never below the UDP size
 
 matter.js gives an exchange its channel's maximum payload less the message overhead (`packages/protocol/src/protocol/MessageExchange.ts:465-469` at `db021da0`). The channel it asks is the session's `MessageChannel`, which over TCP answers the smaller of the connection's maximum — the message without its 4-byte length prefix (`packages/protocol/src/transport/tcp/TcpChannel.ts:37-39`, `:47`) — and the MAX_TCP_MESSAGE_SIZE the peer announced, "because the peer closes the connection when it receives a larger message" (`packages/protocol/src/protocol/MessageChannel.ts:81-82`, `:86-92`). Since review II, phase 4 the module applies that bound to every exchange on a TCP session, the one it initiates — a BDX transfer, a command to a peer — included: the connection's maximum less the overhead, capped at the size the session's peer stated (`initiatedSecureExchange.MaxPayloadSize`, `routeMaxPayloadSize` and `invokeMaxPayloadSize`, `bridge/ota_provider_link.go:571-627`), the bound a reply keeps (`chunkLimitsFor`, `bridge/reply.go:461`). Until then this entry recorded that the initiated exchange read no size of the peer. Two differences are left. A peer that stated no size: matter.js counts it as `DEFAULT_MAX_TCP_MESSAGE_SIZE`, 64 000 (`packages/protocol/src/session/Session.ts:237-239`; `packages/protocol/src/session/SessionParameters.ts:67-73`, `:187`; `packages/general/src/net/tcp/TcpConnection.ts:15`), where the module applies only a size that was stated (`:622`) and so no cap beyond the connection's own maximum — the same number unless a host configures a TCP payload size above the default of 64 000 (`transport/tcp/frame.go:26`). And the floor: the module never answers less than the UDP exchange size, 1232 less the overhead (`:591-600`, `:50`), also over a connection whose own maximum is smaller, where matter.js's minimum takes the connection's maximum — only the peer's value is held to at least the UDP message size there (`Session.ts:237-239`; `packages/general/src/net/udp/UdpSocket.ts:12`). Who sees it: the peer of a node whose host configured a TCP payload size above 64 000 or below the UDP message size; neither was run. Open, not a decision (review II, phase 4): both are a line each in `invokeMaxPayloadSize` and `routeMaxPayloadSize`, and closing them retires this entry. Pinned, for the peer's stated size, by `bridge:TestInitiatedExchangeMaxPayloadSizeFollowsThePeerBound`.
@@ -3014,23 +3177,8 @@ scene with it. Here the ScenesManagement side commits first and a
 refusal by `onoff.Sink` leaves the stored or recalled scene as it is;
 Go's mutex-and-context model has no cross-cluster transaction
 (`BD-Matter-OnOff-SinkAsOverride`). A pending transition-delayed apply
-(`:267-308`, on the `Clock` seam) is dropped by `MatterQuiesce`, as a
+(`:267-308`, on the `Clock` seam) is dropped by `MatterClose`, as a
 stopped matter.js timer would be.
-
-### BD-Matter-SessionClosed-HostCall — a host wiring its own session registry calls `Bridge.SessionClosed`
-
-matter.js's ExchangeManager observes every session removal itself and
-closes a TCP channel whose last session went (`ExchangeManager.ts:739-746`,
-`:770-778` at `db021da0`). The bridge learns of a close through
-`operational.Manager.SetOnSessionClose`, a single callback the host owns;
-the inbound and outbound CloseSession paths close the connection by
-themselves, every other close (fabric removal, NOC rotation, the idle
-reaper, peer loss) reaches the connection count only through
-`Bridge.SessionClosed`, which `node/security.go` calls next to the
-subscription manager's close. A host that wires the registry itself and
-omits the call keeps an idle TCP connection open until the peer closes it
-(`bridge/bridge.go` package doc names the port). Retire when the manager
-takes more than one observer (report U, question 1).
 
 ### BD-Matter-FabricClose-CloseSessionRegardlessOfExchanges — every other routed session of a removed or rotated fabric gets a CloseSession
 
@@ -3149,8 +3297,11 @@ first-fabric transition is the host's one comparison
 matter.js emits its fabric events inline too: `FabricManager`'s
 `added`, `replaced`, `leaving`, `deleting`, `deleted` are Observables the
 manager emits from the operation itself (`FabricManager.ts:44-49`,
-`:216`, `:246`, `:272` at `db021da0`), and an observer's error is logged,
-never surfaced (`FabricManager.ts:405-411` `unhandled`). The facade mirrors that: each
+`:216`, `:246`, `:272` at `db021da0`); an observer's error of `replaced`,
+`leaving`, `deleting` and `deleted` is logged, never surfaced
+(`FabricManager.ts:63-66`, `unhandled`, `:436-440` at `db91886c`), while
+`added` carries no handler (`:62`), so an `added` observer's error reaches
+the emitter (`BD-Matter-ObserverPanicContained`). The facade mirrors that: each
 observer runs on the handler's goroutine after the facade's own handler,
 inside AddNOC / UpdateNOC / RemoveFabric / CommissioningComplete and before
 their responses; an error or panic is logged (`node.observer.failed`,
@@ -3159,6 +3310,31 @@ observer delays the NOCResponse and, past the fail-safe, the
 commissioning. Observers take no context on purpose — the command's
 context ends with the response, and an observer that needs one starts its
 own work.
+
+### BD-Matter-ObserverPanicContained — an observer's panic is contained and logged, and the other observers run
+
+matter.js's `BasicObservable` catches an observer's error and hands it to `handleError`
+(`packages/general/src/util/Observable.ts:357-362` at `db91886c`), whose default throws it on (`:229-231`) —
+out of `emit`, so the observers after it do not run (`:352-362`); a handler of its own is a constructor option
+(`:209-212`). Of the fabric events `replaced`, `leaving`, `deleting` and `deleted` carry one that logs
+(`packages/protocol/src/fabric/FabricManager.ts:63-66`, `unhandled`, `:436-440`); `added` and `failsafeClosed`
+carry none (`:62`, `:67`). Neither do the events the root servers' and the session manager's observers
+correspond to: `failsafeContext.commissioned` is `AsyncObservable<[], void>()`
+(`packages/protocol/src/common/FailsafeContext.ts:51`), observed by the commissioner
+(`packages/protocol/src/protocol/DeviceCommissioner.ts:164`) and awaited by `completeCommission` before it
+closes the PASE session and the context (`FailsafeContext.ts:152`, `:157`, `:159`); a session's `closing` is
+`ObservableValue()` (`packages/protocol/src/session/Session.ts:71`, emitted at `:311`) and the session set's
+`deleted` is `Observable()` (`packages/general/src/util/Set.ts:249`). An observer's error there reaches the
+emitter — read from these lines, not run. Here every
+observer registered through `On…(fn) (stop func())` — the facade's, the
+root servers' (`GeneralCommissioning.OnCommissioningComplete`,
+`OperationalCredentials.OnFabricRemoved` and its siblings), the session
+manager's close observers — runs inside `internal/observe`: a panic is
+recovered and logged (`node.observer.panic` in package node) and the
+remaining observers run; the command's own work, the facade's FabricRemoved
+clean-up included, is not stopped by a host's observer. Wave v0.36.0, B5
+and C0 (ADR 0025 principle 8, amendment of 2026-12-07). By design: one
+host's defect does not take the node's fabric bookkeeping with it.
 
 ### BD-Matter-WindowCovering-MoverSynchronous — `cover.Mover` runs inside the command, matter.js's movement is a worker
 
@@ -3469,18 +3645,26 @@ as long as certificates it issued are in the field.
 
 ### BD-Matter-Attestation-RevocationsOptional — a trust store without a revocation check revokes nothing
 
-matter.js's `DclCertificateService` always answers `isRevoked` for the
-DAC and the PAI (`DeviceAttestationValidator.ts:430-451` at `db021da0`):
-with the DCL present the revocation check runs. `attestation.PAAStore` is
-the trust store the validator consults; `attestation.Revocations` is the
-optional second interface a store implements when it has revocation data,
-and a store without it is treated as "nothing revoked" — the DAC and PAI
-pass step 5. The static test store has none.
+matter.js's validator asks `isRevoked` for the DAC and then for the PAI
+(`packages/protocol/src/certificate/DeviceAttestationValidator.ts:477-498`
+at `db91886c`; the DAC `:480-484`, the PAI `:493`): with the DCL present
+the revocation check runs. `attestation.PAAStore` is the trust store the
+validator consults, and since E7 `IsRevoked` is part of it; there is no
+optional second interface. A store without revocation data embeds
+`attestation.NoRevocationCheck`, which answers "not revoked", or the
+context's error when the context has ended
+(`controller/attestation/store.go:63-75`), so the DAC and PAI pass step 5;
+`attestation.Layered` passes on the first error a layer returns
+(`controller/attestation/trust.go:120-131`), and "not revoked" counts only
+from a lookup the context did not end
+(`controller/attestation/validate.go:355-360`, `BD-Matter-DCL-MirroredScope`).
+The static test store has none.
 
 By design. A static PAA set (the CSA test roots, a vendor's own root)
-has no revocation source; forcing every store to answer `false` would
-only hide the same fact behind a method. The DCL client of ADR 0020
-stage 6 implements `Revocations`. Report AH, by_design candidate 2.
+has no revocation source; embedding `NoRevocationCheck` states that in the
+store instead of hiding it behind a hand-written `false`. Report AH,
+by_design candidate 2; rewritten after E7
+(`notes/review/fact-bd-candidates.md` §1, Nebenbefunde).
 
 ---
 
@@ -3760,8 +3944,9 @@ matter.js persists a client node's settings (`autoSubscribe`,
 fields of quality "N", the event cursor `maxEventNumber` among them
 (`NetworkClient.ts:501-529` at `db91886c`; at `0ceb202d` the cursor was
 `ClientEventEmitter`'s). `controller/client` keeps them in the same `Store` as the
-image, as endpoint 0's cluster `0xFFFF_FFFF`, an id no Matter cluster can
-take. One store interface, one erase. Report AK.
+image, as the node's entry `settings` (`Store.SaveEntries`), in a key
+space of its own beside the image's, which no reported attribute can
+reach (issue #36). One store interface, one erase. Report AK.
 
 By design. A second store seam for a few settings would be a second thing
 to implement for every backend.
@@ -3872,7 +4057,7 @@ names one of these IDs is stale.
 | BD-Matter-ButtonPressCycleFromDiscreteFrames | 2026-11-02 (review 2026-11 W6) | Host-side: the frame-to-event mapping (`generic.ButtonGroup`) is OpenCCU-Loom's code, and the guard it named (`TestParityMatterJS_GenericSwitchPressCycleSequences`) does not exist here. This module's Switch is the port of matter.js `SwitchServer.ts` (`cluster/switch`, `switch_parity_matterjs_test.go`). |
 | BD-Matter-Binding-StoreOnly | 2026-11-02 (review 2026-11 W6) | Closed: `binding.Manager` resolves the Binding servers' entries into peers (`binding/`, wired by `node/client.go`); the findings register closed the gap. |
 | BD-Matter-ClientUndefinedClusters | 2026-11-02 (review 2026-11 W6) | Closed: `controller/client` links a generated definition for every cluster of `parity/schema.json` (`controller/client/known.go`, 135 `cluster/spec` packages). |
-| BD-Matter-DefaultOTAProviders-CompareWithoutFabricIndex | 2026-11-02 (review 2026-11 W6) | Closed: the announcement builds the provider record with its FabricIndex and compares the whole record (`controller/softwareupdate/announcements.go`), as matter.js `OtaAnnouncements.ts` does. |
+| BD-Matter-DefaultOTAProviders-CompareWithoutFabricIndex | 2026-11-02 (review 2026-11 W6) | Closed: the announcement builds the provider record with its FabricIndex and compares the whole record (`controller/internal/updates/announcements.go`), as matter.js `OtaAnnouncements.ts` does. |
 | BD-Controller-ThreadDatasetNameOnly | 2026-11-02 (review 2026-11 W6) | Closed: the commissioner decodes the whole operational dataset through `thread.DecodeDataset` (`controller/commissioner/network.go`); `controller/thread` moved to `thread/`. |
 | BD-Matter-ExchangeOnClosing-OnDestroy | 2026-11-02 (review 2026-11 W6) | Not a divergence at the pin: matter.js releases the network-profile slot on both `closing` and `closed`, "an exchange that is destroyed rather than closed emits only \"closed\", so both paths must release" (`packages/protocol/src/peer/PeerExchangeProvider.ts:133-138` at `db021da0`); `client/exchange` `notifyClosing` on close and destroy is that behaviour. `Peer.ts:168-170`, which the entry cited, is the session-removal hook. |
 | BD-Matter-BDXInitiatorOverExchange | 2026-11-02 (review 2026-11 W6) | The premise does not hold at the pin: matter.js `bdxSessionInitiator(messenger: BdxMessenger, config)` (`packages/protocol/src/bdx/bdx-session-initiator.ts:33` at `862ad75f`) runs on a messenger its caller built, the shape of Go's `bdx.Send(ctx, m *Messenger, …)` and `bdx.Receive`. |
@@ -3886,7 +4071,7 @@ names one of these IDs is stale.
 | BD-Matter-Subscription-ReportsOverlap | 2026-11-16 (review II, phase 5b, owner decision 95) | Closed: a subscription has one report in flight. The bridge's reporter returns only once the peer's StatusResponse settled the update (`deliverOngoingReport`, `bridge/subscribe.go`), the engine starts no report of a subscription while its reporter runs, and what changes meanwhile leaves in the next report, as matter.js's `#triggerSendUpdate` (`packages/node/src/node/server/ServerSubscription.ts:520-529` at `db021da0`). Reports no longer overlap; the overlap numbering went with it. Pinned by `bridge:TestOneReportInFlightUntilItsStatusResponseParity` and `im/subscription:TestChangesDuringAReportInFlightLeaveInOneNextReport`. |
 | BD-Matter-GroupReceptionUnbounded | 2026-11-16 (review II, phase 6a, owner decision 133) | Replaced: the reception state is bounded per operational key, a further sender refused and nobody evicted; the entry is now `BD-Matter-GroupReceptionBoundedPerKey`, which keeps this entry's record. |
 | BD-Matter-BasicInfo-SerialNumberAlwaysServed | 2026-11-16 (review II, phase 6a, owner decisions 143 and 166) | Closed: the root BasicInformation and every BridgedDeviceBasicInformation serve SerialNumber only when the host stated it, as matter.js — the root's server defaults no serialNumber (`packages/node/src/behaviors/basic-information/BasicInformationServer.ts:54-75`, `:89-91` at `db91886c`), the bridged one backfills only `uniqueId` (`BridgedDeviceBasicInformationServer.ts:39-43`), and an optional attribute is listed only when its state holds a value (`packages/node/src/behavior/cluster/ValidatedElements.ts:252`, `:270-278`); no SerialNumber is derived from UniqueID any more (`09c32c85` bridged, `5e97e2a1` root). The Apple Home reason the entry gave was not confirmed at the pins; only an Apple Home run settles it. |
-| BD-Matter-CASEServer-CloseOnUnfinishedEstablishment | 2026-11-19 (pin lift b25ed960, unit P1-A, owner decisions 288, 311) | Closed: `handshake.CASEServer` creates the session establishing and completes it when the Success's first transmission went out (`internal/exchangeseam.SendNotifyingTransmission`), closes it when that transmission fails, and keeps it and saves the resumption record when the send fails after it, as matter.js (`CaseServer.ts:329-344`, the record built `:347-354` and saved `:357` at `db91886c`; `client/handshake:TestCASEServerResponderSessionEstablishing`); the resume half mirrors matter.js since the lift (`:192-211`). One timing difference remains, recorded as a finding: the session reaches the peer set after the Success's send returned, where matter.js adopts it at the first transmission (F-b25ed960-35). |
+| BD-Matter-CASEServer-CloseOnUnfinishedEstablishment | 2026-11-19 (pin lift b25ed960, unit P1-A, owner decisions 288, 311) | Closed: `handshake.CASEServer` creates the session establishing and completes it when the Success's first transmission went out (`exchange.SendOptions.OnTransmitted`), closes it when that transmission fails, and keeps it and saves the resumption record when the send fails after it, as matter.js (`CaseServer.ts:329-344`, the record built `:347-354` and saved `:357` at `db91886c`; `client/handshake:TestCASEServerResponderSessionEstablishing`); the resume half mirrors matter.js since the lift (`:192-211`). One timing difference remains, recorded as a finding: the session reaches the peer set after the Success's send returned, where matter.js adopts it at the first transmission (F-b25ed960-35). |
 | BD-chip-UnitLocalization-TemperatureUnitInSupported | 2026-11-19 (pin lift b25ed960, unit P1-F, decision 289) | Caught up: the matter.js model gained the `in supportedTemperatureUnits` constraint (`packages/model/src/standard/elements/unit-localization.element.ts:24-27` at `db91886c`, #4901), and the generic `in` check refuses the write with CONSTRAINT_ERROR (`cluster/specserver/write.go`; `constraint.ts:157-168`); `unitSink`'s own membership check is removed. A configured start unit outside the list is `BD-Matter-Localization-ConfiguredStartValueRefused`. |
 | BD-chip-Commissioner-CsrNonceEchoed | 2026-11-20 (pin lift b25ed960, unit P2-D, decision 302) | Caught up: matter.js compares the echoed CSRNonce with the one it sent in `NocsrValidator.validate` (`packages/protocol/src/certificate/NocsrValidator.ts:117-122` at `db91886c`, `CsrNonceMismatch`), and the commissioner now runs `attestation.ValidateNOCSR`, matter.js's checks in their order; a NOCSR failure is `ErrCommissioning` (decision 302). Pinned by `controller/attestation:TestNocsrValidatorParity` ("refuses another CSRNonce") and `controller/commissioner:TestCsrNonceCommissioningParity`; the old pin `TestCertificatesCsrNonceEchoed` is deleted. |
 | BD-chip-ScenesManagement-SceneNameLength | 2026-11-20 (pin lift b25ed960, unit P2b-A, decision 294) | Caught up: matter.js's `addScene` refuses a SceneName over 16 UTF-8 bytes, `Bytes.utf8Length(sceneName) > 16`, with CONSTRAINT_ERROR and the scene id (`packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:292-293` at `db91886c`), and `cluster/core.ScenesManagement.addScene` counts the same bytes (`spec.StringLength`); a stored name over 16 bytes is cut between two characters at restore, as matter.js's datasource cuts a stored string over its numeric maximum (`packages/node/src/behavior/state/managed/Datasource.ts:124-220`). Pinned by `cluster/core:TestScenesManagementServerParityMatterJS`, `TestScenesAddSceneNameLengthParity` and `TestScenesRestoreCutsANameOverSixteenBytes`. |
@@ -3895,20 +4080,26 @@ names one of these IDs is stale.
 | BD-chip-ZoneManagement-RulesInServer | 2026-11-20 (pin lift b25ed960, unit P3-B, decisions 290, 371, 377) | Caught up and closed: matter.js's server carries the command rules (`packages/node/src/behaviors/zone-management/ZoneManagementServer.ts:67-251` at `db91886c`, #4840) and `TwoDCartesianGeometry.ts:24-60` the polygon check; reconciled in P3-B — `camera.Zones` mirrors both, the server assigns the zone ID, and `ZoneManagementServerTest.ts` is ported. The last assigned ID is the host's (`BD-Matter-ZoneManagement-LastZoneIdHostPersisted`). |
 | BD-chip-EnergyReporting-FakeReadings | 2026-11-20 (pin lift b25ed960, unit P3-E, decision 303) | Caught up and closed: matter.js's chip-testing node answers the three EnergyReporting triggers at `db91886c` (`support/chip-testing/src/cluster/FakeElectricalReadingsHandler.ts`, dispatched by `TestGeneralDiagnosticsServer.ts:20`); the reference daemon's grid meter mirrors it — the nine stepped values, the step running on across starts, the endpoint bits, a reading's setMeasurement on every reading — on its narrower ImportedEnergy + CumulativeEnergy feature set (decision 303), with endpoint bits 0 reaching both of its measurement endpoints (`BD-Matter-Example-FakeReadingsBothEndpoints`). `script/aheadcheck/caught-up.txt` no longer lists it. |
 | BD-Matter-PeerLoss-OwnSessionAtTheSameInstant | 2026-11-21 (pin lift b25ed960, unit P4-D1, decisions 405, 417) | Not a divergence at the pin: at db91886c the cutoff is the registration count read when the exchange's context is created (`packages/protocol/src/protocol/ExchangeManager.ts:623`), and the exchange's session registered before that (`packages/protocol/src/session/SessionManager.ts:1266-1284`), so matter.js gives it up as this module does: no divergence remains. The entry recorded `client/exchange`'s exception to the time cutoff `asOf` of db021da0; the bridge now cuts by registration order too (`secure/operational` `Manager.ClosePeerLostBefore`, F-b25ed960-49 closed). `client/exchange:TestExchangePeerLossLosesItsOwnSessionAtTheSameInstant` stays as a parity case. |
-| BD-chip-Thermostat-Schedules | 2026-11-27 (pin lift db91886c, unit P1-F, owner decisions 731, 732, 740) | Caught up and closed: matter.js released MatterScheduleConfiguration (#5044): `"thermostat-msch"` is no longer a `ForwardFeature` (`packages/model/src/common/Specification.ts:95` at `db91886c`) and `ThermostatServer.ts`'s `initialize` has no MSCH gate at `db91886c`. `cluster/thermo` already mirrored the implementation (pin lift b25ed960, unit P3-A); the feature now composes by its bit alone, `thermo.Ahead` lost the key, and the ID is retired (`surface.RetiredExtensions`: accepted for the deprecation window, `node.AheadRows` lists it, it selects nothing and is left out of `surface.Policies.Digest` and `surface.Report.Extensions`). What stays the module's own is `BD-chip-Thermostat-SchedulePort`; the events paragraph the entry carried is `BD-chip-Thermostat-Events`. |
+| BD-Matter-CaseInitiatorPeerCATs | 2026-12-07 (wave v0.36.0, W10, decision A85) | Caught up and closed: matter.js's initiator takes a fully handshaken session's CATs from the peer's NOC once the Sigma2 signature and the chain are verified (`packages/protocol/src/session/case/CaseClient.ts:280-287`, `:289-291`, `:314`, `:355` at `db91886c`), stores them in the resumption record (`:366`), gives a resumed session the record's (`:174-179`, `:211`) and ignores its configured option (`:399-404`), since #4884 at the db021da0 lift (`notes/parity/pin-lifts.md`). `secure/sigma` (`Initiator.processSigma2`) did so before, and `client/handshake` since wave P1 of that lift; no divergence remains. `TestPeerInitiator_FullHandshakeAgainstResponder` stays as a parity case. |
+| BD-Matter-ArmStartsBeforeItIsJudged | 2026-12-07 (wave v0.36.0, fix round of PR 2) | Retired in the fix round of PR 2 (wave v0.36.0, `notes/review/fact-w10.md` M1): ArmFailSafe is judged before a new fail-safe context starts, as matter.js judges it (`GeneralCommissioningServer.ts:82-88` at `db91886c`) before it builds the context (`:101-107`) — `judgeAndStartLocked` in `cluster/core/general_commissioning.go`. An arm answered BusyWithOtherAdmin at the first judgement runs no `FailSafeStarting` and rolls back no row an earlier rollback left pending; an arm from that row's own fabric while a window is open is answered BusyWithOtherAdmin, not FAILURE. An arm the judgement lets through still runs the after-care (R2-P2-dr-noc-04), and an arm from the fabric it removed is FAILURE (`errGencommArmFabricUnsettled`); matter.js has no row left pending to compare with (the fabric is added in memory, `packages/protocol/src/common/FailsafeContext.ts:260`, and persisted by completeCommission, `:146`). The start releases the lock, so the arm is judged again in the hold that records it; an arm refused only there — a window opened or another holder armed while the start ran — has run the start. Pinned by `cluster/core:TestRow_RefusedArmLeavesThePendingRow`; the Fable read is `notes/review/fact-f1-f3.md` §6. |
+| BD-chip-Thermostat-Schedules | 2026-11-27 (pin lift db91886c, unit P1-F, owner decisions 731, 732, 740) | Caught up and closed: matter.js released MatterScheduleConfiguration (#5044): `"thermostat-msch"` is no longer a `ForwardFeature` (`packages/model/src/common/Specification.ts:95` at `db91886c`) and `ThermostatServer.ts`'s `initialize` has no MSCH gate at `db91886c`. `cluster/thermo` already mirrored the implementation (pin lift b25ed960, unit P3-A); the feature now composes by its bit alone, `thermo.Ahead` lost the key, and the ID was retired (`surface.RetiredExtensions`: accepted for the deprecation window, listed by `node.AheadRows`, selecting nothing); wave v0.36.0 (E5) removed `surface.RetiredExtensions` and the ID with it, so `surface.Policies.Extensions` treats it as any ID the module does not declare. What stays the module's own is `BD-chip-Thermostat-SchedulePort`; the events paragraph the entry carried is `BD-chip-Thermostat-Events`. |
 | BD-chip-Commissioner-AbortDisarmsFailSafe | 2026-11-27 (pin lift db91886c, unit P1-D, decision 736) | Caught up and closed: matter.js's flow takes the caller's abort signal and ends the fail-safe on a cancel (#5049) — `#failSafeMayBeArmed` from PASE on (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:354-355`, the gate of `#expireFailsafe` `:1157` at `db91886c`, where the end-time return of marker 1 stood), the cancel checked at each step's entry (`:413`), the expiry after a cancel bounded by `CANCELED_EXPIRY_WAIT` = 2 s (`:323`, `:1166-1173`), the cancel's reason returned (`:479-487`) and the cancel cut off when CommissioningComplete starts (`:2176`, `#requestAbort` `:557-559`). `controller/commissioner` reconciled onto it: `flow.execute`, `expireFailsafe` (one path for failure and cancel), `requestContext`, `cancelError`, `canceledExpiryWait`; `disarmAfterAbort`, `disarmAfterFailure` and `callerAborted` are gone, the 10 s `abortDisarmTimeout` too. A canceled commissioning now returns the cancel's reason (matching `ctx.Err()`), not the step's error. The surviving half — the disarm of a PASE session given up before its flow — is `BD-Matter-Commissioner-GivenUpPASEDisarmed`. Pinned by `controller/commissioner:TestCommissioningCancelParity` (`CommissioningCancelTest.ts`), `TestFlowDisarmsFailsafeWhenCallerAborts`, `TestFlowDisarmsFailsafeStartedNotAnswered`, `TestFlowReconnectAbort`, `TestCommissioningFailsafeExpiry`. Closes F-db91886c-5. |
+| BD-Matter-Commissioning-HandDecoders | 2026-12-06 (wave v0.36.0, review of PR A, owner decision R4) | Closed: ScenesManagement's AddScene, the last request the bridge read by hand, decodes through its generated definition like every other `cluster/core` request; the hand reader (`handReader`, `heldByDefinition`, `scenesFieldsReader`) and the `specserver.HandForm` carrier are gone, and the server reads the generated `scenesmanagement.AddSceneRequest`. An `AttributeValuePairStruct` that carries a value tag twice, which the hand reader refused with INVALID_COMMAND, is accepted with its last value, as both references accept it: matter.js's struct decoder overwrites a field it decodes twice (`packages/types/src/tlv/TlvObject.ts:229-233` at `db91886c`; a repeat throws only for a tagged list, `:230-232`, `:393`), and its server counts the members of the decoded pair, two for the attribute id and one value (`packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:644-655`); connectedhomeip's generated decoder assigns the member again (`zzz_generated/app-common/clusters/ScenesManagement/Structs.ipp:48-66` at `6170af84`; `src/app/data-model/StructDecodeIterator.cpp:24-56` checks no repeat) and its validator counts the populated members (`src/app/clusters/scenes-server/CodegenAttributeValuePairValidator.cpp:52-72`, `:136`). Pinned by `bridge:TestParityMatterJS_AddSceneDuplicateValueTag` and `TestEveryCoreRequestDecodesToItsGeneratedForm`. |
 
 ### BD-Matter-LevelControl-LenientDecoders — LevelControl's omitted request fields take a fallback
 
 The bridge decodes every LevelControl request through the generated
 definition (`cluster/spec/levelcontrol`, ADR 0013; since brief BX1 the
-definition decodes first, gate 1 G1-2), but a mandatory field that is
-absent from the payload decodes as its fallback instead of failing:
-TransitionTime (MoveToLevel, Step and their WithOnOff forms) and Rate
-(Move, MoveWithOnOff) as null, OptionsMask and OptionsOverride (all eight)
-as 0 (`bridge/fields_definition.go` `requestFallbacks`). The raw decoders
-`cluster/wire` `DecodeMoveToLevel` / `DecodeStep` read an absent
-TransitionTime as null the same (owner decision 168). matter.js refuses the
+definition decodes first, gate 1 G1-2), and since wave v0.36.0 (E8) the
+LevelControl server takes only the generated request. A mandatory field
+that is absent from the payload decodes as its fallback instead of
+failing: TransitionTime (MoveToLevel, Step and their WithOnOff forms) and
+Rate (Move, MoveWithOnOff) as null, OptionsMask and OptionsOverride (all
+eight) as 0 (`bridge/fields_definition.go` `requestFallbacks`). The raw
+decoders `cluster/wire` `DecodeMoveToLevel` / `DecodeStep`, which read an
+absent TransitionTime as null the same (owner decision 168), are removed
+in wave v0.36.0; the leniency stays in the one path (owner decision O4,
+2026-12-06: E8 reverses decision 168 for the raw decoders only). matter.js refuses the
 shape: decode leaves the member unset (`packages/types/src/tlv/TlvObject.ts:205-251`
 at `db021da0`), then `requestTlv.validate`
 (`packages/protocol/src/action/server/CommandInvokeResponse.ts:486`) throws
@@ -3928,24 +4119,30 @@ that the absent field is null is inferred. This module follows chip here. No
 capture of a controller that omits the field is on record (the Google Home
 claim came with the extraction commit `f2f65e6a`). `levelcontrol.Server`
 reads the fallbacks as a null TransitionTime and zero options. A missing
-Level, MoveMode, StepMode or StepSize still answers INVALID_COMMAND. Pinned
-by `TestDecodeMoveToLevelOmitsTransitionTime`,
-`TestDecodeStepOmitsTransitionTime` and the lenient column of
-`TestRawDecodersRefuseWhatTheGeneratedOnesRefuse` (cluster/wire),
+Level, MoveMode, StepMode or StepSize still answers INVALID_COMMAND, and a
+present field of the wrong TLV type answers INVALID_COMMAND too, where the
+removed raw decoders answered INVALID_ACTION — as matter.js answers a
+command field that fails its decode
+(`packages/protocol/src/action/server/CommandInvokeResponse.ts:554-563` at
+`db91886c`; BD-Matter-TLVPermissive). Pinned by
+`bridge:TestCommandFieldsReaderFieldCases` (the cases the raw decoders were
+held to, moved onto the path that replaced them),
 `TestDecodeMoveToLevelRequest_AbsentTransitionTime`,
 `TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime` and
-`TestCommandFieldsReader_LevelControlStepAbsentTransitionTime` (bridge).
-Retire when a decision to follow matter.js's refusal is taken. Review II,
-R2-P6-wire-1209, owner decision 168.
-### BD-Matter-AdminCommissioning-OpenWindowParams — OpenCommissioningWindow keeps its hand-written decoder
+`TestCommandFieldsReader_LevelControlStepAbsentTransitionTime`. Retire when
+a decision to follow matter.js's refusal is taken. Review II,
+R2-P6-wire-1209, owner decisions 168 and O4.
+### BD-Matter-AdminCommissioning-OpenWindowParams — the WindowController port takes OpenWindowParams
 
-`cluster/wire.AdministratorCommissioning` is built on its generated
-definition (`cluster/spec/administratorcommissioning`, ADR 0013), but the
-bridge decodes OpenCommissioningWindow with its own
-`decodeOpenCommissioningWindowRequest` (`bridge/fields_reader_admincomm.go`)
-into `cluster/wire.OpenWindowParams`, ahead of the definition. Two reasons:
-the `WindowController` port a host implements takes `OpenWindowParams`, and
-matter.js extends the request schema before it validates — its
+`cluster/core.AdministratorCommissioning` is built on its generated
+definition (`cluster/spec/administratorcommissioning`, ADR 0013). Until wave
+v0.36.0 the bridge decoded OpenCommissioningWindow with a hand-written
+decoder into `cluster/core.OpenWindowParams`; since then (O6) the request
+decodes through the definition like every other, and the server converts the
+generated `OpenCommissioningWindowRequest` into `OpenWindowParams`
+(`openWindowParams`, `cluster/core/administrator_commissioning.go`). The decoder had
+two reasons: the `WindowController` port a host implements takes
+`OpenWindowParams`, and matter.js extends the request schema before it validates — its
 `AdministratorCommissioningServer.ts:38-43` (at db021da0) relaxes the
 PakePasscodeVerifier, Iterations, Salt and Discriminator constraints to
 "none" so the behavior answers PakeParameterError (cluster status 0x03) for
@@ -3953,48 +4150,12 @@ the PAKE parameters and INVALID_COMMAND for a discriminator above 0xFFF
 (`:92-97`) rather than the interaction layer answering CONSTRAINT_ERROR. Since
 2026-11-14 (review II, owner decision 64) the generated definition carries
 that extension: the four fields are entries of the relaxation table
-(`script/clustergen/relaxed.go:71-79`), written into the definition as
-`spec.Field.Relaxed`, and the request is held to the definition's request
-check before the hand-written decoder reads it (`heldByDefinition`,
-`bridge/fields_reader.go:88-101`) — a missing mandatory field is
-INVALID_COMMAND — and the PAKE and discriminator checks stay with the
-server. The server also
-accepts the generated `OpenCommissioningWindowRequest` in process. What is
-left of this entry is the first reason, the port's `OpenWindowParams`. Retire
-when the `WindowController` port takes the generated request.
-
-### BD-Matter-Commissioning-HandDecoders — the commissioning and group requests keep their hand-written decoders
-
-GeneralCommissioning, the core Groups and ScenesManagement servers are
-built on their generated definitions (ids, revisions, FeatureMap, lists,
-privileges, write statuses — ADR 0013), but their requests still decode
-through the bridge's hand-written readers into the `cluster/core` request
-structs (`ArmFailSafeRequest`, `SetRegulatoryConfigRequest`,
-`AddGroupRequest` …, `AddSceneRequest` with its `SceneRef` and extension
-field sets), which run ahead of the generated decoders in
-`bridge/fields_reader.go`. Those structs are what the fail-safe, the group
-table and the scene table are written against; re-pointing the servers at
-the generated structs is a rewrite of the commissioning and scene logic,
-not a codec swap, and the CGEN, G and S families hold the readers' statuses
-as they are. Every request they define is still decoded by a hand-written
-reader, but since 2026-11-14 (review II, owner decision 64, R2-P4-coresec-04,
--07) each is first held to its definition's request check (`heldByDefinition`,
-`bridge/fields_reader.go:103-155` at `1a0d8ba9`), so the statuses are those of matter.js's
-request schema — a field outside its constraint is CONSTRAINT_ERROR, a missing
-mandatory field INVALID_COMMAND, before the server runs
-(`packages/protocol/src/action/server/CommandInvokeResponse.ts:484-487` at
-`db021da0`) — with the servers' relaxations of `script/clustergen/relaxed.go`
-(OperationalCredentials' nonces, OpenCommissioningWindow's PAKE fields and
-Discriminator, Groups' AddGroup fields, ScenesManagement's SceneId,
-TransitionTime and SceneName; `:65-98`). One hand reader departs:
-SetRegulatoryConfig's hands the server an empty CountryCode whatever was
-sent, kept after an Apple Home pairing regression
-(`decodeSetRegulatoryConfigRequest`, `bridge/fields_reader.go:357-391` at `1a0d8ba9`), so the server sees none although the
-definition has checked the one on the wire. Pinned by
-`bridge:TestHandDecodedRequestsAreHeldByTheirDefinition`. Retire per server
-when its logic is moved onto the generated request structs.
-
-Review II, phase 6a (R2-P6-wire-0440, R2-P6-test-0811): each hand-read request is held to its definition's request check (`cmd.DecodeRequest`) and the hand reader then reads that checked tree, restricted to the command's defined top-level fields (`bridge/fields_reader.go` `heldByDefinition`, `definedFields`) — a member the definition does not know is skipped whole, as matter.js skips an unknown field (`packages/types/src/tlv/TlvObject.ts:215-217` at `db91886c`), so the request checked is the request executed. A known command without a decoder is INVALID_COMMAND, and a command the definition does not know never reaches a hand reader. KeySetWrite no longer has a hand reader (it decodes into the generated request). The readers' own type, width, length and mandatory checks were unreachable behind the check and are deleted; a TLV list where the definition expects an array is now INVALID_COMMAND for every request decoded through a definition, as matter.js refuses any type but Array (`packages/types/src/tlv/TlvArray.ts:73-74`).
+(`script/clustergen/relaxed.go:94-101`), written into the definition as
+`spec.Field.Relaxed`, and the definition's decode holds the request to
+its check — a missing mandatory field is INVALID_COMMAND — while the PAKE
+and discriminator checks stay with the server. What is left of this entry
+is the first reason, the port's `OpenWindowParams`. Retire when the
+`WindowController` port takes the generated request.
 
 ### BD-Matter-FixedWidthStructs — DeviceTypeList and BasicCommissioningInfo keep their fixed-width encoders
 
@@ -4002,7 +4163,7 @@ The generated codecs encode every integer at its smallest TLV width, as
 matter.js's `TlvNumber` does, and the measurement, BasicInformation,
 GeneralDiagnostics and DiagnosticLogs values now encode through them. Two
 hand-written encoders in `bridge/reply.go` stay: Descriptor's
-`DeviceTypeList` (`[]core.DeviceTypeStruct`, now an alias of the generated
+`DeviceTypeList` (`[]descriptor.DeviceTypeStruct`, the generated
 struct) writes DeviceType as a 4-byte and Revision as a 2-byte integer, and
 GeneralCommissioning's `BasicCommissioningInfoStruct` writes both fields as
 2-byte integers. Both record controller-side findings — Apple Home's
@@ -4371,7 +4532,7 @@ where chip's TC_SU_2_7.py expects otherwise (manual at the pin). Report AX §8.
 By design. Each is a matter.js behaviour with an upstream question; the
 module changes when matter.js does.
 
-### BD-Matter-DCL-MirroredScope — an expired CRL still revokes; the unported DCL parts; context-less seams
+### BD-Matter-DCL-MirroredScope — an expired CRL still revokes; the unported DCL parts
 
 `DclCertificateService.ts:1964-1989` (at `db91886c`) parses a CRL's `nextUpdate` and never
 reads it, so an expired CRL still revokes — mirrored, pinned by a test.
@@ -4384,10 +4545,13 @@ certificate fetch by subject key id (`GetOrFetchCertificate`,
 (`Client.ComplianceInfo`, `dcl/client.go:466-472`) and OTA image
 storage (`controller/softwareupdate/images.go:26-30`). Not ported: ML-DSA
 PAAs in the ledger stores (the attestation validator admits them
-behind PQC Phase 1, wave 27-A). `attestation.PAAStore` and
-`Revocations` take no context (a change would break the API before the
-freeze); on-demand CRL fetches are bounded by the client timeout. Reports
-AS, AX §10.
+behind PQC Phase 1, wave 27-A). Since wave v0.36.0 (E7) every
+`attestation.PAAStore` lookup takes the caller's context and the revocation
+check is part of the store (`IsRevoked(ctx, …) (bool, error)`): a lookup the
+context ended is an error, never "not revoked", and a store without
+revocation information embeds `attestation.NoRevocationCheck`, which says so
+(`controller/attestation/store.go`); on-demand CRL fetches are bounded by the
+client timeout too. Reports AS, AX §10.
 
 By design until a host needs one of them.
 
@@ -4459,19 +4623,45 @@ re-read; what this entry says of it is unverified.
 ### BD-Controller-KeysBehindSigner — the controller's CA and operational keys may live behind `crypto.Signer`
 
 matter.js keeps the fabric's operational key pair in the fabric itself
-(`Fabric.ts:50-76` at `0ceb202d`, `#keyPair: Key`) and the CA's root key in
-`CertificateAuthority`'s state; there is no seam for a key the process
-cannot read. This module adds one: `ca.Config.RootSigner` / `ICACSigner`,
+(`packages/protocol/src/fabric/Fabric.ts:75` at `db91886c`, `#keyPair: Key`),
+signs with it (`sign`, `:355-357`) and compares its private part
+(`matchesKeyPair`, `:375-380`), so the private scalar is readable in the
+process; the CA's key lives in `CertificateAuthority`'s state
+(`packages/protocol/src/certificate/CertificateAuthority.ts:53`, `#rootKeyPair?: PrivateKey`, exported with
+the configuration, `:213`, `:220`; with an ICAC the root key pair is optional and the ICAC's is held instead,
+`:213-215`). There is no seam for a key the process cannot read. This module adds one:
+`ca.Config.RootSigner` / `ICACSigner`,
 `commissioner.FabricConfig.OperationalSigner`, `sigma.Identity.Signer`
-(a P-256 `crypto.Signer`); with a signer the stored record keeps the
+(a P-256 `crypto.Signer`; since wave v0.36.0, E13, the identity's only key
+field — `sigma.Identity.PrivateKey` is gone); with a signer the stored record keeps the
 certificates, the public key and a `KeyRef`, no private scalar. Without
 one the record and its JSON are what they were. The wire shape is
 unchanged: ECDSA P-256 over SHA-256, `r ‖ s` in Sigma2 / Sigma3
 (`signTranscript` parses the signer's ASN.1 and range-checks the
 components). Concept v3 §A.3, report AZ §2 (phase 11, 2026-10-17).
 
+**Device side (wave v0.36.0, E13).** The Device Attestation key is a
+`crypto.Signer` as well: `attestation.Chain.DACSigner`,
+`core.OpcredsConfig.DACSigner` and `core.OpcredsAttestation.DACSigner`,
+checked for a P-256 public key when the server is built
+(`attestation.CheckSigner`, `attestation.ErrSignerNotP256`) and its output
+parsed and range-checked before it is used (`attestation.Sign`,
+`secure/attestation/signer.go`); no path reads a private scalar from it.
+matter.js holds the DAC key in the process as well: `DeviceCertification` keeps it as `#privateKey?: PrivateKey`
+(`packages/protocol/src/certificate/DeviceCertification.ts:20` at `db91886c`), set from the configuration's
+`privateKey: PrivateKey | Bytes` (`:70`, `:178-183`) — the host's value, the value its asynchronous provider
+returns (`Definition`, `:185`) or a generated development key (`:50-64`) — and signs the attestation with
+`crypto.signEcdsa(privateKey, …)` (`:147-150`), which takes the key itself as a `JsonWebKey`
+(`packages/general/src/crypto/Crypto.ts:178`). The provider defers when the key arrives, not where it lives:
+there is no seam for a DAC key the process cannot read (inferred from these lines). The matter.js marker of the
+device side is `DeviceCertification.ts:179`. The node's own operational
+key lives behind `contract.OperationalKeystore` since PR D (review E14,
+D6): a host's keystore keeps it where the process cannot read it, and
+without one it stays in the node's store
+(BD-chip-OperationalKeystore-Port).
+
 By design. Go's standard key seam, needed by an operator with an HSM, a
-TPM or a KMS; the device side (the node's NOC key) is a later item.
+TPM or a KMS.
 
 ### BD-Controller-DclSnapshotLayered — the embedded DCL snapshot is a trust layer, and the CD signers are named
 
@@ -5048,7 +5238,7 @@ and cannot rewrite in flight. The host's seams are the explicit ports of
 
 matter.js encrypts stored credential data with AES-128-CCM under a
 16-byte random key it generates once and keeps as nonvolatile state
-(`DoorLockServer.ts:153-164`, `:245-250`, `:1569-1573`;
+(`DoorLockServer.ts:153-164`, `:245-250`, `:1574-1578`;
 `LockAuth.ts:129-278`). The Go server encrypts with AES-128-GCM
 (`cluster/lock/auth.go` `gcmCipher`: a random 12-byte nonce ahead of the
 sealed data) under the same kind of key, generated once per node and kept
@@ -5056,18 +5246,18 @@ in `matter_settings` (`store.SettingDoorLockCredentialKey`); a host may
 supply its own `lock.Cipher`. The standard library has no CCM and the
 module takes no dependency for one; the format is at rest only and never
 on the wire, so the two stacks differ in nothing a controller sees. Initial
-credentials of a `DoorLockConfig` are plain text and encrypted at the
+credentials of a `lock.Config` are plain text and encrypted at the
 first start, where matter.js encrypts existing state only when no key
 exists yet (`:156-163`).
 
-Review II, run 3 (R3-store-3254, owner decision 569): `New` refuses with `ErrConfig` when a credential the AuthStore saved does not decrypt under the loaded credential key (`cluster/lock/doorlock_server.go` `loadRecords`; every saved credential is test-decrypted). A hardening / divergence, not a mirror: matter.js at the pin never test-decrypts at startup and lets an uncaught `CryptoDecryptError` out of the first PIN operation or SetCredential (`packages/node/src/behaviors/door-lock/DoorLockServer.ts:153-180`, `:1150`, `LockAuth.ts:221`; `packages/general/src/crypto/Cipher.ts:43-48`, `Crypto.ts:132-140`, `aes/Ccm.ts:125-127`), chip stores plaintext and is silent (`src/app/clusters/door-lock-server/door-lock-server.h:1201-1203`, `examples/lock-app/lock-common/src/LockEndpoint.cpp:280-281`, `:608-611`), and the module refuses at construction because its key and its records live in two stores that can drift, which matter.js's single state object cannot (`DoorLockServer.ts:1543-1548`, `:1574-1578`). Key creation is serialised per AuthStore value, so servers that start together on one store share one key (R3-store-3254). A generated key is stored only after the records passed, so a refused start leaves no key in the AuthStore, and a key the store refuses fails the start (R4-store-4201). Pinned by `cluster/lock:TestNewRefusesCredentialsTheLoadedKeyDoesNotOpen`, `TestConcurrentLocksOnOneStoreShareOneCredentialKey`, `TestRefusedStartStoresNoCredentialKey`, `TestStartFailsClosedWhenTheKeyCannotBeStored`.
+Review II, run 3 (R3-store-3254, owner decision 569): `New` refuses with `ErrConfig` when a credential the AuthStore saved does not decrypt under the loaded credential key (`cluster/lock/doorlock_server.go` `loadRecords`; every saved credential is test-decrypted). A hardening / divergence, not a mirror: matter.js at the pin never test-decrypts at startup and lets an uncaught `CryptoDecryptError` out of the first PIN operation or SetCredential (`packages/node/src/behaviors/door-lock/DoorLockServer.ts:153-180`, `:1150`, `LockAuth.ts:221`; `packages/general/src/crypto/Cipher.ts:43-48`, `Crypto.ts:132-140`, `aes/Ccm.ts:125-127`), chip stores plaintext and is silent (`src/app/clusters/door-lock-server/door-lock-server.h:1201-1203`, `examples/lock-app/lock-common/src/LockEndpoint.cpp:280-281`, `:608-611`), and the module refuses at construction because its key and its records live in two stores that can drift, which matter.js's single state object cannot (`DoorLockServer.ts:1543-1548`, `:1574-1578`). Key creation is the AuthStore's atomic create-if-absent (`CreateSetting`, `store.Settings`; review K5 of PR D, which replaced the serialisation per AuthStore value this decision introduced): a server whose generated key another server created first takes its records again under the stored key, so servers that start together on one store, or on two stores over one database, end on one key (R3-store-3254). A generated key is created only after the records passed, so a refused start leaves no key in the AuthStore, and a key the store refuses to create fails the start (R4-store-4201). Pinned by `cluster/lock:TestNewRefusesCredentialsTheLoadedKeyDoesNotOpen`, `TestConcurrentLocksOnOneStoreShareOneCredentialKey`, `TestRefusedStartStoresNoCredentialKey`, `TestStartFailsClosedWhenTheKeyCannotBeStored`.
 
 ### BD-Matter-DoorLock-HostLockState — with a StateSource the host owns LockState
 
 matter.js's DoorLockServer owns `lockState` and moves the hardware through
 `handleLockOperation` (`DoorLockServer.ts:236`, called at `:982` and `:1034` at `862ad75f`). The Go
 server keeps that mode for a server without `StateSource`
-(`DoorLockConfig.Hardware`, `lock.LockOperationHandler`); with a
+(`lock.Config.Hardware`, `lock.LockOperationHandler`); with a
 `StateSource` it answers LockState from the host and moves the lock
 through `LockInvoke`, reporting the attribute after the host moved — the
 rich-model rule of `contract/`: the host's device model is the truth of
@@ -5076,26 +5266,14 @@ the lock's position.
 ### BD-Matter-DoorLock-ScheduleZone — schedules are read in a configured location
 
 `LockSchedule.localInstant` reads a JS `Date` in the runtime's local zone
-(`LockSchedule.ts:97-112`). The Go server reads `DoorLockConfig.Location`,
+(`LockSchedule.ts:97-112`). The Go server reads `lock.Config.Location`,
 `time.Local` when nil (`cluster/lock/schedules.go` `LocalInstantOf`): the
 same default, with a host override for a lock whose zone is not the
 process's.
 
-### BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed — a bridged endpoint always serves ConfigurationVersion
+### BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed — withdrawn: a bridged endpoint serves ConfigurationVersion only when it is enabled
 
-matter.js serves BridgedDeviceBasicInformation.ConfigurationVersion only
-when the application seeds a value, and `increaseConfigurationVersion`
-throws "ConfigurationVersion is not enabled on this bridged device"
-otherwise (`BridgedDeviceBasicInformationServer.ts:61-70`,
-`ConfigurationVersionTest.ts:110-125`). The Go server serves it on every
-bridged endpoint, starting at 1 (`cluster/core/bridged_device_basic_information.go`
-`instanceOptions`, `configVersion: max(cfg.ConfigurationVersion, 1)`), so
-`Bridge.IncreaseConfigurationVersion` never refuses: Apple iOS 18.4+ reads
-the attribute on every bridged endpoint and logs "Outdated configuration"
-when it is absent (the comment at the attribute's constant). The
-matter.js case "throws when increasing a bridged node's ConfigurationVersion
-that is not enabled" therefore has no Go counterpart and stays `missing`
-in the register with this entry as its reason.
+**Withdrawn 2026-12-09 (review E17, PR D W2-D5): no divergence any more.** The entry recorded that the Go server served ConfigurationVersion on every bridged endpoint, starting at 1, so that the increase never refused. matter.js serves it only when the application enables it by providing an initial value (`packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:22-23`, `:58-59` at `db91886c`), and `increaseConfigurationVersion` throws when `state.configurationVersion === undefined` (`:65-70`; the entry cited `:61-70`; `ConfigurationVersionTest.ts:110-125`). The Go server now does the same: it serves the attribute only when enabled (`cluster/core/bridged_device_basic_information.go`), and `IncreaseConfigurationVersion` refuses with `core.ErrConfigurationVersionNotEnabled`. The matter.js case "throws when increasing a bridged node's ConfigurationVersion that is not enabled" is ported as `cluster/core:TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange`. What stays is the host's step, which matter.js leaves to the host (`BridgedDeviceBasicInformationServer.ts:22-23`): the node facade enables every bridged device's version, at least 1 (`node/aggregator.go`) — no divergence of the server. The Apple reason the entry gave (iOS 18.4+ logging "Outdated configuration" without the attribute) stands only in a Go comment, in no reference source, and is unverified.
 
 ### BD-Matter-AccessControl-AuxiliaryEntriesTyped — an auxiliary ACL entry always carries its type
 
@@ -5976,7 +6154,7 @@ into the fabrics the host grants, which is
 move the ACL's data version without an `AccessControlEntryChanged` event, as
 matter.js emits none without a remote actor's fabric
 (`packages/node/src/behaviors/access-control/AccessControlServer.ts:286-302`;
-`core.AccessControl.NotifyLocalEntryInstalled`). The session table,
+`core.AccessControl.EnsureEntry`). The session table,
 `UpsertSession`/`RemoveSession`, the NOT_FOUND identity checks and the
 `refused` signal mirror matter.js (28 cases ported,
 `requestor_parity_matterjs_test.go`).
@@ -6069,8 +6247,11 @@ ratio rule of `SetViewport` (:1137-1171), the privacy modes and the image
 size bound on capture. The host supplies the encoders through
 `VideoStreamPort`, `AudioStreamPort`, `SnapshotStreamPort` and
 `SnapshotCapturePort`; the ports are called outside the server's lock.
-Pinned by `avstream_chip_test.go` (chip's 57 cluster cases; the seven
-storage-migration cases :1790-1929 are left out because the host persists)
+Pinned by `avstream_chip_test.go` (chip's 57 cluster cases; the seven cases of
+TestCodegenCameraAVStreamManagementMigration, :1790-1929, are left out:
+they test connectedhomeip's move of a stored scalar from its earlier
+persistence provider to the current one, and this module has one store
+and no earlier one to move from)
 and `avstream_rules_test.go`. SetStreamPriorities' StreamPriorities entries
 are relaxed in the definition (`script/clustergen/relaxed.go`, kind
 `relaxRequestListEntry`; coordinator decision C-12 of pin-lift wave P1), so
@@ -6085,6 +6266,8 @@ which is machinery, not a decision about this cluster — the PushAvStreamTransp
 precedent (decision 69) extended to a list entry.
 
 Review II, run 3 (R3-wire-3601, decision 537): `narrowVideoStream` intersects a reused stream's ranges without an emptiness check and answers with the reused id, as chip's `UpdateVideoStreamRangeParams` (`std::max` of the minima, `std::min` of the maxima, `CHIP_NO_ERROR`) and `HandleVideoStreamAllocate` (return ignored, `VideoStreamAllocateResponse` with the reused id) do: `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp:330-368` (the intersection `:345-352`, `:367`), `:2141-2176` (`:2166`) at `6170af84`. Whether a chip delegate returns a held id for a disjoint request: unverified.
+
+PR D, #51: the node persists the allocated streams, nonvolatile attributes without write access (`node/nonvolatile.go`), and `camera.AvStream.RestoreAttributes` takes them back with their reference counts at 0, as connectedhomeip's load sets them (`CameraAVStreamManagementCluster.cpp:1834-1838` at `6170af84`, `referenceCount = 0` at `:1838`), where matter.js, whose server is the empty subclass (`CameraAvStreamManagementServer.ts:18` at `db91886c`), would load the stored count unchanged. Reason: matter.js has no logic here, so connectedhomeip's load is the behaviour followed. connectedhomeip's own case is TestReferenceCountResetOnBoot (tests/TestCameraAVStreamManagementCluster.cpp:1748-1784), ported in avstream_chip_test.go. Pinned by `camera:TestAvStreamRestoresTheAllocatedStreams`.
 
 ### BD-chip-CameraAvStream-DefaultsWhereTheModelHasNone — attributes without a model default start at chip's values
 
@@ -6326,7 +6509,18 @@ decision 2026-11-02). Reasoning: the store is the one place that reads the
 whole file once; a digest failure at serve time would surface as a device's
 failed download. Pinned by `TestImagesStoreValidatesFileParity`. The reuse
 check of `Images.DownloadUpdate` validates a stored image the same way, as
-matter.js's `#checkStoredImage` runs `#verifyUpdate` on it (`:433-451`).
+matter.js's `#checkStoredImage` runs `#verifyUpdate` on it (`:433-451`). The order differs too: matter.js's `store(stream, updateInfo, mode)`
+(`DclOtaUpdateService.ts:562-567` at `db91886c`) writes the file first
+(`writeFromStream`, `:592`), reads it back for `#verifyUpdate` (`:595`) and
+deletes file and metadata when that fails (`:602-614`); `Images.Store`
+checks before `Put`, and `Images.StoreFrom` (go-fabric#707) checks the
+header against the update info before it creates a file, then checks the
+image as it streams it into an uncommitted file and commits only one that
+passes — a refused or cancelled image is never visible and leaves a stored
+image of the same name as it was. Pinned by `TestImagesStoreFromAsStore`,
+`TestImagesStoreFromRefusedKeepsTheStoredImage`,
+`TestImagesStoreFromCancelledMidStream` and
+`TestImagesStoreFromInfoCheckedBeforeWriting`.
 
 ### BD-Matter-OtaImages-DeleteProductWithoutMode — `Images.Delete` narrows by product without a mode too
 
@@ -6582,8 +6776,7 @@ with `TransportPayloadCapability::kLargePayload` and so establishes it over
 TCP; this node initiates CASE over UDP only and reuses the newest live
 session with the peer of either transport (matter.js `Peer.connect`,
 `Peer.ts:439-459`), and a signal larger than one message of that session is
-`camera.ErrPayloadTooLarge` (`bridge.ErrPayloadTooLarge` is the same value,
-#356) and is not sent — a controller that reached the
+`camera.ErrPayloadTooLarge` (#356; its one name since #722) and is not sent — a controller that reached the
 camera over TCP leaves the session the signals need. Pinned by
 `cluster/camera/provider_peer_test.go` and the two-device
 `node/webrtc_provider_peers_test.go` (the signals over CASE to a
@@ -6705,7 +6898,7 @@ refused with `ErrClosed` (R2-P1-cam-b-04).
 Review II, phase 4 (2026-11-14): matterjs-server is outside the exports the
 review read and was not re-read; what this entry says of it is unverified.
 
-Review II, phase 6b (decision 207): divergences from matterjs-server at `0bd06f22`. A WebRTC session a host opened through the raw route (`Provider.Send`) that the camera stops listing in CurrentSessions without an End leaves the controller's requestor once an earlier report listed it — the rule the registry applies to its own sessions; a report built before the offer does not list it, and a new session under a reused id starts unlisted. matterjs-server applies a report to registry lives only (`packages/ws-controller/src/camera/sessionRegistry.ts:414-432` at `0bd06f22`) and a report takes a requestor entry away only through the registry's `sessionVanished` (`src/controller/MatterController.ts:581-584`), so the entry outlives the camera's session there. connectedhomeip at `6170af84` does no better: a requestor session leaves `mCurrentSessions` on the peer's End (`src/app/clusters/webrtc-transport-requestor-server/WebRTCTransportRequestorCluster.cpp:278-279`) or the controller's establish timeout (`examples/camera-controller/webrtc-manager/WebRTCProviderClient.cpp:399-406`), and `CurrentSessions` occurs in `examples/camera-controller` only at `WebRTCProviderClient.cpp:448` and `:498`, both comments on the requestor's own list (grep over the directory; a read by attribute id without the name would not match). Reason: a kept entry counts as held for the leftover sweep and lets the requestor accept signals for a dead id (R2-P6-store-2203; pinned by `controller/camera:TestReportDropsListedRawSession`).
+Review II, phase 6b (decision 207): divergences from matterjs-server at `0bd06f22`. A WebRTC session a host opened through the raw route (`Provider.ProvideOffer`, `Provider.SolicitOffer`) that the camera stops listing in CurrentSessions without an End leaves the controller's requestor once an earlier report listed it — the rule the registry applies to its own sessions; a report built before the offer does not list it, and a new session under a reused id starts unlisted. matterjs-server applies a report to registry lives only (`packages/ws-controller/src/camera/sessionRegistry.ts:414-432` at `0bd06f22`) and a report takes a requestor entry away only through the registry's `sessionVanished` (`src/controller/MatterController.ts:581-584`), so the entry outlives the camera's session there. connectedhomeip at `6170af84` does no better: a requestor session leaves `mCurrentSessions` on the peer's End (`src/app/clusters/webrtc-transport-requestor-server/WebRTCTransportRequestorCluster.cpp:278-279`) or the controller's establish timeout (`examples/camera-controller/webrtc-manager/WebRTCProviderClient.cpp:399-406`), and `CurrentSessions` occurs in `examples/camera-controller` only at `WebRTCProviderClient.cpp:448` and `:498`, both comments on the requestor's own list (grep over the directory; a read by attribute id without the name would not match). Reason: a kept entry counts as held for the leftover sweep and lets the requestor accept signals for a dead id (R2-P6-store-2203; pinned by `controller/camera:TestReportDropsListedRawSession`).
 
 The give-back chain of a failed or released request and the leftover sweep's EndSession run within the device cleanup budget as their deadline, and `settle` returns once the chain has ended; matterjs-server abandons the chain at the budget and lets it run on, because its invoke takes no abort signal (`packages/ws-controller/src/util/deviceCleanupBudget.ts:24-26`, `src/camera/CameraStreamManager.ts:386-398` at `0bd06f22`). Go's client invoke returns at its context's end (`client/interaction/invoke_batcher.go`, `client/exchange/exchange.go`, `clock/context.go`), so a give-back the camera does not answer is cut; its exchange stops retransmitting once every command of the exchange is abandoned, and what it already sent can still reach the camera after the lock is released — the late-effect window is narrowed to that command, not closed. The cost: a lease a cut give-back left goes with the camera's next report that no longer names the stream only if the camera named it before (a lease the camera never named lives for the process run); a never-named lease whose deallocate then lands lives until a release the camera answers NOT_FOUND — where matterjs-server's abandoned chain would have dropped it at its late answer. matterjs-server's case "lets an abandoned deallocate drop a lease that was only reused since, not allocated again" (`CameraStreamManagerTest.ts:8151` at `0bd06f22`) is a by-design left row of the test register; Go's own case states the cut (R2-P6-conc-2210; pinned by `TestSettleBoundsItsGiveBacks`, `TestSweepEndSessionHasTheBudget`, `TestSliceDDeviceCleanupBudgetParityMatterjsServer` "keeps a lease a cut deallocate left until the camera's report no longer names the stream").
 
@@ -6927,8 +7120,59 @@ The features are off by default and `FeatureMap` is the host's selection.
 Two edges: a SetTimeZone list over two entries answers CONSTRAINT_ERROR
 from the request constraint before chip's RESOURCE_EXHAUSTED check
 (:1168-1171) can; an IPv4 NTP address counts as a domain, as in chip's
-default delegate; no DSTTableEmpty at startup, since the emitter attaches
-after construction.
+default delegate.
+
+DSTTableEmpty at start follows chip (decision A42,
+`notes/review/fact-w4-b6.md` §A42). chip's `Startup` clears the DST list
+when it does not load (`:348-351` → `ClearDSTOffset` `:824-830`: list
+emptied, key deleted, DSTTableEmpty, no attribute report), and the load
+fails on a missing key (`TimeSyncDataProvider.cpp:182-214`; chip's own
+`TestDSTOffsetEmpty`, `src/app/tests/TestTimeSyncDataProvider.cpp:258-268`);
+chip stores no empty list — SetDSTOffset with none and the expiry of the
+last entry clear it (`:761-764`, `:986-990`) and the clear deletes the
+key (`:827`) — so with TZ (`EmitDSTTableEmptyEvent` `:101-111`) it emits the event at every start without DST offsets.
+Here each start of the server with TZ (`MatterStart`, or the first use
+through `runLocked`; not the fabric reconcile's load) whose list is empty
+after the load emits it without a report: nothing stored, `[]` stored, a
+store error, a value that does not decode or one the load's checks drop.
+The node's UTC is not asked, as chip's `Startup` asks none. One
+difference: chip deletes a stored value that does not load (`:827`), here
+it stays stored — the next start reads it as empty and reports it again,
+as chip's next start does with the key gone, and the next SetDSTOffset
+replaces it; a read error does not overwrite what may still be valid. A
+stored list over two entries is cut, not cleared (review II,
+R2-P6-store-1267), where chip's load fails (`TimeSyncDataProvider.cpp:198-199`).
+Pinned by `cluster/core:TestTimeSyncStartReportsAnEmptyDSTList`,
+`TestTimeSyncStartEventOncePerStart`, `TestTimeSyncStartEventFirstOnFirstUse`,
+`TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad`.
+
+Transitions by timer, not in the read (decision A37, W4/B6 Fable
+reading). chip settles the time-zone and DST transitions in the LocalTime
+read (`:306-315` → `GetLocalTime` `:874-911`): `UpdateDSTOffsetState`
+(`:951-1007`) cuts and stores the list (`StoreDSTOffset` `:1002`) or clears
+it (`ClearDSTOffset` `:988`, store and DSTTableEmpty `:824-828`),
+`UpdateTimeZoneState` (`:913-949`) cuts and stores the time zones
+(`StoreTimeZone` `:944`), and the read emits TimeZoneStatus and DSTStatus
+(`:889`, `:908`); it has no timer, so outside the read only the commands
+move the state, and a transition is noticed and reported at the next
+LocalTime read. Here the LocalTime read answers what chip's read answers
+at that instant from memory and changes nothing; the stored state loads
+at `MatterStart`, as chip loads it at `Startup` (`:333-353`), not in the
+constructor — or at the first command or change of the node's UTC of a
+server used without a bridge; and a timer under the server's own context does the
+bookkeeping chip's read does — the cut, the store and the three events —
+set at `MatterStart` to the next `validAt`, `validStarting` or
+`validUntil`, set again after `SetTimeZone`, `SetDSTOffset` and every
+change of the node's UTC (`SetUTCTime`, the time client), re-evaluated
+when it fires, and stopped by `MatterClose`. The difference from chip is
+the moment only: the events come at the transition, never later than
+chip's read would bring them while the clock runs steadily; a step of the
+host clock that is no change of the node's UTC is seen when the timer next
+fires, at most 24 h later. Transitions passed while the server did not
+run are settled at `MatterStart`. The bridge attaches the event emitter
+while it assembles the topology, before it starts the servers, so their
+events are emitted then (`bridge/timesync_start_events_test.go`); chip
+emits them at the first LocalTime read after its start.
 
 The node's UTC is a served source (owner decision 2026-11-06, phase 39,
 replacing the decision of 2026-10-28 that SetUTCTime answers chip's
@@ -7517,35 +7761,38 @@ unverified.
 
 Review II, run 4 (R4-err-4351, owner decision 625), within departure (1): an `AddNetwork` that ends without wpa_supplicant's answer — the join's timeout or context, the bus daemon's NoReply — is settled by diffing the interface's `Networks` before the call against a later read: right after the call, or, when wpa_supplicant does not answer that read, before the next join or at Close; every new path is removed. Until that later read every network that appears in `Networks` and was not handed to the driver is removed — another client's included, and after a wpa_supplicant restart whatever comes back under a path not in the earlier list — so the window is bounded by the next join or Close, not by the one call; a Close whose read fails leaves the network behind. A join whose `Networks` read before `AddNetwork` stalls or fails — a timeout, the bus daemon's NoReply, a closed bus, any error name other than `org.freedesktop.DBus.Error.UnknownProperty` — ends there: no credential is sent that the driver could not settle (decision 625, fail-closed). A wpa_supplicant that answers that read with `org.freedesktop.DBus.Error.UnknownProperty` serves no such property — connectedhomeip's test mock does (`matter/testing/linux/wifi.py:665-695` at `6170af84` declares no `Networks`; the name measured over `dbus-send` in the CHIP harness image, sdbus 0.14.3) — and is joined without the list, as chip's join is; there an unanswered `AddNetwork` cannot be settled and the network it may have added stays (decision 637). chip's join (`_ConnectWiFiNetworkAsync`, `ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:850-905` at `6170af84`) reads no `Networks` before `AddNetwork` (`:881-882`) and has no settlement of an unanswered call: a failed `AddNetwork` is logged and fails the join, nothing removed (`:880-888`); so where the `Networks` read stalls or fails chip's join proceeds and this one fails. That wpa_supplicant carries out an `AddNetwork` whose caller stopped waiting, and that a later read on the same connection is answered after it, is unverified (hostap and dbus-daemon not pinned). Unverified as well (review II, run 5, R5-err-5403; not performable, hostap not pinned and not read): that an `AddNetwork` answered with an error reply other than the bus daemon's NoReply added nothing — the premise on which such a join settles nothing and looks for no network afterwards (`refused`, `wifi/wpasupplicant/driver.go`). Settling after such an answer too would remove another client's network in the case `TestAnAddNetworkNobodyAnsweredIsRemoved` ("an answered refusal owes nothing") holds, so the premise stays and is labelled. Reason: the credential lives in the node's store only, as in (1). Pinned by `TestAnAddNetworkNobodyAnsweredIsRemoved`, `TestAJoinWithTheNetworksUnreadableSendsNoCredential`, `TestAJoinWithoutANetworksPropertyAddsTheNetwork` and `TestUnknownProperty` (`wifi/wpasupplicant/driver_test.go`).
 
-### BD-Matter-CertValidityNotEnforced — a NOC or ICAC outside its validity period verifies; the verifier's clock is not read
+### BD-Matter-CertValidityNotEnforced — a NOC or ICAC outside its validity period verifies; the verifier has no clock
 
 matter.js checks neither bound of an operational certificate's validity
-period against the clock: its verification ends with "notBefore date
-should be already reached, notAfter is not checked right now", logs a
-warning for a notBefore in the future and has the throw commented out
+period against the clock: its verification
 (`packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106` at
-`db91886c`). `mattercert.Verifier.checkValidity`
-(`secure/mattercert/verify.go:602-612`) does the same without the warning:
-it refuses a NotBefore or NotAfter that names no representable time and
-compares neither with a clock; the `TimeSource` a verifier is built with
-(`verify.go:48`, `:197`) is stored and never read. Mirrored: a node
-without a trusted clock cannot judge expiry, and matter.js leaves the
-check to its Last-Known-Good-Time TODO (`:100`). connectedhomeip's
-validity policy was not read for this entry (unverified). Pinned by
-`secure/mattercert:TestCertValidityNotEnforced` (`cb2377a9`): a NOC and
-an ICAC, expired and not yet valid, verify through
-`Verifier.VerifyAndExtractPubKey`, and a `TimeSource` that counts its
-reads is read zero times. Three older tests already held that a
-certificate outside its period verifies, one case each —
-`TestVerifyAndExtractPubKey_Expired`,
-`TestVerifyAndExtractPubKey_ICAC_Expired` and
-`TestCheckValidity_NotYetValid`; until 2026-11-13 this entry said no
-test did, and what none held was that the clock is not read. The
+`db91886c`) ends with "notBefore date should be already reached, notAfter
+is not checked right now" (`:99`),
+leaves the check to a TODO on the "Last known Good UTC time" (`:100`),
+logs a warning for a notBefore in the future (`:101-102`) and has the
+throw commented out (`:103-105`); notAfter is compared with nothing. Its own certificate
+authority sets the notBefore of every certificate it issues a year back
+(`jsToMatterDate(now, -1)`, `packages/protocol/src/certificate/CertificateAuthority.ts:233`
+RCAC, `:263` ICAC, `:304` NOC;
+`packages/protocol/src/certificate/kinds/definitions/asn.ts:18-22`);
+matter.js names no reason for it. `mattercert.Verifier.checkValidity`
+(`secure/mattercert/verify.go:632-642`) does the same without the
+warning: it refuses a NotBefore or NotAfter that names no representable
+time and compares neither with a clock. The behaviour mirrors matter.js,
+no comparison; the structure is Go's: a verifier carries no clock at all,
+no time source is passed to it (`verify.go:35-40`; review K1, PR D).
+connectedhomeip's validity policy was not read for this entry
+(unverified). Pinned by `secure/mattercert:TestCertValidityNotEnforced`:
+a NOC and an ICAC, expired and not yet valid, verify through
+`Verifier.Verify`, all four against one reference instant. Three older
+tests hold three of the cases one by one — `TestVerify_Expired`,
+`TestVerify_ICAC_Expired` and `TestCheckValidity_NotYetValid`. The
 representable-time half is pinned by
 `TestCheckValidityRejectsAWrappingNotBefore`,
 `TestCheckValidityRejectsAWrappingNotAfter` and
-`TestCheckValidityAcceptsOrdinaryBounds` (review II, W1-sec-04). Retire
-when matter.js enforces the period.
+`TestCheckValidityAcceptsOrdinaryBounds` (review II, W1-sec-04). Reason:
+a node without a trusted clock cannot judge expiry, and matter.js does
+not judge it either. Retire when matter.js enforces the period.
 
 ### BD-Matter-BTP-ATTMTUFieldIsSegmentSize — the BLE central writes the BTP segment size into the handshake request's ATT_MTU field
 
@@ -8237,6 +8484,10 @@ A `Start` that failed leaves the bridge startable. Pinned by
 `bridge:TestStartAfterStopIsRefused` and
 `bridge:TestStartDuringStopIsRefused`. Retire when the owner reopens a
 bridge's restart.
+
+### BD-Matter-NodeStartIncompleteRuns — a start whose later steps failed closed leaves the node running and says which
+
+matter.js's start is all or nothing: `Node.start` sets the target state back to offline and rethrows whatever the start threw (`packages/node/src/node/Node.ts:114-130` at `db91886c`), and `startWithMutex` detaches and closes the network runtime it created before it rethrows (`:151-170`); `run` awaits that start (`:183-186`). The stored fabrics are part of it — `FabricManager` reads the list and builds every fabric in its construction with no catch per fabric (`packages/protocol/src/fabric/FabricManager.ts:85-89`), loaded while the node is built (`packages/node/src/node/server/ServerEnvironment.ts:55`), so a list that cannot be read or one fabric that cannot be built fails the node; that chain was read at these lines and not followed call by call. Group networking is awaited without a catch as well (`packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:528-540`). How matter.js's ICD start fails was not read (unverified). `node.Node.Start` fails the same way while the bridge starts, and from there on it does not: when the stored fabrics cannot be listed, a fabric's CASE identity does not load, none of them loads, the ICD does not enter active mode or — with a Groups server assembled — the group send socket does not open, the step fails closed, the node runs and counts as started, and Start returns `errors.Join(node.ErrStartIncomplete, …)` with each step's error (`node/node.go:1448-1468`, `:1532-1534`, `:1567-1581`, `:1603-1605`, `:1627-1631`); `Node.Run` logs it (`node.start_incomplete`) and keeps running. Failed closed means: a store that cannot list its fabrics or a node none of whose fabrics loaded is not opened for commissioning, and a fabric whose identity did not load is not reachable over CASE and gets no operational record. Reason: a bridge on several fabrics whose one identity fails to load still serves the others, where matter.js's start would take all of them offline; and the host, not the module, decides whether a degraded node may run — it has the error and calls `Stop` (review #110, wave v0.36.0 B5; before the wave the same steps were only logged and Start returned nil). The cost: a host that ignores the error runs a node that answers less than it advertises to its operator; one that treats every Start error as fatal must test for `ErrStartIncomplete` first. Pinned by `node:TestGroupSendSocketFailureAtStart` (the group send socket, with and without a Groups server) and `node:TestStartDoesNotOpenWindowWhenStoredFabricsFailToLoad` (a stored fabric whose CASE identity does not load: no commissionable record, the node serving). Retires if matter.js starts a node past a fabric that does not load.
 
 ### BD-chip-ChunkedWritesBounded — a session may hold at most four chunked writes open; the hold is taken once the access check grants the write, per fabric for a fabric-scoped attribute
 
@@ -8991,11 +9242,16 @@ notification: on these paths the store cannot refuse the change. A store that
 refuses is logged (`nonvolatile.persist`), the value stays in effect, and the
 key is owed: it is written again at the attribute's next change, when the node
 stops and when the host forgets the device. The persister keeps the attributes
-whose generated definition carries the N quality and write access, not
-fabric-scoped, of a server the module holds (owner decision 38 of review II) —
-the root's own servers, not one the host mounts there (`Config.RootServers`),
-and on a bridged endpoint a server its device built — not every writable
-attribute, and none a host port carries. It leaves out every fabric-scoped
+whose generated definition carries the N quality, writable or not (PR D, #51,
+`node/nonvolatile.go` `nonVolatileKept`; until then the N quality and write
+access, owner decision 38 of review II), not fabric-scoped and not kept by a
+store of their own or stated by the configuration at every start
+(`BD-Matter-NonVolatile-ConfigurationOverStore`), of a server the module
+holds — the root's own servers, not one the host mounts there
+(`Config.RootServers`), and on a bridged endpoint a server its device built —
+no writable attribute without the N quality, which matter.js's
+`persistentKeys` takes (`RootSupervisor.ts:167-169`), and none a host port
+carries. It leaves out every fabric-scoped
 attribute, which matter.js's `persistentKeys` takes whatever its quality
 (`RootSupervisor.ts:168-169`): the state of a fabric is stored by the server
 that holds it — the store's fabric, ACL and group rows, the AccessControl
@@ -9234,7 +9490,7 @@ attribute to a removal path.
 
 ### BD-Matter-DoorLock-CreatorFabricIndexCleared — a removed fabric's index leaves a lock user's and credential's creator and last-modified fields, as in connectedhomeip
 
-matter.js stamps the accessing fabric's index into a user's `creatorFabricIndex` and `lastModifiedFabricIndex` (`packages/node/src/behaviors/door-lock/DoorLockServer.ts:286-287` at `db021da0`), lets only the creator's fabric change a user's name and unique id (`:298-303`) or modify a credential (`:531`), and reacts to no fabric's deletion — a search of the file for `deleting`, `FabricManager` and `fabrics.events` finds no line — so a removed fabric's index stays in those fields; the users are a state field of the server (`:1542-1543`), and whether the node's strip of the attributes its schema marks fabric-scoped (`packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:47-56`) could reach such a field was not traced (unverified). This module follows connectedhomeip instead (owner decision 81; review II, phase 4): `DoorLockServer::OnFabricRemoved` (`src/app/clusters/door-lock-server/CodegenIntegration.cpp:1487-1516` at `6170af84`) sets a removed fabric's `createdBy` and `lastModifiedBy` to `kUndefinedFabricIndex`, 0 (`src/lib/core/DataModelTypes.h:69`), on every occupied user (`:2198-2212`) and credential (`:3333-3347`) and removes nothing. The lock server implements `contract.FabricScopedState`: `MatterDropFabric` clears the two fields of every occupied user and of every stored credential and saves the records — no user, credential or schedule is removed and no LockUserChange is emitted — and `MatterHeldFabrics` lists the indices the records name (`cluster/lock/fabric_state.go:23-88`). Two things go beyond connectedhomeip, which clears from its fabric table's removal callback only (`:52-66`): the node calls the same drop at start and when the lock's endpoint joins, for an index its fabric table does not hold (`reconcileFabricState`, `node/fabric_state.go:96-130`), so a record a host seeded in `DoorLockConfig.Initial` with the index of a fabric not commissioned yet loses it; and every stored credential is cleared whatever its type, where connectedhomeip walks the credential types of its supported features — the fix's reading of `:3363-3389`, not repeated (unverified). By design: a later fabric given a removed fabric's index is no creator of that fabric's users and credentials, and the reconcile also covers a removal whose fan-out did not run to its end. Who sees it: a fabric commissioned into a removed fabric's index cannot rename those users or change those credentials as their creator, where on a matter.js node it can. Pinned by `cluster/lock:TestDropFabricClearsTheRemovedFabricFromUsersAndCredentials` and `TestDropFabricHoldingNothingChangesNothing`.
+matter.js stamps the accessing fabric's index into a user's `creatorFabricIndex` and `lastModifiedFabricIndex` (`packages/node/src/behaviors/door-lock/DoorLockServer.ts:286-287` at `db021da0`), lets only the creator's fabric change a user's name and unique id (`:298-303`) or modify a credential (`:531`), and reacts to no fabric's deletion — a search of the file for `deleting`, `FabricManager` and `fabrics.events` finds no line — so a removed fabric's index stays in those fields; the users are a state field of the server (`:1542-1543`), and whether the node's strip of the attributes its schema marks fabric-scoped (`packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:47-56`) could reach such a field was not traced (unverified). This module follows connectedhomeip instead (owner decision 81; review II, phase 4): `DoorLockServer::OnFabricRemoved` (`src/app/clusters/door-lock-server/CodegenIntegration.cpp:1487-1516` at `6170af84`) sets a removed fabric's `createdBy` and `lastModifiedBy` to `kUndefinedFabricIndex`, 0 (`src/lib/core/DataModelTypes.h:69`), on every occupied user (`:2198-2212`) and credential (`:3333-3347`) and removes nothing. The lock server implements `contract.FabricScopedState`: `MatterDropFabric` clears the two fields of every occupied user and of every stored credential and saves the records — no user, credential or schedule is removed and no LockUserChange is emitted — and `MatterHeldFabrics` lists the indices the records name (`cluster/lock/fabric_state.go:23-88`). Two things go beyond connectedhomeip, which clears from its fabric table's removal callback only (`:52-66`): the node calls the same drop at start and when the lock's endpoint joins, for an index its fabric table does not hold (`reconcileFabricState`, `node/fabric_state.go:96-130`), so a record a host seeded in `lock.Config.Initial` with the index of a fabric not commissioned yet loses it; and every stored credential is cleared whatever its type, where connectedhomeip walks the credential types of its supported features — the fix's reading of `:3363-3389`, not repeated (unverified). By design: a later fabric given a removed fabric's index is no creator of that fabric's users and credentials, and the reconcile also covers a removal whose fan-out did not run to its end. Who sees it: a fabric commissioned into a removed fabric's index cannot rename those users or change those credentials as their creator, where on a matter.js node it can. Pinned by `cluster/lock:TestDropFabricClearsTheRemovedFabricFromUsersAndCredentials` and `TestDropFabricHoldingNothingChangesNothing`.
 
 ### BD-Matter-SessionRolloverClose — a secure session is closed 100 000 messages before its counter runs out, on the device after a flush of its subscriptions, and on the controller once its exchanges in flight have ended
 
@@ -9299,6 +9555,10 @@ R2-P2-ctr-08. Pinned by
 `client/exchange:TestSessionClosedWhenItsCounterNearsExhaustion`,
 `TestRolloverCloseWaitsForTheExchangesInFlight` and
 `secure/channel:TestRolloverDueOnceNearExhaustion`.
+
+### BD-Matter-InitiateRefusedOnPeerLostSession — the client stack opens no exchange on a session lost to its peer, as connectedhomeip; matter.js refuses it one layer up
+
+Stricter than matter.js at the exchange layer, the same through a peer. matter.js's `initiateExchangeForSession` checks nothing before it adds the exchange (`packages/protocol/src/protocol/ExchangeManager.ts:169-180` at `db91886c`; `MessageExchange.ts:369`, `session/Session.ts:129-132`); only an exchange the peer opens on a closing session is declined (`ExchangeManager.ts:435-438`). It keeps a closing or peer-lost session out of reach where a session is chosen: `SessionManager.maybeSessionFor` (`session/SessionManager.ts:690`) and `Peer.newestSession` (`peer/Peer.ts:578-580`) skip it. connectedhomeip refuses at the exchange layer: `ExchangeManager::NewContext` creates no exchange on a session that is not active (`src/messaging/ExchangeMgr.cpp:115-129` at `6170af84`, `IsActiveSession`, `src/transport/SecureSession.h:121`). Here `client/exchange.Manager.Initiate` returns `ErrSessionClosed` on a session lost to its peer whose close still waits for the exchange that observed the loss (`Session.addExchange`, `client/exchange/session.go`): the check and the add are one step under the lock the loss is marked under, so an exchange either is in the loss's snapshot of exchanges to abort or is refused. A session merely closing is not refused, so the CloseSession `Manager.CloseSession` sends and the last exchange at a counter rollover still open. By design: an exchange added after the snapshot was never aborted and held the lost session open (flake 3 of the wave v0.36.0 review, `node:TestRevokeClosesTheFacadePASESessionWithCloseSession`). Who sees it: a holder of a fixed session (`interaction.SessionProvider`, `bridge/bridgetest`) gets `ErrSessionClosed` at once where matter.js's `DedicatedChannelExchangeProvider` (`protocol/ExchangeProvider.ts:123-139`) would open the exchange; what that exchange then meets in matter.js was not traced (unverified). Fact note `notes/review/fact-f5.md`. Pinned by `client/exchange:TestInitiateRefusedOnPeerLostSession`, `client/interaction:TestReadOnPeerLostSessionIsSessionClosed` and `bridge/bridgetest:TestSessionLostWhileItsCloseWaitsIsClosed`.
 
 ### BD-Matter-OTARequestor-BDXSizeCap — an OTA image downloaded over BDX is capped at 256 MiB, and a transfer past the cap is not tried again
 
@@ -9392,9 +9652,17 @@ matter.js starts the download of every distribution point of a revocation lookup
 
 Review II, phase 6b (R2-P6-bound-1905): matter.js filters the points (`packages/protocol/src/dcl/DclCertificateService.ts:1575-1579` at `db91886c`) and downloads every one (`:1587-1596`), with no cap. Here a lookup takes at most `maxCRLPointsPerIssuer` = 64 points per issuer; the rest are dropped and logged once (`dcl.revocation.too_many_points`), and the lookup, incomplete, is not cached, so each such lookup costs 64 downloads. 64 is this module's judgement. Pinned by `controller/dcl:TestRevocationPointsPerIssuerBounded`.
 
+### BD-Matter-DCL-LookupFailureIsAnError — a ledger lookup that failed is an error, not "nothing found"
+
+matter.js answers a failed ledger lookup as it answers an empty one: `getOrFetchCertificate` accepts the `MatterDclError`, logs at debug and returns nothing (`packages/protocol/src/dcl/DclCertificateService.ts:796-799` at `db91886c`; "not in the ledger" returns nothing too, `:755-800`), `update` returns `false` (`:1077-1080`), and `#queryDclForUpdate` logs NOT_FOUND and every other failure and returns `undefined` for both (`packages/protocol/src/dcl/DclOtaUpdateService.ts:279-286`), so `checkForUpdate` (`:299-383`) cannot tell them apart and the update manager takes a failed check for "no update" (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:879-888`). Here the two are apart: `dcl.OTAVersions.CheckForUpdate` and `softwareupdate.Images.CheckForUpdate` return `dcl.ErrNotFound` for a lookup that completed and found nothing and the lookup's error for one that failed (`dcl/ota.go:110-139`, `:219-229`; a ledger that fails beside one that answers, or beside a stored image, is only logged, as in matter.js), `controller/dcl.CertificateStore.GetOrFetchCertificate` returns `ErrCertificateNotFound` or the fetch's error (`controller/dcl/certstore.go:470-498`), `CertificateStore.Update` returns the update's error, and the update manager reports a failed product check (`ota.manager.check_failed`) instead of "no update". What is logged and when is unchanged. The revocation check is not part of this: a CRL that cannot be fetched counts as not revoked in both (`DclCertificateService.ts:734-740`, mirrored at `controller/dcl/revocation.go:245-249`); only a lookup the caller's context ended, which matter.js's `isRevoked` cannot have (no abort parameter, `:709-713`), is an error here (`BD-Matter-DCL-MirroredScope`). Reason: a caller that retries, reports or schedules needs "the ledger was not reachable" apart from "the ledger has nothing" — a controller that shows "up to date" while its ledger is unreachable misleads its operator — and Go's `(T, error)` carries that without a second call (review #6, wave v0.36.0 B2). Who sees it: a host that read `ok == false` as "nothing" now handles an error. Retires when matter.js's lookups report the failure.
+
 ### BD-Matter-MdnsUnicastAnswersBounded — the mDNS responder answers one source by unicast at most once per service a second
 
 matter.js answers by unicast whenever every question of the query asks for it and the quarter-TTL rule allows — no answer's record was multicast longer ago than a quarter of its TTL (`packages/protocol/src/mdns/InterfaceResponder.ts:352-354` at `db91886c`); nothing at these lines counts the unicast answers a source gets. Here (`mdns/answer.go`) a source is answered by unicast with one service's records at most once per `unicastInterval` = 1 s, and the responder remembers at most `maxUnicastSources` = 64 sources at a time; a QU query beyond either is answered by multicast, which the one-second rule between multicasts of a record paces. The interval is the one second of RFC 6762 §6, as the code cites it — the RFC was not re-read (unverified) — applied to the destination of a unicast answer, which is this module's reading; the count follows `maxTruncatedQueries`, the file's bound on its other table per source, and is chosen. Who reaches it: a querier that sends several QU queries for one service within a second, which gets the later answers by multicast. Reason: the source of an mDNS query is not authenticated, and a unicast answer is sent to it. Review II, R2-P3-lan-dev-06. Pinned by `mdns:TestUnicastAnswersToOneSourceAreBounded`; the limit is in `docs/guides/limits.md`. Register row above; the row closes when matter.js paces its unicast answers.
+
+### BD-Matter-MdnsAdvertiserFailureReported — a responder whose receive loop gave up says so to its owner
+
+matter.js logs the error of a bound UDP socket and keeps no state from it — `socket.on("error", error => logger.error("UDP socket error", error))` (`packages/nodejs/src/net/NodeJsUdpSocket.ts:78` at `db91886c`; the mDNS socket is made this way, `packages/general/src/net/udp/UdpMulticastServer.ts:54`, `:71`, `packages/nodejs/src/net/NodeJsNetwork.ts:215-216`), and an error of the mDNS listener is logged as "Unhandled error in MDNS listener" (`packages/general/src/net/dns-sd/MdnsSocket.ts:46-49`); `MdnsService` offers a host nothing to read the responder's health from. Whether a Node.js socket goes on receiving after such an error was not read (unverified). The module's responder reads in a loop of its own, one per address family, and that loop ends for good after `maxConsecutiveReadErrors` = 20 read errors in a row, 100 ms apart (`mdns/socket.go:192-206`, `:410`, `:415`) — a number chosen without a reference, so that a dead socket does not spin. Since wave v0.36.0 the end is reported instead of only logged: `mdns.Advertiser.Err` returns the read error wrapped in `mdns.ErrReceiveStopped` with its family and does not clear (`mdns/responder.go:473-481`), and `node.Node.DiagnoseMDNS` lists it first as the error finding `advertiser_failed` (`mdns.DiagnoseFailure`, `node/mdns.go:158`). The contract carries `Err` for every advertiser; one without a network path answers nil (`mdns.Noop`). Reason: queries on the stopped family go unanswered until the node restarts, and a log line was the only trace of it (review #156); a host's health view needs a value it can read. Nothing on the wire changes. Re-announcing stays an event on both sides — `MdnsServer.broadcast` "Logs and does not throw on failure" (`packages/protocol/src/mdns/MdnsServer.ts:218`, `:220-223`) and `Advertiser.TriggerReannounce` returns nothing — and is no divergence. The row closes when matter.js reports a failed mDNS socket to its owner.
 
 ### BD-Matter-Controller-CommissioningRaceBounded — the commissioning race holds at most 16 attempts in its places and starts each at most 16 s after its device was found
 
@@ -9448,7 +9716,7 @@ matter.js writes the provider's Operate/CASE entry into the ACL of `fabricAuthor
 
 ### BD-chip-ElectricalEnergy-CumulativeEventOnChange — the projected ElectricalEnergyMeasurement emits CumulativeEnergyMeasured when the cumulative energy changes, not with every measurement
 
-matter.js emits CumulativeEnergyMeasured with every `setMeasurement` call that carries a cumulative value, an unchanged one included (`packages/node/src/behaviors/electrical-energy-measurement/ElectricalEnergyMeasurementServer.ts:44-62` at `db91886c`). connectedhomeip emits it for a value whose set reports a change (`CumulativeEnergySnapshot`, `src/app/clusters/electrical-energy-measurement-server/ElectricalEnergyMeasurementCluster.cpp:442-469` at `6170af84`). The measurement projection has no `setMeasurement` call — the host notifies a change, and the projected server is rebuilt on every dispatch — so the bridge observes the notification and emits the event when CumulativeEnergyImported changes to a value (`electricalEnergyEvents`, `bridge/subscribe.go:2775-2786`). By design (review II, R2-P4-nv-05a): "on change" is the one point the projection has, and it is connectedhomeip's. Who sees it: a subscriber to the event gets one per change here, one per measurement call in matter.js. Pinned by `bridge:TestCumulativeEnergyMeasuredEvent`.
+matter.js emits CumulativeEnergyMeasured with every `setMeasurement` call that carries a cumulative value, an unchanged one included (`packages/node/src/behaviors/electrical-energy-measurement/ElectricalEnergyMeasurementServer.ts:44-62` at `db91886c`). connectedhomeip emits it for a value whose set reports a change (`CumulativeEnergySnapshot`, `src/app/clusters/electrical-energy-measurement-server/ElectricalEnergyMeasurementCluster.cpp:442-469` at `6170af84`). The measurement projection has no `setMeasurement` call — the host notifies a change, and the projected server is materialised anew for each request and keeps no reading — so the bridge observes the notification and emits the event when CumulativeEnergyImported changes to a value (`electricalEnergyEvents`, `bridge/subscribe.go:3477-3502`). By design (review II, R2-P4-nv-05a): "on change" is the one point the projection has, and it is connectedhomeip's. Who sees it: a subscriber to the event gets one per change here, one per measurement call in matter.js. Pinned by `bridge:TestCumulativeEnergyMeasuredEvent`.
 
 ### BD-Matter-AttributeOrder-ModelOrder — a cluster's attributes are reported in the model's member order; a server's own reordering and the order of endpoints and clusters are not mirrored
 
@@ -9477,6 +9745,32 @@ Three answers. connectedhomeip marks its context busy when the fail-safe expires
 ### BD-Matter-ACL-NoAdministerEntryAtStart — a fabric whose ACL holds no entry gets no Administer entry at start
 
 When its node comes online, matter.js gives every fabric whose ACL holds no entry an Administer entry for CASE with the subject `fabric.rootNodeId` on the whole node, "Backward compatibility to Matter.js before 0.9.1" (`#online`, `packages/node/src/behaviors/access-control/AccessControlServer.ts:83-103` at `db91886c`); the reaction is bound to the node's `online` lifecycle (`:79-80`), so it runs at every start. This module writes a fabric's Administer entry once, for the CaseAdminSubject of its AddNOC (`cluster/core/operational_credentials.go:2271-2281`), and nothing at start adds one — `NewAccessControl` loads the stored extensions and no more (`cluster/core/access_control.go:280-287`) — so an ACL its administrator emptied stays empty across a restart. By design (owner decision 79; review II, R2-P4-coresec-08): the module grants no privilege unasked; matter.js's entry migrates its own older data, and granted at every start it would undo an administrator that emptied the ACL on purpose. Who sees it: an administrator that removed every entry of its fabric's ACL and restarts the node finds one Administer entry on a matter.js node and none here. No test pins the empty ACL across a restart (none was found; unverified); connectedhomeip was not read (unverified).
+
+### BD-Matter-AccessControl-EnsureEntryWholeEntry — the node's own ACL entry is "already there" only when the whole entry is equal
+
+matter.js's requestor decides whether its entry is present by seven fields —
+`fabricIndex`, `privilege`, `authMode`, `subjects?.length === 0`,
+`targets?.length === 1`, `targets[0].endpoint`, `targets[0].cluster` — and
+does not compare `targets[0].deviceType`; it appends with `subjects: []` and
+writes through `setStateOf`
+(`packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:157-166`,
+`:170-176`, `:178` at `db91886c`). `core.AccessControl.EnsureEntry`
+(`cluster/core/access_control.go`), through which the node installs the
+WebRTC requestor's and the OTA provider's entries (`node/local_acl.go`),
+compares the whole entry as a written list compares entries — privilege,
+auth mode, subjects, targets, so a target's `DeviceType` too; position and
+id ignored; nil and empty alike (`access_control_auxiliary.go`) — under the
+AccessControl write lock, and emits no `AccessControlEntryChanged`, as
+matter.js emits none without a remote actor (`AccessControlServer.ts:286-302`).
+A target with both an endpoint and a device type is refused by the write
+path anyway, so for lists a controller wrote the two comparisons agree.
+Who sees it: a host entry whose subjects or targets differ only in order is
+appended once more, at most one entry per differing form. Never a wider
+grant: the stricter equality can only add an Operate entry. Whether
+matter.js's `subjects?.length === 0` misses an entry a controller wrote back
+with empty subjects (`AccessControlServer.ts:183-190` turns them into
+`null`) was not verified (`notes/review/fact-w2-b5.md`). Wave v0.36.0, B5
+(owner decision B-O7).
 
 ### BD-Matter-WebRtcRequestor-ACLGrantedFabrics — the WebRTC requestor's ACL entry goes into the fabrics the host grants, and into none unasked
 
@@ -9544,7 +9838,7 @@ At the third failed update in a row the module ends the subscription whatever th
 
 ### BD-Matter-PeerPath-TwoStacksOnePath — the device side's peer path composes two stacks, the bridge's and the client stack's
 
-matter.js holds a peer's sessions in one set over one exchange layer: the peer's session set holds every fabric session whoever opened it (`packages/protocol/src/peer/PeerSet.ts:104`, `:108-110`, `:116-125` at `db021da0`), and `Peer.connect` first reuses the newest live session of the required transport (`packages/protocol/src/peer/Peer.ts:369-376`, `:440-448`, `:449-460`), newest meaning the highest `activeTimestamp` among the sessions neither closing nor peer-lost (`:582-602`). This module keeps two stacks, the bridge's (its server socket, `secure/operational`) and `client/` (its own socket, `exchange.Manager`), and a session lives in exactly one. `node` composes them into one unexported peer path (`node/peer_path.go`): the requirement comes from the command (Large Message → TCP), the live session of either stack that meets it and on which the peer sent last is reused, and a new session is established on the client stack, built on demand when `Config.Client` is nil (ADR 0032, Shape 1). By design (owner decision 115): the Large Message gate needs the path now, and one session layer for both roles is ADR 0032's direction, decided after review II under its own ADR. What the cut leaves is recorded in [`matter_behaviour_findings.md`](./matter_behaviour_findings.md): a session the client stack opened is served with the bridge's gates but not the rest of the bridge's server. Who sees it: a peer, only through what the cut leaves; the path itself reuses a live session of either stack and opens TCP for a Large Message command. Pinned by `node:TestPeerPathEstablishesTCPBesideAUDPSession`, `bridge:TestLivePeerSessionNewestByPeerActivity` and `client/handshake:TestStoreResumptionOneRecordForBothRoles`.
+matter.js holds a peer's sessions in one set over one exchange layer: the peer's session set holds every fabric session whoever opened it (`packages/protocol/src/peer/PeerSet.ts:104`, `:108-110`, `:116-125` at `db021da0`), and `Peer.connect` first reuses the newest live session of the required transport (`packages/protocol/src/peer/Peer.ts:369-376`, `:440-448`, `:449-460`), newest meaning the highest `activeTimestamp` among the sessions neither closing nor peer-lost (`:582-602`). This module keeps two stacks, the bridge's (its server socket, `secure/operational`) and `client/` (its own socket, `exchange.Manager`), and a session lives in exactly one. `node` composes them into one unexported peer path (`node/peer_path.go`): the requirement comes from the command (Large Message → TCP), the live session of either stack that meets it and on which the peer sent last is reused, and a new session is established on the client stack, built on demand when `Config.Client` is nil (ADR 0032, Shape 1). By design (owner decision 115): the Large Message gate needs the path now, and one session layer for both roles is ADR 0032's direction, decided after review II under its own ADR. What the cut leaves is recorded in [`matter_behaviour_findings.md`](./matter_behaviour_findings.md): a session the client stack opened is served with the bridge's gates but not the rest of the bridge's server. Who sees it: a peer, only through what the cut leaves; the path itself reuses a live session of either stack and opens TCP for a Large Message command. Pinned by `node:TestPeerPathEstablishesTCPBesideAUDPSession`, `bridge:TestLivePeerSessionNewestByPeerActivity` and `client/handshake:TestStoreResumptionOneRecordForBothRoles`. Since wave v0.36.0 ([ADR 0034](../../docs/adr/0034-one-transport-seam.md)) the two stacks share the transport seam — one StatusReport codec (`mrp.StatusReport`), one handshake reply, one session-intervals type a role is configured with (`sessionparams.Intervals`; the client stack keeps `client/exchange.Intervals` as its MRP timing value), one operational resolver (`client/discovery`, behind the bridge's `OperationalResolver` port) and the typed transport ids — while a client session carries a `route.Route` and the bridge's sessions still their `connRoute`; the two session-id spaces and the ADR 0008 initiator remain until the one session layer.
 
 ### BD-Matter-Controller-DclDownloadDestination — a URL a ledger names is fetched from public addresses only, an OTA record's over https only
 
@@ -9570,7 +9864,7 @@ Review II, phase 6b (owner decisions 194, 195): the controller's node registry (
 
 ### BD-chip-DoorLock-RecordSource — GetUser and GetCredentialStatus answer a record's creator and last-modified fabric only when Matter made the change, as connectedhomeip
 
-matter.js implements both commands and answers the stored indices of a record (`packages/node/src/behaviors/door-lock/DoorLockServer.ts:375-376`, `:598-599` at `db021da0`) and null for an empty slot (`:352-365`, `:583-591`); it models no record made outside Matter: the creator and last-modified fabric of a user and a credential are non-nullable fields with no creation source beside them (`packages/node/src/behaviors/door-lock/LockAuth.ts:67-71`, `:97-101`), and every write path takes the fabric of the invoking context (`DoorLockServer.ts:935-941`). connectedhomeip sets each index only when the creation, respectively the last modification, came through Matter IM, and leaves it null otherwise (`src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578`, `:967-974` at `6170af84`). `cluster/lock` follows connectedhomeip: each record keeps whether its creation and its last modification came through Matter (`fabricThroughMatter`, `cluster/lock/users.go`, `cluster/lock/credentials.go`), and a record a host seeds in `DoorLockConfig.Initial` answers null; rows stored before schema v10 take "through Matter", so a record seeded before then answers the index it was seeded with. Who sees it: a controller reading a host-seeded user or credential. Pinned by `cluster/lock:TestParity_DoorLock_RecordSource`. Register row above; the row closes when matter.js models a record's source.
+matter.js implements both commands and answers the stored indices of a record (`packages/node/src/behaviors/door-lock/DoorLockServer.ts:375-376`, `:598-599` at `db021da0`) and null for an empty slot (`:352-365`, `:583-591`); it models no record made outside Matter: the creator and last-modified fabric of a user and a credential are non-nullable fields with no creation source beside them (`packages/node/src/behaviors/door-lock/LockAuth.ts:67-71`, `:97-101`), and every write path takes the fabric of the invoking context (`DoorLockServer.ts:935-941`). connectedhomeip sets each index only when the creation, respectively the last modification, came through Matter IM, and leaves it null otherwise (`src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578`, `:967-974` at `6170af84`). `cluster/lock` follows connectedhomeip: each record keeps whether its creation and its last modification came through Matter (`fabricThroughMatter`, `cluster/lock/users.go`, `cluster/lock/credentials.go`), and a record a host seeds in `lock.Config.Initial` answers null; rows stored before schema v10 take "through Matter", so a record seeded before then answers the index it was seeded with. Who sees it: a controller reading a host-seeded user or credential. Pinned by `cluster/lock:TestParity_DoorLock_RecordSource`. Register row above; the row closes when matter.js models a record's source.
 
 ### BD-Matter-Subscription-ReportWaitBound — the wait for an ongoing report's StatusResponse runs from the send and adds a term for the peer's retransmissions
 
@@ -9582,7 +9876,7 @@ matter.js stores a downloaded image under its final file name and verifies it af
 
 ### BD-Matter-OTAImage-LedgerChecksumRequired — an update from the ledger is made available only when its record states the whole-file checksum
 
-matter.js checks the checksum only when the record carries one, `if (updateInfo.otaChecksum)`, and otherwise validates the image by its header, payload size and file size and stores or reuses it (`packages/protocol/src/dcl/DclOtaUpdateService.ts:394-408`, `:433-439`, `:569-574` at `db021da0`; `packages/protocol/src/ota/OtaImageReader.ts:88-107`); the ledger's empty checksum becomes undefined before that (`packages/protocol/src/dcl/DclClient.ts:394-395`), and its applicability filter asks for no checksum (`DclOtaUpdateService.ts:786-819`). The module refuses the missing checksum: `Images.DownloadUpdate` refuses a production or test-net record without `otaChecksum` with `ErrOTA` and a `dcl.ota.no_checksum` line before it downloads or reuses anything, and a stored prod or test image whose provenance record (`<file>.origin`) names neither a ledger checksum it was checked against nor the host is not offered by `Images.CheckForUpdate`, not opened by `Images.Open` and no candidate of `Manager.UpdateExistsFor`; the file is kept, and a later reuse under a record with the checksum binds it (`controller/softwareupdate/images.go`, `controller/softwareupdate/manager.go`). `ImagesConfig.AllowUnverifiedLedgerImages` admits these and logs each admission (`dcl.ota.no_checksum_admitted`); an image the host supplies itself needs no checksum. The rest mirrors matter.js: an absent checksum type is SHA-256, and an unsupported type and a mismatch are errors (`DclOtaUpdateService.ts:397-400`, `OtaImageReader.ts:88-93`; `dcl/ota.go`). By design (owner decision 117): matter.js's own record type documents that both checksum fields "SHALL be provided if the OtaUrl field is populated" (`packages/types/src/dcl/device-software-version.ts:103-109`, `:111-113`), and the CSA's post-certification check reports a valid record with an `otaUrl` and no checksum keys and compares the downloaded image with them (connectedhomeip `src/python_testing/post_certification_tests/production_device_checks.py:287-289`, `:306-323` at `6170af84`); the option covers test ledgers and laboratories. Whether the specification text makes the checksum mandatory was not read (unverified). Who sees it: a host whose ledger record carries no checksum, which gets no update without the option; images stored by a release before the provenance record, which are served again once a ledger update with the checksum reuses them. Pinned by `controller/softwareupdate:TestImagesRequireTheLedgersChecksum`, `TestManagerOffersOnlyServableStoredImages` and `TestImagesProvenanceNamesItsBytes`.
+matter.js checks the checksum only when the record carries one, `if (updateInfo.otaChecksum)`, and otherwise validates the image by its header, payload size and file size and stores or reuses it (`packages/protocol/src/dcl/DclOtaUpdateService.ts:394-408`, `:433-439`, `:569-574` at `db021da0`; `packages/protocol/src/ota/OtaImageReader.ts:88-107`); the ledger's empty checksum becomes undefined before that (`packages/protocol/src/dcl/DclClient.ts:394-395`), and its applicability filter asks for no checksum (`DclOtaUpdateService.ts:786-819`). The module refuses the missing checksum: `Images.DownloadUpdate` refuses a production or test-net record without `otaChecksum` with `ErrOTA` and a `dcl.ota.no_checksum` line before it downloads or reuses anything, and a stored prod or test image whose provenance record (`<file>.origin`) names neither a ledger checksum it was checked against nor the host is not offered by `Images.CheckForUpdate`, not opened by `Images.Open` and no candidate of `Manager.UpdateExistsFor`; the file is kept, and a later reuse under a record with the checksum binds it (`controller/softwareupdate/images.go`, `controller/internal/updates/manager.go`). `ImagesConfig.AllowUnverifiedLedgerImages` admits these and logs each admission (`dcl.ota.no_checksum_admitted`); an image the host supplies itself needs no checksum. The rest mirrors matter.js: an absent checksum type is SHA-256, and an unsupported type and a mismatch are errors (`DclOtaUpdateService.ts:397-400`, `OtaImageReader.ts:88-93`; `dcl/ota.go`). By design (owner decision 117): matter.js's own record type documents that both checksum fields "SHALL be provided if the OtaUrl field is populated" (`packages/types/src/dcl/device-software-version.ts:103-109`, `:111-113`), and the CSA's post-certification check reports a valid record with an `otaUrl` and no checksum keys and compares the downloaded image with them (connectedhomeip `src/python_testing/post_certification_tests/production_device_checks.py:287-289`, `:306-323` at `6170af84`); the option covers test ledgers and laboratories. Whether the specification text makes the checksum mandatory was not read (unverified). Who sees it: a host whose ledger record carries no checksum, which gets no update without the option; images stored by a release before the provenance record, which are served again once a ledger update with the checksum reuses them. Pinned by `controller/softwareupdate:TestImagesRequireTheLedgersChecksum`, `TestManagerOffersOnlyServableStoredImages` and `TestImagesProvenanceNamesItsBytes`.
 
 ### BD-chip-SessionEvictionFabricFirst — at a full session id space the least recently active session of the fabric that holds the most sessions is closed
 
@@ -9660,11 +9954,11 @@ The update attempts of one fabric's requestors are capped at 16 running attempts
 
 ### BD-Matter-OTAProvider-ReportAttemptStatusUnless — a status report and its "unless settled" check are one step under the manager's lock
 
-`OTAUpdateManager.ReportAttemptStatus` takes `unless` statuses, so the closed BDX transfer's "cancel unless settled" is checked and written under one hold of the manager's lock (`cluster/core/ota_standalone.go`, `controller/softwareupdate/provider.go` `providerPorts`); matter.js's closed listener checks the status (`packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:285-290` at `db91886c`) and reports through `endpoint.act` (`:417-419`). It returns whether it recorded the status, which the provider's `OnAttemptStatus` observer needs; matter.js's `reportAttemptStatus` returns nothing (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2014-2019` at `db91886c`). Why: the provider's listeners run on BDX goroutines, and a resent ApplyUpdateRequest between the check and the write would otherwise be overwritten with Cancelled. Pin lift b25ed960, wave P4b (decisions 439, 446).
+`OTAUpdateManager.ReportAttemptStatus` takes `unless` statuses, so the closed BDX transfer's "cancel unless settled" is checked and written under one hold of the manager's lock (`cluster/core/ota_standalone.go`, `controller/internal/updates/provider.go` `providerPorts`); matter.js's closed listener checks the status (`packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:285-290` at `db91886c`) and reports through `endpoint.act` (`:417-419`). It returns whether it recorded the status, which the provider's `OnAttemptStatus` observer needs; matter.js's `reportAttemptStatus` returns nothing (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2014-2019` at `db91886c`). Why: the provider's listeners run on BDX goroutines, and a resent ApplyUpdateRequest between the check and the write would otherwise be overwritten with Cancelled. Pin lift b25ed960, wave P4b (decisions 439, 446).
 
 ### BD-chip-TimeSync-StateBeforePersist — a time-zone or DST transition moves the state before it is stored, as connectedhomeip
 
-Under the Ahead row of `BD-chip-TimeSynchronization-Features`. On the read path a time-zone or DST transition moves the state before it is stored, and a failed store leaves the stored list behind and the transition unreported, as connectedhomeip moves the state first and answers kInvalid on a failed store (`src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:936`, `:940-945` time zone — `StoreTimeZone` `:944`; `:998-1004` DST — `StoreDSTOffset` `:1002`, at `6170af84`). Kept: chip's order (`cluster/core/time_synchronization_features.go`). Review II, R2-P6-store-1266.
+Under the Ahead row of `BD-chip-TimeSynchronization-Features`. On the transition path (chip's read path; here the transition timer, decision A37) a time-zone or DST transition moves the state before it is stored, and a failed store leaves the stored list behind and the transition unreported, as connectedhomeip moves the state first and answers kInvalid on a failed store (`src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:936`, `:940-945` time zone — `StoreTimeZone` `:944`; `:998-1004` DST — `StoreDSTOffset` `:1002`, at `6170af84`). Kept: chip's order (`cluster/core/time_synchronization_features.go`). Review II, R2-P6-store-1266.
 
 Review II, run 4 (R4-store-4152, R4-store-4151): SetTrustedTimeSource reports its change only once the store took it, as connectedhomeip (`src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:571-593`, `NotifyAttributeChangedIfSuccess` `:592`; `src/app/server-cluster/DefaultServerCluster.cpp:135-144`), and as there memory moves first and a refused store still answers SUCCESS (`TimeSynchronizationCluster.cpp:575`, `:1138-1158`). At a fabric's removal chip clears the removed fabric's source and ignores the store error (`:1020-1028`), all at `6170af84`; here a refused store stays owed — `MatterHeldFabrics` keeps listing the fabric and the next drop stores again — so a restart does not load the removed fabric's source, the module's own (`cluster/core/time_synchronization_features.go`). Pinned by `TestSetTrustedTimeSourceRefusedStoreReportsNothing`, `TestTimeSyncDropRefusedStoreStaysOwed`.
 
@@ -9733,6 +10027,10 @@ matter.js walks every root the ledger lists (`fetchRootCertificateList`, `for (c
 ### BD-Matter-DnssdCachedAddressesBounded — a cached host holds at most five A/AAAA records
 
 matter.js installs every record of a name with no bound per name (`this.#records.set(key, recordWithExpire)` in `installRecord`, `packages/general/src/net/dns-sd/DnssdName.ts:158`, `:114` at `db91886c`); its only bound is on staged hosts (`DnssdNames.ts:21`, `STAGED_IP_RECORDS_MAX_HOSTS = 250`, `:141`). Here a host in the cache holds at most `maxCachedAddressesPerHost` = 5 A/AAAA records, the staging's number; before a new one is installed the one installed or refreshed longest ago is deleted as an expiry would delete it (`client/discovery/name.go` `boundAddresses`). Reason: a sender cannot set the number of a peer's connection targets. Review II, R2-P6-bound-2101, owner decision 45. Pinned by `client/discovery:TestNames_CachedAddressesPerHostAreBounded`. Register row above; the row closes when matter.js bounds a name's records.
+
+### BD-Matter-OperationalResolveKnownFirst — the bridge's operational resolver returns a cached address again after it failed
+
+matter.js connects a peer through one long-lived `IpService` whose status marks the service unreachable after a failure — a network error (`packages/protocol/src/peer/PeerConnection.ts:767-771` at `db91886c`), the first retransmission of a message (`:913-919`), an attempt without a session (`packages/general/src/net/dns-sd/IpServiceStatus.ts:128-131`) — and then runs `IpServiceResolution` beside the attempts at the known addresses (`IpServiceStatus.ts:152-155`, `:177`). Here the bridge's port `bridge.OperationalResolver` (`discovery.Names.ResolveOperational`) answers the addresses the cache holds at once and resolves only when it holds none, as matter.js's address stream starts with the known set (`dns-sd/IpService.ts:151-170`), but the port has no "unreachable" report back: when CASE fails at every returned address (`bridge/case_initiator.go`), the next call returns the same ones until their records expire or the peer re-announces. Reason: owner decision O1 (2026-12-06, `notes/review/fact-resolver.md`) — matter.js's cut with the smallest change; the long-lived service with its status for the bridge paths (re-establishment, ICD check-in) through the peer stack is a later wave. Pinned by `client/discovery:TestResolveOperational_KnownAddressesAnswerAtOnce`, `TestResolveOperational_ExpiredAddressIsResolvedAgain`. Retires when the bridge paths connect through a long-lived service with status.
 
 ### BD-Matter-Binding-CreatedPeerReleased — the binding manager stops the connection process of a peer it created when the node's last entry goes
 
@@ -9909,15 +10207,31 @@ matter.js redacts values its model marks `isSecret` from its logs (`packages/mod
 
 ### BD-Matter-OTAManager-QueueRunAfterChange — the update queue runs at the end of the change that asks for it, with the manager's lock released for the registry read
 
-matter.js runs `#triggerQueuedUpdate` inside the change and reads `#peerOf` at that instant (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:550-561`, `:1302-1353` at `db91886c`). The Go manager runs the queue a change asks for at the end of that change, with its lock released for one read of the registry, because the registry and its nodes have locks of their own that are not taken under the manager's lock. A peer counts as gone only when that read did not find its node and no change gave it state after the read began (a change sequence, so nothing queued meanwhile is dropped), and the change's own events run after its run, on its caller (`controller/softwareupdate/manager.go` `unlock`, `readPresenceLocked`) — so within one change the events the change posts itself (in the product check, `UpdateAvailable`) come before the events of its deferred queue run (another peer's `UpdateFailed` after a stall), where matter.js queues the run's events first (`:1291` before `:932`). `ForceUpdate` runs the queue before its forced announcement, as `:1291` before `:1521`. Why: a translation of the concurrency model, not a behaviour choice (decision 479). Pinned by `controller/softwareupdate:TestManagerPresenceAsOfTheRun`, `…TestManagerChangeEmitsItsOwnEvents` and `…TestManagerForceRunsTheQueueFirstParity`. Pin lift b25ed960, unit P5-A.
+matter.js runs `#triggerQueuedUpdate` inside the change and reads `#peerOf` at that instant (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:550-561`, `:1302-1353` at `db91886c`). The Go manager runs the queue a change asks for at the end of that change, with its lock released for one read of the registry, because the registry and its nodes have locks of their own that are not taken under the manager's lock. A peer counts as gone only when that read did not find its node and no change gave it state after the read began (a change sequence, so nothing queued meanwhile is dropped), and the change's own events run after its run, on its caller (`controller/internal/updates/manager.go` `unlock`, `readPresenceLocked`) — so within one change the events the change posts itself (in the product check, `UpdateAvailable`) come before the events of its deferred queue run (another peer's `UpdateFailed` after a stall), where matter.js queues the run's events first (`:1291` before `:932`). `ForceUpdate` runs the queue before its forced announcement, as `:1291` before `:1521`. Why: a translation of the concurrency model, not a behaviour choice (decision 479). Pinned by `controller/softwareupdate:TestManagerPresenceAsOfTheRun`, `…TestManagerChangeEmitsItsOwnEvents` and `…TestManagerForceRunsTheQueueFirstParity`. Pin lift b25ed960, unit P5-A.
 
 ### BD-Matter-OTAManager-AnnouncementLog — a failed announcement is classified without matter.js's "not a MatterError" branch
 
-`#announce` (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1417-1444` at `db91886c`) warns for an error outside matter.js's `MatterError` hierarchy, which is a programming error. In Go such an error is a panic, not an `error`, so the branch has no input. Go's classification is the rest of that table: an announcement that the timeout aborted is logged at Info, any other abort is not logged, a closed session or peer at Debug, and any other failure at Info (`controller/softwareupdate/manager.go` `runAnnouncement`). Whether Go's two closed errors (`exchange.ErrSessionClosed`, `peer.ErrClosed`) are all of matter.js's `ClosedError` cases was not read (unverified). Decision 481; pin lift b25ed960, unit P5-A.
+`#announce` (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1417-1444` at `db91886c`) warns for an error outside matter.js's `MatterError` hierarchy, which is a programming error. In Go such an error is a panic, not an `error`, so the branch has no input. Go's classification is the rest of that table: an announcement that the timeout aborted is logged at Info, any other abort is not logged, a closed session or peer at Debug, and any other failure at Info (`controller/internal/updates/manager.go` `runAnnouncement`). Whether Go's two closed errors (`exchange.ErrSessionClosed`, `peer.ErrClosed`) are all of matter.js's `ClosedError` cases was not read (unverified). Decision 481; pin lift b25ed960, unit P5-A.
 
-### BD-Matter-OTAManager-LegacyStatusPhase — the deprecated status hook moves an entry into progress without an attempt (closes at v0.26.0)
+### BD-Matter-OTAManager-UpdateStatusEvent — every status of an attempt is reported as its own event, which matter.js does not emit
 
-The deprecated `Manager.OnStatusChange` has no counterpart at the pin: matter.js has no `onOtaStatusChange` any more (no hit in `packages/node/src`, `packages/protocol/src` at `b25ed960`). An entry it moves is in `progress` without an attempt, carrying the reported status and apply delay. Such an entry stalls after its time plus the apply delay plus 15 minutes, never counts as failed, is skipped by `#retarget`, and is replaced by a linked attempt (`controller/softwareupdate/manager.go` `updatePhase`). Why: a legacy view through the deprecation window, nothing to mirror (decisions 466, 472, 481). The row and the phase leave with `OnStatusChange` in v0.26.0. Pin lift b25ed960, unit P5-A.
+matter.js's update manager has four events: `updateAvailable`, `updateApplying`, `updateDone` and `updateFailed` (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2285`, `:2298`, `:2301`, `:2309` at `db91886c`); it has no status event and no `onOtaStatusChange` (no hit in the checkout at the pin). `#reportAttemptStatus` (`:2021-2050`) logs the change, sets the status on the attempt, returns while `suppressUpdates` is set or when no queued update is linked to the attempt (`:2028-2034`), and emits one event only, `updateApplying`, when a linked attempt becomes `Applying` and was not `Applying` before (`:2046-2048`). The Go manager reports every status it records in addition as `softwareupdate.UpdateStatus` (`controller/softwareupdate/events.go`): `reportAttemptStatusLocked` queues it before the `suppress` check, `updateAppliedLocked` reports `Done` with the version from NotifyUpdateApplied, and `postStatusLocked` posts it (`controller/internal/updates/manager.go`); it is delivered as every event is, never on the path that received the node's message. Why: a host that drives a UI needs each step of the transfer, which matter.js's four events do not carry. Pinned by `controller:TestOTAPushFromTheController` (the status sequence of a pushed update). Replaces `BD-Matter-OTAManager-LegacyStatusPhase`, whose `Manager.OnStatusChange` and attempt-less phase the module no longer has.
+
+### BD-Matter-OTAManager-ConsentsPersist — the update manager's consents survive a restart
+
+matter.js keeps the consents in memory only: the doc of `addUpdateConsent` says "The consents are not persisted." (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1557-1558` at `db91886c`), and `Internal.consents` is a `PeerAddressMap<UpdateConsent>` whose content "is not persisted" (`:2211-2218`); an `UpdateConsent` is the target, the peer address and `failedAt` (`:82-85`), and a deleted peer loses its consent (`#forgetPeer`, `:319-327`). The Go manager saves them through `softwareupdate.Config.Consents` (a `ConsentStore`: `Load` at `Start`, `Save` of all consents once per change, after the manager's lock is released, a newer snapshot never overwritten by an older one); the controller sets it to its own database, settings key `controller.ota.consents` (JSON, unsealed), with no field in `OTAConfig`, and `Controller.Erase` removes it. Every change saves: a consent given or replaced, a failure that sets `failedAt`, the retention's expiry, a completed update (which reports no `UpdateConsentChanged`), a node gone at a full check, `RemoveConsent`, `NodeDeleted`. `Start` restores them by the rules that hold at run time: the consent of a peer the registry does not hold, or whose node's vendor or product differ (as `AddUpdateConsent` refuses it), is dropped (as `forgetGone`), as is one with invalid transfer options (as `AddUpdateConsent` refuses them), one for a version at or below the one the node runs is dropped (as `completeUpdateLocked`), a failed one keeps `failedAt`, so its 24-hour retention runs on and ends at the same instant, and one whose retention ended is dropped; the rest are taken as `storeConsentLocked` takes a consent, reported as `UpdateConsentChanged` and an applicable node's update queued. A consent given before `Start` wins over a stored one, and one that `RemoveConsent` (of its version or of all) or `NodeDeleted` removed before `Start` is not restored and leaves the store with the first save; nothing is saved before the stored ones are loaded or after a failed load. A failed `Save` is logged and the consents count as unsaved again, unless a newer save is under way, so the manager's next operation saves them; there is no retry without activity and none after `Close`. Why: a consent is an explicit act of the user that a restart in the middle of an update should not revoke; the controller owns the database already, so a host port would be a second persistence beside it (owner decision 1, 2026-12-06, `notes/review/fact-ota-705-709.md`). A node commissioned again is another peer, so it gets no consent of the old one, as in matter.js. Register row above. Pinned by `controller/softwareupdate:TestConsentsSurviveARestart`, `…TestConsentsFailedKeepsItsRetention`, `…TestConsentsExpiredRetentionNotRestored`, `…TestConsentsRemovedNotRestored`, `…TestConsentsNodeRemovedDropsTheStoredConsent`, `…TestConsentsReachedVersionNotRestored`, `…TestConsentsSavedOncePerChangeOffTheLock`, `…TestConsentsLoadFailureSavesNothing`, `…TestConsentsGivenBeforeStartWin`, `…TestConsentsRemovedBeforeStartNotRestored`, `…TestConsentsSaveFailureRetriedByTheNextOperation`, `…TestConsentsOlderSnapshotNeverOverwritesANewer`, `…TestConsentsNotSavedAfterClose`, `…TestConsentsCloseWaitsForASave` and `controller:TestOTAConsentSurvivesAControllerRestart` (go-fabric#705).
+
+### BD-Matter-OTAManager-KnownUpdatesKept — the updates a check found are readable, survive a restart and are withdrawn when they no longer apply
+
+matter.js keeps the update a check found per peer in `Internal.knownUpdates`, a `PeerAddressMap<SoftwareUpdateInfo>` in memory with no getter (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2256` at `db91886c`); it is read only inside `queryUpdates` (`:854`), set per peer of the product group (`:920`), dropped at completion (`:1126-1127`) and at peer deletion (`:319-329`), and neither cleared when a later check finds nothing (`:886-888`) nor when one product's check fails (`:851-865`). The Go manager keeps the same map (`known`) and makes it a readable, honest cache: `controller.SoftwareUpdates.AvailableUpdates` (`softwareupdate.AvailableUpdate` per peer: the found `SoftwareUpdateInfo`, the node's version it was found against, `CheckedAt`, and the last failed check of the product since, `CheckFailedAt` and `CheckError`) is a snapshot shaped like `QueuedUpdates`. The set itself is matter.js's: unconditional, with no version or scope comparison (`:920`; `queryUpdates` defaults `includeStoredUpdates` to false, `:811`). Beyond matter.js the update is withdrawn, reported as the Go-only `UpdateWithdrawn`, when the node's Basic Information no longer leaves it applicable — on `NodeChanged`, which sees every applied read or report, when its vendorId or productId differ from the update's or it runs the update's version or a higher one (one rule, `stillApplies`, for the run time and the restore) — and in the check's own loop when the node was already seen at the found version or a higher one, where it is not kept and a stale entry is withdrawn. matter.js emits updateAvailable at `:931-932` (via `:1257-1258`) without comparing the node's version; here it is withheld when the node is observed at or above the found version, so `UpdateAvailable` stays the edge of entering `AvailableUpdates()`; the queueing at `:927-930` is mirrored unchanged. It is also withdrawn when a successful check of the product finds nothing within the scope the update was found in: each entry records whether the check that found it included the stored images (`LedgerOnly`, persisted), and a check without them withdraws only a ledger-only entry, a check with them either, since a stored image a ledger-only check did not look at may still offer the update; a restored record without the field counts as found with the stored images. `Info.Source` is no proxy for the scope: a stored production image reports the production source. A failed check keeps the entry, as matter.js does, and records the failure for the failed product's entries only; completion of the node's queued update (also to a lower version than the one found, `:1126-1127`) and deletion drop it as matter.js does, without that event. The map is saved through `softwareupdate.Config.AvailableUpdates` (an `AvailableUpdateStore`, the `ConsentStore` pattern: `Load` at `Start` before the first check, `Save` of all once per change, after the manager's lock is released, a newer snapshot never overwritten by an older one, nothing saved after a failed load — except a load whose error wraps `softwareupdate.ErrAvailableUpdatesUnreadable`, stored content that cannot be read, which is logged, dropped and overwritten by the first save); the controller sets it to its own database, settings key `controller.ota.available` (JSON, unsealed), with no field in `OTAConfig`, and `Controller.Erase` removes it. `Start` restores it without events, dropping the update of a peer the registry does not hold, or one the node's cached Basic Information no longer leaves applicable by the run-time rule; a node without cached Basic Information keeps it. The restore does not judge them again under the lock: a deletion or version change between the registry read and the restore finds the manager suppressed and is caught by the node's next `NodeChanged` or the next full check. nil keeps it in memory only, as matter.js. The periodic check is unchanged (`BD-Matter-OTAManager-CheckOnRequestOnly`). Why: a host must show the updates found after a restart or when a page opens without checking again, and a cache that is read must not show an update that no longer applies (owner decision U-OTA-1, 2026-12-09, `notes/review/wave-plan.md`). Register row above. Pinned by `controller/internal/updates:TestAvailableUpdatesListedAndSaved`, `…TestAvailableUpdatesEmptyCheckWithdraws`, `…TestAvailableUpdatesVersionReachedWithdraws`, `…TestAvailableUpdatesCompletionAndDeletionDropSilently`, `…TestAvailableUpdatesSurviveARestart`, `…TestAvailableUpdatesLoadFailureSavesNothing`, `…TestAvailableUpdatesWithoutStoreInMemory`, `…TestAvailableUpdatesGetterRace`, `…TestAvailableUpdatesEmptyCheckRespectsScope`, `…TestAvailableUpdatesNodeAtTheVersionDuringTheCheck`, `…TestAvailableUpdatesOtherProductUntouched`, `…TestAvailableUpdatesSaveFailureRetriedByTheNextOperation`, `…TestAvailableUpdatesOlderSnapshotNeverOverwritesANewer`, `…TestAvailableUpdatesNodeChangedWithdraws`, `…TestAvailableUpdatesUnreadableStoreOverwritten`, `controller:TestOTAAvailableUpdateSurvivesAControllerRestart`, `…TestOTAAvailableUpdateCompletedLeavesWithDone` and `…TestOTAAvailableLoadTellsContentFromStore` (go-fabric#733).
+
+### BD-Matter-OTAManager-CheckOnRequestOnly — the update manager can check on request only, and an explicit check still runs
+
+matter.js always checks periodically: `#nodeOnline` schedules the first check 5 to 10 minutes after the node comes online (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:284-293` at `db91886c`), `#initializeUpdateCheck` then starts the periodic timer with `state.updateCheckInterval` (`:359-372`), default `Hours(24)` (`:2146-2147`); it has no off value. `softwareupdate.Config.UpdateCheck` (and `controller.OTAConfig.UpdateCheck`) is a sealed `CheckPolicy`: the zero value is matter.js's 24 hours, `CheckEvery(d)` another period (positive, else `New` fails), and `CheckOnRequestOnly()` runs no scheduled check, the first included — in effect as matterjs-server's `checkOnRequestOnly`, whose timers still fire into a `checkForUpdates` that returns at once (`packages/ws-controller/src/controller/ServerSoftwareUpdateManager.ts:19-24`, set from `disableAutoSubscription`, `…/ControllerNode.ts:141-143` at `ef286b01`). Unlike matterjs-server, where `checkForUpdates()` returns at once under that flag and so the obsolete-image cleanup goes with it (`packages/ws-controller/src/controller/ServerSoftwareUpdateManager.ts:10-11`, `:19-24` at `ef286b01`), an explicit `Manager.CheckForUpdates` runs and purges here: the host asked (owner decision 4, 2026-12-06, `notes/review/fact-ota-705-709.md`). Why a sealed type: a negative duration as "off" is a convention inside the value range, a bool beside the interval allows contradictory states. Pinned by `controller/softwareupdate:TestCheckPolicyOnRequestOnly`, `…TestCheckPolicyDefaultChecksEvery24Hours`, `…TestCheckPolicyEvery` and `…TestCheckPolicyEveryRefusesNonPositive` (go-fabric#706).
+
+### BD-Matter-OTAManager-LocalImagesOwnGate — stored local images have a switch of their own, apart from test images
+
+matter.js offers stored local and test-net images together, only with `allowTestOtaImages`, in the check as at QueryImage: `#includeNonProductionImages` is `state.allowTestOtaImages` (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:649-655` at `db91886c`), QueryImage selects with it (`:685-690`), the check passes `isProduction: this.#includeNonProductionImages ? undefined : true` (`:884`), from which `checkForUpdate` derives `includeNonProductionImages: isProduction !== true` (`packages/protocol/src/dcl/DclOtaUpdateService.ts:318-324`), and the filter keeps `includeNonProductionImages || mode === "prod"` (`:394-401`); the state's doc says "Stored test-net and local images are only offered while it is true" (`SoftwareUpdateManager.ts:224-226`). Here the local image has its own switch, `Config.AllowLocalImages` (and `controller.OTAConfig.AllowLocalImages`, default off); `AllowTestImages` asks the test-net ledger and offers stored test-net images only. Check and QueryImage still select through one function (`Images.applicable`, given the allowed modes; the check passes them as `CheckOptions.StoredModes`), so a version the check reports is one QueryImage offers. The cleanup is unchanged: local images stay (`SoftwareUpdateManager.ts:728-733`). Why: an image the host supplied and an image of the test ledger are two trust questions — a host that delivers its vendor's production image must not have to admit the test ledger for it. Both switches on are matter.js's `allowTestOtaImages = true`. Pinned by `controller/softwareupdate:TestManagerLocalImagesOwnGate`; the ported selection rows of `TestManagerStoredImageSelectionParity` and `TestManagerOfferParity` set both switches for matter.js's one (go-fabric#708, owner decision 2, 2026-12-06).
 
 ### BD-Matter-CertificateUpdate-TypedOutcome — a failed NOC update names its outcome as a value
 
@@ -10057,3 +10371,33 @@ matter.js ends the holds when the node goes offline and refuses a held signal st
 
 matter.js logs each refused signal with the outcome of its wait, `wait=not-held|registered|hold-ended|timed-out` (`packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:329-332`, `HoldWait` `:395` at `db91886c`). The Go requestor has no logger, and `RequestorRefusals.Refused` (generated, `cluster/spec/webrtctransportrequestor/server_gen.go`) carries the signal, the session id, the fabric and the node, no wait outcome; the generated interface is not changed for a debug detail. Review II, phase 9, decision 745. Reason: a changed observer interface breaks every implementer for a line matter.js writes at debug level only.
 
+### BD-chip-GeneralCommissioning-FailSafeLimitsConsistent — a cumulative fail-safe limit below the fail-safe expiry length is refused at construction
+
+matter.js seeds BasicCommissioningInfo's `failSafeExpiryLengthSeconds` (60) and `maxCumulativeFailsafeSeconds` (900) only where they are undefined and compares the two nowhere (`packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:37-48` at `db91886c`; the model gives `MaxCumulativeFailsafeSeconds` only `constraint: "desc"`, `packages/model/src/standard/elements/general-commissioning.element.ts:146`). connectedhomeip asserts the pair at compile time, `static_assert(MAX_CUMULATIVE >= EXPIRY_LENGTH)` (`src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:186-187` at `6170af84`). `core.NewGeneralCommissioning` refuses a `MaxCumulativeFailsafeSeconds` below `FailSafeExpiryLengthSeconds`, after both defaults, with `core.ErrFailSafeLimitsContradict`, where the server used to raise the cumulative limit silently (review K7, finding 117). matter.js does not model the check rather than decide it otherwise, so this is behaviour ahead of matter.js with connectedhomeip as its source, not a divergence. Pinned by `TestGencomm_CumulativeBelowExpiryRefused` (`cluster/core/general_commissioning_test.go`).
+
+### BD-Matter-Attestation-TrustIsNamed — the commissioner refuses a missing trust store; no chain check is reachable only by name
+
+matter.js takes the DCL certificate service as optional: `ControllerCommissioner.ts` hands `undefined` when the environment has none (`packages/protocol/src/peer/ControllerCommissioner.ts:720-722` at `db91886c`; `packages/protocol/src/certificate/DeviceAttestationValidator.ts:225-230`, `packages/protocol/src/peer/ControllerCommissioningFlow.ts:126-127`), and the validator then runs without a chain check and with the warning finding `DclServiceUnavailable` (`DeviceAttestationValidator.ts:359-366`); an unset test-certificate choice is production trust (`acceptsTestCertificates = acceptTestCertificates ?? fetchTestCertificates ?? false`, `packages/protocol/src/dcl/DclCertificateService.ts:433-435`). This module follows connectedhomeip, which has no path without a verifier: `DeviceCommissioner::Init` requires one (`src/controller/CHIPDeviceController.cpp:502-512` at `6170af84`) — `params.deviceAttestationVerifier`, else the global one (`:502-505`) — and the global default is a placeholder that confirms nothing, `UnimplementedDACVerifier` (`src/credentials/attestation_verifier/DeviceAttestationVerifier.cpp:30-86`; a `nullptr` handed to `SetDeviceAttestationVerifier` is ignored, `:210-217`), so the `CHIP_ERROR_INVALID_ARGUMENT` branch (`CHIPDeviceController.cpp:506-511`) is not reached when the default is set up. Here: `commissioner.New` refuses a `Context` without `Attestation`, `attestation.Validate` refuses one without `Store` (`attestation.ErrNoTrustStore`), and an unset or unknown `attestation.TrustMode` is an error, not production trust. No chain check stays reachable, but only by name — `attestation.Unchecked()` (`attestation.Trust(attestation.None)`), which carries matter.js's `DclServiceUnavailable` warning. Reason: a store left out by mistake must not commission without a chain check; the divergence only tightens (A-K10, review findings 5 and 145). Owner-Entscheidung 2026-12-08. Pinned by `TestContextWiring` (`controller/commissioner/wiring_test.go`), `TestNoStore` (`controller/attestation/validate_test.go`) and `TestTrustRefusesAnUnsetOrUnknownMode` (`controller/attestation/trust_test.go`).
+
+### BD-chip-TestEventTriggers-PerServer — the cluster servers take their own test event triggers, after connectedhomeip's handler list; the choice by endpoint bits is this module's own
+
+matter.js has one hook for TestEventTrigger: after the enable-key gate (`packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts:213-222` at `db91886c`) it calls `triggerTestEvent` (`:228`), whose default answers InvalidCommand (`:231-233`); no behaviour under `packages/node/src` overrides it or registers a code, only the test node outside the library does (`support/chip-testing/src/cluster/TestGeneralDiagnosticsServer.ts:16-36`). connectedhomeip keeps a list of handlers (`src/app/TestEventTriggerDelegate.h:75-95` at `6170af84`): it starts from INVALID_ARGUMENT, asks them in order, stops at the first that takes the trigger and otherwise returns the last one's error (`:77-87`), and each cluster server's `…TestEventTriggerHandler.h` carries its codes, the ICD codes in `src/app/icd/server/ICDManager.cpp:34-42`. This module follows that list: the node offers a trigger that passed the gate to every server of its topology that is a `contract.TestEventTriggerHandler`, endpoints in number order, then to the host's `node.TestEventTriggers.Handlers` (`node/test_event_triggers.go`), and a trigger whose code is 0 reaches no handler and answers InvalidCommand (`Test_TC_DGGEN_2_3.yaml:64-77`). The gate and the statuses stay matter.js's (`GeneralDiagnosticsServer.ts:213-233`): a handler's status error is passed through (`:228`), where connectedhomeip maps every handler error to InvalidCommand (`GeneralDiagnosticsCluster.cpp:128-129`). `boolcfg.Server` carries out its two triggers as connectedhomeip's all-clusters app does (`examples/all-clusters-app/all-clusters-common/src/boolcfg-stub.cpp:27-49`) — the app on its endpoint 1 (`:35`, `:40`), the server on its own — since connectedhomeip's cluster server has only the shell (`BooleanStateConfigurationTestEventTriggerHandler.cpp:24-32`). The choice by endpoint bits is this module's own: a trigger whose endpoint bits name an endpoint is offered to that endpoint's servers only. No reference chooses by them: every connectedhomeip handler read clears them before it compares (`clearEndpointInEventTrigger`, e.g. `BooleanStateConfigurationTestEventTriggerHandler.cpp:26`, `src/app/icd/server/ICDManager.cpp:987`, `examples/closure-app/closure-common/src/ClosureControlEndpoint.cpp:103`), matter.js's test node asks its endpoints in order without reading them (`TestGeneralDiagnosticsServer.ts:25-36`), and only the Python harness sets them, to the test's endpoint (`matter_testing.py:3165-3192`); the two agree while the test's endpoint carries the cluster, and today BooleanStateConfiguration is the only server that takes triggers. Reason: the server that holds the state a trigger moves acts on it, so a host neither wires each cluster's codes by hand nor repeats what the server models, and a trigger aimed at one endpoint does not move another endpoint's server. Pinned by `node:TestNodeTestEventTriggersDispatch`, `TestDGGEN23` and `boolcfg:TestServerHandlesItsTestEventTriggers`. At a pin lift: re-read whether a behaviour overrides `triggerTestEvent` or matter.js gains a handler list.
+
+### BD-chip-OperationalKeystore-Port — the node's operational key lives behind `contract.OperationalKeystore`, after connectedhomeip's keystore
+
+matter.js keeps the fabric's operational key pair in the fabric (`readonly #keyPair: Key`, `packages/protocol/src/fabric/Fabric.ts:75` at `db91886c`), signs with it in the process (`sign`, `:355-357`) and persists it with the fabric's configuration (`keyPair: this.#keyPair.keyPair` in `get config()`, `:163`, `:172`, whose comment says "we currently use this for persistence", `:161`; written by `FabricManager.persistFabrics`, `packages/protocol/src/fabric/FabricManager.ts:216-228`); the pair is drawn in the process, `FabricBuilder.create` → `crypto.createKeyPair()` (`Fabric.ts:546-548`), once per fail-safe context (`packages/protocol/src/common/FailsafeContext.ts:61`). That no seam stands between the fabric and its key is inferred from these lines, not a sentence of matter.js. This module puts the key behind a port, `contract.OperationalKeystore` (`contract/keystore.go`; `node.Config.OperationalKeystore`, `core.OpcredsConfig.Keystore`), whose method set and semantics follow connectedhomeip's `OperationalKeystore` (`src/crypto/OperationalKeystore.h:28-249` at `6170af84`): "Only one pending operational keypair is supported at a time" (`:67`), a pending key of the same fabric is replaced (`:65`), it signs only after Activate (`:62-63`), which serves AddNOC and UpdateNOC before the commit (`:87-88`), Commit comes with CommissioningComplete (`:105-109`), RevertPending cannot fail (`:184-186`) and after it the committed key signs again (`:179-180`); its errors name `INVALID_FABRIC_INDEX`, `INVALID_PUBLIC_KEY` and `INCORRECT_STATE` (`:75-76`, `:97-98`, `:114-115`). Without a host keystore the node keeps the key in its store, as before the port (`storeKeystore`, `cluster/core/operational_credentials_keystore.go`). This is behaviour ahead of matter.js with connectedhomeip as its source ([ADR 0038](../../docs/adr/0038-operational-keystore-port.md)); four points depart from connectedhomeip, matter.js or both:
+
+- **AddNOC's key is drawn for no fabric.** connectedhomeip hands the keystore a real index at CSRRequest already — for AddNOC `fabricIndexToUse = mNextAvailableFabricIndex.Value()` (`src/credentials/FabricTable.cpp:1604-1608`), then `NewOpKeypairForFabric(mFabricIndexWithPendingState, …)` (`:1618`) — its default refuses an invalid index (`src/crypto/PersistentStorageOperationalKeystore.cpp:204`), and Activate requires `fabricIndex == mPendingFabricIndex` (`:244`). matter.js allocates the index only when AddNOC builds the fabric (`.build(this.#fabrics.allocateFabricIndex())`, `FailsafeContext.ts:259`). Here `New` takes `datatype.NoFabric` for AddNOC and `Activate` binds the key to the index (`operational_credentials_keystore.go` `New`, `Activate`). Reason: the index comes into being with AddNOC, as in matter.js; reserving it ahead for connectedhomeip's signature would reach into the index counter.
+- **A CSRRequest for another target draws a new pair.** matter.js holds one pair per context (`FailsafeContext.ts:61`), every CSRRequest signs with the builder's pair (`:185`) and overwrites only the session and the flag (`:186-187`), across a change between AddNOC and UpdateNOC as well. connectedhomeip fails a second CSRRequest for another target: `SetPendingDataFabricIndex` is legal only for the same or an undefined index (`FabricTable.cpp:1563`), otherwise `CHIP_ERROR_INCORRECT_STATE` (`:1617`), which the cluster answers `Status::Failure` (`src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:359-376`); its default keystore by itself would answer `INVALID_FABRIC_INDEX` (`PersistentStorageOperationalKeystore.cpp:205-209`); that no earlier guard in the cluster catches the second CSRRequest was not read (unverified). Here a CSRRequest for the same target answers with the remembered CSR, as matter.js does, and one for another target reverts the pending key and draws a new one (`failSafeCSR`, `cluster/core/operational_credentials.go`) — this module's own behaviour. Reason: the key in the port is bound to its target; matter.js's same pair would activate a key drawn for fabric X for a new fabric, and connectedhomeip's Failure breaks a flow matter.js accepts.
+- **The default keystore writes the pending key with the pending row.** connectedhomeip's default keeps the pending key in memory and stores it first in Commit (`StoreOperationalKey`, `PersistentStorageOperationalKeystore.cpp:262`), and its Revert "Just reset the pending key, we never stored anything" (`:297-303`, the comment `:301`). matter.js holds the pair in the `FabricBuilder` until `build` and persists `fabric.config` through `persistFabrics` (`FabricManager.ts:216-228`); when in the AddNOC flow was not read (unverified). Here AddNOC and UpdateNOC write the key into the pending identity row (`storedKey`, `operational_credentials_keystore.go`), which CommissioningComplete commits and the fail-safe's end or the start's rollback removes. Reason: the default is the store as before the port, byte for byte, and the start's rollback clears the row.
+- **A refused commit deletes the fabric.** When the keystore refuses to commit the key after the store committed the row, the fabric is deleted — its row, its keys — and CommissioningComplete fails (`commitLocked`, `deleteKeylessFabric`, `cluster/core/operational_credentials.go`), as connectedhomeip deletes the fabric when an error remains after storage was touched, on an update too (`FabricTable.cpp:2064-2071`, `Delete` `:2068`, "Blow-away everything … even on Update" `:2066`). Reason: a committed fabric without its key is the worse state.
+
+Pinned by `cluster/core:TestStoreKeystore_BasicLifeCycle` (connectedhomeip's `TestBasicLifeCycle`, `src/crypto/tests/TestPersistentStorageOpKeyStore.cpp:139-306`; its `TestEphemeralKeys` and `TestMigrationKeys` have no counterpart, the port has neither method), `TestStoreKeystore_AddNOCBindsAPendingKeyDrawnForNoFabric`, `TestParityOpcreds_CSRRequestKeepsTheFailSafeKeyPair` (the same target), `TestOpcredsKeystore_DisarmDrawsANewPair`, `TestOpcredsKeystore_KeyCommittedWithItsRow`, `TestOpcredsKeystore_DefaultKeystoreFailsClosedOnAKeylessRow`, `TestOpcredsKeystore_CommitRefusedDeletesTheFabric` and `TestOpcredsKeystore_HostKeystoreKeepsTheKey` and `TestOpcredsKeystore_CSRForAnotherTargetDrawsANewPair` (another target: AddNOC↔UpdateNOC and back, against a host keystore that refuses `New` while a key for another target is pending). At a pin lift: re-read whether matter.js's fabric gains a seam between itself and its key (`Fabric.ts:355-357`).
+
+### BD-Matter-NonVolatile-ConfigurationOverStore — the configuration, not a value stored at an earlier start, states FixedLabel, PowerSource's Order, PowerSourceConfiguration, PowerTopology and the launchers' lists
+
+matter.js lays the stored values over the configured ones: a Datasource starts from `{...defaults, ...storedValues}` (`packages/node/src/behavior/state/managed/Datasource.ts:746-749` at `db91886c`; the options "override default properties in the state class but not values persisted in the store", `:338-339`), the defaults being the endpoint's options (`BehaviorBacking.ts:275`, `Behaviors.ts:601-615`), and it stores a field once it changes in a transaction (`Datasource.ts:1662-1667`); whether the configured start value itself is stored at the first start was not read (unverified). Its FixedLabel and PowerSourceConfiguration servers are empty (`FixedLabelServer.ts:14`, `PowerSourceConfigurationServer.ts:14`), so a stored LabelList or Sources, once there, beats the configuration; PowerSource's Order, PowerTopology's ActiveEndpoints and the launchers' lists were taken to behave alike from a grep of their servers only (`PowerSourceServer.ts`, `PowerTopologyServer.ts:35-36`; unverified). The node's persister leaves these attributes out — the second group of `keptElsewhere` in `node/nonvolatile.go`: FixedLabel's LabelList, PowerSource's Order, PowerSourceConfiguration's Sources, PowerTopology's ActiveEndpoints, ContentLauncher's AcceptHeader and SupportedStreamingProtocols, ApplicationLauncher's CatalogList — so the host's configuration and topology state them at every start. The first group of `keptElsewhere` and the clusters of `keptElsewhereClusters` are no divergence of this kind, a store of their own keeps them; read for that: ConfigurationVersion (`node/persist.go:157-257`; matter.js keeps it N in the Datasource, `BasicInformationServer.ts:75`, `:134-135`), RebootCount (`node/persist.go:363-379`, the rule of `GeneralDiagnosticsServer.ts:159-163`) and the ICD counter (`cluster/core/icd_management.go:483`, `:509`; `IcdManagementServer.ts:260-271`, `:544-546`; the Go start-value rule unverified), the others not. Reason: these values describe the node's topology and the host's configuration, which the host owns, and a value stored at an earlier start would contradict a changed configuration. Pinned by `node:TestKeptElsewhereNotRestoredOverTheConfiguration` (FixedLabel's LabelList, beside a restored OnOff) and `TestKeptElsewhereNamesNonVolatileAttributes` (every entry of both lists a nonvolatile attribute or cluster of the schema).
+
+### BD-Matter-NonVolatile-RestoreChecked — a restored value passes the server's own checks; one the server refuses is not restored, whatever the features
+
+matter.js lays the stored values over the defaults without validating them when the stored features key equals the current one (`packages/node/src/behavior/state/managed/Datasource.ts:746-756` at `db91886c`) at the lines read; a validation after initialization, which the comment at `:128` names, was not read (unverified); only `shortenStoredStrings` always runs (`:657`, `:134`), and `reconcileStoredValues` (`:75-121`), which drops a key that is no longer persistent and a value its field validator refuses, runs only when the features key changed (`:664-675`). The node's persister hands every stored value to the server's `specserver.Restorer` or, without one, its setter (`node/nonvolatile.go` `setRestored`): a value that does not decode, or that the server refuses — a stored value of an earlier model, say — is not restored and costs only itself, logged as `nonvolatile.restore`, and the attribute starts from its declaration; strings over their bound are shortened, as matter.js shortens them (`decodeNonVolatile`). Reason: the server's checks are the one place a value is judged, so a stored value never puts a server into a state it would refuse from a controller. Pinned by `node:TestNonVolatileUnwritableBadStoredValue` and `TestRestoreShortensStoredStrings`.

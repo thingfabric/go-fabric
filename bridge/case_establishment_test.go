@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -21,11 +22,11 @@ type completions struct {
 }
 
 type completion struct {
-	sessionID uint16
+	sessionID datatype.SessionID
 	completed bool
 }
 
-func (c *completions) hook(sessionID uint16, completed bool) bool {
+func (c *completions) hook(sessionID datatype.SessionID, completed bool) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.calls = append(c.calls, completion{sessionID: sessionID, completed: completed})
@@ -50,16 +51,16 @@ func TestCASEResponderEstablishment(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			c := beginCASE(t, newUnsecuredRig(t), clock.System{})
-			a, _ := c.provider.Resolve(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}).(*CaseAdapter)
+			a, _ := c.provider.Resolve(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}).(*CaseAdapter)
 			if a == nil {
 				t.Fatal("no CASE adapter for the handshake")
 			}
 			rec := &completions{}
-			a.setOnCompletion(rec.hook)
-			if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+			a.SetOnEstablishmentCompletion(rec.hook)
+			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
-			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
+			c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the report on Sigma3")
 			// The controller has not acknowledged the Success: the host was
 			// told at its first transmission.
 			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != completedCaseSessionID || !got[0].completed {
@@ -81,7 +82,7 @@ func TestCASEResponderEstablishment(t *testing.T) {
 				if got := rec.snapshot(); len(got) != 0 {
 					t.Fatalf("completions %+v before the initiator's Success, want none", got)
 				}
-				report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+				report := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 				if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
 					t.Fatal(err)
 				}
@@ -107,7 +108,7 @@ func TestCASEResponderEstablishment(t *testing.T) {
 					t.Fatal(err)
 				}
 				_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-				report := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+				report := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 				if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
 					t.Fatal(err)
 				}
@@ -127,7 +128,7 @@ func TestCASEResponderEstablishment(t *testing.T) {
 				t.Fatal(err)
 			}
 			rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-			report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+			report := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 			if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0401, report, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -145,11 +146,11 @@ func setResumeCompletion(t *testing.T, rr *resumeRig, rec *completions) {
 	rr.r.b.mu.RLock()
 	provider := rr.r.b.caseProvider
 	rr.r.b.mu.RUnlock()
-	a, _ := provider(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}).(*CaseAdapter)
+	a, _ := provider.Resolve(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}).(*CaseAdapter)
 	if a == nil {
 		t.Fatal("no CASE adapter for the resumption")
 	}
-	a.setOnCompletion(rec.hook)
+	a.SetOnEstablishmentCompletion(rec.hook)
 }
 
 // TestCASEResumeWaitsForSuccessUntilItsDeadline: a resumed session waits for
@@ -216,7 +217,7 @@ func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			rr, rec := acked(t, true)
-			report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+			report := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 			if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, nil); err != nil {
 				t.Fatal(err)
 			}

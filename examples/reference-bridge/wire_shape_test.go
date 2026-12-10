@@ -11,6 +11,9 @@ import (
 	"sort"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/boolcfg"
+	"thingfabric.dev/go-fabric/contract"
+
 	matterbridge "thingfabric.dev/go-fabric/bridge"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -83,7 +86,7 @@ func TestFleetWireShapes(t *testing.T) {
 	f, br := startFleetBridge(t)
 	nullable := schemaNullable(t)
 	check := func(pass string) {
-		results := br.Dispatcher().Read(context.Background(), im.ConcreteAttributePath{})
+		results := br.Dispatcher().Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{})
 		if len(results) == 0 {
 			t.Fatal("a wildcard read of the fleet returned nothing")
 		}
@@ -99,8 +102,8 @@ func TestFleetWireShapes(t *testing.T) {
 			v := r.Value
 			switch {
 			case v.IsNull || v.Value == nil:
-				attrs, known := nullable[p.Cluster]
-				isNullable, listed := attrs[p.Attribute]
+				attrs, known := nullable[uint32(p.Cluster)]
+				isNullable, listed := attrs[uint32(p.Attribute)]
 				if known && listed && !isNullable {
 					findings = append(findings, where+": null, but the attribute is not nullable (parity/schema.json)")
 				}
@@ -120,8 +123,8 @@ func TestFleetWireShapes(t *testing.T) {
 	// A list or struct attribute that starts null or empty takes its
 	// richer shape from a test event trigger: fire the ones that fill
 	// them (the CHIP apps' triggers the daemon answers) and read again.
-	tariff := mountedEndpoint(t, br, "demo-tariff-1")
-	meter := mountedEndpoint(t, br, "demo-electricalmeter-1")
+	tariff := mountedEndpoint(t, br, "demo:tariff:1")
+	meter := mountedEndpoint(t, br, "demo:electricalmeter:1")
 	for _, trigger := range []uint64{
 		triggerTariffDataUpdated | uint64(tariff.ID)<<32, triggerPriceUpdate, triggerPriceForecastUpdate,
 		triggerGridCurrentConditions, triggerGridForecastConditions,
@@ -129,11 +132,15 @@ func TestFleetWireShapes(t *testing.T) {
 		triggerDemForecast, triggerDemPowerAdjustment, triggerDemUserOptOutLocalOptimization,
 		triggerEvseBasicFunctionality, triggerEvseChargeDemand, triggerEvseSetSoCHigh, triggerEvseSetVehicleID,
 		triggerWaterHeaterManual, triggerDrawOffHotWater,
-		triggerForceSmokeWarning, triggerBoolCfgSensorTrigger,
+		triggerForceSmokeWarning,
 	} {
 		if err := f.testEventTrigger(context.Background(), trigger); err != nil {
 			t.Fatalf("trigger 0x%016X: %v", trigger, err)
 		}
+	}
+	// BooleanStateConfiguration's are its server's own.
+	if err := f.contact.config.Underlying().(contract.TestEventTriggerHandler).HandleTestEventTrigger(context.Background(), boolcfg.TriggerSensorTrigger); err != nil {
+		t.Fatalf("SensorTrigger: %v", err)
 	}
 	check("after the triggers")
 }

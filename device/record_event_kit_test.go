@@ -4,18 +4,22 @@
 package device_test
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
 type countingEmitter struct{ n int }
 
-func (e *countingEmitter) MatterEmitEvent(uint16, uint32, uint32, any, contract.EventPriority) { e.n++ }
+func (e *countingEmitter) MatterEmitEvent(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
+	e.n++
+}
 
 // TestRecordEventWorksOnEveryMountedKitServer (R2-P5-apispec-07,
 // coordinator round 2 Q2a): every server the device kit builds with its
@@ -27,14 +31,13 @@ func TestRecordEventWorksOnEveryMountedKitServer(t *testing.T) {
 	t.Parallel()
 	checked, built := 0, 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(ty, device.Options{StableKey: device.StringKey("rec:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
+		dev, err := device.New(context.Background(), ty, device.Options{StableKey: device.StringKey("rec:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
 		if err != nil {
 			continue // a type whose defaults need a feature selection or a port
 		}
 		built++
 		for _, srv := range dev.Servers() {
-			lister, ok := srv.(contract.ClusterEventLister)
-			if !ok || len(lister.MatterEvents()) == 0 {
+			if len(srv.MatterDescribe().Events) == 0 {
 				continue
 			}
 			em := &countingEmitter{}
@@ -46,14 +49,14 @@ func TestRecordEventWorksOnEveryMountedKitServer(t *testing.T) {
 			}
 			checked++
 			emitter, ok := srv.(interface {
-				EmitEvent(eventID uint32, data any) error
+				EmitEvent(eventID datatype.EventID, data any) error
 			})
 			if !ok {
-				t.Errorf("%s: %T (cluster 0x%04X) has no EmitEvent: Record<Event> answers specserver.ErrNoEvents", ty.Name, srv, srv.MatterClusterID())
+				t.Errorf("%s: %T (cluster 0x%04X) has no EmitEvent: Record<Event> answers specserver.ErrNoEvents", ty.Name, srv, srv.MatterDescribe().ID)
 				continue
 			}
-			if err := emitter.EmitEvent(lister.MatterEvents()[0], nil); errors.Is(err, specserver.ErrNotMounted) || errors.Is(err, specserver.ErrNoEvents) {
-				t.Errorf("%s: %T (cluster 0x%04X) mounted: EmitEvent %v", ty.Name, srv, srv.MatterClusterID(), err)
+			if err := emitter.EmitEvent(srv.MatterDescribe().Events[0], nil); errors.Is(err, specserver.ErrNotMounted) || errors.Is(err, specserver.ErrNoEvents) {
+				t.Errorf("%s: %T (cluster 0x%04X) mounted: EmitEvent %v", ty.Name, srv, srv.MatterDescribe().ID, err)
 			}
 		}
 	}

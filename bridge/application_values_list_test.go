@@ -5,7 +5,11 @@ package bridge
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
@@ -31,7 +35,7 @@ func TestATypedPatchListIsStoredAsItsList(t *testing.T) {
 	if err := epmdef.Wrap(srv).Set(epmdef.Patch{Accuracy: &accuracy}); err != nil {
 		t.Fatal(err)
 	}
-	v, _ := srv.MatterRead(epmdef.AttrAccuracy)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrAccuracy)
 	list, ok := v.(spec.List[epmdef.MeasurementAccuracyStruct])
 	if !ok {
 		t.Fatalf("Accuracy is stored as %T, want its spec.List", v)
@@ -77,7 +81,8 @@ func TestAPlainEnumListIsAnArray(t *testing.T) {
 	if got, _ := callAttributeWriter(im.AttributeValue{Value: []flag{true}}).Bytes(); len(got) < 2 || got[0] != 0x16 {
 		t.Fatalf("[]flag = %x, want an array", got)
 	}
-	if got, _ := callAttributeWriter(im.AttributeValue{Value: []struct{}{{}}}).Bytes(); len(got) != 1 || got[0] != 0x14 {
-		t.Fatalf("[]struct{} = %x, want null (no rule)", got)
+	// A list of a type no rule covers is unencodable (E6), not a null.
+	if err := defaultAttributeValueWriter(tlv.NewEncoder(), tlv.AnonymousTag(), im.AttributeValue{Value: []struct{}{{}}}); !errors.Is(err, im.ErrUnencodableValue) {
+		t.Fatalf("[]struct{}: %v, want ErrUnencodableValue (no rule)", err)
 	}
 }

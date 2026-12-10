@@ -18,20 +18,19 @@ import (
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
-// TestHooksFor: Config.HooksFor gives every node its own hooks; the
-// paired node's default subscription signals through the hooks of its id.
-func TestHooksFor(t *testing.T) {
+// TestRegistryObservesEveryNode: an observer on the controller's registry
+// sees every node's events, told apart by the node it is given; the
+// paired node's default subscription signals under its id.
+func TestRegistryObservesEveryNode(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	alive := map[string]int{}
-	site, _, _, n := sitePair(t, fabrictest.Topology{}, func(cfg *controller.Config) {
-		cfg.HooksFor = func(id string) client.Hooks {
-			return client.Hooks{SubscriptionAlive: func() {
-				mu.Lock()
-				alive[id]++
-				mu.Unlock()
-			}}
-		}
+	site, _, _, n := sitePairObserved(t, fabrictest.Topology{}, nil, func(r *client.Registry) {
+		r.OnNodeSubscriptionAlive(func(n *client.Node) {
+			mu.Lock()
+			alive[n.ID()]++
+			mu.Unlock()
+		})
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()

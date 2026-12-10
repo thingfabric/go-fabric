@@ -6,7 +6,6 @@ package dcl
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -25,6 +24,9 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/dclguard"
 )
 
 // The ledger's REST endpoints — matter.js DclConfig.production and
@@ -178,10 +180,6 @@ func (c *Client) hostURLClient() *http.Client {
 	return downloadClient(http.DefaultClient)
 }
 
-// errDestination is a ledger-named download refused at the dial: the
-// address it would connect to is not public.
-var errDestination = errors.New("dcl: destination refused")
-
 // publicDestination reports whether a ledger-named download may connect
 // to a: not loopback, private, link-local, unspecified or multicast, an
 // IPv4-mapped IPv6 address judged as its IPv4 address.
@@ -189,19 +187,6 @@ func publicDestination(a netip.Addr) bool {
 	a = a.Unmap()
 	return a.IsValid() && !a.IsLoopback() && !a.IsPrivate() && !a.IsLinkLocalUnicast() &&
 		!a.IsLinkLocalMulticast() && !a.IsInterfaceLocalMulticast() && !a.IsMulticast() && !a.IsUnspecified()
-}
-
-// guardConfig configures newGuardedClient. Its zero value is the
-// module's guard; the fields are test seams.
-type guardConfig struct {
-	// resolver resolves the names; nil is net.DefaultResolver.
-	resolver *net.Resolver
-	// admit, when it reports true, admits an address the guard refuses.
-	admit func(netip.AddrPort) bool
-	// proxy is the transport's proxy; nil is http.ProxyFromEnvironment.
-	proxy func(*http.Request) (*url.URL, error)
-	// tls is the transport's TLS configuration; nil is net/http's.
-	tls *tls.Config
 }
 
 // destinationGuard refuses, at the dial, an address that is not public,
@@ -236,13 +221,13 @@ func (t guardedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 func (g *destinationGuard) control(_, address string, _ syscall.RawConn) error {
 	ap, err := netip.ParseAddrPort(address)
 	if err != nil {
-		return fmt.Errorf("%w: %s: %w", errDestination, address, err)
+		return fmt.Errorf("%w: %s: %w", dclguard.ErrDestinationRefused, address, err)
 	}
 	if g.admit != nil && g.admit(ap) {
 		return nil
 	}
 	if !publicDestination(ap.Addr()) {
-		return fmt.Errorf("%w: %s is not a public address (Client.AllowPrivateDestinations admits it)", errDestination, ap.Addr())
+		return fmt.Errorf("%w: %s is not a public address (Client.AllowPrivateDestinations admits it)", dclguard.ErrDestinationRefused, ap.Addr())
 	}
 	return nil
 }
@@ -272,7 +257,7 @@ func (g *destinationGuard) refusedHost(u *url.URL) error {
 func (g *destinationGuard) refusedHostPort(host, port string) error {
 	host = strings.Trim(strings.ToLower(host), ".")
 	if host == "localhost" {
-		return fmt.Errorf("%w: %s names localhost (Client.AllowPrivateDestinations admits it)", errDestination, host)
+		return fmt.Errorf("%w: %s names localhost (Client.AllowPrivateDestinations admits it)", dclguard.ErrDestinationRefused, host)
 	}
 	var readings []netip.Addr
 	if a, err := netip.ParseAddr(host); err == nil {
@@ -291,7 +276,7 @@ func (g *destinationGuard) refusedHostPort(host, port string) error {
 			continue
 		}
 		if !publicDestination(a) {
-			return fmt.Errorf("%w: %s (%s) is not a public address (Client.AllowPrivateDestinations admits it)", errDestination, host, a)
+			return fmt.Errorf("%w: %s (%s) is not a public address (Client.AllowPrivateDestinations admits it)", dclguard.ErrDestinationRefused, host, a)
 		}
 	}
 	return nil
@@ -355,10 +340,10 @@ func ipv4Legacy(host string, octal bool) (netip.Addr, bool) {
 func (g *destinationGuard) connectTarget(_ context.Context, _ *url.URL, target string) (http.Header, error) {
 	host, port, err := net.SplitHostPort(target)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s: %w", errDestination, target, err)
+		return nil, fmt.Errorf("%w: %s: %w", dclguard.ErrDestinationRefused, target, err)
 	}
 	if !isASCII(host) {
-		return nil, fmt.Errorf("%w: %q: a host net/http could not map to ASCII", errDestination, host)
+		return nil, fmt.Errorf("%w: %q: a host net/http could not map to ASCII", dclguard.ErrDestinationRefused, host)
 	}
 	if err := g.refusedHostPort(host, port); err != nil {
 		return nil, err
@@ -391,7 +376,7 @@ func (g *destinationGuard) proxyFor(req *http.Request) (*url.URL, error) {
 	}
 	p, err := g.proxy(req)
 	if p != nil && !isASCII(req.URL.Hostname()) {
-		return nil, fmt.Errorf("%w: %s through a proxy: a host outside ASCII is not handed to a proxy", errDestination, req.URL.Redacted())
+		return nil, fmt.Errorf("%w: %s through a proxy: a host outside ASCII is not handed to a proxy", dclguard.ErrDestinationRefused, req.URL.Redacted())
 	}
 	d, _ := req.Context().Value(proxyDialKey{}).(*proxyDial)
 	switch {
@@ -414,13 +399,13 @@ func (g *destinationGuard) proxyFor(req *http.Request) (*url.URL, error) {
 // newGuardedClient is the client of a ledger-named download when the
 // host supplies none: net/http's default transport settings, with a
 // dialer that refuses a non-public address.
-func newGuardedClient(cfg guardConfig) *http.Client {
-	g := &destinationGuard{admit: cfg.admit, proxy: cfg.proxy}
+func newGuardedClient(cfg dclguard.GuardConfig) *http.Client {
+	g := &destinationGuard{admit: cfg.Admit, proxy: cfg.Proxy}
 	if g.proxy == nil {
 		g.proxy = http.ProxyFromEnvironment
 	}
-	guarded := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second, Resolver: cfg.resolver, Control: g.control}
-	direct := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second, Resolver: cfg.resolver}
+	guarded := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second, Resolver: cfg.Resolver, Control: g.control}
+	direct := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second, Resolver: cfg.Resolver}
 	return &http.Client{CheckRedirect: g.checkRedirect, Transport: guardedTransport{&http.Transport{
 		Proxy:                 g.proxyFor,
 		GetProxyConnectHeader: g.connectTarget,
@@ -435,7 +420,7 @@ func newGuardedClient(cfg guardConfig) *http.Client {
 			}
 			return guarded.DialContext(ctx, network, addr)
 		},
-		TLSClientConfig:       cfg.tls,
+		TLSClientConfig:       cfg.TLS,
 		ForceAttemptHTTP2:     true,
 		MaxIdleConns:          100,
 		IdleConnTimeout:       90 * time.Second,
@@ -456,7 +441,7 @@ func isASCII(s string) bool {
 
 // sharedGuard is the module's guarded client, one for the process so
 // that its connections are reused.
-var sharedGuard = sync.OnceValue(func() *http.Client { return newGuardedClient(guardConfig{}) })
+var sharedGuard = sync.OnceValue(func() *http.Client { return newGuardedClient(dclguard.GuardConfig{}) })
 
 // downloadClient is hc for the download of a URL a ledger record names —
 // an OTA image, a CRL: a redirect away from https is refused, so the
@@ -567,7 +552,7 @@ func (c *Client) fetchJSON(ctx context.Context, path string, out any) error {
 // bound (:62-89); the bounds sit far above the production ledger's
 // answers.
 const (
-	maxResponseBody = 16 << 20
+	maxResponseBody = dclguard.MaxResponseBody
 	maxPages        = 1000
 	maxListingBytes = 64 << 20
 	maxListingItems = 1 << 16
@@ -753,7 +738,7 @@ func (c *Client) RootCertificateBySubject(ctx context.Context, ref SubjectRefere
 // Model returns the device model of vid/pid — DclClient.fetchModelByVidPid
 // (DclClient.ts:171-184): GET /dcl/model/models/{vid}/{pid}, which must
 // answer that vid and pid, schema version 0.
-func (c *Client) Model(ctx context.Context, vid, pid uint16) (DeviceModel, error) {
+func (c *Client) Model(ctx context.Context, vid datatype.VendorID, pid uint16) (DeviceModel, error) {
 	var resp struct {
 		Model *DeviceModel `json:"model"`
 	}
@@ -771,13 +756,13 @@ func (c *Client) Model(ctx context.Context, vid, pid uint16) (DeviceModel, error
 // fetchModelVersionsByVidPid (DclClient.ts:186-199): GET
 // /dcl/model/versions/{vid}/{pid}, which must answer that vid and pid,
 // schema version 0.
-func (c *Client) ModelVersions(ctx context.Context, vid, pid uint16) ([]uint32, error) {
+func (c *Client) ModelVersions(ctx context.Context, vid datatype.VendorID, pid uint16) ([]uint32, error) {
 	var resp struct {
 		ModelVersions *struct {
-			VID              uint16   `json:"vid"`
-			PID              uint16   `json:"pid"`
-			SoftwareVersions []uint32 `json:"softwareVersions"`
-			SchemaVersion    int      `json:"schemaVersion"`
+			VID              datatype.VendorID `json:"vid"`
+			PID              uint16            `json:"pid"`
+			SoftwareVersions []uint32          `json:"softwareVersions"`
+			SchemaVersion    int               `json:"schemaVersion"`
 		} `json:"modelVersions"`
 	}
 	if err := c.fetchJSON(ctx, fmt.Sprintf("/dcl/model/versions/%d/%d", vid, pid), &resp); err != nil {
@@ -794,7 +779,7 @@ func (c *Client) ModelVersions(ctx context.Context, vid, pid uint16) ([]uint32, 
 // fetchModelVersionByVidPidSoftwareVersion (DclClient.ts:201-222): GET
 // /dcl/model/versions/{vid}/{pid}/{softwareVersion}, which must answer that
 // vid, pid and version, schema version 0.
-func (c *Client) ModelVersion(ctx context.Context, vid, pid uint16, softwareVersion uint32) (SoftwareVersion, error) {
+func (c *Client) ModelVersion(ctx context.Context, vid datatype.VendorID, pid uint16, softwareVersion uint32) (SoftwareVersion, error) {
 	var resp struct {
 		ModelVersion *rawSoftwareVersion `json:"modelVersion"`
 	}
@@ -814,7 +799,7 @@ func (c *Client) ModelVersion(ctx context.Context, vid, pid uint16, softwareVers
 // /dcl/compliance/compliance-info/{vid}/{pid}/{softwareVersion}/{certificationType},
 // which must answer that vid, pid, version and program, schema version 0
 // or 1.
-func (c *Client) ComplianceInfo(ctx context.Context, vid, pid uint16, softwareVersion uint32, certificationType string) (ComplianceInfo, error) {
+func (c *Client) ComplianceInfo(ctx context.Context, vid datatype.VendorID, pid uint16, softwareVersion uint32, certificationType string) (ComplianceInfo, error) {
 	var resp struct {
 		ComplianceInfo *ComplianceInfo `json:"complianceInfo"`
 	}

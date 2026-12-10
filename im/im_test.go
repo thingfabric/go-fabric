@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -161,6 +163,8 @@ func TestReadRequestRoundTrip(t *testing.T) {
 // fakeDispatcher implements the smallest surface that exercises every
 // branch of the IM handlers.
 type fakeDispatcher struct {
+	testCapabilities
+
 	readVal    AttributeValue
 	readStat   StatusCode
 	writeStat  StatusCode
@@ -168,15 +172,15 @@ type fakeDispatcher struct {
 	invokeStat StatusCode
 }
 
-func (d *fakeDispatcher) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
+func (d *fakeDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Value: d.readVal, Status: d.readStat}}
 }
 
-func (d *fakeDispatcher) Write(_ context.Context, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
+func (d *fakeDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	return []WriteResult{{Path: p, Status: d.writeStat}}
 }
 
-func (d *fakeDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (d *fakeDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p, Response: d.invokeRes, Status: d.invokeStat}
 }
 
@@ -192,7 +196,7 @@ func TestHandleReadRequestSuccessProducesData(t *testing.T) {
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 		},
 	}
-	rd := HandleReadRequest(unchecked(), d, req)
+	rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1", len(rd.Reports))
 	}
@@ -213,7 +217,7 @@ func TestHandleReadRequestFailureProducesStatus(t *testing.T) {
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0x99, HasAttribute: true},
 		},
 	}
-	rd := HandleReadRequest(unchecked(), d, req)
+	rd := HandleReadRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus {
 		t.Fatalf("expected one status report, got %+v", rd.Reports)
 	}
@@ -238,7 +242,7 @@ func TestHandleWriteRequestRoutesValue(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, req)
+	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
@@ -260,7 +264,7 @@ func TestHandleInvokeRequestSuccessWithResponse(t *testing.T) {
 			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 1, HasCommand: true}},
 		},
 	}
-	ir := HandleInvokeRequest(unchecked(), d, req)
+	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(ir.Responses) != 1 || ir.Responses[0].IsStatus {
 		t.Fatalf("expected one data response, got %+v", ir.Responses)
 	}
@@ -280,7 +284,7 @@ func TestHandleInvokeRequestStatusOnlySuccess(t *testing.T) {
 			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0, HasCommand: true}},
 		},
 	}
-	ir := HandleInvokeRequest(unchecked(), d, req)
+	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus {
 		t.Fatalf("expected one status-only response, got %+v", ir.Responses)
 	}
@@ -298,7 +302,7 @@ func TestHandleInvokeRequestFailureProducesStatusIB(t *testing.T) {
 			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0xFF, HasCommand: true}},
 		},
 	}
-	ir := HandleInvokeRequest(unchecked(), d, req)
+	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != StatusUnsupportedCommand {
 		t.Fatalf("got %+v", ir.Responses[0])
 	}
@@ -397,7 +401,7 @@ func TestHandleInvokeRequest_CommandRef_AbsentWhenNotInRequest(t *testing.T) {
 				{Path: path},
 			},
 		}
-		ir := HandleInvokeRequest(unchecked(), d, req)
+		ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 		if len(ir.Responses) != 1 {
 			t.Fatalf("responses=%d, want 1", len(ir.Responses))
 		}
@@ -417,7 +421,7 @@ func TestHandleInvokeRequest_CommandRef_AbsentWhenNotInRequest(t *testing.T) {
 				{Path: path, CommandRef: wantRef, HasCommandRef: true},
 			},
 		}
-		ir := HandleInvokeRequest(unchecked(), d, req)
+		ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 		if len(ir.Responses) != 1 {
 			t.Fatalf("responses=%d, want 1", len(ir.Responses))
 		}

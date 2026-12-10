@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -28,7 +29,7 @@ func benchCaseIdentities(tb testing.TB, fabrics int) *caseIdentities {
 	c := newCaseIdentities(nil, nil)
 	for i := range fabrics {
 		idx := uint8(i + 1)
-		id := &sigma.Identity{FabricID: uint64(i + 1), NodeID: 0x2000 + uint64(i), FabricIndex: idx}
+		id := &sigma.Identity{FabricID: datatype.FabricID(i + 1), NodeID: datatype.NodeID(0x2000 + uint64(i)), FabricIndex: datatype.FabricIndex(idx)}
 		ipks := make([][16]byte, benchCaseIPKsPerFabric)
 		for k := range ipks {
 			_, _ = rand.Read(ipks[k][:])
@@ -37,7 +38,7 @@ func benchCaseIdentities(tb testing.TB, fabrics int) *caseIdentities {
 		root := make([]byte, 65)
 		root[0] = 0x04
 		_, _ = rand.Read(root[1:])
-		c.byIdx[idx] = &caseFabric{identity: id, rootPublicKey: root, addNOCIPK: ipks[benchCaseIPKsPerFabric-1], ipks: ipks}
+		c.byIdx[datatype.FabricIndex(idx)] = &caseFabric{identity: id, rootPublicKey: root, addNOCIPK: ipks[benchCaseIPKsPerFabric-1], ipks: ipks}
 	}
 	return c
 }
@@ -49,7 +50,7 @@ func BenchmarkCaseResolveSigma1Destination(b *testing.B) {
 		c := benchCaseIdentities(b, n)
 		var none [32]byte
 		_, _ = rand.Read(none[:])
-		target := c.byIdx[uint8(n)]
+		target := c.byIdx[datatype.FabricIndex(n)]
 		hit := sigma.ComputeDestinationID(target.ipks[benchCaseIPKsPerFabric-1], random, target.rootPublicKey, target.identity.FabricID, target.identity.NodeID)
 		for _, tc := range []struct {
 			name string

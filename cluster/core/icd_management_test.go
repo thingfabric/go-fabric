@@ -13,11 +13,13 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
@@ -34,7 +36,7 @@ func icdStore(t *testing.T) *memstore.Store {
 	for i := range 2 {
 		b := byte(i + 1)
 		if _, err := st.AddFabric(t.Context(), store.FabricRecord{
-			FabricID: uint64(b), RootPublicKey: bytes.Repeat([]byte{b}, 65), RootCert: []byte{b}, VendorID: 0xFFF1,
+			FabricID: datatype.FabricID(b), RootPublicKey: bytes.Repeat([]byte{b}, 65), RootCert: []byte{b}, VendorID: 0xFFF1,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -43,10 +45,10 @@ func icdStore(t *testing.T) *memstore.Store {
 }
 
 // invokeCtx is a command's context on fabric, with privilege granted.
-func icdInvokeCtx(fabric, privilege uint8) context.Context {
-	ctx := im.WithFabricFilter(context.Background(), true, fabric)
-	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: core.ICDManagementClusterID})
-	return im.WithAuthority(ctx, func(_ uint16, _ uint32, want uint8) im.StatusCode {
+func icdInvokeCtx(fabric datatype.FabricIndex, privilege uint8) context.Context {
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
+	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: icddef.ClusterID})
+	return im.WithAuthority(ctx, func(_ datatype.EndpointNumber, _ datatype.ClusterID, want uint8) im.StatusCode {
 		if want <= privilege {
 			return im.StatusSuccess
 		}
@@ -124,32 +126,32 @@ func TestICDManagementConfigValidate(t *testing.T) {
 func TestICDManagementDefaults(t *testing.T) {
 	t.Parallel()
 	s := newICDServer(t, core.ICDManagementConfig{})
-	for attr, want := range map[uint32]any{
+	for attr, want := range map[datatype.AttributeID]any{
 		icddef.AttrIdleModeDuration:          uint32(1),
 		icddef.AttrActiveModeDuration:        uint32(300),
 		icddef.AttrActiveModeThreshold:       uint16(300),
 		icddef.AttrClientsSupportedPerFabric: uint16(1),
 		icddef.AttrMaximumCheckInBackoff:     uint32(1),
 		icddef.AttrIcdCounter:                uint32(0),
-		cluster.AttrGlobalFeatureMap:         uint32(icddef.FeatureCheckInProtocolSupport),
+		spec.AttrFeatureMap:                  uint32(icddef.FeatureCheckInProtocolSupport),
 	} {
-		if v, ok := s.MatterRead(attr); !ok || v != want {
+		if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", attr, v, ok, want)
 		}
 	}
-	if _, ok := s.MatterRead(icddef.AttrOperatingMode); ok {
+	if _, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), icddef.AttrOperatingMode); ok {
 		t.Error("OperatingMode served without LITS")
 	}
-	if err := s.MatterWrite(context.Background(), icddef.AttrIdleModeDuration, uint32(2)); err == nil {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), icddef.AttrIdleModeDuration, uint32(2)); err == nil {
 		t.Error("write accepted")
 	}
-	if _, err := s.MatterInvoke(context.Background(), 0xFF, nil); err == nil {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFF, nil); err == nil {
 		t.Error("unknown command accepted")
 	}
-	if !slices.Contains(s.MatterAcceptedCommands(), icddef.CmdStayActiveRequest) || !slices.Contains(s.MatterGeneratedCommands(), icddef.CmdRegisterClientResponse) {
-		t.Errorf("commands %v / %v", s.MatterAcceptedCommands(), s.MatterGeneratedCommands())
+	if !slices.Contains(s.MatterDescribe().AcceptedCommands, icddef.CmdStayActiveRequest) || !slices.Contains(s.MatterDescribe().GeneratedCommands, icddef.CmdRegisterClientResponse) {
+		t.Errorf("commands %v / %v", s.MatterDescribe().AcceptedCommands, s.MatterDescribe().GeneratedCommands)
 	}
-	if len(s.MatterAttributes()) == 0 || len(s.MatterReportable()) == 0 {
+	if len(s.MatterDescribe().Attributes) == 0 || len(s.MatterDescribe().Reportable) == 0 {
 		t.Error("no attributes listed")
 	}
 }
@@ -214,9 +216,9 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		}
 
 		admin := icdInvokeCtx(1, privAdminister)
-		reg := func(ctx context.Context, node uint64, k []byte, vk *[]byte, ct icddef.ClientTypeEnum) error {
+		reg := func(ctx context.Context, node datatype.NodeID, k []byte, vk *[]byte, ct icddef.ClientTypeEnum) error {
 			_, err := s.MatterInvoke(ctx, icddef.CmdRegisterClient, icddef.RegisterClientRequest{
-				CheckInNodeId: node, MonitoredSubject: node, Key: k, VerificationKey: vk, ClientType: ct,
+				CheckInNodeId: node, MonitoredSubject: uint64(node), Key: k, VerificationKey: vk, ClientType: ct,
 			})
 			return err
 		}
@@ -252,16 +254,16 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		// fabric whole; on the wire the dispatcher reduces another fabric's
 		// entry to its index
 		// (TestParityMatterJS_RegisteredClientOfAnotherFabricWithoutSensitiveFields).
-		filtered, _ := s.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 2), icddef.AttrRegisteredClients)
+		filtered, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), icddef.AttrRegisteredClients)
 		if l := filtered.(spec.List[icddef.MonitoringRegistrationStruct]); len(l) != 1 || l[0].CheckInNodeId != 0x20 {
 			t.Fatalf("filtered %+v", l)
 		}
-		unfiltered, _ := s.MatterReadFiltered(im.WithFabricFilter(context.Background(), false, 2), icddef.AttrRegisteredClients)
+		unfiltered, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), icddef.AttrRegisteredClients)
 		l := unfiltered.(spec.List[icddef.MonitoringRegistrationStruct])
 		if len(l) != 3 || l[0].FabricIndex != 1 || l[2].CheckInNodeId != 0x20 {
 			t.Fatalf("unfiltered %+v", l)
 		}
-		wire := wireEntries(t, readWire(im.WithFabricFilter(context.Background(), false, 2), t, s, icddef.AttrRegisteredClients))
+		wire := wireEntries(t, readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), t, s, icddef.AttrRegisteredClients))
 		if len(wire) != 3 || !slices.Equal(wire[0].tags, []uint32{0xFE}) || wire[0].fabric != 1 || len(wire[2].tags) == 1 {
 			t.Fatalf("unfiltered on the wire %+v", wire)
 		}
@@ -415,7 +417,7 @@ func TestICDManagementRefusals(t *testing.T) {
 	if _, err := s.MatterInvoke(icdInvokeCtx(0, privAdminister), icddef.CmdRegisterClient, icddef.RegisterClientRequest{Key: icdKey(1)}); icdStatus(err) != im.StatusUnsupportedAccess {
 		t.Fatalf("no fabric = %v", err)
 	}
-	for _, cmd := range []uint32{icddef.CmdRegisterClient, icddef.CmdUnregisterClient, icddef.CmdStayActiveRequest} {
+	for _, cmd := range []datatype.CommandID{icddef.CmdRegisterClient, icddef.CmdUnregisterClient, icddef.CmdStayActiveRequest} {
 		if _, err := s.MatterInvoke(icdInvokeCtx(1, privAdminister), cmd, "junk"); icdStatus(err) != im.StatusInvalidCommand {
 			t.Errorf("command 0x%02X with junk = %v", cmd, err)
 		}
@@ -481,10 +483,10 @@ func TestICDManagementInstructionServedOnlyWhenSet(t *testing.T) {
 			UserActiveModeTriggerHint:        icddef.UserActiveModeTriggerPowerCycle,
 			UserActiveModeTriggerInstruction: tc.instruction,
 		})
-		if got := slices.Contains(s.MatterAttributes(), icddef.AttrUserActiveModeTriggerInstruction); got != tc.served {
+		if got := slices.Contains(s.MatterDescribe().Attributes, icddef.AttrUserActiveModeTriggerInstruction); got != tc.served {
 			t.Errorf("instruction %q: AttributeList lists UserActiveModeTriggerInstruction %v, want %v", tc.instruction, got, tc.served)
 		}
-		v, ok := s.MatterRead(icddef.AttrUserActiveModeTriggerInstruction)
+		v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), icddef.AttrUserActiveModeTriggerInstruction)
 		if ok != tc.served || (ok && v != tc.instruction) {
 			t.Errorf("instruction %q: read (%v, %v), want served %v", tc.instruction, v, ok, tc.served)
 		}
@@ -508,9 +510,9 @@ func TestICDRegisterClientHoldsClientTypeToItsEnum(t *testing.T) {
 		ClientsSupportedPerFabric: 2, Store: icdStore(t),
 	})
 	admin := icdInvokeCtx(1, privAdminister)
-	reg := func(node uint64, ct icddef.ClientTypeEnum) error {
+	reg := func(node datatype.NodeID, ct icddef.ClientTypeEnum) error {
 		_, err := s.MatterInvoke(admin, icddef.CmdRegisterClient, icddef.RegisterClientRequest{
-			CheckInNodeId: node, MonitoredSubject: node, Key: icdKey(1), ClientType: ct,
+			CheckInNodeId: node, MonitoredSubject: uint64(node), Key: icdKey(1), ClientType: ct,
 		})
 		return err
 	}

@@ -6,18 +6,20 @@
 package device
 
 import (
+	"context"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // DimmablePlugInUnit device type identity: 0x010B, revision 6.
 const (
-	DimmablePlugInUnitID       schema.DeviceTypeID = 0x010B
-	DimmablePlugInUnitRevision uint16              = 6
+	DimmablePlugInUnitID       datatype.DeviceTypeID = 0x010B
+	DimmablePlugInUnitRevision uint16                = 6
 )
 
 // DimmablePlugInUnitType returns the DimmablePlugInUnit device type, matter.js's packages/node/src/devices/dimmable-plug-in-unit.ts;
@@ -82,8 +84,8 @@ type DimmablePlugInUnit struct{ *Device }
 // NewDimmablePlugInUnit returns a DimmablePlugInUnit device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type DimmablePlugInUnitID (see [New]).
-func NewDimmablePlugInUnit(opts Options, decls ...Declaration) (*DimmablePlugInUnit, error) {
-	d, err := FromSpec(Spec{Type: DimmablePlugInUnitID, Options: opts, Declarations: decls})
+func NewDimmablePlugInUnit(ctx context.Context, opts Options, decls ...Declaration) (*DimmablePlugInUnit, error) {
+	d, err := FromSpec(ctx, Spec{Type: DimmablePlugInUnitID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

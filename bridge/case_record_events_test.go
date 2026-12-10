@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -70,7 +71,7 @@ func drain(p *pipelinePeer) {
 }
 
 // caseKey is the handshake key of [completeCASE]'s handshake.
-var caseKey = HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}
+var caseKey = HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}
 
 // recordDeadline returns the deadline armed on key's record, nil for none
 // or no record.
@@ -120,10 +121,10 @@ func beginCASEOn(t *testing.T, clk *clocktest.Fake) *completedCase {
 func completeCASEOn(t *testing.T, clk *clocktest.Fake) *completedCase {
 	t.Helper()
 	c := beginCASEOn(t, clk)
-	if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+	if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 		t.Fatal(err)
 	}
-	c.report = c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
+	c.report = c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the report on Sigma3")
 	return c
 }
 
@@ -135,7 +136,7 @@ type caseOverConn struct {
 	*completedCase
 	conn    *fakeConn
 	route   net.Addr
-	counter uint32
+	counter datatype.MessageCounter
 }
 
 func newCASEOverConn(t *testing.T, clk *clocktest.Fake) *caseOverConn {
@@ -146,11 +147,11 @@ func newCASEOverConn(t *testing.T, clk *clocktest.Fake) *caseOverConn {
 }
 
 // send dispatches one handshake message of the initiator over the connection.
-func (c *caseOverConn) send(t *testing.T, opcode uint8, payload []byte) {
+func (c *caseOverConn) send(t *testing.T, opcode mrp.SCOpcode, payload []byte) {
 	t.Helper()
 	c.counter++
 	hdr := &message.Header{MessageCounter: c.counter, HasSourceNodeID: true, SourceNodeID: completedCaseInitiator}
-	proto := message.ProtocolHeader{Initiator: true, Opcode: opcode, ExchangeID: completedCaseExchange, ProtocolID: mrp.SecureChannelProtocolID}
+	proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(opcode), ExchangeID: datatype.ExchangeID(completedCaseExchange), ProtocolID: mrp.SecureChannelProtocolID}
 	if err := c.r.b.dispatchSecureChannel(c.route, hdr, proto, payload); err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +246,7 @@ func TestCASECompletedRecordEndsWithItsSuccessReport(t *testing.T) {
 			c := newCASEOverConn(t, newFakeClock())
 			c.send(t, mrp.SCOpcodeSigma1, c.sigma1)
 			op, sigma2 := c.last(t)
-			if op != mrp.SCOpcodeSigma2 {
+			if mrp.SCOpcode(op) != mrp.SCOpcodeSigma2 {
 				t.Fatalf("opcode %#x answered the Sigma1, want Sigma2", op)
 			}
 			sigma3, err := c.initiator.ProcessSigma2Bytes(sigma2)
@@ -254,7 +255,7 @@ func TestCASECompletedRecordEndsWithItsSuccessReport(t *testing.T) {
 			}
 			c.expectHeld(t, "after the Sigma2")
 			c.send(t, mrp.SCOpcodeSigma3, sigma3)
-			if op, _ := c.last(t); op != mrp.SCOpcodeStatusReport {
+			if op, _ := c.last(t); mrp.SCOpcode(op) != mrp.SCOpcodeStatusReport {
 				t.Fatalf("opcode %#x answered the Sigma3, want the success report", op)
 			}
 			c.expectEnded(t, 0, "once the success report was written")
@@ -292,7 +293,7 @@ func TestCASEUnfinishedRecordEndsAtItsDeadline(t *testing.T) {
 		t.Helper()
 		clk := newFakeClock()
 		c := beginCASEOn(t, clk)
-		if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.sigma2Counter); err != nil {
+		if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
 		at := clk.Now()
@@ -304,10 +305,10 @@ func TestCASEUnfinishedRecordEndsAtItsDeadline(t *testing.T) {
 			c, clk, at := acked(t)
 			stepTo(clk, at.Add(c.r.b.caseSigma3Wait(false)-time.Millisecond))
 			c.expectHeld(t, "one instant before the wait ran out")
-			if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, nil); err != nil {
+			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, nil); err != nil {
 				t.Fatal(err)
 			}
-			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the Sigma3 inside the wait")
+			c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the Sigma3 inside the wait")
 			if c.sessions.Load() != 1 {
 				t.Fatalf("%d sessions installed, want 1", c.sessions.Load())
 			}
@@ -325,7 +326,7 @@ func TestCASEUnfinishedRecordEndsAtItsDeadline(t *testing.T) {
 			if got := c.r.b.outboundReliable.Pending(); got != 0 {
 				t.Fatalf("%d replies wait for an acknowledgement at the timeout, want none: no report is sent", got)
 			}
-			if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, nil); err != nil {
+			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, nil); err != nil {
 				t.Fatal(err)
 			}
 			c.expectNoReply(t, 0, "a Sigma3 after the wait")
@@ -421,10 +422,10 @@ func TestCASESigma2GiveUpWaitsTheFinalWait(t *testing.T) {
 			c, clk, end := givenUp(t)
 			stepTo(clk, end.Add(-time.Millisecond))
 			c.expectHeld(t, "one instant before the final wait ran out")
-			if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
-			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the Sigma3 inside the final wait")
+			c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the Sigma3 inside the final wait")
 			if c.sessions.Load() != 1 {
 				t.Fatalf("%d sessions installed, want 1", c.sessions.Load())
 			}
@@ -445,14 +446,14 @@ func TestCASESigma2GiveUpWaitsTheFinalWait(t *testing.T) {
 // resumeRecordRig is a bridge on a fake clock whose per-exchange provider
 // resumes [buildResumeSigma1] into session 0x2001 and lets its adapters go
 // through the bridge's eviction hook; a hooked host installs the session
-// establishing ([CaseAdapter.setOnCompletion]).
+// establishing ([CaseAdapter.SetOnEstablishmentCompletion]).
 type resumeRecordRig struct {
 	*resumeRig
 	provider *PerExchangeCaseProvider
 	rec      *completions
 	sigma1   []byte
 	// counter is the Sigma2_Resume's message counter.
-	counter uint32
+	counter datatype.MessageCounter
 }
 
 var resumeKey = HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}
@@ -473,13 +474,13 @@ func newResumeRecordRig(t *testing.T, hooked bool) *resumeRecordRig {
 		a := NewCaseAdapter(responder)
 		a.SetOnEstablished(func(sigma.Established) error { return nil })
 		if hooked {
-			a.setOnCompletion(rec.hook)
+			a.SetOnEstablishmentCompletion(rec.hook)
 		}
 		return a
 	})
 	provider.SetClock(clk)
-	provider.SetOnEvict(r.b.ForgetSigma1Replied)
-	r.b.AttachCaseHandlerProvider(provider.Resolve)
+	provider.OnEvict(r.b.ForgetSigma1Replied)
+	r.b.AttachCaseHandlerProvider(provider)
 	rr := &resumeRecordRig{
 		resumeRig: &resumeRig{r: r, clk: clk, reg: reg, p: newPipelinePeer(t, r.b, r.net, 0xD00D)},
 		provider:  provider, rec: rec, sigma1: sigma1,
@@ -535,19 +536,17 @@ func TestCASEResumedRecordEndsWithItsWait(t *testing.T) {
 	t.Parallel()
 	established := []completion{{sessionID: 0x2001, completed: true}}
 	failed := []completion{{sessionID: 0x2001, completed: false}}
-	report := func(general, protocol uint16) []byte {
-		return mrp.EncodeStatusReport(general, uint32(mrp.SecureChannelProtocolID), protocol, nil)
-	}
+	report := secureChannelReport
 	t.Run("the peer's Success", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			rr := newResumeRecordRig(t, true)
 			rr.expectStands(t, "while the session waits")
-			if err := rr.p.send(mrp.SCOpcodeStatusReport, resumeKey.ExchangeID, report(mrp.SCStatusGeneralSuccess, mrp.SCStatusProtocolSessionEstablishmentSuccess), &rr.counter); err != nil {
+			if err := rr.p.send(mrp.SCOpcodeStatusReport, resumeKey.ExchangeID, report(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess), &rr.counter); err != nil {
 				t.Fatal(err)
 			}
 			rr.expectEnded(t, established, "at the Success")
-			stepTo(rr.clk, rr.clk.Now().Add(rr.r.b.caseHandshakeLifetime()))
+			stepTo(rr.clk, rr.clk.Now().Add(rr.r.b.CaseHandshakeLifetime()))
 			rr.expectEnded(t, established, "long after the Success")
 		})
 	})
@@ -555,7 +554,7 @@ func TestCASEResumedRecordEndsWithItsWait(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			rr := newResumeRecordRig(t, true)
-			if err := rr.p.send(mrp.SCOpcodeStatusReport, resumeKey.ExchangeID, report(mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolInvalidParameter), &rr.counter); err != nil {
+			if err := rr.p.send(mrp.SCOpcodeStatusReport, resumeKey.ExchangeID, report(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam), &rr.counter); err != nil {
 				t.Fatal(err)
 			}
 			rr.expectEnded(t, failed, "at the failure report")
@@ -626,7 +625,7 @@ func TestCASESigma1AgainAfterTheEndBeginsAfresh(t *testing.T) {
 	again := func(t *testing.T, c *completedCase) {
 		t.Helper()
 		c.expectEnded(t, c.released.Load(), "before the Sigma1 again")
-		if err := c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, c.sigma1, nil); err != nil {
+		if err := c.controller.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(completedCaseExchange), c.sigma1, nil); err != nil {
 			t.Fatal(err)
 		}
 		sigma2, _, _ := c.controller.recv(mrp.SCOpcodeSigma2, "the same Sigma1 again")
@@ -650,7 +649,7 @@ func TestCASESigma1AgainAfterTheEndBeginsAfresh(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			clk := newFakeClock()
 			c := beginCASEOn(t, clk)
-			if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.sigma2Counter); err != nil {
+			if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
 			stepTo(clk, clk.Now().Add(c.r.b.caseSigma3Wait(false)))
@@ -705,7 +704,7 @@ func TestCASERecordEndsLeaveNoTimer(t *testing.T) {
 		{"the bound on records", func(_ *testing.T, c *completedCase, _ *clocktest.Fake) {
 			var last HandshakeKey
 			for i := range maxCaseHandshakes {
-				last = HandshakeKey{InitiatorNodeID: 0x9000 + uint64(i), ExchangeID: 0x0300}
+				last = HandshakeKey{InitiatorNodeID: datatype.NodeID(0x9000 + uint64(i)), ExchangeID: 0x0300}
 				h := sha256.Sum256([]byte{byte(i), byte(i >> 8)})
 				c.r.b.markSigma1Replied(last, h)
 				c.r.b.sigma1BeganHandshake(last, h, false, nil, false)
@@ -714,7 +713,7 @@ func TestCASERecordEndsLeaveNoTimer(t *testing.T) {
 		}},
 		{"the abort of the fabric's handshakes", func(t *testing.T, c *completedCase, _ *clocktest.Fake) {
 			t.Helper()
-			if n := c.r.b.abortFabricHandshakes(completedCaseFabricIndex); n != 1 {
+			if n := c.r.b.abortFabricHandshakes(datatype.FabricIndex(completedCaseFabricIndex)); n != 1 {
 				t.Fatalf("aborted %d handshakes, want 1", n)
 			}
 		}},
@@ -764,7 +763,7 @@ func TestCASESharedHandlerEndEndsOneKey(t *testing.T) {
 		h := sha256.Sum256([]byte("the other key's Sigma1"))
 		c.r.b.markSigma1Replied(other, h)
 		c.r.b.sigma1BeganHandshake(other, h, false, shared, false)
-		if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.sigma2Counter); err != nil {
+		if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
 		shared.setDetach(nil)
@@ -819,7 +818,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			wg.Go(func() { c.r.b.unsecuredReplyGivenUp(caseKey, time.Second) })
 			wg.Go(func() { c.r.b.sigma1DeadlineExpired(caseKey, seq) })
 			wg.Wait()
-			stepTo(clk, clk.Now().Add(c.r.b.caseHandshakeLifetime()))
+			stepTo(clk, clk.Now().Add(c.r.b.CaseHandshakeLifetime()))
 			c.expectEnded(t, 1, "after the races and the lifetime")
 		})
 	})
@@ -828,14 +827,16 @@ func TestCASERecordEndRaces(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			clk := newFakeClock()
 			c := beginCASEOn(t, clk)
-			if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.sigma2Counter); err != nil {
+			if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
 			c.r.b.mu.RLock()
 			seq := c.r.b.sigma1Replied[caseKey].seq
 			c.r.b.mu.RUnlock()
 			var wg sync.WaitGroup
-			wg.Go(func() { _ = c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, nil) })
+			wg.Go(func() {
+				_ = c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, nil)
+			})
 			wg.Go(func() { c.r.b.sigma1DeadlineExpired(caseKey, seq) })
 			wg.Wait()
 			if c.sessions.Load() == 1 && c.released.Load() == 1 {
@@ -851,12 +852,12 @@ func TestCASERecordEndRaces(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			clk := newFakeClock()
 			c := completeCASEOn(t, clk)
-			if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.report); err != nil {
+			if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.report); err != nil {
 				t.Fatal(err)
 			}
 			// The ack ended the record; take a fresh one on the key and race
 			// its end against another Sigma1.
-			if err := c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, c.sigma1, nil); err != nil {
+			if err := c.controller.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(completedCaseExchange), c.sigma1, nil); err != nil {
 				t.Fatal(err)
 			}
 			c.r.b.mu.RLock()
@@ -865,10 +866,10 @@ func TestCASERecordEndRaces(t *testing.T) {
 			var wg sync.WaitGroup
 			wg.Go(func() { c.r.b.endSigma1Record(caseKey, rec) })
 			wg.Go(func() {
-				_ = c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, append([]byte(nil), c.sigma1...), nil)
+				_ = c.controller.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(completedCaseExchange), append([]byte(nil), c.sigma1...), nil)
 			})
 			wg.Wait()
-			stepTo(clk, clk.Now().Add(c.r.b.caseHandshakeLifetime()+time.Second))
+			stepTo(clk, clk.Now().Add(c.r.b.CaseHandshakeLifetime()+time.Second))
 			if records, _, _ := handshakeState(c.r.b); records != 0 || c.provider.Active() != 0 {
 				t.Fatalf("%d records, %d adapters after the lifetime; want none", records, c.provider.Active())
 			}
@@ -880,7 +881,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			clk := newFakeClock()
 			c := beginCASEOn(t, clk)
 			var evictions atomic.Int32
-			c.provider.SetOnEvict(func(k HandshakeKey) {
+			c.provider.OnEvict(func(k HandshakeKey) {
 				evictions.Add(1)
 				c.r.b.ForgetSigma1Replied(k)
 			})
@@ -896,7 +897,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			// A fresh adapter of the key begins a handshake; an eviction of
 			// the ended adapter that lands only now — a by-key forget — ends
 			// none of it.
-			if err := c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, c.sigma1, nil); err != nil {
+			if err := c.controller.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(completedCaseExchange), c.sigma1, nil); err != nil {
 				t.Fatal(err)
 			}
 			if !c.recordHeld() || c.provider.Active() != 1 {
@@ -929,7 +930,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 				return a
 			}
 			before := c.released.Load()
-			if err := c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, c.sigma1, nil); err != nil {
+			if err := c.controller.send(mrp.SCOpcodeSigma1, datatype.ExchangeID(completedCaseExchange), c.sigma1, nil); err != nil {
 				t.Fatal(err)
 			}
 			if fresh == nil {
@@ -955,14 +956,14 @@ func TestCASERecordEndRaces(t *testing.T) {
 			lastSigma2 := a.lastSigma2
 			a.mu.RUnlock()
 			var released []uint16
-			a.SetOnUnfinished(func(id uint16) { released = append(released, id) })
+			a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 			const renewed = 0x2222
 			// The renewer runs inside the responder's step, after
 			// processSigma1's first check of the end; the router's end
 			// lands there: its critical section marks the adapter ended
 			// ([CaseAdapter.endHandshake], which returned the id held
 			// before the step).
-			a.responder.SetSessionIDRenewer(func(uint16) (uint16, bool) {
+			a.responder.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) {
 				a.mu.Lock()
 				a.ended, a.releasedStaked = true, true
 				a.mu.Unlock()
@@ -976,8 +977,8 @@ func TestCASERecordEndRaces(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			op, reply, err := processSigma1With(a, s1, &sigma1Step{handler: a})
-			if err != nil || sigma1Began(op, reply, err) {
+			op, reply, err := replyParts(processSigma1With(a, s1, &sigma1Step{handler: a}))
+			if err != nil || sigma1Began(mrp.HandshakeReply{Opcode: op, Payload: reply}, err) {
 				t.Fatalf("Sigma1 ended during its step: opcode %#x, err %v; want a refusal", op, err)
 			}
 			a.mu.RLock()
@@ -1009,7 +1010,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 // TestCASEHandshakeLifetimeBoundsTheLongestPath: the longest path the
 // handshake's own events allow — a Sigma2 the table evicted, its Sigma3 at
 // the last instant of the wait after it, and a success report the table
-// evicted too — ends within [Bridge.caseHandshakeLifetime] of the Sigma1,
+// evicted too — ends within [Bridge.CaseHandshakeLifetime] of the Sigma1,
 // the bound node's reaper TTL is set above (owner decision D2).
 func TestCASEHandshakeLifetimeBoundsTheLongestPath(t *testing.T) {
 	t.Parallel()
@@ -1017,13 +1018,13 @@ func TestCASEHandshakeLifetimeBoundsTheLongestPath(t *testing.T) {
 		clk := newFakeClock()
 		c := beginCASEOn(t, clk)
 		began := clk.Now()
-		life := c.r.b.caseHandshakeLifetime()
+		life := c.r.b.CaseHandshakeLifetime()
 		dropRepliesSilently(c.r.b, caseKey)
 		stepTo(clk, began.Add(c.r.b.caseSigma3Wait(false)+unsecuredEntryLifetime-time.Millisecond))
-		if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
-		c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the Sigma3 at the wait's last instant")
+		c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the Sigma3 at the wait's last instant")
 		dropRepliesSilently(c.r.b, caseKey)
 		stepTo(clk, began.Add(life-2*time.Millisecond))
 		c.expectHeld(t, "before the lifetime")
@@ -1050,12 +1051,12 @@ func TestCASEEndedAdapterBeginsAndEstablishesNothing(t *testing.T) {
 			t.Fatalf("ended %v, %d ids returned, %d adapters; want ended, 1, 0", a.handshakeEnded(), c.released.Load(), c.provider.Active())
 		}
 		step := &sigma3Step{handler: a}
-		op, reply, err := processSigma3With(a, c.sigma3, step)
+		op, reply, err := replyParts(processSigma3With(a, c.sigma3, step))
 		if err != nil || op != 0 || reply != nil || step.outcome != sigma3OfEnded {
 			t.Fatalf("Sigma3 on the ended adapter: opcode %#x, %d bytes, outcome %d, err %v; want nothing, sigma3OfEnded", op, len(reply), step.outcome, err)
 		}
-		op, reply, err = processSigma1With(a, c.sigma1, &sigma1Step{handler: a})
-		if err != nil || sigma1Began(op, reply, err) {
+		op, reply, err = replyParts(processSigma1With(a, c.sigma1, &sigma1Step{handler: a}))
+		if err != nil || sigma1Began(mrp.HandshakeReply{Opcode: op, Payload: reply}, err) {
 			t.Fatalf("Sigma1 on the ended adapter: opcode %#x, err %v; want a refusal", op, err)
 		}
 		if c.sessions.Load() != 0 || c.released.Load() != 1 {

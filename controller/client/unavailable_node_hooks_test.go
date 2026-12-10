@@ -14,12 +14,10 @@ import (
 )
 
 // TestUnavailableNodeTakesItsHooksFromHooksFor holds R3-fsm-3801: a node
-// that failed to load carries the hooks RegistryConfig.HooksFor returns
-// for its id, as a node that loaded does — so a chain passed only as
-// HooksFor (the controller's update manager hand-off) sees the node's
-// Deleted when the registry forgets it. Before the fix the unavailable
-// node was built from RegistryConfig.Node.Hooks alone and its Deleted
-// never reached the HooksFor chain.
+// that failed to load is the registry's as any other, so a registry
+// observer (the controller's update manager hand-off) sees its Deleted
+// when the registry forgets it. Before the fix the unavailable node was
+// built without the per-node hooks, and its Deleted never reached them.
 func TestUnavailableNodeTakesItsHooksFromHooksFor(t *testing.T) {
 	t.Parallel()
 	var (
@@ -29,14 +27,11 @@ func TestUnavailableNodeTakesItsHooksFromHooksFor(t *testing.T) {
 	sr := newScriptedRegistry(t, func(st *client.MemoryStore) {
 		seedCommissioned(1)(st)
 		corruptCommissionedAt(t, st, "peer1")
-	}, func(cfg *client.RegistryConfig) {
-		cfg.HooksFor = func(id string) client.Hooks {
-			return client.Hooks{Deleted: func() {
-				mu.Lock()
-				deleted = append(deleted, id)
-				mu.Unlock()
-			}}
-		}
+	}, nil)
+	sr.reg.OnNodeDeleted(func(n *client.Node) {
+		mu.Lock()
+		deleted = append(deleted, n.ID())
+		mu.Unlock()
 	})
 	broken := sr.reg.Get("peer1")
 	if broken == nil || !errors.Is(broken.LoadError(), client.ErrLoadFailed) {

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // pipeEnd is one end of an in-memory exchange.
@@ -71,7 +72,7 @@ type sender struct {
 	// gotInit receives the ReceiveInit.
 	gotInit chan bdx.Init
 	// gotStatus receives the StatusReport the receiver sent, if any.
-	gotStatus chan bdx.StatusReport
+	gotStatus chan mrp.StatusReport
 	// gotAckEOF receives the BlockAckEof counter.
 	gotAckEOF chan uint32
 }
@@ -80,7 +81,7 @@ func newSender(t *testing.T, end *pipeEnd, accept bdx.ReceiveAccept, data []byte
 	t.Helper()
 	return &sender{
 		t: t, end: end, accept: accept, data: data,
-		gotInit: make(chan bdx.Init, 1), gotStatus: make(chan bdx.StatusReport, 1), gotAckEOF: make(chan uint32, 1),
+		gotInit: make(chan bdx.Init, 1), gotStatus: make(chan mrp.StatusReport, 1), gotAckEOF: make(chan uint32, 1),
 	}
 }
 
@@ -90,7 +91,7 @@ func (s *sender) next(ctx context.Context) (bdx.Message, bool) {
 		return m, false
 	}
 	if m.ProtocolID == bdx.SecureChannelProtocolID && m.Opcode == bdx.OpcodeStatusReport {
-		sr, _ := bdx.DecodeStatusReport(m.Payload)
+		sr, _ := mrp.DecodeStatusReport(m.Payload)
 		s.gotStatus <- sr
 		return m, false
 	}
@@ -311,7 +312,7 @@ func TestReceive_BadBlockCounter(t *testing.T) {
 	if be.BytesTransferred != 1024 {
 		t.Fatalf("bytes transferred %d", be.BytesTransferred)
 	}
-	if sr := <-s.gotStatus; sr.GeneralStatus != bdx.GeneralFailure || sr.ProtocolStatus != bdx.StatusBadBlockCounter {
+	if sr := <-s.gotStatus; sr.General != mrp.GeneralStatusFailure || bdx.StatusCode(sr.Protocol) != bdx.StatusBadBlockCounter {
 		t.Fatalf("StatusReport %+v", sr)
 	}
 	if !sink.closed || sink.committed {
@@ -389,7 +390,7 @@ func TestReceive_AsynchronousRefused(t *testing.T) {
 	go s.serve(ctx)
 	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
 	expectBdxError(t, err, bdx.StatusTransferMethodNotSupported)
-	if sr := <-s.gotStatus; sr.ProtocolStatus != bdx.StatusTransferMethodNotSupported {
+	if sr := <-s.gotStatus; bdx.StatusCode(sr.Protocol) != bdx.StatusTransferMethodNotSupported {
 		t.Fatalf("StatusReport %+v", sr)
 	}
 }
@@ -406,12 +407,12 @@ func TestReceive_PeerStatusReport(t *testing.T) {
 		if _, err := b.Receive(ctx); err != nil {
 			return
 		}
-		_ = b.Send(ctx, bdx.SecureChannelProtocolID, bdx.OpcodeStatusReport, bdx.EncodeStatusReport(bdx.GeneralFailure, bdx.StatusFileDesignatorUnknown))
+		_ = b.Send(ctx, bdx.SecureChannelProtocolID, bdx.OpcodeStatusReport, mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: bdx.ProtocolID, Protocol: uint16(bdx.StatusFileDesignatorUnknown)}.Encode())
 	}()
 	sink := &memSink{}
 	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: sink})
 	var sre *bdx.StatusResponseError
-	if !errors.As(err, &sre) || sre.ProtocolStatus != bdx.StatusFileDesignatorUnknown || sre.GeneralStatus != bdx.GeneralFailure {
+	if !errors.As(err, &sre) || sre.ProtocolStatus != bdx.StatusFileDesignatorUnknown || sre.GeneralStatus != mrp.GeneralStatusFailure {
 		t.Fatalf("err = %v", err)
 	}
 	select {

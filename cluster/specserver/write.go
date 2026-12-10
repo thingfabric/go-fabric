@@ -4,6 +4,7 @@
 package specserver
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -13,7 +14,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/idvalue"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
 )
@@ -24,7 +30,7 @@ import (
 // resolve admits every value, as matter.js's does (Constraint.ts:193-205
 // at db91886c); one computed from literals alone ("max 2^62 - 1") always
 // holds.
-type Siblings func(attrID uint32) (any, bool)
+type Siblings func(attrID datatype.AttributeID) (any, bool)
 
 // ValidateWrite checks a write the way matter.js answers one
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts, then the
@@ -35,14 +41,21 @@ type Siblings func(attrID uint32) (any, bool)
 // constraint ("max 5") and each entry against the entry type and entry
 // constraint; a struct's fields against their types and constraints.
 //
-// The statuses: an attribute the server does not serve is
-// UNSUPPORTED_ATTRIBUTE; one that is not writable (access "R", or quality
+// The statuses: a global attribute (GeneratedCommandList 0xFFF8 through
+// ClusterRevision 0xFFFD) is UNSUPPORTED_WRITE, before the definition is
+// consulted — the generated definitions do not list the globals, yet every
+// cluster serves them read-only, as the dispatcher answers a write on the
+// wire (endpoint/dispatcher.go, WriteAuthorized); an attribute the server
+// does not serve is UNSUPPORTED_ATTRIBUTE; one that is not writable (access "R", or quality
 // "F") UNSUPPORTED_WRITE; a value outside its type, its nullable range, its
 // constraint, its enum's conformant values or its bitmap's defined bits
 // CONSTRAINT_ERROR. A value of the wrong Go type is CONSTRAINT_ERROR as
 // well — the convention every server in this module follows for a value
 // the bridge decoded into a type the attribute does not hold.
-func (i *Elements) ValidateWrite(attrID uint32, value any, peers Siblings) (any, error) {
+func (i *Elements) ValidateWrite(attrID datatype.AttributeID, value any, peers Siblings) (any, error) {
+	if attrID >= spec.AttrGeneratedCommandList && attrID <= spec.AttrClusterRevision {
+		return nil, spec.Errorf(im.StatusUnsupportedWrite, "%s: global attribute 0x%04X is read-only", i.def.Name, attrID)
+	}
 	a := i.def.Attribute(attrID)
 	if a == nil || !i.Serves(attrID) {
 		return nil, spec.Errorf(im.StatusUnsupportedAttribute, "%s: attribute 0x%04X is not served", i.def.Name, attrID)
@@ -53,7 +66,7 @@ func (i *Elements) ValidateWrite(attrID uint32, value any, peers Siblings) (any,
 	t, c := held(a.Type, a.Constraint, a.Relaxed)
 	// A named scalar type is judged by its underlying kind, as CheckValue
 	// and CheckWrite judge it (review II, R2-P6-api-1309).
-	v, err := i.checkValue(a.Name, t, a.Quality.Nullable, c, underlying(value), peers)
+	v, err := i.checkValue(a.Name, t, a.Quality.Nullable, c, specbase.Underlying(value), peers)
 	if err != nil {
 		return nil, err
 	}
@@ -83,16 +96,16 @@ func (i *Elements) inPeer(in string, v any, peers Siblings) bool {
 	if !ok || set == nil {
 		return false
 	}
-	want := underlying(v)
+	want := specbase.Underlying(v)
 	if !reflect.ValueOf(want).Comparable() {
 		return false
 	}
 	rv := reflect.ValueOf(set)
 	if rv.Kind() != reflect.Slice && rv.Kind() != reflect.Array {
-		return underlying(set) == want
+		return specbase.Underlying(set) == want
 	}
 	for n := range rv.Len() {
-		if underlying(entryValue(rv.Index(n).Interface())) == want {
+		if specbase.Underlying(entryValue(rv.Index(n).Interface())) == want {
 			return true
 		}
 	}
@@ -110,7 +123,7 @@ func (i *Elements) inPeer(in string, v any, peers Siblings) bool {
 // value to the conformance of the bits it sets ([Elements.ValidateWrite]
 // does not). A refusal is a [spec.StatusError] with CONSTRAINT_ERROR,
 // UNSUPPORTED_ATTRIBUTE for an attribute the cluster does not define.
-func (i *Elements) CheckValue(attrID uint32, value any, peers Siblings) (any, error) {
+func (i *Elements) CheckValue(attrID datatype.AttributeID, value any, peers Siblings) (any, error) {
 	a := i.def.Attribute(attrID)
 	if a == nil {
 		return nil, spec.Errorf(im.StatusUnsupportedAttribute, "%s: attribute 0x%04X is not defined", i.def.Name, attrID)
@@ -119,7 +132,7 @@ func (i *Elements) CheckValue(attrID uint32, value any, peers Siblings) (any, er
 	// bit's conformance is judged against (state/validation/ValueValidator.ts:227-231 at
 	// db021da0).
 	scope := nameScope{peers: peers, bits: attrID != featureMapAttributeID}
-	return i.checkValueIn(a.Name, a.Type, a.Quality.Nullable, a.Constraint, underlying(value), peers, scope)
+	return i.checkValueIn(a.Name, a.Type, a.Quality.Nullable, a.Constraint, specbase.Underlying(value), peers, scope)
 }
 
 // featureMapAttributeID is the global FeatureMap attribute (0xFFFC).
@@ -202,7 +215,7 @@ func (i *Elements) checkUnsigned(t spec.Type, nullable bool, c spec.Constraint, 
 		return nil, fmt.Sprintf("%v outside 0..%d", value, limit)
 	case t.Kind == spec.KindEnum && t.Enum != nil && definesValues(t.Enum) && !i.EnumSupported(t.Enum, n):
 		return nil, fmt.Sprintf("%d is not a supported %s value", n, t.Enum.Name)
-	case t.Kind == spec.KindBitmap && nullable && n>>(bitWidth(t.Bits)-1) != 0:
+	case t.Kind == spec.KindBitmap && nullable && n>>(specbase.BitWidth(t.Bits)-1) != 0:
 		// A nullable bitmap reserves its most-significant bit for null
 		// (Core § 7.19.1.2). Mirrors matter.js
 		// packages/types/src/tlv/TlvNullable.ts:53-56 at db91886c, which
@@ -416,7 +429,7 @@ func (i *Elements) checkStruct(name string, s *spec.Struct, value any, scope nam
 		return nil
 	}
 	fieldValue := func(f *spec.Field) error {
-		if scope.written && f.ID == fabricIndexFieldID {
+		if scope.written && f.ID == specbase.FabricIndexFieldID {
 			return nil
 		}
 		fv, mapped := mappedField(rv, f.Name)
@@ -457,7 +470,7 @@ func entryValue(v any) any {
 		}
 		v = x
 	}
-	return underlying(v)
+	return specbase.Underlying(v)
 }
 
 // goFieldName is the Go name script/clustergen gives a field named name,
@@ -586,7 +599,7 @@ func (i *Elements) boundExact(b *spec.Bound, peers Siblings) (*big.Rat, bool) {
 // exactly, a float as the binary value it holds; NaN, an infinity and a
 // value that is no number have none.
 func ratOf(v any) (*big.Rat, bool) {
-	v = underlying(v)
+	v = specbase.Underlying(v)
 	if n, ok := asInt(v); ok {
 		return new(big.Rat).SetInt64(n), true
 	}
@@ -701,7 +714,7 @@ func structField(v any, name string) (any, bool) {
 }
 
 func asUint(v any) (uint64, bool) {
-	switch x := v.(type) {
+	switch x := idvalue.Plain(v).(type) {
 	case uint8:
 		return uint64(x), true
 	case uint16:
@@ -723,7 +736,7 @@ func asUint(v any) (uint64, bool) {
 }
 
 func asInt(v any) (int64, bool) {
-	switch x := v.(type) {
+	switch x := idvalue.Plain(v).(type) {
 	case int8:
 		return int64(x), true
 	case int16:
@@ -758,4 +771,15 @@ func asFloat(v any) (float64, bool) {
 		return float64(n), true
 	}
 	return 0, false
+}
+
+// LocalRead is srv's read with no request behind it — a local actor's,
+// which sees every fabric's entries whole: the read a sibling attribute,
+// a constraint or a conformance resolves against.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
+func LocalRead(srv contract.ClusterServer) Siblings {
+	return func(attrID datatype.AttributeID) (any, bool) {
+		return srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
+	}
 }

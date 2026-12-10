@@ -5,24 +5,24 @@ package bridge_test
 
 import (
 	"context"
+	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/wire"
-	"thingfabric.dev/go-fabric/im"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 )
 
 // windowOverGC is a window wired to a GeneralCommissioning server as the
 // node wires them (node/commissioning.go).
 func windowOverGC(t *testing.T) (*bridge.CommissioningWindow, *core.GeneralCommissioning) {
 	t.Helper()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	w := bridge.NewCommissioningWindow()
-	w.SetFailSafeExpirer(gc)
+	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
+	w := bridge.MustCommissioningWindowForTest(bridge.CommissioningWindowConfig{FailSafeChecker: gc, FailSafeExpirer: gcRole.Control()})
 	return w, gc
 }
 
@@ -35,7 +35,7 @@ func windowOverGC(t *testing.T) (*bridge.CommissioningWindow, *core.GeneralCommi
 func TestCommissioningWindow_OpenArmsNoFailSafe(t *testing.T) {
 	t.Parallel()
 	w, gc := windowOverGC(t)
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 		t.Fatal(err)
 	}
 	if gc.FailSafeArmed() {
@@ -53,13 +53,13 @@ func TestCommissioningWindow_RevokeExpiresOnlyThePASEFailSafe(t *testing.T) {
 		ctx         context.Context
 		wantExpired bool
 	}{
-		{"armed over PASE", im.WithAuthModePASE(context.Background()), true},
-		{"armed over CASE", im.WithFabricFilter(context.Background(), true, 2), false},
+		{"armed over PASE", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), true},
+		{"armed over CASE", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w, gc := windowOverGC(t)
-			if resp, err := gc.MatterInvoke(c.ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+			if resp, err := gc.MatterInvoke(c.ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 			}
 			_ = w.RevokeWindow(context.Background())
@@ -67,5 +67,21 @@ func TestCommissioningWindow_RevokeExpiresOnlyThePASEFailSafe(t *testing.T) {
 				t.Fatalf("after RevokeCommissioning the fail-safe expired=%v, want %v", expired, c.wantExpired)
 			}
 		})
+	}
+}
+
+// TestCommissioningWindow_FailSafeCheckerRequired: a window without its
+// fail-safe checker is not built, and the zero-value window, which has
+// none, answers every OpenWindow Busy — the pre-condition
+// core.AdministratorCommissioning checks has no path on which the window
+// skips it (review K3, A-K3b).
+func TestCommissioningWindow_FailSafeCheckerRequired(t *testing.T) {
+	t.Parallel()
+	if w, err := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{}); !errors.Is(err, bridge.ErrFailSafeCheckerMissing) || w != nil {
+		t.Fatalf("NewCommissioningWindow without a checker = %v, %v; want nil, ErrFailSafeCheckerMissing", w, err)
+	}
+	var zero bridge.CommissioningWindow
+	if err := zero.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); !errors.Is(err, core.ErrAdmCommBusy) {
+		t.Fatalf("zero-value window OpenWindow = %v, want ErrAdmCommBusy", err)
 	}
 }

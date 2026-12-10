@@ -11,8 +11,11 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/im"
+
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -89,7 +92,7 @@ var gencommInstTC = mustInstance(gencommdef.Definition, specserver.Selection{Fea
 
 // gencommTCAttrs are the attributes the feature gates, the ones a change
 // of the acceptance or the requirement reports.
-var gencommTCAttrs = []uint32{
+var gencommTCAttrs = []datatype.AttributeID{
 	gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcMinRequiredVersion, gencommdef.AttrTcAcknowledgements,
 	gencommdef.AttrTcAcknowledgementsRequired, gencommdef.AttrTcUpdateDeadline,
 }
@@ -113,7 +116,7 @@ func (g *GeneralCommissioning) acknowledgementsRequiredLocked() bool {
 
 // readTermsLocked serves the five TC attributes; ok is false for any other
 // id or without the feature.
-func (g *GeneralCommissioning) readTermsLocked(attrID uint32) (any, bool) {
+func (g *GeneralCommissioning) readTermsLocked(attrID datatype.AttributeID) (any, bool) {
 	if g.tc == nil {
 		return nil, false
 	}
@@ -134,10 +137,14 @@ func (g *GeneralCommissioning) readTermsLocked(attrID uint32) (any, bool) {
 	case gencommdef.AttrTcAcknowledgementsRequired:
 		return g.acknowledgementsRequiredLocked(), true
 	case gencommdef.AttrTcUpdateDeadline:
+		// Null is nil and a deadline its uint32, as every server here
+		// answers a nullable scalar: the bridge's value writer has no
+		// encoding for a spec.Nullable and would answer FAILURE (E6),
+		// which TC-CGEN-2.5 step 3 reads as a failed read.
 		if g.tc.UpdateDeadline == nil {
-			return spec.Nullable[uint32]{Null: true}, true
+			return nil, true
 		}
-		return spec.Nullable[uint32]{Value: *g.tc.UpdateDeadline}, true
+		return *g.tc.UpdateDeadline, true
 	}
 	return nil, false
 }
@@ -148,13 +155,9 @@ func (g *GeneralCommissioning) readTermsLocked(attrID uint32) (any, bool) {
 // tentatively while the fail-safe is armed, committed otherwise — and
 // reported.
 func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, fields any) (any, error) {
-	req, ok := fields.(gencommdef.SetTcAcknowledgementsRequest)
+	req, ok := specserver.RequestOf[gencommdef.SetTcAcknowledgementsRequest](fields)
 	if !ok {
-		if p, isPtr := fields.(*gencommdef.SetTcAcknowledgementsRequest); isPtr && p != nil {
-			req = *p
-		} else {
-			return nil, fmt.Errorf("%w: SetTcAcknowledgementsRequest expected, got %T", errGencommInvalidArg, fields)
-		}
+		return nil, fmt.Errorf("%w: SetTcAcknowledgementsRequest expected, got %T", errGencommInvalidArg, fields)
 	}
 	accepted := termsAcceptance{version: req.TcVersion, acks: req.TcUserResponse}
 	g.mu.Lock()
@@ -244,7 +247,7 @@ func (g *GeneralCommissioning) persistTermsLocked(ctx context.Context, acc *term
 		v = strconv.FormatUint(uint64(acc.version), 10) + ":" + strconv.FormatUint(uint64(acc.acks), 10)
 	}
 	if err := g.tcSettings.SetSetting(ctx, store.SettingTermsAcceptance, v); err != nil {
-		return storeFailureErr{err: fmt.Errorf("core: GeneralCommissioning: persist the terms acceptance: %w", err)}
+		return spec.Errorf(im.StatusFailure, "%w", fmt.Errorf("core: GeneralCommissioning: persist the terms acceptance: %w", err))
 	}
 	return nil
 }
@@ -263,12 +266,12 @@ func (g *GeneralCommissioning) revertTermsLocked() bool {
 	return true
 }
 
-// LastFabricRemoved resets the terms-and-conditions acceptance once the
+// lastFabricRemoved resets the terms-and-conditions acceptance once the
 // node's last fabric is gone — "the device SHALL delete all Matter
 // related data on the node which was created since it was commissioned"
 // (OnFabricRemoved :357-374, ResetAcceptance :234-240). The node calls it
 // after the fabric's removal; it is a no-op without the feature.
-func (g *GeneralCommissioning) LastFabricRemoved(ctx context.Context) error {
+func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {
 	g.mu.Lock()
 	if g.tc == nil || (g.tcCommitted == nil && g.tcTemporal == nil) {
 		g.mu.Unlock()
@@ -292,11 +295,11 @@ func (g *GeneralCommissioning) LastFabricRemoved(ctx context.Context) error {
 	return nil
 }
 
-// RestoreTermsAcceptance reads the committed acceptance from the server's
+// restoreTermsAcceptance reads the committed acceptance from the server's
 // store ([GeneralCommissioningConfig.Settings]) — what a restart comes back
 // with (DefaultTermsAndConditionsStorageDelegate::Get :63-115). A missing
 // or empty value is no acceptance; a malformed one is an error.
-func (g *GeneralCommissioning) RestoreTermsAcceptance(ctx context.Context) error {
+func (g *GeneralCommissioning) restoreTermsAcceptance(ctx context.Context) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.tc == nil || g.tcSettings == nil {

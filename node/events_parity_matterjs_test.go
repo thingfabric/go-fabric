@@ -16,19 +16,20 @@ package node_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // basicInformationEvents is basicInformationEvents (:12-24): the root's
 // BasicInformation (0x0028) StartUp (0x00) or ShutDown (0x01) records.
-func basicInformationEvents(d *fabrictest.Device, eventID uint32) []im.EventRecord {
+func basicInformationEvents(d *fabrictest.Device, eventID datatype.EventID) []im.EventRecord {
 	return d.Node().Bridge().EventLog().Query(0, 0x0028, eventID, 0)
 }
 
 const (
-	evStartUp  uint32 = 0x00
-	evShutDown uint32 = 0x01
+	evStartUp  datatype.EventID = 0x00
+	evShutDown datatype.EventID = 0x01
 )
 
 // TestEventsBehaviorParityMatterJS ports the describe "EventsBehavior"

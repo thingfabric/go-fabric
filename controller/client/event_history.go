@@ -3,7 +3,11 @@
 
 package client
 
-import "sync"
+import (
+	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // DefaultEventHistory is the number of events a node keeps
 // ([Node.EventHistory]) when [Config].EventHistory is 0.
@@ -11,7 +15,7 @@ const DefaultEventHistory = 100
 
 // RecordedEvent is one event a node's history holds: the event as the peer
 // reported it and Decoded, its payload decoded through the event's
-// definition — what [Hooks].Event receives as value: the raw
+// definition — what [Node.OnEvent] receives as value: the raw
 // [spec.Node] when the cluster or event has no definition, nil without a
 // payload.
 type RecordedEvent struct {
@@ -78,7 +82,7 @@ func (h *eventHistory) clear() {
 
 // query returns the events numbered since or later, oldest first; with
 // limit > 0 only the newest limit of them.
-func (h *eventHistory) query(since uint64, limit int) []RecordedEvent {
+func (h *eventHistory) query(since datatype.EventNumber, limit int) []RecordedEvent {
 	if h == nil {
 		return nil
 	}
@@ -97,7 +101,7 @@ func (h *eventHistory) query(since uint64, limit int) []RecordedEvent {
 	return out
 }
 
-// EventHistory returns the events the node delivered to [Hooks].Event —
+// EventHistory returns the events the node delivered to [Node.OnEvent] —
 // the default subscription's, its bootstrap read's and the
 // newly-commissioned read's — whose number is since or later, oldest
 // first; with limit > 0 only the newest limit of them. The history holds
@@ -110,6 +114,6 @@ func (h *eventHistory) query(since uint64, limit int) []RecordedEvent {
 // at db91886c): this is the module's (by_design.md
 // BD-Matter-ClientNodeEventHistory), so a UI's event log and a server's
 // diagnostics read one source.
-func (n *Node) EventHistory(since uint64, limit int) []RecordedEvent {
+func (n *Node) EventHistory(since datatype.EventNumber, limit int) []RecordedEvent {
 	return n.events.query(since, limit)
 }

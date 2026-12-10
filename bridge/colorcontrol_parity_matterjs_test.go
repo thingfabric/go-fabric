@@ -11,9 +11,12 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -66,7 +69,7 @@ func TestColorControlPayloadsMatchMatterJS(t *testing.T) {
 			srv := newFullColorServer(t)
 			switch f.Kind {
 			case "commands":
-				got := decodeCommandFields(t, ccdef.ClusterID, f.ID, f.BytesHex)
+				got := decodeCommandFields(t, ccdef.ClusterID, datatype.CommandID(f.ID), f.BytesHex)
 				enc := tlv.NewEncoder()
 				canonicalColorRequest(t, got).EncodeTLV(enc, tlv.AnonymousTag())
 				b, err := enc.Bytes()
@@ -76,24 +79,24 @@ func TestColorControlPayloadsMatchMatterJS(t *testing.T) {
 				if hex.EncodeToString(b) != f.BytesHex {
 					t.Fatalf("%s: decoded %+v re-encodes to %x, matter.js %s", f.Element, got, b, f.BytesHex)
 				}
-				if _, err := srv.MatterInvoke(context.Background(), f.ID, got); err != nil {
+				if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(f.ID), got); err != nil {
 					t.Fatalf("%s: MatterInvoke(%+v): %v", f.Element, got, err)
 				}
 			case "attributes":
 				id := map[string]uint32{
-					"CurrentX": ccdef.AttrCurrentX, "CurrentHue": ccdef.AttrCurrentHue,
-					"EnhancedCurrentHue": ccdef.AttrEnhancedCurrentHue, "EnhancedColorMode": ccdef.AttrEnhancedColorMode,
-					"ColorLoopActive": ccdef.AttrColorLoopActive, "ColorCapabilities": ccdef.AttrColorCapabilities,
+					"CurrentX": uint32(ccdef.AttrCurrentX), "CurrentHue": uint32(ccdef.AttrCurrentHue),
+					"EnhancedCurrentHue": uint32(ccdef.AttrEnhancedCurrentHue), "EnhancedColorMode": uint32(ccdef.AttrEnhancedColorMode),
+					"ColorLoopActive": uint32(ccdef.AttrColorLoopActive), "ColorCapabilities": uint32(ccdef.AttrColorCapabilities),
 				}[f.Element]
 				if f.Element == "ColorLoopActive" {
-					if _, err := srv.MatterInvoke(context.Background(), ccdef.CmdColorLoopSet, ccdef.ColorLoopSetRequest{
+					if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdColorLoopSet, ccdef.ColorLoopSetRequest{
 						UpdateFlags: ccdef.UpdateFlagsUpdateAction, Action: ccdef.ColorLoopActionActivateFromEnhancedCurrentHue,
 						Direction: ccdef.ColorLoopDirectionIncrement,
 					}); err != nil {
 						t.Fatal(err)
 					}
 				}
-				v, ok := srv.MatterRead(id)
+				v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 				if !ok {
 					t.Fatalf("%s not served", f.Element)
 				}
@@ -132,9 +135,9 @@ func decodeUintHex(t *testing.T, s string) uint64 {
 func newFullColorServer(t *testing.T) *light.ColorControlServer {
 	t.Helper()
 	mode := light.ColorModeEnhancedHueSaturation
-	srv, err := light.NewColorControl(light.ColorControlServerConfig{
-		Features: light.ColorFeatureHueSaturation | light.ColorFeatureEnhancedHue | light.ColorFeatureColorLoop |
-			light.ColorFeatureXY | light.ColorFeatureColorTemperature,
+	srv, err := light.New(light.Config{
+		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
+			ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 500, InitialMireds: 250, InitialColorMode: &mode,
 		InitialHue: 254, InitialEnhancedHue: 65535,
 	})
@@ -153,7 +156,7 @@ func TestColorControlRequestsRefusedAsMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields func(enc *tlv.Encoder)
 		want   im.StatusCode
 	}{

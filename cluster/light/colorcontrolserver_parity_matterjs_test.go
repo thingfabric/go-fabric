@@ -29,10 +29,13 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -57,14 +60,14 @@ type colorNode struct {
 func setupColorNode(t *testing.T) *colorNode {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	onOff, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[uint32]any{onoff.AttrOnOff: true}, Bridged: true, TimeSource: site.Clock()})
+	onOff, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Initial: map[datatype.AttributeID]any{onoffdef.AttrOnOff: true}, Bridged: true, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	hs := light.ColorModeHueSaturation
-	srv, err := light.NewColorControl(light.ColorControlServerConfig{
-		Features: light.ColorFeatureHueSaturation | light.ColorFeatureEnhancedHue | light.ColorFeatureColorLoop |
-			light.ColorFeatureXY | light.ColorFeatureColorTemperature,
+	srv, err := light.New(light.Config{
+		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
+			ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 370, CoupleColorTempToLevelMinMireds: 153,
 		InitialColorMode: &hs, ManageTransitions: true, OnOff: onOff, Clock: site.Clock(),
 	})
@@ -77,21 +80,21 @@ func setupColorNode(t *testing.T) *colorNode {
 		if !slices.Contains(ids, ccdef.AttrRemainingTime) {
 			return
 		}
-		v, _ := srv.MatterRead(ccdef.AttrRemainingTime)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrRemainingTime)
 		rt, _ := v.(uint16)
 		c.mu.Lock()
 		c.reports = append(c.reports, rt)
 		c.mu.Unlock()
 	})
-	c.dev = site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{fabrictest.Endpoint("light:1", deviceTypeExtendedColorLight, onOff, srv)}})
+	c.dev = site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{fabrictest.Endpoint("light:1", datatype.DeviceTypeID(deviceTypeExtendedColorLight), onOff, srv)}})
 	return c
 }
 
 // invoke is setup()'s invoke: one local command.
-func (c *colorNode) invoke(t *testing.T, cmd uint32, fields any) {
+func (c *colorNode) invoke(t *testing.T, cmd datatype.CommandID, fields any) {
 	t.Helper()
 	if err := c.dev.Act(func(*node.Node) error {
-		_, err := c.srv.MatterInvoke(context.Background(), cmd, fields)
+		_, err := c.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, fields)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -107,9 +110,9 @@ func (c *colorNode) wantReports(t *testing.T, want ...uint16) {
 	}
 }
 
-func (c *colorNode) read(t *testing.T, attr uint32) any {
+func (c *colorNode) read(t *testing.T, attr datatype.AttributeID) any {
 	t.Helper()
-	v, ok := c.srv.MatterRead(attr)
+	v, ok := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attr)
 	}

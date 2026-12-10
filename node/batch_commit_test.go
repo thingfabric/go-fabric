@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	closurecontroldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -25,7 +26,7 @@ func batchNode(t *testing.T, eps ...node.Endpoint) *node.Node {
 	t.Helper()
 	ctx := t.Context()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	for _, ep := range eps {
 		if err := n.Aggregator().Add(ctx, ep); err != nil {
@@ -68,7 +69,7 @@ func TestBatchOwnKeyIsJudgedAtCommit(t *testing.T) {
 			t.Parallel()
 			type outcome struct {
 				duplicate, served bool
-				number            uint16
+				number            datatype.EndpointNumber
 				isNew, isRepl     bool
 			}
 			run := func(addFirst bool) outcome {
@@ -130,9 +131,9 @@ func TestBatchForgetOfAServedPartKeyIsJudgedAtCommit(t *testing.T) {
 			t.Parallel()
 			type outcome struct {
 				unknown                 bool
-				owner, part             uint16
+				owner, part             datatype.EndpointNumber
 				ownerOK, partOK         bool
-				backOwner, backPart     uint16
+				backOwner, backPart     datatype.EndpointNumber
 				backOwnerOK, backPartOK bool
 			}
 			run := func(forgetFirst bool) outcome {
@@ -269,7 +270,7 @@ func TestBatchRemoveOfAHeldAddDropsItsWithheldRecord(t *testing.T) {
 	const key = "k"
 	bridged := func(k string, parts ...string) node.Endpoint {
 		t.Helper()
-		d, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey(k), Name: k, Surface: low})
+		d, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey(k), Name: k, Surface: low})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -289,7 +290,7 @@ func TestBatchRemoveOfAHeldAddDropsItsWithheldRecord(t *testing.T) {
 	if err := agg.Add(ctx, bridged("owner", "owner/light")); err != nil {
 		t.Fatal(err)
 	}
-	closure, err := device.NewClosure(device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: low},
+	closure, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: low},
 		closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning})
 	if closure == nil {
 		t.Fatalf("closure: %v", err)

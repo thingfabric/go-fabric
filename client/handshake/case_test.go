@@ -17,16 +17,17 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
-	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 const (
-	testFabricID uint64 = 0x0000_0000_0000_0F0B
-	testNodeID   uint64 = 0x0000_0000_0000_1234
+	testFabricID datatype.FabricID = 0x0000_0000_0000_0F0B
+	testNodeID   datatype.NodeID   = 0x0000_0000_0000_1234
 )
 
 // commissionedFabric starts a node, commissions it with the test
@@ -66,7 +67,7 @@ func commissionedNode(t *testing.T, deviceCATs []uint32) (onSite, *net.UDPAddr, 
 	s.Close()
 	id := c.ControllerIdentity(bridgetest.DefaultControllerNodeID)
 	id.FabricIndex = 1
-	verifier, err := mattercert.NewVerifier(c.RootPublicKey(), clock.System{})
+	verifier, err := mattercert.NewVerifier(c.RootPublicKey())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +113,7 @@ func TestCASEAndResumption(t *testing.T) {
 	// OnExchange): the connection process's notifiers.
 	var sends, receipts atomic.Int32
 	var opened atomic.Pointer[exchange.Exchange]
-	s, resumed, err := handshake.CASE(ctx, m, addr, fabric, testNodeID, handshake.CASEOptions{
+	s, resumed, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID, handshake.CASEOptions{
 		Resumption: store,
 		Exchange: exchange.Options{
 			OnSend:    func(int) { sends.Add(1) },
@@ -133,13 +134,13 @@ func TestCASEAndResumption(t *testing.T) {
 		t.Fatalf("Sigma2 session parameters not reported: %+v", r)
 	}
 	readNodeLabel(t, m, s)
-	record, ok := store.FindResumptionRecord(handshake.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
+	record, ok := store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
 	if !ok || len(record.ResumptionID) != 16 || len(record.SharedSecret) == 0 || record.SessionParameters.SessionIdleInterval == 0 {
 		t.Fatalf("resumption record %+v (%v)", record, ok)
 	}
 	awaitNodeRecord(t, n, record.ResumptionID)
 
-	s2, resumed, err := handshake.CASE(ctx, m, addr, fabric, testNodeID, handshake.CASEOptions{Resumption: store})
+	s2, resumed, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID, handshake.CASEOptions{Resumption: store})
 	if err != nil {
 		t.Fatalf("second CASE: %v", err)
 	}
@@ -147,7 +148,7 @@ func TestCASEAndResumption(t *testing.T) {
 		t.Fatalf("second CASE resumed=%v id %d (first %d)", resumed, s2.ID(), s.ID())
 	}
 	readNodeLabel(t, m, s2)
-	again, _ := store.FindResumptionRecord(handshake.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
+	again, _ := store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
 	if bytes.Equal(again.ResumptionID, record.ResumptionID) || !bytes.Equal(again.SharedSecret, record.SharedSecret) {
 		t.Fatal("the resumed handshake did not move the record to the new resumption id")
 	}
@@ -175,7 +176,7 @@ func TestCASEStaleRecordFallsBackToFullHandshake(t *testing.T) {
 			m, _ := newManager(t)
 			store := &handshake.MemoryResumptionStore{}
 			stale := handshake.ResumptionRecord{
-				Peer:                  handshake.PeerAddress{FabricIndex: 1, NodeID: testNodeID},
+				Peer:                  exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID},
 				SharedSecret:          make([]byte, 32),
 				ResumptionID:          make([]byte, 16),
 				CaseAuthenticatedTags: []uint32{0x0003_0001}, // STALE_CAT
@@ -185,7 +186,7 @@ func TestCASEStaleRecordFallsBackToFullHandshake(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			s, resumed, err := handshake.CASE(ctx, m, addr, fabric, testNodeID, handshake.CASEOptions{Resumption: store})
+			s, resumed, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID, handshake.CASEOptions{Resumption: store})
 			if err != nil {
 				t.Fatalf("CASE: %v", err)
 			}
@@ -204,7 +205,7 @@ func TestCASEStaleRecordFallsBackToFullHandshake(t *testing.T) {
 			}
 			readNodeLabel(t, m, s)
 			awaitNodeRecord(t, n, rec.ResumptionID)
-			s2, resumed, err := handshake.CASE(ctx, m, addr, fabric, testNodeID, handshake.CASEOptions{Resumption: store})
+			s2, resumed, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID, handshake.CASEOptions{Resumption: store})
 			if err != nil {
 				t.Fatalf("second CASE: %v", err)
 			}
@@ -230,7 +231,7 @@ func TestCASEUnknownDestination(t *testing.T) {
 	m, rec := newManager(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	_, _, err := handshake.CASE(ctx, m, addr, fabric, testNodeID+1, handshake.CASEOptions{})
+	_, _, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID+1, handshake.CASEOptions{})
 	var se *exchange.StatusReportError
 	if !errors.As(err, &se) || !errors.Is(err, exchange.ErrTransient) {
 		t.Fatalf("CASE to an unknown node = %v, want a StatusReportError", err)
@@ -251,19 +252,19 @@ func TestCASEPeerChainDoesNotVerify(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	other := bridgetest.Dial(t, addr.String(), bridgetest.Options{Passcode: testPasscode, FabricID: testFabricID, NodeID: testNodeID, Seed: 99})
-	wrongRoot, err := mattercert.NewVerifier(other.RootPublicKey(), clock.System{})
+	wrongRoot, err := mattercert.NewVerifier(other.RootPublicKey())
 	if err != nil {
 		t.Fatal(err)
 	}
 	fabric.Verifier = wrongRoot
-	_, _, err = handshake.CASE(ctx, m, addr, fabric, testNodeID, handshake.CASEOptions{})
+	_, _, err = handshake.CASE(ctx, m, route.FromUDPAddr(addr), fabric, testNodeID, handshake.CASEOptions{})
 	if !errors.Is(err, sigma.ErrSignatureInvalid) || errors.Is(err, exchange.ErrTransient) {
 		t.Fatalf("CASE with a verifier of another root = %v, want sigma.ErrSignatureInvalid", err)
 	}
 	if n := invalidParams(rec.unsecuredStatusReports()); n != 1 {
 		t.Fatalf("%d InvalidParam reports sent, want 1", n)
 	}
-	if _, _, err := handshake.CASE(ctx, m, addr, handshake.Fabric{}, testNodeID, handshake.CASEOptions{}); err == nil {
+	if _, _, err := handshake.CASE(ctx, m, route.FromUDPAddr(addr), handshake.Fabric{}, testNodeID, handshake.CASEOptions{}); err == nil {
 		t.Fatal("CASE without an identity accepted")
 	}
 }

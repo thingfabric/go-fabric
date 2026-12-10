@@ -8,15 +8,17 @@ import (
 	"crypto/rand"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/cluster/core"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -30,7 +32,7 @@ func TestCommissioningBlockedUncommissioned(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n := newNode(t, cfg)
 	n.SetCommissioningBlocked(ctx, errChainNotLoaded)
 	if err := n.Start(ctx); err != nil {
@@ -48,7 +50,7 @@ func TestCommissioningBlockedUncommissioned(t *testing.T) {
 	if err := n.Bridge().CommissioningWindow().OpenOwnWindow(ctx, time.Minute); !errors.Is(err, bridge.ErrCommissioningBlocked) {
 		t.Errorf("OpenOwnWindow: %v, want ErrCommissioningBlocked", err)
 	}
-	if err := n.Bridge().CommissioningWindow().OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 180}); !errors.Is(err, bridge.ErrCommissioningBlocked) {
+	if err := n.Bridge().CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180}); !errors.Is(err, bridge.ErrCommissioningBlocked) {
 		t.Errorf("OpenWindow: %v, want ErrCommissioningBlocked", err)
 	}
 
@@ -111,7 +113,9 @@ func TestCommissioningBlockedRefusesAdministrator(t *testing.T) {
 // fabric table holds a fabric that cannot load its CASE identity is a
 // broken commissioned node, not a new one — Start advertises no
 // commissionable record (matter.js asks whether the fabric table is
-// empty, CommissioningServer enterCommissionableMode).
+// empty, CommissioningServer enterCommissionableMode). Start says so: it
+// returns ErrStartIncomplete with the fabric's failed load, and the node
+// runs (review #110).
 func TestStartDoesNotOpenWindowWhenStoredFabricsFailToLoad(t *testing.T) {
 	ctx := context.Background()
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
@@ -123,10 +127,14 @@ func TestStartDoesNotOpenWindowWhenStoredFabricsFailToLoad(t *testing.T) {
 	}
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(db)
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n := newNode(t, cfg)
-	if err := n.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
+	err := n.Start(ctx)
+	if !errors.Is(err, node.ErrStartIncomplete) || !strings.Contains(err.Error(), "not opened for commissioning") {
+		t.Fatalf("Start = %v, want ErrStartIncomplete naming the window it did not open", err)
+	}
+	if n.LocalAddr() == "" {
+		t.Fatal("the incomplete Start left the node not serving")
 	}
 	// Decided in Start, as in TestCommissioningBlockedUncommissioned.
 	if _, _, ok := commissionableRecord(adv); ok || n.Bridge().CommissioningWindow().IsOpen() {

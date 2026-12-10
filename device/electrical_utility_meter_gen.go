@@ -6,14 +6,16 @@
 package device
 
 import (
+	"context"
 	meteridentificationdef "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ElectricalUtilityMeter device type identity: 0x0511, revision 1.
 const (
-	ElectricalUtilityMeterID       schema.DeviceTypeID = 0x0511
-	ElectricalUtilityMeterRevision uint16              = 1
+	ElectricalUtilityMeterID       datatype.DeviceTypeID = 0x0511
+	ElectricalUtilityMeterRevision uint16                = 1
 )
 
 // ElectricalUtilityMeterType returns the ElectricalUtilityMeter device type, matter.js's packages/node/src/devices/electrical-utility-meter.ts;
@@ -41,8 +43,8 @@ type ElectricalUtilityMeter struct{ *Device }
 // NewElectricalUtilityMeter returns a ElectricalUtilityMeter device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ElectricalUtilityMeterID (see [New]).
-func NewElectricalUtilityMeter(opts Options, decls ...Declaration) (*ElectricalUtilityMeter, error) {
-	d, err := FromSpec(Spec{Type: ElectricalUtilityMeterID, Options: opts, Declarations: decls})
+func NewElectricalUtilityMeter(ctx context.Context, opts Options, decls ...Declaration) (*ElectricalUtilityMeter, error) {
+	d, err := FromSpec(ctx, Spec{Type: ElectricalUtilityMeterID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

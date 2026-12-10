@@ -6,6 +6,9 @@ package core
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // extensionSettingProbe is a store that, when the Extension's setting is
@@ -17,11 +20,11 @@ type extensionSettingProbe struct {
 	heldAtWrite bool
 }
 
-func (p *extensionSettingProbe) GetSetting(context.Context, string) (value string, ok bool, err error) {
+func (p *extensionSettingProbe) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
 	return "", false, nil
 }
 
-func (p *extensionSettingProbe) SetSetting(context.Context, string, string) error {
+func (p *extensionSettingProbe) SetSetting(context.Context, store.SettingKey, string) error {
 	p.calls++
 	if p.a.writeMu.TryLock() {
 		p.a.writeMu.Unlock()
@@ -39,7 +42,7 @@ func (p *extensionSettingProbe) SetSetting(context.Context, string, string) erro
 // removed fabric's entry behind (review II, phase 4, R2-P4-fr-ver-05).
 func TestDropFabricClearsTheExtensionUnderTheWriteMutex(t *testing.T) {
 	t.Parallel()
-	a := &AccessControl{extensions: map[uint8][]AccessControlExtensionEntry{1: {{FabricIndex: 1}}}}
+	a := &AccessControl{extensions: map[datatype.FabricIndex][]AccessControlExtensionEntry{1: {{FabricIndex: 1}}}}
 	probe := &extensionSettingProbe{a: a}
 	a.store = probe
 	if err := a.MatterDropFabric(context.Background(), 1); err != nil {

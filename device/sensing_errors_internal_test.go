@@ -4,12 +4,13 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/sensing"
 	acsdef "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -20,7 +21,7 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 	t.Parallel()
 	hold := uint16(5)
 	limits := occdef.HoldTimeLimitsStruct{HoldTimeMin: 10, HoldTimeMax: 100, HoldTimeDefault: 20}
-	_, err := New(OccupancySensorType(), Options{StableKey: endpoint.StringKey("occ")}, occdef.Declare{
+	_, err := New(context.Background(), OccupancySensorType(), Options{StableKey: endpoint.StringKey("occ")}, occdef.Declare{
 		Features: occdef.FeaturePassiveInfrared,
 		Initial:  occdef.Patch{HoldTime: &hold, HoldTimeLimits: &limits},
 	})
@@ -33,13 +34,13 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 	// Initial instead (R2-C2-api-1351, TestConfigFromLeavesAValueItsFieldCannotHold).
 	sdl := uint8(200)
 	b := defaultBuild{
-		def: acsdef.Definition, initial: map[uint32]any{acsdef.AttrSimultaneousDetectionLimit: sdl},
+		def: acsdef.Definition, initial: map[datatype.AttributeID]any{acsdef.AttrSimultaneousDetectionLimit: sdl},
 	}
-	b.opts.Features = uint32(sensing.FeatureHumanActivity)
+	b.opts.Features = uint32(acsdef.FeatureHumanActivity)
 	if _, err := newAmbientContextServer(b); err == nil || errors.Is(err, ErrSelectionNotServed) {
 		t.Errorf("AmbientContextSensing SimultaneousDetectionLimit 200: %v, want a configuration error", err)
 	}
-	b = defaultBuild{def: acsdef.Definition, initial: map[uint32]any{}}
+	b = defaultBuild{def: acsdef.Definition, initial: map[datatype.AttributeID]any{}}
 	if _, err := newAmbientContextServer(b); !errors.Is(err, ErrSelectionNotServed) {
 		t.Errorf("AmbientContextSensing without HA, OC, OI, AUD: %v, want ErrSelectionNotServed", err)
 	}
@@ -53,7 +54,7 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 func TestConfigFromLeavesAValueItsFieldCannotHold(t *testing.T) {
 	t.Parallel()
 	var cfg struct{ SimultaneousDetectionLimit uint8 }
-	initial := map[uint32]any{acsdef.AttrSimultaneousDetectionLimit: uint16(0xFFFF)}
+	initial := map[datatype.AttributeID]any{acsdef.AttrSimultaneousDetectionLimit: uint16(0xFFFF)}
 	configFrom(&cfg, acsdef.Definition, initial)
 	if cfg.SimultaneousDetectionLimit != 0 {
 		t.Errorf("field = %d, want 0 (left alone)", cfg.SimultaneousDetectionLimit)

@@ -27,7 +27,7 @@ func TestMediaServersStayEndpointReceivers(t *testing.T) {
 		t.Fatal(err)
 	}
 	targets, err := media.NewTargets(media.TargetsConfig{
-		Port: targets{}, Initial: media.TargetState{TargetList: []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}}, CurrentTarget: 0xFF},
+		Port: targets{}, Initial: targetdef.State{TargetList: []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}}, CurrentTarget: 0xFF},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -6,75 +6,16 @@ package core
 import (
 	"context"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/store"
 )
 
 func init() {
-	facadeseam.SetOnCommissioningComplete = func(server any, fn func(context.Context, uint8)) bool {
-		g, ok := server.(*GeneralCommissioning)
-		if !ok || g == nil {
-			return false
-		}
-		g.mu.Lock()
-		g.facadeOnCommissioningComplete = fn
-		g.mu.Unlock()
-		return true
-	}
-	facadeseam.SetOnFabricRemoved = func(server any, fn func(context.Context, uint8)) bool {
-		o, ok := server.(*OperationalCredentials)
-		if !ok || o == nil {
-			return false
-		}
-		o.mu.Lock()
-		o.facadeOnFabricRemoved = fn
-		o.mu.Unlock()
-		return true
-	}
-	facadeseam.SetOnFabricUpdated = func(server any, fn func(context.Context, uint8)) bool {
-		o, ok := server.(*OperationalCredentials)
-		if !ok || o == nil {
-			return false
-		}
-		o.mu.Lock()
-		o.facadeOnFabricUpdated = fn
-		o.mu.Unlock()
-		return true
-	}
-	facadeseam.SetOwedFabricEvent = func(server any, fn func(context.Context, func(context.Context), func(context.Context))) bool {
-		o, ok := server.(*OperationalCredentials)
-		if !ok || o == nil {
-			return false
-		}
+	facadeseam.SetOwedFabricEvent = func(o *OperationalCredentials, fn func(ctx context.Context, hooks, ack func(context.Context))) {
 		o.mu.Lock()
 		o.facadeOwedFabricEvent = fn
 		o.mu.Unlock()
-		return true
-	}
-	facadeseam.WithACLWriteLock = func(server any, fn func()) bool {
-		a, ok := server.(*AccessControl)
-		if !ok || a == nil {
-			return false
-		}
-		a.writeMu.Lock()
-		defer a.writeMu.Unlock()
-		fn()
-		return true
-	}
-}
-
-// chainFabricHooks is the facade's slot, then the host's, as one hook; nil
-// when neither is set (internal/facadeseam).
-func chainFabricHooks(facade, host func(context.Context, uint8)) func(context.Context, uint8) {
-	switch {
-	case facade == nil:
-		return host
-	case host == nil:
-		return facade
-	}
-	return func(ctx context.Context, fabricIndex uint8) {
-		facade(ctx, fabricIndex)
-		host(ctx, fabricIndex)
 	}
 }
 
@@ -85,7 +26,7 @@ func chainFabricHooks(facade, host func(context.Context, uint8)) func(context.Co
 // (internal/facadeseam.SetOwedFabricEvent), which acknowledges only once
 // the ObserveAsync hooks hooks queued ran (review II, R4-err-4751b,
 // decisions 616, 622); directly otherwise. nocMu is not held.
-func (o *OperationalCredentials) deliverOwedFabricEvent(ctx context.Context, kind store.FabricPending, fabricIndex uint8, hooks func(context.Context)) {
+func (o *OperationalCredentials) deliverOwedFabricEvent(ctx context.Context, kind store.FabricPending, fabricIndex datatype.FabricIndex, hooks func(context.Context)) {
 	o.mu.RLock()
 	deliver := o.facadeOwedFabricEvent
 	o.mu.RUnlock()

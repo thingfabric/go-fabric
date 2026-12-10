@@ -14,13 +14,14 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // echoSink is a Sink whose calls run the given functions; a nil function
 // consents.
 type echoSink struct {
 	mode     func(mode uint8)
-	setpoint func(attrID uint32, value int16, companions []thermo.SetpointChange)
+	setpoint func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange)
 }
 
 func (e *echoSink) SetSystemMode(_ context.Context, mode uint8) error {
@@ -30,7 +31,7 @@ func (e *echoSink) SetSystemMode(_ context.Context, mode uint8) error {
 	return nil
 }
 
-func (e *echoSink) SetSetpoint(_ context.Context, attrID uint32, value int16, companions []thermo.SetpointChange) error {
+func (e *echoSink) SetSetpoint(_ context.Context, attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) error {
 	if e.setpoint != nil {
 		e.setpoint(attrID, value, companions)
 	}
@@ -40,7 +41,7 @@ func (e *echoSink) SetSetpoint(_ context.Context, attrID uint32, value int16, co
 func (*echoSink) SetTemperatureSetpointHold(context.Context, uint8) error { return nil }
 
 // echoSetpoint stores value through the inbound setter for attrID.
-func echoSetpoint(srv *thermo.ThermostatServer, attrID uint32, value int16) {
+func echoSetpoint(srv *thermo.ThermostatServer, attrID datatype.AttributeID, value int16) {
 	if attrID == tdef.AttrOccupiedHeatingSetpoint {
 		srv.SetOccupiedHeatingSetpoint(value)
 	} else {
@@ -76,14 +77,14 @@ func TestSinkSynchronousSetpointEcho(t *testing.T) {
 	t.Parallel()
 	sink := &echoSink{}
 	srv := newSinkHeatCool(sink)
-	sink.setpoint = func(attrID uint32, value int16, companions []thermo.SetpointChange) {
+	sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
 		echoSetpoint(srv, attrID, value)
 		for _, c := range companions {
 			echoSetpoint(srv, c.AttrID, c.Value)
 		}
 	}
 	within(t, "the setpoint write", func() {
-		if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
 			t.Errorf("write: %v", err)
 		}
 	})
@@ -103,11 +104,11 @@ func TestSinkSynchronousSystemModeEcho(t *testing.T) {
 	srv := newSinkHeatCool(sink)
 	sink.mode = srv.SetSystemMode
 	within(t, "the SystemMode write", func() {
-		if err := srv.MatterWrite(context.Background(), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
 			t.Errorf("write: %v", err)
 		}
 	})
-	if v, _ := srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat", v)
 	}
 }
@@ -120,14 +121,14 @@ func TestSinkSynchronousRaiseLowerEcho(t *testing.T) {
 	t.Parallel()
 	sink := &echoSink{}
 	srv := newSinkHeatCool(sink)
-	sink.setpoint = func(attrID uint32, value int16, companions []thermo.SetpointChange) {
+	sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
 		echoSetpoint(srv, attrID, value)
 		for _, c := range companions {
 			echoSetpoint(srv, c.AttrID, c.Value)
 		}
 	}
 	within(t, "SetpointRaiseLower", func() {
-		if _, err := srv.MatterInvoke(context.Background(), tdef.CmdSetpointRaiseLower,
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 			tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeBoth, Amount: 3}); err != nil {
 			t.Errorf("invoke: %v", err)
 		}
@@ -172,19 +173,19 @@ func TestSinkCompanionsRecomputedOnTheReReadState(t *testing.T) {
 
 			sink := &echoSink{}
 			srv := newSinkHeatCool(sink)
-			var saw []thermo.SetpointChange
-			sink.setpoint = func(_ uint32, _ int16, companions []thermo.SetpointChange) {
+			var saw []tdef.SetpointChange
+			sink.setpoint = func(_ datatype.AttributeID, _ int16, companions []tdef.SetpointChange) {
 				saw = companions
 				srv.SetOccupiedCoolingSetpoint(tc.hostCool)
 			}
-			var changed []uint32
+			var changed []datatype.AttributeID
 			srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
 			within(t, "the setpoint write", func() {
-				if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
+				if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
 					t.Errorf("write: %v", err)
 				}
 			})
-			if want := []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedCoolingSetpoint, Value: 2700}}; len(saw) != 1 || saw[0] != want[0] {
+			if want := []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedCoolingSetpoint, Value: 2700}}; len(saw) != 1 || saw[0] != want[0] {
 				t.Errorf("Sink saw companions %v, want %v", saw, want)
 			}
 			if got := readSetpoint(t, srv, tdef.AttrOccupiedHeatingSetpoint, "heat"); got != 2500 {
@@ -222,7 +223,7 @@ func TestSinkHearsTheValueTheServerStores(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}
 	srv := newSinkHeatCool(sink)
-	if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedCoolingSetpoint, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedCoolingSetpoint, int16(2100)); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	calls := sink.recorded()
@@ -234,7 +235,7 @@ func TestSinkHearsTheValueTheServerStores(t *testing.T) {
 	if c.attrID != tdef.AttrOccupiedCoolingSetpoint || c.value != stored || stored != 2100 {
 		t.Errorf("Sink told 0x%04X=%d, stored %d, want both 2100", c.attrID, c.value, stored)
 	}
-	want := []thermo.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 1900}}
+	want := []tdef.SetpointChange{{AttrID: tdef.AttrOccupiedHeatingSetpoint, Value: 1900}}
 	if len(c.companions) != 1 || c.companions[0] != want[0] {
 		t.Errorf("companions %v, want %v", c.companions, want)
 	}

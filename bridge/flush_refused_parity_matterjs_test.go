@@ -25,6 +25,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -43,7 +44,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 		if !ok {
 			t.Fatal("no in-memory subscription store")
 		}
-		if err := st.SaveServerSubscription(context.Background(), r.sub.ID, resumeFabricIndex, resumeCtrlNode, []byte{1}); err != nil {
+		if err := st.SaveServerSubscription(context.Background(), r.sub.ID, resumeFabricIndex, datatype.NodeID(resumeCtrlNode), []byte{1}); err != nil {
 			t.Fatal(err)
 		}
 		// The shutdown flush runs after the engine stopped, so no ongoing
@@ -57,7 +58,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 			defer close(flushed)
 			r.dev.subs.FlushFabric(ctx, resumeFabricIndex, 0)
 		}()
-		var exch uint16
+		var exch datatype.ExchangeID
 		settle(t, "the flush report waiting for its StatusResponse", func() bool {
 			found := false
 			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
@@ -68,7 +69,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 			})
 			return found
 		})
-		return r, st, exch, flushed
+		return r, st, uint16(exch), flushed
 	}
 	reannounced := func(r *undeliveredReportRig) bool {
 		for _, ev := range r.dev.br.DiagnosticEvents() {
@@ -83,7 +84,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r, st, exch, flushed := flushing(t, 0x1801)
-			if !r.dev.br.signalStatusResponseRX(r.reportSID, exch, true, im.StatusInvalidSubscription) {
+			if !r.dev.br.signalStatusResponseRX(r.reportSID, datatype.ExchangeID(exch), true, im.StatusInvalidSubscription) {
 				t.Fatal("the refusal found no waiting flush report")
 			}
 			<-flushed
@@ -118,7 +119,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r, st, exch, flushed := flushing(t, 0x1805)
-			if !r.dev.br.signalStatusResponseRX(r.reportSID, exch, true, im.StatusSuccess) {
+			if !r.dev.br.signalStatusResponseRX(r.reportSID, datatype.ExchangeID(exch), true, im.StatusSuccess) {
 				t.Fatal("the answer found no waiting flush report")
 			}
 			<-flushed

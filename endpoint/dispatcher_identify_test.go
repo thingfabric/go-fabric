@@ -7,16 +7,19 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // identifyCluster / identifyTimeAttr / identifyCmd mirror the Identify
 // cluster surface (Matter §1.2) the dispatcher routes to.
 const (
-	identifyCluster   uint32 = 0x0003
-	identifyTimeAttr  uint32 = 0x0000
-	identifyCmd       uint32 = 0x00
-	identifyTestValue uint16 = 3
+	identifyCluster   datatype.ClusterID   = 0x0003
+	identifyTimeAttr  datatype.AttributeID = 0x0000
+	identifyCmd       datatype.CommandID   = 0x00
+	identifyTestValue uint16               = 3
 )
 
 // makeIdentifiableEndpoint returns a bridged endpoint whose materialised
@@ -26,7 +29,7 @@ const (
 // source servers alone.
 func makeIdentifiableEndpoint(id uint16) *Endpoint {
 	return &Endpoint{
-		ID:           id,
+		ID:           datatype.EndpointNumber(id),
 		FriendlyName: "Identify test endpoint",
 		Source:       fullSource{servers: []*fakeServerFull{{id: 0x0006, readVal: uint8(0), readOK: true}}},
 	}
@@ -46,12 +49,12 @@ func TestInvoke_IdentifyTimeSurvivesToTheNextDispatch(t *testing.T) {
 	ctx := context.Background()
 	d := NewTopologyDispatcher(makeTopology(makeIdentifiableEndpoint(2)))
 
-	res := d.Invoke(ctx, concreteCmdPath(2, identifyCluster, identifyCmd), identifyTestValue)
+	res := d.Invoke(ctx, contract.InternalSubject(), concreteCmdPath(2, identifyCluster, identifyCmd), identifyTestValue)
 	if res.Status != im.StatusSuccess {
 		t.Fatalf("Invoke(Identify) status = %v, want StatusSuccess", res.Status)
 	}
 
-	results := d.Read(ctx, concreteAttrPath(2, identifyCluster, identifyTimeAttr))
+	results := d.Read(ctx, contract.InternalSubject(), concreteAttrPath(2, identifyCluster, identifyTimeAttr))
 	if len(results) != 1 {
 		t.Fatalf("Read(IdentifyTime): want 1 result, got %d", len(results))
 	}
@@ -73,12 +76,12 @@ func TestWrite_IdentifyTimeSurvivesToTheNextDispatch(t *testing.T) {
 	ctx := context.Background()
 	d := NewTopologyDispatcher(makeTopology(makeIdentifiableEndpoint(2)))
 
-	writes := d.Write(ctx, concreteAttrPath(2, identifyCluster, identifyTimeAttr), im.AttributeValue{Value: identifyTestValue})
+	writes := d.Write(ctx, contract.InternalSubject(), concreteAttrPath(2, identifyCluster, identifyTimeAttr), im.AttributeValue{Value: identifyTestValue})
 	if len(writes) != 1 || writes[0].Status != im.StatusSuccess {
 		t.Fatalf("Write(IdentifyTime) = %+v, want one StatusSuccess", writes)
 	}
 
-	results := d.Read(ctx, concreteAttrPath(2, identifyCluster, identifyTimeAttr))
+	results := d.Read(ctx, contract.InternalSubject(), concreteAttrPath(2, identifyCluster, identifyTimeAttr))
 	if len(results) != 1 {
 		t.Fatalf("Read(IdentifyTime): want 1 result, got %d", len(results))
 	}

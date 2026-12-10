@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -45,7 +46,7 @@ func icAssemble(t *testing.T, leftover []im.AttributeReport, rds ...*im.ReportDa
 }
 
 func icVersioned(e im.AttributeReport, v uint32) im.AttributeReport {
-	e.DataVersion, e.HasDataVersion = v, true
+	e.DataVersion, e.HasDataVersion = datatype.DataVersion(v), true
 	return e
 }
 
@@ -53,12 +54,12 @@ func icStatus(p im.ConcreteAttributePath, s im.StatusCode) im.AttributeReport {
 	return im.AttributeReport{IsStatus: true, Path: p, Status: im.StatusIB{Status: s}}
 }
 
-func icEventPath(ep uint16, cl, ev uint32) im.ConcreteEventPath {
-	return im.ConcreteEventPath{Endpoint: ep, Cluster: cl, Event: ev, HasEndpoint: true, HasCluster: true, HasEvent: true}
+func icEventPath(ep datatype.EndpointNumber, cl, ev uint32) im.ConcreteEventPath {
+	return im.ConcreteEventPath{Endpoint: ep, Cluster: datatype.ClusterID(cl), Event: datatype.EventID(ev), HasEndpoint: true, HasCluster: true, HasEvent: true}
 }
 
 func icEvent(p im.ConcreteEventPath, number uint64) im.EventReport {
-	return im.EventReport{Path: p, Number: number, Priority: 1, Received: &im.ReceivedEventData{HasEpochTimestamp: true, HasData: true}, Data: im.AttributeValue{Value: uintNode(number)}}
+	return im.EventReport{Path: p, Number: datatype.EventNumber(number), Priority: 1, Received: &im.ReceivedEventData{HasEpochTimestamp: true, HasData: true}, Data: im.AttributeValue{Value: uintNode(number)}}
 }
 
 func TestInputChunkAttributes(t *testing.T) {
@@ -231,10 +232,10 @@ func TestInputChunkEvents(t *testing.T) {
 		}
 		want := []struct {
 			number uint64
-			event  uint32
+			event  datatype.EventID
 		}{{1, icStartUp}, {2, icShutDown}, {3, icStartUp}}
 		for i, w := range want {
-			if r[i].Number != w.number || r[i].Path.Event != w.event {
+			if r[i].Number != datatype.EventNumber(w.number) || r[i].Path.Event != w.event {
 				t.Fatalf("event %d: %+v, want number %d event %d", i, r[i], w.number, w.event)
 			}
 		}
@@ -306,7 +307,7 @@ func TestInputChunkRelaxedIntegerTypeChecks(t *testing.T) {
 		// unsigned dataModelRevision (InputChunkTest.ts:650-671).
 		rd := im.ReportData{Reports: []im.AttributeReport{{Path: full(0, icBasic, icDataModelRev), DataVersion: 1, HasDataVersion: true}}}
 		e := tlv.NewEncoder()
-		rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) { e.PutInt32(tag, 17) })
+		rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutInt32(tag, 17); return nil })
 		payload, err := e.Bytes()
 		if err != nil {
 			t.Fatal(err)

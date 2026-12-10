@@ -14,6 +14,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -21,12 +22,12 @@ import (
 // columns of migration v1 only, for a test that builds a database of an
 // earlier step: the Store's own queries name the columns of the current
 // schema, which such a database does not have yet.
-func insertLegacyFabric(t *testing.T, db *sql.DB, fabricIndex uint8, seed byte) {
+func insertLegacyFabric(t *testing.T, db *sql.DB, fabricIndex datatype.FabricIndex, seed byte) {
 	t.Helper()
 	rec := newFabricRecord(fabricIndex, seed)
 	if _, err := db.ExecContext(t.Context(), `
 INSERT INTO matter_fabrics (fabric_index, fabric_id, node_id, root_public_key, vendor_id, label, compressed_id)
-VALUES (?, ?, ?, ?, ?, ?, ?)`, fabricIndex, binary.BigEndian.AppendUint64(nil, rec.FabricID), binary.BigEndian.AppendUint64(nil, rec.NodeID),
+VALUES (?, ?, ?, ?, ?, ?, ?)`, fabricIndex, binary.BigEndian.AppendUint64(nil, uint64(rec.FabricID)), binary.BigEndian.AppendUint64(nil, uint64(rec.NodeID)),
 		rec.RootPublicKey, rec.VendorID, rec.Label, rec.CompressedID[:]); err != nil {
 		t.Fatalf("insert legacy fabric %d: %v", fabricIndex, err)
 	}
@@ -77,7 +78,7 @@ func TestUpgradeMovesVIDSettingsIntoFabrics(t *testing.T) {
 		"matter.fabric.9.vid.statement":  "abcd", // no fabric 9: deleted, not moved
 		"matter.fabric.01.vid.statement": "ff",   // not a key the caller builds: stays
 		"matter.fabric.1.vid.other":      "ff",   // likewise
-		store.SettingNodeLabel:           "hall",
+		store.SettingNodeLabel.Name():    "hall",
 	}
 	for k, v := range settings {
 		if _, err := db.ExecContext(ctx, `INSERT INTO matter_settings (key, value) VALUES (?, ?)`, k, v); err != nil {
@@ -122,7 +123,7 @@ func TestUpgradeMovesVIDSettingsIntoFabrics(t *testing.T) {
 		t.Error("a second Upgrade changed fabric 1's VID data")
 	}
 
-	if err := s.SetSetting(ctx, "matter.fabric.1.vid.vvsc", ""); err != nil {
+	if err := s.SetSetting(ctx, store.Setting("matter.fabric.1.vid.vvsc"), ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Upgrade(ctx, db); err != nil {
@@ -154,11 +155,11 @@ func TestPendingFabricsSurviveReopen(t *testing.T) {
 		return db, store.New(db)
 	}
 	identity := func(f uint8) store.IdentityRecord {
-		return store.IdentityRecord{FabricIndex: f, NOC: []byte{1, f}, ICAC: []byte{2, f}, PrivateKey: bytes.Repeat([]byte{f}, 32), IPK: bytes.Repeat([]byte{3}, 16)}
+		return store.IdentityRecord{FabricIndex: datatype.FabricIndex(f), NOC: []byte{1, f}, ICAC: []byte{2, f}, PrivateKey: bytes.Repeat([]byte{f}, 32), IPK: bytes.Repeat([]byte{3}, 16)}
 	}
 
 	db, s := open()
-	add := func(seed byte, state store.FabricPending) uint8 {
+	add := func(seed byte, state store.FabricPending) datatype.FabricIndex {
 		rec := newFabricRecord(0, seed)
 		rec.Pending = state
 		rec.VIDVerificationStatement = []byte{seed}
@@ -166,7 +167,7 @@ func TestPendingFabricsSurviveReopen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.UpsertIdentity(ctx, identity(idx)); err != nil {
+		if err := s.UpsertIdentity(ctx, identity(uint8(idx))); err != nil {
 			t.Fatal(err)
 		}
 		return idx
@@ -187,8 +188,8 @@ func TestPendingFabricsSurviveReopen(t *testing.T) {
 
 	db, s = open()
 	t.Cleanup(func() { _ = db.Close() })
-	for idx, want := range map[uint8]store.FabricPending{committed: store.FabricCommitted, pendingAdd: store.FabricPendingAdd, updated: store.FabricPendingUpdate} {
-		if got, err := s.GetFabric(ctx, idx); err != nil || got.Pending != want {
+	for idx, want := range map[uint8]store.FabricPending{uint8(committed): store.FabricCommitted, uint8(pendingAdd): store.FabricPendingAdd, uint8(updated): store.FabricPendingUpdate} {
+		if got, err := s.GetFabric(ctx, datatype.FabricIndex(idx)); err != nil || got.Pending != want {
 			t.Errorf("fabric %d after reopening: %v, %v; want %v", idx, got.Pending, err, want)
 		}
 	}
@@ -198,8 +199,8 @@ func TestPendingFabricsSurviveReopen(t *testing.T) {
 	if got, err := s.GetFabric(ctx, updated); err != nil || !reflect.DeepEqual(got, beforeFabric) {
 		t.Errorf("the updated fabric after its rollback = %+v, %v; want %+v", got, err, beforeFabric)
 	}
-	if got, err := s.GetIdentity(ctx, updated); err != nil || !reflect.DeepEqual(got, identity(updated)) {
-		t.Errorf("the updated identity after its rollback = %+v, %v; want %+v", got, err, identity(updated))
+	if got, err := s.GetIdentity(ctx, updated); err != nil || !reflect.DeepEqual(got, identity(uint8(updated))) {
+		t.Errorf("the updated identity after its rollback = %+v, %v; want %+v", got, err, identity(uint8(updated)))
 	}
 	if state, err := s.RollbackFabric(ctx, pendingAdd); err != nil || state != store.FabricPendingAdd {
 		t.Fatalf("RollbackFabric of the add after reopening = %v, %v", state, err)
@@ -266,7 +267,7 @@ const allPriorColumns = 1<<7 - 1
 
 // priorColumns is a bit set of the prior_* columns of fabric idx that are
 // not NULL, bit i for priorColumnNames[i].
-func priorColumns(t *testing.T, db *sql.DB, idx uint8) int {
+func priorColumns(t *testing.T, db *sql.DB, idx datatype.FabricIndex) int {
 	t.Helper()
 	row := db.QueryRowContext(t.Context(), `
 SELECT i.prior_noc IS NOT NULL, i.prior_icac IS NOT NULL, i.prior_private_key IS NOT NULL,

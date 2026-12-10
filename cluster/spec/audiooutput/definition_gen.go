@@ -15,26 +15,27 @@ package audiooutput
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x050B
-	Name             = "AudioOutput"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x050B
+	Name                         = "AudioOutput"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrOutputList    uint32 = 0x0000 // list[OutputInfoStruct], M, R V
-	AttrCurrentOutput uint32 = 0x0001 // uint8, M, R V
+	AttrOutputList    datatype.AttributeID = 0x0000 // list[OutputInfoStruct], M, R V
+	AttrCurrentOutput datatype.AttributeID = 0x0001 // uint8, M, R V
 )
 
 // Command ids.
 const (
-	CmdSelectOutput uint32 = 0x00 // request → status, M
-	CmdRenameOutput uint32 = 0x01 // request → status, NU
+	CmdSelectOutput datatype.CommandID = 0x00 // request → status, M
+	CmdRenameOutput datatype.CommandID = 0x01 // request → status, NU
 )
 
 // Feature is a AudioOutput FeatureMap bit.

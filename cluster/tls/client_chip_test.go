@@ -20,7 +20,9 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -48,7 +50,7 @@ func provisionRequest(caid uint16) tcldef.ProvisionEndpointRequest {
 
 func provisionEndpoint(t *testing.T, m *tls.ClientManagement, req tcldef.ProvisionEndpointRequest) uint16 {
 	t.Helper()
-	resp, err := invoke[tcldef.ProvisionEndpointResponse](peer(testFabric), t, m, tcldef.CmdProvisionEndpoint, req)
+	resp, err := invoke[tcldef.ProvisionEndpointResponse](peer(datatype.FabricIndex(testFabric)), t, m, tcldef.CmdProvisionEndpoint, req)
 	wantStatus(t, "ProvisionEndpoint", err, im.StatusSuccess)
 	return resp.EndpointId
 }
@@ -58,14 +60,14 @@ func clusterCode(err error) (uint8, bool) {
 	if !errors.As(err, &cs) {
 		return 0, false
 	}
-	return cs.MatterClusterStatus(), true
+	return cs.MatterClusterStatus()
 }
 
 // TestClientAttributesList (:317-327): the mandatory attributes only.
 func TestClientAttributesList(t *testing.T) {
 	m, _, _ := newClient(t)
-	got := m.MatterAttributes()
-	for _, id := range []uint32{tcldef.AttrMaxProvisioned, tcldef.AttrProvisionedEndpoints} {
+	got := m.MatterDescribe().Attributes
+	for _, id := range []datatype.AttributeID{tcldef.AttrMaxProvisioned, tcldef.AttrProvisionedEndpoints} {
 		if !slices.Contains(got, id) {
 			t.Fatalf("AttributeList %v lacks 0x%04X", got, id)
 		}
@@ -75,8 +77,8 @@ func TestClientAttributesList(t *testing.T) {
 // TestClientAcceptedCommands (:329-344).
 func TestClientAcceptedCommands(t *testing.T) {
 	m, _, _ := newClient(t)
-	got := slices.Sorted(slices.Values(m.MatterAcceptedCommands()))
-	want := []uint32{tcldef.CmdProvisionEndpoint, tcldef.CmdFindEndpoint, tcldef.CmdRemoveEndpoint}
+	got := slices.Sorted(slices.Values(m.MatterDescribe().AcceptedCommands))
+	want := []datatype.CommandID{tcldef.CmdProvisionEndpoint, tcldef.CmdFindEndpoint, tcldef.CmdRemoveEndpoint}
 	if !slices.Equal(got, want) {
 		t.Fatalf("AcceptedCommandList %v, want %v", got, want)
 	}
@@ -85,7 +87,7 @@ func TestClientAcceptedCommands(t *testing.T) {
 // TestClientReadMaxProvisioned (:346-351).
 func TestClientReadMaxProvisioned(t *testing.T) {
 	m, _, _ := newClient(t)
-	if got := readAs[uint8](t, m.MatterRead, tcldef.AttrMaxProvisioned); got != testMaxProvisioned {
+	if got := readAs[uint8](t, specserver.LocalRead(m), tcldef.AttrMaxProvisioned); got != testMaxProvisioned {
 		t.Fatalf("MaxProvisioned %d", got)
 	}
 }
@@ -93,7 +95,7 @@ func TestClientReadMaxProvisioned(t *testing.T) {
 // TestClientReadClusterRevision (:353-358).
 func TestClientReadClusterRevision(t *testing.T) {
 	m, _, _ := newClient(t)
-	if got := readAs[uint16](t, m.MatterRead, 0xFFFD); got != tcldef.Revision {
+	if got := readAs[uint16](t, specserver.LocalRead(m), 0xFFFD); got != tcldef.Revision {
 		t.Fatalf("ClusterRevision %d", got)
 	}
 }
@@ -101,7 +103,7 @@ func TestClientReadClusterRevision(t *testing.T) {
 // TestClientReadFeatureMap (:360-365).
 func TestClientReadFeatureMap(t *testing.T) {
 	m, _, _ := newClient(t)
-	if got := readAs[uint32](t, m.MatterRead, 0xFFFC); got != 0 {
+	if got := readAs[uint32](t, specserver.LocalRead(m), 0xFFFC); got != 0 {
 		t.Fatalf("FeatureMap %d", got)
 	}
 }
@@ -109,7 +111,7 @@ func TestClientReadFeatureMap(t *testing.T) {
 // TestClientReadProvisionedEndpointsEmpty (:367-374).
 func TestClientReadProvisionedEndpointsEmpty(t *testing.T) {
 	m, _, _ := newClient(t)
-	if got := readAs[[]tcldef.TLSEndpointStruct](t, m.MatterRead, tcldef.AttrProvisionedEndpoints); len(got) != 0 {
+	if got := readAs[[]tcldef.TLSEndpointStruct](t, specserver.LocalRead(m), tcldef.AttrProvisionedEndpoints); len(got) != 0 {
 		t.Fatalf("ProvisionedEndpoints %v", got)
 	}
 }
@@ -121,8 +123,8 @@ func TestProvisionEndpointSuccess(t *testing.T) {
 	if id := provisionEndpoint(t, m, provisionRequest(roots[0])); id != 0 {
 		t.Fatalf("EndpointID %d, want the first id 0", id)
 	}
-	got := readAs[[]tcldef.TLSEndpointStruct](t, m.MatterRead, tcldef.AttrProvisionedEndpoints)
-	if len(got) != 1 || got[0].EndpointId != 0 || got[0].FabricIndex != testFabric {
+	got := readAs[[]tcldef.TLSEndpointStruct](t, specserver.LocalRead(m), tcldef.AttrProvisionedEndpoints)
+	if len(got) != 1 || got[0].EndpointId != 0 || got[0].FabricIndex != datatype.FabricIndex(testFabric) {
 		t.Fatalf("ProvisionedEndpoints %+v", got)
 	}
 }
@@ -133,10 +135,10 @@ func TestProvisionEndpointConstraintErrors(t *testing.T) {
 	m, _, roots := newClient(t)
 	req := provisionRequest(roots[0])
 	req.Hostname = []byte("abc")
-	_, err := m.MatterInvoke(peer(testFabric), tcldef.CmdProvisionEndpoint, req)
+	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, req)
 	wantStatus(t, "short hostname", err, im.StatusConstraintError)
 	req = provisionRequest(256)
-	_, err = m.MatterInvoke(peer(testFabric), tcldef.CmdProvisionEndpoint, req)
+	_, err = m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, req)
 	wantStatus(t, "CAID 256", err, im.StatusFailure)
 	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeRootCertificateNotFound) {
 		t.Errorf("CAID 256: cluster status %d (%v), want RootCertificateNotFound", code, err)
@@ -146,7 +148,7 @@ func TestProvisionEndpointConstraintErrors(t *testing.T) {
 // TestProvisionEndpointRootCertNotFound (:418-432).
 func TestProvisionEndpointRootCertNotFound(t *testing.T) {
 	m, _, _ := newClient(t)
-	_, err := m.MatterInvoke(peer(testFabric), tcldef.CmdProvisionEndpoint, provisionRequest(99))
+	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, provisionRequest(99))
 	wantStatus(t, "unknown root", err, im.StatusFailure)
 	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeRootCertificateNotFound) {
 		t.Fatalf("cluster status %d %v", code, ok)
@@ -158,7 +160,7 @@ func TestProvisionEndpointClientCertNotFound(t *testing.T) {
 	m, _, roots := newClient(t)
 	req := provisionRequest(roots[0])
 	req.Ccdid = spec.ValueOf[uint16](99)
-	_, err := m.MatterInvoke(peer(testFabric), tcldef.CmdProvisionEndpoint, req)
+	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, req)
 	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeClientCertificateNotFound) {
 		t.Fatalf("cluster status %d %v (%v)", code, ok, err)
 	}
@@ -169,7 +171,7 @@ func TestFindEndpointSuccess(t *testing.T) {
 	m, _, roots := newClient(t)
 	req := provisionRequest(roots[0])
 	id := provisionEndpoint(t, m, req)
-	resp, err := invoke[tcldef.FindEndpointResponse](peer(testFabric), t, m, tcldef.CmdFindEndpoint, tcldef.FindEndpointRequest{EndpointId: id})
+	resp, err := invoke[tcldef.FindEndpointResponse](peer(datatype.FabricIndex(testFabric)), t, m, tcldef.CmdFindEndpoint, tcldef.FindEndpointRequest{EndpointId: id})
 	wantStatus(t, "FindEndpoint", err, im.StatusSuccess)
 	if resp.Endpoint.EndpointId != id || !bytes.Equal(resp.Endpoint.Hostname, req.Hostname) {
 		t.Fatalf("FindEndpointResponse %+v", resp)
@@ -179,14 +181,14 @@ func TestFindEndpointSuccess(t *testing.T) {
 // TestFindEndpointNotFound (:477-488).
 func TestFindEndpointNotFound(t *testing.T) {
 	m, _, _ := newClient(t)
-	_, err := m.MatterInvoke(peer(testFabric), tcldef.CmdFindEndpoint, tcldef.FindEndpointRequest{EndpointId: 999})
+	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdFindEndpoint, tcldef.FindEndpointRequest{EndpointId: 999})
 	wantStatus(t, "FindEndpoint", err, im.StatusNotFound)
 }
 
 // TestFindEndpointConstraintError (:490-501).
 func TestFindEndpointConstraintError(t *testing.T) {
 	m, _, _ := newClient(t)
-	_, err := m.MatterInvoke(peer(testFabric), tcldef.CmdFindEndpoint, tcldef.FindEndpointRequest{EndpointId: 65535})
+	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdFindEndpoint, tcldef.FindEndpointRequest{EndpointId: 65535})
 	wantStatus(t, "FindEndpoint", err, im.StatusConstraintError)
 }
 
@@ -194,9 +196,9 @@ func TestFindEndpointConstraintError(t *testing.T) {
 func TestRemoveEndpointSuccess(t *testing.T) {
 	m, _, roots := newClient(t)
 	id := provisionEndpoint(t, m, provisionRequest(roots[0]))
-	_, err := m.MatterInvoke(peer(testFabric), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
+	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
 	wantStatus(t, "RemoveEndpoint", err, im.StatusSuccess)
-	if got := readAs[[]tcldef.TLSEndpointStruct](t, m.MatterRead, tcldef.AttrProvisionedEndpoints); len(got) != 0 {
+	if got := readAs[[]tcldef.TLSEndpointStruct](t, specserver.LocalRead(m), tcldef.AttrProvisionedEndpoints); len(got) != 0 {
 		t.Fatalf("ProvisionedEndpoints %+v", got)
 	}
 }
@@ -204,13 +206,13 @@ func TestRemoveEndpointSuccess(t *testing.T) {
 // TestRemoveEndpointNotFound (:534-545).
 func TestRemoveEndpointNotFound(t *testing.T) {
 	m, _, _ := newClient(t)
-	_, err := m.MatterInvoke(peer(testFabric), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: 999})
+	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: 999})
 	wantStatus(t, "RemoveEndpoint", err, im.StatusNotFound)
 }
 
 // TestRemoveEndpointConstraintError (:547-558).
 func TestRemoveEndpointConstraintError(t *testing.T) {
 	m, _, _ := newClient(t)
-	_, err := m.MatterInvoke(peer(testFabric), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: 65535})
+	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: 65535})
 	wantStatus(t, "RemoveEndpoint", err, im.StatusConstraintError)
 }

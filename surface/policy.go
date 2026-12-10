@@ -12,6 +12,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Verdict is a policy's judgement of one element.
@@ -83,13 +85,13 @@ type Policies struct {
 	// ([ErrExtensionNotEnabled]). node.AheadRows lists every row the
 	// module's servers declare.
 	Extensions Extensions
-	// Level is the specification level the node composes at ([Level]):
+	// Level is the specification level the node composes at ([schema.Level]):
 	// the built-in level policy, judged after the reference policy,
 	// removes the optional surface the level does not know, keeps what
 	// the pin mandates and withholds a device whose type or mandated
 	// cluster it does not know ([ErrWithheld]). "" is the pin's level,
 	// which changes nothing.
-	Level Level
+	Level schema.Level
 	// Profiles are the controller profiles the operator selects, by name
 	// ([Profiles], [ProfileByName]): one built-in policy "profile:<name>"
 	// per profile, judged after the level policy, removes what a
@@ -113,8 +115,8 @@ type Policies struct {
 // encoding cannot collide with an earlier one. v2 added the extensions.
 const policiesDigestDomain = "go-fabric surface.Policies v2\n"
 
-// Digest identifies the policies: the SHA-256 over the enabled extensions
-// except the retired ones ([RetiredExtensions]), sorted, the effective level when it is not the pin's, the selected
+// Digest identifies the policies: the SHA-256 over the enabled extensions,
+// sorted, the effective level when it is not the pin's, the selected
 // profile names, sorted, then every custom policy's kind, name and
 // description, in order. The zero value has a fixed digest, and a Level
 // naming the pin's level has the same one: the two compose alike. A
@@ -124,7 +126,7 @@ const policiesDigestDomain = "go-fabric surface.Policies v2\n"
 func (p Policies) Digest() [32]byte {
 	var b strings.Builder
 	b.WriteString(policiesDigestDomain)
-	for _, id := range p.Extensions.effectiveIDs() {
+	for _, id := range p.Extensions.IDs() {
 		fmt.Fprintf(&b, "extensions\x00%s\n", id)
 	}
 	if l := p.EffectiveLevel(); l != PinLevel() {
@@ -295,7 +297,7 @@ type Report struct {
 	Policies [32]byte
 	// Level is the specification level the surface was composed at: the
 	// pin's when neither [Policies].Level nor a selected profile sets one.
-	Level Level
+	Level schema.Level
 	// LevelOrigin names where Level comes from ([Policies.LevelOrigin]):
 	// "explicit", "profile <name>[, <name>…]" or "pin".
 	LevelOrigin string
@@ -303,9 +305,8 @@ type Report struct {
 	// sorted, each once.
 	Profiles []string
 	// Extensions are the enabled "Ahead of matter.js" register IDs
-	// ([Policies].Extensions) except the retired ones
-	// ([RetiredExtensions]), sorted; nil when none is left. A host's
-	// pages show them next to the level and the profiles.
+	// ([Policies].Extensions), sorted; nil when none is enabled. A
+	// host's pages show them next to the level and the profiles.
 	Extensions []string
 	Effective  Surface
 	// Decisions has at least one row per candidate element ([Evaluate]).
@@ -445,7 +446,7 @@ func (r *Report) UnmarshalJSON(b []byte) error {
 		return fmt.Errorf("surface: report policies %q is no SHA-256 digest", w.Policies)
 	}
 	out := Report{
-		Level: Level(w.Level), LevelOrigin: w.LevelOrigin, Profiles: w.Profiles, Extensions: w.Extensions,
+		Level: schema.Level(w.Level), LevelOrigin: w.LevelOrigin, Profiles: w.Profiles, Extensions: w.Extensions,
 		Effective: w.Effective.value(), Assembled: w.Assembled,
 	}
 	copy(out.Policies[:], digest)

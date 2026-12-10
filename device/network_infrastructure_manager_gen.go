@@ -6,17 +6,19 @@
 package device
 
 import (
+	"context"
 	threadborderroutermanagementdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	threadnetworkdiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	threadnetworkdirectorydef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	wifinetworkmanagementdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // NetworkInfrastructureManager device type identity: 0x0090, revision 2.
 const (
-	NetworkInfrastructureManagerID       schema.DeviceTypeID = 0x0090
-	NetworkInfrastructureManagerRevision uint16              = 2
+	NetworkInfrastructureManagerID       datatype.DeviceTypeID = 0x0090
+	NetworkInfrastructureManagerRevision uint16                = 2
 )
 
 // NetworkInfrastructureManagerType returns the NetworkInfrastructureManager device type, matter.js's packages/node/src/devices/network-infrastructure-manager.ts;
@@ -58,8 +60,8 @@ type NetworkInfrastructureManager struct{ *Device }
 // NewNetworkInfrastructureManager returns a NetworkInfrastructureManager device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type NetworkInfrastructureManagerID (see [New]).
-func NewNetworkInfrastructureManager(opts Options, decls ...Declaration) (*NetworkInfrastructureManager, error) {
-	d, err := FromSpec(Spec{Type: NetworkInfrastructureManagerID, Options: opts, Declarations: decls})
+func NewNetworkInfrastructureManager(ctx context.Context, opts Options, decls ...Declaration) (*NetworkInfrastructureManager, error) {
+	d, err := FromSpec(ctx, Spec{Type: NetworkInfrastructureManagerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

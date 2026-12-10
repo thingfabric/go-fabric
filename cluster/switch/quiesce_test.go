@@ -4,20 +4,23 @@
 package switchserver
 
 import (
+	"context"
 	"testing"
 	"time"
+
+	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 )
 
-// TestMatterQuiesceStopsTheTimers: MatterQuiesce, which the bridge calls
+// TestMatterCloseStopsTheTimers: MatterClose, which the bridge calls
 // when the server leaves the topology or stops, leaves none of the three
 // timers armed and none of them runs afterwards — matter.js
 // SwitchServer.ts:379-384 at db91886c ([Symbol.asyncDispose]; W3-club2-02).
-func TestMatterQuiesceStopsTheTimers(t *testing.T) {
+func TestMatterCloseStopsTheTimers(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(0, 0))
-	s, err := New(Config{Features: FeatureMS | FeatureMSR | FeatureMSL, Clock: clk})
+	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,12 +33,12 @@ func TestMatterQuiesceStopsTheTimers(t *testing.T) {
 	if n := clk.Pending(); n != 3 {
 		t.Fatalf("%d timers armed, want 3", n)
 	}
-	s.MatterQuiesce()
+	_ = s.MatterClose(context.Background())
 	if n := clk.Pending(); n != 0 {
-		t.Fatalf("%d timers armed after MatterQuiesce, want 0", n)
+		t.Fatalf("%d timers armed after MatterClose, want 0", n)
 	}
 	clk.Advance(time.Minute)
 	if ran != 0 {
-		t.Fatalf("%d timer runs after MatterQuiesce", ran)
+		t.Fatalf("%d timer runs after MatterClose", ran)
 	}
 }

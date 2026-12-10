@@ -8,8 +8,11 @@ import (
 	"fmt"
 	"math"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
+
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -46,34 +49,36 @@ const (
 // The revision is read from the generated schema rather than restated,
 // so the next snapshot regeneration moves it without a second edit.
 type FlowServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src contract.FloatMeasurementSource
 }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*FlowServer)(nil)
-	_ contract.ClusterDataVersion     = (*FlowServer)(nil)
-	_ contract.ClusterAttributeLister = (*FlowServer)(nil)
+	_ contract.ClusterServer      = (*FlowServer)(nil)
+	_ contract.ClusterDataVersion = (*FlowServer)(nil)
 )
 
-// NewFlowServer constructs a FlowServer backed by src.
-func NewFlowServer(src contract.FloatMeasurementSource) *FlowServer {
-	return &FlowServer{src: src}
+// FlowConfig carries the construction parameters of [NewFlow].
+type FlowConfig struct {
+	// Source is the reading the server projects.
+	Source contract.FloatMeasurementSource
+}
+
+// NewFlow constructs a FlowServer backed by cfg.Source.
+func NewFlow(cfg FlowConfig) (*FlowServer, error) {
+	return &FlowServer{src: cfg.Source}, nil
 }
 
 // FlowRevision returns the FlowMeasurement cluster revision from the
 // generated matter.js schema snapshot.
-func FlowRevision() uint16 { return schema.ClusterRevisions[ClusterFlowMeasurement] }
+func FlowRevision() uint16 { return schema.ClusterRevisions[flowdef.ClusterID] }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *FlowServer) MatterDataVersion() uint32 { return s.Current() }
-
-// MatterClusterID returns the FlowMeasurement cluster ID (0x0404).
-func (*FlowServer) MatterClusterID() uint32 { return ClusterFlowMeasurement }
+func (s *FlowServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *FlowServer) MatterRead(attrID uint32) (any, bool) {
+func (s *FlowServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrMeasuredValue:
 		// No reading yet — TLV null, the spec's "unknown"
@@ -94,7 +99,7 @@ func (s *FlowServer) MatterRead(attrID uint32) (any, bool) {
 		// Optional, default 0 (flow-measurement.element.ts:28-31) —
 		// published like the neighbouring measurement servers do.
 		return uint16(0), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return flowInst.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -102,27 +107,26 @@ func (s *FlowServer) MatterRead(attrID uint32) (any, bool) {
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite) — every FlowMeasurement attribute is
 // access "R V".
-func (s *FlowServer) MatterWrite(_ context.Context, attrID uint32, value any) error {
-	return refuseWrite(flowInst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *FlowServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *FlowServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(flowInst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — FlowMeasurement has no commands.
-func (*FlowServer) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (*FlowServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
 }
 
-// MatterReportable returns the attribute that moves with the reading.
-func (*FlowServer) MatterReportable() []uint32 { return []uint32{attrMeasuredValue} }
-
-// MatterAttributes lists every FlowMeasurement attribute the server
-// answers, in id order and without the globals.
-func (s *FlowServer) MatterAttributes() []uint32 { return flowInst.MatterAttributes() }
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns the FlowMeasurement cluster ID (0x0404).
+//
+// The description's Reportable returns the attribute that moves with the reading.
+func (s *FlowServer) MatterDescribe() contract.ClusterDescription {
+	d := flowInst.MatterDescribe()
+	d.ID = flowdef.ClusterID
+	d.Reportable = []datatype.AttributeID{attrMeasuredValue}
+	return d
+}
 
 // flowToMatter converts m³/h to the wire's 0.1 m³/h unit, rounded and
 // clamped to the representable non-null range.

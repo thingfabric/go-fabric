@@ -9,11 +9,15 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/spec"
 )
 
 // TestNativeDimmerTakesTheHandOffPath: the native dimmer's lamp ramps by
@@ -30,26 +34,26 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lvl, ok := dev.Server(levelcontrol.ClusterID).(*levelcontrol.Server)
+		lvl, ok := dev.Server(lvldef.ClusterID).(*levelcontrol.Server)
 		if !ok {
 			t.Fatal("the dimmer mounts no LevelControl server")
 		}
-		srv, _ := dev.Server(onoff.ClusterID).(*onoff.Server)
-		ctx := context.Background()
+		srv, _ := dev.Server(onoffdef.ClusterID).(*onoff.Server)
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		tenths := uint16(20)
-		if _, err := lvl.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff,
-			wire.MoveToLevelRequest{Level: 227, TransitionTime: &tenths}); err != nil {
+		if _, err := lvl.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff,
+			lvldef.MoveToLevelWithOnOffRequest{Level: 227, TransitionTime: nullable(&tenths)}); err != nil {
 			t.Fatal(err)
 		}
 		if !lamp.OnOff() || !srv.OnOff() {
 			t.Fatal("MoveToLevelWithOnOff left the light off")
 		}
-		if v, _ := lvl.MatterRead(levelcontrol.AttrRemainingTime); v != uint16(0) {
+		if v, _ := lvl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrRemainingTime); v != uint16(0) {
 			t.Errorf("RemainingTime = %v, want 0 on the hand-off path", v)
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if v, _ := lvl.MatterRead(levelcontrol.AttrCurrentLevel); v.(uint8) < 167 || v.(uint8) > 187 {
+		if v, _ := lvl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel); v.(uint8) < 167 || v.(uint8) > 187 {
 			t.Errorf("after 1 s the level is %v, want about 177 (127 → 227 in 2 s)", v)
 		}
 		time.Sleep(time.Second)
@@ -60,8 +64,8 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 
 		// MoveWithOnOff down at 254/s: 226 to go, 0.9 s; off on arrival.
 		rate := uint8(254)
-		if _, err := lvl.MatterInvoke(ctx, levelcontrol.CmdMoveWithOnOff,
-			wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: &rate}); err != nil {
+		if _, err := lvl.MatterInvoke(ctx, lvldef.CmdMoveWithOnOff,
+			lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(&rate)}); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(500 * time.Millisecond)
@@ -76,14 +80,14 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 		}
 
 		// A plain Step while off is gated out; Stop halts a ramp.
-		if _, err := lvl.MatterInvoke(ctx, levelcontrol.CmdStep,
-			wire.StepRequest{StepMode: levelcontrol.StepModeUp, StepSize: 50}); err != nil {
+		if _, err := lvl.MatterInvoke(ctx, lvldef.CmdStep,
+			lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 50, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 			t.Fatal(err)
 		}
 		if level, _ := lamp.Level(); level != lvldef.LightingLevelMin {
 			t.Errorf("a gated Step moved the level to %d", level)
 		}
-		if err := lvl.MatterWrite(ctx, levelcontrol.AttrOnLevel, uint64(100)); err != nil {
+		if _, err := lvl.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(100)); err != nil {
 			t.Fatal(err)
 		}
 		srv.Set(true) // the OnOff cluster switches on: OnLevel applies
@@ -92,13 +96,13 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 			t.Errorf("switch-on with OnLevel 100: level %d", level)
 		}
 		tenths = 100
-		if _, err := lvl.MatterInvoke(ctx, levelcontrol.CmdMoveToLevel,
-			wire.MoveToLevelRequest{Level: 200, TransitionTime: &tenths}); err != nil {
+		if _, err := lvl.MatterInvoke(ctx, lvldef.CmdMoveToLevel,
+			lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(&tenths)}); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(5 * time.Second)
 		synctest.Wait()
-		if _, err := lvl.MatterInvoke(ctx, levelcontrol.CmdStop, wire.StopRequest{}); err != nil {
+		if _, err := lvl.MatterInvoke(ctx, lvldef.CmdStop, lvldef.StopRequest{}); err != nil {
 			t.Fatal(err)
 		}
 		halted, _ := lamp.Level()

@@ -12,11 +12,12 @@
 package measurement_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	booldef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -26,13 +27,13 @@ func TestBooleanStateServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("enables the ChangeEvent feature by default", func(t *testing.T) {
 		t.Parallel()
-		s := measurement.NewBooleanStateServer(fakeBool{class: contract.MeasurementContact, val: false, obs: true})
-		fm, ok := s.MatterRead(cluster.AttrGlobalFeatureMap)
+		s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{class: contract.MeasurementContact, val: false, obs: true}}))
+		fm, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 		if v, isU32 := fm.(uint32); !ok || !isU32 || v&uint32(booldef.FeatureChangeEvent) == 0 {
 			t.Errorf("FeatureMap %v, want ChangeEvent set", fm)
 		}
-		if !slices.Contains(s.MatterEvents(), booldef.EventStateChange) {
-			t.Errorf("EventList %v lacks StateChange", s.MatterEvents())
+		if !slices.Contains(s.MatterDescribe().Events, booldef.EventStateChange) {
+			t.Errorf("EventList %v lacks StateChange", s.MatterDescribe().Events)
 		}
 	})
 }

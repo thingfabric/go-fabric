@@ -12,6 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -36,7 +39,7 @@ func decodeStatusResponsePayload(t *testing.T, payload []byte) im.StatusCode {
 func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 79
+		const sessionID datatype.SessionID = 79
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
@@ -71,7 +74,7 @@ func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 80
+		const sessionID datatype.SessionID = 80
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
@@ -112,7 +115,7 @@ func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing
 func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 81
+		const sessionID datatype.SessionID = 81
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
@@ -154,7 +157,7 @@ func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 81
+		const sessionID datatype.SessionID = 81
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
@@ -189,13 +192,20 @@ type paseResolvingLookup struct {
 	id uint16
 }
 
-func (l paseResolvingLookup) IsPASE(id uint16) (pase, ok bool) { return id == l.id, id == l.id }
+// DescriptorFor answers the PASE session before AddNOC — no fabric — and
+// asks the wrapped lookup for every other session.
+func (l paseResolvingLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
+	if id == datatype.SessionID(l.id) {
+		return SessionDescriptor{AuthMode: contract.AuthModePASE}, true
+	}
+	return describeSessionWith(l.SessionLookup, id)
+}
 
 // markPASE wraps b's session lookup so sessionID resolves as a PASE
 // session.
-func markPASE(b *Bridge, sessionID uint16) {
+func markPASE(b *Bridge, sessionID datatype.SessionID) {
 	b.mu.RLock()
 	inner := b.sessions
 	b.mu.RUnlock()
-	b.AttachSessionLookup(paseResolvingLookup{SessionLookup: inner, id: sessionID})
+	b.AttachSessionLookup(paseResolvingLookup{SessionLookup: inner, id: uint16(sessionID)})
 }

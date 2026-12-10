@@ -22,7 +22,8 @@ import (
 
 // The responder's sockets: one IPv4 and one IPv6 UDP socket on port 5353,
 // joined to 224.0.0.251 and ff02::fb on every multicast interface, with the
-// interface of each received packet reported so the answer goes out where
+// interface of each received packet reported (on Windows judged from its
+// source, socket_iface_windows.go) so the answer goes out where
 // the query came in (matter.js answers per interface, MdnsServer.ts:115 and
 // InterfaceResponder.ts:743-789 (#transmit, the send on its own interface
 // :751) at db021da0). The wildcard multicast bind coexists with the OS
@@ -52,10 +53,24 @@ type sockets struct {
 	pc4    *ipv4.PacketConn
 	pc6    *ipv6.PacketConn
 	closed bool
+	// iface names each datagram's interface the platform's way: the
+	// control messages, or on Windows the source address and the
+	// multicast-interface option (socket_iface_*.go, #744).
+	iface ifaceIO
 	// joined4 and joined6 are the interfaces (by index) whose group
 	// membership each socket holds; links joins the ones that came up
 	// since (joinNew).
 	joined4, joined6 map[int]bool
+	// stopped is the terminal read error of each receive loop that gave
+	// up, wrapped in [ErrReceiveStopped] ([Responder.Err]).
+	stopped []error
+}
+
+// err is the joined terminal error of the receive loops that gave up.
+func (s *sockets) err() error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return errors.Join(s.stopped...)
 }
 
 // openSockets binds both families and starts their receive loops. Either
@@ -139,6 +154,9 @@ func (s *sockets) read4(buf []byte) (n, ifIndex int, src net.Addr, err error) {
 	if cm != nil {
 		ifIndex = cm.IfIndex
 	}
+	if err == nil {
+		ifIndex = s.iface.receivedOn(ifIndex, src, s.clk.Load())
+	}
 	return n, ifIndex, src, err
 }
 
@@ -147,6 +165,9 @@ func (s *sockets) read6(buf []byte) (n, ifIndex int, src net.Addr, err error) {
 	n, cm, src, err := s.pc6.ReadFrom(buf)
 	if cm != nil {
 		ifIndex = cm.IfIndex
+	}
+	if err == nil {
+		ifIndex = s.iface.receivedOn(ifIndex, src, s.clk.Load())
 	}
 	return n, ifIndex, src, err
 }
@@ -190,6 +211,9 @@ func (s *sockets) survivesReadError(ctx context.Context, family string, err erro
 			slog.Any("err", err),
 			slog.Int("consecutive_errors", *consecutive),
 			slog.String("hint", "mDNS answering stopped; commissioners will not discover this node until it restarts"))
+		s.mu.Lock()
+		s.stopped = append(s.stopped, fmt.Errorf("%w (%s): %w", ErrReceiveStopped, family, err))
+		s.mu.Unlock()
 		return false
 	}
 	s.log.Warn("mdns.responder.read_err",
@@ -331,7 +355,7 @@ func (s *sockets) multicast(pkt []byte, l link) (reach, error) {
 	var errs []error
 	if l.has4 && s.pc4 != nil {
 		tried++
-		if _, err := s.pc4.WriteTo(pkt, &ipv4.ControlMessage{IfIndex: l.index}, mdnsGroup4); err != nil {
+		if err := s.iface.multicast4(s.pc4, pkt, l.index); err != nil {
 			errs = append(errs, fmt.Errorf("%s (IPv4): %w", l.name, err))
 		} else {
 			ok++
@@ -339,7 +363,7 @@ func (s *sockets) multicast(pkt []byte, l link) (reach, error) {
 	}
 	if l.has6 && s.pc6 != nil {
 		tried++
-		if _, err := s.pc6.WriteTo(pkt, &ipv6.ControlMessage{IfIndex: l.index}, mdnsGroup6); err != nil {
+		if err := s.iface.multicast6(s.pc6, pkt, l.index); err != nil {
 			errs = append(errs, fmt.Errorf("%s (IPv6): %w", l.name, err))
 		} else {
 			ok++
@@ -367,9 +391,9 @@ func (s *sockets) unicast(pkt []byte, ifIndex int, dst *net.UDPAddr) (reach, err
 	var err error
 	switch {
 	case dst.IP.To4() != nil && s.pc4 != nil:
-		_, err = s.pc4.WriteTo(pkt, &ipv4.ControlMessage{IfIndex: ifIndex}, dst)
+		err = s.iface.unicast4(s.pc4, pkt, ifIndex, dst)
 	case dst.IP.To4() == nil && s.pc6 != nil:
-		_, err = s.pc6.WriteTo(pkt, &ipv6.ControlMessage{IfIndex: ifIndex}, dst)
+		err = s.iface.unicast6(s.pc6, pkt, ifIndex, dst)
 	default:
 		return reachNone, nil
 	}
@@ -586,7 +610,7 @@ func bindMcast4(ifaces []net.Interface) (*ipv4.PacketConn, map[int]bool, error) 
 		return nil, nil, err
 	}
 	pc := ipv4.NewPacketConn(conn)
-	if err := pc.SetControlMessage(ipv4.FlagInterface, true); err != nil {
+	if err := reportInterface4(pc); err != nil {
 		_ = conn.Close()
 		return nil, nil, err
 	}
@@ -642,7 +666,7 @@ func bindMcast6(ifaces []net.Interface) (*ipv6.PacketConn, map[int]bool, error) 
 		return nil, nil, err
 	}
 	pc := ipv6.NewPacketConn(conn)
-	if err := pc.SetControlMessage(ipv6.FlagInterface, true); err != nil {
+	if err := reportInterface6(pc); err != nil {
 		_ = conn.Close()
 		return nil, nil, err
 	}

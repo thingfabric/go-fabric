@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 const peerIndexPeer uint64 = 0x4141
@@ -25,14 +26,14 @@ const peerIndexPeer uint64 = 0x4141
 func indexed(m *Manager, peer uint64) int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return len(m.byPeer[peer])
+	return len(m.byPeer[datatype.NodeID(peer)])
 }
 
 func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 	t.Parallel()
 	open := func(t *testing.T, m *Manager, id uint16) *Entry {
 		t.Helper()
-		e, err := m.openFromSigma(id, nil, sessionManagerFabric, sessionManagerLocal, peerIndexPeer, id, nil, closeParityKeys(byte(id)), false, false)
+		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peerIndexPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false)
 		if err != nil {
 			t.Fatalf("open %#x: %v", id, err)
 		}
@@ -52,7 +53,7 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 			return 1
 		}},
 		{"closeEntry", func(_ *testing.T, m *Manager, a, _ *Entry) int {
-			m.closeEntry(a)
+			m.CloseEntry(a)
 			return 1
 		}},
 		{"CloseFabric", func(_ *testing.T, m *Manager, _, _ *Entry) int {
@@ -64,7 +65,7 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 			return 1
 		}},
 		{"ClosePeerLostBefore", func(_ *testing.T, m *Manager, _, b *Entry) int {
-			m.ClosePeerLostBefore(sessionManagerFabric, peerIndexPeer, b.registration)
+			m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(peerIndexPeer), b.registration)
 			return 1
 		}},
 		{"CloseAllGraceful", func(_ *testing.T, m *Manager, _, _ *Entry) int {
@@ -80,7 +81,7 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 			t.Helper()
 			// Installed establishing: no supersession check reads (and
 			// prunes) the peer's bucket at the install.
-			openEstablishing(t, m, a.SessionID, peerIndexPeer)
+			openEstablishing(t, m, uint16(a.SessionID), peerIndexPeer)
 			return 2
 		}},
 		{"per-peer cap eviction", func(t *testing.T, m *Manager, _, _ *Entry) int {
@@ -102,7 +103,7 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 			}
 			if want == 0 {
 				m.mu.RLock()
-				_, ok := m.byPeer[peerIndexPeer]
+				_, ok := m.byPeer[datatype.NodeID(peerIndexPeer)]
 				m.mu.RUnlock()
 				if ok {
 					t.Fatal("byPeer keeps an empty bucket for the peer")

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/icd/checkin"
 	"thingfabric.dev/go-fabric/secure/aesccm"
@@ -72,7 +73,7 @@ func newTable(fake *clocktest.Fake) *icd.PeerTable {
 
 func peerOf(t *testing.T, table *icd.PeerTable, id uint64) icd.Peer {
 	t.Helper()
-	p, ok := table.PeerFor(id)
+	p, ok := table.PeerFor(datatype.NodeID(id))
 	if !ok {
 		t.Fatalf("peer %d not registered", id)
 	}
@@ -365,7 +366,7 @@ func TestFabricIcdControllerRole(t *testing.T) {
 		fedRecorder := func(table *icd.PeerTable) func() []uint64 {
 			var mu sync.Mutex
 			var fed []uint64
-			table.OnPeerFed(func(id uint64) { mu.Lock(); fed = append(fed, id); mu.Unlock() })
+			table.OnPeerFed(func(id datatype.NodeID) { mu.Lock(); fed = append(fed, uint64(id)); mu.Unlock() })
 			return func() []uint64 { mu.Lock(); defer mu.Unlock(); return slices.Clone(fed) }
 		}
 		t.Run("wakefulnessFor returns an IcdPeerWakefulness after addPeer", func(t *testing.T) {

@@ -7,9 +7,12 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // latchingPanel records, while it takes a SetTarget or Step, a Latch
@@ -19,15 +22,15 @@ type latchingPanel struct {
 	srv *closure.DimensionServer
 }
 
-func (p *latchingPanel) SetTarget(ctx context.Context, position *uint16, l *bool, speed *closure.ThreeLevelAuto) error {
-	if err := p.srv.SetTargetState(&closure.DimensionState{Latch: latch(true)}); err != nil {
+func (p *latchingPanel) SetTarget(ctx context.Context, position *uint16, l *bool, speed *cd.ThreeLevelAutoEnum) error {
+	if err := p.srv.SetTargetState(&cd.DimensionStateStruct{Latch: latch(true)}); err != nil {
 		return err
 	}
 	return p.panel.SetTarget(ctx, position, l, speed)
 }
 
-func (p *latchingPanel) Step(ctx context.Context, d closure.StepDirection, n uint16, speed *closure.ThreeLevelAuto) error {
-	if err := p.srv.SetTargetState(&closure.DimensionState{Latch: latch(true)}); err != nil {
+func (p *latchingPanel) Step(ctx context.Context, d cd.StepDirectionEnum, n uint16, speed *cd.ThreeLevelAutoEnum) error {
+	if err := p.srv.SetTargetState(&cd.DimensionStateStruct{Latch: latch(true)}); err != nil {
 		return err
 	}
 	return p.panel.Step(ctx, d, n, speed)
@@ -41,7 +44,7 @@ func TestACommandKeepsATargetFieldTheHostSetMeanwhile(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
-		cmd  uint32
+		cmd  datatype.CommandID
 		req  any
 	}{
 		{"SetTarget", cd.CmdSetTarget, cd.SetTargetRequest{Position: ptrTo(uint16(5000))}},
@@ -52,10 +55,10 @@ func TestACommandKeepsATargetFieldTheHostSetMeanwhile(t *testing.T) {
 			p := &latchingPanel{}
 			cfg := chipPanel(&p.panel)
 			cfg.Handler = p
-			cfg.CurrentState = &closure.DimensionState{Position: pos(4000), Latch: latch(false)}
+			cfg.CurrentState = &cd.DimensionStateStruct{Position: pos(4000), Latch: latch(false)}
 			srv := newDimension(t, cfg)
 			p.srv = srv
-			if _, err := srv.MatterInvoke(context.Background(), tc.cmd, tc.req); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.req); err != nil {
 				t.Fatal(err)
 			}
 			got := srv.TargetState()
@@ -74,7 +77,7 @@ func TestACommandKeepsATargetFieldTheHostSetMeanwhile(t *testing.T) {
 func TestDimensionStateIsCopiedDeep(t *testing.T) {
 	t.Parallel()
 	srv := newDimension(t, chipPanel(&panel{}))
-	in := &closure.DimensionState{Position: pos(3000), Latch: latch(false)}
+	in := &cd.DimensionStateStruct{Position: pos(3000), Latch: latch(false)}
 	if err := srv.SetCurrentState(in); err != nil {
 		t.Fatal(err)
 	}

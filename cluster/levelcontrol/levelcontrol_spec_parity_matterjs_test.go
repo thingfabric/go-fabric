@@ -8,11 +8,13 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestServerMatchesTheGeneratedDefinition holds both selections the server
@@ -20,13 +22,9 @@ import (
 // (spectest.CheckServer).
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	for _, lighting := range []bool{false, true} {
-		srv := levelcontrol.NewServer(levelcontrol.Config{Source: &fakeHost{}, Lighting: lighting})
-		want := levelcontrol.FeatureOnOff
-		if lighting {
-			want |= levelcontrol.FeatureLighting
-		}
-		spectest.CheckServer(t, srv, lvldef.Definition, want)
+	for _, want := range []lvldef.Feature{lvldef.FeatureOnOff, lvldef.FeatureOnOff | lvldef.FeatureLighting} {
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}, Features: want}))
+		spectest.CheckServer(t, srv, lvldef.Definition, uint32(want))
 	}
 }
 
@@ -42,64 +40,64 @@ func TestCommandsTakeTheGeneratedRequests(t *testing.T) {
 	null16, null8 := spec.NullOf[uint16](), spec.NullOf[uint8]()
 	twenty, five := uint16(20), uint8(5)
 	cases := []struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 		call   string
 		want   any
 	}{
 		{
-			levelcontrol.CmdMoveToLevel,
+			lvldef.CmdMoveToLevel,
 			lvldef.MoveToLevelRequest{Level: 7, TransitionTime: tt, OptionsMask: 1, OptionsOverride: 1},
 			"MoveToLevel",
-			wire.MoveToLevelRequest{Level: 7, TransitionTime: &twenty, OptionsMask: 1, OptionsOverride: 1},
+			lvldef.MoveToLevelRequest{Level: 7, TransitionTime: nullable(&twenty), OptionsMask: 1, OptionsOverride: 1},
 		},
 		{
-			levelcontrol.CmdMoveToLevelWithOnOff,
+			lvldef.CmdMoveToLevelWithOnOff,
 			lvldef.MoveToLevelWithOnOffRequest{Level: 7, TransitionTime: null16},
 			"MoveToLevelWithOnOff",
-			wire.MoveToLevelRequest{Level: 7},
+			lvldef.MoveToLevelRequest{Level: 7, TransitionTime: spec.NullOf[uint16]()},
 		},
 		{
-			levelcontrol.CmdMove,
+			lvldef.CmdMove,
 			lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: rate},
 			"Move",
-			wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: &five},
+			lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(&five)},
 		},
 		{
-			levelcontrol.CmdMoveWithOnOff,
+			lvldef.CmdMoveWithOnOff,
 			lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeUp, Rate: null8},
 			"MoveWithOnOff",
-			wire.MoveRequest{MoveMode: levelcontrol.MoveModeUp},
+			lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: spec.NullOf[uint8]()},
 		},
 		{
-			levelcontrol.CmdStep,
+			lvldef.CmdStep,
 			lvldef.StepRequest{StepMode: lvldef.StepModeDown, StepSize: 3, TransitionTime: tt},
 			"Step",
-			wire.StepRequest{StepMode: levelcontrol.StepModeDown, StepSize: 3, TransitionTime: &twenty},
+			lvldef.StepRequest{StepMode: lvldef.StepModeDown, StepSize: 3, TransitionTime: nullable(&twenty)},
 		},
 		{
-			levelcontrol.CmdStepWithOnOff,
+			lvldef.CmdStepWithOnOff,
 			lvldef.StepWithOnOffRequest{StepSize: 3, TransitionTime: null16, OptionsMask: 1},
 			"StepWithOnOff",
-			wire.StepRequest{StepSize: 3, OptionsMask: 1},
+			lvldef.StepRequest{StepSize: 3, OptionsMask: 1, TransitionTime: spec.NullOf[uint16]()},
 		},
 		{
-			levelcontrol.CmdStop,
+			lvldef.CmdStop,
 			lvldef.StopRequest{OptionsMask: 1, OptionsOverride: 1},
 			"Stop",
-			wire.StopRequest{OptionsMask: 1, OptionsOverride: 1},
+			lvldef.StopRequest{OptionsMask: 1, OptionsOverride: 1},
 		},
 		{
-			levelcontrol.CmdStopWithOnOff,
+			lvldef.CmdStopWithOnOff,
 			lvldef.StopWithOnOffRequest{},
 			"StopWithOnOff",
-			wire.StopRequest{},
+			lvldef.StopRequest{},
 		},
 	}
 	for _, tc := range cases {
 		host := &fakeHost{}
-		srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-		if _, err := srv.MatterInvoke(context.Background(), tc.cmd, tc.fields); err != nil {
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, forCommand(tc.cmd, tc.fields)); err != nil {
 			t.Fatalf("%s: %v", tc.call, err)
 		}
 		if len(host.calls) != 1 || host.calls[0] != tc.call {

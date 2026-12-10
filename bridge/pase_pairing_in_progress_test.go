@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -35,7 +36,7 @@ func TestPASEMessagesOfOtherHandshakesLeaveAPairingInProgressAlone(t *testing.T)
 			adapters.Add(1)
 			a := newPaseAdapterWithVerifier(t)
 			a.SetPBKDFParams(iterations, salt, 1)
-			a.SetOnSessionEstablished(func([]byte, uint16) error { paseSessions.Add(1); return nil })
+			a.SetOnSessionEstablished(func([]byte, datatype.SessionID) error { paseSessions.Add(1); return nil })
 			return a
 		})
 		r.b.AttachPaseHandlerProvider(provider.Resolve)
@@ -48,7 +49,7 @@ func TestPASEMessagesOfOtherHandshakesLeaveAPairingInProgressAlone(t *testing.T)
 			t.Fatal(err)
 		}
 		pbkdfReq := buildTestPBKDFParamRequest(t, initRand)
-		if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, paseExchange, pbkdfReq, nil); err != nil {
+		if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(paseExchange), pbkdfReq, nil); err != nil {
 			t.Fatal(err)
 		}
 		pbkdfResp, counter, _ := commissioner.recv(mrp.SCOpcodePBKDFParamResponse, "PBKDFParamResponse")
@@ -56,9 +57,9 @@ func TestPASEMessagesOfOtherHandshakesLeaveAPairingInProgressAlone(t *testing.T)
 		// Pake3s of other handshakes: each on an exchange of its own, and one
 		// of another initiator on the commissioner's exchange id.
 		for i := range paseMaxErrors {
-			_ = other.send(mrp.SCOpcodePake3, uint16(0x9000+i), []byte{0x15}, nil)
+			_ = other.send(mrp.SCOpcodePake3, datatype.ExchangeID(0x9000+i), []byte{0x15}, nil)
 		}
-		_ = other.send(mrp.SCOpcodePake1, paseExchange, []byte{0x15}, nil)
+		_ = other.send(mrp.SCOpcodePake1, datatype.ExchangeID(paseExchange), []byte{0x15}, nil)
 		if got := r.b.failedAttempts.Load(); got != 0 {
 			t.Fatalf("PASE failures counted for other handshakes' messages during a pairing: %d, want 0", got)
 		}
@@ -81,7 +82,7 @@ func TestPASEMessagesOfOtherHandshakesLeaveAPairingInProgressAlone(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = commissioner.send(mrp.SCOpcodePake1, paseExchange, spake2.EncodePake1(pA), &counter)
+		_ = commissioner.send(mrp.SCOpcodePake1, datatype.ExchangeID(paseExchange), spake2.EncodePake1(pA), &counter)
 		pake2, counter, _ := commissioner.recv(mrp.SCOpcodePake2, "Pake2")
 		pB, cB, err := spake2.DecodePake2(pake2)
 		if err != nil {
@@ -91,7 +92,7 @@ func TestPASEMessagesOfOtherHandshakesLeaveAPairingInProgressAlone(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = commissioner.send(mrp.SCOpcodePake3, paseExchange, spake2.EncodePake3(cA), &counter)
+		_ = commissioner.send(mrp.SCOpcodePake3, datatype.ExchangeID(paseExchange), spake2.EncodePake3(cA), &counter)
 		if got := paseSessions.Load(); got != 1 {
 			t.Fatalf("PASE sessions established: %d, want 1", got)
 		}

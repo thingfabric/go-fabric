@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -38,12 +39,12 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, ProviderLocation{ProviderNodeId: uint64(1), Endpoint: uint16(1), FabricIndex: uint8(1)}, spec.DecodeStruct[ProviderLocation])
-	spectest.RoundTripCommand(t, Definition, CmdAnnounceOtaProvider, spec.Request, AnnounceOtaProviderRequest{ProviderNodeId: uint64(1), VendorId: uint16(1), AnnouncementReason: AnnouncementReasonEnum(0), MetadataForNode: spectest.Ptr([]byte{1}), Endpoint: uint16(1)})
+	spectest.RoundTrip(t, ProviderLocation{ProviderNodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[ProviderLocation])
+	spectest.RoundTripCommand(t, Definition, CmdAnnounceOtaProvider, spec.Request, AnnounceOtaProviderRequest{ProviderNodeId: datatype.NodeID(1), VendorId: datatype.VendorID(1), AnnouncementReason: AnnouncementReasonEnum(0), MetadataForNode: spectest.Ptr([]byte{1}), Endpoint: datatype.EndpointNumber(1)})
 	spectest.RoundTripEvent(t, Definition, EventStateTransition, StateTransitionEvent{PreviousState: UpdateStateEnum(0), NewState: UpdateStateEnum(0), Reason: ChangeReasonEnum(0), TargetSoftwareVersion: spec.ValueOf(uint32(1))})
 	spectest.RoundTripEvent(t, Definition, EventVersionApplied, VersionAppliedEvent{SoftwareVersion: uint32(1), ProductId: uint16(1)})
 	spectest.RoundTripEvent(t, Definition, EventDownloadError, DownloadErrorEvent{SoftwareVersion: uint32(1), BytesDownloaded: uint64(1), ProgressPercent: spec.ValueOf(uint8(1)), PlatformCode: spec.ValueOf(int64(1))})
-	spectest.RoundTripAttribute(t, Definition, AttrDefaultOtaProviders, spec.List[ProviderLocation]([]ProviderLocation{ProviderLocation{ProviderNodeId: uint64(1), Endpoint: uint16(1), FabricIndex: uint8(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrDefaultOtaProviders, spec.List[ProviderLocation]([]ProviderLocation{ProviderLocation{ProviderNodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -81,12 +82,12 @@ func TestTypedServer(t *testing.T) {
 		UpdatePossible:      new(bool),
 		UpdateState:         new(UpdateStateEnum),
 		UpdateStateProgress: new(uint8),
-		Null:                []uint32{0xFFFFFFFF},
+		Null:                []datatype.AttributeID{0xFFFFFFFF},
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
@@ -97,7 +98,7 @@ func TestTypedServer(t *testing.T) {
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -118,7 +119,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleAnnounceOtaProvider(func(context.Context, AnnounceOtaProviderRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
@@ -138,7 +139,7 @@ func TestTypedServer(t *testing.T) {
 		t.Errorf("RecordDownloadError on a server without EmitEvent: %v", err)
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -153,10 +154,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdAnnounceOtaProvider}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdAnnounceOtaProvider}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []uint32{EventStateTransition}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: []datatype.EventID{EventStateTransition}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

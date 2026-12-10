@@ -10,7 +10,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	mstore "thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestAdminEntryClearsAnExtensionThatFailedToLoadA1 (R3-store-3001): a
@@ -20,20 +21,20 @@ import (
 // own.
 func TestAdminEntryClearsAnExtensionThatFailedToLoadA1(t *testing.T) {
 	t.Parallel()
-	const f uint8 = 2
+	const f datatype.FabricIndex = 2
 	key := "access_control.extension.2"
 	st := &p7ExtStore{settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}}}
 	st.getErr = errors.New("busy")
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	st.getErr = nil
-	ac.NotifyAdminEntryInstalled(mstore.ACLEntry{FabricIndex: f, Privilege: mstore.PrivilegeAdminister, AuthMode: mstore.AuthModeCASE, Subjects: []uint64{0x1002}})
+	ac.NotifyAdminEntryInstalled(contract.ACLEntry{FabricIndex: f, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE, Subjects: []uint64{0x1002}})
 	if v := st.settings[key]; v != "" {
 		t.Errorf("after the new fabric's admin entry the setting still holds %q", v)
 	}
-	again, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	again, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

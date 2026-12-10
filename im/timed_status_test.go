@@ -6,6 +6,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -155,7 +156,7 @@ func TestMinEventNumberFromFilters(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			got := minEventNumberFromFilters(tc.filters)
-			if got != tc.want {
+			if got != datatype.EventNumber(tc.want) {
 				t.Errorf("minEventNumberFromFilters = %d, want %d", got, tc.want)
 			}
 		})

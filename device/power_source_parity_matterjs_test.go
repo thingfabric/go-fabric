@@ -14,6 +14,7 @@
 package device_test
 
 import (
+	"context"
 	"testing"
 
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
@@ -55,7 +56,7 @@ func TestPowerSourceSelectionsParityMatterJS(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			d, err := device.NewHumiditySensor(device.Options{StableKey: device.StringKey("ps"), Name: "ps"},
+			d, err := device.NewHumiditySensor(context.Background(), device.Options{StableKey: device.StringKey("ps"), Name: "ps"},
 				psdef.Declare{Features: c.features, Initial: c.initial})
 			if err != nil {
 				t.Fatal(err)

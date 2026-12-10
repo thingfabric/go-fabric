@@ -10,9 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -24,26 +25,26 @@ import (
 // guarded by the node's lock.
 type cache struct {
 	p       *persister
-	ep      uint16
-	cluster uint32
+	ep      datatype.EndpointNumber
+	cluster datatype.ClusterID
 
-	values map[uint32]spec.Node
+	values map[datatype.AttributeID]spec.Node
 	// sizes is each value's charge ([valueCharge]), bytes their sum: what
 	// the cluster's attributes count towards the node's image quota
 	// ([structure.imageBytes]).
-	sizes map[uint32]int
+	sizes map[datatype.AttributeID]int
 	bytes int
 	// total is the image's running total this cache counts in, nil while
 	// it counts in none (structure.attachCache).
 	total *int
 	// version is the cluster's DataVersion; hasVersion false is
 	// Datasource.UNKNOWN_VERSION (DatasourceCache.ts:47-48).
-	version    uint32
+	version    datatype.DataVersion
 	hasVersion bool
 
 	// dirty are the keys a buffered write has not flushed;
 	// versionDirty the version.
-	dirty        map[uint32]struct{}
+	dirty        map[datatype.AttributeID]struct{}
 	versionDirty bool
 	erased       bool
 	// forgets counts the forgetVersion calls, so a write collected before
@@ -52,10 +53,10 @@ type cache struct {
 }
 
 // newCache is a cache seeded with stored values (DatasourceCache.ts:38-49).
-func newCache(p *persister, ep uint16, cluster uint32, values map[uint32]spec.Node, version *uint32) *cache {
-	c := &cache{p: p, ep: ep, cluster: cluster, values: values, sizes: map[uint32]int{}, dirty: map[uint32]struct{}{}}
+func newCache(p *persister, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID]spec.Node, version *datatype.DataVersion) *cache {
+	c := &cache{p: p, ep: ep, cluster: cluster, values: values, sizes: map[datatype.AttributeID]int{}, dirty: map[datatype.AttributeID]struct{}{}}
 	if c.values == nil {
-		c.values = map[uint32]spec.Node{}
+		c.values = map[datatype.AttributeID]spec.Node{}
 	}
 	for k, v := range c.values {
 		c.setSize(k, valueCharge(v))
@@ -71,7 +72,7 @@ func newCache(p *persister, ep uint16, cluster uint32, values map[uint32]spec.No
 // key (EndpointStore.ts:104-105), a version replaces the cluster's
 // (:151-154); buffered, the keys are marked dirty and the node's flusher
 // armed (:156-160), else the store is written now (:161-163).
-func (c *cache) externalSet(values map[uint32]*spec.Node, version *uint32) {
+func (c *cache) externalSet(values map[datatype.AttributeID]*spec.Node, version *datatype.DataVersion) {
 	if c.erased {
 		return
 	}
@@ -102,7 +103,7 @@ func (c *cache) externalSet(values map[uint32]*spec.Node, version *uint32) {
 
 // externalSetUnversioned is externalSet with the version set unknown —
 // #applyUpdates' UNKNOWN_VERSION (ClientStructure.ts:674-678 at db021da0).
-func (c *cache) externalSetUnversioned(values map[uint32]*spec.Node) {
+func (c *cache) externalSetUnversioned(values map[datatype.AttributeID]*spec.Node) {
 	if c.erased {
 		return
 	}
@@ -122,7 +123,7 @@ func (c *cache) forgetVersion() error {
 	}
 	c.hasVersion, c.versionDirty = false, false
 	c.forgets++
-	return c.p.store.Save(c.p.nodeID, c.ep, c.cluster, map[uint32][]byte{}, nil)
+	return c.p.store.Save(ownStoreIO(), c.p.nodeID, c.ep, c.cluster, map[datatype.AttributeID][]byte{}, nil)
 }
 
 // invalidateVersion forgets the version, so the next wildcard read fetches
@@ -130,7 +131,7 @@ func (c *cache) forgetVersion() error {
 func (c *cache) invalidateVersion() { c.hasVersion = false }
 
 // versionPtr is the version, nil when unknown.
-func (c *cache) versionPtr() *uint32 {
+func (c *cache) versionPtr() *datatype.DataVersion {
 	if !c.hasVersion {
 		return nil
 	}
@@ -151,13 +152,13 @@ func (c *cache) discard() {
 // (DatasourceCache.ts:351-354 at db021da0).
 func (c *cache) erase() {
 	c.discard()
-	if err := c.p.store.EraseCluster(c.p.nodeID, c.ep, c.cluster); err != nil {
+	if err := c.p.store.EraseCluster(ownStoreIO(), c.p.nodeID, c.ep, c.cluster); err != nil {
 		c.p.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(c.ep)), slog.Uint64("cluster", uint64(c.cluster)), slog.Any("err", err))
 	}
 }
 
 // setSize records value k's charge; 0 forgets it.
-func (c *cache) setSize(k uint32, size int) {
+func (c *cache) setSize(k datatype.AttributeID, size int) {
 	if c.total != nil {
 		*c.total += size - c.sizes[k]
 	}
@@ -199,7 +200,7 @@ type persister struct {
 	store    Store
 	nodeID   string
 	interval time.Duration
-	clock    exchange.Clock
+	clock    clock.Clock
 	log      *slog.Logger
 	// image is the node's lock, which guards the caches.
 	image sync.Locker
@@ -215,7 +216,7 @@ type persister struct {
 	// mu guards dirty, flushing, stopped and timer.
 	mu      sync.Mutex
 	dirty   []*cache
-	timer   exchange.Timer
+	timer   clock.Timer
 	stopped bool
 	// flushing counts the timer's flushes armed or running, so stop can
 	// wait for one that is writing — matter.js serializes its flushes
@@ -227,8 +228,8 @@ type persister struct {
 // forgets is its cache's forgetVersion count when it was collected.
 type saveJob struct {
 	c       *cache
-	values  map[uint32][]byte
-	ver     *uint32
+	values  map[datatype.AttributeID][]byte
+	ver     *datatype.DataVersion
 	forgets uint64
 }
 
@@ -237,7 +238,7 @@ type saveJob struct {
 // queue; a store error is logged,
 // never raised (DatasourceCache.ts:297-303). The caller holds the node's
 // lock.
-func (p *persister) save(c *cache, keys []uint32) {
+func (p *persister) save(c *cache, keys []datatype.AttributeID) {
 	values, err := c.encode(keys)
 	if err != nil {
 		p.log.Warn("matter.controller.client.store_write_failed", slog.Int("endpoint", int(c.ep)), slog.Uint64("cluster", uint64(c.cluster)), slog.Any("err", err))
@@ -282,15 +283,15 @@ func (p *persister) writeLocked(jobs []saveJob) {
 		if j.forgets != j.c.forgets {
 			ver = nil
 		}
-		if err := p.store.Save(p.nodeID, j.c.ep, j.c.cluster, j.values, ver); err != nil {
+		if err := p.store.Save(ownStoreIO(), p.nodeID, j.c.ep, j.c.cluster, j.values, ver); err != nil {
 			p.log.Warn("matter.controller.client.store_write_failed", slog.Int("endpoint", int(j.c.ep)), slog.Uint64("cluster", uint64(j.c.cluster)), slog.Any("err", err))
 		}
 	}
 }
 
 // encode is keys of c in stored form, nil for a deleted key.
-func (c *cache) encode(keys []uint32) (map[uint32][]byte, error) {
-	out := make(map[uint32][]byte, len(keys))
+func (c *cache) encode(keys []datatype.AttributeID) (map[datatype.AttributeID][]byte, error) {
+	out := make(map[datatype.AttributeID][]byte, len(keys))
 	for _, k := range keys {
 		v, ok := c.values[k]
 		if !ok {
@@ -333,10 +334,10 @@ func (p *persister) armLocked() {
 // flushJob is one cache's flush.
 type flushJob struct {
 	c       *cache
-	keys    []uint32
+	keys    []datatype.AttributeID
 	version bool
-	values  map[uint32][]byte
-	ver     *uint32
+	values  map[datatype.AttributeID][]byte
+	ver     *datatype.DataVersion
 }
 
 // flush writes every dirty cache in one pass — #doFlush
@@ -378,7 +379,7 @@ func (p *persister) flush() {
 
 	var failed []flushJob
 	for _, j := range jobs {
-		if err := p.store.Save(p.nodeID, j.c.ep, j.c.cluster, j.values, j.ver); err != nil {
+		if err := p.store.Save(ownStoreIO(), p.nodeID, j.c.ep, j.c.cluster, j.values, j.ver); err != nil {
 			p.log.Warn("matter.controller.client.store_flush_failed", slog.Int("endpoint", int(j.c.ep)), slog.Uint64("cluster", uint64(j.c.cluster)), slog.Any("err", err))
 			failed = append(failed, j)
 		}
@@ -402,7 +403,7 @@ func (p *persister) flush() {
 		if !j.c.erased {
 			continue
 		}
-		if err := p.store.EraseCluster(p.nodeID, j.c.ep, j.c.cluster); err != nil {
+		if err := p.store.EraseCluster(ownStoreIO(), p.nodeID, j.c.ep, j.c.cluster); err != nil {
 			p.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(j.c.ep)), slog.Uint64("cluster", uint64(j.c.cluster)), slog.Any("err", err))
 		}
 	}

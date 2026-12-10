@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -35,8 +36,8 @@ func TestRootAndAggregatorClustersHaveAVersion(t *testing.T) {
 	d := NewTopologyDispatcher(top)
 	ctx := context.Background()
 	for _, c := range []struct {
-		ep      uint16
-		cluster uint32
+		ep      datatype.EndpointNumber
+		cluster datatype.ClusterID
 	}{{0, 0x0038}, {1, 0x0039}} {
 		v1, ok := d.CurrentDataVersion(ctx, c.ep, c.cluster)
 		if !ok {
@@ -65,7 +66,7 @@ func TestRootWriteAdvancesTheEndpointHeldVersion(t *testing.T) {
 	})
 	ctx := context.Background()
 	before, _ := d.CurrentDataVersion(ctx, 0, 0x0006)
-	res := d.Write(ctx, concreteAttrPath(0, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
+	res := d.Write(ctx, contract.InternalSubject(), concreteAttrPath(0, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
 	if len(res) != 1 || res[0].Status != im.StatusSuccess {
 		t.Fatalf("write: %+v", res)
 	}
@@ -84,7 +85,7 @@ func TestRootReadCarriesTheVersion(t *testing.T) {
 	})
 	ctx := context.Background()
 	want, _ := d.CurrentDataVersion(ctx, 0, 0x0038)
-	res := d.Read(ctx, concreteAttrPath(0, 0x0038, 0x0000))
+	res := d.Read(ctx, contract.InternalSubject(), concreteAttrPath(0, 0x0038, 0x0000))
 	if len(res) != 1 || res[0].Status != im.StatusSuccess {
 		t.Fatalf("read: %+v", res)
 	}

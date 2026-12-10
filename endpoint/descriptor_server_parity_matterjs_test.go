@@ -37,11 +37,15 @@ import (
 	"sync"
 	"testing"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -56,15 +60,15 @@ const (
 
 // dsSource is an endpoint source of a device type serving no cluster of
 // its own; the assembler mounts the Descriptor and the bridged surface.
-type dsSource struct{ dt uint16 }
+type dsSource struct{ dt datatype.DeviceTypeID }
 
-func (s dsSource) MatterDeviceType() uint16                       { return s.dt }
+func (s dsSource) MatterDeviceType() datatype.DeviceTypeID        { return s.dt }
 func (s dsSource) MatterClusterServers() []contract.ClusterServer { return nil }
 
 // dsTree is a fabrictest device serving the specs the test assembles.
 type dsTree struct {
 	t     *testing.T
-	store *endpointtest.FakeStore
+	store *memstore.Store
 	a     *endpoint.Assembler
 	dev   *fabrictest.Device
 
@@ -74,7 +78,7 @@ type dsTree struct {
 
 func newDSTree(t *testing.T) *dsTree {
 	t.Helper()
-	st := endpointtest.NewFakeStore()
+	st := memstore.New()
 	a, err := endpoint.New(st, endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +94,7 @@ func (d *dsTree) snapshot(ctx context.Context) (*endpoint.Topology, error) {
 
 // number pins the endpoint number of key, a matter.js manual ID: the
 // assembler reuses the number its store holds for a stable key.
-func (d *dsTree) number(key string, deviceType, n uint16) {
+func (d *dsTree) number(key string, deviceType datatype.DeviceTypeID, n datatype.EndpointNumber) {
 	d.t.Helper()
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -118,7 +122,7 @@ func (d *dsTree) assemble(specs ...endpoint.Spec) *endpoint.Topology {
 }
 
 // dsSpec is an endpoint of deviceType with parts.
-func dsSpec(key string, deviceType uint16, parts ...endpoint.Spec) endpoint.Spec {
+func dsSpec(key string, deviceType datatype.DeviceTypeID, parts ...endpoint.Spec) endpoint.Spec {
 	return endpoint.Spec{
 		StableKey: endpoint.StringKey(key), DeviceType: deviceType, FriendlyName: key,
 		Source: dsSource{dt: deviceType}, Parts: parts,
@@ -126,7 +130,7 @@ func dsSpec(key string, deviceType uint16, parts ...endpoint.Spec) endpoint.Spec
 }
 
 // idOf is the number the assembly gave key.
-func idOf(t *testing.T, topo *endpoint.Topology, key string) uint16 {
+func idOf(t *testing.T, topo *endpoint.Topology, key string) datatype.EndpointNumber {
 	t.Helper()
 	for _, ep := range topo.Endpoints {
 		if ep.SourceKey != nil && ep.SourceKey.String() == endpoint.StringKey(key).String() {
@@ -139,25 +143,25 @@ func idOf(t *testing.T, topo *endpoint.Topology, key string) uint16 {
 
 // partsListOf reads the endpoint's Descriptor PartsList through the
 // dispatcher, as a controller's read reaches it.
-func partsListOf(t *testing.T, topo *endpoint.Topology, ep uint16) []uint16 {
+func partsListOf(t *testing.T, topo *endpoint.Topology, ep datatype.EndpointNumber) []datatype.EndpointNumber {
 	t.Helper()
-	res := endpoint.NewTopologyDispatcher(topo).Read(context.Background(), im.ConcreteAttributePath{
+	res := endpoint.NewTopologyDispatcher(topo).Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 		Endpoint: ep, Cluster: 0x001D, Attribute: 0x0003, HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	})
 	if len(res) != 1 || res[0].Status != im.StatusSuccess {
 		t.Fatalf("PartsList of endpoint %d: %+v", ep, res)
 	}
-	l, ok := res[0].Value.Value.([]uint16)
+	l, ok := res[0].Value.Value.([]datatype.EndpointNumber)
 	if !ok {
 		t.Fatalf("PartsList of endpoint %d is %T", ep, res[0].Value.Value)
 	}
 	return l
 }
 
-func expectPartsList(t *testing.T, topo *endpoint.Topology, ep uint16, want ...uint16) {
+func expectPartsList(t *testing.T, topo *endpoint.Topology, ep datatype.EndpointNumber, want ...datatype.EndpointNumber) {
 	t.Helper()
 	if want == nil {
-		want = []uint16{}
+		want = []datatype.EndpointNumber{}
 	}
 	if got := partsListOf(t, topo, ep); !slices.Equal(got, want) {
 		t.Errorf("endpoint %d PartsList = %v, want %v", ep, got, want)
@@ -190,8 +194,8 @@ func TestDescriptorServerStopsWatchingARemovedPart(t *testing.T) {
 
 // dsTag is tag (DescriptorServerTest.ts:189-191): namespace 7, no
 // manufacturer code, the label undefined (nil), null or a string.
-func dsTag(tag uint8, label ...*string) core.SemanticTag {
-	t := core.SemanticTag{MfgCode: spec.Nullable[uint16]{Null: true}, NamespaceId: 7, Tag: tag}
+func dsTag(tag uint8, label ...*string) descdef.Semtag {
+	t := descdef.Semtag{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: tag}
 	if len(label) > 0 {
 		if label[0] == nil {
 			t.Label = &spec.Nullable[string]{Null: true}
@@ -212,11 +216,11 @@ type dsTagLabel struct {
 
 func tagsOf(t *testing.T, d *core.Descriptor) []dsTagLabel {
 	t.Helper()
-	v, ok := d.MatterRead(0x0004)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if !ok {
 		t.Fatal("TagList not served")
 	}
-	tags, _ := v.([]core.SemanticTag)
+	tags, _ := v.([]descdef.Semtag)
 	out := make([]dsTagLabel, 0, len(tags))
 	for _, tg := range tags {
 		l := ""
@@ -237,14 +241,14 @@ func TestDescriptorServerAddTags(t *testing.T) {
 	t.Parallel()
 	createTagged := func(t *testing.T) *core.Descriptor {
 		t.Helper()
-		d, err := core.NewDescriptor([]core.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, nil, nil, nil)
+		d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		d.EnableTagList(dsTag(1))
 		return d
 	}
-	addTags := func(t *testing.T, d *core.Descriptor, tags ...core.SemanticTag) {
+	addTags := func(t *testing.T, d *core.Descriptor, tags ...descdef.Semtag) {
 		t.Helper()
 		if err := d.AddTags(tags...); err != nil {
 			t.Fatal(err)
@@ -287,14 +291,14 @@ func TestDescriptorServerAddTags(t *testing.T) {
 	})
 	t.Run("requires the TagList feature", func(t *testing.T) {
 		t.Parallel()
-		d, err := core.NewDescriptor([]core.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, nil, nil, nil)
+		d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := d.AddTags(dsTag(1)); !errors.Is(err, core.ErrTagListNotEnabled) {
 			t.Errorf("AddTags without the feature = %v, want ErrTagListNotEnabled", err)
 		}
-		if fm, _ := createTagged(t).MatterRead(0xFFFC); fm != uint32(1) {
+		if fm, _ := createTagged(t).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(1) {
 			t.Errorf("FeatureMap with TagList = %v, want TAGLIST (1)", fm)
 		}
 	})
@@ -321,7 +325,7 @@ func TestDescriptorServerComposition(t *testing.T) {
 	// The aggregator of :323-350, whose device type list changes, is the
 	// part "composer" here: under it a bridged-node part over a light over
 	// a light, as in createBridgedNodeTree (:284-321).
-	tree := func(composer uint16) endpoint.Spec {
+	tree := func(composer datatype.DeviceTypeID) endpoint.Spec {
 		return dsSpec("host", dsDtOnOffLight,
 			dsSpec("composer", composer,
 				dsSpec("node", dsDtBridgedNode, dsSpec("light", dsDtOnOffLight, dsSpec("sublight", dsDtOnOffLight)))))
@@ -363,10 +367,10 @@ func TestDescriptorServerComposition(t *testing.T) {
 // (expectFullPartsLists, :353-367).
 func TestDescriptorServerIndexedHierarchy(t *testing.T) {
 	t.Parallel()
-	expectFull := func(t *testing.T, topo *endpoint.Topology, children ...uint16) {
+	expectFull := func(t *testing.T, topo *endpoint.Topology, children ...datatype.EndpointNumber) {
 		t.Helper()
 		slices.Sort(children)
-		expectPartsList(t, topo, 0, append([]uint16{1}, children...)...)
+		expectPartsList(t, topo, 0, append([]datatype.EndpointNumber{1}, children...)...)
 		expectPartsList(t, topo, 1, children...)
 	}
 	child := func() endpoint.Spec { return dsSpec("child", dsDtOnOffLight) }
@@ -490,7 +494,7 @@ func TestDescriptorServerOrdersPartsListNumerically(t *testing.T) {
 	t.Parallel()
 	d := newDSTree(t)
 	specs := make([]endpoint.Spec, 0, 6)
-	for _, n := range []uint16{10, 9, 8, 6, 4, 2} {
+	for _, n := range []datatype.EndpointNumber{10, 9, 8, 6, 4, 2} {
 		key := "light" + string(rune('0'+n%10)) + string(rune('0'+n/10))
 		d.number(key, dsDtOnOffLight, n)
 		specs = append(specs, dsSpec(key, dsDtOnOffLight))

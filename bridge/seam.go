@@ -18,55 +18,43 @@ import (
 	"thingfabric.dev/go-fabric/transport"
 
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
-	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 func init() {
-	bridgeseam.CaseResponder = func(a any) *sigma.Responder {
-		ca, ok := a.(*CaseAdapter)
-		if !ok || ca == nil {
-			return nil
-		}
-		return ca.snapshotResponder()
-	}
+	//nolint:errcheck,forcetypeassert // a subject of another type is a build defect: the resolver panics, by design
+	bridgeseam.Of = func(b any) bridgeseam.Bridge { return seamBridge{b.(*Bridge)} }
+	//nolint:errcheck,forcetypeassert // a subject of another type is a build defect: the resolver panics, by design
+	bridgeseam.AdapterOf = func(a any) bridgeseam.Adapter { return seamAdapter{a.(*CaseAdapter)} }
+}
 
-	bridgeseam.ServeConn = func(b any, c transport.Conn) (func([]byte), func(), func(), bool) {
-		br, ok := b.(*Bridge)
-		if !ok || br == nil || c == nil {
-			return nil, nil, nil, false
-		}
-		r := br.newConnReceiver(c)
-		return r.deliver, r.close, r.wait, true
-	}
+// seamBridge is the bridgeseam view of a bridge.
+type seamBridge struct{ br *Bridge }
 
-	bridgeseam.UseListener = func(b any, open func() (*udp.Listener, error)) bool {
-		br, ok := b.(*Bridge)
-		if !ok || br == nil || open == nil || br.cfg.TCP.Incoming || br.startClaim.Load() {
-			return false
-		}
-		br.openUDP.Store(&open)
-		return true
-	}
+func (s seamBridge) AckPumpTick(now time.Time) int {
+	s.br.mu.RLock()
+	tracker := s.br.ackTracker
+	outbound := s.br.outboundReliable
+	s.br.mu.RUnlock()
+	return s.br.ackPumpTick(tracker, outbound, now)
+}
 
-	bridgeseam.AckPumpTick = func(b any, now time.Time) (int, bool) {
-		br, ok := b.(*Bridge)
-		if !ok || br == nil {
-			return 0, false
-		}
-		br.mu.RLock()
-		tracker := br.ackTracker
-		outbound := br.outboundReliable
-		br.mu.RUnlock()
-		return br.ackPumpTick(tracker, outbound, now), true
-	}
+func (s seamBridge) ServeConn(c transport.Conn) (deliver func([]byte), closeConn, wait func()) {
+	r := s.br.newConnReceiver(c)
+	return r.deliver, r.close, r.wait
+}
 
-	bridgeseam.SubscriptionPersistence = func(b any) (bool, int, bool) {
-		br, ok := b.(*Bridge)
-		if !ok || br == nil {
-			return false, 0, false
-		}
-		br.resumption.mu.Lock()
-		defer br.resumption.mu.Unlock()
-		return !br.resumption.disabled, len(br.resumption.former), true
+func (s seamBridge) SubscriptionPersistence() (enabled bool, former int) {
+	s.br.resumption.mu.Lock()
+	defer s.br.resumption.mu.Unlock()
+	return !s.br.resumption.disabled, len(s.br.resumption.former)
+}
+
+// seamAdapter is the bridgeseam view of a CASE adapter.
+type seamAdapter struct{ ca *CaseAdapter }
+
+func (s seamAdapter) Responder() *sigma.Responder {
+	if s.ca == nil {
+		return nil
 	}
+	return s.ca.snapshotResponder()
 }

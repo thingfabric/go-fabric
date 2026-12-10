@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/device"
@@ -27,17 +28,17 @@ func TestCompositeDeviceTypesValidate(t *testing.T) {
 		}
 	}
 	camera := func(key string) *device.Camera {
-		c, err := device.NewCamera(opts(key), cameraRequired())
+		c, err := device.NewCamera(context.Background(), opts(key), cameraRequired())
 		must(err)
 		return c
 	}
-	doorbell, err := device.NewDoorbell(opts("doorbell"))
+	doorbell, err := device.NewDoorbell(context.Background(), opts("doorbell"))
 	must(err)
-	vd, err := device.NewVideoDoorbell(opts("video-doorbell"), camera("vd-camera"), doorbell)
+	vd, err := device.NewVideoDoorbell(context.Background(), opts("video-doorbell"), camera("vd-camera"), doorbell)
 	must(err)
-	light, err := device.NewOnOffLight(opts("flood-light"))
+	light, err := device.NewOnOffLight(context.Background(), opts("flood-light"))
 	must(err)
-	fc, err := device.NewFloodlightCamera(opts("floodlight"), light, camera("fc-camera"))
+	fc, err := device.NewFloodlightCamera(context.Background(), opts("floodlight"), light, camera("fc-camera"))
 	must(err)
 
 	// The node's own root and the Camera's generated default servers carry
@@ -61,7 +62,7 @@ func TestCompositeDeviceTypesValidate(t *testing.T) {
 
 	// The bare composite, without its components, carries the violations
 	// matter.js pins for it.
-	bare, err := device.New(device.VideoDoorbellType(), opts("bare"))
+	bare, err := device.New(context.Background(), device.VideoDoorbellType(), opts("bare"))
 	must(err)
 	site2, lg2 := loggingSite(t)
 	_ = site2.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{bare}})

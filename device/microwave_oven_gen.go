@@ -6,18 +6,20 @@
 package device
 
 import (
+	"context"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	microwaveovencontroldef "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	microwaveovenmodedef "thingfabric.dev/go-fabric/cluster/spec/microwaveovenmode"
 	operationalstatedef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // MicrowaveOven device type identity: 0x0079, revision 2.
 const (
-	MicrowaveOvenID       schema.DeviceTypeID = 0x0079
-	MicrowaveOvenRevision uint16              = 2
+	MicrowaveOvenID       datatype.DeviceTypeID = 0x0079
+	MicrowaveOvenRevision uint16                = 2
 )
 
 // MicrowaveOvenType returns the MicrowaveOven device type, matter.js's packages/node/src/devices/microwave-oven.ts;
@@ -66,8 +68,8 @@ type MicrowaveOven struct{ *Device }
 // NewMicrowaveOven returns a MicrowaveOven device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type MicrowaveOvenID (see [New]).
-func NewMicrowaveOven(opts Options, decls ...Declaration) (*MicrowaveOven, error) {
-	d, err := FromSpec(Spec{Type: MicrowaveOvenID, Options: opts, Declarations: decls})
+func NewMicrowaveOven(ctx context.Context, opts Options, decls ...Declaration) (*MicrowaveOven, error) {
+	d, err := FromSpec(ctx, Spec{Type: MicrowaveOvenID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

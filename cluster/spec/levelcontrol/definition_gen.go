@@ -17,45 +17,46 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0008
-	Name             = "LevelControl"
-	Revision  uint16 = 7
+	ClusterID datatype.ClusterID = 0x0008
+	Name                         = "LevelControl"
+	Revision  uint16             = 7
 )
 
 // Attribute ids.
 const (
-	AttrCurrentLevel        uint32 = 0x0000 // uint8, M, R V, X N S Q
-	AttrRemainingTime       uint32 = 0x0001 // uint16, LT, R V, Q
-	AttrMinLevel            uint32 = 0x0002 // uint8, Rev >= v7, O, R V, F
-	AttrMaxLevel            uint32 = 0x0003 // uint8, Rev >= v7, O, R V, F
-	AttrCurrentFrequency    uint32 = 0x0004 // uint16, FQ, R V, S Q
-	AttrMinFrequency        uint32 = 0x0005 // uint16, FQ, R V
-	AttrMaxFrequency        uint32 = 0x0006 // uint16, FQ, R V
-	AttrOptions             uint32 = 0x000F // OptionsBitmap, M, RW VO
-	AttrOnOffTransitionTime uint32 = 0x0010 // uint16, O, RW VO
-	AttrOnLevel             uint32 = 0x0011 // uint8, M, RW VO, X
-	AttrOnTransitionTime    uint32 = 0x0012 // uint16, O, RW VO, X
-	AttrOffTransitionTime   uint32 = 0x0013 // uint16, O, RW VO, X
-	AttrDefaultMoveRate     uint32 = 0x0014 // uint8, O, RW VO, X
-	AttrStartUpCurrentLevel uint32 = 0x4000 // uint8, LT, RW VM, X N
+	AttrCurrentLevel        datatype.AttributeID = 0x0000 // uint8, M, R V, X N S Q
+	AttrRemainingTime       datatype.AttributeID = 0x0001 // uint16, LT, R V, Q
+	AttrMinLevel            datatype.AttributeID = 0x0002 // uint8, Rev >= v7, O, R V, F
+	AttrMaxLevel            datatype.AttributeID = 0x0003 // uint8, Rev >= v7, O, R V, F
+	AttrCurrentFrequency    datatype.AttributeID = 0x0004 // uint16, FQ, R V, S Q
+	AttrMinFrequency        datatype.AttributeID = 0x0005 // uint16, FQ, R V
+	AttrMaxFrequency        datatype.AttributeID = 0x0006 // uint16, FQ, R V
+	AttrOptions             datatype.AttributeID = 0x000F // OptionsBitmap, M, RW VO
+	AttrOnOffTransitionTime datatype.AttributeID = 0x0010 // uint16, O, RW VO
+	AttrOnLevel             datatype.AttributeID = 0x0011 // uint8, M, RW VO, X
+	AttrOnTransitionTime    datatype.AttributeID = 0x0012 // uint16, O, RW VO, X
+	AttrOffTransitionTime   datatype.AttributeID = 0x0013 // uint16, O, RW VO, X
+	AttrDefaultMoveRate     datatype.AttributeID = 0x0014 // uint8, O, RW VO, X
+	AttrStartUpCurrentLevel datatype.AttributeID = 0x4000 // uint8, LT, RW VM, X N
 )
 
 // Command ids.
 const (
-	CmdMoveToLevel            uint32 = 0x00 // request → status, M
-	CmdMove                   uint32 = 0x01 // request → status, M
-	CmdStep                   uint32 = 0x02 // request → status, M
-	CmdStop                   uint32 = 0x03 // request → status, M
-	CmdMoveToLevelWithOnOff   uint32 = 0x04 // request → status, M
-	CmdMoveWithOnOff          uint32 = 0x05 // request → status, M
-	CmdStepWithOnOff          uint32 = 0x06 // request → status, M
-	CmdStopWithOnOff          uint32 = 0x07 // request → status, M
-	CmdMoveToClosestFrequency uint32 = 0x08 // request → status, FQ
+	CmdMoveToLevel            datatype.CommandID = 0x00 // request → status, M
+	CmdMove                   datatype.CommandID = 0x01 // request → status, M
+	CmdStep                   datatype.CommandID = 0x02 // request → status, M
+	CmdStop                   datatype.CommandID = 0x03 // request → status, M
+	CmdMoveToLevelWithOnOff   datatype.CommandID = 0x04 // request → status, M
+	CmdMoveWithOnOff          datatype.CommandID = 0x05 // request → status, M
+	CmdStepWithOnOff          datatype.CommandID = 0x06 // request → status, M
+	CmdStopWithOnOff          datatype.CommandID = 0x07 // request → status, M
+	CmdMoveToClosestFrequency datatype.CommandID = 0x08 // request → status, FQ
 )
 
 // Feature is a LevelControl FeatureMap bit.

@@ -7,9 +7,11 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // genPort is a fan host port in the generated types: its state, and every
@@ -39,9 +41,9 @@ func (p *genPort) Step(_ context.Context, req fandef.StepRequest) error {
 // request.
 func TestPortInTheGeneratedTypes(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	p := &genPort{state: fandef.State{FanMode: fandef.FanModeLow, PercentCurrent: 33}}
-	srv, err := fan.NewServer(fan.Config{
+	srv, err := fan.New(fan.Config{
 		Source: p, Stepper: p,
 		Features:    fandef.FeatureRocking | fandef.FeatureWind | fandef.FeatureAirflowDirection | fandef.FeatureStep | fandef.FeatureAuto,
 		Sequence:    fandef.FanModeSequenceOffLowMedHighAuto,
@@ -50,21 +52,21 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(fan.AttrPercentCurrent); v != uint8(33) && v != uint64(33) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrPercentCurrent); v != uint8(33) && v != uint64(33) {
 		t.Errorf("PercentCurrent %v, want the port's 33", v)
 	}
 	writes := []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value any
 	}{
-		{fan.AttrFanMode, uint64(fan.FanModeAuto)},
-		{fan.AttrPercentSetting, uint64(40)},
+		{fandef.AttrFanMode, uint64(fandef.FanModeAuto)},
+		{fandef.AttrPercentSetting, uint64(40)},
 		{fandef.AttrRockSetting, uint64(fandef.RockRockLeftRight)},
 		{fandef.AttrWindSetting, uint64(fandef.WindSleepWind)},
 		{fandef.AttrAirflowDirection, uint64(fandef.AirflowDirectionReverse)},
 	}
 	for _, w := range writes {
-		if err := srv.MatterWrite(ctx, w.attr, w.value); err != nil {
+		if _, err := srv.MatterWrite(ctx, w.attr, w.value); err != nil {
 			t.Fatalf("write 0x%04X: %v", w.attr, err)
 		}
 	}
@@ -80,7 +82,8 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 	if p.patches[2].RockSetting == nil || p.patches[3].WindSetting == nil || p.patches[4].AirflowDirection == nil {
 		t.Errorf("rock, wind, airflow as %+v", p.patches[2:])
 	}
-	if _, err := srv.MatterInvoke(ctx, fan.CmdStep, clusterwire.FanStepRequest{Direction: 0, Wrap: true}); err != nil {
+	wrap := true
+	if _, err := srv.MatterInvoke(ctx, fandef.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease, Wrap: &wrap}); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.steps) != 1 || p.steps[0].Wrap == nil || !*p.steps[0].Wrap {

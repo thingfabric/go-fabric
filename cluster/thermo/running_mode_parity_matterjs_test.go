@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 )
 
@@ -18,20 +20,20 @@ import (
 // :1669-1681 at b25ed960 (#handleSystemModeChange; W3-clua1-01).
 func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, rec := tevtServer(t, featAutoTEVT)
 	runningMode := func() uint8 {
-		v, _ := srv.MatterRead(tdef.AttrThermostatRunningMode)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatRunningMode)
 		return v.(uint8)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
 		t.Fatal(err)
 	}
 	if got := runningMode(); got != uint8(tdef.ThermostatRunningModeHeat) {
 		t.Fatalf("ThermostatRunningMode %d after SystemMode Heat, want Heat", got)
 	}
 	got := rec.take()
-	wantIDs(t, got, tdef.EventSystemModeChange, tdef.EventRunningModeChange)
+	wantIDs(t, got, uint32(tdef.EventSystemModeChange), uint32(tdef.EventRunningModeChange))
 	if e := got[1].data.(tdef.RunningModeChangeEvent); *e.PreviousRunningMode != tdef.ThermostatRunningModeOff || e.CurrentRunningMode != tdef.ThermostatRunningModeHeat {
 		t.Errorf("RunningModeChange %+v", e)
 	}
@@ -40,15 +42,15 @@ func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 	if got := runningMode(); got != uint8(tdef.ThermostatRunningModeCool) {
 		t.Fatalf("ThermostatRunningMode %d after SetSystemMode Cool, want Cool", got)
 	}
-	wantIDs(t, rec.take(), tdef.EventSystemModeChange, tdef.EventRunningModeChange)
+	wantIDs(t, rec.take(), uint32(tdef.EventSystemModeChange), uint32(tdef.EventRunningModeChange))
 
-	if err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeAuto)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeAuto)); err != nil {
 		t.Fatal(err)
 	}
 	if got := runningMode(); got != uint8(tdef.ThermostatRunningModeCool) {
 		t.Fatalf("ThermostatRunningMode %d after SystemMode Auto, want Cool kept", got)
 	}
-	wantIDs(t, rec.take(), tdef.EventSystemModeChange)
+	wantIDs(t, rec.take(), uint32(tdef.EventSystemModeChange))
 
 	srv.SetSystemMode(uint8(tdef.SystemModeOff))
 	if got := runningMode(); got != uint8(tdef.ThermostatRunningModeOff) {

@@ -25,7 +25,7 @@ type DCLConfig struct {
 	// VendorStore keeps the vendors the ledger answered across runs; nil
 	// keeps them in memory (a dcl.SettingStore over the host's settings,
 	// say).
-	VendorStore dcl.Store
+	VendorStore DCLStore
 	// VendorUpdateInterval is the vendor refresh's period; 0 is
 	// dcl.DefaultVendorUpdateInterval, negative disables it.
 	VendorUpdateInterval time.Duration
@@ -42,7 +42,7 @@ type DCLConfig struct {
 // without waiting for a first refresh in flight; once Close has begun it
 // builds none and returns an error wrapping [ErrConfiguration], and one
 // that finishes after is closed.
-func (c *Controller) VendorInfo(ctx context.Context) (*dcl.VendorInfoService, error) {
+func (c *Controller) VendorInfo(ctx context.Context) (*VendorInfoService, error) {
 	for {
 		c.vendorMu.Lock()
 		if _, ok := c.open(); !ok {
@@ -88,7 +88,7 @@ func (c *Controller) VendorInfo(ctx context.Context) (*dcl.VendorInfoService, er
 
 // buildVendorInfo builds the service and waits for its first refresh,
 // without vendorMu.
-func (c *Controller) buildVendorInfo(ctx context.Context) (*dcl.VendorInfoService, error) {
+func (c *Controller) buildVendorInfo(ctx context.Context) (*VendorInfoService, error) {
 	opts := dcl.VendorInfoOptions{
 		Client: &dcl.Client{BaseURL: c.dcl.ProductionURL, Logger: c.log}, Store: c.dcl.VendorStore,
 		UpdateInterval: c.dcl.VendorUpdateInterval, Offline: c.dcl.Offline, Clock: c.clock, Logger: c.log,

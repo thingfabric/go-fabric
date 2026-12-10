@@ -5,7 +5,12 @@ package contract
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"hash/fnv"
 	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // EndpointSource is implemented by a host data source that materialises
@@ -20,7 +25,7 @@ type EndpointSource interface {
 	// MatterDeviceType reports the Matter Device Type ID
 	// (e.g., 0x010A OnOffPlugInUnit, 0x0301 Thermostat) the bridged
 	// endpoint advertises.
-	MatterDeviceType() uint16
+	MatterDeviceType() datatype.DeviceTypeID
 
 	// MatterClusterServers returns the cluster-server contributions
 	// the DP exposes on its endpoint. Order does not matter; the
@@ -40,9 +45,14 @@ type EndpointSource interface {
 // be expressed in a single Go type without fragmenting the interface
 // into one method per cluster.
 type ClusterServer interface {
-	// MatterClusterID identifies the cluster
-	// (e.g., 0x0006 OnOff, 0x0008 LevelControl, 0x0102 WindowCovering).
-	MatterClusterID() uint32
+	// MatterDescribe states what the server is: its cluster, the elements
+	// it serves and how it reports them ([ClusterDescription]). The bridge
+	// asks for it whenever it needs a part of it — on every request that
+	// reaches the cluster — so it is cheap: a value built once, or built
+	// from fields the server holds. It may answer differently over the
+	// server's life only where the server's configuration does (a command
+	// a host installs a handler for later is listed from then on).
+	MatterDescribe() ClusterDescription
 
 	// MatterRead resolves an attribute value at read time:
 	//
@@ -53,7 +63,7 @@ type ClusterServer interface {
 	//   - (nil, false) means the server does not serve the attribute: the
 	//     read answers UNSUPPORTED_ATTRIBUTE (the dispatcher synthesises
 	//     the global attributes only), so such an attribute must not be
-	//     listed by [ClusterAttributeLister]. An attribute the server
+	//     in [ClusterDescription.Attributes]. An attribute the server
 	//     lists always answers ok.
 	//
 	// The value's Go type is the attribute's: bool; the unsigned or
@@ -80,20 +90,73 @@ type ClusterServer interface {
 	// path, logged at ERROR; the rest of the read, the priming report or the
 	// subscription's report goes out, and the subscription stays.
 	//
-	// It takes no context on purpose: a read answers from memory —
-	// the value the server holds or its source last observed — and
-	// does not wait on a backend, so there is nothing to cancel. A
-	// wildcard read or a subscription report calls it for every
-	// attribute of every endpoint, on the request's goroutine. A read
-	// that depends on who asks implements [FabricScopedReader], whose
-	// MatterReadFiltered carries the request's context.
-	MatterRead(attrID uint32) (value any, ok bool)
+	// ctx is the reader's and carries its [Subject] ([SubjectOf]). On an
+	// Interaction Model request that is the requester: the FabricFiltered
+	// flag, the accessing fabric and the subject's node and CATs. The
+	// node's own read — the bridge comparing a value for change, a host
+	// reading its node — carries [InternalSubject] and sees what a local
+	// actor sees, every fabric's entries whole. A ctx without a subject
+	// is no local actor: it sees what a request without a fabric sees,
+	// so a host that reads a fabric-scoped attribute directly stamps
+	// [WithSubject] with [InternalSubject] first. A server whose value depends on its reader reads ctx:
+	// a fabric-filtered read of a fabric-scoped list returns the accessing
+	// fabric's entries alone — none for fabric 0, a session without a
+	// fabric — and an unfiltered one every fabric's
+	// ([ClusterDescription.FilteredRead] says it does). Every other server
+	// ignores it. The dispatcher scopes every fabric-scoped attribute of
+	// the model on a request whatever the read returns: another fabric's
+	// entries filtered, their fabric-sensitive fields withheld
+	// ([FabricScope]; for a cluster outside the model,
+	// [ClusterDescription.FabricScopes]).
+	//
+	// On a request for an attribute whose access is fabric-scoped ("F" or
+	// "S" in the cluster's schema), (nil, false) means the scoped read
+	// failed: the request answers FAILURE, and no other read stands in for
+	// it.
+	//
+	// A read answers from memory — the value the server holds or its
+	// source last observed — and does not wait on a backend: a wildcard
+	// read or a subscription report calls it for every attribute of every
+	// endpoint, on the request's goroutine. ctx is for what the read is
+	// judged by, not a deadline to wait out.
+	MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool)
 
-	// MatterWrite applies an attribute write. The bridge has already
-	// decoded the TLV; `value` carries the cluster-native type.
+	// MatterWrite applies an attribute write and names the attributes of
+	// the cluster it changed. The bridge has already decoded the TLV;
+	// `value` carries the cluster-native type.
+	//
+	// changed is the write's verdict, decided inside the write: the written
+	// attribute when its value moved, and any other attribute the write
+	// moves with it (FanMode moves PercentSetting). The order does not
+	// matter, and an id named twice counts once. An empty changed is a write
+	// that stored nothing: the written value, in its stored form, equalled
+	// the one the server holds, so the server kept what it held and the host
+	// heard nothing of it — no setter of a state the host holds and no write
+	// port (a Sink) the host is told writes through was called. Such a write
+	// advances no DataVersion and is reported to no subscriber, as matter.js
+	// advances a datasource's version only for a commit that changed a value
+	// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
+	// db021da0), tells no one of a commit that changed none (postCommit,
+	// :1287-1289), holds an equal value as no change (:1479, oldval ===
+	// newval or isDeepEqual) and notes a property in a commit's change list
+	// only when its value differs (:1476-1484). A list written as the list
+	// the server holds is no change; an appended element always is.
+	//
+	// A write that stored, or one the server cannot tell, names the written
+	// attribute: an over-report costs a version and a report, a missed change
+	// a subscriber's view of the attribute. The verdict is the write's own:
+	// the read of the held value, the comparison and the store are one step
+	// under whatever serialises the server's writes, or the comparison comes
+	// first and an equal value is not stored, so a change another writer
+	// makes around the write — a host's Set, a second controller, a timer —
+	// is never undone by a write that answers unchanged, and a write that
+	// stored is never judged by what a host's state reads afterwards. A
+	// server with its own [ClusterDataVersion] advances that version exactly
+	// when changed is not empty. changed is ignored with a non-nil err: a
+	// refused write has changed nothing.
 	//
 	// A write of a fabric-scoped list — an attribute the schema or the
-	// server's [FabricScopeDeclarer] scopes — comes from a request with
+	// server's [ClusterDescription.FabricScopes] scope — comes from a request with
 	// an accessing fabric; one without is refused before the server is
 	// called. The value the server receives is that fabric's entries
 	// alone, each with its FabricIndex field set to the accessing fabric
@@ -104,13 +167,13 @@ type ClusterServer interface {
 	// fabric's current entries and the new one). It replaces that
 	// fabric's entries; the other fabrics' entries are not in the value
 	// and stay as the server holds them. The accessing fabric is also in
-	// ctx ([AccessingFabric]).
+	// ctx ([SubjectOf]).
 	//
 	// The southbound urgency is not a parameter: every write reaching
 	// a cluster server comes from a controller acting on a user's
 	// behalf, so implementations queue it at one fixed priority rather
 	// than negotiating one per call.
-	MatterWrite(ctx context.Context, attrID uint32, value any) error
+	MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) (changed []datatype.AttributeID, err error)
 
 	// MatterInvoke dispatches a cluster command. `fields` is the
 	// cluster-native struct (or nil for parameterless commands) for
@@ -128,121 +191,7 @@ type ClusterServer interface {
 	// command, logged at ERROR, the other commands of the
 	// invoke unaffected. The command has run by then, and nothing undoes
 	// what it did: a controller that retries runs it again.
-	MatterInvoke(ctx context.Context, cmdID uint32, fields any) (response any, err error)
-
-	// MatterReportable lists the attributes whose change the server
-	// reports to subscribers itself (through the bridge's change
-	// notification) when the host's value changes. Every attribute in
-	// it is one [ClusterAttributeLister] lists. Empty slice = none.
-	MatterReportable() []uint32
-}
-
-// StatefulServer is implemented by a cluster server that an endpoint
-// materialises and that holds state of its own between reads —
-// SoilMeasurement's last reading inside its limits is the case. The
-// endpoint materialises its measurement and battery servers on every
-// endpoint.ClusterServers call; a server that implements StatefulServer
-// is built once and kept instead: the endpoint hands out the same
-// instance on every later call, and across every endpoint
-// Assembler.Assemble, for as long as the endpoint stays in the topology
-// and its materialisation source is the same value. A removed endpoint
-// drops it with the rest of its state; a new source (a different value
-// under the same endpoint.SourceKey) gets a new instance, because the
-// kept one reads the source it was built on (R2-C2-store-1453,
-// decisions 526 and 540).
-//
-// Only the servers a measurement kind's materialiser builds are kept: an
-// [EndpointSource]'s own servers are the source's to keep. A
-// host-registered measurement kind opts in by implementing the method on
-// the servers its materialiser returns.
-type StatefulServer interface {
-	ClusterServer
-	// MatterKeepInstance marks the server as kept across
-	// materialisations; it is never called.
-	MatterKeepInstance()
-}
-
-// FabricScopedReader is the optional capability a [ClusterServer]
-// can implement when one or more of its attributes are fabric-sensitive
-// (Matter §7.5.2 — fabric-scoped fields). When a cluster server
-// implements this interface the endpoint dispatcher calls
-// MatterReadFiltered instead of MatterRead so that the FabricFiltered
-// flag + the requesting FabricIndex (both carried by the request's
-// context, read with [AccessingFabric]) can be honoured.
-//
-// Mirrors matter.js's OnlineContext.forFabricFilteredRead pattern in
-// packages/protocol/src/interaction/InteractionServer.ts:startReadInteraction
-// — the context carries the filter rather than propagating via a
-// separate call-stack argument.
-//
-// The dispatcher scopes every fabric-scoped attribute of the model,
-// whatever the server returns: on a request it filters a fabric-scoped
-// list's entries and withholds another fabric's fabric-sensitive fields
-// ([FabricScope]; for a cluster outside the model, [FabricScopeDeclarer]).
-// A server returns every fabric's entries whole from MatterRead and from an
-// unfiltered MatterReadFiltered, and the accessing fabric's entries alone
-// from a filtered one; the dispatcher's scope applies on top of either.
-// A list-append write of a fabric-scoped list appends to the accessing
-// fabric's entries, and the dispatcher reads them with a filtered
-// MatterReadFiltered: for an entry that encodes itself (an
-// EncodeTLV(*tlv.Encoder, tlv.Tag) method, as every generated struct has)
-// it keeps the entries whose FabricIndex names that fabric whatever the
-// read returns; an entry that does not encode itself is taken as the
-// filtered read returns it, and without a FabricScopedReader such an
-// append answers FAILURE. FabricScopedReader is also for a value that
-// depends on the reader in another way than that projection.
-type FabricScopedReader interface {
-	// MatterReadFiltered resolves an attribute value with awareness of
-	// the FabricFiltered flag. ctx carries the filter, which
-	// [AccessingFabric] reads; when filtered is true,
-	// implementations return only the entries that belong to
-	// fabricIndex — none for fabricIndex 0 — and when it is false every
-	// fabric's entries.
-	//
-	// (nil, false) hands the attribute to MatterRead — except on an
-	// Interaction Model request for an attribute whose access is
-	// fabric-scoped ("F" or "S" in the cluster's schema): MatterRead has
-	// no request behind it, so the dispatcher never lets it stand in for
-	// one. There (nil, false) means the scoped read failed, and the
-	// request answers FAILURE, or UNSUPPORTED_ATTRIBUTE for an attribute
-	// the server's [ClusterAttributeLister] does not list.
-	MatterReadFiltered(ctx context.Context, attrID uint32) (value any, ok bool)
-}
-
-// ClusterAttributeLister is the optional capability a
-// [ClusterServer] can implement to advertise its full
-// attribute set. Used by the IM dispatcher to expand wildcard
-// reads (Matter §8.4.3.1) — a Read with `HasAttribute=false` then
-// returns one ReadResult per advertised attribute instead of just
-// the two universal globals (FeatureMap + ClusterRevision).
-//
-// The returned list MUST contain every attribute the cluster
-// surfaces via MatterRead, but MUST NOT contain the universal
-// globals — the dispatcher always merges those in. Order matters
-// for AttributeList (§10.4.1.4) responses; sort by attribute ID.
-type ClusterAttributeLister interface {
-	MatterAttributes() []uint32
-}
-
-// ClusterCommandLister is the optional capability a
-// [ClusterServer] can implement to advertise the cluster's
-// command surface. The IM dispatcher consults it to synthesise the
-// global `AcceptedCommandList` (0xFFF9) and `GeneratedCommandList`
-// (0xFFF8) attributes per Matter Core Spec §7.13.2.{2,3}. Apple Home's
-// HAP service rebuild reads both lists to wire HomeKit characteristics
-// to the cluster commands; clusters that don't implement this
-// interface fall back to empty lists, which is spec-compliant for
-// command-less clusters (e.g. measurement, BasicInformation).
-type ClusterCommandLister interface {
-	// MatterAcceptedCommands returns the cluster command IDs the
-	// server handles via MatterInvoke. Order is irrelevant for the
-	// wire protocol but stable ordering helps deterministic snapshots.
-	MatterAcceptedCommands() []uint32
-	// MatterGeneratedCommands returns the cluster command IDs the
-	// server may emit as InvokeResponse payloads (typically the
-	// "Response" suffix variant of an Accepted command — e.g.
-	// `ArmFailSafeResponse` for `ArmFailSafe`).
-	MatterGeneratedCommands() []uint32
+	MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (response any, err error)
 }
 
 // ClusterDataVersion is the optional capability a
@@ -251,7 +200,7 @@ type ClusterCommandLister interface {
 // on every AttributeDataIB returned for that cluster. Without this
 // capability the endpoint keeps the cluster's version: every (endpoint,
 // cluster) has one, which the stack advances on every change it sees — a
-// write that changed a value ([ChangeReportingWriter]), a change the
+// write that changed a value ([ClusterServer.MatterWrite]), a change the
 // server reports, a command that moved an attribute.
 // A server of the root or the Aggregator that implements it advances its
 // own; a bridged endpoint's servers are versioned by the endpoint always.
@@ -263,185 +212,32 @@ type ClusterDataVersion interface {
 	// Every value is a version, 0 included: a DataVersionFilter and a
 	// write's DataVersion are compared with it whatever it is (review II,
 	// decision 46). [DataVersionTracker] wraps past 0xFFFFFFFF to 0.
-	MatterDataVersion() uint32
+	MatterDataVersion() datatype.DataVersion
 }
 
-// ChangeReportingWriter is the optional capability a [ClusterServer]
-// implements to say whether a controller's write changed anything. The
-// endpoint dispatcher calls MatterWriteChanged instead of MatterWrite
-// when a server implements it: a successful write that changed nothing
-// advances no DataVersion and is reported to no subscriber, as matter.js
-// advances a datasource's version only for a commit that changed a value
-// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0), tells no one of a commit that changed none (postCommit,
-// :1287-1289) and holds an equal value as no change (:1479, oldval ===
-// newval or isDeepEqual). A server without it is taken to have changed
-// something with every successful write: its cluster's version advances
-// and the written attribute is reported.
-//
-// "Unchanged" means this write stored nothing: the written value, in its
-// stored form, equalled the one the server holds, so the server kept what
-// it held and the host heard nothing of it — no setter of a state the
-// host holds and no write port (a Sink) the host is told writes through
-// was called. A write that stored, or one the server cannot tell, answers
-// changed: an over-report costs a version and a report, a missed change a
-// subscriber's view of the attribute. The verdict is the write's own: the
-// read of the held value, the comparison and the store are one step under
-// whatever serialises the server's writes, or the comparison comes first
-// and an equal value is not stored, so a change another writer makes
-// around the write — a host's Set, a second controller, a timer — is
-// never undone by a write that answers unchanged, and a write that stored
-// is never judged by what a host's state reads afterwards. A server with
-// its own [ClusterDataVersion] advances that version exactly when it
-// answers changed.
-//
-// A type that embeds a server implementing this and declares its own
-// MatterWrite declares its own MatterWriteChanged as well: the promoted
-// method would apply the write without the type's MatterWrite.
-//
-// The verdict is one for the cluster and is recorded under the written
-// attribute; a server whose write moves another attribute names what it
-// changed with [ChangeNamingWriter], which the dispatcher prefers.
-type ChangeReportingWriter interface {
-	// MatterWriteChanged applies the write as MatterWrite does and
-	// reports whether it changed any attribute of the cluster — the
-	// written one or another the write moves with it (FanMode moves
-	// PercentSetting). A list written as the list the server holds is no
-	// change; an appended element always is. changed is ignored with a
-	// non-nil err: a refused write has changed nothing.
-	MatterWriteChanged(ctx context.Context, attrID uint32, value any) (changed bool, err error)
-}
+// Privilege is a Matter privilege (Matter §9.10.4.4), numbered as the
+// AccessControlEntryPrivilegeEnum on the wire: View 1, ProxyView 2,
+// Operate 3, Manage 4, Administer 5. An access control entry grants one
+// ([ACLEntry]) and the privilege maps of [ClusterDescription] raise an
+// element's to one.
+type Privilege uint8
 
-// ClusterEventLister is the optional capability a
-// [ClusterServer] can implement to advertise the cluster's
-// event surface. The dispatcher consults it to synthesise the global
-// `EventList` (0xFFFA) attribute per Matter Core Spec §7.13.2.5, and to
-// decide which event paths exist on the cluster: a path that names an
-// event the server does not list, and a path that names no event on a
-// server that lists none, is UNSUPPORTED_EVENT. Clusters that don't
-// implement this interface report an empty EventList and have no event
-// path, which is spec-compliant for clusters that emit no events.
-//
-// The list gates existence only. An event a server emits through its
-// [EventEmitter] is recorded and reported as emitted, so a server emits
-// only events it lists — as the generated servers do (cluster/spec
-// Server.Emit refuses an event outside EventList). matter.js gives a
-// behavior an event that records and reports only for the cluster's
-// conformant events it supports, so nothing else reaches a subscriber
-// there
-// (packages/node/src/behavior/internal/ClusterDerivation.ts:215-241 at
-// db91886c, createDerivedEvents).
-type ClusterEventLister interface {
-	// MatterEvents returns the cluster event IDs the server may
-	// surface via subscribed event reports.
-	MatterEvents() []uint32
-}
-
-// The Matter privileges (Matter §9.10.4.4) the privilege capabilities
-// below return.
+// The Matter privileges (Matter §9.10.4.4) an [ACLEntry] grants and the
+// privilege maps of [ClusterDescription] hold.
 const (
 	// PrivilegeView reads (1).
-	PrivilegeView = 1
+	PrivilegeView Privilege = 1
+	// PrivilegeProxyView reads as a proxy (2): it brings View and stands
+	// beside the hierarchy — Operate, Manage and Administer do not bring it.
+	// An access control entry may grant it ([ACLEntry]).
+	PrivilegeProxyView Privilege = 2
 	// PrivilegeOperate writes and invokes what an operator may (3).
-	PrivilegeOperate = 3
+	PrivilegeOperate Privilege = 3
 	// PrivilegeManage writes and invokes what configures the device (4).
-	PrivilegeManage = 4
+	PrivilegeManage Privilege = 4
 	// PrivilegeAdminister administers the node (5).
-	PrivilegeAdminister = 5
+	PrivilegeAdminister Privilege = 5
 )
-
-// ClusterAttributeReadPrivilege is the optional capability a
-// [ClusterServer] can implement when one or more of its attributes
-// require a read privilege higher than View (1). The IM read layer
-// calls MinReadPrivilege for the attribute ID before calling Read; if
-// the method returns a value > 1 the ACLChecker is consulted with that
-// higher privilege, resulting in UnsupportedAccess (0x7e) for
-// insufficiently privileged sessions. The dispatcher takes the data
-// model's read privilege of the attribute as the floor (its
-// MinReadPrivilege); a server's answer can only raise it, never lower it.
-//
-// Example: AccessControl (0x001F) attributes ACL (0x0000) and Extension
-// (0x0001) require Administer (5) per Matter §9.10.5.3. The data model
-// states it for both: matter.js
-// packages/model/src/standard/elements/access-control.element.ts:31, :35
-// at db021da0 (`access: "RW F A"`), and connectedhomeip carries it as
-// attribute metadata, Administer for read and write
-// (zzz_generated/app-common/clusters/AccessControl/Metadata.h:25-27,
-// :30-32 at 6170af84; review II, R2-P6-doc-2901).
-type ClusterAttributeReadPrivilege interface {
-	// MinReadPrivilege returns the minimum Matter privilege level
-	// required to read the given attribute. Return 1 (View) when the
-	// attribute has no elevated requirement (which is the common case
-	// and matches the default read behaviour). The privilege constants
-	// mirror Matter §9.10.4.4: [PrivilegeView] (1), [PrivilegeOperate]
-	// (3), [PrivilegeManage] (4), [PrivilegeAdminister] (5).
-	MinReadPrivilege(attrID uint32) uint8
-}
-
-// ClusterAttributeWritePrivilege is the optional capability a
-// [ClusterServer] can implement when one or more of its writable
-// attributes require a write privilege higher than the Operate (3)
-// default. The IM write layer calls MinWritePrivilege for the attribute
-// ID before dispatching the write; the ACLChecker is consulted with the
-// returned privilege, resulting in UnsupportedAccess (0x7e) for
-// insufficiently privileged sessions. The dispatcher takes the data
-// model's write privilege of the attribute as the floor; a server's
-// answer can only raise it, never lower it.
-//
-// Example: AccessControl (0x001F) attributes ACL (0x0000) and Extension
-// (0x0001) require Administer (5) per Matter §9.10.5.3 (access "RW … A");
-// BasicInformation (0x0028) NodeLabel/Location require Manage (4) per
-// access "RW VM". Mirrors matter.js
-// packages/model/src/standard/elements/*.element.ts writeAccess bits.
-type ClusterAttributeWritePrivilege interface {
-	// MinWritePrivilege returns the minimum Matter privilege level
-	// required to write the given attribute. Return 3 (Operate) when the
-	// attribute has no elevated requirement (the common case, matching
-	// the default write behaviour). Constants mirror Matter §9.10.4.4:
-	// [PrivilegeView] (1), [PrivilegeOperate] (3), [PrivilegeManage] (4),
-	// [PrivilegeAdminister] (5).
-	MinWritePrivilege(attrID uint32) uint8
-}
-
-// ClusterCommandInvokePrivilege is the optional capability a
-// [ClusterServer] can implement when one or more of its commands
-// require an invoke privilege higher than the Operate (3) default. The
-// IM invoke layer calls MinInvokePrivilege for the command ID before
-// dispatching; the ACLChecker is consulted with the returned privilege,
-// resulting in UnsupportedAccess (0x7e) for insufficiently privileged
-// sessions. The dispatcher takes the data model's invoke privilege of
-// the command as the floor; a server's answer can only raise it, never
-// lower it.
-//
-// Example: OperationalCredentials (0x003E) commands (AddNOC, UpdateNOC,
-// RemoveFabric, …) and AdministratorCommissioning (0x003C)
-// OpenCommissioningWindow require Administer (5) per Matter §11.18 /
-// §11.19 (access "A"). Mirrors matter.js
-// packages/model/src/standard/elements/*.element.ts invokeAccess bits.
-type ClusterCommandInvokePrivilege interface {
-	// MinInvokePrivilege returns the minimum Matter privilege level
-	// required to invoke the given command. Return 3 (Operate) when the
-	// command has no elevated requirement (the common case, matching the
-	// default invoke behaviour). Constants mirror Matter §9.10.4.4:
-	// [PrivilegeView] (1), [PrivilegeOperate] (3), [PrivilegeManage] (4),
-	// [PrivilegeAdminister] (5).
-	MinInvokePrivilege(cmdID uint32) uint8
-}
-
-// TimedCommander is the optional capability a [ClusterServer] implements
-// to answer, from its own model, whether a request command needs a timed
-// interaction (the "T" access quality). The IM invoke layer asks the
-// resolved server before it falls back to the module's generated table
-// (schema.IsTimedInvoke); a command it reports true for, invoked outside a
-// timed interaction, answers NEEDS_TIMED_INTERACTION. Mirrors matter.js
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295 at
-// db021da0 (`limits.timed && !this.session.timed`), which reads the flag from the
-// command's model for every cluster.
-type TimedCommander interface {
-	// IsTimedCommand reports whether the request command cmdID may only be
-	// invoked inside a timed interaction.
-	IsTimedCommand(cmdID uint32) bool
-}
 
 // MeasurementClass classifies a host sensor — a scalar or a boolean
 // measurement, observed or calculated — by the Matter cluster that
@@ -460,8 +256,9 @@ type MeasurementClass int
 // sensors, weather data without a Matter cluster, etc.).
 //
 // The numeric values are part of the contract — hosts persist them —
-// so a new built-in is appended, never inserted, and
-// [RegisterMeasurementKind] hands out values above the whole block.
+// so a new built-in is appended, never inserted. A host-registered class
+// is derived from the host's own identifier ([RegisterMeasurementKind])
+// into a range of its own, so it is as stable as a built-in.
 const (
 	MeasurementNone            MeasurementClass = iota
 	MeasurementTemperature                      // 0x0402 TemperatureMeasurement
@@ -490,11 +287,16 @@ const (
 	MeasurementSoilMoisture                     // 0x0430 SoilMeasurement (SoilSensor endpoint)
 )
 
-// measurementClassBuiltinEnd is one past the last built-in class, and
-// the first class [RegisterMeasurementKind] hands out. Keeping the two
-// ranges apart is what lets the constants above keep their numeric
-// values while the set stays open.
-const measurementClassBuiltinEnd = MeasurementSoilMoisture + 1
+// hostMeasurementClassBit marks the range of the host-registered classes:
+// bit 30, above every built-in and inside a 32-bit int, so the class is
+// the same value on every platform the module builds for.
+const hostMeasurementClassBit = 1 << 30
+
+// ErrMeasurementKind is the error [RegisterMeasurementKind] wraps when it
+// refuses a registration: an empty identifier, an identifier registered
+// already, one whose class another identifier holds, or a kind without a
+// Materialize.
+var ErrMeasurementKind = errors.New("contract: measurement kind refused")
 
 // MeasurementMaterializer builds the cluster server(s) that carry one
 // source's readings for a measurement kind — the same job the library's
@@ -532,7 +334,7 @@ type MeasurementContext struct {
 	// are mounted on. It is the same value the assembler stamps onto
 	// the endpoint-aware library clusters, so a server built here
 	// addresses events to the endpoint it actually lives on.
-	EndpointID uint16
+	EndpointID datatype.EndpointNumber
 }
 
 // MeasurementKind describes what one measurement class materialises as.
@@ -552,11 +354,11 @@ type MeasurementKind struct {
 	// DeviceType is the standalone Matter Device Type ID that wraps the
 	// kind when it is materialised as its own sensor endpoint, or 0
 	// when it has no standalone counterpart.
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 	// ClusterID is the Matter cluster the kind projects to, or 0 when
 	// it projects to none. A kind that mounts several clusters names
 	// the headline one here, so a verdict has a single id to report.
-	ClusterID uint32
+	ClusterID datatype.ClusterID
 	// Materialize builds the cluster surface this kind advertises.
 	// [RegisterMeasurementKind] refuses a kind without one: a class the
 	// registry can name but not build is reported as exposable by the
@@ -570,25 +372,44 @@ type MeasurementKind struct {
 // because registration may happen from several host init functions
 // whose order nobody controls.
 var (
-	// measurementKindsMu guards measurementKinds and nextMeasurementClass.
-	measurementKindsMu   sync.RWMutex
-	measurementKinds     = builtinMeasurementKinds()
-	nextMeasurementClass = measurementClassBuiltinEnd
+	// measurementKindsMu guards measurementKinds and measurementKindIDs.
+	measurementKindsMu sync.RWMutex
+	measurementKinds   = builtinMeasurementKinds()
+	// measurementKindIDs is the host identifier each registered class was
+	// derived from.
+	measurementKindIDs = map[MeasurementClass]string{}
 )
 
-// RegisterMeasurementKind adds a host-defined measurement kind and
-// returns the [MeasurementClass] that stands for it. The class is
-// allocated above the built-in range, so it can never collide with one
-// of the constants above, and [MeasurementKindFor],
-// [MeasurementClassDeviceType] and [MeasurementClassClusterID] answer
-// for it from the moment this returns.
+// hostMeasurementClass is the class [RegisterMeasurementKind] derives from
+// a host identifier, as its documentation states.
+func hostMeasurementClass(id string) MeasurementClass {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(id))
+	return MeasurementClass(hostMeasurementClassBit | int(h.Sum32()&(hostMeasurementClassBit-1)))
+}
+
+// RegisterMeasurementKind adds a host-defined measurement kind under the
+// host's stable identifier id and returns the [MeasurementClass] that
+// stands for it. [MeasurementKindFor],
+// [MeasurementClassDeviceType] and [MeasurementClassClusterID] answer for
+// it from the moment this returns.
 //
-// Every call mints a new class, including one whose descriptor equals
-// an already-registered one: the class is the identity, the descriptor
-// only what that class answers with. Registering the same kind twice
-// therefore yields two distinct classes that answer alike — not a
-// shared class, not an error — so a host keeps the value it got back
-// rather than re-deriving it from the descriptor.
+// The identifier is the identity, the descriptor only what that class
+// answers with. The class follows from id alone — the 32-bit FNV-1a hash
+// of id, its low 30 bits, with bit 30 set — so it is the same in every run
+// and module version whatever the order of registration, a host may
+// persist it, and it is never a built-in value; the derivation is part of
+// the contract. A host picks an identifier it owns ("com.example.flow"),
+// not a label.
+//
+// It refuses, with an error wrapping [ErrMeasurementKind], an empty id;
+// an id registered already (a second registration under one identifier
+// would make the persisted class name two kinds); an id whose class
+// another identifier holds (a hash collision, decided here rather than
+// on a later read); and a kind whose Materialize is nil — the registry's
+// answers are operator-facing, and the eligibility classifier would turn
+// a kind that cannot build its clusters into an exposure the bridge
+// silently fails to deliver. A refused registration changes nothing.
 //
 // Registration is start-up-time state: the intended caller is a host's
 // wiring, before the bridge serves its first read. Registering while
@@ -596,31 +417,30 @@ var (
 // and every lookup may be called concurrently — but a class that
 // appears after materialisation reaches no endpoint, because
 // materialisation has already run.
-//
-// A kind whose Materialize is nil panics rather than returning a class.
-// The registry's answers are operator-facing — the eligibility
-// classifier turns a registered kind into "this source is exposable" —
-// so a kind that cannot build its clusters would advertise an exposure
-// the bridge silently fails to deliver. That is a wiring mistake with a
-// single call site, decidable the moment the host makes the call, which
-// is the same category this module already panics for (tlv/encode.go's
-// unsupported width, mdns/rotating_id.go's short unique id); an error
-// return would let start-up continue with a registry that lies.
-func RegisterMeasurementKind(kind MeasurementKind) MeasurementClass {
-	if kind.Materialize == nil {
-		panic("contract: RegisterMeasurementKind: kind " + kind.Name + " has no Materialize; a kind the registry can name but not build advertises an exposure the bridge cannot deliver")
+func RegisterMeasurementKind(id string, kind MeasurementKind) (MeasurementClass, error) {
+	if id == "" {
+		return 0, fmt.Errorf("%w: empty identifier", ErrMeasurementKind)
 	}
+	if kind.Materialize == nil {
+		return 0, fmt.Errorf("%w: kind %q has no Materialize; a kind the registry can name but not build advertises an exposure the bridge cannot deliver", ErrMeasurementKind, id)
+	}
+	class := hostMeasurementClass(id)
 	measurementKindsMu.Lock()
 	defer measurementKindsMu.Unlock()
-	class := nextMeasurementClass
-	nextMeasurementClass++
+	if held, ok := measurementKindIDs[class]; ok {
+		if held == id {
+			return 0, fmt.Errorf("%w: identifier %q is registered already", ErrMeasurementKind, id)
+		}
+		return 0, fmt.Errorf("%w: identifier %q derives class %d, which %q holds", ErrMeasurementKind, id, class, held)
+	}
+	measurementKindIDs[class] = id
 	measurementKinds[class] = kind
-	return class
+	return class, nil
 }
 
 // MeasurementKindFor returns the descriptor registered for a class.
 // ok is false for a class that is neither a built-in nor the result of
-// a [RegisterMeasurementKind] call; callers that only want one of the
+// a successful [RegisterMeasurementKind] call; callers that only want one of the
 // ids read that as "no Matter projection" and use zero.
 func MeasurementKindFor(class MeasurementClass) (kind MeasurementKind, ok bool) {
 	measurementKindsMu.RLock()
@@ -1082,48 +902,42 @@ type AttributeReportNotifier interface {
 	OnAttributeReport(cb func(change Change)) (unsubscribe func())
 }
 
-// SelfReportedAttributeLister is the optional capability of an
-// [AttributeChangeNotifier] that decides by itself when some of its
-// attributes are reported: a quieter ("Q") attribute that changes while a
-// transition runs, such as LevelControl CurrentLevel, or a value matter.js
-// emits by hand, such as RemainingTime. The bridge reports a command's
-// effect on a cluster by comparing the cluster's attributes before and
-// after the command; it leaves the listed attributes out of that
-// comparison, so their changes reach subscribers only through the
-// server's own report ([AttributeReportNotifier]) — matter.js
-// ServerBehaviorBacking reports a quieter property only when its
-// QuietEvent emits.
+// Lifecycle is the optional capability of a [ClusterServer] that owns
+// work beyond a request: a timer, such as an attribute transition, or a
+// goroutine that outlives the command that started it. The bridge calls
+// MatterStart when the server enters the topology it serves — its Start, a
+// reassembly that adds the server's endpoint or the server — and
+// MatterClose when the server leaves it: a reassembly that drops the
+// endpoint or replaces the server, and the bridge's Stop. A closed server
+// may be mounted again, and the bridge then calls MatterStart again: Close
+// and Start repeat, and both are idempotent — the bridge calls them for
+// every server of a topology it reconciles, not only for the ones that
+// moved.
 //
-// MatterSelfReportedAttributes may answer differently over a server's
-// lifetime only where its configuration says so; the bridge asks per
-// command.
-type SelfReportedAttributeLister interface {
-	MatterSelfReportedAttributes() []uint32
-}
-
-// ClusterQuiescer is the optional capability of a [ClusterServer] that
-// runs timers of its own, such as an attribute transition. The bridge
-// calls MatterQuiesce when the server leaves the topology — a reassembly
-// that drops its endpoint or replaces the server — and when it stops, so
-// no timer outlives the bridge's use of the server. MatterQuiesce ends
-// that activity without reporting it; the server stays usable, and a
-// later command starts it again.
+// MatterStart arms what the server owns: a context of the server's own
+// that the work it starts later runs under, with no deadline and no
+// cancellation of ctx's. A server is usable before MatterStart — a host or
+// a test may call it without a bridge — and arms itself on first use then.
+// An error is logged by the bridge; the server stays mounted.
 //
-// A quiesced server may be mounted again, and nothing tells it: what
-// MatterQuiesce ended stays ended — an activity stops where it is, a
-// value a cancelled timer was to store is not stored — until a later
-// command, or a report of the server's source, moves it again. Identify's
-// IdentifyTime is the exception: a quiesce that ends its countdown sets it
-// to 0, unreported, since a non-zero IdentifyTime states that the endpoint
-// is identifying, and no timer would end that.
+// MatterClose ends that work without reporting it: a timer stops where it
+// is, a value a cancelled timer was to store is not stored, the server's
+// context is cancelled; and it waits for the goroutines started under it
+// until ctx is done. It returns an error when the wait did not finish —
+// the bridge's Stop reports it with ErrStopIncomplete. The server stays
+// usable: a later command, or a report of the server's source, starts its
+// work again. Identify's IdentifyTime is the exception: a close that ends
+// its countdown sets it to 0, unreported, since a non-zero IdentifyTime
+// states that the endpoint is identifying, and no timer would end that.
 //
 // A server whose value cannot be compared — an uncomparable type, or a
 // comparable one holding a slice in an interface field — is left out:
 // the bridge cannot tell it from another server, so it never calls its
-// MatterQuiesce, and the server's timers end only when it ends them
-// (review II, R4-api-4753).
-type ClusterQuiescer interface {
-	MatterQuiesce()
+// Lifecycle, and the server's work ends only when it ends it (review II,
+// R4-api-4753).
+type Lifecycle interface {
+	MatterStart(ctx context.Context) error
+	MatterClose(ctx context.Context) error
 }
 
 // EventPriority mirrors the Matter §10.6.6.1 priority enum.
@@ -1168,7 +982,7 @@ const (
 // MinIntervalFloor after the last report, as an attribute change. An
 // emitter cannot make an event jump that floor.
 type EventEmitter interface {
-	MatterEmitEvent(endpoint uint16, cluster, event uint32, data any, priority EventPriority)
+	MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority EventPriority)
 }
 
 // EventReceiver is implemented by cluster servers that emit
@@ -1223,8 +1037,8 @@ func (s EligibilityState) String() string {
 // (UI-renderable explanation).
 type EligibilityVerdict struct {
 	State      EligibilityState
-	DeviceType uint16
-	Clusters   []uint32
+	DeviceType datatype.DeviceTypeID
+	Clusters   []datatype.ClusterID
 	Reason     string
 }
 
@@ -1259,7 +1073,7 @@ type EligibilitySource interface {
 // eligibility classifier's verdict-derivation read through here. The
 // answers live in the registry [RegisterMeasurementKind] writes to, so
 // a host-registered kind is answered for exactly like a built-in.
-func MeasurementClassDeviceType(class MeasurementClass) uint16 {
+func MeasurementClassDeviceType(class MeasurementClass) datatype.DeviceTypeID {
 	kind, ok := MeasurementKindFor(class)
 	if !ok {
 		return 0
@@ -1272,7 +1086,7 @@ func MeasurementClassDeviceType(class MeasurementClass) uint16 {
 // [MeasurementClassDeviceType] for the cluster slot, reading the same
 // registry, and zero for a class that projects to no cluster or was
 // never registered.
-func MeasurementClassClusterID(class MeasurementClass) uint32 {
+func MeasurementClassClusterID(class MeasurementClass) datatype.ClusterID {
 	kind, ok := MeasurementKindFor(class)
 	if !ok {
 		return 0

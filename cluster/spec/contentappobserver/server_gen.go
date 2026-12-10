@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // State is the typed state of the ContentAppObserver cluster: one field per attribute
@@ -38,7 +39,7 @@ type Patch struct {
 // read answers for its attribute, converted to the field's type; an
 // attribute read does not answer, or answers with a value the field
 // cannot hold, leaves the field as it is.
-func (st *State) FromAttributeValues(func(attrID uint32) (any, bool)) {}
+func (st *State) FromAttributeValues(func(attrID datatype.AttributeID) (any, bool)) {}
 
 // StateFrom is the State of a peer's values of the ContentAppObserver cluster —
 // a controller's client image of it (client.Cluster), one cluster of a
@@ -46,15 +47,15 @@ func (st *State) FromAttributeValues(func(attrID uint32) (any, bool)) {}
 // [Definition] and converted to its field's type as [Server.Get]
 // converts a stored one (spec.StateFrom). absent lists the attributes
 // of State the values do not hold; their fields stay at the zero value.
-func StateFrom(values spec.Values) (state State, absent []uint32) {
+func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {
 	return spec.StateFrom[State](Definition, values)
 }
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
-func (p Patch) AttributeValues() map[uint32]any {
-	v := map[uint32]any{}
+func (p Patch) AttributeValues() map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{}
 	return v
 }
 
@@ -103,7 +104,7 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...uint32) error {
+func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
@@ -126,7 +127,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 // is stored. nil removes the veto, never the server's own rule;
 // specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
-func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
+func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatype.AttributeID) error) error {
 	return specserver.OnWrite(s.Underlying(), fn)
 }
 
@@ -155,10 +156,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []uint32
+	Commands []datatype.CommandID
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
-	OnWrite func(ctx context.Context, next State, attrID uint32) error
+	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
 	// HandleContentAppMessage handles the ContentAppMessage command in place of the server
 	// (Server.HandleContentAppMessage), inline; an optional command it handles is accepted.
 	HandleContentAppMessage func(ctx context.Context, req ContentAppMessageRequest) (ContentAppMessageResponse, error)
@@ -170,7 +171,7 @@ type Declare struct {
 }
 
 // ClusterID implements device.Declaration: the cluster declared.
-func (Declare) ClusterID() uint32 { return ClusterID }
+func (Declare) ClusterID() datatype.ClusterID { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.

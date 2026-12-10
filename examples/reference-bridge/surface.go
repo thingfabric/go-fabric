@@ -27,8 +27,8 @@ import (
 // "Ahead of matter.js" register rows --extensions names and
 // BD-chip-GeneralCommissioning-TermsAndConditions with --tc-required; the level
 // --spec-level names; the controller profiles --profile names. Every ID
-// must be one the module knows (node.AheadRows: a retired one, such as
-// BD-chip-Thermostat-Schedules, is accepted and selects nothing —
+// must be one the module knows (node.AheadRows, the open rows only:
+// BD-chip-Thermostat-Schedules, whose row closed, is refused —
 // --thermostat-schedules is the demo thermostat's own switch), the
 // level one of schema.Levels and every profile one of surface.Profiles; a
 // typo stops the daemon with the list of the known ones.
@@ -55,7 +55,7 @@ func surfacePolicies(f flags) (surface.Policies, error) {
 	}
 	// --spec-level: an operator's setting (concept v11 §C.5); "" is the
 	// pin's level. An unknown level stops the daemon with the list.
-	p.Level = surface.Level(strings.TrimSpace(f.specLevel))
+	p.Level = schema.Level(strings.TrimSpace(f.specLevel))
 	if err := (surface.Policies{Level: p.Level}).Validate(); err != nil {
 		return surface.Policies{}, fmt.Errorf("--spec-level: %w", err)
 	}
@@ -125,7 +125,7 @@ func addAll(ctx context.Context, agg *node.Aggregator, eps []node.Endpoint, logg
 		var w *surface.WithheldError
 		switch {
 		case errors.As(err, &w):
-			name, _ := schema.DeviceTypeName(schema.DeviceTypeID(ep.Spec().DeviceType))
+			name, _ := schema.DeviceTypeName(ep.Spec().DeviceType)
 			logger.Warn("surface.withheld", slog.String("key", w.Endpoint), slog.String("device_type", name),
 				slog.String("spec_level", string(w.Report.Level)))
 		case err != nil:

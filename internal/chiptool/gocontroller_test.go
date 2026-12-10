@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -24,17 +25,19 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // goControllerFabricID and goControllerNodeID are the fabric and node id
 // of the module's own commissioner here, apart from chip-tool's.
 const (
-	goControllerFabricID uint64 = 0x0000_0000_0000_0A11
-	goControllerNodeID   uint64 = 0x0000_0000_0001_B669
+	goControllerFabricID datatype.FabricID = 0x0000_0000_0000_0A11
+	goControllerNodeID   datatype.NodeID   = 0x0000_0000_0001_B669
 )
 
 // TestGoControllerCommissionsReferenceBridge: the module's own
@@ -68,19 +71,19 @@ func TestGoControllerCommissionsReferenceBridge(t *testing.T) {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(serveCtx, mgr.HandleDatagram)
+		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(t.Context(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{
+	fabric, err := commissioner.NewFabric(t.Context(), authority, commissioner.FabricConfig{
 		FabricID: goControllerFabricID, RootNodeID: goControllerNodeID, VendorID: 0xFFF1, Label: "go-fabric controller",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &peer.MemoryResumptionStore{}, Logger: log})
+	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &handshake.MemoryResumptionStore{}, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +91,7 @@ func TestGoControllerCommissionsReferenceBridge(t *testing.T) {
 	t.Cleanup(func() {
 		scanner.Close()
 		set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		stopServe()
 		<-served
 		_ = names.Close()
@@ -293,19 +296,19 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(serveCtx, mgr.HandleDatagram)
+		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(t.Context(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{
+	fabric, err := commissioner.NewFabric(t.Context(), authority, commissioner.FabricConfig{
 		FabricID: goControllerFabricID + 1, RootNodeID: goControllerNodeID, VendorID: 0xFFF1, Label: "go-fabric subscriber",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumption := &peer.MemoryResumptionStore{}
+	resumption := &handshake.MemoryResumptionStore{}
 	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: resumption, Logger: log})
 	if err != nil {
 		t.Fatal(err)
@@ -327,7 +330,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 		_ = adv.Close()
 		scanner.Close()
 		set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		stopServe()
 		<-served
 		_ = names.Close()
@@ -378,14 +381,14 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	if light == 0 {
 		t.Fatal("the daemon has no OnOffLight")
 	}
-	onOff := im.ConcreteAttributePath{Endpoint: light, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	onOff := im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(light), Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	reports := make(chan bool, 32)
 	start := time.Now()
 	sub, err := c.Subscribe(ctx, interaction.SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
 		MinIntervalFloor: interaction.Interval(0), MaxIntervalCeiling: interaction.Interval(time.Minute),
 		Updated: func(r *interaction.Report) error {
-			if v, ok := r.Value(light, 0x0006, 0x0000); ok {
+			if v, ok := r.Value(datatype.EndpointNumber(light), 0x0006, 0x0000); ok {
 				reports <- v.El.Bool
 			}
 			return nil
@@ -415,7 +418,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	t.Logf("priming report: OnOff = %v", first)
 	toggle := func() {
 		t.Helper()
-		if _, err := c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: light, Cluster: 0x0006, Command: 0x02}, nil, interaction.InvokeOptions{}); err != nil {
+		if _, err := c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(light), Cluster: 0x0006, Command: 0x02}, nil, interaction.InvokeOptions{}); err != nil {
 			br.dump(t)
 			t.Fatalf("Toggle: %v", err)
 		}

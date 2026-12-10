@@ -12,6 +12,8 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 // The image-store cases of matter.js's DclOtaUpdateServiceTest
@@ -21,7 +23,7 @@ import (
 // the versions and modes it keeps side by side. An image matter.js
 // downloads from a ledger is stored here in the mode its source names.
 
-func image(t *testing.T, vid, pid uint16, version uint32) []byte {
+func image(t *testing.T, vid datatype.VendorID, pid uint16, version uint32) []byte {
 	t.Helper()
 	b, err := otaimage.Create(otaimage.CreateOptions{
 		VendorID: vid, ProductID: pid, SoftwareVersion: version, SoftwareVersionString: "v" + string(rune('0'+version)) + ".0.0",
@@ -33,9 +35,9 @@ func image(t *testing.T, vid, pid uint16, version uint32) []byte {
 	return b
 }
 
-func store(t *testing.T, imgs *softwareupdate.Images, vid, pid uint16, version, minApplicable uint32, mode softwareupdate.Mode) {
+func store(t *testing.T, imgs *softwareupdate.Images, vid datatype.VendorID, pid uint16, version, minApplicable uint32, mode softwareupdate.Mode) {
 	t.Helper()
-	info := &softwareupdate.UpdateInfo{VendorID: vid, ProductID: pid, SoftwareVersion: version, MinApplicable: minApplicable, MaxApplicable: version - 1}
+	info := &softwareupdate.UpdateInfo{VendorID: uint16(vid), ProductID: pid, SoftwareVersion: version, MinApplicable: minApplicable, MaxApplicable: version - 1}
 	if _, err := imgs.Store(context.Background(), image(t, vid, pid, version), mode, info); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +49,11 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	check := func(imgs *softwareupdate.Images, production bool) (softwareupdate.UpdateInfo, bool) {
-		return imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, softwareupdate.CheckOptions{IncludeStored: true, IsProduction: &production})
+		u, err := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, softwareupdate.CheckOptions{IncludeStored: true, IsProduction: &production})
+		if err != nil && !errors.Is(err, dcl.ErrNotFound) {
+			t.Fatal(err)
+		}
+		return u, err == nil
 	}
 
 	// DclOtaUpdateServiceTest.ts:420-469 at db91886c
@@ -58,7 +64,7 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 		if u, ok := check(imgs, true); ok {
 			t.Fatalf("a production check found %+v", u)
 		}
-		if u, ok := check(imgs, false); !ok || u.Source != softwareupdate.SourceTest {
+		if u, ok := check(imgs, false); !ok || u.Source != dcl.SourceTest {
 			t.Fatalf("a test check: %+v %v", u, ok)
 		}
 	})
@@ -71,7 +77,7 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 		if u, ok := check(imgs, true); ok {
 			t.Fatalf("a production check found %+v", u)
 		}
-		if u, ok := check(imgs, false); !ok || u.Source != softwareupdate.SourceLocal {
+		if u, ok := check(imgs, false); !ok || u.Source != dcl.SourceLocal {
 			t.Fatalf("a test check: %+v %v", u, ok)
 		}
 	})
@@ -81,7 +87,7 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
 		store(t, imgs, 0xfff1, 0x8000, 3, 2, softwareupdate.ModeProd)
-		if u, ok := check(imgs, false); !ok || u.Source != softwareupdate.SourceProd || u.SoftwareVersion != 3 {
+		if u, ok := check(imgs, false); !ok || u.Source != dcl.SourceProduction || u.SoftwareVersion != 3 {
 			t.Fatalf("%+v %v", u, ok)
 		}
 	})
@@ -97,13 +103,14 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 			other softwareupdate.Mode
 			want  string
 		}{
-			{softwareupdate.ModeLocal, softwareupdate.SourceLocal},
-			{softwareupdate.ModeTest, softwareupdate.SourceTest},
+			{softwareupdate.ModeLocal, dcl.SourceLocal},
+			{softwareupdate.ModeTest, dcl.SourceTest},
 		} {
 			imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
 			store(t, imgs, 0xfff1, 0x8000, 3, 2, softwareupdate.ModeProd)
 			store(t, imgs, 0xfff1, 0x8000, 3, 2, tc.other)
-			u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, softwareupdate.CheckOptions{IncludeStored: true})
+			u, err := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, softwareupdate.CheckOptions{IncludeStored: true})
+			ok := err == nil
 			if !ok || u.Source != tc.want || u.SoftwareVersion != 3 {
 				t.Fatalf("prod and %s at one version: %+v %v, want %s", tc.other, u, ok, tc.want)
 			}
@@ -125,10 +132,10 @@ func TestImagesFindDeleteParity(t *testing.T) {
 		if n := len(imgs.Find(ctx, softwareupdate.FindOptions{})); n != 3 {
 			t.Fatalf("all: %d", n)
 		}
-		if n := len(imgs.Find(ctx, softwareupdate.FindOptions{VendorID: ptr[uint16](0xfff1)})); n != 2 {
+		if n := len(imgs.Find(ctx, softwareupdate.FindOptions{VendorID: ptr[datatype.VendorID](0xfff1)})); n != 2 {
 			t.Fatalf("vendor: %d", n)
 		}
-		if f := imgs.Find(ctx, softwareupdate.FindOptions{VendorID: ptr[uint16](0xfff1), ProductID: ptr[uint16](0x8000)}); len(f) != 1 || f[0].ProductID != 0x8000 {
+		if f := imgs.Find(ctx, softwareupdate.FindOptions{VendorID: ptr[datatype.VendorID](0xfff1), ProductID: ptr[uint16](0x8000)}); len(f) != 1 || f[0].ProductID != 0x8000 {
 			t.Fatalf("product: %+v", f)
 		}
 		if f := imgs.Find(ctx, softwareupdate.FindOptions{IsProduction: ptr(false)}); len(f) != 1 || f[0].VendorID != 0xfff2 {
@@ -177,7 +184,7 @@ func TestImagesFindDeleteParity(t *testing.T) {
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
 		store(t, imgs, 0xfff1, 0x8000, 3, 2, softwareupdate.ModeProd)
 		store(t, imgs, 0xfff1, 0x8000, 4, 3, softwareupdate.ModeProd)
-		f := imgs.Find(ctx, softwareupdate.FindOptions{VendorID: ptr[uint16](0xfff1), ProductID: ptr[uint16](0x8000)})
+		f := imgs.Find(ctx, softwareupdate.FindOptions{VendorID: ptr[datatype.VendorID](0xfff1), ProductID: ptr[uint16](0x8000)})
 		versions := make([]uint32, 0, len(f))
 		for _, s := range f {
 			versions = append(versions, s.SoftwareVersion)
@@ -195,7 +202,7 @@ func TestImagesFindDeleteParity(t *testing.T) {
 		for _, m := range []softwareupdate.Mode{softwareupdate.ModeProd, softwareupdate.ModeTest, softwareupdate.ModeLocal} {
 			store(t, imgs, 0xfff1, 0x8000, 3, 2, m)
 		}
-		f := imgs.Find(ctx, softwareupdate.FindOptions{VendorID: ptr[uint16](0xfff1), ProductID: ptr[uint16](0x8000)})
+		f := imgs.Find(ctx, softwareupdate.FindOptions{VendorID: ptr[datatype.VendorID](0xfff1), ProductID: ptr[uint16](0x8000)})
 		modes := make([]string, 0, len(f))
 		for _, s := range f {
 			modes = append(modes, string(s.Mode))

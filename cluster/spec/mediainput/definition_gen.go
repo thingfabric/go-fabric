@@ -15,28 +15,29 @@ package mediainput
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0507
-	Name             = "MediaInput"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0507
+	Name                         = "MediaInput"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrInputList    uint32 = 0x0000 // list[InputInfoStruct], M, R V
-	AttrCurrentInput uint32 = 0x0001 // uint8, M, R V
+	AttrInputList    datatype.AttributeID = 0x0000 // list[InputInfoStruct], M, R V
+	AttrCurrentInput datatype.AttributeID = 0x0001 // uint8, M, R V
 )
 
 // Command ids.
 const (
-	CmdSelectInput     uint32 = 0x00 // request → status, M
-	CmdShowInputStatus uint32 = 0x01 // request → status, M
-	CmdHideInputStatus uint32 = 0x02 // request → status, M
-	CmdRenameInput     uint32 = 0x03 // request → status, NU
+	CmdSelectInput     datatype.CommandID = 0x00 // request → status, M
+	CmdShowInputStatus datatype.CommandID = 0x01 // request → status, M
+	CmdHideInputStatus datatype.CommandID = 0x02 // request → status, M
+	CmdRenameInput     datatype.CommandID = 0x03 // request → status, NU
 )
 
 // Feature is a MediaInput FeatureMap bit.

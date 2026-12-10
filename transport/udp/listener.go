@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/internal/udpseam"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // MatterPort is the IANA-registered Matter operational port (5540).
@@ -75,15 +75,40 @@ type Config struct {
 	Logger *slog.Logger
 }
 
-// Listener is the Matter UDP transport. Construct with [New], invoke
+// PacketConn is the socket a [Listener] reads and writes: the subset of
+// *net.UDPConn it uses. [NewFromConn] serves one that is not a kernel
+// socket — a pre-bound or userspace socket, an in-memory network's. A
+// listener over a PacketConn that is not a *net.UDPConn has no multicast
+// — JoinGroup, LeaveGroup and SendMulticast report
+// [ErrNoMulticastInterface] — unless the socket carries the three
+// methods of the same names itself (`JoinGroup(net.IP) error`,
+// `LeaveGroup(net.IP) error`, `SendMulticast(net.IP, int, []byte) error`),
+// as fabrictest's in-memory socket does.
+type PacketConn interface {
+	ReadFromUDP(b []byte) (int, *net.UDPAddr, error)
+	WriteToUDP(b []byte, addr *net.UDPAddr) (int, error)
+	LocalAddr() net.Addr
+	Close() error
+}
+
+// Handled is the optional method of a [PacketConn] that counts the
+// datagrams it handed out: the listener calls Handled once for every
+// datagram ReadFromUDP returned, once the handler for it returned or the
+// listener dropped it. fabrictest's in-memory socket counts a datagram as
+// work of its host from the read to this call, so a site does not move
+// its clock while a host handles one.
+type Handled interface{ Handled() }
+
+// Listener is the Matter UDP transport. Construct with [New] or
+// [NewFromConn], invoke
 // [Listener.Serve] in a goroutine to receive, [Listener.Send] to
 // transmit, [Listener.Close] to tear down. The zero value is unusable.
 type Listener struct {
 	// log is the listener's logger ([Config.Logger]; slog.Default() when nil).
 	log *slog.Logger
-	// conn is the socket: a *net.UDPConn from [New], or the in-memory
-	// socket of fabrictest's network through internal/udpseam.
-	conn udpseam.PacketConn
+	// conn is the socket: a *net.UDPConn from [New], or the one
+	// [NewFromConn] was given.
+	conn PacketConn
 
 	// sem bounds concurrent per-datagram dispatch goroutines; see
 	// [maxConcurrentDispatch].
@@ -104,10 +129,14 @@ type Listener struct {
 	// that share an order key in arrival order (ordered.go).
 	order *orderedDispatch
 
-	// handled is the socket as a [udpseam.Handled], nil for a kernel
+	// handled is the socket as a [Handled], nil for a kernel
 	// socket: called once per datagram read, when its handling ended. An
 	// interface, not a func, so the Listener stays comparable.
-	handled udpseam.Handled
+	handled Handled
+	// mcast sends [Listener.SendMulticast]'s datagrams on the kernel
+	// socket: per platform, the state the choice of the egress interface
+	// needs on this socket (multicast_send_*.go).
+	mcast multicastSender
 
 	// mu guards closed, set by the first [Listener.Close].
 	mu     sync.Mutex
@@ -151,15 +180,19 @@ func New(cfg Config) (*Listener, error) {
 	if err != nil {
 		return nil, fmt.Errorf("udp: listen %s: %w", addr, err)
 	}
-	l := newListener(conn)
+	l := NewFromConn(conn)
 	l.log = cmp.Or(cfg.Logger, slog.Default())
 	return l, nil
 }
 
-// newListener returns a Listener ready to Serve on conn.
-func newListener(conn udpseam.PacketConn) *Listener {
+// NewFromConn returns a Listener ready to Serve on conn, a socket the
+// caller bound: a pre-bound or userspace socket, or the in-memory socket
+// of a test network. The listener owns conn from here: [Listener.Close]
+// closes it. Its diagnostics go to slog.Default(). A conn that
+// implements [Handled] hears of every datagram's end.
+func NewFromConn(conn PacketConn) *Listener {
 	l := &Listener{conn: conn, sem: make(chan struct{}, maxConcurrentDispatch)}
-	if h, ok := conn.(udpseam.Handled); ok {
+	if h, ok := conn.(Handled); ok {
 		l.handled = h
 	}
 	return l
@@ -172,18 +205,11 @@ func (l *Listener) done() {
 	}
 }
 
-// The in-memory network of fabrictest builds its listeners through this
-// hook (internal/udpseam), so the bridge and the controller run the
-// production listener over it.
-func init() {
-	udpseam.NewListener = func(conn udpseam.PacketConn) any { return newListener(conn) }
-}
-
 // LocalAddr returns the effective bound address — useful for tests
 // that bind on `[::]:0` and need to learn the OS-assigned port. The
 // type-assert is total because [net.ListenUDP] always returns a
 // [*net.UDPConn] whose LocalAddr is a [*net.UDPAddr] (and the in-memory
-// socket of internal/udpseam names itself by one too).
+// socket of a [NewFromConn] listener names itself by one too).
 func (l *Listener) LocalAddr() *net.UDPAddr {
 	addr, _ := l.conn.LocalAddr().(*net.UDPAddr)
 	return addr
@@ -364,6 +390,10 @@ func (l *Listener) OnPanicRecovered(fn func()) {
 	}
 	l.panicHook.Store(&fn)
 }
+
+// Transport is the listener's transport, [route.TransportUDP]: the
+// client stack's exchange manager binds UDP routes only to it.
+func (l *Listener) Transport() route.Transport { return route.TransportUDP }
 
 // Send transmits a datagram to dst. Returns [ErrPayloadTooLarge] if
 // the payload exceeds [MaxDatagramSize] and [ErrListenerClosed] after

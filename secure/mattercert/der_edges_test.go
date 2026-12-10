@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // derRaw marshals one DER value from its class, tag and content.
@@ -589,64 +588,38 @@ func TestEncodeCanonicalOrderWithoutAnOrder(t *testing.T) {
 
 func TestVerifierConstructionAndExtractionRefusals(t *testing.T) {
 	t.Parallel()
-	at := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
-	ts := FixedTime{T: at}
-	if got := ts.Now(); !got.Equal(at) {
-		t.Fatalf("FixedTime.Now() = %v", got)
-	}
 	root := certificatesDecodeDER(t, certificatesExternalDER(t, "RCAC"))
 	noc := certificatesDecodeDER(t, certificatesExternalDER(t, "NOC"))
 
-	if _, err := NewVerifierFromRCAC(make([]byte, MaxOperationalCertTLVBytes+1), ts); err == nil || !strings.Contains(err.Error(), "over the") {
+	if _, err := NewVerifierFromRCAC(make([]byte, MaxOperationalCertTLVBytes+1)); err == nil || !strings.Contains(err.Error(), "over the") {
 		t.Fatalf("NewVerifierFromRCAC(over the cap) = %v", err)
 	}
-	if _, err := NewVerifierFromCertificate(nil, ts); err == nil || !strings.Contains(err.Error(), "nil root") {
+	if _, err := NewVerifierFromCertificate(nil); err == nil || !strings.Contains(err.Error(), "nil root") {
 		t.Fatalf("NewVerifierFromCertificate(nil) = %v", err)
 	}
-	if _, err := NewVerifierFromCertificate(noc, ts); err == nil || !strings.Contains(err.Error(), "not a root CA") {
+	if _, err := NewVerifierFromCertificate(noc); err == nil || !strings.Contains(err.Error(), "not a root CA") {
 		t.Fatalf("NewVerifierFromCertificate(NOC) = %v", err)
 	}
 	shortSKID := *root
 	shortSKID.Extensions.SubjectKeyID = root.Extensions.SubjectKeyID[:19]
-	if _, err := NewVerifierFromCertificate(&shortSKID, ts); err == nil || !strings.Contains(err.Error(), "160 bit") {
+	if _, err := NewVerifierFromCertificate(&shortSKID); err == nil || !strings.Contains(err.Error(), "160 bit") {
 		t.Fatalf("NewVerifierFromCertificate(19-byte SKID) = %v", err)
 	}
 	badKey := *root
 	badKey.PublicKey = []byte{1}
-	if _, err := NewVerifierFromCertificate(&badKey, ts); err == nil {
+	if _, err := NewVerifierFromCertificate(&badKey); err == nil {
 		t.Fatal("NewVerifierFromCertificate(1-byte public key) accepted")
 	}
 
-	v, err := NewVerifierFromCertificate(root, ts)
+	v, err := NewVerifierFromCertificate(root)
 	if err != nil {
 		t.Fatalf("NewVerifierFromCertificate: %v", err)
 	}
-	noFabric := *noc
-	noFabric.Subject = DistinguishedName{MatterNodeID: 1, HasNodeID: true}
-	rawNoFabric, err := Encode(&noFabric)
-	if err != nil {
-		t.Fatalf("Encode: %v", err)
+	if _, err := v.Verify(noc.Raw, make([]byte, MaxOperationalCertTLVBytes+1)); err == nil || !strings.Contains(err.Error(), "ICAC is") {
+		t.Fatalf("Verify(ICAC over the cap) = %v", err)
 	}
-	if _, err := v.PeerFabricIDFromNOC(rawNoFabric); err == nil || !strings.Contains(err.Error(), "missing FabricID") {
-		t.Fatalf("PeerFabricIDFromNOC(no fabric id) = %v", err)
-	}
-	if _, err := v.PeerCATsFromNOC([]byte{0xff}); err == nil {
-		t.Fatal("PeerCATsFromNOC(garbage) accepted")
-	}
-	withCATs := *noc
-	withCATs.Subject = DistinguishedName{MatterNodeID: 1, HasNodeID: true, MatterFabricID: 2, HasFabricID: true, CASEAuthTags: []uint32{0xabcd0001, 0x12340002}}
-	rawCATs, err := Encode(&withCATs)
-	if err != nil {
-		t.Fatalf("Encode: %v", err)
-	}
-	if cats, err := v.PeerCATsFromNOC(rawCATs); err != nil || !slices.Equal(cats, []uint32{0xabcd0001, 0x12340002}) {
-		t.Fatalf("PeerCATsFromNOC = %v, %v", cats, err)
-	}
-	if _, err := v.VerifyAndExtractPubKey(noc.Raw, make([]byte, MaxOperationalCertTLVBytes+1)); err == nil || !strings.Contains(err.Error(), "ICAC is") {
-		t.Fatalf("VerifyAndExtractPubKey(ICAC over the cap) = %v", err)
-	}
-	if _, err := v.VerifyAndExtractPubKey([]byte{0xff}, nil); err == nil || !strings.Contains(err.Error(), "noc: ") {
-		t.Fatalf("VerifyAndExtractPubKey(garbage NOC) = %v", err)
+	if _, err := v.Verify([]byte{0xff}, nil); err == nil || !strings.Contains(err.Error(), "noc: ") {
+		t.Fatalf("Verify(garbage NOC) = %v", err)
 	}
 }
 

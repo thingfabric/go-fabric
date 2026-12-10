@@ -9,10 +9,12 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
-	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -80,7 +82,7 @@ func TestControllerRecoversFromASilentRestart(t *testing.T) {
 		t.Parallel()
 		site, p, _, ep := pairWithPlug(t, fabrictest.Options{})
 		ctx := testContext(t)
-		pr := fabrictestseam.Peer(p)
+		pr := fabrictestseam.PairOf(p).Peer()
 		old := pr.NewestSession()
 		if old == nil {
 			t.Fatal("no session after commissioning")
@@ -138,12 +140,12 @@ func TestControllerRecoversFromASilentRestart(t *testing.T) {
 			if !old.IsPeerLost() {
 				t.Fatal("the session the device lost was not dropped")
 			}
-			pr := fabrictestseam.Peer(p)
+			pr := fabrictestseam.PairOf(p).Peer()
 			s := pr.NewestSession()
 			if s == nil || s == old {
 				t.Fatalf("the subscription reported on %v, want a new session", s)
 			}
-			if !fabrictestseam.Peers(p.Controller).Initiated(s) {
+			if !fabrictestseam.ControllerOf(p.Controller).Peers().Initiated(s) {
 				t.Fatal("the new session is not the controller's: the device re-established a subscription it did not persist")
 			}
 		})
@@ -161,12 +163,12 @@ func TestControllerRecoversFromASilentRestart(t *testing.T) {
 			waitPersistedSubscription(ctx, t, site, p)
 			restartSilently(ctx, t, site, p)
 			waitOnReported(ctx, t, site, p, pl, ep, reports)
-			pr := fabrictestseam.Peer(p)
+			pr := fabrictestseam.PairOf(p).Peer()
 			s := pr.NewestSession()
 			if s == nil || s == old {
 				t.Fatalf("the subscription reported on %v, want a new session", s)
 			}
-			if fabrictestseam.Peers(p.Controller).Initiated(s) {
+			if fabrictestseam.ControllerOf(p.Controller).Peers().Initiated(s) {
 				t.Fatal("the new session is the controller's, want the one the restarted device opened to re-establish its subscription")
 			}
 			if old.IsPeerLost() || old.IsClosed() {
@@ -183,7 +185,7 @@ type subscribed struct {
 	site    *fabrictest.Site
 	p       *fabrictest.Pair
 	pl      *plug
-	ep      uint16
+	ep      datatype.EndpointNumber
 	old     *exchange.Session
 	reports chan *interaction.Report
 }
@@ -192,7 +194,7 @@ func subscribedPair(t *testing.T) subscribed {
 	t.Helper()
 	site, p, pl, ep := pairWithPlug(t, fabrictest.Options{})
 	ctx := testContext(t)
-	old := fabrictestseam.Peer(p).NewestSession()
+	old := fabrictestseam.PairOf(p).Peer().NewestSession()
 	if old == nil {
 		t.Fatal("no session after commissioning")
 	}
@@ -227,7 +229,7 @@ func waitPersistedSubscription(ctx context.Context, t *testing.T, site *fabricte
 }
 
 // waitOnReported sets the plug on and waits until a report carried it.
-func waitOnReported(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair, pl *plug, ep uint16, reports chan *interaction.Report) {
+func waitOnReported(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair, pl *plug, ep datatype.EndpointNumber, reports chan *interaction.Report) {
 	t.Helper()
 	if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(true); return nil }); err != nil {
 		t.Fatal(err)
@@ -237,7 +239,7 @@ func waitOnReported(ctx context.Context, t *testing.T, site *fabrictest.Site, p 
 		for {
 			select {
 			case r := <-reports:
-				v, ok := r.Value(ep, onoff.ClusterID, onoff.AttrOnOff)
+				v, ok := r.Value(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)
 				on = on || (ok && v.El.Bool)
 			default:
 				return on

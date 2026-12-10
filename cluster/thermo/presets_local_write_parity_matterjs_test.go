@@ -39,6 +39,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -56,20 +58,20 @@ type localThermostat struct {
 	srv  *thermo.ThermostatServer
 }
 
-func newLocalThermostat(t *testing.T, numberOfPresets uint8, presets []thermo.Preset) *localThermostat {
+func newLocalThermostat(t *testing.T, numberOfPresets uint8, presets []tdef.PresetStruct) *localThermostat {
 	t.Helper()
 	site, dev, srv := onlineThermostat(t, thermostatConfig(numberOfPresets, presets))
 	return &localThermostat{site: site, dev: dev, srv: srv}
 }
 
 // writePresets is PresetsLocalWriteTest.ts:28-30.
-func (l *localThermostat) writePresets(t *testing.T, presets []thermo.Preset) error {
+func (l *localThermostat) writePresets(t *testing.T, presets []tdef.PresetStruct) error {
 	t.Helper()
 	return act(t, l.dev, func(ctx context.Context) error { return l.srv.SetPresets(ctx, presets) })
 }
 
 // mustWrite is a write the case expects to succeed.
-func (l *localThermostat) mustWrite(t *testing.T, presets []thermo.Preset) {
+func (l *localThermostat) mustWrite(t *testing.T, presets []tdef.PresetStruct) {
 	t.Helper()
 	if err := l.writePresets(t, presets); err != nil {
 		t.Fatal(err)
@@ -96,8 +98,8 @@ func (r *refusingStore) SavePresets(context.Context, []byte, []byte) error { ret
 
 func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 	t.Run("stores a locally written preset and generates a handle", func(t *testing.T) {
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
-		l.mustWrite(t, []thermo.Preset{newPreset()})
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		stored := l.srv.Presets()
 		if len(stored) != 1 || len(stored[0].PresetHandle.Value) != 16 || *stored[0].CoolingSetpoint != 2600 || stored[0].BuiltIn.Null || stored[0].BuiltIn.Value {
 			t.Errorf("stored presets %+v", stored)
@@ -106,16 +108,16 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 
 	t.Run("stores presets written directly to persistedPresets", func(t *testing.T) {
 		// The Go server's one local write stores what persistedPresets holds.
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
-		l.mustWrite(t, []thermo.Preset{newPreset()})
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		if stored := l.srv.Presets(); len(stored) != 1 || len(stored[0].PresetHandle.Value) != 16 {
 			t.Errorf("stored presets %+v", stored)
 		}
 	})
 
 	t.Run("serves the stored presets through the attribute", func(t *testing.T) {
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
-		l.mustWrite(t, []thermo.Preset{newPreset()})
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		presets := servedPresets(t, l.srv)
 		if len(presets) != 1 || *presets[0].CoolingSetpoint != 2600 || *presets[0].HeatingSetpoint != 2000 || len(presets[0].PresetHandle.Value) != 16 {
 			t.Errorf("served presets %+v", presets)
@@ -123,18 +125,18 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 	})
 
 	t.Run("announces the attribute as changed", func(t *testing.T) {
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
 		announcements := recordThermostatChanges(l.srv)
-		l.mustWrite(t, []thermo.Preset{newPreset()})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		if n := announcements.count(presetsAttribute); n != 1 {
 			t.Errorf("Presets announced %d times, want 1", n)
 		}
 	})
 
 	t.Run("announces nothing when the write is refused", func(t *testing.T) {
-		l := newLocalThermostat(t, 2, []thermo.Preset{})
+		l := newLocalThermostat(t, 2, []tdef.PresetStruct{})
 		announcements := recordThermostatChanges(l.srv)
-		if err := l.writePresets(t, []thermo.Preset{newPreset(), newPreset(), newPreset()}); err == nil {
+		if err := l.writePresets(t, []tdef.PresetStruct{newPreset(), newPreset(), newPreset()}); err == nil {
 			t.Fatal("three presets for two accepted")
 		}
 		if n := announcements.count(presetsAttribute); n != 0 {
@@ -150,11 +152,11 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		addThermostat := func() *thermo.ThermostatServer {
 			var srv *thermo.ThermostatServer
 			if err := dev.Act(func(n *node.Node) error {
-				cfg := thermostatConfig(5, []thermo.Preset{})
+				cfg := thermostatConfig(5, []tdef.PresetStruct{})
 				cfg.Clock = site.Clock()
 				cfg.PresetStore = store.NewThermostatPresetStore(n.Store(), "thermostat")
 				var err error
-				if srv, err = thermo.New(cfg); err != nil {
+				if srv, err = thermo.NewThermostat(cfg); err != nil {
 					return err
 				}
 				return n.Aggregator().Add(context.Background(), thermostatEndpoint(srv))
@@ -165,7 +167,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		}
 
 		first := addThermostat()
-		if err := act(t, dev, func(ctx context.Context) error { return first.SetPresets(ctx, []thermo.Preset{newPreset()}) }); err != nil {
+		if err := act(t, dev, func(ctx context.Context) error { return first.SetPresets(ctx, []tdef.PresetStruct{newPreset()}) }); err != nil {
 			t.Fatal(err)
 		}
 		handle := first.Presets()[0].PresetHandle.Value
@@ -187,8 +189,8 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		// The Go server hands out a copy of its presets: an edit of an
 		// element that is never written reaches nothing, as matter.js's
 		// abandoned transaction does not.
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
-		l.mustWrite(t, []thermo.Preset{newPreset()})
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		edited := l.srv.Presets()
 		h := int16(2100)
 		edited[0].HeatingSetpoint = &h
@@ -198,11 +200,11 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 	})
 
 	t.Run("edits a stored preset addressed by its handle", func(t *testing.T) {
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
-		l.mustWrite(t, []thermo.Preset{newPreset()})
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		handle := l.srv.Presets()[0].PresetHandle.Value
 		h := int16(2100)
-		l.mustWrite(t, []thermo.Preset{newPreset(withHandle(handle), func(p *thermo.Preset) { p.HeatingSetpoint = &h })})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset(withHandle(handle), func(p *tdef.PresetStruct) { p.HeatingSetpoint = &h })})
 		stored := l.srv.Presets()
 		if len(stored) != 1 || !bytes.Equal(stored[0].PresetHandle.Value, handle) || *stored[0].HeatingSetpoint != 2100 {
 			t.Errorf("stored presets %+v", stored)
@@ -210,10 +212,10 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 	})
 
 	t.Run("rejects a preset citing an unknown handle and keeps the stored presets", func(t *testing.T) {
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
-		l.mustWrite(t, []thermo.Preset{newPreset()})
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		before := l.srv.Presets()
-		err := l.writePresets(t, []thermo.Preset{newPreset(withHandle([]byte{1, 2, 3, 4}))})
+		err := l.writePresets(t, []tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))})
 		wantStatusCode(t, err, im.StatusNotFound, "does not exist in old Presets")
 		after := l.srv.Presets()
 		if len(after) != 1 || !bytes.Equal(after[0].PresetHandle.Value, before[0].PresetHandle.Value) {
@@ -223,8 +225,8 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 
 	t.Run("validates every write that shares one transaction", func(t *testing.T) {
 		// A refused write leaves the next one validated as well.
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
-		unknownHandle := []thermo.Preset{newPreset(withHandle([]byte{1, 2, 3, 4}))}
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
+		unknownHandle := []tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))}
 		for range 2 {
 			wantStatusCode(t, l.writePresets(t, unknownHandle), im.StatusNotFound, "does not exist in old Presets")
 		}
@@ -237,7 +239,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		// validated is not stored, and the next one is validated again.
 		site := fabrictest.NewSite(t, fabrictest.Options{})
 		ps := &refusingStore{}
-		cfg := thermostatConfig(5, []thermo.Preset{})
+		cfg := thermostatConfig(5, []tdef.PresetStruct{})
 		cfg.PresetStore = ps
 		srv := newServer(t, site, cfg)
 		dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{thermostatEndpoint(srv)}})
@@ -245,7 +247,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		l := &localThermostat{site: site, dev: dev, srv: srv}
 
 		var outcomes []string
-		for _, presets := range [][]thermo.Preset{{newPreset()}, {newPreset(withHandle([]byte{1, 2, 3, 4}))}} {
+		for _, presets := range [][]tdef.PresetStruct{{newPreset()}, {newPreset(withHandle([]byte{1, 2, 3, 4}))}} {
 			if err := l.writePresets(t, presets); err != nil {
 				outcomes = append(outcomes, err.Error())
 			} else {
@@ -260,30 +262,30 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 	})
 
 	t.Run("refuses more presets for a scenario than its preset type allows", func(t *testing.T) {
-		cfg := thermostatConfig(5, []thermo.Preset{})
+		cfg := thermostatConfig(5, []tdef.PresetStruct{})
 		cfg.PresetTypes[0].NumberOfPresets = 1
 		cfg.PresetTypes[0].PresetTypeFeatures = tdef.PresetTypeFeaturesSupportsNames
 		site, dev, srv := onlineThermostat(t, cfg)
 		l := &localThermostat{site: site, dev: dev, srv: srv}
-		wantStatusCode(t, l.writePresets(t, []thermo.Preset{newPreset(withName("Home")), newPreset(withName("Office"))}),
+		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{newPreset(withName("Home")), newPreset(withName("Office"))}),
 			im.StatusResourceExhausted, "Number of presets (2) for scenario Occupied exceeds allowed number (1)")
 	})
 
 	t.Run("rejects more presets than the thermostat supports", func(t *testing.T) {
 		// At b25ed960 the scenario admits three named presets, so only the
 		// total count can refuse the third.
-		cfg := thermostatConfig(2, []thermo.Preset{})
+		cfg := thermostatConfig(2, []tdef.PresetStruct{})
 		cfg.PresetTypes[0].NumberOfPresets = 3
 		cfg.PresetTypes[0].PresetTypeFeatures = tdef.PresetTypeFeaturesSupportsNames
 		site, dev, srv := onlineThermostat(t, cfg)
 		l := &localThermostat{site: site, dev: dev, srv: srv}
-		wantStatusCode(t, l.writePresets(t, []thermo.Preset{newPreset(withName("a")), newPreset(withName("b")), newPreset(withName("c"))}), im.StatusResourceExhausted, "exceeds NumberOfPresets")
+		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{newPreset(withName("a")), newPreset(withName("b")), newPreset(withName("c"))}), im.StatusResourceExhausted, "exceeds NumberOfPresets")
 		l.wantNoneStored(t)
 	})
 
 	t.Run("rejects an unknown handle before the count it would exceed", func(t *testing.T) {
-		l := newLocalThermostat(t, 1, []thermo.Preset{})
-		l.mustWrite(t, []thermo.Preset{newPreset()})
+		l := newLocalThermostat(t, 1, []tdef.PresetStruct{})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		stored := l.srv.Presets()
 		err := l.writePresets(t, append(slices.Clone(stored), newPreset(withHandle([]byte{1, 2, 3, 4}))))
 		wantStatusCode(t, err, im.StatusNotFound, "does not exist in old Presets")
@@ -293,11 +295,11 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 	})
 
 	t.Run("rejects one more unnamed preset for a full scenario as exhausted, not as a duplicate name", func(t *testing.T) {
-		cfg := thermostatConfig(2, []thermo.Preset{})
+		cfg := thermostatConfig(2, []tdef.PresetStruct{})
 		cfg.PresetTypes[0].NumberOfPresets = 1
 		site, dev, srv := onlineThermostat(t, cfg)
 		l := &localThermostat{site: site, dev: dev, srv: srv}
-		l.mustWrite(t, []thermo.Preset{newPreset()})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		stored := l.srv.Presets()
 		wantStatusCode(t, l.writePresets(t, append(slices.Clone(stored), newPreset())), im.StatusResourceExhausted, "for scenario")
 		if after := l.srv.Presets(); len(after) != 1 || !bytes.Equal(after[0].PresetHandle.Value, stored[0].PresetHandle.Value) {
@@ -306,40 +308,40 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 	})
 
 	t.Run("rejects a named preset when the preset type does not support names", func(t *testing.T) {
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
-		wantStatusCode(t, l.writePresets(t, []thermo.Preset{newPreset(withName("Home"))}), im.StatusConstraintError, "Preset names are not supported")
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
+		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{newPreset(withName("Home"))}), im.StatusConstraintError, "Preset names are not supported")
 		l.wantNoneStored(t)
 	})
 
 	t.Run("accepts an unnamed preset, which carries no name", func(t *testing.T) {
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
-		l.mustWrite(t, []thermo.Preset{newPreset()})
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		if n := l.srv.Presets()[0].Name; n != nil {
 			t.Errorf("name %+v, want none", n)
 		}
 	})
 
 	t.Run("rejects two unnamed presets for one scenario", func(t *testing.T) {
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
-		wantStatusCode(t, l.writePresets(t, []thermo.Preset{newPreset(), newPreset()}), im.StatusConstraintError, "Duplicate preset name")
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
+		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{newPreset(), newPreset()}), im.StatusConstraintError, "Duplicate preset name")
 		l.wantNoneStored(t)
 	})
 
 	t.Run("clears an activePresetHandle no preset carries", func(t *testing.T) {
-		cfg := thermostatConfig(5, []thermo.Preset{})
+		cfg := thermostatConfig(5, []tdef.PresetStruct{})
 		cfg.ActivePresetHandle = filled(16, 7)
 		_, _, srv := onlineThermostat(t, cfg)
 		if h := srv.ActivePresetHandle(); h != nil {
 			t.Errorf("activePresetHandle %x, want null", h)
 		}
-		if v, _ := srv.MatterRead(0x004E); v != nil {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x004E); v != nil {
 			t.Errorf("ActivePresetHandle reads %v, want null", v)
 		}
 	})
 
 	t.Run("keeps an activePresetHandle a configured preset carries", func(t *testing.T) {
 		configured := newPreset(withHandle(filled(16, 7)))
-		cfg := thermostatConfig(5, []thermo.Preset{configured})
+		cfg := thermostatConfig(5, []tdef.PresetStruct{configured})
 		cfg.ActivePresetHandle = configured.PresetHandle.Value
 		_, _, srv := onlineThermostat(t, cfg)
 		if h := srv.ActivePresetHandle(); !bytes.Equal(h, configured.PresetHandle.Value) {
@@ -348,33 +350,33 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 	})
 
 	t.Run("refuses to remove the active preset", func(t *testing.T) {
-		l := newLocalThermostat(t, 5, []thermo.Preset{})
-		l.mustWrite(t, []thermo.Preset{newPreset()})
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{})
+		l.mustWrite(t, []tdef.PresetStruct{newPreset()})
 		handle := l.srv.Presets()[0].PresetHandle.Value
 		if err := act(t, l.dev, func(ctx context.Context) error { return l.srv.SetActivePresetHandle(ctx, handle) }); err != nil {
 			t.Fatal(err)
 		}
-		wantStatusCode(t, l.writePresets(t, []thermo.Preset{}), im.StatusInvalidInState, "while it is the active preset")
+		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{}), im.StatusInvalidInState, "while it is the active preset")
 		if n := len(l.srv.Presets()); n != 1 {
 			t.Errorf("%d stored presets, want 1", n)
 		}
 	})
 
 	t.Run("keeps a built-in preset that a write sends with a null builtIn", func(t *testing.T) {
-		builtIn := newPreset(withHandle(filled(16, 7)), func(p *thermo.Preset) { p.BuiltIn.Value = true })
-		l := newLocalThermostat(t, 5, []thermo.Preset{builtIn})
+		builtIn := newPreset(withHandle(filled(16, 7)), func(p *tdef.PresetStruct) { p.BuiltIn.Value = true })
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{builtIn})
 		nullBuiltIn := builtIn
 		nullBuiltIn.BuiltIn = spec.NullOf[bool]()
-		l.mustWrite(t, []thermo.Preset{nullBuiltIn})
+		l.mustWrite(t, []tdef.PresetStruct{nullBuiltIn})
 		if stored := l.srv.Presets(); len(stored) != 1 || stored[0].BuiltIn.Null || !stored[0].BuiltIn.Value {
 			t.Errorf("stored presets %+v, want the built-in one", stored)
 		}
 	})
 
 	t.Run("refuses to remove a preset the application marked built-in", func(t *testing.T) {
-		builtIn := newPreset(withHandle(filled(16, 7)), func(p *thermo.Preset) { p.BuiltIn.Value = true })
-		l := newLocalThermostat(t, 5, []thermo.Preset{builtIn})
-		wantStatusCode(t, l.writePresets(t, []thermo.Preset{}), im.StatusConstraintError, "Cannot remove built-in preset")
+		builtIn := newPreset(withHandle(filled(16, 7)), func(p *tdef.PresetStruct) { p.BuiltIn.Value = true })
+		l := newLocalThermostat(t, 5, []tdef.PresetStruct{builtIn})
+		wantStatusCode(t, l.writePresets(t, []tdef.PresetStruct{}), im.StatusConstraintError, "Cannot remove built-in preset")
 		stored := l.srv.Presets()
 		if len(stored) != 1 || !bytes.Equal(stored[0].PresetHandle.Value, builtIn.PresetHandle.Value) || !stored[0].BuiltIn.Value {
 			t.Errorf("stored presets %+v", stored)

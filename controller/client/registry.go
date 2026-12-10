@@ -16,9 +16,12 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // RegistryConfig is what a [Registry] works with.
@@ -41,26 +44,27 @@ type RegistryConfig struct {
 	Subscriptions *interaction.Subscriptions
 	// AutoStart starts every commissioned, enabled node in Start —
 	// matter.js NetworkServer.autoStartCommissionedPeers (NetworkServer.ts:242,
-	// read by Peers.#nodeOnline, Peers.ts:164-175 at db021da0). matter.js
+	// read by Peers.#nodeOnline, Peers.ts:164-175 at db021da0). A disabled
+	// node stays stopped, where matter.js's connect() enables it
+	// (packages/matter.js/src/CommissioningController.ts:679-680). matter.js
 	// defaults it to true; the registry, a seam below the controller,
-	// leaves it to its composer: controller.New sets it unless
-	// controller.Config.ManualStart, so the controller's default is
-	// matter.js's.
+	// leaves it to its composer. controller.New always sets it:
+	// controller.Config.ManualStart decides only whether New calls Start,
+	// and a ManualStart program's own Start then starts the nodes, as
+	// matter.js's autoConnect: false leaves them to a later connect()
+	// (packages/matter.js/src/CommissioningController.ts:878-880; #729).
 	AutoStart bool
-	// Node is the template of every node: its Hooks, Logger, Clock, Rand
-	// and FlushInterval. ID, Peer, Interaction and Store are the
+	// Node is the template of every node: its Logger, Clock, Rand and
+	// FlushInterval. ID, Peer, Interaction and Store are the
 	// registry's; the commissioning choices (AutoSubscribe,
 	// DefaultSubscription, NewlyCommissioned, NoInitialRead) are a
 	// commission's ([CommissionOptions]).
 	Node Config
-	// HooksFor, when set, returns the hooks of the node with local id in
-	// place of Node.Hooks, so a host tells its nodes' callbacks apart.
-	HooksFor func(id string) Hooks
 	// Logger receives the registry's diagnostics; nil discards them.
 	Logger *slog.Logger
 	// Clock paces the expiry of discovered addresses and nodes; nil is the
 	// system clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// MaxImageBytesPerNode is each node's image quota: the bytes its
 	// image is charged, its attribute values in their stored form and what
 	// each endpoint, cluster, attribute and TLV element of it holds in
@@ -117,9 +121,12 @@ const idPrefix = "peer"
 // and CommissioningClient.commission refuses a node with a peer address
 // (CommissioningClient.ts:204-209).
 type Registry struct {
-	cfg   RegistryConfig
+	cfg RegistryConfig
+	// on are the observers of every node the registry holds
+	// (observers.go).
+	on    registryObservers
 	log   *slog.Logger
-	clock exchange.Clock
+	clock clock.Clock
 	store Store
 	// inflight counts the registry's reactions (internal/inflight
 	// RegistryReactions): the group the clock carries, nil outside a
@@ -130,7 +137,7 @@ type Registry struct {
 	// node and the event id before it runs, so a test can hold the
 	// reaction past the moment the node's subscription became
 	// established (issue #628).
-	reactionGate func(n *Node, event uint32)
+	reactionGate func(n *Node, event datatype.EventID)
 
 	// op is matter.js Peers.#mutex (Peers.ts:91): it serializes the
 	// registration of a fabric operation, ForAddress's creation, the cull,
@@ -144,18 +151,18 @@ type Registry struct {
 	ops    map[*Node]*fabricOp
 	leaves map[*Node]*leaveLatch
 	nextID int
-	timer  exchange.Timer
+	timer  clock.Timer
 	closed bool
 	// removeFabric, when set, stands between a decommission and its
 	// RemoveFabric invoke: the test seam of matter.js's patchRemoveFabric
 	// (DecommissionTest.ts:48-58 at db91886c), set only by
 	// export_test.go's PatchRemoveFabric. Nil invokes directly.
-	removeFabric func(fabricIndex uint8, invoke func(fabricIndex uint8) (Result, error)) (Result, error)
+	removeFabric func(fabricIndex datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (Result, error)) (Result, error)
 
 	// icdMu guards icdTables, the ICD state of our fabrics — matter.js
 	// Fabric.icd (FabricIcd.ts), one peer table per fabric.
 	icdMu     sync.Mutex
-	icdTables map[uint8]*icd.PeerTable
+	icdTables map[datatype.FabricIndex]*icd.PeerTable
 
 	// ctx ends the registry's background work on Close.
 	ctx    context.Context
@@ -168,8 +175,9 @@ type Registry struct {
 // commissioned node's protocol peer is bound from its record
 // (CommissioningClient.ts:139-142, #bindPeer :685-714). A node that fails
 // to load is logged and skipped (:141-147). The id counter moves past
-// every stored "peerN" (ClientNodeStores.ts:44-54).
-func NewRegistry(cfg RegistryConfig) (*Registry, error) {
+// every stored "peerN" (ClientNodeStores.ts:44-54). ctx bounds the load
+// from cfg.Store.
+func NewRegistry(ctx context.Context, cfg RegistryConfig) (*Registry, error) {
 	switch {
 	case cfg.Commissioner == nil:
 		return nil, fmt.Errorf("%w: no Commissioner", ErrConfig)
@@ -185,30 +193,30 @@ func NewRegistry(cfg RegistryConfig) (*Registry, error) {
 		r.log = slog.New(slog.DiscardHandler)
 	}
 	if r.clock == nil {
-		r.clock = exchange.SystemClock{}
+		r.clock = clock.System{}
 	}
 	r.inflight = inflight.Of(r.clock)
 	if r.store == nil {
 		r.store = &MemoryStore{}
 	}
 	r.ctx, r.cancel = context.WithCancel(context.Background())
-	r.icdTables = map[uint8]*icd.PeerTable{}
+	r.icdTables = map[datatype.FabricIndex]*icd.PeerTable{}
 	// Check-Ins arrive unsecured on the exchange manager
 	// (SecureChannelProtocol.ts:135-166).
 	cfg.Exchanges.SetCheckInReceiver(r.receiveCheckIn)
-	ids, err := r.store.NodeIDs()
+	ids, err := r.store.NodeIDs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("client: registry: %w", err)
 	}
 	for _, id := range ids {
 		r.reserveID(id)
-		n, stored, err := r.restore(id)
+		n, stored, err := r.restore(ctx, id)
 		if err != nil {
 			// A node that cannot load is kept, unavailable, with the
 			// cause — its id stays visible and the others load
 			// (Peers.ts:144-161 at db021da0).
 			r.log.Warn("matter.controller.client.registry.load_failed", slog.String("node", id), slog.Any("err", err))
-			if n, err = r.unavailable(id, stored, err); err != nil {
+			if n, err = r.unavailable(ctx, id, stored, err); err != nil {
 				continue
 			}
 		}
@@ -245,49 +253,42 @@ func (r *Registry) allocateIDLocked() string {
 	}
 }
 
-// nodeConfig is the template with the registry's fields and hooks
-// (hooksFor): every node the registry builds carries them, a node that
-// failed to load as well (R3-fsm-3801), so a chain the host passes as
-// HooksFor sees its Deleted. The caller sets holder to the node it built.
-func (r *Registry) nodeConfig(id string) (Config, *nodeHolder) {
+// nodeConfig is the template with the registry's fields: every node the
+// registry builds is the registry's — its events reach the registry's
+// observers — a node that failed to load as well (R3-fsm-3801), so a
+// registry observer sees its Deleted.
+func (r *Registry) nodeConfig(id string) Config {
 	cfg := r.cfg.Node
 	cfg.ID, cfg.Store, cfg.Peer, cfg.Interaction = id, r.store, nil, nil
-	holder := &nodeHolder{}
-	cfg.Hooks = r.hooksFor(id, holder)
+	cfg.owner = r
 	cfg.maxImageBytes = r.cfg.MaxImageBytesPerNode
 	cfg.AutoSubscribe, cfg.DefaultSubscription, cfg.NewlyCommissioned, cfg.NoInitialRead = false, nil, false, false
 	if cfg.Logger == nil {
 		cfg.Logger = r.log
 	}
-	return cfg, holder
+	return cfg
 }
 
 // restore builds a stored node, bound to its peer when its record has a
 // peer address. addr is the record's peer address field decoded alone,
 // also when restore fails on another field or on the peer.
-func (r *Registry) restore(id string) (n *Node, addr *PeerAddress, err error) {
-	stored, err := r.store.Load(id)
+func (r *Registry) restore(ctx context.Context, id string) (n *Node, addr *PeerAddress, err error) {
+	values, err := r.store.LoadEntry(ctx, id, entryRecord)
 	if err != nil {
 		return nil, nil, err
 	}
-	var rec Record
-	for _, ep := range stored {
-		for _, c := range ep.Clusters {
-			if ep.Number == 0 && c.ID == recordCluster {
-				addr = storedPeerAddress(c.Values)
-				if rec, err = decodeRecord(c.Values); err != nil {
-					return nil, addr, err
-				}
-			}
-		}
+	addr = storedPeerAddress(values)
+	rec, err := decodeRecord(values)
+	if err != nil {
+		return nil, addr, err
 	}
 	var p *peer.Peer
 	if rec.PeerAddress != nil {
-		if p, err = r.cfg.Peers.AddKnownPeer(rec.knownDescriptor()); err != nil {
+		if p, err = r.cfg.Peers.AddKnownPeer(rec.knownDescriptor()); err != nil { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 			return nil, addr, err
 		}
 	}
-	n, err = r.build(id, p)
+	n, err = r.build(ctx, id, p)
 	return n, addr, err
 }
 
@@ -296,7 +297,7 @@ func (r *Registry) restore(id string) (n *Node, addr *PeerAddress, err error) {
 // packages/node/src/node/ClientNode.ts:408-418 at db91886c
 // (ClientNode.peerAddress): with the commissioning state not loaded, the
 // address is read from storage, whatever else the state holds.
-func storedPeerAddress(values map[uint32][]byte) *PeerAddress {
+func storedPeerAddress(values entryFields) *PeerAddress {
 	b := values[recPeerAddress]
 	if b == nil {
 		return nil
@@ -315,15 +316,14 @@ func storedPeerAddress(values map[uint32][]byte) *PeerAddress {
 // unavailable is the node of id that failed to load with cause: no image,
 // no peer, its store untouched until it is erased (Delete, Forget), its
 // Start and LoadError the cause, its PeerAddress stored, the address its
-// stored record names (nil for none), its hooks the registry's.
-func (r *Registry) unavailable(id string, stored *PeerAddress, cause error) (*Node, error) {
-	cfg, holder := r.nodeConfig(id)
+// stored record names (nil for none), the registry's as any other.
+func (r *Registry) unavailable(ctx context.Context, id string, stored *PeerAddress, cause error) (*Node, error) {
+	cfg := r.nodeConfig(id)
 	cfg.Store = unavailableStore{r.store}
-	n, err := newNode(cfg)
+	n, err := newNode(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	holder.set(n)
 	n.loadErr = fmt.Errorf("%w: %q: %w", ErrLoadFailed, id, cause)
 	n.storedAddr = stored
 	return n, nil
@@ -333,23 +333,39 @@ func (r *Registry) unavailable(id string, stored *PeerAddress, cause error) (*No
 // writes nothing, so the stored data stays as it was, and erases.
 type unavailableStore struct{ Store }
 
-func (unavailableStore) Load(string) ([]StoredEndpoint, error) { return nil, nil }
+func (unavailableStore) Load(context.Context, string) ([]StoredEndpoint, error) { return nil, nil }
 
-func (unavailableStore) Save(string, uint16, uint32, map[uint32][]byte, *uint32) error { return nil }
+func (unavailableStore) Save(context.Context, string, datatype.EndpointNumber, datatype.ClusterID, map[datatype.AttributeID][]byte, *datatype.DataVersion) error {
+	return nil
+}
 
-func (unavailableStore) EraseCluster(string, uint16, uint32) error { return nil }
+func (unavailableStore) EraseCluster(context.Context, string, datatype.EndpointNumber, datatype.ClusterID) error {
+	return nil
+}
 
-func (unavailableStore) EraseEndpoint(string, uint16) error { return nil }
+func (unavailableStore) EraseEndpoint(context.Context, string, datatype.EndpointNumber) error {
+	return nil
+}
 
-// build creates a node of id, bound to p when it is not nil, its hooks
-// the registry's.
-func (r *Registry) build(id string, p *peer.Peer) (*Node, error) {
-	cfg, holder := r.nodeConfig(id)
-	n, err := newNode(cfg)
+func (unavailableStore) LoadEntry(context.Context, string, store.SettingKey) (map[uint32][]byte, error) {
+	return map[uint32][]byte{}, nil
+}
+
+func (unavailableStore) SaveEntries(context.Context, string, map[store.SettingKey]map[uint32][]byte) error {
+	return nil
+}
+
+func (unavailableStore) EraseEntries(context.Context, string, ...store.SettingKey) error {
+	return nil
+}
+
+// build creates a node of id, bound to p when it is not nil, the
+// registry's.
+func (r *Registry) build(ctx context.Context, id string, p *peer.Peer) (*Node, error) {
+	n, err := newNode(ctx, r.nodeConfig(id))
 	if err != nil {
 		return nil, err
 	}
-	holder.set(n)
 	n.icd = newICDClient(n, icdEnv{table: r.icdTable, ownNodeID: r.ownNodeID})
 	if err := n.icd.load(n.storedICD); err != nil {
 		return nil, fmt.Errorf("client: loading node %q: icd registration: %w", id, err)
@@ -358,10 +374,10 @@ func (r *Registry) build(id string, p *peer.Peer) (*Node, error) {
 	if n.Record().DiscoveredAt.IsZero() {
 		// CommissioningClient.initialize (CommissioningClient.ts:125-127).
 		now := r.clock.Now()
-		n.updateRecord(func(rec *Record) { rec.DiscoveredAt = now })
+		n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.DiscoveredAt = now })) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	}
 	if p != nil {
-		r.bindPeer(n, p)
+		r.bindPeer(n, p) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		// The Check-In receive path of a stored registration is re-armed
 		// with the registry (IcdClient.ts:107-115, :413-420).
 		n.icd.restoreReceivePath()
@@ -371,7 +387,7 @@ func (r *Registry) build(id string, p *peer.Peer) (*Node, error) {
 
 // icdTable is the ICD peer table of our fabric index, nil for a fabric we
 // do not have.
-func (r *Registry) icdTable(fabricIndex uint8) *icd.PeerTable {
+func (r *Registry) icdTable(fabricIndex datatype.FabricIndex) *icd.PeerTable {
 	if r.fabricByIndex(fabricIndex) == nil {
 		return nil
 	}
@@ -386,7 +402,7 @@ func (r *Registry) icdTable(fabricIndex uint8) *icd.PeerTable {
 }
 
 // ownNodeID is our node id on the fabric (IcdClient.ts:715-724, fabric.nodeId).
-func (r *Registry) ownNodeID(fabricIndex uint8) (uint64, bool) {
+func (r *Registry) ownNodeID(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool) {
 	f := r.fabricByIndex(fabricIndex)
 	if f == nil || f.Identity == nil {
 		return 0, false
@@ -420,25 +436,6 @@ func (r *Registry) receiveCheckIn(payload []byte) bool {
 	return false
 }
 
-// nodeHolder hands a node's wrapped hooks the node they belong to.
-type nodeHolder struct {
-	// mu guards n.
-	mu sync.Mutex
-	n  *Node
-}
-
-func (h *nodeHolder) set(n *Node) {
-	h.mu.Lock()
-	h.n = n
-	h.mu.Unlock()
-}
-
-func (h *nodeHolder) get() *Node {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.n
-}
-
 // bindPeer couples the node with its protocol peer — #bindPeer
 // (CommissioningClient.ts:685-714): the node's peer and interaction are
 // set, and the record follows the peer's descriptor (#update, :721-741)
@@ -456,12 +453,11 @@ func (r *Registry) bindPeer(n *Node, p *peer.Peer) {
 	p.SetMedium(func() peer.Medium { return n.Properties().Medium() })
 	follow := func() {
 		d := p.Descriptor()
-		n.updateRecord(func(rec *Record) { rec.applyPeer(d) })
+		n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.applyPeer(d) }))
 	}
-	stop := p.Observe(peer.Observer{
-		SessionAdded: func(*exchange.Session) { follow() },
-		Updated:      follow,
-	})
+	stopAdded := p.OnSessionAdded(func(*exchange.Session) { follow() })
+	stopUpdated := p.OnUpdated(follow)
+	stop := func() { stopAdded(); stopUpdated() }
 	r.mu.Lock()
 	if old := r.bound[n]; old != nil {
 		old()
@@ -491,7 +487,7 @@ func (r *Registry) add(n *Node) {
 }
 
 // remove drops n and manages the expiry timer (Peers.ts:112 at db021da0),
-// then runs n's Deleted hook — once, for a node the registry held (review
+// then tells n's deleted observers — once, for a node the registry held (review
 // II, R2-P1-ctl-05).
 func (r *Registry) remove(n *Node) {
 	r.mu.Lock()
@@ -500,8 +496,8 @@ func (r *Registry) remove(n *Node) {
 	removed := len(r.nodes) < held
 	r.mu.Unlock()
 	r.manageExpiration()
-	if h := n.cfg.Hooks.Deleted; removed && h != nil {
-		h()
+	if removed {
+		fire(n, "deleted", &n.on.deleted, &n.all.deleted, struct{}{})
 	}
 }
 
@@ -559,10 +555,16 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) e
 	return nil
 }
 
-// Start brings the registry online — Peers.#nodeOnline (Peers.ts:154-169):
-// with AutoStart every commissioned, enabled node is started in turn, an
-// error logged and the next one started (:157-165); then the expiry timer
-// is managed (:168).
+// Start brings the registry online — Peers.#nodeOnline (Peers.ts:170-185
+// at db91886c): with AutoStart (autoStartCommissionedPeers, Peers.ts:171)
+// every node is visited in turn (the loop, Peers.ts:172-182), one not
+// commissioned or disabled skipped (Peers.ts:173-175), the others
+// started, an error logged and the next one started (the try/catch,
+// Peers.ts:176-181); then the expiry timer is managed (Peers.ts:184).
+// One deliberate difference: matter.js's catch accepts only a MatterError
+// (MatterError.accept, Peers.ts:179) and rethrows any other, ending the
+// loop, where Start logs every node's error and goes on. ErrClosed has
+// no counterpart in #nodeOnline.
 func (r *Registry) Start(ctx context.Context) error {
 	r.mu.Lock()
 	closed := r.closed
@@ -584,11 +586,14 @@ func (r *Registry) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop takes the registry offline — Peers.#nodeOffline (Peers.ts:171-176):
-// the expiry timer is cancelled and every node stopped in turn. It returns
-// the nodes' errors joined: a node whose stop outlasted ctx is offline and
-// completes its stop by itself ([Node.Stop]); a second Stop stops every
-// node again and waits, within its own ctx, for those.
+// Stop takes the registry offline — Peers.#nodeOffline (Peers.ts:187-192
+// at db91886c): the expiry timer is cancelled (Peers.ts:188) and every
+// node stopped in turn (Peers.ts:189-191). The rest is Go's own, where
+// matter.js catches nothing and a failed peer.stop() ends the loop: Stop
+// stops every node and returns their errors joined; a node whose stop
+// outlasted ctx is offline and completes its stop by itself
+// ([Node.Stop]); a second Stop stops every node again and waits, within
+// its own ctx, for those.
 func (r *Registry) Stop(ctx context.Context) error {
 	r.cancelExpiration()
 	nodes := r.Nodes()
@@ -701,7 +706,7 @@ func (r *Registry) Commissioned() []*Node {
 
 // isGroupNodeID reports a Group Node ID, 0xFFFF_FFFF_FFFF_xxxx — matter.js
 // NodeId.fromGroupId (packages/types/src/datatype/NodeId.ts:62-64).
-func isGroupNodeID(id uint64) bool { return id&0xFFFF_FFFF_FFFF_0000 == 0xFFFF_FFFF_FFFF_0000 }
+func isGroupNodeID(id datatype.NodeID) bool { return id&0xFFFF_FFFF_FFFF_0000 == 0xFFFF_FFFF_FFFF_0000 }
 
 // Get is the node of local id, nil when there is none.
 //
@@ -744,7 +749,7 @@ func (r *Registry) Size() int {
 
 // fabricByIndex is the fabric of our index, nil when we have none —
 // FabricManager.maybeFor (NetworkClient.ts:443).
-func (r *Registry) fabricByIndex(index uint8) *commissioner.Fabric {
+func (r *Registry) fabricByIndex(index datatype.FabricIndex) *commissioner.Fabric {
 	for _, f := range r.cfg.Fabrics {
 		if f.FabricIndex == index {
 			return f
@@ -759,7 +764,9 @@ func (r *Registry) fabricByIndex(index uint8) *commissioner.Fabric {
 // a new node takes id when given (:477-483, :960; reserved, so no
 // allocation hands it out again) and an allocated one otherwise, joins
 // the registry and takes the address, bound to its peer but neither
-// started nor auto-subscribed (:487-495).
+// started nor auto-subscribed (:487-495). A record that could not be saved
+// returns the node with [ErrNotPersisted]; it is in the registry all the
+// same.
 func (r *Registry) ForAddress(addr PeerAddress, id string) (*Node, error) {
 	if r.fabricByIndex(addr.FabricIndex) == nil {
 		return nil, ErrForeignFabric
@@ -796,44 +803,15 @@ func (r *Registry) ForAddress(addr PeerAddress, id string) (*Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	n, err := r.build(id, nil)
+	n, err := r.build(ownStoreIO(), id, nil)
 	if err != nil {
 		return nil, err
 	}
-	n.updateRecord(func(rec *Record) {
+	perr := n.updateRecord(func(rec *Record) {
 		a := addr
 		rec.PeerAddress = &a
 	})
 	r.bindPeer(n, p)
 	r.add(n)
-	return n, nil
-}
-
-// hooksFor are a node's hooks: the host's, wrapped by the registry's
-// reactions (D6 of brief AL): the registry's work for an event runs
-// before the host's Event.
-func (r *Registry) hooksFor(id string, holder *nodeHolder) Hooks {
-	h := r.cfg.Node.Hooks
-	if r.cfg.HooksFor != nil {
-		h = r.cfg.HooksFor(id)
-	}
-	host := h.Event
-	h.Event = func(endpoint uint16, cluster, event uint32, e EventData, value any) {
-		if n := holder.get(); n != nil {
-			r.onEvent(n, endpoint, cluster, event, value, n.deliveryLive.Load())
-		}
-		if host != nil {
-			host(endpoint, cluster, event, e, value)
-		}
-	}
-	hostAlive := h.SubscriptionAlive
-	h.SubscriptionAlive = func() {
-		if n := holder.get(); n != nil && n.latchLabel() {
-			r.goWork(func() { r.reconcileLabel(n) })
-		}
-		if hostAlive != nil {
-			hostAlive()
-		}
-	}
-	return h
+	return n, perr
 }

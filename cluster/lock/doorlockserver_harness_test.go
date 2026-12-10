@@ -27,10 +27,13 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -74,7 +77,7 @@ type hardwareCall struct {
 }
 
 func (h *testHardware) HandleLockOperation(_ context.Context, op lock.LockOperation) error {
-	state, _ := h.srv.MatterRead(lockdef.AttrLockState)
+	state, _ := h.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState)
 	h.mu.Lock()
 	h.calls = append(h.calls, hardwareCall{op: op, lockState: state})
 	called, gate := h.called, h.gate
@@ -132,13 +135,13 @@ type lockFixture struct {
 	pair *fabrictest.Pair
 	srv  *lock.DoorLockServer
 	hw   *testHardware
-	ep   uint16
-	mark uint64
+	ep   datatype.EndpointNumber
+	mark datatype.EventNumber
 }
 
 // newLockFixture builds the server cfg describes on a new site and
 // commissions it, the lock a bridged endpoint of the device.
-func newLockFixture(t *testing.T, cfg lock.DoorLockConfig) *lockFixture {
+func newLockFixture(t *testing.T, cfg lock.Config) *lockFixture {
 	t.Helper()
 	lockSite.Lock()
 	t.Cleanup(lockSite.Unlock)
@@ -150,7 +153,7 @@ func newLockFixture(t *testing.T, cfg lock.DoorLockConfig) *lockFixture {
 	if cfg.Hardware == nil {
 		cfg.Hardware = hw
 	}
-	srv, err := lock.New(cfg)
+	srv, err := lock.New(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("lock.New: %v", err)
 	}
@@ -178,10 +181,10 @@ func newLockFixture(t *testing.T, cfg lock.DoorLockConfig) *lockFixture {
 // created by FabricIndex.NO_FABRIC there, the fabric of MockServerNode's
 // online actor (mock-server-node.ts:173-180); the port's requests come
 // from the pair's fabric, so the user is created by that.
-func lockState() lock.DoorLockConfig {
+func lockState() lock.Config {
 	locked := lockdef.LockStateLocked
-	return lock.DoorLockConfig{
-		Features:                            lock.FeatureUSR | lock.FeaturePIN,
+	return lock.Config{
+		Features:                            lockdef.FeatureUser | lockdef.FeaturePinCredential,
 		LockState:                           &locked,
 		LockType:                            lockdef.LockTypeDeadBolt,
 		OperatingMode:                       lockdef.OperatingModeNormal,
@@ -205,7 +208,7 @@ func lockState() lock.DoorLockConfig {
 }
 
 // createLock is DoorLockServerTest.ts:92-96.
-func createLock(t *testing.T, edit func(*lock.DoorLockConfig)) *lockFixture {
+func createLock(t *testing.T, edit func(*lock.Config)) *lockFixture {
 	t.Helper()
 	cfg := lockState()
 	if edit != nil {
@@ -235,11 +238,11 @@ func scheduledUser(userType lockdef.UserTypeEnum, expiresAt *int64) store.DoorLo
 
 // scheduledLockState is setUpScheduledLock's state
 // (DoorLockServerTest.ts:185-212) on TestScheduledDoorLockServer (:107-115).
-func scheduledLockState(users ...store.DoorLockUser) lock.DoorLockConfig {
+func scheduledLockState(users ...store.DoorLockUser) lock.Config {
 	locked := lockdef.LockStateLocked
-	return lock.DoorLockConfig{
-		Features: lock.FeaturePIN | lock.FeatureUSR | lock.FeatureCOTA | lock.FeatureUBOLT |
-			lock.FeatureWDSCH | lock.FeatureYDSCH | lock.FeatureHDSCH,
+	return lock.Config{
+		Features: lockdef.FeaturePinCredential | lockdef.FeatureUser | lockdef.FeatureCredentialOverTheAirAccess | lockdef.FeatureUnbolting |
+			lockdef.FeatureWeekDayAccessSchedules | lockdef.FeatureYearDayAccessSchedules | lockdef.FeatureHolidaySchedules,
 		LockState:                                &locked,
 		LockType:                                 lockdef.LockTypeOther,
 		OperatingMode:                            lockdef.OperatingModeNormal,
@@ -266,7 +269,7 @@ func scheduledLockState(users ...store.DoorLockUser) lock.DoorLockConfig {
 }
 
 // setUpScheduledLock is DoorLockServerTest.ts:181-262.
-func setUpScheduledLock(t *testing.T, edit func(*lock.DoorLockConfig), users ...store.DoorLockUser) *lockFixture {
+func setUpScheduledLock(t *testing.T, edit func(*lock.Config), users ...store.DoorLockUser) *lockFixture {
 	t.Helper()
 	cfg := scheduledLockState(users...)
 	if edit != nil {
@@ -277,7 +280,7 @@ func setUpScheduledLock(t *testing.T, edit func(*lock.DoorLockConfig), users ...
 
 // invoke invokes a DoorLock command over the wire, timed when the command
 // requires it.
-func (f *lockFixture) invoke(cmd uint32, req spec.Encodable) (interaction.Result, error) {
+func (f *lockFixture) invoke(cmd datatype.CommandID, req spec.Encodable) (interaction.Result, error) {
 	f.t.Helper()
 	path := im.ConcreteCommandPath{Endpoint: f.ep, Cluster: lockdef.ClusterID, Command: cmd}
 	if c := lockdef.Definition.Command(cmd, spec.Request); c != nil && c.Access.Timed {
@@ -287,7 +290,7 @@ func (f *lockFixture) invoke(cmd uint32, req spec.Encodable) (interaction.Result
 }
 
 // must invokes and fails the test on an error.
-func (f *lockFixture) must(cmd uint32, req spec.Encodable) interaction.Result {
+func (f *lockFixture) must(cmd datatype.CommandID, req spec.Encodable) interaction.Result {
 	f.t.Helper()
 	res, err := f.invoke(cmd, req)
 	if err != nil {
@@ -297,7 +300,7 @@ func (f *lockFixture) must(cmd uint32, req spec.Encodable) interaction.Result {
 }
 
 // refused invokes and fails the test unless the device refuses.
-func (f *lockFixture) refused(cmd uint32, req spec.Encodable) *interaction.StatusError {
+func (f *lockFixture) refused(cmd datatype.CommandID, req spec.Encodable) *interaction.StatusError {
 	f.t.Helper()
 	_, err := f.invoke(cmd, req)
 	var se *interaction.StatusError
@@ -364,7 +367,7 @@ func (f *lockFixture) userStatus() lockdef.UserStatusEnum {
 
 // lockStateNow reads LockState.
 func (f *lockFixture) lockStateNow() any {
-	v, _ := f.srv.MatterRead(lockdef.AttrLockState)
+	v, _ := f.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState)
 	return v
 }
 
@@ -380,7 +383,7 @@ type lockEvents struct {
 // event log; markEvents moves the mark (matter.js's `.length = 0`).
 func (f *lockFixture) events() lockEvents {
 	f.t.Helper()
-	return f.eventsSince(f.mark)
+	return f.eventsSince(uint64(f.mark))
 }
 
 // allEvents are the lock's events since the case started.
@@ -398,7 +401,7 @@ func (f *lockFixture) eventsSince(mark uint64) lockEvents {
 	var out lockEvents
 	for i := range got {
 		e := &got[i]
-		if e.Number <= mark || !e.HasValue {
+		if e.Number <= datatype.EventNumber(mark) || !e.HasValue {
 			continue
 		}
 		switch e.Path.Event {
@@ -418,7 +421,7 @@ func (f *lockFixture) eventsSince(mark uint64) lockEvents {
 // eventPaths are the lock's four events the cases observe.
 func (f *lockFixture) eventPaths() []im.ConcreteEventPath {
 	paths := make([]im.ConcreteEventPath, 0, 4)
-	for _, id := range []uint32{lockdef.EventDoorLockAlarm, lockdef.EventLockOperation, lockdef.EventLockOperationError, lockdef.EventLockUserChange} {
+	for _, id := range []datatype.EventID{lockdef.EventDoorLockAlarm, lockdef.EventLockOperation, lockdef.EventLockOperationError, lockdef.EventLockUserChange} {
 		paths = append(paths, im.ConcreteEventPath{
 			Endpoint: f.ep, Cluster: lockdef.ClusterID, Event: id,
 			HasEndpoint: true, HasCluster: true, HasEvent: true,
@@ -567,10 +570,10 @@ func nextIndex(n *spec.Nullable[uint16]) *uint16 {
 
 // withPairFabric is a local request context on the pair's fabric.
 func withPairFabric() context.Context {
-	return im.WithFabricFilter(context.Background(), false, pairFabric)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: pairFabric})
 }
 
 // nullFabric and nullNode are the null FabricIndex and SourceNode of an
 // event of no fabric.
-func nullFabric() spec.Nullable[uint8] { return spec.NullOf[uint8]() }
-func nullNode() spec.Nullable[uint64]  { return spec.NullOf[uint64]() }
+func nullFabric() spec.Nullable[datatype.FabricIndex] { return spec.NullOf[datatype.FabricIndex]() }
+func nullNode() spec.Nullable[datatype.NodeID]        { return spec.NullOf[datatype.NodeID]() }

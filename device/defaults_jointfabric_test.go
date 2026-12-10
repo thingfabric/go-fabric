@@ -10,60 +10,61 @@ import (
 	"thingfabric.dev/go-fabric/cluster/jointfabric"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fakeDatastoreSync answers every push and fetch empty.
 type fakeDatastoreSync struct{}
 
-func (fakeDatastoreSync) SyncEndpointGroupID(context.Context, uint64, dsdef.DatastoreEndpointGroupIDEntryStruct) error {
+func (fakeDatastoreSync) SyncEndpointGroupID(context.Context, datatype.NodeID, dsdef.DatastoreEndpointGroupIDEntryStruct) error {
 	return nil
 }
 
-func (fakeDatastoreSync) SyncNodeKeySet(context.Context, uint64, dsdef.DatastoreNodeKeySetEntryStruct) error {
+func (fakeDatastoreSync) SyncNodeKeySet(context.Context, datatype.NodeID, dsdef.DatastoreNodeKeySetEntryStruct) error {
 	return nil
 }
 
-func (fakeDatastoreSync) SyncBindings(context.Context, uint64, []dsdef.DatastoreEndpointBindingEntryStruct) error {
+func (fakeDatastoreSync) SyncBindings(context.Context, datatype.NodeID, []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	return nil
 }
 
-func (fakeDatastoreSync) SyncEndpointBindings(context.Context, uint64, uint16, []dsdef.DatastoreEndpointBindingEntryStruct) error {
+func (fakeDatastoreSync) SyncEndpointBindings(context.Context, datatype.NodeID, datatype.EndpointNumber, []dsdef.DatastoreEndpointBindingEntryStruct) error {
 	return nil
 }
 
-func (fakeDatastoreSync) SyncACL(context.Context, uint64, dsdef.DatastoreACLEntryStruct) error {
+func (fakeDatastoreSync) SyncACL(context.Context, datatype.NodeID, dsdef.DatastoreACLEntryStruct) error {
 	return nil
 }
 
-func (fakeDatastoreSync) SyncACLs(context.Context, uint64, []dsdef.DatastoreACLEntryStruct) error {
+func (fakeDatastoreSync) SyncACLs(context.Context, datatype.NodeID, []dsdef.DatastoreACLEntryStruct) error {
 	return nil
 }
 
-func (fakeDatastoreSync) SyncGroupKeySet(context.Context, uint64, dsdef.DatastoreGroupKeySetStruct) error {
+func (fakeDatastoreSync) SyncGroupKeySet(context.Context, datatype.NodeID, dsdef.DatastoreGroupKeySetStruct) error {
 	return nil
 }
 
-func (fakeDatastoreSync) FetchEndpointList(context.Context, uint64) ([]dsdef.DatastoreEndpointEntryStruct, error) {
+func (fakeDatastoreSync) FetchEndpointList(context.Context, datatype.NodeID) ([]dsdef.DatastoreEndpointEntryStruct, error) {
 	return nil, nil
 }
 
-func (fakeDatastoreSync) FetchEndpointGroupList(context.Context, uint64, uint16) ([]dsdef.DatastoreGroupInformationEntryStruct, error) {
+func (fakeDatastoreSync) FetchEndpointGroupList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]dsdef.DatastoreGroupInformationEntryStruct, error) {
 	return nil, nil
 }
 
-func (fakeDatastoreSync) FetchEndpointBindingList(context.Context, uint64, uint16) ([]dsdef.DatastoreEndpointBindingEntryStruct, error) {
+func (fakeDatastoreSync) FetchEndpointBindingList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]dsdef.DatastoreEndpointBindingEntryStruct, error) {
 	return nil, nil
 }
 
-func (fakeDatastoreSync) FetchGroupKeySetList(context.Context, uint64) ([]uint16, error) {
+func (fakeDatastoreSync) FetchGroupKeySetList(context.Context, datatype.NodeID) ([]uint16, error) {
 	return nil, nil
 }
 
-func (fakeDatastoreSync) FetchGroupKeySet(context.Context, uint64, uint16) (dsdef.DatastoreGroupKeySetStruct, error) {
+func (fakeDatastoreSync) FetchGroupKeySet(context.Context, datatype.NodeID, uint16) (dsdef.DatastoreGroupKeySetStruct, error) {
 	return dsdef.DatastoreGroupKeySetStruct{}, nil
 }
 
-func (fakeDatastoreSync) FetchACLList(context.Context, uint64) ([]dsdef.DatastoreACLEntryStruct, error) {
+func (fakeDatastoreSync) FetchACLList(context.Context, datatype.NodeID) ([]dsdef.DatastoreACLEntryStruct, error) {
 	return nil, nil
 }
 
@@ -78,12 +79,12 @@ func jointFabricDevice() (*Device, error) {
 }
 
 func jointFabricCases() []struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	build   func() (*Device, error)
 	want    any
 } {
 	return []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		build   func() (*Device, error)
 		want    any
 	}{

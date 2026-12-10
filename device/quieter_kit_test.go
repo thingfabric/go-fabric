@@ -4,6 +4,7 @@
 package device_test
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -25,7 +26,7 @@ var quieterExceptions = map[string]string{}
 // cluster's definition and is a contract.AttributeChangeNotifier is also a
 // contract.AttributeReportNotifier — so the bridge reports the attribute
 // through its throttle, not at every change — and a
-// contract.ClusterQuiescer, so the throttle's deferred report ends with
+// contract.Lifecycle, so the throttle's deferred report ends with
 // the server. Each type is built with the values New requires of it
 // (device.InitialFor, decision 17); the walk moved here from
 // script/quiescecheck for them.
@@ -34,23 +35,21 @@ func TestQuieterServersReportAndQuiesce(t *testing.T) {
 	seen := map[string]string{}
 	built := 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(ty, device.Options{StableKey: device.StringKey("q:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
+		dev, err := device.New(context.Background(), ty, device.Options{StableKey: device.StringKey("q:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
 		if err != nil {
 			continue // a type whose defaults need a feature selection or a port
 		}
 		built++
 		for _, srv := range dev.Servers() {
-			def := spec.Lookup(srv.MatterClusterID())
+			def := spec.Lookup(srv.MatterDescribe().ID)
 			if def == nil {
 				continue
 			}
 			quiet := ""
-			if l, ok := srv.(contract.ClusterAttributeLister); ok {
-				for _, id := range l.MatterAttributes() {
-					if a := def.Attribute(id); a != nil && a.Quality.Quieter {
-						quiet = a.Name
-						break
-					}
+			for _, id := range srv.MatterDescribe().Attributes {
+				if a := def.Attribute(id); a != nil && a.Quality.Quieter {
+					quiet = a.Name
+					break
 				}
 			}
 			if quiet == "" {
@@ -60,7 +59,7 @@ func TestQuieterServersReportAndQuiesce(t *testing.T) {
 				continue
 			}
 			_, reports := srv.(contract.AttributeReportNotifier)
-			_, quiesces := srv.(contract.ClusterQuiescer)
+			_, quiesces := srv.(contract.Lifecycle)
 			if reports && quiesces {
 				continue
 			}
@@ -78,7 +77,7 @@ func TestQuieterServersReportAndQuiesce(t *testing.T) {
 	sort.Strings(names)
 	for _, typ := range names {
 		if _, ok := quieterExceptions[typ]; !ok {
-			t.Errorf("%s: %s — implement contract.AttributeReportNotifier and contract.ClusterQuiescer (forward them from the specserver.Server it keeps)", typ, seen[typ])
+			t.Errorf("%s: %s — implement contract.AttributeReportNotifier and contract.Lifecycle (forward them from the specserver.Server it keeps)", typ, seen[typ])
 		}
 	}
 	for typ := range quieterExceptions {

@@ -22,6 +22,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // chipCasesEnv narrows the families further to a comma-separated list of
@@ -183,12 +185,12 @@ type picsSet struct {
 	sortedEP []uint16
 }
 
-func (p *picsSet) endpoint(t *testing.T, deviceType uint32) uint16 {
+func (p *picsSet) endpoint(t *testing.T, deviceType datatype.DeviceTypeID) uint16 {
 	t.Helper()
 	if deviceType == 0 {
 		return 0
 	}
-	ep, ok := p.epOf[deviceType]
+	ep, ok := p.epOf[uint32(deviceType)]
 	if !ok {
 		t.Fatalf("no endpoint of the reference daemon advertises device type 0x%04X", deviceType)
 	}
@@ -244,13 +246,13 @@ func devicePICS(ctx context.Context, t *testing.T, h *harness, bin string, flags
 
 	set := &picsSet{byEP: map[uint16]string{}, values: map[uint16]map[string]string{}, honest: map[uint16]string{}, epOf: map[uint32]uint16{}}
 	for _, dt := range endpointDeviceTypes {
-		set.epOf[dt] = br.endpointFor(t, dt)
+		set.epOf[dt] = br.endpointFor(t, datatype.DeviceTypeID(dt))
 	}
 	for _, dt := range variantDeviceTypes[daemonVariant] {
-		set.epOf[dt] = br.endpointFor(t, dt)
+		set.epOf[dt] = br.endpointFor(t, datatype.DeviceTypeID(dt))
 	}
 	for key, at := range pseudoEndpoints {
-		set.epOf[key] = br.endpointAfter(t, at[0], at[1])
+		set.epOf[key] = br.endpointAfter(t, datatype.DeviceTypeID(at[0]), datatype.DeviceTypeID(at[1]))
 	}
 
 	overrides, err := readPICS(filepath.Join("testdata", "reference-bridge.pics"))
@@ -468,7 +470,7 @@ func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases 
 			case fam.perEndpoint[c.Name]:
 				for _, ep := range pics.sortedEP {
 					t.Run(fmt.Sprintf("ep%d", ep), func(t *testing.T) {
-						runPythonCase(ctx, t, h, fam, c, c.ID+fmt.Sprintf("@ep%d", ep), pics.honest[ep], ep, true, pics.epOf, bin, flags)
+						runPythonCase(ctx, t, h, fam, c, c.ID+fmt.Sprintf("@ep%d", ep), pics.honest[ep], datatype.EndpointNumber(ep), true, pics.epOf, bin, flags)
 					})
 				}
 			case c.Kind == "py":
@@ -491,11 +493,11 @@ func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases 
 				if fam.labPath[c.Name] {
 					p = pics.honest[ep]
 				}
-				runPythonCase(ctx, t, h, fam, c, c.ID, p, ep, passEP, pics.epOf, bin, flags)
+				runPythonCase(ctx, t, h, fam, c, c.ID, p, datatype.EndpointNumber(ep), passEP, pics.epOf, bin, flags)
 			case c.Kind == "yaml":
 				dt := fam.deviceTypeOf(c.Name)
 				ep := pics.endpoint(t, dt)
-				runYamlCase(ctx, t, h, fam, c, pics.byEP[ep], ep, dt != 0 && !fam.ownEndpoints[c.Name], pics.epOf, bin, flags)
+				runYamlCase(ctx, t, h, fam, c, pics.byEP[ep], datatype.EndpointNumber(ep), dt != 0 && !fam.ownEndpoints[c.Name], pics.epOf, bin, flags)
 			}
 			t.Logf("%s: %s", c.ID, time.Since(start).Round(100*time.Millisecond))
 		})
@@ -607,7 +609,7 @@ elif new not in s:
 	}
 }
 
-func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c chipCase, id, pics string, ep uint16, passEP bool, epOf map[uint32]uint16, bin string, flags map[string]bool) {
+func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c chipCase, id, pics string, ep datatype.EndpointNumber, passEP bool, epOf map[uint32]uint16, bin string, flags map[string]bool) {
 	t.Helper()
 	skipNotApplicable(t, c, id, ep)
 	work := newCaseWork(t, h)
@@ -638,7 +640,7 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 		if strings.HasPrefix(a, "PIXIT.ACE.APPENDPOINT:") && activePICS != nil {
 			app := activePICS.epOf[dtOnOffLight]
 			if passEP && ep != 0 {
-				app = ep
+				app = uint16(ep)
 			}
 			a = fmt.Sprintf("PIXIT.ACE.APPENDPOINT:%d", app)
 		}
@@ -733,7 +735,7 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 	t.Logf("%s: %d tests (%d skipped), %d steps (%d skipped)", id, counts.Tests, counts.TestsSkipped, counts.Steps, counts.StepsSkipped)
 }
 
-func runYamlCase(ctx context.Context, t *testing.T, h *harness, fam family, c chipCase, pics string, ep uint16, passEP bool, epOf map[uint32]uint16, bin string, flags map[string]bool) {
+func runYamlCase(ctx context.Context, t *testing.T, h *harness, fam family, c chipCase, pics string, ep datatype.EndpointNumber, passEP bool, epOf map[uint32]uint16, bin string, flags map[string]bool) {
 	t.Helper()
 	skipNotApplicable(t, c, c.ID, ep)
 	if fam.uncommissioned[c.Name] {
@@ -811,11 +813,11 @@ func expandEndpointArgs(t *testing.T, args []string, epOf map[uint32]uint16) []s
 
 // descriptorEndpoint returns the --endpoint the image's descriptor gives a
 // case, if any.
-func descriptorEndpoint(args []string) (uint16, bool) {
+func descriptorEndpoint(args []string) (datatype.EndpointNumber, bool) {
 	for i := 0; i+1 < len(args); i++ {
 		if args[i] == "--endpoint" {
 			v, err := strconv.ParseUint(args[i+1], 10, 16)
-			return uint16(v), err == nil
+			return datatype.EndpointNumber(v), err == nil
 		}
 	}
 	return 0, false
@@ -841,7 +843,7 @@ func lenientPICS(text string) map[string]string {
 // PICS of the endpoint it runs on. A case whose expression is false does
 // not apply to the DUT; matter.js leaves it out of the run the same way
 // (packages/testing/src/test-descriptor.ts filter).
-func (p *picsSet) applicable(t *testing.T, c chipCase, ep uint16) bool {
+func (p *picsSet) applicable(t *testing.T, c chipCase, ep datatype.EndpointNumber) bool {
 	t.Helper()
 	if c.PICS == "" {
 		return true
@@ -850,14 +852,14 @@ func (p *picsSet) applicable(t *testing.T, c chipCase, ep uint16) bool {
 	if err != nil {
 		t.Fatalf("%s: %v", c.ID, err)
 	}
-	return ast.evaluate(p.values[ep])
+	return ast.evaluate(p.values[uint16(ep)])
 }
 
 // skipNotApplicable skips a case whose descriptor PICS expression is false
 // for the DUT — class (b), with the expression as the record — and notes it
 // for the golden file and docs/certifiability.md. The per-endpoint PICS
 // checker runs regardless: it is what holds the PICS honest.
-func skipNotApplicable(t *testing.T, c chipCase, id string, ep uint16) {
+func skipNotApplicable(t *testing.T, c chipCase, id string, ep datatype.EndpointNumber) {
 	t.Helper()
 	if activePICS == nil || activePICS.applicable(t, c, ep) || strings.Contains(id, "@") {
 		return
@@ -948,9 +950,9 @@ func (f family) caseTimeout(name string) time.Duration {
 }
 
 // deviceTypeOf is the device type whose endpoint a case runs against.
-func (f family) deviceTypeOf(name string) uint32 {
+func (f family) deviceTypeOf(name string) datatype.DeviceTypeID {
 	if dt, ok := f.endpoints[name]; ok {
-		return dt
+		return datatype.DeviceTypeID(dt)
 	}
 	return f.deviceType
 }

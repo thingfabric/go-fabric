@@ -19,8 +19,9 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 )
 
@@ -52,7 +53,10 @@ type CertificateOptions struct {
 	// (:1000-1001); this module asks no third party unless told to.
 	FetchGitHubCertificates bool
 	// GitHub is the development-certificate repository; the zero value is
-	// [DefaultGitHubConfig].
+	// matter.js DclGithubConfig.defaults (DclConfig.ts:46-52),
+	// connectedhomeip's development certificates on master, and an empty
+	// APIURL, Owner (with Repo and Branch), CertPath or CDSignerCertPath
+	// takes its default.
 	GitHub GitHubConfig
 	// UpdateInterval is the refresh period; 0 is [DefaultUpdateInterval],
 	// a negative one refreshes never (updateInterval null).
@@ -61,7 +65,7 @@ type CertificateOptions struct {
 	Store dcl.Store
 	// Clock times the refresh and stamps FetchedAt; nil is the system
 	// clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Logger receives the store's log; nil discards it.
 	Logger *slog.Logger
 	// Revocations is revocation information from outside the DCL,
@@ -74,15 +78,15 @@ type CertificateOptions struct {
 // DclCertificateService.CertificateMetadata (DclCertificateService.ts:
 // 2094-2108).
 type CertificateMetadata struct {
-	Subject       string    `json:"subject,omitempty"`
-	SubjectAsText string    `json:"subjectAsText,omitempty"`
-	SubjectKeyID  string    `json:"subjectKeyId"`
-	SerialNumber  string    `json:"serialNumber"`
-	VID           uint16    `json:"vid"`
-	IsRoot        bool      `json:"isRoot"`
-	IsProduction  bool      `json:"isProduction"`
-	Kind          Kind      `json:"kind,omitempty"`
-	FetchedAt     time.Time `json:"fetchedAt"`
+	Subject       string            `json:"subject,omitempty"`
+	SubjectAsText string            `json:"subjectAsText,omitempty"`
+	SubjectKeyID  string            `json:"subjectKeyId"`
+	SerialNumber  string            `json:"serialNumber"`
+	VID           datatype.VendorID `json:"vid"`
+	IsRoot        bool              `json:"isRoot"`
+	IsProduction  bool              `json:"isProduction"`
+	Kind          Kind              `json:"kind,omitempty"`
+	FetchedAt     time.Time         `json:"fetchedAt"`
 }
 
 func (m CertificateMetadata) kind() Kind {
@@ -115,11 +119,11 @@ type storedIndex struct {
 // at 0ceb202d) for what the attestation check needs: the PAAs and CD
 // signers fetched from the ledger, persisted and refreshed daily, the
 // GitHub development-certificate fallback behind an option, and the CRL
-// revocation check (revocation.go). It implements attestation.PAAStore
-// and attestation.Revocations; commissioner.Context.Attestation takes it.
+// revocation check (revocation.go). It implements attestation.PAAStore;
+// commissioner.Context.Attestation takes it.
 type CertificateStore struct {
 	opts   CertificateOptions
-	clock  exchange.Clock
+	clock  clock.Clock
 	log    *slog.Logger
 	store  dcl.Store
 	github *githubClient
@@ -128,7 +132,7 @@ type CertificateStore struct {
 	mu     sync.Mutex
 	index  map[string]storedCertificate
 	closed bool
-	timer  exchange.Timer
+	timer  clock.Timer
 	// fetching holds the in-flight update (#fetchPromise, :300): a slot
 	// of one, taken by lockFetch, which a waiter leaves when its context
 	// ends (review II, R2-P6-bound-1911).
@@ -150,16 +154,12 @@ type CertificateStore struct {
 	// in the crypto.
 	verifyCDSigner func(der, skid []byte) (*ecdsa.PublicKey, error)
 
-	// lookupTimeout bounds PAA's and CDSigner's lookups, which
-	// attestation.PAAStore gives no context: attestationLookupTimeout, a
-	// test sets it shorter.
+	// lookupTimeout bounds PAA's and CDSigner's lookups within the
+	// caller's context: attestationLookupTimeout, a test sets it shorter.
 	lookupTimeout time.Duration
 }
 
-var (
-	_ attestation.PAAStore    = (*CertificateStore)(nil)
-	_ attestation.Revocations = (*CertificateStore)(nil)
-)
+var _ attestation.PAAStore = (*CertificateStore)(nil)
 
 // OpenCertificateStore loads the stored trust store, runs the first update
 // and starts the periodic one — the service's construction
@@ -178,7 +178,7 @@ func OpenCertificateStore(ctx context.Context, opts CertificateOptions) (*Certif
 	}
 	s.periodic, s.cancelPeriodic = context.WithCancel(context.Background())
 	if s.clock == nil {
-		s.clock = exchange.SystemClock{}
+		s.clock = clock.System{}
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)
@@ -201,8 +201,9 @@ func OpenCertificateStore(ctx context.Context, opts CertificateOptions) (*Certif
 	if err := s.loadIndex(ctx); err != nil {
 		return nil, fmt.Errorf("dcl: load the trust store: %w", err)
 	}
-	// update answers an offline store by doing nothing (:342-343).
-	s.Update(ctx, false)
+	// update answers an offline store by doing nothing (:342-343); a
+	// failed first update is logged, and the store opens on what it holds.
+	_ = s.Update(ctx, false)
 	if !s.offline() && opts.UpdateInterval >= 0 {
 		s.scheduleUpdate() //nolint:contextcheck // the periodic update outlives the opening context
 	}
@@ -227,7 +228,7 @@ func (s *CertificateStore) scheduleUpdate() {
 		return
 	}
 	s.timer = s.clock.AfterFunc(s.interval(), func() {
-		s.Update(s.periodic, false)
+		_ = s.Update(s.periodic, false) // logged by Update; the next one is scheduled regardless
 		s.scheduleUpdate()
 	})
 }
@@ -331,9 +332,9 @@ func (s *CertificateStore) lookup(skid string) (storedCertificate, bool) {
 // getCertificate and getCertificateAsDer with considerTestCertificates
 // (DeviceAttestationValidator.ts:235, :269), the self-heal of
 // [CertificateStore.CertificateDER] included.
-func (s *CertificateStore) PAA(skid []byte) (attestation.PAA, bool) {
+func (s *CertificateStore) PAA(ctx context.Context, skid []byte) (attestation.PAA, bool) {
 	id := hexUpper(skid)
-	ctx, cancel := s.attestationContext()
+	ctx, cancel := s.attestationContext(ctx)
 	defer cancel()
 	der, err := s.CertificateDER(ctx, id, GetCertificateOptions{ConsiderTestCertificates: &considerAll})
 	if err != nil {
@@ -343,22 +344,23 @@ func (s *CertificateStore) PAA(skid []byte) (attestation.PAA, bool) {
 	return attestation.PAA{DER: der, Production: e.IsProduction, FetchedAt: e.FetchedAt}, true
 }
 
-// attestationLookupTimeout bounds PAA's and CDSigner's lookups, which
-// attestation.PAAStore gives no context: the ledger request, and the wait
-// for a running update in front of PAA's self-heal — an update holds the
-// slot for up to maxRootsPerUpdate requests. Past it PAA answers with the
-// stored bytes, as when the re-fetch fails (review II, R2-C2-conc-1904).
-// The value is revocationLookupTimeout's, this module's judgement.
+// attestationLookupTimeout bounds PAA's and CDSigner's lookups within the
+// caller's context: the ledger request, and the wait for a running update
+// in front of PAA's self-heal — an update holds the slot for up to
+// maxRootsPerUpdate requests. Past it PAA answers with the stored bytes,
+// as when the re-fetch fails (review II, R2-C2-conc-1904); the validator
+// does not take an answer under an ended context. The value is
+// revocationLookupTimeout's, this module's judgement.
 const attestationLookupTimeout = 10 * time.Second
 
-// attestationContext is the context of one PAA or CDSigner lookup,
+// attestationContext is the context of one PAA or CDSigner lookup: ctx,
 // bounded by lookupTimeout (attestationLookupTimeout when unset).
-func (s *CertificateStore) attestationContext() (context.Context, context.CancelFunc) {
+func (s *CertificateStore) attestationContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	d := s.lookupTimeout
 	if d <= 0 {
 		d = attestationLookupTimeout
 	}
-	return context.WithTimeout(context.Background(), d)
+	return context.WithTimeout(ctx, d)
 }
 
 // considerAll is the validator's considerTestCertificates: true.
@@ -463,38 +465,48 @@ type GetOrFetchCertificateOptions struct {
 }
 
 // GetOrFetchCertificate is a certificate's metadata, fetched from the
-// ledger's roots and stored when the store lacks it and is not offline;
-// false when neither has it, the trust policy filters it out or the ledger
-// fails. Mirrors matter.js packages/protocol/src/dcl/
+// ledger's roots and stored when the store lacks it and is not offline.
+// [ErrCertificateNotFound] is an answer — neither has it, or the trust
+// policy filters it out; any other error is a failed fetch or the end of
+// ctx. Mirrors matter.js packages/protocol/src/dcl/
 // DclCertificateService.ts:747-792 (getOrFetchCertificate).
-func (s *CertificateStore) GetOrFetchCertificate(ctx context.Context, skid string, o GetOrFetchCertificateOptions) (CertificateMetadata, bool) {
+func (s *CertificateStore) GetOrFetchCertificate(ctx context.Context, skid string, o GetOrFetchCertificateOptions) (CertificateMetadata, error) {
 	id := normalizeKeyID(skid)
 	if m, ok := s.Certificate(id, o.GetCertificateOptions); ok {
-		return m, true
+		return m, nil
 	}
 	if s.offline() {
-		return CertificateMetadata{}, false
+		return CertificateMetadata{}, ErrCertificateNotFound
 	}
 	if !s.tryLockFetch() {
 		// An update is running: its outcome is the answer (:764-768 at
 		// 862ad75f), unless the caller's context ends first.
-		if s.awaitUpdate(ctx) != nil {
-			return CertificateMetadata{}, false
+		if err := s.awaitUpdate(ctx); err != nil {
+			return CertificateMetadata{}, err
 		}
-		return s.Certificate(id, o.GetCertificateOptions)
+		return s.certificate(id, o.GetCertificateOptions)
 	}
 	defer s.unlockFetch()
 	isProduction := o.IsProduction == nil || *o.IsProduction
 	stored, err := s.fetchAndStoreRootCertificateBySkid(ctx, id, isProduction, false)
 	if err != nil {
 		s.log.Debug("dcl.certificates.fetch_failed", slog.String("skid", id), slog.Any("err", err))
-		return CertificateMetadata{}, false
+		return CertificateMetadata{}, err
 	}
 	if !stored {
 		s.log.Debug("dcl.certificates.not_in_dcl", slog.String("skid", id), slog.Bool("production", isProduction))
-		return CertificateMetadata{}, false
+		return CertificateMetadata{}, ErrCertificateNotFound
 	}
-	return s.Certificate(id, o.GetCertificateOptions)
+	return s.certificate(id, o.GetCertificateOptions)
+}
+
+// certificate is [CertificateStore.Certificate] with
+// [ErrCertificateNotFound] for false.
+func (s *CertificateStore) certificate(id string, o GetCertificateOptions) (CertificateMetadata, error) {
+	if m, ok := s.Certificate(id, o); ok {
+		return m, nil
+	}
+	return CertificateMetadata{}, ErrCertificateNotFound
 }
 
 // DeleteCertificate removes a certificate from the store; one it does not
@@ -590,7 +602,7 @@ func (s *CertificateStore) clientFor(isProduction bool) *dcl.Client {
 // as a production CD signer in place of a stored one that failed. Any
 // other certificate, a PAA or PAI under that key identifier in
 // particular, is no CD signer.
-func (s *CertificateStore) CDSigner(skid []byte) (*ecdsa.PublicKey, bool) {
+func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.PublicKey, bool) {
 	if len(skid) != cdSignerKeyIDLength {
 		return nil, false
 	}
@@ -612,8 +624,8 @@ func (s *CertificateStore) CDSigner(skid []byte) (*ecdsa.PublicKey, bool) {
 	if s.offline() {
 		return nil, false
 	}
-	ctx, cancel := s.attestationContext()
-	certs, err := s.opts.Client.CertificatesBySubjectKeyID(ctx, id)
+	lctx, cancel := s.attestationContext(ctx)
+	certs, err := s.opts.Client.CertificatesBySubjectKeyID(lctx, id)
 	cancel()
 	if err != nil {
 		s.log.Info("dcl.certificates.cd_signer_fetch_failed", slog.String("skid", id), slog.Any("err", err),
@@ -633,7 +645,9 @@ func (s *CertificateStore) CDSigner(skid []byte) (*ecdsa.PublicKey, bool) {
 		// A stored CD signer that failed verification is replaced; a PAA
 		// under the same key identifier stays (:962-966 at db021da0).
 		if !stored || e.kind() == KindCDSigner {
-			s.putCDSigner(context.Background(), id, der)
+			// The store write outlives the lookup's cancel: it is bounded
+			// by the Store, and a verified signer is worth keeping.
+			s.putCDSigner(context.WithoutCancel(ctx), id, der)
 		}
 		return k, true
 	}
@@ -653,8 +667,8 @@ func (s *CertificateStore) putCDSigner(ctx context.Context, id string, der []byt
 		return
 	}
 	s.storeCertificate(id, der, CertificateMetadata{
-		Subject: c.x509.Subject.CommonName, SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.x509.SerialNumber)),
-		VID: vidOrZero(c), IsProduction: true, Kind: KindCDSigner,
+		Subject: c.X509.Subject.CommonName, SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.X509.SerialNumber)),
+		VID: datatype.VendorID(vidOrZero(c)), IsProduction: true, Kind: KindCDSigner,
 	}, true)
 	s.saveIndex(ctx)
 	s.log.Info("dcl.certificates.added", slog.String("kind", string(KindCDSigner)), slog.String("skid", id), slog.Bool("production", true))
@@ -676,15 +690,15 @@ func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind 
 			return false, err
 		}
 	}
-	id := hexUpper(c.x509.SubjectKeyId)
+	id := hexUpper(c.X509.SubjectKeyId)
 	// The look-up and the store under one lock: a certificate another
 	// writer stores in between makes this add report false, not true over
 	// a store that kept the other (review II, R2-P6-sec-1902).
 	s.mu.Lock()
 	_, exists := s.index[id]
 	added := !exists && s.storeCertificateLocked(id, der, CertificateMetadata{
-		Subject: c.x509.Subject.CommonName, SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.x509.SerialNumber)),
-		VID: vidOrZero(c), IsRoot: kind == KindPAA, IsProduction: production, Kind: kind,
+		Subject: c.X509.Subject.CommonName, SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.X509.SerialNumber)),
+		VID: datatype.VendorID(vidOrZero(c)), IsRoot: kind == KindPAA, IsProduction: production, Kind: kind,
 	}, false)
 	s.mu.Unlock()
 	if !added {
@@ -697,23 +711,23 @@ func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind 
 
 // checkCDSigner is addCertificate's CD signer rule (:843-851 at db021da0).
 func (s *CertificateStore) checkCDSigner(c *trustCert, der []byte) error {
-	skid := c.x509.SubjectKeyId
+	skid := c.X509.SubjectKeyId
 	if !attestation.IsTestCDSigner(skid) {
 		_, err := s.verifyCDSigner(der, skid)
 		return err
 	}
 	test, _ := attestation.KnownCDSigner(skid)
-	if k, err := attestation.P256Key(c.x509); err != nil || !k.Equal(test.PublicKey) {
+	if k, err := attestation.P256Key(c.X509); err != nil || !k.Equal(test.PublicKey) {
 		return errors.New("dcl: certificate has the test CD signer's key identifier but another key")
 	}
 	return nil
 }
 
 func vidOrZero(c *trustCert) uint16 {
-	if c.vendorID == nil {
+	if c.VendorID == nil {
 		return 0
 	}
-	return *c.vendorID
+	return uint16(*c.VendorID)
 }
 
 // loadIndex is #loadIndex (:911-947): every stored entry with its DER; an
@@ -812,23 +826,23 @@ func (s *CertificateStore) storeCertificateLocked(id string, der []byte, m Certi
 
 // Update fetches the ledger's roots (and, with the options, the test
 // ledger's and GitHub's) — update (:952-972). One update runs at a time;
-// an offline or closed store does nothing. It reports false when the
-// update failed (the failure is logged).
-func (s *CertificateStore) Update(ctx context.Context, force bool) bool {
+// an offline or closed store does nothing. A failed update is logged and
+// returned.
+func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 	if s.isClosed() || s.offline() {
-		return true
+		return nil
 	}
 	if err := s.lockFetch(ctx); err != nil {
 		s.log.Info("dcl.certificates.update_failed", slog.Any("err", err), slog.String("message", "Certificate update failed"))
-		return false
+		return err
 	}
 	defer s.unlockFetch()
 	s.log.Debug("dcl.certificates.update", slog.Bool("force", force))
 	if err := s.fetchCertificates(ctx, force); err != nil {
 		s.log.Info("dcl.certificates.update_failed", slog.Any("err", err), slog.String("message", "Certificate update failed"))
-		return false
+		return err
 	}
-	return true
+	return nil
 }
 
 // fetchCertificates is #fetchCertificates (:977-1023).
@@ -1003,7 +1017,7 @@ func (s *CertificateStore) parseAndCheckSkid(der []byte, kind Kind, statedSkid, 
 			slog.String("skid", statedSkid), slog.Any("err", err))
 		return false
 	}
-	if derived := hexUpper(c.x509.SubjectKeyId); derived != statedSkid {
+	if derived := hexUpper(c.X509.SubjectKeyId); derived != statedSkid {
 		s.log.Warn("dcl.certificates.skid_mismatch", slog.String("source", source), slog.String("kind", string(kind)),
 			slog.String("message", fmt.Sprintf("%s: SKID mismatch entry=%s der-derived=%s, skipped", source, statedSkid, derived)))
 		return false
@@ -1130,12 +1144,12 @@ func (s *CertificateStore) fetchGitHubCertificate(ctx context.Context, dir *gith
 		s.log.Info("dcl.certificates.github_certificate_failed", slog.String("file", name), slog.Any("err", err))
 		return
 	}
-	id := hexUpper(c.x509.SubjectKeyId)
+	id := hexUpper(c.X509.SubjectKeyId)
 	if _, ok := s.lookup(id); ok && !force {
 		return
 	}
 	s.storeCertificate(id, der, CertificateMetadata{
-		Subject: strings.Replace(name, ".der", "", 1), SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.x509.SerialNumber)),
-		VID: vidOrZero(c), IsRoot: kind == KindPAA, IsProduction: false, Kind: kind,
+		Subject: strings.Replace(name, ".der", "", 1), SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.X509.SerialNumber)),
+		VID: datatype.VendorID(vidOrZero(c)), IsRoot: kind == KindPAA, IsProduction: false, Kind: kind,
 	}, false)
 }

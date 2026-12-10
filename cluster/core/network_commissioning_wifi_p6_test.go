@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // A fail-safe that expires during a ConnectNetwork's join cancels that
@@ -25,23 +26,23 @@ func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		var armed atomic.Bool
 		d := newHeldDriver()
-		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (uint8, bool) { return 0, armed.Load() }, Clock: clk, MaxNetworks: 2})
+		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Clock: clk, MaxNetworks: 2})
 		if err != nil {
 			t.Fatal(err)
 		}
 		w.Start(t.Context())
 		armed.Store(true)
-		if _, err := w.MatterInvoke(t.Context(), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
+		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
 			t.Fatal(err)
 		}
 		w.OnCommissioningComplete(t.Context())
-		if _, err := w.MatterInvoke(t.Context(), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("new"), Credentials: []byte("secret12")}); err != nil {
+		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("new"), Credentials: []byte("secret12")}); err != nil {
 			t.Fatal(err)
 		}
 		answered := make(chan struct{})
 		go func() {
 			defer close(answered)
-			_, _ = w.MatterInvoke(t.Context(), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("new")})
+			_, _ = w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("new")})
 		}()
 		if got := awaitStarted(t, d); got != "new" {
 			t.Fatalf("the command joined %q, want new", got)
@@ -82,12 +83,12 @@ func TestWiFiDriverCallsAreBoundedByTheAdvertisedTimes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := slowScanDriver{newHeldDriver()}
 		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-			Driver: d, FailSafe: func() (uint8, bool) { return 0, true }, ScanMaxTimeSeconds: 1, ConnectMaxTimeSeconds: 1,
+			Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, ScanMaxTimeSeconds: 1, ConnectMaxTimeSeconds: 1,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 		scanned := make(chan error, 1)
 		go func() {
 			_, err := w.MatterInvoke(ctx, netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{})

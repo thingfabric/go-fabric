@@ -94,10 +94,10 @@ func TestNewOnASealedDatabaseWritesNoSecret(t *testing.T) {
 		"UpsertResumption":   s.UpsertResumption(ctx, store.ResumptionRecord{FabricIndex: idx, PeerNodeID: 5, ResumptionID: randomSecret(16), SharedSecret: randomSecret(32)}),
 		"SaveDoorLockAuth":   s.SaveDoorLockAuth(ctx, "lock", store.DoorLockAuth{Credentials: []store.DoorLockCredential{{Type: 1, Index: 1, Data: randomSecret(8)}}}),
 		"ReplaceICD":         s.ReplaceICDRegistrations(ctx, idx, []store.ICDRegistration{{CheckInNodeID: 1, MonitoredSubject: 1, Key: randomSecret(16)}}),
-		"SetSetting":         s.SetSetting(ctx, "netcomm.wifi.networks", "[]"),
-		"SetSettings":        s.SetSettings(ctx, map[string]string{"plain": "v", store.SettingDoorLockCredentialKey: "k"}),
+		"SetSetting":         s.SetSetting(ctx, store.SecretSetting("netcomm.wifi.networks"), "[]"),
+		"SetSettings":        s.SetSettings(ctx, map[store.SettingKey]string{store.Setting("plain"): "v", store.SettingDoorLockCredentialKey: "k"}),
 		"UpdateCredentials":  s.UpdateFabricCredentials(ctx, idx, store.FabricCredentials{NOC: []byte{2}, PrivateKey: randomSecret(32), NodeID: 3}),
-		"SetSetting reserve": s.SetSetting(ctx, store.SettingSealCanary, "x"),
+		"SetSetting reserve": s.SetSetting(ctx, store.Setting(store.SettingSealCanary), "x"),
 	} {
 		want := store.ErrNoSealer
 		if name == "SetSetting reserve" {
@@ -113,16 +113,16 @@ func TestNewOnASealedDatabaseWritesNoSecret(t *testing.T) {
 			t.Errorf("%s on a sealed database without the sealer = %v, want ErrNoSealer", name, err)
 		}
 	}
-	if _, ok, _ := s.GetSetting(ctx, "plain"); ok {
+	if _, ok, _ := s.GetSetting(ctx, store.Setting("plain")); ok {
 		t.Error("SetSettings wrote its clear key although it refused the secret one")
 	}
-	if err := s.SetSetting(ctx, "plain", "v"); err != nil {
+	if err := s.SetSetting(ctx, store.Setting("plain"), "v"); err != nil {
 		t.Errorf("a clear setting on a sealed database: %v", err)
 	}
 	if err := s.DeleteSettingsWithPrefix(ctx, "store."); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteSettings(ctx, store.SettingSealCanary); err != nil {
+	if err := s.DeleteSettings(ctx, store.Setting(store.SettingSealCanary)); err != nil {
 		t.Fatal(err)
 	}
 	if present, _, _ := canaryRow(t, db); !present {
@@ -147,7 +147,7 @@ func TestEraseDropsTheSealMark(t *testing.T) {
 	if present, _, _ := canaryRow(t, db); present {
 		t.Error("the seal canary after Erase")
 	}
-	if err := store.New(db).SetSetting(ctx, "netcomm.wifi.networks", "[]"); err != nil {
+	if err := store.New(db).SetSetting(ctx, store.SecretSetting("netcomm.wifi.networks"), "[]"); err != nil {
 		t.Errorf("a clear secret after Erase: %v", err)
 	}
 	if _, err := store.NewSealed(ctx, db, testSealer(t, 2)); err != nil {
@@ -200,7 +200,7 @@ func TestNewSealedWithAnOwedScrub(t *testing.T) {
 		t.Errorf("ScrubOwed with the reader there = %v, %v; want true", owed, err)
 	}
 	checkSecretsRead(t, s, w)
-	if err := store.New(db).SetSetting(ctx, "netcomm.wifi.networks", "[]"); !errors.Is(err, store.ErrNoSealer) {
+	if err := store.New(db).SetSetting(ctx, store.SecretSetting("netcomm.wifi.networks"), "[]"); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("a clear secret write on the database with an owed scrub = %v, want ErrNoSealer", err)
 	}
 	if err := tx.Rollback(); err != nil {
@@ -321,7 +321,7 @@ func TestSealCanaryAndResealRefusals(t *testing.T) {
 	}
 	// A sealed setting value moved onto the canary's row: it opens under
 	// the key only with its own aad, so the canary does not open.
-	if err := s2.SetSetting(ctx, "netcomm.wifi.networks", "[]"); err != nil {
+	if err := s2.SetSetting(ctx, store.SecretSetting("netcomm.wifi.networks"), "[]"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := other.ExecContext(ctx, `UPDATE matter_settings SET value = (SELECT value FROM matter_settings WHERE key = 'netcomm.wifi.networks') WHERE key = ?`, store.SettingSealCanary); err != nil {

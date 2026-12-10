@@ -7,9 +7,10 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -114,7 +115,7 @@ type (
 
 	// PeerAddress is a node on a fabric: the fabric's index and the
 	// node's id.
-	PeerAddress = handshake.PeerAddress
+	PeerAddress = exchange.PeerAddress
 	// Device is a commissionable node as DNS-SD reports it: its TXT data,
 	// discriminator, commissioning mode and addresses ([Registry.ForDevice]).
 	Device = discovery.Device
@@ -131,23 +132,23 @@ type (
 )
 
 // AttributeAt is the path of one attribute of a cluster of an endpoint.
-func AttributeAt(ep uint16, cluster, attribute uint32) AttributePath {
+func AttributeAt(ep datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) AttributePath {
 	return AttributePath{Endpoint: ep, Cluster: cluster, Attribute: attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
 // ClusterAt is the path of every attribute of a cluster of an endpoint —
 // the read a generated <cluster>def.StateFrom takes.
-func ClusterAt(ep uint16, cluster uint32) AttributePath {
+func ClusterAt(ep datatype.EndpointNumber, cluster datatype.ClusterID) AttributePath {
 	return AttributePath{Endpoint: ep, Cluster: cluster, HasEndpoint: true, HasCluster: true}
 }
 
 // CommandAt is the path of a command of a cluster of an endpoint.
-func CommandAt(ep uint16, cluster, command uint32) CommandPath {
+func CommandAt(ep datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) CommandPath {
 	return CommandPath{Endpoint: ep, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true}
 }
 
 // EventAt is the path of an event of a cluster of an endpoint.
-func EventAt(ep uint16, cluster, event uint32) EventPath {
+func EventAt(ep datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID) EventPath {
 	return EventPath{Endpoint: ep, Cluster: cluster, Event: event, HasEndpoint: true, HasCluster: true, HasEvent: true}
 }
 

@@ -9,6 +9,9 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -154,8 +157,9 @@ func TestMaskFabricScopedRefusesWhatItCannotScope(t *testing.T) {
 func TestAttributeReportEncoderAppliesItsScope(t *testing.T) {
 	t.Parallel()
 	path := ConcreteAttributePath{Endpoint: 1, Cluster: 0x0097, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	writeRaw := func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) {
+	writeRaw := func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
 		_ = enc.PutRawElement(tag, v.Value.([]byte))
+		return nil
 	}
 	encode := func(rep AttributeReport) ReportData {
 		enc := tlv.NewEncoder()
@@ -235,11 +239,11 @@ func copyElement(enc *tlv.Encoder, el tlv.Element, dec *tlv.Decoder) error {
 
 // sensitiveEvent is a record of a fabric-sensitive event: the IM layer
 // reads its FabricIndex field by name.
-type sensitiveEvent struct{ FabricIndex uint8 }
+type sensitiveEvent struct{ FabricIndex datatype.FabricIndex }
 
 // indexlessEvent is a record without a FabricIndex (AccountLogin
 // LoggedOut's payload carries none).
-type indexlessEvent struct{ Node uint64 }
+type indexlessEvent struct{ Node datatype.NodeID }
 
 // TestEveryFabricSensitiveEventOfTheModelIsGated holds the event gate to
 // the generated table for every event of parity/schema.json whose access
@@ -266,11 +270,11 @@ func TestEveryFabricSensitiveEventOfTheModelIsGated(t *testing.T) {
 	if err := json.Unmarshal(parity.SchemaJSON(), &snap); err != nil {
 		t.Fatal(err)
 	}
-	auth := EventReadAuthorizer{Checker: fakeEventACL{allowFabric: 2, maxPriv: 5}, FabricIndex: 2} // the ACL gate passes
+	auth := EventReadAuthorizer{Checker: fakeEventACL{allowFabric: 2, maxPriv: 5}, Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}} // the ACL gate passes
 	sensitive := 0
 	for _, c := range snap.Clusters {
 		for _, e := range c.Events {
-			path := ConcreteEventPath{Endpoint: 1, Cluster: c.ID, Event: e.ID, HasEndpoint: true, HasCluster: true, HasEvent: true}
+			path := ConcreteEventPath{Endpoint: 1, Cluster: datatype.ClusterID(c.ID), Event: datatype.EventID(e.ID), HasEndpoint: true, HasCluster: true, HasEvent: true}
 			report := func(payload any) EventReport {
 				return EventReport{Path: path, Number: 1, Priority: EventPriorityInfo, Data: AttributeValue{Value: payload}}
 			}

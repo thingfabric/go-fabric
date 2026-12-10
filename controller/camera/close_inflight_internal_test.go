@@ -5,7 +5,6 @@ package camera
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"runtime"
 	"slices"
@@ -14,8 +13,10 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // sendDuringClose runs a raw ProvideOffer whose response arrives while
@@ -29,9 +30,9 @@ func sendDuringClose(t *testing.T, f *psFixture, during func()) error {
 		}
 		return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
 	}
-	p := &Provider{s: f.svc, t: target{psCamera, psEndpoint}}
-	payload, _ := json.Marshal(map[string]any{"webRtcSessionId": nil, "sdp": psOffer, "streamUsage": 3, "videoStreams": []int{1}})
-	_, _, err := p.Send(t.Context(), "ProvideOffer", payload)
+	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
+	_, _, err := p.ProvideOffer(t.Context(), offer)
 	return err
 }
 
@@ -152,9 +153,9 @@ func TestProviderReOfferAnsweredDuringCloseAddsNothing(t *testing.T) {
 			}
 			return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
 		}
-		p := &Provider{s: f.svc, t: target{psCamera, psEndpoint}}
-		payload, _ := json.Marshal(map[string]any{"webRtcSessionId": 9, "sdp": psOffer, "streamUsage": 3, "videoStreams": []int{1}})
-		if _, _, err := p.Send(t.Context(), "ProvideOffer", payload); !errors.Is(err, ErrClosed) {
+		p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+		offer := rawOffer(spec.ValueOf[uint16](9), psOffer, 1)
+		if _, _, err := p.ProvideOffer(t.Context(), offer); !errors.Is(err, ErrClosed) {
 			t.Errorf("re-offer answered during Close = %v, want ErrClosed", err)
 		}
 		if err := <-closed; err != nil {
@@ -182,7 +183,7 @@ func (h *hookRequestor) take(hook *func()) func() {
 	return fn
 }
 
-func (h *hookRequestor) endpointID() uint16 { return h.f.endpointID() }
+func (h *hookRequestor) endpointID() datatype.EndpointNumber { return h.f.endpointID() }
 
 func (h *hookRequestor) sessions() []wrdef.WebRTCSessionStruct {
 	if fn := h.take(&h.onSessions); fn != nil {
@@ -232,9 +233,9 @@ func TestReOfferCloseWindowLeavesNoEntry(t *testing.T) {
 		}
 		return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
 	}
-	p := &Provider{s: f.svc, t: target{psCamera, psEndpoint}}
-	payload, _ := json.Marshal(map[string]any{"webRtcSessionId": 9, "sdp": psOffer, "streamUsage": 3, "videoStreams": []int{1}})
-	_, _, _ = p.Send(t.Context(), "ProvideOffer", payload)
+	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+	offer := rawOffer(spec.ValueOf[uint16](9), psOffer, 1)
+	_, _, _ = p.ProvideOffer(t.Context(), offer)
 	if closed == nil {
 		t.Fatal("the re-offer read no requestor entry: the hook never ran")
 	}
@@ -257,9 +258,9 @@ func TestNewRawSessionCloseWindowLeavesNoEntry(t *testing.T) {
 	f.svc.ps.requestor = h
 	var closed <-chan error
 	h.beforeWrite = func() { closed = closeBegins(f) }
-	p := &Provider{s: f.svc, t: target{psCamera, psEndpoint}}
-	payload, _ := json.Marshal(map[string]any{"webRtcSessionId": nil, "sdp": psOffer, "streamUsage": 3, "videoStreams": []int{1}})
-	_, _, _ = p.Send(t.Context(), "ProvideOffer", payload)
+	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
+	_, _, _ = p.ProvideOffer(t.Context(), offer)
 	if closed == nil {
 		t.Fatal("the offer wrote no requestor entry: the hook never ran")
 	}
@@ -289,22 +290,22 @@ func TestCloseEndsRawSessions(t *testing.T) {
 	var ends []SessionEnd
 	f.svc.cfg.Observer.SessionEnded = func(e SessionEnd) { ends = append(ends, e) }
 	f.svc.wire()
-	p := &Provider{s: f.svc, t: target{psCamera, psEndpoint}}
-	payload, _ := json.Marshal(map[string]any{"webRtcSessionId": nil, "sdp": psOffer, "streamUsage": 3, "videoStreams": []int{1}})
-	if _, _, err := p.Send(t.Context(), "ProvideOffer", payload); err != nil {
+	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
+	if _, _, err := p.ProvideOffer(t.Context(), offer); err != nil {
 		t.Fatalf("raw offer: %v", err)
 	}
 	// Session 7 is the registry's; another fabric's 4 is not this
 	// service's.
 	reg := f.svc.m.sessions
-	pending := reg.begin(psCamera, psEndpoint, "conn-1", "k")
+	pending := reg.begin(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), "conn-1", "k")
 	reg.establishing(pending, 7)
-	if refusal := reg.track(pending, managedSession{webRTCSessionID: 7, nodeID: psCamera, endpointID: psEndpoint, connectionID: "conn-1", clientSessionKey: "k"}); refusal != trackAccepted {
+	if refusal := reg.track(pending, managedSession{webRTCSessionID: 7, nodeID: datatype.NodeID(psCamera), endpointID: datatype.EndpointNumber(psEndpoint), connectionID: "conn-1", clientSessionKey: "k"}); refusal != trackAccepted {
 		t.Fatalf("track: %v", refusal)
 	}
 	reg.finish(pending)
 	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 7 }))
-	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.FabricIndex = 4, psOtherFabric }))
+	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.FabricIndex = 4, datatype.FabricIndex(psOtherFabric) }))
 	before := len(f.callsNow())
 	if err := f.svc.Close(t.Context()); err != nil {
 		t.Fatalf("Close: %v", err)

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
@@ -93,14 +94,14 @@ func (s *waitingContact) fireOnceUnsubscribing() {
 
 func contactBridge(t *testing.T, src *waitingContact) *Bridge {
 	t.Helper()
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return newStartedBridgeWithSnapshotter(t, func(ctx context.Context) (*endpoint.Topology, error) {
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
-			FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
+			StableKey: endpoint.StringKey("contact"), DeviceType: 0x0015,
+			FriendlyName: "Contact", Measurement: src,
 		}}}})
 	})
 }

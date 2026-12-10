@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 const (
@@ -146,10 +148,10 @@ func TestScanner_FollowsPointersSpeculatively(t *testing.T) {
 	defer cancel()
 	var got collector
 	go func() { _, _ = s.FindCommissionable(ctx, AnyCommissionable(), got.add) }()
-	waitFor(t, func() bool { return asked(t, conn, "_CM._sub._matterc._udp.local", TypePTR) })
+	waitFor(t, func() bool { return asked(t, conn, "_CM._sub._matterc._udp.local", mdns.DNSTypePTR) })
 	// A bare PTR: the target's SRV and TXT are solicited.
 	inject(t, conn, 0, []dns.RR{ptrRR("_CM._sub._matterc._udp.local", cQ, 4500)})
-	waitFor(t, func() bool { return asked(t, conn, cQ, TypeSRV) && asked(t, conn, cQ, TypeTXT) })
+	waitFor(t, func() bool { return asked(t, conn, cQ, mdns.DNSTypeSRV) && asked(t, conn, cQ, mdns.DNSTypeTXT) })
 	onLoop(t, n, func() {
 		if !s.speculative.has(lowerOf(cQ)) {
 			t.Error("target must be tracked speculatively")
@@ -158,7 +160,7 @@ func TestScanner_FollowsPointersSpeculatively(t *testing.T) {
 	// The SRV alone: the device cannot be built yet, TXT is asked for.
 	conn.reset()
 	inject(t, conn, 0, []dns.RR{srvRR(cQ, cHost, 5540, 120, true)})
-	waitFor(t, func() bool { return asked(t, conn, cQ, TypeTXT) })
+	waitFor(t, func() bool { return asked(t, conn, cQ, mdns.DNSTypeTXT) })
 	onLoop(t, n, func() {
 		if s.speculative.has(lowerOf(cQ)) {
 			t.Error("a discovered instance leaves the speculative set")
@@ -170,7 +172,7 @@ func TestScanner_FollowsPointersSpeculatively(t *testing.T) {
 	// The TXT: cached, but no address yet, so A/AAAA is asked for.
 	conn.reset()
 	inject(t, conn, 0, []dns.RR{txtRR(cQ, 4500, true, "D=100", "CM=1")})
-	waitFor(t, func() bool { return asked(t, conn, cHost, TypeA) && asked(t, conn, cHost, TypeAAAA) })
+	waitFor(t, func() bool { return asked(t, conn, cHost, mdns.DNSTypeA) && asked(t, conn, cHost, mdns.DNSTypeAAAA) })
 	if got.len() != 0 {
 		t.Fatal("no address, no delivery")
 	}
@@ -243,7 +245,7 @@ func TestScanner_CachedWithoutAddressIsSolicitedOnSearch(t *testing.T) {
 	defer cancel()
 	var got collector
 	go func() { _, _ = s.FindCommissionable(ctx, ByVendorProduct(65521, 32769), got.add) }()
-	waitFor(t, func() bool { return asked(t, conn, cHost, TypeA) })
+	waitFor(t, func() bool { return asked(t, conn, cHost, mdns.DNSTypeA) })
 	inject(t, conn, 0, []dns.RR{aRR(cHost, "192.0.2.11", 120, true)})
 	waitFor(t, func() bool { return got.len() == 1 })
 }
@@ -256,7 +258,7 @@ func TestScanner_CancelCloseAndClosedCache(t *testing.T) {
 	go func() { _, err := s.FindCommissionable(t.Context(), ByDeviceType(257), nil); done <- err }()
 	go func() { _, err := s.FindCommissionable(t.Context(), ByProduct(32769), nil); done <- err }()
 	waitFor(t, func() bool {
-		return asked(t, conn, "_T257._sub._matterc._udp.local", TypePTR) && asked(t, conn, "_CM._sub._matterc._udp.local", TypePTR)
+		return asked(t, conn, "_T257._sub._matterc._udp.local", mdns.DNSTypePTR) && asked(t, conn, "_CM._sub._matterc._udp.local", mdns.DNSTypePTR)
 	})
 	s.Cancel(ByDeviceType(257))
 	if err := <-done; err != nil {
@@ -270,7 +272,7 @@ func TestScanner_CancelCloseAndClosedCache(t *testing.T) {
 
 	s2 := NewScanner(n)
 	go func() { _, err := s2.FindCommissionable(t.Context(), ByInstanceID(cInst), nil); done <- err }()
-	waitFor(t, func() bool { return asked(t, conn, cQ, TypePTR) })
+	waitFor(t, func() bool { return asked(t, conn, cQ, mdns.DNSTypePTR) })
 	_ = n.Close()
 	if err := <-done; !errors.Is(err, ErrClosed) {
 		t.Fatalf("closed cache: %v", err)

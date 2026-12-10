@@ -163,7 +163,7 @@ func TestSettings_DeleteSettingsOneKey(t *testing.T) {
 	if _, ok, err := s.GetSetting(ctx, store.SettingNodeLabel); err != nil || ok {
 		t.Fatalf("GetSetting after delete: ok=%v err=%v, want a miss", ok, err)
 	}
-	if err := s.DeleteSettings(ctx, "never-written"); err != nil {
+	if err := s.DeleteSettings(ctx, store.Setting("never-written")); err != nil {
 		t.Fatalf("DeleteSettings of a missing key: %v", err)
 	}
 }
@@ -178,7 +178,7 @@ func TestSetSettingsAllOrNothing(t *testing.T) {
 	ctx := t.Context()
 	db := openTestDB(t)
 	s := store.New(db)
-	if err := s.SetSetting(ctx, "multi.a", "old"); err != nil {
+	if err := s.SetSetting(ctx, store.Setting("multi.a"), "old"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(ctx, `
@@ -186,15 +186,15 @@ CREATE TRIGGER refuse_multi_z BEFORE INSERT ON matter_settings
 WHEN NEW.key = 'multi.z' BEGIN SELECT RAISE(ABORT, 'refused by the test'); END`); err != nil {
 		t.Fatal(err)
 	}
-	values := map[string]string{"multi.a": "new", "multi.b": "2", "multi.z": "26"}
+	values := map[store.SettingKey]string{store.Setting("multi.a"): "new", store.Setting("multi.b"): "2", store.Setting("multi.z"): "26"}
 	if err := s.SetSettings(ctx, values); err == nil {
 		t.Fatal("SetSettings with a refused key: want error")
 	}
-	if v, ok, err := s.GetSetting(ctx, "multi.a"); err != nil || !ok || v != "old" {
+	if v, ok, err := s.GetSetting(ctx, store.Setting("multi.a")); err != nil || !ok || v != "old" {
 		t.Errorf("multi.a after the failed SetSettings = %q, %v, %v; want old", v, ok, err)
 	}
 	for _, k := range []string{"multi.b", "multi.z"} {
-		if _, ok, err := s.GetSetting(ctx, k); err != nil || ok {
+		if _, ok, err := s.GetSetting(ctx, store.Setting(k)); err != nil || ok {
 			t.Errorf("%s after the failed SetSettings: ok=%v err=%v; want absent", k, ok, err)
 		}
 	}

@@ -11,7 +11,10 @@ import (
 	"slices"
 	"strings"
 
+	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -39,7 +42,8 @@ var (
 // R2-P6-fsm-1568), PhaseList and CurrentPhase [Server.SetPhaseList] and
 // [Server.SetCurrentPhase], CountdownTime [Server.SetCountdownTime].
 // OperationalStateList is the configuration's ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var (
 		st                                  State
 		es                                  ErrorState
@@ -55,28 +59,28 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 			return err
 		}
 		switch id {
-		case AttrOperationalState:
+		case opdef.AttrOperationalState:
 			n, _ := uintOf(v)
 			st, setState = State(n), true //nolint:gosec // the definition checked the enum's width
-		case AttrOperationalError:
+		case opdef.AttrOperationalError:
 			e, ok := errorStateOf(v)
 			if !ok {
 				return fmt.Errorf("%w: opstate: OperationalError %T", specserver.ErrInvalidValue, v)
 			}
 			es, setErr = e, true
-		case AttrPhaseList:
+		case opdef.AttrPhaseList:
 			p, ok := stringsOf(v)
 			if !ok {
 				return fmt.Errorf("%w: opstate: PhaseList %T", specserver.ErrInvalidValue, v)
 			}
 			phases, setPhases = p, true
-		case AttrCurrentPhase:
+		case opdef.AttrCurrentPhase:
 			if n, ok := uintOf(v); ok {
 				c := uint8(n) //nolint:gosec // the definition checked uint8
 				cur = &c
 			}
 			setCur = true
-		case AttrCountdownTime:
+		case opdef.AttrCountdownTime:
 			if n, ok := uintOf(v); ok {
 				c := uint32(n) //nolint:gosec // the definition checked elapsed-s
 				count = &c
@@ -182,7 +186,7 @@ func (s *Server) phase() *uint8 {
 }
 
 // Handle implements [specserver.CommandRegistrar] ([specserver.HostHandlers]).
-func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.hooks.Register(s.inst, cmdID, fn)
 }
 
@@ -193,11 +197,11 @@ func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 // an emitter the event is dropped. OperationalError is emitted by
 // [Server.SetOperationalError] on its own; emitted here it changes no
 // attribute.
-func (s *Server) emit(endpoint uint16, eventID uint32, data any) error {
+func (s *Server) emit(endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
 	if !s.inst.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", specserver.ErrNotEmitted, s.v.def.Name, eventID)
 	}
-	if eventID == EventOperationCompletion {
+	if eventID == opdef.EventOperationCompletion {
 		if code, ok := uintOf(fieldOf(data, "CompletionErrorCode")); ok && !s.v.validError(ErrorID(code)) { //nolint:gosec // the generated field is a uint8 enum
 			return fmt.Errorf("%w: 0x%02X", ErrUnknownError, code)
 		}
@@ -206,7 +210,7 @@ func (s *Server) emit(endpoint uint16, eventID uint32, data any) error {
 	emitter := s.emitter
 	s.mu.Unlock()
 	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), eventID, data, s.inst.EventPriority(eventID))
+		emitter.MatterEmitEvent(endpoint, s.inst.MatterDescribe().ID, eventID, data, s.inst.EventPriority(eventID))
 	}
 	return nil
 }
@@ -214,7 +218,7 @@ func (s *Server) emit(endpoint uint16, eventID uint32, data any) error {
 // SetBeforeWrite implements [specserver.BeforeWriteSetter]. Every attribute of
 // the cluster is read-only, so no controller write reaches a veto; it is
 // kept for the typed server's one shape.
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }
 

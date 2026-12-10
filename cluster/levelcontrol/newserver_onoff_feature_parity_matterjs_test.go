@@ -8,10 +8,10 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 )
 
-// TestNewServerCouplesToOnOffUnderTheFeatureOnly holds [levelcontrol.NewServer]
+// TestNewServerCouplesToOnOffUnderTheFeatureOnly holds [levelcontrol.New] with a [levelcontrol.PortConfig]
 // to the gate [levelcontrol.New] has (review II, W3-clua2-04): a selection
 // without OO neither couples a "with On/Off" command to the endpoint's
 // OnOff nor asks it whether a plain command may run, whatever
@@ -22,20 +22,20 @@ import (
 func TestNewServerCouplesToOnOffUnderTheFeatureOnly(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(50, false)
-		srv := levelcontrol.NewServer(levelcontrol.Config{
-			Source: d, Features: levelcontrol.FeatureLighting, HasFeatures: true,
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
+			Source: d, Features: lvldef.FeatureLighting,
 			Transitions: &levelcontrol.Transitions{OnOff: d},
-		})
+		}))
 		// A plain command executes although the OnOff port reads off:
 		// without OO there is no On/Off state to gate on.
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 120, TransitionTime: u16(0)}); err != nil {
+		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 120, TransitionTime: nullable(u16(0))}); err != nil {
 			t.Fatal(err)
 		}
 		if l := level(t, srv); l != 120 {
 			t.Errorf("MoveToLevel without OO, OnOff port off: level %d, want 120", l)
 		}
 		// A "with On/Off" command moves the level and switches nothing.
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 200, TransitionTime: u16(0)}); err != nil {
+		if err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: nullable(u16(0))}); err != nil {
 			t.Fatal(err)
 		}
 		if l := level(t, srv); l != 200 {

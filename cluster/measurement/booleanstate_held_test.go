@@ -5,22 +5,26 @@ package measurement_test
 
 import (
 	"context"
+	"reflect"
+	"slices"
 	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // stateEvents records the StateChange events emitted.
 type stateEvents struct {
-	endpoints []uint16
+	endpoints []datatype.EndpointNumber
 	values    []bool
 }
 
-func (e *stateEvents) MatterEmitEvent(endpoint uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (e *stateEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	ev, _ := data.(bsdef.StateChangeEvent)
 	e.endpoints, e.values = append(e.endpoints, endpoint), append(e.values, ev.StateValue)
 }
@@ -64,6 +68,114 @@ func TestHeldBooleanStateEmitsStateChange(t *testing.T) {
 	}
 }
 
+// stateStorePaths is every way a host or a controller stores StateValue
+// on a HeldBooleanState, keyed by the exported method it goes through:
+// "HeldBooleanState.<name>" or "Tx.<name>" for a [specserver.Tx] the
+// server's Begin opens; "Server.Set" reaches past the wrapper through its
+// embedded field. refused marks the path that cannot store StateValue (a
+// controller's write of the read-only attribute).
+var stateStorePaths = map[string]struct {
+	refused bool
+	store   func(srv *measurement.HeldBooleanState, on bool) error
+}{
+	"HeldBooleanState.Set": {false, func(srv *measurement.HeldBooleanState, on bool) error {
+		return srv.Set(bsdef.AttrStateValue, on)
+	}},
+	"HeldBooleanState.SetAttributes": {false, func(srv *measurement.HeldBooleanState, on bool) error {
+		return srv.SetAttributes(bsdef.Patch{StateValue: &on})
+	}},
+	"HeldBooleanState.SetAttributesFrom": {false, func(srv *measurement.HeldBooleanState, on bool) error {
+		return srv.SetAttributesFrom(contract.OriginCommand, bsdef.Patch{StateValue: &on})
+	}},
+	"HeldBooleanState.SetAttributesKept": {false, func(srv *measurement.HeldBooleanState, on bool) error {
+		return srv.SetAttributesKept(contract.OriginHostSet, bsdef.Patch{StateValue: &on}, func() {})
+	}},
+	"HeldBooleanState.MatterWrite": {true, func(srv *measurement.HeldBooleanState, on bool) error {
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), bsdef.AttrStateValue, on)
+		return err
+	}},
+	"Tx.SetAttributes": {false, func(srv *measurement.HeldBooleanState, on bool) error {
+		tx := srv.Begin()
+		defer tx.Commit()
+		return tx.SetAttributes(contract.OriginHostSet, bsdef.Patch{StateValue: &on})
+	}},
+	"Tx.SetAttributesKept": {false, func(srv *measurement.HeldBooleanState, on bool) error {
+		tx := srv.Begin()
+		defer tx.Commit()
+		return tx.SetAttributesKept(contract.OriginHostSet, bsdef.Patch{StateValue: &on}, func() {})
+	}},
+	"Server.Set": {false, func(srv *measurement.HeldBooleanState, on bool) error {
+		return srv.Server.Set(bsdef.AttrStateValue, on) //nolint:staticcheck // QF1008: the embedded field is the path under test
+	}},
+}
+
+// stateNotStoring are the exported methods of *HeldBooleanState and
+// *specserver.Tx that store no attribute value themselves: reads, checks,
+// registrations, the lifecycle, a change mark without a value, Begin (its
+// Tx's methods are classified on their own) and MatterInvoke (a handler
+// stores through a Set, which is classified).
+var stateNotStoring = []string{
+	"HeldBooleanState.Accepts", "HeldBooleanState.Begin", "HeldBooleanState.CheckConformance",
+	"HeldBooleanState.CheckRequest", "HeldBooleanState.CheckSet", "HeldBooleanState.CheckValue",
+	"HeldBooleanState.Context", "HeldBooleanState.Definition", "HeldBooleanState.EmitEvent",
+	"HeldBooleanState.Emits", "HeldBooleanState.EnumSupported", "HeldBooleanState.EventPriority",
+	"HeldBooleanState.FeatureMap", "HeldBooleanState.Handle", "HeldBooleanState.Handles",
+	"HeldBooleanState.HasFeature", "HeldBooleanState.IsTimed", "HeldBooleanState.MarkChanged",
+	"HeldBooleanState.MarkQuietChanged", "HeldBooleanState.MatterClose", "HeldBooleanState.MatterDataVersion",
+	"HeldBooleanState.MatterDescribe", "HeldBooleanState.MatterInvoke", "HeldBooleanState.MatterRead",
+	"HeldBooleanState.MatterStart", "HeldBooleanState.OnAttributeChange", "HeldBooleanState.OnAttributeReport",
+	"HeldBooleanState.PatchDefaults", "HeldBooleanState.ReadGlobal", "HeldBooleanState.Revision",
+	"HeldBooleanState.Serves", "HeldBooleanState.SetBeforeWrite", "HeldBooleanState.SetEndpoint",
+	"HeldBooleanState.SetMatterEventEmitter", "HeldBooleanState.UnimplementedMandatoryCommands",
+	"HeldBooleanState.ValidateWrite", "HeldBooleanState.Value",
+	"Tx.Commit", "Tx.MarkChanged", "Tx.MarkQuietChanged",
+}
+
+// TestHeldBooleanStateEveryStorePathEmits (A78): every exported method of
+// *HeldBooleanState and of the *specserver.Tx its Begin opens is
+// classified — a new one fails here until it is — and every one that
+// stores StateValue emits StateChange with the value it stored, once per
+// change. Before A78 the promoted Begin's Tx stored without the event.
+func TestHeldBooleanStateEveryStorePathEmits(t *testing.T) {
+	t.Parallel()
+	for _, typ := range []reflect.Type{reflect.TypeFor[*measurement.HeldBooleanState](), reflect.TypeFor[*specserver.Tx]()} {
+		for i := range typ.NumMethod() {
+			name := typ.Elem().Name() + "." + typ.Method(i).Name
+			if _, ok := stateStorePaths[name]; !ok && !slices.Contains(stateNotStoring, name) {
+				t.Errorf("%s is not classified: does it store StateValue, and with the event?", name)
+			}
+		}
+	}
+	for name, path := range stateStorePaths {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ev := &stateEvents{}
+			srv.SetMatterEventEmitter(ev)
+			srv.SetEndpoint(7)
+			err = path.store(srv, true)
+			if path.refused {
+				if err == nil || len(ev.values) != 0 {
+					t.Fatalf("err %v, events %+v; want a refusal and none", err, ev)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := path.store(srv, true); err != nil {
+				t.Fatal(err)
+			}
+			if len(ev.values) != 1 || !ev.values[0] {
+				t.Errorf("events %+v, want one StateChange true (the second, equal store emits none)", ev)
+			}
+		})
+	}
+}
+
 // TestHeldBooleanStateOrigin is the origin audit: the host's Set is
 // OriginHostSet; StateValue is read-only to a controller.
 func TestHeldBooleanStateOrigin(t *testing.T) {
@@ -86,7 +198,7 @@ func TestHeldBooleanStateOrigin(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.MatterWrite(context.Background(), bsdef.AttrStateValue, true); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), bsdef.AttrStateValue, true); err == nil {
 				tb.Fatal("a write of the read-only StateValue succeeded")
 			}
 		}},
@@ -99,7 +211,7 @@ type lockedEvents struct {
 	values []bool
 }
 
-func (e *lockedEvents) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (e *lockedEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	ev, _ := data.(bsdef.StateChangeEvent)
 	e.mu.Lock()
 	e.values = append(e.values, ev.StateValue)
@@ -138,5 +250,43 @@ func TestHeldBooleanStateEventCarriesItsChange(t *testing.T) {
 		if ev.values[i] == ev.values[i-1] {
 			t.Fatalf("events %d and %d both carry %v: a change reported with another change's value", i-1, i, ev.values[i])
 		}
+	}
+}
+
+// TestHeldBooleanStateListenerSetsAgain (review PR 2, C-1): a change
+// listener that sets StateValue back from inside the store does not
+// deadlock — no lock is held across the store — and the events keep the
+// order of the stores: the outer change first, then the listener's.
+func TestHeldBooleanStateListenerSetsAgain(t *testing.T) {
+	t.Parallel()
+	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := &lockedEvents{}
+	srv.SetMatterEventEmitter(ev)
+	srv.SetEndpoint(1)
+	typed := bsdef.Wrap(srv)
+	srv.OnAttributeChange(func(c contract.Change) {
+		if v, _ := srv.Value(bsdef.AttrStateValue); v == true {
+			off := false
+			if err := typed.Set(bsdef.Patch{StateValue: &off}); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	// A lock held across the store hangs here until the test binary's
+	// timeout, whose goroutine dump shows the listener's Set waiting.
+	on := true
+	if err := typed.Set(bsdef.Patch{StateValue: &on}); err != nil {
+		t.Fatal(err)
+	}
+	ev.mu.Lock()
+	defer ev.mu.Unlock()
+	if !slices.Equal(ev.values, []bool{true, false}) {
+		t.Fatalf("events %v, want [true false]: the outer change, then the listener's", ev.values)
+	}
+	if v, _ := srv.Value(bsdef.AttrStateValue); v != false {
+		t.Fatalf("StateValue %v, want false", v)
 	}
 }

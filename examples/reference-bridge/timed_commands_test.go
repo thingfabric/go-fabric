@@ -5,12 +5,14 @@ package main
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	cctl "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	cdim "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -22,20 +24,20 @@ import (
 // interaction and passes the gate inside one, as matter.js reads
 // `limits.timed` from the command's model
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295).
-// Each server answers the question itself (contract.TimedCommander); the
+// Each server answers the question itself (contract.ClusterDescription); the
 // untimed ClosureControl.Stop stays ungated.
 func TestTimedCommandsFromTheModel(t *testing.T) {
 	_, br := startFleetBridge(t)
 	topo := br.Topology()
 	d := endpoint.NewTopologyDispatcher(topo)
 
-	find := func(clusterID uint32) (uint16, contract.ClusterServer) {
+	find := func(clusterID datatype.ClusterID) (datatype.EndpointNumber, contract.ClusterServer) {
 		for _, ep := range topo.Endpoints {
 			if ep == nil {
 				continue
 			}
 			for _, srv := range endpoint.ClusterServers(ep) {
-				if srv != nil && srv.MatterClusterID() == clusterID {
+				if srv != nil && srv.MatterDescribe().ID == clusterID {
 					return ep.ID, srv
 				}
 			}
@@ -46,8 +48,8 @@ func TestTimedCommandsFromTheModel(t *testing.T) {
 
 	cases := []struct {
 		name    string
-		cluster uint32
-		command uint32
+		cluster datatype.ClusterID
+		command datatype.CommandID
 		timed   bool
 	}{
 		{"EnergyEvse.EnableCharging", evse.ClusterID, evse.CmdEnableCharging, true},
@@ -57,12 +59,8 @@ func TestTimedCommandsFromTheModel(t *testing.T) {
 	}
 	for _, tc := range cases {
 		epID, srv := find(tc.cluster)
-		tcSrv, ok := srv.(contract.TimedCommander)
-		if !ok {
-			t.Fatalf("%s: server %T does not implement contract.TimedCommander", tc.name, srv)
-		}
-		if got := tcSrv.IsTimedCommand(tc.command); got != tc.timed {
-			t.Errorf("%s: server IsTimedCommand = %v, want %v", tc.name, got, tc.timed)
+		if got := slices.Contains(srv.MatterDescribe().TimedCommands, tc.command); got != tc.timed {
+			t.Errorf("%s: the description's TimedCommands names it: %v, want %v", tc.name, got, tc.timed)
 		}
 		// The decode status stops the command right after the gates, so a
 		// passed gate is visible without driving the device.
@@ -77,8 +75,8 @@ func TestTimedCommandsFromTheModel(t *testing.T) {
 		for _, timed := range []bool{false, true} {
 			// Over PASE: the ACL gate fails closed for a request without a
 			// fabric, and the gates under test follow it.
-			ctx := im.WithAuthModePASE(im.WithTimedInteraction(context.Background(), timed))
-			resp := im.HandleInvokeRequest(ctx, d, req)
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Timed: timed})
+			resp := im.HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), req)
 			if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus {
 				t.Fatalf("%s timed=%v: responses %+v", tc.name, timed, resp.Responses)
 			}

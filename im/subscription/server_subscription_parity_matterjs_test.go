@@ -13,6 +13,7 @@ package subscription
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -29,10 +30,10 @@ func TestServerSubscriptionParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if sub.selectsAnyEndpoint(map[uint16]bool{1: true}) {
+		if sub.selectsAnyEndpoint(map[datatype.EndpointNumber]bool{1: true}) {
 			t.Fatal("selects endpoint 1")
 		}
-		if !sub.selectsAnyEndpoint(map[uint16]bool{0: true}) {
+		if !sub.selectsAnyEndpoint(map[datatype.EndpointNumber]bool{0: true}) {
 			t.Fatal("does not select endpoint 0")
 		}
 	})
@@ -41,7 +42,7 @@ func TestServerSubscriptionParity(t *testing.T) {
 		t.Parallel()
 		m := newTestManager(Config{})
 		terminated := map[uint32]bool{}
-		m.SetOnSubscriptionTerminated(func(id uint32, _ uint8) { terminated[id] = true })
+		m.SetOnSubscriptionTerminated(func(id uint32, _ datatype.FabricIndex) { terminated[id] = true })
 		args := SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, KeepSubscriptions: true}
 		closed, err := m.Subscribe(args)
 		if err != nil {

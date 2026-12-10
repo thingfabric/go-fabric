@@ -5,12 +5,14 @@ package node
 
 import (
 	"context"
+	"errors"
 	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -36,14 +38,16 @@ func (a *lateCloseAdvertiser) Close() error {
 // commissionedKeeperNode is a started node on a fake clock whose store
 // holds one fabric (no CASE identity: nothing goes on the network), so it
 // starts commissioned and without a window; it returns the fabric's index.
-func commissionedKeeperNode(t *testing.T, adv Advertiser) (*Node, *clocktest.Fake, uint8) {
+func commissionedKeeperNode(t *testing.T, adv Advertiser) (*Node, *clocktest.Fake, datatype.FabricIndex) {
 	t.Helper()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)
-	cfg.Advertiser = adv
+	if adv != nil { // nil keeps the configuration's own
+		cfg.Network.MDNS = MDNSAdvertiser{Advertiser: adv}
+	}
 	fake := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 	cfg.Clock = fake
-	db, err := store.OpenSQLite(cfg.Store.Path)
+	db, err := store.OpenSQLite(cfg.Store.(StorePath).Path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +62,8 @@ func commissionedKeeperNode(t *testing.T, adv Advertiser) (*Node, *clocktest.Fak
 		t.Fatal(err)
 	}
 	n := newMDNSTestNode(t, cfg)
-	if err := n.Start(ctx); err != nil {
+	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+	if err := n.Start(ctx); err != nil && !errors.Is(err, ErrStartIncomplete) {
 		t.Fatal(err)
 	}
 	if n.Window().Open {
@@ -80,7 +85,7 @@ func TestReopenPendingAtStopArmsNoWindow(t *testing.T) {
 	defer cancel()
 	adv := &lateCloseAdvertiser{Noop: mdns.NewNoop()}
 	n, fake, idx := commissionedKeeperNode(t, adv)
-	gc := n.root.GeneralCommissioning
+	gc := n.root.failSafe
 	if err := gc.ArmFailSafeFor(ctx, 60, 0); err != nil {
 		t.Fatal(err)
 	}

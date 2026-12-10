@@ -3,7 +3,11 @@
 
 package store
 
-import "context"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // The persistence port. Each interface below is one area of the node's
 // nonvolatile state, named after the Matter concept it holds, with exactly
@@ -73,15 +77,15 @@ type Fabrics interface {
 	// [FabricCommitted], or [FabricPendingAdd] for an AddNOC that
 	// CommissioningComplete has not committed; [FabricPendingUpdate] or an
 	// unknown state is refused and nothing is inserted.
-	AddFabric(ctx context.Context, rec FabricRecord) (uint8, error)
+	AddFabric(ctx context.Context, rec FabricRecord) (datatype.FabricIndex, error)
 	// GetFabric returns [ErrFabricNotFound] for an index the table does
 	// not hold.
-	GetFabric(ctx context.Context, fabricIndex uint8) (FabricRecord, error)
+	GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (FabricRecord, error)
 	// ListFabrics returns every fabric by index ascending.
 	ListFabrics(ctx context.Context) ([]FabricRecord, error)
-	UpdateFabricLabel(ctx context.Context, fabricIndex uint8, label string) error
-	UpdateFabricVendorID(ctx context.Context, fabricIndex uint8, vendorID uint16) error
-	UpdateFabricNodeID(ctx context.Context, fabricIndex uint8, nodeID uint64) error
+	UpdateFabricLabel(ctx context.Context, fabricIndex datatype.FabricIndex, label string) error
+	UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error
+	UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error
 	// UpdateFabricVIDVerification replaces the fabric's VID verification
 	// statement and VVSC (nil or empty: none), both in one write. The data
 	// is part of the row: it leaves with the row, and on a
@@ -89,7 +93,7 @@ type Fabrics interface {
 	// rollback restores the ones the UpdateNOC found. It does not change
 	// the row's [FabricPending] state. Returns [ErrFabricNotFound] for an
 	// index the table does not hold.
-	UpdateFabricVIDVerification(ctx context.Context, fabricIndex uint8, statement, vvsc []byte) error
+	UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error
 	// UpdateFabricVendorVerification writes what one
 	// SetVIDVerificationStatement changes ([FabricVendorUpdate]): the
 	// vendor id, the VID verification data, or both, in one atomic write —
@@ -100,10 +104,10 @@ type Fabrics interface {
 	// change the row's [FabricPending] state. An update that names neither
 	// part changes nothing. Returns [ErrFabricNotFound] for an index the
 	// table does not hold.
-	UpdateFabricVendorVerification(ctx context.Context, fabricIndex uint8, u FabricVendorUpdate) error
+	UpdateFabricVendorVerification(ctx context.Context, fabricIndex datatype.FabricIndex, u FabricVendorUpdate) error
 	// RemoveFabric removes the fabric and every row it owns; see the
 	// cascade above. A pending row is removed like any other.
-	RemoveFabric(ctx context.Context, fabricIndex uint8) error
+	RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	// UpdateFabricCredentials writes what an UpdateNOC changes ([FabricCredentials]):
 	// the identity's NOC, ICAC and private key and the row's node id, in
 	// one atomic write. It writes nothing else: the IPK, the vendor id and
@@ -123,13 +127,14 @@ type Fabrics interface {
 	// A crash at any point leaves the row as it was before the call or as
 	// it is after it. Returns [ErrFabricNotFound] for an index the table
 	// does not hold, [ErrIdentityNotFound] for a fabric without an identity,
-	// and an error for an empty NOC or private key; each changes nothing.
-	UpdateFabricCredentials(ctx context.Context, fabricIndex uint8, c FabricCredentials) error
+	// and an error for an empty NOC; each changes nothing. An empty private
+	// key is the key of a host's operational keystore, which keeps it.
+	UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c FabricCredentials) error
 	// CommitFabric commits a pending row in one atomic write: the row
 	// becomes [FabricCommitted] and every prior value is erased, so no later
 	// rollback can reach them. A committed row is left as it is (nil).
 	// Returns [ErrFabricNotFound] for an index the table does not hold.
-	CommitFabric(ctx context.Context, fabricIndex uint8) error
+	CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	// RollbackFabric undoes a pending row in one atomic write and returns
 	// the state it found: [FabricPendingAdd] — the row is deleted with
 	// every row it owns, as RemoveFabric deletes it; [FabricPendingUpdate] —
@@ -142,7 +147,7 @@ type Fabrics interface {
 	// A crash at any point leaves the pending row or its rollback whole,
 	// its owed event included. Returns [ErrFabricNotFound] (and
 	// FabricCommitted) for an index the table does not hold.
-	RollbackFabric(ctx context.Context, fabricIndex uint8) (FabricPending, error)
+	RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (FabricPending, error)
 	// OwedFabricEvents returns every event a RollbackFabric recorded and
 	// no AckOwedFabricEvent removed, by ID ascending (the order they were
 	// recorded in).
@@ -157,47 +162,47 @@ type Fabrics interface {
 type Identity interface {
 	UpsertIdentity(ctx context.Context, rec IdentityRecord) error
 	// GetIdentity returns [ErrIdentityNotFound] for a fabric without one.
-	GetIdentity(ctx context.Context, fabricIndex uint8) (IdentityRecord, error)
+	GetIdentity(ctx context.Context, fabricIndex datatype.FabricIndex) (IdentityRecord, error)
 }
 
 // ACL is the AccessControl cluster's per-fabric entry list (Matter §9.10).
 type ACL interface {
 	// ListACL returns the fabric's entries in list order.
-	ListACL(ctx context.Context, fabricIndex uint8) ([]ACLEntry, error)
+	ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]ACLEntry, error)
 	// ReplaceACL swaps the fabric's entries for entries, renumbering
 	// Position 0..n-1 in input order.
-	ReplaceACL(ctx context.Context, fabricIndex uint8, entries []ACLEntry) error
+	ReplaceACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []ACLEntry) error
 }
 
 // GroupKeys is GroupKeyManagement's key sets and key map (Matter §11.2).
 type GroupKeys interface {
 	UpsertGroupKeySet(ctx context.Context, rec GroupKeySet) error
 	// GetGroupKeySet returns [ErrGroupKeySetNotFound] for a missing set.
-	GetGroupKeySet(ctx context.Context, fabricIndex uint8, groupKeySetID uint16) (GroupKeySet, error)
+	GetGroupKeySet(ctx context.Context, fabricIndex datatype.FabricIndex, groupKeySetID uint16) (GroupKeySet, error)
 	// ListGroupKeySets returns the fabric's sets by GroupKeySetID ascending.
 	// A stored set whose epoch key has a refused length is left out — key
 	// set 0 included — and nothing is logged; GetGroupKeySet of its id
 	// returns the error, and an upsert of the id replaces it.
-	ListGroupKeySets(ctx context.Context, fabricIndex uint8) ([]GroupKeySet, error)
+	ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupKeySet, error)
 	// RemoveGroupKeySet removes the set and the key-map entries naming it.
-	RemoveGroupKeySet(ctx context.Context, fabricIndex uint8, groupKeySetID uint16) error
+	RemoveGroupKeySet(ctx context.Context, fabricIndex datatype.FabricIndex, groupKeySetID uint16) error
 	// RemoveGroupKeysByFabric removes every set and key-map entry of the
 	// fabric.
-	RemoveGroupKeysByFabric(ctx context.Context, fabricIndex uint8) error
+	RemoveGroupKeysByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	SetGroupKeyMapping(ctx context.Context, m GroupKeyMapping) error
-	RemoveGroupKeyMapping(ctx context.Context, fabricIndex uint8, groupID uint16) error
+	RemoveGroupKeyMapping(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error
 	// ReplaceGroupKeyMappings swaps the fabric's key map for mappings in
 	// one atomic write, as ReplaceACL swaps an ACL: the rows are written
 	// in input order and read back in it; each mapping's
 	// FabricIndex is ignored (the rows are fabricIndex's). A GroupID twice
 	// in mappings is refused, and so is a non-empty map for a fabric the
 	// store does not hold; a refusal changes nothing.
-	ReplaceGroupKeyMappings(ctx context.Context, fabricIndex uint8, mappings []GroupKeyMapping) error
+	ReplaceGroupKeyMappings(ctx context.Context, fabricIndex datatype.FabricIndex, mappings []GroupKeyMapping) error
 	// ListGroupKeyMappings returns the fabric's key map in the order it
 	// was written: ReplaceGroupKeyMappings' input order, a GroupID
 	// SetGroupKeyMapping adds after the rest, a GroupID it rewrites in its
 	// place.
-	ListGroupKeyMappings(ctx context.Context, fabricIndex uint8) ([]GroupKeyMapping, error)
+	ListGroupKeyMappings(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupKeyMapping, error)
 }
 
 // Groups is the group table (GroupKeyManagement.GroupTable, the Groups
@@ -206,13 +211,13 @@ type GroupKeys interface {
 type Groups interface {
 	// UpsertGroupTableEntry refuses an entry without endpoints.
 	UpsertGroupTableEntry(ctx context.Context, e GroupTableEntry) error
-	RemoveGroupTableEntry(ctx context.Context, fabricIndex uint8, groupID uint16) error
+	RemoveGroupTableEntry(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error
 	// ListGroupTable returns the fabric's entries by GroupID ascending.
-	ListGroupTable(ctx context.Context, fabricIndex uint8) ([]GroupTableEntry, error)
+	ListGroupTable(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupTableEntry, error)
 	UpsertGroupcastGroup(ctx context.Context, g GroupcastGroup) error
-	RemoveGroupcastGroup(ctx context.Context, fabricIndex uint8, groupID uint16) error
+	RemoveGroupcastGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error
 	// ListGroupcastGroups returns the fabric's groups by GroupID ascending.
-	ListGroupcastGroups(ctx context.Context, fabricIndex uint8) ([]GroupcastGroup, error)
+	ListGroupcastGroups(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupcastGroup, error)
 }
 
 // Resumption is the CASE session-resumption records, one per (fabric,
@@ -232,18 +237,18 @@ type Resumption interface {
 	// GetResumptionByID and GetResumptionByPeer return
 	// [ErrResumptionNotFound] on a miss.
 	GetResumptionByID(ctx context.Context, resumptionID []byte) (ResumptionRecord, error)
-	GetResumptionByPeer(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (ResumptionRecord, error)
-	RemoveResumption(ctx context.Context, fabricIndex uint8, peerNodeID uint64) error
-	RemoveResumptionsByFabric(ctx context.Context, fabricIndex uint8) error
+	GetResumptionByPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (ResumptionRecord, error)
+	RemoveResumption(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error
+	RemoveResumptionsByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 }
 
 // ServerSubscriptions is the server subscriptions of active CASE sessions,
 // kept so they can be re-established after a restart (ADR 0008). The
 // payload is opaque to the store.
 type ServerSubscriptions interface {
-	SaveServerSubscription(ctx context.Context, subscriptionID uint32, fabricIndex uint8, peerNodeID uint64, payload []byte) error
+	SaveServerSubscription(ctx context.Context, subscriptionID uint32, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, payload []byte) error
 	DeleteServerSubscription(ctx context.Context, subscriptionID uint32) error
-	DeleteServerSubscriptionsByFabric(ctx context.Context, fabricIndex uint8) error
+	DeleteServerSubscriptionsByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	// LoadServerSubscriptions returns every payload, the least recently
 	// saved first.
 	LoadServerSubscriptions(ctx context.Context) ([][]byte, error)
@@ -252,10 +257,19 @@ type ServerSubscriptions interface {
 
 // Settings is the node's string settings and its counters. The keys are
 // the callers' (the Setting… and MetadataKey… constants, each cluster's
-// own); a counter is a uint64 at most 1<<62.
+// own), and each says whether its value is a secret ([SettingKey]): an
+// implementation that keeps secrets apart — sealed, as [NewSealed]'s
+// Store, or in a key store of its own — tells them by the key, never by a
+// list of names. A counter is a uint64 at most 1<<62.
+//
+// An implementation may reserve keys for itself: [Store] keeps the seal
+// canary and the sealed marks of [AdoptSecretSetting]
+// ("store.secret_sealed:<name>"). A write of a reserved key is refused, a
+// delete that names one leaves it, and a key's mark goes only with the
+// key's own delete.
 type Settings interface {
-	GetSetting(ctx context.Context, key string) (value string, ok bool, err error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key SettingKey) (value string, ok bool, err error)
+	SetSetting(ctx context.Context, key SettingKey, value string) error
 	// SetSettings writes every key of values or none: one change that
 	// spans several keys lands whole or not at all. A reader sees the
 	// keys as they stood before the call or as they stand after it, never
@@ -263,11 +277,19 @@ type Settings interface {
 	// or all of the new ones. An error means nothing was written. An
 	// empty (or nil) map is a no-op that returns nil. The map is the
 	// caller's; the store keeps no reference to it.
-	SetSettings(ctx context.Context, values map[string]string) error
+	// A nil key, and one name given as both kinds, are errors.
+	SetSettings(ctx context.Context, values map[SettingKey]string) error
+	// CreateSetting writes value under key only when the key holds none,
+	// atomically: of several callers that create one key at once, on one
+	// store or on several over one database, exactly one writes it, and
+	// every one returns the value the key holds afterwards (stored) and
+	// whether it was this call that wrote it (created). An error writes
+	// nothing.
+	CreateSetting(ctx context.Context, key SettingKey, value string) (stored string, created bool, err error)
 	// DeleteSettings removes every key of keys in one atomic write, as
 	// SetSettings writes them: all go or none does. A key the store does
 	// not hold is no error; no key is a no-op that returns nil.
-	DeleteSettings(ctx context.Context, keys ...string) error
+	DeleteSettings(ctx context.Context, keys ...SettingKey) error
 	// DeleteSettingsWithPrefix removes every key that begins with prefix in
 	// one atomic write. The prefix is a key root and must end in "." — so
 	// "scenes.ab." never takes "scenes.abc.…" — and any other prefix, the
@@ -285,7 +307,7 @@ type OTA interface {
 	// ListDefaultOTAProviders returns every fabric's entries, by fabric
 	// and then in the order they were written.
 	ListDefaultOTAProviders(ctx context.Context) ([]OTAProviderLocation, error)
-	ReplaceDefaultOTAProviders(ctx context.Context, fabricIndex uint8, entries []OTAProviderLocation) error
+	ReplaceDefaultOTAProviders(ctx context.Context, fabricIndex datatype.FabricIndex, entries []OTAProviderLocation) error
 	LoadOTARequestorState(ctx context.Context) (state []byte, ok bool, err error)
 	SaveOTARequestorState(ctx context.Context, state []byte) error
 }
@@ -317,7 +339,7 @@ type ICD interface {
 	ListICDRegistrations(ctx context.Context) ([]ICDRegistration, error)
 	// ReplaceICDRegistrations replaces one fabric's registrations; a
 	// removed fabric takes its registrations along.
-	ReplaceICDRegistrations(ctx context.Context, fabricIndex uint8, regs []ICDRegistration) error
+	ReplaceICDRegistrations(ctx context.Context, fabricIndex datatype.FabricIndex, regs []ICDRegistration) error
 	// LoadICDCounter returns ok false before the first SaveICDCounter.
 	LoadICDCounter(ctx context.Context) (counter uint32, ok bool, err error)
 	SaveICDCounter(ctx context.Context, counter uint32) error
@@ -339,7 +361,8 @@ type Eraser interface {
 }
 
 // Port is the whole persistence port: every area. [Store] and
-// store/memstore implement it; node.Config.Store.Credentials takes one.
+// store/memstore implement it; the Credentials of node.StorePath,
+// node.StoreDB and node.StorePorts take one.
 type Port interface {
 	Eraser
 	Fabrics

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // TransferIdleTimeout is how long a BDX party waits for the peer's next
@@ -150,20 +152,21 @@ func expectedInfo(expected []MessageType) string {
 // statusReportError mirrors BdxMessenger.ts:274-296
 // (throwIfErrorStatusReport).
 func statusReportError(payload []byte, expected []MessageType) error {
-	sr, err := DecodeStatusReport(payload)
-	if err != nil {
-		return err
+	sr, ok := mrp.DecodeStatusReport(payload)
+	if !ok {
+		return fmt.Errorf("bdx: StatusReport truncated: %d bytes, need 8", len(payload))
 	}
 	hint := expectedInfo(expected)
-	if sr.GeneralStatus != GeneralSuccess {
+	code := StatusCode(sr.Protocol)
+	if sr.General != mrp.GeneralStatusSuccess {
 		return &StatusResponseError{
-			GeneralStatus: sr.GeneralStatus, ProtocolStatus: sr.ProtocolStatus,
+			GeneralStatus: sr.General, ProtocolStatus: code,
 			Msg: fmt.Sprintf("Received general error status for protocol %d (%s)", sr.ProtocolID, hint),
 		}
 	}
-	if sr.ProtocolStatus != StatusSuccess {
+	if code != StatusSuccess {
 		return &StatusResponseError{
-			GeneralStatus: sr.GeneralStatus, ProtocolStatus: sr.ProtocolStatus,
+			GeneralStatus: sr.General, ProtocolStatus: code,
 			Msg: fmt.Sprintf("Received general success status, but protocol status is not Success (%s)", hint),
 		}
 	}
@@ -344,7 +347,7 @@ func (m *Messenger) ReadBlockAck(ctx context.Context) (CounterOnly, error) {
 // SendError sends a failure StatusReport with code (BdxMessenger.ts:253-272:
 // general status Failure, on the Secure Channel protocol).
 func (m *Messenger) SendError(ctx context.Context, code StatusCode) error {
-	return m.ex.Send(ctx, SecureChannelProtocolID, OpcodeStatusReport, EncodeStatusReport(GeneralFailure, code))
+	return m.ex.Send(ctx, SecureChannelProtocolID, OpcodeStatusReport, statusReport(mrp.GeneralStatusFailure, code).Encode())
 }
 
 // Close closes the exchange (BdxMessenger.ts:298-300).

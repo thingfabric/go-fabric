@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 type nested struct {
@@ -42,7 +43,7 @@ func TestStructAndListChecks(t *testing.T) {
 	}
 	note, long := "ok", "too long"
 	cases := []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value any
 		ok    bool
 	}{

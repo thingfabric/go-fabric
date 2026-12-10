@@ -8,6 +8,9 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 )
@@ -26,7 +29,7 @@ func (l *laterAlarm) SmokeCOState() smokedef.State {
 	return l.st
 }
 
-func (l *laterAlarm) SetSmokeSensitivityLevel(context.Context, alarm.Sensitivity) error {
+func (l *laterAlarm) SetSmokeSensitivityLevel(context.Context, smokedef.SensitivityEnum) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.calls++
@@ -45,21 +48,21 @@ func (l *laterAlarm) SetSmokeSensitivityLevel(context.Context, alarm.Sensitivity
 // (packages/node/src/behaviors/smoke-co-alarm/SmokeCoAlarmServer.ts:18-42).
 func TestSmokeSensitivityWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	host := &laterAlarm{st: smokedef.State{SmokeSensitivityLevel: alarm.SensitivityStandard}}
-	srv, err := alarm.NewServer(alarm.Config{
-		Source: host, Features: alarm.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel,
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	host := &laterAlarm{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}}
+	srv, err := alarm.New(alarm.Config{
+		Source: host, Features: smokedef.FeatureSmokeAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	v0 := srv.MatterDataVersion()
-	if changed, err := srv.MatterWriteChanged(ctx, alarm.AttrSmokeSensitivityLevel, uint64(alarm.SensitivityStandard)); err != nil || changed || host.calls != 0 || srv.MatterDataVersion() != v0 {
+	if changedIDs, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityStandard)); err != nil || (len(changedIDs) > 0) || host.calls != 0 || srv.MatterDataVersion() != v0 {
 		t.Errorf("the held level: changed %v, %v, setter calls %d, DataVersion %d → %d; want unchanged, no call, no advance",
-			changed, err, host.calls, v0, srv.MatterDataVersion())
+			(len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 	}
-	if changed, err := srv.MatterWriteChanged(ctx, alarm.AttrSmokeSensitivityLevel, uint64(alarm.SensitivityLow)); err != nil || !changed || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
+	if changedIDs, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil || len(changedIDs) == 0 || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
 		t.Errorf("Low over Standard: changed %v, %v, setter calls %d, DataVersion %d → %d; want changed, one call, one advance",
-			changed, err, host.calls, v0, srv.MatterDataVersion())
+			(len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 	}
 }

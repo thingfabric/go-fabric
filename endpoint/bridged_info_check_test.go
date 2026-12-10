@@ -5,12 +5,14 @@ package endpoint
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestAssemblyRefusesBridgedInfoBeyondItsConstraint (R2-P6-wire-2502,
@@ -56,10 +58,10 @@ func TestAssemblyRefusesBridgedInfoBeyondItsConstraint(t *testing.T) {
 		}
 	}
 	for _, srv := range ClusterServers(lamp) {
-		if srv.MatterClusterID() != core.BridgedDeviceBasicInformationClusterID {
+		if srv.MatterDescribe().ID != core.BridgedDeviceBasicInformationClusterID {
 			continue
 		}
-		if v, _ := srv.MatterRead(bdbidef.AttrVendorName); v != wide {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bdbidef.AttrVendorName); v != wide {
 			t.Errorf("VendorName served %q, want the 32-byte value as stated", v)
 		}
 		return
@@ -70,15 +72,14 @@ func TestAssemblyRefusesBridgedInfoBeyondItsConstraint(t *testing.T) {
 // TestBridgedInfoCheckIsTheServingEndpoints (R2-P6-wire-2502, round 3):
 // the check is held only by a Spec that serves BridgedDeviceBasicInformation.
 // A part — which serves no such cluster — assembles whatever its Spec
-// states. The bridge's own VendorName is checked once, by Config.Validate
-// (TestConfigValidate_VendorNameBeyondItsConstraint, decision 201).
+// states.
 func TestBridgedInfoCheckIsTheServingEndpoints(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("x", 40)
 	src := func() contract.EndpointSource {
 		return deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{dtServer{id: 0x0006}}}
 	}
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1, VendorName: "Bridge"}, nil)
+	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,5 +92,29 @@ func TestBridgedInfoCheckIsTheServingEndpoints(t *testing.T) {
 	}}}})
 	if err != nil {
 		t.Fatalf("a part's statements beyond the constraint: %v, want the assembly", err)
+	}
+}
+
+// TestBridgedInfoCheckRefusesAnIdentity (W2-D5c): a stated VendorID of 0
+// or above 0xFFF4 and a stated ProductID of 0 refuse the assembly, as
+// matter.js's validateBasicInfoAttributes throws on them
+// (basic-information-validators.ts:32-40 at db91886c).
+func TestBridgedInfoCheckRefusesAnIdentity(t *testing.T) {
+	t.Parallel()
+	vid0, vidHigh, pid0 := datatype.VendorID(0), datatype.VendorID(0xFFF5), uint16(0)
+	for name, p := range map[string]bdbidef.Patch{
+		"VendorID 0": {VendorId: &vid0}, "VendorID 0xFFF5": {VendorId: &vidHigh}, "ProductID 0": {ProductId: &pid0},
+	} {
+		a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = a.Assemble(context.Background(), []Snapshot{{Scope: "s", Endpoints: []Spec{{
+			StableKey: StringKey("dev"), DeviceType: 0x0100, Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{dtServer{id: 0x0006}}},
+			BridgedBasicInformation: p,
+		}}}})
+		if !errors.Is(err, core.ErrBridgedIdentity) {
+			t.Errorf("%s: %v, want ErrBridgedIdentity", name, err)
+		}
 	}
 }

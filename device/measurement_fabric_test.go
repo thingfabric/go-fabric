@@ -22,13 +22,14 @@ import (
 	switchdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	tmdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // floatReading, boolReading, electricalReading, soilReading and
@@ -83,13 +84,13 @@ func (switchReading) MatterSwitchSupportsLongPress() bool { return false }
 type measurementCase struct {
 	name    string
 	src     contract.MeasurementSource
-	cluster uint32
-	attr    uint32
+	cluster datatype.ClusterID
+	attr    datatype.AttributeID
 }
 
 func measurementCases() []measurementCase {
 	f := func(class contract.MeasurementClass, v float64) floatReading { return floatReading{class, v} }
-	headline := func(class contract.MeasurementClass) uint32 {
+	headline := func(class contract.MeasurementClass) datatype.ClusterID {
 		k, _ := contract.MeasurementKindFor(class)
 		return k.ClusterID
 	}
@@ -141,11 +142,11 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 	bridged := make([]node.Endpoint, 0, len(cases)+1)
 	devices := make([]*device.Device, len(cases))
 	for i, c := range cases {
-		typ, ok := device.Lookup(uint32(schema.DeviceTypeID(contract.MeasurementClassDeviceType(c.src.MatterMeasurementClass()))))
+		typ, ok := device.Lookup(contract.MeasurementClassDeviceType(c.src.MatterMeasurementClass()))
 		if !ok {
 			t.Fatalf("%s: no device type", c.name)
 		}
-		d, err := device.New(typ, device.Options{StableKey: endpoint.StringKey("sensor:" + c.name), Name: c.name}, device.Measurement(c.src))
+		d, err := device.New(context.Background(), typ, device.Options{StableKey: endpoint.StringKey("sensor:" + c.name), Name: c.name}, device.Measurement(c.src))
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -156,7 +157,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 		bridged = append(bridged, d)
 	}
 	battery := boolReading{contract.MeasurementBattery, false}
-	thermo, err := device.NewTemperatureSensor(device.Options{StableKey: endpoint.StringKey("sensor:battery"), Name: "battery"},
+	thermo, err := device.NewTemperatureSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("sensor:battery"), Name: "battery"},
 		device.Measurement(floatReading{contract.MeasurementTemperature, 19}), device.Measurement(battery))
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +166,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 
 	// The kit's devices conform to their types with the measured
 	// clusters the assembler mounts (endpoint.ValidateDeviceTypes).
-	a, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	a, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +188,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: bridged}})
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	read := func(ep uint16, cluster, attr uint32) (spec.Node, error) {
+	read := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) (spec.Node, error) {
 		got, err := fabrictest.Read(ctx, pair, im.ConcreteAttributePath{
 			Endpoint: ep, Cluster: cluster, Attribute: attr,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -236,11 +237,11 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 
 // servedValue is what cluster/measurement's materialiser serves for c
 // on endpoint ep — the server the assembler builds.
-func servedValue(t *testing.T, c measurementCase, ep uint16) any {
+func servedValue(t *testing.T, c measurementCase, ep datatype.EndpointNumber) any {
 	t.Helper()
 	for _, srv := range measurement.FromMeasurementClass(c.src.MatterMeasurementClass(), c.src, contract.MeasurementContext{EndpointID: ep}) {
-		if srv.MatterClusterID() == c.cluster {
-			v, ok := srv.MatterRead(c.attr)
+		if srv.MatterDescribe().ID == c.cluster {
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr)
 			if !ok {
 				t.Fatalf("%s: the materialised server does not serve 0x%04X", c.name, c.attr)
 			}
@@ -299,15 +300,15 @@ func TestMeasurementRefusals(t *testing.T) {
 		"declared too":  {device.Measurement(src), tmdef.Declare{}},
 		"two sources":   {device.Measurement(src), device.Measurement(floatReading{contract.MeasurementHumidity, 1})},
 		"two batteries": {device.Measurement(boolReading{class: contract.MeasurementBattery}), device.Measurement(boolReading{class: contract.MeasurementBattery})},
-		"a host's too":  {device.Measurement(src), tmdef.Declare{HostServer: measurement.NewTemperatureServer(src)}},
-		"opting it in":  {device.Measurement(src), device.HostServer(measurement.NewTemperatureServer(src))},
+		"a host's too":  {device.Measurement(src), tmdef.Declare{HostServer: mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: src}))}},
+		"opting it in":  {device.Measurement(src), device.HostServer(mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: src})))},
 	} {
-		if _, err := device.NewTemperatureSensor(opts, decls...); !errors.Is(err, device.ErrConfiguration) {
+		if _, err := device.NewTemperatureSensor(context.Background(), opts, decls...); !errors.Is(err, device.ErrConfiguration) {
 			t.Errorf("%s: %v, want ErrConfiguration", name, err)
 		}
 	}
 	// Without the declaration the type is unchanged: a default server.
-	plain, err := device.NewTemperatureSensor(opts)
+	plain, err := device.NewTemperatureSensor(context.Background(), opts)
 	if err != nil {
 		t.Fatal(err)
 	}

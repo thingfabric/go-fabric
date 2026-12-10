@@ -9,9 +9,12 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	bsc "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	tm "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestSetJudgedAgainstTheStateItEnters holds a host Set to the state it is
@@ -24,7 +27,7 @@ import (
 // server's own constraint refuses (review II, R2-C2-conc-1302).
 func TestSetJudgedAgainstTheStateItEnters(t *testing.T) {
 	t.Parallel()
-	s, err := specserver.New(tm.Definition, specserver.Selection{}, specserver.Config{Initial: map[uint32]any{
+	s, err := specserver.New(tm.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
 		tm.AttrMinMeasuredValue: int16(0), tm.AttrMaxMeasuredValue: int16(100), tm.AttrMeasuredValue: int16(20),
 	}})
 	if err != nil {
@@ -65,12 +68,12 @@ func TestWriteJudgedAgainstTheStateItEnters(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	var first atomic.Bool
 	s, err := specserver.New(bsc.Definition, specserver.Selection{Features: uint32(bsc.FeatureSensitivityLevel)}, specserver.Config{
-		Initial: map[uint32]any{bsc.AttrSupportedSensitivityLevels: uint8(10), bsc.AttrCurrentSensitivityLevel: uint8(0)},
+		Initial: map[datatype.AttributeID]any{bsc.AttrSupportedSensitivityLevels: uint8(10), bsc.AttrCurrentSensitivityLevel: uint8(0)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.SetBeforeWrite(func(context.Context, uint32, any) error {
+	s.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error {
 		if first.CompareAndSwap(false, true) {
 			close(entered)
 			<-release
@@ -78,7 +81,12 @@ func TestWriteJudgedAgainstTheStateItEnters(t *testing.T) {
 		return nil
 	})
 	done := make(chan error, 1)
-	go func() { done <- s.MatterWrite(context.Background(), bsc.AttrCurrentSensitivityLevel, uint8(4)) }()
+	go func() {
+		done <- func() error {
+			_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), bsc.AttrCurrentSensitivityLevel, uint8(4))
+			return err
+		}()
+	}()
 	<-entered
 	if err := s.Set(bsc.AttrSupportedSensitivityLevels, uint8(3)); err != nil {
 		t.Fatalf("Set(SupportedSensitivityLevels 3): %v", err)

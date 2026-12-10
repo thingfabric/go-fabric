@@ -8,8 +8,11 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -20,7 +23,7 @@ type midUpdateStore struct {
 	during atomic.Pointer[func()]
 }
 
-func (s *midUpdateStore) GetIdentity(ctx context.Context, fabricIndex uint8) (mstore.IdentityRecord, error) {
+func (s *midUpdateStore) GetIdentity(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.IdentityRecord, error) {
 	if f := s.during.Swap(nil); f != nil {
 		(*f)()
 	}
@@ -38,13 +41,13 @@ func TestOpcreds_UpdateNOCKeepsAVendorIDWrittenDuringIt(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			st := &midUpdateStore{restartStore: open(t)}
-			oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 			if err != nil {
 				t.Fatal(err)
 			}
 			_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 			commitForTest(t, oc)
-			fabCtx := im.WithFabricFilter(ctx, true, idx)
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
 			const written = 0x1357
 			during := func() {
@@ -53,7 +56,7 @@ func TestOpcreds_UpdateNOCKeepsAVendorIDWrittenDuringIt(t *testing.T) {
 				}
 			}
 			st.during.Store(&during)
-			if resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 				t.Fatalf("UpdateNOC: %+v, %v", resp, err)
 			}
 			if st.during.Load() != nil {

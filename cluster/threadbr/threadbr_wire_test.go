@@ -71,7 +71,7 @@ func TestThreadBorderRouterOverTheWire(t *testing.T) {
 	set := client.CommandAt(ep, tbrm.ClusterID, tbrm.CmdSetActiveDatasetRequest)
 	crumb := uint64(7)
 	req := tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &crumb}
-	var se *fabrictest.StatusError
+	var se *client.StatusError
 	if _, err := fabrictest.InvokeUntimed(ctx, pair, set, req); !errors.As(err, &se) || se.Status != im.StatusNeedsTimedInteraction {
 		t.Errorf("untimed SetActiveDatasetRequest: %v, want NEEDS_TIMED_INTERACTION", err)
 	}
@@ -146,7 +146,7 @@ func TestThreadBorderRouterFailSafeExpiryOverTheWire(t *testing.T) {
 	_, err = fabrictest.Invoke(ctx, pair, client.CommandAt(0, gcdef.ClusterID, gcdef.CmdArmFailSafe), gcdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1})
 	mustT(t, err)
 	_, err = fabrictest.InvokeTimed(ctx, pair, client.CommandAt(ep, tbrm.ClusterID, tbrm.CmdSetActiveDatasetRequest), tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset})
-	var se *fabrictest.StatusError
+	var se *client.StatusError
 	if !errors.As(err, &se) || se.Status != im.StatusTimeout {
 		t.Errorf("SetActiveDatasetRequest past the fail-safe: %v, want TIMEOUT", err)
 	}

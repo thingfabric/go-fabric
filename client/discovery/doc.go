@@ -32,6 +32,6 @@
 // fn and a [Solicitation]'s AssociatedNames. Neither may call back into
 // the cache, whose methods wait for the loop.
 //
-// The package imports mdns, clock and the standard library only; it does not
-// import bridge/, node/, device/ or endpoint/ (ADR 0020).
+// The package imports mdns, clock, datatype and the standard library only;
+// it does not import bridge/, node/, device/ or endpoint/ (ADR 0020).
 package discovery

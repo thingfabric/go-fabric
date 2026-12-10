@@ -4,6 +4,7 @@
 package servicearea_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -12,18 +13,18 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestMatterQuiesceStopsTheEndTimeThrottle: the bridge's MatterQuiesce
+// TestMatterCloseStopsTheEndTimeThrottle: the bridge's MatterClose
 // disarms the EstimatedEndTime throttle's deferred report, the server's
 // one timer, so nothing is reported after the server left the topology;
 // the pattern of matter.js SwitchServer.ts:379-384 at db91886c
 // (W3-club2-02).
-func TestMatterQuiesceStopsTheEndTimeThrottle(t *testing.T) {
+func TestMatterCloseStopsTheEndTimeThrottle(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_800_000_000, 0))
 	cfg := vacuum(&device{})
 	cfg.Clock = clk
 	srv := newServer(t, cfg)
-	var q contract.ClusterQuiescer = srv
+	var q contract.Lifecycle = srv
 	seen := notifications(srv)
 	for _, v := range []uint32{100, 200} { // from null at once, the increase held back
 		if err := srv.SetEstimatedEndTime(&v); err != nil {
@@ -33,9 +34,9 @@ func TestMatterQuiesceStopsTheEndTimeThrottle(t *testing.T) {
 	if n := clk.Pending(); n != 1 {
 		t.Fatalf("%d timers armed, want the throttle's", n)
 	}
-	q.MatterQuiesce()
+	_ = q.MatterClose(context.Background())
 	if n := clk.Pending(); n != 0 {
-		t.Fatalf("%d timers armed after MatterQuiesce, want 0", n)
+		t.Fatalf("%d timers armed after MatterClose, want 0", n)
 	}
 	clk.Advance(time.Minute)
 	count := 0

@@ -6,14 +6,16 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ThermostatController device type identity: 0x030A, revision 2.
 const (
-	ThermostatControllerID       schema.DeviceTypeID = 0x030A
-	ThermostatControllerRevision uint16              = 2
+	ThermostatControllerID       datatype.DeviceTypeID = 0x030A
+	ThermostatControllerRevision uint16                = 2
 )
 
 // ThermostatControllerType returns the ThermostatController device type, matter.js's packages/node/src/devices/thermostat-controller.ts;
@@ -56,8 +58,8 @@ type ThermostatController struct{ *Device }
 // NewThermostatController returns a ThermostatController device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ThermostatControllerID (see [New]).
-func NewThermostatController(opts Options, decls ...Declaration) (*ThermostatController, error) {
-	d, err := FromSpec(Spec{Type: ThermostatControllerID, Options: opts, Declarations: decls})
+func NewThermostatController(ctx context.Context, opts Options, decls ...Declaration) (*ThermostatController, error) {
+	d, err := FromSpec(ctx, Spec{Type: ThermostatControllerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // bdxTestPayload is the mock exchange's payload size: ProtocolMocks'
@@ -46,11 +47,11 @@ func bdxRandom(n int) []byte {
 // deep.equals compares.
 func bdxRecord(protocolID uint16, opcode uint8, payload []byte) (text string, msg any) {
 	if protocolID != bdx.ProtocolID {
-		sr, err := bdx.DecodeStatusReport(payload)
-		if err != nil {
+		sr, ok := mrp.DecodeStatusReport(payload)
+		if !ok {
 			return "StatusReport undecodable", nil
 		}
-		return fmt.Sprintf("StatusReport general=%d status=%s", sr.GeneralStatus, sr.ProtocolStatus), sr
+		return fmt.Sprintf("StatusReport general=%d status=%s", sr.General, bdx.StatusCode(sr.Protocol)), sr
 	}
 	t := bdx.MessageType(opcode)
 	v, err := bdx.Decode(t, payload)

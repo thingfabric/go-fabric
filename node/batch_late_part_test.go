@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -68,7 +69,7 @@ func TestBatchRefusesAPartAddedDuringFnThatAnotherEndpointServes(t *testing.T) {
 			if tc.replace && !slices.Contains(n.Aggregator().Endpoints(), old[1]) {
 				t.Error("the replaced endpoint left the set")
 			}
-			for key, want := range map[string]uint16{"other": otherNum, served: partNum, "fresh": freshNum} {
+			for key, want := range map[string]datatype.EndpointNumber{"other": otherNum, served: partNum, "fresh": freshNum} {
 				if got, ok := servedNumberOf(n, key); !ok || got != want {
 					t.Errorf("%s served at %d (%v), want %d", key, got, ok, want)
 				}
@@ -117,7 +118,7 @@ func TestBatchRefusedReplaceIsPutBackWithoutACollision(t *testing.T) {
 		t.Errorf("set after the batch: %d endpoints (replaced kept %v, light %v, repl %v), want the two from before",
 			len(eps), slices.Contains(eps, old[1]), slices.Contains(eps, node.Endpoint(light)), slices.Contains(eps, node.Endpoint(repl)))
 	}
-	for key, want := range map[string]uint16{"fresh": freshNum, "fresh/light": partNum} {
+	for key, want := range map[string]datatype.EndpointNumber{"fresh": freshNum, "fresh/light": partNum} {
 		if got, ok := servedNumberOf(n, key); !ok || got != want {
 			t.Errorf("%s served at %d (%v), want %d", key, got, ok, want)
 		}

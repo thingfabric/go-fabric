@@ -6,6 +6,8 @@ package spec
 import (
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ErrIllegalID is a cluster, attribute, command or event id outside the
@@ -33,8 +35,8 @@ func fromMei(mei uint32) (prefix, suffix uint32, why string) {
 // suffix is 0x0000 - 0x7fff, a vendor-specific one's 0xfc00 - 0xfffe.
 // Mirrors matter.js packages/types/src/datatype/ClusterId.ts:22-41 at
 // db91886c.
-func CheckClusterID(id uint32) error {
-	prefix, suffix, why := fromMei(id)
+func CheckClusterID(id datatype.ClusterID) error {
+	prefix, suffix, why := fromMei(uint32(id))
 	switch {
 	case why != "":
 	case prefix == 0 && suffix > 0x7fff:
@@ -48,11 +50,11 @@ func CheckClusterID(id uint32) error {
 // CheckAttributeID refuses an illegal attribute id: a global one is
 // 0xf000 - 0xfffe, any other's suffix 0x0000 - 0x4fff. Mirrors matter.js
 // packages/types/src/datatype/AttributeId.ts:20-34 at db91886c.
-func CheckAttributeID(id uint32) error {
+func CheckAttributeID(id datatype.AttributeID) error {
 	if id >= 0xf000 && id <= 0xfffe {
 		return nil
 	}
-	_, suffix, why := fromMei(id)
+	_, suffix, why := fromMei(uint32(id))
 	if why == "" && suffix > 0x4fff {
 		why = fmt.Sprintf("invalid attribute ID 0x%08x: the suffix must be 0x0000 - 0x4fff, or the ID must be a global attribute ID 0xf000 - 0xfffe", id)
 	}
@@ -62,8 +64,8 @@ func CheckAttributeID(id uint32) error {
 // CheckCommandID refuses an illegal command id: its suffix is 0x00 -
 // 0xff. Mirrors matter.js packages/types/src/datatype/CommandId.ts:21-32
 // at db91886c.
-func CheckCommandID(id uint32) error {
-	_, suffix, why := fromMei(id)
+func CheckCommandID(id datatype.CommandID) error {
+	_, suffix, why := fromMei(uint32(id))
 	if why == "" && suffix > 0xff {
 		why = fmt.Sprintf("invalid command ID 0x%08x: the suffix must be 0x00 - 0xff", id)
 	}
@@ -73,8 +75,8 @@ func CheckCommandID(id uint32) error {
 // CheckEventID refuses an illegal event id: its suffix is 0x00 - 0xff.
 // Mirrors matter.js packages/types/src/datatype/EventId.ts:20-29 at
 // db91886c.
-func CheckEventID(id uint32) error {
-	_, suffix, why := fromMei(id)
+func CheckEventID(id datatype.EventID) error {
+	_, suffix, why := fromMei(uint32(id))
 	if why == "" && suffix > 0xff {
 		why = fmt.Sprintf("invalid event ID 0x%08x: the suffix must be 0x00 - 0xff", id)
 	}

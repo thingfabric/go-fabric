@@ -8,8 +8,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -31,7 +32,7 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 			written = append(written, string(key.(endpoint.StringKey))+"="+label)
 		}),
 	}
-	store := endpointtest.NewFakeStore()
+	store := memstore.New()
 	a, err := endpoint.New(store, cfg, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +41,7 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 		StableKey: endpoint.StringKey("k1"), FriendlyName: "Flow Meter",
 		DeviceType: contract.MeasurementClassDeviceType(contract.MeasurementFlow), Measurement: labelFlow{},
 	}
-	assemble := func(a *endpoint.Assembler, s endpoint.Spec) (*endpoint.TopologyDispatcher, uint16) {
+	assemble := func(a *endpoint.Assembler, s endpoint.Spec) (*endpoint.TopologyDispatcher, datatype.EndpointNumber) {
 		t.Helper()
 		topo, err := a.Assemble(context.Background(), []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{s}}})
 		if err != nil {
@@ -48,9 +49,9 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 		}
 		return endpoint.NewTopologyDispatcher(topo), topo.Bridged()[0].ID
 	}
-	label := func(d *endpoint.TopologyDispatcher, ep uint16) any {
+	label := func(d *endpoint.TopologyDispatcher, ep datatype.EndpointNumber) any {
 		t.Helper()
-		res := d.Read(context.Background(), im.ConcreteAttributePath{
+		res := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 			Endpoint: ep, Cluster: 0x0039, Attribute: 0x0005,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		})
@@ -61,7 +62,7 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 	if got := label(d, ep); got != "Flow Meter" {
 		t.Fatalf("initial NodeLabel %v", got)
 	}
-	res := d.Write(context.Background(), im.ConcreteAttributePath{
+	res := d.Write(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 		Endpoint: ep, Cluster: 0x0039, Attribute: 0x0005,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}, im.AttributeValue{Value: "Garden"})

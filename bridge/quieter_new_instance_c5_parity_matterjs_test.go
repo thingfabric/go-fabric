@@ -9,31 +9,34 @@ import (
 	"testing"
 	"time"
 
+	electricalpowermeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
 // newQuietMeterRigA7 is [newQuietMeterRig] whose meter endpoint names the
 // instance inst holds ([endpoint.Spec.Instance]) at each assembly.
-func newQuietMeterRigA7(t *testing.T, attr uint32, inst *atomic.Int64) *quietMeterRig {
+func newQuietMeterRigA7(t *testing.T, attr datatype.AttributeID, inst *atomic.Int64) *quietMeterRig {
 	t.Helper()
 	r := &quietMeterRig{
 		clk:      clocktest.New(time.Unix(1_700_000_000, 0)),
 		src:      &fakeMeter{},
 		reported: make(chan []im.ConcreteAttributePath, 16),
 	}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.snap = func(ctx context.Context) (*endpoint.Topology, error) {
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("meter"), DeviceAddress: "M", DeviceType: 0x0510,
-			FriendlyName: "Meter", ChannelAddress: "M:1", Measurement: r.src, Instance: inst.Load(),
+			StableKey: endpoint.StringKey("meter"), DeviceType: 0x0510,
+			FriendlyName: "Meter", Measurement: r.src, Instance: inst.Load(),
 		}}}})
 	}
 	r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
@@ -42,7 +45,7 @@ func newQuietMeterRigA7(t *testing.T, attr uint32, inst *atomic.Int64) *quietMet
 	}, nil)
 	attachSpied(r.b, r.mgr)
 	r.path = im.ConcreteAttributePath{
-		Endpoint: r.ep().ID, Cluster: measurement.ClusterElectricalPower, Attribute: attr,
+		Endpoint: r.ep().ID, Cluster: electricalpowermeasurement.ClusterID, Attribute: attr,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}
 	sub, err := r.mgr.Subscribe(subscription.SubscribeArgs{
@@ -82,10 +85,10 @@ func TestNewInstanceStartsAFreshQuietThrottle(t *testing.T) {
 		r := newQuietMeterRigA7(t, epmActivePower, &inst)
 		v0 := r.version()
 		r.src.setPower(10)
-		r.step(t, "a change from null", v0, 1, true)
+		r.step(t, "a change from null", uint32(v0), 1, true)
 		r.clk.Advance(100 * time.Millisecond)
 		r.src.setPower(20) // held by the old instance's throttle
-		r.step(t, "a change within the second", v0, 2, false)
+		r.step(t, "a change within the second", uint32(v0), 2, false)
 
 		inst.Store(2) // a same-key Replace: a new instance behind the key
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -100,8 +103,8 @@ func TestNewInstanceStartsAFreshQuietThrottle(t *testing.T) {
 		v1 := r.version()
 		r.clk.Advance(100 * time.Millisecond)
 		r.src.setPower(30) // within the old throttle's second
-		r.step(t, "the new instance's first quieter change", v1, 1, true)
+		r.step(t, "the new instance's first quieter change", uint32(v1), 1, true)
 		r.clk.Advance(time.Second)
-		r.step(t, "after the old throttle's second", v1, 1, false)
+		r.step(t, "after the old throttle's second", uint32(v1), 1, false)
 	})
 }

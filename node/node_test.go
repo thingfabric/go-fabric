@@ -16,12 +16,16 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	_ "modernc.org/sqlite"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -54,12 +58,11 @@ func minimalConfig(db *sql.DB) node.Config {
 			VendorName: "go-fabric test", ProductName: "node test", NodeLabel: "test node", SerialNumber: "NODE-TEST-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:  node.Store{DB: db},
+		Store:  node.StoreDB{DB: db},
 		Logger: slog.New(slog.DiscardHandler),
 		// A unit test publishes nothing on the network: its advertiser is
 		// the no-op one (a test that watches the records sets its own).
-		Network:    node.Network{Listen: "127.0.0.1:0", PreferIPv4: true},
-		Advertiser: mdns.NewNoop(),
+		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 	}
 }
 
@@ -81,7 +84,7 @@ type plug struct {
 
 func newPlug(t *testing.T, key string) *plug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,23 +93,21 @@ func newPlug(t *testing.T, key string) *plug {
 
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey:      endpoint.StringKey(p.key),
-		DeviceAddress:  p.key,
-		ChannelAddress: p.key + ":0",
-		DeviceType:     onoff.DeviceTypeOnOffPlugInUnit,
-		FriendlyName:   p.key,
-		Source:         p,
+		StableKey:    endpoint.StringKey(p.key),
+		DeviceType:   device.OnOffPlugInUnitID,
+		FriendlyName: p.key,
+		Source:       p,
 	}
 }
 
-func (p *plug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
 }
 
 // endpointOf returns the endpoint number the live topology gave key.
-func endpointOf(t *testing.T, n *node.Node, key string) (uint16, bool) {
+func endpointOf(t *testing.T, n *node.Node, key string) (datatype.EndpointNumber, bool) {
 	t.Helper()
 	topo := n.Bridge().Topology()
 	if topo == nil {
@@ -180,11 +181,11 @@ func TestNodeServesPASEReadAndSubscription(t *testing.T) {
 	if got, _ := root.Value(0, 0x001D, 0x0003); !slices.Equal(uintList(got), []uint64{1, uint64(plugEP)}) {
 		t.Errorf("root PartsList %v, want [1 %d]", uintList(got), plugEP)
 	}
-	bridged, err := s.Read(ctx, attr(plugEP, onoff.ClusterID, onoff.AttrOnOff))
+	bridged, err := s.Read(ctx, attr(plugEP, onoffdef.ClusterID, onoffdef.AttrOnOff))
 	if err != nil {
 		t.Fatalf("read bridged: %v", err)
 	}
-	if v, ok := bridged.Value(plugEP, onoff.ClusterID, onoff.AttrOnOff); !ok || v.Bool {
+	if v, ok := bridged.Value(plugEP, onoffdef.ClusterID, onoffdef.AttrOnOff); !ok || v.Bool {
 		t.Errorf("bridged OnOff %+v (%v), want false", v, ok)
 	}
 
@@ -407,7 +408,7 @@ func TestPersistedLabelAndConfigurationVersion(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "node.db")
 	ctx := context.Background()
 	n := newNode(t, minimalConfig(openDB(t, path)))
-	if err := n.Store().SetSetting(ctx, "bridged_node_label.plug:1", "Kitchen"); err != nil {
+	if err := n.Store().SetSetting(ctx, store.Setting("bridged_node_label.plug:1"), "Kitchen"); err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Aggregator().Add(ctx, newPlug(t, "plug:1")); err != nil {
@@ -449,15 +450,15 @@ func TestPersistedLabelAndConfigurationVersion(t *testing.T) {
 
 // readAttr reads one attribute of the root or the Aggregator off the live
 // topology's attached cluster set.
-func readAttr(t *testing.T, topo *endpoint.Topology, ep uint16, cluster, attr uint32) any {
+func readAttr(t *testing.T, topo *endpoint.Topology, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) any {
 	t.Helper()
 	e := topo.FindByID(ep)
 	if e == nil {
 		t.Fatalf("endpoint %d missing", ep)
 	}
 	for _, srv := range e.AttachedClusterServers() {
-		if srv.MatterClusterID() == cluster {
-			v, _ := srv.MatterRead(attr)
+		if srv.MatterDescribe().ID == cluster {
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 			return v
 		}
 	}
@@ -500,8 +501,9 @@ func TestConfigValidate(t *testing.T) {
 		{"iterations high", func(c *node.Config) { c.Commissioning.PBKDFIterations = 100001 }},
 		{"salt short", func(c *node.Config) { c.Commissioning.Salt = []byte("short") }},
 		{"vendor", func(c *node.Config) { c.ProductDescription.VendorID = 0 }},
-		{"store", func(c *node.Config) { c.Store = node.Store{} }},
-		{"ota dir", func(c *node.Config) { c.OTA = &node.OTAConfig{} }},
+		{"store", func(c *node.Config) { c.Store = nil }},
+		{"ota dir", func(c *node.Config) { c.OTA = &node.OTAConfig{Applier: newInPlaceOTAApplier()} }},
+		{"ota applier", func(c *node.Config) { c.OTA = &node.OTAConfig{Dir: "x"} }},
 	}
 	for _, c := range cases {
 		cfg := minimalConfig(db)
@@ -532,7 +534,7 @@ func TestEmptyNodeLabelIsTheProductName(t *testing.T) {
 		t.Fatalf("Validate: %v", err)
 	}
 	n := newNode(t, cfg)
-	v, ok := n.Root().BasicInformation.MatterRead(0x0005)
+	v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005)
 	if s, _ := v.(tlv.BoundedString); !ok || s.Value != cfg.BasicInformation.ProductName {
 		t.Errorf("NodeLabel (%#v, %v), want the ProductName %q", v, ok, cfg.BasicInformation.ProductName)
 	}
@@ -543,7 +545,7 @@ func TestEmptyNodeLabelIsTheProductName(t *testing.T) {
 func TestOTARequestorMounted(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota")}
+	cfg.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), Applier: newInPlaceOTAApplier()}
 	n := newNode(t, cfg)
 	if n.Root().OTARequestor == nil {
 		t.Fatal("no OTA requestor")
@@ -608,8 +610,8 @@ func TestBootReason(t *testing.T) {
 	startUpApplied := func(t *testing.T, n *node.Node) bool {
 		t.Helper()
 		srv, err := onoff.New(onoff.Config{
-			Features: onoff.FeatureLT, BootReason: n.BootReason,
-			Initial: map[uint32]any{onoff.AttrStartUpOnOff: onoff.StartUpOn},
+			Features: onoffdef.FeatureLighting, BootReason: n.BootReason,
+			Initial: map[datatype.AttributeID]any{onoffdef.AttrStartUpOnOff: onoffdef.StartUpOnOffOn},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -649,7 +651,7 @@ func TestBootReason(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(t.TempDir(), "node.db")
 			cfg := minimalConfig(openDB(t, path))
-			cfg.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota")}
+			cfg.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), Applier: newInPlaceOTAApplier()}
 			cfg.BootReason = mattercore.BootReasonPowerOnReboot
 			n := newNode(t, cfg)
 			state := fmt.Sprintf(`{"activeOtaProviders":[],"updateInProgressDetails":{"newSoftwareVersion":%d}}`, tc.recorded)
@@ -659,7 +661,7 @@ func TestBootReason(t *testing.T) {
 			if err := n.Stop(t.Context()); err != nil {
 				t.Fatal(err)
 			}
-			cfg.Store.DB = openDB(t, path)
+			cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.DB = openDB(t, path) })
 			m := newNode(t, cfg) // SoftwareVersion 1 runs
 			if got := m.BootReason(); got != tc.want {
 				t.Errorf("BootReason %d, want %d", got, tc.want)
@@ -689,14 +691,14 @@ func TestLocales(t *testing.T) {
 		n := newNode(t, cfg)
 		var found bool
 		for _, srv := range n.Root().Servers() {
-			if srv.MatterClusterID() != 0x002B {
+			if srv.MatterDescribe().ID != 0x002B {
 				continue
 			}
 			found = true
-			if v, _ := srv.MatterRead(0x0000); v != tc.active {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != tc.active {
 				t.Errorf("%s: ActiveLocale %v, want %s", name, v, tc.active)
 			}
-			if v, _ := srv.MatterRead(0x0001); !slices.Equal(v.([]string), tc.supported) {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); !slices.Equal(v.([]string), tc.supported) {
 				t.Errorf("%s: SupportedLocales %v, want %v", name, v, tc.supported)
 			}
 		}
@@ -749,7 +751,7 @@ func TestStartFailureLeavesTheNodeStartable(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Path: filepath.Join(t.TempDir(), "n.db")}
+	cfg.Store = node.StorePath{Path: filepath.Join(t.TempDir(), "n.db")}
 	cfg.Network.Listen = held.LocalAddr().String()
 	n := newNode(t, cfg)
 	if err := n.Start(ctx); err == nil {
@@ -829,7 +831,7 @@ func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 	t.Parallel()
 	read := func(t *testing.T, n *node.Node) []mattercore.NetworkInterfaceStruct {
 		t.Helper()
-		v, ok := n.Root().GeneralDiagnostics.MatterRead(0x0000)
+		v, ok := n.Root().GeneralDiagnostics.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 		if !ok {
 			t.Fatal("NetworkInterfaces is not served")
 		}
@@ -848,8 +850,7 @@ func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 		t.Parallel()
 		cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 		cfg.Network.WiFi = &node.WiFi{Reporter: wifiLink{}}
-		cfg.Network.MDNS = node.MDNS{Interfaces: []string{"gf-absent0"}}
-		cfg.Advertiser = nil // the node's own advertiser, which the MDNS configures
+		cfg.Network.MDNS = node.MDNSResponder{Interfaces: []string{"gf-absent0"}} // the node's own advertiser
 		n := newNode(t, cfg)
 		for _, e := range read(t, n) {
 			if e.InterfaceType != mattercore.InterfaceTypeWiFi || e.IsOperational {

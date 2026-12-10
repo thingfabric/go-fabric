@@ -4,12 +4,14 @@
 package device
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	acsdef "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // acsType is ContactSensor with AmbientContextSensing as an optional
@@ -34,18 +36,18 @@ func acsHA() acsdef.Declare {
 
 // sensingCases are the TestSelfHeldDefaults cases of cluster/sensing.
 func sensingCases() []struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	build   func() (*Device, error)
 	want    any
 } {
 	return []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		build   func() (*Device, error)
 		want    any
 	}{
-		{acsdef.ClusterID, func() (*Device, error) { return New(acsType(), testOptions("acs"), acsHA()) }, (*sensing.AmbientContext)(nil)},
+		{acsdef.ClusterID, func() (*Device, error) { return New(context.Background(), acsType(), testOptions("acs"), acsHA()) }, (*sensing.AmbientContext)(nil)},
 		{occdef.ClusterID, func() (*Device, error) {
-			return New(OccupancySensorType(), testOptions("occ"), withFeatures(occdef.ClusterID, uint32(occdef.FeaturePassiveInfrared)))
+			return New(context.Background(), OccupancySensorType(), testOptions("occ"), withFeatures(occdef.ClusterID, uint32(occdef.FeaturePassiveInfrared)))
 		}, (*sensing.Occupancy)(nil)},
 	}
 }
@@ -55,7 +57,7 @@ func sensingCases() []struct {
 // selection without a detection feature is refused (the model's O.a+); on a type that does not list the cluster the host mounts the
 // server as its HostServer.
 func TestAmbientContextKit(t *testing.T) {
-	d, err := New(acsType(), testOptions("acs"), acsHA())
+	d, err := New(context.Background(), acsType(), testOptions("acs"), acsHA())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +74,7 @@ func TestAmbientContextKit(t *testing.T) {
 		t.Error("not detected")
 	}
 
-	if _, err := New(acsType(), testOptions("acs-pred"), acsdef.Declare{Features: acsdef.FeaturePredictedActivity}); err == nil {
+	if _, err := New(context.Background(), acsType(), testOptions("acs-pred"), acsdef.Declare{Features: acsdef.FeaturePredictedActivity}); err == nil {
 		t.Error("PRED alone accepted")
 	}
 
@@ -81,7 +83,7 @@ func TestAmbientContextKit(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(own.Close)
-	d, err = New(ContactSensorType(), testOptions("acs-host"), acsdef.Declare{HostServer: own})
+	d, err = New(context.Background(), ContactSensorType(), testOptions("acs-host"), acsdef.Declare{HostServer: own})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +101,7 @@ func TestAmbientContextKit(t *testing.T) {
 func TestOccupancyKit(t *testing.T) {
 	hold := uint16(10)
 	limits := occdef.HoldTimeLimitsStruct{HoldTimeMin: 1, HoldTimeMax: 300, HoldTimeDefault: hold}
-	d, err := New(OccupancySensorType(), testOptions("occ"), occdef.Declare{
+	d, err := New(context.Background(), OccupancySensorType(), testOptions("occ"), occdef.Declare{
 		Features: occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent,
 		Initial:  occdef.Patch{HoldTime: &hold, HoldTimeLimits: &limits, PirOccupiedToUnoccupiedDelay: &hold},
 	})
@@ -110,8 +112,8 @@ func TestOccupancyKit(t *testing.T) {
 	if srv == nil || srv.HoldTime() != 10 {
 		t.Fatalf("server %T, HoldTime from Initial", d.Server(occdef.ClusterID))
 	}
-	for _, id := range []uint32{occdef.AttrHoldTime, occdef.AttrHoldTimeLimits, occdef.AttrPirOccupiedToUnoccupiedDelay} {
-		if !slices.Contains(srv.MatterAttributes(), id) {
+	for _, id := range []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrHoldTimeLimits, occdef.AttrPirOccupiedToUnoccupiedDelay} {
+		if !slices.Contains(srv.MatterDescribe().Attributes, id) {
 			t.Errorf("attribute 0x%04X not served", id)
 		}
 	}
@@ -119,10 +121,10 @@ func TestOccupancyKit(t *testing.T) {
 	if st.HoldTimeLimits != limits || st.PirOccupiedToUnoccupiedDelay != 10 || st.OccupancySensorType != occdef.OccupancySensorTypeEnumPir {
 		t.Errorf("state %+v", st)
 	}
-	if !slices.Contains(srv.MatterEvents(), occdef.EventOccupancyChanged) {
-		t.Errorf("events %v lack OccupancyChanged", srv.MatterEvents())
+	if !slices.Contains(srv.MatterDescribe().Events, occdef.EventOccupancyChanged) {
+		t.Errorf("events %v lack OccupancyChanged", srv.MatterDescribe().Events)
 	}
-	if _, err := New(OccupancySensorType(), testOptions("occ-none"), occdef.Declare{Features: occdef.FeatureOccupancyEvent}); err == nil {
+	if _, err := New(context.Background(), OccupancySensorType(), testOptions("occ-none"), occdef.Declare{Features: occdef.FeatureOccupancyEvent}); err == nil {
 		t.Error("OccupancyEvent alone accepted")
 	}
 }

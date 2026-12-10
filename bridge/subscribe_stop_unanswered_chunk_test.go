@@ -8,6 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
+
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -25,7 +29,7 @@ import (
 func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 93
+		const sessionID datatype.SessionID = 93
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.chunkStatusResponseTimeoutOverride = 30 * time.Second
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
@@ -45,8 +49,8 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 			t.Fatalf("Subscribe: %v", err)
 		}
 		b.routing.subTargets.Store(sub.ID, subTarget{
-			pase: true, // a PASE subscriber: the report is not ACL-gated
-			src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
+			subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 23, sessionID: sessionID, peerInitiator: true,
 		})
 		for _, p := range paths {
@@ -83,7 +87,7 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 94
+		const sessionID datatype.SessionID = 94
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.chunkStatusResponseTimeoutOverride = 30 * time.Second
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
@@ -103,9 +107,13 @@ func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 			t.Fatalf("Subscribe: %v", err)
 		}
 		b.routing.subTargets.Store(sub.ID, subTarget{
-			pase: true,
-			src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-			exchangeID: 24, sessionID: sessionID, peerInitiator: true,
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB4444,
+			exchangeID:          24,
+			sessionID:           sessionID,
+			peerInitiator:       true,
+			subject:             contract.Subject{AuthMode: contract.AuthModePASE},
 		})
 		returned := make(chan struct{})
 		go func() {

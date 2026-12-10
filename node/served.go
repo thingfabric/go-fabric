@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/specjson"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valuejson"
 	"thingfabric.dev/go-fabric/tlv"
@@ -21,16 +22,16 @@ import (
 // AttributeValue is one attribute value the node serves, as
 // [Node.ReadAttribute] and [Node.ReadCluster] return it.
 type AttributeValue struct {
-	Endpoint  uint16
-	Cluster   uint32
-	Attribute uint32
+	Endpoint  datatype.EndpointNumber
+	Cluster   datatype.ClusterID
+	Attribute datatype.AttributeID
 	// Value is the value as the cluster server's MatterRead returns it —
 	// the Go value the node encodes on the wire; nil for a null and for
 	// an attribute whose read failed.
 	Value any
 	// DataVersion is the cluster's DataVersion at the read; 0 for an
 	// attribute whose read failed.
-	DataVersion uint32
+	DataVersion datatype.DataVersion
 	// Status is the IM status of the attribute's read — 0 (SUCCESS) for
 	// a value, otherwise the status a controller's read reports for the
 	// path (the value a [contract.StatusError] carries). Only
@@ -73,7 +74,7 @@ func (v AttributeValue) JSON() (json.RawMessage, error) {
 // before [Node.Start] it is [ErrNotStarted]. After [Node.Stop] it reads
 // the topology the node served last, from servers no controller reaches
 // any more (review II, R2-P6-doc-2454).
-func (n *Node) ReadAttribute(ctx context.Context, endpoint uint16, cluster, attribute uint32) (AttributeValue, error) {
+func (n *Node) ReadAttribute(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) (AttributeValue, error) {
 	results, err := n.readServed(ctx, im.ConcreteAttributePath{
 		Endpoint: endpoint, Cluster: cluster, Attribute: attribute,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -99,7 +100,7 @@ func (n *Node) ReadAttribute(ctx context.Context, endpoint uint16, cluster, attr
 // serve is a [contract.StatusError]; before [Node.Start] it is
 // [ErrNotStarted]. After [Node.Stop] it reads the topology the node served
 // last, as ReadAttribute does.
-func (n *Node) ReadCluster(ctx context.Context, endpoint uint16, cluster uint32) ([]AttributeValue, error) {
+func (n *Node) ReadCluster(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) ([]AttributeValue, error) {
 	results, err := n.readServed(ctx, im.ConcreteAttributePath{
 		Endpoint: endpoint, Cluster: cluster, HasEndpoint: true, HasCluster: true,
 	})
@@ -122,13 +123,15 @@ func (n *Node) ReadCluster(ctx context.Context, endpoint uint16, cluster uint32)
 	return out, nil
 }
 
-// readServed runs path through the node's dispatcher.
+// readServed runs path through the node's dispatcher as the node itself
+// ([contract.InternalSubject]): the host's read of its own node sees every
+// fabric's entries whole, as no peer asked for it.
 func (n *Node) readServed(ctx context.Context, path im.ConcreteAttributePath) ([]im.ReadResult, error) {
 	d := n.br.Dispatcher()
 	if d == nil {
 		return nil, ErrNotStarted
 	}
-	return d.Read(ctx, path), nil
+	return d.Read(ctx, contract.InternalSubject(), path), nil
 }
 
 func attributeValueOf(r im.ReadResult) AttributeValue {
@@ -154,11 +157,11 @@ func statusError(r im.ReadResult) error {
 // which answers a controller's event read.
 type Event struct {
 	// Number is the node-wide event number (Matter Core §7.14.2.1).
-	Number   uint64
+	Number   datatype.EventNumber
 	Priority contract.EventPriority
-	Endpoint uint16
-	Cluster  uint32
-	Event    uint32
+	Endpoint datatype.EndpointNumber
+	Cluster  datatype.ClusterID
+	Event    datatype.EventID
 	// Time is the event's epoch timestamp, millisecond precision.
 	Time time.Time
 	// Payload is the event's data as the cluster server emitted it; nil
@@ -175,12 +178,12 @@ func (e Event) JSON() (json.RawMessage, error) {
 // EventQuery selects the events [Node.Events] returns. A nil Endpoint,
 // Cluster or Event matches every one; the zero query matches every event.
 type EventQuery struct {
-	Endpoint *uint16
-	Cluster  *uint32
-	Event    *uint32
+	Endpoint *datatype.EndpointNumber
+	Cluster  *datatype.ClusterID
+	Event    *datatype.EventID
 	// MinNumber is the lowest event number returned (inclusive), as a
 	// controller's EventMin filter.
-	MinNumber uint64
+	MinNumber datatype.EventNumber
 	// Limit, when positive, keeps only the newest Limit matching events.
 	Limit int
 }
@@ -191,7 +194,7 @@ type EventQuery struct {
 // the lowest priority go first) and volatile: it is emptied when the node
 // stops. A node not started returns none.
 func (n *Node) Events(q EventQuery) []Event {
-	endpoint, cluster, event := uint16(0xFFFF), uint32(0xFFFFFFFF), uint32(0xFFFFFFFF)
+	endpoint, cluster, event := datatype.EndpointNumber(0xFFFF), datatype.ClusterID(0xFFFFFFFF), datatype.EventID(0xFFFFFFFF)
 	if q.Endpoint != nil {
 		endpoint = *q.Endpoint
 	}
@@ -222,14 +225,14 @@ func eventOf(r im.EventRecord) Event {
 
 // attributeField is the attribute's field (specjson.AttributeField); nil,
 // rendered untyped, when no definition names it.
-func attributeField(cluster, attribute uint32) *spec.Field {
+func attributeField(cluster datatype.ClusterID, attribute datatype.AttributeID) *spec.Field {
 	f, _ := specjson.AttributeField(cluster, attribute)
 	return f
 }
 
 // eventField is the event's field (specjson.EventField); nil, rendered
 // untyped, when no definition names it.
-func eventField(cluster, event uint32) *spec.Field {
+func eventField(cluster datatype.ClusterID, event datatype.EventID) *spec.Field {
 	f, _ := specjson.EventField(cluster, event)
 	return f
 }

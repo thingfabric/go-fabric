@@ -11,8 +11,13 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestGencomm_FailSafeRolledBackHook pins the session owner's hook
@@ -41,7 +46,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		t.Helper()
 		r := &rig{clk: clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))}
 		r.gc = newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 900, Clock: r.clk,
+			LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 900, Clock: r.clk,
 		})
 		note := func(what string) {
 			r.mu.Lock()
@@ -49,9 +54,9 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 			r.mu.Unlock()
 		}
 		if withHost {
-			r.gc.SetOnFailSafeExpiredForTest(func(context.Context, uint8) { note("host") })
+			r.gc.SetOnFailSafeExpiredForTest(func(context.Context, datatype.FabricIndex) { note("host") })
 		}
-		r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) { note("owner") }))
+		r.gc.SetFailSafeSessionCloserForTest(closeNamingNone(func(context.Context) { note("owner") }))
 		return r
 	}
 	hooks := func(r *rig) []string {
@@ -61,7 +66,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 	}
 	arm := func(t *testing.T, r *rig, seconds uint16) {
 		t.Helper()
-		resp, err := r.gc.MatterInvoke(context.Background(), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+		resp, err := r.gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 		if err != nil {
 			t.Fatalf("ArmFailSafe(%d): %v", seconds, err)
 		}
@@ -77,7 +82,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 			t.Helper()
 			arm(t, r, 0)
 		},
-		"ExpireFailSafe": func(_ *testing.T, r *rig) { r.gc.ExpireFailSafe(context.Background()) },
+		"ExpireFailSafe": func(_ *testing.T, r *rig) { r.gc.Ctl().ExpireFailSafe(context.Background()) },
 	}
 	for name, run := range expire {
 		for _, withHost := range []bool{true, false} {
@@ -114,7 +119,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			r := newRig(t, true)
 			arm(t, r, 0)
-			r.gc.ExpireFailSafe(context.Background())
+			r.gc.Ctl().ExpireFailSafe(context.Background())
 			synctest.Wait()
 			if got := hooks(r); len(got) != 0 {
 				t.Errorf("hooks ran %v with nothing armed", got)
@@ -125,9 +130,9 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			r := newRig(t, true)
-			r.gc.SetFailSafeSessionCloser(closeNamingNone(nil))
+			r.gc.SetFailSafeSessionCloserForTest(closeNamingNone(nil))
 			arm(t, r, 60)
-			r.gc.ExpireFailSafe(context.Background())
+			r.gc.Ctl().ExpireFailSafe(context.Background())
 			synctest.Wait()
 			if got := hooks(r); !slices.Equal(got, []string{"host"}) {
 				t.Errorf("hooks ran %v, want the host's alone", got)
@@ -139,11 +144,11 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 // closeNamingNone is a session closer that closes the PASE sessions without
 // naming them: fn runs and no session id is returned, so an arm on a
 // named session is never refused by it, an unnamed one by every close.
-func closeNamingNone(fn func(context.Context)) func(context.Context) []uint16 {
+func closeNamingNone(fn func(context.Context)) func(context.Context) []datatype.SessionID {
 	if fn == nil {
 		return nil
 	}
-	return func(ctx context.Context) []uint16 {
+	return func(ctx context.Context) []datatype.SessionID {
 		fn(ctx)
 		return nil
 	}

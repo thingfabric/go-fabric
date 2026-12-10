@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/dclguard"
 )
 
 // TestGuardDropsTheHostsDots (review II, 5b-dcl R7): a host is judged
@@ -18,8 +20,8 @@ func TestGuardDropsTheHostsDots(t *testing.T) {
 	t.Parallel()
 	g := &destinationGuard{}
 	for _, host := range []string{".localhost", "..localhost", "localhost..", ".LOCALHOST.", ".127.0.0.1", "10.0.0.1.."} {
-		if err := g.refusedHostPort(host, "443"); !errors.Is(err, errDestination) {
-			t.Errorf("%q: %v, want errDestination", host, err)
+		if err := g.refusedHostPort(host, "443"); !errors.Is(err, dclguard.ErrDestinationRefused) {
+			t.Errorf("%q: %v, want dclguard.ErrDestinationRefused", host, err)
 		}
 	}
 	for _, host := range []string{"crl.example", ".crl.example", "foo.localhost"} {

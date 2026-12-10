@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -21,10 +22,16 @@ import (
 // breaks SPRS's "[VIS | AUD]" and is refused.
 func TestParityMatterJS_BooleanStateConfigurationServers(t *testing.T) {
 	t.Parallel()
-	for features := range boolcfg.Feature(1 << 5) {
-		for optional := range boolcfg.Optional(1 << 3) {
-			srv, err := boolcfg.New(boolcfg.Config{Features: features, Optional: optional, SupportedSensitivityLevels: 3})
-			sprsOnly := features&boolcfg.FeatureAlarmSuppress != 0 && features&(boolcfg.FeatureVisual|boolcfg.FeatureAudible) == 0
+	for features := range def.Feature(1 << 5) {
+		for mask := range 1 << 3 {
+			var optional []datatype.AttributeID
+			for i, id := range []datatype.AttributeID{def.AttrDefaultSensitivityLevel, def.AttrAlarmsEnabled, def.AttrSensorFault} {
+				if mask&(1<<i) != 0 {
+					optional = append(optional, id)
+				}
+			}
+			srv, err := boolcfg.New(boolcfg.Config{Features: features, Attributes: optional, SupportedSensitivityLevels: 3})
+			sprsOnly := features&def.FeatureAlarmSuppress != 0 && features&(def.FeatureVisual|def.FeatureAudible) == 0
 			if sprsOnly {
 				if !errors.Is(err, boolcfg.ErrInvalidConfig) {
 					t.Errorf("0b%05b: SPRS without VIS or AUD accepted (%v)", features, err)
@@ -32,7 +39,7 @@ func TestParityMatterJS_BooleanStateConfigurationServers(t *testing.T) {
 				continue
 			}
 			if err != nil {
-				t.Fatalf("0b%05b 0b%03b: %v", features, optional, err)
+				t.Fatalf("0b%05b %v: %v", features, optional, err)
 			}
 			spectest.CheckServer(t, srv, def.Definition, uint32(features))
 		}
@@ -45,7 +52,7 @@ func TestParityMatterJS_BooleanStateConfigurationServers(t *testing.T) {
 // the event conformance.
 func TestParityMatterJS_BooleanStateConfigurationSnapshot(t *testing.T) {
 	t.Parallel()
-	js := paritytest.ClusterSnapshot(t, boolcfg.ClusterID)
+	js := paritytest.ClusterSnapshot(t, def.ClusterID)
 	if js.Revision != def.Revision {
 		t.Errorf("revision %d, generated %d", js.Revision, def.Revision)
 	}

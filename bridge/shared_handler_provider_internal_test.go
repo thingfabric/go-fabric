@@ -16,5 +16,5 @@ func (b *Bridge) attachSharedPaseHandler(h PaseHandler) {
 // here: a test that needs its record to end uses a [PerExchangeCaseProvider]
 // with [Bridge.ForgetSigma1Replied] as its eviction hook.
 func (b *Bridge) attachSharedCaseHandler(h CaseHandler) {
-	b.AttachCaseHandlerProvider(func(HandshakeKey) CaseHandler { return h })
+	b.AttachCaseHandlerProvider(caseHandlerFunc(func(HandshakeKey) CaseHandler { return h }))
 }

@@ -6,6 +6,8 @@ package groups
 import (
 	"context"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Key set 0 is the fabric's Identity Protection Key set. matter.js keeps it
@@ -56,7 +58,7 @@ func (f *fabricGroups) currentIPK() ([]byte, error) {
 // `keySets.allKeysForId(0)`), each a 16-byte key derived from its epoch
 // key with the compressed fabric id. Empty when the store holds no key
 // set 0 for the fabric. [ErrNoFabric] for an unknown fabric.
-func (m *Manager) IPKKeys(ctx context.Context, fabricIndex uint8) ([][]byte, error) {
+func (m *Manager) IPKKeys(ctx context.Context, fabricIndex datatype.FabricIndex) ([][]byte, error) {
 	f, err := m.rlockFabric(ctx, fabricIndex)
 	if err != nil {
 		return nil, err
@@ -75,7 +77,7 @@ func (m *Manager) IPKKeys(ctx context.Context, fabricIndex uint8) ([][]byte, err
 // the only one (matter.js Fabric.currentDestinationIdFor, Fabric.ts:391-393,
 // KeySets.ts:113-121). [ErrNoKey] when the fabric has no key set 0,
 // [ErrNoFabric] for an unknown fabric.
-func (m *Manager) CurrentIPK(ctx context.Context, fabricIndex uint8) ([]byte, error) {
+func (m *Manager) CurrentIPK(ctx context.Context, fabricIndex datatype.FabricIndex) ([]byte, error) {
 	f, err := m.rlockFabric(ctx, fabricIndex)
 	if err != nil {
 		return nil, err

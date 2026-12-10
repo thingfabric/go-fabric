@@ -4,11 +4,12 @@
 package device
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
 
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Spec is a device as data: its device type by id, its [Options], its
@@ -20,7 +21,7 @@ import (
 type Spec struct {
 	// Type is the device type id (DimmableLightID, …): a generated type
 	// ([Lookup]).
-	Type schema.DeviceTypeID
+	Type datatype.DeviceTypeID
 	// Options are the host's statements about the device.
 	Options Options
 	// Declarations are the device's cluster declarations and the kit's
@@ -42,22 +43,22 @@ type Spec struct {
 // as arguments come from s.Parts — a missing one is refused with the
 // constructor's [ErrComposition]. A part that is refused refuses the
 // device.
-func FromSpec(s Spec) (*Device, error) {
-	t, ok := typesByID[uint32(s.Type)]
+func FromSpec(ctx context.Context, s Spec) (*Device, error) {
+	t, ok := typesByID[s.Type]
 	if !ok {
 		return nil, fmt.Errorf("%w: no generated device type 0x%04X", ErrConfiguration, s.Type)
 	}
 	if missing := missingComponents(t, s.Parts); len(missing) > 0 {
 		return nil, fmt.Errorf("%w: %s needs its components %s", ErrComposition, t.Name, strings.Join(missing, " and "))
 	}
-	d, err := newOfSpec(s)
+	d, err := newOfSpec(ctx, s)
 	if d == nil || err != nil {
 		// A device the specification level withheld comes with its
 		// error ([New]) and without parts.
 		return d, err
 	}
 	for i := range s.Parts {
-		p, err := FromSpec(s.Parts[i])
+		p, err := FromSpec(ctx, s.Parts[i])
 		if err != nil {
 			return nil, fmt.Errorf("%s: part %d: %w", t.Name, i, err)
 		}
@@ -71,12 +72,12 @@ func FromSpec(s Spec) (*Device, error) {
 // newOfSpec is [New] with s's type, options and declarations — no parts
 // and no component check: what a generated constructor builds before it
 // adds the components it took as arguments.
-func newOfSpec(s Spec) (*Device, error) {
-	t, ok := typesByID[uint32(s.Type)]
+func newOfSpec(ctx context.Context, s Spec) (*Device, error) {
+	t, ok := typesByID[s.Type]
 	if !ok {
 		return nil, fmt.Errorf("%w: no generated device type 0x%04X", ErrConfiguration, s.Type)
 	}
-	return New(t, s.Options, s.Declarations...)
+	return New(ctx, t, s.Options, s.Declarations...)
 }
 
 // missingComponents names t's mandatory components no part of parts is of,
@@ -86,7 +87,7 @@ func missingComponents(t *Type, parts []Spec) []string {
 	for _, c := range t.components {
 		if !slices.ContainsFunc(parts, func(p Spec) bool { return p.Type == c }) {
 			name := fmt.Sprintf("0x%04X", uint32(c))
-			if ct, ok := typesByID[uint32(c)]; ok {
+			if ct, ok := typesByID[c]; ok {
 				name = ct.Name
 			}
 			missing = append(missing, name)

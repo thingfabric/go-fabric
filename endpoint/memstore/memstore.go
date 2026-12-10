@@ -12,7 +12,7 @@
 // controllers are commissioned again after each start — the pairing of
 // store/memstore for the credentials.
 //
-//	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+//	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 //
 // with this package imported as epmem.
 //
@@ -28,15 +28,16 @@ import (
 	"sort"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
 // The bounds of sqlitestore: a stored number lies in [1, 65534]; fresh
 // allocation starts at 2, after the Aggregator.
 const (
-	endpointIDMin uint16 = 1
-	allocMin      uint16 = 2
-	endpointIDMax uint16 = 65534
+	endpointIDMin datatype.EndpointNumber = 1
+	allocMin      uint16                  = 2
+	endpointIDMax datatype.EndpointNumber = 65534
 )
 
 // ErrEndpointsExhausted is returned when every number from 2 to 65534 is
@@ -48,19 +49,19 @@ var ErrEndpointsExhausted = errors.New("memstore: no endpoint numbers left below
 type Store struct {
 	mu   sync.Mutex
 	rows map[string]endpoint.Record // by rendered key, as sqlitestore keys them
-	byID map[uint16]string
+	byID map[datatype.EndpointNumber]string
 	// next is the allocation counter in [2, 65535], rewound only by
 	// EraseEndpoints.
 	next uint32
 	// highest is the highest number a row holds, 0 for none.
-	highest uint16
+	highest datatype.EndpointNumber
 }
 
 var _ endpoint.Store = (*Store)(nil)
 
 // New returns an empty store whose first allocated number is 2.
 func New() *Store {
-	return &Store{rows: map[string]endpoint.Record{}, byID: map[uint16]string{}, next: uint32(allocMin)}
+	return &Store{rows: map[string]endpoint.Record{}, byID: map[datatype.EndpointNumber]string{}, next: uint32(allocMin)}
 }
 
 // GetEndpoint implements [endpoint.Store].
@@ -79,7 +80,7 @@ func (s *Store) GetEndpoint(_ context.Context, key endpoint.SourceKey) (endpoint
 // its number and takes rec's scope and device type; a new key takes
 // rec.EndpointID (lifting the counter past it) or, when that is 0, the
 // next free number from the counter, wrapping to 2 after 65534.
-func (s *Store) UpsertEndpointAssigning(_ context.Context, rec endpoint.Record) (uint16, error) {
+func (s *Store) UpsertEndpointAssigning(_ context.Context, rec endpoint.Record) (datatype.EndpointNumber, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	k := rec.Key.String()
@@ -101,7 +102,7 @@ func (s *Store) UpsertEndpointAssigning(_ context.Context, rec endpoint.Record) 
 		if err != nil {
 			return 0, err
 		}
-		rec.EndpointID = id
+		rec.EndpointID = datatype.EndpointNumber(id)
 	}
 	s.rows[k] = rec
 	s.byID[rec.EndpointID] = k
@@ -127,7 +128,7 @@ func (s *Store) allocate() (uint16, error) {
 // firstFree is the lowest number in [lo, hi] no row holds, or 0.
 func (s *Store) firstFree(lo, hi uint32) uint16 {
 	for n := lo; n <= hi; n++ {
-		if _, taken := s.byID[uint16(n)]; !taken { //nolint:gosec // hi <= 65534
+		if _, taken := s.byID[datatype.EndpointNumber(n)]; !taken { //nolint:gosec // hi <= 65534
 			return uint16(n) //nolint:gosec // as above
 		}
 	}
@@ -156,7 +157,7 @@ func (s *Store) EraseEndpoints(context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rows = map[string]endpoint.Record{}
-	s.byID = map[uint16]string{}
+	s.byID = map[datatype.EndpointNumber]string{}
 	s.next = uint32(allocMin)
 	s.highest = 0
 	return nil

@@ -12,12 +12,15 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
+	"errors"
 	"log/slog"
 	"math/big"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // revocationFixture is a store over a ledger that knows pki's PAA.
@@ -58,7 +61,7 @@ func newRevocationFixtureWith(t *testing.T, wrap func(http.RoundTripper) http.Ro
 func (x *revocationFixture) dacRevoked(t *testing.T) bool {
 	t.Helper()
 	dac := x.pki.dac.cert
-	revoked, err := x.s.IsRevoked(dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(dac.RawIssuer))
+	revoked, err := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(dac.RawIssuer))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,14 +92,14 @@ func TestRevocationPAISignedCRL(t *testing.T) {
 		t.Fatal("the revoked DAC is not revoked")
 	}
 	dac := x.pki.dac.cert
-	if r, _ := x.s.IsRevoked(dac.AuthorityKeyId, []byte{0x08}, hexUpper(dac.RawIssuer)); r {
+	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, []byte{0x08}, hexUpper(dac.RawIssuer)); r {
 		t.Fatal("an unlisted serial is revoked")
 	}
-	if r, _ := x.s.IsRevoked(dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(x.pki.paa.cert.RawSubject)); r {
+	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(x.pki.paa.cert.RawSubject)); r {
 		t.Fatal("revoked under another issuer name")
 	}
 	// No issuer name matches any issuer (matchRevocation :221-233).
-	if r, _ := x.s.IsRevoked(dac.AuthorityKeyId, serialContent(dac.SerialNumber), ""); !r {
+	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), ""); !r {
 		t.Fatal("not revoked without an issuer name")
 	}
 	if x.f.hit(pointsPath(x.pki.pai)) != 1 || x.f.hit(crlPath) != 1 {
@@ -154,6 +157,35 @@ func TestRevocationLookupFailures(t *testing.T) {
 	}
 }
 
+// TestRevocationEndedContext: a lookup whose caller's context has ended is
+// an error, never "not revoked" — before the lookup and when the context
+// ends while the shared lookup runs, even where a failed lookup itself
+// would answer "not revoked" (E7).
+func TestRevocationEndedContext(t *testing.T) {
+	t.Parallel()
+	x := newRevocationFixture(t)
+	dac := x.pki.dac.cert
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if r, err := x.s.IsRevoked(ctx, dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(dac.RawIssuer)); r || !errors.Is(err, context.Canceled) {
+		t.Fatalf("ended context: %v, %v; want context.Canceled", r, err)
+	}
+	if x.f.hit(pointsPath(x.pki.pai)) != 0 {
+		t.Fatal("an ended context started a lookup")
+	}
+
+	y := newRevocationFixture(t)
+	ctx, cancel = context.WithCancel(context.Background())
+	y.f.route(pointsPath(y.pki.pai), func(w http.ResponseWriter, _ *http.Request) {
+		cancel()
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+	dac = y.pki.dac.cert
+	if r, err := y.s.IsRevoked(ctx, dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(dac.RawIssuer)); r || !errors.Is(err, context.Canceled) {
+		t.Fatalf("context ended during the lookup: %v, %v; want context.Canceled", r, err)
+	}
+}
+
 // TestRevocationRejectedPoints: §6.2.6.1 and the metadata checks reject a
 // point — the revocations it lists do not count.
 func TestRevocationRejectedPoints(t *testing.T) {
@@ -199,21 +231,21 @@ func TestRevocationRejectedPoints(t *testing.T) {
 		}},
 		{"CRL signed by another key (step 8)", "CRL signature verification failed", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
-			other := mint(t, certSpec{cn: "Test PAI", vid: u16(0xFFF1), pid: u16(0x8000), ca: true, skid: x.pki.pai.skid()}, &x.pki.paa)
+			other := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, skid: x.pki.pai.skid()}, &x.pki.paa)
 			crl := signCRL(t, other, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
 			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl))
 		}},
 		{"CRL of another authority key (step 7.1)", "CRL authority key identifier", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
-			other := mint(t, certSpec{cn: "Test PAI", vid: u16(0xFFF1), pid: u16(0x8000), ca: true}, &x.pki.paa)
+			other := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true}, &x.pki.paa)
 			crl := signCRL(t, other, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
 			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl))
 		}},
 		{"signer without cRLSign (RFC 5280 §6.3.3(f))", "lacks the cRLSign key usage", func(t *testing.T, x *revocationFixture) {
 			t.Helper()
-			weak := mint(t, certSpec{cn: "Test PAI", vid: u16(0xFFF1), pid: u16(0x8000), ca: true, usage: x509.KeyUsageCertSign, key: x.pki.pai.key, skid: x.pki.pai.skid()}, &x.pki.paa)
+			weak := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, usage: x509.KeyUsageCertSign, key: x.pki.pai.key, skid: x.pki.pai.skid()}, &x.pki.paa)
 			crl := signCRL(t, x.pki.pai, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
 			x.f.publishPoints(x.pki.pai, revocationPoint(x.pki.pai, weak, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl))
@@ -240,7 +272,7 @@ func TestRevocationRejectedPoints(t *testing.T) {
 			t.Helper()
 			key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 			id := keyID(&key.PublicKey)
-			self := mint(t, certSpec{cn: "Self", vid: u16(0xFFF1), pid: u16(0x8000), ca: true, key: key, skid: id, akid: id}, nil)
+			self := mint(t, certSpec{cn: "Self", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, key: key, skid: id, akid: id}, nil)
 			crl := signCRL(t, self, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 			x.f.bytes("/crl/x", crl)
 			p := revocationPoint(x.pki.pai, self, nil, false, 0xFFF1, 0x8000, x.f.url("/crl/x"), crl)
@@ -310,13 +342,13 @@ func TestRevocationPAASignedCRL(t *testing.T) {
 		x := newRevocationFixture(t)
 		signer := x.pki.paa
 		if delegated {
-			signer = mint(t, certSpec{cn: "PAA CRL signer", vid: u16(0xFFF1), usage: x509.KeyUsageCRLSign}, &x.pki.paa)
+			signer = mint(t, certSpec{cn: "PAA CRL signer", vid: new(datatype.VendorID(0xFFF1)), usage: x509.KeyUsageCRLSign}, &x.pki.paa)
 		}
 		crl := signCRL(t, signer, crlSpec{revoked: []*big.Int{x.pki.pai.cert.SerialNumber}})
 		x.f.bytes("/crl/paa", crl)
 		x.f.publishPoints(x.pki.paa, revocationPoint(x.pki.paa, signer, nil, true, 0xFFF1, 0, x.f.url("/crl/paa"), crl))
 		pai := x.pki.pai.cert
-		revoked, err := x.s.IsRevoked(pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer))
+		revoked, err := x.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer))
 		if err != nil || !revoked {
 			t.Fatalf("delegated=%v: PAI not revoked (%v)", delegated, err)
 		}
@@ -324,22 +356,22 @@ func TestRevocationPAASignedCRL(t *testing.T) {
 
 	// A self-signed signer that is not the approved PAA.
 	x := newRevocationFixture(t)
-	impostor := mint(t, certSpec{cn: "Test PAA", vid: u16(0xFFF1), ca: true, noAKID: true, skid: x.pki.paa.skid()}, nil)
+	impostor := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true, skid: x.pki.paa.skid()}, nil)
 	crl := signCRL(t, impostor, crlSpec{revoked: []*big.Int{x.pki.pai.cert.SerialNumber}})
 	x.f.bytes("/crl/paa", crl)
 	x.f.publishPoints(x.pki.paa, revocationPoint(x.pki.paa, impostor, nil, true, 0xFFF1, 0, x.f.url("/crl/paa"), crl))
 	pai := x.pki.pai.cert
-	if revoked, _ := x.s.IsRevoked(pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer)); revoked {
+	if revoked, _ := x.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer)); revoked {
 		t.Fatal("an impostor PAA's CRL revoked the PAI")
 	}
 	// A delegated PAA signer that is a CA.
 	y := newRevocationFixture(t)
-	caSigner := mint(t, certSpec{cn: "CA signer", vid: u16(0xFFF1), ca: true}, &y.pki.paa)
+	caSigner := mint(t, certSpec{cn: "CA signer", vid: new(datatype.VendorID(0xFFF1)), ca: true}, &y.pki.paa)
 	crl = signCRL(t, caSigner, crlSpec{revoked: []*big.Int{y.pki.pai.cert.SerialNumber}})
 	y.f.bytes("/crl/paa", crl)
 	y.f.publishPoints(y.pki.paa, revocationPoint(y.pki.paa, caSigner, nil, true, 0xFFF1, 0, y.f.url("/crl/paa"), crl))
 	pai = y.pki.pai.cert
-	if revoked, _ := y.s.IsRevoked(pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer)); revoked {
+	if revoked, _ := y.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer)); revoked {
 		t.Fatal("a CA delegated signer's CRL counted")
 	}
 }
@@ -350,7 +382,7 @@ func TestRevocationPAASignedCRL(t *testing.T) {
 func TestRevocationPAIDelegated(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
-	signer := mint(t, certSpec{cn: "PAI CRL signer", vid: u16(0xFFF1), pid: u16(0x8000), usage: x509.KeyUsageCRLSign}, &x.pki.pai)
+	signer := mint(t, certSpec{cn: "PAI CRL signer", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), usage: x509.KeyUsageCRLSign}, &x.pki.pai)
 	crl := signCRL(t, signer, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}})
 	x.f.bytes("/crl/d", crl)
 	pai := x.pki.pai
@@ -359,7 +391,7 @@ func TestRevocationPAIDelegated(t *testing.T) {
 		t.Fatal("the delegated CRL did not revoke the DAC")
 	}
 	y := newRevocationFixture(t)
-	signer = mint(t, certSpec{cn: "PAI CRL signer", vid: u16(0xFFF1), pid: u16(0x8000), usage: x509.KeyUsageCRLSign}, &y.pki.pai)
+	signer = mint(t, certSpec{cn: "PAI CRL signer", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), usage: x509.KeyUsageCRLSign}, &y.pki.pai)
 	crl = signCRL(t, signer, crlSpec{revoked: []*big.Int{y.pki.dac.cert.SerialNumber}})
 	y.f.bytes("/crl/d", crl)
 	notCA := signer
@@ -392,7 +424,7 @@ func TestRevocationExpiredCRL(t *testing.T) {
 func TestParseCRLIndirect(t *testing.T) {
 	t.Parallel()
 	pki := newTestPKI(t)
-	other := mint(t, certSpec{cn: "Another PAI", vid: u16(0xFFF1), ca: true}, &pki.paa)
+	other := mint(t, certSpec{cn: "Another PAI", vid: new(datatype.VendorID(0xFFF1)), ca: true}, &pki.paa)
 	gn, _ := asn1.Marshal(asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 4, IsCompound: true, Bytes: other.cert.RawSubject})
 	names, _ := asn1.Marshal(asn1.RawValue{Class: asn1.ClassUniversal, Tag: asn1.TagSequence, IsCompound: true, Bytes: gn})
 	mk := func(critical bool) []byte {
@@ -464,7 +496,7 @@ func TestSameName(t *testing.T) {
 	if sameName([]byte{0x30, 0x81}, []byte{0x30, 0x00}) || sameNameHex("zz", "00") || sameNameHex("0", "0") {
 		t.Fatal("malformed names match")
 	}
-	if !strings.HasPrefix(idText(nil), "undefined") || idText(u16(5)) != "5" {
+	if !strings.HasPrefix(idText(nil), "undefined") || idText(new(datatype.VendorID(5))) != "5" {
 		t.Fatal("idText")
 	}
 }

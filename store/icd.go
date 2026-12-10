@@ -8,6 +8,8 @@ import (
 	"crypto/cipher"
 	"encoding/binary"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ICDRegistration is one registered Check-In client of an ICD node: the
@@ -16,8 +18,8 @@ import (
 // beside the attribute in the server's nonvolatile icdKeys
 // (IcdManagementServer.ts:777-791).
 type ICDRegistration struct {
-	FabricIndex      uint8
-	CheckInNodeID    uint64
+	FabricIndex      datatype.FabricIndex
+	CheckInNodeID    datatype.NodeID
 	MonitoredSubject uint64
 	// Key is the 16-byte ICDToken the client registered. Store keeps it
 	// sealed at rest ([SettingICDKey]); here it is clear.
@@ -60,7 +62,7 @@ ORDER BY fabric_index ASC, position ASC`)
 		if len(node) != 8 || len(subject) != 8 {
 			return nil, fmt.Errorf("store: list icd registrations: node id of %d, subject of %d bytes", len(node), len(subject))
 		}
-		r.CheckInNodeID = binary.BigEndian.Uint64(node)
+		r.CheckInNodeID = datatype.NodeID(binary.BigEndian.Uint64(node))
 		r.MonitoredSubject = binary.BigEndian.Uint64(subject)
 		out = append(out, r)
 		sealed = append(sealed, mark)
@@ -76,7 +78,7 @@ ORDER BY fabric_index ASC, position ASC`)
 		r := &out[i]
 		if sealed[i] || s.sealer != nil {
 			if r.Key, err = s.openColumn(r.Key, sealed[i], "matter_icd_registrations", "icd_key",
-				r.FabricIndex, uint64ToBE(r.CheckInNodeID), uint64ToBE(r.MonitoredSubject)); err != nil {
+				r.FabricIndex, uint64ToBE(uint64(r.CheckInNodeID)), uint64ToBE(r.MonitoredSubject)); err != nil {
 				return nil, fmt.Errorf("store: list icd registrations: fabric %d node %016X: %w", r.FabricIndex, r.CheckInNodeID, err)
 			}
 			continue
@@ -103,7 +105,7 @@ ORDER BY fabric_index ASC, position ASC`)
 // fabric, check-in node and monitored subject: by the store's sealer
 // ([NewSealed]), or without one under the store's ICD key ([SettingICDKey],
 // created on the first one).
-func (s *Store) ReplaceICDRegistrations(ctx context.Context, fabricIndex uint8, regs []ICDRegistration) error {
+func (s *Store) ReplaceICDRegistrations(ctx context.Context, fabricIndex datatype.FabricIndex, regs []ICDRegistration) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: replace icd registrations: begin tx: %w", err)
@@ -123,7 +125,7 @@ func (s *Store) ReplaceICDRegistrations(ctx context.Context, fabricIndex uint8, 
 		}
 	}
 	for i, r := range regs {
-		node, subject := uint64ToBE(r.CheckInNodeID), uint64ToBE(r.MonitoredSubject)
+		node, subject := uint64ToBE(uint64(r.CheckInNodeID)), uint64ToBE(r.MonitoredSubject)
 		var (
 			stored []byte
 			mark   bool

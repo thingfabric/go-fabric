@@ -28,11 +28,10 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
-	"thingfabric.dev/go-fabric/internal/udpseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -41,6 +40,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // memSubscriptionStore is an in-memory [SubscriptionStore].
@@ -50,8 +50,8 @@ type memSubscriptionStore struct {
 }
 
 type memRow struct {
-	fabric  uint8
-	node    uint64
+	fabric  datatype.FabricIndex
+	node    datatype.NodeID
 	payload []byte
 }
 
@@ -59,7 +59,7 @@ func newMemSubscriptionStore() *memSubscriptionStore {
 	return &memSubscriptionStore{rows: make(map[uint32]memRow)}
 }
 
-func (s *memSubscriptionStore) SaveServerSubscription(_ context.Context, id uint32, fabric uint8, node uint64, payload []byte) error {
+func (s *memSubscriptionStore) SaveServerSubscription(_ context.Context, id uint32, fabric datatype.FabricIndex, node datatype.NodeID, payload []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rows[id] = memRow{fabric: fabric, node: node, payload: append([]byte(nil), payload...)}
@@ -73,7 +73,7 @@ func (s *memSubscriptionStore) DeleteServerSubscription(_ context.Context, id ui
 	return nil
 }
 
-func (s *memSubscriptionStore) DeleteServerSubscriptionsByFabric(_ context.Context, fabric uint8) error {
+func (s *memSubscriptionStore) DeleteServerSubscriptionsByFabric(_ context.Context, fabric datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for id, r := range s.rows {
@@ -115,25 +115,18 @@ func (s *memSubscriptionStore) ids() []uint32 {
 // resumeVerifier: NOCs are bare public keys; node ids come from a table.
 type resumeVerifier struct{ nodes map[string]uint64 }
 
-func (resumeVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey, error) {
-	return caseTestVerifier{}.VerifyAndExtractPubKey(noc, nil)
-}
-
-func (v resumeVerifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
+// Verify places every known NOC on the test fabric, so the initiator's
+// fabric binding has something to check.
+func (v resumeVerifier) Verify(noc, _ []byte) (sigma.PeerIdentity, error) {
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), noc)
+	if err != nil {
+		return sigma.PeerIdentity{}, err
+	}
 	id, ok := v.nodes[string(noc)]
 	if !ok {
-		return 0, errors.New("unknown noc")
+		return sigma.PeerIdentity{}, errors.New("unknown noc")
 	}
-	return id, nil
-}
-
-// PeerFabricIDFromNOC places every known NOC on the test fabric, so the
-// initiator's fail-closed fabric binding has something to check.
-func (v resumeVerifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
-	if _, ok := v.nodes[string(noc)]; !ok {
-		return 0, errors.New("unknown noc")
-	}
-	return resumeFabricID, nil
+	return sigma.PeerIdentity{PublicKey: pub, NodeID: datatype.NodeID(id), FabricID: datatype.FabricID(resumeFabricID)}, nil
 }
 
 // resumeFabric is the shared fabric of device and controller.
@@ -171,8 +164,8 @@ func newResumeFabric(t *testing.T) resumeFabric {
 		ipk:        ipk,
 		root:       root,
 		cfid:       [8]byte{1, 2, 3, 4, 5, 6, 7, 8},
-		device:     newCaseTestIdentity(t, resumeDeviceNode, resumeFabricID, ipk),
-		controller: newCaseTestIdentity(t, resumeCtrlNode, resumeFabricID, ipk),
+		device:     newCaseTestIdentity(t, datatype.NodeID(resumeDeviceNode), datatype.FabricID(resumeFabricID), ipk),
+		controller: newCaseTestIdentity(t, datatype.NodeID(resumeCtrlNode), datatype.FabricID(resumeFabricID), ipk),
 	}
 	f.verifier = resumeVerifier{nodes: map[string]uint64{
 		string(f.device.NOC):     resumeDeviceNode,
@@ -195,7 +188,7 @@ const silentAnswer = im.StatusCode(0xFF)
 // reportSeen is one ReportData the fake controller received.
 type reportSeen struct {
 	subID     uint32
-	sessionID uint16
+	sessionID datatype.SessionID
 	attrs     int
 	// payload is the ReportData's TLV, for a test that reads more.
 	payload []byte
@@ -206,17 +199,17 @@ type reportSeen struct {
 type fakeController struct {
 	t    *testing.T
 	fab  resumeFabric
-	conn udpseam.PacketConn
+	conn udp.PacketConn
 	addr *net.UDPAddr
 
 	mu       sync.Mutex
 	bridge   *net.UDPAddr
 	sess     *channel.Session
-	localSID uint16
-	peerSID  uint16
+	localSID datatype.SessionID
+	peerSID  datatype.SessionID
 	resp     *sigma.Responder
 	answer   im.StatusCode
-	counter  uint32
+	counter  datatype.MessageCounter
 
 	reports chan reportSeen
 	subResp chan uint32
@@ -239,7 +232,7 @@ type fakeController struct {
 func newFakeController(t *testing.T, n *memnet.Network, fab resumeFabric) *fakeController {
 	t.Helper()
 	peer := memPeer(t, n)
-	conn, addr := udpseam.PacketConn(peer), peer.UDPAddr()
+	conn, addr := udp.PacketConn(peer), peer.UDPAddr()
 	c := &fakeController{
 		t: t, fab: fab, conn: conn, addr: addr, answer: im.StatusSuccess,
 		reports: make(chan reportSeen, 16),
@@ -263,7 +256,7 @@ func (c *fakeController) bridgeAddr() *net.UDPAddr {
 	return c.bridge
 }
 
-func (c *fakeController) setSession(sess *channel.Session, localSID, peerSID uint16) {
+func (c *fakeController) setSession(sess *channel.Session, localSID, peerSID datatype.SessionID) {
 	c.mu.Lock()
 	c.sess, c.localSID, c.peerSID = sess, localSID, peerSID
 	c.mu.Unlock()
@@ -339,7 +332,7 @@ func (c *fakeController) sendSecure(inReplyTo message.ProtocolHeader, opcode uin
 
 // sendSecureAck sends on the secure session, piggybacking an ack of
 // ackCounter when it is non-zero.
-func (c *fakeController) sendSecureAck(inReplyTo message.ProtocolHeader, ackCounter uint32, opcode uint8, payload []byte) {
+func (c *fakeController) sendSecureAck(inReplyTo message.ProtocolHeader, ackCounter datatype.MessageCounter, opcode uint8, payload []byte) {
 	c.mu.Lock()
 	sess, peerSID, out := c.sess, c.peerSID, c.secureOut
 	c.mu.Unlock()
@@ -352,19 +345,19 @@ func (c *fakeController) sendSecureAck(inReplyTo message.ProtocolHeader, ackCoun
 		AckCounter: ackCounter,
 	}
 	hdr := message.Header{SessionID: peerSID}
-	enc, err := sess.Encrypt(&hdr, hdr.NonceSecurityFlags(), append(proto.Marshal(), payload...))
+	enc, err := sess.Encrypt(&hdr, hdr.NonceSecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		c.t.Errorf("controller encrypt: %v", err)
 		return
 	}
 	if out != nil {
-		_ = out(append(hdr.Marshal(), enc.Ciphertext...))
+		_ = out(append(headerBytes(hdr), enc.Ciphertext...))
 		return
 	}
-	_, _ = c.conn.WriteToUDP(append(hdr.Marshal(), enc.Ciphertext...), c.bridgeAddr())
+	_, _ = c.conn.WriteToUDP(append(headerBytes(hdr), enc.Ciphertext...), c.bridgeAddr())
 }
 
-func (c *fakeController) sendUnsecured(to *message.Header, inReplyTo message.ProtocolHeader, opcode uint8, payload []byte) {
+func (c *fakeController) sendUnsecured(to *message.Header, inReplyTo message.ProtocolHeader, opcode mrp.SCOpcode, payload []byte) {
 	c.mu.Lock()
 	c.counter++
 	counter := c.counter
@@ -378,11 +371,11 @@ func (c *fakeController) sendUnsecured(to *message.Header, inReplyTo message.Pro
 		Initiator:  false,
 		HasAck:     true,
 		AckCounter: to.MessageCounter,
-		Opcode:     opcode,
+		Opcode:     uint8(opcode),
 		ExchangeID: inReplyTo.ExchangeID,
 		ProtocolID: mrp.SecureChannelProtocolID,
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...)
+	datagram := append(headerBytes(hdr), headerBytes(proto)...)
 	_, _ = c.conn.WriteToUDP(append(datagram, payload...), c.bridgeAddr())
 }
 
@@ -393,13 +386,13 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 		return
 	}
 	payload := body[protoLen:]
-	switch proto.Opcode {
+	switch mrp.SCOpcode(proto.Opcode) {
 	case mrp.StandaloneAckOpcode:
 		if proto.HasAck {
-			c.acked <- proto.AckCounter
+			c.acked <- uint32(proto.AckCounter)
 		}
 	case mrp.SCOpcodeSigma1:
-		resp := sigma.NewResponder(c.fab.controller, c.fab.verifier, resumeCtrlSIDRun2)
+		resp := sigma.NewResponder(c.fab.controller, c.fab.verifier, datatype.SessionID(resumeCtrlSIDRun2))
 		resp.SetIdentityResolver(c.fab)
 		sigma2, err := resp.ProcessSigma1(payload)
 		if err != nil {
@@ -426,7 +419,7 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 		sess, err := channel.New(channel.Config{
 			EncryptKey:    keys.R2IKey[:],
 			DecryptKey:    keys.I2RKey[:],
-			LocalNodeID:   resumeCtrlNode,
+			LocalNodeID:   datatype.NodeID(resumeCtrlNode),
 			PeerNodeID:    resp.PeerNodeID(),
 			PeerSessionID: resp.PeerSessionID(),
 		})
@@ -434,12 +427,13 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 			c.t.Errorf("controller session: %v", err)
 			return
 		}
-		c.setSession(sess, resumeCtrlSIDRun2, resp.PeerSessionID())
-		ok := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+		c.setSession(sess, datatype.SessionID(resumeCtrlSIDRun2), resp.PeerSessionID())
+		ok := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 		c.mu.Lock()
-		c.statusSent = c.counter + 1
+		c.statusSent = uint32(c.counter + 1)
 		c.mu.Unlock()
 		c.sendUnsecured(hdr, proto, mrp.SCOpcodeStatusReport, ok)
+	default:
 	}
 }
 
@@ -554,11 +548,13 @@ func (nopResumptionStore) GetResumptionByID(context.Context, []byte) (store.Resu
 	return store.ResumptionRecord{}, errors.New("none")
 }
 
-func (nopResumptionStore) GetResumptionByPeer(context.Context, uint8, uint64) (store.ResumptionRecord, error) {
+func (nopResumptionStore) GetResumptionByPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (store.ResumptionRecord, error) {
 	return store.ResumptionRecord{}, errors.New("none")
 }
 
-func (nopResumptionStore) RemoveResumption(context.Context, uint8, uint64) error { return nil }
+func (nopResumptionStore) RemoveResumption(context.Context, datatype.FabricIndex, datatype.NodeID) error {
+	return nil
+}
 
 // startResumeDevice starts a device serving n; a test whose controller
 // and devices share one network opens it first.
@@ -576,35 +572,29 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 		t.Fatal(err)
 	}
 	acl := &aclStoreFake{entries: entries}
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: acl})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: acl})
 	if err != nil {
 		t.Fatal(err)
 	}
-	br.AttachRootClusters(append([]contract.ClusterServer{ac}, extra...))
-	br.AttachACLLister(acl)
+	mustAttachRoot(t, br, append([]contract.ClusterServer{ac}, extra...))
+	br.AttachACLLister(core.StoredACL{Store: acl})
 	sessions := operational.NewManager(nopResumptionStore{})
-	br.AttachSessionLookup(NewOperationalSessionLookup(func(id uint16) (*channel.Session, bool) {
+	br.AttachSessionLookup(NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session == nil {
 			return nil, false
 		}
 		return e.Session, true
-	}).WithFabricResolver(func(id uint16) (uint8, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil {
-			return 0, false
-		}
-		return e.FabricIndex(), true
-	}).WithSubjectResolver(func(id uint16) (uint64, []uint32, bool) {
+	}).WithDescriptorResolver(func(id datatype.SessionID) (SessionDescriptor, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session == nil {
-			return 0, nil, false
+			return SessionDescriptor{}, false
 		}
-		return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
+		return entryDescriptor(e), true
 	}))
 	subs := subscription.NewManager(subscription.Config{TickInterval: 20 * time.Millisecond}, nil)
 	br.AttachSubscriptionManager(subs)
-	sessions.SetOnSessionClose(subs.CloseSession)
+	sessions.OnSessionClose(subs.CloseSession)
 	br.AttachSessionRegistry(sessions)
 	br.AttachSubscriptionStore(st)
 	serveOn(t, br, n)
@@ -613,6 +603,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	subs.Start(ctx)
+	skipRequiredPortCheck(br)
 	if err := br.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -646,7 +637,7 @@ type staticResolver struct {
 	calls chan [8]byte
 }
 
-func (r staticResolver) ResolveOperational(_ context.Context, cfid [8]byte, _ uint64) ([]*net.UDPAddr, error) {
+func (r staticResolver) ResolveOperational(_ context.Context, cfid [8]byte, _ datatype.NodeID) ([]*net.UDPAddr, error) {
 	if r.calls != nil {
 		r.calls <- cfid
 	}
@@ -654,7 +645,7 @@ func (r staticResolver) ResolveOperational(_ context.Context, cfid [8]byte, _ ui
 }
 
 func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) CaseInitiatorProvider {
-	return func(_ context.Context, fabricIndex uint8, peerNodeID uint64) (*CaseInitiation, error) {
+	return func(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*CaseInitiation, error) {
 		stake, err := sessions.AllocateStake()
 		if err != nil {
 			return nil, err
@@ -670,7 +661,7 @@ func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) Ca
 			Initiator:          ini,
 			CompressedFabricID: fab.cfid,
 			OnEstablished: func(_ context.Context, res sigma.InitiatorResult) error {
-				_, err := sessions.OpenFromSigmaAsInitiatorWithStake(stake, fabricIndex, resumeDeviceNode, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys)
+				_, err := sessions.OpenFromSigmaAsInitiatorWithStake(stake, fabricIndex, datatype.NodeID(resumeDeviceNode), res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys)
 				return err
 			},
 			OnAbandoned: func() { sessions.ReleaseStake(stake) },
@@ -698,17 +689,17 @@ func subscribeOverCASEWith(t *testing.T, dev *resumeDevice, ctrl *fakeController
 	var keys sigma.SessionKeys
 	_, _ = rand.Read(keys.I2RKey[:])
 	_, _ = rand.Read(keys.R2IKey[:])
-	if _, err := sessionseam.OpenAt(dev.sessions, resumeDeviceSIDRun, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, resumeCtrlSIDRun1, nil, keys); err != nil {
+	if _, err := openAt(dev.sessions, datatype.SessionID(resumeDeviceSIDRun), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(resumeCtrlSIDRun1), nil, keys); err != nil {
 		t.Fatal(err)
 	}
 	sess, err := channel.New(channel.Config{
 		EncryptKey: keys.I2RKey[:], DecryptKey: keys.R2IKey[:],
-		LocalNodeID: resumeCtrlNode, PeerNodeID: resumeDeviceNode, PeerSessionID: resumeDeviceSIDRun,
+		LocalNodeID: datatype.NodeID(resumeCtrlNode), PeerNodeID: datatype.NodeID(resumeDeviceNode), PeerSessionID: datatype.SessionID(resumeDeviceSIDRun),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctrl.setSession(sess, resumeCtrlSIDRun1, resumeDeviceSIDRun)
+	ctrl.setSession(sess, datatype.SessionID(resumeCtrlSIDRun1), datatype.SessionID(resumeDeviceSIDRun))
 	ctrl.subscribe(req)
 	priming := ctrl.nextReport(t, 3*time.Second)
 	if priming.attrs == 0 {
@@ -791,7 +782,7 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 
 	// The priming report arrived on the NEW session under the OLD id.
 	priming := ctrl.nextReport(t, time.Second)
-	if priming.subID != subID || priming.sessionID != resumeCtrlSIDRun2 || priming.attrs == 0 {
+	if priming.subID != subID || priming.sessionID != datatype.SessionID(resumeCtrlSIDRun2) || priming.attrs == 0 {
 		t.Fatalf("priming after restart = %+v, want id %#x on session %#x with data", priming, subID, resumeCtrlSIDRun2)
 	}
 	select {
@@ -809,7 +800,7 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 	// Ongoing reports flow on the new session under the old id.
 	run2.subs.OnAttributeChanged(accessControlACLPath())
 	ongoing := ctrl.nextReport(t, 2*time.Second)
-	if ongoing.subID != subID || ongoing.sessionID != resumeCtrlSIDRun2 {
+	if ongoing.subID != subID || ongoing.sessionID != datatype.SessionID(resumeCtrlSIDRun2) {
 		t.Fatalf("ongoing report = %+v, want id %#x on the new session", ongoing, subID)
 	}
 }
@@ -900,7 +891,7 @@ func TestSubscriptionResumption_PeerThatSubscribesIsSkipped(t *testing.T) {
 		ctrl := newFakeController(t, nw, fab)
 		dialled := make(chan struct{}, 1)
 		dev := startResumeDevice(t, nw, st, func(br *Bridge, _ *operational.Manager) {
-			br.AttachCaseInitiatorProvider(func(context.Context, uint8, uint64) (*CaseInitiation, error) {
+			br.AttachCaseInitiatorProvider(func(context.Context, datatype.FabricIndex, datatype.NodeID) (*CaseInitiation, error) {
 				dialled <- struct{}{}
 				return nil, errors.New("must not be reached")
 			})
@@ -915,14 +906,14 @@ func TestSubscriptionResumption_PeerThatSubscribesIsSkipped(t *testing.T) {
 		dev.br.resumption.block = block
 		dev.br.resumption.mu.Unlock()
 		_ = subscribeOverCASE(t, dev, ctrl)
-		peer := peerKey{fabricIndex: resumeFabricIndex, nodeID: resumeCtrlNode}
+		peer := peerKey{fabricIndex: resumeFabricIndex, nodeID: datatype.NodeID(resumeCtrlNode)}
 		if !block.has(peer) {
 			t.Fatal("a SubscribeRequest from the peer did not block its re-establishment")
 		}
 
 		// Half 2: a blocked peer is skipped without being dialled.
 		recs := []subscription.PeerSubscription{{
-			SubscriptionID: 0x77, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
+			SubscriptionID: 0x77, FabricIndex: resumeFabricIndex, PeerNodeID: datatype.NodeID(resumeCtrlNode),
 			AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}, MinIntervalFloor: 1, MaxIntervalCeiling: 60, MaxInterval: 60,
 		}}
 		if ids := dev.br.reestablishPeer(context.Background(), peer, recs, block); len(ids) != 0 {
@@ -1022,7 +1013,7 @@ func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
 		st := newMemSubscriptionStore()
 		for _, id := range []uint32{0x101, 0x102} {
 			rec := subscription.PeerSubscription{
-				SubscriptionID: id, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
+				SubscriptionID: id, FabricIndex: resumeFabricIndex, PeerNodeID: datatype.NodeID(resumeCtrlNode),
 				AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()},
 				MinIntervalFloor:  1, MaxIntervalCeiling: 60, MaxInterval: 60, SendInterval: 48 * time.Second,
 			}
@@ -1030,7 +1021,7 @@ func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_ = st.SaveServerSubscription(context.Background(), id, resumeFabricIndex, resumeCtrlNode, payload)
+			_ = st.SaveServerSubscription(context.Background(), id, resumeFabricIndex, datatype.NodeID(resumeCtrlNode), payload)
 		}
 		nw := newTestNet()
 		ctrl := newFakeController(t, nw, fab)

@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -17,7 +18,7 @@ import (
 // decoded by the definition's request decoder, the path every controller's
 // request takes before the server runs. A decode refusal is returned as
 // the error, as the interaction layer answers it.
-func pushWire(t *testing.T, p *camera.PushTransport, cmd uint32, req spec.Encodable) (any, error) {
+func pushWire(t *testing.T, p *camera.PushTransport, cmd datatype.CommandID, req spec.Encodable) (any, error) {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	req.EncodeTLV(enc, tlv.AnonymousTag())

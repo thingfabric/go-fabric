@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -93,8 +94,8 @@ func invokeEndSession(ctx context.Context, send func(context.Context) error, dro
 // owner's key for it. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sessionRegistry.ts:11-16 at 0bd06f2.
 type sessionScope struct {
-	nodeID           uint64
-	endpointID       uint16
+	nodeID           datatype.NodeID
+	endpointID       datatype.EndpointNumber
 	connectionID     string
 	clientSessionKey string
 }
@@ -142,8 +143,8 @@ type cameraEnd = sessionEnd
 // matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:33-61
 // at 0bd06f2.
 type lifecycle struct {
-	nodeID     uint64
-	endpointID uint16
+	nodeID     datatype.NodeID
+	endpointID datatype.EndpointNumber
 	// sessionID is the camera's id, once hasID.
 	sessionID uint16
 	hasID     bool
@@ -218,8 +219,8 @@ type claimedSessions struct {
 // matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:116-118
 // at 0bd06f2.
 type sessionKey struct {
-	nodeID     uint64
-	endpointID uint16
+	nodeID     datatype.NodeID
+	endpointID datatype.EndpointNumber
 	sessionID  uint16
 }
 
@@ -320,7 +321,7 @@ func (r *sessionRegistry) deleteTracked(k sessionKey) {
 // sure clientSessionKey is not clientSessionKeyInUse, or calls beginKeyed.
 // Mirrors matterjs-server
 // packages/ws-controller/src/camera/sessionRegistry.ts:124-146 at 0bd06f2.
-func (r *sessionRegistry) begin(nodeID uint64, endpointID uint16, connectionID, clientSessionKey string) *pendingSession {
+func (r *sessionRegistry) begin(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, connectionID, clientSessionKey string) *pendingSession {
 	r.mu.Lock()
 	defer r.unlock()
 	return r.beginLocked(nodeID, endpointID, connectionID, clientSessionKey)
@@ -331,7 +332,7 @@ func (r *sessionRegistry) begin(nodeID uint64, endpointID uint16, connectionID, 
 // (review II, R2-P1-cam-a-01, R2-P1-cam-b-03). It refuses a key
 // (non-empty) that already names a session of the connection, and every
 // start once the registry is closed.
-func (r *sessionRegistry) beginKeyed(nodeID uint64, endpointID uint16, connectionID, clientSessionKey string) (*pendingSession, error) {
+func (r *sessionRegistry) beginKeyed(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, connectionID, clientSessionKey string) (*pendingSession, error) {
 	r.mu.Lock()
 	defer r.unlock()
 	if r.closed {
@@ -352,7 +353,7 @@ func (r *sessionRegistry) closeStarts() {
 }
 
 // beginLocked is begin; the caller holds mu.
-func (r *sessionRegistry) beginLocked(nodeID uint64, endpointID uint16, connectionID, clientSessionKey string) *pendingSession {
+func (r *sessionRegistry) beginLocked(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, connectionID, clientSessionKey string) *pendingSession {
 	p := &pendingSession{scope: sessionScope{nodeID: nodeID, endpointID: endpointID, connectionID: connectionID, clientSessionKey: clientSessionKey}}
 	r.pending[p] = &pendingRecord{
 		settled: make(chan struct{}),
@@ -395,7 +396,7 @@ func (r *sessionRegistry) clientSessionKeyInUseLocked(connectionID, clientSessio
 // until finish; never another connection's session: keys are scoped to the
 // connection. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sessionRegistry.ts:157-175 at 0bd06f2.
-func (r *sessionRegistry) byClientKey(nodeID uint64, endpointID uint16, connectionID, clientSessionKey string) (keyedSession, bool) {
+func (r *sessionRegistry) byClientKey(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, connectionID, clientSessionKey string) (keyedSession, bool) {
 	r.mu.Lock()
 	defer r.unlock()
 	want := sessionScope{nodeID: nodeID, endpointID: endpointID, connectionID: connectionID, clientSessionKey: clientSessionKey}
@@ -501,13 +502,13 @@ func (r *sessionRegistry) establishing(p *pendingSession, sessionID uint16) *lif
 // and a registration waiting for it is marked superseded. Mirrors
 // matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:214-229
 // at 0bd06f2.
-func (r *sessionRegistry) issued(nodeID uint64, endpointID, sessionID uint16) {
+func (r *sessionRegistry) issued(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) {
 	r.mu.Lock()
 	defer r.unlock()
 	r.issuedLocked(nodeID, endpointID, sessionID, nil)
 }
 
-func (r *sessionRegistry) issuedLocked(nodeID uint64, endpointID, sessionID uint16, to *pendingSession) {
+func (r *sessionRegistry) issuedLocked(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, to *pendingSession) {
 	if lost, ok := r.tracked[sessionKey{nodeID, endpointID, sessionID}]; ok {
 		r.close(lost, sessionEnd{cause: endCameraRestarted})
 	}
@@ -521,7 +522,7 @@ func (r *sessionRegistry) issuedLocked(nodeID uint64, endpointID, sessionID uint
 // holding is the registrations on the endpoint the camera gave the id, in
 // insertion order. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sessionRegistry.ts:231-245 at 0bd06f2.
-func (r *sessionRegistry) holding(nodeID uint64, endpointID, sessionID uint16) []*pendingSession {
+func (r *sessionRegistry) holding(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) []*pendingSession {
 	var out []*pendingSession
 	for _, p := range r.pendingOrder {
 		life := r.pending[p].life
@@ -535,7 +536,7 @@ func (r *sessionRegistry) holding(nodeID uint64, endpointID, sessionID uint16) [
 // named is the lifecycle of the live session known under the id: tracked,
 // or still being established. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sessionRegistry.ts:247-255 at 0bd06f2.
-func (r *sessionRegistry) named(nodeID uint64, endpointID, sessionID uint16) *lifecycle {
+func (r *sessionRegistry) named(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) *lifecycle {
 	if life, ok := r.tracked[sessionKey{nodeID, endpointID, sessionID}]; ok {
 		return life
 	}
@@ -549,7 +550,7 @@ func (r *sessionRegistry) named(nodeID uint64, endpointID, sessionID uint16) *li
 
 // knows reports whether the id names a session of the registry: tracked,
 // or still being established.
-func (r *sessionRegistry) knows(nodeID uint64, endpointID, sessionID uint16) bool {
+func (r *sessionRegistry) knows(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) bool {
 	r.mu.Lock()
 	defer r.unlock()
 	return r.named(nodeID, endpointID, sessionID) != nil
@@ -557,7 +558,7 @@ func (r *sessionRegistry) knows(nodeID uint64, endpointID, sessionID uint16) boo
 
 // names reports whether the id names life: the session it tracks or the
 // registration holding it.
-func (r *sessionRegistry) names(life *lifecycle, nodeID uint64, endpointID, sessionID uint16) bool {
+func (r *sessionRegistry) names(life *lifecycle, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) bool {
 	r.mu.Lock()
 	defer r.unlock()
 	return life != nil && r.named(nodeID, endpointID, sessionID) == life
@@ -613,7 +614,7 @@ func (r *sessionRegistry) finish(p *pendingSession) {
 // accepts the camera's signalling from then on, before track runs. A
 // superseded registration does not. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sessionRegistry.ts:284-296 at 0bd06f2.
-func (r *sessionRegistry) signallingOwner(nodeID uint64, endpointID, sessionID uint16) (sessionOwner, bool) {
+func (r *sessionRegistry) signallingOwner(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) (sessionOwner, bool) {
 	r.mu.Lock()
 	defer r.unlock()
 	if life, ok := r.tracked[sessionKey{nodeID, endpointID, sessionID}]; ok && life.session != nil {
@@ -629,7 +630,7 @@ func (r *sessionRegistry) signallingOwner(nodeID uint64, endpointID, sessionID u
 
 // get is the tracked session of the id. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sessionRegistry.ts:298-300 at 0bd06f2.
-func (r *sessionRegistry) get(nodeID uint64, endpointID, sessionID uint16) (managedSession, bool) {
+func (r *sessionRegistry) get(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16) (managedSession, bool) {
 	r.mu.Lock()
 	defer r.unlock()
 	if life, ok := r.tracked[sessionKey{nodeID, endpointID, sessionID}]; ok && life.session != nil {
@@ -645,7 +646,7 @@ func (r *sessionRegistry) get(nodeID uint64, endpointID, sessionID uint16) (mana
 // later attempt. An id nothing names is sent all the same: the camera's
 // CurrentSessions is the record of what exists. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sessionRegistry.ts:302-324 at 0bd06f2.
-func (r *sessionRegistry) stop(ctx context.Context, nodeID uint64, endpointID, sessionID uint16, end sessionEnd, send func(context.Context) error) (bool, error) {
+func (r *sessionRegistry) stop(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, end sessionEnd, send func(context.Context) error) (bool, error) {
 	r.mu.Lock()
 	life := r.named(nodeID, endpointID, sessionID)
 	if life == nil {
@@ -659,7 +660,7 @@ func (r *sessionRegistry) stop(ctx context.Context, nodeID uint64, endpointID, s
 // longer names life — the camera ended it and handed the id to a newer
 // session — it sends nothing and reports named false, so the newer
 // session is not ended in its place (review II, R2-P1-dr-rest-05).
-func (r *sessionRegistry) stopOf(ctx context.Context, life *lifecycle, nodeID uint64, endpointID, sessionID uint16, end sessionEnd, send func(context.Context) error) (named, ended bool, err error) {
+func (r *sessionRegistry) stopOf(ctx context.Context, life *lifecycle, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, end sessionEnd, send func(context.Context) error) (named, ended bool, err error) {
 	r.mu.Lock()
 	if life == nil || r.named(nodeID, endpointID, sessionID) != life {
 		r.unlock()
@@ -671,7 +672,7 @@ func (r *sessionRegistry) stopOf(ctx context.Context, life *lifecycle, nodeID ui
 
 // stopLocked is stop's shared EndSession for life, which sessionID names;
 // it is called with r.mu held and releases it.
-func (r *sessionRegistry) stopLocked(ctx context.Context, life *lifecycle, nodeID uint64, endpointID, sessionID uint16, end sessionEnd, send func(context.Context) error) (bool, error) {
+func (r *sessionRegistry) stopLocked(ctx context.Context, life *lifecycle, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, end sessionEnd, send func(context.Context) error) (bool, error) {
 	if shared := life.stopping; shared != nil {
 		r.unlock()
 		return shared.wait(ctx)
@@ -694,7 +695,7 @@ func (r *sessionRegistry) stopLocked(ctx context.Context, life *lifecycle, nodeI
 // invoke, whose error is passed on, ending the session as stop does.
 // Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:326-345
 // at 0bd06f2.
-func (r *sessionRegistry) endSession(ctx context.Context, nodeID uint64, endpointID, sessionID uint16, end sessionEnd, send func(context.Context) error) error {
+func (r *sessionRegistry) endSession(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, end sessionEnd, send func(context.Context) error) error {
 	r.mu.Lock()
 	life := r.named(nodeID, endpointID, sessionID)
 	r.unlock()
@@ -759,7 +760,7 @@ func (r *sessionRegistry) endSessionAnswered(life *lifecycle, k sessionKey, end 
 // succeeded. hasReason says whether the camera stated reason. Mirrors
 // matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:396-407
 // at 0bd06f2.
-func (r *sessionRegistry) peerEnded(nodeID uint64, endpointID, sessionID uint16, reason uint8, hasReason bool) bool {
+func (r *sessionRegistry) peerEnded(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, sessionID uint16, reason uint8, hasReason bool) bool {
 	r.mu.Lock()
 	defer r.unlock()
 	life := r.named(nodeID, endpointID, sessionID)
@@ -780,7 +781,7 @@ func (r *sessionRegistry) peerEnded(nodeID uint64, endpointID, sessionID uint16,
 // after an earlier report listed it: a report built before a new session's
 // offer does not list it. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sessionRegistry.ts:409-432 at 0bd06f2.
-func (r *sessionRegistry) reconcile(nodeID uint64, endpointID uint16, present map[uint16]bool, cause sessionEndCause) {
+func (r *sessionRegistry) reconcile(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, cause sessionEndCause) {
 	r.mu.Lock()
 	defer r.unlock()
 	onEndpoint := func(life *lifecycle) bool {
@@ -814,7 +815,7 @@ func (r *sessionRegistry) reconcile(nodeID uint64, endpointID uint16, present ma
 // forgetNode drops every entry of a removed node, announced as
 // node_removed; its registrations are marked ended. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sessionRegistry.ts:434-442 at 0bd06f2.
-func (r *sessionRegistry) forgetNode(nodeID uint64) {
+func (r *sessionRegistry) forgetNode(nodeID datatype.NodeID) {
 	r.mu.Lock()
 	defer r.unlock()
 	for _, k := range slices.Clone(r.trackedOrder) {

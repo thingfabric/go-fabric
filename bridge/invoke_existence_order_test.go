@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -31,7 +32,7 @@ func TestDispatchInvoke_ExistenceBeforePayload(t *testing.T) {
 			t.Fatal("the Thermostat definition is not registered; the test would not reach the generated decoder")
 		}
 		for _, c := range []struct {
-			endpoint uint16
+			endpoint datatype.EndpointNumber
 			want     im.StatusCode
 		}{
 			{1, im.StatusUnsupportedCluster},

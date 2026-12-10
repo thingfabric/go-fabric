@@ -169,7 +169,7 @@ func TestCaseProvider_Reset_CallsOnEvict(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
 		var evicted []HandshakeKey
-		p.SetOnEvict(func(key HandshakeKey) { evicted = append(evicted, key) })
+		p.OnEvict(func(key HandshakeKey) { evicted = append(evicted, key) })
 		p.Resolve(onExchange(10))
 		p.Resolve(onExchange(20))
 		p.Reset()
@@ -233,7 +233,7 @@ func TestCaseProvider_Reaper_CallsOnEvict(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var evictedID atomic.Uint32
 		p := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
-		p.SetOnEvict(func(key HandshakeKey) { evictedID.Store(uint32(key.ExchangeID)) })
+		p.OnEvict(func(key HandshakeKey) { evictedID.Store(uint32(key.ExchangeID)) })
 		p.Resolve(onExchange(77))
 
 		p.mu.Lock()

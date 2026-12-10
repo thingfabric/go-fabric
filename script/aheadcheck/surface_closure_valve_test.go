@@ -36,10 +36,10 @@ func measureClosure(t *testing.T, row string, with bool) surface.Cluster {
 	t.Helper()
 	features := ccldef.FeaturePositioning
 	if with {
-		features |= ccldef.Feature(closure.AheadFeatures) &^ ccldef.FeatureInstantaneous
+		features |= closure.AheadFeatures &^ ccldef.FeatureInstantaneous
 	}
 	p := surface.Policies{Extensions: surface.NewExtensions(closure.Ahead.IDs()...)}
-	d, err := device.NewClosure(device.Options{StableKey: endpoint.StringKey("cc"), Name: "cc", Surface: p},
+	d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("cc"), Name: "cc", Surface: p},
 		ccldef.Declare{Features: features, Mover: measureMover{}})
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
@@ -68,10 +68,10 @@ func measureValve(t *testing.T, row string, with bool) surface.Cluster {
 	t.Helper()
 	var features valvedef.Feature
 	if with {
-		features = valvedef.Feature(valve.FeatureLevel | valve.FeatureTimeSync)
+		features = valvedef.FeatureLevel | valvedef.FeatureTimeSync
 	}
 	p := surface.Policies{Extensions: surface.NewExtensions(valve.Ahead.IDs()...)}
-	d, err := device.NewWaterValve(device.Options{StableKey: endpoint.StringKey("v"), Name: "v", Surface: p},
+	d, err := device.NewWaterValve(context.Background(), device.Options{StableKey: endpoint.StringKey("v"), Name: "v", Surface: p},
 		valvedef.Declare{Features: features, StateSource: measureValveSource{}})
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)

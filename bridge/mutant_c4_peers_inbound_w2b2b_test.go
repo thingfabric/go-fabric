@@ -17,10 +17,12 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -32,7 +34,7 @@ type countingProviderW2B2b struct {
 	calls int
 }
 
-func (p *countingProviderW2B2b) provide(context.Context, uint8, uint64) (*CaseInitiation, error) {
+func (p *countingProviderW2B2b) provide(context.Context, datatype.FabricIndex, datatype.NodeID) (*CaseInitiation, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.calls++
@@ -48,7 +50,7 @@ func (p *countingProviderW2B2b) count() int {
 // resolverW2B2b resolves nothing.
 type resolverW2B2b struct{}
 
-func (resolverW2B2b) ResolveOperational(context.Context, [8]byte, uint64) ([]*net.UDPAddr, error) {
+func (resolverW2B2b) ResolveOperational(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
 	return nil, nil
 }
 
@@ -101,12 +103,12 @@ type blockingRegistryW2B2b struct {
 	fakeSessionRegistry
 	block *peerBlockList
 	k     peerKey
-	sid   uint16
+	sid   datatype.SessionID
 }
 
-func (r *blockingRegistryW2B2b) SessionIDsForPeer(uint8, uint64) []uint16 {
+func (r *blockingRegistryW2B2b) SessionIDsForPeer(datatype.FabricIndex, datatype.NodeID) []datatype.SessionID {
 	r.block.add(r.k)
-	return []uint16{r.sid}
+	return []datatype.SessionID{r.sid}
 }
 
 // refusingConnW2B2b records every send and refuses it, so a priming
@@ -170,7 +172,7 @@ func TestSigma3WaitTreatsZeroActiveAsDefaultW2B2b(t *testing.T) {
 	unset := unstartedBridgeW2B2b(t)
 	set, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{
 		Listen:           "127.0.0.1:0",
-		SessionIntervals: SessionIntervals{Active: mrp.SessionActiveIntervalDefault},
+		SessionIntervals: sessionparams.Intervals{Active: mrp.SessionActiveIntervalDefault},
 	}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -202,10 +204,10 @@ func (p groupPortW2B2b) Decode(context.Context, []byte) (*groups.Message, error)
 func (groupPortW2B2b) Memberships(context.Context) ([]groups.Membership, error) {
 	return nil, nil
 }
-func (groupPortW2B2b) OnMembershipChanged(func())                  {}
-func (groupPortW2B2b) OnGroupTableChanged(func(uint8))             {}
-func (groupPortW2B2b) ForgetFabric(uint8)                          {}
-func (groupPortW2B2b) ReportGroupMessage(groups.GroupMessageEvent) {}
+func (groupPortW2B2b) OnMembershipChanged(func())                     {}
+func (groupPortW2B2b) OnGroupTableChanged(func(datatype.FabricIndex)) {}
+func (groupPortW2B2b) ForgetFabric(datatype.FabricIndex)              {}
+func (groupPortW2B2b) ReportGroupMessage(groups.GroupMessageEvent)    {}
 
 // TestGroupMessageFromANonInitiatorIsDroppedW2B2b: a group message whose
 // protocol header does not mark the initiator is dropped before its body
@@ -216,7 +218,7 @@ func TestGroupMessageFromANonInitiatorIsDroppedW2B2b(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: 1}
-		payload := append(proto.Marshal(), 0xFF) // not TLV
+		payload := append(headerBytes(proto), 0xFF) // not TLV
 		b.AttachGroupMessaging(groupPortW2B2b{msg: &groups.Message{Payload: payload, FabricIndex: 1, GroupID: 0x0101}})
 		if err := b.dispatchGroupMessage(context.Background(), []byte{0}, nil); err != nil {
 			t.Fatalf("a non-initiator's group message was read: %v", err)

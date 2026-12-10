@@ -9,8 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -29,25 +32,24 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	)
 	salt := []byte("SPAKE2P Key Salt")
 	clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
-	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{Clock: clk})
-	if err != nil {
-		t.Fatal(err)
-	}
+	gc, role := failsafetest.GeneralCommissioning(t, mattercore.GeneralCommissioningConfig{Clock: clk})
 	// The rollback ends every PASE session (the bridge wires its PASE
 	// close here): this closer names each PASE session the manager holds,
 	// the new one included, and leaves the close itself to the node.
 	var sessions *operational.Manager
-	gc.SetFailSafeSessionCloser(func(context.Context) []uint16 {
-		var named []uint16
+	if err := gc.AttachCommissioningSessions(namingSessions(func() []datatype.SessionID {
+		var named []datatype.SessionID
 		for _, s := range sessions.Sessions() {
 			if s.IsPASE {
 				named = append(named, s.SessionID)
 			}
 		}
 		return named
-	})
+	})); err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
-	if err := gc.ArmFailSafeFor(ctx, 1, 0); err != nil {
+	if err := role.Control().ArmFailSafeFor(ctx, 1, 0); err != nil {
 		t.Fatal(err)
 	}
 	clk.StepWall(2 * time.Second) // the fail-safe is due; its watcher has not run
@@ -57,12 +59,13 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pa, err := buildPaseAdapterFromContext(ctx, sessions, &RootClusters{GeneralCommissioning: gc}, vc, salt, iterations, nil)
+	pa, err := buildPaseAdapterFromContext(ctx, sessions, &RootClusters{GeneralCommissioning: gc, failSafe: role.Control()}, vc, salt, iterations, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	req := pbkdfParamRequest()
-	_, resp, err := pa.ProcessPBKDFParamRequest(req)
+	respReply, err := pa.ProcessPBKDFParamRequest(req)
+	resp := respReply.Payload
 	if err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
 	}
@@ -78,7 +81,8 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, pake2, err := pa.ProcessPake1(spake2.EncodePake1(pA))
+	pake2Reply, err := pa.ProcessPake1(spake2.EncodePake1(pA))
+	pake2 := pake2Reply.Payload
 	if err != nil {
 		t.Fatalf("ProcessPake1: %v", err)
 	}
@@ -90,7 +94,7 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, pake3Err := pa.ProcessPake3(spake2.EncodePake3(cA))
+	_, pake3Err := pa.ProcessPake3(spake2.EncodePake3(cA))
 
 	for _, s := range sessions.Sessions() {
 		if s.IsPASE {
@@ -101,3 +105,13 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 		t.Error("Pake3 succeeded for a session the node closed")
 	}
 }
+
+// namingSessions is a CommissioningSessions port whose fail-safe closer
+// names the sessions fn returns and closes none itself.
+type namingSessions func() []datatype.SessionID
+
+func (f namingSessions) CloseFailSafeSessions(context.Context) []datatype.SessionID { return f() }
+func (namingSessions) TrackFailSafeAttempt(context.Context, bool)                   {}
+func (namingSessions) EndCommissioning()                                            {}
+func (namingSessions) CommissioningWindowOpen() bool                                { return false }
+func (namingSessions) CloseCommissioningSessions()                                  {}

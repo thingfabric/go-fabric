@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -15,11 +16,11 @@ import (
 // commit (F-db91886c-10).
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
-	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.Config{Supported: 0x3, Latch: 0x1})
+	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{Supported: 0x3, Latch: 0x1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	paritytest.SetIsOneCommit(t, "*alarmbase.Server", srv, map[uint32]any{
+	paritytest.SetIsOneCommit(t, "*alarmbase.Server", srv, map[datatype.AttributeID]any{
 		dwa.AttrMask: uint32(0x3), dwa.AttrState: uint32(0x1),
 	})
 }

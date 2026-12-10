@@ -29,6 +29,7 @@
 package device
 
 import (
+	"context"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -38,6 +39,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -145,7 +147,7 @@ func devicegenExcluded(t *testing.T) map[string]string {
 // selected for a legal selection — matter.js requiresFeatureSelection
 // (StandardDeviceTypeCorpusTest.ts:378-384, FeatureSelectionViolations of
 // the behavior's own selection, none).
-func needsFeatureSelection(clusterID uint32) bool {
+func needsFeatureSelection(clusterID datatype.ClusterID) bool {
 	def := spec.Lookup(clusterID)
 	return def == nil || spec.CheckFeatures(def, 0) != nil
 }
@@ -234,7 +236,7 @@ func TestStandardDeviceTypeCorpusParityMatterJS(t *testing.T) {
 					t.Skip(reason)
 				}
 				ty := committed[name]
-				d, err := New(ty, testOptions(name), testWith(t, name)...)
+				d, err := New(context.Background(), ty, testOptions(name), testWith(t, name)...)
 				if err != nil {
 					t.Fatalf("%s failed to build: %v", name, err)
 				}
@@ -249,7 +251,7 @@ func judgeCorpusType(t *testing.T, name string, d *Device) {
 	t.Helper()
 	mounted := map[uint32]bool{}
 	for _, srv := range d.Servers() {
-		mounted[srv.MatterClusterID()] = true
+		mounted[uint32(srv.MatterDescribe().ID)] = true
 	}
 	tolerate := fixtures[name].tolerate
 	pinned := pinnedViolations[name]
@@ -262,7 +264,7 @@ func judgeCorpusType(t *testing.T, name string, d *Device) {
 		switch {
 		case slices.Contains(pinned, text):
 		case tolerate[v.Key()] != "":
-		case v.Kind == "missing" && v.HasCluster && v.Element == "" && !mounted[v.Cluster] && needsFeatureSelection(v.Cluster):
+		case v.Kind == "missing" && v.HasCluster && v.Element == "" && !mounted[uint32(v.Cluster)] && needsFeatureSelection(v.Cluster):
 		default:
 			t.Errorf("violation %s is neither pinned nor a server only the developer can complete", text)
 		}

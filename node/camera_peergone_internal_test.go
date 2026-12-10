@@ -12,23 +12,26 @@ package node
 import (
 	"context"
 	"log/slog"
-	"net"
+	"net/netip"
 	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 const (
@@ -119,7 +122,7 @@ func newPGNodeLoggedA9(t *testing.T, logger *slog.Logger) *pgNode {
 	if logger != nil {
 		cfg.Logger = logger
 	}
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.DeviceTypeValidation = endpoint.DeviceTypeValidationOff
 	n := newMDNSTestNode(t, cfg)
 	g := &pgNode{n: n, port: &pgPort{}, done: make(chan pgDone, 16), next: 0x0100}
@@ -129,7 +132,7 @@ func newPGNodeLoggedA9(t *testing.T, logger *slog.Logger) *pgNode {
 	if err := n.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	cam, err := device.NewCamera(device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: g.port}, csdef.Declare{Initial: csdef.Patch{
+	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: g.port}, csdef.Declare{Initial: csdef.Patch{
 		MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 			MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 			SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},
@@ -149,10 +152,10 @@ func newPGNodeLoggedA9(t *testing.T, logger *slog.Logger) *pgNode {
 		t.Fatalf("the camera's WebRtcTransportProvider is %T", cam.Server(wpdef.ClusterID))
 	}
 	video := []uint16{1}
-	for _, s := range []camera.ProviderSession{
-		{Id: 1, PeerNodeId: pgPeerA, FabricIndex: pgFabric, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &video},
-		{Id: 2, PeerNodeId: pgPeerB, FabricIndex: pgFabric, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &video},
-		{Id: 3, PeerNodeId: pgPeerA, FabricIndex: pgFabric, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &video},
+	for _, s := range []wpdef.WebRTCSessionStruct{
+		{Id: 1, PeerNodeId: datatype.NodeID(pgPeerA), FabricIndex: datatype.FabricIndex(pgFabric), StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &video},
+		{Id: 2, PeerNodeId: datatype.NodeID(pgPeerB), FabricIndex: datatype.FabricIndex(pgFabric), StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &video},
+		{Id: 3, PeerNodeId: datatype.NodeID(pgPeerA), FabricIndex: datatype.FabricIndex(pgFabric), StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &video},
 	} {
 		if err := g.prov.UpsertSession(s); err != nil {
 			t.Fatal(err)
@@ -173,10 +176,10 @@ func (g *pgNode) openBridge(t *testing.T, peer uint64) uint16 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.n.sec.sessions.OpenFromSigmaWithStake(stake, pgFabric, pgLocal, peer, g.next, nil, keys); err != nil {
+	if _, err := g.n.sec.sessions.OpenFromSigmaWithStake(stake, datatype.FabricIndex(pgFabric), datatype.NodeID(pgLocal), datatype.NodeID(peer), datatype.SessionID(g.next), nil, keys); err != nil {
 		t.Fatalf("open session %#x: %v", stake.ID, err)
 	}
-	return stake.ID
+	return uint16(stake.ID)
 }
 
 // openClient registers a secure session with peer in the peer path's
@@ -193,8 +196,8 @@ func (g *pgNode) openClient(t *testing.T, peer uint64) *exchange.Session {
 	}
 	key := make([]byte, 16)
 	s, err := cs.exchanges.NewSecureSession(exchange.SecureSessionConfig{
-		ID: id, Addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, FabricIndex: pgFabric,
-		Channel: channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: pgLocal, PeerNodeID: peer, PeerSessionID: id},
+		ID: id, Route: route.UDP(netip.MustParseAddrPort("[::1]:5540")), FabricIndex: datatype.FabricIndex(pgFabric),
+		Channel: channel.Config{EncryptKey: key, DecryptKey: key, LocalNodeID: datatype.NodeID(pgLocal), PeerNodeID: datatype.NodeID(peer), PeerSessionID: id},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -205,7 +208,7 @@ func (g *pgNode) openClient(t *testing.T, peer uint64) *exchange.Session {
 // lose is the bridge's peer loss of peer: every session registered so far
 // force-closed, as closeLostPeer does on an unanswered exchange.
 func (g *pgNode) lose(peer uint64) {
-	g.n.sec.sessions.ClosePeerLostBefore(pgFabric, peer, g.n.sec.sessions.RegistrationCount())
+	g.n.sec.sessions.ClosePeerLostBefore(datatype.FabricIndex(pgFabric), datatype.NodeID(peer), g.n.sec.sessions.RegistrationCount())
 }
 
 // drain queues a sentinel pair the camera holds no session of and
@@ -235,10 +238,10 @@ func (g *pgNode) sessions() []uint16 {
 }
 
 var (
-	pgAddrA = exchange.PeerAddress{FabricIndex: pgFabric, NodeID: pgPeerA}
-	pgAddrB = exchange.PeerAddress{FabricIndex: pgFabric, NodeID: pgPeerB}
+	pgAddrA = exchange.PeerAddress{FabricIndex: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerA)}
+	pgAddrB = exchange.PeerAddress{FabricIndex: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)}
 	// pgSentinel is a peer the camera holds no session of ([pgNode.drain]).
-	pgSentinel = exchange.PeerAddress{FabricIndex: pgFabric, NodeID: 0xC0C0}
+	pgSentinel = exchange.PeerAddress{FabricIndex: datatype.FabricIndex(pgFabric), NodeID: 0xC0C0}
 )
 
 // TestCameraPeerLossEndsTheLostPeersSessions: the node loses A (an
@@ -273,10 +276,10 @@ func TestCameraPeerLossEndsTheLostPeersSessions(t *testing.T) {
 func TestCameraCloseThatIsNoLossEndsNothing(t *testing.T) {
 	t.Parallel()
 	g := newPGNode(t)
-	if err := g.n.sec.sessions.Close(g.openBridge(t, pgPeerA)); err != nil {
+	if err := g.n.sec.sessions.Close(datatype.SessionID(g.openBridge(t, pgPeerA))); err != nil {
 		t.Fatal(err)
 	}
-	g.n.bridgePeerGone(pgFabric, pgPeerA, operational.PeerGoneClosed)
+	g.n.bridgePeerGone(datatype.FabricIndex(pgFabric), datatype.NodeID(pgPeerA), operational.PeerGoneClosed)
 	g.openBridge(t, pgPeerB)
 	g.lose(pgPeerB)
 	if got := g.drain(t); !slices.Equal(got, []pgDone{{pgAddrB, 1, false}}) {
@@ -363,7 +366,7 @@ func TestCameraPeerLossWaitsForACommandInFlight(t *testing.T) {
 	g.port.hold, g.port.entered, g.port.release = true, make(chan struct{}), make(chan struct{})
 	answered := make(chan error, 1)
 	go func() {
-		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, pgFabric), pgPeerB, nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
 		_, err := g.prov.MatterInvoke(ctx, wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: 2, Sdp: "a"})
 		answered <- err
 	}()
@@ -372,7 +375,7 @@ func TestCameraPeerLossWaitsForACommandInFlight(t *testing.T) {
 	g.lose(pgPeerA)
 	// The table is not held by the waiting end.
 	g.openBridge(t, pgPeerB)
-	if got := g.n.sec.sessions.SessionIDsForPeer(pgFabric, pgPeerB); len(got) != 1 {
+	if got := g.n.sec.sessions.SessionIDsForPeer(datatype.FabricIndex(pgFabric), datatype.NodeID(pgPeerB)); len(got) != 1 {
 		t.Fatalf("B's sessions %v, want one", got)
 	}
 	select {
@@ -404,7 +407,7 @@ func TestCameraNewSessionWhilePeerGoneWaitsCancels(t *testing.T) {
 	g.port.hold, g.port.entered, g.port.release = true, make(chan struct{}), make(chan struct{})
 	answered := make(chan error, 1)
 	go func() {
-		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, pgFabric), pgPeerB, nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
 		_, err := g.prov.MatterInvoke(ctx, wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: 2, Sdp: "a"})
 		answered <- err
 	}()
@@ -468,8 +471,8 @@ func TestCameraFabricRemovalEndsOnce(t *testing.T) {
 	t.Parallel()
 	g := newPGNode(t)
 	g.openBridge(t, pgPeerA)
-	g.n.sec.sessions.CloseFabric(pgFabric)
-	g.n.dropFabricState(t.Context(), pgFabric)
+	g.n.sec.sessions.CloseFabric(datatype.FabricIndex(pgFabric))
+	g.n.dropFabricState(t.Context(), datatype.FabricIndex(pgFabric))
 	if got := g.port.endedIDs(); !slices.Equal(got, []uint16{1, 2, 3}) {
 		t.Errorf("port ended %v, want [1 2 3] once each", got)
 	}

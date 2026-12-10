@@ -11,15 +11,16 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 )
 
 var ctx = context.Background()
 
-func upsert(t *testing.T, s *memstore.Store, key string, id uint16) uint16 {
+func upsert(t *testing.T, s *memstore.Store, key string, id uint16) datatype.EndpointNumber {
 	t.Helper()
-	got, err := s.UpsertEndpointAssigning(ctx, endpoint.Record{Key: endpoint.StringKey(key), Scope: "s", EndpointID: id, DeviceType: 0x100})
+	got, err := s.UpsertEndpointAssigning(ctx, endpoint.Record{Key: endpoint.StringKey(key), Scope: "s", EndpointID: datatype.EndpointNumber(id), DeviceType: 0x100})
 	if err != nil {
 		t.Fatalf("upsert %s: %v", key, err)
 	}
@@ -120,7 +121,7 @@ func TestExplicitNumber(t *testing.T) {
 		t.Fatalf("number after an explicit 100 = %d, want 101", id)
 	}
 	for _, id := range []uint16{100, 65535} {
-		if _, err := s.UpsertEndpointAssigning(ctx, endpoint.Record{Key: endpoint.StringKey(fmt.Sprint("x", id)), EndpointID: id}); err == nil {
+		if _, err := s.UpsertEndpointAssigning(ctx, endpoint.Record{Key: endpoint.StringKey(fmt.Sprint("x", id)), EndpointID: datatype.EndpointNumber(id)}); err == nil {
 			t.Errorf("explicit number %d succeeded", id)
 		}
 	}
@@ -173,10 +174,10 @@ func TestConcurrentUse(t *testing.T) {
 	all, _ := s.ListEndpoints(ctx, "")
 	seen := map[uint16]bool{}
 	for _, r := range all {
-		if seen[r.EndpointID] {
+		if seen[uint16(r.EndpointID)] {
 			t.Fatalf("number %d issued twice", r.EndpointID)
 		}
-		seen[r.EndpointID] = true
+		seen[uint16(r.EndpointID)] = true
 	}
 	if len(all) != 400 {
 		t.Fatalf("%d rows, want 400", len(all))

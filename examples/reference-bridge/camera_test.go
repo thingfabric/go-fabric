@@ -4,7 +4,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -12,16 +11,13 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"errors"
 	"log/slog"
 	"math/big"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
-	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -37,33 +33,6 @@ func openTestStore(t *testing.T) *store.Store {
 		t.Fatal(err)
 	}
 	return store.New(db)
-}
-
-// TestCameraStateSurvivesARestart: the chime's selection and the stream
-// priorities the camera keeps in the settings come back on a new camera
-// on the same database (camera.go cameraStateSetting).
-func TestCameraStateSurvivesARestart(t *testing.T) {
-	t.Parallel()
-	st := openTestStore(t)
-	first := newDemoCamera(surface.Policies{}, cameraOptions{}, slog.Default())
-	first.attach(context.Background(), st)
-	if _, err := first.devices(); err != nil {
-		t.Fatal(err)
-	}
-	two := uint8(2)
-	if err := first.chime.Chime().Set(chimedef.Patch{SelectedChime: &two}); err != nil {
-		t.Fatal(err)
-	}
-	first.persist()
-
-	second := newDemoCamera(surface.Policies{}, cameraOptions{}, slog.Default())
-	second.attach(context.Background(), st)
-	if _, err := second.devices(); err != nil {
-		t.Fatal(err)
-	}
-	if got := second.chime.Chime().Get().SelectedChime; got != 2 {
-		t.Fatalf("SelectedChime after a restart = %d, want 2", got)
-	}
 }
 
 // TestCameraVideoStreamCompatibility: the camera-app's available streams
@@ -138,59 +107,53 @@ func TestTLSKeysMatchTheirCertificate(t *testing.T) {
 }
 
 // flakySettings is a settings store whose reads fail or return what the
-// test planted, and which counts its writes.
+// test planted, for every key, and which counts its writes.
 type flakySettings struct {
 	readErr error
 	value   string
 	writes  int
 }
 
-func (s *flakySettings) GetSetting(context.Context, string) (value string, ok bool, err error) {
+func (s *flakySettings) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
 	if s.readErr != nil {
 		return "", false, s.readErr
 	}
 	return s.value, s.value != "", nil
 }
 
-func (s *flakySettings) SetSetting(context.Context, string, string) error {
+func (s *flakySettings) SetSetting(context.Context, store.SettingKey, string) error {
 	s.writes++
 	return nil
 }
 
-// TestCameraKeepsAStateItCannotRead holds R2-P6-store-2652: a kept state
-// the camera cannot read, or one with a field it cannot decode, is logged
-// and left alone — the camera starts from its defaults and persists
-// nothing over it.
-func TestCameraKeepsAStateItCannotRead(t *testing.T) {
-	t.Parallel()
-	for name, st := range map[string]*flakySettings{
-		"a read error":    {readErr: errors.New("disk I/O error")},
-		"a corrupt field": {value: `{"chime":{"SelectedChime":"not a number"}}`},
-		"corrupt JSON":    {value: `{"chime":`},
-	} {
-		var logs bytes.Buffer
-		c := newDemoCamera(surface.Policies{}, cameraOptions{}, slog.New(slog.NewTextHandler(&logs, nil)))
-		c.attach(context.Background(), st)
-		if _, err := c.devices(); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		c.persist()
-		if st.writes != 0 {
-			t.Errorf("%s: %d writes over the kept state", name, st.writes)
-		}
-		if !strings.Contains(logs.String(), "camerasim.load") {
-			t.Errorf("%s: not logged:\n%s", name, logs.String())
-		}
+func (s *flakySettings) SetSettings(context.Context, map[store.SettingKey]string) error {
+	s.writes++
+	return nil
+}
+
+func (s *flakySettings) DeleteSettings(context.Context, ...store.SettingKey) error {
+	s.writes++
+	return nil
+}
+
+func (s *flakySettings) DeleteSettingsWithPrefix(context.Context, string) error {
+	s.writes++
+	return nil
+}
+
+func (s *flakySettings) GetMetadataCounter(context.Context, string) (value uint64, ok bool, err error) {
+	return 0, false, s.readErr
+}
+
+func (s *flakySettings) SetMetadataCounter(context.Context, string, uint64) error {
+	s.writes++
+	return nil
+}
+
+func (s *flakySettings) CreateSetting(ctx context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
+	if v, ok, err := s.GetSetting(ctx, key); err != nil || ok {
+		return v, false, err
 	}
-	// The state it did read is persisted as before.
-	ok := &flakySettings{}
-	c := newDemoCamera(surface.Policies{}, cameraOptions{}, slog.New(slog.DiscardHandler))
-	c.attach(context.Background(), ok)
-	if _, err := c.devices(); err != nil {
-		t.Fatal(err)
-	}
-	c.persist()
-	if ok.writes != 1 {
-		t.Errorf("a readable state: %d writes, want 1", ok.writes)
-	}
+	s.writes++
+	return value, true, nil
 }

@@ -3,7 +3,11 @@
 
 package contract
 
-import "context"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // FabricScopedState is the capability of a [ClusterServer] that holds
 // state keyed by fabric index — the entries of a fabric-scoped or
@@ -31,8 +35,8 @@ type FabricScopedState interface {
 	// A fabric it holds nothing for changes nothing. An error reports
 	// that the server's persistence was not updated; whatever it kept
 	// then, in memory or restored by a restart, the next reconcile drops.
-	MatterDropFabric(ctx context.Context, fabricIndex uint8) error
+	MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	// MatterHeldFabrics lists the fabric indices the server holds state
 	// for, in memory or in its own persistence, in any order.
-	MatterHeldFabrics() []uint8
+	MatterHeldFabrics() []datatype.FabricIndex
 }

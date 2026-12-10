@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -35,9 +35,9 @@ type verifyTestCertOpts struct {
 	subjectHasICACID   bool
 	subjectICACID      uint64
 	subjectHasNodeID   bool
-	subjectNodeID      uint64
+	subjectNodeID      datatype.NodeID
 	subjectHasFabricID bool
-	subjectFabricID    uint64
+	subjectFabricID    datatype.FabricID
 	subjectCATs        []uint32
 	// subjectVVSID adds a matter-vvs-id (tag 23); subjectRepeatNodeID
 	// encodes the node id twice; subjectExtraRDNs adds that many
@@ -155,10 +155,10 @@ func buildTBSCert(t *testing.T, opts verifyTestCertOpts) []byte {
 		e.PutUint(tlv.ContextTag(19), opts.subjectICACID)
 	}
 	if opts.subjectHasNodeID {
-		e.PutUint(tlv.ContextTag(17), opts.subjectNodeID)
+		e.PutUint(tlv.ContextTag(17), uint64(opts.subjectNodeID))
 	}
 	if opts.subjectHasFabricID {
-		e.PutUint(tlv.ContextTag(21), opts.subjectFabricID)
+		e.PutUint(tlv.ContextTag(21), uint64(opts.subjectFabricID))
 	}
 	for _, cat := range opts.subjectCATs {
 		e.PutUint(tlv.ContextTag(22), uint64(cat))
@@ -167,7 +167,7 @@ func buildTBSCert(t *testing.T, opts verifyTestCertOpts) []byte {
 		e.PutUint(tlv.ContextTag(23), *opts.subjectVVSID)
 	}
 	if opts.subjectRepeatNodeID {
-		e.PutUint(tlv.ContextTag(17), opts.subjectNodeID)
+		e.PutUint(tlv.ContextTag(17), uint64(opts.subjectNodeID))
 	}
 	for i := range opts.subjectExtraRDNs {
 		e.PutUTF8(tlv.ContextTag(3), fmt.Sprintf("cn%d", i)) // serialNumber (tag 3), a standard attribute
@@ -275,10 +275,10 @@ func buildSignedCert(t *testing.T, opts verifyTestCertOpts, priv *ecdsa.PrivateK
 		e.PutUint(tlv.ContextTag(19), opts.subjectICACID)
 	}
 	if opts.subjectHasNodeID {
-		e.PutUint(tlv.ContextTag(17), opts.subjectNodeID)
+		e.PutUint(tlv.ContextTag(17), uint64(opts.subjectNodeID))
 	}
 	if opts.subjectHasFabricID {
-		e.PutUint(tlv.ContextTag(21), opts.subjectFabricID)
+		e.PutUint(tlv.ContextTag(21), uint64(opts.subjectFabricID))
 	}
 	for _, cat := range opts.subjectCATs {
 		e.PutUint(tlv.ContextTag(22), uint64(cat))
@@ -287,7 +287,7 @@ func buildSignedCert(t *testing.T, opts verifyTestCertOpts, priv *ecdsa.PrivateK
 		e.PutUint(tlv.ContextTag(23), *opts.subjectVVSID)
 	}
 	if opts.subjectRepeatNodeID {
-		e.PutUint(tlv.ContextTag(17), opts.subjectNodeID)
+		e.PutUint(tlv.ContextTag(17), uint64(opts.subjectNodeID))
 	}
 	for i := range opts.subjectExtraRDNs {
 		e.PutUTF8(tlv.ContextTag(3), fmt.Sprintf("cn%d", i)) // serialNumber (tag 3), a standard attribute
@@ -452,7 +452,7 @@ func buildChainWithICA(t *testing.T) certChain {
 func TestNewVerifier_InvalidRootKeyLength(t *testing.T) {
 	t.Parallel()
 	// Wrong length (not 65 bytes).
-	_, err := mattercert.NewVerifier(make([]byte, 33), clock.System{})
+	_, err := mattercert.NewVerifier(make([]byte, 33))
 	if !errors.Is(err, mattercert.ErrMalformed) {
 		t.Fatalf("expected ErrMalformed for short root key, got %v", err)
 	}
@@ -463,7 +463,7 @@ func TestNewVerifier_InvalidRootKeyPrefix(t *testing.T) {
 	// Right length, wrong prefix (0x03 instead of 0x04).
 	key := make([]byte, 65)
 	key[0] = 0x03
-	_, err := mattercert.NewVerifier(key, clock.System{})
+	_, err := mattercert.NewVerifier(key)
 	if !errors.Is(err, mattercert.ErrMalformed) {
 		t.Fatalf("expected ErrMalformed for wrong prefix, got %v", err)
 	}
@@ -477,32 +477,32 @@ func TestNewVerifier_OffCurveRootKey(t *testing.T) {
 	for i := 1; i < 65; i++ {
 		key[i] = 0xFF
 	}
-	_, err := mattercert.NewVerifier(key, clock.System{})
+	_, err := mattercert.NewVerifier(key)
 	if !errors.Is(err, mattercert.ErrMalformed) {
 		t.Fatalf("expected ErrMalformed for off-curve root key, got %v", err)
 	}
 }
 
-func TestVerifyAndExtractPubKey_NOCDirectFromRoot(t *testing.T) {
+func TestVerify_NOCDirectFromRoot(t *testing.T) {
 	t.Parallel()
 	chain := buildChainNoICA(t)
 	rootCert, err := mattercert.Decode(chain.rootRaw)
 	if err != nil {
 		t.Fatalf("Decode root: %v", err)
 	}
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
-	pk, err := v.VerifyAndExtractPubKey(chain.nocRaw, nil)
+	id, err := v.Verify(chain.nocRaw, nil)
 	if err != nil {
-		t.Fatalf("VerifyAndExtractPubKey: %v", err)
+		t.Fatalf("Verify: %v", err)
 	}
-	if pk == nil {
+	if id.PublicKey == nil {
 		t.Fatal("returned nil public key")
 	}
 	// Compare via ECDH bytes (Go 1.26+ preferred path; avoids deprecated ecdsa.PublicKey.X).
-	ecdhGot, err := pk.ECDH()
+	ecdhGot, err := id.PublicKey.ECDH()
 	if err != nil {
 		t.Fatalf("ECDH: %v", err)
 	}
@@ -515,22 +515,22 @@ func TestVerifyAndExtractPubKey_NOCDirectFromRoot(t *testing.T) {
 	}
 }
 
-func TestVerifyAndExtractPubKey_NOCViaICAC(t *testing.T) {
+func TestVerify_NOCViaICAC(t *testing.T) {
 	t.Parallel()
 	chain := buildChainWithICA(t)
 	rootCert, err := mattercert.Decode(chain.rootRaw)
 	if err != nil {
 		t.Fatalf("Decode root: %v", err)
 	}
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
-	pk, err := v.VerifyAndExtractPubKey(chain.nocRaw, chain.icacRaw)
+	id, err := v.Verify(chain.nocRaw, chain.icacRaw)
 	if err != nil {
-		t.Fatalf("VerifyAndExtractPubKey with ICAC: %v", err)
+		t.Fatalf("Verify with ICAC: %v", err)
 	}
-	ecdhGot, err := pk.ECDH()
+	ecdhGot, err := id.PublicKey.ECDH()
 	if err != nil {
 		t.Fatalf("ECDH: %v", err)
 	}
@@ -543,14 +543,14 @@ func TestVerifyAndExtractPubKey_NOCViaICAC(t *testing.T) {
 	}
 }
 
-func TestVerifyAndExtractPubKey_FakeSignature(t *testing.T) {
+func TestVerify_FakeSignature(t *testing.T) {
 	t.Parallel()
 	chain := buildChainNoICA(t)
 	rootCert, err := mattercert.Decode(chain.rootRaw)
 	if err != nil {
 		t.Fatalf("Decode root: %v", err)
 	}
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -567,13 +567,13 @@ func TestVerifyAndExtractPubKey_FakeSignature(t *testing.T) {
 		tampered[len(tampered)-2] ^= 0x01
 	}
 
-	_, err = v.VerifyAndExtractPubKey(tampered, nil)
+	_, err = v.Verify(tampered, nil)
 	if !errors.Is(err, mattercert.ErrSignatureInvalid) {
 		t.Fatalf("expected ErrSignatureInvalid for tampered NOC, got %v", err)
 	}
 }
 
-func TestVerifyAndExtractPubKey_Expired(t *testing.T) {
+func TestVerify_Expired(t *testing.T) {
 	t.Parallel()
 	rootPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	nocPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -602,22 +602,19 @@ func TestVerifyAndExtractPubKey_Expired(t *testing.T) {
 	}
 	nocRaw := buildSignedCert(t, nocOpts, rootPriv)
 
-	// Use a FixedTime set to well after NotAfter=2 (Matter-epoch
-	// seconds). NotAfter=2 maps to 2000-01-01T00:00:02Z (Unix
-	// 946684802); pick year 2033 so the comparison fails on the
-	// upper bound.
-	fixed := mattercert.FixedTime{T: time.Unix(2000000000, 0)}
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, fixed)
+	// NotAfter=2 (Matter-epoch seconds) is 2000-01-01T00:00:02Z, long past
+	// at any clock; the verifier has none and judges no validity period.
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
-	_, err = v.VerifyAndExtractPubKey(nocRaw, nil)
+	_, err = v.Verify(nocRaw, nil)
 	if err != nil {
 		t.Fatalf("an expired NOC must be accepted — matter.js never checks notAfter (OperationalBase.ts:95-102, LKGT pending): %v", err)
 	}
 }
 
-func TestVerifyAndExtractPubKey_ChainBroken(t *testing.T) {
+func TestVerify_ChainBroken(t *testing.T) {
 	t.Parallel()
 	// Build a chain with ICAC-ID mismatch: NOC.Issuer.ICACID != ICAC.Subject.ICACID.
 	rootPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -664,11 +661,11 @@ func TestVerifyAndExtractPubKey_ChainBroken(t *testing.T) {
 	}
 	nocRaw := buildSignedCert(t, nocOpts, icacPriv)
 
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
-	_, err = v.VerifyAndExtractPubKey(nocRaw, icacRaw)
+	_, err = v.Verify(nocRaw, icacRaw)
 	if !errors.Is(err, mattercert.ErrChainBroken) {
 		t.Fatalf("expected ErrChainBroken, got %v", err)
 	}
@@ -882,71 +879,6 @@ func TestPublicKeyECDSA_MalformedPoint(t *testing.T) {
 	_, err := c.PublicKeyECDSA()
 	if !errors.Is(err, mattercert.ErrMalformed) {
 		t.Errorf("expected ErrMalformed, got %v", err)
-	}
-}
-
-// TestVerifier_PeerNodeIDFromNOC exercises PeerNodeIDFromNOC with a
-// synthesised NOC that carries a NodeID in the subject.
-func TestVerifier_PeerNodeIDFromNOC(t *testing.T) {
-	t.Parallel()
-	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatalf("GenerateKey: %v", err)
-	}
-	pub := marshalPub(priv)
-
-	// Build a minimal NOC-shaped cert (HasNodeID + HasFabricID in subject).
-	nocRaw := buildSignedCert(t, verifyTestCertOpts{
-		serial:             []byte{0x01},
-		notBefore:          0,
-		notAfter:           0,
-		issuerRCACID:       0xDEAD,
-		subjectHasNodeID:   true,
-		subjectNodeID:      0xBEEF_CAFE_1234_5678,
-		subjectHasFabricID: true,
-		subjectFabricID:    0xFAB1,
-		pubKey:             pub,
-	}, priv)
-
-	// NewVerifier needs a root public key; use the same key for a
-	// self-signed scenario — we're not verifying the chain here, just
-	// PeerNodeIDFromNOC.
-	v, err := mattercert.NewVerifier(pub, mattercert.FixedTime{T: time.Now()})
-	if err != nil {
-		t.Fatalf("NewVerifier: %v", err)
-	}
-
-	nodeID, err := v.PeerNodeIDFromNOC(nocRaw)
-	if err != nil {
-		t.Fatalf("PeerNodeIDFromNOC: %v", err)
-	}
-	if nodeID != 0xBEEF_CAFE_1234_5678 {
-		t.Errorf("NodeID = 0x%016X, want 0xBEEFCAFE12345678", nodeID)
-	}
-}
-
-// TestVerifier_PeerNodeIDFromNOC_MissingNodeID verifies that a cert
-// without HasNodeID in the subject returns an error.
-func TestVerifier_PeerNodeIDFromNOC_MissingNodeID(t *testing.T) {
-	t.Parallel()
-	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	pub := marshalPub(priv)
-
-	// Build a cert with NodeID absent.
-	nocRaw := buildSignedCert(t, verifyTestCertOpts{
-		serial:    []byte{0x02},
-		pubKey:    pub,
-		notBefore: 0,
-		notAfter:  0,
-	}, priv)
-
-	v, err := mattercert.NewVerifier(pub, mattercert.FixedTime{T: time.Now()})
-	if err != nil {
-		t.Fatalf("NewVerifier: %v", err)
-	}
-	_, err = v.PeerNodeIDFromNOC(nocRaw)
-	if err == nil {
-		t.Fatal("expected error for NOC without NodeID, got nil")
 	}
 }
 
@@ -1267,9 +1199,9 @@ func TestTBSToDER_OffCurvePubKey(t *testing.T) {
 	}
 }
 
-// TestVerifyAndExtractPubKey_NonNOCRejectsWithError verifies that passing
+// TestVerify_NonNOCRejectsWithError verifies that passing
 // a cert that is not a NOC (e.g. an RCAC) returns a non-nil error.
-func TestVerifyAndExtractPubKey_NonNOCRejectsWithError(t *testing.T) {
+func TestVerify_NonNOCRejectsWithError(t *testing.T) {
 	t.Parallel()
 	rootPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	now := nowEpoch()
@@ -1289,14 +1221,14 @@ func TestVerifyAndExtractPubKey_NonNOCRejectsWithError(t *testing.T) {
 		t.Fatalf("Decode root: %v", err)
 	}
 
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
 
-	// Pass the root cert as the NOC — it's not a NOC so VerifyAndExtractPubKey
+	// Pass the root cert as the NOC — it's not a NOC so Verify
 	// must return an error.
-	_, err = v.VerifyAndExtractPubKey(rootRaw, nil)
+	_, err = v.Verify(rootRaw, nil)
 	if err == nil {
 		t.Fatal("expected error for non-NOC input, got nil")
 	}
@@ -1305,9 +1237,9 @@ func TestVerifyAndExtractPubKey_NonNOCRejectsWithError(t *testing.T) {
 	}
 }
 
-// TestVerifyAndExtractPubKey_ICAC_NotIsICA verifies that passing a non-ICAC
+// TestVerify_ICAC_NotIsICA verifies that passing a non-ICAC
 // cert as the ICAC argument (it's a NOC) returns an error.
-func TestVerifyAndExtractPubKey_ICAC_NotIsICA(t *testing.T) {
+func TestVerify_ICAC_NotIsICA(t *testing.T) {
 	t.Parallel()
 	chain := buildChainNoICA(t)
 	rootCert, err := mattercert.Decode(chain.rootRaw)
@@ -1315,14 +1247,14 @@ func TestVerifyAndExtractPubKey_ICAC_NotIsICA(t *testing.T) {
 		t.Fatalf("Decode root: %v", err)
 	}
 
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
 
-	// Pass the NOC as the ICAC — it's not an ICAC, so VerifyAndExtractPubKey
+	// Pass the NOC as the ICAC — it's not an ICAC, so Verify
 	// must return an error.
-	_, err = v.VerifyAndExtractPubKey(chain.nocRaw, chain.nocRaw)
+	_, err = v.Verify(chain.nocRaw, chain.nocRaw)
 	if err == nil {
 		t.Fatal("expected error for non-ICAC input as ICAC, got nil")
 	}
@@ -1331,9 +1263,9 @@ func TestVerifyAndExtractPubKey_ICAC_NotIsICA(t *testing.T) {
 	}
 }
 
-// TestVerifyAndExtractPubKey_ICAC_BadSignature verifies that an ICAC
+// TestVerify_ICAC_BadSignature verifies that an ICAC
 // with a forged signature (not signed by the root) returns ErrSignatureInvalid.
-func TestVerifyAndExtractPubKey_ICAC_BadSignature(t *testing.T) {
+func TestVerify_ICAC_BadSignature(t *testing.T) {
 	t.Parallel()
 	chain := buildChainWithICA(t)
 	rootCert, err := mattercert.Decode(chain.rootRaw)
@@ -1341,7 +1273,7 @@ func TestVerifyAndExtractPubKey_ICAC_BadSignature(t *testing.T) {
 		t.Fatalf("Decode root: %v", err)
 	}
 
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -1353,7 +1285,7 @@ func TestVerifyAndExtractPubKey_ICAC_BadSignature(t *testing.T) {
 		tamperedICAC[len(tamperedICAC)-5] ^= 0x01
 	}
 
-	_, err = v.VerifyAndExtractPubKey(chain.nocRaw, tamperedICAC)
+	_, err = v.Verify(chain.nocRaw, tamperedICAC)
 	if !errors.Is(err, mattercert.ErrSignatureInvalid) {
 		t.Fatalf("tampered ICAC: err = %v, want ErrSignatureInvalid", err)
 	}
@@ -1552,11 +1484,11 @@ func TestCheckValidity_NotYetValid(t *testing.T) {
 	nocRaw := buildSignedCert(t, nocOpts, rootPriv)
 
 	// Use the system clock — the current time is now, which is before futureNotBefore.
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
-	if _, err = v.VerifyAndExtractPubKey(nocRaw, nil); err != nil {
+	if _, err = v.Verify(nocRaw, nil); err != nil {
 		t.Fatalf("a NOC with NotBefore in the future must be accepted (matter.js warns only): %v", err)
 	}
 }
@@ -1726,23 +1658,33 @@ func TestDecode_ExtensionsUnknownContainer(t *testing.T) {
 	}
 }
 
-// TestNewVerifier_NilClockUsesSystemTime verifies that passing a nil clock
-// to NewVerifier defaults to the system clock (no panic, no error).
-func TestNewVerifier_NilClockUsesSystemTime(t *testing.T) {
+// TestNewVerifier_AcceptsAnUncompressedP256Key verifies that a 65-byte
+// uncompressed P-256 key builds a verifier.
+func TestNewVerifier_AcceptsAnUncompressedP256Key(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	pub := marshalPub(priv)
-	_, err := mattercert.NewVerifier(pub, nil)
-	if err != nil {
-		t.Fatalf("NewVerifier with nil clock: %v", err)
+	if _, err := mattercert.NewVerifier(marshalPub(priv)); err != nil {
+		t.Fatalf("NewVerifier: %v", err)
 	}
 }
 
-// TestVerifyAndExtractPubKey_OffCurvePubKeyInNOC verifies that
-// VerifyAndExtractPubKey returns an error when the NOC has a 65-byte pubkey
+// TestNewVerifier_NilOrEmptyRootKey holds review finding #3: a nil or empty
+// root key is ErrMalformed, not an index out of range while the error is
+// built.
+func TestNewVerifier_NilOrEmptyRootKey(t *testing.T) {
+	t.Parallel()
+	for _, key := range [][]byte{nil, {}} {
+		if _, err := mattercert.NewVerifier(key); !errors.Is(err, mattercert.ErrMalformed) {
+			t.Fatalf("NewVerifier(%#v) = %v, want ErrMalformed", key, err)
+		}
+	}
+}
+
+// TestVerify_OffCurvePubKeyInNOC verifies that
+// Verify returns an error when the NOC has a 65-byte pubkey
 // with 0x04 prefix but off-curve coordinates. This exercises the TBSToDER
 // error path inside VerifySignature.
-func TestVerifyAndExtractPubKey_OffCurvePubKeyInNOC(t *testing.T) {
+func TestVerify_OffCurvePubKeyInNOC(t *testing.T) {
 	t.Parallel()
 	rootPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	now := nowEpoch()
@@ -1805,14 +1747,14 @@ func TestVerifyAndExtractPubKey_OffCurvePubKeyInNOC(t *testing.T) {
 		t.Fatalf("Bytes: %v", err)
 	}
 
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
 
-	// VerifyAndExtractPubKey must return a non-nil error because TBSToDER fails
+	// Verify must return a non-nil error because TBSToDER fails
 	// on the off-curve key inside VerifySignature.
-	_, err = v.VerifyAndExtractPubKey(nocRaw, nil)
+	_, err = v.Verify(nocRaw, nil)
 	if err == nil {
 		t.Fatal("expected error for off-curve pubkey NOC, got nil")
 	}
@@ -1936,24 +1878,6 @@ func TestTBSToDER_FallbackOrder_HasFabricIDAndCAT(t *testing.T) {
 	}
 	if len(tbs) == 0 {
 		t.Error("TBSToDER returned empty bytes")
-	}
-}
-
-// TestPeerNodeIDFromNOC_DecodeError verifies that PeerNodeIDFromNOC
-// surfaces a non-nil error when the raw bytes are not a valid cert.
-func TestPeerNodeIDFromNOC_DecodeError(t *testing.T) {
-	t.Parallel()
-	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	pub := marshalPub(priv)
-
-	v, err := mattercert.NewVerifier(pub, mattercert.FixedTime{T: time.Now()})
-	if err != nil {
-		t.Fatalf("NewVerifier: %v", err)
-	}
-	// Pass garbage bytes — Decode must fail.
-	_, err = v.PeerNodeIDFromNOC([]byte{0xFF, 0x01, 0x02})
-	if err == nil {
-		t.Fatal("expected error for invalid NOC bytes, got nil")
 	}
 }
 
@@ -2210,33 +2134,33 @@ func TestMapEKU_UnknownValue(t *testing.T) {
 	}
 }
 
-// TestVerifyAndExtractPubKey_ICAC_DecodeError verifies that passing
+// TestVerify_ICAC_DecodeError verifies that passing
 // invalid (non-TLV) bytes as the ICAC argument returns a non-nil error.
 // This exercises the `icacCert, err := Decode(icac)` error branch at the
 // start of the icac != nil block.
-func TestVerifyAndExtractPubKey_ICAC_DecodeError(t *testing.T) {
+func TestVerify_ICAC_DecodeError(t *testing.T) {
 	t.Parallel()
 	chain := buildChainNoICA(t)
 	rootCert, err := mattercert.Decode(chain.rootRaw)
 	if err != nil {
 		t.Fatalf("Decode root: %v", err)
 	}
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
 	// Pass garbage bytes as ICAC — Decode must fail.
-	_, err = v.VerifyAndExtractPubKey(chain.nocRaw, []byte{0xFF, 0x01})
+	_, err = v.Verify(chain.nocRaw, []byte{0xFF, 0x01})
 	if err == nil {
 		t.Fatal("expected error for invalid ICAC bytes, got nil")
 	}
 }
 
-// TestVerifyAndExtractPubKey_ICAC_Expired verifies that an expired ICAC
+// TestVerify_ICAC_Expired verifies that an expired ICAC
 // cert (NotAfter in the past) is accepted: matter.js never checks notAfter
 // (OperationalBase.ts:95-102), so checkValidity only checks that the ICAC's
 // NotBefore/NotAfter name representable times.
-func TestVerifyAndExtractPubKey_ICAC_Expired(t *testing.T) {
+func TestVerify_ICAC_Expired(t *testing.T) {
 	t.Parallel()
 	rootPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	icacPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -2280,11 +2204,11 @@ func TestVerifyAndExtractPubKey_ICAC_Expired(t *testing.T) {
 	nocRaw := buildSignedCert(t, nocOpts, icacPriv)
 
 	// Use the system clock — the real clock is well past Matter epoch 2000-01-01T00:00:02Z.
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
-	_, err = v.VerifyAndExtractPubKey(nocRaw, icacRaw)
+	_, err = v.Verify(nocRaw, icacRaw)
 	if err != nil {
 		t.Fatalf("an expired ICAC must be accepted — matter.js never checks notAfter (OperationalBase.ts:95-102, LKGT pending): %v", err)
 	}

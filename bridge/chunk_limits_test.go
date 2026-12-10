@@ -8,6 +8,7 @@ import (
 	"net"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -24,12 +25,12 @@ func (c *sizedConn) MaxMessageSize() int { return c.size }
 // stubTransports answers TransportParametersFor for one session.
 type stubTransports struct {
 	SessionLookup
-	sid   uint16
+	sid   datatype.SessionID
 	trans uint16
 	max   uint32
 }
 
-func (s stubTransports) TransportParametersFor(sessionID uint16) (transports uint16, maxTCPMessageSize uint32, ok bool) {
+func (s stubTransports) TransportParametersFor(sessionID datatype.SessionID) (transports uint16, maxTCPMessageSize uint32, ok bool) {
 	if sessionID != s.sid {
 		return 0, 0, false
 	}
@@ -141,7 +142,7 @@ func TestReportChunksStayWithinThePeerLimit(t *testing.T) {
 		}
 		reports := make([]im.AttributeReport, 400)
 		for i := range reports {
-			reports[i] = makeAttributeReport(uint16(i + 1)) //nolint:gosec // bounded fixture
+			reports[i] = makeAttributeReport(datatype.EndpointNumber(i + 1)) //nolint:gosec // bounded fixture
 		}
 		chunks, err := chunkReportData(nil, im.ReportData{Reports: reports}, limits.budget, limits.hardCap)
 		if err != nil {

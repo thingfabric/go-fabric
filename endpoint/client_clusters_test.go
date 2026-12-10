@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestSpecClientClustersReadBackInTheDescriptor: Spec.ClientClusters is the
@@ -25,10 +26,10 @@ func TestSpecClientClustersReadBackInTheDescriptor(t *testing.T) {
 	}
 	topo, err := a.Assemble(context.Background(), []Snapshot{{Scope: "s", Endpoints: []Spec{
 		{
-			StableKey: StringKey("bell"), DeviceType: dtDoorbell, FriendlyName: "Bell", ClientClusters: []uint32{chime},
+			StableKey: StringKey("bell"), DeviceType: dtDoorbell, FriendlyName: "Bell", ClientClusters: []datatype.ClusterID{chime},
 			Source: deviceTypeSource{dt: dtDoorbell, servers: []contract.ClusterServer{dtServer{id: 0x003B}}},
 			Parts: []Spec{{
-				StableKey: StringKey("bell:ps"), DeviceType: dtPowerSource, ClientClusters: []uint32{0x0006},
+				StableKey: StringKey("bell:ps"), DeviceType: dtPowerSource, ClientClusters: []datatype.ClusterID{0x0006},
 				Source: deviceTypeSource{dt: dtPowerSource, servers: []contract.ClusterServer{dtServer{id: 0x002F}}},
 			}},
 		},
@@ -40,19 +41,19 @@ func TestSpecClientClustersReadBackInTheDescriptor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clientList := func(ep *Endpoint) []uint32 {
+	clientList := func(ep *Endpoint) []datatype.ClusterID {
 		t.Helper()
 		for _, srv := range ClusterServers(ep) {
-			if srv.MatterClusterID() == 0x001D {
-				v, _ := srv.MatterRead(0x0002)
-				l, _ := v.([]uint32)
+			if srv.MatterDescribe().ID == 0x001D {
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
+				l, _ := v.([]datatype.ClusterID)
 				return l
 			}
 		}
 		t.Fatalf("endpoint %d has no Descriptor", ep.ID)
 		return nil
 	}
-	want := map[string][]uint32{"bell": {chime}, "bell:ps": {0x0006}, "plain": nil}
+	want := map[string][]datatype.ClusterID{"bell": {chime}, "bell:ps": {0x0006}, "plain": nil}
 	for _, ep := range topo.Endpoints {
 		if ep.IsRoot() || ep.IsAggregator() {
 			continue

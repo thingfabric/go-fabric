@@ -4,12 +4,13 @@
 package energy
 
 import (
+	"context"
 	"fmt"
 
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/internal/specseam"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -20,7 +21,7 @@ var (
 	_ specserver.CommandRegistrar  = (*CommodityTariffServer)(nil)
 	_ specserver.EventEmitting     = (*CommodityTariffServer)(nil)
 	_ specserver.BeforeWriteSetter = (*CommodityTariffServer)(nil)
-	_ contract.ClusterQuiescer     = (*CommodityTariffServer)(nil)
+	_ contract.Lifecycle           = (*CommodityTariffServer)(nil)
 )
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's tariff, as
@@ -29,7 +30,8 @@ var (
 // Every one of them null is [CommodityTariffServer.ClearTariff]. The
 // current and next day, day entry and tariff components are derived from
 // the tariff and the clock ([specserver.ErrNotHeld]).
-func (s *CommodityTariffServer) SetAttributes(values map[uint32]any) error {
+func (s *CommodityTariffServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var t Tariff
 	null := 0
 	for id, raw := range values {
@@ -49,8 +51,8 @@ func (s *CommodityTariffServer) SetAttributes(values map[uint32]any) error {
 	}
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := specseam.Begin(s.srv)
-	defer tx.Close()
+	tx := s.srv.Begin()
+	defer tx.Commit()
 	if null == len(values) {
 		return s.clearTariff(tx)
 	}
@@ -59,11 +61,11 @@ func (s *CommodityTariffServer) SetAttributes(values map[uint32]any) error {
 
 // set takes one checked tariff attribute value into t: the generated
 // types are the Tariff's.
-func (t *Tariff) set(id uint32, v any) error {
+func (t *Tariff) set(id datatype.AttributeID, v any) error {
 	switch id {
 	case ct.AttrTariffUnit:
 		if n, ok := v.(uint8); ok {
-			u := TariffUnit(n)
+			u := ct.TariffUnitEnum(n)
 			t.TariffUnit = &u
 		}
 	case ct.AttrStartDate:
@@ -76,25 +78,25 @@ func (t *Tariff) set(id uint32, v any) error {
 		}
 	case ct.AttrDefaultRandomizationType:
 		if n, ok := v.(uint8); ok {
-			r := DayEntryRandomizationType(n)
+			r := ct.DayEntryRandomizationTypeEnum(n)
 			t.DefaultRandomizationType = &r
 		}
 	case ct.AttrTariffInfo:
-		if info, ok := v.(TariffInformation); ok {
+		if info, ok := v.(ct.TariffInformationStruct); ok {
 			t.TariffInfo = &info
 		}
 	case ct.AttrDayEntries:
-		t.DayEntries, _ = listOf[TariffDayEntry](v)
+		t.DayEntries, _ = listOf[ct.DayEntryStruct](v)
 	case ct.AttrDayPatterns:
-		t.DayPatterns, _ = listOf[TariffDayPattern](v)
+		t.DayPatterns, _ = listOf[ct.DayPatternStruct](v)
 	case ct.AttrTariffComponents:
-		t.TariffComponents, _ = listOf[TariffComponent](v)
+		t.TariffComponents, _ = listOf[ct.TariffComponentStruct](v)
 	case ct.AttrTariffPeriods:
-		t.TariffPeriods, _ = listOf[TariffPeriod](v)
+		t.TariffPeriods, _ = listOf[ct.TariffPeriodStruct](v)
 	case ct.AttrIndividualDays:
-		t.IndividualDays, _ = listOf[TariffDay](v)
+		t.IndividualDays, _ = listOf[ct.DayStruct](v)
 	case ct.AttrCalendarPeriods:
-		t.CalendarPeriods, _ = listOf[TariffCalendarPeriod](v)
+		t.CalendarPeriods, _ = listOf[ct.CalendarPeriodStruct](v)
 	default:
 		return fmt.Errorf("%w: energy: CommodityTariff attribute 0x%04X is derived from the tariff", specserver.ErrNotHeld, id)
 	}
@@ -126,11 +128,11 @@ func (s *CommodityTariffServer) syncTick() {
 	}
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the time sync
+// MatterClose implements [contract.Lifecycle]: the time sync
 // stops. The next tariff update starts it again, and so does the
 // [CommodityTariffServer.SetEndpoint] of a reassembly that puts the server
 // back.
-func (s *CommodityTariffServer) MatterQuiesce() {
+func (s *CommodityTariffServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.syncTimer != nil {
@@ -138,16 +140,21 @@ func (s *CommodityTariffServer) MatterQuiesce() {
 		s.syncTimer = nil
 		s.quiesced = true
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: CommodityTariffServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*CommodityTariffServer) MatterStart(context.Context) error { return nil }
 
 // SetEndpoint implements [contract.EndpointReceiver]; the bridge calls it
 // at reassembly, for every server of the new topology. A server
-// [CommodityTariffServer.MatterQuiesce] stopped comes back here: it runs
+// [CommodityTariffServer.MatterClose] stopped comes back here: it runs
 // one [CommodityTariffServer.SyncTime] at once — a delayed tariff whose
 // StartDate passed while it was out activates, the current day and day
 // entry are derived for now — and arms the sync again, as EvseServer
 // re-arms its deadline (review II, R2-P6-fsm-1607).
-func (s *CommodityTariffServer) SetEndpoint(endpoint uint16) {
+func (s *CommodityTariffServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.SelfHeld.SetEndpoint(endpoint) // stamped first, before the sync acts (appinfra round 3)
 	s.mu.Lock()
 	defer s.mu.Unlock()

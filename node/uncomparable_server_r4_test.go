@@ -9,9 +9,11 @@ import (
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -55,10 +57,10 @@ func testUncomparableRootServer(t *testing.T, mk func(*specserver.Server) contra
 	t.Helper()
 	mem := memstore.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: mem, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: mem, Endpoints: epmem.New()}
 	srv, err := specserver.New(fancontroldef.Definition, specserver.Selection{}, specserver.Config{Initial: fancontroldef.Patch{
 		FanMode: new(fancontroldef.FanModeEnum), FanModeSequence: new(fancontroldef.FanModeSequenceEnum),
-		PercentCurrent: new(uint8), Null: []uint32{fancontroldef.AttrPercentSetting},
+		PercentCurrent: new(uint8), Null: []datatype.AttributeID{fancontroldef.AttrPercentSetting},
 	}.AttributeValues()})
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +77,7 @@ func testUncomparableRootServer(t *testing.T, mk func(*specserver.Server) contra
 	if err := n.Stop(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok, err := mem.GetSetting(t.Context(), "nonvolatile.@0.0202.0000"); err != nil || ok {
+	if v, ok, err := mem.GetSetting(t.Context(), store.Setting("nonvolatile.@0.0202.0000")); err != nil || ok {
 		t.Errorf("a key was stored for the host's root server: %q (found %v, %v)", v, ok, err)
 	}
 }

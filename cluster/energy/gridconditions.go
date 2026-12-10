@@ -13,35 +13,17 @@ import (
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/changetx"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // ElectricalGridConditions (0x00A0). Its chip rules are in
 // src/app/clusters/electrical-grid-conditions-server/
 // electrical-grid-conditions-server.cpp, cited below by line.
 
-// ClusterIDElectricalGridConditions is the ElectricalGridConditions
-// cluster id.
-const ClusterIDElectricalGridConditions = egc.ClusterID
-
-// The ElectricalGridConditions datatypes, the generated ones.
-type (
-	// GridConditionsFeature is an ElectricalGridConditions FeatureMap bit.
-	GridConditionsFeature = egc.Feature
-	// GridConditions is the ElectricalGridConditionsStruct.
-	GridConditions = egc.ElectricalGridConditionsStruct
-	// ThreeLevel is the ThreeLevelEnum.
-	ThreeLevel = egc.ThreeLevelEnum
-)
-
-// GridConditionsFeatureForecasting is the FORE feature.
-const GridConditionsFeatureForecasting = egc.FeatureForecasting
-
 // GridConditionsConfig carries the construction parameters.
 type GridConditionsConfig struct {
-	Features GridConditionsFeature
+	Features egc.Feature
 }
 
 // GridConditionsServer implements [contract.ClusterServer] for
@@ -59,18 +41,15 @@ type GridConditionsServer struct {
 
 	// mu guards endpoint.
 	mu       sync.Mutex
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*GridConditionsServer)(nil)
-	_ contract.ClusterDataVersion             = (*GridConditionsServer)(nil)
-	_ contract.ClusterAttributeLister         = (*GridConditionsServer)(nil)
-	_ contract.ClusterEventLister             = (*GridConditionsServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*GridConditionsServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*GridConditionsServer)(nil)
-	_ contract.EventReceiver                  = (*GridConditionsServer)(nil)
+	_ contract.ClusterServer           = (*GridConditionsServer)(nil)
+	_ contract.ClusterDataVersion      = (*GridConditionsServer)(nil)
+	_ contract.AttributeChangeNotifier = (*GridConditionsServer)(nil)
+	_ contract.EventReceiver           = (*GridConditionsServer)(nil)
 )
 
 // NewElectricalGridConditions builds an ElectricalGridConditions server.
@@ -80,15 +59,15 @@ var (
 // is emitted: chip generates it on every CurrentConditions change
 // (electrical-grid-conditions-server.cpp:142-143).
 func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServer, error) {
-	initial := map[uint32]any{
+	initial := map[datatype.AttributeID]any{
 		egc.AttrLocalGenerationAvailable: nil,
 		egc.AttrCurrentConditions:        nil,
 	}
 	if cfg.Features&egc.FeatureForecasting != 0 {
-		initial[egc.AttrForecastConditions] = []GridConditions{}
+		initial[egc.AttrForecastConditions] = []egc.ElectricalGridConditionsStruct{}
 	}
 	srv, err := specserver.New(egc.Definition,
-		specserver.Selection{Features: uint32(cfg.Features), Events: []uint32{egc.EventCurrentConditionsChanged}},
+		specserver.Selection{Features: uint32(cfg.Features), Events: []datatype.EventID{egc.EventCurrentConditionsChanged}},
 		specserver.Config{Initial: initial})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
@@ -104,8 +83,8 @@ func (s *GridConditionsServer) SetLocalGenerationAvailable(available *bool) erro
 
 // setLocalGenerationAvailable is
 // [GridConditionsServer.SetLocalGenerationAvailable] as a part of the host
-// set tx collects (internal/changetx); nil outside one.
-func (s *GridConditionsServer) setLocalGenerationAvailable(tx *changetx.Tx, available *bool) error {
+// set tx collects; nil outside one.
+func (s *GridConditionsServer) setLocalGenerationAvailable(tx *specserver.Tx, available *bool) error {
 	if available == nil {
 		return s.set(tx, egc.AttrLocalGenerationAvailable, nil)
 	}
@@ -115,12 +94,12 @@ func (s *GridConditionsServer) setLocalGenerationAvailable(tx *changetx.Tx, avai
 // validGridConditions holds a conditions entry to chip's checks: both
 // carbon levels in the enum, PeriodStart not after a non-null PeriodEnd
 // (electrical-grid-conditions-server.cpp:119-136).
-func validGridConditions(c GridConditions) error {
+func validGridConditions(c egc.ElectricalGridConditionsStruct) error {
 	if c.GridCarbonLevel > egc.ThreeLevelHigh || c.LocalCarbonLevel > egc.ThreeLevelHigh {
-		return statusError{im.StatusConstraintError, "energy: ElectricalGridConditions: carbon level outside the enum"}
+		return spec.Errorf(im.StatusConstraintError, "energy: ElectricalGridConditions: carbon level outside the enum")
 	}
 	if !c.PeriodEnd.Null && c.PeriodStart > c.PeriodEnd.Value {
-		return statusError{im.StatusConstraintError, "energy: ElectricalGridConditions: PeriodEnd before PeriodStart"}
+		return spec.Errorf(im.StatusConstraintError, "energy: ElectricalGridConditions: PeriodEnd before PeriodStart")
 	}
 	return nil
 }
@@ -129,14 +108,14 @@ func validGridConditions(c GridConditions) error {
 // emits CurrentConditionsChanged carrying them
 // (electrical-grid-conditions-server.cpp:117-163). Conditions chip's
 // checks refuse leave the attribute as it was.
-func (s *GridConditionsServer) SetCurrentConditions(c *GridConditions) error {
+func (s *GridConditionsServer) SetCurrentConditions(c *egc.ElectricalGridConditionsStruct) error {
 	return s.setCurrentConditions(nil, c)
 }
 
 // setCurrentConditions is [GridConditionsServer.SetCurrentConditions] as a
-// part of the host set tx collects (internal/changetx); nil outside one.
-func (s *GridConditionsServer) setCurrentConditions(tx *changetx.Tx, c *GridConditions) error {
-	event := egc.CurrentConditionsChangedEvent{CurrentConditions: spec.NullOf[GridConditions]()}
+// part of the host set tx collects; nil outside one.
+func (s *GridConditionsServer) setCurrentConditions(tx *specserver.Tx, c *egc.ElectricalGridConditionsStruct) error {
+	event := egc.CurrentConditionsChangedEvent{CurrentConditions: spec.NullOf[egc.ElectricalGridConditionsStruct]()}
 	var stored any
 	if c != nil {
 		if err := validGridConditions(*c); err != nil {
@@ -166,24 +145,24 @@ func (s *GridConditionsServer) setCurrentConditions(tx *changetx.Tx, c *GridCond
 // SetCurrentConditions' period rule: an entry whose PeriodEnd is not after
 // its PeriodStart, and entries out of order, are stored (review II,
 // R2-P6-wire-1613, kept as chip's).
-func (s *GridConditionsServer) SetForecastConditions(forecast []GridConditions) error {
+func (s *GridConditionsServer) SetForecastConditions(forecast []egc.ElectricalGridConditionsStruct) error {
 	return s.setForecastConditions(nil, forecast)
 }
 
 // setForecastConditions is [GridConditionsServer.SetForecastConditions] as
-// a part of the host set tx collects (internal/changetx); nil outside one.
-func (s *GridConditionsServer) setForecastConditions(tx *changetx.Tx, forecast []GridConditions) error {
+// a part of the host set tx collects; nil outside one.
+func (s *GridConditionsServer) setForecastConditions(tx *specserver.Tx, forecast []egc.ElectricalGridConditionsStruct) error {
 	if !s.HasFeature("FORE") {
 		return errors.New("energy: ElectricalGridConditions: ForecastConditions needs the Forecasting feature")
 	}
-	return s.set(tx, egc.AttrForecastConditions, append([]GridConditions{}, forecast...))
+	return s.set(tx, egc.AttrForecastConditions, append([]egc.ElectricalGridConditionsStruct{}, forecast...))
 }
 
 // --- plumbing -------------------------------------------------------------
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (s *GridConditionsServer) SetEndpoint(endpoint uint16) {
+func (s *GridConditionsServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = endpoint
 	s.mu.Unlock()
@@ -196,7 +175,9 @@ func (s *GridConditionsServer) SetMatterEventEmitter(emitter contract.EventEmitt
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *GridConditionsServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *GridConditionsServer) MatterDataVersion() datatype.DataVersion {
+	return s.srv.MatterDataVersion()
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *GridConditionsServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -205,29 +186,35 @@ func (s *GridConditionsServer) OnAttributeChange(cb func(change contract.Change)
 
 // MatterRead resolves an attribute; a list as its generated list
 // (commodityWireValue).
-func (s *GridConditionsServer) MatterRead(attrID uint32) (any, bool) {
-	return commodityRead(s.srv.MatterRead(attrID))
+func (s *GridConditionsServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return commodityRead(s.srv.MatterRead(ctx, attrID))
 }
 
 // MatterWrite stores a LocalGenerationAvailable write the definition
 // accepts.
-func (s *GridConditionsServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *GridConditionsServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *GridConditionsServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
-}
-
 // MatterInvoke answers every command: the cluster has none.
-func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }
 
 // set stores v for attrID as the host's, as a part of the host set tx
-// collects (internal/changetx); nil outside one.
-func (s *GridConditionsServer) set(tx *changetx.Tx, attrID uint32, v any) error {
-	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, map[uint32]any{attrID: v})
+// collects; nil outside one.
+func (s *GridConditionsServer) set(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
+	return setIn(s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] GridConditionsServer wraps, whose lifecycle a type assertion on GridConditionsServer
+// would not otherwise find (decision A35).
+func (s *GridConditionsServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] GridConditionsServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *GridConditionsServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

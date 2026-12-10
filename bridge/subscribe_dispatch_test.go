@@ -13,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -134,7 +137,7 @@ func TestBuildInitialReport_EventOnlyEmptyLog_Establishes(t *testing.T) {
 			},
 		}
 		// A PASE subscriber: the PASE auth mode, not fabric 0, grants (W2-sec-03).
-		report, matched := b.buildInitialReport(im.WithAuthModePASE(context.Background()), dispatcher, req)
+		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), dispatcher, req)
 		if matched == 0 {
 			t.Fatal("buildInitialReport: matched = 0 for an event-only subscribe with an empty log — would misfire into no_match rejection")
 		}
@@ -196,7 +199,7 @@ func TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{42: 1}})
+		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[datatype.SessionID]uint8{42: 1}})
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 
@@ -306,9 +309,9 @@ func TestStreamInitialReportChunks_ChunkBudgetSplit(t *testing.T) {
 				HasEndpoint:  true,
 				HasCluster:   true,
 				HasAttribute: true,
-				Endpoint:     uint16(i / 5),     //nolint:gosec // test data
-				Cluster:      uint32(i * 0x100), //nolint:gosec // test data
-				Attribute:    uint32(i),         //nolint:gosec // test data
+				Endpoint:     datatype.EndpointNumber(i / 5), //nolint:gosec // test data
+				Cluster:      datatype.ClusterID(i * 0x100),  //nolint:gosec // test data
+				Attribute:    datatype.AttributeID(i),        //nolint:gosec // test data
 			},
 			Value: im.AttributeValue{Value: append([]byte(nil), value...)},
 		}
@@ -359,12 +362,12 @@ func TestRegisterSubscription_KeepSubscriptionsFalse_ReplacesThePeersOthers(t *t
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{42: 1}})
+		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[datatype.SessionID]uint8{42: 1}})
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		hdr := &message.Header{SessionID: 42, SourceNodeID: 0xA1B2C3D4, HasSourceNodeID: true}
 		proto := message.ProtocolHeader{ExchangeID: 1}
-		req := func(cluster uint32) im.SubscribeRequest {
+		req := func(cluster datatype.ClusterID) im.SubscribeRequest {
 			return im.SubscribeRequest{
 				AttributeRequests: []im.ConcreteAttributePath{
 					{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: cluster, HasAttribute: true, Attribute: 0x0000},

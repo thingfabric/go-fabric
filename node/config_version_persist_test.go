@@ -63,14 +63,14 @@ type failingSettings struct {
 
 var errSettingRefused = errors.New("setting refused")
 
-func (s *failingSettings) SetSetting(ctx context.Context, key, value string) error {
+func (s *failingSettings) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
 	if s.fail.Load() {
 		return errSettingRefused
 	}
 	return s.Port.SetSetting(ctx, key, value)
 }
 
-func (s *failingSettings) SetSettings(ctx context.Context, values map[string]string) error {
+func (s *failingSettings) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
 	if s.fail.Load() {
 		return errSettingRefused
 	}
@@ -84,7 +84,7 @@ func TestIncreaseConfigurationVersionsReturnsAFailedWrite(t *testing.T) {
 	ctx := t.Context()
 	st := &failingSettings{Port: memstore.New()}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	if err := n.Aggregator().Add(ctx, newPlug(t, "plug:1")); err != nil {
 		t.Fatal(err)

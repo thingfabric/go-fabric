@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/node"
@@ -29,17 +30,17 @@ func TestClientStartUpParity(t *testing.T) {
 		t.Parallel()
 		var mu sync.Mutex
 		startUps := 0
-		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-			rc.Node.Hooks.Event = func(_ uint16, cluster, event uint32, _ interaction.EventData, _ any) {
+		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+			observeHooks(r, nodeHooks{Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, _ any) {
 				if cluster == basicinfo.ClusterID && event == basicinfo.EventStartUp {
 					mu.Lock()
 					startUps++
 					mu.Unlock()
 				}
-			}
+			}})
 		}}})
 		addr, _ := cp.node.PeerAddress()
-		live := fabrictestseam.Peers(cp.pair.Controller).Get(addr).NewestSession()
+		live := fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(addr).NewestSession()
 		if live == nil {
 			t.Fatal("no live session")
 		}
@@ -61,7 +62,7 @@ func TestClientStartUpParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		kept := false
-		for _, s := range fabrictestseam.Exchanges(cp.pair.Controller).SessionsFor(addr) {
+		for _, s := range fabrictestseam.ControllerOf(cp.pair.Controller).Exchanges().SessionsFor(addr) {
 			kept = kept || s == live
 		}
 		if !kept || live.IsPeerLost() {

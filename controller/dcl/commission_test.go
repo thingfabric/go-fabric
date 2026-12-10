@@ -26,9 +26,11 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -62,18 +64,18 @@ func harnessCommissioner(t *testing.T, store attestation.PAAStore) (*commissione
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(ctx, mgr.HandleDatagram)
+		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	names := discovery.NewNames(&silentMDNS{out: make(chan mdns.QueryResponse)}, log)
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: 0xD1, RootNodeID: 112233, VendorID: 0xFFF1, Label: "dcl"})
+	fabric, err := commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: 0xD1, RootNodeID: 112233, VendorID: 0xFFF1, Label: "dcl"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &peer.MemoryResumptionStore{}, Logger: log})
+	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &handshake.MemoryResumptionStore{}, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +86,7 @@ func harnessCommissioner(t *testing.T, store attestation.PAAStore) (*commissione
 	t.Cleanup(func() {
 		com.Close()
 		set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		cancel()
 		<-served
 		_ = names.Close()
@@ -100,7 +102,7 @@ func commission(t *testing.T, com *commissioner.Commissioner, fabric *commission
 	defer cancel()
 	_, err := com.Commission(ctx, commissioner.Options{
 		Fabric: fabric, Passcode: 20202021, Addresses: []*net.UDPAddr{addr}, OnAttestationFailure: policy,
-		FinalizeCommissioning: func(context.Context, handshake.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
+		FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 			return nil
 		},
 	})
@@ -187,9 +189,9 @@ func TestCommissionRevokedDAC(t *testing.T) {
 		t.Fatal(err)
 	}
 	paa := testCert{der: secattestation.TestPAANoVIDCert, cert: paaCert, key: secattestation.TestPAANoVIDPrivateKey}
-	pai := mint(t, certSpec{cn: "Matter Dev PAI 0xFFF1", vid: u16(0xFFF1), ca: true, pathLen0: true, serial: 0x3003}, &paa)
+	pai := mint(t, certSpec{cn: "Matter Dev PAI 0xFFF1", vid: new(datatype.VendorID(0xFFF1)), ca: true, pathLen0: true, serial: 0x3003}, &paa)
 	dacKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	dac := mint(t, certSpec{cn: "Matter Dev DAC 0xFFF1/0x8001", vid: u16(0xFFF1), pid: u16(0x8001), usage: x509.KeyUsageDigitalSignature, serial: 0x4004, key: dacKey}, &pai)
+	dac := mint(t, certSpec{cn: "Matter Dev DAC 0xFFF1/0x8001", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8001), usage: x509.KeyUsageDigitalSignature, serial: 0x4004, key: dacKey}, &pai)
 	if dac.cert.NotBefore.After(time.Now()) {
 		t.Fatal("DAC not yet valid")
 	}
@@ -202,7 +204,7 @@ func TestCommissionRevokedDAC(t *testing.T) {
 	f.publishPoints(pai, revocationPoint(pai, pai, nil, false, 0xFFF1, 0, f.url("/crl/pai"), crl))
 	store := openStore(t, CertificateOptions{Client: f.client(), UpdateInterval: -1})
 	com, fabric := harnessCommissioner(t, store)
-	err = commission(t, com, fabric, harnessNode(t, &secattestation.Chain{DACKey: dacKey, DAC: dac.der, PAI: pai.der}), attestation.Reject())
+	err = commission(t, com, fabric, harnessNode(t, &secattestation.Chain{DACSigner: dacKey, DAC: dac.der, PAI: pai.der}), attestation.Reject())
 	var ae *attestation.Error
 	if !errors.As(err, &ae) || ae.Check != attestation.CertificateRevoked {
 		t.Fatalf("revoked DAC: %v", fmt.Sprint(err))

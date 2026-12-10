@@ -27,23 +27,26 @@ import (
 	admincomm "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
 const (
-	unsupportedCluster  uint32 = 0x99
-	unsupportedEndpoint uint16 = 99
-	descriptorCluster   uint32 = 0x1D
+	unsupportedCluster  datatype.ClusterID      = 0x99
+	unsupportedEndpoint datatype.EndpointNumber = 99
+	descriptorCluster   datatype.ClusterID      = 0x1D
 )
 
 func TestInteractionProtocolParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	biAttr := func(attr uint32) im.ConcreteAttributePath { return attrPath(0, basicinfo.ClusterID, attr) }
+	biAttr := func(attr datatype.AttributeID) im.ConcreteAttributePath {
+		return attrPath(0, basicinfo.ClusterID, attr)
+	}
 	biEvent := func(ev uint32) im.ConcreteEventPath {
-		return im.ConcreteEventPath{Endpoint: 0, Cluster: basicinfo.ClusterID, Event: ev, HasEndpoint: true, HasCluster: true, HasEvent: true}
+		return im.ConcreteEventPath{Endpoint: 0, Cluster: basicinfo.ClusterID, Event: datatype.EventID(ev), HasEndpoint: true, HasCluster: true, HasEvent: true}
 	}
 	startUp := func(t *testing.T, m *mockPair) {
 		t.Helper()
@@ -76,7 +79,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		t.Parallel()
 		m := newMockPair(t, mockOptions{})
 		startUp(t, m)
-		wildEP := func(cluster, attr uint32) im.ConcreteAttributePath {
+		wildEP := func(cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 			return im.ConcreteAttributePath{Cluster: cluster, Attribute: attr, HasCluster: true, HasAttribute: true}
 		}
 		r := readWith(t, m, interaction.ReadRequest{
@@ -87,7 +90,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 				attrPath(0, descriptorCluster, 1),
 			},
 			Events: []im.ConcreteEventPath{
-				biEvent(basicinfo.EventStartUp), biEvent(254),
+				biEvent(uint32(basicinfo.EventStartUp)), biEvent(254),
 				{Endpoint: 0, Cluster: unsupportedCluster, Event: 4, HasEndpoint: true, HasCluster: true, HasEvent: true},
 				{Endpoint: unsupportedEndpoint, Cluster: basicinfo.ClusterID, Event: 1, HasEndpoint: true, HasCluster: true, HasEvent: true},
 			},
@@ -230,7 +233,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 		own := fabrics[0]
 		acl := spec.List[acldef.AccessControlEntryStruct]{
-			{Privilege: acldef.AccessControlEntryPrivilegeAdminister, AuthMode: acldef.AccessControlEntryAuthModeCase, Subjects: spec.ValueOf([]uint64{fabrictestControllerNodeID(t, m)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2},
+			{Privilege: acldef.AccessControlEntryPrivilegeAdminister, AuthMode: acldef.AccessControlEntryAuthModeCase, Subjects: spec.ValueOf([]uint64{uint64(fabrictestControllerNodeID(t, m))}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2},
 			{Privilege: acldef.AccessControlEntryPrivilegeView, AuthMode: acldef.AccessControlEntryAuthModeGroup, Subjects: spec.NullOf[[]uint64](), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 2},
 		}
 		statuses := writeBatch(t, m, []interaction.WriteRequest{{Path: attrPath(0, acldef.ClusterID, acldef.AttrAcl), Value: acl}}, interaction.WriteOptions{})
@@ -392,7 +395,7 @@ func invokeBatch(t *testing.T, m *mockPair, cmds []interaction.CommandRequest) [
 
 // fabrictestControllerNodeID is the pair's controller node id on the
 // device's fabric.
-func fabrictestControllerNodeID(t *testing.T, m *mockPair) uint64 {
+func fabrictestControllerNodeID(t *testing.T, m *mockPair) datatype.NodeID {
 	t.Helper()
 	entries, err := m.pair.Device.Node().Store().ListACL(parityCtx(t), firstFabric(t, m))
 	if err != nil {
@@ -400,14 +403,14 @@ func fabrictestControllerNodeID(t *testing.T, m *mockPair) uint64 {
 	}
 	for _, e := range entries {
 		if len(e.Subjects) > 0 {
-			return e.Subjects[0]
+			return datatype.NodeID(e.Subjects[0])
 		}
 	}
 	t.Fatal("no CASE subject in the commissioned ACL")
 	return 0
 }
 
-func firstFabric(t *testing.T, m *mockPair) uint8 {
+func firstFabric(t *testing.T, m *mockPair) datatype.FabricIndex {
 	t.Helper()
 	fabrics, err := m.pair.Device.Node().FabricInfos(parityCtx(t))
 	if err != nil || len(fabrics) == 0 {

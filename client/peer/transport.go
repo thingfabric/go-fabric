@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // The TCP initiator: matter.js Peer's resolveTransports
@@ -38,23 +39,23 @@ var ErrNoTCP = fmt.Errorf("%w: no TCP interface available", exchange.ErrNetwork)
 type DialTCP func(ctx context.Context, addr *net.UDPAddr) (exchange.Channel, error)
 
 // SetTransportPreference sets the peer's preferred transport for outgoing
-// connections: [exchange.TransportTCP] is a soft hint — the connection
+// connections: [route.TransportTCP] is a soft hint — the connection
 // falls back to UDP when the peer does not serve TCP — and anything else
 // clears it (Peer.ts:76-83; NetworkClient.ts:79).
-func (p *Peer) SetTransportPreference(t exchange.Transport) {
+func (p *Peer) SetTransportPreference(t route.Transport) {
 	p.mu.Lock()
-	p.preferTCP = t == exchange.TransportTCP
+	p.preferTCP = t == route.TransportTCP
 	p.mu.Unlock()
 }
 
 // TransportPreference is the preferred transport: TCP when set, else UDP.
-func (p *Peer) TransportPreference() exchange.Transport {
+func (p *Peer) TransportPreference() route.Transport {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.preferTCP {
-		return exchange.TransportTCP
+		return route.TransportTCP
 	}
-	return exchange.TransportUDP
+	return route.TransportUDP
 }
 
 // MarkTCPUnsupported records that the peer does not serve TCP although a
@@ -82,18 +83,18 @@ func (p *Peer) MarkTCPUnsupported() {
 // 1.5 or later whose bitmap names no TCP role counts as absent and its T
 // record decides, while an older one counts as denying (its TCP cleared,
 // SessionParameters.ts:49-56).
-func (p *Peer) ResolveTransports(required, preferred *exchange.Transport) []exchange.Transport {
-	if required != nil && (*required == exchange.TransportTCP || *required == exchange.TransportUDP) {
-		return []exchange.Transport{*required}
+func (p *Peer) ResolveTransports(required, preferred *route.Transport) []route.Transport {
+	if required != nil && (*required == route.TransportTCP || *required == route.TransportUDP) {
+		return []route.Transport{*required}
 	}
 	pref := p.TransportPreference()
 	if preferred != nil {
 		pref = *preferred
 	}
-	if pref != exchange.TransportTCP {
+	if pref != route.TransportTCP {
 		return nil
 	}
-	tcp := []exchange.Transport{exchange.TransportTCP, exchange.TransportUDP}
+	tcp := []route.Transport{route.TransportTCP, route.TransportUDP}
 	params := p.SessionParameters()
 	p.mu.Lock()
 	unsupported := p.desc.TCPUnsupported

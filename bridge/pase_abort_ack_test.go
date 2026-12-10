@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -35,13 +36,13 @@ func TestPASEAbortReportIsAcknowledged(t *testing.T) {
 		if _, err := rand.Read(initRand); err != nil {
 			t.Fatal(err)
 		}
-		if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, paseExchange, buildTestPBKDFParamRequest(t, initRand), nil); err != nil {
+		if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(paseExchange), buildTestPBKDFParamRequest(t, initRand), nil); err != nil {
 			t.Fatal(err)
 		}
 		_, counter, _ := commissioner.recv(mrp.SCOpcodePBKDFParamResponse, "PBKDFParamResponse")
 
-		abort := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
-		if err := commissioner.send(mrp.SCOpcodeStatusReport, paseExchange, abort, &counter); err != nil {
+		abort := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
+		if err := commissioner.send(mrp.SCOpcodeStatusReport, datatype.ExchangeID(paseExchange), abort, &counter); err != nil {
 			t.Fatal(err)
 		}
 		reportCounter := commissioner.counter
@@ -68,7 +69,7 @@ func TestPASEAbortReportIsAcknowledged(t *testing.T) {
 				t.Fatalf("protocol header: %v", err)
 			}
 			if proto.HasAck && proto.AckCounter == reportCounter {
-				if proto.Opcode != mrp.StandaloneAckOpcode || proto.ExchangeID != paseExchange {
+				if mrp.SCOpcode(proto.Opcode) != mrp.StandaloneAckOpcode || proto.ExchangeID != datatype.ExchangeID(paseExchange) {
 					t.Fatalf("the report was acknowledged by opcode %#x on exchange %#x, want a standalone acknowledgement on %#x", proto.Opcode, proto.ExchangeID, paseExchange)
 				}
 				return
@@ -95,16 +96,16 @@ func TestSecureStatusReportDoesNotAbortPASE(t *testing.T) {
 			defer b.mu.Unlock()
 			return !b.paseInFlightSince.IsZero() && b.paseInFlight == key
 		}
-		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
-		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.SCOpcodeStatusReport, ExchangeID: key.ExchangeID}
-		secure := &message.Header{SessionID: 0x0901, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: key.InitiatorNodeID}
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
+		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: key.ExchangeID}
+		secure := &message.Header{SessionID: 0x0901, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: uint64(key.InitiatorNodeID)}
 		if b.abortPaseOnStatusReport(loopbackSrc(), secure, proto, failure) {
 			t.Error("a secure session's report was taken as the PASE handshake's")
 		}
 		if !inFlight() {
 			t.Fatal("a secure session's failure report ended the PASE handshake in flight")
 		}
-		unsecured := &message.Header{SessionID: 0, MessageCounter: 8, HasSourceNodeID: true, SourceNodeID: key.InitiatorNodeID}
+		unsecured := &message.Header{SessionID: 0, MessageCounter: 8, HasSourceNodeID: true, SourceNodeID: uint64(key.InitiatorNodeID)}
 		if !b.abortPaseOnStatusReport(loopbackSrc(), unsecured, proto, failure) || inFlight() {
 			t.Fatal("the unsecured failure report did not end the PASE handshake")
 		}

@@ -8,12 +8,15 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -33,7 +36,7 @@ func (transportPorts) ProvideIceCandidates(context.Context, uint16, []wpdef.ICEC
 }
 func (transportPorts) EndSession(context.Context, uint16, uint8) error { return nil }
 
-func (transportPorts) AllocatePushTransport(context.Context, uint16, uint8, padef.TransportOptionsStruct, padef.TLSCredentials) error {
+func (transportPorts) AllocatePushTransport(context.Context, uint16, datatype.FabricIndex, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil
 }
 func (transportPorts) DeallocatePushTransport(context.Context, uint16) error { return nil }
@@ -75,7 +78,7 @@ func (transportPorts) UpdateTrigger(context.Context, zmdef.ZoneTriggerControlStr
 func (transportPorts) RemoveTrigger(context.Context, uint16) error { return nil }
 
 func peerContext() context.Context {
-	return im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x77, nil)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 }
 
 func codeOf(err error) im.StatusCode {
@@ -100,7 +103,7 @@ func TestCameraServesTheKitTransports(t *testing.T) {
 	tp := transportPorts{}
 	usages := []csdef.StreamUsageEnum{csdef.StreamUsageLiveView}
 	maxZones, sensMax := uint8(4), uint8(5)
-	d, err := device.NewCamera(device.Options{StableKey: device.StringKey("cam-transports"), Name: "cam"}, required("Camera",
+	d, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("cam-transports"), Name: "cam"}, required("Camera",
 		csdef.Declare{
 			Initial:         csdef.Patch{SupportedStreamUsages: &usages},
 			VideoStreamPort: p, AudioStreamPort: p, SnapshotStreamPort: p, SnapshotCapturePort: p,
@@ -126,7 +129,7 @@ func TestCameraServesTheKitTransports(t *testing.T) {
 		t.Fatalf("PushAvStreamTransport is %T", d.Server(padef.ClusterID))
 	}
 
-	bare, err := device.NewCamera(device.Options{StableKey: device.StringKey("cam-bare"), Name: "cam"}, required("Camera")...)
+	bare, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("cam-bare"), Name: "cam"}, required("Camera")...)
 	if err != nil {
 		t.Fatal(err)
 	}

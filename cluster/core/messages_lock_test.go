@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
@@ -23,7 +25,7 @@ type readingPresenter struct {
 func (p *readingPresenter) read() {
 	done := make(chan struct{})
 	go func() {
-		p.m.MatterRead(messagesdef.AttrMessages)
+		p.m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages)
 		close(done)
 	}()
 	select {
@@ -66,7 +68,7 @@ func TestMessagesPresenterRunsWithoutTheLock(t *testing.T) {
 	if p.reads != 2 {
 		t.Fatalf("presenter read the server %d times, want 2", p.reads)
 	}
-	if v, _ := m.MatterRead(messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 0 {
+	if v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 0 {
 		t.Fatalf("Messages %v after the cancel, want empty", v)
 	}
 }

@@ -12,22 +12,39 @@ import (
 	"testing"
 	"time"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	"thingfabric.dev/go-fabric/bridge"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
 // singletonServer is a BasicInformation-id server: a RootNode singleton.
 type singletonServer struct{}
 
-func (singletonServer) MatterClusterID() uint32                                { return 0x0028 }
-func (singletonServer) MatterRead(uint32) (any, bool)                          { return nil, false }
-func (singletonServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (singletonServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (singletonServer) MatterReportable() []uint32                             { return nil }
+func (singletonServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
+
+func (singletonServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (singletonServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s singletonServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0028)
+	return d
+}
 
 func stopBridge(t *testing.T, b *bridge.Bridge) {
 	t.Helper()
@@ -40,7 +57,7 @@ func stopBridge(t *testing.T, b *bridge.Bridge) {
 
 func aggregatorDescriptor(t *testing.T) contract.ClusterServer {
 	t.Helper()
-	d, err := mattercore.NewDescriptor([]mattercore.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, nil, nil, nil)
+	d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +76,7 @@ func TestDeviceTypeValidationWarnByDefault(t *testing.T) {
 			t.Fatalf("violations before Start: %v", got)
 		}
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start refused a topology in warn mode: %v", err)
 		}
@@ -91,6 +109,7 @@ func TestDeviceTypeValidationModes(t *testing.T) {
 		strict.SetDeviceTypeValidation(endpoint.DeviceTypeValidationStrict)
 		var refusal *endpoint.DeviceTypeConformanceError
 		serveInMemory(t, strict)
+		bridge.SkipRequiredPortCheck(strict)
 		if err := strict.Start(context.Background()); !errors.As(err, &refusal) {
 			t.Errorf("strict Start = %v, want a refusal", err)
 		}
@@ -99,6 +118,7 @@ func TestDeviceTypeValidationModes(t *testing.T) {
 		stopBridge(t, off)
 		off.SetDeviceTypeValidation(endpoint.DeviceTypeValidationOff)
 		serveInMemory(t, off)
+		bridge.SkipRequiredPortCheck(off)
 		if err := off.Start(context.Background()); err != nil {
 			t.Fatalf("off Start = %v", err)
 		}
@@ -163,13 +183,13 @@ func (h *levelRecorder) requirements(msg string, level slog.Level, ep int64) []s
 // (R2-C2-err-0453, decision 528).
 type lightSource struct{}
 
-func (lightSource) MatterDeviceType() uint16                       { return 0x0100 }
+func (lightSource) MatterDeviceType() datatype.DeviceTypeID        { return 0x0100 }
 func (lightSource) MatterClusterServers() []contract.ClusterServer { return nil }
 
 func TestDeviceTypeValidationLogsRootAssertedAtDebug(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -185,6 +205,7 @@ func TestDeviceTypeValidationLogsRootAssertedAtDebug(t *testing.T) {
 		}
 		stopBridge(t, b)
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start refused a topology in warn mode: %v", err)
 		}

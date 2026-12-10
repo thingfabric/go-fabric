@@ -11,6 +11,7 @@ import (
 	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestTypedEvseServer drives the self-held EnergyEvse server through its
@@ -43,7 +44,7 @@ func TestTypedEvseServer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), evsedef.CmdDisable, nil); err != nil || disabled != 1 {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.CmdDisable, nil); err != nil || disabled != 1 {
 		t.Errorf("host Disable: %v, %d", err, disabled)
 	}
 	if err := s.RecordRfid(evsedef.RfidEvent{Uid: []byte{1}}); err == nil {
@@ -51,10 +52,10 @@ func TestTypedEvseServer(t *testing.T) {
 	}
 
 	refusal := errors.New("not now")
-	if err := s.OnWrite(func(context.Context, evsedef.State, uint32) error { return refusal }); err != nil {
+	if err := s.OnWrite(func(context.Context, evsedef.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), evsedef.AttrUserMaximumChargeCurrent, int64(8000)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.AttrUserMaximumChargeCurrent, int64(8000)); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
 }

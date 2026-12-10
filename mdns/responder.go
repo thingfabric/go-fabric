@@ -231,7 +231,7 @@ func (r *Responder) logger() *slog.Logger {
 	return slog.Default()
 }
 
-// Enabled implements [Enabled]: the responder publishes on the network.
+// Enabled implements [Advertiser]: the responder publishes on the network.
 func (r *Responder) Enabled() bool { return true }
 
 // filter is InterfaceFilter or its default.
@@ -466,6 +466,20 @@ func (r *Responder) ServiceRetransmission(instanceName, serviceType string) {
 	}
 }
 
+// Err implements [Advertiser]: the read error of every receive loop that
+// gave up after [maxConsecutiveReadErrors] failures in a row, each wrapped
+// in [ErrReceiveStopped] with its address family; nil while both loops
+// run, before the sockets open and after Close.
+func (r *Responder) Err() error {
+	r.mu.Lock()
+	socks := r.socks
+	r.mu.Unlock()
+	if socks == nil {
+		return nil
+	}
+	return socks.err()
+}
+
 // Close implements [Advertiser]: every service is withdrawn — one goodbye
 // per interface for every record peers may cache there — then the sockets
 // close. No goodbye is retried after Close. Idempotent.
@@ -509,7 +523,4 @@ func osHostName() string {
 	return strings.TrimSuffix(strings.TrimSuffix(h, "."), ".local")
 }
 
-var (
-	_ Advertiser = (*Responder)(nil)
-	_ Enabled    = (*Responder)(nil)
-)
+var _ Advertiser = (*Responder)(nil)

@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/camera"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -57,7 +57,7 @@ func traced() (*Controller, *fakeMetrics) {
 }
 
 // only returns the one event of the trace, failing on another count.
-func only(t *testing.T, c *Controller) diag.Event {
+func only(t *testing.T, c *Controller) diagevent.Event {
 	t.Helper()
 	events := c.DiagnosticEvents()
 	if len(events) != 1 {
@@ -120,27 +120,13 @@ func TestTracePairing(t *testing.T) {
 	}
 }
 
-// TestDiagHooksChain: the trace's hooks record a connection-state
-// transition — a lost or waiting connection as a warning — before the
-// host's hook runs, and pass Commissioned and Decommissioned on.
-func TestDiagHooksChain(t *testing.T) {
+// TestTraceConnectionStates: the trace records a node's connection-state
+// transition — a lost or waiting connection as a warning. The controller
+// registers the trace's observers before any host's (openRegistry), so a
+// host's observer finds the transition traced.
+func TestTraceConnectionStates(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()
-	var states []client.ConnectionState
-	var commissioned, decommissioned, deleted int
-	h := c.diagHooks(func(id string) client.Hooks {
-		return client.Hooks{
-			ConnectionStateChanged: func(s client.ConnectionState) {
-				if c.DiagnosticEvents()[0].Detail["state"] != s.String() {
-					t.Errorf("the host saw %v before the trace", s)
-				}
-				states = append(states, s)
-			},
-			Commissioned:   func() { commissioned++ },
-			Decommissioned: func() { decommissioned++ },
-			Deleted:        func() { deleted++ },
-		}
-	})("peer1")
 	for _, tc := range []struct {
 		state    client.ConnectionState
 		severity diagevent.Severity
@@ -152,33 +138,23 @@ func TestDiagHooksChain(t *testing.T) {
 		{client.Disconnected, diagevent.SeverityInfo, `Node "peer1" is disconnected.`},
 		{client.ConnectionState(9), diagevent.SeverityInfo, `Node "peer1" is ConnectionState(9).`},
 	} {
-		h.ConnectionStateChanged(tc.state)
+		c.connectionStateChanged("peer1", tc.state)
 		e := c.DiagnosticEvents()[0]
 		if e.Kind != diagevent.KindSession || e.Severity != tc.severity || e.Message != tc.message || e.Detail["node"] != "peer1" {
 			t.Fatalf("%v: event %+v", tc.state, e)
 		}
 	}
-	h.Commissioned()
-	h.Decommissioned()
-	h.Deleted()
-	if len(states) != 5 || commissioned != 1 || decommissioned != 1 || deleted != 1 {
-		t.Fatalf("host states %v, commissioned %d, decommissioned %d, deleted %d", states, commissioned, decommissioned, deleted)
-	}
-	bare := c.diagHooks(func(string) client.Hooks { return client.Hooks{} })("peer2")
-	bare.ConnectionStateChanged(client.Connected)
-	bare.Commissioned()
-	bare.Decommissioned()
-	bare.Deleted()
 }
 
 // TestTraceOTAStatus: a status enters the trace — Cancelled as a warning
-// — and the host's hook runs after.
+// — and the manager's other events do not.
 func TestTraceOTAStatus(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()
-	var host int
-	on := c.traceOTAStatus(func(softwareupdate.Peer, softwareupdate.Status, uint32) { host++ })
-	p := softwareupdate.Peer{FabricIndex: 1, NodeID: 0x55}
+	p := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x55}
+	on := func(p exchange.PeerAddress, s mattercore.OTAUpdateStatus, v uint32) {
+		c.traceOTAStatus(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateStatus, Peer: p, Status: s, Version: v})
+	}
 	on(p, mattercore.OTAUpdateDownloading, 2)
 	if e := only(t, c); e.Kind != diagevent.KindOTA || e.Severity != diagevent.SeverityInfo ||
 		e.Message != "Node 0000000000000055's software update is Downloading (version 2)." || e.Detail["status"] != "Downloading" || e.Detail["version"] != "2" {
@@ -188,9 +164,10 @@ func TestTraceOTAStatus(t *testing.T) {
 	if e := c.DiagnosticEvents()[0]; e.Severity != diagevent.SeverityWarning {
 		t.Fatalf("a cancelled update %+v", e)
 	}
-	c.traceOTAStatus(nil)(p, mattercore.OTAUpdateDone, 3)
-	if host != 2 || len(c.DiagnosticEvents()) != 3 {
-		t.Fatalf("host %d, events %d", host, len(c.DiagnosticEvents()))
+	c.traceOTAStatus(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateDone, Peer: p})
+	on(p, mattercore.OTAUpdateDone, 3)
+	if len(c.DiagnosticEvents()) != 3 {
+		t.Fatalf("events %d, want the three statuses", len(c.DiagnosticEvents()))
 	}
 }
 
@@ -201,7 +178,7 @@ func TestCameraPortRefusalTrace(t *testing.T) {
 	ring := diagevent.NewRing(8)
 	p := cameraPort{s: &served{listeners: map[uint64]func(CameraSignal){}}, ring: ring}
 	p.Refused(context.Background(), wrdef.SignalOffer, 7, 1, 0x55)
-	p.Refused(context.Background(), camera.Signal("end"), 8, 1, 0x55)
+	p.Refused(context.Background(), wrdef.Signal("end"), 8, 1, 0x55)
 	events := ring.Snapshot()
 	if len(events) != 2 {
 		t.Fatalf("events %+v", events)

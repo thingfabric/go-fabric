@@ -12,14 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
-// PeerAddress names a peer on one of our fabrics: our fabric index and
-// the peer's operational node id — matter.js
-// packages/protocol/src/peer/PeerAddress.ts, the key of
-// SessionManager.findResumptionRecordByAddress (SessionManager.ts:888-894,
-// called at CaseClient.ts:128, at db021da0). The one type of the
-// controller packages (exchange.PeerAddress).
-type PeerAddress = exchange.PeerAddress
-
 // ResumptionRecord is what a CASE client keeps of its last session with a
 // peer to resume the next one — matter.js ResumptionRecord
 // (session/SessionManager.ts:94-96, stored by :859-867; built at
@@ -27,7 +19,7 @@ type PeerAddress = exchange.PeerAddress
 // :216-217).
 type ResumptionRecord struct {
 	// Peer is the peer the record belongs to.
-	Peer PeerAddress
+	Peer exchange.PeerAddress
 	// SharedSecret is the ECDH shared secret of the session.
 	SharedSecret []byte
 	// ResumptionID is the responder's resumption id (16 bytes).
@@ -48,10 +40,12 @@ type ResumptionRecord struct {
 	Initiator bool
 }
 
-// ResumptionStore keeps resumption records by peer.
+// ResumptionStore keeps resumption records by peer. A peer set uses it
+// too: its DeleteResumptionRecord serves the NoSharedTrustRoots retry
+// (PeerConnection.ts:681-685) and peer.Peer.Delete (Peer.ts:529-541).
 type ResumptionStore interface {
 	// FindResumptionRecord returns the record of peer, if any.
-	FindResumptionRecord(peer PeerAddress) (ResumptionRecord, bool)
+	FindResumptionRecord(peer exchange.PeerAddress) (ResumptionRecord, bool)
 	// FindByResumptionID returns the record whose resumption id is id, if
 	// any — matter.js SessionManager.findResumptionRecordById
 	// (session/SessionManager.ts:880-886 at db021da0), a lookup in
@@ -64,7 +58,7 @@ type ResumptionStore interface {
 	// whether there was one — matter.js SessionManager.deleteResumptionRecord
 	// (session/SessionManager.ts:468-480), for the NoSharedTrustRoots retry
 	// (PeerConnection.ts:681-685) and a peer's deletion (Peer.ts:529-541).
-	DeleteResumptionRecord(peer PeerAddress) (bool, error)
+	DeleteResumptionRecord(peer exchange.PeerAddress) (bool, error)
 }
 
 // MemoryResumptionStore is a [ResumptionStore] in memory. The zero value
@@ -72,11 +66,11 @@ type ResumptionStore interface {
 type MemoryResumptionStore struct {
 	// mu guards records.
 	mu      sync.Mutex
-	records map[PeerAddress]ResumptionRecord
+	records map[exchange.PeerAddress]ResumptionRecord
 }
 
 // FindResumptionRecord implements [ResumptionStore].
-func (s *MemoryResumptionStore) FindResumptionRecord(peer PeerAddress) (ResumptionRecord, bool) {
+func (s *MemoryResumptionStore) FindResumptionRecord(peer exchange.PeerAddress) (ResumptionRecord, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rec, ok := s.records[peer]
@@ -100,14 +94,14 @@ func (s *MemoryResumptionStore) SaveResumptionRecord(rec ResumptionRecord) error
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.records == nil {
-		s.records = make(map[PeerAddress]ResumptionRecord)
+		s.records = make(map[exchange.PeerAddress]ResumptionRecord)
 	}
 	s.records[rec.Peer] = rec.clone()
 	return nil
 }
 
 // DeleteResumptionRecord implements [ResumptionStore].
-func (s *MemoryResumptionStore) DeleteResumptionRecord(peer PeerAddress) (bool, error) {
+func (s *MemoryResumptionStore) DeleteResumptionRecord(peer exchange.PeerAddress) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, ok := s.records[peer]

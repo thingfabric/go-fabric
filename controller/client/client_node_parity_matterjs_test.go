@@ -42,7 +42,6 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gendiag "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -50,6 +49,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -180,7 +180,7 @@ func canonical(n spec.Node) string {
 }
 
 // lightPath is a path on the client pair's light.
-func (cp *clientPair) lightPath(cluster, attr uint32) im.ConcreteAttributePath {
+func (cp *clientPair) lightPath(cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return attributePath(cp.lightEP, cluster, attr)
 }
 
@@ -224,7 +224,7 @@ func TestClientNodeParity(t *testing.T) {
 		if len(rec.Addresses) != 1 || rec.Addresses[0].UDPAddr().String() != cp.pair.Device.Addr().String() {
 			t.Fatalf("addresses %v, want the device's %v", rec.Addresses, cp.pair.Device.Addr())
 		}
-		if cp.node.Endpoint(cp.lightEP) == nil || cp.node.Endpoint(cp.lightEP).Cluster(onoff.ClusterID) == nil {
+		if cp.node.Endpoint(cp.lightEP) == nil || cp.node.Endpoint(cp.lightEP).Cluster(onoffdef.ClusterID) == nil {
 			t.Fatal("the light endpoint is not in the image")
 		}
 		want, wantTree := snapshot(cp.node), tree(cp.node)
@@ -448,15 +448,15 @@ func TestClientNodeParity(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
 		cp.run(t, func(ctx context.Context) error {
-			_, err := cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoff.ClusterID, Command: onoff.CmdToggle}, nil, interaction.InvokeOptions{})
+			_, err := cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}, nil, interaction.InvokeOptions{})
 			return err
 		})
 		cp.eventually(t, "OnOff true in the image", func() bool {
-			v, ok := imageValue(cp.node, cp.lightPath(onoff.ClusterID, onoff.AttrOnOff))
+			v, ok := imageValue(cp.node, cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnOff))
 			return ok && v.El.Bool
 		})
 		cp.run(t, func(ctx context.Context) error {
-			_, err := cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoff.ClusterID, Command: onoff.CmdOffWithEffect},
+			_, err := cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOffWithEffect},
 				onoffdef.OffWithEffectRequest{}, interaction.InvokeOptions{})
 			return err
 		})
@@ -481,7 +481,7 @@ func TestClientNodeParity(t *testing.T) {
 		at := cp.site.Clock().Now()
 		_ = cp.light.OnOff().Set(onoffdef.Patch{OnOff: new(true)})
 		cp.eventually(t, "OnOff true in the image", func() bool {
-			v, ok := imageValue(n, cp.lightPath(onoff.ClusterID, onoff.AttrOnOff))
+			v, ok := imageValue(n, cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnOff))
 			return ok && v.El.Bool
 		})
 		if d := cp.site.Clock().Now().Sub(at); d >= 10*time.Second {
@@ -504,7 +504,7 @@ func TestClientNodeParity(t *testing.T) {
 		if f, _ := cp.pair.Device.Node().FabricInfos(parityCtx(t)); len(f) != 0 {
 			t.Fatal("the device is still commissioned")
 		}
-		if fabrictestseam.Peers(cp.pair.Controller).Get(addr) != nil {
+		if fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(addr) != nil {
 			t.Fatal("the peer set still has the peer")
 		}
 		id := cp.node.ID()
@@ -521,17 +521,17 @@ func TestClientNodeParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{})
 		addr, _ := cp.node.PeerAddress()
 		c := cp.pair.Controller
-		if fabrictestseam.Peers(c).Get(addr) == nil {
+		if fabrictestseam.ControllerOf(c).Peers().Get(addr) == nil {
 			t.Fatal("no protocol peer")
 		}
-		if _, ok := fabrictestseam.Resumption(c).FindResumptionRecord(addr); !ok {
+		if _, ok := fabrictestseam.ControllerOf(c).Resumption().FindResumptionRecord(addr); !ok {
 			t.Fatal("no resumption record")
 		}
 		cp.run(t, func(ctx context.Context) error { return c.Registry().Decommission(ctx, cp.node) })
-		if fabrictestseam.Peers(c).Get(addr) != nil {
+		if fabrictestseam.ControllerOf(c).Peers().Get(addr) != nil {
 			t.Fatal("the protocol peer is still in the peer set")
 		}
-		if _, ok := fabrictestseam.Resumption(c).FindResumptionRecord(addr); ok {
+		if _, ok := fabrictestseam.ControllerOf(c).Resumption().FindResumptionRecord(addr); ok {
 			t.Fatal("the resumption record survived the decommission")
 		}
 	})
@@ -551,12 +551,12 @@ func TestClientNodeParity(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
 		err := write(t, cp,
-			interaction.WriteRequest{Path: cp.lightPath(onoff.ClusterID, onoff.AttrOnTime), Value: uint16Val(20)},
+			interaction.WriteRequest{Path: cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnTime), Value: uint16Val(20)},
 			interaction.WriteRequest{Path: cp.lightPath(identify.ClusterID, identify.AttrIdentifyTime), Value: uint16Val(5)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v := deviceValue(t, cp, cp.lightPath(onoff.ClusterID, onoff.AttrOnTime)); v.El.Uint != 20 {
+		if v := deviceValue(t, cp, cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnTime)); v.El.Uint != 20 {
 			t.Fatalf("device OnTime %d, want 20", v.El.Uint)
 		}
 		// IdentifyTime counts down from 5 once written; the device took it.
@@ -568,7 +568,7 @@ func TestClientNodeParity(t *testing.T) {
 	t.Run("writes nullable attribute: null, 0 and 2", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
-		path := cp.lightPath(onoff.ClusterID, onoff.AttrStartUpOnOff)
+		path := cp.lightPath(onoffdef.ClusterID, onoffdef.AttrStartUpOnOff)
 		for _, c := range []struct {
 			val  spec.Encodable
 			null bool
@@ -590,14 +590,14 @@ func TestClientNodeParity(t *testing.T) {
 		var startUp []any
 		cp := newClientPair(t, clientPairOptions{
 			configure: func(c *node.Config) { c.BasicInformation.SoftwareVersion = 12 },
-			controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-				rc.Node.Hooks.Event = func(_ uint16, cluster, event uint32, _ interaction.EventData, v any) {
+			controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+				observeHooks(r, nodeHooks{Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, v any) {
 					if cluster == basicinfo.ClusterID && event == basicinfo.EventStartUp {
 						mu.Lock()
 						startUp = append(startUp, v)
 						mu.Unlock()
 					}
-				}
+				}})
 			}},
 		})
 		mu.Lock()
@@ -665,10 +665,10 @@ func TestClientNodeParity(t *testing.T) {
 		}
 		ep, _ := p.Device.EndpointOf("light:1")
 		err = site.Run(parityCtx(t), func(ctx context.Context) error {
-			if _, err := n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: onoff.CmdToggle}, nil, interaction.InvokeOptions{}); err != nil {
+			if _, err := n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}, nil, interaction.InvokeOptions{}); err != nil {
 				return err
 			}
-			_, err := n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: onoff.CmdOffWithEffect}, onoffdef.OffWithEffectRequest{}, interaction.InvokeOptions{})
+			_, err := n.Invoke(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOffWithEffect}, onoffdef.OffWithEffectRequest{}, interaction.InvokeOptions{})
 			return err
 		})
 		if err != nil {
@@ -742,7 +742,7 @@ func TestClientNodeForwardsModelInvalidWriteParity(t *testing.T) {
 	t.Run("device rejects the value and the local cache keeps its value", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
-		path := cp.lightPath(onoff.ClusterID, onoff.AttrStartUpOnOff)
+		path := cp.lightPath(onoffdef.ClusterID, onoffdef.AttrStartUpOnOff)
 		before := deviceValue(t, cp, path)
 		err := write(t, cp, interaction.WriteRequest{Path: path, Value: uint8Val(99)})
 		if statusOf(err) != im.StatusConstraintError {
@@ -812,7 +812,7 @@ func TestClientNodeAcceptedWriteParity(t *testing.T) {
 	t.Run("with an active subscription", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
-		path := cp.lightPath(onoff.ClusterID, onoff.AttrStartUpOnOff)
+		path := cp.lightPath(onoffdef.ClusterID, onoffdef.AttrStartUpOnOff)
 		if err := write(t, cp, interaction.WriteRequest{Path: path, Value: uint8Val(2)}); err != nil {
 			t.Fatal(err)
 		}
@@ -829,7 +829,7 @@ func TestClientNodeAcceptedWriteParity(t *testing.T) {
 	t.Run("keeps the old local value when the peer never answers", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
-		path := cp.lightPath(onoff.ClusterID, onoff.AttrStartUpOnOff)
+		path := cp.lightPath(onoffdef.ClusterID, onoffdef.AttrStartUpOnOff)
 		before, _ := imageValue(cp.node, path)
 		if err := cp.pair.Device.Stop(parityCtx(t)); err != nil {
 			t.Fatal(err)

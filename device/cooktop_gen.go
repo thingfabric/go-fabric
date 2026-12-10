@@ -6,15 +6,17 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Cooktop device type identity: 0x0078, revision 1.
 const (
-	CooktopID       schema.DeviceTypeID = 0x0078
-	CooktopRevision uint16              = 1
+	CooktopID       datatype.DeviceTypeID = 0x0078
+	CooktopRevision uint16                = 1
 )
 
 // CooktopType returns the Cooktop device type, matter.js's packages/node/src/devices/cooktop.ts;
@@ -46,8 +48,8 @@ type Cooktop struct{ *Device }
 // NewCooktop returns a Cooktop device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type CooktopID (see [New]).
-func NewCooktop(opts Options, decls ...Declaration) (*Cooktop, error) {
-	d, err := FromSpec(Spec{Type: CooktopID, Options: opts, Declarations: decls})
+func NewCooktop(ctx context.Context, opts Options, decls ...Declaration) (*Cooktop, error) {
+	d, err := FromSpec(ctx, Spec{Type: CooktopID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

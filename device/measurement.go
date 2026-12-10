@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Measurement serves clusters of the device from a classified host source
@@ -57,7 +58,7 @@ func Measurement(src contract.MeasurementSource) Declaration {
 type measured struct {
 	source  contract.MeasurementSource
 	battery contract.MeasurementSource
-	ids     map[uint32]bool
+	ids     map[datatype.ClusterID]bool
 }
 
 // resolveMeasurements checks the [Measurement] declarations and learns
@@ -86,10 +87,10 @@ func resolveMeasurements(t *Type, s *settings) (measured, error) {
 			m.source = src
 		}
 		if m.ids == nil {
-			m.ids = map[uint32]bool{}
+			m.ids = map[datatype.ClusterID]bool{}
 		}
 		for _, srv := range servers {
-			m.ids[srv.MatterClusterID()] = true
+			m.ids[srv.MatterDescribe().ID] = true
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(m.ids)) {
@@ -101,7 +102,7 @@ func resolveMeasurements(t *Type, s *settings) (measured, error) {
 }
 
 // declaredAt reports whether any declaration states something about id.
-func declaredAt(s *settings, id uint32) bool {
+func declaredAt(s *settings, id datatype.ClusterID) bool {
 	_, host := s.servers[id]
 	_, initial := s.initial[id]
 	_, elements := s.elements[id]

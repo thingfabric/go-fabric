@@ -40,12 +40,15 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -63,6 +66,8 @@ type otaSource struct {
 	bytes   []byte
 	none    bool
 	queries int
+	// canConsent is each query's RequestorCanConsent, in order.
+	canConsent []*bool
 	// hold, when set, keeps a query until it is closed (a provider whose
 	// queryImage blocks).
 	hold chan struct{}
@@ -73,6 +78,7 @@ type otaSource struct {
 func (s *otaSource) QueryImage(ctx context.Context, _ mattercore.OTAPeer, req provdef.QueryImageRequest) (mattercore.OTAImage, bool, error) {
 	s.mu.Lock()
 	s.queries++
+	s.canConsent = append(s.canConsent, req.RequestorCanConsent)
 	hold, arrived := s.hold, s.arrived
 	if arrived != nil {
 		s.arrived = nil
@@ -174,7 +180,7 @@ type otaSite struct {
 	prov, req  *fabrictest.Device
 	reqPair    *fabrictest.Pair
 	provEP     uint16
-	provNodeID uint64
+	provNodeID datatype.NodeID
 	reqFabric  uint8
 	src        *otaSource
 	applier    *otaRecApplier
@@ -254,16 +260,16 @@ func newOTASite(t *testing.T, o otaSiteOptions) *otaSite {
 	if ep == nil {
 		t.Fatal("the provider device has no provider endpoint")
 	}
-	s.provEP = ep.ID
+	s.provEP = uint16(ep.ID)
 	fabrics, err := s.req.Node().FabricInfos(parityCtx(t))
 	if err != nil || len(fabrics) != 1 {
 		t.Fatalf("requestor fabrics %v, %v", fabrics, err)
 	}
-	s.reqFabric = fabrics[0].FabricIndex
+	s.reqFabric = uint8(fabrics[0].FabricIndex)
 	// announceAsDefaultProvider: the provider in DefaultOTAProviders.
 	if err := fabrictest.Write(parityCtx(t), s.reqPair, im.ConcreteAttributePath{
 		Endpoint: 0, Cluster: otadef.ClusterID, Attribute: otadef.AttrDefaultOtaProviders, HasEndpoint: true, HasCluster: true, HasAttribute: true,
-	}, spec.List[otadef.ProviderLocation]{{ProviderNodeId: s.provNodeID, Endpoint: s.provEP, FabricIndex: s.reqFabric}}); err != nil {
+	}, spec.List[otadef.ProviderLocation]{{ProviderNodeId: s.provNodeID, Endpoint: datatype.EndpointNumber(s.provEP), FabricIndex: datatype.FabricIndex(s.reqFabric)}}); err != nil {
 		t.Fatalf("DefaultOTAProviders: %v", err)
 	}
 	return s
@@ -279,7 +285,7 @@ func (s *otaSite) requestor() *mattercore.OTASoftwareUpdateRequestor {
 func (s *otaSite) announce(t *testing.T, reason otadef.AnnouncementReasonEnum) error {
 	t.Helper()
 	_, err := fabrictest.Invoke(parityCtx(t), s.reqPair, im.ConcreteCommandPath{Endpoint: 0, Cluster: otadef.ClusterID, Command: otadef.CmdAnnounceOtaProvider},
-		otadef.AnnounceOtaProviderRequest{ProviderNodeId: s.provNodeID, VendorId: 0xFFF1, AnnouncementReason: reason, Endpoint: s.provEP})
+		otadef.AnnounceOtaProviderRequest{ProviderNodeId: s.provNodeID, VendorId: 0xFFF1, AnnouncementReason: reason, Endpoint: datatype.EndpointNumber(s.provEP)})
 	return err
 }
 
@@ -308,7 +314,7 @@ func (s *otaSite) versionsApplied() []uint32 {
 
 // updateState is the requestor's UpdateState.
 func (s *otaSite) updateState() otadef.UpdateStateEnum {
-	v, _ := s.requestor().MatterRead(otadef.AttrUpdateState)
+	v, _ := s.requestor().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState)
 	if u, ok := v.(uint8); ok {
 		return otadef.UpdateStateEnum(u)
 	}
@@ -408,10 +414,35 @@ var errSimulatedApply = errors.New("simulated apply failure")
 func TestOtaParityMatterJS(t *testing.T) {
 	holdSite(t)
 
+	// matter.js's canConsent is false by default
+	// (OtaSoftwareUpdateRequestorServer.ts:1376-1381), and requestorCanConsent
+	// goes into the QueryImage only with it (:855): the site's requestor
+	// configures no CanConsent and queries without the field.
+	t.Run("CanConsent false is the default", func(t *testing.T) {
+		if (node.OTAConfig{}).CanConsent {
+			t.Fatal("OTAConfig's zero value declares consent")
+		}
+		s := newOTASite(t, otaSiteOptions{})
+		if err := s.announce(t, otadef.AnnouncementReasonUpdateAvailable); err != nil {
+			t.Fatalf("AnnounceOTAProvider: %v", err)
+		}
+		s.eventually(t, "QueryImage", func() bool {
+			s.src.mu.Lock()
+			defer s.src.mu.Unlock()
+			return len(s.src.canConsent) > 0
+		})
+		s.src.mu.Lock()
+		got := s.src.canConsent[0]
+		s.src.mu.Unlock()
+		if got != nil {
+			t.Fatalf("RequestorCanConsent %v, want it absent", *got)
+		}
+	})
+
 	// :91-219.
 	t.Run("Successfully processes a software update", func(t *testing.T) {
 		s := newOTASite(t, otaSiteOptions{})
-		if v, _ := s.requestor().MatterRead(otadef.AttrDefaultOtaProviders); v == nil {
+		if v, _ := s.requestor().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrDefaultOtaProviders); v == nil {
 			t.Fatal("no DefaultOTAProviders")
 		}
 		if err := s.announce(t, otadef.AnnouncementReasonUpdateAvailable); err != nil {

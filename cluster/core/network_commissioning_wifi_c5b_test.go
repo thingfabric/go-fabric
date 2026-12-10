@@ -9,8 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -30,19 +33,19 @@ func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 		id        uint32
 		req       any
 	}{
-		{"AddOrUpdateWiFiNetwork", false, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12")}},
-		{"RemoveNetwork", true, netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: []byte("lab")}},
-		{"ConnectNetwork", true, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("lab")}},
+		{"AddOrUpdateWiFiNetwork", false, uint32(netcommdef.CmdAddOrUpdateWiFiNetwork), netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12")}},
+		{"RemoveNetwork", true, uint32(netcommdef.CmdRemoveNetwork), netcommdef.RemoveNetworkRequest{NetworkId: []byte("lab")}},
+		{"ConnectNetwork", true, uint32(netcommdef.CmdConnectNetwork), netcommdef.ConnectNetworkRequest{NetworkId: []byte("lab")}},
 	} {
 		t.Run(cmd.name, func(t *testing.T) {
 			t.Parallel()
-			ctx := im.WithFabricFilter(context.Background(), false, 1)
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 			st := memstore.New()
 			var w *WiFiNetworkCommissioning
 			expireNext := false
 			w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
 				Driver: &simDriver{}, Store: st, Clock: clocktest.New(time.Unix(0, 0)),
-				FailSafe: func() (uint8, bool) {
+				FailSafe: func() (datatype.FabricIndex, bool) {
 					if expireNext {
 						expireNext = false
 						w.OnFailSafeExpired()
@@ -65,7 +68,7 @@ func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 			lastBefore, _, _ := wifiLast(w)
 
 			expireNext = true
-			_, err = w.MatterInvoke(ctx, cmd.id, cmd.req)
+			_, err = w.MatterInvoke(ctx, datatype.CommandID(cmd.id), cmd.req)
 			if got := threadStatusOf(t, err); got != im.StatusFailsafeRequired {
 				t.Fatalf("%s after the window expired = %v, want FAILSAFE_REQUIRED", cmd.name, err)
 			}

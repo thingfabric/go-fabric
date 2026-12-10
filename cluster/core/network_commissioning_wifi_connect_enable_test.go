@@ -5,6 +5,7 @@ package core
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"slices"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestWiFiConnectNetworkSwitchesADisabledInterfaceOn (N4-d4wifi-1): a
@@ -26,10 +28,10 @@ import (
 // which then joins nothing.
 func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE})
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (uint8, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
+		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
 		Clock: clocktest.New(time.Unix(0, 0)),
 	})
 	if err != nil {
@@ -40,7 +42,7 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 	}
 	off := func() {
 		t.Helper()
-		if err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
+		if _, err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -48,7 +50,10 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 		_, err := w.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte(id)})
 		return err
 	}
-	enabled := func() any { v, _ := w.MatterRead(netcommAttrInterfaceEnabled); return v }
+	enabled := func() any {
+		v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrInterfaceEnabled)
+		return v
+	}
 
 	off()
 	before := w.MatterDataVersion()
@@ -102,28 +107,28 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 // the earlier write does not outlive it across a restart.
 func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE})
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (uint8, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
+		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
 		Clock: clocktest.New(time.Unix(0, 0)),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var mu sync.Mutex
-	var reported [][]uint32
+	var reported [][]datatype.AttributeID
 	w.OnAttributeChange(func(c contract.Change) {
 		mu.Lock()
 		reported = append(reported, slices.Clone(c.Attributes))
 		mu.Unlock()
 	})
-	snapshot := func() [][]uint32 {
+	snapshot := func() [][]datatype.AttributeID {
 		mu.Lock()
 		defer mu.Unlock()
 		return slices.Clone(reported)
 	}
-	namesEnabled := func(changes [][]uint32) bool {
+	namesEnabled := func(changes [][]datatype.AttributeID) bool {
 		for _, attrs := range changes {
 			if slices.Contains(attrs, netcommAttrInterfaceEnabled) {
 				return true
@@ -137,7 +142,7 @@ func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
+	if _, err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
 		t.Fatal(err)
 	}
 	n := len(snapshot())

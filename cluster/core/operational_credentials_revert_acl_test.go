@@ -11,7 +11,11 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -25,9 +29,9 @@ type aclRevertStore struct {
 	allocatedIndex    uint8
 }
 
-func (s *aclRevertStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (uint8, error) {
+func (s *aclRevertStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
 	idx, err := s.fakeStore.AddFabric(ctx, rec)
-	s.allocatedIndex = idx
+	s.allocatedIndex = uint8(idx)
 	return idx, err
 }
 
@@ -53,8 +57,7 @@ func (s *aclRevertStore) UpsertIdentity(_ context.Context, _ mstore.IdentityReco
 func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	inner := newFakeStore()
 	wrapped := &aclRevertStore{
 		fakeStore:         inner,
@@ -66,8 +69,8 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	// table, so only an explicit cleanup can remove these.
 	const seededIndices = 3
 	for fi := uint8(1); fi <= seededIndices; fi++ {
-		if err := inner.ReplaceACL(ctx, fi, []mstore.ACLEntry{{
-			FabricIndex: fi,
+		if err := inner.ReplaceACL(ctx, datatype.FabricIndex(fi), []mstore.ACLEntry{{
+			FabricIndex: datatype.FabricIndex(fi),
 			Privilege:   mstore.PrivilegeAdminister,
 			AuthMode:    mstore.AuthModeCASE,
 			Subjects:    []uint64{0x0001_0203_0405_0607},
@@ -76,11 +79,11 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 		}
 	}
 
-	oc, err := core.NewOperationalCredentials(wrapped, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: wrapped, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -89,7 +92,7 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	rootRaw := buildCoreSignedCert(t, rootPriv, true, rootPriv)
 
 	if _, err := oc.MatterInvoke(ctx, 0x0B,
-		core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw}); err != nil {
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 
@@ -102,11 +105,11 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	for i := range ipk {
 		ipk[i] = 0xAA
 	}
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue:         nocRaw,
-		IPKValue:         ipk,
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+		NocValue:         nocRaw,
+		IpkValue:         ipk,
 		CaseAdminSubject: 0x0001_0203_0405_0607,
-		AdminVendorID:    0x1234,
+		AdminVendorId:    0x1234,
 	})
 	if err != nil {
 		t.Fatalf("AddNOC: unexpected IM error: %v", err)
@@ -125,7 +128,7 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 			reverted, seededIndices)
 	}
 
-	entries, err := inner.ListACL(ctx, reverted)
+	entries, err := inner.ListACL(ctx, datatype.FabricIndex(reverted))
 	if err != nil {
 		t.Fatalf("ListACL(fi=%d): %v", reverted, err)
 	}
@@ -138,7 +141,7 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 		if fi == reverted {
 			continue
 		}
-		other, lerr := inner.ListACL(ctx, fi)
+		other, lerr := inner.ListACL(ctx, datatype.FabricIndex(fi))
 		if lerr != nil {
 			t.Fatalf("ListACL(fi=%d): %v", fi, lerr)
 		}

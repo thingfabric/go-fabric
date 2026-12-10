@@ -8,12 +8,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // probeMaxRetransmissions caps a liveness probe's transmissions — matter.js
@@ -68,12 +68,12 @@ const (
 // Its log record matter.controller.peer.probe names the probed address in
 // target — override, else the session's — beside the caller's address, so
 // a walk of the alternates reads from the log (issue 488).
-func probe(ctx context.Context, mgr *exchange.Manager, s *exchange.Session, override *net.UDPAddr, log *slog.Logger, network *NetworkProfile, margin *time.Duration) bool {
+func probe(ctx context.Context, mgr *exchange.Manager, s *exchange.Session, override route.Route, log *slog.Logger, network *NetworkProfile, margin *time.Duration) bool {
 	if ctx.Err() != nil || s == nil || s.IsClosed() || s.IsPeerLost() {
 		return false
 	}
-	if dest := cmp.Or(override, s.Addr()); dest != nil {
-		log = log.With(slog.String("target", addressOf(dest).AddrPort().String()))
+	if dest := cmp.Or(override, s.Route()); dest.IsValid() {
+		log = log.With(slog.String("target", dest.AddrPort().String()))
 	}
 	opts := exchange.Options{AddressOverride: override, PeerAdditionalMrpDelay: margin}
 	if network != nil {

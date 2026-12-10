@@ -3,7 +3,12 @@
 
 package softwareupdate
 
-import "fmt"
+import (
+	"fmt"
+
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // ProductCheckError is one product's failed check in the error
 // [Manager.QueryUpdates] and [Manager.CheckForUpdates] return, which joins
@@ -13,13 +18,14 @@ import "fmt"
 // to its nodes with [ProductCheckErrors] instead of checking node by node
 // again (go-fabric#555).
 type ProductCheckError struct {
-	VendorID, ProductID uint16
+	VendorID  datatype.VendorID
+	ProductID uint16
 	// SoftwareVersion is the version the nodes run, which the check
 	// looked for a newer one than.
 	SoftwareVersion uint32
 	// Peers are the nodes of the product at that version the check was
 	// for, in the registry's order.
-	Peers []Peer
+	Peers []exchange.PeerAddress
 	Err   error
 }
 
@@ -56,14 +62,4 @@ func ProductCheckErrors(err error) []*ProductCheckError {
 	}
 	walk(err)
 	return out
-}
-
-// productCheckFailed is the [ProductCheckError] of a product whose check
-// for targets failed with err.
-func productCheckFailed(vid, pid uint16, version uint32, targets []prepared, err error) error {
-	pe := &ProductCheckError{VendorID: vid, ProductID: pid, SoftwareVersion: version, Err: err}
-	for _, t := range targets {
-		pe.Peers = append(pe.Peers, t.peer)
-	}
-	return pe
 }

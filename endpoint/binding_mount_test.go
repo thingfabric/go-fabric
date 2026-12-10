@@ -10,6 +10,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 )
 
@@ -42,8 +43,8 @@ func TestDeclaredClientMountsBinding(t *testing.T) {
 		return deviceTypeSource{dt: switchDT, servers: []contract.ClusterServer{dtServer{id: 0x0003}}}
 	}
 	topo, err := a.Assemble(context.Background(), []Snapshot{{Scope: "s", Endpoints: []Spec{
-		{StableKey: StringKey("bound"), DeviceType: switchDT, FriendlyName: "Bound", ClientClusters: []uint32{onOff}, Source: src()},
-		{StableKey: StringKey("unbindable"), DeviceType: switchDT, FriendlyName: "Unbindable", ClientClusters: []uint32{webRTCProvider}, Source: src()},
+		{StableKey: StringKey("bound"), DeviceType: switchDT, FriendlyName: "Bound", ClientClusters: []datatype.ClusterID{onOff}, Source: src()},
+		{StableKey: StringKey("unbindable"), DeviceType: switchDT, FriendlyName: "Unbindable", ClientClusters: []datatype.ClusterID{webRTCProvider}, Source: src()},
 		{StableKey: StringKey("none"), DeviceType: switchDT, FriendlyName: "None", Source: src()},
 	}}})
 	if err != nil {
@@ -72,13 +73,13 @@ func TestDeclaredClientMountsBinding(t *testing.T) {
 		t.Fatal("the Binding server is rebuilt per dispatch")
 	}
 	for _, srv := range ClusterServers(bound) {
-		if srv.MatterClusterID() == 0x001D {
-			v, _ := srv.MatterRead(0x0002)
-			if l, _ := v.([]uint32); !slices.Equal(l, []uint32{onOff}) {
+		if srv.MatterDescribe().ID == 0x001D {
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
+			if l, _ := v.([]datatype.ClusterID); !slices.Equal(l, []datatype.ClusterID{onOff}) {
 				t.Fatalf("ClientList = %v", v)
 			}
-			v, _ = srv.MatterRead(0x0001)
-			if l, _ := v.([]uint32); !slices.Contains(l, bindingClusterID) {
+			v, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
+			if l, _ := v.([]datatype.ClusterID); !slices.Contains(l, bindingClusterID) {
 				t.Fatalf("ServerList %v lacks Binding", v)
 			}
 		}
@@ -106,26 +107,26 @@ func TestBaseMandatesBinding(t *testing.T) {
 	cases := []struct {
 		name    string
 		dt      uint16
-		clients []uint32
+		clients []datatype.ClusterID
 		want    bool
 	}{
-		{"simple with OnOff client", 0x0103, []uint32{0x0006}, true},
-		{"unknown primary listing a simple device type", 0xFFF0, []uint32{0x0006}, false},
-		{"simple light with an OccupancySensing client", 0x0100, []uint32{0x0406}, true},
-		{"simple with an unbindable client", 0x0103, []uint32{0x0553}, false},
-		{"simple with a utility client only", 0x0103, []uint32{0x0003}, false},
+		{"simple with OnOff client", 0x0103, []datatype.ClusterID{0x0006}, true},
+		{"unknown primary listing a simple device type", 0xFFF0, []datatype.ClusterID{0x0006}, false},
+		{"simple light with an OccupancySensing client", 0x0100, []datatype.ClusterID{0x0406}, true},
+		{"simple with an unbindable client", 0x0103, []datatype.ClusterID{0x0553}, false},
+		{"simple with a utility client only", 0x0103, []datatype.ClusterID{0x0003}, false},
 		{"simple without clients", 0x0103, nil, false},
-		{"node device type with OnOff client", 0x0016, []uint32{0x0006}, false},
-		{"unknown device type", 0xFFF0, []uint32{0x0006}, false},
+		{"node device type with OnOff client", 0x0016, []datatype.ClusterID{0x0006}, false},
+		{"unknown device type", 0xFFF0, []datatype.ClusterID{0x0006}, false},
 	}
 	for _, c := range cases {
-		if got := baseMandatesBinding([]uint16{c.dt}, c.clients); got != c.want {
+		if got := baseMandatesBinding([]datatype.DeviceTypeID{datatype.DeviceTypeID(c.dt)}, c.clients); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 	// The DeviceTypeList, not the primary device type alone, decides: a
 	// manufacturer-specific type that also lists OnOffLightSwitch is simple.
-	if !baseMandatesBinding([]uint16{0xFFF0, 0x0103}, []uint32{0x0006}) {
+	if !baseMandatesBinding([]datatype.DeviceTypeID{0xFFF0, 0x0103}, []datatype.ClusterID{0x0006}) {
 		t.Error("a listed simple device type does not mandate Binding")
 	}
 }
@@ -133,7 +134,7 @@ func TestBaseMandatesBinding(t *testing.T) {
 // bindingOf is the Binding server ep mounts, or nil.
 func bindingOf(ep *Endpoint) contract.ClusterServer {
 	for _, srv := range ClusterServers(ep) {
-		if srv.MatterClusterID() == bindingClusterID {
+		if srv.MatterDescribe().ID == bindingClusterID {
 			return srv
 		}
 	}
@@ -189,7 +190,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		customSimple                                           = 0xFFF1
 	)
 	switchSource := func(extra ...contract.ClusterServer) contract.EndpointSource {
-		return deviceTypeSource{dt: onOffSwitch, servers: append([]contract.ClusterServer{dtServer{id: identify, cmds: []uint32{0x00, 0x40}}}, extra...)}
+		return deviceTypeSource{dt: onOffSwitch, servers: append([]contract.ClusterServer{dtServer{id: identify, cmds: []datatype.CommandID{0x00, 0x40}}}, extra...)}
 	}
 
 	// :541-556: a behavior with the Binding server's id is not replaced. A Go
@@ -199,11 +200,11 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	// behavior has no Go subject.
 	t.Run("is not added over a behavior with the Binding server's id", func(t *testing.T) {
 		t.Parallel()
-		own := &dtServer{id: bindingClusterID}
-		_, ep := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []uint32{identify, onOff}, Source: switchSource(own)})
+		own := &dtServer{id: uint32(bindingClusterID)}
+		_, ep := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []datatype.ClusterID{identify, onOff}, Source: switchSource(own)})
 		n := 0
 		for _, srv := range ClusterServers(ep) {
-			if srv.MatterClusterID() == bindingClusterID {
+			if srv.MatterDescribe().ID == bindingClusterID {
 				n++
 				if srv != contract.ClusterServer(own) {
 					t.Errorf("Binding server %T replaced the source's", srv)
@@ -219,7 +220,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	t.Run("is added for an application client the developer adds", func(t *testing.T) {
 		t.Parallel()
 		topo, ep := assembleOne(t, Spec{
-			StableKey: StringKey("light"), DeviceType: onOffLight, FriendlyName: "light", ClientClusters: []uint32{onOff},
+			StableKey: StringKey("light"), DeviceType: onOffLight, FriendlyName: "light", ClientClusters: []datatype.ClusterID{onOff},
 			Source: deviceTypeSource{dt: onOffLight, servers: []contract.ClusterServer{lightingOnOff()}},
 		})
 		if bindingOf(ep) == nil {
@@ -237,7 +238,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	t.Run("is neither added nor required where every application client is one a binding never directs", func(t *testing.T) {
 		t.Parallel()
 		topo, ep := assembleOne(t, Spec{
-			StableKey: StringKey("cc"), DeviceType: cameraController, FriendlyName: "cc", ClientClusters: []uint32{0x0553},
+			StableKey: StringKey("cc"), DeviceType: cameraController, FriendlyName: "cc", ClientClusters: []datatype.ClusterID{0x0553},
 			Source: deviceTypeSource{dt: cameraController, servers: []contract.ClusterServer{dtServer{id: webRTCRequestor}}},
 		})
 		if bindingOf(ep) != nil {
@@ -253,7 +254,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	t.Run("is not added to a utility endpoint with an application client", func(t *testing.T) {
 		t.Parallel()
 		topo, ep := assembleOne(t, Spec{
-			StableKey: StringKey("ps"), DeviceType: powerSource, FriendlyName: "ps", ClientClusters: []uint32{onOff},
+			StableKey: StringKey("ps"), DeviceType: powerSource, FriendlyName: "ps", ClientClusters: []datatype.ClusterID{onOff},
 			Source: deviceTypeSource{dt: powerSource, servers: []contract.ClusterServer{dtServer{id: powerSourceCl}}},
 		})
 		if bindingOf(ep) != nil {
@@ -268,10 +269,10 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	// assembler's and declares no clients; the predicate is RootNode's.
 	t.Run("is not added to a node endpoint with an application client", func(t *testing.T) {
 		t.Parallel()
-		if baseMandatesBinding([]uint16{0x0016}, []uint32{onOff}) {
+		if baseMandatesBinding([]datatype.DeviceTypeID{0x0016}, []datatype.ClusterID{onOff}) {
 			t.Error("Base mandates Binding of the node endpoint")
 		}
-		topo, _ := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []uint32{onOff}, Source: switchSource()})
+		topo, _ := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []datatype.ClusterID{onOff}, Source: switchSource()})
 		for _, ep := range topo.Endpoints {
 			if ep.IsRoot() && bindingOf(ep) != nil {
 				t.Error("the root mounts Binding")
@@ -282,8 +283,8 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	// :611-622: a Binding server the source declares is kept.
 	t.Run("keeps the Binding server the developer declares", func(t *testing.T) {
 		t.Parallel()
-		own := mattercore.NewBinding()
-		_, ep := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []uint32{identify, onOff}, Source: switchSource(own)})
+		own := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
+		_, ep := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []datatype.ClusterID{identify, onOff}, Source: switchSource(own)})
 		if got := bindingOf(ep); got != contract.ClusterServer(own) {
 			t.Errorf("Binding server = %p, want the source's %p", got, own)
 		}
@@ -294,7 +295,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	t.Run("is not added to an endpoint of a device type the model does not define, which is not judged", func(t *testing.T) {
 		t.Parallel()
 		topo, ep := assembleOne(t, Spec{
-			StableKey: StringKey("custom"), DeviceType: customSimple, FriendlyName: "custom", ClientClusters: []uint32{onOff},
+			StableKey: StringKey("custom"), DeviceType: customSimple, FriendlyName: "custom", ClientClusters: []datatype.ClusterID{onOff},
 			Source: deviceTypeSource{dt: customSimple},
 		})
 		if bindingOf(ep) != nil {
@@ -312,7 +313,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	t.Run("is added where the DeviceTypeList states a simple device type the endpoint type does not", func(t *testing.T) {
 		t.Parallel()
 		topo, ep := assembleOne(t, Spec{
-			StableKey: StringKey("custom"), DeviceType: customSimple, DeviceTypes: []uint16{onOffSwitch}, FriendlyName: "custom", ClientClusters: []uint32{onOff},
+			StableKey: StringKey("custom"), DeviceType: customSimple, DeviceTypes: []datatype.DeviceTypeID{onOffSwitch}, FriendlyName: "custom", ClientClusters: []datatype.ClusterID{onOff},
 			Source: deviceTypeSource{dt: customSimple},
 		})
 		if bindingOf(ep) == nil {
@@ -328,7 +329,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	// changes nothing.
 	t.Run("is added with validation off", func(t *testing.T) {
 		t.Parallel()
-		topo, ep := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []uint32{identify, onOff}, Source: switchSource()})
+		topo, ep := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []datatype.ClusterID{identify, onOff}, Source: switchSource()})
 		if _, err := NewDeviceTypeValidator(DeviceTypeValidationOff).Validate(topo); err != nil {
 			t.Fatal(err)
 		}

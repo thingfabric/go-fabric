@@ -6,6 +6,8 @@ package schema
 import (
 	"math/bits"
 	"slices"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Level is a specification level: a Matter revision matter.js has shipped
@@ -49,21 +51,21 @@ type levelCluster struct {
 	levels     LevelSet
 	revisions  [MaxLevels]uint16
 	features   map[uint8]LevelSet
-	attributes map[uint32]LevelSet
+	attributes map[datatype.AttributeID]LevelSet
 	// requestCommands and responseCommands are keyed by direction: one id
 	// can name a request at one level and a response at another
 	// (Thermostat 2 — review II R2-P6-par-2713, owner decision 227).
-	requestCommands  map[uint32]LevelSet
-	responseCommands map[uint32]LevelSet
-	events           map[uint32]LevelSet
+	requestCommands  map[datatype.CommandID]LevelSet
+	responseCommands map[datatype.CommandID]LevelSet
+	events           map[datatype.EventID]LevelSet
 }
 
 // DeviceTypeLevels returns the levels the device type exists at; 0 for
 // one no level knows.
-func DeviceTypeLevels(id DeviceTypeID) LevelSet { return deviceTypeLevels[id] }
+func DeviceTypeLevels(id datatype.DeviceTypeID) LevelSet { return deviceTypeLevels[id] }
 
 // ClusterLevels returns the levels the cluster exists at.
-func ClusterLevels(id uint32) LevelSet {
+func ClusterLevels(id datatype.ClusterID) LevelSet {
 	if c := clusterLevels[id]; c != nil {
 		return c.levels
 	}
@@ -72,7 +74,7 @@ func ClusterLevels(id uint32) LevelSet {
 
 // ClusterFeatureLevels returns the levels the cluster's FeatureMap bit
 // (its index, not its mask) exists at.
-func ClusterFeatureLevels(cluster uint32, bit uint8) LevelSet {
+func ClusterFeatureLevels(cluster datatype.ClusterID, bit uint8) LevelSet {
 	if c := clusterLevels[cluster]; c != nil {
 		return c.features[bit]
 	}
@@ -81,7 +83,7 @@ func ClusterFeatureLevels(cluster uint32, bit uint8) LevelSet {
 
 // ClusterAttributeLevels returns the levels the cluster's attribute
 // exists at; the global attributes are the cluster's own.
-func ClusterAttributeLevels(cluster, attr uint32) LevelSet {
+func ClusterAttributeLevels(cluster datatype.ClusterID, attr datatype.AttributeID) LevelSet {
 	if c := clusterLevels[cluster]; c != nil {
 		return c.attributes[attr]
 	}
@@ -91,7 +93,7 @@ func ClusterAttributeLevels(cluster, attr uint32) LevelSet {
 // ClusterRequestCommandLevels returns the levels the cluster's request
 // command id exists at — an accepted command; a response with the same id
 // is not counted.
-func ClusterRequestCommandLevels(cluster, cmd uint32) LevelSet {
+func ClusterRequestCommandLevels(cluster datatype.ClusterID, cmd datatype.CommandID) LevelSet {
 	if c := clusterLevels[cluster]; c != nil {
 		return c.requestCommands[cmd]
 	}
@@ -101,7 +103,7 @@ func ClusterRequestCommandLevels(cluster, cmd uint32) LevelSet {
 // ClusterResponseCommandLevels returns the levels the cluster's response
 // command id exists at — a generated command; a request with the same id
 // is not counted.
-func ClusterResponseCommandLevels(cluster, cmd uint32) LevelSet {
+func ClusterResponseCommandLevels(cluster datatype.ClusterID, cmd datatype.CommandID) LevelSet {
 	if c := clusterLevels[cluster]; c != nil {
 		return c.responseCommands[cmd]
 	}
@@ -109,7 +111,7 @@ func ClusterResponseCommandLevels(cluster, cmd uint32) LevelSet {
 }
 
 // ClusterEventLevels returns the levels the cluster's event exists at.
-func ClusterEventLevels(cluster, ev uint32) LevelSet {
+func ClusterEventLevels(cluster datatype.ClusterID, ev datatype.EventID) LevelSet {
 	if c := clusterLevels[cluster]; c != nil {
 		return c.events[ev]
 	}
@@ -119,7 +121,7 @@ func ClusterEventLevels(cluster, ev uint32) LevelSet {
 // ClusterRevisionAt returns the cluster's ClusterRevision in the model of
 // level l; false when the cluster or the level is unknown there. The
 // served revision is always the pin's (concept v11, out of scope).
-func ClusterRevisionAt(cluster uint32, l Level) (uint16, bool) {
+func ClusterRevisionAt(cluster datatype.ClusterID, l Level) (uint16, bool) {
 	c := clusterLevels[cluster]
 	i := slices.Index(levels, l)
 	if c == nil || i < 0 || c.revisions[i] == 0 {

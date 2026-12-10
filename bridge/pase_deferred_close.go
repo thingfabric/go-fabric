@@ -11,6 +11,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
@@ -81,7 +85,7 @@ func (b *Bridge) closePASESessionsOnRevoke(ctx context.Context) {
 	if len(ids) == 0 {
 		return
 	}
-	if im.IsPASEFromContext(ctx) {
+	if contract.SubjectOf(ctx).IsPASE() {
 		// The interaction's session, or — a context that names none —
 		// every one of them: it is one of the PASE sessions.
 		invoking := core.InvokeSessionIDFromContext(ctx)
@@ -112,14 +116,14 @@ func (b *Bridge) closePASESessionsOnRevoke(ctx context.Context) {
 // returns those it marked: an id another revoke marked first — two revokes
 // can list the same session before either marks it — is that revoke's, and
 // is left out.
-func (b *Bridge) markPASECloses(ids []uint16) []uint16 {
+func (b *Bridge) markPASECloses(ids []datatype.SessionID) []datatype.SessionID {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.paseClosing == nil {
-		b.paseClosing = make(map[uint16]struct{})
+		b.paseClosing = make(map[datatype.SessionID]struct{})
 	}
 	if b.paseDeferred == nil {
-		b.paseDeferred = make(map[uint16]*paseDeferredClose)
+		b.paseDeferred = make(map[datatype.SessionID]*paseDeferredClose)
 	}
 	marked := ids[:0:0]
 	for _, id := range ids {
@@ -142,7 +146,7 @@ func (b *Bridge) markPASECloses(ids []uint16) []uint16 {
 // ([Bridge.Stop]).
 func (b *Bridge) dropPASECloses() {
 	b.mu.RLock()
-	ids := make([]uint16, 0, len(b.paseDeferred))
+	ids := make([]datatype.SessionID, 0, len(b.paseDeferred))
 	for id := range b.paseDeferred {
 		ids = append(ids, id)
 	}
@@ -154,7 +158,7 @@ func (b *Bridge) dropPASECloses() {
 
 // paseCloseDeferred reports whether sessionID is a PASE session whose
 // graceful close waits for it to become idle.
-func (b *Bridge) paseCloseDeferred(sessionID uint16) bool {
+func (b *Bridge) paseCloseDeferred(sessionID datatype.SessionID) bool {
 	if sessionID == 0 || b.paseDeferredN.Load() == 0 {
 		return false
 	}
@@ -179,7 +183,7 @@ func (b *Bridge) paseCloseDeferred(sessionID uint16) bool {
 // [paseCloseDeferralCap]: a stalled chunked write, counted until a later
 // write sweeps it, and a message dropped from the retransmit table
 // outside a turn of the session (an Untrack after a failed send).
-func (b *Bridge) paseSessionActive(sessionID uint16) (active bool, timedUntil time.Time) {
+func (b *Bridge) paseSessionActive(sessionID datatype.SessionID) (active bool, timedUntil time.Time) {
 	if b.sessionTurnsOf(sessionID) > 0 {
 		return true, time.Time{}
 	}
@@ -202,7 +206,7 @@ func (b *Bridge) paseSessionActive(sessionID uint16) (active bool, timedUntil ti
 // become idle. Its triggers: the end of a handler turn on the session, the
 // retransmit table giving up a message of it, the session's latest timed
 // window elapsing — never inside a turn that waits on the session.
-func (b *Bridge) recheckPASEClose(sessionID uint16) {
+func (b *Bridge) recheckPASEClose(sessionID datatype.SessionID) {
 	if !b.paseCloseDeferred(sessionID) {
 		return
 	}
@@ -233,7 +237,7 @@ func (b *Bridge) recheckPASEClose(sessionID uint16) {
 
 // takePASEClose removes sessionID's deferred close and returns it; nil when
 // there is none (finished already, or never deferred).
-func (b *Bridge) takePASEClose(sessionID uint16) *paseDeferredClose {
+func (b *Bridge) takePASEClose(sessionID datatype.SessionID) *paseDeferredClose {
 	b.mu.Lock()
 	st := b.paseDeferred[sessionID]
 	if st != nil {
@@ -255,7 +259,7 @@ func (b *Bridge) takePASEClose(sessionID uint16) *paseDeferredClose {
 
 // finishPASEClose runs sessionID's deferred close once: the CloseSession,
 // then the close by id.
-func (b *Bridge) finishPASEClose(sessionID uint16, reason string) {
+func (b *Bridge) finishPASEClose(sessionID datatype.SessionID, reason string) {
 	st := b.takePASEClose(sessionID)
 	if st == nil {
 		return
@@ -263,7 +267,7 @@ func (b *Bridge) finishPASEClose(sessionID uint16, reason string) {
 	b.logger.Info("matter.session.pase_close",
 		slog.String("reason", "revoke_"+reason),
 		slog.Int("session_id", int(sessionID)))
-	b.notifySessionsClosing([]uint16{sessionID})
+	b.notifySessionsClosing([]datatype.SessionID{sessionID})
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
@@ -278,7 +282,7 @@ func (b *Bridge) finishPASEClose(sessionID uint16, reason string) {
 // dropPASEClose forgets sessionID's deferred close and stops its timers:
 // the session went another way ([Bridge.SessionClosed]), or the bridge
 // stops.
-func (b *Bridge) dropPASEClose(sessionID uint16) {
+func (b *Bridge) dropPASEClose(sessionID datatype.SessionID) {
 	if b.takePASEClose(sessionID) == nil {
 		return
 	}
@@ -293,7 +297,7 @@ func (b *Bridge) dropPASEClose(sessionID uint16) {
 // [Bridge.exitSessionTurn] ends it on — a session id taken again by a
 // later session gets a counter of its own. nil for session 0. One atomic
 // add on the common path; the per-session counter is created once.
-func (b *Bridge) enterSessionTurn(sessionID uint16) *atomic.Int32 {
+func (b *Bridge) enterSessionTurn(sessionID datatype.SessionID) *atomic.Int32 {
 	if sessionID == 0 {
 		return nil
 	}
@@ -308,7 +312,7 @@ func (b *Bridge) enterSessionTurn(sessionID uint16) *atomic.Int32 {
 
 // exitSessionTurn ends a turn [Bridge.enterSessionTurn] counted on turn,
 // and runs a deferred PASE close the session's last turn held.
-func (b *Bridge) exitSessionTurn(sessionID uint16, turn *atomic.Int32) {
+func (b *Bridge) exitSessionTurn(sessionID datatype.SessionID, turn *atomic.Int32) {
 	if turn == nil {
 		return
 	}
@@ -318,7 +322,7 @@ func (b *Bridge) exitSessionTurn(sessionID uint16, turn *atomic.Int32) {
 }
 
 // sessionTurnsOf is the number of handler turns running on sessionID.
-func (b *Bridge) sessionTurnsOf(sessionID uint16) int32 {
+func (b *Bridge) sessionTurnsOf(sessionID datatype.SessionID) int32 {
 	v, ok := b.sessionTurns.Load(sessionID)
 	if !ok {
 		return 0
@@ -329,7 +333,7 @@ func (b *Bridge) sessionTurnsOf(sessionID uint16) int32 {
 
 // forgetSessionTurns drops sessionID's turn counter: the session closed.
 // A turn still running on it ends on the counter it holds.
-func (b *Bridge) forgetSessionTurns(sessionID uint16) {
+func (b *Bridge) forgetSessionTurns(sessionID datatype.SessionID) {
 	b.sessionTurns.Delete(sessionID)
 }
 
@@ -366,7 +370,7 @@ func (b *Bridge) refuseOnClosingPASE(hdr *message.Header, proto message.Protocol
 	if !proto.Initiator || !b.paseCloseDeferred(hdr.SessionID) {
 		return false
 	}
-	if proto.ProtocolID == mrp.SecureChannelProtocolID && proto.Opcode == mrp.StandaloneAckOpcode {
+	if isStandaloneAck(proto) {
 		return false
 	}
 	if b.peerExchangeHeld(hdr.SessionID, proto.ExchangeID) {
@@ -382,7 +386,7 @@ func (b *Bridge) refuseOnClosingPASE(hdr *message.Header, proto message.Protocol
 
 // peerExchangeHeld reports whether the exchange the peer opened on the
 // secure session holds state here.
-func (b *Bridge) peerExchangeHeld(sessionID, exchangeID uint16) bool {
+func (b *Bridge) peerExchangeHeld(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) bool {
 	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: false}
 	if _, ok := b.routing.statusResponseWaits.Load(key); ok {
 		return true

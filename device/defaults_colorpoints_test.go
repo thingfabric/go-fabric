@@ -4,11 +4,15 @@
 package device
 
 import (
+	"context"
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestColorControlDefaultServesColorPoints: the colour points a light's
@@ -18,7 +22,7 @@ import (
 func TestColorControlDefaultServesColorPoints(t *testing.T) {
 	t.Parallel()
 	x1, y1, x2, y2, in, wx, wy := uint16(45000), uint16(19000), uint16(11000), uint16(48000), uint8(254), uint16(20542), uint16(21562)
-	d, err := NewExtendedColorLight(testOptions("colorpoints"), ccdef.Declare{
+	d, err := NewExtendedColorLight(context.Background(), testOptions("colorpoints"), ccdef.Declare{
 		Features: ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		Initial: ccdef.Patch{
 			Primary1X: &x1, Primary1Y: &y1, Primary1Intensity: &in, Primary2X: &x2, Primary2Y: &y2,
@@ -32,16 +36,16 @@ func TestColorControlDefaultServesColorPoints(t *testing.T) {
 	if !ok {
 		t.Fatalf("ColorControl is %T, want the self-held *light.ColorControlServer", d.Server(ccdef.ClusterID))
 	}
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		ccdef.AttrNumberOfPrimaries: uint8(2), ccdef.AttrPrimary1Intensity: in, ccdef.AttrPrimary2Intensity: nil,
 		ccdef.AttrPrimary2Y: y2, ccdef.AttrWhitePointY: wy, ccdef.AttrColorPointRIntensity: nil,
 	} {
-		if v, ok := srv.MatterRead(id); !ok || v != want {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
 	}
 
-	_, err = NewExtendedColorLight(testOptions("colorpoints-gap"), ccdef.Declare{
+	_, err = NewExtendedColorLight(context.Background(), testOptions("colorpoints-gap"), ccdef.Declare{
 		Features: ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		Initial:  ccdef.Patch{Primary2X: &x2, Primary2Y: &y2},
 	})

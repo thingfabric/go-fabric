@@ -8,8 +8,10 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestFabricSceneInfoFailsOnAFabricListError (R2-C2-err-0455, decision
@@ -20,25 +22,25 @@ import (
 // that reads is served as before.
 func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 	t.Parallel()
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	failing, err := core.NewScenesManagement(core.ScenesConfig{
-		State:       core.NewScenesState(nil),
-		ListFabrics: func(context.Context) ([]uint8, error) { return nil, errors.New("store read fault") },
+		State:       mustNew(core.NewScenesState(core.ScenesStateConfig{})),
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return nil, errors.New("store read fault") },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := failing.MatterReadFiltered(ctx, 0x0002); ok {
+	if v, ok := failing.MatterRead(ctx, 0x0002); ok {
 		t.Errorf("FabricSceneInfo on a fabric-list error = %+v, Success; want FAILURE", v)
 	}
 	listing, err := core.NewScenesManagement(core.ScenesConfig{
-		State:       core.NewScenesState(nil),
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil },
+		State:       mustNew(core.NewScenesState(core.ScenesStateConfig{})),
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, ok := listing.MatterReadFiltered(ctx, 0x0002)
+	v, ok := listing.MatterRead(ctx, 0x0002)
 	if info, _ := v.([]core.SceneInfoStruct); !ok || len(info) != 2 || info[0].FabricIndex != 1 || info[1].FabricIndex != 2 {
 		t.Errorf("FabricSceneInfo with fabrics 1 and 2 = %+v, %v; want both entries", v, ok)
 	}

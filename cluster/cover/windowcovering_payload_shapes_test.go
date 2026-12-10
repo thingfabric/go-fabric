@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
@@ -16,19 +18,19 @@ import (
 )
 
 func newLiftServer() *cover.WindowCoveringServer {
-	return cover.NewWindowCoveringServer(cover.Config{
+	return mustServer(cover.New(cover.Config{
 		Type:                         0,
 		EndProductType:               0,
-		FeatureMap:                   0b101, // Lift + PositionAwareLift
+		Features:                     0b101, // Lift + PositionAwareLift
 		InitialPositionPercent100ths: 0,
-	})
+	}))
 }
 
 // readPercent100ths reads CurrentPositionLiftPercent100ths (id 0xe,
 // matter.js packages/model/src/standard/elements/window-covering-cluster.element.ts:71).
 func readPercent100ths(t *testing.T, srv *cover.WindowCoveringServer) uint16 {
 	t.Helper()
-	raw, ok := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths)
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionLiftPercent100ths)
 	if !ok {
 		t.Fatal("CurrentPositionLiftPercent100ths: ok = false")
 	}
@@ -40,7 +42,8 @@ func readPercent100ths(t *testing.T, srv *cover.WindowCoveringServer) uint16 {
 }
 
 // TestWindowCoveringGoToLiftPercentageAcceptsEveryPayloadShape drives the
-// command through each shape extractPercent100ths normalises. The
+// command through each shape liftPercent100ths takes: the generated
+// request, by value and by pointer. The
 // LiftPercent100thsValue is field 0 of GoToLiftPercentage
 // (window-covering-cluster.element.ts:92-95), and the position it names
 // must arrive unchanged whichever shape carried it — the encoding a
@@ -50,11 +53,8 @@ func TestWindowCoveringGoToLiftPercentageAcceptsEveryPayloadShape(t *testing.T) 
 	const want uint16 = 4275
 
 	shapes := map[string]any{
-		"bare uint16":    want,
-		"typed request":  wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: want},
-		"typed pointer":  &wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: want},
-		"bridge tag map": map[uint8]any{0: uint64(want)},
-		"string map":     map[string]any{"percent": want},
+		"typed request": wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: want},
+		"typed pointer": &wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: want},
 	}
 	for name, fields := range shapes {
 		t.Run(name, func(t *testing.T) {
@@ -79,23 +79,22 @@ func TestWindowCoveringGoToLiftPercentageAcceptsEveryPayloadShape(t *testing.T) 
 func TestWindowCoveringGoToLiftPercentageRejectsAPayloadItCannotRead(t *testing.T) {
 	t.Parallel()
 	cases := map[string]any{
-		"nil typed pointer":  (*wcdef.GoToLiftPercentageRequest)(nil),
-		"tag map missing 0":  map[uint8]any{1: uint64(0)},
-		"tag map wrong type": map[uint8]any{0: "half"},
-		// percent100ths is uint16 on the wire; a wider integer is a
-		// malformed field (window-covering-cluster.element.ts:95).
-		"tag map wider than uint16": map[uint8]any{0: uint64(70000)},
-		"string map missing key":    map[string]any{"lift": uint16(0)},
-		"string map wrong type":     map[string]any{"percent": 42},
-		"unknown Go type":           []string{"5000"},
+		"nil typed pointer": (*wcdef.GoToLiftPercentageRequest)(nil),
+		"the Tilt request":  wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 5000},
+		// The tag map, the "percent" map and the bare value are no
+		// longer read: the generated request is the one shape (E8).
+		"tag map":         map[uint8]any{0: uint64(5000)},
+		"string map":      map[string]any{"percent": uint16(5000)},
+		"bare uint16":     uint16(5000),
+		"unknown Go type": []string{"5000"},
 	}
 	for name, fields := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			srv := cover.NewWindowCoveringServer(cover.Config{
-				FeatureMap:                   0b101,
+			srv := mustServer(cover.New(cover.Config{
+				Features:                     0b101,
 				InitialPositionPercent100ths: 2500,
-			})
+			}))
 			if _, err := srv.MatterInvoke(
 				context.Background(), wcdef.CmdGoToLiftPercentage, fields,
 			); err == nil {
@@ -124,7 +123,7 @@ func TestWindowCoveringConstraintErrorNamesTheLimit(t *testing.T) {
 		t.Parallel()
 		srv := newLiftServer()
 		_, err := srv.MatterInvoke(
-			context.Background(), wcdef.CmdGoToLiftPercentage, uint16(10001),
+			context.Background(), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10001},
 		)
 		var status im.StatusCodeError
 		if !errors.As(err, &status) {
@@ -141,7 +140,7 @@ func TestWindowCoveringConstraintErrorNamesTheLimit(t *testing.T) {
 	t.Run("mode above 15", func(t *testing.T) {
 		t.Parallel()
 		srv := newLiftServer()
-		err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(16))
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrMode, uint8(16))
 		var status im.StatusCodeError
 		if !errors.As(err, &status) {
 			t.Fatalf("err = %v (%T), want an im.StatusCodeError", err, err)
@@ -153,7 +152,7 @@ func TestWindowCoveringConstraintErrorNamesTheLimit(t *testing.T) {
 			t.Errorf("message = %q, want it to name the limit 15", msg)
 		}
 		// A refused write must not land.
-		raw, ok := srv.MatterRead(wcdef.AttrMode)
+		raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrMode)
 		if !ok || raw.(uint8) != 0 {
 			t.Errorf("Mode = %v after a refused write, want the default 0", raw)
 		}
@@ -168,12 +167,12 @@ func TestWindowCoveringConstraintErrorNamesTheLimit(t *testing.T) {
 func TestWindowCoveringModeWriteRejectsANonNumericValue(t *testing.T) {
 	t.Parallel()
 	srv := newLiftServer()
-	if err := srv.MatterWrite(context.Background(), wcdef.AttrMode, "reversed"); err == nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrMode, "reversed"); err == nil {
 		t.Fatal("Mode accepted a string")
 	}
 }
 
-// TestWindowCoveringReadsEveryAdvertisedAttribute walks MatterAttributes
+// TestWindowCoveringReadsEveryAdvertisedAttribute walks the description's Attributes
 // and requires MatterRead to answer each one. A server that lists an
 // attribute it cannot read answers UnsupportedAttribute on a wildcard
 // read, which Apple Home and chip-tool both treat as a conformance
@@ -181,15 +180,15 @@ func TestWindowCoveringModeWriteRejectsANonNumericValue(t *testing.T) {
 func TestWindowCoveringReadsEveryAdvertisedAttribute(t *testing.T) {
 	t.Parallel()
 	srv := newLiftServer()
-	for _, attrID := range srv.MatterAttributes() {
-		if _, ok := srv.MatterRead(attrID); !ok {
+	for _, attrID := range srv.MatterDescribe().Attributes {
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID); !ok {
 			t.Errorf("MatterRead(0x%04X): ok = false, but the attribute is advertised", attrID)
 		}
 	}
 	// An attribute this profile does not carry stays unsupported: tilt
 	// needs the TL feature (window-covering-cluster.element.ts:96-99).
 	// CurrentPositionTiltPercent100ths, id 0xf.
-	if _, ok := srv.MatterRead(0x000F); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F); ok {
 		t.Error("CurrentPositionTiltPercent100ths answered on a lift-only server")
 	}
 }
@@ -204,11 +203,11 @@ func TestWindowCoveringDeprecatedLiftPercentageTracksPercent100ths(t *testing.T)
 	t.Parallel()
 	srv := newLiftServer()
 	if _, err := srv.MatterInvoke(
-		context.Background(), wcdef.CmdGoToLiftPercentage, uint16(7350),
+		context.Background(), wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 7350},
 	); err != nil {
 		t.Fatalf("GoToLiftPercentage: %v", err)
 	}
-	raw, ok := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercentage)
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionLiftPercentage)
 	if !ok {
 		t.Fatal("CurrentPositionLiftPercentage: ok = false")
 	}

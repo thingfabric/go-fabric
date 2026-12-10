@@ -7,7 +7,13 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
+	"thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster/modebase"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -85,9 +91,9 @@ func derivations(t *testing.T) []struct {
 func TestParityMatterJS_ModeBaseDerivations(t *testing.T) {
 	t.Parallel()
 	for _, d := range derivations(t) {
-		js := paritytest.ClusterSnapshot(t, d.srv.MatterClusterID())
+		js := paritytest.ClusterSnapshot(t, d.srv.MatterDescribe().ID)
 		if js.Name != d.name || js.Revision != d.srv.Revision() {
-			t.Errorf("0x%04X: matter.js %s rev %d, server rev %d", d.srv.MatterClusterID(), js.Name, js.Revision, d.srv.Revision())
+			t.Errorf("0x%04X: matter.js %s rev %d, server rev %d", d.srv.MatterDescribe().ID, js.Name, js.Revision, d.srv.Revision())
 		}
 		features := map[string]bool{}
 		for _, a := range js.Attributes {
@@ -104,7 +110,7 @@ func TestParityMatterJS_ModeBaseDerivations(t *testing.T) {
 				conformance = base.conformance
 			}
 			required, allowed := paritytest.Conformance(t, conformance, features)
-			has := slices.Contains(d.srv.MatterAttributes(), a.ID)
+			has := slices.Contains(d.srv.MatterDescribe().Attributes, datatype.AttributeID(a.ID))
 			if required && !has || has && !allowed {
 				t.Errorf("%s %s (%q) served=%v", d.name, a.Name, conformance, has)
 			}
@@ -136,12 +142,12 @@ func TestParityMatterJS_ModeBaseDerivations(t *testing.T) {
 			accepted = []uint32{modeBase.commands["ChangeToMode"].id}
 			generated = []uint32{modeBase.commands["ChangeToModeResponse"].id}
 		}
-		if !slices.Equal(d.srv.MatterAcceptedCommands(), accepted) || !slices.Equal(d.srv.MatterGeneratedCommands(), generated) {
+		if !slices.Equal(paritytest.Uint32s(d.srv.MatterDescribe().AcceptedCommands), accepted) || !slices.Equal(paritytest.Uint32s(d.srv.MatterDescribe().GeneratedCommands), generated) {
 			t.Errorf("%s command lists %v / %v, matter.js %v / %v", d.name,
-				d.srv.MatterAcceptedCommands(), d.srv.MatterGeneratedCommands(), accepted, generated)
+				d.srv.MatterDescribe().AcceptedCommands, d.srv.MatterDescribe().GeneratedCommands, accepted, generated)
 		}
-		if len(js.Events) != 0 || len(d.srv.MatterEvents()) != 0 {
-			t.Errorf("%s events %v / %v", d.name, js.Events, d.srv.MatterEvents())
+		if len(js.Events) != 0 || len(d.srv.MatterDescribe().Events) != 0 {
+			t.Errorf("%s events %v / %v", d.name, js.Events, d.srv.MatterDescribe().Events)
 		}
 	}
 }
@@ -152,7 +158,7 @@ func TestParityMatterJS_ModeBaseDerivations(t *testing.T) {
 func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 	t.Parallel()
 	for _, d := range derivations(t) {
-		js := paritytest.ClusterSnapshot(t, d.srv.MatterClusterID())
+		js := paritytest.ClusterSnapshot(t, d.srv.MatterDescribe().ID)
 		for _, f := range js.Features {
 			switch f.Name {
 			case "DEPONOFF":
@@ -160,8 +166,8 @@ func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 					t.Errorf("%s DEPONOFF conformance %q", d.name, f.Conformance)
 				}
 			case "DIRECTMODECH":
-				if f.Conformance != "O" || uint32(modebase.FeatureDirectModeChange) != 1<<f.Bit {
-					t.Errorf("%s DIRECTMODECH %+v, constant 0x%X", d.name, f, uint32(modebase.FeatureDirectModeChange))
+				if f.Conformance != "O" || uint32(modebase.Feature(rvcrunmode.FeatureDirectModeChange)) != 1<<f.Bit {
+					t.Errorf("%s DIRECTMODECH %+v, constant 0x%X", d.name, f, uint32(modebase.Feature(rvcrunmode.FeatureDirectModeChange)))
 				}
 				build := map[string]func(modebase.Config) (*modebase.Server, error){
 					"RvcRunMode": modebase.NewRvcRunMode, "RvcCleanMode": modebase.NewRvcCleanMode,
@@ -171,7 +177,7 @@ func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 					t.Errorf("%s defines DIRECTMODECH; the server refuses it", d.name)
 					continue
 				}
-				if _, err := build(modebase.Config{Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode, Features: modebase.FeatureDirectModeChange}); err != nil {
+				if _, err := build(modebase.Config{Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); err != nil {
 					t.Errorf("%s with DIRECTMODECH: %v", d.name, err)
 				}
 			default:
@@ -188,16 +194,19 @@ func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 func TestParityMatterJS_ModeBaseDeviceTypes(t *testing.T) {
 	t.Parallel()
 	const rvc, washer, dishwasher, dryer = 0x0074, 0x0073, 0x0075, 0x007C
-	if !schema.DeviceTypeRequiresServerCluster(rvc, modebase.ClusterIDRvcRunMode) {
+	if !schema.DeviceTypeRequiresServerCluster(rvc, rvcrunmode.ClusterID) {
 		t.Error("RoboticVacuumCleaner does not mandate RvcRunMode")
 	}
-	for _, c := range []struct{ dt, cluster uint32 }{
-		{rvc, modebase.ClusterIDRvcCleanMode},
-		{washer, modebase.ClusterIDLaundryWasherMode},
-		{dryer, modebase.ClusterIDLaundryWasherMode},
-		{dishwasher, modebase.ClusterIDDishwasherMode},
+	for _, c := range []struct {
+		dt      datatype.DeviceTypeID
+		cluster datatype.ClusterID
+	}{
+		{rvc, rvccleanmode.ClusterID},
+		{washer, laundrywashermode.ClusterID},
+		{dryer, laundrywashermode.ClusterID},
+		{dishwasher, dishwashermode.ClusterID},
 	} {
-		if ok, _ := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(c.dt), c.cluster); !ok {
+		if ok, _ := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !ok {
 			t.Errorf("device type 0x%04X does not allow 0x%04X", c.dt, c.cluster)
 		}
 	}
@@ -223,10 +232,10 @@ func TestParityMatterJS_ModeBaseEnumValues(t *testing.T) {
 		t.Errorf("ModeTag values %v, want %v", tagValues, wantTags)
 	}
 	statuses := []modebase.Status{
-		modebase.StatusSuccess, modebase.StatusUnsupportedMode, modebase.StatusGenericFailure, modebase.StatusInvalidInMode,
-		modebase.StatusCleaningInProgress, modebase.StatusStuck, modebase.StatusDustBinMissing, modebase.StatusDustBinFull,
-		modebase.StatusWaterTankEmpty, modebase.StatusWaterTankMissing, modebase.StatusWaterTankLidOpen,
-		modebase.StatusMopCleaningPadMissing, modebase.StatusBatteryLow,
+		modebase.Status(rvcrunmode.ModeChangeStatusSuccess), modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode), modebase.Status(rvcrunmode.ModeChangeStatusGenericFailure), modebase.Status(rvcrunmode.ModeChangeStatusInvalidInMode),
+		modebase.Status(rvccleanmode.ModeChangeStatusCleaningInProgress), modebase.Status(rvcrunmode.ModeChangeStatusStuck), modebase.Status(rvcrunmode.ModeChangeStatusDustBinMissing), modebase.Status(rvcrunmode.ModeChangeStatusDustBinFull),
+		modebase.Status(rvcrunmode.ModeChangeStatusWaterTankEmpty), modebase.Status(rvcrunmode.ModeChangeStatusWaterTankMissing), modebase.Status(rvcrunmode.ModeChangeStatusWaterTankLidOpen),
+		modebase.Status(rvcrunmode.ModeChangeStatusMopCleaningPadMissing), modebase.Status(rvcrunmode.ModeChangeStatusBatteryLow),
 	}
 	if want := []modebase.Status{0, 1, 2, 3, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48}; !slices.Equal(statuses, want) {
 		t.Errorf("ModeChangeStatus values %v, want %v", statuses, want)

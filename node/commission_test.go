@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -24,23 +25,23 @@ import (
 )
 
 const (
-	testFabricID   uint64 = 0x0000_0000_0000_0F0B
-	testNodeID     uint64 = 0x0000_0000_0000_1234
-	otherAdminNode uint64 = 0x0000_0000_0000_2222
+	testFabricID   datatype.FabricID = 0x0000_0000_0000_0F0B
+	testNodeID     datatype.NodeID   = 0x0000_0000_0000_1234
+	otherAdminNode datatype.NodeID   = 0x0000_0000_0000_2222
 
-	clusterBasicInformation uint32 = 0x0028
-	attrNodeLabel           uint32 = 0x0005
-	clusterAccessControl    uint32 = 0x001F
-	attrACL                 uint32 = 0x0000
-	clusterDescriptor       uint32 = 0x001D
-	attrPartsList           uint32 = 0x0003
+	clusterBasicInformation datatype.ClusterID   = 0x0028
+	attrNodeLabel           datatype.AttributeID = 0x0005
+	clusterAccessControl    datatype.ClusterID   = 0x001F
+	attrACL                 datatype.AttributeID = 0x0000
+	clusterDescriptor       datatype.ClusterID   = 0x001D
+	attrPartsList           datatype.AttributeID = 0x0003
 
 	privilegeView       = 1
 	privilegeAdminister = 5
 	authModeCASE        = 2
 )
 
-func attr(endpoint uint16, cluster, attribute uint32) im.ConcreteAttributePath {
+func attr(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: endpoint, Cluster: cluster, Attribute: attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -71,7 +72,7 @@ func TestAddNOCCommissionsFreshNode(t *testing.T) {
 	t.Parallel()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n := newNode(t, cfg)
 	if err := n.Start(context.Background()); err != nil {
 		t.Fatalf("Start: %v", err)
@@ -131,7 +132,7 @@ func TestCASEReadsAdministratorACL(t *testing.T) {
 	if privilege.Uint != privilegeAdminister || authMode.Uint != authModeCASE {
 		t.Errorf("entry privilege %d auth mode %d, want Administer (5) over CASE (2)", privilege.Uint, authMode.Uint)
 	}
-	if len(subjects.Children) != 1 || subjects.Children[0].Uint != bridgetest.DefaultControllerNodeID {
+	if len(subjects.Children) != 1 || datatype.NodeID(subjects.Children[0].Uint) != bridgetest.DefaultControllerNodeID {
 		t.Errorf("entry subjects %+v, want [%d]", subjects.Children, bridgetest.DefaultControllerNodeID)
 	}
 	if !targets.IsNull {
@@ -165,8 +166,8 @@ func TestWriteWithoutPrivilegeIsUnsupportedAccess(t *testing.T) {
 	ctx := context.Background()
 	status, err := admin.Write(ctx, attr(0, clusterAccessControl, attrACL), func(e *tlv.Encoder, tag tlv.Tag) {
 		e.StartArray(tag)
-		aclEntry(e, privilegeAdminister, bridgetest.DefaultControllerNodeID)
-		aclEntry(e, privilegeView, otherAdminNode)
+		aclEntry(e, privilegeAdminister, uint64(bridgetest.DefaultControllerNodeID))
+		aclEntry(e, privilegeView, uint64(otherAdminNode))
 		_ = e.EndContainer()
 	})
 	if err != nil || status != im.StatusSuccess {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityConstants: matter.js
@@ -39,8 +40,9 @@ func TestParityProviderPathFloors(t *testing.T) {
 func TestParityWriteExemption(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		cluster, attribute uint32
-		chunked            bool
+		cluster   datatype.ClusterID
+		attribute datatype.AttributeID
+		chunked   bool
 	}{{0x001F, 0x0000, false}, {0x001F, 0x0001, false}, {0x001F, 0x0002, true}, {0x001E, 0x0000, true}} {
 		if got := interaction.ListChunked(c.cluster, c.attribute); got != c.chunked {
 			t.Errorf("0x%04X/0x%04X chunked %v, want %v", c.cluster, c.attribute, got, c.chunked)

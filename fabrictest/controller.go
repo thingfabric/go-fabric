@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller"
@@ -24,9 +25,11 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -34,18 +37,18 @@ import (
 // DefaultFabricID is the fabric a controller of the site administers when
 // its options name none — matter.js MockSite.addController's admin fabric
 // id 1 (mock-site.ts:112).
-const DefaultFabricID uint64 = 1
+const DefaultFabricID datatype.FabricID = 1
 
 // ControllerOptions configures [Site.AddController].
 type ControllerOptions struct {
 	// FabricID is the fabric the controller creates; 0 is
 	// [DefaultFabricID].
-	FabricID uint64
+	FabricID datatype.FabricID
 	// NodeID is the controller's node id on the fabric, its root node id;
 	// 0 is bridgetest.DefaultControllerNodeID (chip-tool's 112233).
-	NodeID uint64
+	NodeID datatype.NodeID
 	// VendorID is the fabric's admin vendor id; 0 is 0xFFF1.
-	VendorID uint16
+	VendorID datatype.VendorID
 	// Label is the fabric label; empty is "fabrictest".
 	Label string
 	// CATs are the CASE Authenticated Tags of the controller's NOC.
@@ -58,21 +61,30 @@ type ControllerOptions struct {
 	Logger *slog.Logger
 	// Registry, when set, edits the configuration of the client node
 	// registry before it is built, on every start of the controller
-	// ([Controller.Restart] included): its hooks, AutoStart, the node
-	// template. Its Store is the controller's own [client.MemoryStore],
-	// kept across restarts; an edit may replace it. [Site.ControllerConfig]
-	// fails the test when it is set: a controller.Config takes the
-	// registry's node template and hooks only (Node, HooksFor).
+	// ([Controller.Restart] included): AutoStart, the node template. Its
+	// Store is the controller's own [client.MemoryStore], kept across
+	// restarts; an edit may replace it. [Site.ControllerConfig] fails the
+	// test when it is set: a controller.Config takes the registry's node
+	// template only (Node).
 	Registry func(*client.RegistryConfig)
+	// Observe, when set, is given the client node registry once it is
+	// built, on every start of the controller ([Controller.Restart]
+	// included), before anything starts a node: the place to register
+	// the registry's node observers (client.Registry.OnNode…), which a
+	// restart's new registry does not carry over. [Site.ControllerConfig]
+	// fails the test when it is set: a controller.Config's registry is
+	// observed on [controller.Controller.Registry] after New.
+	Observe func(*client.Registry)
 	// Scanners are the commissioner's scanners, told to forget a device it
 	// commissioned (controller.Config.Scanners); nil is none.
 	Scanners []commissioner.CommissionedScanner
 	// Attestation is the commissioner's trust store; nil is
 	// attestation.TestStore (the CSA test PAAs, test roots accepted).
 	Attestation attestation.PAAStore
-	// NoAttestationStore commissions without a trust store — matter.js's
-	// controller without a DclCertificateService: every attestation
-	// carries the DclServiceUnavailable warning. It overrides Attestation.
+	// NoAttestationStore commissions with attestation.Unchecked() —
+	// matter.js's controller without a DclCertificateService: every
+	// attestation carries the DclServiceUnavailable warning. It overrides
+	// Attestation.
 	NoAttestationStore bool
 	// Networks overrides the network profiles' templates (matter.js
 	// `network: { profiles }`, NetworkServer.ts:254 at db91886c); nil keeps
@@ -92,7 +104,7 @@ type ControllerOptions struct {
 	Sessions *controller.SessionIntervals
 	// TransportPreference is each peer's preferred transport
 	// (controller.Config.TransportPreference).
-	TransportPreference exchange.Transport
+	TransportPreference route.Transport
 	// OTA turns on controller.New's OTA push ([Site.ControllerConfig]):
 	// the provider on the controller's own identity. The fabrictest
 	// Controller ignores it.
@@ -125,7 +137,7 @@ type Controller struct {
 	names    *discovery.Names
 	ca       *ca.CA
 	fabric   *commissioner.Fabric
-	resume   *peer.MemoryResumptionStore
+	resume   *handshake.MemoryResumptionStore
 	set      *peer.Set
 	subs     *interaction.Subscriptions
 	com      *commissioner.Commissioner
@@ -166,7 +178,7 @@ func (s *Site) AddController(opts ControllerOptions) *Controller {
 	if opts.Logger == nil {
 		opts.Logger = s.log
 	}
-	c := &Controller{site: s, index: s.index(), opts: opts, caStore: &ca.MemoryStore{}, resume: &peer.MemoryResumptionStore{}, regStore: &client.MemoryStore{}}
+	c := &Controller{site: s, index: s.index(), opts: opts, caStore: &ca.MemoryStore{}, resume: &handshake.MemoryResumptionStore{}, regStore: &client.MemoryStore{}}
 	c.group = s.newGroup("controller " + strconv.Itoa(c.index))
 	if err := c.start(); err != nil {
 		c.Close()
@@ -279,18 +291,18 @@ func (c *Controller) build() (*stack, error) {
 		// ends before the stack stopped it is reported, not seen only as
 		// the timeouts that follow (R2-P6-test-2519); the close waits for
 		// this goroutine, so the report lands before the test ends.
-		err := l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleDatagram(buf, src) })
+		err := l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 		if ctx.Err() == nil {
 			c.site.logTeardown(fmt.Sprintf("controller %d: the socket's serve ended", c.index), cmp.Or(err, errServeEnded))
 		}
 	}()
 	st.names = discovery.NewNames(newQueryConn(c.site), log)
-	if st.ca, err = ca.New(ca.Config{Store: c.caStore, Clock: clk, IntermediateCA: c.opts.IntermediateCA}); err != nil {
+	if st.ca, err = ca.New(context.Background(), ca.Config{Store: c.caStore, Clock: clk, IntermediateCA: c.opts.IntermediateCA}); err != nil {
 		return st, fmt.Errorf("certificate authority: %w", err)
 	}
-	if st.fabric, err = commissioner.NewFabric(st.ca, commissioner.FabricConfig{
+	if st.fabric, err = commissioner.NewFabric(context.Background(), st.ca, commissioner.FabricConfig{
 		FabricID: c.opts.FabricID, RootNodeID: c.opts.NodeID, VendorID: c.opts.VendorID, Label: c.opts.Label, CATs: c.opts.CATs,
-		Store: c.caStore,
+		Store: c.caStore, Logger: log,
 	}); err != nil {
 		return st, fmt.Errorf("fabric: %w", err)
 	}
@@ -308,7 +320,7 @@ func (c *Controller) build() (*stack, error) {
 	// With Fabrics the commissioner runs the CASE responder that adopts
 	// the sessions a device opens to the controller into the peer set.
 	if st.com, err = commissioner.New(commissioner.Context{
-		Exchanges: st.mgr, Peers: st.set, Attestation: c.trustStore(), Logger: log, Clock: clk,
+		Exchanges: st.mgr, Peers: st.set, Attestation: trustStore(c.opts), Logger: log, Clock: clk,
 		Subscriptions: st.subs, Fabrics: []*commissioner.Fabric{st.fabric}, Resumption: c.resume, Scanners: c.opts.Scanners,
 	}); err != nil {
 		return st, fmt.Errorf("commissioner: %w", err)
@@ -321,19 +333,25 @@ func (c *Controller) build() (*stack, error) {
 		c.opts.Registry(&rc)
 		c.regStore = rc.Store
 	}
-	if st.reg, err = client.NewRegistry(rc); err != nil {
+	if st.reg, err = client.NewRegistry(context.Background(), rc); err != nil {
 		return st, fmt.Errorf("client registry: %w", err)
+	}
+	if c.opts.Observe != nil {
+		c.opts.Observe(st.reg)
 	}
 	return st, nil
 }
 
-// trustStore is the commissioner's attestation trust store.
-func (c *Controller) trustStore() attestation.PAAStore {
+// trustStore is the commissioner's attestation trust store of opts:
+// Unchecked with NoAttestationStore, opts.Attestation when set, and the
+// CSA test PAAs otherwise — the test set named here, since neither the
+// commissioner nor controller.New takes a nil store.
+func trustStore(opts ControllerOptions) attestation.PAAStore {
 	switch {
-	case c.opts.NoAttestationStore:
-		return nil
-	case c.opts.Attestation != nil:
-		return c.opts.Attestation
+	case opts.NoAttestationStore:
+		return attestation.Unchecked()
+	case opts.Attestation != nil:
+		return opts.Attestation
 	}
 	return attestation.TestStore()
 }
@@ -414,7 +432,7 @@ func (st *stack) close(ctx context.Context) error {
 		st.set.Close(ctx)
 	}
 	if st.mgr != nil {
-		errs = append(errs, st.mgr.Shutdown(ctx))
+		errs = append(errs, st.mgr.Close(ctx))
 	}
 	if st.stop != nil {
 		st.stop()
@@ -472,7 +490,7 @@ func (c *Controller) Registry() *client.Registry {
 
 // answers reports whether the controller is node nodeID of the fabric
 // with compressedFabricID.
-func (c *Controller) answers(compressedFabricID [8]byte, nodeID uint64) bool {
+func (c *Controller) answers(compressedFabricID [8]byte, nodeID datatype.NodeID) bool {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.fabric != nil && c.fabric.Identity.CompressedFabricID == compressedFabricID && c.opts.NodeID == nodeID
@@ -482,7 +500,7 @@ func (c *Controller) answers(compressedFabricID [8]byte, nodeID uint64) bool {
 type CommissionOptions struct {
 	// NodeID is the node id the device is assigned; 0 lets the
 	// commissioner draw a random one no peer of the fabric has.
-	NodeID uint64
+	NodeID datatype.NodeID
 	// Edit, when set, edits the commissioner's options before the flow
 	// runs: an attestation policy, a regulatory location, a timeout.
 	Edit func(*commissioner.Options)
@@ -510,11 +528,8 @@ func (c *Controller) Commission(ctx context.Context, d *Device, opts CommissionO
 	if opts.Edit != nil {
 		opts.Edit(&o)
 	}
-	var res commissioner.Result
-	err := c.site.Run(ctx, func(ctx context.Context) error {
-		var err error
-		res, err = com.Commission(ctx, o)
-		return err
+	res, err := runValue(ctx, c.site, func(ctx context.Context) (commissioner.Result, error) {
+		return com.Commission(ctx, o)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("fabrictest: commission device %d: %w", d.index, err)
@@ -542,7 +557,7 @@ func (c *Controller) Commission(ctx context.Context, d *Device, opts CommissionO
 // local node ids alone match a session on another controller's fabric of
 // the same device (review II, R2-C2-test-2503; the class of
 // R2-P6-test-2514, [Pair.Grant]).
-func (c *Controller) awaitDeviceSession(ctx context.Context, d *Device, deviceNodeID uint64) error {
+func (c *Controller) awaitDeviceSession(ctx context.Context, d *Device, deviceNodeID datatype.NodeID) error {
 	c.mu.RLock()
 	controllerNodeID := c.opts.NodeID
 	var cfid [8]byte
@@ -552,7 +567,7 @@ func (c *Controller) awaitDeviceSession(ctx context.Context, d *Device, deviceNo
 	c.mu.RUnlock()
 	return c.site.Eventually(ctx, "the device's CASE session with the controller", func() bool {
 		index, ok := d.fabricIndexOf(ctx, cfid, deviceNodeID)
-		return ok && d.listsCASESession(func(fabric uint8, peer, local uint64) bool {
+		return ok && d.listsCASESession(func(fabric datatype.FabricIndex, peer, local datatype.NodeID) bool {
 			return fabric == index && peer == controllerNodeID && local == deviceNodeID
 		})
 	})
@@ -566,7 +581,7 @@ type Pair struct {
 	Device     *Device
 	// Address is the device's peer address on the controller's fabric;
 	// zero before commissioning.
-	Address PeerAddress
+	Address client.PeerAddress
 
 	// The pair's transport — the client machinery's peer, interaction and
 	// PASE session — is the module's seam (internal/fabrictestseam), not

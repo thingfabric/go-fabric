@@ -19,7 +19,7 @@ import (
 // as the page shows it, so the page cannot drift from the API.
 func TestPlugToggles(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	plug, err := device.NewOnOffPlugInUnit(device.Options{
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{
 		StableKey: device.StringKey("plug:1"), Name: "plug",
 	})
 	if err != nil {
@@ -48,10 +48,10 @@ func TestPlugToggles(t *testing.T) {
 
 	// The page's Time section: a change made locally reaches the
 	// subscriber once the clock passes the subscription's floor.
-	reports := make(chan *fabrictest.Report, 8)
-	sub, err := fabrictest.Subscribe(ctx, pair, fabrictest.SubscribeRequest{
-		Attributes: []fabrictest.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
-		Updated:    func(r *fabrictest.Report) error { reports <- r; return nil },
+	reports := make(chan *client.Report, 8)
+	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribePaths{
+		Attributes: []client.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
+		Updated:    func(r *client.Report) error { reports <- r; return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

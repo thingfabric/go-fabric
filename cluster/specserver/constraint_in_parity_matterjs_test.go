@@ -8,17 +8,21 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lcfg "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
 	tfl "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // countingSink counts the writes that reach it.
 type countingSink struct{ writes int }
 
-func (s *countingSink) MatterWriteAttribute(context.Context, uint32, any) error {
+func (s *countingSink) MatterWriteAttribute(context.Context, datatype.AttributeID, any) error {
 	s.writes++
 	return nil
 }
@@ -66,15 +70,15 @@ func TestConstraintInParityMatterJS(t *testing.T) {
 				sink := &countingSink{}
 				srv, err := specserver.New(def, fx.opts, specserver.Config{
 					Sink:    sink,
-					Initial: map[uint32]any{peer.ID: fx.set},
+					Initial: map[datatype.AttributeID]any{peer.ID: fx.set},
 				})
 				if err != nil {
 					t.Fatalf("NewServer: %v", err)
 				}
-				if err := srv.MatterWrite(context.Background(), a.ID, fx.member); err != nil {
+				if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), a.ID, fx.member); err != nil {
 					t.Fatalf("write of a member %v: %v", fx.member, err)
 				}
-				err = srv.MatterWrite(context.Background(), a.ID, fx.outsider)
+				_, err = srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), a.ID, fx.outsider)
 				var se *spec.StatusError
 				if !errors.As(err, &se) || se.Status != im.StatusConstraintError {
 					t.Fatalf("write of %v outside %s: %v, want CONSTRAINT_ERROR", fx.outsider, a.Constraint.In, err)
@@ -111,7 +115,7 @@ func TestConstraintInStartUpAndSetParityMatterJS(t *testing.T) {
 	type startUp struct {
 		def          *spec.Cluster
 		opts         specserver.Selection
-		active, list uint32
+		active, list datatype.AttributeID
 		set          any
 		member       any
 		outsider     any
@@ -135,13 +139,13 @@ func TestConstraintInStartUpAndSetParityMatterJS(t *testing.T) {
 				t.Fatalf("fixture: the active attribute 0x%X must precede its list 0x%X to test the order", c.active, c.list)
 			}
 			srv, err := specserver.New(c.def, c.opts, specserver.Config{
-				Initial: map[uint32]any{c.active: c.member, c.list: c.set},
+				Initial: map[datatype.AttributeID]any{c.active: c.member, c.list: c.set},
 			})
 			if err != nil {
 				t.Fatalf("NewServer with a member: %v", err)
 			}
 			_, err = specserver.New(c.def, c.opts, specserver.Config{
-				Initial: map[uint32]any{c.active: c.outsider, c.list: c.set},
+				Initial: map[datatype.AttributeID]any{c.active: c.outsider, c.list: c.set},
 			})
 			var se *spec.StatusError
 			if !errors.Is(err, specserver.ErrInvalidValue) || !errors.As(err, &se) || se.Status != im.StatusConstraintError {
@@ -153,7 +157,7 @@ func TestConstraintInStartUpAndSetParityMatterJS(t *testing.T) {
 			if v, _ := srv.Value(c.active); v == nil {
 				t.Errorf("refused Set cleared the value")
 			}
-			if err := srv.SetAttributes(map[uint32]any{c.active: c.outsider, c.list: []any{c.outsider}}); err != nil {
+			if err := srv.SetAttributes(specbase.Values{c.active: c.outsider, c.list: []any{c.outsider}}); err != nil {
 				t.Errorf("SetAttributes of an outsider with a list holding it: %v", err)
 			}
 		})

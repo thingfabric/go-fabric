@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -58,8 +59,8 @@ func (f *fakeTransport) last(t *testing.T) sent {
 }
 
 const (
-	senderFabricID uint64 = 0x0FAB
-	senderNodeID   uint64 = 0x1B669
+	senderFabricID datatype.FabricID = 0x0FAB
+	senderNodeID   datatype.NodeID   = 0x1B669
 )
 
 var senderCompressed = [8]byte{0x87, 0xE1, 0xB0, 0x04, 0xE2, 0x35, 0xA1, 0x30}
@@ -128,7 +129,7 @@ func TestSenderKeySelection(t *testing.T) {
 		t.Errorf("a key starting in the future: %v, want ErrKeyNotStarted", err)
 	}
 	for name, gid := range map[string]uint16{"unmapped": 13, "mapped to an absent key set": 12} {
-		if _, err := m.Sender(ctx, 1, gid); !errors.Is(err, ErrNoKey) {
+		if _, err := m.Sender(ctx, 1, datatype.GroupID(gid)); !errors.Is(err, ErrNoKey) {
 			t.Errorf("%s: %v, want ErrNoKey", name, err)
 		}
 	}
@@ -167,10 +168,10 @@ func collidingEpochKeys(t *testing.T) (a, b []byte) {
 		ek[0], ek[1], ek[2], ek[3] = byte(i), byte(i>>8), byte(i>>16), 0xEE
 		op, _ := OperationalKey(ek, senderCompressed)
 		sid, _ := SessionID(op)
-		if prev, ok := seen[sid]; ok {
+		if prev, ok := seen[uint16(sid)]; ok {
 			return prev, ek
 		}
-		seen[sid] = ek
+		seen[uint16(sid)] = ek
 	}
 	t.Fatal("no session id collision found")
 	return nil, nil
@@ -234,7 +235,7 @@ func TestSenderDatagramMatchesMatterJS(t *testing.T) {
 		}
 		ran++
 		s := &Sender{
-			sessionID: f.GroupSessionID, groupID: f.GroupID, nodeID: mustUint(t, f.SourceNodeID),
+			sessionID: f.GroupSessionID, groupID: f.GroupID, nodeID: datatype.NodeID(mustUint(t, f.SourceNodeID)),
 			key: mustHex(t, f.OperationalKey), privacyKey: mustHex(t, f.PrivacyKey),
 		}
 		plain := mustHex(t, f.Plaintext)
@@ -292,14 +293,14 @@ func TestSenderSendsTheGroupMessage(t *testing.T) {
 			t.Fatal(err)
 		}
 		if msg.Duplicate || msg.SourceNodeID != senderNodeID || msg.GroupID != 257 || msg.Header.SessionID != s.SessionID() ||
-			!msg.Header.Privacy || msg.Header.MessageCounter != 0x0010_0001+uint32(i) || msg.KeySetID != 417 {
+			!msg.Header.Privacy || msg.Header.MessageCounter != datatype.MessageCounter(0x0010_0001+uint32(i)) || msg.KeySetID != 417 {
 			t.Fatalf("decoded %+v", msg)
 		}
 		ph, n, err := message.UnmarshalProtocolHeader(msg.Payload)
 		if err != nil || !ph.Initiator || ph.NeedsAck || ph.HasAck || ph.ProtocolID != 1 || ph.Opcode != 8 || !bytes.Equal(msg.Payload[n:], []byte{0x15, 0x18}) {
 			t.Fatalf("payload header %+v (%v)", ph, err)
 		}
-		exchanges = append(exchanges, ph.ExchangeID)
+		exchanges = append(exchanges, uint16(ph.ExchangeID))
 	}
 	if exchanges[1] != exchanges[0]+1 || exchanges[2] != exchanges[1]+1 {
 		t.Errorf("exchange ids %v do not count up", exchanges)
@@ -348,7 +349,7 @@ func TestNextExchangeIDWraps(t *testing.T) {
 	m, _ := NewManager(newMemStore(), nil)
 	m.exchangeSeeded, m.exchangeID = true, 0xFFFE
 	for _, want := range []uint16{0xFFFF, 0, 1} {
-		if got, err := m.nextExchangeID(); err != nil || got != want {
+		if got, err := m.nextExchangeID(); err != nil || got != datatype.ExchangeID(want) {
 			t.Fatalf("%#x (%v), want %#x", got, err, want)
 		}
 	}

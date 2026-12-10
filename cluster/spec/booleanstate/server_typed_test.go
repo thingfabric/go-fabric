@@ -10,18 +10,20 @@ import (
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 type emitted struct {
-	endpoint           uint16
-	clusterID, eventID uint32
-	data               any
-	priority           contract.EventPriority
+	endpoint  datatype.EndpointNumber
+	clusterID datatype.ClusterID
+	eventID   datatype.EventID
+	data      any
+	priority  contract.EventPriority
 }
 
 type recorder struct{ events []emitted }
 
-func (r *recorder) MatterEmitEvent(endpoint uint16, clusterID, eventID uint32, data any, priority contract.EventPriority) {
+func (r *recorder) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, priority contract.EventPriority) {
 	r.events = append(r.events, emitted{endpoint, clusterID, eventID, data, priority})
 }
 

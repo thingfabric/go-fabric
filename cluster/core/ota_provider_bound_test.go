@@ -10,7 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -39,21 +42,21 @@ func TestOTAProvider_InProgressBoundedPerFabric(t *testing.T) {
 	}
 	m := f.p.mgr.(*otaStandaloneManager)
 	for i := range 3 * otaAttemptsPerFabric {
-		peer := OTAPeer{FabricIndex: otaTestFabric, NodeID: uint64(100 + i)}
+		peer := OTAPeer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(100 + i)}
 		m.ApplyUpdate(context.Background(), peer, []byte{byte(i)}, 2, 0)
 		f.clock.Advance(time.Second)
 	}
-	m.ApplyUpdate(context.Background(), OTAPeer{FabricIndex: otaTestFabric + 1, NodeID: 1}, []byte{1}, 2, 0)
+	m.ApplyUpdate(context.Background(), OTAPeer{FabricIndex: datatype.FabricIndex(otaTestFabric + 1), NodeID: 1}, []byte{1}, 2, 0)
 	m.mu.Lock()
 	n, other := 0, 0
 	for _, a := range m.set.All() {
-		if a.Peer().FabricIndex == otaTestFabric {
+		if a.Peer().FabricIndex == datatype.FabricIndex(otaTestFabric) {
 			n++
 		} else {
 			other++
 		}
 	}
-	oldest := m.set.Of(OTAPeer{FabricIndex: otaTestFabric, NodeID: uint64(100 + 2*otaAttemptsPerFabric)})
+	oldest := m.set.Of(OTAPeer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(100 + 2*otaAttemptsPerFabric)})
 	m.mu.Unlock()
 	if n != otaAttemptsPerFabric || other != 1 || len(oldest) != 1 {
 		t.Errorf("fabric holds %d attempts (want %d), other fabric %d (want 1), oldest kept %d (want 1)", n, otaAttemptsPerFabric, other, len(oldest))
@@ -66,7 +69,12 @@ func TestOTAProvider_InProgressBoundedPerFabric(t *testing.T) {
 func TestOTAProvider_GroupMessageIsNotCASE(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
-	ctx := im.WithGroupSubject(otaCtx(7), im.GroupSubject{GroupID: 1})
+	ctx := contract.WithSubject(otaCtx(7), func() contract.Subject {
+		s := contract.SubjectOf(otaCtx(7))
+		s.AuthMode = contract.AuthModeGroup
+		s.Group = contract.GroupSubject{GroupID: 1}
+		return s
+	}())
 	_, err := f.p.MatterInvoke(ctx, provdef.CmdQueryImage, bdxQuery())
 	var se interface{ MatterStatusCode() im.StatusCode }
 	if !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {

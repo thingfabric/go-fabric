@@ -14,9 +14,13 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	closurecontroldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -39,11 +43,11 @@ type countingStore struct {
 	writes []string
 }
 
-func (c *countingStore) SetSetting(ctx context.Context, key, value string) error {
+func (c *countingStore) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
 	for _, p := range announcementKeys {
-		if strings.HasPrefix(key, p) {
+		if strings.HasPrefix(key.Name(), p) {
 			c.mu.Lock()
-			c.writes = append(c.writes, key)
+			c.writes = append(c.writes, key.Name())
 			c.mu.Unlock()
 			break
 		}
@@ -51,12 +55,12 @@ func (c *countingStore) SetSetting(ctx context.Context, key, value string) error
 	return c.Port.SetSetting(ctx, key, value)
 }
 
-func (c *countingStore) SetSettings(ctx context.Context, values map[string]string) error {
+func (c *countingStore) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
 	for key := range values {
 		for _, p := range announcementKeys {
-			if strings.HasPrefix(key, p) {
+			if strings.HasPrefix(key.Name(), p) {
 				c.mu.Lock()
-				c.writes = append(c.writes, key)
+				c.writes = append(c.writes, key.Name())
 				c.mu.Unlock()
 				break
 			}
@@ -86,7 +90,7 @@ func startRun(t *testing.T, db *sql.DB, p surface.Policies, configure func(*node
 	ctx := context.Background()
 	counter := &countingStore{Port: store.New(db)}
 	cfg := minimalConfig(db)
-	cfg.Store.Credentials = counter
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counter })
 	cfg.Surface = p
 	if configure != nil {
 		configure(&cfg)
@@ -113,7 +117,7 @@ func (r stabilityRun) stop(t *testing.T) {
 // rootVersion is the root's BasicInformation ConfigurationVersion.
 func rootVersion(t *testing.T, n *node.Node) uint32 {
 	t.Helper()
-	v, ok := n.Root().BasicInformation.MatterRead(0x0018)
+	v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018)
 	if !ok {
 		t.Fatal("BasicInformation serves no ConfigurationVersion")
 	}
@@ -147,7 +151,7 @@ func thermostat(t *testing.T, key string, withSchedules bool, p *surface.Policie
 		one, transitions := uint8(1), uint8(4)
 		decl.Initial = thermostatdef.Patch{ScheduleTypes: &types, NumberOfSchedules: &one, NumberOfScheduleTransitions: &transitions}
 	}
-	d, err := device.NewThermostat(device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{})}, decl)
+	d, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{})}, decl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,28 +189,6 @@ func TestSurfaceStableAcrossRestarts(t *testing.T) {
 	}
 }
 
-// TestRetiredExtensionOnTheNodeOnly: a host that still names the retired
-// BD-chip-Thermostat-Schedules on the node (Config.Surface) but not on a
-// device, or the other way round, composes — the digest leaves a retired
-// ID out — and the node's report does not list it; a restart after the
-// host drops the ID announces no change (owner decisions 731, 740).
-func TestRetiredExtensionOnTheNodeOnly(t *testing.T) {
-	db := openDB(t, filepath.Join(t.TempDir(), "retired.db"))
-	named := surface.Policies{Extensions: surface.NewExtensions("BD-chip-Thermostat-Schedules")}
-	first := startRun(t, db, named, nil, thermostat(t, "thermo", true, nil))
-	if rep := first.n.Surface(); rep.Extensions != nil {
-		t.Errorf("report extensions %v, want none", rep.Extensions)
-	}
-	first.stop(t)
-	again := startRun(t, db, surface.Policies{}, nil, thermostat(t, "thermo", true, &named))
-	if got := again.store.take(); len(got) != 0 {
-		t.Errorf("dropping the retired ID wrote %v", got)
-	}
-	if rootVersion(t, again.n) != 1 || len(again.n.Surface().Changed) != 0 {
-		t.Error("dropping the retired ID announced a change")
-	}
-}
-
 // TestSurfaceChangeAcrossARestart: declaring MSCH on the thermostat
 // between two runs raises its ConfigurationVersion and the
 // root's by one, not the light's; the report names the change — the
@@ -241,7 +223,7 @@ func TestSurfaceChangeAcrossARestart(t *testing.T) {
 	}
 	kinds := map[surface.Kind]bool{}
 	for _, ch := range c.Changes {
-		if ch.Endpoint != "thermo" || ch.Cluster != thermostatdef.ClusterID {
+		if ch.Endpoint != "thermo" || datatype.ClusterID(ch.Cluster) != thermostatdef.ClusterID {
 			t.Errorf("a change outside the thermostat cluster: %s", ch)
 		}
 		kinds[ch.Kind] = true
@@ -276,7 +258,7 @@ func TestSurfaceChangeInProcess(t *testing.T) {
 	var p surface.Policies // MSCH composes under the zero value (matter.js released it, #5044)
 	run := startRun(t, db, p, nil, thermostat(t, "thermo", false, &p))
 	ep := bridged(t, run.n, "thermo")
-	const identify uint32 = 0x0003
+	const identify datatype.ClusterID = 0x0003
 	desc, therm, ident := ep.ClusterDataVersion(0x001D), ep.ClusterDataVersion(thermostatdef.ClusterID), ep.ClusterDataVersion(identify)
 	var observed []surface.SurfaceChange
 	unobserve := run.n.Observe(node.Observers{OnSurfaceChanged: func(c surface.SurfaceChange) {
@@ -335,7 +317,7 @@ func TestSurfaceRootChangeRaisesTheRootAlone(t *testing.T) {
 	startRun(t, db, surface.Policies{}, nil, light(t, "light", nil)).stop(t)
 	p := surface.Policies{Extensions: surface.NewExtensions(timeSyncRow)}
 	run := startRun(t, db, p, func(c *node.Config) {
-		c.TimeSynchronization.Config = &node.TimeSynchronizationConfig{Features: timeSyncFeatures}
+		c.TimeSynchronization = node.TimeSynchronizationFeatures{Features: timeSyncFeatures}
 	}, light(t, "light", &p))
 	if got := rootVersion(t, run.n); got != 2 {
 		t.Errorf("root ConfigurationVersion %d, want 2", got)
@@ -360,7 +342,7 @@ func TestSurfaceRootChangeRaisesTheRootAlone(t *testing.T) {
 func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "withheld.db"))
 	closure := func(p *surface.Policies, label string) node.Endpoint {
-		d, err := device.NewClosure(device.Options{StableKey: endpoint.StringKey("closure"), Name: label, Surface: *cmp.Or(p, &surface.Policies{})},
+		d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("closure"), Name: label, Surface: *cmp.Or(p, &surface.Policies{})},
 			// MainState is required (decision 17): test input, no
 			// reference value.
 			closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning, Initial: closurecontroldef.Patch{MainState: new(closurecontroldef.MainStateStopped)}})
@@ -375,7 +357,8 @@ func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 	ctx := context.Background()
 	counter := &countingStore{Port: store.New(db)}
 	cfg := minimalConfig(db)
-	cfg.Store.Credentials, cfg.Surface = counter, low
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counter })
+	cfg.Surface = low
 	n := newNode(t, cfg)
 	if err := n.Aggregator().Add(ctx, light(t, "light", &low)); err != nil {
 		t.Fatal(err)
@@ -412,14 +395,14 @@ func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 // the pin there is no such decision (the control).
 func TestSurfaceBridgedConfigurationVersionAtAnOlderLevel(t *testing.T) {
 	const bdbi, configurationVersion = mattercore.BridgedDeviceBasicInformationClusterID, uint32(0x0018)
-	for _, level := range []surface.Level{"1.4.1", ""} {
+	for _, level := range []schema.Level{"1.4.1", ""} {
 		p := surface.Policies{Level: level}
 		run := startRun(t, openDB(t, filepath.Join(t.TempDir(), "d9.db")), p, nil, light(t, "light", &p))
 		rep := run.n.Surface()
 		served := false
 		for _, ep := range rep.Effective.Endpoints {
 			for _, c := range ep.Clusters {
-				if ep.Key == "light" && c.ID == bdbi && slices.Contains(c.Attributes, configurationVersion) {
+				if ep.Key == "light" && datatype.ClusterID(c.ID) == bdbi && slices.Contains(c.Attributes, configurationVersion) {
 					served = true
 				}
 			}
@@ -429,7 +412,7 @@ func TestSurfaceBridgedConfigurationVersionAtAnOlderLevel(t *testing.T) {
 		}
 		kept := false
 		for _, d := range rep.Decisions {
-			if d.Endpoint == "light" && d.Cluster == bdbi && d.Kind == surface.KindAttribute && d.ID == configurationVersion {
+			if d.Endpoint == "light" && datatype.ClusterID(d.Cluster) == bdbi && d.Kind == surface.KindAttribute && d.ID == configurationVersion {
 				kept = d.Policy == "level" && d.Verdict == surface.Keep && d.Reason == surface.ReasonSurfaceChangeSignal
 			}
 		}

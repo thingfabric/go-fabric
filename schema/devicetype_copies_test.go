@@ -6,6 +6,7 @@ package schema_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -15,7 +16,7 @@ import (
 // whole process (review II, R2-P6-api-1316).
 func TestDeviceTypeAccessorsReturnCopies(t *testing.T) {
 	t.Parallel()
-	const dimmableLight schema.DeviceTypeID = 0x0101
+	const dimmableLight datatype.DeviceTypeID = 0x0101
 	dt, ok := schema.DeviceTypeDefinitionOf(dimmableLight)
 	if !ok || len(dt.Requirements) == 0 || len(dt.Requirements[0].Requirements) == 0 {
 		t.Fatalf("DimmableLight: %+v, %v; want a definition with nested requirements", dt, ok)
@@ -40,7 +41,7 @@ func TestDeviceTypeAccessorsReturnCopies(t *testing.T) {
 		t.Error("a change to BaseDeviceTypes' result reached the table")
 	}
 
-	const rootNode schema.DeviceTypeID = 0x0016
+	const rootNode datatype.DeviceTypeID = 0x0016
 	if conds := schema.DeviceTypeConditions(rootNode); len(conds) > 0 {
 		first := conds[0]
 		conds[0] = "changed"
@@ -51,7 +52,7 @@ func TestDeviceTypeAccessorsReturnCopies(t *testing.T) {
 		t.Fatal("RootNode declares no condition")
 	}
 
-	const onOff uint32 = 0x0006
+	const onOff datatype.ClusterID = 0x0006
 	features := schema.ClusterFeatures(onOff)
 	if len(features) == 0 {
 		t.Fatal("OnOff has no feature")

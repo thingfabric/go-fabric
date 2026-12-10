@@ -22,10 +22,10 @@ import (
 func TestParityMatterJS_DimensionServer(t *testing.T) {
 	t.Parallel()
 	built := 0
-	for features := range closure.DimensionFeature(1 << 8) {
+	for features := range cd.Feature(1 << 8) {
 		srv, err := closure.NewDimension(closure.DimensionConfig{
 			Features: features, Handler: &panel{}, Resolution: 1, StepValue: 1,
-			LimitRange: closure.LimitRange{Max: closure.Percent100thsMax},
+			LimitRange: cd.RangePercent100thsStruct{Max: closure.Percent100thsMax},
 		})
 		if spec.CheckFeatures(cd.Definition, uint32(features)) != nil {
 			if err == nil {
@@ -50,7 +50,7 @@ func TestParityMatterJS_DimensionServer(t *testing.T) {
 func TestParityMatterJS_DimensionSnapshot(t *testing.T) {
 	t.Parallel()
 	spectest.CheckDefinition(t, cd.Definition)
-	js := paritytest.ClusterSnapshot(t, closure.ClusterIDClosureDimension)
+	js := paritytest.ClusterSnapshot(t, cd.ClusterID)
 	if js.Revision != cd.Revision {
 		t.Errorf("revision %d", js.Revision)
 	}
@@ -66,11 +66,11 @@ func TestParityMatterJS_DimensionSnapshot(t *testing.T) {
 	if c := cd.Definition.Command(cd.CmdSetTarget, spec.Request).Fields[0].Constraint.Text; c != "max 10000" {
 		t.Errorf("SetTarget Position constraint %q", c)
 	}
-	allowed, known := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(closure.DeviceTypeClosurePanel), closure.ClusterIDClosureDimension)
+	allowed, known := schema.DeviceTypeAllowsServerCluster(closure.DeviceTypeClosurePanel, cd.ClusterID)
 	if !allowed || !known {
 		t.Error("ClosurePanel does not offer ClosureDimension")
 	}
-	if !errors.Is(spec.CheckFeatures(cd.Definition, uint32(closure.DimensionFeaturePositioning)), spec.ErrFeatureSelection) {
+	if !errors.Is(spec.CheckFeatures(cd.Definition, uint32(cd.FeaturePositioning)), spec.ErrFeatureSelection) {
 		t.Error("PS alone passes the definition's check; the [PS].b rule moved")
 	}
 }
@@ -82,7 +82,7 @@ func TestParityMatterJS_DimensionPayloads(t *testing.T) {
 	speed := cd.ThreeLevelAutoHigh
 	spectest.RoundTripCommand(t, cd.Definition, cd.CmdSetTarget, spec.Request, cd.SetTargetRequest{Position: spectest.Ptr[uint16](5000), Latch: spectest.Ptr(false), Speed: &speed})
 	spectest.RoundTripCommand(t, cd.Definition, cd.CmdStep, spec.Request, cd.StepRequest{Direction: cd.StepDirectionIncrease, NumberOfSteps: 2})
-	spectest.RoundTripAttribute(t, cd.Definition, cd.AttrLimitRange, closure.LimitRange{Min: 100, Max: 9000})
-	spectest.RoundTrip(t, closure.UnitRange{Min: 0, Max: 10000}, spec.DecodeStruct[closure.UnitRange])
-	spectest.RoundTrip(t, closure.DimensionState{Position: &spec.Nullable[uint16]{Value: 100}, Latch: &spec.Nullable[bool]{Null: true}, Speed: &speed}, spec.DecodeStruct[closure.DimensionState])
+	spectest.RoundTripAttribute(t, cd.Definition, cd.AttrLimitRange, cd.RangePercent100thsStruct{Min: 100, Max: 9000})
+	spectest.RoundTrip(t, cd.UnitRangeStruct{Min: 0, Max: 10000}, spec.DecodeStruct[cd.UnitRangeStruct])
+	spectest.RoundTrip(t, cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Value: 100}, Latch: &spec.Nullable[bool]{Null: true}, Speed: &speed}, spec.DecodeStruct[cd.DimensionStateStruct])
 }

@@ -6,18 +6,20 @@
 package device
 
 import (
+	"context"
 	administratorcommissioningdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	bridgeddevicebasicinformationdef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	ecosysteminformationdef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	powersourceconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // BridgedNode device type identity: 0x0013, revision 3.
 const (
-	BridgedNodeID       schema.DeviceTypeID = 0x0013
-	BridgedNodeRevision uint16              = 3
+	BridgedNodeID       datatype.DeviceTypeID = 0x0013
+	BridgedNodeRevision uint16                = 3
 )
 
 // BridgedNodeType returns the BridgedNode device type, matter.js's packages/node/src/endpoints/bridged-node.ts;
@@ -61,8 +63,8 @@ type BridgedNode struct{ *Device }
 // NewBridgedNode returns a BridgedNode device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type BridgedNodeID (see [New]).
-func NewBridgedNode(opts Options, decls ...Declaration) (*BridgedNode, error) {
-	d, err := FromSpec(Spec{Type: BridgedNodeID, Options: opts, Declarations: decls})
+func NewBridgedNode(ctx context.Context, opts Options, decls ...Declaration) (*BridgedNode, error) {
+	d, err := FromSpec(ctx, Spec{Type: BridgedNodeID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

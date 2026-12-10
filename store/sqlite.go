@@ -12,7 +12,7 @@ import (
 	"os"
 
 	// The pure-Go SQLite driver behind [OpenSQLite]. A host that hands the
-	// node its own handle (node.Store.DB) picks its driver itself.
+	// node its own handle (node.StoreDB) picks its driver itself.
 	_ "modernc.org/sqlite"
 )
 
@@ -35,7 +35,7 @@ var sqlitePragmas = []string{"foreign_keys(1)", "busy_timeout(5000)"}
 // URI is built with net/url, so a path holding `#`, `?` or `%` names that
 // file and keeps the pragmas instead of ending the file name early; a
 // relative path stays relative (no authority). The caller owns the
-// handle. It is the module's one SQLite opener: node.Store.Path,
+// handle. It is the module's one SQLite opener: node.StorePath,
 // controller.OpenDB, fabrictest and the examples open their files with it.
 //
 // A file OpenSQLite creates is readable and writable by its owner only

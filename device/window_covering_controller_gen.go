@@ -6,15 +6,17 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // WindowCoveringController device type identity: 0x0203, revision 5.
 const (
-	WindowCoveringControllerID       schema.DeviceTypeID = 0x0203
-	WindowCoveringControllerRevision uint16              = 5
+	WindowCoveringControllerID       datatype.DeviceTypeID = 0x0203
+	WindowCoveringControllerRevision uint16                = 5
 )
 
 // WindowCoveringControllerType returns the WindowCoveringController device type, matter.js's packages/node/src/devices/window-covering-controller.ts;
@@ -58,8 +60,8 @@ type WindowCoveringController struct{ *Device }
 // NewWindowCoveringController returns a WindowCoveringController device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type WindowCoveringControllerID (see [New]).
-func NewWindowCoveringController(opts Options, decls ...Declaration) (*WindowCoveringController, error) {
-	d, err := FromSpec(Spec{Type: WindowCoveringControllerID, Options: opts, Declarations: decls})
+func NewWindowCoveringController(ctx context.Context, opts Options, decls ...Declaration) (*WindowCoveringController, error) {
+	d, err := FromSpec(ctx, Spec{Type: WindowCoveringControllerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -14,6 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -23,7 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/internal/nodeseam"
+	"thingfabric.dev/go-fabric/internal/controllerseam"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -43,9 +46,9 @@ type otaRig struct {
 	statuses []mattercore.OTAUpdateStatus
 	// logs are the messages the controller logged.
 	logs     []string
-	done     []softwareupdate.Peer
-	failed   []softwareupdate.Peer
-	applying []softwareupdate.Peer
+	done     []exchange.PeerAddress
+	failed   []exchange.PeerAddress
+	applying []exchange.PeerAddress
 	avail    []softwareupdate.SoftwareUpdateInfo
 }
 
@@ -62,32 +65,39 @@ func newOTARigWith(t *testing.T, edit func(*controller.OTAConfig), devOTA *node.
 }
 
 // newOTARigHarness is newOTARigWith with the requestor in harness mode
-// (internal/nodeseam.UseOTAHarness) when harness is set.
+// when harness is set: devOTA without an Applier gets the rig's
+// (ota_applier_test.go) — in harness mode one that consents and applies
+// in place, with CanConsent declared and, unless devOTA sets one, the
+// 250 ms wait after an announcement the reference daemon's --ota-harness
+// sets; otherwise one that declines consent and keeps the version.
 func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *node.OTAConfig, harness bool) *otaRig {
 	t.Helper()
 	r := &otaRig{site: fabrictest.NewSite(t, fabrictest.Options{}), images: softwareupdate.NewImages(softwareupdate.ImagesConfig{})}
+	var dev atomic.Pointer[fabrictest.Device]
+	if devOTA != nil {
+		o := *devOTA
+		if o.Applier == nil {
+			o.Applier = newRigOTAApplier(t, harness, func() *node.Node {
+				if d := dev.Load(); d != nil {
+					return d.Node()
+				}
+				return nil
+			})
+		}
+		if harness {
+			o.CanConsent = true
+			if o.AnnouncedUpdateQueryDelay == nil {
+				quick := 250 * time.Millisecond
+				o.AnnouncedUpdateQueryDelay = &quick
+			}
+		}
+		devOTA = &o
+	}
 	r.dev = r.site.AddDevice(fabrictest.Topology{Configure: func(cfg *node.Config) {
 		cfg.OTA = devOTA
-		if harness {
-			nodeseam.UseOTAHarness(cfg)
-		}
 	}})
-	ota := &controller.OTAConfig{
-		Images: r.images, AllowTestImages: true,
-		OnStatus: func(_ softwareupdate.Peer, s softwareupdate.Status, _ uint32) {
-			r.mu.Lock()
-			r.statuses = append(r.statuses, s)
-			r.mu.Unlock()
-		},
-		OnUpdateDone:     func(p softwareupdate.Peer) { r.mu.Lock(); r.done = append(r.done, p); r.mu.Unlock() },
-		OnUpdateFailed:   func(p softwareupdate.Peer) { r.mu.Lock(); r.failed = append(r.failed, p); r.mu.Unlock() },
-		OnUpdateApplying: func(p softwareupdate.Peer) { r.mu.Lock(); r.applying = append(r.applying, p); r.mu.Unlock() },
-		OnUpdateAvailable: func(_ softwareupdate.Peer, i softwareupdate.SoftwareUpdateInfo) {
-			r.mu.Lock()
-			r.avail = append(r.avail, i)
-			r.mu.Unlock()
-		},
-	}
+	dev.Store(r.dev)
+	ota := &controller.OTAConfig{Images: r.images, AllowTestImages: true}
 	if edit != nil {
 		edit(ota)
 	}
@@ -106,6 +116,9 @@ func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *no
 		defer cancel()
 		_ = r.site.Run(ctx, r.c.Close)
 	})
+	// The rig records first, then the case's own hooks run.
+	r.c.SoftwareUpdates().Observe(r.record)
+	installHooks(r.c, ota)
 	r.run(t, func(ctx context.Context) (err error) {
 		r.n, err = r.c.Pair(ctx, manualCode(t, r.dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
 		return err
@@ -178,7 +191,7 @@ func (r *otaRig) isolate(on bool) {
 	r.site.Net().Filter(func(d fabrictest.Datagram) bool { return d.From.String() != dev && d.To.String() != dev })
 }
 
-func (r *otaRig) peer(t *testing.T) softwareupdate.Peer {
+func (r *otaRig) peer(t *testing.T) exchange.PeerAddress {
 	t.Helper()
 	p, ok := r.n.PeerAddress()
 	if !ok {
@@ -209,6 +222,13 @@ func (r *otaRig) snapshot() (statuses []mattercore.OTAUpdateStatus, done, failed
 	return slices.Clone(r.statuses), len(r.done), len(r.failed)
 }
 
+// updateDone reports the update done and its Done status recorded: the
+// two arrive by separate hooks, so the one can be seen before the other.
+func (r *otaRig) updateDone() bool {
+	statuses, done, _ := r.snapshot()
+	return done > 0 && len(statuses) > 0 && statuses[len(statuses)-1] == mattercore.OTAUpdateDone
+}
+
 // TestOTAPushFromTheController: the controller serves an image
 // the controller pushes to a device — consent, announcement, QueryImage,
 // a BDX download, the apply request and the applied notification — and the
@@ -234,7 +254,7 @@ func TestOTAPushFromTheController(t *testing.T) {
 	if !queued {
 		t.Fatal("the update was not queued")
 	}
-	r.eventually(t, "the update done", func() bool { _, done, _ := r.snapshot(); return done > 0 })
+	r.eventually(t, "the update done", r.updateDone)
 	statuses, _, failed := r.snapshot()
 	if failed != 0 {
 		t.Fatalf("an update failed: %v", statuses)
@@ -242,7 +262,7 @@ func TestOTAPushFromTheController(t *testing.T) {
 	if !slices.Equal(statuses, wantPushStatuses) {
 		t.Errorf("statuses %v, want %v in this order", statuses, wantPushStatuses)
 	}
-	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(0x0009); v != uint32(2) {
+	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
 		t.Errorf("device SoftwareVersion %v, want 2", v)
 	}
 	if q := mgr.QueuedUpdates(); len(q) != 0 {
@@ -266,9 +286,7 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 	applying := make(chan struct{})
 	var once sync.Once
 	r := newOTARig(t, func(o *controller.OTAConfig) {
-		record := o.OnStatus
-		o.OnStatus = func(p softwareupdate.Peer, s softwareupdate.Status, v uint32) {
-			record(p, s, v)
+		hooksOf(o).OnStatus = func(_ exchange.PeerAddress, s mattercore.OTAUpdateStatus, _ uint32) {
 			if s == mattercore.OTAUpdateApplying {
 				once.Do(func() { close(applying) })
 			}
@@ -291,7 +309,7 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 		_, err := mgr.AddUpdateConsent(ctx, r.peer(t), softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2})
 		return err
 	})
-	r.eventually(t, "the update done", func() bool { _, done, _ := r.snapshot(); return done > 0 })
+	r.eventually(t, "the update done", r.updateDone)
 	statuses, _, failed := r.snapshot()
 	if !held.Load() {
 		t.Fatal("the ApplyUpdateRequest was not served while the flow held the queued BlockAckEof")
@@ -316,19 +334,19 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 func TestOTAPushScriptedProvider(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
-	var exchanges []softwareupdate.ProviderExchange
+	var exchanges []controllerseam.ProviderExchange
 	scripted := false
 	r := newOTARig(t, func(o *controller.OTAConfig) {
-		o.OnProviderExchange = func(x softwareupdate.ProviderExchange) { mu.Lock(); exchanges = append(exchanges, x); mu.Unlock() }
-		o.ScriptApplyUpdate = func(softwareupdate.Peer, provdef.ApplyUpdateRequestRequest) (softwareupdate.ApplyUpdateScript, bool) {
+		hooksOf(o).Script.OnExchange = func(x controllerseam.ProviderExchange) { mu.Lock(); exchanges = append(exchanges, x); mu.Unlock() }
+		hooksOf(o).Script.ApplyUpdate = func(exchange.PeerAddress, provdef.ApplyUpdateRequestRequest) (controllerseam.ApplyUpdateScript, bool) {
 			mu.Lock()
 			defer mu.Unlock()
 			if scripted {
-				return softwareupdate.ApplyUpdateScript{}, false
+				return controllerseam.ApplyUpdateScript{}, false
 			}
 			scripted = true
 			d := uint32(1)
-			return softwareupdate.ApplyUpdateScript{Action: provdef.ApplyUpdateActionProceed, DelayedActionTime: &d}, true
+			return controllerseam.ApplyUpdateScript{Action: provdef.ApplyUpdateActionProceed, DelayedActionTime: &d}, true
 		}
 	})
 	r.storeImage(t, 2)
@@ -343,8 +361,8 @@ func TestOTAPushScriptedProvider(t *testing.T) {
 	})
 	mu.Lock()
 	defer mu.Unlock()
-	var query *softwareupdate.QueryImageExchange
-	var apply *softwareupdate.ApplyUpdateExchange
+	var query *controllerseam.QueryImageExchange
+	var apply *controllerseam.ApplyUpdateExchange
 	for _, x := range exchanges {
 		if x.QueryImage != nil && query == nil {
 			query = x.QueryImage
@@ -361,5 +379,24 @@ func TestOTAPushScriptedProvider(t *testing.T) {
 	}
 	if n := exchanges[len(exchanges)-1].NotifyUpdateApplied; n.SoftwareVersion != 2 || !bytes.Equal(n.UpdateToken, *query.Response.UpdateToken) {
 		t.Fatalf("NotifyUpdateApplied %+v against the token %x", n, *query.Response.UpdateToken)
+	}
+}
+
+// record is the rig's observer of the update manager: the statuses and
+// the updates done, failed, applying and available.
+func (r *otaRig) record(ev softwareupdate.UpdateEvent) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	switch ev.Kind { //nolint:exhaustive // the rig records what its cases count
+	case softwareupdate.UpdateStatus:
+		r.statuses = append(r.statuses, ev.Status)
+	case softwareupdate.UpdateDone:
+		r.done = append(r.done, ev.Peer)
+	case softwareupdate.UpdateFailed:
+		r.failed = append(r.failed, ev.Peer)
+	case softwareupdate.UpdateApplying:
+		r.applying = append(r.applying, ev.Peer)
+	case softwareupdate.UpdateAvailable:
+		r.avail = append(r.avail, ev.Info)
 	}
 }

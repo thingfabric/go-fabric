@@ -7,7 +7,8 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -26,9 +27,7 @@ func TestReadAuthorizedResults_AdoptedPASEKeepsAdminister(t *testing.T) {
 		}}
 		b := newACLTestBridge(t, fake)
 
-		ctx := im.WithFabricFilter(context.Background(), true, 2)
-		ctx = im.WithSubject(ctx, 0, nil)
-		ctx = im.WithAuthModePASE(ctx)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2, FabricFiltered: true})
 
 		got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
 		if len(got) != 1 {
@@ -36,8 +35,7 @@ func TestReadAuthorizedResults_AdoptedPASEKeepsAdminister(t *testing.T) {
 		}
 
 		// Negative control: the same fabric and node-id 0 over CASE stays denied.
-		caseCtx := im.WithFabricFilter(context.Background(), true, 2)
-		caseCtx = im.WithSubject(caseCtx, 0, nil)
+		caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 		if got := b.readAuthorizedResults(caseCtx, b.Dispatcher(), accessControlACLPath()); len(got) != 0 {
 			t.Fatalf("CASE node-id 0 subscribe read: want 0 results, got %d: %+v", len(got), got)
 		}

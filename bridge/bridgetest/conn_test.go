@@ -29,6 +29,9 @@ func (c *pipeConn) Send(b []byte) error {
 func (c *pipeConn) Remote() net.Addr { return &net.UnixAddr{Name: "test", Net: "unix"} }
 func (c *pipeConn) Reliable() bool   { return true }
 
+// MaxMessageSize names no maximum: replies keep the UDP limits.
+func (*pipeConn) MaxMessageSize() int { return 0 }
+
 func TestServeConn(t *testing.T) {
 	if _, err := bridgetest.ServeConn(nil, &pipeConn{}); !errors.Is(err, bridgetest.ErrNoBridge) {
 		t.Fatalf("nil bridge: %v", err)
@@ -45,8 +48,8 @@ func TestServeConn(t *testing.T) {
 	// An unsolicited message of the unsecured session, in order, and
 	// garbage the bridge drops: both reach the receive path without MRP.
 	hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x42}
-	proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodeStatusReport, ExchangeID: 7, ProtocolID: mrp.SecureChannelProtocolID}
-	srv.Deliver(append(hdr.Marshal(), proto.Marshal()...))
+	proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: 7, ProtocolID: mrp.SecureChannelProtocolID}
+	srv.Deliver(append(headerBytes(hdr), headerBytes(proto)...))
 	srv.Deliver([]byte{0xff})
 	srv.Wait()
 	srv.Close()

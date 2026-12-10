@@ -8,15 +8,17 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // SettingDoorLockCredentialKey holds the node's DoorLock credential key:
 // the random 16-byte key, hex-encoded, the DoorLock server encrypts every
 // stored credential with. The server generates it once, on first use, and
 // reads it back on every start — matter.js keeps the same key as
-// nonvolatile state (DoorLockServer.ts:153-164 initialize, :1569-1573
+// nonvolatile state (DoorLockServer.ts:153-164 initialize, :1574-1578
 // State.credentialKey). One key serves every lock endpoint of the node.
-const SettingDoorLockCredentialKey = "door_lock.credential_key" //nolint:gosec // the name of a settings key, not a credential
+const SettingDoorLockCredentialKey SecretSetting = "door_lock.credential_key" //nolint:gosec // the name of a settings key, not a credential
 
 // settingDoorLockSaved prefixes the matter_settings key that records that
 // a lock endpoint's records were saved at least once, so a lock whose
@@ -42,8 +44,8 @@ type DoorLockUser struct {
 	Credentials    []DoorLockCredentialRef
 	// CreatorFabricIndex and LastModifiedFabricIndex are the fabrics that
 	// created and last changed the user.
-	CreatorFabricIndex      uint8
-	LastModifiedFabricIndex uint8
+	CreatorFabricIndex      datatype.FabricIndex
+	LastModifiedFabricIndex datatype.FabricIndex
 	// CreatedThroughMatter and ModifiedThroughMatter say whether a Matter
 	// command created the user and made its last change: GetUser answers
 	// CreatorFabricIndex and LastModifiedFabricIndex only when the flag is
@@ -64,8 +66,8 @@ type DoorLockCredential struct {
 	Type                    uint8
 	Index                   uint16
 	Data                    []byte
-	CreatorFabricIndex      uint8
-	LastModifiedFabricIndex uint8
+	CreatorFabricIndex      datatype.FabricIndex
+	LastModifiedFabricIndex datatype.FabricIndex
 	// CreatedThroughMatter and ModifiedThroughMatter are
 	// [DoorLockUser]'s, for GetCredentialStatus.
 	CreatedThroughMatter  bool
@@ -130,7 +132,7 @@ func (s *Store) LoadDoorLockAuth(ctx context.Context, endpointKey string) (auth 
 		return DoorLockAuth{}, false, fmt.Errorf("store: load door lock records: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, saved, err = s.readSetting(ctx, tx, settingDoorLockSaved+endpointKey); err != nil {
+	if _, saved, err = s.readSetting(ctx, tx, Setting(settingDoorLockSaved+endpointKey)); err != nil {
 		return DoorLockAuth{}, false, fmt.Errorf("store: load door lock records: %w", err)
 	} else if !saved {
 		return DoorLockAuth{}, false, nil

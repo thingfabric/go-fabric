@@ -11,10 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
@@ -43,14 +44,14 @@ func ptr[T any](v T) *T { return &v }
 
 func numberConfig(s *setter) thermo.TemperatureControlConfig {
 	return thermo.TemperatureControlConfig{
-		Features: thermo.TemperatureControlFeatureNumber | thermo.TemperatureControlFeatureStep,
+		Features: tc.FeatureTemperatureNumber | tc.FeatureTemperatureStep,
 		Setter:   s, MinTemperature: -2000, MaxTemperature: 500, Step: 100, TemperatureSetpoint: -1800,
 	}
 }
 
 func levelConfig(s *setter) thermo.TemperatureControlConfig {
 	return thermo.TemperatureControlConfig{
-		Features: thermo.TemperatureControlFeatureLevel, Setter: s,
+		Features: tc.FeatureTemperatureLevel, Setter: s,
 		SupportedTemperatureLevels: []string{"Cold", "Colder", "Coldest"}, SelectedTemperatureLevel: 1,
 	}
 }
@@ -86,8 +87,8 @@ func TestTemperatureControlConstruction(t *testing.T) {
 	}{
 		{"no setter", mod(numberConfig(s), func(c *thermo.TemperatureControlConfig) { c.Setter = nil }), thermo.ErrNoTemperatureSetter},
 		{"no feature", mod(numberConfig(s), func(c *thermo.TemperatureControlConfig) { c.Features = 0 }), nil},
-		{"TN and TL", mod(numberConfig(s), func(c *thermo.TemperatureControlConfig) { c.Features |= thermo.TemperatureControlFeatureLevel }), nil},
-		{"STEP without TN", mod(levelConfig(s), func(c *thermo.TemperatureControlConfig) { c.Features |= thermo.TemperatureControlFeatureStep }), nil},
+		{"TN and TL", mod(numberConfig(s), func(c *thermo.TemperatureControlConfig) { c.Features |= tc.FeatureTemperatureLevel }), nil},
+		{"STEP without TN", mod(levelConfig(s), func(c *thermo.TemperatureControlConfig) { c.Features |= tc.FeatureTemperatureStep }), nil},
 		{"Min not below Max", mod(numberConfig(s), func(c *thermo.TemperatureControlConfig) { c.MinTemperature = c.MaxTemperature }), thermo.ErrTemperatureControlValue},
 		{"Step zero", mod(numberConfig(s), func(c *thermo.TemperatureControlConfig) { c.Step = 0 }), thermo.ErrTemperatureControlValue},
 		{"Step above range", mod(numberConfig(s), func(c *thermo.TemperatureControlConfig) { c.Step = 2501 }), thermo.ErrTemperatureControlValue},
@@ -111,51 +112,51 @@ func TestTemperatureControlConstruction(t *testing.T) {
 	}
 	// Without STEP any setpoint within Min..Max is fine.
 	cfg := numberConfig(s)
-	cfg.Features, cfg.Step, cfg.TemperatureSetpoint = thermo.TemperatureControlFeatureNumber, 0, -1850
+	cfg.Features, cfg.Step, cfg.TemperatureSetpoint = tc.FeatureTemperatureNumber, 0, -1850
 	newTC(t, cfg)
 }
 
 func TestTemperatureControlReadsAndLists(t *testing.T) {
 	t.Parallel()
 	num := newTC(t, numberConfig(&setter{}))
-	if num.MatterClusterID() != thermo.ClusterIDTemperatureControl || num.Revision() != tc.Revision || num.MatterDataVersion() == 0 {
+	if num.MatterDescribe().ID != tc.ClusterID || num.Revision() != tc.Revision || num.MatterDataVersion() == 0 {
 		t.Errorf("identity")
 	}
-	if !slices.Equal(num.MatterAttributes()[:4], []uint32{tc.AttrTemperatureSetpoint, tc.AttrMinTemperature, tc.AttrMaxTemperature, tc.AttrStep}) {
-		t.Errorf("TN attributes %v", num.MatterAttributes())
+	if !slices.Equal(num.MatterDescribe().Attributes[:4], []datatype.AttributeID{tc.AttrTemperatureSetpoint, tc.AttrMinTemperature, tc.AttrMaxTemperature, tc.AttrStep}) {
+		t.Errorf("TN attributes %v", num.MatterDescribe().Attributes)
 	}
-	for attr, want := range map[uint32]any{
+	for attr, want := range map[datatype.AttributeID]any{
 		tc.AttrTemperatureSetpoint: int16(-1800), tc.AttrMinTemperature: int16(-2000), tc.AttrMaxTemperature: int16(500), tc.AttrStep: int16(100),
-		cluster.AttrGlobalFeatureMap: uint32(tc.FeatureTemperatureNumber | tc.FeatureTemperatureStep),
+		spec.AttrFeatureMap: uint32(tc.FeatureTemperatureNumber | tc.FeatureTemperatureStep),
 	} {
-		if v, ok := num.MatterRead(attr); !ok || v != want {
+		if v, ok := num.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok || v != want {
 			t.Errorf("read 0x%04X = %v, want %v", attr, v, want)
 		}
 	}
-	if _, ok := num.MatterRead(tc.AttrSelectedTemperatureLevel); ok {
+	if _, ok := num.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrSelectedTemperatureLevel); ok {
 		t.Error("TN server serves SelectedTemperatureLevel")
 	}
 	lvl := newTC(t, levelConfig(&setter{}))
-	if v, _ := lvl.MatterRead(tc.AttrSelectedTemperatureLevel); v != uint8(1) {
+	if v, _ := lvl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrSelectedTemperatureLevel); v != uint8(1) {
 		t.Errorf("SelectedTemperatureLevel %v", v)
 	}
-	if v, _ := lvl.MatterRead(tc.AttrSupportedTemperatureLevels); !slices.Equal(v.([]string), []string{"Cold", "Colder", "Coldest"}) {
+	if v, _ := lvl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrSupportedTemperatureLevels); !slices.Equal(v.([]string), []string{"Cold", "Colder", "Coldest"}) {
 		t.Errorf("SupportedTemperatureLevels %v", v)
 	}
-	if _, ok := lvl.MatterRead(tc.AttrTemperatureSetpoint); ok {
+	if _, ok := lvl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint); ok {
 		t.Error("TL server serves TemperatureSetpoint")
 	}
-	if err := num.MatterWrite(context.Background(), tc.AttrTemperatureSetpoint, int64(0)); statusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := num.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint, int64(0)); statusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("setpoint write: %v", err)
 	}
 }
 
 func TestTemperatureControlSetTemperature(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := &setter{}
 	num := newTC(t, numberConfig(s))
-	var notes [][]uint32
+	var notes [][]datatype.AttributeID
 	num.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 	for _, c := range []struct {
 		name string
@@ -178,7 +179,7 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	if _, err := num.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](-1900)}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := num.MatterRead(tc.AttrTemperatureSetpoint); v != int16(-1900) || !slices.Equal(s.targets, []int16{-1900}) || len(notes) != 1 {
+	if v, _ := num.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint); v != int16(-1900) || !slices.Equal(s.targets, []int16{-1900}) || len(notes) != 1 {
 		t.Errorf("setpoint %v, asked %v, notes %v", v, s.targets, notes)
 	}
 	// Max is on a step from Min here; the bounds themselves are inside.
@@ -197,14 +198,14 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	if _, err := num.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](0)}); statusOf(err) != im.StatusInvalidInState {
 		t.Errorf("refused change: %v", err)
 	}
-	if v, _ := num.MatterRead(tc.AttrTemperatureSetpoint); v != int16(-1900) {
+	if v, _ := num.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint); v != int16(-1900) {
 		t.Errorf("setpoint moved on a refused change: %v", v)
 	}
 	s.err = errors.New("offline")
 	if _, err := num.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](0)}); err == nil || statusOf(err) != 0xFF {
 		t.Errorf("device error: %v", err)
 	}
-	if v, _ := num.MatterRead(tc.AttrTemperatureSetpoint); v != int16(-1900) {
+	if v, _ := num.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint); v != int16(-1900) {
 		t.Errorf("setpoint moved on a device error: %v", v)
 	}
 	if _, err := num.MatterInvoke(ctx, 0x01, nil); statusOf(err) != im.StatusUnsupportedCommand {
@@ -229,7 +230,7 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	if _, err := lvl.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](-30000), TargetTemperatureLevel: ptr[uint8](2)}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := lvl.MatterRead(tc.AttrSelectedTemperatureLevel); v != uint8(2) || !slices.Equal(ls.levels, []uint8{2}) || len(ls.targets) != 0 {
+	if v, _ := lvl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrSelectedTemperatureLevel); v != uint8(2) || !slices.Equal(ls.levels, []uint8{2}) || len(ls.targets) != 0 {
 		t.Errorf("level %v, asked %v, targets %v", v, ls.levels, ls.targets)
 	}
 	ls.err = thermo.ErrTemperatureRefused
@@ -271,14 +272,14 @@ func TestTemperatureControlHostSetters(t *testing.T) {
 // against each attribute's conformance, and the command.
 func TestParityMatterJS_TemperatureControl(t *testing.T) {
 	t.Parallel()
-	js := paritytest.ClusterSnapshot(t, thermo.ClusterIDTemperatureControl)
+	js := paritytest.ClusterSnapshot(t, tc.ClusterID)
 	num := newTC(t, numberConfig(&setter{}))
 	if js.Name != "TemperatureControl" || js.Revision != num.Revision() {
 		t.Errorf("matter.js %s rev %d, server rev %d", js.Name, js.Revision, num.Revision())
 	}
 	bits := map[string]uint32{
-		"TN": uint32(thermo.TemperatureControlFeatureNumber), "TL": uint32(thermo.TemperatureControlFeatureLevel),
-		"STEP": uint32(thermo.TemperatureControlFeatureStep),
+		"TN": uint32(tc.FeatureTemperatureNumber), "TL": uint32(tc.FeatureTemperatureLevel),
+		"STEP": uint32(tc.FeatureTemperatureStep),
 	}
 	for _, f := range js.Features {
 		if bits[f.Name] != 1<<f.Bit {
@@ -297,13 +298,13 @@ func TestParityMatterJS_TemperatureControl(t *testing.T) {
 				continue
 			}
 			required, allowed := paritytest.Conformance(t, a.Conformance, sel.features)
-			has := slices.Contains(sel.srv.MatterAttributes(), a.ID)
+			has := slices.Contains(sel.srv.MatterDescribe().Attributes, datatype.AttributeID(a.ID))
 			if required && !has || has && !allowed {
 				t.Errorf("%v: %s (%q) served=%v", sel.features, a.Name, a.Conformance, has)
 			}
 		}
 		cmd := js.Command(t, "SetTemperature")
-		if !slices.Equal(sel.srv.MatterAcceptedCommands(), []uint32{cmd.ID}) || len(sel.srv.MatterGeneratedCommands()) != 0 {
+		if !slices.Equal(sel.srv.MatterDescribe().AcceptedCommands, []datatype.CommandID{datatype.CommandID(cmd.ID)}) || len(sel.srv.MatterDescribe().GeneratedCommands) != 0 {
 			t.Errorf("%v command lists", sel.features)
 		}
 	}

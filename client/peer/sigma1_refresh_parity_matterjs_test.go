@@ -44,15 +44,15 @@ func TestConnectionRefreshesUnacknowledgedSigma1Parity(t *testing.T) {
 						continue
 					}
 					u := decodeUnsecured(t, d.bytes)
-					if u.proto.Opcode != mrp.SCOpcodeSigma1 {
+					if mrp.SCOpcode(u.proto.Opcode) != mrp.SCOpcodeSigma1 {
 						continue
 					}
 					elapsed := h.clock.Now().Sub(start)
-					s, ok := byExchange[u.proto.ExchangeID]
+					s, ok := byExchange[uint16(u.proto.ExchangeID)]
 					if !ok {
 						s = &sigma1{first: elapsed}
-						byExchange[u.proto.ExchangeID] = s
-						order = append(order, u.proto.ExchangeID)
+						byExchange[uint16(u.proto.ExchangeID)] = s
+						order = append(order, uint16(u.proto.ExchangeID))
 					}
 					s.at = append(s.at, elapsed)
 				default:

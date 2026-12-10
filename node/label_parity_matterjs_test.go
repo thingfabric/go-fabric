@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -49,7 +50,7 @@ func userLabels(count int) []userlabeldef.LabelStruct {
 // the ways to write and read it as a controller does.
 type labelPair struct {
 	*mockPair
-	ep uint16
+	ep datatype.EndpointNumber
 }
 
 // newLabelPair commissions a device serving a light with decl. The light
@@ -77,7 +78,7 @@ func newLabelPair(t *testing.T, decl device.Declaration) *labelPair {
 
 func (lp *labelPair) newLight(t *testing.T, decl device.Declaration) *device.OnOffLight {
 	t.Helper()
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("ep1"), Name: "ep1"}, decl)
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("ep1"), Name: "ep1"}, decl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func userLabelDecl(t *testing.T, maxLabels int) userlabeldef.Declare {
 	return decl
 }
 
-func (lp *labelPair) path(cluster uint32) im.ConcreteAttributePath {
+func (lp *labelPair) path(cluster datatype.ClusterID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: lp.ep, Cluster: cluster, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -113,10 +114,10 @@ func (lp *labelPair) path(cluster uint32) im.ConcreteAttributePath {
 // as one REPLACE_ALL with chunking off (replaceAll, :87-89) or as an
 // empty REPLACE_ALL followed by one ADD per entry (replaceAllThenAppend,
 // :92-94); it returns the status of each write path in order.
-func (lp *labelPair) write(t *testing.T, cluster uint32, value spec.Encodable, chunkLists bool) interaction.WriteStatuses {
+func (lp *labelPair) write(t *testing.T, cluster datatype.ClusterID, value spec.Encodable, chunkLists bool) interaction.WriteStatuses {
 	t.Helper()
 	ctx := parityCtx(t)
-	ia, err := fabrictestseam.Connect(ctx, lp.pair)
+	ia, err := fabrictestseam.PairOf(lp.pair).Connect(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +150,7 @@ func (lp *labelPair) rawWrite(t *testing.T, writes ...spec.Encodable) []im.Statu
 }
 
 // rawWriteTo is rawWrite to the LabelList of cluster.
-func (lp *labelPair) rawWriteTo(t *testing.T, cluster uint32, writes ...spec.Encodable) []im.StatusCode {
+func (lp *labelPair) rawWriteTo(t *testing.T, cluster datatype.ClusterID, writes ...spec.Encodable) []im.StatusCode {
 	t.Helper()
 	req := im.WriteRequest{}
 	for _, w := range writes {

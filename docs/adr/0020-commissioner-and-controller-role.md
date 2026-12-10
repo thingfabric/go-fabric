@@ -157,3 +157,30 @@ the others.
   persistence of peers and the CA key (a `store/` extension or the
   daemon's own), and whether the DCL client lives in `controller/` or
   beside it. Each is a later ADR when its stage starts.
+
+## Amendment of 2026-12-09 — decision 5: the trust mode is named, never left unset
+
+PR D, review K10 (findings 5 and 145). Decision 5's "Attestation is
+verified against a PAA store the host supplies" gains its failure mode: a
+trust store or mode left unset never becomes a store. `TrustMode`'s zero
+value names no mode, `attestation.Trust` refuses it and any unknown mode,
+`commissioner.New` refuses a `Context` without `Attestation` and
+`attestation.Validate` one without `Store` (`attestation.ErrNoTrustStore`).
+Commissioning without a chain check stays possible, but only by name:
+`attestation.Unchecked()` (`Trust(attestation.None)`).
+
+matter.js takes the DCL service as optional, `undefined` when the
+environment has none (`packages/protocol/src/peer/ControllerCommissioner.ts:720-722`
+at `db91886c`); its validator then checks no PAA, chain or revocation
+and reports the warning finding `DclServiceUnavailable`
+(`packages/protocol/src/certificate/DeviceAttestationValidator.ts:225-230`,
+`:359-366`), and an unset test-certificate choice is production trust
+(`packages/protocol/src/dcl/DclCertificateService.ts:433-435`).
+`Unchecked()` carries that warning. connectedhomeip has no path without a
+verifier: `DeviceCommissioner::Init` requires one
+(`src/controller/CHIPDeviceController.cpp:502-512` at `6170af84`), and the
+default is a placeholder that confirms nothing
+(`src/credentials/attestation_verifier/DeviceAttestationVerifier.cpp:30-86`).
+The module follows connectedhomeip here; the divergence from matter.js
+only tightens and is `notes/parity/by_design.md`
+`BD-Matter-Attestation-TrustIsNamed` (owner decision 2026-12-08).

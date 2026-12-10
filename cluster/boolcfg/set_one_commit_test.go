@@ -4,10 +4,14 @@
 package boolcfg_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -17,21 +21,21 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := boolcfg.New(boolcfg.Config{
-		Features: boolcfg.FeatureSensitivityLevel | boolcfg.FeatureVisual | boolcfg.FeatureFaultEvents,
-		Optional: boolcfg.OptionalSensorFault | boolcfg.OptionalAlarmsEnabled, SupportedSensitivityLevels: 3,
-		AlarmsSupported: boolcfg.AlarmVisual, AlarmsEnabled: boolcfg.AlarmVisual,
+		Features:   def.FeatureSensitivityLevel | def.FeatureVisual | def.FeatureFaultEvents,
+		Attributes: []datatype.AttributeID{def.AttrSensorFault, def.AttrAlarmsEnabled}, SupportedSensitivityLevels: 3,
+		AlarmsSupported: def.AlarmModeVisual, AlarmsEnabled: def.AlarmModeVisual,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	level, _ := srv.MatterRead(def.AttrCurrentSensitivityLevel)
+	level, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrCurrentSensitivityLevel)
 	next := uint8(1)
 	if level == next {
 		next = 2
 	}
-	paritytest.SetIsOneCommit(t, "*boolcfg.Server", srv, map[uint32]any{
+	paritytest.SetIsOneCommit(t, "*boolcfg.Server", srv, map[datatype.AttributeID]any{
 		def.AttrCurrentSensitivityLevel: next,
-		def.AttrAlarmsActive:            uint8(boolcfg.AlarmVisual),
-		def.AttrSensorFault:             uint16(boolcfg.SensorFaultGeneral),
+		def.AttrAlarmsActive:            uint8(def.AlarmModeVisual),
+		def.AttrSensorFault:             uint16(def.SensorFaultGeneralFault),
 	})
 }

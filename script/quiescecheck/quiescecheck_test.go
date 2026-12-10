@@ -7,9 +7,9 @@
 //
 // A server that leaves the topology — a reassembly that drops its
 // endpoint, the bridge's Stop — is told so through
-// contract.ClusterQuiescer.MatterQuiesce, which ends its timers so none
-// outlives the bridge's use of the server (contract/matter.go). A type
-// under cluster/ that runs a timer and declares no MatterQuiesce has no
+// contract.Lifecycle.MatterClose, which ends its timers and its background work, so
+// none outlives the bridge's use of the server (contract/matter.go). A type
+// under cluster/ that runs a timer and declares no MatterClose has no
 // way to be told; its timers run on after the server is gone.
 //
 // The rule is per named type and syntactic. A type runs a timer when
@@ -18,22 +18,29 @@
 //     method named AfterFunc, NewTimer or NewTicker, or time.After,
 //     time.Tick, time.Sleep, context.WithTimeout or context.WithDeadline;
 //   - or it embeds a type under cluster/ that runs a timer, or holds as
-//     a field a value of one that runs a timer and has no MatterQuiesce:
+//     a field a value of one that runs a timer and has no MatterClose:
 //     a helper such as cluster.Quieter or transition.Engine makes its
 //     holder a timer user, in whichever package the helper lives. A held
-//     type with a MatterQuiesce of its own (a back reference to a server,
+//     type with a MatterClose of its own (a back reference to a server,
 //     a sub-server) is not followed: whether the holder forwards to it is
 //     not a syntactic question.
 //
-// A type has MatterQuiesce when it declares one or embeds a type that has
+// A type has MatterClose when it declares one or embeds a type that has
 // one. A function without a receiver that runs a timer is held to the
-// package: some type of the package must have MatterQuiesce. The check
-// sees a timer and a MatterQuiesce, not whether the MatterQuiesce stops
+// package: some type of the package must have MatterClose. The check
+// sees a timer and a MatterClose, not whether the MatterClose stops
 // that timer, nor whether a timer outlives Stop at all — a timer every
 // path stops by itself needs no quiesce. Such a type is an entry of
 // [exceptions] with its reason. The list is exact: a new type with timers
-// and no MatterQuiesce fails, and so does an entry that no longer needs
+// and no MatterClose fails, and so does an entry that no longer needs
 // one.
+//
+// A second rule holds over the whole module (decision A35): a cluster
+// server (a type with MatterDescribe) that wraps another — holds it by a
+// named field, a contract.ClusterServer or a server type with MatterClose
+// — has a MatterClose of its own, since the bridge finds a lifecycle by a
+// type assertion on the server it mounts. Embedding promotes the inner
+// server's methods and passes. The exceptions are [wrapperExceptions].
 package quiescecheck
 
 import (
@@ -42,6 +49,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -56,7 +64,7 @@ const repoRoot = "../.."
 const modulePath = "thingfabric.dev/go-fabric/"
 
 // exceptions are the types under cluster/ that run timers and have no
-// MatterQuiesce, keyed "dir.Type" ("dir.(func)" for a package's functions
+// MatterClose, keyed "dir.Type" ("dir.(func)" for a package's functions
 // without a receiver), with the reason each may. The helper types arm the
 // timer for a holder, which the rule holds instead; the others are what
 // the per-type rule found on 2026-11-16 (R2-P6-test-1508) in the units
@@ -67,8 +75,8 @@ var exceptions = map[string]string{
 	// rule holds instead.
 	"cluster.Quieter":                 "helper: the throttle of a quieter attribute; its holder quiesces it (Quieter.Stop)",
 	"cluster/transition.Engine":       "helper: the transition step timer; its holder quiesces it",
-	"cluster/specserver.quietAttr":    "helper: holds a quieter attribute's Quieter; specserver.Server.MatterQuiesce stops each (quiet.go)",
-	"cluster/thermo.atomicWriteState": "helper: an open atomic write's timeout timer; ThermostatServer.MatterQuiesce closes every one (s.atomic.closeAll)",
+	"cluster/specserver.quietAttr":    "helper: holds a quieter attribute's Quieter; specserver.Server.MatterClose stops each (quiet.go)",
+	"cluster/thermo.atomicWriteState": "helper: an open atomic write's timeout timer; ThermostatServer.MatterClose closes every one (s.atomic.closeAll)",
 	"cluster/core.otaIdleTimer":       "helper: the OTA requestor's BDX idle timer, held by otaHTTPSWriter",
 	"cluster/core.otaHTTPSWriter":     "holds otaIdleTimer: the OTA download's idle timeout",
 	// Found by the per-type rule (R2-P6-test-1508) and not read here for
@@ -77,7 +85,7 @@ var exceptions = map[string]string{
 	"cluster/core.OTASoftwareUpdateRequestor": "ota_requestor_query.go: the query timer and the update delay (unit coresys)",
 	"cluster/core.WiFiNetworkCommissioning":   "network_commissioning_wifi.go: the rejoin timer, the disconnect and the connect / scan deadlines (unit coresec)",
 	"cluster/levelcontrol.NativeSource":       "native.go: the ramp deadline of the host's native transition (unit applight)",
-	"cluster/levelcontrol.nativeWire":         "holds NativeSource (unit applight)",
+	"cluster/levelcontrol.nativeDriven":       "holds NativeSource (unit applight)",
 }
 
 // timerMethods are the method names that arm a timer, on any receiver
@@ -94,7 +102,8 @@ var timerFuncs = map[string]map[string]bool{
 // typeFacts is what the walk finds about one named type.
 type typeFacts struct {
 	timers  []string // file:line of each timer the type's methods arm
-	quiesce bool     // declares MatterQuiesce
+	quiesce bool     // declares MatterClose
+	serves  bool     // declares MatterDescribe: a cluster server
 	holds   []string // "dir.Type" keys of its field types under the walked tree
 	embeds  []string // "dir.Type" keys of its embedded types under the walked tree
 }
@@ -206,8 +215,11 @@ func analyze(base, root, modPrefix string) (map[string]*typeFacts, error) {
 					key = typeKey(d.Recv.List[0].Type)
 				}
 				facts := get(key)
-				if d.Recv != nil && d.Name.Name == "MatterQuiesce" {
+				if d.Recv != nil && d.Name.Name == "MatterClose" {
 					facts.quiesce = true
+				}
+				if d.Recv != nil && d.Name.Name == "MatterDescribe" {
+					facts.serves = true
 				}
 				// A clock adapter's AfterFunc that hands the call on is a
 				// clock, not a timer user.
@@ -263,8 +275,8 @@ func violations(types map[string]*typeFacts, exceptions map[string]string) []str
 			}
 		}
 		// A held value runs the holder's timer when it cannot be told
-		// itself: a helper that runs one and has no MatterQuiesce. A held
-		// server with its own MatterQuiesce — a back reference, or a
+		// itself: a helper that runs one and has no MatterClose. A held
+		// server with its own MatterClose — a back reference, or a
 		// server the bridge quiesces itself — is not the holder's.
 		for _, k := range f.holds {
 			if runs(k, seen) && !quiesces(k, map[string]bool{}) {
@@ -329,7 +341,7 @@ func violations(types map[string]*typeFacts, exceptions map[string]string) []str
 			if what == "" {
 				what = "through " + strings.Join(via, ", ")
 			}
-			out = append(out, fmt.Sprintf("%s runs timers (%s) and has no MatterQuiesce: implement contract.ClusterQuiescer so the timers end with the server, or add an exception with the reason none outlives it", key, what))
+			out = append(out, fmt.Sprintf("%s runs timers (%s) and has no MatterClose: implement contract.Lifecycle so the timers end with the server, or add an exception with the reason none outlives it", key, what))
 		case !needs && excepted:
 			out = append(out, key+" is an exception but no longer needs one: delete the entry")
 		}
@@ -341,6 +353,101 @@ func violations(types map[string]*typeFacts, exceptions map[string]string) []str
 	}
 	slices.Sort(out)
 	return out
+}
+
+// promoted reports whether key has the fact has, declared or promoted
+// from a type it embeds.
+func promoted(types map[string]*typeFacts, key string, has func(*typeFacts) bool, seen map[string]bool) bool {
+	f := types[key]
+	if f == nil || seen[key] {
+		return false
+	}
+	seen[key] = true
+	if has(f) {
+		return true
+	}
+	for _, k := range f.embeds {
+		if promoted(types, k, has, seen) {
+			return true
+		}
+	}
+	return false
+}
+
+// clusterServerKey is the "dir.Type" key of the contract's server
+// interface: a field of that type holds a server whose lifecycle the
+// holder cannot know syntactically.
+const clusterServerKey = "contract.ClusterServer"
+
+// wrapperExceptions are the cluster servers that hold another server by a
+// named field and have no MatterClose, keyed "dir.Type", with the reason
+// the held server's lifecycle is not theirs to forward.
+var wrapperExceptions = map[string]string{
+	"cluster/core.Groupcast": "holds the root's GroupKeyManagement server (Config.GroupKeyManagement), a sibling the bridge mounts and closes itself, not a wrapped one",
+}
+
+// wrapperViolations holds the wrapper rule (review W4/B6, Fable L2,
+// decision A35): the bridge finds a server's lifecycle by a type
+// assertion on the server it mounts (bridge/bridge.go reconcileServer),
+// so a cluster server that wraps another — holds it by a named field, a
+// contract.ClusterServer or a server type with MatterClose — and has no
+// MatterClose of its own hides the inner one's: its timers run on after
+// the wrapper left the topology. Embedding promotes the methods and is not
+// flagged. Such a wrapper forwards contract.Lifecycle, or is an entry of
+// exceptions with the reason it need not; the list is exact.
+func wrapperViolations(types map[string]*typeFacts, exceptions map[string]string) []string {
+	serves := func(f *typeFacts) bool { return f.serves }
+	closes := func(f *typeFacts) bool { return f.quiesce }
+	var out []string
+	for _, key := range slices.Sorted(maps.Keys(types)) {
+		if !promoted(types, key, serves, map[string]bool{}) || promoted(types, key, closes, map[string]bool{}) {
+			if _, excepted := exceptions[key]; excepted {
+				out = append(out, key+" is a wrapper exception but no longer needs one: delete the entry")
+			}
+			continue
+		}
+		var wrapped []string
+		for _, k := range types[key].holds {
+			if k == clusterServerKey || (promoted(types, k, serves, map[string]bool{}) && promoted(types, k, closes, map[string]bool{})) {
+				wrapped = append(wrapped, k)
+			}
+		}
+		_, excepted := exceptions[key]
+		switch {
+		case len(wrapped) > 0 && !excepted:
+			out = append(out, fmt.Sprintf("%s wraps %s by a named field and has no MatterClose: forward contract.Lifecycle to it, embed it, or add a wrapper exception with the reason", key, strings.Join(slices.Compact(slices.Sorted(slices.Values(wrapped))), ", ")))
+		case len(wrapped) == 0 && excepted:
+			out = append(out, key+" is a wrapper exception but no longer needs one: delete the entry")
+		}
+	}
+	for key := range exceptions {
+		if _, ok := types[key]; !ok {
+			out = append(out, fmt.Sprintf("wrapper exception %s names no type under the walked tree: delete the entry", key))
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestWrappersKeepTheLifecycle holds the wrapper rule over the module.
+func TestWrappersKeepTheLifecycle(t *testing.T) {
+	t.Parallel()
+	types, err := analyze(repoRoot, repoRoot, modulePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	servers := 0
+	for _, f := range types {
+		if f.serves {
+			servers++
+		}
+	}
+	if servers < 50 {
+		t.Fatalf("%d types with MatterDescribe in the module: the walk broke", servers)
+	}
+	for _, v := range wrapperViolations(types, wrapperExceptions) {
+		t.Error(v)
+	}
 }
 
 // TestTimerTypesQuiesce holds the rule of the package documentation over
@@ -358,7 +465,7 @@ func TestTimerTypesQuiesce(t *testing.T) {
 		}
 	}
 	if len(types) < 100 || quiescers == 0 {
-		t.Fatalf("%d types, %d with MatterQuiesce under cluster/: the walk broke", len(types), quiescers)
+		t.Fatalf("%d types, %d with MatterClose under cluster/: the walk broke", len(types), quiescers)
 	}
 	for _, v := range violations(types, exceptions) {
 		t.Error(v)
@@ -369,7 +476,7 @@ func TestTimerTypesQuiesce(t *testing.T) {
 // rule had (R2-P6-test-1508), on the fixture packages under testdata/: a
 // second type of a package whose other type quiesces, a type holding a
 // helper of another package that arms the timer, a goroutine waiting on
-// time.After; and it does not flag a type whose MatterQuiesce is promoted
+// time.After; and it does not flag a type whose MatterClose is promoted
 // from an embedded one.
 func TestTheGuardSeesEachGap(t *testing.T) {
 	t.Parallel()
@@ -386,5 +493,29 @@ func TestTheGuardSeesEachGap(t *testing.T) {
 	}
 	if !slices.Equal(flagged, want) {
 		t.Errorf("flagged %v, want %v:\n%s", flagged, want, strings.Join(got, "\n"))
+	}
+}
+
+// TestTheWrapperRuleSeesAHiddenLifecycle holds the wrapper rule to the
+// fixture under testdata/gaps/wrapper: a server holding another by a named
+// field without MatterClose is flagged; one that forwards MatterClose, one
+// that embeds the inner server, and the inner server itself are not.
+func TestTheWrapperRuleSeesAHiddenLifecycle(t *testing.T) {
+	t.Parallel()
+	types, err := analyze("testdata", filepath.Join("testdata", "gaps"), "fixture/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := wrapperViolations(types, nil)
+	flagged := make([]string, 0, len(got))
+	for _, v := range got {
+		key, _, _ := strings.Cut(v, " ")
+		flagged = append(flagged, key)
+	}
+	if want := []string{"gaps/wrapper.Hiding"}; !slices.Equal(flagged, want) {
+		t.Errorf("flagged %v, want %v:\n%s", flagged, want, strings.Join(got, "\n"))
+	}
+	if got := wrapperViolations(types, map[string]string{"gaps/wrapper.Forwarding": "stale"}); !slices.Contains(got, "gaps/wrapper.Forwarding is a wrapper exception but no longer needs one: delete the entry") {
+		t.Errorf("a stale wrapper exception is not reported: %v", got)
 	}
 }

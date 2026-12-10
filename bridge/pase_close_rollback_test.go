@@ -13,9 +13,12 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -33,16 +36,17 @@ import (
 type rollbackRig struct {
 	b                 *Bridge
 	gc                *core.GeneralCommissioning
+	fs                *core.FailSafeControl
 	mgr               *operational.Manager
 	peerConn          deadlineConn
-	peers             map[uint16]*channel.Session
+	peers             map[datatype.SessionID]*channel.Session
 	pasePeer          *channel.Session
 	casePeer          *channel.Session
 	paseSession       uint16
 	caseSession       uint16
 	pasePeerSession   uint16
 	casePeerSession   uint16
-	exchange          uint16
+	exchange          datatype.ExchangeID
 	peerAddr          *net.UDPAddr
 	afterRollbackHook func(ctx context.Context)
 }
@@ -52,9 +56,9 @@ type rollbackRig struct {
 func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	t.Helper()
 	const (
-		bridgeNodeID uint64 = 0x0B0B
-		peerNodeID   uint64 = 0x1234
-		fabric       uint8  = 1
+		bridgeNodeID datatype.NodeID      = 0x0B0B
+		peerNodeID   datatype.NodeID      = 0x1234
+		fabric       datatype.FabricIndex = 1
 	)
 	r := &rollbackRig{pasePeerSession: 0x0177, casePeerSession: 0x0191, exchange: 0x6000}
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
@@ -62,49 +66,36 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	b := startOnLogged(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk},
 		slog.New(slog.DiscardHandler), nil)
 	r.b = b
-	b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: peerNodeID})
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600, Clock: clk,
+	b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})
+	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+		LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600, Clock: clk,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	r.gc = gc
+	r.fs = gcRole.Control()
 	// The host's hook runs before the bridge's session closer
 	// (failSafeExpiryHooksLocked): what it defers past the response runs
 	// before a close the closer defers.
-	gc.SetOnFailSafeExpiry(func(ctx context.Context, _ core.FailSafeExpiry) {
+	gcRole.OnExpiry(func(ctx context.Context, _ core.FailSafeExpiry) {
 		if r.afterRollbackHook != nil {
 			r.afterRollbackHook(ctx)
 		}
 	})
-	b.AttachRootClusters([]contract.ClusterServer{gc})
+	mustAttachRoot(t, b, []contract.ClusterServer{gc})
 
 	mgr := operational.NewManager(nil)
 	mgr.SetClock(clk)
-	mgr.SetOnSessionClose(b.SessionClosed)
 	b.AttachSessionRegistry(mgr)
 	r.mgr = mgr
-	b.AttachSessionLookup(NewOperationalSessionLookup(func(id uint16) (*channel.Session, bool) {
-		if e, ok := r.open(id); ok {
+	b.AttachSessionLookup(NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
+		if e, ok := r.open(uint16(id)); ok {
 			return e.Session, true
 		}
 		return nil, false
-	}).WithFabricResolver(func(id uint16) (uint8, bool) {
-		if e, ok := r.open(id); ok {
-			return e.FabricIndex(), true
+	}).WithDescriptorResolver(func(id datatype.SessionID) (SessionDescriptor, bool) {
+		if e, ok := r.open(uint16(id)); ok && e.Session != nil {
+			return entryDescriptor(e), true
 		}
-		return 0, false
-	}).WithSubjectResolver(func(id uint16) (uint64, []uint32, bool) {
-		if e, ok := r.open(id); ok && e.Session != nil {
-			return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
-		}
-		return 0, nil, false
-	}).WithPASEResolver(func(id uint16) (bool, bool) {
-		if e, ok := r.open(id); ok {
-			return e.IsPASE(), true
-		}
-		return false, false
+		return SessionDescriptor{}, false
 	}))
 
 	secret := []byte("pase-shared-secret")
@@ -112,12 +103,12 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.paseSession = paseStake.ID
-	if _, err := mgr.OpenFromPaseWithStake(paseStake, bridgeNodeID, peerNodeID+1, r.pasePeerSession, secret); err != nil {
+	r.paseSession = uint16(paseStake.ID)
+	if _, err := mgr.OpenFromPaseWithStake(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(r.pasePeerSession), secret); err != nil {
 		t.Fatalf("OpenFromPaseWithStake: %v", err)
 	}
 	if adopt {
-		if err := mgr.AdoptFabricIndex(r.paseSession, fabric); err != nil {
+		if err := mgr.AdoptFabricIndex(datatype.SessionID(r.paseSession), fabric); err != nil {
 			t.Fatalf("AdoptFabricIndex: %v", err)
 		}
 	}
@@ -140,8 +131,8 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.caseSession = caseStake.ID
-	if _, err := mgr.OpenFromSigmaWithStake(caseStake, fabric, bridgeNodeID, peerNodeID, r.casePeerSession, nil, keys); err != nil {
+	r.caseSession = uint16(caseStake.ID)
+	if _, err := mgr.OpenFromSigmaWithStake(caseStake, fabric, bridgeNodeID, peerNodeID, datatype.SessionID(r.casePeerSession), nil, keys); err != nil {
 		t.Fatalf("OpenFromSigmaWithStake: %v", err)
 	}
 	r.casePeer, err = channel.New(channel.Config{
@@ -151,7 +142,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.peers = map[uint16]*channel.Session{r.pasePeerSession: r.pasePeer, r.casePeerSession: r.casePeer}
+	r.peers = map[datatype.SessionID]*channel.Session{datatype.SessionID(r.pasePeerSession): r.pasePeer, datatype.SessionID(r.casePeerSession): r.casePeer}
 	peer := memPeer(t, nw)
 	r.peerConn, r.peerAddr = peer, peer.UDPAddr()
 	return r
@@ -159,7 +150,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 
 // open reports the session table's entry for id, if it is open.
 func (r *rollbackRig) open(id uint16) (*operational.Entry, bool) {
-	e, err := r.mgr.Get(id)
+	e, err := r.mgr.Get(datatype.SessionID(id))
 	return e, err == nil && e != nil
 }
 
@@ -171,7 +162,7 @@ func (r *rollbackRig) sendOver(t *testing.T, pase bool, payload []byte) error {
 	if pase {
 		peer, session = r.pasePeer, r.paseSession
 	}
-	return r.b.dispatch(context.Background(), encryptIMFromPeer(t, peer, session, message.ProtocolHeader{
+	return r.b.dispatch(context.Background(), encryptIMFromPeer(t, peer, datatype.SessionID(session), message.ProtocolHeader{
 		Opcode: im.OpcodeInvokeRequest, ExchangeID: r.exchange, Initiator: true, NeedsAck: true,
 	}, payload), r.peerAddr)
 }
@@ -181,7 +172,7 @@ func (r *rollbackRig) sendOver(t *testing.T, pase bool, payload []byte) error {
 func invokeResponsesOn(got []peerDatagram, peerSession uint16) int {
 	n := 0
 	for _, d := range got {
-		if d.sessionID == peerSession && d.proto.ProtocolID == im.InteractionModelProtocolID &&
+		if d.sessionID == datatype.SessionID(peerSession) && d.proto.ProtocolID == im.InteractionModelProtocolID &&
 			d.proto.Opcode == im.OpcodeInvokeResponse {
 			n++
 		}
@@ -244,7 +235,7 @@ func TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn(t *testing.
 		inBubble(t, func(t *testing.T) {
 			r := newRollbackRig(t, true)
 			// The commissioning's fail-safe, moved onto the fabric by AddNOC.
-			if err := r.gc.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
+			if err := r.fs.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
 				t.Fatalf("ArmFailSafeFor: %v", err)
 			}
 			probe := probeAfterResponse(t, r)

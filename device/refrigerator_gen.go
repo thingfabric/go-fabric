@@ -6,17 +6,19 @@
 package device
 
 import (
+	"context"
 	activatedcarbonfiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	refrigeratoralarmdef "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
 	refrigeratorandtemperaturecontrolledcabinetmodedef "thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Refrigerator device type identity: 0x0070, revision 3.
 const (
-	RefrigeratorID       schema.DeviceTypeID = 0x0070
-	RefrigeratorRevision uint16              = 3
+	RefrigeratorID       datatype.DeviceTypeID = 0x0070
+	RefrigeratorRevision uint16                = 3
 )
 
 // RefrigeratorType returns the Refrigerator device type, matter.js's packages/node/src/devices/refrigerator.ts;
@@ -54,8 +56,8 @@ type Refrigerator struct{ *Device }
 // NewRefrigerator returns a Refrigerator device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type RefrigeratorID (see [New]).
-func NewRefrigerator(opts Options, decls ...Declaration) (*Refrigerator, error) {
-	d, err := FromSpec(Spec{Type: RefrigeratorID, Options: opts, Declarations: decls})
+func NewRefrigerator(ctx context.Context, opts Options, decls ...Declaration) (*Refrigerator, error) {
+	d, err := FromSpec(ctx, Spec{Type: RefrigeratorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

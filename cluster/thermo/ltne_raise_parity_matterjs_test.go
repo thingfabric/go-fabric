@@ -7,6 +7,9 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 )
@@ -18,19 +21,19 @@ import (
 // :516-519 at db021da0 (W3-clua1-03).
 func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 	t.Parallel()
-	srv, rec := tevtServer(t, featHeatTEVT|thermo.ThermostatFeatureLTNE)
+	srv, rec := tevtServer(t, featHeatTEVT|tdef.FeatureLocalTemperatureNotExposed)
 	v := int16(2150)
 	srv.SetLocalTemperature(&v)
-	if got, ok := srv.MatterRead(tdef.AttrLocalTemperature); !ok || got != nil {
+	if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperature); !ok || got != nil {
 		t.Fatalf("LocalTemperature %v, %v under LTNE; want null", got, ok)
 	}
 	if got := rec.take(); len(got) != 0 {
 		t.Fatalf("events %+v under LTNE, want none", got)
 	}
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrLocalTemperature: int16(2200)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrLocalTemperature: int16(2200)}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := srv.MatterRead(tdef.AttrLocalTemperature); got != nil {
+	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperature); got != nil {
 		t.Fatalf("LocalTemperature %v after the host's set under LTNE; want null", got)
 	}
 }
@@ -46,11 +49,11 @@ func TestParityMatterJS_SetpointRaiseLowerDoesNotWrap(t *testing.T) {
 		c.AbsMaxHeatSetpointLimit = 32700
 		c.InitialHeatingSetpoint = 32000
 	})
-	if _, err := srv.MatterInvoke(context.Background(), tdef.CmdSetpointRaiseLower,
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 		tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 127}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrOccupiedHeatingSetpoint); v != int16(32700) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint); v != int16(32700) {
 		t.Fatalf("OccupiedHeatingSetpoint %v after +12.7 °C from 320.00 °C, want the 327.00 °C limit", v)
 	}
 }

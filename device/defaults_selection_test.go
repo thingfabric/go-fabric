@@ -5,7 +5,10 @@ package device
 
 import (
 	"context"
+	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/pump"
@@ -49,7 +52,7 @@ func (fakeLevel) StopWithOnOff(context.Context, lvldef.StopWithOnOffRequest) err
 // (LevelControlServer.ts:865) — not the generated server a FeatureMap
 // mismatch would leave behind.
 func TestALevelSourceServesTheSelection(t *testing.T) {
-	d, err := NewSpeaker(testOptions("speaker"), lvldef.Declare{LevelSource: fakeLevel{}})
+	d, err := NewSpeaker(context.Background(), testOptions("speaker"), lvldef.Declare{LevelSource: fakeLevel{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,10 +60,10 @@ func TestALevelSourceServesTheSelection(t *testing.T) {
 	if !ok {
 		t.Fatalf("LevelControl is %T, want the port server", d.Server(lvldef.ClusterID))
 	}
-	if fm, _ := srv.MatterRead(spec.AttrFeatureMap); fm != uint32(0) {
+	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want the Speaker's empty selection", fm)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrCurrentLevel); v != uint8(100) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel); v != uint8(100) {
 		t.Errorf("CurrentLevel %v, want the source's 100", v)
 	}
 }
@@ -81,7 +84,29 @@ func TestPumpSpeedLimitsWithoutAuto(t *testing.T) {
 	if !ok {
 		t.Fatalf("PumpConfigurationAndControl is %T, want the module's server", d.Server(pumpdef.ClusterID))
 	}
-	if v, _ := srv.MatterRead(pumpdef.AttrMaxConstSpeed); v != hi {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrMaxConstSpeed); v != hi {
 		t.Errorf("MaxConstSpeed %v, want %d", v, hi)
+	}
+}
+
+// TestALevelSelectionWithFrequencyIsNotServed (review PR 2, C-5): a
+// declared LevelControl with FQ fails the device with
+// ErrSelectionNotServed, wrapping levelcontrol.ErrFeatures, whether the
+// kit builds the held server or the one over a declared LevelSource — one
+// selection, one error identity (ErrSelectionNotServed's doc).
+func TestALevelSelectionWithFrequencyIsNotServed(t *testing.T) {
+	t.Parallel()
+	fq := lvldef.FeatureOnOff | lvldef.FeatureLighting | lvldef.FeatureFrequency
+	for name, d := range map[string]lvldef.Declare{
+		"held": {Features: fq},
+		"port": {Features: fq, LevelSource: fakeLevel{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := NewDimmableLight(context.Background(), testOptions("fq-"+name), d)
+			if !errors.Is(err, ErrSelectionNotServed) || !errors.Is(err, levelcontrol.ErrFeatures) {
+				t.Fatalf("FQ declared: %v, want ErrSelectionNotServed wrapping levelcontrol.ErrFeatures", err)
+			}
+		})
 	}
 }

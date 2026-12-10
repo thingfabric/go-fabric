@@ -9,8 +9,11 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // laterFan is a host that applies a write later: its state does not show
@@ -46,41 +49,41 @@ func (l *laterFan) ApplyFanSettings(context.Context, fandef.Patch) error {
 // (packages/node/src/behaviors/fan-control/FanControlServer.ts:13-19).
 func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	held := fandef.State{
-		FanMode: fan.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4),
-		RockSetting: fan.RockLeftRight, WindSetting: 0, AirflowDirection: fan.AirflowForward,
+		FanMode: fandef.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4),
+		RockSetting: fandef.RockRockLeftRight, WindSetting: 0, AirflowDirection: fandef.AirflowDirectionForward,
 	}
 	for _, tc := range []struct {
 		name          string
-		attr          uint32
+		attr          datatype.AttributeID
 		held, written any
 	}{
-		{"FanMode", fan.AttrFanMode, uint64(fan.FanModeLow), uint64(fan.FanModeHigh)},
-		{"PercentSetting", fan.AttrPercentSetting, uint64(40), uint64(60)},
-		{"SpeedSetting", fan.AttrSpeedSetting, uint64(4), uint64(6)},
-		{"RockSetting", fan.AttrRockSetting, uint64(fan.RockLeftRight), uint64(fan.RockUpDown)},
-		{"WindSetting", fan.AttrWindSetting, uint64(0), uint64(fan.WindNatural)},
-		{"AirflowDirection", fan.AttrAirflowDirection, uint64(fan.AirflowForward), uint64(fan.AirflowReverse)},
+		{"FanMode", fandef.AttrFanMode, uint64(fandef.FanModeLow), uint64(fandef.FanModeHigh)},
+		{"PercentSetting", fandef.AttrPercentSetting, uint64(40), uint64(60)},
+		{"SpeedSetting", fandef.AttrSpeedSetting, uint64(4), uint64(6)},
+		{"RockSetting", fandef.AttrRockSetting, uint64(fandef.RockRockLeftRight), uint64(fandef.RockRockUpDown)},
+		{"WindSetting", fandef.AttrWindSetting, uint64(0), uint64(fandef.WindNaturalWind)},
+		{"AirflowDirection", fandef.AttrAirflowDirection, uint64(fandef.AirflowDirectionForward), uint64(fandef.AirflowDirectionReverse)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := &laterFan{st: held}
-			srv, err := fan.NewServer(fan.Config{
-				Source: host, Features: allFeatures, Sequence: fan.SequenceOffLowMedHighAuto,
-				SpeedMax: 10, RockSupport: fan.RockLeftRight | fan.RockUpDown, WindSupport: fan.WindNatural,
+			srv, err := fan.New(fan.Config{
+				Source: host, Features: allFeatures, Sequence: fandef.FanModeSequenceOffLowMedHighAuto,
+				SpeedMax: 10, RockSupport: fandef.RockRockLeftRight | fandef.RockRockUpDown, WindSupport: fandef.WindNaturalWind,
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
 			v0 := srv.MatterDataVersion()
-			if changed, err := srv.MatterWriteChanged(ctx, tc.attr, tc.held); err != nil || changed || host.calls != 0 || srv.MatterDataVersion() != v0 {
+			if changedIDs, err := srv.MatterWrite(ctx, tc.attr, tc.held); err != nil || (len(changedIDs) > 0) || host.calls != 0 || srv.MatterDataVersion() != v0 {
 				t.Errorf("the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want unchanged, no call, no advance",
-					tc.held, changed, err, host.calls, v0, srv.MatterDataVersion())
+					tc.held, (len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 			}
-			if changed, err := srv.MatterWriteChanged(ctx, tc.attr, tc.written); err != nil || !changed || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
+			if changedIDs, err := srv.MatterWrite(ctx, tc.attr, tc.written); err != nil || len(changedIDs) == 0 || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
 				t.Errorf("%v over the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want changed, one call, one advance",
-					tc.written, tc.held, changed, err, host.calls, v0, srv.MatterDataVersion())
+					tc.written, tc.held, (len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 			}
 		})
 	}
@@ -94,55 +97,55 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 // (Datasource.ts:1476-1481, :1456-1457, :1319 at db021da0).
 func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, tc := range []struct {
 		name    string
 		held    fandef.State
-		attr    uint32
+		attr    datatype.AttributeID
 		written any
-		want    []uint32
+		want    []datatype.AttributeID
 	}{
 		{
 			"FanMode Off moves both settings",
-			fandef.State{FanMode: fan.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4)},
-			fan.AttrFanMode, uint64(fan.FanModeOff),
-			[]uint32{fan.AttrFanMode, fan.AttrPercentSetting, fan.AttrSpeedSetting},
+			fandef.State{FanMode: fandef.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4)},
+			fandef.AttrFanMode, uint64(fandef.FanModeOff),
+			[]datatype.AttributeID{fandef.AttrFanMode, fandef.AttrPercentSetting, fandef.AttrSpeedSetting},
 		},
 		{
 			"PercentSetting moves SpeedSetting",
-			fandef.State{FanMode: fan.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4)},
-			fan.AttrPercentSetting, uint64(60),
-			[]uint32{fan.AttrPercentSetting, fan.AttrSpeedSetting},
+			fandef.State{FanMode: fandef.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4)},
+			fandef.AttrPercentSetting, uint64(60),
+			[]datatype.AttributeID{fandef.AttrPercentSetting, fandef.AttrSpeedSetting},
 		},
 		{
 			"a sibling already there is not named",
-			fandef.State{FanMode: fan.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(6)},
-			fan.AttrPercentSetting, uint64(60),
-			[]uint32{fan.AttrPercentSetting},
+			fandef.State{FanMode: fandef.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(6)},
+			fandef.AttrPercentSetting, uint64(60),
+			[]datatype.AttributeID{fandef.AttrPercentSetting},
 		},
 		{
 			"SpeedSetting 0 moves FanMode and PercentSetting",
-			fandef.State{FanMode: fan.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4)},
-			fan.AttrSpeedSetting, uint64(0),
-			[]uint32{fan.AttrSpeedSetting, fan.AttrFanMode, fan.AttrPercentSetting},
+			fandef.State{FanMode: fandef.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4)},
+			fandef.AttrSpeedSetting, uint64(0),
+			[]datatype.AttributeID{fandef.AttrSpeedSetting, fandef.AttrFanMode, fandef.AttrPercentSetting},
 		},
 		{
 			"the held value",
-			fandef.State{FanMode: fan.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4)},
-			fan.AttrPercentSetting, uint64(40), nil,
+			fandef.State{FanMode: fandef.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4)},
+			fandef.AttrPercentSetting, uint64(40), nil,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv, err := fan.NewServer(fan.Config{
-				Source: &laterFan{st: tc.held}, Features: allFeatures, Sequence: fan.SequenceOffLowMedHighAuto, SpeedMax: 10,
-				RockSupport: fan.RockLeftRight | fan.RockUpDown, WindSupport: fan.WindNatural,
+			srv, err := fan.New(fan.Config{
+				Source: &laterFan{st: tc.held}, Features: allFeatures, Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 10,
+				RockSupport: fandef.RockRockLeftRight | fandef.RockRockUpDown, WindSupport: fandef.WindNaturalWind,
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
 			v0 := srv.MatterDataVersion()
-			got, err := srv.MatterWriteCommit(ctx, tc.attr, tc.written)
+			got, err := srv.MatterWrite(ctx, tc.attr, tc.written)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -153,7 +156,7 @@ func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 			if len(tc.want) > 0 {
 				advance = 1
 			}
-			if srv.MatterDataVersion() != v0+advance {
+			if srv.MatterDataVersion() != v0+datatype.DataVersion(advance) {
 				t.Errorf("version %d → %d, want +%d", v0, srv.MatterDataVersion(), advance)
 			}
 		})

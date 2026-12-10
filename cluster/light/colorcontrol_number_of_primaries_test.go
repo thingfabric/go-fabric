@@ -4,8 +4,11 @@
 package light_test
 
 import (
+	"context"
 	"slices"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
@@ -18,9 +21,9 @@ import (
 // has no primary colours so the spec-correct encoding is null.
 func TestColorControlServer_NumberOfPrimaries_Null(t *testing.T) {
 	t.Parallel()
-	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
+	srv := mustServer(light.New(light.DefaultConfig()))
 
-	val, ok := srv.MatterRead(ccdef.AttrNumberOfPrimaries)
+	val, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrNumberOfPrimaries)
 	if !ok {
 		t.Fatal("MatterRead(NumberOfPrimaries 0x0010) returned ok=false; attribute must be present (mandatory, Quality X)")
 	}
@@ -30,14 +33,14 @@ func TestColorControlServer_NumberOfPrimaries_Null(t *testing.T) {
 }
 
 // TestColorControlServer_NumberOfPrimaries_InAttributeList verifies that
-// NumberOfPrimaries appears in MatterAttributes() so wildcard-reads and
+// NumberOfPrimaries appears in the description's Attributes() so wildcard-reads and
 // AttributeList (0xFFFB) enumeration include it.
 func TestColorControlServer_NumberOfPrimaries_InAttributeList(t *testing.T) {
 	t.Parallel()
-	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
+	srv := mustServer(light.New(light.DefaultConfig()))
 
-	found := slices.Contains(srv.MatterAttributes(), ccdef.AttrNumberOfPrimaries)
+	found := slices.Contains(srv.MatterDescribe().Attributes, ccdef.AttrNumberOfPrimaries)
 	if !found {
-		t.Errorf("MatterAttributes() missing NumberOfPrimaries (0x%04X)", ccdef.AttrNumberOfPrimaries)
+		t.Errorf("description Attributes missing NumberOfPrimaries (0x%04X)", ccdef.AttrNumberOfPrimaries)
 	}
 }

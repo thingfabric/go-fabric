@@ -12,6 +12,8 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // ReachabilityReason says why a peer's reachability is verified —
@@ -53,7 +55,7 @@ type monitor struct {
 
 	// mu guards closed, fibCurr, fibPrev, lastProbeAt, running and timer.
 	mu          sync.Mutex
-	timer       exchange.Timer
+	timer       clock.Timer
 	running     *monitorRun
 	closed      bool
 	lastProbeAt time.Time
@@ -193,7 +195,7 @@ func (m *monitor) verify(ctx context.Context, reason ReachabilityReason) (bool, 
 
 // run is one verification (PeerAddressMonitor.ts:129-267). The
 // subscription close after a migration (:244-246) is the set's
-// SessionMigrated hook.
+// [Set.OnSessionMigrated] event.
 func (m *monitor) run(reason ReachabilityReason) bool {
 	p := m.p
 	ctx := p.ctx
@@ -201,12 +203,12 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 	if s == nil {
 		return false
 	}
-	if s.Transport() == exchange.TransportTCP {
+	if s.Transport() == route.TransportTCP {
 		// A TCP session is evicted when its connection drops: probing is
 		// moot (PeerAddressMonitor.ts:137-141 at db91886c).
 		return true
 	}
-	current := addressOf(s.Addr()).AddrPort()
+	current := s.Route().AddrPort()
 	discovered := unicastDestinations(p.service.Addresses())
 	log := p.log.With(slog.String("reason", reason.String()), slog.String("address", current.String()))
 	if p.icdAwaited() {
@@ -243,7 +245,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 	}
 	mgr := p.set.ctx.Exchanges
 	probeNetwork, margin := probeNetworkOf(p)
-	if probe(ctx, mgr, s, nil, log, probeNetwork, &margin) {
+	if probe(ctx, mgr, s, route.Route{}, log, probeNetwork, &margin) {
 		if reason == ReasonAddressChange {
 			m.advanceBackoff()
 		}
@@ -252,7 +254,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 	}
 	if migrated, ended := m.walkAlternates(s, current, discovered, log, probeNetwork, &margin); ended || migrated {
 		if migrated {
-			p.reachabilityVerified(reason, true, s.Addr().String())
+			p.reachabilityVerified(reason, true, s.Route().String())
 		}
 		return migrated
 	}
@@ -291,13 +293,11 @@ func (m *monitor) walkAlternates(s *exchange.Session, current netip.AddrPort, di
 		if a.AddrPort() == current {
 			continue
 		}
-		if probe(ctx, mgr, s, a.UDPAddr(), log, probeNetwork, margin) {
+		if probe(ctx, mgr, s, route.UDP(a.AddrPort()), log, probeNetwork, margin) {
 			log.Info("matter.controller.peer.session_migrated", slog.String("to", a.String()))
-			s.SetAddr(a.UDPAddr())
+			s.SetRoute(route.UDP(a.AddrPort()))
 			p.followAddress(s)
-			if migrated := p.set.ctx.SessionMigrated; migrated != nil {
-				migrated(p.address)
-			}
+			p.set.events.sessionMigrated.Emit(p.set.log, observerPanic, "session_migrated", p.address)
 			m.resetBackoff()
 			return true, false
 		}
@@ -306,13 +306,9 @@ func (m *monitor) walkAlternates(s *exchange.Session, current netip.AddrPort, di
 }
 
 // reachabilityVerified tells the observers a run's verdict
-// ([Observer].ReachabilityVerified); the monitor holds no lock here.
+// ([Peer.OnReachabilityVerified]); the monitor holds no lock here.
 func (p *Peer) reachabilityVerified(reason ReachabilityReason, ok bool, address string) {
-	for _, o := range p.observing() {
-		if o.ReachabilityVerified != nil {
-			o.ReachabilityVerified(reason, ok, address)
-		}
-	}
+	p.events.reachabilityVerified.Emit(p.log, observerPanic, "reachability_verified", Reachability{Reason: reason, OK: ok, Address: address})
 }
 
 // probeNetworkOf is the network a probe of p goes out on — the medium
@@ -398,6 +394,6 @@ func adoptICDAddress(p *Peer, s *exchange.Session, current netip.AddrPort, disco
 		}
 	}
 	log.Info("matter.controller.peer.icd_address_adopted", slog.String("to", next.String()))
-	s.SetAddr(next.UDPAddr())
+	s.SetRoute(route.UDP(next.AddrPort()))
 	p.followAddress(s)
 }

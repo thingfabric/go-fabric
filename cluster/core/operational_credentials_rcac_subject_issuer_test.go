@@ -13,7 +13,10 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -36,8 +39,7 @@ import (
 func TestPin_ValidateRCAC_SubjectVsIssuer(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("GenerateKey root: %v", err)
@@ -83,24 +85,24 @@ func TestPin_ValidateRCAC_SubjectVsIssuer(t *testing.T) {
 	}
 
 	// Step 2 — the handler must accept the self-signed root ...
-	ocOK, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	ocOK, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
 	if _, ierr := ocOK.MatterInvoke(ctx, 0x0B,
-		core.AddTrustedRootCertificateRequest{RootCACertificate: selfSigned}); ierr != nil {
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: selfSigned}); ierr != nil {
 		t.Fatalf("AddTrustedRootCertificate(self-signed): unexpected error: %v", ierr)
 	}
 
 	// ... and reject the one whose Subject does not match its Issuer,
 	// surfacing mattercert.ErrInvalidRCAC so the rejection is provably the
 	// RCAC validation and not some other guard on the path.
-	ocBad, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	ocBad, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
 	_, ierr := ocBad.MatterInvoke(ctx, 0x0B,
-		core.AddTrustedRootCertificateRequest{RootCACertificate: subjectMismatch})
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: subjectMismatch})
 	if specserver.StatusOf(ierr) != im.StatusInvalidCommand {
 		t.Fatalf("AddTrustedRootCertificate(subject-mismatch): status %v (%v), want %v", specserver.StatusOf(ierr), ierr, im.StatusInvalidCommand)
 	}

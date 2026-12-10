@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
 )
 
@@ -36,7 +37,7 @@ import (
 // (CommissioningClient.ts:426-437 at b25ed960). live is whether the
 // default subscription was active when the report carrying the event
 // arrived (Node.deliveryLive).
-func (r *Registry) onEvent(n *Node, endpoint uint16, cluster, event uint32, value any, live bool) {
+func (r *Registry) onEvent(n *Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, value any, live bool) {
 	if endpoint != 0 || cluster != basicinformation.ClusterID {
 		return
 	}
@@ -57,7 +58,7 @@ func (r *Registry) onEvent(n *Node, endpoint uint16, cluster, event uint32, valu
 
 // goReaction runs a reaction to n's event as background work (goWork),
 // behind the test seam reactionGate when one is set.
-func (r *Registry) goReaction(n *Node, event uint32, fn func()) {
+func (r *Registry) goReaction(n *Node, event datatype.EventID, fn func()) {
 	r.mu.Lock()
 	gate := r.reactionGate
 	r.mu.Unlock()
@@ -89,7 +90,7 @@ func (r *Registry) goWork(fn func()) {
 }
 
 // leaveFabricIndex is the fabric index of a Leave event's payload.
-func leaveFabricIndex(value any) (uint8, bool) {
+func leaveFabricIndex(value any) (datatype.FabricIndex, bool) {
 	switch v := value.(type) {
 	case basicinformation.LeaveEvent:
 		return v.FabricIndex, true
@@ -136,7 +137,7 @@ func (r *Registry) fabricForDescriptor(f fabricDescriptor) *commissioner.Fabric 
 // when the subscription was active at both points — the rule matter.js
 // states (:869-873), independent of scheduling; notes/parity/by_design.md
 // records the difference.
-func (r *Registry) onLeave(n *Node, fabricIndex uint8, live bool) {
+func (r *Registry) onLeave(n *Node, fabricIndex datatype.FabricIndex, live bool) {
 	if n.isClosing() {
 		return
 	}
@@ -173,9 +174,7 @@ func (r *Registry) onLeave(n *Node, fabricIndex uint8, live bool) {
 	if n.icd != nil {
 		n.icd.onDecommissioned()
 	}
-	if h := n.cfg.Hooks.Decommissioned; h != nil {
-		h()
-	}
+	fire(n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
 	if p := n.peer(); p != nil {
 		p.Disconnect(r.ctx, ErrPeerLeft)
 	}

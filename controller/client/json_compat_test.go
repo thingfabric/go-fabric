@@ -22,6 +22,7 @@ import (
 	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -95,14 +96,14 @@ func attributeOf(t *testing.T, path string) client.Field {
 	if err1 != nil || err2 != nil {
 		t.Fatalf("path %q", path)
 	}
-	f := client.AttributeField(uint32(c), uint32(a))
+	f := client.AttributeField(datatype.ClusterID(c), datatype.AttributeID(a))
 	if !f.Typed() {
 		t.Fatalf("attribute %s is untyped", path)
 	}
 	return f
 }
 
-func commandByName(t *testing.T, cluster uint32, name string) client.Field {
+func commandByName(t *testing.T, cluster datatype.ClusterID, name string) client.Field {
 	t.Helper()
 	def := spec.Lookup(cluster)
 	if def == nil {
@@ -134,9 +135,9 @@ func readFixture(t *testing.T, name string, v any) {
 func TestJSONCompat(t *testing.T) {
 	t.Parallel()
 	type event struct {
-		ClusterID uint32          `json:"cluster_id"`
-		EventID   uint32          `json:"event_id"`
-		Data      json.RawMessage `json:"data"`
+		ClusterID datatype.ClusterID `json:"cluster_id"`
+		EventID   datatype.EventID   `json:"event_id"`
+		Data      json.RawMessage    `json:"data"`
 	}
 	type report struct {
 		Attributes map[string]json.RawMessage `json:"attributes"`
@@ -184,9 +185,9 @@ func TestJSONCompat(t *testing.T) {
 	readFixture(t, "write_attribute.request.json", &wr)
 	roundTrip(t, "write_attribute", attributeOf(t, wr.Args.Path), wr.Args.Value, client.TagBased)
 	type command struct {
-		ClusterID uint32          `json:"cluster_id"`
-		Name      string          `json:"command_name"`
-		Payload   json.RawMessage `json:"payload"`
+		ClusterID datatype.ClusterID `json:"cluster_id"`
+		Name      string             `json:"command_name"`
+		Payload   json.RawMessage    `json:"payload"`
 	}
 	for _, name := range []string{"device_command.request.json", "device_command.request.2.json"} {
 		var dc struct {
@@ -217,7 +218,7 @@ func TestJSONCompat(t *testing.T) {
 		Args struct {
 			Commands []struct {
 				command
-				EndpointID uint16 `json:"endpoint_id"`
+				EndpointID datatype.EndpointNumber `json:"endpoint_id"`
 			} `json:"commands"`
 		} `json:"args"`
 	}
@@ -233,7 +234,7 @@ func TestJSONCompat(t *testing.T) {
 // write sets its OnTime, and the values read back render as the JSON sent.
 func TestJSONOnASite(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +274,7 @@ func TestJSONOnASite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	for attr, want := range map[uint32]string{onoffdef.AttrOnOff: `true`, onoffdef.AttrOnTime: `30`} {
+	for attr, want := range map[datatype.AttributeID]string{onoffdef.AttrOnOff: `true`, onoffdef.AttrOnTime: `30`} {
 		v, ok := rep.Value(ep, onoffdef.ClusterID, attr)
 		if !ok {
 			t.Fatalf("attribute %d not read", attr)
@@ -291,7 +292,7 @@ func TestJSONOnASite(t *testing.T) {
 // 2026-10-25), served by the hand-written cluster/core server.
 func TestJSONAccessControlOnASite(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -27,6 +27,13 @@
 // of all of them. Each module is exported with GOOS=linux, the platform
 // CI runs on, so a local run on darwin compares what CI compares.
 //
+// Two classes are announced as a class, not symbol by symbol: a change
+// that only moves the module path (one CHANGELOG line names the new
+// path), and a change that only types an identifier — a plain integer
+// replaced by a type of package datatype of the same width, read from
+// that package's declarations (one line names the datatype path; wave
+// v0.35.0). Every other change, a widened identifier included, is named.
+//
 // Usage: go run ./script/apidiff [-check] [-base TAG]
 package main
 
@@ -287,7 +294,7 @@ func compare(t target, base, head, tmp, tool string, check bool, changelog strin
 	}
 	if t.Dir == "." {
 		var ok bool
-		if changes, ok, err = packageMovesAnnounced(t, base, changes, compatible, check, changelog); err != nil || !ok {
+		if changes, ok, err = rootClassesAnnounced(t, base, changes, compatible, check, changelog); err != nil || !ok {
 			return false, err
 		}
 	}

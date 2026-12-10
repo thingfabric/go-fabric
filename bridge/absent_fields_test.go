@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -21,10 +22,11 @@ import (
 func TestAbsentCommandFieldsDecodeAsEmpty(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name         string
-		cluster, cmd uint32
-		status       im.StatusCode
-		nilFields    bool
+		name      string
+		cluster   datatype.ClusterID
+		cmd       datatype.CommandID
+		status    im.StatusCode
+		nilFields bool
 	}{
 		{"Identify.Identify, IdentifyTime mandatory", 0x0003, 0x00, im.StatusInvalidCommand, true},
 		{"OnOff.OffWithEffect, mandatory fields", 0x0006, 0x40, im.StatusInvalidCommand, true},

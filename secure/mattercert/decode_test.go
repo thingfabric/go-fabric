@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -64,10 +65,10 @@ func buildTestCert(t *testing.T, opts certOptions) []byte {
 		e.PutUint(tlv.ContextTag(19), opts.subjectICACID)
 	}
 	if opts.subjectHasNodeID {
-		e.PutUint(tlv.ContextTag(17), opts.subjectNodeID)
+		e.PutUint(tlv.ContextTag(17), uint64(opts.subjectNodeID))
 	}
 	if opts.subjectHasFabricID {
-		e.PutUint(tlv.ContextTag(21), opts.subjectFabricID)
+		e.PutUint(tlv.ContextTag(21), uint64(opts.subjectFabricID))
 	}
 	if err := e.EndContainer(); err != nil {
 		t.Fatalf("EndContainer subject: %v", err)
@@ -147,9 +148,9 @@ type certOptions struct {
 	subjectHasICACID   bool
 	subjectICACID      uint64
 	subjectHasNodeID   bool
-	subjectNodeID      uint64
+	subjectNodeID      datatype.NodeID
 	subjectHasFabricID bool
-	subjectFabricID    uint64
+	subjectFabricID    datatype.FabricID
 	pubAlgo            uint64
 	curveID            uint64
 	pubKey             []byte

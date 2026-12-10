@@ -5,10 +5,17 @@ package endpoint
 
 import (
 	"context"
+	"slices"
 	"testing"
+
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -39,26 +46,33 @@ func descriptorOf(t *testing.T, ep *Endpoint) *mattercore.Descriptor {
 	return nil
 }
 
-// TestBridgedBasicInformationVendorAndProductIDs: the bridged endpoint
-// serves the node's VendorID and ProductID the assembler copied onto it,
-// and the CSA test pair 0xFFF1 / 0x8001 when none was copied.
-func TestBridgedBasicInformationVendorAndProductIDs(t *testing.T) {
+// TestBridgedBasicInformationServesOnlyWhatTheHostStates (review E17,
+// finding 128, W2-D5a): without a statement of the host the bridged
+// endpoint serves no VendorName, VendorID, ProductName, ProductID or
+// ProductLabel — no node-wide fallback, no CSA test pair, nothing derived
+// from a host address — as matter.js's bridged server backfills uniqueId
+// alone; what the host states is served as stated.
+func TestBridgedBasicInformationServesOnlyWhatTheHostStates(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name               string
-		vendor, product    uint16
-		wantVendor, wantPr uint16
-	}{
-		{"none copied", 0, 0, 0xFFF1, 0x8001},
-		{"copied", 0x1234, 0x5678, 0x1234, 0x5678},
-	} {
-		ep := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, BridgeVendorID: tc.vendor, BridgeProductID: tc.product}
-		b := bridgedInfoOf(t, ep)
-		if v, _ := b.MatterRead(0x0002); v != tc.wantVendor { // VendorID
-			t.Errorf("%s: VendorID = %v, want %#x", tc.name, v, tc.wantVendor)
+	ids := []datatype.AttributeID{0x0001, 0x0002, 0x0003, 0x0004, 0x000E} // VendorName, VendorID, ProductName, ProductID, ProductLabel
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	bare := bridgedInfoOf(t, &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}})
+	for _, id := range ids {
+		if v, ok := bare.MatterRead(ctx, id); ok {
+			t.Errorf("unstated attribute 0x%04X served as %v", id, v)
 		}
-		if v, _ := b.MatterRead(0x0004); v != tc.wantPr { // ProductID
-			t.Errorf("%s: ProductID = %v, want %#x", tc.name, v, tc.wantPr)
+		if slices.Contains(bare.MatterDescribe().Attributes, id) {
+			t.Errorf("unstated attribute 0x%04X listed", id)
+		}
+	}
+	vendor, product, name, label := datatype.VendorID(0x1234), uint16(0x5678), "Lamp", "Lamp L1"
+	stated := bridgedInfoOf(t, &Endpoint{
+		ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, VendorName: "ACME",
+		BridgedBasicInformation: bdbidef.Patch{VendorId: &vendor, ProductId: &product, ProductName: &name, ProductLabel: &label},
+	})
+	for id, want := range map[datatype.AttributeID]any{0x0001: "ACME", 0x0002: vendor, 0x0003: name, 0x0004: product, 0x000E: label} {
+		if v, _ := stated.MatterRead(ctx, id); v != want {
+			t.Errorf("stated attribute 0x%04X = %v, want %v", id, v, want)
 		}
 	}
 }
@@ -69,11 +83,11 @@ func TestDescriptorTagListOnlyWithTags(t *testing.T) {
 	t.Parallel()
 	const tagListBit = uint32(1)
 	untagged := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}}
-	if v, _ := descriptorOf(t, untagged).MatterRead(0xFFFC); v.(uint32)&tagListBit != 0 {
+	if v, _ := descriptorOf(t, untagged).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&tagListBit != 0 {
 		t.Errorf("FeatureMap of an untagged endpoint = %v, want TagList off", v)
 	}
-	tagged := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, Tags: []mattercore.SemanticTag{{NamespaceId: 7, Tag: 1}}}
-	if v, _ := descriptorOf(t, tagged).MatterRead(0xFFFC); v.(uint32)&tagListBit == 0 {
+	tagged := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, Tags: []descdef.Semtag{{NamespaceId: 7, Tag: 1}}}
+	if v, _ := descriptorOf(t, tagged).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&tagListBit == 0 {
 		t.Errorf("FeatureMap of a tagged endpoint = %v, want TagList on", v)
 	}
 }
@@ -85,9 +99,9 @@ func TestServerListNamesEachClusterOnce(t *testing.T) {
 	ep := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{
 		fakeServer{id: 0x0003}, fakeServer{id: 0x0006},
 	}}}
-	v, _ := descriptorOf(t, ep).MatterRead(0x0001) // ServerList
-	ids, _ := v.([]uint32)
-	seen := map[uint32]bool{}
+	v, _ := descriptorOf(t, ep).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // ServerList
+	ids, _ := v.([]datatype.ClusterID)
+	seen := map[datatype.ClusterID]bool{}
 	for _, id := range ids {
 		if seen[id] {
 			t.Fatalf("ServerList %v names 0x%04X twice", ids, id)
@@ -99,13 +113,15 @@ func TestServerListNamesEachClusterOnce(t *testing.T) {
 	}
 }
 
-// TestRenderSourceKeyEmptyShapes: a key whose reflective rendering carries
-// nothing renders as "", the empty identity.
+// TestRenderSourceKeyEmptyShapes: a key that renders nothing — a nil key,
+// or a [SourceKey] whose String is "" — renders as "", the empty identity.
 func TestRenderSourceKeyEmptyShapes(t *testing.T) {
 	t.Parallel()
-	type empty struct{}
-	if got := renderSourceKey(empty{}); got != "" {
-		t.Errorf("renderSourceKey(struct{}{}) = %q, want \"\"", got)
+	if got := renderSourceKey(StringKey("")); got != "" {
+		t.Errorf("renderSourceKey(StringKey(\"\")) = %q, want \"\"", got)
+	}
+	if got := renderSourceKey(nil); got != "" {
+		t.Errorf("renderSourceKey(nil) = %q, want \"\"", got)
 	}
 }
 
@@ -119,7 +135,7 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 	ep := &Endpoint{
 		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{
-			commandServer{fakeServer: fakeServer{id: 0x0102}, accepted: []uint32{0}, invoked: &invoked, ep: 7},
+			commandServer{fakeServer: fakeServer{id: 0x0102}, accepted: []datatype.CommandID{0}, invoked: &invoked, ep: 7},
 		}},
 		groups: mgr,
 	}
@@ -132,12 +148,12 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 	if scenes == nil {
 		t.Fatal("no stack ScenesManagement server")
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	if _, err := scenes.MatterInvoke(ctx, 0x04, mattercore.SceneRef{GroupID: 0, SceneID: 1}); err != nil {
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	if _, err := scenes.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}
 	valid := func() bool {
-		v, _ := scenes.MatterReadFiltered(ctx, 0x0002)
+		v, _ := scenes.MatterRead(ctx, 0x0002)
 		si, _ := v.([]mattercore.SceneInfoStruct)
 		return len(si) == 1 && si[0].SceneValid
 	}
@@ -146,7 +162,7 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 	}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	path := im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: true, Cluster: 0x0102, HasCluster: true, Command: 0x00, HasCommand: true}
-	if res := d.InvokeAuthorized(ctx, path, nil, nil); len(res) != 1 || res[0].Status != im.StatusSuccess {
+	if res := d.InvokeAuthorized(ctx, contract.SubjectOf(ctx), path, nil, nil); len(res) != 1 || res[0].Status != im.StatusSuccess {
 		t.Fatalf("results %+v", res)
 	}
 	if !valid() {
@@ -158,7 +174,7 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 // mapped to key set 1.
 type groupMappedStore struct{ oneFabricGroupStore }
 
-func (groupMappedStore) ListGroupKeyMappings(_ context.Context, fabric uint8) ([]store.GroupKeyMapping, error) {
+func (groupMappedStore) ListGroupKeyMappings(_ context.Context, fabric datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	if fabric != 1 {
 		return nil, nil
 	}
@@ -188,12 +204,12 @@ func TestScenesOfAGroupNeedTheGroupKeyMapping(t *testing.T) {
 	if scenes == nil {
 		t.Fatal("no stack ScenesManagement server")
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	for _, tc := range []struct {
-		group uint16
+		group datatype.GroupID
 		want  im.StatusCode
 	}{{0x0005, im.StatusSuccess}, {0x0006, im.StatusInvalidCommand}} {
-		r, err := scenes.MatterInvoke(ctx, 0x00, mattercore.AddSceneRequest{GroupID: tc.group, SceneID: 1})
+		r, err := scenes.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{GroupId: tc.group, SceneId: 1})
 		if err != nil {
 			t.Fatalf("AddScene for group %#x: %v", tc.group, err)
 		}

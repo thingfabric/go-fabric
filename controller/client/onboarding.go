@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,9 +27,7 @@ import (
 // diagnostics, and the code is a secret: with it and physical access to
 // the device (a factory reset) the device can be commissioned by anyone.
 const (
-	onboardingCluster uint32 = 0xFFFF_FFFC
-
-	onbCode     uint32 = 0 // the code, normalised
+	onbCode     uint32 = 0 // the code, normalised; in the secret entryOnboardingCode
 	onbSource   uint32 = 1 // OnboardingSource
 	onbStoredAt uint32 = 2 // milliseconds since the Unix epoch
 	onbChecks   uint32 = 3 // OnboardingChecks
@@ -236,7 +235,8 @@ func (c OnboardingCode) Codes() (qr, manual SecretCode, err error) {
 // onboardingIdentity is what a code says about its device.
 type onboardingIdentity struct {
 	// vendor and product are 0 when the code does not carry them.
-	vendor, product uint16
+	vendor  datatype.VendorID
+	product uint16
 	// discriminator is the 12-bit one of a QR code, or the 4-bit short
 	// one of a manual code (short set).
 	discriminator uint16
@@ -336,7 +336,7 @@ func (n *Node) ClearOnboardingCode() error {
 	if n.erased {
 		return nil
 	}
-	if err := n.store.EraseCluster(n.cfg.ID, 0, onboardingCluster); err != nil {
+	if err := n.store.EraseEntries(ownStoreIO(), n.cfg.ID, entryOnboarding, entryOnboardingCode); err != nil {
 		return err
 	}
 	n.onboarding = nil
@@ -350,7 +350,7 @@ func (n *Node) checkOnboarding(id onboardingIdentity) (OnboardingChecks, error) 
 	vendor, product := n.identityIDs(rec)
 	if id.vendor != 0 && vendor != nil {
 		if id.vendor != *vendor {
-			return 0, &OnboardingMismatchError{Field: OnboardingCheckedVendor, Code: id.vendor, Node: *vendor}
+			return 0, &OnboardingMismatchError{Field: OnboardingCheckedVendor, Code: uint16(id.vendor), Node: uint16(*vendor)}
 		}
 		checks |= OnboardingCheckedVendor
 		if id.product != 0 && product != nil {
@@ -376,7 +376,7 @@ func (n *Node) checkOnboarding(id onboardingIdentity) (OnboardingChecks, error) 
 // identityIDs are the node's vendor and product ids: its Basic
 // Information's when the image holds them, else the advertised ones of
 // the record; nil when neither is known.
-func (n *Node) identityIDs(rec Record) (vendor, product *uint16) {
+func (n *Node) identityIDs(rec Record) (vendor *datatype.VendorID, product *uint16) {
 	vendor, product = rec.VendorID, rec.ProductID
 	root := n.Endpoint(0)
 	if root == nil {
@@ -384,7 +384,7 @@ func (n *Node) identityIDs(rec Record) (vendor, product *uint16) {
 	}
 	bi := root.Cluster(basicinformation.ClusterID)
 	if v, ok := bi.Value(basicinformation.AttrVendorId); ok {
-		if id, err := spec.DecodeUint[uint16](16)(v); err == nil {
+		if id, err := spec.DecodeUint[datatype.VendorID](16)(v); err == nil {
 			vendor = &id
 		}
 	}
@@ -432,7 +432,7 @@ func (n *Node) storeOnboarding(c OnboardingCode) error {
 	if n.erased {
 		return ErrClosed
 	}
-	if err := n.store.Save(n.cfg.ID, 0, onboardingCluster, values, nil); err != nil {
+	if err := n.store.SaveEntries(ownStoreIO(), n.cfg.ID, splitEntry(values, entryOnboarding, entryOnboardingCode, onbCode)); err != nil {
 		return err
 	}
 	n.onboarding = &c
@@ -440,9 +440,9 @@ func (n *Node) storeOnboarding(c OnboardingCode) error {
 }
 
 // encode is the code's stored form, one TLV element per field.
-func (c OnboardingCode) encode() (map[uint32][]byte, error) {
+func (c OnboardingCode) encode() (entryFields, error) {
 	anon := tlv.AnonymousTag()
-	out := make(map[uint32][]byte, 4)
+	out := make(entryFields, 4)
 	for id, f := range map[uint32]func(e *tlv.Encoder){
 		onbCode:     func(e *tlv.Encoder) { e.PutUTF8(anon, c.Code.Reveal()) },
 		onbSource:   func(e *tlv.Encoder) { e.PutUint(anon, uint64(c.Source)) },
@@ -461,7 +461,7 @@ func (c OnboardingCode) encode() (map[uint32][]byte, error) {
 }
 
 // decodeOnboarding reads a stored code; nil when the store holds none.
-func decodeOnboarding(values map[uint32][]byte) (*OnboardingCode, error) {
+func decodeOnboarding(values entryFields) (*OnboardingCode, error) {
 	var c OnboardingCode
 	for id, b := range values {
 		if b == nil {

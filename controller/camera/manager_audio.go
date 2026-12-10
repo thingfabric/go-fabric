@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // trackState is what a request says of one track: declined (no stream),
@@ -36,14 +37,14 @@ type trackOutcome struct {
 // absent, a demanded one returns the reason instead. Mirrors
 // matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1036-1057
 // at 0bd06f2.
-func (m *manager) resolveTrack(track Track, nodeID uint64, state trackState, o trackOutcome) (*resolvedStream, error) {
+func (m *manager) resolveTrack(track Track, nodeID datatype.NodeID, state trackState, o trackOutcome) (*resolvedStream, error) {
 	if o.stream != nil {
 		return o.stream, nil
 	}
 	if state == trackDemanded {
 		return nil, o.unavailable
 	}
-	m.log.Info("camera.track.unavailable", slog.String("track", string(track)), slog.Uint64("node_id", nodeID), slog.Any("err", o.unavailable))
+	m.log.Info("camera.track.unavailable", slog.String("track", string(track)), slog.Uint64("node_id", uint64(nodeID)), slog.Any("err", o.unavailable))
 	return nil, nil
 }
 

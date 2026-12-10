@@ -14,8 +14,9 @@ import (
 // Erase is the controller's factory reset: it closes the controller and
 // erases what it persisted in [Config].DB — every commissioned node with
 // its cached values, the fabric record and the CA's key material
-// ("controller.ca", "controller.ca.fabric"), and the rest of the node store
-// the controller keeps there. A [Config].CAKey held outside the database
+// ("controller.ca", "controller.ca.fabric"), the update manager's consents
+// ("controller.ota.consents"), and the rest of the node store the
+// controller keeps there. A [Config].CAKey held outside the database
 // (an HSM) is the host's to retire.
 //
 // Erase deletes nothing while a node is still stopping, nor while another
@@ -63,12 +64,12 @@ func (c *Controller) Erase(ctx context.Context) error {
 		c.stopping = nil
 	}
 	nodes := c.nodeStore
-	ids, err := nodes.NodeIDs() //nolint:contextcheck // sqlstore's node API carries no context
+	ids, err := nodes.NodeIDs(ctx)
 	if err != nil {
 		errs = append(errs, fmt.Errorf("controller: erase: list nodes: %w", err))
 	}
 	for _, id := range ids {
-		if err := nodes.EraseNode(id); err != nil { //nolint:contextcheck // as above
+		if err := nodes.EraseNode(ctx, id); err != nil {
 			errs = append(errs, fmt.Errorf("controller: erase node %s: %w", id, err))
 		}
 	}

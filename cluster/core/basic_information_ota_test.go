@@ -4,12 +4,14 @@
 package core_test
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -18,7 +20,7 @@ import (
 // version an applied update sets.
 func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 	t.Parallel()
-	bi, err := core.NewBasicInformation(core.Config{
+	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", HardwareVersion: 3,
 		SoftwareVersion: 1, SoftwareVersionStr: "1", Location: "DE",
 	})
@@ -34,10 +36,10 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 	if err := bi.SetSoftwareVersion(2, "2.0"); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := bi.MatterRead(0x0009); v != uint32(2) {
+	if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
 		t.Fatalf("SoftwareVersion %v", v)
 	}
-	if v, _ := bi.MatterRead(0x000A); v.(tlv.BoundedString).Value != "2.0" { //nolint:forcetypeassert // BasicInformation answers a BoundedString
+	if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000A); v.(tlv.BoundedString).Value != "2.0" { //nolint:forcetypeassert // BasicInformation answers a BoundedString
 		t.Fatalf("SoftwareVersionString %v", v)
 	}
 	if bi.MatterDataVersion() == before {
@@ -56,7 +58,7 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 // Datasource.ts:1456-1457, :1476-1481 at db021da0.
 func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 	t.Parallel()
-	bi, err := core.NewBasicInformation(core.Config{
+	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, SoftwareVersionStr: "1",
 	})
 	if err != nil {
@@ -79,7 +81,7 @@ func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := got()
-	if len(h) != 1 || !slices.Equal(h[0].Attributes, []uint32{0x0009, 0x000A}) || h[0].Origin != contract.OriginHostSet {
+	if len(h) != 1 || !slices.Equal(h[0].Attributes, []datatype.AttributeID{0x0009, 0x000A}) || h[0].Origin != contract.OriginHostSet {
 		t.Fatalf("reported %+v, want SoftwareVersion and SoftwareVersionString once, from the host", h)
 	}
 	if bi.MatterDataVersion() != before+1 {
@@ -95,7 +97,7 @@ func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 	if err := bi.SetSoftwareVersion(2, "2.0.1"); err != nil {
 		t.Fatal(err)
 	}
-	if last := got(); len(last) != 2 || !slices.Equal(last[1].Attributes, []uint32{0x000A}) {
+	if last := got(); len(last) != 2 || !slices.Equal(last[1].Attributes, []datatype.AttributeID{0x000A}) {
 		t.Errorf("a string-only change reported %+v, want SoftwareVersionString alone", last[1:])
 	}
 }

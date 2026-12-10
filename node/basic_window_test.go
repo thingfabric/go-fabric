@@ -18,7 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -59,7 +59,7 @@ func waitRecord(t *testing.T, adv *mdns.Noop, what string, want func(discriminat
 func startedNode(t *testing.T, adv *mdns.Noop) *node.Node {
 	t.Helper()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n := newNode(t, cfg)
 	if err := n.Start(context.Background()); err != nil {
 		t.Fatalf("Start: %v", err)
@@ -139,7 +139,7 @@ func TestOpenBasicWindowOnCommissionedNode(t *testing.T) {
 	t.Parallel()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	var (
 		mu          sync.Mutex
 		transitions []node.WindowSnapshot
@@ -207,7 +207,7 @@ func TestOpenBasicWindowRefusals(t *testing.T) {
 		t.Errorf("record after refused opens D=%d present=%v; want the configured 3840", d, ok)
 	}
 
-	if err := n.Bridge().CommissioningWindow().OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100, IsUncommissioned: true}); err != nil {
+	if err := n.Bridge().CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100, IsUncommissioned: true}); err != nil {
 		t.Fatalf("administrator OpenWindow: %v", err)
 	}
 	if err := n.OpenBasicWindow(ctx, randomCredentials(t, 0)); !errors.Is(err, bridge.ErrAdministratorWindowOpen) {

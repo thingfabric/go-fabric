@@ -225,9 +225,9 @@ func buildDN(dn DistinguishedName) []asn1.RawValue {
 		case dnTagMatterICACID:
 			emit(oidMatterICACID, hex16(dn.MatterICACID))
 		case dnTagMatterNodeID:
-			emit(oidMatterNodeID, hex16(dn.MatterNodeID))
+			emit(oidMatterNodeID, hex16(uint64(dn.MatterNodeID)))
 		case dnTagMatterFabricID:
-			emit(oidMatterFabricID, hex16(dn.MatterFabricID))
+			emit(oidMatterFabricID, hex16(uint64(dn.MatterFabricID)))
 		case dnTagMatterVVSID:
 			emit(oidMatterVVSID, hex16(dn.MatterVVSID))
 		case dnTagMatterFirmwareSignID:
@@ -259,10 +259,10 @@ func buildDN(dn DistinguishedName) []asn1.RawValue {
 			emit(oidMatterICACID, hex16(dn.MatterICACID))
 		}
 		if dn.HasNodeID {
-			emit(oidMatterNodeID, hex16(dn.MatterNodeID))
+			emit(oidMatterNodeID, hex16(uint64(dn.MatterNodeID)))
 		}
 		if dn.HasFabricID {
-			emit(oidMatterFabricID, hex16(dn.MatterFabricID))
+			emit(oidMatterFabricID, hex16(uint64(dn.MatterFabricID)))
 		}
 		if dn.HasVVSID {
 			emit(oidMatterVVSID, hex16(dn.MatterVVSID))

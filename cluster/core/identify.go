@@ -18,6 +18,7 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
 )
@@ -54,8 +55,12 @@ import (
 // reply. Returning UnsupportedCommand here would surface as a HAP
 // build warning that some firmware revisions escalate to Code=24.
 type Identify struct {
-	// clock paces the IdentifyTime countdown (see [Identify.SetClock]).
+	// clock paces the IdentifyTime countdown ([IdentifyConfig].Clock).
 	clock clockvar.Var
+
+	// identifyType is the IdentifyType the server serves
+	// ([IdentifyConfig].Type), fixed at construction.
+	identifyType identifydef.IdentifyTypeEnum
 
 	// handler is the host's [contract.IdentifyHandler]
 	// ([Identify.SetHandler]); nil runs none.
@@ -71,7 +76,7 @@ type Identify struct {
 	// §10.6.5. Bumped after every successful IdentifyTime write (via
 	// MatterWrite or MatterInvoke) so DataVersionFilter evaluation works.
 	// Satisfies [contract.ClusterDataVersion].
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	// changes tells the bridge of the one change the server makes on its
 	// own: the countdown reaching zero ([Identify.OnAttributeChange]). A
@@ -94,8 +99,8 @@ type Identify struct {
 	// store, and stop the host while IdentifyTime counted from the new
 	// value. matter.js's tick is a callback under the behaviour's lock
 	// and its handler a reactor of the same value
-	// (packages/node/src/behaviors/identify/IdentifyServer.ts:54, :58,
-	// :108-114, :121-127 at db021da0). The host's MatterIdentify runs
+	// (packages/node/src/behaviors/identify/IdentifyServer.ts:55, :59,
+	// :109-115, :122-128 at db91886c). The host's MatterIdentify runs
 	// with op held: it must not set IdentifyTime on this server (a write
 	// or the Identify command) from inside the call.
 	//
@@ -110,11 +115,11 @@ type Identify struct {
 	// timerMu guards run and closed, and puts the stores of IdentifyTime
 	// that must not interleave with a run's end one after the other: a
 	// request's store, a tick's decrement (checked against its run) and
-	// MatterQuiesce's zero. It is never held across a call to the host.
+	// MatterClose's zero. It is never held across a call to the host.
 	timerMu sync.Mutex
 	closed  bool
 	// run is the countdown running, nil while none does. [Identify.Close]
-	// and [Identify.MatterQuiesce] end it at once — closing its stop and
+	// and [Identify.MatterClose] end it at once — closing its stop and
 	// waiting for its goroutine — so an instance whose endpoint
 	// disappeared, or whose bridge stopped, cannot keep a ticker alive for
 	// up to 65535 s. One per run, not one per server: a quiesced server
@@ -145,38 +150,59 @@ const (
 	identifyCmdIdentify      = identifydef.CmdIdentify      // Identify(IdentifyTime)
 	identifyCmdTriggerEffect = identifydef.CmdTriggerEffect // TriggerEffect(EffectIdentifier, EffectVariant)
 
-	// identifyTypeNone is IdentifyTypeEnum None.
-	identifyTypeNone = uint8(identifydef.IdentifyTypeNone)
 )
 
 // identifyInst is the definition bound to what the server serves: no
 // feature, both attributes, and the optional TriggerEffect, accepted as a
 // no-op.
-var identifyInst = mustInstance(identifydef.Definition, specserver.Selection{Commands: []uint32{identifyCmdTriggerEffect}})
+var identifyInst = mustInstance(identifydef.Definition, specserver.Selection{Commands: []datatype.CommandID{identifyCmdTriggerEffect}})
 
-// NewIdentify constructs a fresh Identify cluster instance with
-// IdentifyTime = 0 and IdentifyType = None.
+// IdentifyConfig is an Identify server's configuration.
+type IdentifyConfig struct {
+	// Type is the IdentifyType the server serves: how the device
+	// identifies itself. The zero value is None, matter.js's default —
+	// its IdentifyServer sets None only when the state carries no
+	// identifyType, so the value is the behavior's configuration
+	// (packages/node/src/behaviors/identify/IdentifyServer.ts:37-40 at
+	// db91886c). A controller cannot write it. A value outside
+	// IdentifyTypeEnum is refused.
+	Type identifydef.IdentifyTypeEnum
+	// Handler is the host's handler of the Identify and TriggerEffect
+	// commands ([Identify.SetHandler]); nil runs none.
+	Handler contract.IdentifyHandler
+	// Clock paces the IdentifyTime countdown; nil is [clock.System].
+	Clock clock.Clock
+}
+
+// NewIdentify returns an Identify server with IdentifyTime 0 and cfg's
+// IdentifyType, handler and clock.
 //
 // The returned instance is stateful (IdentifyTime + its countdown) and
 // must be bound to the lifetime of the endpoint that hosts it. Call
 // [Identify.Close] when that endpoint goes away.
-func NewIdentify() *Identify {
-	return &Identify{}
+func NewIdentify(cfg IdentifyConfig) (*Identify, error) {
+	if cfg.Type > identifydef.IdentifyTypeActuator {
+		return nil, fmt.Errorf("core: Identify: IdentifyType %d is not an IdentifyTypeEnum value", cfg.Type)
+	}
+	i := &Identify{identifyType: cfg.Type}
+	i.clock.Store(cfg.Clock)
+	i.SetHandler(cfg.Handler)
+	return i, nil
 }
-
-// SetClock sets the clock the IdentifyTime countdown ticks on; nil is
-// [clock.System]. A countdown already running keeps its clock.
-func (i *Identify) SetClock(c clock.Clock) { i.clock.Store(c) }
 
 // identifyHandlerRef holds a handler for the atomic pointer.
 type identifyHandlerRef struct{ h contract.IdentifyHandler }
 
 // SetHandler sets the host's handler of the Identify and TriggerEffect
 // commands, run before the server's own handling; an error it returns
-// refuses the command. nil removes it. Mirrors matter.js's application
-// override of IdentifyServer.identify and triggerEffect
-// (packages/node/src/behaviors/identify/IdentifyServer.ts:129-135 at
-// db021da0).
+// refuses the command. nil removes it. It stays a setter for late
+// binding: the endpoint assembler keeps one Identify per endpoint identity
+// and hands it the handler of each materialisation's source, so a
+// reassembled source's handler replaces the former one
+// ([IdentifyConfig].Handler is the first). Mirrors matter.js's
+// application override of IdentifyServer.identify and triggerEffect
+// (packages/node/src/behaviors/identify/IdentifyServer.ts:130-139 at
+// db91886c).
 func (i *Identify) SetHandler(h contract.IdentifyHandler) {
 	if h == nil {
 		i.handler.Store(nil)
@@ -211,8 +237,8 @@ func (i *Identify) hostHandler() contract.IdentifyHandler {
 // closing goroutine holds, cannot hold Close.
 //
 // Mirrors matter.js
-// packages/node/src/behaviors/identify/IdentifyServer.ts:116-119 at
-// db021da0 ([Symbol.asyncDispose] → #stopIdentifying, :100-106), which
+// packages/node/src/behaviors/identify/IdentifyServer.ts:117-120 at
+// db91886c ([Symbol.asyncDispose] → #stopIdentifying, :101-107), which
 // stops the identify timer when the behavior — and with it the endpoint —
 // is destroyed, and, only while the timer runs, clears isIdentifying and
 // emits stopIdentifying without touching identifyTime (F-db021da0-9).
@@ -237,20 +263,20 @@ func (i *Identify) Close() {
 	}()
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: a running
-// countdown ends at once — MatterQuiesce returns after its goroutine did —
+// MatterClose implements [contract.Lifecycle]: a running
+// countdown ends at once — MatterClose returns after its goroutine did —
 // and the server stays usable: a later Identify command or IdentifyTime
 // write starts a new countdown. Idempotent, safe in either order with
 // [Identify.Close], and safe for concurrent use with a request.
 //
-// A countdown MatterQuiesce ends before it reached zero leaves IdentifyTime
+// A countdown MatterClose ends before it reached zero leaves IdentifyTime
 // at 0, unreported (the DataVersion advances; no change is notified): a
 // value left standing would claim an identify that no timer counts down,
 // on a server the bridge may mount again. The host is told to stop as
 // [Identify.Close] tells it — the [contract.IdentifyHandler] called once
 // with 0, on a goroutine of its own, after any request's call in flight,
 // and not waited for — unless a request set a new IdentifyTime before
-// that call, which then stands. With no countdown running MatterQuiesce
+// that call, which then stands. With no countdown running MatterClose
 // changes and calls nothing.
 //
 // The bridge calls it when it stops (bridge/bridge.go reconcileQuiescers):
@@ -264,7 +290,7 @@ func (i *Identify) Close() {
 // (packages/node/src/behaviors/identify/IdentifyServer.ts:101-107,
 // :117-120). matter.js leaves identifyTime at its last value there, its
 // state being destroyed; this server outlives the quiesce, hence the 0.
-func (i *Identify) MatterQuiesce() {
+func (i *Identify) MatterClose(ctx context.Context) error {
 	// The run ends and IdentifyTime goes to 0 in one step under timerMu,
 	// the lock a request's store takes ([Identify.setIdentifyTime]) and a
 	// tick's decrement checks its run under ([Identify.tick]): a request
@@ -277,7 +303,7 @@ func (i *Identify) MatterQuiesce() {
 	r := i.run
 	if r == nil {
 		i.timerMu.Unlock()
-		return
+		return nil
 	}
 	i.run = nil
 	close(r.stop)
@@ -287,31 +313,38 @@ func (i *Identify) MatterQuiesce() {
 	// A tick that took IdentifyTime to zero has already told the host to
 	// stop.
 	if was == 0 {
-		return
+		return nil
 	}
 	i.dataVersion.Bump()
 	h := i.hostHandler()
 	if h == nil {
-		return
+		return nil
 	}
 	op := i.opQueue()
-	// Not waited for: MatterQuiesce does not wait for the host. A request
+	// Not waited for: MatterClose does not wait for the host. A request
 	// that took the queue first and set a new IdentifyTime has told the
-	// host that time, and it stands.
+	// host that time, and it stands. The call carries ctx's values, not
+	// its end: it runs after MatterClose returned.
+	hctx := context.WithoutCancel(ctx)
 	go func() {
 		op <- struct{}{}
 		defer func() { <-op }()
 		if i.identifyTime.Load() != 0 {
 			return
 		}
-		_ = h.MatterIdentify(context.Background(), 0) //nolint:errcheck // nothing to refuse: the countdown has ended
+		_ = h.MatterIdentify(hctx, 0) //nolint:errcheck // nothing to refuse: the countdown has ended
 	}()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Identify arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Identify) MatterStart(context.Context) error { return nil }
 
 // endRun closes the server for good and ends the countdown running, if
 // one is, and returns once its goroutine has; ended reports that one was
 // running. On a server already closed it does nothing. It is
-// [Identify.Close]'s; [Identify.MatterQuiesce] ends a run with the zero
+// [Identify.Close]'s; [Identify.MatterClose] ends a run with the zero
 // of IdentifyTime in the same step instead.
 func (i *Identify) endRun() (ended bool) {
 	i.timerMu.Lock()
@@ -335,10 +368,9 @@ func (i *Identify) endRun() (ended bool) {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer        = (*Identify)(nil)
-	_ contract.ClusterDataVersion   = (*Identify)(nil)
-	_ contract.ClusterCommandLister = (*Identify)(nil)
-	_ contract.ClusterQuiescer      = (*Identify)(nil)
+	_ contract.ClusterServer      = (*Identify)(nil)
+	_ contract.ClusterDataVersion = (*Identify)(nil)
+	_ contract.Lifecycle          = (*Identify)(nil)
 
 	_ contract.AttributeChangeNotifier = (*Identify)(nil)
 )
@@ -347,7 +379,7 @@ var (
 // countdown reaching zero reports IdentifyTime, the one edge of the
 // countdown matter.js reports — its quiet event emits at once for a
 // remote actor and for a change from or to 0, and keeps the per-second
-// ticks quiet (IdentifyServer.ts:41-47 at db021da0). A controller's write
+// ticks quiet (IdentifyServer.ts:42-48 at db91886c). A controller's write
 // and the Identify command are reported by the bridge's write and invoke
 // paths (W3-clucore-05).
 func (i *Identify) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -363,47 +395,30 @@ func (i *Identify) attributeChanges() *cluster.AttributeChanges {
 	return i.changes.Load()
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (i *Identify) MatterClusterID() uint32 { return identifyClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped after every
 // successful IdentifyTime write or Identify command dispatch.
 // Mirrors matter.js IdentifyServer.ts DataVersion tracking.
-func (i *Identify) MatterDataVersion() uint32 { return i.dataVersion.Current() }
+func (i *Identify) MatterDataVersion() datatype.DataVersion { return i.dataVersion.Current() }
 
 // MatterRead implements [contract.ClusterServer].
-func (i *Identify) MatterRead(attrID uint32) (any, bool) {
+func (i *Identify) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case identifyAttrTime:
 		return uint16(i.identifyTime.Load() & 0xFFFF), true // value capped at uint16 by every writer
 	case identifyAttrType:
-		return identifyTypeNone, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+		return uint8(i.identifyType), true
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return identifyInst.ReadGlobal(attrID)
 	}
 	return nil, false
 }
 
-// MatterWrite handles direct writes to IdentifyTime per Matter
-// §1.2.5.1. Spec wording: "The IdentifyTime attribute SHALL be in
-// units of seconds, and SHALL be writable." — clients drive Identify
-// either via the command or by setting the attribute directly, and the
-// host's handler sees both: matter.js reacts to identifyTime$Changed
-// whichever wrote it (IdentifyServer.ts:57-58 at db021da0), so the write
-// runs the handler as the Identify command does and a refusal refuses the
-// write with its status.
-func (i *Identify) MatterWrite(ctx context.Context, attrID uint32, value any) error {
-	_, err := i.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Identify.MatterWrite], changed when it moved IdentifyTime —
+// writeChanged applies the write, changed when it moved IdentifyTime —
 // the comparison, made where the value is stored, that advances the
-// server's own version (matter.js Datasource.ts:1456-1457, :1479 at
-// db021da0: an equal value is no change).
-func (i *Identify) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+// server's own version (matter.js Datasource.ts:1672-1673, :1695 at
+// db91886c: an equal value is no change).
+func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != identifyAttrTime {
 		// IdentifyType is "R V": UNSUPPORTED_WRITE; any other id
 		// UNSUPPORTED_ATTRIBUTE, as the definition judges them.
@@ -415,7 +430,7 @@ func (i *Identify) MatterWriteChanged(ctx context.Context, attrID uint32, value 
 		return false, fmt.Errorf("core: Identify.IdentifyTime: %w", err)
 	}
 	// Mirrors matter.js packages/node/src/behaviors/identify/
-	// IdentifyServer.ts:57-58, :108-114 at db021da0: the attribute and the
+	// IdentifyServer.ts:58-59, :109-115 at db91886c: the attribute and the
 	// command reach one reactor (#identifyTimeChangedHandler).
 	changed, err := i.setIdentifyTime(ctx, t)
 	if err != nil {
@@ -428,6 +443,24 @@ func (i *Identify) MatterWriteChanged(ctx context.Context, attrID uint32, value 
 		i.dataVersion.Bump()
 	}
 	return changed, nil
+}
+
+// MatterWrite handles direct writes to IdentifyTime per Matter
+// §1.2.5.1. Spec wording: "The IdentifyTime attribute SHALL be in
+// units of seconds, and SHALL be writable." — clients drive Identify
+// either via the command or by setting the attribute directly, and the
+// host's handler sees both: matter.js reacts to identifyTime$Changed
+// whichever wrote it (IdentifyServer.ts:58-59 at db91886c), so the write
+// runs the handler as the Identify command does and a refusal refuses the
+// write with its status.
+//
+// It names the written attribute when [Identify.writeChanged] reports a change.
+func (i *Identify) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := i.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // setIdentifyTime is a request's change of IdentifyTime: the host's
@@ -459,7 +492,7 @@ func (i *Identify) setIdentifyTime(ctx context.Context, t uint16) (changed bool,
 }
 
 // MatterInvoke dispatches Identify and TriggerEffect commands.
-func (i *Identify) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (i *Identify) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	switch cmdID {
 	case identifyCmdIdentify:
 		// Identify command argument is a struct {IdentifyTime: uint16}
@@ -500,37 +533,29 @@ func (i *Identify) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (
 	return nil, im.UnsupportedCommandf("core: Identify command 0x%02X not supported", cmdID)
 }
 
-// MatterReportable returns the attributes that change over the
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's GeneratedCommands returns nil; Identify commands carry no
+// response payload (the definition generates none).
+//
+// The description's Reportable returns the attributes that change over the
 // subscription's lifetime. IdentifyTime ticks down once per second
 // while a software-driven identify is in progress; clients subscribe
 // to it to render the remaining-time indicator.
-func (i *Identify) MatterReportable() []uint32 {
-	return []uint32{identifyAttrTime}
+func (i *Identify) MatterDescribe() contract.ClusterDescription {
+	d := identifyInst.MatterDescribe()
+	d.ID = identifyClusterID
+	d.GeneratedCommands = nil
+	d.Reportable = []datatype.AttributeID{identifyAttrTime}
+	return d
 }
-
-// MatterAttributes implements
-// [contract.ClusterAttributeLister] so wildcard subscribe /
-// read enumerates the full Identify surface.
-func (i *Identify) MatterAttributes() []uint32 { return identifyInst.MatterAttributes() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-// Returns the command IDs handled by MatterInvoke so the dispatcher
-// populates AcceptedCommandList (0xFFF9) correctly. TriggerEffect (0x40)
-// is optional per spec but accepted as a visual no-op; including it here
-// prevents strict commissioners from flagging an AcceptedCommandList
-// mismatch against the Identify element.ts command table.
-func (i *Identify) MatterAcceptedCommands() []uint32 { return identifyInst.MatterAcceptedCommands() }
-
-// MatterGeneratedCommands returns nil; Identify commands carry no
-// response payload (the definition generates none).
-func (i *Identify) MatterGeneratedCommands() []uint32 { return nil }
 
 // maybeStartCountdown starts a background goroutine that decrements
 // IdentifyTime once per second per Matter §1.2.5.1, if one is not
 // already running. Concurrent callers are serialised by timerMu so
 // only one goroutine is ever active at a time; the goroutine returns
 // when the countdown reaches zero or [Identify.Close] or
-// [Identify.MatterQuiesce] ends it.
+// [Identify.MatterClose] ends it.
 func (i *Identify) maybeStartCountdown() {
 	i.timerMu.Lock()
 	if i.closed || i.run != nil || i.identifyTime.Load() == 0 {
@@ -582,7 +607,7 @@ func (i *Identify) opQueue() chan struct{} {
 // after the stop.
 //
 // The tick runs on the goroutine [Identify.Close] and
-// [Identify.MatterQuiesce] wait for, so it does not wait for the host.
+// [Identify.MatterClose] wait for, so it does not wait for the host.
 // Behind a request whose handler is in flight it waits for the slot only
 // until the run's stop closes, and then leaves without
 // having counted. And the stop at zero is called from a goroutine of its
@@ -606,8 +631,8 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 		return true, false
 	}
 	// The decrement belongs to the run: one ended by Close or
-	// MatterQuiesce while this tick waited for the slot counts no more —
-	// MatterQuiesce has set the value it leaves.
+	// MatterClose while this tick waited for the slot counts no more —
+	// MatterClose has set the value it leaves.
 	i.timerMu.Lock()
 	if i.run != r {
 		i.timerMu.Unlock()
@@ -623,7 +648,7 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 	// The countdown reached zero: the edge advances the DataVersion and
 	// is reported by the caller (W3-clucore-05), and the host is told to
 	// stop, as matter.js's tick drives the reactor to #stopIdentifying
-	// (IdentifyServer.ts:100-114, :121-127 at db021da0); 0 is the
+	// (IdentifyServer.ts:101-115, :122-128 at db91886c); 0 is the
 	// contract's "stops".
 	i.dataVersion.Bump()
 	h := i.hostHandler()

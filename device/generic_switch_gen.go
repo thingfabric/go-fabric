@@ -6,15 +6,17 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	switchclusterdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // GenericSwitch device type identity: 0x000F, revision 3.
 const (
-	GenericSwitchID       schema.DeviceTypeID = 0x000F
-	GenericSwitchRevision uint16              = 3
+	GenericSwitchID       datatype.DeviceTypeID = 0x000F
+	GenericSwitchRevision uint16                = 3
 )
 
 // GenericSwitchType returns the GenericSwitch device type, matter.js's packages/node/src/devices/generic-switch.ts;
@@ -46,8 +48,8 @@ type GenericSwitch struct{ *Device }
 // NewGenericSwitch returns a GenericSwitch device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type GenericSwitchID (see [New]).
-func NewGenericSwitch(opts Options, decls ...Declaration) (*GenericSwitch, error) {
-	d, err := FromSpec(Spec{Type: GenericSwitchID, Options: opts, Declarations: decls})
+func NewGenericSwitch(ctx context.Context, opts Options, decls ...Declaration) (*GenericSwitch, error) {
+	d, err := FromSpec(ctx, Spec{Type: GenericSwitchID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

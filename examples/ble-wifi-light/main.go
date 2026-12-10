@@ -161,12 +161,12 @@ func newNode(ctx context.Context, o options, network node.Network, radio contrac
 			VendorName: "go-fabric", ProductName: "ble-wifi-light",
 			NodeLabel: "BLE Wi-Fi light", SerialNumber: "BLE-WIFI-LIGHT-0001",
 		},
-		Store: node.Store{Path: o.storage},
+		Store: node.StorePath{Path: o.storage},
 	})
 	if err != nil {
 		return nil, err
 	}
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light-1"), Name: "Light"})
+	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Light"})
 	if err == nil {
 		light.OnOff().OnChanged(func(s onoffdef.State, c contract.Change) {
 			if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {

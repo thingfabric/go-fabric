@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -20,15 +21,15 @@ import (
 // (src/app/server-cluster/testing/ClusterTester.h): a CASE session on
 // fabric 1, a PASE session, a group message.
 func caseCtx() context.Context {
-	return im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x1122, nil)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1122})
 }
 
 func paseCtx() context.Context {
-	return im.WithAuthModePASE(im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0, nil))
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1})
 }
 
 func groupCtx() context.Context {
-	return im.WithGroupSubject(im.WithFabricFilter(context.Background(), false, 1), im.GroupSubject{GroupID: 1, HasValidMapping: true})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true}})
 }
 
 // statusOf is the IM status err carries; Success for nil, Failure for an
@@ -211,7 +212,7 @@ func (b *breadcrumbs) get() (uint64, bool) {
 // server reported changed.
 type dirtyList struct {
 	mu  sync.Mutex
-	ids []uint32
+	ids []datatype.AttributeID
 }
 
 func watch(srv contract.AttributeChangeNotifier) *dirtyList {
@@ -227,7 +228,7 @@ func watch(srv contract.AttributeChangeNotifier) *dirtyList {
 func (d *dirtyList) has(id uint32) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return slices.Contains(d.ids, id)
+	return slices.Contains(d.ids, datatype.AttributeID(id))
 }
 
 func mustT(t *testing.T, err error) {

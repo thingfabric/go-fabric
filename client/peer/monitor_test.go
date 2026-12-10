@@ -9,9 +9,10 @@ import (
 	"testing/synctest"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // monitored is a peer with a live session at addr1 whose node side the
@@ -136,8 +137,9 @@ func TestMonitorStillDiscoveredAndCooldown(t *testing.T) {
 func TestMonitorMigratesToAnAlternate(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		migrated := make(chan handshake.PeerAddress, 1)
-		h, p, n := monitoredWith(t, func(c *Context) { c.SessionMigrated = func(a handshake.PeerAddress) { migrated <- a } })
+		migrated := make(chan exchange.PeerAddress, 1)
+		h, p, n := monitoredWith(t, nil)
+		h.set.OnSessionMigrated(func(a exchange.PeerAddress) { migrated <- a })
 		h.clock.Advance(time.Hour)
 		h.announceAddrs(t, "fd00::2")
 		eventually(t, "the address", func() bool { return len(p.Service().Addresses()) == 1 })
@@ -157,8 +159,8 @@ func TestMonitorMigratesToAnAlternate(t *testing.T) {
 		if r := waitVerify(t, res); !r.ok {
 			t.Fatal("migration: want true")
 		}
-		if n.s.Addr().String() != addr2 {
-			t.Fatalf("session at %v", n.s.Addr())
+		if n.s.Route().String() != addr2 {
+			t.Fatalf("session at %v", n.s.Route())
 		}
 		eventually(t, "the operational address", func() bool { return p.Descriptor().OperationalAddress.String() == addr2 })
 		if a := <-migrated; a != p.Address() {
@@ -267,7 +269,7 @@ func TestSessionMoveCarriesOperationalAddress(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		_, p, n := monitored(t)
-		n.s.SetAddr(udpAddr(addr2))
+		n.s.SetRoute(route.FromUDPAddr(udpAddr(addr2)))
 		if got := p.Descriptor().OperationalAddress; !sameUDPAddr(got, udpAddr(addr2)) {
 			t.Fatalf("operational address %v, want %v", got, udpAddr(addr2))
 		}

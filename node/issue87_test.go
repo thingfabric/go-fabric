@@ -9,7 +9,6 @@ package node_test
 // host-initiated fabric removal and LocationCapability.
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -19,6 +18,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
@@ -128,7 +130,7 @@ func TestUniqueIDPinned(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
 	cfg := minimalConfig(db)
 	readUniqueID := func(n *node.Node) string {
-		v, ok := n.Root().BasicInformation.MatterRead(bidef.AttrUniqueId)
+		v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrUniqueId)
 		if !ok {
 			t.Fatal("UniqueID not served")
 		}
@@ -192,8 +194,8 @@ func TestLocationCapability(t *testing.T) {
 			cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 			cfg.Commissioning.LocationCapability, cfg.Commissioning.IndoorOnly = tc.set, tc.indoorOnly
 			n := newNode(t, cfg)
-			for _, attr := range []uint32{gencommdef.AttrLocationCapability, gencommdef.AttrRegulatoryConfig} {
-				v, ok := n.Root().GeneralCommissioning.MatterRead(attr)
+			for _, attr := range []uint32{uint32(gencommdef.AttrLocationCapability), uint32(gencommdef.AttrRegulatoryConfig)} {
+				v, ok := n.Root().GeneralCommissioning.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr))
 				if got, _ := v.(uint8); !ok || got != tc.want {
 					t.Errorf("attribute 0x%04X %v (%v), want %d", attr, v, ok, tc.want)
 				}
@@ -225,7 +227,7 @@ func TestRemoveFabricFromHost(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	var (
 		mu       sync.Mutex
 		removed  []node.FabricInfo
@@ -294,13 +296,7 @@ func TestSessionAndSubscriptionDiagnostics(t *testing.T) {
 	// The node's debug log is kept and printed only when the test fails:
 	// its second connection failed on CI with nothing at INFO to explain
 	// why the bridge answered no PBKDFParamRequest.
-	var nodeLog bytes.Buffer
-	cfg.Logger = slog.New(slog.NewTextHandler(&nodeLog, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	t.Cleanup(func() {
-		if t.Failed() {
-			t.Logf("node log:\n%s", nodeLog.String())
-		}
-	})
+	cfg.Logger = keptDebugLog(t, "node log")
 	n := newNode(t, cfg)
 	if got := n.Sessions().Sessions(); len(got) != 0 {
 		t.Errorf("sessions before any peer: %+v", got)
@@ -330,7 +326,7 @@ func TestSessionAndSubscriptionDiagnostics(t *testing.T) {
 		t.Fatalf("Commission: %v", err)
 	}
 	waitCASESession(t, n, c.FabricIndex())
-	var operational []uint16
+	var operational []datatype.SessionID
 	for _, e := range n.Sessions().Sessions() {
 		if !e.IsPASE && e.FabricIndex == c.FabricIndex() {
 			operational = append(operational, e.SessionID)
@@ -370,7 +366,7 @@ func waitNoPASE(t *testing.T, n *node.Node) {
 // establishing (operational.Manager.Sessions); the commissioner dials an
 // address and holds no device handle to wait inside Commission, as
 // fabrictest's Controller.Commission does.
-func waitCASESession(t *testing.T, n *node.Node, fabricIndex uint8) {
+func waitCASESession(t *testing.T, n *node.Node, fabricIndex datatype.FabricIndex) {
 	t.Helper()
 	waitLive(t, "a CASE session on the commissioned fabric", func() bool {
 		for _, e := range n.Sessions().Sessions() {
@@ -424,9 +420,9 @@ func TestLastFabricReopenWaitsForTheFailSafe(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n, c, _ := commissioned(t, cfg)
-	if err := n.Root().GeneralCommissioning.ArmFailSafeFor(ctx, 60, 0); err != nil {
+	if err := node.FailSafeOf(n.Root()).ArmFailSafeFor(ctx, 60, 0); err != nil {
 		t.Fatalf("arm the fail-safe over PASE: %v", err)
 	}
 	// The pending reopen's checks: two that found no session and the
@@ -460,7 +456,7 @@ func TestLastFabricReopenWaitsForTheFailSafe(t *testing.T) {
 			t.Fatal("the own window reopened while a fail-safe was armed")
 		}
 	}
-	n.Root().GeneralCommissioning.ExpireFailSafe(ctx)
+	node.FailSafeOf(n.Root()).ExpireFailSafe(ctx)
 	waitRecord(t, adv, "own window after the fail-safe ended", func(_, mode uint64, ok bool) bool { return ok && mode == 1 })
 }
 
@@ -471,7 +467,7 @@ func TestFailSafeOfTheLastFabricEndsWithIt(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n, c, s := commissioned(t, cfg)
 	if _, err := s.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: gencommdef.ClusterID, Command: gencommdef.CmdArmFailSafe, HasEndpoint: true, HasCluster: true, HasCommand: true},
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}.EncodeTLV); err != nil {

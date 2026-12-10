@@ -28,10 +28,10 @@ var tlsPorts = map[string]portSet{
 			"error answers its status, FAILURE without one.",
 		},
 		methods: []string{
-			"GenerateCSR(ctx context.Context, fabricIndex uint8, ccdid uint16, newKey bool, nonce []byte) (csr, nonceSignature []byte, err error)",
+			"GenerateCSR(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16, newKey bool, nonce []byte) (csr, nonceSignature []byte, err error)",
 			"CertificateValid(ctx context.Context, certificate []byte) bool",
-			"ClientKeyMatches(ctx context.Context, fabricIndex uint8, ccdid uint16, certificate []byte) bool",
-			"RemoveClientKey(ctx context.Context, fabricIndex uint8, ccdid uint16)",
+			"ClientKeyMatches(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16, certificate []byte) bool",
+			"RemoveClientKey(ctx context.Context, fabricIndex datatype.FabricIndex, ccdid uint16)",
 		},
 	}, {
 		name: "CertificateStore",
@@ -41,10 +41,10 @@ var tlsPorts = map[string]portSet{
 			"Without one they stay in memory (cluster/tls Store).",
 		},
 		methods: []string{
-			"GetSetting(ctx context.Context, key string) (value string, ok bool, err error)",
-			"SetSetting(ctx context.Context, key, value string) error",
+			"GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)",
+			"SetSetting(ctx context.Context, key store.SettingKey, value string) error",
 		},
-	}}},
+	}}, imports: []string{"thingfabric.dev/go-fabric/store"}},
 	"TlsClientManagement": {ports: []portDecl{{
 		name: "EndpointStore",
 		doc: []string{
@@ -53,10 +53,10 @@ var tlsPorts = map[string]portSet{
 			"Without one they stay in memory (cluster/tls Store).",
 		},
 		methods: []string{
-			"GetSetting(ctx context.Context, key string) (value string, ok bool, err error)",
-			"SetSetting(ctx context.Context, key, value string) error",
+			"GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)",
+			"SetSetting(ctx context.Context, key store.SettingKey, value string) error",
 		},
-	}}},
+	}}, imports: []string{"thingfabric.dev/go-fabric/store"}},
 }
 
 func init() {

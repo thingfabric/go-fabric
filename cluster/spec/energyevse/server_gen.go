@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // State is the typed state of the EnergyEvse cluster: one field per attribute
@@ -161,37 +162,37 @@ func (st State) Clone() State {
 // others are left as they are.
 // Null lists the nullable attributes the patch sets to null.
 type Patch struct {
-	State                    *StateEnum       // attribute 0x0000
-	SupplyState              *SupplyStateEnum // attribute 0x0001
-	FaultState               *FaultStateEnum  // attribute 0x0002
-	ChargingEnabledUntil     *uint32          // attribute 0x0003
-	DischargingEnabledUntil  *uint32          // attribute 0x0004
-	CircuitCapacity          *int64           // attribute 0x0005
-	MinimumChargeCurrent     *int64           // attribute 0x0006
-	MaximumChargeCurrent     *int64           // attribute 0x0007
-	MaximumDischargeCurrent  *int64           // attribute 0x0008
-	UserMaximumChargeCurrent *int64           // attribute 0x0009
-	RandomizationDelayWindow *uint32          // attribute 0x000A
-	NextChargeStartTime      *uint32          // attribute 0x0023
-	NextChargeTargetTime     *uint32          // attribute 0x0024
-	NextChargeRequiredEnergy *int64           // attribute 0x0025
-	NextChargeTargetSoC      *uint8           // attribute 0x0026
-	ApproximateEvEfficiency  *uint16          // attribute 0x0027
-	StateOfCharge            *uint8           // attribute 0x0030
-	BatteryCapacity          *int64           // attribute 0x0031
-	VehicleId                *string          // attribute 0x0032
-	SessionId                *uint32          // attribute 0x0040
-	SessionDuration          *uint32          // attribute 0x0041
-	SessionEnergyCharged     *int64           // attribute 0x0042
-	SessionEnergyDischarged  *int64           // attribute 0x0043
-	Null                     []uint32         // attribute ids set to null
+	State                    *StateEnum             // attribute 0x0000
+	SupplyState              *SupplyStateEnum       // attribute 0x0001
+	FaultState               *FaultStateEnum        // attribute 0x0002
+	ChargingEnabledUntil     *uint32                // attribute 0x0003
+	DischargingEnabledUntil  *uint32                // attribute 0x0004
+	CircuitCapacity          *int64                 // attribute 0x0005
+	MinimumChargeCurrent     *int64                 // attribute 0x0006
+	MaximumChargeCurrent     *int64                 // attribute 0x0007
+	MaximumDischargeCurrent  *int64                 // attribute 0x0008
+	UserMaximumChargeCurrent *int64                 // attribute 0x0009
+	RandomizationDelayWindow *uint32                // attribute 0x000A
+	NextChargeStartTime      *uint32                // attribute 0x0023
+	NextChargeTargetTime     *uint32                // attribute 0x0024
+	NextChargeRequiredEnergy *int64                 // attribute 0x0025
+	NextChargeTargetSoC      *uint8                 // attribute 0x0026
+	ApproximateEvEfficiency  *uint16                // attribute 0x0027
+	StateOfCharge            *uint8                 // attribute 0x0030
+	BatteryCapacity          *int64                 // attribute 0x0031
+	VehicleId                *string                // attribute 0x0032
+	SessionId                *uint32                // attribute 0x0040
+	SessionDuration          *uint32                // attribute 0x0041
+	SessionEnergyCharged     *int64                 // attribute 0x0042
+	SessionEnergyDischarged  *int64                 // attribute 0x0043
+	Null                     []datatype.AttributeID // attribute ids set to null
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
 // read answers for its attribute, converted to the field's type; an
 // attribute read does not answer, or answers with a value the field
 // cannot hold, leaves the field as it is.
-func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
+func (st *State) FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool)) {
 	if v, ok := read(AttrState); ok {
 		spec.Assign(&st.State, v)
 	}
@@ -269,15 +270,15 @@ func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
 // [Definition] and converted to its field's type as [Server.Get]
 // converts a stored one (spec.StateFrom). absent lists the attributes
 // of State the values do not hold; their fields stay at the zero value.
-func StateFrom(values spec.Values) (state State, absent []uint32) {
+func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {
 	return spec.StateFrom[State](Definition, values)
 }
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
-func (p Patch) AttributeValues() map[uint32]any {
-	v := map[uint32]any{}
+func (p Patch) AttributeValues() map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{}
 	if p.State != nil {
 		v[AttrState] = *p.State
 	}
@@ -398,7 +399,7 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...uint32) error {
+func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
@@ -421,7 +422,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 // is stored. nil removes the veto, never the server's own rule;
 // specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
-func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
+func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatype.AttributeID) error) error {
 	return specserver.OnWrite(s.Underlying(), fn)
 }
 
@@ -641,13 +642,13 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []uint32
+	Commands []datatype.CommandID
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []uint32
+	Events []datatype.EventID
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
-	OnWrite func(ctx context.Context, next State, attrID uint32) error
+	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
 	// HandleDisable handles the Disable command in place of the server
 	// (Server.HandleDisable), inline; an optional command it handles is accepted.
 	HandleDisable func(ctx context.Context, req DisableRequest) (struct{}, error)
@@ -677,7 +678,7 @@ type Declare struct {
 }
 
 // ClusterID implements device.Declaration: the cluster declared.
-func (Declare) ClusterID() uint32 { return ClusterID }
+func (Declare) ClusterID() datatype.ClusterID { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.

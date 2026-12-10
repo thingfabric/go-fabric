@@ -13,7 +13,7 @@ import (
 
 // TestVocabularyHelpers holds the small helpers of the vocabulary that the
 // server runtime's tests reached before ADR 0033's move: the held type of
-// a relaxed element, the stored width, the bit width, the global types,
+// a relaxed element, the stored width, the global types,
 // the property name and the vendor prefix.
 func TestVocabularyHelpers(t *testing.T) {
 	t.Parallel()
@@ -24,13 +24,6 @@ func TestVocabularyHelpers(t *testing.T) {
 	}
 	if ht, hc := held(enum, c, "chip"); ht.Kind != KindUint || ht.Enum != nil || ht.Bits != 8 || hc.Text != "" {
 		t.Errorf("held relaxed: %+v %+v", ht, hc)
-	}
-	for _, w := range []struct {
-		bits, want int
-	}{{0, 64}, {65, 64}, {8, 8}} {
-		if got := bitWidth(w.bits); got != w.want {
-			t.Errorf("bitWidth(%d) = %d, want %d", w.bits, got, w.want)
-		}
 	}
 	for _, s := range []struct {
 		t    Type
@@ -135,8 +128,8 @@ func TestDecodeRequestRefusal(t *testing.T) {
 func TestVocabSeamInstalled(t *testing.T) {
 	t.Parallel()
 	if vocabseam.Held == nil || vocabseam.Stored == nil || vocabseam.Arg == nil || vocabseam.LHSOf == nil || vocabseam.RHSOf == nil ||
-		vocabseam.CheckElementIDs == nil || vocabseam.FeaturesOnly == nil || vocabseam.Underlying == nil || vocabseam.NullValue == nil ||
-		vocabseam.NullableType == nil || vocabseam.BitWidth == nil || vocabseam.FabricIndexFieldID != fabricIndexFieldID {
+		vocabseam.CheckElementIDs == nil || vocabseam.FeaturesOnly == nil || vocabseam.NullValue == nil ||
+		vocabseam.NullableType == nil {
 		t.Fatal("a helper of the seam is not installed")
 	}
 	if v, isNull, ok := vocabseam.NullValue(ValueOf(uint8(3))); !ok || isNull || v != uint8(3) {

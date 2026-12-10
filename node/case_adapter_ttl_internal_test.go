@@ -6,8 +6,6 @@ package node
 import (
 	"testing"
 	"time"
-
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
 )
 
 // TestCaseAdapterTTLIsABackstop: the CASE provider's reaper TTL lies above
@@ -19,14 +17,11 @@ import (
 func TestCaseAdapterTTLIsABackstop(t *testing.T) {
 	t.Parallel()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	n := newMDNSTestNode(t, cfg)
 	check := func(label string) time.Duration {
 		t.Helper()
-		life, ok := bridgeseam.CaseHandshakeLifetime(n.br)
-		if !ok {
-			t.Fatal("the bridge seam does not report the CASE handshake lifetime")
-		}
+		life := n.br.CaseHandshakeLifetime()
 		ttl := n.sec.caseReaperTTL()
 		if ttl <= life {
 			t.Fatalf("%s: CASE adapter TTL %v, want above the bridge's handshake lifetime %v", label, ttl, life)

@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // fencedCounter serves attribute 0, which its command 0 advances without
@@ -22,8 +24,7 @@ type fencedCounter struct {
 	n  uint8
 }
 
-func (*fencedCounter) MatterClusterID() uint32 { return 0xFFF1FC08 }
-func (s *fencedCounter) MatterRead(attr uint32) (any, bool) {
+func (s *fencedCounter) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	if attr != 0 {
 		return nil, false
 	}
@@ -31,23 +32,35 @@ func (s *fencedCounter) MatterRead(attr uint32) (any, bool) {
 	defer s.mu.Unlock()
 	return s.n, true
 }
-func (*fencedCounter) MatterAttributes() []uint32                     { return []uint32{0} }
-func (*fencedCounter) MatterWrite(context.Context, uint32, any) error { return nil }
-func (s *fencedCounter) MatterInvoke(context.Context, uint32, any) (any, error) {
+
+func (*fencedCounter) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (s *fencedCounter) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.mu.Lock()
 	s.n++
 	s.mu.Unlock()
 	return nil, nil
 }
-func (*fencedCounter) MatterReportable() []uint32 { return nil }
-func (*fencedCounter) MatterReadAllowed(ctx context.Context, _ uint32) bool {
-	fabric, _, _ := contract.AccessingFabric(ctx)
+
+func (*fencedCounter) readAllowed(ctx context.Context, _ datatype.AttributeID) bool {
+	fabric := contract.SubjectOf(ctx).Fabric
 	return fabric == 1
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *fencedCounter) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0xFFF1FC08)
+	d.Attributes = []datatype.AttributeID{0}
+	d.AcceptedCommands = []datatype.CommandID{0}
+	d.ReadAccess = s.readAllowed
+	return d
 }
 
 type fencedSource struct{ srv contract.ClusterServer }
 
-func (fencedSource) MatterDeviceType() uint16 { return 0x010A }
+func (fencedSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
 func (s fencedSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
@@ -61,7 +74,7 @@ func TestInvokeCommitSeesAChangeTheInvokerMayNotRead(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		srv := &fencedCounter{}
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("f"), Scope: "s", DeviceAddress: "d", Source: fencedSource{srv: srv}}
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("f"), Scope: "s", Source: fencedSource{srv: srv}}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
 		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
@@ -73,11 +86,11 @@ func TestInvokeCommitSeesAChangeTheInvokerMayNotRead(t *testing.T) {
 		topoEP := b.Topology().FindByID(7)
 		v0 := topoEP.ClusterDataVersion(0xFFF1FC08)
 		d := endpointpkg.NewTopologyDispatcher(b.Topology())
-		refused := im.WithSubject(im.WithFabricFilter(context.Background(), false, 2), 0x2222, nil)
+		refused := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x2222})
 		path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0xFFF1FC08, Command: 0, HasEndpoint: true, HasCluster: true, HasCommand: true}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
 		before := b.snapshotInvokedClusters(refused, d, req)
-		if res := d.Invoke(refused, path, nil); res.Status != im.StatusSuccess {
+		if res := d.Invoke(refused, contract.SubjectOf(refused), path, nil); res.Status != im.StatusSuccess {
 			t.Fatalf("invoke: %+v", res)
 		}
 		b.reportInvokeChanges(refused, d, before)

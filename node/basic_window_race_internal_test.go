@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -60,7 +60,7 @@ func TestBasicWindowRefusedUnderTheInstallLock(t *testing.T) {
 	go func() { done <- n.OpenBasicWindow(ctx, creds) }()
 	// The basic window waits for the install's lock meanwhile.
 	waitBlockedIn(t, "installVerifierContext")
-	if err := n.br.CommissioningWindow().OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100}); err != nil {
+	if err := n.br.CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100}); err != nil {
 		n.window.installMu.Unlock()
 		t.Fatalf("administrator OpenWindow: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestBasicWindowRefusedAfterItsInstallKeepsTheAdministratorsAcceptor(t *test
 	var adminErr error
 	n.window.testAfterInstall = func() {
 		// OpenWindow runs the window's transition before it returns.
-		adminErr = n.br.CommissioningWindow().OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
+		adminErr = n.br.CommissioningWindow().OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
 	}
 	if err := n.OpenBasicWindow(ctx, creds); !errors.Is(err, bridge.ErrAdministratorWindowOpen) {
 		t.Fatalf("OpenBasicWindow = %v (administrator OpenWindow: %v), want ErrAdministratorWindowOpen", err, adminErr)

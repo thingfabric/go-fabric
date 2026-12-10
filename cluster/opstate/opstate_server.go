@@ -7,8 +7,8 @@
 // washer, laundry dryer, dishwasher or microwave oven, of a robotic vacuum
 // cleaner, and of an oven's heating cabinet.
 //
-// One [Server] serves all three. [NewServer] builds OperationalState,
-// [NewRvcServer] RvcOperationalState, [NewOvenCavityServer]
+// One [Server] serves all three. [NewOperationalState] builds OperationalState,
+// [NewRvcOperationalState] RvcOperationalState, [NewOvenCavityOperationalState]
 // OvenCavityOperationalState. The RVC derivation only widens the state and
 // error enums, swaps Start / Stop for GoHome and tightens which state
 // Pause and Resume accept — exactly the parts matter.js's
@@ -75,17 +75,10 @@ import (
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	rvcdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
-)
-
-// Cluster ids.
-const (
-	ClusterIDOperationalState           = opdef.ClusterID
-	ClusterIDRvcOperationalState        = rvcdef.ClusterID
-	ClusterIDOvenCavityOperationalState = ovendef.ClusterID
 )
 
 // Device types built on these clusters (laundry-washer.element.ts,
@@ -97,45 +90,21 @@ const (
 // TemperatureControlledCabinet's OvenCavityOperationalState is "[Heater]"
 // (parity/schema.json, the device types' effective requirements).
 const (
-	DeviceTypeLaundryWasher                uint16 = 0x0073
-	DeviceTypeRoboticVacuumCleaner         uint16 = 0x0074
-	DeviceTypeDishwasher                   uint16 = 0x0075
-	DeviceTypeLaundryDryer                 uint16 = 0x007C
-	DeviceTypeMicrowaveOven                uint16 = 0x0079
-	DeviceTypeTemperatureControlledCabinet uint16 = 0x0071
+	DeviceTypeLaundryWasher                datatype.DeviceTypeID = 0x0073
+	DeviceTypeRoboticVacuumCleaner         datatype.DeviceTypeID = 0x0074
+	DeviceTypeDishwasher                   datatype.DeviceTypeID = 0x0075
+	DeviceTypeLaundryDryer                 datatype.DeviceTypeID = 0x007C
+	DeviceTypeMicrowaveOven                datatype.DeviceTypeID = 0x0079
+	DeviceTypeTemperatureControlledCabinet datatype.DeviceTypeID = 0x0071
 )
 
 // OvenCavityPhases are the PhaseList entries OvenCavityOperationalState
 // allows (OvenCavityOperationalStateServer.ts:36 allowedPhases).
 var OvenCavityPhases = []string{"pre-heating", "pre-heated", "cooling down"}
 
-// Attribute ids (operational-state.element.ts:23-44).
-const (
-	AttrPhaseList            = opdef.AttrPhaseList            // M, list[string max 64] max 32, X
-	AttrCurrentPhase         = opdef.AttrCurrentPhase         // M, uint8, X
-	AttrCountdownTime        = opdef.AttrCountdownTime        // O, elapsed-s max 259200, X Q
-	AttrOperationalStateList = opdef.AttrOperationalStateList // M, list[OperationalStateStruct]
-	AttrOperationalState     = opdef.AttrOperationalState     // M, OperationalStateEnum
-	AttrOperationalError     = opdef.AttrOperationalError     // M, ErrorStateStruct
-)
-
-// Command ids.
-const (
-	CmdPause                      = opdef.CmdPause
-	CmdStop                       = opdef.CmdStop
-	CmdStart                      = opdef.CmdStart
-	CmdResume                     = opdef.CmdResume
-	CmdOperationalCommandResponse = opdef.CmdOperationalCommandResponse
-	CmdGoHome                     = rvcdef.CmdGoHome
-)
-
-// Event ids (operational-state.element.ts:45-55).
-const (
-	EventOperationalError    = opdef.EventOperationalError    // M, critical
-	EventOperationCompletion = opdef.EventOperationCompletion // O, info
-)
-
-// Limits from the element's constraints.
+// Limits from the element's constraints. They stay as named constants
+// beside the definition: the server checks against them on every set, and
+// TestLimitsMatchTheDefinition holds each to the generated constraint.
 const (
 	// PhaseListMaxEntries / PhaseMaxBytes: PhaseList "max 32[max 64]".
 	PhaseListMaxEntries = 32
@@ -217,17 +186,13 @@ type ErrorState struct {
 	Details string
 }
 
-func (e ErrorState) wire() clusterwire.ErrorStateStruct {
-	return clusterwire.ErrorStateStruct{ErrorStateID: uint8(e.ID), ErrorStateLabel: e.Label, ErrorStateDetails: e.Details}
-}
-
 // OperationCompletion is the OperationCompletion event the host raises
 // when an operation ends: Code is the ErrorStateEnum result (NoError for
 // success); the two times are optional, nil leaves them out.
 type OperationCompletion struct {
 	Code                 ErrorID
-	TotalOperationalTime *clusterwire.ElapsedS
-	PausedTime           *clusterwire.ElapsedS
+	TotalOperationalTime *spec.Nullable[uint32]
+	PausedTime           *spec.Nullable[uint32]
 }
 
 // Command names the cluster's request commands, as a set.
@@ -257,16 +222,18 @@ type CommandHandler interface {
 	HandleOperationalCommand(ctx context.Context, cmd Command) (ErrorState, error)
 }
 
-// Config carries the construction parameters for [NewServer] and
-// [NewRvcServer].
+// Config carries the construction parameters for [NewOperationalState],
+// [NewRvcOperationalState] and [NewOvenCavityOperationalState].
 type Config struct {
 	// Handler takes the commands in Commands; required when Commands is
 	// not empty.
 	Handler CommandHandler
-	// Commands are the commands the device accepts. Pause and Resume come
-	// together ("Resume, O" / "Pause, O"), Start needs Stop
-	// ("Start, O").
-	Commands Command
+	// Commands are the optional commands the device accepts: Pause,
+	// Stop, Start, Resume and, on RvcOperationalState, GoHome. Pause and
+	// Resume come together ("Resume, O" / "Pause, O"), Start needs Stop
+	// ("Start, O"); a command the cluster does not define is refused
+	// ([ErrCommandNotAllowed]).
+	Commands []datatype.CommandID
 	// States is OperationalStateList. It must contain Error, and the
 	// states the commands lead to: Paused for Pause, Running for Resume
 	// and Start, Stopped for Stop, SeekingCharger for GoHome.
@@ -277,18 +244,19 @@ type Config struct {
 	// initial index into it, nil (null) when Phases is null or empty.
 	Phases       []string
 	CurrentPhase *uint8
-	// CountdownTime serves the optional CountdownTime attribute, null
-	// until [Server.SetCountdownTime]. The MicrowaveOven device type
-	// mandates it, and a server built with it as DeviceType serves it
-	// anyway.
-	CountdownTime bool
-	// OperationCompletion declares the optional OperationCompletion
-	// event. The four appliance device types make it mandatory, and a
-	// server built with one of them as DeviceType declares it anyway.
-	OperationCompletion bool
+	// Attributes lists the optional attributes the server serves:
+	// CountdownTime, null until [Server.SetCountdownTime]. The
+	// MicrowaveOven device type mandates it, and a server built with it
+	// as DeviceType serves it anyway. Every other id is ignored.
+	Attributes []datatype.AttributeID
+	// Events lists the optional events the server declares:
+	// OperationCompletion. The four appliance device types make it
+	// mandatory, and a server built with one of them as DeviceType
+	// declares it anyway. Every other id is ignored.
+	Events []datatype.EventID
 	// DeviceType is the endpoint's device type, when the host wants it
 	// checked against the cluster; zero skips the check.
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 	// Clock paces the CountdownTime quieter; nil is [clock.System].
 	Clock clock.Clock
 }
@@ -322,7 +290,7 @@ type variant struct {
 	commands    Command
 	states      *spec.Enum // the derivation's OperationalStateEnum
 	errors      *spec.Enum // the derivation's ErrorStateEnum
-	deviceTypes []uint16
+	deviceTypes []datatype.DeviceTypeID
 	// phases, when set, are the only PhaseList entries the derivation
 	// allows at construction.
 	phases []string
@@ -330,6 +298,7 @@ type variant struct {
 	// the command is not valid in, NoError otherwise — matter.js
 	// OperationalStateUtils.
 	pause, resume, goHome func(State) ErrorID
+	gen                   generated
 }
 
 var (
@@ -338,19 +307,21 @@ var (
 		commands:    CommandPause | CommandStop | CommandStart | CommandResume,
 		states:      opdef.OperationalStateEnumDef,
 		errors:      opdef.ErrorStateEnumDef,
-		deviceTypes: []uint16{DeviceTypeLaundryWasher, DeviceTypeDishwasher, DeviceTypeLaundryDryer, DeviceTypeMicrowaveOven},
+		deviceTypes: []datatype.DeviceTypeID{DeviceTypeLaundryWasher, DeviceTypeDishwasher, DeviceTypeLaundryDryer, DeviceTypeMicrowaveOven},
 		pause:       assertPause,
 		resume:      assertResume,
+		gen:         opGenerated,
 	}
 	rvcVariant = variant{
 		def:         rvcdef.Definition,
 		commands:    CommandPause | CommandResume | CommandGoHome,
 		states:      rvcdef.OperationalStateEnumDef,
 		errors:      rvcdef.ErrorStateEnumDef,
-		deviceTypes: []uint16{DeviceTypeRoboticVacuumCleaner},
+		deviceTypes: []datatype.DeviceTypeID{DeviceTypeRoboticVacuumCleaner},
 		pause:       assertRvcPause,
 		resume:      assertRvcResume,
 		goHome:      assertRvcGoHome,
+		gen:         rvcGenerated,
 	}
 	// ovenVariant: Pause and Resume are "X"; Start and Stop keep their
 	// base conformance (ovencavityoperationalstate.CmdStart "O", CmdStop
@@ -360,10 +331,121 @@ var (
 		commands:    CommandStop | CommandStart,
 		states:      ovendef.OperationalStateEnumDef,
 		errors:      ovendef.ErrorStateEnumDef,
-		deviceTypes: []uint16{DeviceTypeTemperatureControlledCabinet},
+		deviceTypes: []datatype.DeviceTypeID{DeviceTypeTemperatureControlledCabinet},
 		phases:      OvenCavityPhases,
+		gen:         ovenGenerated,
 	}
 )
+
+// generated builds a derivation's values in its own generated types, so a
+// value is the definition's and a response names its own cluster's
+// response command ([spec.ResponsePayload]).
+type generated struct {
+	errorState func(ErrorState) any
+	stateList  func([]StateEntry) any
+	response   func(ErrorState) any
+	errorEvent func(ErrorState) any
+	completion func(OperationCompletion) any
+}
+
+// labelOf is the OperationalStateLabel / ErrorStateLabel of id: sent for
+// a manufacturer-specific id (0x80-0xBF), absent for any other — the
+// label's conformance, as [StateEntry] states it.
+func labelOf(id uint8, label string) *string {
+	if id < 0x80 || id > 0xBF {
+		return nil
+	}
+	return &label
+}
+
+// detailsOf is the optional ErrorStateDetails: absent when empty.
+func detailsOf(details string) *string {
+	if details == "" {
+		return nil
+	}
+	return &details
+}
+
+// opGenerated builds the OperationalState values from its generated definition
+// (cluster/spec/operationalstate).
+var opGenerated = generated{
+	errorState: func(e ErrorState) any { return opdefErrorState(e) },
+	stateList: func(entries []StateEntry) any {
+		out := make([]opdef.OperationalStateStruct, len(entries))
+		for i, e := range entries {
+			out[i] = opdef.OperationalStateStruct{OperationalStateId: opdef.OperationalStateEnum(e.ID), OperationalStateLabel: labelOf(uint8(e.ID), e.Label)}
+		}
+		return out
+	},
+	response: func(e ErrorState) any {
+		return opdef.OperationalCommandResponse{CommandResponseState: opdefErrorState(e)}
+	},
+	errorEvent: func(e ErrorState) any { return opdef.OperationalErrorEvent{ErrorState: opdefErrorState(e)} },
+	completion: func(ev OperationCompletion) any {
+		return opdef.OperationCompletionEvent{
+			CompletionErrorCode: uint8(ev.Code), TotalOperationalTime: ev.TotalOperationalTime, PausedTime: ev.PausedTime,
+		}
+	},
+}
+
+// opdefErrorState is e as the OperationalState ErrorStateStruct.
+func opdefErrorState(e ErrorState) opdef.ErrorStateStruct {
+	return opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateEnum(e.ID), ErrorStateLabel: labelOf(uint8(e.ID), e.Label), ErrorStateDetails: detailsOf(e.Details)}
+}
+
+// rvcGenerated builds the RvcOperationalState values from its generated definition
+// (cluster/spec/rvcoperationalstate).
+var rvcGenerated = generated{
+	errorState: func(e ErrorState) any { return rvcdefErrorState(e) },
+	stateList: func(entries []StateEntry) any {
+		out := make([]rvcdef.OperationalStateStruct, len(entries))
+		for i, e := range entries {
+			out[i] = rvcdef.OperationalStateStruct{OperationalStateId: rvcdef.OperationalStateEnum(e.ID), OperationalStateLabel: labelOf(uint8(e.ID), e.Label)}
+		}
+		return out
+	},
+	response: func(e ErrorState) any {
+		return rvcdef.OperationalCommandResponse{CommandResponseState: rvcdefErrorState(e)}
+	},
+	errorEvent: func(e ErrorState) any { return rvcdef.OperationalErrorEvent{ErrorState: rvcdefErrorState(e)} },
+	completion: func(ev OperationCompletion) any {
+		return rvcdef.OperationCompletionEvent{
+			CompletionErrorCode: uint8(ev.Code), TotalOperationalTime: ev.TotalOperationalTime, PausedTime: ev.PausedTime,
+		}
+	},
+}
+
+// rvcdefErrorState is e as the RvcOperationalState ErrorStateStruct.
+func rvcdefErrorState(e ErrorState) rvcdef.ErrorStateStruct {
+	return rvcdef.ErrorStateStruct{ErrorStateId: rvcdef.ErrorStateEnum(e.ID), ErrorStateLabel: labelOf(uint8(e.ID), e.Label), ErrorStateDetails: detailsOf(e.Details)}
+}
+
+// ovenGenerated builds the OvenCavityOperationalState values from its generated definition
+// (cluster/spec/ovencavityoperationalstate).
+var ovenGenerated = generated{
+	errorState: func(e ErrorState) any { return ovendefErrorState(e) },
+	stateList: func(entries []StateEntry) any {
+		out := make([]ovendef.OperationalStateStruct, len(entries))
+		for i, e := range entries {
+			out[i] = ovendef.OperationalStateStruct{OperationalStateId: ovendef.OperationalStateEnum(e.ID), OperationalStateLabel: labelOf(uint8(e.ID), e.Label)}
+		}
+		return out
+	},
+	response: func(e ErrorState) any {
+		return ovendef.OperationalCommandResponse{CommandResponseState: ovendefErrorState(e)}
+	},
+	errorEvent: func(e ErrorState) any { return ovendef.OperationalErrorEvent{ErrorState: ovendefErrorState(e)} },
+	completion: func(ev OperationCompletion) any {
+		return ovendef.OperationCompletionEvent{
+			CompletionErrorCode: uint8(ev.Code), TotalOperationalTime: ev.TotalOperationalTime, PausedTime: ev.PausedTime,
+		}
+	},
+}
+
+// ovendefErrorState is e as the OvenCavityOperationalState ErrorStateStruct.
+func ovendefErrorState(e ErrorState) ovendef.ErrorStateStruct {
+	return ovendef.ErrorStateStruct{ErrorStateId: ovendef.ErrorStateEnum(e.ID), ErrorStateLabel: labelOf(uint8(e.ID), e.Label), ErrorStateDetails: detailsOf(e.Details)}
+}
 
 // assertPause mirrors OperationalStateUtils.assertPause: Pause is invalid
 // in Stopped and Error.
@@ -438,7 +520,7 @@ type Server struct {
 
 	v        variant
 	inst     *specserver.Elements
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	handler  CommandHandler
 	commands Command
 	states   []StateEntry
@@ -462,7 +544,7 @@ type Server struct {
 	currentPhase *uint8
 	countdown    *uint32
 	emitter      contract.EventEmitter
-	endpoint     uint16
+	endpoint     datatype.EndpointNumber
 	mounted      bool // the endpoint is known ([Server.SetEndpoint])
 
 	// checkedForTests, nil in production, lets this package's tests move
@@ -474,37 +556,49 @@ type Server struct {
 var (
 	_ contract.ClusterServer           = (*Server)(nil)
 	_ contract.ClusterDataVersion      = (*Server)(nil)
-	_ contract.ClusterAttributeLister  = (*Server)(nil)
-	_ contract.ClusterCommandLister    = (*Server)(nil)
-	_ contract.ClusterEventLister      = (*Server)(nil)
 	_ contract.EventReceiver           = (*Server)(nil)
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
-	_ contract.ClusterQuiescer         = (*Server)(nil)
+	_ contract.Lifecycle               = (*Server)(nil)
 )
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: it disarms the
+// MatterClose implements [contract.Lifecycle]: it disarms the
 // CountdownTime throttle's deferred report ([cluster.Quieter.Stop]), the
 // one timer the server runs, so it does not report after the bridge let
 // the server go (R2-P6-conc-1506).
-func (s *Server) MatterQuiesce() { s.quiet.Stop() }
+func (s *Server) MatterClose(ctx context.Context) error {
+	s.quiet.Stop()
+	return nil
+}
 
-// NewServer builds an OperationalState (0x0060) server.
-func NewServer(cfg Config) (*Server, error) { return newServer(baseVariant, cfg) }
+// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Server) MatterStart(context.Context) error { return nil }
 
-// NewRvcServer builds an RvcOperationalState (0x0061) server.
-func NewRvcServer(cfg Config) (*Server, error) { return newServer(rvcVariant, cfg) }
+// NewOperationalState builds an OperationalState (0x0060) server.
+func NewOperationalState(cfg Config) (*Server, error) { return newServer(baseVariant, cfg) }
 
-// NewOvenCavityServer builds an OvenCavityOperationalState (0x0048)
-// server. Its PhaseList may hold only [OvenCavityPhases].
-func NewOvenCavityServer(cfg Config) (*Server, error) { return newServer(ovenVariant, cfg) }
+// NewRvcOperationalState builds an RvcOperationalState (0x0061) server.
+func NewRvcOperationalState(cfg Config) (*Server, error) { return newServer(rvcVariant, cfg) }
+
+// NewOvenCavityOperationalState builds an OvenCavityOperationalState
+// (0x0048) server. Its PhaseList may hold only [OvenCavityPhases].
+func NewOvenCavityOperationalState(cfg Config) (*Server, error) {
+	return newServer(ovenVariant, cfg)
+}
 
 func newServer(v variant, cfg Config) (*Server, error) {
-	if err := checkCommands(v, cfg); err != nil {
+	cmds, err := commandSet(cfg.Commands)
+	if err != nil {
 		return nil, err
 	}
-	if err := checkStates(v, cfg); err != nil {
+	if err := checkCommands(v, cmds, cfg.Handler); err != nil {
 		return nil, err
 	}
+	if err := checkStates(v, cfg, cmds); err != nil {
+		return nil, err
+	}
+	countdown := slices.Contains(cfg.Attributes, opdef.AttrCountdownTime)
+	completion := slices.Contains(cfg.Events, opdef.EventOperationCompletion)
 	if err := checkPhases(cfg.Phases, cfg.CurrentPhase); err != nil {
 		return nil, err
 	}
@@ -526,18 +620,18 @@ func newServer(v variant, cfg Config) (*Server, error) {
 		required = true
 		// microwave-oven.element.ts: Requirement CountdownTime, "M".
 		if cfg.DeviceType == DeviceTypeMicrowaveOven {
-			cfg.CountdownTime = true
+			countdown = true
 		}
 	}
 	opts := specserver.Selection{}
-	if cfg.OperationCompletion || required {
-		opts.Events = []uint32{EventOperationCompletion}
+	if completion || required {
+		opts.Events = []datatype.EventID{opdef.EventOperationCompletion}
 	}
-	if cfg.CountdownTime {
-		opts.Attributes = []uint32{AttrCountdownTime}
+	if countdown {
+		opts.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime}
 	}
 	for _, c := range commandIDs {
-		if cfg.Commands&c.cmd != 0 {
+		if cmds&c.cmd != 0 {
 			opts.Commands = append(opts.Commands, c.id)
 		}
 	}
@@ -546,36 +640,55 @@ func newServer(v variant, cfg Config) (*Server, error) {
 	// OvenCavityOperationalState); nothing else is left for New to refuse.
 	inst, _ := specserver.NewElements(v.def, opts)
 	s := &Server{
-		v: v, inst: inst, handler: cfg.Handler, commands: cfg.Commands,
-		states: slices.Clone(cfg.States), countOn: cfg.CountdownTime,
+		v: v, inst: inst, handler: cfg.Handler, commands: cmds,
+		states: slices.Clone(cfg.States), countOn: countdown,
 		state: cfg.State, phases: slices.Clone(cfg.Phases), currentPhase: syncedPhase(cfg.Phases, cfg.CurrentPhase),
 	}
-	s.quiet = &cluster.Quieter{Report: func() { s.reported(AttrCountdownTime) }, Clock: cfg.Clock}
+	s.quiet = &cluster.Quieter{Report: func() { s.reported(opdef.AttrCountdownTime) }, Clock: cfg.Clock}
 	return s, nil
 }
 
-// checkCommands enforces the command conformance of the element.
-func checkCommands(v variant, cfg Config) error {
-	if cfg.Commands&^v.commands != 0 {
-		return fmt.Errorf("%w: 0x%02X", ErrCommandNotAllowed, uint8(cfg.Commands&^v.commands))
+// commandSet is the [Command] set of ids; an id the cluster family does
+// not define is refused with [ErrCommandNotAllowed].
+func commandSet(ids []datatype.CommandID) (Command, error) {
+	var set Command
+	for _, id := range ids {
+		known := false
+		for _, c := range commandIDs {
+			if c.id == id {
+				set |= c.cmd
+				known = true
+			}
+		}
+		if !known {
+			return 0, fmt.Errorf("%w: command 0x%02X", ErrCommandNotAllowed, id)
+		}
 	}
-	if cfg.Commands != 0 && cfg.Handler == nil {
+	return set, nil
+}
+
+// checkCommands enforces the command conformance of the element.
+func checkCommands(v variant, cmds Command, handler CommandHandler) error {
+	if cmds&^v.commands != 0 {
+		return fmt.Errorf("%w: 0x%02X", ErrCommandNotAllowed, uint8(cmds&^v.commands))
+	}
+	if cmds != 0 && handler == nil {
 		return ErrNoHandler
 	}
 	// Pause "Resume, O", Resume "Pause, O"
 	// (operational-state.element.ts:57-72).
-	if (cfg.Commands&CommandPause != 0) != (cfg.Commands&CommandResume != 0) {
+	if (cmds&CommandPause != 0) != (cmds&CommandResume != 0) {
 		return ErrPauseResume
 	}
 	// Stop "Start, O" (operational-state.element.ts:61-64).
-	if cfg.Commands&CommandStart != 0 && cfg.Commands&CommandStop == 0 {
+	if cmds&CommandStart != 0 && cmds&CommandStop == 0 {
 		return ErrStartNeedsStop
 	}
 	return nil
 }
 
 // checkStates validates OperationalStateList and the initial state.
-func checkStates(v variant, cfg Config) error {
+func checkStates(v variant, cfg Config, cmds Command) error {
 	seen := map[State]bool{}
 	for _, e := range cfg.States {
 		if !v.validState(e.ID) {
@@ -609,7 +722,7 @@ func checkStates(v variant, cfg Config) error {
 		{CommandStop, StateStopped},
 		{CommandGoHome, StateSeekingCharger},
 	} {
-		if cfg.Commands&need.cmd != 0 && !seen[need.st] {
+		if cmds&need.cmd != 0 && !seen[need.st] {
 			return fmt.Errorf("%w: 0x%02X", ErrStateMissing, uint8(need.st))
 		}
 	}
@@ -666,7 +779,7 @@ func RvcRevision() uint16 { return rvcdef.Revision }
 // generated definition.
 func OvenCavityRevision() uint16 { return ovendef.Revision }
 
-func (s *Server) tracker() *cluster.DataVersionTracker {
+func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
@@ -679,7 +792,7 @@ func (s *Server) bump() { s.tracker().Bump() }
 // controller's write. Inside a host set (tx collects,
 // internal/changetx) the version advances once, and the listeners are
 // told once, when the set closes tx; nil outside one.
-func (s *Server) changed(tx *changetx.Tx, attrs ...uint32) {
+func (s *Server) changed(tx *changetx.Tx, attrs ...datatype.AttributeID) {
 	if len(attrs) == 0 {
 		return
 	}
@@ -698,7 +811,7 @@ func (s *Server) changed(tx *changetx.Tx, attrs ...uint32) {
 // property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:258-261
 // calls advanceVersionFor, Datasource.ts:679-688), which
 // OperationalStateServer declares none of.
-func (s *Server) reported(attrs ...uint32) {
+func (s *Server) reported(attrs ...datatype.AttributeID) {
 	s.ReportFrom(s.origin(), attrs...)
 }
 
@@ -711,66 +824,50 @@ func (s *Server) origin() contract.Origin {
 	return contract.OriginHostSet
 }
 
-// MatterClusterID returns 0x0060, 0x0061 or 0x0048.
-func (s *Server) MatterClusterID() uint32 { return s.inst.MatterClusterID() }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *Server) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
-
-// MatterReportable lists the attributes whose change is reported at once.
-// CountdownTime is not among them: its quality is Q, and it is reported
-// only when its quiet throttle lets a change through, as matter.js
-// ServerBehaviorBacking keeps a quieter attribute out of bulk change
-// reporting. OperationalStateList is fixed at construction.
-func (*Server) MatterReportable() []uint32 {
-	return []uint32{AttrPhaseList, AttrCurrentPhase, AttrOperationalState, AttrOperationalError}
-}
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
 // commandIDs pairs each Command with its id.
 var commandIDs = []struct {
 	cmd Command
-	id  uint32
-}{{CommandPause, CmdPause}, {CommandStop, CmdStop}, {CommandStart, CmdStart}, {CommandResume, CmdResume}, {CommandGoHome, CmdGoHome}}
+	id  datatype.CommandID
+}{{CommandPause, opdef.CmdPause}, {CommandStop, opdef.CmdStop}, {CommandStart, opdef.CmdStart}, {CommandResume, opdef.CmdResume}, {CommandGoHome, rvcdef.CmdGoHome}}
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
-// OperationalCommandResponse, the response of every accepted command.
-func (s *Server) MatterGeneratedCommands() []uint32 { return s.inst.MatterGeneratedCommands() }
-
-// MatterEvents implements [contract.ClusterEventLister].
-func (s *Server) MatterEvents() []uint32 { return s.inst.MatterEvents() }
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the attributes whose change is reported at once.
+// CountdownTime is not among them: its quality is Q, and it is reported
+// only when its quiet throttle lets a change through, as matter.js
+// ServerBehaviorBacking keeps a quieter attribute out of bulk change
+// reporting. OperationalStateList is fixed at construction.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.Reportable = []datatype.AttributeID{opdef.AttrPhaseList, opdef.AttrCurrentPhase, opdef.AttrOperationalState, opdef.AttrOperationalError}
+	return d
+}
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID uint32) (any, bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
-	if attrID == AttrOperationalStateList {
-		out := make([]clusterwire.OperationalStateStruct, 0, len(s.states))
-		for _, e := range s.states {
-			out = append(out, clusterwire.OperationalStateStruct{OperationalStateID: uint8(e.ID), OperationalStateLabel: e.Label})
-		}
-		return out, true
+	if attrID == opdef.AttrOperationalStateList {
+		return s.v.gen.stateList(s.states), true
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch attrID {
-	case AttrPhaseList:
+	case opdef.AttrPhaseList:
 		if s.phases == nil {
 			return nil, true
 		}
 		return slices.Clone(s.phases), true
-	case AttrCurrentPhase:
+	case opdef.AttrCurrentPhase:
 		if s.currentPhase == nil {
 			return nil, true
 		}
 		return *s.currentPhase, true
-	case AttrCountdownTime:
+	case opdef.AttrCountdownTime:
 		if !s.countOn {
 			return nil, false
 		}
@@ -778,25 +875,22 @@ func (s *Server) MatterRead(attrID uint32) (any, bool) {
 			return nil, true
 		}
 		return *s.countdown, true
-	case AttrOperationalState:
+	case opdef.AttrOperationalState:
 		return uint8(s.state), true
-	case AttrOperationalError:
-		return s.opError.wire(), true
+	case opdef.AttrOperationalError:
+		return s.v.gen.errorState(s.opError), true
 	}
 	return nil, false
 }
 
 // MatterWrite refuses every write: each attribute is "R V"
 // (UNSUPPORTED_WRITE), and one not served is UNSUPPORTED_ATTRIBUTE.
-func (s *Server) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := s.inst.ValidateWrite(attrID, value, nil)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	if err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke answers Pause, Stop, Start, Resume and GoHome with an
@@ -807,7 +901,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 // Stop :213, Start :241, Resume :266; rvc-operational-state.resource.ts
 // GoHome); every other one is the handler's. A host handler registered
 // with [Server.Handle] takes the command instead.
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	cmd, ok := commandFor(cmdID)
 	if !ok || s.commands&cmd == 0 {
 		return nil, im.UnsupportedCommandf("opstate: command 0x%02X is not supported", cmdID)
@@ -833,7 +927,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (an
 		verdict, target = s.v.goHome(st), StateSeekingCharger
 	}
 	if verdict != ErrorNoError || st == target {
-		return response(ErrorState{ID: verdict}), nil
+		return s.v.gen.response(ErrorState{ID: verdict}), nil
 	}
 	s.running.Add(1)
 	reply, err := s.handler.HandleOperationalCommand(ctx, cmd)
@@ -842,26 +936,22 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (an
 		return nil, fmt.Errorf("opstate: command 0x%02X: %w", cmdID, err)
 	}
 	if err := s.checkErrorState(reply); err != nil {
-		return nil, statusError{im.StatusFailure, fmt.Sprintf("%v: %v", ErrInvalidHandlerReply, err)}
+		return nil, spec.Errorf(im.StatusFailure, "%w: %w", ErrInvalidHandlerReply, err)
 	}
-	return response(reply), nil
+	return s.v.gen.response(reply), nil
 }
 
-func response(e ErrorState) clusterwire.OperationalCommandResponse {
-	return clusterwire.OperationalCommandResponse{CommandResponseState: e.wire()}
-}
-
-func commandFor(id uint32) (Command, bool) {
+func commandFor(id datatype.CommandID) (Command, bool) {
 	switch id {
-	case CmdPause:
+	case opdef.CmdPause:
 		return CommandPause, true
-	case CmdStop:
+	case opdef.CmdStop:
 		return CommandStop, true
-	case CmdStart:
+	case opdef.CmdStart:
 		return CommandStart, true
-	case CmdResume:
+	case opdef.CmdResume:
 		return CommandResume, true
-	case CmdGoHome:
+	case rvcdef.CmdGoHome:
 		return CommandGoHome, true
 	}
 	return 0, false
@@ -897,10 +987,10 @@ func (s *Server) setOperationalState(tx *changetx.Tx, st State) error {
 		s.mu.Unlock()
 		return nil
 	}
-	changed := []uint32{AttrOperationalState}
+	changed := []datatype.AttributeID{opdef.AttrOperationalState}
 	if s.state == StateError && s.opError.ID != ErrorNoError && st != StateError {
 		s.opError = ErrorState{}
-		changed = append(changed, AttrOperationalError)
+		changed = append(changed, opdef.AttrOperationalError)
 	}
 	s.state = st
 	s.mu.Unlock()
@@ -929,17 +1019,17 @@ func (s *Server) setOperationalError(tx *changetx.Tx, e ErrorState) error {
 		return nil
 	}
 	s.opError = e
-	changed := []uint32{AttrOperationalError}
+	changed := []datatype.AttributeID{opdef.AttrOperationalError}
 	if e.ID != ErrorNoError && s.state != StateError {
 		s.state = StateError
-		changed = append(changed, AttrOperationalState)
+		changed = append(changed, opdef.AttrOperationalState)
 	}
 	emitter, endpoint := s.emitter, s.endpoint
 	s.mu.Unlock()
 	s.changed(tx, changed...)
 	if e.ID != ErrorNoError && emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), EventOperationalError,
-			clusterwire.OperationalErrorEvent{ErrorState: e.wire()}, s.inst.EventPriority(EventOperationalError))
+		emitter.MatterEmitEvent(endpoint, s.inst.MatterDescribe().ID, opdef.EventOperationalError,
+			s.v.gen.errorEvent(e), s.inst.EventPriority(opdef.EventOperationalError))
 	}
 	return nil
 }
@@ -962,12 +1052,12 @@ func (s *Server) setPhaseList(tx *changetx.Tx, phases []string, current *uint8) 
 	phases = slices.Clone(phases)
 	cur := syncedPhase(phases, current)
 	s.mu.Lock()
-	var changed []uint32
+	var changed []datatype.AttributeID
 	if (s.phases == nil) != (phases == nil) || !slices.Equal(s.phases, phases) {
-		changed = append(changed, AttrPhaseList)
+		changed = append(changed, opdef.AttrPhaseList)
 	}
 	if !equalPhase(s.currentPhase, cur) {
-		changed = append(changed, AttrCurrentPhase)
+		changed = append(changed, opdef.AttrCurrentPhase)
 	}
 	s.phases, s.currentPhase = phases, cur
 	s.mu.Unlock()
@@ -998,7 +1088,7 @@ func (s *Server) setCurrentPhase(tx *changetx.Tx, current *uint8) error {
 	}
 	s.currentPhase = syncedPhase(s.phases, current)
 	s.mu.Unlock()
-	s.changed(tx, AttrCurrentPhase)
+	s.changed(tx, opdef.AttrCurrentPhase)
 	return nil
 }
 
@@ -1041,7 +1131,7 @@ func (s *Server) setCountdownTime(tx *changetx.Tx, seconds *uint32) error {
 	s.mu.Unlock()
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
-	tx.ChangedFrom(s.origin(), AttrCountdownTime)
+	tx.ChangedFrom(s.origin(), opdef.AttrCountdownTime)
 	tx.After(func() { s.quiet.Changed(old == nil, seconds == nil) })
 	return nil
 }
@@ -1049,7 +1139,7 @@ func (s *Server) setCountdownTime(tx *changetx.Tx, seconds *uint32) error {
 // EmitOperationCompletion raises the OperationCompletion event (info). Its
 // Code must be one of the cluster's error states (NoError for success).
 func (s *Server) EmitOperationCompletion(ev OperationCompletion) error {
-	if !s.inst.Emits(EventOperationCompletion) {
+	if !s.inst.Emits(opdef.EventOperationCompletion) {
 		return ErrEventNotDeclared
 	}
 	if !s.v.validError(ev.Code) {
@@ -1059,9 +1149,7 @@ func (s *Server) EmitOperationCompletion(ev OperationCompletion) error {
 	emitter, endpoint := s.emitter, s.endpoint
 	s.mu.Unlock()
 	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), EventOperationCompletion, clusterwire.OperationCompletionEvent{
-			CompletionErrorCode: uint8(ev.Code), TotalOperationalTime: ev.TotalOperationalTime, PausedTime: ev.PausedTime,
-		}, s.inst.EventPriority(EventOperationCompletion))
+		emitter.MatterEmitEvent(endpoint, s.inst.MatterDescribe().ID, opdef.EventOperationCompletion, s.v.gen.completion(ev), s.inst.EventPriority(opdef.EventOperationCompletion))
 	}
 	return nil
 }
@@ -1075,7 +1163,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the
 // bridge calls it at reassembly.
-func (s *Server) SetEndpoint(endpoint uint16) {
+func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint, s.mounted = endpoint, true
 	s.mu.Unlock()
@@ -1088,7 +1176,7 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 // error states); one
 // while the server is not in the topology (no endpoint or no emitter) is
 // [specserver.ErrNotMounted].
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	s.mu.Lock()
 	endpoint, mounted := s.endpoint, s.mounted && s.emitter != nil
 	s.mu.Unlock()
@@ -1097,14 +1185,3 @@ func (s *Server) EmitEvent(eventID uint32, data any) error {
 	}
 	return s.emit(endpoint, eventID, data)
 }
-
-// statusError carries an exact IM status to the dispatcher.
-type statusError struct {
-	status im.StatusCode
-	msg    string
-}
-
-func (e statusError) Error() string                   { return e.msg }
-func (e statusError) MatterStatusCode() im.StatusCode { return e.status }
-
-var _ im.StatusCodeError = statusError{}

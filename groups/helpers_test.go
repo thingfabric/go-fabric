@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
@@ -21,11 +22,11 @@ import (
 // memStore is an in-memory [Store].
 type memStore struct {
 	mu      sync.Mutex
-	fabrics map[uint8]store.FabricRecord
-	sets    map[uint8][]store.GroupKeySet
-	maps    map[uint8][]store.GroupKeyMapping
-	table   map[uint8]map[uint16]store.GroupTableEntry
-	gcast   map[uint8]map[uint16]store.GroupcastGroup
+	fabrics map[datatype.FabricIndex]store.FabricRecord
+	sets    map[datatype.FabricIndex][]store.GroupKeySet
+	maps    map[datatype.FabricIndex][]store.GroupKeyMapping
+	table   map[datatype.FabricIndex]map[datatype.GroupID]store.GroupTableEntry
+	gcast   map[datatype.FabricIndex]map[datatype.GroupID]store.GroupcastGroup
 	failPut error
 	// failList makes ListFabrics fail; failGet makes GetFabric fail.
 	failList  bool
@@ -44,20 +45,20 @@ type memStore struct {
 
 func newMemStore() *memStore {
 	return &memStore{
-		fabrics: map[uint8]store.FabricRecord{}, sets: map[uint8][]store.GroupKeySet{},
-		maps: map[uint8][]store.GroupKeyMapping{}, table: map[uint8]map[uint16]store.GroupTableEntry{},
-		gcast: map[uint8]map[uint16]store.GroupcastGroup{},
+		fabrics: map[datatype.FabricIndex]store.FabricRecord{}, sets: map[datatype.FabricIndex][]store.GroupKeySet{},
+		maps: map[datatype.FabricIndex][]store.GroupKeyMapping{}, table: map[datatype.FabricIndex]map[datatype.GroupID]store.GroupTableEntry{},
+		gcast: map[datatype.FabricIndex]map[datatype.GroupID]store.GroupcastGroup{},
 	}
 }
 
-func (s *memStore) GetFabric(_ context.Context, idx uint8) (store.FabricRecord, error) {
+func (s *memStore) GetFabric(_ context.Context, idx datatype.FabricIndex) (store.FabricRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.getCalls++
 	if s.failGet != nil {
 		return store.FabricRecord{}, s.failGet
 	}
-	if err := s.failGetOf[idx]; err != nil {
+	if err := s.failGetOf[uint8(idx)]; err != nil {
 		return store.FabricRecord{}, err
 	}
 	r, ok := s.fabrics[idx]
@@ -84,19 +85,19 @@ func (s *memStore) ListFabrics(ctx context.Context) ([]store.FabricRecord, error
 	return out, nil
 }
 
-func (s *memStore) ListGroupKeySets(_ context.Context, idx uint8) ([]store.GroupKeySet, error) {
+func (s *memStore) ListGroupKeySets(_ context.Context, idx datatype.FabricIndex) ([]store.GroupKeySet, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.sets[idx]), nil
 }
 
-func (s *memStore) ListGroupKeyMappings(_ context.Context, idx uint8) ([]store.GroupKeyMapping, error) {
+func (s *memStore) ListGroupKeyMappings(_ context.Context, idx datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.maps[idx]), nil
 }
 
-func (s *memStore) ListGroupTable(_ context.Context, idx uint8) ([]store.GroupTableEntry, error) {
+func (s *memStore) ListGroupTable(_ context.Context, idx datatype.FabricIndex) ([]store.GroupTableEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make([]store.GroupTableEntry, 0, len(s.table[idx]))
@@ -113,14 +114,14 @@ func (s *memStore) UpsertGroupTableEntry(_ context.Context, e store.GroupTableEn
 		return s.failPut
 	}
 	if s.table[e.FabricIndex] == nil {
-		s.table[e.FabricIndex] = map[uint16]store.GroupTableEntry{}
+		s.table[e.FabricIndex] = map[datatype.GroupID]store.GroupTableEntry{}
 	}
 	e.Endpoints = slices.Clone(e.Endpoints)
 	s.table[e.FabricIndex][e.GroupID] = e
 	return nil
 }
 
-func (s *memStore) RemoveGroupTableEntry(_ context.Context, idx uint8, gid uint16) error {
+func (s *memStore) RemoveGroupTableEntry(_ context.Context, idx datatype.FabricIndex, gid datatype.GroupID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.failPut != nil {
@@ -130,7 +131,7 @@ func (s *memStore) RemoveGroupTableEntry(_ context.Context, idx uint8, gid uint1
 	return nil
 }
 
-func (s *memStore) ListGroupcastGroups(_ context.Context, idx uint8) ([]store.GroupcastGroup, error) {
+func (s *memStore) ListGroupcastGroups(_ context.Context, idx datatype.FabricIndex) ([]store.GroupcastGroup, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make([]store.GroupcastGroup, 0, len(s.gcast[idx]))
@@ -148,13 +149,13 @@ func (s *memStore) UpsertGroupcastGroup(_ context.Context, g store.GroupcastGrou
 		return s.failPut
 	}
 	if s.gcast[g.FabricIndex] == nil {
-		s.gcast[g.FabricIndex] = map[uint16]store.GroupcastGroup{}
+		s.gcast[g.FabricIndex] = map[datatype.GroupID]store.GroupcastGroup{}
 	}
 	s.gcast[g.FabricIndex][g.GroupID] = g
 	return nil
 }
 
-func (s *memStore) RemoveGroupcastGroup(_ context.Context, idx uint8, gid uint16) error {
+func (s *memStore) RemoveGroupcastGroup(_ context.Context, idx datatype.FabricIndex, gid datatype.GroupID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.failPut != nil {
@@ -164,13 +165,13 @@ func (s *memStore) RemoveGroupcastGroup(_ context.Context, idx uint8, gid uint16
 	return nil
 }
 
-func (s *memStore) addFabric(idx uint8, fabricID uint64, compressed [8]byte) {
+func (s *memStore) addFabric(idx datatype.FabricIndex, fabricID datatype.FabricID, compressed [8]byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.fabrics[idx] = store.FabricRecord{FabricIndex: idx, FabricID: fabricID, CompressedID: compressed}
 }
 
-func (s *memStore) putKeySet(idx uint8, ks store.GroupKeySet) {
+func (s *memStore) putKeySet(idx datatype.FabricIndex, ks store.GroupKeySet) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ks.FabricIndex = idx
@@ -178,11 +179,11 @@ func (s *memStore) putKeySet(idx uint8, ks store.GroupKeySet) {
 	s.sets[idx] = append(s.sets[idx], ks)
 }
 
-func (s *memStore) mapGroup(idx uint8, gid, ksID uint16) {
+func (s *memStore) mapGroup(idx datatype.FabricIndex, gid, ksID uint16) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.maps[idx] = slices.DeleteFunc(s.maps[idx], func(o store.GroupKeyMapping) bool { return o.GroupID == gid })
-	s.maps[idx] = append(s.maps[idx], store.GroupKeyMapping{FabricIndex: idx, GroupID: gid, GroupKeySetID: ksID})
+	s.maps[idx] = slices.DeleteFunc(s.maps[idx], func(o store.GroupKeyMapping) bool { return o.GroupID == datatype.GroupID(gid) })
+	s.maps[idx] = append(s.maps[idx], store.GroupKeyMapping{FabricIndex: idx, GroupID: datatype.GroupID(gid), GroupKeySetID: ksID})
 }
 
 // sealGroup builds a group message the way a controller sends one —
@@ -190,18 +191,18 @@ func (s *memStore) mapGroup(idx uint8, gid, ksID uint16) {
 // the Security Flags naming a group session (with P when privacy is on),
 // the AEAD nonce from the Security Flags, the counter and the source node
 // id, and the privacy obfuscation of the header past the Security Flags.
-func sealGroup(tb testing.TB, opKey []byte, sessionID, groupID uint16, source uint64, counter uint32, privacy bool, plain []byte) []byte {
+func sealGroup(tb testing.TB, opKey []byte, sessionID, groupID datatype.GroupID, source uint64, counter datatype.MessageCounter, privacy bool, plain []byte) []byte {
 	tb.Helper()
 	hdr := message.Header{
-		SessionID: sessionID, MessageCounter: counter,
+		SessionID: datatype.SessionID(sessionID), MessageCounter: counter,
 		HasSourceNodeID: true, SourceNodeID: source,
-		DestSize: message.DestGroup, DestGroupID: groupID,
+		DestSize: message.DestGroup, DestGroupID: uint16(groupID),
 		SessionType: message.SessionGroup, Privacy: privacy,
 	}
-	raw := hdr.Marshal()
+	raw := headerBytes(hdr)
 	nonce := make([]byte, aesccm.NonceSize)
 	nonce[0] = raw[3]
-	binary.LittleEndian.PutUint32(nonce[1:5], counter)
+	binary.LittleEndian.PutUint32(nonce[1:5], uint32(counter))
 	binary.LittleEndian.PutUint64(nonce[5:13], source)
 	ccm, err := aesccm.New(opKey)
 	if err != nil {
@@ -218,7 +219,7 @@ func sealGroup(tb testing.TB, opKey []byte, sessionID, groupID uint16, source ui
 			tb.Fatal(err)
 		}
 		region := out[4:len(raw)]
-		mask, err := channel.PrivacyKeystream(pk, sessionID, out[len(out)-aesccm.TagSize:], len(region))
+		mask, err := channel.PrivacyKeystream(pk, datatype.SessionID(sessionID), out[len(out)-aesccm.TagSize:], len(region))
 		if err != nil {
 			tb.Fatal(err)
 		}
@@ -235,7 +236,7 @@ func sealGroup(tb testing.TB, opKey []byte, sessionID, groupID uint16, source ui
 // message a test means to be accepted carries one.
 func imPayload(body []byte) []byte {
 	ph := message.ProtocolHeader{Initiator: true, Opcode: 0x08, ExchangeID: 1, ProtocolID: 0x0001}
-	return append(ph.Marshal(), body...)
+	return append(headerBytes(ph), body...)
 }
 
 // GetMetadataCounter makes memStore a [CounterStore].

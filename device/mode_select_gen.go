@@ -6,14 +6,16 @@
 package device
 
 import (
+	"context"
 	modeselectdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ModeSelect device type identity: 0x0027, revision 1.
 const (
-	ModeSelectID       schema.DeviceTypeID = 0x0027
-	ModeSelectRevision uint16              = 1
+	ModeSelectID       datatype.DeviceTypeID = 0x0027
+	ModeSelectRevision uint16                = 1
 )
 
 // ModeSelectType returns the ModeSelect device type, matter.js's packages/node/src/devices/mode-select.ts;
@@ -40,8 +42,8 @@ type ModeSelect struct{ *Device }
 // NewModeSelect returns a ModeSelect device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ModeSelectID (see [New]).
-func NewModeSelect(opts Options, decls ...Declaration) (*ModeSelect, error) {
-	d, err := FromSpec(Spec{Type: ModeSelectID, Options: opts, Declarations: decls})
+func NewModeSelect(ctx context.Context, opts Options, decls ...Declaration) (*ModeSelect, error) {
+	d, err := FromSpec(ctx, Spec{Type: ModeSelectID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

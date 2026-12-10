@@ -6,6 +6,7 @@ package spec
 import (
 	"errors"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -21,14 +22,14 @@ var ErrUntyped = errors.New("spec: attribute has no type")
 type Values interface {
 	// Value returns the attribute's value as the peer reported it; false
 	// when the values hold none.
-	Value(attrID uint32) (Node, bool)
+	Value(attrID datatype.AttributeID) (Node, bool)
 }
 
 // AttributeValues are [Values] held in a map.
-type AttributeValues map[uint32]Node
+type AttributeValues map[datatype.AttributeID]Node
 
 // Value implements [Values].
-func (v AttributeValues) Value(attrID uint32) (Node, bool) {
+func (v AttributeValues) Value(attrID datatype.AttributeID) (Node, bool) {
 	n, ok := v[attrID]
 	return n, ok
 }
@@ -46,7 +47,7 @@ func (v AttributeValues) Value(attrID uint32) (Node, bool) {
 // (packages/protocol/src/action/client/InputChunk.ts:291-302 at db021da0,
 // decodeAttributeGroup; globals by their cluster-independent schema,
 // :58-74).
-func DecodeAttribute(def *Cluster, attrID uint32, n Node) (any, error) {
+func DecodeAttribute(def *Cluster, attrID datatype.AttributeID, n Node) (any, error) {
 	if t, ok := globalType(attrID); ok {
 		return DecodeValue(t, n)
 	}
@@ -67,7 +68,7 @@ func DecodeAttribute(def *Cluster, attrID uint32, n Node) (any, error) {
 }
 
 // globalType is a global attribute's type (Matter Core §7.13).
-func globalType(attrID uint32) (Type, bool) {
+func globalType(attrID datatype.AttributeID) (Type, bool) {
 	idList := func(bits int) Type {
 		return Type{Name: "list", Kind: KindList, Entry: &Field{Type: Type{Kind: KindUint, Bits: bits}}}
 	}
@@ -100,8 +101,8 @@ func globalType(attrID uint32) (Type, bool) {
 func StateFrom[S any, P interface {
 	*S
 	StateReader
-}](def *Cluster, values Values) (state S, absent []uint32) {
-	P(&state).FromAttributeValues(func(attrID uint32) (any, bool) {
+}](def *Cluster, values Values) (state S, absent []datatype.AttributeID) {
+	P(&state).FromAttributeValues(func(attrID datatype.AttributeID) (any, bool) {
 		if values == nil {
 			absent = append(absent, attrID)
 			return nil, false

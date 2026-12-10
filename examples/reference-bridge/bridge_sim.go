@@ -13,9 +13,9 @@ import (
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	tmdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // --bridge-sim (TESTING ONLY): the bridge the bridge-client certification
@@ -93,12 +93,12 @@ type bridgeSimLight struct {
 // (packages/node/src/tags/CommonNumberTag.ts, SemanticNamespace.ts:21-31).
 func bridgeSimNumberTag(n uint8, label string) device.SemanticTag {
 	return device.SemanticTag{
-		MfgCode: spec.Nullable[uint16]{Null: true}, NamespaceId: descriptordef.NamespaceCommonNumber,
+		MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: descriptordef.NamespaceCommonNumber,
 		Tag: n, Label: &spec.Nullable[string]{Value: label},
 	}
 }
 
-func newDemoBridgeSim(f *fleet) (*demoBridgeSim, error) {
+func newDemoBridgeSim(ctx context.Context, f *fleet) (*demoBridgeSim, error) {
 	s := &demoBridgeSim{}
 	var errs []error
 	light := func(key, label string) *bridgeSimLight {
@@ -108,7 +108,7 @@ func newDemoBridgeSim(f *fleet) (*demoBridgeSim, error) {
 		return &bridgeSimLight{light: l, dev: dev}
 	}
 	sensor := func(opts device.Options) *device.TemperatureSensor {
-		d, err := device.NewTemperatureSensor(opts, temperatureDeclaration(bridgeSimInitialCelsius))
+		d, err := device.NewTemperatureSensor(ctx, opts, temperatureDeclaration(bridgeSimInitialCelsius))
 		errs = append(errs, err)
 		return d
 	}
@@ -138,8 +138,8 @@ func newDemoBridgeSim(f *fleet) (*demoBridgeSim, error) {
 	// Power Source beside Bridged Node (#composedDevice, :323-351;
 	// deviceTypeList :330-335).
 	composedOpts := f.bridged("bridgesim-composed", bridgeSimComposedLabel)
-	composedOpts.DeviceTypes = []schema.DeviceTypeID{device.PowerSourceID}
-	composed, err := device.NewBridgedNode(composedOpts, bridgeSimBattery())
+	composedOpts.DeviceTypes = []datatype.DeviceTypeID{device.PowerSourceID}
+	composed, err := device.NewBridgedNode(ctx, composedOpts, bridgeSimBattery())
 	errs = append(errs, err)
 	if err := errors.Join(errs...); err != nil {
 		return nil, fmt.Errorf("bridge simulation: %w", err)
@@ -171,7 +171,7 @@ func bridgeSimBattery() device.Declaration {
 	level, needed, replace := psdef.BatChargeLevelOk, false, psdef.BatReplaceabilityNotReplaceable
 	return psdef.Declare{Features: psdef.FeatureBattery, Initial: psdef.Patch{
 		Status: &status, Order: &order, Description: &description, BatChargeLevel: &level,
-		BatReplacementNeeded: &needed, BatReplaceability: &replace, EndpointList: &[]uint16{},
+		BatReplacementNeeded: &needed, BatReplaceability: &replace, EndpointList: &[]datatype.EndpointNumber{},
 	}}
 }
 
@@ -207,7 +207,7 @@ func (s *demoBridgeSim) numberPowerSource() error {
 		return nil
 	}
 	devices := append([]*device.Device{s.composed.Device}, s.composed.Parts()...)
-	list := make([]uint16, 0, len(devices))
+	list := make([]datatype.EndpointNumber, 0, len(devices))
 	for _, d := range devices {
 		n, ok := d.EndpointNumber()
 		if !ok {

@@ -29,7 +29,7 @@ func TestStoredGroupNameOverSixteenBytesIsServed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}

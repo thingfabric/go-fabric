@@ -7,8 +7,9 @@ import (
 	"reflect"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -17,15 +18,15 @@ func TestClusterSurfaceReadsAsTheDispatcher(t *testing.T) {
 	want := surface.Cluster{
 		ID: 0x0006, Revision: 7, FeatureMap: 0x42,
 		Attributes: []uint32{
-			cluster.AttrGlobalGeneratedCommandList, cluster.AttrGlobalAcceptedCommandList,
-			cluster.AttrGlobalAttributeList, cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision,
+			uint32(spec.AttrGeneratedCommandList), uint32(spec.AttrAcceptedCommandList),
+			uint32(spec.AttrAttributeList), uint32(spec.AttrFeatureMap), uint32(spec.AttrClusterRevision),
 		},
 		Accepted: []uint32{}, Generated: []uint32{}, Events: []uint32{},
 	}
 	if !reflect.DeepEqual(g, want) {
 		t.Fatalf("globals-only server:\n got %+v\nwant %+v", g, want)
 	}
-	s := dtServer{id: 0x0008, features: uint8(3), attrs: []uint32{0x4000, 0}, cmds: []uint32{4, 0}, events: []uint32{2, 1}}
+	s := dtServer{id: 0x0008, features: uint8(3), attrs: []datatype.AttributeID{0x4000, 0}, cmds: []datatype.CommandID{4, 0}, events: []datatype.EventID{2, 1}}
 	c := ClusterSurface(s)
 	if c.FeatureMap != 3 || !reflect.DeepEqual(c.Accepted, []uint32{0, 4}) || !reflect.DeepEqual(c.Events, []uint32{1, 2}) ||
 		!reflect.DeepEqual(c.Attributes, []uint32{0, 0x4000, 0xFFF8, 0xFFF9, 0xFFFB, 0xFFFC, 0xFFFD}) || c.Revision != 0 {
@@ -45,8 +46,8 @@ func TestClusterSurfaceReadsAsTheDispatcher(t *testing.T) {
 
 func TestSurfaceEndpoint(t *testing.T) {
 	desc := descriptorFor(t, nil, 0x0100, 0x0013)
-	first := dtServer{id: 0x0006, attrs: []uint32{0}}
-	shadow := dtServer{id: 0x0006, attrs: []uint32{0, 0x4000}}
+	first := dtServer{id: 0x0006, attrs: []datatype.AttributeID{0}}
+	shadow := dtServer{id: 0x0006, attrs: []datatype.AttributeID{0, 0x4000}}
 	ep := SurfaceEndpoint("light", []contract.ClusterServer{first, nil, desc, shadow, dtServer{id: 0x0003}})
 	if ep.Key != "light" || ep.Number != 0 {
 		t.Fatalf("endpoint %+v", ep)

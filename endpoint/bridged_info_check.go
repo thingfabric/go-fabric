@@ -8,7 +8,9 @@ import (
 	"maps"
 	"slices"
 
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
@@ -24,9 +26,7 @@ import (
 // of package device never reaches this refusal. A part serves no
 // BridgedDeviceBasicInformation and is not checked; nor is a Spec with no
 // Source, Measurement or PowerSource, which the assembler refuses as one
-// that would serve nothing (R2-C2-err-0453, decision 528). The bridge's own VendorName, the fallback a bridged
-// endpoint serves without one of its own, is checked once, by
-// [Config.Validate].
+// that would serve nothing (R2-C2-err-0453, decision 528).
 func checkBridgedInfo(s *Spec, part bool) error {
 	if !servesBridgedInfo(s, part) {
 		return nil
@@ -35,7 +35,18 @@ func checkBridgedInfo(s *Spec, part bool) error {
 	if s.StableKey != nil {
 		key = s.StableKey.String()
 	}
-	values := s.BridgedBasicInformation.AttributeValues()
+	st := s.BridgedBasicInformation
+	if st.VendorId != nil {
+		if err := mattercore.CheckBridgedVendorID(*st.VendorId, true); err != nil {
+			return fmt.Errorf("endpoint: %s: %w", key, err)
+		}
+	}
+	if st.ProductId != nil {
+		if err := mattercore.CheckBridgedProductID(*st.ProductId, true); err != nil {
+			return fmt.Errorf("endpoint: %s: %w", key, err)
+		}
+	}
+	values := st.AttributeValues()
 	if _, stated := values[bdbidef.AttrVendorName]; !stated && s.VendorName != "" {
 		values[bdbidef.AttrVendorName] = s.VendorName
 	}
@@ -48,21 +59,6 @@ func checkBridgedInfo(s *Spec, part bool) error {
 	return nil
 }
 
-// checkBridgeVendorName holds the bridge's own VendorName ([Config.VendorName])
-// to the BridgedDeviceBasicInformation VendorName constraint, the check
-// [checkBridgedInfo] applies to an endpoint's own: it is served, uncut, by
-// every bridged endpoint that states none. Empty is not served and passes.
-func checkBridgeVendorName(name string) error {
-	if name == "" {
-		return nil
-	}
-	if err := specserver.CheckWrite(bdbidef.Definition, 0, bdbidef.AttrVendorName, name, nil); err != nil {
-		return fmt.Errorf("endpoint: Config.VendorName (BridgedDeviceBasicInformation VendorName, constraint %q): %w",
-			bdbidef.Definition.Attribute(bdbidef.AttrVendorName).Constraint.Text, err)
-	}
-	return nil
-}
-
 // servesBridgedInfo reports whether the endpoint s assembles to serves
 // BridgedDeviceBasicInformation: a bridged endpoint, not a part, with a
 // cluster surface of its own (ClusterServers mounts the server after the
@@ -70,4 +66,19 @@ func checkBridgeVendorName(name string) error {
 // without any of them).
 func servesBridgedInfo(s *Spec, part bool) bool {
 	return !part && (s.Source != nil || s.Measurement != nil || s.PowerSource != nil)
+}
+
+// checkIdentifyType refuses a [Spec.IdentifyType] outside
+// IdentifyTypeEnum, naming the endpoint: the Identify server would not
+// serve it (cluster/core NewIdentify). device.New refuses the same value
+// earlier.
+func checkIdentifyType(s *Spec) error {
+	if s.IdentifyType <= identifydef.IdentifyTypeActuator {
+		return nil
+	}
+	key := "<no key>"
+	if s.StableKey != nil {
+		key = s.StableKey.String()
+	}
+	return fmt.Errorf("endpoint: %s: IdentifyType %d is not an IdentifyTypeEnum value", key, s.IdentifyType)
 }

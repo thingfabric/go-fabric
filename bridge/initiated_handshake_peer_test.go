@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -56,7 +57,7 @@ func startInitiatedHandshake(t *testing.T, r *unsecuredRig) initiatedHandshake {
 		done <- err
 	}()
 	hdr, proto := r.nextMessage(t, "the Sigma1 this node sends")
-	if proto.Opcode != mrp.SCOpcodeSigma1 {
+	if mrp.SCOpcode(proto.Opcode) != mrp.SCOpcodeSigma1 {
 		t.Fatalf("the peer got opcode %#x, want Sigma1", proto.Opcode)
 	}
 	return initiatedHandshake{ctx: ctx, cancel: cancel, sigma1: hdr, exchange: proto, done: done}
@@ -64,9 +65,9 @@ func startInitiatedHandshake(t *testing.T, r *unsecuredRig) initiatedHandshake {
 
 // responderDatagram is a responder's message on the unsecured session,
 // addressed to the initiator destNodeID.
-func responderDatagram(counter uint32, destNodeID uint64, proto message.ProtocolHeader, payload []byte) []byte {
-	hdr := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: destNodeID}
-	datagram := append(hdr.Marshal(), proto.Marshal()...)
+func responderDatagram(counter datatype.MessageCounter, destNodeID datatype.NodeID, proto message.ProtocolHeader, payload []byte) []byte {
+	hdr := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: uint64(destNodeID)}
+	datagram := append(headerBytes(hdr), headerBytes(proto)...)
 	return append(datagram, payload...)
 }
 
@@ -88,20 +89,20 @@ func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 
 		// A failure StatusReport on the handshake's exchange id, addressed to
 		// another initiator.
-		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		other := message.ProtocolHeader{
-			Opcode: mrp.SCOpcodeStatusReport, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, NeedsAck: true,
+			Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, NeedsAck: true,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(500, sigma1Hdr.SourceNodeID^1, other, failure), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(500, datatype.NodeID(sigma1Hdr.SourceNodeID^1), other, failure), r.peer.LocalAddr()); err != nil {
 			t.Fatalf("dispatch(StatusReport of another initiator): %v", err)
 		}
 		// The peer the handshake addressed answers with a Sigma2 that does
 		// not decode: the handshake ends on it, with its own error.
 		sigma2 := message.ProtocolHeader{
-			Opcode: mrp.SCOpcodeSigma2, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+			Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(77, sigma1Hdr.SourceNodeID, sigma2, []byte{0xFF}), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(sigma1Hdr.SourceNodeID), sigma2, []byte{0xFF}), r.peer.LocalAddr()); err != nil {
 			t.Fatalf("dispatch(Sigma2): %v", err)
 		}
 		select {
@@ -127,33 +128,32 @@ func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 // that gets such a report in place of its Sigma2 ends with ErrCaseRejected.
 func TestCASEInitiatorRefusesAFailureStatusReport(t *testing.T) {
 	t.Parallel()
-	if err := statusReportSuccess(mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)); err != nil {
+	if err := statusReportSuccess(secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)); err != nil {
 		t.Fatalf("the success report: %v", err)
 	}
 	for _, c := range []struct {
-		name     string
-		general  uint16
-		protocol uint32
-		code     uint16
+		name   string
+		report mrp.StatusReport
 	}{
-		{"general failure, code 0", mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess},
-		{"another protocol, code 0", mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID) + 1, mrp.SCStatusProtocolSessionEstablishmentSuccess},
-		{"general success, a failure code", mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter},
+		{"general failure, code 0", mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusSuccess)}},
+		{"another protocol, code 0", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID + 1, Protocol: uint16(mrp.SecureChannelStatusSuccess)}},
+		{"another vendor, code 0", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, VendorID: 0xFFF1, Protocol: uint16(mrp.SecureChannelStatusSuccess)}},
+		{"general success, a failure code", mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusInvalidParam)}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				report := mrp.EncodeStatusReport(c.general, c.protocol, c.code, nil)
+				report := c.report.Encode()
 				if err := statusReportSuccess(report); !errors.Is(err, ErrCaseRejected) {
 					t.Fatalf("statusReportSuccess: %v, want ErrCaseRejected", err)
 				}
 				r := newUnsecuredRig(t)
 				h := startInitiatedHandshake(t, r)
 				proto := message.ProtocolHeader{
-					Opcode: mrp.SCOpcodeStatusReport, ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+					Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 					NeedsAck: true, HasAck: true, AckCounter: h.sigma1.MessageCounter,
 				}
-				if err := r.b.dispatch(h.ctx, responderDatagram(77, h.sigma1.SourceNodeID, proto, report), r.peer.LocalAddr()); err != nil {
+				if err := r.b.dispatch(h.ctx, responderDatagram(77, datatype.NodeID(h.sigma1.SourceNodeID), proto, report), r.peer.LocalAddr()); err != nil {
 					t.Fatalf("dispatch(StatusReport): %v", err)
 				}
 				select {

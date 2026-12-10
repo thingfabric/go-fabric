@@ -50,7 +50,7 @@ func TestSetReachableNotifiesInSwapOrder(t *testing.T) {
 		fakeHost: &fakeHost{clk: clocktest.New(time.Unix(1_000_000, 0)), numbers: map[string]uint16{"test:lamp": 7}},
 		ctx:      held, entered: make(chan struct{}), reachable: make(chan struct{}),
 	}
-	lamp, err := NewOnOffLight(testOptions("lamp"))
+	lamp, err := NewOnOffLight(context.Background(), testOptions("lamp"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestSetReachableFromTheNotificationReturns(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	host := &reenteringHost{fakeHost: &fakeHost{clk: clocktest.New(time.Unix(1_000_000, 0)), numbers: map[string]uint16{"test:lamp": 7}}}
-	lamp, err := NewOnOffLight(testOptions("lamp"))
+	lamp, err := NewOnOffLight(context.Background(), testOptions("lamp"))
 	if err != nil {
 		t.Fatal(err)
 	}

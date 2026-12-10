@@ -3,7 +3,11 @@
 
 package controller
 
-import "thingfabric.dev/go-fabric/transport/tcp"
+import (
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/transport/tcp"
+)
 
 // CloseBegun reports whether a Close of c has begun.
 func CloseBegun(c *Controller) bool {
@@ -19,4 +23,22 @@ func SetTCPListen(fn func(tcp.Config) (*tcp.Listener, error)) (restore func()) {
 	old := tcpListen
 	tcpListen = fn
 	return func() { tcpListen = old }
+}
+
+// SessionMigrated runs what the controller does when the address monitor
+// moved a session of addr to another address (Set.OnSessionMigrated).
+func SessionMigrated(c *Controller, addr exchange.PeerAddress) { c.sessionMigrated(addr) }
+
+// PeerSubscriptions are the controller's subscriptions registered as a
+// peer's (by peer and subscription id, the ones CloseForPeer closes).
+func PeerSubscriptions(c *Controller) []*interaction.Subscription {
+	var out []*interaction.Subscription
+	for _, s := range c.subs.Active() {
+		// A sustained subscription is registered by its current peer
+		// subscription's id, which it reports as its own.
+		if p := c.subs.GetPeer(s.Peer(), s.ID()); p != nil {
+			out = append(out, p)
+		}
+	}
+	return out
 }

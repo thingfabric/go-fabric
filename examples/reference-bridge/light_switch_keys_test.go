@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 
 	"thingfabric.dev/go-fabric/binding"
@@ -24,8 +27,8 @@ import (
 // generated entry and the node's resolved entry key alike.
 func TestLightSwitchEntryKeys(t *testing.T) {
 	t.Parallel()
-	node, ep, cl := uint64(5), uint16(0), uint32(6)
-	group := uint16(0x1234)
+	node, ep, cl := datatype.NodeID(5), datatype.EndpointNumber(0), datatype.ClusterID(6)
+	group := datatype.GroupID(0x1234)
 	cases := []struct {
 		name string
 		res  mattercore.TargetStruct
@@ -60,7 +63,7 @@ func TestLightSwitchEntryKeys(t *testing.T) {
 // manager, and sends to no resolution of a kind it does not know.
 func TestLightSwitchSendRefusals(t *testing.T) {
 	t.Parallel()
-	sw, err := newDemoLightSwitch(newFleet(), slog.New(slog.DiscardHandler))
+	sw, err := newDemoLightSwitch(t.Context(), newFleet(), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,9 +86,9 @@ func TestLightSwitchSendRefusals(t *testing.T) {
 		t.Fatal("the switch serves no Binding")
 	}
 	b.SetFabricSource(endpointtest.EveryFabric) // the node hands the store's list (decision 158)
-	fabricCtx := im.WithFabricFilter(ctx, true, 1)
+	fabricCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	entry := mattercore.TargetStruct{Node: 0x99, Endpoint: 1, FabricIndex: 1}
-	if err := b.MatterWrite(im.WithListAppendWrite(fabricCtx), bindingdef.AttrBinding, []mattercore.TargetStruct{entry}); err != nil {
+	if _, err := b.MatterWrite(im.WithListAppendWrite(fabricCtx), bindingdef.AttrBinding, []mattercore.TargetStruct{entry}); err != nil {
 		t.Fatal(err)
 	}
 	sw.mu.Lock()

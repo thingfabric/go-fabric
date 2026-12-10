@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -17,37 +18,37 @@ import (
 // trusts the bare id has a row to join (N3-findev-1).
 type stakeInstall struct {
 	name    string
-	install func(m *Manager, s Stake, peerNodeID uint64, keys sigma.SessionKeys) (*Entry, error)
+	install func(m *Manager, s Stake, peerNodeID datatype.NodeID, keys sigma.SessionKeys) (*Entry, error)
 }
 
 var stakeInstalls = []stakeInstall{
-	{"OpenFromSigmaWithStake", func(m *Manager, s Stake, peer uint64, keys sigma.SessionKeys) (*Entry, error) {
+	{"OpenFromSigmaWithStake", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
 		return m.OpenFromSigmaWithStake(s, 1, 0x10, peer, 0x2000, nil, keys)
 	}},
-	{"OpenFromSigmaAsInitiatorWithStake", func(m *Manager, s Stake, peer uint64, keys sigma.SessionKeys) (*Entry, error) {
+	{"OpenFromSigmaAsInitiatorWithStake", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
 		return m.OpenFromSigmaAsInitiatorWithStake(s, 1, 0x10, peer, 0x2000, nil, keys)
 	}},
-	{"OpenFromPaseWithStake", func(m *Manager, s Stake, peer uint64, keys sigma.SessionKeys) (*Entry, error) {
+	{"OpenFromPaseWithStake", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
 		return m.OpenFromPaseWithStake(s, 0x10, peer, 0x2000, keys.I2RKey[:])
 	}},
 }
 
-// closedIDs records the ids [Manager.SetOnSessionClose] reports.
+// closedIDs records the ids [Manager.OnSessionClose] reports.
 type closedIDs struct {
 	mu  sync.Mutex
-	ids []uint16
+	ids []datatype.SessionID
 }
 
-func (c *closedIDs) add(id uint16) {
+func (c *closedIDs) add(id datatype.SessionID) {
 	c.mu.Lock()
 	c.ids = append(c.ids, id)
 	c.mu.Unlock()
 }
 
-func (c *closedIDs) snapshot() []uint16 {
+func (c *closedIDs) snapshot() []datatype.SessionID {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return append([]uint16(nil), c.ids...)
+	return append([]datatype.SessionID(nil), c.ids...)
 }
 
 // fillAndTakeOver stakes every id of the space, then allocates once more:
@@ -106,7 +107,7 @@ func TestOpenWithAStakeThatLostItsIDInstallsNothing(t *testing.T) {
 				t.Parallel()
 				m := NewManager(newMinimalFakeStore())
 				var closed closedIDs
-				m.SetOnSessionClose(closed.add)
+				m.OnSessionClose(closed.add)
 				lost, taker := fillAndTakeOver(t, m)
 				established, err := in.install(m, taker, 0x21, closeParityKeys(2))
 				if err != nil {
@@ -159,7 +160,7 @@ func TestOpenWithAStakeThatLostItsIDInstallsNothing(t *testing.T) {
 				t.Parallel()
 				m := NewManager(newMinimalFakeStore())
 				var closed closedIDs
-				m.SetOnSessionClose(closed.add)
+				m.OnSessionClose(closed.add)
 				s, err := m.AllocateStake()
 				if err != nil {
 					t.Fatalf("AllocateStake: %v", err)

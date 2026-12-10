@@ -20,9 +20,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
-	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // readsNothingSubject is the CASE subject of the subscriptions below.
@@ -32,9 +33,7 @@ const readsNothingSubject uint64 = 0x1111
 // reads of its OnOff attribute.
 type countingOnOff struct{ reads atomic.Int64 }
 
-func (*countingOnOff) MatterClusterID() uint32 { return 0x0006 }
-
-func (c *countingOnOff) MatterRead(attrID uint32) (any, bool) {
+func (c *countingOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -42,33 +41,44 @@ func (c *countingOnOff) MatterRead(attrID uint32) (any, bool) {
 	return false, true
 }
 
-func (*countingOnOff) MatterReportable() []uint32                             { return []uint32{0} }
-func (*countingOnOff) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*countingOnOff) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (c *countingOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
+
+func (*countingOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (*countingOnOff) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
 // switchableACL is an ACL source whose entries the test replaces and
 // whose reads fail once failAfter reads were answered (0: never).
 type switchableACL struct {
 	mu        sync.Mutex
-	entries   []store.ACLEntry
+	entries   []contract.ACLEntry
 	reads     int
 	failAfter int
 }
 
-func (s *switchableACL) set(entries ...store.ACLEntry) {
+func (s *switchableACL) set(entries ...contract.ACLEntry) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.entries = entries
 }
 
-func (s *switchableACL) ListACL(_ context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (s *switchableACL) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.reads++
 	if s.failAfter > 0 && s.reads > s.failAfter {
 		return nil, errors.New("test: the ACL cannot be read")
 	}
-	var out []store.ACLEntry
+	var out []contract.ACLEntry
 	for _, e := range s.entries {
 		if e.FabricIndex == fabricIndex {
 			out = append(out, e)
@@ -78,17 +88,17 @@ func (s *switchableACL) ListACL(_ context.Context, fabricIndex uint8) ([]store.A
 }
 
 // viewEntry grants the test's subject View on fabric 1, on targets.
-func viewEntry(targets ...store.ACLTarget) store.ACLEntry {
-	return store.ACLEntry{
-		FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE,
+func viewEntry(targets ...contract.ACLTarget) contract.ACLEntry {
+	return contract.ACLEntry{
+		FabricIndex: 1, Privilege: contract.PrivilegeView, AuthMode: contract.AuthModeCASE,
 		Subjects: []uint64{readsNothingSubject}, Targets: targets,
 	}
 }
 
 // otherAdminEntry grants Administer on fabric 1 to another subject only.
-func otherAdminEntry(subject uint64) store.ACLEntry {
-	return store.ACLEntry{
-		FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+func otherAdminEntry(subject uint64) contract.ACLEntry {
+	return contract.ACLEntry{
+		FabricIndex: 1, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE,
 		Subjects: []uint64{subject},
 	}
 }
@@ -98,7 +108,7 @@ func otherAdminEntry(subject uint64) store.ACLEntry {
 func readsNothingBridge(t *testing.T, acl *switchableACL, srv contract.ClusterServer) *Bridge {
 	t.Helper()
 	b := newStartedBridge(t)
-	b.AttachRootClusters([]contract.ClusterServer{srv})
+	mustAttachRoot(t, b, []contract.ClusterServer{srv})
 	b.AttachACLLister(acl)
 	if err := b.Reassemble(t.Context()); err != nil {
 		t.Fatalf("Reassemble: %v", err)
@@ -109,7 +119,7 @@ func readsNothingBridge(t *testing.T, acl *switchableACL, srv contract.ClusterSe
 // readsNothingSubscription is a CASE subscription of the test's subject on
 // fabric 1 to paths.
 func readsNothingSubscription(paths ...im.ConcreteAttributePath) (subTarget, *subscription.Subscription) {
-	target := subTarget{fabricIndex: 1, subjectNodeID: readsNothingSubject, fabricFiltered: true}
+	target := subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(readsNothingSubject), FabricFiltered: true}}
 	return target, &subscription.Subscription{ID: 7, FabricIndex: 1, AttributePaths: paths}
 }
 
@@ -149,9 +159,9 @@ func TestSubjectReadsNothingTakesTwoObservationsOfOneACL(t *testing.T) {
 func TestSubjectReadsNothingCountsNoPathThatIsGone(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		deviceType := uint32(0x0100)
+		deviceType := datatype.DeviceTypeID(0x0100)
 		acl := &switchableACL{}
-		acl.set(viewEntry(store.ACLTarget{DeviceType: &deviceType}))
+		acl.set(viewEntry(contract.ACLTarget{DeviceType: &deviceType}))
 		b := readsNothingBridge(t, acl, &countingOnOff{})
 		gone := rootOnOffPath()
 		gone.Endpoint = 9
@@ -160,6 +170,45 @@ func TestSubjectReadsNothingCountsNoPathThatIsGone(t *testing.T) {
 			if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
 				t.Fatalf("observation %d: the subscription's only path names an endpoint the node does not serve, and that counts as a refusal", i+1)
 			}
+		}
+	})
+}
+
+// TestSubjectReadsNothingCountsNoPathOfAnotherNode: a path that names a
+// node other than this node's id on the subject's fabric is not this
+// node's to answer — a concrete one reads UnsupportedNode, a wildcard one
+// selects nothing — and is no refusal, even under an ACL that refuses the
+// subject everything; the same path naming this node is one (W5 B7 L5).
+func TestSubjectReadsNothingCountsNoPathOfAnotherNode(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		const local, other = datatype.NodeID(0x1111), datatype.NodeID(0x9999)
+		acl := &switchableACL{}
+		acl.set(otherAdminEntry(0xA0AD))
+		b := readsNothingBridge(t, acl, &countingOnOff{})
+		concrete := rootOnOffPath()
+		concrete.Node, concrete.HasNode = other, true
+		wildcard := im.ConcreteAttributePath{Node: other, HasNode: true, Cluster: 0x0006, HasCluster: true}
+		for name, path := range map[string]im.ConcreteAttributePath{"concrete": concrete, "wildcard": wildcard} {
+			target, sub := readsNothingSubscription(path)
+			target.subject.LocalNodeID = local
+			for i := range 3 {
+				if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+					t.Fatalf("%s, observation %d: a path of node %#x counts as a refusal of the subject on node %#x", name, i+1, other, local)
+				}
+			}
+		}
+
+		// The control: the path naming this node is refused, and two
+		// observations of the ACL find the subject reading nothing.
+		own := rootOnOffPath()
+		own.Node, own.HasNode = local, true
+		target, sub := readsNothingSubscription(own)
+		target.subject.LocalNodeID = local
+		sub.ID = 8
+		b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub)
+		if !b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+			t.Fatal("control: the subject refused the path of this node is not found to read nothing")
 		}
 	})
 }
@@ -219,7 +268,12 @@ func TestSubjectReadsNothingWalksOnlyAfterAChange(t *testing.T) {
 // countingLevel is countingOnOff served as LevelControl.
 type countingLevel struct{ countingOnOff }
 
-func (*countingLevel) MatterClusterID() uint32 { return 0x0008 }
+// MatterDescribe implements [contract.ClusterServer].
+func (c *countingLevel) MatterDescribe() contract.ClusterDescription {
+	d := c.countingOnOff.MatterDescribe()
+	d.ID = 0x0008
+	return d
+}
 
 // TestSubjectReadsNothingIsDecidedAcrossAnUnchangedReassembly: what the
 // refusal is judged by is the fabric's ACL and which of the subscription's
@@ -260,7 +314,7 @@ func TestSubjectReadsNothingIsDecidedAcrossAnUnchangedReassembly(t *testing.T) {
 			if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
 				t.Fatal("the subject reads nothing after one observation, want a second one first")
 			}
-			b.AttachRootClusters([]contract.ClusterServer{&countingOnOff{}, &countingLevel{}})
+			mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}, &countingLevel{}})
 			if err := b.Reassemble(t.Context()); err != nil {
 				t.Fatalf("Reassemble: %v", err)
 			}
@@ -282,7 +336,7 @@ type closingACL struct {
 	close func()
 }
 
-func (c *closingACL) ListACL(ctx context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (c *closingACL) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	if c.close != nil {
 		c.close()
 	}
@@ -299,7 +353,7 @@ func TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription(t *testing.T) {
 		acl := &closingACL{}
 		acl.set(otherAdminEntry(0xA0AD))
 		b := newStartedBridge(t)
-		b.AttachRootClusters([]contract.ClusterServer{&countingOnOff{}})
+		mustAttachRoot(t, b, []contract.ClusterServer{&countingOnOff{}})
 		b.AttachACLLister(acl)
 		if err := b.Reassemble(t.Context()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
@@ -307,13 +361,13 @@ func TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription(t *testing.T) {
 		m := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
-			FabricIndex: 1, PeerNodeID: readsNothingSubject, SessionID: 0x20, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
+			FabricIndex: 1, PeerNodeID: datatype.NodeID(readsNothingSubject), SessionID: 0x20, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{rootOnOffPath()},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		target := subTarget{fabricIndex: 1, subjectNodeID: readsNothingSubject, fabricFiltered: true}
+		target := subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(readsNothingSubject), FabricFiltered: true}}
 		acl.close = func() { _ = m.Close(sub.ID) }
 		_ = b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub)
 		if _, ok := b.subAccess.Load(sub.ID); ok {

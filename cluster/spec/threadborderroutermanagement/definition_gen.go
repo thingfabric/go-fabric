@@ -15,33 +15,34 @@ package threadborderroutermanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0452
-	Name             = "ThreadBorderRouterManagement"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0452
+	Name                         = "ThreadBorderRouterManagement"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrBorderRouterName        uint32 = 0x0000 // string, M, R V
-	AttrBorderAgentId           uint32 = 0x0001 // octstr, M, R V
-	AttrThreadVersion           uint32 = 0x0002 // uint16, M, R V, F
-	AttrInterfaceEnabled        uint32 = 0x0003 // bool, M, R V, N
-	AttrActiveDatasetTimestamp  uint32 = 0x0004 // uint64, M, R V, X N
-	AttrPendingDatasetTimestamp uint32 = 0x0005 // uint64, M, R V, X N
+	AttrBorderRouterName        datatype.AttributeID = 0x0000 // string, M, R V
+	AttrBorderAgentId           datatype.AttributeID = 0x0001 // octstr, M, R V
+	AttrThreadVersion           datatype.AttributeID = 0x0002 // uint16, M, R V, F
+	AttrInterfaceEnabled        datatype.AttributeID = 0x0003 // bool, M, R V, N
+	AttrActiveDatasetTimestamp  datatype.AttributeID = 0x0004 // uint64, M, R V, X N
+	AttrPendingDatasetTimestamp datatype.AttributeID = 0x0005 // uint64, M, R V, X N
 )
 
 // Command ids.
 const (
-	CmdGetActiveDatasetRequest  uint32 = 0x00 // request → DatasetResponse, M
-	CmdGetPendingDatasetRequest uint32 = 0x01 // request → DatasetResponse, M
-	CmdDatasetResponse          uint32 = 0x02 // response, M
-	CmdSetActiveDatasetRequest  uint32 = 0x03 // request → status, timed, M
-	CmdSetPendingDatasetRequest uint32 = 0x04 // request → status, timed, PC
+	CmdGetActiveDatasetRequest  datatype.CommandID = 0x00 // request → DatasetResponse, M
+	CmdGetPendingDatasetRequest datatype.CommandID = 0x01 // request → DatasetResponse, M
+	CmdDatasetResponse          datatype.CommandID = 0x02 // response, M
+	CmdSetActiveDatasetRequest  datatype.CommandID = 0x03 // request → status, timed, M
+	CmdSetPendingDatasetRequest datatype.CommandID = 0x04 // request → status, timed, PC
 )
 
 // Feature is a ThreadBorderRouterManagement FeatureMap bit.
@@ -116,7 +117,7 @@ func (v DatasetResponse) Clone() DatasetResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (DatasetResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (DatasetResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdDatasetResponse
 }
 

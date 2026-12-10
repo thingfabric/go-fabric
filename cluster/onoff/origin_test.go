@@ -6,6 +6,8 @@ package onoff_test
 import (
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
@@ -20,14 +22,14 @@ func TestOnOffWriteOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
-		srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 		if err != nil {
 			tb.Fatal(err)
 		}
 		return srv
 	},
-		spectest.Write(onoff.AttrOnTime, uint64(30)),
-		spectest.Write(onoff.AttrOffWaitTime, uint64(30)),
-		spectest.Write(onoff.AttrStartUpOnOff, uint64(1)),
+		spectest.Write(onoffdef.AttrOnTime, uint64(30)),
+		spectest.Write(onoffdef.AttrOffWaitTime, uint64(30)),
+		spectest.Write(onoffdef.AttrStartUpOnOff, uint64(1)),
 	)
 }

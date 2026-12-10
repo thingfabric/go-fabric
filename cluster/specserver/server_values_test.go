@@ -4,9 +4,12 @@
 package specserver_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -14,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -22,21 +26,21 @@ import (
 // whose definition states no default absent.
 func TestServerDefaults(t *testing.T) {
 	t.Parallel()
-	temp, err := specserver.New(temperaturemeasurement.Definition, specserver.Selection{Attributes: []uint32{temperaturemeasurement.AttrTolerance}}, specserver.Config{})
+	temp, err := specserver.New(temperaturemeasurement.Definition, specserver.Selection{Attributes: []datatype.AttributeID{temperaturemeasurement.AttrTolerance}}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := temp.MatterRead(temperaturemeasurement.AttrTolerance); !ok || v != uint16(0) {
+	if v, ok := temp.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), temperaturemeasurement.AttrTolerance); !ok || v != uint16(0) {
 		t.Errorf("Tolerance %#v (%v)", v, ok)
 	}
-	if v, ok := temp.MatterRead(temperaturemeasurement.AttrMeasuredValue); ok {
+	if v, ok := temp.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), temperaturemeasurement.AttrMeasuredValue); ok {
 		t.Errorf("MeasuredValue states no default, got %#v", v)
 	}
-	smoke, err := specserver.New(smokecoalarm.Definition, specserver.Selection{Features: uint32(smokecoalarm.FeatureSmokeAlarm), Attributes: []uint32{smokecoalarm.AttrUnmounted}}, specserver.Config{})
+	smoke, err := specserver.New(smokecoalarm.Definition, specserver.Selection{Features: uint32(smokecoalarm.FeatureSmokeAlarm), Attributes: []datatype.AttributeID{smokecoalarm.AttrUnmounted}}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := smoke.MatterRead(smokecoalarm.AttrUnmounted); !ok || v != false {
+	if v, ok := smoke.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), smokecoalarm.AttrUnmounted); !ok || v != false {
 		t.Errorf("Unmounted %#v (%v)", v, ok)
 	}
 	if _, err := specserver.New(icdmanagement.Definition, specserver.Selection{}, specserver.Config{}); err != nil {

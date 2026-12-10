@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -25,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // clientPair is a node with a client stack (a) and a node it reaches (b),
@@ -34,13 +34,13 @@ type clientPair struct {
 	a, b     *fabrictest.Device
 	aFabric  node.FabricInfo
 	bFabric  node.FabricInfo
-	bAddress handshake.PeerAddress
+	bAddress exchange.PeerAddress
 }
 
 func newClientPair(t *testing.T, site *fabrictest.Site, configureA, configureB func(*node.Config)) *clientPair {
 	t.Helper()
 	ctx := parityCtx(t)
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("b:1"), Name: "b"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("b:1"), Name: "b"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func newClientPair(t *testing.T, site *fabrictest.Site, configureA, configureB f
 		t.Fatal(err)
 	}
 	cp := &clientPair{site: site, a: a, b: pair.Device, aFabric: oneFabric(t, a), bFabric: oneFabric(t, pair.Device)}
-	cp.bAddress = handshake.PeerAddress{FabricIndex: cp.aFabric.FabricIndex, NodeID: cp.bFabric.NodeID}
+	cp.bAddress = exchange.PeerAddress{FabricIndex: cp.aFabric.FabricIndex, NodeID: cp.bFabric.NodeID}
 	return cp
 }
 
@@ -111,7 +111,7 @@ func TestClientStackStatesTheNodesSessionParameters(t *testing.T) {
 		cfg.Limits.MaxPathsPerInvoke = 4
 		cfg.Network.TCP = node.TCPConfig{Outgoing: true}
 	}, withTCP)
-	udp := exchange.TransportUDP
+	udp := route.TransportUDP
 	if _, err := cp.connect(t, peer.ConnectOptions{RequiredTransport: &udp}); err != nil {
 		t.Fatal(err)
 	}
@@ -158,14 +158,14 @@ func TestClientStackStatesTheNodesSessionParameters(t *testing.T) {
 // established over TCP; without it the attempt fails at once
 // (ClientNodeTcpTest.ts by meaning; peer.ErrNoTCP).
 func TestClientStackLargeMessageOverTCP(t *testing.T) {
-	tcp := exchange.TransportTCP
+	tcp := route.TransportTCP
 	t.Run("client role", func(t *testing.T) {
 		cp := newClientPair(t, tcpSite(t), withTCP, withTCP)
 		s, err := cp.connect(t, peer.ConnectOptions{RequiredTransport: &tcp})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s.Transport() != exchange.TransportTCP {
+		if s.Transport() != route.TransportTCP {
 			t.Fatalf("session over %v, want TCP", s.Transport())
 		}
 	})

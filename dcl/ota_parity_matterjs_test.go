@@ -29,6 +29,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // dclOtaMock is one MockFetch response (MockFetch.ts:68-80).
@@ -121,7 +122,7 @@ func dclOtaDownloadUpdate(ctx context.Context, o *OTAVersions, u SoftwareVersion
 }
 
 // dclOtaImage is createOtaImage (dcl-ota-test-helpers.ts:15-32).
-func dclOtaImage(t *testing.T, vid, pid uint16, version uint32) []byte {
+func dclOtaImage(t *testing.T, vid datatype.VendorID, pid uint16, version uint32) []byte {
 	t.Helper()
 	lo := version - 1
 	img, err := otaimage.Create(otaimage.CreateOptions{
@@ -180,7 +181,7 @@ func TestDclOtaUpdateServiceCheckForUpdate(t *testing.T) {
 	const list, v2, v3 = "/dcl/model/versions/65521/32768", "/dcl/model/versions/65521/32768/2", "/dcl/model/versions/65521/32768/3"
 	const compliance2 = "/dcl/compliance/compliance-info/65521/32768/2/matter"
 	check := func(o *OTAVersions, current uint32, target *uint32) (OTAUpdate, bool) {
-		return o.CheckForUpdate(ctx, 0xfff1, 0x8000, current, target)
+		return found(o.CheckForUpdate(ctx, 0xfff1, 0x8000, current, target))
 	}
 
 	t.Run("finds available update when newer version exists", func(t *testing.T) {
@@ -256,8 +257,11 @@ func TestDclOtaUpdateServiceCheckForUpdate(t *testing.T) {
 		t.Parallel()
 		m := &dclOtaMockFetch{}
 		m.addJSON(list, map[string]any{"error": "Not found"}, http.StatusNotFound)
-		if u, ok := check(dclOtaService(m, true), 1, nil); ok {
-			t.Fatalf("%+v", u)
+		// matter.js answers undefined; the Go lookup returns no update
+		// and the failure, apart from ErrNotFound (review #6).
+		u, err := dclOtaService(m, true).CheckForUpdate(ctx, 0xfff1, 0x8000, 1, nil)
+		if err == nil || errors.Is(err, ErrNotFound) {
+			t.Fatalf("%+v, %v; want a failure other than ErrNotFound", u, err)
 		}
 	})
 
@@ -417,10 +421,11 @@ func TestDclOtaUpdateServiceDownloadUpdate(t *testing.T) {
 	})
 
 	for _, tc := range []struct {
-		name     string
-		vid, pid uint16
-		version  uint32
-		want     string
+		name    string
+		vid     datatype.VendorID
+		pid     uint16
+		version uint32
+		want    string
 	}{
 		{"throws error on vendor ID mismatch", 0xfff2, 0x8000, 3, "vendor ID mismatch"},
 		{"throws error on product ID mismatch", 0xfff1, 0x8001, 3, "product ID mismatch"},
@@ -497,7 +502,7 @@ func TestDclOtaUpdateServiceIntegration(t *testing.T) {
 		}))
 		m.addBytes(url, res.Image)
 		o := dclOtaService(m, true)
-		u, ok := o.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, nil)
+		u, ok := found(o.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, nil))
 		if !ok || u.OTAFileSize != uint64(len(res.Image)) {
 			t.Fatalf("%+v %v", u, ok)
 		}
@@ -522,7 +527,7 @@ func TestDclOtaUpdateServiceIntegration(t *testing.T) {
 		}))
 		m.addBytes(url, res.Image)
 		o := dclOtaService(m, true)
-		u, ok := o.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, nil)
+		u, ok := found(o.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, nil))
 		if !ok {
 			t.Fatal("no update")
 		}
@@ -544,7 +549,7 @@ func TestDclOtaUpdateServiceCustomDclConfig(t *testing.T) {
 		m.addJSON("custom-prod.dcl"+list, dclOtaVersionsList)
 		m.addJSON("custom-prod.dcl"+v3, dclOtaMeta(3))
 		o := &OTAVersions{Client: &Client{BaseURL: "https://custom-prod.dcl", HTTPClient: m.httpClient()}}
-		if u, ok := o.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, nil); !ok || u.SoftwareVersion.SoftwareVersion != 3 {
+		if u, ok := found(o.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, nil)); !ok || u.SoftwareVersion.SoftwareVersion != 3 {
 			t.Fatalf("%+v %v", u, ok)
 		}
 		calls := m.callLog()
@@ -561,7 +566,7 @@ func TestDclOtaUpdateServiceCustomDclConfig(t *testing.T) {
 		m.addJSON("custom-test.dcl"+list, dclOtaVersionsList)
 		m.addJSON("custom-test.dcl"+v3, dclOtaMeta(3))
 		o := &OTAVersions{TestClient: &Client{BaseURL: "https://custom-test.dcl", HTTPClient: m.httpClient()}}
-		if u, ok := o.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, nil); !ok || u.SoftwareVersion.SoftwareVersion != 3 {
+		if u, ok := found(o.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, nil)); !ok || u.SoftwareVersion.SoftwareVersion != 3 {
 			t.Fatalf("%+v %v", u, ok)
 		}
 		calls := m.callLog()
@@ -576,7 +581,7 @@ func TestDclOtaUpdateServiceCustomDclConfig(t *testing.T) {
 		m := &dclOtaMockFetch{}
 		m.addJSON(list, dclOtaVersionsList)
 		m.addJSON(v3, dclOtaMeta(3))
-		if _, ok := dclOtaService(m, true).CheckForUpdate(ctx, 0xfff1, 0x8000, 2, nil); !ok {
+		if _, ok := found(dclOtaService(m, true).CheckForUpdate(ctx, 0xfff1, 0x8000, 2, nil)); !ok {
 			t.Fatal("no update")
 		}
 		if !dclOtaAny(m.callLog(), func(u string) bool { return strings.Contains(u, "on.dcl.csa-iot.org") }) {

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -27,22 +29,22 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 	t.Parallel()
 	request := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, 32))
 	const exchange = uint16(0x3100)
-	key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: exchange}
+	key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: datatype.ExchangeID(exchange)}
 
 	t.Run("closed window, no acceptor", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
-			r.b.AttachCommissioningWindow(NewCommissioningWindow())
+			r.b.AttachCommissioningWindow(NewDisarmedWindowForTest())
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
 			body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the window-closed StatusReport")
-			if len(body) < 8 {
+			sr, ok := mrp.DecodeStatusReport(body)
+			if !ok {
 				t.Fatalf("StatusReport body %x too short", body)
 			}
-			general, protocol := binary.LittleEndian.Uint16(body[0:2]), binary.LittleEndian.Uint16(body[6:8])
-			if general != mrp.SCStatusGeneralFailure || protocol != mrp.SCStatusProtocolInvalidParameter {
-				t.Fatalf("StatusReport general %#x protocol %#x, want GeneralFailure / InvalidParameter", general, protocol)
+			if sr.General != mrp.GeneralStatusFailure || sr.Protocol != uint16(mrp.SecureChannelStatusInvalidParam) {
+				t.Fatalf("StatusReport general %#x protocol %#x, want GeneralFailure / InvalidParameter", sr.General, sr.Protocol)
 			}
 			if got := r.b.failedAttempts.Load(); got != 0 {
 				t.Fatalf("PASE failures = %d, want 0", got)
@@ -58,8 +60,8 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
-			requireAcknowledgedOnly(t, r.b, exchange, "a PBKDFParamRequest without a window")
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
+			requireAcknowledgedOnly(t, r.b, datatype.ExchangeID(exchange), "a PBKDFParamRequest without a window")
 		})
 	})
 
@@ -67,14 +69,14 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
-			w := NewCommissioningWindow()
+			w := NewDisarmedWindowForTest()
 			if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
 				t.Fatal(err)
 			}
 			r.b.AttachCommissioningWindow(w)
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
-			requireAcknowledgedOnly(t, r.b, exchange, "a PBKDFParamRequest on an open window without an acceptor")
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
+			requireAcknowledgedOnly(t, r.b, datatype.ExchangeID(exchange), "a PBKDFParamRequest on an open window without an acceptor")
 		})
 	})
 
@@ -82,14 +84,14 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
-			r.b.AttachCommissioningWindow(NewCommissioningWindow())
+			r.b.AttachCommissioningWindow(NewDisarmedWindowForTest())
 			a := newPaseAdapterWithVerifier(t)
 			a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 			r.b.attachSharedPaseHandler(a)
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
 			peer.recv(mrp.SCOpcodePBKDFParamResponse, "the PBKDFParamResponse")
-			if !r.b.paseHandshakeOfAnother(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: exchange + 1}) {
+			if !r.b.paseHandshakeOfAnother(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: datatype.ExchangeID(exchange + 1)}) {
 				t.Fatalf("the handshake %+v holds no claim", key)
 			}
 		})
@@ -98,11 +100,16 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 
 // paseListingRegistry is a session registry that lists one live PASE
 // session and closes nothing.
-type paseListingRegistry struct{ id uint16 }
+type paseListingRegistry struct {
+	registryDefaults
+	id uint16
+}
 
-func (paseListingRegistry) Close(uint16) error             { return nil }
+func (paseListingRegistry) Close(datatype.SessionID) error { return nil }
 func (paseListingRegistry) CloseAllGraceful(time.Time) int { return 0 }
-func (r paseListingRegistry) PASESessionIDs() []uint16     { return []uint16{r.id} }
+func (r paseListingRegistry) PASESessionIDs() []datatype.SessionID {
+	return []datatype.SessionID{datatype.SessionID(r.id)}
+}
 
 // TestPBKDFParamRequestOnAClosedWindowBesideALivePASESession: the window's
 // timer closes the window and leaves a PASE session alive; a
@@ -113,7 +120,7 @@ func TestPBKDFParamRequestOnAClosedWindowBesideALivePASESession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
-		r.b.AttachCommissioningWindow(NewCommissioningWindow())
+		r.b.AttachCommissioningWindow(NewDisarmedWindowForTest())
 		r.b.mu.Lock()
 		r.b.sessionRegistry = paseListingRegistry{id: 9}
 		r.b.mu.Unlock()
@@ -123,7 +130,7 @@ func TestPBKDFParamRequestOnAClosedWindowBesideALivePASESession(t *testing.T) {
 		peer := newPipelinePeer(t, r.b, r.net, 0xD00E)
 		_ = peer.send(mrp.SCOpcodePBKDFParamRequest, 0x3200, buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x23}, 32)), nil)
 		body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the window-closed StatusReport")
-		if len(body) < 8 || binary.LittleEndian.Uint16(body[6:8]) != mrp.SCStatusProtocolInvalidParameter {
+		if len(body) < 8 || mrp.SecureChannelStatusCode(binary.LittleEndian.Uint16(body[6:8])) != mrp.SecureChannelStatusInvalidParam {
 			t.Fatalf("StatusReport body %x, want InvalidParameter", body)
 		}
 	})

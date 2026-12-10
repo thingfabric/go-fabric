@@ -10,8 +10,10 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -36,7 +38,7 @@ func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 	path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
 	subs := map[uint16]uint32{}
 	for _, sid := range []uint16{invoking, other} {
-		sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: uint64(sid), SessionID: sid, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
+		sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: datatype.NodeID(sid), SessionID: datatype.SessionID(sid), MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -52,16 +54,16 @@ func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		flushed[sub.ID] = true
-		if sub.CurrentSessionID() == invoking && !released {
+		if sub.CurrentSessionID() == datatype.SessionID(invoking) && !released {
 			turnReleasedFirst = false
 		}
 	})
-	ctx := context.WithValue(context.Background(), sessionTurnKey{}, func() {
+	ctx := sessionturn.With(context.Background(), func() {
 		mu.Lock()
 		released = true
 		mu.Unlock()
 	})
-	ctx = mattercore.WithInvokeSessionID(ctx, invoking)
+	ctx = mattercore.WithInvokeSessionID(ctx, datatype.SessionID(invoking))
 	b.EmitFabricLeavingContext(ctx, 1)
 
 	mu.Lock()
@@ -97,13 +99,13 @@ func TestFabricLeavingKeepsTheTurnWithoutSubscriptions(t *testing.T) {
 			mgr := subscription.NewManager(subscription.Config{}, nil)
 			attachSpied(b, mgr)
 			path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
-			if _, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: uint64(other), SessionID: other, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}}); err != nil {
+			if _, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: datatype.NodeID(other), SessionID: datatype.SessionID(other), MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}}); err != nil {
 				t.Fatal(err)
 			}
 			var released atomic.Bool
-			ctx := context.WithValue(context.Background(), sessionTurnKey{}, func() { released.Store(true) })
+			ctx := sessionturn.With(context.Background(), func() { released.Store(true) })
 			if c.session != 0 {
-				ctx = mattercore.WithInvokeSessionID(ctx, c.session)
+				ctx = mattercore.WithInvokeSessionID(ctx, datatype.SessionID(c.session))
 			}
 			b.EmitFabricLeavingContext(ctx, 1)
 			if released.Load() {

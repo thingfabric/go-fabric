@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
 
@@ -33,7 +34,7 @@ import (
 func TestTCPCloseEvictsSessionBoundByHandlerInFlight(t *testing.T) {
 	t.Run("route taken before the close, session bound after it", func(t *testing.T) {
 		testTCPCloseInFlight(t, func(b *Bridge, c *tcp.Conn, route net.Addr, msg []byte, release func()) {
-			ctx := context.WithValue(b.handlerContext(), sessionTurnKey{}, release)
+			ctx := sessionturn.With(b.handlerContext(), release)
 			_ = b.dispatch(ctx, msg, route)
 		})
 	})
@@ -83,13 +84,13 @@ func testTCPCloseInFlight(t *testing.T, resume func(b *Bridge, c *tcp.Conn, rout
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = client.Close() })
+	t.Cleanup(func() { _ = client.Close(context.Background()) })
 	if err := client.Send(h.sealedInvoke(0x311)); err != nil {
 		t.Fatal(err)
 	}
 	server := recvWall(t, parked, "the handler never ran")
 
-	_ = server.Close()
+	_ = server.Close(context.Background())
 	// handleTCPClose runs on the connection's reader once it returns,
 	// and marks nothing a test could wait on but the route's removal.
 	pollWall(t, "the close-time eviction", func() bool {
@@ -102,7 +103,7 @@ func testTCPCloseInFlight(t *testing.T, resume func(b *Bridge, c *tcp.Conn, rout
 	unparkOnce.Do(func() { close(unpark) })
 	recvWall(t, handled, "the handler never returned")
 
-	h.awaitRegistryClose(harnessLocalSessionID)
+	h.awaitRegistryClose(uint16(harnessLocalSessionID))
 	if _, ok := b.sessionPeerAddrs.Load(harnessLocalSessionID); ok {
 		t.Fatal("evicted session still has a route")
 	}

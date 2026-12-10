@@ -9,10 +9,13 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/measurement"
+	electricalenergymeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
+
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
@@ -108,32 +111,32 @@ func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		src := &fakeMeter{}
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		snap := func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("meter"), DeviceAddress: "M", DeviceType: 0x0510,
-				FriendlyName: "Meter", ChannelAddress: "M:1", Measurement: src,
+				StableKey: endpoint.StringKey("meter"), DeviceType: 0x0510,
+				FriendlyName: "Meter", Measurement: src,
 			}}}})
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
-		var ep uint16
+		var ep datatype.EndpointNumber
 		for _, e := range b.Topology().Bridged() {
 			ep = e.ID
 		}
-		var lister contract.ClusterEventLister
+		var listed []datatype.EventID
 		for _, srv := range endpoint.ClusterServers(b.Topology().FindByID(ep)) {
-			if srv.MatterClusterID() == measurement.ClusterElectricalEnergy {
-				lister, _ = srv.(contract.ClusterEventLister)
+			if srv.MatterDescribe().ID == electricalenergymeasurement.ClusterID {
+				listed = srv.MatterDescribe().Events
 			}
 		}
-		if lister == nil || !slices.Contains(lister.MatterEvents(), measurement.ElectricalEnergyEventCumulativeMeasured) {
+		if !slices.Contains(listed, electricalenergymeasurement.EventCumulativeEnergyMeasured) {
 			t.Fatal("the ElectricalEnergyMeasurement server does not list CumulativeEnergyMeasured")
 		}
-		events := func() int { return len(b.EventLog().Query(ep, measurement.ClusterElectricalEnergy, 0x00, 0)) }
+		events := func() int { return len(b.EventLog().Query(ep, electricalenergymeasurement.ClusterID, 0x00, 0)) }
 
 		src.set(1.5)
 		if n := events(); n != 1 {
@@ -144,11 +147,11 @@ func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 			t.Fatalf("after an unchanged notification: %d CumulativeEnergyMeasured events, want still 1", n)
 		}
 		src.set(2.25)
-		got := b.EventLog().Query(ep, measurement.ClusterElectricalEnergy, 0x00, 0)
+		got := b.EventLog().Query(ep, electricalenergymeasurement.ClusterID, 0x00, 0)
 		if len(got) != 2 {
 			t.Fatalf("after a second change: %d CumulativeEnergyMeasured events, want 2", len(got))
 		}
-		data, ok := got[1].Payload.(measurement.CumulativeEnergyMeasuredEvent)
+		data, ok := got[1].Payload.(electricalenergymeasurement.CumulativeEnergyMeasuredEvent)
 		if !ok || data.EnergyImported == nil || data.EnergyImported.Energy != 2250 || data.EnergyExported != nil {
 			t.Fatalf("event payload %#v, want EnergyImported 2250 mWh and no EnergyExported", got[1].Payload)
 		}

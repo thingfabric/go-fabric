@@ -15,11 +15,12 @@
 //
 // The snapshot holds trust anchors only. Revocation stays online (a relying
 // party's duty under the Matter PKI Certificate Policy, §1.4.5, §4.9.6):
-// a [Snapshot] is no attestation.Revocations, so it never answers a CRL
-// question; the online store does.
+// a [Snapshot] embeds attestation.NoRevocationCheck — it answers no CRL
+// question beyond "not checked here"; the online store does.
 package snapshot
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/sha256"
 	"embed"
@@ -34,7 +35,9 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	ctldcl "thingfabric.dev/go-fabric/controller/dcl"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/dclcert"
 )
 
 // SourceFile is the manifest's name in the snapshot directory.
@@ -96,8 +99,11 @@ type Entry struct {
 var ErrMalformed = errors.New("snapshot: malformed entry")
 
 // Snapshot is a loaded trust set. It is an [attestation.PAAStore] and
-// safe for concurrent use (it does not change after Load).
+// safe for concurrent use (it does not change after Load). It holds no
+// revocation information ([attestation.NoRevocationCheck]).
 type Snapshot struct {
+	attestation.NoRevocationCheck
+
 	src  Source
 	paas map[string]attestation.PAA
 	// cdSigners keeps each seeded CD signer's DER; it counts only if it
@@ -106,7 +112,7 @@ type Snapshot struct {
 	skipped   int
 	// vendors are the vendor list's records over the static vendors
 	// ([Snapshot.Vendors]).
-	vendors map[uint16]Vendor
+	vendors map[datatype.VendorID]Vendor
 	// seed is the vendor list as the file states it ([Snapshot.VendorSeed]).
 	seed *dcl.VendorSeed
 }
@@ -182,7 +188,7 @@ func (s *Snapshot) consume(fsys fs.FS, sec Section, kind ctldcl.Kind, dir string
 				continue
 			}
 		}
-		c, err := ctldcl.CheckTrustStoreCertificate(der, kind, skid)
+		c, err := dclcert.CheckTrustStore(der, kind == ctldcl.KindPAA, skid)
 		if err != nil {
 			s.skipped++
 			continue
@@ -217,7 +223,7 @@ func (s *Snapshot) Len() (paas, cdSigners int) { return len(s.paas), len(s.cdSig
 func (s *Snapshot) Skipped() int { return s.skipped }
 
 // PAA implements [attestation.PAAStore].
-func (s *Snapshot) PAA(skid []byte) (attestation.PAA, bool) {
+func (s *Snapshot) PAA(_ context.Context, skid []byte) (attestation.PAA, bool) {
 	p, ok := s.paas[strings.ToUpper(hex.EncodeToString(skid))]
 	return p, ok
 }
@@ -230,7 +236,7 @@ func (s *Snapshot) AcceptsTestCertificates() bool { return false }
 // only if the CSA CD root issued it for skid — the seed is a cache whose
 // certificates are checked on use, as lookupCdSigner checks a stored one
 // (dcl/DclCertificateService.ts:918-970 at db91886c).
-func (s *Snapshot) CDSigner(skid []byte) (*ecdsa.PublicKey, bool) {
+func (s *Snapshot) CDSigner(_ context.Context, skid []byte) (*ecdsa.PublicKey, bool) {
 	der, ok := s.cdSigners[strings.ToUpper(hex.EncodeToString(skid))]
 	if !ok {
 		return nil, false

@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -39,7 +40,7 @@ func (s *failingCounter) GetMetadataCounter(ctx context.Context, key string) (va
 	return s.Port.GetMetadataCounter(ctx, key)
 }
 
-func appendEvent(n *node.Node) uint64 {
+func appendEvent(n *node.Node) datatype.EventNumber {
 	return n.Bridge().EventLog().Append(im.EventRecord{Priority: im.EventPriorityInfo, Cluster: 0x0028})
 }
 
@@ -51,15 +52,15 @@ func TestEventNumberCeilingRefusedWriteIsRetried(t *testing.T) {
 	t.Parallel()
 	st := &failingCounter{Port: memstore.New()}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	first := appendEvent(n) // stores the first ceiling, one epoch ahead
 	stored, _, err := st.Port.GetMetadataCounter(t.Context(), store.MetadataKeyEventNumber)
-	if err != nil || stored <= first {
+	if err != nil || datatype.EventNumber(stored) <= first {
 		t.Fatalf("stored ceiling %d (%v) after event %d", stored, err, first)
 	}
 	// The next number needs a new ceiling, and the store refuses it.
-	n.Bridge().EventLog().SeedNumber(stored - 1)
+	n.Bridge().EventLog().SeedNumber(datatype.EventNumber(stored - 1))
 	st.failWrite.Store(true)
 	for range 3 {
 		appendEvent(n)
@@ -83,7 +84,7 @@ func TestNewFailsWhenTheEventNumberCeilingCannotBeRead(t *testing.T) {
 	st := &failingCounter{Port: memstore.New()}
 	st.failRead.Store(true)
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, err := node.New(t.Context(), cfg)
 	if err == nil {
 		_ = n.Stop(context.Background())

@@ -68,8 +68,8 @@ func newDemoNativeDimmer(name string) *nativeDimmer {
 // device layer's default server, followed so a switch-on applies OnLevel
 // as a dimmer's does.
 func (d *nativeDimmer) device(opts device.Options) (*device.Device, error) {
-	lvl := levelcontrol.NewServer(levelcontrol.Config{Source: d.src, Lighting: true})
-	l, err := device.NewDimmableLight(opts, levelcontroldef.Declare{HostServer: lvl}, device.WithChangeNotifier(d))
+	lvl := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: levelcontroldef.FeatureOnOff | levelcontroldef.FeatureLighting}))
+	l, err := device.NewDimmableLight(context.Background(), opts, levelcontroldef.Declare{HostServer: lvl}, device.WithChangeNotifier(d))
 	if err != nil {
 		return nil, err
 	}

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -20,19 +21,19 @@ import (
 // row it owns, a pending update value for value.
 
 // identityWithICAC is the identity installedFabric gives its fabric.
-func identityWithICAC(f uint8) store.IdentityRecord {
+func identityWithICAC(f datatype.FabricIndex) store.IdentityRecord {
 	return store.IdentityRecord{
 		FabricIndex: f,
-		NOC:         []byte{0x15, 1, f},
-		ICAC:        []byte{0x15, 2, f},
-		PrivateKey:  bytes.Repeat([]byte{f}, 32),
+		NOC:         []byte{0x15, 1, byte(f)},
+		ICAC:        []byte{0x15, 2, byte(f)},
+		PrivateKey:  bytes.Repeat([]byte{byte(f)}, 32),
 		IPK:         bytes.Repeat([]byte{0x1F}, 16),
 	}
 }
 
 // installedFabric adds fabric(n) in the given state with VID data and an
 // identity with an ICAC, and returns its index.
-func installedFabric(ctx context.Context, t *testing.T, p store.Port, n byte, state store.FabricPending) uint8 {
+func installedFabric(ctx context.Context, t *testing.T, p store.Port, n byte, state store.FabricPending) datatype.FabricIndex {
 	t.Helper()
 	rec := fabric(n)
 	rec.Pending = state
@@ -51,7 +52,7 @@ func newCredentials(n byte) store.FabricCredentials {
 	return store.FabricCredentials{
 		NOC:        []byte{0x15, 0xA0, n},
 		PrivateKey: bytes.Repeat([]byte{0xA0 + n}, 32),
-		NodeID:     0xBEEF00 + uint64(n),
+		NodeID:     datatype.NodeID(0xBEEF00 + uint64(n)),
 	}
 }
 
@@ -61,7 +62,7 @@ type fabricState struct {
 	identity store.IdentityRecord
 }
 
-func stateOf(ctx context.Context, t *testing.T, p store.Port, f uint8) fabricState {
+func stateOf(ctx context.Context, t *testing.T, p store.Port, f datatype.FabricIndex) fabricState {
 	t.Helper()
 	rec, err := p.GetFabric(ctx, f)
 	must(t, err)
@@ -111,7 +112,7 @@ func fabricsRollbackPendingAdd(ctx context.Context, t *testing.T, p store.Port) 
 	rec.Pending = store.FabricPendingAdd
 	pending, err := p.AddFabric(ctx, rec)
 	must(t, err)
-	for _, f := range []uint8{committed, pending} {
+	for _, f := range []datatype.FabricIndex{committed, pending} {
 		seedFabricRows(ctx, t, p, f)
 	}
 	state, err := p.RollbackFabric(ctx, pending)
@@ -166,6 +167,34 @@ func fabricsUpdateRollback(ctx context.Context, t *testing.T, p store.Port) {
 	state, err = p.RollbackFabric(ctx, plain)
 	wantState(t, "RollbackFabric of the plain fabric's update", state, store.FabricPendingUpdate, err)
 	wantEqual(t, "the plain fabric after the rollback", stateOf(ctx, t, p, plain), before)
+}
+
+// fabricsUpdateRollbackEmptyKey: the empty key of a host's operational
+// keystore goes through an update and its rollback, sealed or clear, in
+// every direction — empty to empty, empty to a key, a key to empty — and
+// comes back as it was (review W2 B1: under a sealer the opened empty key
+// was nil and its write back failed private_key NOT NULL).
+func fabricsUpdateRollbackEmptyKey(ctx context.Context, t *testing.T, p store.Port) {
+	for n, step := range []struct{ before, after []byte }{
+		{before: []byte{}, after: []byte{}},
+		{before: []byte{}, after: bytes.Repeat([]byte{6}, 32)},
+		{before: bytes.Repeat([]byte{5}, 32), after: nil},
+	} {
+		idx, err := p.AddFabric(ctx, fabric(byte(n+1)))
+		must(t, err)
+		must(t, p.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: idx, NOC: []byte{1}, PrivateKey: step.before, IPK: bytes.Repeat([]byte{3}, 16)}))
+		before := stateOf(ctx, t, p, idx)
+		must(t, p.UpdateFabricCredentials(ctx, idx, store.FabricCredentials{NOC: []byte{4}, PrivateKey: step.after, NodeID: 7}))
+		if got, err := p.GetIdentity(ctx, idx); err != nil || !bytes.Equal(got.PrivateKey, step.after) {
+			t.Fatalf("step %d: the key after the update = %x, %v; want %x", n, got.PrivateKey, err, step.after)
+		}
+		state, err := p.RollbackFabric(ctx, idx)
+		wantState(t, "RollbackFabric of an update with an empty key", state, store.FabricPendingUpdate, err)
+		wantEqual(t, "the fabric after the rollback", stateOf(ctx, t, p, idx), before)
+		if got, err := p.GetIdentity(ctx, idx); err != nil || !bytes.Equal(got.PrivateKey, step.before) {
+			t.Fatalf("step %d: the key after the rollback = %x, %v; want %x", n, got.PrivateKey, err, step.before)
+		}
+	}
 }
 
 // fabricsUpdateCommit: a committed update keeps the new values and erases
@@ -263,9 +292,9 @@ func fabricsUpdateRefused(ctx context.Context, t *testing.T, p store.Port) {
 
 	idx := installedFabric(ctx, t, p, 2, store.FabricCommitted)
 	before := stateOf(ctx, t, p, idx)
-	noNOC, noKey := newCredentials(2), newCredentials(2)
-	noNOC.NOC, noKey.PrivateKey = nil, []byte{}
-	for name, c := range map[string]*store.FabricCredentials{"no NOC": &noNOC, "no private key": &noKey} {
+	noNOC := newCredentials(2)
+	noNOC.NOC = nil
+	for name, c := range map[string]*store.FabricCredentials{"no NOC": &noNOC} {
 		if err := p.UpdateFabricCredentials(ctx, idx, *c); err == nil {
 			t.Errorf("UpdateFabricCredentials with %s succeeded", name)
 		}

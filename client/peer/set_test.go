@@ -16,10 +16,17 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 func dur(d time.Duration) *time.Duration { return &d }
 func str(s string) *string               { return &s }
+
+// notifyActivity is client/exchange's hook (internal/exchangeseam, form
+// V), asserted once at the test package's initialisation.
+//
+//nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
+var notifyActivity = exchangeseam.NotifyActivity.(func(*exchange.Session, bool))
 
 func TestNewSetNeedsItsCollaborators(t *testing.T) {
 	t.Parallel()
@@ -58,10 +65,10 @@ func TestSetForGetAndUnknownFabric(t *testing.T) {
 		if p.Address() != testAddr || p.Service() == nil {
 			t.Fatal("accessors")
 		}
-		if _, err := h.set.For(handshake.PeerAddress{FabricIndex: 9, NodeID: 1}); err == nil {
+		if _, err := h.set.For(exchange.PeerAddress{FabricIndex: 9, NodeID: 1}); err == nil {
 			t.Fatal("For accepted an unknown fabric")
 		}
-		if h.set.Get(handshake.PeerAddress{FabricIndex: 1, NodeID: 2}) != nil {
+		if h.set.Get(exchange.PeerAddress{FabricIndex: 1, NodeID: 2}) != nil {
 			t.Fatal("Get found an unknown peer")
 		}
 	})
@@ -75,7 +82,8 @@ func TestAddKnownPeerMergeAndCoalescedSave(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var updates atomic.Int32
-		h := newHarness(t, func(c *Context) { c.Updated = func(*Peer) { updates.Add(1) } })
+		h := newHarness(t, nil)
+		onEveryUpdate(h.set, func() { updates.Add(1) })
 		first := Descriptor{
 			Address:                   testAddr,
 			OperationalAddress:        udpAddr("[fd00::1]:5540"),
@@ -170,11 +178,12 @@ func TestAdoptSessions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var disconnected atomic.Int32
-		h := newHarness(t, func(c *Context) { c.Disconnected = func(*Peer) { disconnected.Add(1) } })
+		h := newHarness(t, nil)
+		h.set.OnDisconnected(func(*Peer) { disconnected.Add(1) })
 		if h.set.Adopt(nil) != nil {
 			t.Fatal("adopted nil")
 		}
-		unsec, _ := h.mgr.NewUnsecuredSession(udpAddr("[fd00::9]:5540"), nil)
+		unsec, _ := h.mgr.NewUnsecuredSession(route.FromUDPAddr(udpAddr("[fd00::9]:5540")), nil)
 		if h.set.Adopt(unsec) != nil {
 			t.Fatal("adopted an unsecured session")
 		}
@@ -349,7 +358,7 @@ func TestNewestSessionActivityParityMatterJS(t *testing.T) {
 			s2 := h.secureSession(t, 0x0200, udpAddr("[fd00::1]:5540"))
 			h.set.Adopt(s2)
 			h.clock.Advance(time.Second)
-			exchangeseam.NotifyActivity(s1, false) // sent on s1: its timestamp moves, its active stamp does not
+			notifyActivity(s1, false) // sent on s1: its timestamp moves, its active stamp does not
 			if got := p.NewestSession(); got != s2 {
 				t.Fatalf("NewestSession = %#x, want s2 (the peer was heard from on it last)", got.ID())
 			}
@@ -364,10 +373,10 @@ func TestNewestSessionActivityParityMatterJS(t *testing.T) {
 			s2 := h.secureSession(t, 0x0200, udpAddr("[fd00::1]:5540"))
 			h.set.Adopt(s2)
 			h.clock.Advance(time.Second)
-			exchangeseam.NotifyActivity(s1, true)
+			notifyActivity(s1, true)
 			h.clock.StepWall(-time.Hour)
 			h.clock.Advance(time.Second)
-			exchangeseam.NotifyActivity(s2, true)
+			notifyActivity(s2, true)
 			if got := p.NewestSession(); got != s2 {
 				t.Fatalf("NewestSession = %#x, want s2 (heard from last, on the wall clock an hour earlier)", got.ID())
 			}

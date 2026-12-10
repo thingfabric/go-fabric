@@ -21,6 +21,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 )
@@ -29,7 +30,7 @@ import (
 func openSessions(mgr *exchange.Manager) map[uint16]*exchange.Session {
 	out := map[uint16]*exchange.Session{}
 	for id := range 1 << 16 {
-		if s := mgr.Session(uint16(id)); s != nil && !s.IsClosed() {
+		if s := mgr.Session(datatype.SessionID(id)); s != nil && !s.IsClosed() {
 			out[uint16(id)] = s
 		}
 	}
@@ -42,12 +43,12 @@ func TestCommissioningPaseLifetimeParity(t *testing.T) {
 		t.Parallel()
 		site := quietSite(t)
 		u := site.UncommissionedPair(fabrictest.PairOptions{})
-		before := openSessions(fabrictestseam.Exchanges(u.Controller))
+		before := openSessions(fabrictestseam.ControllerOf(u.Controller).Exchanges())
 		claimed := false
 		var during map[uint16]*exchange.Session
 		_, err := u.Controller.Commission(parityCtx(t), u.Device, fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
-			o.ClaimNodeIDAfterPASE = func() (uint64, bool) {
-				claimed, during = true, openSessions(fabrictestseam.Exchanges(u.Controller))
+			o.ClaimNodeIDAfterPASE = func() (datatype.NodeID, bool) {
+				claimed, during = true, openSessions(fabrictestseam.ControllerOf(u.Controller).Exchanges())
 				return 0, false
 			}
 		}})
@@ -57,7 +58,7 @@ func TestCommissioningPaseLifetimeParity(t *testing.T) {
 		if !claimed || len(during) <= len(before) {
 			t.Fatalf("no PASE session open at the refusal (%d sessions, %d before)", len(during), len(before))
 		}
-		for id, s := range openSessions(fabrictestseam.Exchanges(u.Controller)) {
+		for id, s := range openSessions(fabrictestseam.ControllerOf(u.Controller).Exchanges()) {
 			if before[id] == nil {
 				t.Fatalf("session %d (peer node %d) left open after the refusal", id, s.PeerNodeID())
 			}

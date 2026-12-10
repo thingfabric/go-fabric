@@ -4,6 +4,8 @@
 package device
 
 import (
+	"context"
+
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
@@ -11,6 +13,8 @@ import (
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The values of a generated default server that neither the device type,
@@ -32,17 +36,17 @@ import (
 // initializeDefaults are the values matter.js's default servers set in
 // initialize when the state leaves them unset, by cluster, for the
 // generated server the kit falls back to.
-var initializeDefaults = map[uint32]func(features uint32, initial map[uint32]any){
+var initializeDefaults = map[datatype.ClusterID]func(features uint32, initial map[datatype.AttributeID]any){
 	// FanControlServer.initialize (packages/node/src/behaviors/fan-control/FanControlServer.ts:14-18
 	// at db91886c): FanMode Off.
-	fandef.ClusterID: func(_ uint32, initial map[uint32]any) {
+	fandef.ClusterID: func(_ uint32, initial map[datatype.AttributeID]any) {
 		setUnset(initial, fandef.AttrFanMode, fandef.FanModeOff)
 	},
 	// SmokeCoAlarmBaseServer.initialize (packages/node/src/behaviors/smoke-co-alarm/SmokeCoAlarmServer.ts:19-41
 	// at db91886c): ExpressedState Normal, SmokeState and COState Normal
 	// with their features, BatteryAlert Normal, TestInProgress and
 	// HardwareFaultAlert false, EndOfServiceAlert Normal.
-	smokedef.ClusterID: func(features uint32, initial map[uint32]any) {
+	smokedef.ClusterID: func(features uint32, initial map[datatype.AttributeID]any) {
 		setUnset(initial, smokedef.AttrExpressedState, smokedef.ExpressedStateNormal)
 		if features&uint32(smokedef.FeatureSmokeAlarm) != 0 {
 			setUnset(initial, smokedef.AttrSmokeState, smokedef.AlarmStateNormal)
@@ -63,13 +67,13 @@ var initializeDefaults = map[uint32]func(features uint32, initial map[uint32]any
 	// as there ([sensing.OccupancySensorTypeFor], which the kit's
 	// self-held server applies too). The generated server takes it only
 	// for a selection that server refuses.
-	occdef.ClusterID: func(features uint32, initial map[uint32]any) {
+	occdef.ClusterID: func(features uint32, initial map[datatype.AttributeID]any) {
 		_, hasType := initial[occdef.AttrOccupancySensorType]
 		bmp, hasBmp := initial[occdef.AttrOccupancySensorTypeBitmap]
 		if features == 0 || (hasType && hasBmp && bmp != occdef.OccupancySensorTypeBitmap(0)) {
 			return
 		}
-		kind, b, typed, ok := sensing.OccupancySensorTypeFor(sensing.OccupancyFeature(features))
+		kind, b, typed, ok := sensing.OccupancySensorTypeFor(occdef.Feature(features))
 		if !ok {
 			return
 		}
@@ -80,7 +84,7 @@ var initializeDefaults = map[uint32]func(features uint32, initial map[uint32]any
 	},
 }
 
-func setUnset(initial map[uint32]any, id uint32, v any) {
+func setUnset(initial map[datatype.AttributeID]any, id datatype.AttributeID, v any) {
 	if _, ok := initial[id]; !ok {
 		initial[id] = v
 	}
@@ -91,14 +95,13 @@ func setUnset(initial map[uint32]any, id uint32, v any) {
 // or bitmap, false, an empty list — where the server takes it (a fallback
 // its constraint refuses stays out, as matter.js's validation would refuse
 // it). An enum, a string, bytes and a struct get none.
-func fillSelectDefaults(def *spec.Cluster, srv contract.ClusterServer) {
-	l, ok := srv.(contract.ClusterAttributeLister)
+func fillSelectDefaults(ctx context.Context, def *spec.Cluster, srv contract.ClusterServer) {
 	setter, settable := srv.(specserver.AttributeSetter)
-	if !ok || !settable {
+	if !settable {
 		return
 	}
-	for _, id := range l.MatterAttributes() {
-		if _, held := srv.MatterRead(id); held {
+	for _, id := range srv.MatterDescribe().Attributes {
+		if _, held := srv.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), id); held {
 			continue
 		}
 		a := def.Attribute(id)
@@ -109,7 +112,7 @@ func fillSelectDefaults(def *spec.Cluster, srv contract.ClusterServer) {
 		if !ok {
 			continue
 		}
-		_ = setter.SetAttributes(map[uint32]any{id: v})
+		_ = setter.SetAttributes(specbase.Values{id: v})
 	}
 }
 

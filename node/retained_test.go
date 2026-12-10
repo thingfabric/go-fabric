@@ -7,9 +7,11 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -18,13 +20,13 @@ func retainedKeys(t *testing.T, got []node.RetainedEndpoint) map[string]uint16 {
 	t.Helper()
 	out := map[string]uint16{}
 	for _, r := range got {
-		out[r.Key.String()] = r.EndpointID
+		out[r.Key.String()] = uint16(r.EndpointID)
 	}
 	return out
 }
 
 // storedNumber is the endpoint number the store holds for key.
-func storedNumber(t *testing.T, eps *epmem.Store, key string) uint16 {
+func storedNumber(t *testing.T, eps *epmem.Store, key string) datatype.EndpointNumber {
 	t.Helper()
 	rec, err := eps.GetEndpoint(t.Context(), endpoint.StringKey(key))
 	if err != nil {
@@ -46,7 +48,7 @@ func TestRetainedListsStoredKeysNoEndpointServes(t *testing.T) {
 	creds := memstore.New()
 	cfgOf := func() node.Config {
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+		cfg.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 		return cfg
 	}
 
@@ -76,7 +78,7 @@ func TestRetainedListsStoredKeysNoEndpointServes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := map[string]uint16{"rm": rmID}; !reflect.DeepEqual(retainedKeys(t, got), want) {
+	if want := map[string]uint16{"rm": uint16(rmID)}; !reflect.DeepEqual(retainedKeys(t, got), want) {
 		t.Fatalf("Retained after Remove(rm) = %v, want %v", retainedKeys(t, got), want)
 	}
 	if err := n1.Stop(ctx); err != nil {
@@ -101,10 +103,10 @@ func TestRetainedListsStoredKeysNoEndpointServes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]uint16{
-		"gone": storedNumber(t, eps, "gone"),
-		"gp1":  storedNumber(t, eps, "gp1"),
-		"gp2":  storedNumber(t, eps, "gp2"),
-		"rm":   rmID,
+		"gone": uint16(storedNumber(t, eps, "gone")),
+		"gp1":  uint16(storedNumber(t, eps, "gp1")),
+		"gp2":  uint16(storedNumber(t, eps, "gp2")),
+		"rm":   uint16(rmID),
 	}
 	got, err = agg2.Retained(ctx)
 	if err != nil {
@@ -126,20 +128,20 @@ func TestRetainedListsStoredKeysNoEndpointServes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := map[string]uint16{"o1": storedNumber(t, eps, "o1")}; !reflect.DeepEqual(retainedKeys(t, o), w) {
+	if w := map[string]uint16{"o1": uint16(storedNumber(t, eps, "o1"))}; !reflect.DeepEqual(retainedKeys(t, o), w) {
 		t.Fatalf("other's Retained = %v, want %v", retainedKeys(t, o), w)
 	}
 
 	// A re-add of rm releases its reservation: the row is deleted, not
 	// blanked, and rm is served again with its number.
 	const rmRow = "endpoint_number_reserved.rm"
-	if v, ok, err := creds.GetSetting(ctx, rmRow); err != nil || !ok || v == "" {
+	if v, ok, err := creds.GetSetting(ctx, store.Setting(rmRow)); err != nil || !ok || v == "" {
 		t.Fatalf("rm's reservation row before the re-add: %q, %v, %v; want a tree", v, ok, err)
 	}
 	if err := agg2.Add(ctx, kitLight(t, "rm")); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok, err := creds.GetSetting(ctx, rmRow); err != nil || ok {
+	if v, ok, err := creds.GetSetting(ctx, store.Setting(rmRow)); err != nil || ok {
 		t.Fatalf("rm's reservation row after the re-add: %q, %v, %v; want it deleted", v, ok, err)
 	}
 	if id, _ := servedNumberOf(n2, "rm"); id != rmID {
@@ -184,7 +186,7 @@ func TestRetainedForgetAfterAddsKeepsParentNumber(t *testing.T) {
 	creds := memstore.New()
 	cfgOf := func() node.Config {
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+		cfg.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 		return cfg
 	}
 
@@ -216,7 +218,7 @@ func TestRetainedForgetAfterAddsKeepsParentNumber(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, k := range []string{"X", "p1", "p2", "p3"} {
-		if v, ok, err := creds.GetSetting(ctx, "endpoint_number_reserved."+k); err != nil || ok {
+		if v, ok, err := creds.GetSetting(ctx, store.Setting("endpoint_number_reserved."+k)); err != nil || ok {
 			t.Fatalf("reservation row of %s after the Add of X: %q, %v, %v; want it deleted", k, v, ok, err)
 		}
 	}
@@ -230,7 +232,7 @@ func TestRetainedForgetAfterAddsKeepsParentNumber(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := map[string]uint16{"p2": storedNumber(t, eps, "p2")}; !reflect.DeepEqual(retainedKeys(t, got), want) {
+	if want := map[string]uint16{"p2": uint16(storedNumber(t, eps, "p2"))}; !reflect.DeepEqual(retainedKeys(t, got), want) {
 		t.Fatalf("Retained after the Adds = %v, want %v", retainedKeys(t, got), want)
 	}
 	if err := agg2.Forget(ctx, endpoint.StringKey("p2")); err != nil {

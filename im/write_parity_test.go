@@ -16,6 +16,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -86,7 +88,7 @@ func TestWriteParity_Handler_Success(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, req)
+	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
@@ -123,7 +125,7 @@ func TestWriteParity_Handler_VersionMatch(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, req)
+	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
@@ -158,7 +160,7 @@ func TestWriteParity_Handler_VersionMismatch(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, req)
+	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
@@ -267,7 +269,7 @@ func TestWriteParity_InvalidMessage_EmptyWriteRequest(t *testing.T) {
 	t.Parallel()
 	d := &fakeDispatcher{}
 	req := WriteRequest{Writes: nil}
-	wr := HandleWriteRequest(unchecked(), d, req)
+	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(wr.Responses) != 0 {
 		t.Fatalf("responses=%d for empty write, want 0", len(wr.Responses))
 	}
@@ -315,7 +317,7 @@ func TestWriteParity_DataVersion_WildcardEndpoint_Ignored(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, req)
+	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
@@ -328,15 +330,17 @@ func TestWriteParity_DataVersion_WildcardEndpoint_Ignored(t *testing.T) {
 // a configurable global status. Used to test the StatusIB-clamping invariant
 // (Fix F).
 type clusterStatusDispatcher struct {
+	testCapabilities
+
 	clusterStatus uint8
 	globalStatus  StatusCode
 }
 
-func (d *clusterStatusDispatcher) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
+func (d *clusterStatusDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: StatusSuccess}}
 }
 
-func (d *clusterStatusDispatcher) Write(_ context.Context, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
+func (d *clusterStatusDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	return []WriteResult{{
 		Path:             p,
 		Status:           d.globalStatus,
@@ -345,7 +349,7 @@ func (d *clusterStatusDispatcher) Write(_ context.Context, p ConcreteAttributePa
 	}}
 }
 
-func (d *clusterStatusDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (d *clusterStatusDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p, Status: StatusSuccess}
 }
 
@@ -376,7 +380,7 @@ func TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, req)
+	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}

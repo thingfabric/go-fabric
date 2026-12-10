@@ -9,7 +9,6 @@ import (
 	"crypto/subtle"
 	"fmt"
 	"log/slog"
-	"math"
 	"net"
 	"slices"
 	"sync"
@@ -23,6 +22,7 @@ import (
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/netwatch"
 	"thingfabric.dev/go-fabric/tlv"
@@ -74,63 +74,59 @@ const (
 // reboot reason, hardware faults, network faults.
 //
 // The fault lists and their change events are served when the host
-// supplies its faults ([GeneralDiagnostics.SetFaultSource]); UpTime and
+// supplies its faults ([GeneralDiagnosticsConfig].Faults); UpTime and
 // TotalOperationalHours come from a monotonic clock.
 type GeneralDiagnostics struct {
 	// mu guards clock, startTime, rebootCount, baseOperationalTime,
-	// persistedSeeded, testEnableKey, testTrigger, deviceLoad, utcClock,
-	// endpoint and emitter. opMu is taken after it.
+	// deviceLoad, endpoint and emitter. opMu is taken after it.
 	mu sync.RWMutex
 
-	// log is the server's logger, set by [GeneralDiagnostics.SetLogger].
+	// log is [GeneralDiagnosticsConfig].Logger; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
 
 	clock      clock.Clock
 	startTime  time.Time
 	bootReason uint8
 
-	// Persistence-seeded counters; populated by [SetPersistedCounters].
-	// rebootCount survives across daemon restarts (incremented on each
-	// fresh boot before being seeded into the cluster).
-	// baseOperationalTime is the operational time accumulated by prior
-	// process lifetimes, kept at the resolution matter.js persists
-	// (totalOperationalHoursCounter, milliseconds); the attribute adds the
-	// current process's uptime and floors the sum to whole hours.
+	// The persisted counters ([GeneralDiagnosticsConfig].RebootCount and
+	// OperationalTime). baseOperationalTime is the operational time
+	// accumulated by prior process lifetimes, kept at the resolution
+	// matter.js persists (totalOperationalHoursCounter, milliseconds); the
+	// attribute adds the current process's uptime and floors the sum to
+	// whole hours.
 	rebootCount         uint16
 	baseOperationalTime time.Duration
-	persistedSeeded     bool
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
-	// §10.6.5. Bumped at construction, when persisted counters are seeded
-	// via [SetPersistedCounters], when [EnableTestEventTriggers] sets or
-	// clears the key (TestEventTriggersEnabled), when a fault list changes
-	// and when the network interfaces change (NetworkInterfaces). Runtime
+	// §10.6.5. Bumped at construction, when a fault list changes and when
+	// the network interfaces change (NetworkInterfaces). Runtime
 	// attributes (UpTime,
 	// TotalOperationalHours) change continuously but DataVersion is not bumped
 	// per-second — controllers that cache UpTime do not need sub-second
 	// invalidation. Satisfies [contract.ClusterDataVersion].
 	// Mirrors chip's ember dirty-marking in
 	// src/app/clusters/general-diagnostics-server/.
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
-	// testEnableKey and testTrigger are set by [EnableTestEventTriggers]:
-	// the device's 16-byte test enable key and the host's trigger handler
+	// testEnableKey and testTrigger are [GeneralDiagnosticsConfig]'s
+	// TestEnableKey and TestEventTriggers, fixed at construction: the
+	// device's 16-byte test enable key (nil: none) and the trigger handler
 	// (nil: no trigger is supported). Without a key TestEventTriggersEnabled
 	// reads false and both test commands fail the enable-key check.
 	testEnableKey []byte
-	testTrigger   TestEventTriggerHandler
+	testTrigger   contract.TestEventTriggerHandler
 
 	// deviceLoad supplies DeviceLoadStatus for an accessing fabric; nil
 	// reports the zeroed struct matter.js reports before its interaction
 	// server is online.
-	deviceLoad func(fabricIndex uint8) DeviceLoadStruct
+	deviceLoad func(fabricIndex datatype.FabricIndex) gendiagdef.DeviceLoadStruct
 
 	// upTimeHighWater is the highest UpTime (in nanoseconds) reported since
 	// startTime; see upTime.
 	upTimeHighWater atomic.Int64
 
 	// noDataModelTest is a feature selection without DMTEST
-	// ([NewGeneralDiagnosticsWith]); fixed at construction.
+	// ([GeneralDiagnosticsConfig].Features); fixed at construction.
 	noDataModelTest bool
 
 	// opSession is the operational time this process counted up to the
@@ -143,21 +139,22 @@ type GeneralDiagnostics struct {
 	opLast    time.Time
 
 	// utcClock is the node's TimeSynchronization UTC time; nil when the
-	// node has no TimeSynchronization cluster (see SetUTCClock).
+	// node has no TimeSynchronization cluster
+	// ([GeneralDiagnosticsConfig].UTCClock).
 	utcClock func() (time.Time, bool)
 
 	// Event emitter + endpoint; wired by the bridge topology assembler
 	// via [SetMatterEventEmitter] + [SetEndpoint] so [EmitBootReason]
 	// can fire the §11.12.8.1 BootReason event.
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	emitter  contract.EventEmitter
 
 	// changes are the listeners [GeneralDiagnostics.OnAttributeChange]
 	// registers; NetworkInterfaces is reported through them when the
 	// interfaces change.
 	changes cluster.AttributeChanges
-	// faults is the host's fault port ([SetFaultSource]); nil serves no
-	// fault list. activeFaults are the lists it served last — hardware,
+	// faults is the host's fault port ([GeneralDiagnosticsConfig].Faults);
+	// nil serves no fault list. activeFaults are the lists it served last — hardware,
 	// radio, network — faultsUnsub detaches its notifier, and
 	// faultsWorker re-reads the lists off the host's stack. faultsGen
 	// counts the attached ports, so a read of a detached one changes
@@ -183,43 +180,9 @@ type GeneralDiagnostics struct {
 	// from; nil is the host's (enumerateNetworkInterfaces). A test seam.
 	interfaces func() []NetworkInterfaceStruct
 	// ifaceRules is how a host interface becomes an entry of
-	// NetworkInterfaces ([GeneralDiagnostics.SetNetworkInterfaceType],
-	// [GeneralDiagnostics.SetAdvertisedInterfaces]); nil is the zero
-	// rules. Not under mu: MatterRead lists the interfaces holding it.
-	// rulesMu serialises the two setters.
-	ifaceRules atomic.Pointer[networkInterfaceRules]
-	rulesMu    sync.Mutex
-}
-
-// SetNetworkInterfaceType sets the InterfaceType every entry of
-// NetworkInterfaces carries: the type of the root's NetworkCommissioning
-// server (InterfaceTypeWiFi for one with the Wi-Fi feature,
-// InterfaceTypeThread for Thread); the default is InterfaceTypeEthernet.
-// Call it before the node is served.
-func (g *GeneralDiagnostics) SetNetworkInterfaceType(t uint8) {
-	g.updateInterfaceRules(func(r *networkInterfaceRules) { r.interfaceType = t })
-}
-
-// SetAdvertisedInterfaces names the host interfaces the node's DNS-SD
-// advertiser is restricted to: an entry of NetworkInterfaces is
-// IsOperational when its name is one of them, and every entry is when
-// names is empty (the default). Call it before the node is served.
-func (g *GeneralDiagnostics) SetAdvertisedInterfaces(names []string) {
-	names = slices.Clone(names)
-	g.updateInterfaceRules(func(r *networkInterfaceRules) { r.advertised = names })
-}
-
-// updateInterfaceRules replaces the interface rules with a copy that set
-// changed.
-func (g *GeneralDiagnostics) updateInterfaceRules(set func(*networkInterfaceRules)) {
-	g.rulesMu.Lock()
-	defer g.rulesMu.Unlock()
-	var r networkInterfaceRules
-	if cur := g.ifaceRules.Load(); cur != nil {
-		r = *cur
-	}
-	set(&r)
-	g.ifaceRules.Store(&r)
+	// NetworkInterfaces ([GeneralDiagnosticsConfig].NetworkInterfaceType
+	// and AdvertisedInterfaces), fixed at construction.
+	ifaceRules networkInterfaceRules
 }
 
 // BootReason values per Matter §11.12.5.4.
@@ -258,7 +221,7 @@ const (
 	// advertises.
 	gendiagAttrDeviceLoadStatus = gendiagdef.AttrDeviceLoadStatus
 
-	// Commands. PayloadTestRequest / PayloadTestResponse carry
+	// Commands. PayloadTestRequest / gendiagdef.PayloadTestResponse carry
 	// conformance DMTEST.
 	gendiagCmdTestEventTrigger    = gendiagdef.CmdTestEventTrigger
 	gendiagCmdTimeSnapshot        = gendiagdef.CmdTimeSnapshot
@@ -275,7 +238,7 @@ const (
 	// payloadTestMaxCount is PayloadTestRequest.Count's constraint "max 2048".
 	payloadTestMaxCount = 2048
 	// payloadTestMaxResponse bounds the Payload a response can carry when
-	// the invoke context names no exchange bound ([im.MaxPayloadSizeFromContext]):
+	// the invoke context names no exchange bound ([contract.Subject.MaxPayload]):
 	// one unsegmented UDP message, 1280 minus the message and security
 	// overhead, rounded down. With the bound stamped, the encoded response
 	// is compared with it, as matter.js compares it with
@@ -285,7 +248,7 @@ const (
 
 	// BootReason is event 0x03; the lower three (HardwareFaultChange,
 	// RadioFaultChange, NetworkFaultChange) are optional and emitted with
-	// a fault port ([GeneralDiagnostics.SetFaultSource]).
+	// a fault port ([GeneralDiagnosticsConfig].Faults).
 	gendiagEventBootReason = gendiagdef.EventBootReason
 )
 
@@ -296,13 +259,13 @@ const (
 // lists stay out — matter.js's bridge sample does not advertise them.
 var gendiagInst = mustInstance(gendiagdef.Definition, specserver.Selection{
 	Features:   gendiagFeatureDataModelTest,
-	Attributes: []uint32{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus},
+	Attributes: []datatype.AttributeID{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus},
 })
 
 // gendiagInstNoFeatures is the same surface without DMTEST, for a server
 // built with [GeneralDiagnosticsFeatures.DataModelTest] false.
 var gendiagInstNoFeatures = mustInstance(gendiagdef.Definition, specserver.Selection{
-	Attributes: []uint32{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus},
+	Attributes: []datatype.AttributeID{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus},
 })
 
 // gendiagFaultAttrs and gendiagFaultEvents are the fault lists and their
@@ -311,10 +274,10 @@ var gendiagInstNoFeatures = mustInstance(gendiagdef.Definition, specserver.Selec
 // event from its $Changed reactor (GeneralDiagnosticsServer.ts:173-177,
 // :296-411 at db021da0).
 var (
-	gendiagFaultAttrs = []uint32{
+	gendiagFaultAttrs = []datatype.AttributeID{
 		gendiagdef.AttrActiveHardwareFaults, gendiagdef.AttrActiveRadioFaults, gendiagdef.AttrActiveNetworkFaults,
 	}
-	gendiagFaultEvents = []uint32{
+	gendiagFaultEvents = []datatype.EventID{
 		gendiagdef.EventHardwareFaultChange, gendiagdef.EventRadioFaultChange, gendiagdef.EventNetworkFaultChange,
 	}
 )
@@ -324,11 +287,11 @@ var (
 var (
 	gendiagInstFaults = mustInstance(gendiagdef.Definition, specserver.Selection{
 		Features:   gendiagFeatureDataModelTest,
-		Attributes: append([]uint32{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus}, gendiagFaultAttrs...),
+		Attributes: append([]datatype.AttributeID{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus}, gendiagFaultAttrs...),
 		Events:     gendiagFaultEvents,
 	})
 	gendiagInstFaultsNoFeatures = mustInstance(gendiagdef.Definition, specserver.Selection{
-		Attributes: append([]uint32{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus}, gendiagFaultAttrs...),
+		Attributes: append([]datatype.AttributeID{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus}, gendiagFaultAttrs...),
 		Events:     gendiagFaultEvents,
 	})
 )
@@ -341,45 +304,144 @@ type GeneralDiagnosticsFeatures struct {
 	DataModelTest bool
 }
 
-// NewGeneralDiagnostics returns the cluster with startTime captured
-// at construction and the DataModelTest feature, matter.js's default
-// selection (GeneralDiagnosticsServer.ts:51-52, "because we use
-// MaxPathsPerInvoke > 1 by default"). bootReason is supplied by the
-// daemon's bootstrap (typically [BootReasonPowerOnReboot] for cold start,
-// or [BootReasonSoftwareUpdate] after an OTA).
-func NewGeneralDiagnostics(bootReason uint8) *GeneralDiagnostics {
-	return NewGeneralDiagnosticsWith(bootReason, GeneralDiagnosticsFeatures{DataModelTest: true})
+// GeneralDiagnosticsConfig is a GeneralDiagnostics server's
+// configuration.
+type GeneralDiagnosticsConfig struct {
+	// BootReason is the BootReason attribute, supplied by the host's
+	// bootstrap (typically [BootReasonPowerOnReboot] for a cold start, or
+	// [BootReasonSoftwareUpdate] after an OTA).
+	BootReason uint8
+	// Features is the feature selection — matter.js
+	// GeneralDiagnosticsServer.with(…). nil is matter.js's default
+	// selection, DataModelTest (GeneralDiagnosticsServer.ts:51-52,
+	// "because we use MaxPathsPerInvoke > 1 by default"); a pointer to the
+	// zero value selects none.
+	Features *GeneralDiagnosticsFeatures
+	// Clock is the clock the server counts its uptime on, from the
+	// construction's now; nil is [clock.System].
+	Clock clock.Clock
+	// Logger receives the server's diagnostics; nil is slog.Default().
+	Logger *slog.Logger
+
+	// RebootCount is the RebootCount attribute: the boots the host
+	// counted, this one included (the node counts them in its store).
+	// Zero, a host that keeps no count, is what matter.js starts an unset
+	// RebootCount at (GeneralDiagnosticsServer.ts:159-163 at db91886c).
+	RebootCount uint16
+	// OperationalTime is the operational time earlier process lifetimes
+	// accumulated, at full resolution, so a node restarting more often
+	// than hourly still accrues TotalOperationalHours: a host persists
+	// [GeneralDiagnostics.TotalOperationalTime] and hands it back here at
+	// the next start. Negative is zero. Mirrors matter.js
+	// GeneralDiagnosticsServer.ts' persisted totalOperationalHoursCounter
+	// (milliseconds), from which the totalOperationalHours getter derives
+	// Hours.of(counter + elapsed).
+	OperationalTime time.Duration
+
+	// NetworkInterfaceType is the InterfaceType every entry of
+	// NetworkInterfaces carries: the type of the root's
+	// NetworkCommissioning server (InterfaceTypeWiFi for one with the
+	// Wi-Fi feature, InterfaceTypeThread for Thread); zero
+	// (InterfaceTypeUnspecified) is InterfaceTypeEthernet.
+	NetworkInterfaceType uint8
+	// AdvertisedInterfaces names the host interfaces the node's DNS-SD
+	// advertiser is restricted to: an entry of NetworkInterfaces is
+	// IsOperational when its name is one of them, and every entry is
+	// when it is empty.
+	AdvertisedInterfaces []string
+	// InterfaceCheckInterval is how often the server compares the host's
+	// interfaces while their changes are observed: zero is 60 s, matter.js
+	// INTERFACE_CHECK_INTERVAL (Network.ts:91-95 at db91886c); negative
+	// disables the comparison, and NetworkInterfaces is then current only
+	// on read.
+	InterfaceCheckInterval time.Duration
+
+	// Faults is the host's fault port: the server serves
+	// ActiveHardwareFaults, ActiveRadioFaults and ActiveNetworkFaults from
+	// it, lists HardwareFaultChange, RadioFaultChange and
+	// NetworkFaultChange in its EventList, and after each of the source's
+	// notifications reads the lists again — on a goroutine of its own,
+	// never on the host's stack — and, for each list that changed, reports
+	// the attribute and emits its change event with the current and the
+	// previous list: what matter.js GeneralDiagnosticsServer's
+	// register…Fault / clear…Fault convenience methods drive
+	// (GeneralDiagnosticsServer.ts:300-412 at db91886c) through the
+	// lists' $Changed reactors (:173-177). A value a list names twice is
+	// served once, at its first place (§11.12.6.6); a value outside its
+	// enum, and an entry past the list's maximum (11, 7, 4), is dropped
+	// and logged once, as matter.js validates its state against the
+	// schema. nil serves no fault list. [GeneralDiagnostics.Stop]
+	// detaches it.
+	Faults contract.FaultSource
+
+	// UTCClock couples TimeSnapshot to the node's TimeSynchronization
+	// cluster: it returns its UTC time, false while it is null. nil (no
+	// TimeSynchronization on the node) leaves PosixTimeMs null, as
+	// matter.js GeneralDiagnosticsServer.timeSnapshot leaves it. Pass
+	// [TimeSynchronization.UTC] when both are mounted.
+	UTCClock func() (time.Time, bool)
+
+	// TestEnableKey is the device's test enable key: with one,
+	// TestEventTriggersEnabled reads true and TestEventTrigger and
+	// PayloadTestRequest accept a request carrying it. A device in the
+	// field has none — the specification reserves test event triggers for
+	// certification and development (§11.12.6.9). nil or an all-zero key,
+	// of any length, is "not enabled", as matter.js derives
+	// TestEventTriggersEnabled from the key (GeneralDiagnosticsServer.ts:
+	// 144-154 at db91886c); any other key must be [TestEnableKeySize]
+	// bytes long, or the construction fails.
+	TestEnableKey []byte
+	// TestEventTriggers runs a TestEventTrigger that passed the key check
+	// (a node passes its collection of the topology's handlers and the
+	// host's). nil supports no trigger and answers each InvalidCommand,
+	// matter.js triggerTestEvent's default (GeneralDiagnosticsServer.ts:
+	// 231-233 at db91886c).
+	TestEventTriggers contract.TestEventTriggerHandler
 }
 
-// NewGeneralDiagnosticsWith is [NewGeneralDiagnostics] with a feature
-// selection of the host's own — matter.js GeneralDiagnosticsServer.with(…);
-// the zero value selects none.
-func NewGeneralDiagnosticsWith(bootReason uint8, features GeneralDiagnosticsFeatures) *GeneralDiagnostics {
-	g := &GeneralDiagnostics{
-		clock:           clock.System{},
-		bootReason:      bootReason,
-		noDataModelTest: !features.DataModelTest,
+// NewGeneralDiagnostics returns the server with cfg, its uptime counted
+// from the construction.
+func NewGeneralDiagnostics(cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, error) {
+	features := GeneralDiagnosticsFeatures{DataModelTest: true}
+	if cfg.Features != nil {
+		features = *cfg.Features
 	}
+	var key []byte
+	if !allZero(cfg.TestEnableKey) {
+		if len(cfg.TestEnableKey) != TestEnableKeySize {
+			return nil, fmt.Errorf("core: the test enable key must be %d bytes long, but it has %d", TestEnableKeySize, len(cfg.TestEnableKey))
+		}
+		key = bytes.Clone(cfg.TestEnableKey)
+	}
+	g := &GeneralDiagnostics{
+		clock:               clock.Or(cfg.Clock),
+		bootReason:          cfg.BootReason,
+		noDataModelTest:     !features.DataModelTest,
+		rebootCount:         cfg.RebootCount,
+		baseOperationalTime: max(cfg.OperationalTime, 0),
+		utcClock:            cfg.UTCClock,
+		testEnableKey:       key,
+		testTrigger:         cfg.TestEventTriggers,
+		ifaceRules: networkInterfaceRules{
+			interfaceType: cfg.NetworkInterfaceType,
+			advertised:    slices.Clone(cfg.AdvertisedInterfaces),
+		},
+	}
+	g.log.Store(cfg.Logger)
 	g.startTime = g.clock.Now()
 	g.opLast = g.startTime
 	g.ifWatch = netwatch.New(g.currentClock, g.interfaceSnapshot, g.interfacesChanged)
+	switch {
+	case cfg.InterfaceCheckInterval < 0:
+		g.ifWatch.SetInterval(0)
+	case cfg.InterfaceCheckInterval > 0:
+		g.ifWatch.SetInterval(cfg.InterfaceCheckInterval)
+	}
 	// Seed DataVersion at a non-zero sentinel so DataVersionFilter=0 does not
 	// produce false-positive cache hits.
 	g.dataVersion.Bump()
-	return g
-}
-
-// SetClock sets the clock the server counts its uptime on and restarts
-// the count from that clock's now; nil is [clock.System]. Call it right
-// after [NewGeneralDiagnostics], before the persisted counters are set.
-func (g *GeneralDiagnostics) SetClock(c clock.Clock) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.clock = clock.Or(c)
-	g.startTime = g.clock.Now()
-	g.opMu.Lock()
-	g.opSession, g.opLast = 0, g.startTime
-	g.opMu.Unlock()
+	g.attachFaults(cfg.Faults)
+	return g, nil
 }
 
 // UpTimeSeconds returns the seconds elapsed since the cluster was
@@ -389,51 +451,6 @@ func (g *GeneralDiagnostics) UpTimeSeconds() uint64 {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
 	return uint64(elapsedSince(g.startTime, g.clock.Now()).Seconds())
-}
-
-// SetPersistedCounters seeds RebootCount and the
-// pre-current-process TotalOperationalHours from external storage —
-// the daemon's bootstrap loads the values from a SQLite row before
-// the cluster is mounted, then bumps RebootCount and persists the
-// updated state. Without seeding, the cluster reports RebootCount 0
-// and TotalOperationalHours == this process's uptime.
-//
-// Mirrors matter.js packages/node/src/behaviors/general-diagnostics/
-// GeneralDiagnosticsServer.ts where bootReason / rebootCount are
-// stamped from persistent state at construction. The wiring side is
-// the daemon's responsibility; this method makes the cluster
-// persistence-aware without forcing the wiring to land in lockstep.
-//
-// baseOperationalHours seeds the operational time in whole hours, the
-// resolution a host persisted before [GeneralDiagnostics.SetPersistedOperationalTime]
-// existed; a host that persists [GeneralDiagnostics.TotalOperationalTime]
-// seeds it with that method afterwards instead.
-func (g *GeneralDiagnostics) SetPersistedCounters(rebootCount uint16, baseOperationalHours uint32) {
-	g.mu.Lock()
-	g.rebootCount = rebootCount
-	// time.Duration holds ~2.56 million hours; a larger count saturates.
-	g.baseOperationalTime = time.Duration(min(int64(baseOperationalHours), int64(math.MaxInt64/time.Hour))) * time.Hour
-	g.persistedSeeded = true
-	g.mu.Unlock()
-	// Bump DataVersion after counter seed so subscribers that cached the
-	// pre-seed values get a version change notification.
-	g.dataVersion.Bump()
-}
-
-// SetPersistedOperationalTime seeds the operational time earlier process
-// lifetimes accumulated, at full resolution, so a node restarting more often
-// than hourly still accrues TotalOperationalHours. A host persists
-// [GeneralDiagnostics.TotalOperationalTime] and hands it back here at the
-// next start; negative values are taken as zero.
-//
-// Mirrors matter.js packages/node/src/behaviors/general-diagnostics/
-// GeneralDiagnosticsServer.ts: the persisted totalOperationalHoursCounter
-// (milliseconds, updated every 5 min and on going offline) from which the
-// totalOperationalHours getter derives Hours.of(counter + elapsed).
-func (g *GeneralDiagnostics) SetPersistedOperationalTime(d time.Duration) {
-	g.mu.Lock()
-	g.baseOperationalTime = max(d, 0)
-	g.mu.Unlock()
 }
 
 // TotalOperationalTime is the node's operational time: the persisted base
@@ -523,14 +540,10 @@ func (e BootReasonEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // event-receiver (emitter wiring) capability, the command-lister capability,
 // and MatterClusterDataVersion.
 var (
-	_ contract.ClusterServer                 = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterAttributeLister        = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterEventLister            = (*GeneralDiagnostics)(nil)
-	_ contract.EventReceiver                 = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterCommandLister          = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterDataVersion            = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*GeneralDiagnostics)(nil)
-	_ contract.AttributeChangeNotifier       = (*GeneralDiagnostics)(nil)
+	_ contract.ClusterServer           = (*GeneralDiagnostics)(nil)
+	_ contract.EventReceiver           = (*GeneralDiagnostics)(nil)
+	_ contract.ClusterDataVersion      = (*GeneralDiagnostics)(nil)
+	_ contract.AttributeChangeNotifier = (*GeneralDiagnostics)(nil)
 )
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -538,25 +551,17 @@ var (
 // Mirrors chip's ember dirty-marking in
 // src/app/clusters/general-diagnostics-server/ and matter.js behavior
 // layer auto-tracking.
-func (g *GeneralDiagnostics) MatterDataVersion() uint32 {
+func (g *GeneralDiagnostics) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (g *GeneralDiagnostics) MatterClusterID() uint32 { return gendiagClusterID }
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// the definition's — TestEventTrigger and PayloadTestRequest require
-// Manage (access "M"), TimeSnapshot Operate.
-func (g *GeneralDiagnostics) MinInvokePrivilege(cmdID uint32) uint8 {
-	return g.def().MinInvokePrivilege(cmdID)
-}
-
-// MatterRead implements [contract.ClusterServer].
-func (g *GeneralDiagnostics) MatterRead(attrID uint32) (any, bool) {
+// readPlain is MatterRead's read with no request behind it.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
+func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) {
 	if attrID == gendiagAttrDeviceLoadStatus {
 		// Without an accessing fabric; the provider runs outside g.mu.
-		return g.MatterReadFiltered(context.Background(), attrID)
+		return g.readScoped(context.Background(), attrID)
 	}
 	g.mu.RLock()
 	defer g.mu.RUnlock()
@@ -568,14 +573,11 @@ func (g *GeneralDiagnostics) MatterRead(attrID uint32) (any, bool) {
 		// subscribers by the interface watcher (interfacesChanged).
 		return g.listInterfaces(), true
 	case gendiagAttrRebootCount:
-		// Seeded by the daemon via [SetPersistedCounters]; 0 when
-		// persistence is not wired, as matter.js starts an unset
-		// RebootCount at 0 and counts the later boots
-		// (GeneralDiagnosticsServer.ts:159-163 at db021da0; W3-clucore-11).
-		if g.persistedSeeded {
-			return g.rebootCount, true
-		}
-		return uint16(0), true
+		// [GeneralDiagnosticsConfig].RebootCount; 0 when persistence is
+		// not wired, as matter.js starts an unset RebootCount at 0 and
+		// counts the later boots (GeneralDiagnosticsServer.ts:159-163 at
+		// db021da0; W3-clucore-11).
+		return g.rebootCount, true
 	case gendiagAttrUpTime:
 		return uint64(g.upTime().Seconds()), true
 	case gendiagAttrTotalOperationalHours:
@@ -597,8 +599,8 @@ func (g *GeneralDiagnostics) MatterRead(attrID uint32) (any, bool) {
 	case gendiagAttrBootReason:
 		return nil, false
 	case gendiagAttrActiveHardwareFaults, gendiagAttrActiveRadioFaults, gendiagAttrActiveNetworkFaults:
-		// Served with the host's fault port ([SetFaultSource]), absent
-		// without one.
+		// Served with the host's fault port
+		// ([GeneralDiagnosticsConfig].Faults), absent without one.
 		if g.faults == nil {
 			return nil, false
 		}
@@ -606,11 +608,11 @@ func (g *GeneralDiagnostics) MatterRead(attrID uint32) (any, bool) {
 	case gendiagAttrTestEventTriggersEnabled:
 		// True exactly when a non-zero enable key is configured:
 		// matter.js GeneralDiagnosticsServer.ts initialize derives the
-		// attribute from deviceTestEnableKey (:143-157 at db021da0, Core
+		// attribute from deviceTestEnableKey (:143-157 at db91886c, Core
 		// §11.12.6.9).
 		return g.testEnableKey != nil, true
 
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return g.defLocked().ReadGlobal(attrID)
 	}
 	return nil, false
@@ -632,15 +634,9 @@ func (g *GeneralDiagnostics) defLocked() *specserver.Elements {
 // MatterWrite always rejects — GeneralDiagnostics is read-only: a served
 // attribute answers UNSUPPORTED_WRITE and any other UNSUPPORTED_ATTRIBUTE,
 // as the definition judges them.
-func (g *GeneralDiagnostics) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (g *GeneralDiagnostics) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := g.def().ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: GeneralDiagnostics is read-only (got attr 0x%04X)", attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (g *GeneralDiagnostics) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return false, g.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite(fmt.Errorf("core: GeneralDiagnostics is read-only (got attr 0x%04X)", attrID), err)
 }
 
 // MatterInvoke handles GeneralDiagnostics commands per Matter §11.12.7.
@@ -650,9 +646,9 @@ func (g *GeneralDiagnostics) MatterWriteChanged(ctx context.Context, attrID uint
 //     and PosixTimeMs (wall clock; null when the bridge is pre-time-sync).
 //
 // TestEventTrigger (0x00) and PayloadTestRequest (0x03, DMTEST) pass one
-// enable-key gate (assertEnableKey); without a key configured by
-// [GeneralDiagnostics.EnableTestEventTriggers] both answer ConstraintError.
-func (g *GeneralDiagnostics) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+// enable-key gate (assertEnableKey); without a key
+// ([GeneralDiagnosticsConfig].TestEnableKey) both answer ConstraintError.
+func (g *GeneralDiagnostics) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	switch cmdID {
 	case gendiagCmdTimeSnapshot:
 		// SystemTimeMs reads the System Time UpTime reads, so both share
@@ -688,13 +684,6 @@ func (g *GeneralDiagnostics) MatterInvoke(ctx context.Context, cmdID uint32, fie
 	return nil, im.UnsupportedCommandf("core: GeneralDiagnostics command 0x%02X not supported", cmdID)
 }
 
-// DeviceLoadStruct is DeviceLoadStatus' value, the generated struct of
-// general-diagnostics.element.ts: the node's subscription and Interaction
-// Model message load, as matter.js computes it from its InteractionServer
-// counters and SessionManager (GeneralDiagnosticsServer.ts
-// deviceLoadStatus).
-type DeviceLoadStruct = gendiagdef.DeviceLoadStruct
-
 // upTime is the node's System Time, the time since the node came up, which
 // UpTime and TimeSnapshot's SystemTimeMs both read. Mirrors matter.js
 // GeneralDiagnosticsServer.ts systemTime (:61-85 at db021da0): the larger of the
@@ -723,140 +712,98 @@ func (g *GeneralDiagnostics) upTimeFrom(mono, wall time.Duration) time.Duration 
 	}
 }
 
-// SetUTCClock couples TimeSnapshot to the node's TimeSynchronization
-// cluster: clock returns its UTC time, false while it is null. Without a
-// clock (no TimeSynchronization on the node) PosixTimeMs stays null, as
-// matter.js GeneralDiagnosticsServer.timeSnapshot leaves it. Pass
-// [TimeSynchronization.UTC] when both are mounted.
-func (g *GeneralDiagnostics) SetUTCClock(utc func() (time.Time, bool)) {
-	g.mu.Lock()
-	g.utcClock = utc
-	g.mu.Unlock()
-}
-
 // SetDeviceLoadProvider wires the source of DeviceLoadStatus. The bridge
 // installs its own counters when the cluster is attached to the root
 // (bridge.AttachRootClusters); a host only calls this to override them.
-func (g *GeneralDiagnostics) SetDeviceLoadProvider(fn func(fabricIndex uint8) DeviceLoadStruct) {
+func (g *GeneralDiagnostics) SetDeviceLoadProvider(fn func(fabricIndex datatype.FabricIndex) gendiagdef.DeviceLoadStruct) {
 	g.mu.Lock()
 	g.deviceLoad = fn
 	g.mu.Unlock()
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader] for
+// readScoped is MatterRead's read by its reader for
 // DeviceLoadStatus, whose CurrentSubscriptionsForFabric counts the
 // accessing fabric's subscriptions; every other attribute reads as
 // MatterRead does.
-func (g *GeneralDiagnostics) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (g *GeneralDiagnostics) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != gendiagAttrDeviceLoadStatus {
-		return g.MatterRead(attrID) //nolint:contextcheck // MatterRead is the contract's context-free read; no request state applies
+		return g.readPlain(attrID) //nolint:contextcheck // MatterRead is the contract's context-free read; no request state applies
 	}
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
+	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	g.mu.RLock()
 	fn := g.deviceLoad
 	g.mu.RUnlock()
 	if fn == nil {
-		return DeviceLoadStruct{}, true
+		return gendiagdef.DeviceLoadStruct{}, true
 	}
 	return fn(fabricIndex), true
 }
 
-// TestEventTriggerHandler performs one test event trigger (Matter §11.12.7.1).
-// It returns an error for a trigger the host does not support; a plain
-// error answers InvalidCommand — matter.js GeneralDiagnosticsServer.ts
-// triggerTestEvent's default — and an [im.StatusCodeError] answers its own
-// status.
-type TestEventTriggerHandler func(ctx context.Context, eventTrigger uint64) error
+// MatterRead implements [contract.ClusterServer]: the read of
+// [GeneralDiagnostics.readScoped] for a reader its value depends on, and
+// [GeneralDiagnostics.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (g *GeneralDiagnostics) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := g.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return g.readPlain(attrID)
+}
 
 // TestEnableKeySize is the length of the EnableKey field and the device's
 // test enable key (general-diagnostics.element.ts, "16" octets).
 const TestEnableKeySize = 16
 
-// EnableTestEventTriggers configures the device's test enable key:
-// TestEventTriggersEnabled reads true, and TestEventTrigger and
-// PayloadTestRequest accept a request carrying key. A TestEventTrigger then
-// reaches handler; a nil handler supports no trigger and answers each with
-// InvalidCommand, matter.js triggerTestEvent's default
-// (GeneralDiagnosticsServer.ts:231-233 at db021da0). A device in the field
-// never calls this — the specification reserves test event triggers for
-// certification and development (§11.12.6.9), which is why matter.js
-// derives TestEventTriggersEnabled from a configured deviceTestEnableKey
-// (:143-157). An all-zero key, of any length, is the value matter.js
-// treats as "not enabled": it disables the test commands again. Any other
-// key must be 16 bytes.
-func (g *GeneralDiagnostics) EnableTestEventTriggers(key []byte, handler TestEventTriggerHandler) error {
-	if allZero(key) {
-		g.mu.Lock()
-		g.testEnableKey, g.testTrigger = nil, nil
-		g.mu.Unlock()
-		g.dataVersion.Bump()
-		g.changes.Notify(gendiagAttrTestEventTriggersEnabled) // the attribute it reads
-		return nil
-	}
-	if len(key) != TestEnableKeySize {
-		return fmt.Errorf("core: the test enable key must be %d bytes long, but it has %d", TestEnableKeySize, len(key))
-	}
-	g.mu.Lock()
-	g.testEnableKey = append([]byte(nil), key...)
-	g.testTrigger = handler
-	g.mu.Unlock()
-	g.dataVersion.Bump()
-	g.changes.Notify(gendiagAttrTestEventTriggersEnabled)
-	return nil
-}
-
 // assertEnableKey is the gate of both test commands, so they accept exactly
-// when TestEventTriggersEnabled reads true — matter.js
-// GeneralDiagnosticsServer.ts #assertEnableKey (:206-223 at db021da0, Core
-// §11.12.7.1.1, §11.12.7.4): ConstraintError while no key is configured,
-// for an all-zero key and for a key that does not match. The comparison
-// covers the whole key in constant time, and a key of any length other
-// than 16 bytes never matches (enableKeysMatch, :103-118).
+// when TestEventTriggersEnabled reads true, before any handler runs —
+// matter.js GeneralDiagnosticsServer.ts #assertEnableKey (:213-222 at
+// db91886c, before triggerTestEvent at :228; Core §11.12.7.1.1,
+// §11.12.7.4): ConstraintError while no key is configured (:214-216), for
+// an all-zero key (:217-219) and for a key that does not match
+// (:220-222). The comparison covers the whole key in constant time, and a
+// key of any length other than 16 bytes never matches (enableKeysMatch,
+// :107-111).
 func (g *GeneralDiagnostics) assertEnableKey(cmd string, key []byte) error {
-	g.mu.RLock()
 	want := g.testEnableKey
-	g.mu.RUnlock()
 	switch {
 	case want == nil:
-		return gendiagStatusErr{im.StatusConstraintError, cmd + ": test event triggers are disabled"}
+		return spec.Errorf(im.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": test event triggers are disabled")
 	case allZero(key):
-		return gendiagStatusErr{im.StatusConstraintError, cmd + ": invalid test enable key, all zeros"}
+		return spec.Errorf(im.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": invalid test enable key, all zeros")
 	case len(key) != TestEnableKeySize || len(want) != TestEnableKeySize || subtle.ConstantTimeCompare(key, want) != 1:
-		return gendiagStatusErr{im.StatusConstraintError, cmd + ": invalid test enable key"}
+		return spec.Errorf(im.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": invalid test enable key")
 	}
 	return nil
 }
 
 // testEventTrigger passes the enable-key gate and runs the trigger. Mirrors
 // matter.js GeneralDiagnosticsServer.ts testEventTrigger (:225-233 at
-// db021da0): the gate's ConstraintError first, an unsupported trigger
-// InvalidCommand.
+// db91886c): the gate's ConstraintError first, an unsupported trigger
+// InvalidCommand (:231-233); a handler's error that carries a status
+// answers it, as matter.js answers what triggerTestEvent throws (:228).
 func (g *GeneralDiagnostics) testEventTrigger(ctx context.Context, fields any) error {
 	key, trigger, ok := decodeTestEventTrigger(fields)
 	if !ok {
-		return gendiagStatusErr{im.StatusInvalidCommand, "TestEventTrigger: malformed fields"}
+		return spec.Errorf(im.StatusInvalidCommand, "core: GeneralDiagnostics TestEventTrigger: malformed fields")
 	}
 	if err := g.assertEnableKey("TestEventTrigger", key); err != nil {
 		return err
 	}
-	g.mu.RLock()
 	handler := g.testTrigger
-	g.mu.RUnlock()
 	if handler == nil {
-		return gendiagStatusErr{im.StatusInvalidCommand, fmt.Sprintf("TestEventTrigger: unsupported test event trigger 0x%016X", trigger)}
+		return spec.Errorf(im.StatusInvalidCommand, "core: GeneralDiagnostics TestEventTrigger: unsupported test event trigger 0x%016X", trigger)
 	}
-	if err := handler(ctx, trigger); err != nil {
+	if err := handler.HandleTestEventTrigger(ctx, trigger); err != nil {
 		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
-		return gendiagStatusErr{im.StatusInvalidCommand, fmt.Sprintf("TestEventTrigger 0x%016X: %v", trigger, err)}
+		return spec.Errorf(im.StatusInvalidCommand, "core: GeneralDiagnostics TestEventTrigger 0x%016X: %w", trigger, err)
 	}
 	return nil
 }
-
-// PayloadTestResponse is the DMTEST response, the generated payload:
-// Payload is Count copies of Value.
-type PayloadTestResponse = gendiagdef.PayloadTestResponse
 
 // payloadTestRequest implements PayloadTestRequest, mirroring matter.js
 // GeneralDiagnosticsServer.ts payloadTestRequest (:253-298 at db021da0):
@@ -868,24 +815,24 @@ type PayloadTestResponse = gendiagdef.PayloadTestResponse
 func (g *GeneralDiagnostics) payloadTestRequest(ctx context.Context, fields any) (any, error) {
 	key, value, count, ok := decodePayloadTestRequest(fields)
 	if !ok {
-		return nil, gendiagStatusErr{im.StatusInvalidCommand, "PayloadTestRequest: malformed fields"}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "core: GeneralDiagnostics PayloadTestRequest: malformed fields")
 	}
 	if count > payloadTestMaxCount {
-		return nil, gendiagStatusErr{im.StatusConstraintError, "PayloadTestRequest: Count above 2048"}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: GeneralDiagnostics PayloadTestRequest: Count above 2048")
 	}
 	if err := g.assertEnableKey("PayloadTestRequest", key); err != nil {
 		return nil, err
 	}
-	resp := PayloadTestResponse{Payload: bytes.Repeat([]byte{value}, int(count))}
+	resp := gendiagdef.PayloadTestResponse{Payload: bytes.Repeat([]byte{value}, int(count))}
 	if !payloadTestResponseFits(ctx, resp) {
-		return nil, gendiagStatusErr{im.StatusResourceExhausted, "PayloadTestRequest: response too large"}
+		return nil, spec.Errorf(im.StatusResourceExhausted, "core: GeneralDiagnostics PayloadTestRequest: response too large")
 	}
 	return resp, nil
 }
 
 // payloadTestResponseFits reports whether resp fits one message of the
 // request's exchange. With the exchange's bound stamped
-// ([im.MaxPayloadSizeFromContext]) it encodes the InvokeResponse that
+// ([contract.Subject.MaxPayload]) it encodes the InvokeResponse that
 // would carry resp alone — not suppressed, MoreChunkedMessages set, the
 // command's path with the response command id 0x04 and CommandRef 0 — and
 // compares its size, as matter.js does (GeneralDiagnosticsServer.ts:262-292
@@ -893,8 +840,9 @@ func (g *GeneralDiagnostics) payloadTestRequest(ctx context.Context, fields any)
 // exchange.maxPayloadSize`). The path is the dispatched command's
 // ([im.CommandPathFromContext]), the root endpoint without one. Without the
 // stamp the Payload is held to [payloadTestMaxResponse].
-func payloadTestResponseFits(ctx context.Context, resp PayloadTestResponse) bool {
-	limit, ok := im.MaxPayloadSizeFromContext(ctx)
+func payloadTestResponseFits(ctx context.Context, resp gendiagdef.PayloadTestResponse) bool {
+	limit := contract.SubjectOf(ctx).MaxPayload
+	ok := limit > 0
 	if !ok {
 		return len(resp.Payload) <= payloadTestMaxResponse
 	}
@@ -908,18 +856,13 @@ func payloadTestResponseFits(ctx context.Context, resp PayloadTestResponse) bool
 		MoreChunkedMessages: true,
 		Responses:           []im.InvokeResponseEntry{{Path: path, Response: resp, HasResponse: true, HasCommandRef: true}},
 	}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v any) {
-		if r, ok := v.(PayloadTestResponse); ok {
+		if r, ok := v.(gendiagdef.PayloadTestResponse); ok {
 			r.EncodeTLV(enc, tag)
 		}
 	})
 	encoded, err := enc.Bytes()
 	return err == nil && len(encoded) <= limit
 }
-
-// TestEventTriggerRequest is the decoded TestEventTrigger command, the
-// generated request (EnableKey tag 0, EventTrigger tag 1) the bridge now
-// decodes.
-type TestEventTriggerRequest = gendiagdef.TestEventTriggerRequest
 
 // decodePayloadTestRequest accepts the generated request the bridge
 // decodes or the generic tag-keyed map a host hands over.
@@ -946,9 +889,9 @@ func decodePayloadTestRequest(fields any) (key []byte, value uint8, count uint64
 // tag-keyed map the bridge's fields reader produces for it.
 func decodeTestEventTrigger(fields any) (enableKey []byte, trigger uint64, ok bool) {
 	switch f := fields.(type) {
-	case TestEventTriggerRequest:
+	case gendiagdef.TestEventTriggerRequest:
 		return f.EnableKey, f.EventTrigger, true
-	case *TestEventTriggerRequest:
+	case *gendiagdef.TestEventTriggerRequest:
 		if f == nil {
 			return nil, 0, false
 		}
@@ -969,18 +912,6 @@ func allZero(b []byte) bool {
 	}
 	return true
 }
-
-// gendiagStatusErr answers a GeneralDiagnostics command with a specific
-// Interaction Model status.
-type gendiagStatusErr struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e gendiagStatusErr) Error() string                   { return "core: GeneralDiagnostics " + e.msg }
-func (e gendiagStatusErr) MatterStatusCode() im.StatusCode { return e.code }
-
-var _ im.StatusCodeError = gendiagStatusErr{}
 
 // TimeSnapshotResponse is the TimeSnapshot response.
 type TimeSnapshotResponse struct {
@@ -1003,7 +934,7 @@ func (r TimeSnapshotResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (TimeSnapshotResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (TimeSnapshotResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return gendiagdef.TimeSnapshotResponse{}.ResponseCommand()
 }
 
@@ -1036,52 +967,18 @@ func (l NetworkInterfaceList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	out.EncodeTLV(enc, tag)
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-// Lists the command IDs the server handles via MatterInvoke.
-// Mirrors matter.js packages/model/src/standard/elements/
-// general-diagnostics.element.ts accepted commands.
+// MatterDescribe implements [contract.ClusterServer].
 //
-// TestEventTrigger (0x00) is mandatory (conformance M) and is enumerated;
-// it is refused unless [GeneralDiagnostics.EnableTestEventTriggers] set an
-// enable key. PayloadTestRequest (0x03) is listed when the server selects
-// DataModelTest (DMTEST), the default.
-func (g *GeneralDiagnostics) MatterAcceptedCommands() []uint32 {
-	return g.def().MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
-// responses of the accepted requests, TimeSnapshotResponse and (DMTEST)
-// PayloadTestResponse.
-func (g *GeneralDiagnostics) MatterGeneratedCommands() []uint32 {
-	return g.def().MatterGeneratedCommands()
-}
-
-// MatterReportable returns the attributes that move: UpTime,
+// The description's Reportable returns the attributes that move: UpTime,
 // RebootCount and TotalOperationalHours. BootReason was listed although
 // MatterRead does not serve it (W3-clucore-11).
-func (g *GeneralDiagnostics) MatterReportable() []uint32 {
-	return []uint32{gendiagAttrRebootCount, gendiagAttrUpTime, gendiagAttrTotalOperationalHours}
+func (g *GeneralDiagnostics) MatterDescribe() contract.ClusterDescription {
+	d := g.def().MatterDescribe()
+	d.ID = gendiagClusterID
+	d.FilteredRead = true
+	d.Reportable = []datatype.AttributeID{gendiagAttrRebootCount, gendiagAttrUpTime, gendiagAttrTotalOperationalHours}
+	return d
 }
-
-// MatterAttributes lists every GeneralDiagnostics (0x0033) attribute
-// the server implements via MatterRead. Apple Home's HAP service
-// rebuild reads the full attribute set; without this the dispatcher
-// falls back to MatterReportable's smaller set.
-func (g *GeneralDiagnostics) MatterAttributes() []uint32 {
-	// BootReason is not listed, and the three fault lists are listed
-	// only with a fault port ([GeneralDiagnostics.SetFaultSource]): all
-	// four are OPTIONAL per Matter Core §11.12.6. BootReason
-	// surfaces via the §11.12.8.1 BootReason *event* which we emit on
-	// Subscribe-Initial via EmitBootReason() — Apple parses that event
-	// into the `estimated start time` log line and the BootReason
-	// attribute on the wire is redundant.
-	return g.def().MatterAttributes()
-}
-
-// MatterEvents implements [contract.ClusterEventLister] so the
-// dispatcher synthesises the global EventList (0xFFFA) attribute
-// correctly for this cluster.
-func (g *GeneralDiagnostics) MatterEvents() []uint32 { return g.def().MatterEvents() }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 // Called by the bridge during topology assembly so [EmitBootReason]
@@ -1099,7 +996,7 @@ func (g *GeneralDiagnostics) SetMatterEventEmitter(emitter contract.EventEmitter
 // so the commissioner can fan them out to the right subscription path.
 // The root endpoint is always 0 in standard topologies, but the bridge
 // injects the real value here so the cluster does not hard-code it.
-func (g *GeneralDiagnostics) SetEndpoint(endpoint uint16) {
+func (g *GeneralDiagnostics) SetEndpoint(endpoint datatype.EndpointNumber) {
 	g.mu.Lock()
 	g.endpoint = endpoint
 	g.mu.Unlock()
@@ -1307,15 +1204,6 @@ func (g *GeneralDiagnostics) OnAttributeChange(cb func(change contract.Change)) 
 	}
 }
 
-// SetInterfaceCheckInterval sets how often the server compares the host's
-// interfaces while its changes are observed; zero or negative disables the
-// comparison, and NetworkInterfaces is then current only on read. The
-// default is 60 s, matter.js INTERFACE_CHECK_INTERVAL (Network.ts:91-95 at
-// db91886c).
-func (g *GeneralDiagnostics) SetInterfaceCheckInterval(d time.Duration) {
-	g.ifWatch.SetInterval(d)
-}
-
 // Stop ends the interface comparison: matter.js closes the Network, and
 // with it the periodic check, when the node's environment shuts down
 // (Network.ts close, :239-244 at db91886c). The node calls it from Stop,
@@ -1341,11 +1229,7 @@ func (g *GeneralDiagnostics) listInterfaces() []NetworkInterfaceStruct {
 	if g.interfaces != nil {
 		return selectNetworkInterfaces(g.interfaces())
 	}
-	var rules networkInterfaceRules
-	if r := g.ifaceRules.Load(); r != nil {
-		rules = *r
-	}
-	return selectNetworkInterfaces(enumerateNetworkInterfaces(rules))
+	return selectNetworkInterfaces(enumerateNetworkInterfaces(g.ifaceRules))
 }
 
 // interfaceSnapshot describes each listed interface by its hardware
@@ -1415,37 +1299,16 @@ func (w *faultsWorker) stop() {
 	<-w.exited
 }
 
-// SetFaultSource attaches the host's fault port: the server serves
-// ActiveHardwareFaults, ActiveRadioFaults and ActiveNetworkFaults from
-// it, lists HardwareFaultChange, RadioFaultChange and NetworkFaultChange
-// in its EventList, and after each of the source's notifications reads the
-// lists again — on a goroutine of its own, never on the host's stack — and,
-// for each list that changed, reports the attribute and emits its change
-// event with the current and the previous list — what matter.js
-// GeneralDiagnosticsServer's register…Fault / clear…Fault convenience
-// methods drive (GeneralDiagnosticsServer.ts:296-411 at db021da0) through
-// the lists' $Changed reactors (:173-177). A value a list names twice is
-// served once, at its first place (§11.12.6.6); a value outside its enum,
-// and an entry past the list's maximum (11, 7, 4), is dropped and logged
-// once, as matter.js validates its state against the schema. The fault
-// lists change the server's attribute and event lists, so call it before
-// the node assembles its topology; nil detaches the port.
-func (g *GeneralDiagnostics) SetFaultSource(src contract.FaultSource) {
-	g.mu.Lock()
-	unsub, worker := g.faultsUnsub, g.faultsWorker
-	g.faults, g.faultsUnsub, g.faultsWorker, g.activeFaults = src, nil, nil, [3][]uint8{}
-	g.faultsGen++
-	gen := g.faultsGen
-	g.mu.Unlock()
-	if unsub != nil {
-		unsub()
-	}
-	if worker != nil {
-		worker.stop()
-	}
+// attachFaults attaches the host's fault port at construction
+// ([GeneralDiagnosticsConfig].Faults); nil attaches none.
+func (g *GeneralDiagnostics) attachFaults(src contract.FaultSource) {
 	if src == nil {
 		return
 	}
+	g.mu.Lock()
+	g.faults = src
+	gen := g.faultsGen
+	g.mu.Unlock()
 	// Subscribe, then read: a change before the read is in the read, one
 	// after it signals the worker — read first, a change between the two
 	// would be neither (review II, R2-P1-core-09).
@@ -1453,11 +1316,6 @@ func (g *GeneralDiagnostics) SetFaultSource(src contract.FaultSource) {
 	off := src.OnMatterValueChanged(w.notify)
 	lists := g.faultListsOf(src.MatterActiveFaults())
 	g.mu.Lock()
-	if g.faultsGen != gen {
-		g.mu.Unlock()
-		off()
-		return
-	}
 	g.activeFaults, g.faultsUnsub, g.faultsWorker = lists, off, w
 	g.mu.Unlock()
 	go g.runFaults(w, gen)
@@ -1612,10 +1470,6 @@ func (g *GeneralDiagnostics) interfacesChanged([]string) {
 	g.dataVersion.Bump()
 	g.changes.Notify(gendiagAttrNetworkInterfaces)
 }
-
-// SetLogger sets the logger the server's diagnostics go to; nil is
-// slog.Default(). It is safe to call at any time.
-func (g *GeneralDiagnostics) SetLogger(l *slog.Logger) { g.log.Store(l) }
 
 // logger is the GeneralDiagnostics's logger, slog.Default() until SetLogger gives it one.
 func (g *GeneralDiagnostics) logger() *slog.Logger {

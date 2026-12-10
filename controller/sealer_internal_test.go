@@ -16,6 +16,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
@@ -82,9 +83,14 @@ func noClearSecret(t *testing.T, path, what string, plain ...[]byte) {
 }
 
 const (
-	onboardingCodeCluster = 0xFFFF_FFFC // controller/client onboarding.go
-	keptCode              = "MT:Y.K90-Q000KA0648G00"
+	// onboardingCodeEntry is the client's secret entry of a kept code
+	// (controller/client entries.go, entryOnboardingCode).
+	onboardingCodeEntry store.SecretSetting = "onboarding.code"
+	keptCode            string              = "MT:Y.K90-Q000KA0648G00"
 )
+
+// keptCodeEntry is keptCode as its entry's one field.
+var keptCodeEntry = map[store.SettingKey]map[uint32][]byte{onboardingCodeEntry: {0: []byte(keptCode)}}
 
 // TestSealerSealsTheControllersStore: with Config.Sealer the controller's
 // secrets are sealed in the file — the CA with its root key and the
@@ -107,12 +113,12 @@ func TestSealerSealsTheControllersStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	fabricID, rootNode := c.Fabric().FabricID, c.Fabric().RootNodeID
-	peer := handshake.PeerAddress{FabricIndex: c.fabricIndex(), NodeID: 0xABCD}
+	peer := exchange.PeerAddress{FabricIndex: c.fabricIndex(), NodeID: 0xABCD}
 	rec := handshake.ResumptionRecord{Peer: peer, ResumptionID: bytes.Repeat([]byte{1}, 16), SharedSecret: bytes.Repeat([]byte{2}, 32)}
 	if err := handshake.NewStoreResumption(c.st).SaveResumptionRecord(rec); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.SaveEntries(context.Background(), "n", keptCodeEntry); err != nil {
 		t.Fatal(err)
 	}
 	plain := store.New(db)
@@ -120,11 +126,11 @@ func TestSealerSealsTheControllersStore(t *testing.T) {
 		t.Errorf("a store without the sealer reads the resumption record: %v, want store.ErrNoSealer", err)
 	}
 	for _, key := range []string{"controller.ca", "controller.ca.fabric"} {
-		if _, _, err := plain.GetSetting(ctx, key); !errors.Is(err, store.ErrNoSealer) {
+		if _, _, err := plain.GetSetting(ctx, store.SecretSetting(key)); !errors.Is(err, store.ErrNoSealer) {
 			t.Errorf("a store without the sealer reads %s: %v, want store.ErrNoSealer", key, err)
 		}
 	}
-	if _, err := sqlstore.New(db).Load("n"); !errors.Is(err, store.ErrNoSealer) {
+	if _, err := sqlstore.New(db).LoadEntry(context.Background(), "n", onboardingCodeEntry); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("a registry without the sealer reads the kept code: %v, want store.ErrNoSealer", err)
 	}
 	if err := c.Close(ctx); err != nil {
@@ -143,8 +149,8 @@ func TestSealerSealsTheControllersStore(t *testing.T) {
 	if !ok || !bytes.Equal(got.SharedSecret, rec.SharedSecret) {
 		t.Errorf("the resumption record after a restart: %+v, %v", got, ok)
 	}
-	eps, err := again.nodeStore.Load("n")
-	if err != nil || len(eps) != 1 || string(eps[0].Clusters[0].Values[0]) != keptCode {
+	eps, err := again.nodeStore.LoadEntry(context.Background(), "n", onboardingCodeEntry)
+	if err != nil || string(eps[0]) != keptCode {
 		t.Errorf("the kept code after a restart: %+v, %v", eps, err)
 	}
 	if err := again.Close(ctx); err != nil {
@@ -181,13 +187,13 @@ func TestSealerSealsAClearControllerDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	fabricID := c.Fabric().FabricID
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.SaveEntries(context.Background(), "n", keptCodeEntry); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Close(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok, err := store.New(db).GetSetting(ctx, "controller.ca"); err != nil || !ok || !bytes.Contains([]byte(v), []byte(`"privateKey"`)) {
+	if v, ok, err := store.New(db).GetSetting(ctx, store.SecretSetting("controller.ca")); err != nil || !ok || !bytes.Contains([]byte(v), []byte(`"privateKey"`)) {
 		t.Fatalf("the clear database's CA: ok %v, %v; want the CA with its key in clear", ok, err)
 	}
 
@@ -202,7 +208,7 @@ func TestSealerSealsAClearControllerDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	noClearSecret(t, path, "a clear database sealed on the way in", []byte(keptCode))
-	if _, _, err := store.New(db).GetSetting(ctx, "controller.ca"); !errors.Is(err, store.ErrNoSealer) {
+	if _, _, err := store.New(db).GetSetting(ctx, store.SecretSetting("controller.ca")); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("the CA after the sealing: %v, want store.ErrNoSealer without the sealer", err)
 	}
 }

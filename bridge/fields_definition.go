@@ -6,6 +6,7 @@ package bridge
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -23,9 +24,6 @@ import (
 // false, and nothing is read, for a cluster or command no registered
 // definition decodes.
 func decodeByDefinition(path im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (fields any, ok bool, err error) {
-	if handWrittenServers[path.Cluster] {
-		return nil, false, nil
-	}
 	def := spec.Lookup(path.Cluster)
 	if def == nil {
 		return nil, false, nil
@@ -51,17 +49,6 @@ func decodeByDefinition(path im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.El
 	return fields, true, err
 }
 
-// handWrittenServers are the clusters whose committed definition is
-// definition-only (script/clustergen/clusters.go definitionOnly): the
-// hand-written cluster/core servers of AccessControl (0x001F),
-// OperationalCredentials (0x003E) and GroupKeyManagement (0x003F) are
-// written against their own request forms, so their requests never decode
-// into the generated structs — whether or not a binary links the
-// definitions (controller/client does, for its typed JSON route). A
-// command of theirs no hand-written reader decodes is salvaged as a tag
-// map, as before the definitions existed.
-var handWrittenServers = map[uint32]bool{0x001F: true, 0x003E: true, 0x003F: true}
-
 // fallback is the value an omitted mandatory request field decodes as:
 // TLV null for a nullable field, an unsigned 0 otherwise.
 type fallback struct {
@@ -71,15 +58,15 @@ type fallback struct {
 
 // requestFallbacks are the mandatory request fields a controller in the
 // field omits, with the value each decodes as. Mirrors matter.js
-// packages/types/src/tlv/TlvObject.ts:233-245 (a mandatory field's
-// fallback populates it when the payload omits it) and :393-398 (TlvField
+// packages/types/src/tlv/TlvObject.ts:236-249 at db91886c (a mandatory field's
+// fallback populates it when the payload omits it) and :398-404 (TlvField
 // takes the fallback "when devices omit" the field); matter.js declares
 // none for LevelControl, so the entries are the module's interop list
 // (notes/parity/by_design.md BD-Matter-LevelControl-LenientDecoders):
 // Google Home omits the mandatory-but-nullable TransitionTime (and Rate)
 // entirely, and an omitted OptionsMask / OptionsOverride reads as 0, as
 // the lenient decoders before read them.
-var requestFallbacks = map[[2]uint32][]fallback{
+var requestFallbacks = map[commandKey][]fallback{
 	{lvldef.ClusterID, lvldef.CmdMoveToLevel}:          {{1, true}, {2, false}, {3, false}},
 	{lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff}: {{1, true}, {2, false}, {3, false}},
 	{lvldef.ClusterID, lvldef.CmdMove}:                 {{1, true}, {2, false}, {3, false}},
@@ -90,10 +77,16 @@ var requestFallbacks = map[[2]uint32][]fallback{
 	{lvldef.ClusterID, lvldef.CmdStopWithOnOff}:        {{0, false}, {1, false}},
 }
 
+// commandKey names a command of a cluster.
+type commandKey struct {
+	cluster datatype.ClusterID
+	command datatype.CommandID
+}
+
 // withFallbacks is n with every omitted field of [requestFallbacks] for
 // the command added as its fallback value; n itself is not changed.
 func withFallbacks(path im.ConcreteCommandPath, n spec.Node) spec.Node {
-	fbs := requestFallbacks[[2]uint32{path.Cluster, path.Command}]
+	fbs := requestFallbacks[commandKey{path.Cluster, path.Command}]
 	if len(fbs) == 0 || n.El.Type != tlv.TypeStructure {
 		return n
 	}

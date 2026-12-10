@@ -29,10 +29,12 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -75,7 +77,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		start := d.start()
 		// OnWithTimedOff without its fields fails.
 		a := rawInvoke(t, d.pair, im.InvokeRequest{
-			Invokes:         []im.CommandInvocation{{Path: cmdPath(d.lightEP, onoff.ClusterID, onoff.CmdOnWithTimedOff)}},
+			Invokes:         []im.CommandInvocation{{Path: cmdPath(d.lightEP, onoffdef.ClusterID, onoffdef.CmdOnWithTimedOff)}},
 			DelayReportData: drd(1000, 0),
 		})
 		if a.status != nil || len(a.resp.Responses) != 1 || a.resp.Responses[0].Status.Status == im.StatusSuccess {
@@ -134,7 +136,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
 		start := d.start()
-		d.invoke(t, wildcardCmd(onoff.ClusterID, onoff.CmdToggle), drd(1000, 0))
+		d.invoke(t, wildcardCmd(onoffdef.ClusterID, onoffdef.CmdToggle), drd(1000, 0))
 		d.expectReportAt(t, r, start, time.Second, time.Second+sendDelay)
 	})
 
@@ -271,7 +273,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribeOn(t, d.pair, []im.ConcreteAttributePath{nodeLabelAt(0)},
-			[]im.ConcreteEventPath{{Endpoint: d.lightEP, Cluster: onoff.ClusterID, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true}}, 60)
+			[]im.ConcreteEventPath{{Endpoint: d.lightEP, Cluster: onoffdef.ClusterID, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true}}, 60)
 		start := d.start()
 		d.toggle(t, d.lightEP, drd(1000, 0))
 		d.relabel(t)
@@ -300,7 +302,7 @@ func TestDelayReportDataParity(t *testing.T) {
 	})
 }
 
-func nodeLabelAt(ep uint16) im.ConcreteAttributePath {
+func nodeLabelAt(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 	return attrPath(ep, basicinfo.ClusterID, basicinfo.AttrNodeLabel)
 }
 
@@ -314,7 +316,7 @@ func wildNodeLabel() im.ConcreteAttributePath {
 // createNode (DelayReportDataTest.ts:48-53).
 type deferHost struct {
 	*invokeHost
-	lightEP uint16
+	lightEP datatype.EndpointNumber
 	subs    []*reports // every subscription subscribeOn opened, for start
 }
 
@@ -325,7 +327,7 @@ func newDeferHost(t *testing.T, more ...endpointSpec) *deferHost {
 }
 
 func (d *deferHost) onOffPath() im.ConcreteAttributePath {
-	return attrPath(d.lightEP, onoff.ClusterID, onoff.AttrOnOff)
+	return attrPath(d.lightEP, onoffdef.ClusterID, onoffdef.AttrOnOff)
 }
 
 func (d *deferHost) now() time.Time { return d.site.Clock().Now() }
@@ -406,9 +408,9 @@ func (d *deferHost) subscribeOn(t *testing.T, p *fabrictest.Pair, paths []im.Con
 
 // toggle invokes OnOff Toggle on ep with delay — matter.js toggle
 // (DelayReportDataTest.ts:69-89).
-func (d *deferHost) toggle(t *testing.T, ep uint16, delay *im.DelayReportData) {
+func (d *deferHost) toggle(t *testing.T, ep datatype.EndpointNumber, delay *im.DelayReportData) {
 	t.Helper()
-	d.invoke(t, cmdPath(ep, onoff.ClusterID, onoff.CmdToggle), delay)
+	d.invoke(t, cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdToggle), delay)
 }
 
 func (d *deferHost) invoke(t *testing.T, path im.ConcreteCommandPath, delay *im.DelayReportData) {

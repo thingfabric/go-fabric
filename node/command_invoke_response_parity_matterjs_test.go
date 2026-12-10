@@ -38,10 +38,12 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	otareq "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -49,8 +51,9 @@ import (
 
 // invokeEntry is one expected InvokeResponse entry, a status.
 type invokeEntry struct {
-	ep            uint16
-	cluster, cmd  uint32
+	ep            datatype.EndpointNumber
+	cluster       datatype.ClusterID
+	cmd           datatype.CommandID
 	status        im.StatusCode
 	clusterStatus *uint8
 	ref           *uint16
@@ -59,8 +62,8 @@ type invokeEntry struct {
 func TestCommandInvokeResponseParity(t *testing.T) {
 	t.Parallel()
 
-	on := func(ep uint16) im.CommandInvocation {
-		return im.CommandInvocation{Path: cmdPath(ep, onoff.ClusterID, onoff.CmdOn)}
+	on := func(ep datatype.EndpointNumber) im.CommandInvocation {
+		return im.CommandInvocation{Path: cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdOn)}
 	}
 
 	t.Run("invoke concrete command", func(t *testing.T) {
@@ -68,15 +71,15 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		h := newInvokeHost(t, store.PrivilegeOperate, lightSpec("light:1"))
 		ep := h.ep("light:1")
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(ep)}}),
-			invokeEntry{ep: ep, cluster: onoff.ClusterID, cmd: onoff.CmdOn, status: im.StatusSuccess})
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusSuccess})
 	})
 
 	t.Run("invokes existing endpoint wildcard commands", func(t *testing.T) {
 		t.Parallel()
 		h := newInvokeHost(t, store.PrivilegeOperate, lightSpec("light:1"), lightSpec("light:2"))
-		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: wildcardCmd(onoff.ClusterID, onoff.CmdOn)}}}),
-			invokeEntry{ep: h.ep("light:1"), cluster: onoff.ClusterID, cmd: onoff.CmdOn, status: im.StatusSuccess},
-			invokeEntry{ep: h.ep("light:2"), cluster: onoff.ClusterID, cmd: onoff.CmdOn, status: im.StatusSuccess})
+		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: wildcardCmd(onoffdef.ClusterID, onoffdef.CmdOn)}}}),
+			invokeEntry{ep: h.ep("light:1"), cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusSuccess},
+			invokeEntry{ep: h.ep("light:2"), cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusSuccess})
 	})
 
 	t.Run("produces results regardless of suppressResponse", func(t *testing.T) {
@@ -85,7 +88,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		// messaging layer applies SuppressResponse. On the wire: no
 		// response, both commands run.
 		h := newInvokeHost(t, store.PrivilegeOperate, lightSpec("light:1"), lightSpec("light:2"))
-		payload := encodeInvoke(t, im.InvokeRequest{SuppressResponse: true, Invokes: []im.CommandInvocation{{Path: wildcardCmd(onoff.ClusterID, onoff.CmdOn)}}})
+		payload := encodeInvoke(t, im.InvokeRequest{SuppressResponse: true, Invokes: []im.CommandInvocation{{Path: wildcardCmd(onoffdef.ClusterID, onoffdef.CmdOn)}}})
 		if err := fabrictest.Send(parityCtx(t), h.pair, im.OpcodeInvokeRequest, payload); err != nil {
 			t.Fatal(err)
 		}
@@ -99,14 +102,14 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 	t.Run("invokes non-existing endpoint wildcard command", func(t *testing.T) {
 		t.Parallel()
 		h := newInvokeHost(t, store.PrivilegeOperate)
-		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: wildcardCmd(onoff.ClusterID, onoff.CmdOn)}}}))
+		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: wildcardCmd(onoffdef.ClusterID, onoffdef.CmdOn)}}}))
 	})
 
 	t.Run("invoke non existing concrete command", func(t *testing.T) {
 		t.Parallel()
 		h := newInvokeHost(t, store.PrivilegeOperate)
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(0)}}),
-			invokeEntry{ep: 0, cluster: onoff.ClusterID, cmd: onoff.CmdOn, status: im.StatusUnsupportedCluster})
+			invokeEntry{ep: 0, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusUnsupportedCluster})
 	})
 
 	t.Run("invokes model-known absent high-privilege command as existence status for operate-only subject", func(t *testing.T) {
@@ -130,11 +133,11 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h := newInvokeHost(t, store.PrivilegeOperate, endpointSpec{key: "switch:1", build: func(site *fabrictest.Site) (node.Endpoint, error) {
-				return device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch"})
+				return device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch"})
 			}})
 			ep := h.ep("switch:1")
 			h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(ep)}}),
-				invokeEntry{ep: ep, cluster: onoff.ClusterID, cmd: onoff.CmdOn, status: im.StatusUnsupportedCluster})
+				invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusUnsupportedCluster})
 		})
 	}
 
@@ -151,7 +154,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 			t.Parallel()
 			h := newInvokeHost(t, store.PrivilegeOperate, failingLightSpec("light:1", func() error { return err }))
 			ep := h.ep("light:1")
-			want.ep, want.cluster, want.cmd = ep, onoff.ClusterID, onoff.CmdOn
+			want.ep, want.cluster, want.cmd = ep, onoffdef.ClusterID, onoffdef.CmdOn
 			h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(ep)}}), want)
 		})
 	}
@@ -177,13 +180,13 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		ep := h.ep("light:1")
 		ref := func(r uint16) *uint16 { return &r }
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{
-			{Path: cmdPath(ep, onoff.ClusterID, onoff.CmdOff), CommandRef: 1, HasCommandRef: true},
-			{Path: cmdPath(ep, onoff.ClusterID, onoff.CmdOn), CommandRef: 2, HasCommandRef: true},
-			{Path: cmdPath(ep, onoff.ClusterID, onoff.CmdToggle), CommandRef: 3, HasCommandRef: true},
+			{Path: cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdOff), CommandRef: 1, HasCommandRef: true},
+			{Path: cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdOn), CommandRef: 2, HasCommandRef: true},
+			{Path: cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdToggle), CommandRef: 3, HasCommandRef: true},
 		}}),
-			invokeEntry{ep: ep, cluster: onoff.ClusterID, cmd: onoff.CmdOff, status: im.StatusSuccess, ref: ref(1)},
-			invokeEntry{ep: ep, cluster: onoff.ClusterID, cmd: onoff.CmdOn, status: im.StatusFailure, ref: ref(2)},
-			invokeEntry{ep: ep, cluster: onoff.ClusterID, cmd: onoff.CmdToggle, status: im.StatusSuccess, ref: ref(3)})
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOff, status: im.StatusSuccess, ref: ref(1)},
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusFailure, ref: ref(2)},
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdToggle, status: im.StatusSuccess, ref: ref(3)})
 		if !h.lights["light:1"].OnOff() {
 			t.Fatal("OnOff false after Off, a failed On and Toggle")
 		}
@@ -210,12 +213,12 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		ep := h.ep("light:1")
 		// OnWithTimedOff expects a structure; a bare integer cannot decode.
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{
-			Path: cmdPath(ep, onoff.ClusterID, onoff.CmdOnWithTimedOff), Fields: interactionRaw(tlv.Element{Type: tlv.TypeUnsignedInt1, Uint: 5}),
+			Path: cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdOnWithTimedOff), Fields: interactionRaw(tlv.Element{Type: tlv.TypeUnsignedInt1, Uint: 5}),
 		}}}),
-			invokeEntry{ep: ep, cluster: onoff.ClusterID, cmd: onoff.CmdOnWithTimedOff, status: im.StatusInvalidCommand})
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOnWithTimedOff, status: im.StatusInvalidCommand})
 	})
 
-	announce := func(ep uint16, wildcard bool) im.CommandInvocation {
+	announce := func(ep datatype.EndpointNumber, wildcard bool) im.CommandInvocation {
 		p := cmdPath(ep, otareq.ClusterID, otareq.CmdAnnounceOtaProvider)
 		if wildcard {
 			p = wildcardCmd(otareq.ClusterID, otareq.CmdAnnounceOtaProvider)
@@ -251,7 +254,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		h := newPASEHost(t, lightSpec("light:1"))
 		ep := h.ep("light:1")
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(ep)}}),
-			invokeEntry{ep: ep, cluster: onoff.ClusterID, cmd: onoff.CmdOn, status: im.StatusSuccess})
+			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusSuccess})
 	})
 
 	t.Run("skips a fabric-scoped command on a wildcard path over a PASE session rather than reporting it", func(t *testing.T) {
@@ -276,7 +279,7 @@ type endpointSpec struct {
 
 func lightSpec(key string, with ...device.Declaration) endpointSpec {
 	return endpointSpec{key: key, build: func(site *fabrictest.Site) (node.Endpoint, error) {
-		return device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: key}, with...)
+		return device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, with...)
 	}}
 }
 
@@ -287,8 +290,8 @@ type failingOnOff struct {
 	fail func() error
 }
 
-func (f *failingOnOff) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	if cmdID == onoff.CmdOn {
+func (f *failingOnOff) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
+	if cmdID == onoffdef.CmdOn {
 		if err := f.fail(); err != nil {
 			return nil, err
 		}
@@ -299,12 +302,12 @@ func (f *failingOnOff) MatterInvoke(ctx context.Context, cmdID uint32, fields an
 func failingLightSpec(key string, fail func() error) endpointSpec {
 	var held atomic.Pointer[onoff.Server]
 	return endpointSpec{key: key, onOff: &held, build: func(site *fabrictest.Site) (node.Endpoint, error) {
-		srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, TimeSource: site.Clock()})
+		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: site.Clock()})
 		if err != nil {
 			return nil, err
 		}
 		held.Store(srv)
-		return device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: key},
+		return device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key},
 			onoffdef.Declare{HostServer: &failingOnOff{Server: srv, fail: fail}})
 	}}
 }
@@ -316,9 +319,9 @@ type clusterStatusError struct {
 	cluster uint8
 }
 
-func (e clusterStatusError) Error() string                   { return "boom" }
-func (e clusterStatusError) MatterStatusCode() im.StatusCode { return e.status }
-func (e clusterStatusError) MatterClusterStatus() uint8      { return e.cluster }
+func (e clusterStatusError) Error() string                      { return "boom" }
+func (e clusterStatusError) MatterStatusCode() im.StatusCode    { return e.status }
+func (e clusterStatusError) MatterClusterStatus() (uint8, bool) { return e.cluster, true }
 
 // chimeSpec is matter.js's ChimeDevice without a PlayChimeSound handler.
 // The module's generated server refuses to be built without a handler for
@@ -330,7 +333,7 @@ func chimeSpec(key string) endpointSpec {
 	return endpointSpec{key: key, build: func(*fabrictest.Site) (node.Endpoint, error) {
 		return &customEndpoint{key: key, deviceType: chimeDeviceType, servers: []contract.ClusterServer{&fakeServer{
 			cluster: chime.ClusterID,
-			attrs: map[uint32]any{
+			attrs: map[datatype.AttributeID]any{
 				chime.AttrInstalledChimeSounds: []chime.ChimeSoundStruct{{ChimeId: 0, Name: "Ding"}},
 				chime.AttrSelectedChime:        uint8(0),
 				chime.AttrEnabled:              true,
@@ -340,7 +343,7 @@ func chimeSpec(key string) endpointSpec {
 }
 
 // chimeDeviceType is the Chime device type (0x0146).
-const chimeDeviceType uint16 = 0x0146
+const chimeDeviceType datatype.DeviceTypeID = 0x0146
 
 // requestorSpec is matter.js's OtaRequestorEndpoint; guarded makes its
 // AnnounceOTAProvider handler refuse a session without fabric itself, as
@@ -352,14 +355,14 @@ func requestorSpec(key string, ran *atomic.Bool, guarded bool) endpointSpec {
 	return endpointSpec{key: key, build: func(*fabrictest.Site) (node.Endpoint, error) {
 		return &customEndpoint{key: key, deviceType: otaRequestorDeviceType, servers: []contract.ClusterServer{&fakeServer{
 			cluster:  otareq.ClusterID,
-			accepted: []uint32{otareq.CmdAnnounceOtaProvider},
-			attrs: map[uint32]any{
+			accepted: []datatype.CommandID{otareq.CmdAnnounceOtaProvider},
+			attrs: map[datatype.AttributeID]any{
 				otareq.AttrDefaultOtaProviders: []any{}, otareq.AttrUpdatePossible: true,
 				otareq.AttrUpdateState: uint8(1), otareq.AttrUpdateStateProgress: nil,
 			},
-			invoke: func(ctx context.Context, _ uint32) error {
+			invoke: func(ctx context.Context, _ datatype.CommandID) error {
 				ran.Store(true)
-				if _, fabric := im.FabricFilterFromContext(ctx); guarded && fabric == 0 {
+				if fabric := contract.SubjectOf(ctx).Fabric; guarded && fabric == 0 {
 					return spec.Errorf(im.StatusUnsupportedAccess, "no fabric")
 				}
 				return nil
@@ -369,61 +372,63 @@ func requestorSpec(key string, ran *atomic.Bool, guarded bool) endpointSpec {
 }
 
 // otaRequestorDeviceType is the OTA Requestor device type (0x0012).
-const otaRequestorDeviceType uint16 = 0x0012
+const otaRequestorDeviceType datatype.DeviceTypeID = 0x0012
 
 // fakeServer is a hand-written cluster server: fixed attributes, the
 // commands it accepts, and an invoke hook.
 type fakeServer struct {
-	cluster  uint32
-	attrs    map[uint32]any
-	accepted []uint32
-	invoke   func(ctx context.Context, cmd uint32) error
+	cluster  datatype.ClusterID
+	attrs    map[datatype.AttributeID]any
+	accepted []datatype.CommandID
+	invoke   func(ctx context.Context, cmd datatype.CommandID) error
 }
 
-func (f *fakeServer) MatterClusterID() uint32 { return f.cluster }
-
-func (f *fakeServer) MatterRead(attrID uint32) (any, bool) {
+func (f *fakeServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	v, ok := f.attrs[attrID]
 	return v, ok
 }
 
-func (f *fakeServer) MatterWrite(context.Context, uint32, any) error {
-	return spec.Errorf(im.StatusUnsupportedWrite, "read-only")
+func (f *fakeServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, spec.Errorf(im.StatusUnsupportedWrite, "read-only")
 }
 
-func (f *fakeServer) MatterInvoke(ctx context.Context, cmdID uint32, _ any) (any, error) {
+func (f *fakeServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	if f.invoke == nil {
 		return nil, im.UnsupportedCommandf("no command 0x%02x", cmdID)
 	}
 	return nil, f.invoke(ctx, cmdID)
 }
 
-func (f *fakeServer) MatterReportable() []uint32 {
-	ids := make([]uint32, 0, len(f.attrs))
+func (f *fakeServer) describeReportable() []datatype.AttributeID {
+	ids := make([]datatype.AttributeID, 0, len(f.attrs))
 	for id := range f.attrs {
 		ids = append(ids, id)
 	}
 	return ids
 }
 
-func (f *fakeServer) MatterAcceptedCommands() []uint32 { return append([]uint32{}, f.accepted...) }
-
-func (f *fakeServer) MatterGeneratedCommands() []uint32 { return []uint32{} }
+// MatterDescribe implements [contract.ClusterServer].
+func (f *fakeServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(f.cluster, f.describeReportable()...)
+	d.AcceptedCommands = append([]datatype.CommandID{}, f.accepted...)
+	d.GeneratedCommands = []datatype.CommandID{}
+	d.Reportable = f.describeReportable()
+	return d
+}
 
 // customEndpoint is a bridged endpoint of the given servers.
 type customEndpoint struct {
 	key        string
-	deviceType uint16
+	deviceType datatype.DeviceTypeID
 	servers    []contract.ClusterServer
 }
 
 func (c *customEndpoint) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey: endpoint.StringKey(c.key), DeviceAddress: c.key, ChannelAddress: c.key + ":0",
-		DeviceType: c.deviceType, FriendlyName: c.key, Source: c,
+		StableKey: endpoint.StringKey(c.key), DeviceType: c.deviceType, FriendlyName: c.key, Source: c,
 	}
 }
-func (c *customEndpoint) MatterDeviceType() uint16                       { return c.deviceType }
+func (c *customEndpoint) MatterDeviceType() datatype.DeviceTypeID        { return c.deviceType }
 func (c *customEndpoint) MatterClusterServers() []contract.ClusterServer { return c.servers }
 
 // invokeHost is a pair whose device serves some bridged endpoints.
@@ -486,7 +491,7 @@ func newPASEHost(t *testing.T, specs ...endpointSpec) *invokeHost {
 	return &invokeHost{site: site, pair: p, lights: lights}
 }
 
-func (h *invokeHost) ep(key string) uint16 {
+func (h *invokeHost) ep(key string) datatype.EndpointNumber {
 	ep, ok := h.pair.Device.EndpointOf(key)
 	if !ok {
 		panic("no endpoint " + key)
@@ -574,7 +579,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
 		start := d.start()
-		invoke(t, d.pair, cmdPath(d.lightEP, onoff.ClusterID, onoff.CmdOn), nil)
+		invoke(t, d.pair, cmdPath(d.lightEP, onoffdef.ClusterID, onoffdef.CmdOn), nil)
 		deferred(t, d, r, start, func() {}, true)
 	})
 
@@ -583,9 +588,9 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		d := newDeferHost(t, lightSpec("light:2"))
 		second := d.ep("light:2")
 		r1 := d.subscribe(t, d.onOffPath(), 60)
-		r2 := d.subscribe(t, attrPath(second, onoff.ClusterID, onoff.AttrOnOff), 60)
+		r2 := d.subscribe(t, attrPath(second, onoffdef.ClusterID, onoffdef.AttrOnOff), 60)
 		start := d.start()
-		invoke(t, d.pair, wildcardCmd(onoff.ClusterID, onoff.CmdOn), nil)
+		invoke(t, d.pair, wildcardCmd(onoffdef.ClusterID, onoffdef.CmdOn), nil)
 		d.expectReportAt(t, r1, start, time.Second, time.Second+sendDelay)
 		if got := r2.times(); len(got) != 1 || got[0].Sub(start) < time.Second {
 			t.Fatalf("the second light's reports %v, want one held past 1 s", got)
@@ -598,7 +603,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		d := newDeferHost(t)
 		r := d.subscribe(t, wildNodeLabel(), 60)
 		start := d.start()
-		invoke(t, d.pair, cmdPath(0, onoff.ClusterID, onoff.CmdOn), nil)
+		invoke(t, d.pair, cmdPath(0, onoffdef.ClusterID, onoffdef.CmdOn), nil)
 		deferred(t, d, r, start, func() { d.relabel(t) }, false)
 		// Groups.AddGroup on the light, which an Operate subject may not
 		// invoke.

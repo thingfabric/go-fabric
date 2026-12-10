@@ -11,6 +11,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -28,7 +30,7 @@ type hookRecorder struct {
 // and the duplicate flag.
 type receipt struct {
 	opcode    uint8
-	counter   uint32
+	counter   datatype.MessageCounter
 	duplicate bool
 }
 
@@ -78,7 +80,7 @@ func TestOnSendAndOnReceive(t *testing.T) {
 	if err := waitErr(t, done); err != nil {
 		t.Fatal(err)
 	}
-	clock.Advance(StandaloneAckTimeout) // the standalone ack is a first transmission too
+	clock.Advance(mrp.DefaultStandaloneAckDelay) // the standalone ack is a first transmission too
 	conn.next(t)
 	sends, receipts := rec.snapshot()
 	if !slices.Equal(sends, []int{0, 1, 0}) || receipts != 1 {
@@ -101,9 +103,9 @@ func TestReceiveNotifierSeesEveryMessage(t *testing.T) {
 	done := sendAsync(x, im.OpcodeReadRequest, nil, SendOptions{})
 	first := p.decode(t, conn.nextOn(t, x).bytes)
 
-	ack := message.ProtocolHeader{HasAck: true, AckCounter: first.hdr.MessageCounter, Opcode: mrp.StandaloneAckOpcode, ExchangeID: x.ID(), ProtocolID: mrp.SecureChannelProtocolID}
+	ack := message.ProtocolHeader{HasAck: true, AckCounter: first.hdr.MessageCounter, Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: x.ID(), ProtocolID: mrp.SecureChannelProtocolID}
 	p.send(t, s.ID(), ack, nil)
-	if got := rec.receivedSnapshot(); len(got) != 1 || got[0].opcode != mrp.StandaloneAckOpcode || got[0].duplicate {
+	if got := rec.receivedSnapshot(); len(got) != 1 || mrp.SCOpcode(got[0].opcode) != mrp.StandaloneAckOpcode || got[0].duplicate {
 		t.Fatalf("after the standalone ack: %+v", got)
 	}
 	if err := waitErr(t, done); err != nil {
@@ -112,7 +114,7 @@ func TestReceiveNotifierSeesEveryMessage(t *testing.T) {
 
 	report := message.ProtocolHeader{NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: x.ID(), ProtocolID: im.InteractionModelProtocolID}
 	b := p.send(t, s.ID(), report, []byte{0x15, 0x18})
-	m.HandleDatagram(b, peerAddr) // the same counter again: a duplicate
+	m.HandleMessage(b, peerAddr) // the same counter again: a duplicate
 	got := rec.receivedSnapshot()
 	if len(got) != 3 {
 		t.Fatalf("notifier calls %+v, want 3", got)
@@ -181,7 +183,7 @@ func TestQueueNotifierSeesOnlyQueuedMessages(t *testing.T) {
 	x, _ := m.Initiate(s, bdxProtocol, Options{OnReceive: rec.onReceive})
 	x.SetQueueNotifier(func(msg *Message) {
 		mu.Lock()
-		queued = append(queued, msg.Counter)
+		queued = append(queued, uint32(msg.Counter))
 		mu.Unlock()
 	})
 	queuedSnapshot := func() []uint32 {
@@ -206,8 +208,8 @@ func TestQueueNotifierSeesOnlyQueuedMessages(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("queue notifier saw %v, want the BlockAckEof once", got)
 	}
-	m.HandleDatagram(b, peerAddr) // a duplicate: acknowledged, not queued
-	ack := message.ProtocolHeader{HasAck: true, AckCounter: eof.hdr.MessageCounter, Opcode: mrp.StandaloneAckOpcode, ExchangeID: x.ID(), ProtocolID: mrp.SecureChannelProtocolID}
+	m.HandleMessage(b, peerAddr) // a duplicate: acknowledged, not queued
+	ack := message.ProtocolHeader{HasAck: true, AckCounter: eof.hdr.MessageCounter, Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: x.ID(), ProtocolID: mrp.SecureChannelProtocolID}
 	p.send(t, s.ID(), ack, nil)
 	if after := queuedSnapshot(); !slices.Equal(after, got) {
 		t.Fatalf("queue notifier saw %v after a duplicate and a standalone ack, want %v", after, got)
@@ -215,7 +217,7 @@ func TestQueueNotifierSeesOnlyQueuedMessages(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	msg, err := x.Next(ctx, ReceiveOptions{})
-	if err != nil || msg.Counter != got[0] || msg.Opcode != blockAckEOF {
+	if err != nil || msg.Counter != datatype.MessageCounter(got[0]) || msg.Opcode != blockAckEOF {
 		t.Fatalf("Next %+v, %v; want the notified BlockAckEof", msg, err)
 	}
 	if n := len(rec.receivedSnapshot()); n != 4 {

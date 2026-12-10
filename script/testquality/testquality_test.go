@@ -121,6 +121,9 @@ var environmentSkips = map[string]int{
 	// tool-bound test outside its run.
 	"conformance/load_test.go:TestLoadSubscriptionFanout":                    1,
 	"endpoint/sqlitestore/allocation_test.go:TestFullTableIsExhausted":       1,
+	"script/archcheck/aliases_test.go:skipTypeCheckUnderRace":                1,
+	"script/loggercheck/loggercheck_test.go:skipTypeCheckUnderRace":          1,
+	"script/statuscheck/statuscheck_test.go:skipTypeCheckUnderRace":          1,
 	"script/clustergen/compile_test.go:TestEveryClusterGeneratesAndCompiles": 2,
 	"script/docscheck/notices_test.go:TestNoticesListEveryLinkedModule":      1,
 
@@ -135,10 +138,9 @@ var environmentSkips = map[string]int{
 	"controller/commissioner/node_live_test.go:TestCommissionLiveThroughMulticast":                                                          3,
 	"controller/operational_port_parity_matterjs_test.go:TestOperationalPortParityMatterJS":                                                 1,
 	"mdns/hostname_policy_test.go:TestHostNamePolicy":                                                                                       1,
-	"mdns/operational_resolver_live_test.go:TestOperationalResolver_LiveMulticastRoundTrip":                                                 2,
-	"mdns/operational_resolver_live_test.go:TestResolution_ZonesLinkLocalByInterface":                                                       1,
 	"mdns/query_conn_test.go:TestOpenQueryConn":                                                                                             1,
 	"mdns/responder_advertiser_parity_matterjs_test.go:TestMdnsAdvertisementOSHostNameVerdict":                                              1,
+	"mdns/socket_iface_test.go:TestResponderSocketsAnnounceOnThisHost":                                                                      1,
 	"mdns/socket_live_test.go:TestJoinMcast4_Success":                                                                                       1,
 	"mdns/socket_live_test.go:TestJoinMcast6_ProbeAndClose":                                                                                 1,
 	"mdns/socket_live_test.go:TestOpenSocketsWithoutInterface":                                                                              2,

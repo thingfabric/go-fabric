@@ -10,7 +10,7 @@ package client_test
 // delivery with the delta as the wire value and the absolute time the
 // report decoder resolved (InputChunk.ts:360-405). matter.js observes
 // ChangeNotificationService's EventOccurrence; the Go delivery is
-// Hooks.Event with the report's interaction.EventData.
+// OnEvent with the report's interaction.EventData.
 
 import (
 	"testing"
@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -64,7 +65,7 @@ func TestClientEventNotificationResolvedTimestampsParity(t *testing.T) {
 		sr := newScriptedRegistry(t, seedCommissioned(3), nil)
 		n := sr.reg.Get("peer1")
 		sr.subscribe(t, n, sr.imageWithOpCreds("ours"), 33)
-		sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: uint16(0x7000 + sr.counter), ProtocolID: im.InteractionModelProtocolID},
+		sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: datatype.ExchangeID(0x7000 + sr.counter), ProtocolID: im.InteractionModelProtocolID},
 			systemDeltaReport(t, 33, [][2]uint64{{4, 1000}, {6, 4}, {6, 1}}))
 		waitUntil(t, "the three events", func() bool {
 			sr.hooks.mu.Lock()

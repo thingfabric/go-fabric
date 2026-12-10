@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -32,7 +33,7 @@ func largeBridge(t *testing.T) []node.Endpoint {
 	eps := make([]node.Endpoint, 0, largeBridgeNodeCount)
 	for i := range largeBridgeNodeCount {
 		key := fmt.Sprintf("light-%d", i)
-		light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey(key), Name: key})
+		light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey(key), Name: key})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,13 +64,13 @@ func TestLargeBridgeParityMatterJS(t *testing.T) {
 		start := time.Now()
 		// The whole node: every attribute of every endpoint, as
 		// interaction.read with no path reads it (:51).
-		rep, err := fabrictest.ReadWith(ctx, pair, fabrictest.ReadRequest{Attributes: []fabrictest.AttributePath{{}}})
+		rep, err := fabrictest.ReadWith(ctx, pair, client.ReadPaths{Attributes: []client.AttributePath{{}}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		endpoints := map[uint16]bool{}
 		for _, a := range rep.Attributes {
-			endpoints[a.Path.Endpoint] = true
+			endpoints[uint16(a.Path.Endpoint)] = true
 		}
 		// The root, the Aggregator and every light.
 		if len(endpoints) != largeBridgeNodeCount+2 {

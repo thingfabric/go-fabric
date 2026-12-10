@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
 	"thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
@@ -19,7 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -131,7 +132,7 @@ func TestTrancheConstructionChecks(t *testing.T) {
 	if _, err := modebase.NewMicrowaveOvenMode(modebase.Config{SupportedModes: microwaveModes}); err != nil {
 		t.Errorf("microwave without changer: %v", err)
 	}
-	if _, err := modebase.NewOvenMode(modebase.Config{Changer: c, SupportedModes: ovenModes, Features: modebase.FeatureDirectModeChange}); !errors.Is(err, modebase.ErrUnknownFeature) {
+	if _, err := modebase.NewOvenMode(modebase.Config{Changer: c, SupportedModes: ovenModes, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); !errors.Is(err, modebase.ErrUnknownFeature) {
 		t.Errorf("DIRECTMODECH on OvenMode: %v", err)
 	}
 }
@@ -162,14 +163,14 @@ func TestChangeToModeAcceptsGeneratedRequests(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, tc.req)
-		if err != nil || resp != (clusterwire.ChangeToModeResponse{Status: uint8(modebase.StatusSuccess)}) || current(srv) == tc.modes[0].Mode || len(c.asked) != 1 {
-			t.Errorf("0x%04X %T: %+v, %v, current %d", srv.MatterClusterID(), tc.req, resp, err, current(srv))
+		resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, tc.req)
+		if err != nil || !isResponse(srv, resp, modeResponse{Status: uint8(modebase.Status(rvcrunmode.ModeChangeStatusSuccess))}) || current(srv) == tc.modes[0].Mode || len(c.asked) != 1 {
+			t.Errorf("0x%04X %T: %+v, %v, current %d", srv.MatterDescribe().ID, tc.req, resp, err, current(srv))
 		}
 		// An unsupported mode through a generated request: UnsupportedMode.
-		resp, err = srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, ovenmode.ChangeToModeRequest{NewMode: 200})
-		if r, ok := resp.(clusterwire.ChangeToModeResponse); err != nil || !ok || r.Status != uint8(modebase.StatusUnsupportedMode) {
-			t.Errorf("0x%04X unsupported mode: %+v, %v", srv.MatterClusterID(), resp, err)
+		resp, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, ovenmode.ChangeToModeRequest{NewMode: 200})
+		if r, ok := responseOf(srv, resp); err != nil || !ok || r.Status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode)) {
+			t.Errorf("0x%04X unsupported mode: %+v, %v", srv.MatterDescribe().ID, resp, err)
 		}
 	}
 }
@@ -182,17 +183,36 @@ func TestMicrowaveOvenModeAcceptsNoCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(srv.MatterAcceptedCommands()) != 0 || len(srv.MatterGeneratedCommands()) != 0 {
-		t.Errorf("command lists %v / %v", srv.MatterAcceptedCommands(), srv.MatterGeneratedCommands())
+	if len(srv.MatterDescribe().AcceptedCommands) != 0 || len(srv.MatterDescribe().GeneratedCommands) != 0 {
+		t.Errorf("command lists %v / %v", srv.MatterDescribe().AcceptedCommands, srv.MatterDescribe().GeneratedCommands)
 	}
 	var sce im.StatusCodeError
 	for _, req := range []any{microwaveovenmode.ChangeToModeRequest{NewMode: 1}} {
-		if _, err := srv.MatterInvoke(context.Background(), modebase.CmdChangeToMode, req); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, req); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
 			t.Errorf("%T: %v", req, err)
 		}
 	}
 	// The device still moves CurrentMode out of band.
 	if err := srv.SetCurrentMode(1); err != nil || current(srv) != 1 {
 		t.Errorf("SetCurrentMode: %v", err)
+	}
+}
+
+// TestMicrowaveOvenModeAcceptsAModeWithoutTags: MicrowaveOvenMode's
+// ModeTags constraint has no lower bound, where every other derivation's
+// has one; the bound is read from each derivation's generated definition
+// (#176), so a mode without tags is accepted here and refused by
+// OvenMode.
+func TestMicrowaveOvenModeAcceptsAModeWithoutTags(t *testing.T) {
+	t.Parallel()
+	srv, err := modebase.NewMicrowaveOvenMode(modebase.Config{SupportedModes: append(microwaveModes[:2:2], mode("Plain", 2))})
+	if err != nil {
+		t.Fatalf("MicrowaveOvenMode with a mode without tags: %v", err)
+	}
+	if got := supportedModes(t, srv); len(got) != 3 || len(got[2].Tags) != 0 {
+		t.Errorf("SupportedModes = %+v, want the third mode without tags", got)
+	}
+	if _, err := modebase.NewOvenMode(modebase.Config{Changer: &changer{}, SupportedModes: append(ovenModes[:2:2], mode("Plain", 2))}); !errors.Is(err, modebase.ErrTagCount) {
+		t.Errorf("OvenMode with a mode without tags: %v, want ErrTagCount", err)
 	}
 }

@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
@@ -24,6 +26,7 @@ import (
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -65,7 +68,7 @@ type OTASoftwareUpdateRequestor struct {
 	clock  otaClock
 	rnd    func(int) int
 	logger *slog.Logger
-	dv     cluster.DataVersionTracker
+	dv     contract.DataVersionTracker
 
 	// writeMu serialises a controller's DefaultOTAProviders writes: one
 	// write's read of the fabric's held entries, its comparison and its
@@ -87,7 +90,7 @@ type OTASoftwareUpdateRequestor struct {
 	// bubble can observe.
 	persistSem chan struct{}
 	emitter    contract.EventEmitter
-	endpoint   uint16
+	endpoint   datatype.EndpointNumber
 
 	// Attribute state.
 	defaults       []otadef.ProviderLocation
@@ -103,7 +106,7 @@ type OTASoftwareUpdateRequestor struct {
 	// may still hold them. It is listed as held, and the next save that
 	// lands — the reconcile's drop, any other persist — settles it
 	// (review II, R4-store-4102).
-	dropOwed map[uint8]bool
+	dropOwed map[datatype.FabricIndex]bool
 	// saveOwed is set by every save the store refused, a drop's or any
 	// other: the store may hold active providers memory no longer does,
 	// so the next drop saves even when memory does not change; the next
@@ -153,11 +156,11 @@ type OTARequestorConfig struct {
 	CanConsent bool
 	// TransferProtocols are the download protocols QueryImage announces
 	// (transferProtocolsSupported, :1367-1372); empty is BDX synchronous
-	// alone, matter.js's default. Add [DownloadProtocolHTTPS] only where
+	// alone, matter.js's default. Add [provdef.DownloadProtocolHttps] only where
 	// the node reaches the image hosts, as matter.js advises there. A list
-	// without [DownloadProtocolBDXSynchronous] does not conform and is
+	// without [provdef.DownloadProtocolBdxSynchronous] does not conform and is
 	// refused, as is another protocol.
-	TransferProtocols []DownloadProtocol
+	TransferProtocols []provdef.DownloadProtocolEnum
 	// HTTPClient sends the GET of an HTTPS download; *http.Client
 	// implements it. nil is the module's client: http.DefaultTransport,
 	// and a redirect followed only to an https:// target, ten at most. A
@@ -195,7 +198,7 @@ type OTARequestorConfig struct {
 
 // OtaNodeInformation is what the requestor reads from BasicInformation.
 type OtaNodeInformation struct {
-	VendorID              uint16
+	VendorID              datatype.VendorID
 	ProductID             uint16
 	SoftwareVersion       uint32
 	SoftwareVersionString string
@@ -207,22 +210,8 @@ type OtaNodeInformation struct {
 // OtaProviderConnector reaches an OTA provider over a secure session this
 // node initiates (matter.js #connectOtaProviderFor, :553-565).
 type OtaProviderConnector interface {
-	ConnectOtaProvider(ctx context.Context, fabricIndex uint8, providerNodeID uint64) (OtaProviderSession, error)
+	ConnectOtaProvider(ctx context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (OtaProviderSession, error)
 }
-
-// DownloadProtocol is a protocol of [OTARequestorConfig].TransferProtocols:
-// the OTA provider cluster's DownloadProtocolEnum.
-type DownloadProtocol = provdef.DownloadProtocolEnum
-
-// The download protocols the requestor implements.
-const (
-	// DownloadProtocolBDXSynchronous is a BDX download from the provider,
-	// the protocol every requestor supports.
-	DownloadProtocolBDXSynchronous = provdef.DownloadProtocolBdxSynchronous
-	// DownloadProtocolHTTPS is a download from the https:// URI the
-	// provider names.
-	DownloadProtocolHTTPS = provdef.DownloadProtocolHttps
-)
 
 // OtaHTTPClient sends the GET of an HTTPS download (matter.js's fetch,
 // :1009); *http.Client implements it. The request carries the download's
@@ -238,7 +227,7 @@ type OtaHTTPClient interface {
 type OtaProviderSession interface {
 	// Invoke sends one command and returns the fields of the response
 	// command, nil for a status-only Success; another status is an error.
-	Invoke(ctx context.Context, endpoint uint16, clusterID, commandID uint32, fields spec.Encodable) (*spec.Node, error)
+	Invoke(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error)
 	// OpenExchange opens a new exchange on the session for a BDX transfer.
 	// An exchange that also has a `Reliable() bool` method reporting true
 	// runs over TCP, and the requestor asks for 8192-byte blocks on it
@@ -273,7 +262,7 @@ type OtaApplier interface {
 // store.Port implements.
 type OtaRequestorStore interface {
 	ListDefaultOTAProviders(ctx context.Context) ([]store.OTAProviderLocation, error)
-	ReplaceDefaultOTAProviders(ctx context.Context, fabricIndex uint8, entries []store.OTAProviderLocation) error
+	ReplaceDefaultOTAProviders(ctx context.Context, fabricIndex datatype.FabricIndex, entries []store.OTAProviderLocation) error
 	LoadOTARequestorState(ctx context.Context) ([]byte, bool, error)
 	SaveOTARequestorState(ctx context.Context, state []byte) error
 }
@@ -374,32 +363,25 @@ const (
 
 // otaRequestorInst is the definition bound with AnnounceOtaProvider, which
 // matter.js's server implements (:376).
-var otaRequestorInst = mustInstance(otadef.Definition, specserver.Selection{Commands: []uint32{otadef.CmdAnnounceOtaProvider}})
+var otaRequestorInst = mustInstance(otadef.Definition, specserver.Selection{Commands: []datatype.CommandID{otadef.CmdAnnounceOtaProvider}})
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterDataVersion             = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterAttributeLister         = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterCommandLister           = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterEventLister             = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.FabricScopedReader             = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.AttributeChangeNotifier        = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.EventReceiver                  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.FabricScopedState              = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.ClusterServer           = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.ClusterDataVersion      = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.AttributeChangeNotifier = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.EventReceiver           = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.FabricScopedState       = (*OTASoftwareUpdateRequestor)(nil)
 )
 
 // OtaRequestorDeviceType is the OtaRequestor device type the requestor's
 // endpoint lists (matter.js initialize, :181:
 // `addDeviceTypes("OtaRequestor")`), with the revision of the schema
 // snapshot.
-func OtaRequestorDeviceType() DeviceTypeStruct {
+func OtaRequestorDeviceType() descdef.DeviceTypeStruct {
 	const id = 0x0012 // OtaRequestor (ota-requestor.element.ts)
 	rev, _ := schema.DeviceTypeRevision(id)
-	return DeviceTypeStruct{DeviceType: id, Revision: rev}
+	return descdef.DeviceTypeStruct{DeviceType: id, Revision: rev}
 }
 
 // NewOTASoftwareUpdateRequestor builds the requestor. It does nothing on
@@ -421,16 +403,16 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 		cfg.MinimumApplyDelay = 2 * time.Minute
 	}
 	for _, p := range cfg.TransferProtocols {
-		if p != DownloadProtocolBDXSynchronous && p != DownloadProtocolHTTPS {
+		if p != provdef.DownloadProtocolBdxSynchronous && p != provdef.DownloadProtocolHttps {
 			return nil, fmt.Errorf("core: OTA requestor cannot download over protocol %d", p)
 		}
 	}
 	if len(cfg.TransferProtocols) == 0 {
-		cfg.TransferProtocols = []DownloadProtocol{DownloadProtocolBDXSynchronous}
-	} else if !slices.Contains(cfg.TransferProtocols, DownloadProtocolBDXSynchronous) {
+		cfg.TransferProtocols = []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous}
+	} else if !slices.Contains(cfg.TransferProtocols, provdef.DownloadProtocolBdxSynchronous) {
 		// matter.js's query carries BDX synchronous by default
 		// (OtaSoftwareUpdateRequestorServer.ts:1367-1372 at db91886c).
-		return nil, errors.New("core: OTA requestor TransferProtocols must include DownloadProtocolBDXSynchronous")
+		return nil, errors.New("core: OTA requestor TransferProtocols must include otasoftwareupdateprovider.DownloadProtocolBdxSynchronous")
 	} else {
 		cfg.TransferProtocols = slices.Clone(cfg.TransferProtocols)
 	}
@@ -476,7 +458,7 @@ func (r *OTASoftwareUpdateRequestor) downloadPath() string {
 }
 
 // SetEndpoint is told the endpoint the server lives on; its events carry it.
-func (r *OTASoftwareUpdateRequestor) SetEndpoint(endpoint uint16) {
+func (r *OTASoftwareUpdateRequestor) SetEndpoint(endpoint datatype.EndpointNumber) {
 	r.mu.Lock()
 	r.endpoint = endpoint
 	r.mu.Unlock()
@@ -489,7 +471,7 @@ func (r *OTASoftwareUpdateRequestor) SetMatterEventEmitter(emitter contract.Even
 	r.mu.Unlock()
 }
 
-func (r *OTASoftwareUpdateRequestor) emit(eventID uint32, data any) {
+func (r *OTASoftwareUpdateRequestor) emit(eventID datatype.EventID, data any) {
 	r.mu.Lock()
 	emitter, ep := r.emitter, r.endpoint
 	r.mu.Unlock()
@@ -499,32 +481,55 @@ func (r *OTASoftwareUpdateRequestor) emit(eventID uint32, data any) {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (r *OTASoftwareUpdateRequestor) MatterDataVersion() uint32 { return r.dv.Current() }
+func (r *OTASoftwareUpdateRequestor) MatterDataVersion() datatype.DataVersion { return r.dv.Current() }
 
 // changed bumps the data version and notifies the attributes.
-func (r *OTASoftwareUpdateRequestor) changed(attrs ...uint32) {
+func (r *OTASoftwareUpdateRequestor) changed(attrs ...datatype.AttributeID) {
 	r.dv.Bump()
 	r.Notify(attrs...)
 }
 
-// MatterRead answers a read without a request: every fabric's providers.
-func (r *OTASoftwareUpdateRequestor) MatterRead(attrID uint32) (any, bool) {
+// readPlain answers a read without a request: every fabric's providers.
+func (r *OTASoftwareUpdateRequestor) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return r.read(attrID, false, 0)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]: a
+// readScoped is MatterRead's read by its reader: a
 // fabric-filtered read of DefaultOTAProviders sees the reading fabric's
 // entries, an unfiltered one every fabric's (ProviderLocation has no
 // fabric-sensitive field).
-func (r *OTASoftwareUpdateRequestor) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
-	filtered, fabric, request := im.LookupFabricFilter(ctx)
+func (r *OTASoftwareUpdateRequestor) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	subject := contract.SubjectOf(ctx)
+	fabric, filtered, request := subject.FabricView()
 	if !request {
-		return r.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+		return r.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
 	return r.read(attrID, filtered, fabric)
 }
 
-func (r *OTASoftwareUpdateRequestor) read(attrID uint32, filtered bool, fabric uint8) (any, bool) {
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (r *OTASoftwareUpdateRequestor) MatterDescribe() contract.ClusterDescription {
+	d := r.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [OTASoftwareUpdateRequestor.readScoped] for a reader its value depends on, and
+// [OTASoftwareUpdateRequestor.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (r *OTASoftwareUpdateRequestor) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := r.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, r.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return r.readPlain(attrID)
+}
+
+func (r *OTASoftwareUpdateRequestor) read(attrID datatype.AttributeID, filtered bool, fabric datatype.FabricIndex) (any, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch attrID {
@@ -545,48 +550,34 @@ func (r *OTASoftwareUpdateRequestor) read(attrID uint32, filtered bool, fabric u
 			return nil, true
 		}
 		return *r.progress, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return r.ReadGlobal(attrID)
 	}
 	return nil, false
 }
 
-// otaStatusError is a write or command refused with a status.
-type otaStatusError struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e otaStatusError) Error() string                   { return "core: OtaSoftwareUpdateRequestor: " + e.msg }
-func (e otaStatusError) MatterStatusCode() im.StatusCode { return e.code }
-
 // MatterWrite implements [contract.ClusterServer]. Only DefaultOTAProviders
 // is writable: a fabric-scoped list, so the written entries replace the
 // accessing fabric's, stamped with its FabricIndex.
-func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID uint32, value any) error {
-	_, err := r.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [OTASoftwareUpdateRequestor.MatterWrite], changed when it
+//
+// It names the written attribute when it
 // stored the entries — they differed from the accessing fabric's held
 // ones, wherever those sit in the list. Entries equal to the held ones
 // are not stored, advance no version and report nothing; the read, the
 // comparison and the store hold writeMu, and the entries replace the
 // fabric's own in the list as it is when the write commits.
-func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != otadef.AttrDefaultOtaProviders {
 		_, err := r.ValidateWrite(attrID, value, nil)
-		return false, refusedWrite{sentinel: fmt.Errorf("core: OtaSoftwareUpdateRequestor attribute 0x%04X is not writable", attrID), status: err}
+		return nil, refusedWrite(fmt.Errorf("core: OtaSoftwareUpdateRequestor attribute 0x%04X is not writable", attrID), err)
 	}
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
-		return false, otaStatusError{im.StatusUnsupportedAccess, "DefaultOTAProviders written without an accessing fabric"}
+		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: OtaSoftwareUpdateRequestor: DefaultOTAProviders written without an accessing fabric")
 	}
 	written, ok := value.(spec.List[otadef.ProviderLocation])
 	if !ok {
-		return false, otaStatusError{im.StatusConstraintError, fmt.Sprintf("DefaultOTAProviders value %T", value)}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: OtaSoftwareUpdateRequestor: DefaultOTAProviders value %T", value)
 	}
 	entries := make(spec.List[otadef.ProviderLocation], len(written))
 	for i, e := range written {
@@ -594,7 +585,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 		entries[i] = e
 	}
 	if _, err := r.ValidateWrite(attrID, entries, nil); err != nil {
-		return false, err
+		return nil, err
 	}
 
 	r.writeMu.Lock()
@@ -617,15 +608,15 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 	// at db021da0, #noteIfChanged).
 	if slices.Equal(held, entries) {
 		r.writeMu.Unlock()
-		return false, nil
+		return nil, nil
 	}
 
 	// #assertDefaultOtaProviders (:339-349): one entry per FabricIndex.
-	seen := map[uint8]bool{}
+	seen := map[datatype.FabricIndex]bool{}
 	for _, p := range next {
 		if seen[p.FabricIndex] {
 			r.writeMu.Unlock()
-			return false, otaStatusError{im.StatusConstraintError, fmt.Sprintf("Only one defaultOtaProviders entry per FabricIndex %d is allowed.", p.FabricIndex)}
+			return nil, spec.Errorf(im.StatusConstraintError, "core: OtaSoftwareUpdateRequestor: Only one defaultOtaProviders entry per FabricIndex %d is allowed.", p.FabricIndex)
 		}
 		seen[p.FabricIndex] = true
 	}
@@ -637,7 +628,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 		}
 		if err := r.cfg.Store.ReplaceDefaultOTAProviders(context.WithoutCancel(ctx), fabric, rows); err != nil {
 			r.writeMu.Unlock()
-			return false, otaStatusError{im.StatusFailure, err.Error()}
+			return nil, spec.Errorf(im.StatusFailure, "core: OtaSoftwareUpdateRequestor: %s", err.Error())
 		}
 	}
 	// The entries replace the fabric's own in the list as it is now: a
@@ -652,16 +643,16 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 	r.writeMu.Unlock()
 	r.NotifyFrom(contract.OriginControllerWrite, otadef.AttrDefaultOtaProviders)
 	r.handleUpdatedDefaultOtaProviders(ctx, fabric, entries)
-	return true, nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // handleUpdatedDefaultOtaProviders mirrors #handleUpdatedDefaultOtaProviders
 // (:352-368): the writing fabric's new provider becomes active, and a
 // requestor without a query timer schedules one 1-11 minutes out.
-func (r *OTASoftwareUpdateRequestor) handleUpdatedDefaultOtaProviders(ctx context.Context, fabric uint8, entries []otadef.ProviderLocation) {
+func (r *OTASoftwareUpdateRequestor) handleUpdatedDefaultOtaProviders(ctx context.Context, fabric datatype.FabricIndex, entries []otadef.ProviderLocation) {
 	for _, p := range entries {
 		if p.FabricIndex == fabric {
-			r.logger.Info("matter.ota.default_provider_changed", slog.Int("fabric_index", int(fabric)), slog.Uint64("provider", p.ProviderNodeId))
+			r.logger.Info("matter.ota.default_provider_changed", slog.Int("fabric_index", int(fabric)), slog.Uint64("provider", uint64(p.ProviderNodeId)))
 			r.addActiveOtaProvider(ctx, p, nil)
 			break
 		}
@@ -677,7 +668,7 @@ func (r *OTASoftwareUpdateRequestor) handleUpdatedDefaultOtaProviders(ctx contex
 }
 
 // MatterInvoke implements [contract.ClusterServer]: AnnounceOTAProvider.
-func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if cmdID != otadef.CmdAnnounceOtaProvider || !r.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("core: OtaSoftwareUpdateRequestor command 0x%02X not supported", cmdID)
 	}
@@ -688,9 +679,9 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID uin
 		}
 	}
 	if !ok {
-		return nil, otaStatusError{im.StatusInvalidCommand, fmt.Sprintf("AnnounceOTAProvider fields %T", fields)}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "core: OtaSoftwareUpdateRequestor: AnnounceOTAProvider fields %T", fields)
 	}
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
 		return nil, r.announceOtaProvider(ctx, fabric, req)
 	}
@@ -708,7 +699,7 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID uin
 	if r.queryRunning {
 		r.deferAnnouncementLocked(otaAnnouncement{ctx: context.WithoutCancel(ctx), fabric: fabric, req: req})
 		r.mu.Unlock()
-		r.logger.Info("matter.ota.announcement_after_query", slog.Uint64("provider", req.ProviderNodeId))
+		r.logger.Info("matter.ota.announcement_after_query", slog.Uint64("provider", uint64(req.ProviderNodeId)))
 		return nil, nil
 	}
 	r.mu.Unlock()
@@ -731,7 +722,7 @@ const otaActiveProvidersPerFabric = 4
 // query.
 type otaAnnouncement struct {
 	ctx    context.Context
-	fabric uint8
+	fabric datatype.FabricIndex
 	req    otadef.AnnounceOtaProviderRequest
 }
 
@@ -760,10 +751,10 @@ func (r *OTASoftwareUpdateRequestor) deferAnnouncementLocked(a otaAnnouncement) 
 }
 
 // announceOtaProvider mirrors announceOtaProvider (:376-420).
-func (r *OTASoftwareUpdateRequestor) announceOtaProvider(ctx context.Context, fabric uint8, req otadef.AnnounceOtaProviderRequest) error {
+func (r *OTASoftwareUpdateRequestor) announceOtaProvider(ctx context.Context, fabric datatype.FabricIndex, req otadef.AnnounceOtaProviderRequest) error {
 	// :383-389: an accessing fabric is required.
 	if fabric == 0 {
-		return otaStatusError{im.StatusUnsupportedAccess, "announceOtaProvider not allowed without an accessing fabric."}
+		return spec.Errorf(im.StatusUnsupportedAccess, "core: OtaSoftwareUpdateRequestor: announceOtaProvider not allowed without an accessing fabric.")
 	}
 	provider := otadef.ProviderLocation{FabricIndex: fabric, ProviderNodeId: req.ProviderNodeId, Endpoint: req.Endpoint}
 	var metadata []byte
@@ -773,7 +764,7 @@ func (r *OTASoftwareUpdateRequestor) announceOtaProvider(ctx context.Context, fa
 	r.addActiveOtaProvider(ctx, provider, metadata)
 	r.logger.Info("matter.ota.provider_announced",
 		slog.Int("reason", int(req.AnnouncementReason)), slog.Int("fabric_index", int(fabric)),
-		slog.Uint64("provider", req.ProviderNodeId), slog.Int("endpoint", int(req.Endpoint)), slog.Int("vendor_id", int(req.VendorId)))
+		slog.Uint64("provider", uint64(req.ProviderNodeId)), slog.Int("endpoint", int(req.Endpoint)), slog.Int("vendor_id", int(req.VendorId)))
 	// :408-416: Urgent or UpdateAvailable query soon, a simple announcement
 	// only makes sure a query is scheduled.
 	if req.AnnouncementReason != otadef.AnnouncementReasonSimpleAnnouncement {
@@ -909,13 +900,13 @@ func (r *OTASoftwareUpdateRequestor) markActiveOtaProviderNoUpdate(ctx context.C
 // no fabric-removal handling, OtaSoftwareUpdateRequestorServer.ts:109-116
 // at db91886c). An update in progress keeps its provider location: the
 // apply it names is already under way.
-func (r *OTASoftwareUpdateRequestor) FabricRemoved(fabricIndex uint8) {
+func (r *OTASoftwareUpdateRequestor) FabricRemoved(fabricIndex datatype.FabricIndex) {
 	_ = r.fabricRemoved(context.Background(), fabricIndex)
 }
 
 // fabricRemoved is FabricRemoved with ctx for the store; the error is a
 // refused save of the state without the fabric, which stays owed.
-func (r *OTASoftwareUpdateRequestor) fabricRemoved(ctx context.Context, fabricIndex uint8) error {
+func (r *OTASoftwareUpdateRequestor) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	r.mu.Lock()
 	kept := r.defaults[:0:0]
 	for _, d := range r.defaults {
@@ -955,7 +946,7 @@ func (r *OTASoftwareUpdateRequestor) fabricRemoved(ctx context.Context, fabricIn
 // that error and stays owed: [OTASoftwareUpdateRequestor.MatterHeldFabrics]
 // lists the fabric until a save lands, and the next drop of it saves
 // again even though memory no longer changes (review II, R4-store-4102).
-func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return r.fabricRemoved(ctx, fabricIndex)
 }
 
@@ -963,11 +954,11 @@ func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabri
 // of the DefaultOTAProviders entries and of the active providers (review
 // II, R2-P6-store-1204), and every fabric whose drop is owed to the store
 // (R4-store-4102).
-func (r *OTASoftwareUpdateRequestor) MatterHeldFabrics() []uint8 {
+func (r *OTASoftwareUpdateRequestor) MatterHeldFabrics() []datatype.FabricIndex {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := fabricsOf(r.defaults, func(d otadef.ProviderLocation) uint8 { return d.FabricIndex })
-	out = append(out, fabricsOf(r.active, func(a activeProvider) uint8 { return a.Location.FabricIndex })...)
+	out := fabricsOf(r.defaults, func(d otadef.ProviderLocation) datatype.FabricIndex { return d.FabricIndex })
+	out = append(out, fabricsOf(r.active, func(a activeProvider) datatype.FabricIndex { return a.Location.FabricIndex })...)
 	for f := range r.dropOwed {
 		out = append(out, f)
 	}
@@ -1155,9 +1146,9 @@ type persistedState struct {
 }
 
 type persistedLocation struct {
-	FabricIndex    uint8  `json:"fabricIndex"`
-	ProviderNodeID uint64 `json:"providerNodeId"`
-	Endpoint       uint16 `json:"endpoint"`
+	FabricIndex    datatype.FabricIndex    `json:"fabricIndex"`
+	ProviderNodeID datatype.NodeID         `json:"providerNodeId"`
+	Endpoint       datatype.EndpointNumber `json:"endpoint"`
 }
 
 type persistedActive struct {
@@ -1235,7 +1226,7 @@ func (r *OTASoftwareUpdateRequestor) persist(ctx context.Context) {
 // it settles every owed drop; a refused one marks the save owed
 // (saveOwed) and dropped as owed when drop is set (dropOwed). Both under persistSem, so a save that landed
 // before the refused one never clears the mark it sets.
-func (r *OTASoftwareUpdateRequestor) persistOwing(ctx context.Context, dropped uint8, drop bool) error {
+func (r *OTASoftwareUpdateRequestor) persistOwing(ctx context.Context, dropped datatype.FabricIndex, drop bool) error {
 	if r.cfg.Store == nil {
 		return nil
 	}
@@ -1267,7 +1258,7 @@ func (r *OTASoftwareUpdateRequestor) persistOwing(ctx context.Context, dropped u
 	case drop:
 		r.saveOwed = true
 		if r.dropOwed == nil {
-			r.dropOwed = map[uint8]bool{}
+			r.dropOwed = map[datatype.FabricIndex]bool{}
 		}
 		r.dropOwed[dropped] = true
 	default:
@@ -1315,17 +1306,17 @@ func DecodeDefaultOTAProvidersWrite(dec *tlv.Decoder, el tlv.Element, item bool)
 				if !isUint {
 					return badOtaValue{}, nil
 				}
-				p.ProviderNodeId = f.El.Uint
+				p.ProviderNodeId = datatype.NodeID(f.El.Uint)
 			case 2:
 				if !isUint || f.El.Uint > 0xFFFF {
 					return badOtaValue{}, nil
 				}
-				p.Endpoint = uint16(f.El.Uint)
+				p.Endpoint = datatype.EndpointNumber(f.El.Uint)
 			case 254:
 				if !isUint || f.El.Uint > 0xFF {
 					return badOtaValue{}, nil
 				}
-				p.FabricIndex = uint8(f.El.Uint)
+				p.FabricIndex = datatype.FabricIndex(f.El.Uint)
 			}
 			seen[f.El.Tag.Number] = true
 		}

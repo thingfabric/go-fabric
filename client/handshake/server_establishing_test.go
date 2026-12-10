@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -27,8 +26,8 @@ func isSuccess(d []byte) bool {
 	if !ok || opcode != mrp.SCOpcodeStatusReport {
 		return false
 	}
-	r, ok := exchange.DecodeStatusReport(payload)
-	return ok && r.GeneralCode == mrp.SCStatusGeneralSuccess && r.ProtocolCode == mrp.SCStatusProtocolSessionEstablishmentSuccess
+	r, ok := mrp.DecodeStatusReport(payload)
+	return ok && r.General == mrp.GeneralStatusSuccess && mrp.SecureChannelStatusCode(r.Protocol) == mrp.SecureChannelStatusSuccess
 }
 
 // TestCASEServerResponderSessionEstablishing: the CASE responder's session
@@ -139,7 +138,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		if server.IsClosing() {
 			t.Fatal("the session closed")
 		}
-		if _, ok := r.store.FindResumptionRecord(handshake.PeerAddress{FabricIndex: 1, NodeID: testNodeID}); !ok {
+		if _, ok := r.store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID}); !ok {
 			t.Fatal("no resumption record saved")
 		}
 	})
@@ -176,7 +175,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		if len(r.sessions) != 0 {
 			t.Fatal("the session was handed over")
 		}
-		if _, ok := r.store.FindResumptionRecord(handshake.PeerAddress{FabricIndex: 1, NodeID: testNodeID}); ok {
+		if _, ok := r.store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID}); ok {
 			t.Fatal("a resumption record was saved")
 		}
 	})
@@ -198,7 +197,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		// before the responder saves its record (CaseServer.ts:331, :357 at
 		// b25ed960): the record's id is read off the initiator's, which it
 		// saved on that Success, before its CASE returned.
-		before, ok := r.nodeStore.FindResumptionRecord(handshake.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID})
+		before, ok := r.nodeStore.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID})
 		if !ok {
 			t.Fatal("the initiator saved no resumption record")
 		}
@@ -214,9 +213,10 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 					s.Close()
 				}
 			case mrp.SCOpcodeStatusReport:
-				if sr, ok := exchange.DecodeStatusReport(payload); ok && sr.GeneralCode == mrp.SCStatusGeneralFailure {
+				if sr, ok := mrp.DecodeStatusReport(payload); ok && sr.General == mrp.GeneralStatusFailure {
 					reported <- struct{}{}
 				}
+			default:
 			}
 		})
 		if _, resumed, err := r.open(ctx, r.nodeFabric); err != nil || !resumed {
@@ -227,7 +227,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		case <-ctx.Done():
 			t.Fatalf("no failure reported; reports %+v", r.serverRec.unsecuredStatusReports())
 		}
-		if n := statusCount(r.serverRec.unsecuredStatusReports(), mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolInvalidParameter); n != 1 {
+		if n := statusCount(r.serverRec.unsecuredStatusReports(), mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); n != 1 {
 			t.Fatalf("%d InvalidParam reports; reports %+v", n, r.serverRec.unsecuredStatusReports())
 		}
 		if len(r.sessions) != 0 {
@@ -236,7 +236,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		if !first.IsClosed() || slices.ContainsFunc(r.serverMgr.SessionsFor(nodeAddr), func(s *exchange.Session) bool { return !s.IsClosing() }) {
 			t.Fatal("a session of the torn-down fabric is still open")
 		}
-		after, _ := r.store.FindResumptionRecord(handshake.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
+		after, _ := r.store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
 		if !bytes.Equal(after.ResumptionID, before.ResumptionID) {
 			t.Fatal("the refused resumption moved the record")
 		}

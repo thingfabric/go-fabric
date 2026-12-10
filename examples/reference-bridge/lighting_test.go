@@ -9,10 +9,13 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 )
 
 // TestCeilingLightRampsThroughTheEngine: the ceiling light cannot ramp, so
@@ -29,20 +32,20 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lvl, _ := d.Server(levelcontrol.ClusterID).(*levelcontrol.Server)
+		lvl, _ := d.Server(lvldef.ClusterID).(*levelcontrol.Server)
 		cc, _ := d.Server(0x0300).(*light.ColorControlServer)
 		if lvl == nil || cc == nil {
 			t.Fatal("the ceiling light mounts no LevelControl or ColorControl server")
 		}
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		tenths := uint16(20)
-		if _, err := lvl.MatterInvoke(ctx, levelcontrol.CmdMoveToLevelWithOnOff, wire.MoveToLevelRequest{Level: 227, TransitionTime: &tenths}); err != nil {
+		if _, err := lvl.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 227, TransitionTime: nullable(&tenths)}); err != nil {
 			t.Fatal(err)
 		}
 		if !lamp.isOn() {
 			t.Fatal("MoveToLevelWithOnOff left the light off")
 		}
-		if v, _ := lvl.MatterRead(levelcontrol.AttrRemainingTime); v != uint16(20) {
+		if v, _ := lvl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrRemainingTime); v != uint16(20) {
 			t.Errorf("RemainingTime = %v, want 20", v)
 		}
 		time.Sleep(time.Second)
@@ -56,15 +59,24 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 			t.Errorf("after 2 s the level is %d, want 227", level)
 		}
 
-		if _, err := cc.MatterInvoke(ctx, ccdef.CmdMoveColorTemperature, map[uint8]any{0: uint64(1), 1: uint64(10), 2: uint64(0), 3: uint64(0), 4: uint64(0), 5: uint64(0)}); err != nil {
+		if _, err := cc.MatterInvoke(ctx, ccdef.CmdMoveColorTemperature, ccdef.MoveColorTemperatureRequest{MoveMode: ccdef.MoveModeUp, Rate: 10}); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if v, _ := cc.MatterRead(ccdef.AttrColorTemperatureMireds); v.(uint16) <= 370 || v.(uint16) >= 500 {
+		if v, _ := cc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorTemperatureMireds); v.(uint16) <= 370 || v.(uint16) >= 500 {
 			t.Errorf("after 1 s the colour temperature is %v, want on its way from 370 to 500", v)
 		}
-		cc.MatterQuiesce()
-		lvl.MatterQuiesce()
+		_ = cc.MatterClose(context.Background())
+		_ = lvl.MatterClose(context.Background())
 	})
+}
+
+// nullable is a pointer as the nullable request field it stands for: nil
+// is null.
+func nullable[T any](p *T) spec.Nullable[T] {
+	if p == nil {
+		return spec.NullOf[T]()
+	}
+	return spec.ValueOf(*p)
 }

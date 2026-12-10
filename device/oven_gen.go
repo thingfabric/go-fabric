@@ -6,14 +6,16 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Oven device type identity: 0x007B, revision 2.
 const (
-	OvenID       schema.DeviceTypeID = 0x007B
-	OvenRevision uint16              = 2
+	OvenID       datatype.DeviceTypeID = 0x007B
+	OvenRevision uint16                = 2
 )
 
 // OvenType returns the Oven device type, matter.js's packages/node/src/devices/oven.ts;
@@ -39,8 +41,8 @@ type Oven struct{ *Device }
 // NewOven returns a Oven device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type OvenID (see [New]).
-func NewOven(opts Options, decls ...Declaration) (*Oven, error) {
-	d, err := FromSpec(Spec{Type: OvenID, Options: opts, Declarations: decls})
+func NewOven(ctx context.Context, opts Options, decls ...Declaration) (*Oven, error) {
+	d, err := FromSpec(ctx, Spec{Type: OvenID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

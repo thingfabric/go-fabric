@@ -5,21 +5,19 @@ package measurement
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // --- SoilMeasurement (0x0430) ------------------------------------------
-
-// ClusterSoilMeasurement is the SoilMeasurement cluster id, its generated
-// definition's.
-const ClusterSoilMeasurement = soildef.ClusterID
 
 // soilInst serves the definition's two mandatory attributes; the cluster
 // has no features, no optional attributes, commands or events.
@@ -61,8 +59,8 @@ type SoilMoistureSource interface {
 //
 // The last reading lives in the server instance. The materialiser builds
 // a new instance on every call; the server opts into the endpoint's kept
-// servers ([SoilMeasurementServer.MatterKeepInstance], the
-// contract.StatefulServer interface), so a materialised endpoint hands out
+// servers ([SoilMeasurementServer.MatterDescribe], the
+// contract.ClusterDescription interface), so a materialised endpoint hands out
 // the same instance for as long as the endpoint and its source stay, and a
 // reading outside the limits reads the previous one there too
 // (R2-C2-store-1453, decision 526). A host that constructs the server
@@ -71,7 +69,7 @@ type SoilMoistureSource interface {
 // Model unit: percent. The reading is rounded to the attribute's whole
 // percent (type "percent", uint8).
 type SoilMeasurementServer struct {
-	cluster.DataVersionTracker
+	contract.DataVersionTracker
 	src    SoilMoistureSource
 	limits soildef.MeasurementAccuracyStruct
 
@@ -86,31 +84,37 @@ type SoilMeasurementServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*SoilMeasurementServer)(nil)
-	_ contract.ClusterDataVersion     = (*SoilMeasurementServer)(nil)
-	_ contract.ClusterAttributeLister = (*SoilMeasurementServer)(nil)
+	_ contract.ClusterServer      = (*SoilMeasurementServer)(nil)
+	_ contract.ClusterDataVersion = (*SoilMeasurementServer)(nil)
 )
 
-// NewSoilMeasurementServer constructs a SoilMeasurementServer backed by
-// src, with the limits src states.
-func NewSoilMeasurementServer(src SoilMoistureSource) *SoilMeasurementServer {
-	return &SoilMeasurementServer{src: src, limits: src.MatterSoilMoistureLimits()}
+// SoilMeasurementConfig carries the construction parameters of
+// [NewSoilMeasurement].
+type SoilMeasurementConfig struct {
+	// Source is the reading the server projects, with the limits it
+	// states.
+	Source SoilMoistureSource
 }
 
-// MatterKeepInstance marks the server as one the endpoint keeps across
-// materialisations (contract.StatefulServer): its last reading inside the
-// limits is state of its own (R2-C2-store-1453).
-func (*SoilMeasurementServer) MatterKeepInstance() {}
+// ErrNoSoilSource is [NewSoilMeasurement]'s refusal of a configuration
+// without a Source: the limits are the source's.
+var ErrNoSoilSource = errors.New("measurement: SoilMeasurement needs a Source")
+
+// NewSoilMeasurement constructs a SoilMeasurementServer backed by
+// cfg.Source, with the limits it states; [ErrNoSoilSource] without one.
+func NewSoilMeasurement(cfg SoilMeasurementConfig) (*SoilMeasurementServer, error) {
+	if cfg.Source == nil {
+		return nil, ErrNoSoilSource
+	}
+	return &SoilMeasurementServer{src: cfg.Source, limits: cfg.Source.MatterSoilMoistureLimits()}, nil
+}
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *SoilMeasurementServer) MatterDataVersion() uint32 { return s.Current() }
-
-// MatterClusterID returns the SoilMeasurement cluster ID (0x0430).
-func (*SoilMeasurementServer) MatterClusterID() uint32 { return ClusterSoilMeasurement }
+func (s *SoilMeasurementServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterRead resolves an attribute by ID (SoilMeasurementCluster.cpp
 // ReadAttribute :33-49).
-func (s *SoilMeasurementServer) MatterRead(attrID uint32) (any, bool) {
+func (s *SoilMeasurementServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case soildef.AttrSoilMoistureMeasurementLimits:
 		return s.limits, true
@@ -119,7 +123,7 @@ func (s *SoilMeasurementServer) MatterRead(attrID uint32) (any, bool) {
 			return *v, true
 		}
 		return nil, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return soilInst.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -167,29 +171,31 @@ func (s *SoilMeasurementServer) withinLimits(v float64) (uint8, bool) {
 
 // MatterWrite refuses the write as the definition answers it (see
 // refuseWrite) — both attributes are access "R V".
-func (*SoilMeasurementServer) MatterWrite(_ context.Context, attrID uint32, value any) error {
-	return refuseWrite(soilInst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *SoilMeasurementServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (*SoilMeasurementServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(soilInst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — SoilMeasurement has no commands.
-func (*SoilMeasurementServer) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (*SoilMeasurementServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
 }
 
-// MatterReportable returns the attribute that moves with the reading.
-func (*SoilMeasurementServer) MatterReportable() []uint32 {
-	return []uint32{soildef.AttrSoilMoistureMeasuredValue}
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns the SoilMeasurement cluster ID (0x0430).
+//
+// The description's Reportable returns the attribute that moves with the reading.
+//
+// The description's KeepInstance marks the server as one the endpoint keeps across
+// materialisations (contract.ClusterDescription): its last reading inside the
+// limits is state of its own (R2-C2-store-1453).
+func (s *SoilMeasurementServer) MatterDescribe() contract.ClusterDescription {
+	d := soilInst.MatterDescribe()
+	d.ID = soildef.ClusterID
+	d.Reportable = []datatype.AttributeID{soildef.AttrSoilMoistureMeasuredValue}
+	d.KeepInstance = true
+	return d
 }
-
-// MatterAttributes lists both SoilMeasurement attributes, in id order and
-// without the globals (SoilMeasurementCluster.cpp Attributes :51-56).
-func (*SoilMeasurementServer) MatterAttributes() []uint32 { return soilInst.MatterAttributes() }
 
 // soilServer is the materialiser of [contract.MeasurementSoilMoisture]: a
 // src without the limits is not a soil sensor this server can describe,
@@ -199,5 +205,9 @@ func soilServer(src any, _ contract.MeasurementContext) []contract.ClusterServer
 	if !ok {
 		return nil
 	}
-	return []contract.ClusterServer{NewSoilMeasurementServer(s)}
+	srv, err := NewSoilMeasurement(SoilMeasurementConfig{Source: s})
+	if err != nil {
+		return nil
+	}
+	return []contract.ClusterServer{srv}
 }

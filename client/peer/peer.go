@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // Peer is a node on one of our fabrics: its descriptor, its sessions, its
@@ -28,7 +29,7 @@ import (
 // safe for concurrent use.
 type Peer struct {
 	set     *Set
-	address handshake.PeerAddress
+	address exchange.PeerAddress
 	service *discovery.Service
 	status  *discovery.Status
 	log     *slog.Logger
@@ -51,7 +52,16 @@ type Peer struct {
 	connecting            *connection
 	connectionInitiatedAt time.Time
 	monitor               *monitor
-	observers             []*observerEntry
+
+	// events are the peer's observers (observer.go).
+	events peerEvents
+	// announced is set, under mu, once the set's peer-added observers
+	// returned for the peer ([Set.OnPeerAdded]) and the sessions added
+	// meanwhile were announced; until then addSession takes a session into
+	// the peer's state at once and leaves its announcement in
+	// pendingAdded, which [Peer.announce] delivers in order.
+	announced    bool
+	pendingAdded []pendingSession
 
 	// icdAwait reports a sleeping LIT ICD peer the controller awaits
 	// (SetICDAwait); nil for a peer that is no registered ICD.
@@ -229,18 +239,19 @@ func (p *Peer) start() {
 }
 
 // goWork runs fn as one of the peer's workers (matter.js Peer.#workers),
-// unless the peer is closed.
-func (p *Peer) goWork(fn func()) {
+// unless the peer is closed; it reports whether fn was started.
+func (p *Peer) goWork(fn func()) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.closed {
-		return
+		return false
 	}
 	p.workers.Add(1)
 	go func() {
 		defer p.workers.Done()
 		fn()
 	}()
+	return true
 }
 
 // onServiceChanged: an operational TXT record states SII, SAI, SAT, T and
@@ -403,14 +414,7 @@ func (p *Peer) save() (again bool) {
 			p.log.Error("matter.controller.peer.save_failed", slog.Any("err", err))
 		}
 	}
-	if h := p.set.ctx.Updated; h != nil {
-		h(p)
-	}
-	for _, o := range p.observing() {
-		if o.Updated != nil {
-			o.Updated()
-		}
-	}
+	p.events.updated.Emit(p.log, observerPanic, "updated", struct{}{})
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	again = p.resave
@@ -422,6 +426,17 @@ func (p *Peer) save() (again bool) {
 // the session's (UDP branch of Peer.ts:141-166), the session's reported
 // parameters replace the descriptor's when it reported any (:176-178),
 // and the session leaves the peer when it begins to close (:168-174).
+//
+// It never waits. Until the set announced the peer ([Set.OnPeerAdded]) the
+// session's announcement — the session-added event and the watch for its
+// close — is held and delivered once the peer-added observers returned
+// ([Peer.announce]), so they see the peer before any session of it, also
+// one an Adopt of the same address hands it meanwhile, from another
+// goroutine or from a peer-added observer itself. matter.js orders the
+// two by construction: PeerSet.added (packages/protocol/src/peer/PeerSet.ts:131-133
+// at db91886c) is emitted inside BasicSet.add
+// (`#added`, packages/general/src/util/Set.ts:140), which runs before the adopting
+// call adds its session (PeerSet.ts:121-124).
 func (p *Peer) addSession(s *exchange.Session) {
 	// The discovered addresses are read before the lock: the read waits
 	// for the discovery loop, and the peer's lock held across it would
@@ -442,7 +457,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 	// MessageChannel.networkAddressChanged, which the socket swap of
 	// ExchangeManager.ts:484-486 at db021da0 emits (W4-ctlnet-02;
 	// R2-P6-doc-2906).
-	s.OnAddressChanged(func(*net.UDPAddr) { p.followAddress(s) })
+	stopFollow := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
 	// Only a known medium pads the session's exchanges: the unknown
 	// fallback would inflate every exchange of a peer never characterised
 	// (Peer.ts:182-186).
@@ -462,23 +477,62 @@ func (p *Peer) addSession(s *exchange.Session) {
 		p.desc.TCPUnsupported = false
 		p.changedLocked()
 	}
-	p.mu.Unlock()
-	p.sessionAdded()
-	if fn := p.set.ctx.SessionAdded; fn != nil {
-		fn(p, s)
+	if !p.announced {
+		p.pendingAdded = append(p.pendingAdded, pendingSession{s: s, stopFollow: stopFollow})
+		p.mu.Unlock()
+		return
 	}
-	for _, o := range p.observing() {
-		if o.SessionAdded != nil {
-			o.SessionAdded(s)
+	p.mu.Unlock()
+	p.sessionAnnounced(s, stopFollow)
+}
+
+// pendingSession is a session added before its peer was announced, with
+// the end of its address follow.
+type pendingSession struct {
+	s          *exchange.Session
+	stopFollow func()
+}
+
+// announce delivers the sessions added before the set announced the peer,
+// in order, until none is left, and then marks the peer announced: a
+// session added while it delivers is delivered too, and from the mark on
+// addSession delivers its own. The set calls it once its peer-added
+// observers returned.
+func (p *Peer) announce() {
+	for {
+		p.mu.Lock()
+		pending := p.pendingAdded
+		p.pendingAdded = nil
+		if len(pending) == 0 {
+			p.announced = true
+			p.mu.Unlock()
+			return
+		}
+		p.mu.Unlock()
+		for _, a := range pending {
+			p.sessionAnnounced(a.s, a.stopFollow)
 		}
 	}
-	p.goWork(func() {
+}
+
+// sessionAnnounced is the announcement of a session the peer took: the
+// connection process yields to it, the session-added observers run, and
+// the session leaves the peer when it begins to close.
+func (p *Peer) sessionAnnounced(s *exchange.Session, stopFollow func()) {
+	p.sessionAdded()
+	p.events.sessionAdded.Emit(p.log, observerPanic, "session_added", s)
+	// The worker ends the follow; a peer closed since the unlock starts
+	// none, so the follow ends here.
+	if !p.goWork(func() {
+		defer stopFollow()
 		select {
 		case <-s.Closing():
 			p.removeSession(s)
 		case <-p.ctx.Done():
 		}
-	})
+	}) {
+		stopFollow()
+	}
 }
 
 // followAddressLocked makes the session's address the operational address
@@ -494,11 +548,11 @@ func (p *Peer) addSession(s *exchange.Session) {
 // addrs are the service's discovered addresses, read by the caller before
 // it took the lock (addSession).
 func (p *Peer) followAddressLocked(s *exchange.Session, addrs []discovery.Address) {
-	a := s.Addr()
+	a := s.Route().UDPAddr()
 	if a == nil {
 		return
 	}
-	if s.Transport() == exchange.TransportTCP {
+	if s.Transport() == route.TransportTCP {
 		if len(addrs) == 0 {
 			return
 		}
@@ -546,9 +600,9 @@ func (p *Peer) followAddress(s *exchange.Session) {
 	p.followAddressLocked(s, discovered)
 }
 
-// removeSession drops a closing session; the set's Disconnected hook runs
-// when it was the last (PeerSet.ts:97-101), then the observers'
-// SessionDeleted (the set observes the peer's sessions first).
+// removeSession drops a closing session; the set's disconnected observers
+// run when it was the last (PeerSet.ts:97-101), then the peer's
+// session-deleted ones (the set observes the peer's sessions first).
 func (p *Peer) removeSession(s *exchange.Session) {
 	p.mu.Lock()
 	n := len(p.sessions)
@@ -556,17 +610,13 @@ func (p *Peer) removeSession(s *exchange.Session) {
 	removed := n > len(p.sessions)
 	last := removed && len(p.sessions) == 0
 	p.mu.Unlock()
-	if last && p.set.ctx.Disconnected != nil {
-		p.set.ctx.Disconnected(p)
+	if last {
+		p.set.events.disconnected.Emit(p.set.log, observerPanic, "disconnected", p)
 	}
 	if !removed {
 		return
 	}
-	for _, o := range p.observing() {
-		if o.SessionDeleted != nil {
-			o.SessionDeleted(s)
-		}
-	}
+	p.events.sessionDeleted.Emit(p.log, observerPanic, "session_deleted", s)
 }
 
 // Exchanges is the exchange manager the peer's sessions live on — the
@@ -575,7 +625,7 @@ func (p *Peer) removeSession(s *exchange.Session) {
 func (p *Peer) Exchanges() *exchange.Manager { return p.set.ctx.Exchanges }
 
 // Address is the peer's address.
-func (p *Peer) Address() handshake.PeerAddress { return p.address }
+func (p *Peer) Address() exchange.PeerAddress { return p.address }
 
 // Descriptor returns a copy of the peer's descriptor.
 func (p *Peer) Descriptor() Descriptor {
@@ -623,18 +673,18 @@ func (p *Peer) NewestSession() *exchange.Session { return p.newestOn(nil) }
 
 // NewestSessionOn is [Peer.NewestSession] among the sessions over t —
 // Peer.newestSession(type) (Peer.ts:582-602 at db021da0).
-func (p *Peer) NewestSessionOn(t exchange.Transport) *exchange.Session { return p.newestOn(&t) }
+func (p *Peer) NewestSessionOn(t route.Transport) *exchange.Session { return p.newestOn(&t) }
 
 // SessionFor is the newest session over the first transport
 // [Peer.ResolveTransports] lists for required and preferred that has one,
 // the newest of all without a list — Peer.connect's lookup
 // (Peer.ts:438-447), which PeerExchangeProvider repeats for each exchange
 // (PeerExchangeProvider.ts:104-115).
-func (p *Peer) SessionFor(required, preferred *exchange.Transport) *exchange.Session {
+func (p *Peer) SessionFor(required, preferred *route.Transport) *exchange.Session {
 	return p.sessionFor(p.ResolveTransports(required, preferred))
 }
 
-func (p *Peer) sessionFor(transports []exchange.Transport) *exchange.Session {
+func (p *Peer) sessionFor(transports []route.Transport) *exchange.Session {
 	if transports == nil {
 		return p.NewestSession()
 	}
@@ -648,7 +698,7 @@ func (p *Peer) sessionFor(transports []exchange.Transport) *exchange.Session {
 
 // liveSessionLocked reports whether the peer holds a live session over
 // one of transports, any transport for nil. The caller holds p.mu.
-func (p *Peer) liveSessionLocked(transports []exchange.Transport) bool {
+func (p *Peer) liveSessionLocked(transports []route.Transport) bool {
 	for _, s := range p.sessions {
 		if s.IsClosing() {
 			continue
@@ -660,7 +710,7 @@ func (p *Peer) liveSessionLocked(transports []exchange.Transport) bool {
 	return false
 }
 
-func (p *Peer) newestOn(t *exchange.Transport) *exchange.Session {
+func (p *Peer) newestOn(t *route.Transport) *exchange.Session {
 	// The order is the monotonic reading of the last message heard
 	// (exchange.Session.ActiveMonotonic), so a wall-clock step between
 	// two sessions' traffic does not reverse it — matter.js keeps

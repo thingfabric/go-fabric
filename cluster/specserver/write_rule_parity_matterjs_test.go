@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,10 +21,10 @@ import (
 func identifyWithRule(t *testing.T, ruleCalls *int, snk *sink) *specserver.Server {
 	t.Helper()
 	srv, err := specserver.New(identify.Definition, specserver.Selection{}, specserver.Config{
-		Initial:  map[uint32]any{identify.AttrIdentifyTime: uint16(5)},
-		Handlers: map[uint32]specserver.CommandHandler{identify.CmdIdentify: func(context.Context, any) (any, error) { return nil, nil }},
+		Initial:  map[datatype.AttributeID]any{identify.AttrIdentifyTime: uint16(5)},
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{identify.CmdIdentify: func(context.Context, any) (any, error) { return nil, nil }},
 		Sink:     snk,
-		WriteRule: func(_ context.Context, _ uint32, v any) error {
+		WriteRule: func(_ context.Context, _ datatype.AttributeID, v any) error {
 			*ruleCalls++
 			if v == uint16(7) {
 				return spec.Errorf(im.StatusConstraintError, "the author's rule refuses 7")
@@ -46,17 +47,18 @@ func identifyWithRule(t *testing.T, ruleCalls *int, snk *sink) *specserver.Serve
 // :1476-1481) — and a host veto, set or removed, never removes the rule
 // (R2-P5-apispec-01, -02).
 func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var ruleCalls, vetoCalls int
 	snk := &sink{}
 	srv := identifyWithRule(t, &ruleCalls, snk)
 	refuse := errors.New("host refuses")
-	srv.SetBeforeWrite(func(context.Context, uint32, any) error { vetoCalls++; return refuse })
+	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { vetoCalls++; return refuse })
 	notified := 0
 	defer srv.OnAttributeChange(func(contract.Change) { notified++ })()
 	before := srv.MatterDataVersion()
 
-	changed, err := srv.MatterWriteChanged(ctx, identify.AttrIdentifyTime, uint64(5))
+	changedIDs, err := srv.MatterWrite(ctx, identify.AttrIdentifyTime, uint64(5))
+	changed := len(changedIDs) > 0
 	if err != nil || changed {
 		t.Fatalf("held value: changed %v err %v, want unchanged and accepted", changed, err)
 	}
@@ -67,19 +69,19 @@ func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
 		t.Fatalf("held value: version %d → %d, %d notifications", before, v, notified)
 	}
 
-	if _, err := srv.MatterWriteChanged(ctx, identify.AttrIdentifyTime, uint64(6)); !errors.Is(err, refuse) {
+	if _, err := srv.MatterWrite(ctx, identify.AttrIdentifyTime, uint64(6)); !errors.Is(err, refuse) {
 		t.Fatalf("a change: %v, want the host veto's refusal", err)
 	}
 	if vetoCalls != 1 {
 		t.Fatalf("a change: veto %d, want 1", vetoCalls)
 	}
 
-	for _, host := range []func(context.Context, uint32, any) error{
-		func(context.Context, uint32, any) error { return nil },
+	for _, host := range []func(context.Context, datatype.AttributeID, any) error{
+		func(context.Context, datatype.AttributeID, any) error { return nil },
 		nil,
 	} {
 		srv.SetBeforeWrite(host)
-		if st := statusOf(srv.MatterWrite(ctx, identify.AttrIdentifyTime, uint64(7))); st != im.StatusConstraintError {
+		if st := statusOf(func() error { _, err := srv.MatterWrite(ctx, identify.AttrIdentifyTime, uint64(7)); return err }()); st != im.StatusConstraintError {
 			t.Fatalf("rule after SetBeforeWrite(%v): status %v, want ConstraintError", host != nil, st)
 		}
 	}

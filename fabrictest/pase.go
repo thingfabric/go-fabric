@@ -16,7 +16,7 @@ import (
 // PASE establishes a PASE session from the controller to d with d's
 // passcode — the session a commissioner holds before AddNOC, with no
 // fabric — and returns a pair whose wire helpers speak over it and which
-// has no peer (internal/fabrictestseam.PASESession is the session). It is
+// has no peer (internal/fabrictestseam.Pair.PASESession is the session). It is
 // the session matter.js's tests build with
 // ProtocolMocks.NodeSession({ fabric: undefined }) (CommandInvokeResponseTest.ts
 // "refuses a fabric-scoped command over a PASE session"), established
@@ -31,11 +31,9 @@ func (c *Controller) PASE(ctx context.Context, d *Device) (*Pair, error) {
 	c.mu.RLock()
 	com, mgr := c.com, c.mgr
 	c.mu.RUnlock()
-	var s *exchange.Session
-	err := c.site.Run(ctx, func(ctx context.Context) error {
-		var err error
-		s, _, err = com.EstablishPASE(ctx, commissioner.PASEOptions{Passcode: d.Passcode(), Addresses: []*net.UDPAddr{d.Addr()}})
-		return err
+	s, err := runValue(ctx, c.site, func(ctx context.Context) (*exchange.Session, error) {
+		s, _, err := com.EstablishPASE(ctx, commissioner.PASEOptions{Passcode: d.Passcode(), Addresses: []*net.UDPAddr{d.Addr()}})
+		return s, err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("fabrictest: PASE to device %d: %w", d.index, err)

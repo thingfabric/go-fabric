@@ -15,20 +15,21 @@ package keypadinput
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0509
-	Name             = "KeypadInput"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0509
+	Name                         = "KeypadInput"
+	Revision  uint16             = 1
 )
 
 // Command ids.
 const (
-	CmdSendKey         uint32 = 0x00 // request → SendKeyResponse, M
-	CmdSendKeyResponse uint32 = 0x01 // response, M
+	CmdSendKey         datatype.CommandID = 0x00 // request → SendKeyResponse, M
+	CmdSendKeyResponse datatype.CommandID = 0x01 // response, M
 )
 
 // Feature is a KeypadInput FeatureMap bit.
@@ -278,7 +279,7 @@ func (v *SendKeyResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (SendKeyResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (SendKeyResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdSendKeyResponse
 }
 

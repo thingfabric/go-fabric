@@ -10,15 +10,16 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
-	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -34,8 +35,8 @@ import (
 // run 38114710064 saw Null for each).
 func TestEnergyMarketWireShapes(t *testing.T) {
 	f, br := startFleetBridge(t)
-	tariff := mountedEndpoint(t, br, "demo-tariff-1")
-	meter := mountedEndpoint(t, br, "demo-electricalmeter-1")
+	tariff := mountedEndpoint(t, br, "demo:tariff:1")
+	meter := mountedEndpoint(t, br, "demo:electricalmeter:1")
 	for _, trigger := range []uint64{
 		triggerTariffDataUpdated | uint64(tariff.ID)<<32, triggerPriceForecastUpdate, triggerGridForecastConditions,
 		triggerMeteringAttributesUpdate | uint64(meter.ID)<<32,
@@ -46,31 +47,28 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 	}
 	for _, ep := range []*endpoint.Endpoint{tariff, meter} {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			switch srv.MatterClusterID() {
+			switch srv.MatterDescribe().ID {
 			case cp.ClusterID, egc.ClusterID, ct.ClusterID, commtr.ClusterID:
 			default:
 				continue
 			}
-			lister, ok := srv.(contract.ClusterAttributeLister)
-			if !ok {
-				t.Fatalf("cluster 0x%04X lists no attributes", srv.MatterClusterID())
-			}
-			for _, id := range lister.MatterAttributes() {
+			for _, id := range srv.MatterDescribe().Attributes {
 				if id >= 0xFFF8 {
 					continue // the globals, written by the bridge itself
 				}
-				v, _ := srv.MatterRead(id)
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 				switch v.(type) {
 				case nil, bool, uint8, uint16, uint32, uint64, int8, int16, int32, int64, string, spec.Encodable:
 				default:
-					t.Errorf("endpoint %d cluster 0x%04X attribute 0x%04X reads as %T, which the bridge writes as null", ep.ID, srv.MatterClusterID(), id, v)
+					t.Errorf("endpoint %d cluster 0x%04X attribute 0x%04X reads as %T, which the bridge writes as null", ep.ID, srv.MatterDescribe().ID, id, v)
 				}
 			}
 		}
 	}
 	for _, c := range []struct {
-		ep            *endpoint.Endpoint
-		cluster, attr uint32
+		ep      *endpoint.Endpoint
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
 	}{
 		{tariff, ct.ClusterID, ct.AttrTariffComponents},
 		{tariff, ct.ClusterID, ct.AttrIndividualDays},
@@ -98,35 +96,35 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 // (notes/briefs/reports/K.md); anything else fails.
 func TestEnergyMarketDevices(t *testing.T) {
 	for id, want := range map[uint16]string{deviceTypeElectricalEnergyTariff: "ElectricalEnergyTariff", deviceTypeElectricalMeter: "ElectricalMeter"} {
-		if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(id)); name != want {
+		if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
 			t.Errorf("device type 0x%04X is %q in the snapshot, want %q", id, name, want)
 		}
 	}
 	_, br := startFleetBridge(t)
-	tariff := mountedEndpoint(t, br, "demo-tariff-1")
-	if tariff.DeviceType != deviceTypeElectricalEnergyTariff {
+	tariff := mountedEndpoint(t, br, "demo:tariff:1")
+	if tariff.DeviceType != datatype.DeviceTypeID(deviceTypeElectricalEnergyTariff) {
 		t.Fatalf("tariff endpoint %+v", tariff)
 	}
-	for cl, want := range map[uint32]uint32{cp.ClusterID: 1, egc.ClusterID: 1, ct.ClusterID: 63} {
-		if fm := readMounted(t, tariff, cl, cluster.AttrGlobalFeatureMap); fm != want {
+	for cl, want := range map[uint32]uint32{uint32(cp.ClusterID): 1, uint32(egc.ClusterID): 1, uint32(ct.ClusterID): 63} {
+		if fm := readMounted(t, tariff, datatype.ClusterID(cl), spec.AttrFeatureMap); fm != want {
 			t.Errorf("cluster 0x%04X FeatureMap = %v, want %d", cl, fm, want)
 		}
 	}
-	if v := readMounted(t, tariff, cp.ClusterID, cp.AttrCurrency); v != (energy.PriceCurrency{Currency: 826, DecimalPoints: 5}) {
+	if v := readMounted(t, tariff, cp.ClusterID, cp.AttrCurrency); v != (cp.Currency{Currency: 826, DecimalPoints: 5}) {
 		t.Errorf("Currency %v", v)
 	}
 	if v := readMounted(t, tariff, egc.ClusterID, egc.AttrLocalGenerationAvailable); v != true {
 		t.Errorf("LocalGenerationAvailable %v", v)
 	}
-	meter := mountedEndpoint(t, br, "demo-electricalmeter-1")
-	if meter.DeviceType != deviceTypeElectricalMeter {
+	meter := mountedEndpoint(t, br, "demo:electricalmeter:1")
+	if meter.DeviceType != datatype.DeviceTypeID(deviceTypeElectricalMeter) {
 		t.Fatalf("meter endpoint %+v", meter)
 	}
 	readMounted(t, meter, commtr.ClusterID, commtr.AttrMeteredQuantity)
 	for _, cl := range []uint32{0x0090, 0x0091} {
-		readMounted(t, meter, cl, cluster.AttrGlobalFeatureMap)
+		readMounted(t, meter, datatype.ClusterID(cl), spec.AttrFeatureMap)
 	}
-	if len(meter.PartIDs) != 1 || br.Topology().FindByID(meter.PartIDs[0]).DeviceType != deviceTypeElectricalSensor {
+	if len(meter.PartIDs) != 1 || br.Topology().FindByID(meter.PartIDs[0]).DeviceType != datatype.DeviceTypeID(deviceTypeElectricalSensor) {
 		t.Errorf("meter parts %v", meter.PartIDs)
 	}
 	for _, v := range endpoint.ValidateDeviceTypes(br.Topology()) {
@@ -178,33 +176,33 @@ func marketFleet(t *testing.T) *fleet {
 func TestTariffTriggers(t *testing.T) { //nolint:funlen // two runs of one sequence
 	f := marketFleet(t)
 	srv := f.energyTariff.tariff.Underlying()
-	read := func(attr uint32) any {
-		v, _ := srv.MatterRead(attr)
+	read := func(attr datatype.AttributeID) any {
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 		return v
 	}
 	for run := range 2 {
 		fireMarket(t, f, triggerTariffDataUpdated)
-		info, ok := read(ct.AttrTariffInfo).(energy.TariffInformation)
+		info, ok := read(ct.AttrTariffInfo).(ct.TariffInformationStruct)
 		if !ok {
 			t.Fatalf("run %d: no TariffInfo", run)
 		}
 		if want := []string{"Full Tariff One", "Full Tariff Two"}[run]; info.TariffLabel.Value != want {
 			t.Errorf("run %d: tariff %q, want %q", run, info.TariffLabel.Value, want)
 		}
-		components := read(ct.AttrTariffComponents).(spec.List[energy.TariffComponent])
-		resp, err := srv.MatterInvoke(context.Background(), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: components[0].TariffComponentId})
+		components := read(ct.AttrTariffComponents).(spec.List[ct.TariffComponentStruct])
+		resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: components[0].TariffComponentId})
 		if err != nil || resp.(ct.GetTariffComponentResponse).Label.Null {
 			t.Errorf("run %d: GetTariffComponent %v %v", run, resp, err)
 		}
-		entries := read(ct.AttrDayEntries).(spec.List[energy.TariffDayEntry])
-		if _, err := srv.MatterInvoke(context.Background(), ct.CmdGetDayEntry, ct.GetDayEntryRequest{DayEntryId: entries[0].DayEntryId}); err != nil {
+		entries := read(ct.AttrDayEntries).(spec.List[ct.DayEntryStruct])
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetDayEntry, ct.GetDayEntryRequest{DayEntryId: entries[0].DayEntryId}); err != nil {
 			t.Errorf("run %d: GetDayEntry %v", run, err)
 		}
 		// The current day is the preset's, the declared test clock's — not
 		// the node's (issue 491).
 		currentDay, nextDay := read(ct.AttrCurrentDay), read(ct.AttrNextDay)
 		presetDay := uint32(time.Unix(tariffPresets[run].testTimestamp, 0).Sub(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)) / time.Second) // Matter epoch-s
-		if day, ok := currentDay.(energy.TariffDay); !ok || day.Date != presetDay {
+		if day, ok := currentDay.(ct.DayStruct); !ok || day.Date != presetDay {
 			t.Errorf("run %d: CurrentDay %v, want the preset's day %d", run, currentDay, presetDay)
 		}
 		if date, ok := read(ct.AttrCurrentDayEntryDate).(uint32); !ok || date/86400 != presetDay/86400 {
@@ -294,15 +292,15 @@ func TestPriceAndGridTriggers(t *testing.T) {
 		t.Errorf("CurrentPrice %+v", p)
 	}
 	fireMarket(t, f, triggerPriceForecastUpdate|0x0000_0001_0000_0000) // endpoint bits are cleared
-	if v, _ := d.price.Underlying().MatterRead(cp.AttrPriceForecast); len(v.(spec.List[energy.CommodityPrice])) != 56 {
-		t.Errorf("PriceForecast %d entries", len(v.(spec.List[energy.CommodityPrice])))
+	if v, _ := d.price.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.AttrPriceForecast); len(v.(spec.List[cp.CommodityPriceStruct])) != 56 {
+		t.Errorf("PriceForecast %d entries", len(v.(spec.List[cp.CommodityPriceStruct])))
 	}
 	fireMarket(t, f, triggerGridCurrentConditions)
-	if v, _ := d.grid.Underlying().MatterRead(egc.AttrCurrentConditions); v.(energy.GridConditions).GridCarbonIntensity != 230 {
+	if v, _ := d.grid.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), egc.AttrCurrentConditions); v.(egc.ElectricalGridConditionsStruct).GridCarbonIntensity != 230 {
 		t.Errorf("CurrentConditions %v", v)
 	}
 	fireMarket(t, f, triggerGridForecastConditions)
-	if v, _ := d.grid.Underlying().MatterRead(egc.AttrForecastConditions); len(v.(spec.List[energy.GridConditions])) != 48 {
+	if v, _ := d.grid.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), egc.AttrForecastConditions); len(v.(spec.List[egc.ElectricalGridConditionsStruct])) != 48 {
 		t.Errorf("ForecastConditions %v", v)
 	}
 	for amount, want := range map[int64]string{5000: "Low", 15000: "Medium", 30000: "High"} {
@@ -310,7 +308,7 @@ func TestPriceAndGridTriggers(t *testing.T) {
 			t.Errorf("priceDescription(%d) = %q", amount, got)
 		}
 	}
-	for level, want := range map[int16]energy.ThreeLevel{50: egc.ThreeLevelLow, 200: egc.ThreeLevelMedium, 500: egc.ThreeLevelHigh} {
+	for level, want := range map[int16]egc.ThreeLevelEnum{50: egc.ThreeLevelLow, 200: egc.ThreeLevelMedium, 500: egc.ThreeLevelHigh} {
 		if got := carbonLevel(level); got != want {
 			t.Errorf("carbonLevel(%d) = %d", level, got)
 		}

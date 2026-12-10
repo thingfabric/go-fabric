@@ -10,13 +10,15 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestLookup: the registry finds a generated type by its 32-bit device
 // type id and misses an unknown id and one above 0xFFFF.
 func TestLookup(t *testing.T) {
 	t.Parallel()
-	if ty, ok := Lookup(uint32(OnOffPlugInUnitID)); !ok || ty.ID != OnOffPlugInUnitID || ty.Name != "OnOffPlugInUnit" {
+	if ty, ok := Lookup(OnOffPlugInUnitID); !ok || ty.ID != OnOffPlugInUnitID || ty.Name != "OnOffPlugInUnit" {
 		t.Fatalf("Lookup(OnOffPlugInUnit) %v %v", ty, ok)
 	}
 	for _, id := range []uint32{
@@ -24,12 +26,12 @@ func TestLookup(t *testing.T) {
 		0x0001_010A, // above 0xFFFF: not OnOffPlugInUnit
 		0xFFFF_FFFF, // the client view's unknown device type
 	} {
-		if ty, ok := Lookup(id); ok || ty != nil {
+		if ty, ok := Lookup(datatype.DeviceTypeID(id)); ok || ty != nil {
 			t.Errorf("Lookup(%#x) = %v", id, ty.Name)
 		}
 	}
 	for _, ty := range Types() {
-		if got, ok := Lookup(uint32(ty.ID)); !ok || got.ID != ty.ID || got.Name != ty.Name {
+		if got, ok := Lookup(ty.ID); !ok || got.ID != ty.ID || got.Name != ty.Name {
 			t.Errorf("Lookup(%#x) misses %s", ty.ID, ty.Name)
 		}
 	}

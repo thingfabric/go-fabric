@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -21,7 +22,7 @@ import (
 // Binding server.
 func lightSwitch(t *testing.T, key string) *device.OnOffLightSwitch {
 	t.Helper()
-	sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey(key), Name: key})
+	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestBindingSyncFollowsTheNewestTopology(t *testing.T) {
 	if err := <-added; err != nil {
 		t.Fatal(err)
 	}
-	var want []uint16
+	var want []datatype.EndpointNumber
 	for _, e := range n.Endpoints() {
 		for _, c := range e.Clusters {
 			if c.ID == binding.ClusterID {

@@ -26,7 +26,7 @@ func TestEventCursorAtTheTopOfTheRange(t *testing.T) {
 		ctx := context.Background()
 		st := &client.MemoryStore{}
 		hl := newHookLog()
-		sn := newScriptedNode(t, client.Config{ID: "peer1", Store: st, AutoSubscribe: true, NewlyCommissioned: true, Hooks: hl.hooks()})
+		sn := newScriptedNode(t, client.Config{ID: "peer1", Store: st, AutoSubscribe: true, NewlyCommissioned: true}, hl.observe)
 		started := make(chan error, 1)
 		go func() { started <- sn.node.Start(ctx) }()
 		read := sn.next(t)
@@ -49,7 +49,7 @@ func TestEventCursorAtTheTopOfTheRange(t *testing.T) {
 		}
 		hl.wait(t, client.Disconnected)
 
-		sn2 := newScriptedNode(t, client.Config{ID: "peer1", Store: st, Hooks: newHookLog().hooks()})
+		sn2 := newScriptedNode(t, client.Config{ID: "peer1", Store: st}, newHookLog().observe)
 		if err := sn2.node.Start(ctx); err != nil {
 			t.Fatal(err)
 		}

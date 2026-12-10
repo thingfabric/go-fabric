@@ -14,7 +14,11 @@ import (
 	"math/big"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -22,7 +26,7 @@ import (
 // vendorUpdatingStore adds the vendor-id capability to the fake store.
 type vendorUpdatingStore struct{ *fakeStore }
 
-func (s vendorUpdatingStore) UpdateFabricVendorID(_ context.Context, idx uint8, vid uint16) error {
+func (s vendorUpdatingStore) UpdateFabricVendorID(_ context.Context, idx datatype.FabricIndex, vid datatype.VendorID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f, ok := s.fabrics[idx]
@@ -53,45 +57,42 @@ func TestSetVidVerificationStatementParityMatterJS(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(vendorUpdatingStore{fs}, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: vendorUpdatingStore{fs}, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, _, fabricIndex := commissionTestFabric(ctx, t, oc)
-	fctx := im.WithFabricFilter(ctx, true, fabricIndex)
-	set := func(c context.Context, req core.SetVidVerificationStatementRequest) error {
+	fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
+	set := func(c context.Context, req opcredsdef.SetVidVerificationStatementRequest) error {
 		_, err := oc.MatterInvoke(c, 0x0C, req)
 		return err
 	}
-	if got := vidStatusOf(t, set(ctx, core.SetVidVerificationStatementRequest{HasVendorID: true, VendorID: 1})); got != im.StatusUnsupportedAccess {
+	if got := vidStatusOf(t, set(ctx, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(1))})); got != im.StatusUnsupportedAccess {
 		t.Errorf("without an accessing fabric: %v, want UnsupportedAccess", got)
 	}
-	if got := vidStatusOf(t, set(fctx, core.SetVidVerificationStatementRequest{})); got != im.StatusInvalidCommand {
+	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{})); got != im.StatusInvalidCommand {
 		t.Errorf("no field: %v, want InvalidCommand", got)
 	}
-	if got := vidStatusOf(t, set(fctx, core.SetVidVerificationStatementRequest{HasVendorID: true, VendorID: 0xFFF5})); got != im.StatusConstraintError {
+	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(0xFFF5))})); got != im.StatusConstraintError {
 		t.Errorf("VendorID 0xFFF5: %v, want ConstraintError", got)
 	}
-	if got := vidStatusOf(t, set(fctx, core.SetVidVerificationStatementRequest{HasVendorID: true, VendorID: 0})); got != im.StatusConstraintError {
+	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(0))})); got != im.StatusConstraintError {
 		t.Errorf("the Matter Standard VendorID 0x0000: %v, want ConstraintError (VendorId.isOperational)", got)
 	}
-	if got := vidStatusOf(t, set(fctx, core.SetVidVerificationStatementRequest{HasVidVerificationStatement: true, VidVerificationStatement: make([]byte, 10)})); got != im.StatusConstraintError {
+	if got := vidStatusOf(t, set(fctx, opcredsdef.SetVidVerificationStatementRequest{VidVerificationStatement: new(make([]byte, 10))})); got != im.StatusConstraintError {
 		t.Errorf("10-byte statement: %v, want ConstraintError", got)
 	}
 	statement := bytes.Repeat([]byte{0x21}, 85)
-	if err := set(fctx, core.SetVidVerificationStatementRequest{
-		HasVendorID: true, VendorID: 0xFFF2,
-		HasVidVerificationStatement: true, VidVerificationStatement: statement,
-	}); err != nil {
+	if err := set(fctx, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(datatype.VendorID(0xFFF2)), VidVerificationStatement: new(statement)}); err != nil {
 		t.Fatalf("valid statement: %v", err)
 	}
-	v, _ := oc.MatterReadFiltered(fctx, 0x0001)
+	v, _ := oc.MatterRead(fctx, 0x0001)
 	fab := v.([]core.FabricDescriptorStruct)
 	if len(fab) != 1 || !bytes.Equal(fab[0].VidVerificationStatement, statement) || fab[0].VendorID != 0xFFF2 {
 		t.Fatalf("Fabrics after the update: %+v", fab)
 	}
 	id, _ := fs.GetIdentity(ctx, fabricIndex)
-	vvscReq := core.SetVidVerificationStatementRequest{HasVvsc: true, Vvsc: []byte{1, 2, 3}}
+	vvscReq := opcredsdef.SetVidVerificationStatementRequest{Vvsc: new([]byte{1, 2, 3})}
 	if len(id.ICAC) > 0 {
 		if got := vidStatusOf(t, set(fctx, vvscReq)); got != im.StatusInvalidCommand {
 			t.Errorf("VVSC on a fabric with an ICAC: %v, want InvalidCommand", got)
@@ -100,15 +101,15 @@ func TestSetVidVerificationStatementParityMatterJS(t *testing.T) {
 		if err := set(fctx, vvscReq); err != nil {
 			t.Fatalf("VVSC: %v", err)
 		}
-		v, _ := oc.MatterReadFiltered(fctx, 0x0000)
+		v, _ := oc.MatterRead(fctx, 0x0000)
 		if nocs := v.([]core.NOCStruct); len(nocs) != 1 || !bytes.Equal(nocs[0].Vvsc, []byte{1, 2, 3}) {
 			t.Fatalf("NOCs after the VVSC: %+v", nocs)
 		}
 	}
-	if err := set(fctx, core.SetVidVerificationStatementRequest{HasVidVerificationStatement: true}); err != nil {
+	if err := set(fctx, opcredsdef.SetVidVerificationStatementRequest{VidVerificationStatement: new([]byte{})}); err != nil {
 		t.Fatalf("clear: %v", err)
 	}
-	v, _ = oc.MatterReadFiltered(fctx, 0x0001)
+	v, _ = oc.MatterRead(fctx, 0x0001)
 	if fab := v.([]core.FabricDescriptorStruct); fab[0].VidVerificationStatement != nil {
 		t.Fatalf("statement not cleared: %x", fab[0].VidVerificationStatement)
 	}
@@ -128,12 +129,12 @@ func TestSignVidVerificationRequestParityMatterJS(t *testing.T) {
 	_, _, fabricIndex := commissionTestFabric(ctx, t, oc)
 	clientChallenge := bytes.Repeat([]byte{0xC1}, 32)
 	attChallenge := bytes.Repeat([]byte{0xA7}, 16)
-	sctx := core.WithInvokeAttestationChallenge(im.WithFabricFilter(ctx, true, fabricIndex), attChallenge)
+	sctx := core.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), attChallenge)
 
-	if _, err := oc.MatterInvoke(sctx, 0x0D, core.SignVidVerificationRequest{FabricIndex: 99, ClientChallenge: clientChallenge}); vidStatusOf(t, err) != im.StatusConstraintError {
+	if _, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: 99, ClientChallenge: clientChallenge}); vidStatusOf(t, err) != im.StatusConstraintError {
 		t.Fatalf("unknown fabric: %v, want ConstraintError", err)
 	}
-	resp, err := oc.MatterInvoke(sctx, 0x0D, core.SignVidVerificationRequest{FabricIndex: fabricIndex, ClientChallenge: clientChallenge})
+	resp, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: clientChallenge})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,10 +151,10 @@ func TestSignVidVerificationRequestParityMatterJS(t *testing.T) {
 	tbs := []byte{1}
 	tbs = append(tbs, clientChallenge...)
 	tbs = append(tbs, attChallenge...)
-	tbs = append(tbs, fabricIndex, 1)
+	tbs = append(tbs, byte(fabricIndex), 1)
 	tbs = append(tbs, fabric.RootPublicKey...)
-	tbs = binary.BigEndian.AppendUint64(tbs, fabric.FabricID)
-	tbs = binary.BigEndian.AppendUint16(tbs, fabric.VendorID)
+	tbs = binary.BigEndian.AppendUint64(tbs, uint64(fabric.FabricID))
+	tbs = binary.BigEndian.AppendUint16(tbs, uint16(fabric.VendorID))
 	digest := sha256.Sum256(tbs)
 	rr, ss := new(big.Int).SetBytes(r.Signature[:32]), new(big.Int).SetBytes(r.Signature[32:])
 	if !ecdsa.Verify(&priv.PublicKey, digest[:], rr, ss) {

@@ -85,10 +85,11 @@ func (p policy) Judge(e surface.Element) (v surface.Verdict, reason string) {
 // policies' digest covers an injected profile's rules, so a device and a
 // node composed with different injected rules do not match.
 func WithProfiles(p surface.Policies, profiles ...surface.Profile) surface.Policies {
-	out, ok := surfaceseam.WithProfiles(p, profiles)
-	if !ok {
-		panic("surfacetest: the surface package installed no profile seam")
-	}
-	q, _ := out.(surface.Policies)
-	return q
+	return withProfiles(p, profiles)
 }
+
+// withProfiles is surface's hook (internal/surfaceseam, form V), asserted
+// once here: this package imports surface, so its init has run.
+//
+//nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
+var withProfiles = surfaceseam.WithProfiles.(func(surface.Policies, []surface.Profile) surface.Policies)

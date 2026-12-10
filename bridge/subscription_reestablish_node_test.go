@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -29,12 +30,12 @@ func TestReestablishedRecordAnswersForThisNodeOnly(t *testing.T) {
 		nw := newTestNet()
 		ctrl := newFakeController(t, nw, fab)
 		acl := accessControlACLPath()
-		acl.HasNode, acl.Node = true, resumeDeviceNode
+		acl.HasNode, acl.Node = true, datatype.NodeID(resumeDeviceNode)
 		rec := subscription.PeerSubscription{
-			SubscriptionID: 0x5150, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
+			SubscriptionID: 0x5150, FabricIndex: resumeFabricIndex, PeerNodeID: datatype.NodeID(resumeCtrlNode),
 			AttributeRequests: []im.ConcreteAttributePath{acl},
 			EventRequests: []im.ConcreteEventPath{{
-				HasNode: true, Node: resumeDeviceNode + 1,
+				HasNode: true, Node: datatype.NodeID(resumeDeviceNode + 1),
 				HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x28,
 			}},
 			IsFabricFiltered: true, MinIntervalFloor: 0, MaxIntervalCeiling: 120, MaxInterval: 120, SendInterval: 60 * time.Second,
@@ -43,7 +44,7 @@ func TestReestablishedRecordAnswersForThisNodeOnly(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = st.SaveServerSubscription(context.Background(), rec.SubscriptionID, resumeFabricIndex, resumeCtrlNode, payload)
+		_ = st.SaveServerSubscription(context.Background(), rec.SubscriptionID, resumeFabricIndex, datatype.NodeID(resumeCtrlNode), payload)
 
 		dev := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
@@ -88,7 +89,7 @@ func TestReestablishedPrimingSuppressesEventPathStatuses(t *testing.T) {
 		nw := newTestNet()
 		ctrl := newFakeController(t, nw, fab)
 		rec := subscription.PeerSubscription{
-			SubscriptionID: 0x5151, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
+			SubscriptionID: 0x5151, FabricIndex: resumeFabricIndex, PeerNodeID: datatype.NodeID(resumeCtrlNode),
 			AttributeRequests: []im.ConcreteAttributePath{
 				accessControlACLPath(),
 				{HasEndpoint: true, Endpoint: 9, HasCluster: true, Cluster: 0x6, HasAttribute: true, Attribute: 0},
@@ -104,7 +105,7 @@ func TestReestablishedPrimingSuppressesEventPathStatuses(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = st.SaveServerSubscription(context.Background(), rec.SubscriptionID, resumeFabricIndex, resumeCtrlNode, payload)
+		_ = st.SaveServerSubscription(context.Background(), rec.SubscriptionID, resumeFabricIndex, datatype.NodeID(resumeCtrlNode), payload)
 
 		dev := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
@@ -156,14 +157,14 @@ func TestReestablishStopsAtInvalidSubscription(t *testing.T) {
 			ctrl := newFakeController(t, nw, fab)
 			for _, id := range []uint32{0x701, 0x702} { // the older first
 				payload, err := subscription.MarshalPeerSubscription(subscription.PeerSubscription{
-					SubscriptionID: id, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
+					SubscriptionID: id, FabricIndex: resumeFabricIndex, PeerNodeID: datatype.NodeID(resumeCtrlNode),
 					AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()},
 					IsFabricFiltered:  true, MaxIntervalCeiling: 120, MaxInterval: 120, SendInterval: 60 * time.Second,
 				})
 				if err != nil {
 					t.Fatal(err)
 				}
-				_ = st.SaveServerSubscription(context.Background(), id, resumeFabricIndex, resumeCtrlNode, payload)
+				_ = st.SaveServerSubscription(context.Background(), id, resumeFabricIndex, datatype.NodeID(resumeCtrlNode), payload)
 			}
 			ctrl.mu.Lock()
 			ctrl.answer = tc.answer

@@ -6,6 +6,8 @@ package mrp
 import (
 	"sync"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Secure Channel protocol constants per Matter Core Spec §4.10
@@ -22,42 +24,44 @@ const (
 
 	// SCOpcodeMsgCounterSyncReq / Rsp — counter-sync (group-only;
 	// not used for unicast).
-	SCOpcodeMsgCounterSyncReq uint8 = 0x00
-	SCOpcodeMsgCounterSyncRsp uint8 = 0x01
+	SCOpcodeMsgCounterSyncReq SCOpcode = 0x00
+	SCOpcodeMsgCounterSyncRsp SCOpcode = 0x01
 
 	// StandaloneAckOpcode is the Secure Channel opcode that carries
 	// nothing but an acknowledgement.
-	StandaloneAckOpcode uint8 = 0x10
+	StandaloneAckOpcode SCOpcode = 0x10
 
 	// PBKDF param + PASE Spake2+ exchange opcodes (Spec §4.13).
-	SCOpcodePBKDFParamRequest  uint8 = 0x20
-	SCOpcodePBKDFParamResponse uint8 = 0x21
-	SCOpcodePake1              uint8 = 0x22
-	SCOpcodePake2              uint8 = 0x23
-	SCOpcodePake3              uint8 = 0x24
-	SCOpcodePakeFinished       uint8 = 0x25
+	SCOpcodePBKDFParamRequest  SCOpcode = 0x20
+	SCOpcodePBKDFParamResponse SCOpcode = 0x21
+	SCOpcodePake1              SCOpcode = 0x22
+	SCOpcodePake2              SCOpcode = 0x23
+	SCOpcodePake3              SCOpcode = 0x24
 
 	// CASE Sigma exchange opcodes (Spec §4.14).
-	SCOpcodeSigma1       uint8 = 0x30
-	SCOpcodeSigma2       uint8 = 0x31
-	SCOpcodeSigma3       uint8 = 0x32
-	SCOpcodeSigma2Resume uint8 = 0x33
+	SCOpcodeSigma1       SCOpcode = 0x30
+	SCOpcodeSigma2       SCOpcode = 0x31
+	SCOpcodeSigma3       SCOpcode = 0x32
+	SCOpcodeSigma2Resume SCOpcode = 0x33
 
 	// StatusReport carries protocol-level errors / warnings outside
 	// the IM status surface (Spec §4.10.4).
-	SCOpcodeStatusReport uint8 = 0x40
+	SCOpcodeStatusReport SCOpcode = 0x40
 
 	// SCOpcodeIcdCheckIn is the ICD Check-In message an intermittently
 	// connected device sends unsecured and unreliably to a registered
 	// client (Spec §4.22.3; matter.js SecureMessageType.IcdCheckInMessage,
 	// IcdCheckInSender.ts:64).
-	SCOpcodeIcdCheckIn uint8 = 0x50
+	SCOpcodeIcdCheckIn SCOpcode = 0x50
 
 	// DefaultStandaloneAckDelay is the typical piggyback grace window
 	// before a sender must emit a standalone ACK. Matter §4.12.7 leaves
 	// the exact delay implementation-defined but recommends ~200 ms so
 	// short interactive command bursts can ride a single packet. Drop
-	// to 0 in tests for deterministic timing.
+	// to 0 in tests for deterministic timing. It is matter.js's
+	// STANDALONE_ACK_TIMEOUT (packages/protocol/src/protocol/MRP.ts:48,
+	// 200 ms, at db91886c) and the one name of that delay: client/exchange
+	// waits it for a piggyback too (#722).
 	DefaultStandaloneAckDelay = 200 * time.Millisecond
 )
 
@@ -78,15 +82,15 @@ const (
 // the caller's job.
 type AckObligation struct {
 	// AckCounter is the message counter we must acknowledge.
-	AckCounter uint32
+	AckCounter datatype.MessageCounter
 	// SessionID is the session the original Reliable message arrived
 	// on. Exchange IDs are only unique per session (peers pick them
 	// independently), so the obligation carries both halves of the key.
-	SessionID uint16
+	SessionID datatype.SessionID
 	// ExchangeID is the exchange the original Reliable message
 	// belonged to. The standalone ACK rides the same exchange so the
 	// peer's MRP layer correlates it with the in-flight message.
-	ExchangeID uint16
+	ExchangeID datatype.ExchangeID
 	// Initiator is true when the local side opened the exchange, so it
 	// is the inverse of the flag on the message that created the
 	// obligation. The emitted standalone ACK carries it verbatim: the
@@ -115,8 +119,8 @@ type AckObligation struct {
 // collide in a single obligation slot — one peer's reliable message
 // then never gets its StandaloneAck and retransmits to its cap.
 type ExchangeKey struct {
-	SessionID  uint16
-	ExchangeID uint16
+	SessionID  datatype.SessionID
+	ExchangeID datatype.ExchangeID
 	// Initiator is true when the LOCAL side opened the exchange. It
 	// matches [AckObligation.Initiator], which the pump stamps onto the
 	// standalone ACK it emits.
@@ -166,7 +170,7 @@ func NewAckTracker(delay time.Duration) *AckTracker {
 // ReliableMessageContext.cpp:158-171 ("forcing tx of solitary ack") and
 // matter.js MessageExchange.ts:555-559 at db021da0, which send the
 // pending ack standalone before taking the new one.
-func (t *AckTracker) Owe(ackCounter uint32, sessionID, exchangeID uint16, initiator bool, now time.Time) {
+func (t *AckTracker) Owe(ackCounter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, now time.Time) {
 	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -193,7 +197,7 @@ func (t *AckTracker) Owe(ackCounter uint32, sessionID, exchangeID uint16, initia
 // Called by the dispatcher when an outbound message piggybacks the ACK
 // or when the exchange is torn down. initiator is the LOCAL side's role
 // on the exchange — the same value [AckTracker.Owe] was given.
-func (t *AckTracker) Discharge(sessionID, exchangeID uint16, initiator bool) bool {
+func (t *AckTracker) Discharge(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) bool {
 	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -220,7 +224,7 @@ func (t *AckTracker) Discharge(sessionID, exchangeID uint16, initiator bool) boo
 // chip-tool's ReliableMessaging drops the reply with
 // `Dropping message without piggyback ack when we are waiting for
 // an ack` and the subscription times out.
-func (t *AckTracker) LookupAndDischarge(sessionID, exchangeID uint16, initiator bool) (uint32, bool) {
+func (t *AckTracker) LookupAndDischarge(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) (datatype.MessageCounter, bool) {
 	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -240,7 +244,7 @@ func (t *AckTracker) LookupAndDischarge(sessionID, exchangeID uint16, initiator 
 // further retransmits. Mirrors matter.js MessageExchange.ts:428-433
 // (duplicate + requiresAck → sendStandaloneAckForMessage immediately).
 // Returns whether an obligation existed.
-func (t *AckTracker) ExpediteDue(sessionID, exchangeID uint16, initiator bool) bool {
+func (t *AckTracker) ExpediteDue(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) bool {
 	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -256,7 +260,7 @@ func (t *AckTracker) ExpediteDue(sessionID, exchangeID uint16, initiator bool) b
 // Owes reports whether an obligation is pending for the (session,
 // exchange, role) triple — a displaced one handed out by [AckTracker.Due]
 // leaves the newer one it gave way to pending.
-func (t *AckTracker) Owes(sessionID, exchangeID uint16, initiator bool) bool {
+func (t *AckTracker) Owes(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	_, ok := t.pending[ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}]

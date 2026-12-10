@@ -11,10 +11,12 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
-// rearmingServer is an EVSE-shaped server: MatterQuiesce stops its timer,
+// rearmingServer is an EVSE-shaped server: MatterClose stops its timer,
 // and the SetEndpoint of a reassembly that puts it back re-arms it
 // (cluster/energy EvseServer.SetEndpoint, cluster/thermo
 // ThermostatServer.SetEndpoint). afterSetEndpoint, when set, runs after
@@ -26,12 +28,25 @@ type rearmingServer struct {
 	afterSetEndpoint func()
 }
 
-func (*rearmingServer) MatterClusterID() uint32                                { return 0x0099 }
-func (*rearmingServer) MatterRead(uint32) (any, bool)                          { return uint8(0), true }
-func (*rearmingServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*rearmingServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*rearmingServer) MatterReportable() []uint32                             { return nil }
-func (*rearmingServer) SetMatterEventEmitter(contract.EventEmitter)            {}
+func (*rearmingServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return uint8(0), true
+}
+
+func (*rearmingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (*rearmingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *rearmingServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0099)
+	return d
+}
+
+func (*rearmingServer) SetMatterEventEmitter(contract.EventEmitter) {}
 func (s *rearmingServer) setAfterSetEndpoint(fn func()) {
 	s.mu.Lock()
 	s.afterSetEndpoint = fn
@@ -44,13 +59,18 @@ func (s *rearmingServer) state() (quiesced, armed bool) {
 	return s.quiesced, s.armed
 }
 
-func (s *rearmingServer) MatterQuiesce() {
+func (s *rearmingServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	s.quiesced, s.armed = true, false
 	s.mu.Unlock()
+	return nil
 }
 
-func (s *rearmingServer) SetEndpoint(uint16) {
+// MatterStart implements [contract.Lifecycle]: rearmingServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*rearmingServer) MatterStart(context.Context) error { return nil }
+
+func (s *rearmingServer) SetEndpoint(datatype.EndpointNumber) {
 	s.mu.Lock()
 	if s.quiesced {
 		s.quiesced, s.armed = false, true
@@ -76,8 +96,7 @@ type switchedSnapshotter struct {
 func newSwitchedSnapshotter(srv contract.ClusterServer) *switchedSnapshotter {
 	return &switchedSnapshotter{
 		ep: &endpointpkg.Endpoint{
-			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("evse"), Scope: "s", DeviceAddress: "e",
-			Source: &serverSource{servers: []contract.ClusterServer{srv}},
+			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("evse"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{srv}},
 		},
 		with: true, entered: make(chan struct{}), release: make(chan struct{}),
 	}
@@ -202,8 +221,8 @@ func TestConcurrentReassemblesLeaveTheLiveServerRunning(t *testing.T) {
 }
 
 // topologyCarries reports whether srv serves on one of topo's endpoints.
-func topologyCarries(topo *endpointpkg.Topology, srv contract.ClusterQuiescer) bool {
-	for _, q := range quiescers(topo) {
+func topologyCarries(topo *endpointpkg.Topology, srv contract.Lifecycle) bool {
+	for _, q := range lifecycles(topo) {
 		if q == srv {
 			return true
 		}

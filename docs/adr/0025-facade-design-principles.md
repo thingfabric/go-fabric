@@ -127,3 +127,52 @@ principle 1 or 5.
   watches the seams as it watches the facade (principle 4, 9).
 - A principle that proves wrong is changed here, with the date and the
   reason, not worked around in a wave.
+
+## Amendment of 2026-12-07 — principle 3 is a checked rule, principle 8 holds below the facade
+
+Wave v0.36.0, review findings E1 and E20, owner decision C-O3.
+
+- **Principle 3, sharpened.** An exported alias of another package's type
+  exists only in the four packages that own a role's vocabulary — `node`,
+  `controller`, and beside them `device` (the product package, principle
+  1) and `controller/client`; everywhere else a type has one name, the
+  declaring package's, and the lower packages' forwarding aliases are
+  removed. A signature of `node` or `controller` names only the facade's
+  vocabulary — `node/...`, `controller`, `controller/client`,
+  `device/...`, `contract`, `datatype`, `cluster/spec/...` — and a lower
+  type, an advanced seam's included, reaches it under a name the facade
+  owns. `script/archcheck` holds both (`layers.json` `aliases` and
+  `facade_signatures`, no exceptions); value re-exports (`var Err… =`,
+  `const`) are not held by it — sentinel re-exports are principle 7's.
+  Since #722 a third entry, `value_reexports`, holds them: a constant or
+  variable that only renames another package's value lives in `node`,
+  `controller` or `controller/client`, or is an exception with its reason.
+- **Principle 8, below the facade.** The callback rule is the same for
+  every observer of the module, not only the facade's: an observer is
+  registered with `On…(fn) (stop func())`, may be added by several
+  parties, runs in registration order and is removed by its `stop`; a
+  panic in one is contained and logged and the others run
+  (`internal/observe`). The root servers (`GeneralCommissioning`,
+  `OperationalCredentials`), `secure/operational.Manager`'s session-close
+  observers, `controller/client`, `client/exchange`, `client/peer` and
+  `controller.SoftwareUpdates` follow it; a single replaceable slot or a
+  `Hooks` struct fixed at construction is a defect under principle 2.
+  The containment of a panic is the module's own rule
+  (`docs/guides/concurrency.md`), not a statement about how matter.js
+  handles an observer's error.
+
+## Amendment of 2026-12-09 — the deprecation window is suspended until `v1.0.0`
+
+PR D, review K8. Principles 4 and 9 name the deprecation window as if it
+were in force: the advanced seams are public API "under the same
+deprecation window as the facade", and "the deprecation window of
+`README.md` applies as written". Since the owner's decision of 2026-12-04
+(`README.md` §The deprecation window, "Suspended until `v1.0.0`") it does
+not apply before `v1.0.0`: a replaced identifier of the facade or of an
+advanced seam is removed in the release that replaces it, without a
+`Deprecated:` paragraph or a forwarding name, and announced under
+`### Changed` or `### Removed` with its migration. The rest of both
+principles stands: the seams are public API that apidiff watches like the
+facade, and no break ships unannounced — `script/apidiff -check` reads the
+`Changed`, `Removed` and `Deprecated` sections of `[Unreleased]`
+(`script/apidiff/check.go`). From `v1.0.0` both sentences apply as written.

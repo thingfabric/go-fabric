@@ -152,14 +152,23 @@ func TestService_AddressChanges(t *testing.T) {
 func TestService_AddressChangesEndWithTheService(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
+	deliver(t, n, 0, []dns.RR{srvRR(instQ, hostQ, 5540, 120, true)}, aRR(hostQ, "192.0.2.1", 120, false), aaaaRR(hostQ, "fd00::1", 120, false))
 	s := NewService(n, instQ)
+	// One address is read: the stream waits to hand on the second, and
+	// Close ends it there — with the cache still open — and waits for it.
 	ch := s.AddressChanges(t.Context())
+	limit, stop := context.WithTimeout(t.Context(), 2*time.Second)
+	defer stop()
+	select {
+	case <-ch:
+	case <-limit.Done():
+		t.Fatal("no address change")
+	}
 	s.Close()
 	s.Close()
-	deliver(t, n, 0, []dns.RR{srvRR(instQ, hostQ, 5540, 120, true)}, aRR(hostQ, "192.0.2.1", 120, false))
-	_ = n.Close()
 	for range ch { //nolint:revive // drain until closed
 	}
+	_ = n.Close()
 	closed := NewService(n, instQ)
 	if closed.Addresses() != nil || closed.Reachable() {
 		t.Fatal("a service on a closed cache is empty")

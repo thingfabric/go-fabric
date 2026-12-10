@@ -29,10 +29,11 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
@@ -91,7 +92,7 @@ func (d *cancelDevice) handle(req imRequest) (opcode uint8, payload []byte, ok b
 // isRead and isCommand name what a device withholds.
 func isRead(req imRequest) bool { return req.opcode == im.OpcodeReadRequest }
 
-func isCommand(command uint32) func(imRequest) bool {
+func isCommand(command datatype.CommandID) func(imRequest) bool {
 	return func(req imRequest) bool {
 		if req.opcode != im.OpcodeInvokeRequest {
 			return false
@@ -252,7 +253,7 @@ func TestCommissioningCancelParity(t *testing.T) {
 		f, _ := newTestFlow(t, dev.handle)
 		// A finalization that does not observe the cancel (the callback's
 		// ctx is Go's, matter.js's gets none).
-		f.transition = func(context.Context, handshake.PeerAddress, bool) (*interaction.Interaction, error) {
+		f.transition = func(context.Context, exchange.PeerAddress, bool) (*interaction.Interaction, error) {
 			cancel(errCallerGaveUp)
 			return nil, nil
 		}
@@ -278,12 +279,12 @@ func TestCommissioningCancelParity(t *testing.T) {
 			return dev.handle(req)
 		})
 		var started atomic.Bool
-		opts := Options{FinalizeCommissioning: func(context.Context, handshake.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
+		opts := Options{FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 			started.Store(true)
 			return nil
 		}}
 		pase := f.interaction().Session()
-		f.transition = func(ctx context.Context, addr handshake.PeerAddress, concurrent bool) (*interaction.Interaction, error) {
+		f.transition = func(ctx context.Context, addr exchange.PeerAddress, concurrent bool) (*interaction.Interaction, error) {
 			return f.c.transitionToCase(ctx, pase, addr, concurrent, opts)
 		}
 		f.steps = []step{armStep(f), {18, 1, "Reconnect", f.reconnectWithDevice}}
@@ -327,7 +328,7 @@ func TestSplitCommissioningHandOffOutlastsTimeLimit(t *testing.T) {
 	dev := newCancelDevice()
 	dev.info.MaxCumulativeFailsafeSeconds = 100
 	f, clock := newTestFlow(t, dev.handle)
-	f.transition = func(context.Context, handshake.PeerAddress, bool) (*interaction.Interaction, error) {
+	f.transition = func(context.Context, exchange.PeerAddress, bool) (*interaction.Interaction, error) {
 		clock.Advance(101 * time.Second)
 		return nil, nil
 	}
@@ -338,15 +339,15 @@ func TestSplitCommissioningHandOffOutlastsTimeLimit(t *testing.T) {
 }
 
 // blockingStore is the test trust store whose revocation lookup cancels
-// the commissioning and then waits until released — a DCL lookup that
-// takes no cancel signal.
+// the commissioning and then waits until released — a host's lookup that
+// does not heed its context.
 type blockingStore struct {
 	*attestation.StaticStore
 	cancel  context.CancelCauseFunc
 	release chan struct{}
 }
 
-func (s *blockingStore) IsRevoked([]byte, []byte, string) (bool, error) {
+func (s *blockingStore) IsRevoked(context.Context, []byte, []byte, string) (bool, error) {
 	s.cancel(errCallerGaveUp)
 	<-s.release
 	return false, nil

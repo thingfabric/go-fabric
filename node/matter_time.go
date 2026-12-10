@@ -80,7 +80,7 @@ func (n *Node) checkMatterTime(ep Endpoint) error {
 		}
 		for _, srv := range e.spec.Source.MatterClusterServers() {
 			if p, ok := srv.(matterTimeParticipant); ok && p.RequiresMatterTime() {
-				return fmt.Errorf("%w: endpoint %q, cluster 0x%04X", errNoMatterTime, e.key, srv.MatterClusterID())
+				return fmt.Errorf("%w: endpoint %q, cluster 0x%04X", errNoMatterTime, e.key, srv.MatterDescribe().ID)
 			}
 		}
 	}
@@ -108,7 +108,7 @@ func (n *Node) attachMatterTime(t *endpoint.Topology) error {
 			case !ok:
 				continue
 			case ts == nil && p.RequiresMatterTime():
-				return fmt.Errorf("%w: endpoint %d, cluster 0x%04X", errNoMatterTime, ep.ID, srv.MatterClusterID())
+				return fmt.Errorf("%w: endpoint %d, cluster 0x%04X", errNoMatterTime, ep.ID, srv.MatterDescribe().ID)
 			case ts == nil:
 				continue
 			}

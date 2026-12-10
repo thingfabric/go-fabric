@@ -9,8 +9,11 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -40,12 +43,12 @@ func (s *stallingStore) stall(kind string) {
 	}
 }
 
-func (s *stallingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (uint8, error) {
+func (s *stallingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
 	s.stall("AddFabric")
 	return s.restartStore.AddFabric(ctx, rec)
 }
 
-func (s *stallingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex uint8, c mstore.FabricCredentials) error {
+func (s *stallingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c mstore.FabricCredentials) error {
 	s.stall("UpdateFabricCredentials")
 	return s.restartStore.UpdateFabricCredentials(ctx, fabricIndex, c)
 }
@@ -83,9 +86,9 @@ func expireDuringStall(t *testing.T, st *stallingStore, oc *core.OperationalCred
 // expiry waits for the command instead of finding nothing to revert.
 func TestOpcreds_ExpiryDuringAddNOC_RevertsTheFabric(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := &stallingStore{restartStore: memstore.New(), armed: "AddFabric", entered: make(chan struct{}), release: make(chan struct{})}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,20 +105,20 @@ func TestOpcreds_ExpiryDuringUpdateNOC_RestoresTheIdentity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := &stallingStore{restartStore: memstore.New(), entered: make(chan struct{}), release: make(chan struct{})}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 	commitForTest(t, oc) // CommissioningComplete
 	before, _ := st.GetIdentity(ctx, idx)
-	fabCtx := im.WithFabricFilter(ctx, true, idx)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
 	st.mu.Lock()
 	st.armed = "UpdateFabricCredentials"
 	st.mu.Unlock()
 	waited := expireDuringStall(t, st, oc, func() {
-		_, _ = oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
+		_, _ = oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 	})
 	after, _ := st.GetIdentity(ctx, idx)
 	if !bytes.Equal(after.NOC, before.NOC) {
@@ -145,13 +148,13 @@ func (c *drawnKeyCtx) Value(key any) any {
 // recording its CSR leaves no key pair behind — the end waits for the
 // command, as for AddNOC and UpdateNOC (nocMu), and clears what it
 // recorded. The fail-safe context and its key pair end together (matter.js
-// db021da0 packages/protocol/src/common/FailsafeContext.ts:61, the
-// FabricBuilder created once per context, and :176-185, which builds the
-// CSR and records its session and for-update flag in one step).
+// packages/protocol/src/common/FailsafeContext.ts:61, the FabricBuilder
+// created once per context, and :180-189, which builds the CSR and records
+// its session and for-update flag in one step).
 func TestOpcreds_ExpiryDuringCSRRequest_LeavesNoPendingKey(t *testing.T) {
 	t.Parallel()
 	st := memstore.New()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +171,7 @@ func TestOpcreds_ExpiryDuringCSRRequest_LeavesNoPendingKey(t *testing.T) {
 			waited = true
 		}
 	}})
-	if _, err := oc.MatterInvoke(ctx, 0x04, core.CSRRequest{CSRNonce: make([]byte, 32)}); err != nil {
+	if _, err := oc.MatterInvoke(ctx, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 	<-expiryDone

@@ -13,7 +13,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
@@ -27,6 +26,7 @@ import (
 	ctldcl "thingfabric.dev/go-fabric/controller/dcl"
 	"thingfabric.dev/go-fabric/controller/dcl/snapshot"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -71,11 +71,8 @@ type stack struct {
 	certs    *ctldcl.CertificateStore
 	policy   attestation.Policy
 
-	// images is the OTA push's image store; onStatus the serving
-	// command's observer of the update statuses, under statusMu.
-	images   *softwareupdate.Images
-	statusMu sync.Mutex
-	onStatus func(p softwareupdate.Peer, st softwareupdate.Status, v uint32)
+	// images is the OTA push's image store.
+	images *softwareupdate.Images
 	// restore undoes what a command changed on a node for its run; close
 	// runs it, so every return of the command — an error after the
 	// change included — undoes it (R2-C2-err-2651).
@@ -159,6 +156,10 @@ func openStack(e *env) (_ *stack, err error) {
 	if s.certs != nil {
 		online = s.certs
 	}
+	trust, err := attestation.Trust(mode, snap, online)
+	if err != nil {
+		return nil, fmt.Errorf("--trust: %w", err)
+	}
 	// The socket is this tool's, for --listen's IPv4 preference;
 	// controller.New serves it and closes it.
 	l, err := udp.New(udp.Config{LocalAddr: e.opts.listen, PreferIPv4: isIPv4Listen(e.opts.listen)})
@@ -170,7 +171,7 @@ func openStack(e *env) (_ *stack, err error) {
 		openNames = hooks.names
 	}
 	cfg := controller.Config{
-		DB: s.db, Attestation: attestation.Trust(mode, snap, online), Listener: l,
+		DB: s.db, Attestation: trust, Listener: l,
 		VendorID: fabricVendorID, Label: fabricLabel, CAKey: rootSigner, Sealer: sealer,
 		Logger: e.log, Node: client.Config{Logger: e.log}, ManualStart: true, Names: openNames,
 	}
@@ -304,17 +305,17 @@ func attestationPolicy(e *env) (attestation.Policy, error) {
 var errUnknownNode = errors.New("unknown node")
 
 // parseNodeID reads a node id, decimal or 0x hex.
-func parseNodeID(s string) (uint64, error) {
+func parseNodeID(s string) (datatype.NodeID, error) {
 	id, err := strconv.ParseUint(s, 0, 64)
 	if err != nil || id == 0 {
 		return 0, fmt.Errorf("node id %q", s)
 	}
-	return id, nil
+	return datatype.NodeID(id), nil
 }
 
 // node finds a paired node by its node id or the registry's local id
 // ("peer1").
-func (s *stack) node(arg string) (*client.Node, uint64, error) {
+func (s *stack) node(arg string) (*client.Node, datatype.NodeID, error) {
 	if strings.HasPrefix(arg, "peer") {
 		if n := s.reg.Get(arg); n != nil {
 			addr, _ := n.PeerAddress()

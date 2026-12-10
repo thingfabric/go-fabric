@@ -14,12 +14,29 @@ import (
 // [Network.InterfaceCheck].
 const netwatchDefaultInterval = netwatch.DefaultInterval
 
-// MDNS configures the DNS-SD advertiser the node builds when
-// [Config].Advertiser is nil. The zero value advertises on the network.
-type MDNS struct {
-	// Off publishes nothing (mdns.NewNoop): no commissioner discovers the
-	// node, which a controller then reaches by address alone.
-	Off bool
+// MDNS is how the node advertises over DNS-SD: through the module's mDNS
+// responder ([MDNSResponder]), not at all ([MDNSOff]), or through the
+// host's advertiser ([MDNSAdvertiser]). nil is the responder with its
+// defaults, which announces on matter.js's broadcast schedule. The
+// variants exclude each other by type.
+type MDNS interface {
+	isMDNS()
+}
+
+// MDNSOff publishes nothing (mdns.NewNoop): no commissioner discovers the
+// node, which a controller then reaches by address alone.
+type MDNSOff struct{}
+
+// MDNSAdvertiser publishes through the host's advertiser; [Node.Stop]
+// closes it, as the node's own.
+type MDNSAdvertiser struct {
+	// Advertiser is the host's advertiser; required.
+	Advertiser Advertiser
+}
+
+// MDNSResponder configures the module's mDNS responder the node builds
+// (mdns.NewResponder); the zero value is nil's.
+type MDNSResponder struct {
 	// HostName, when set, is the SRV target of every record
 	// (mdns.Responder.HostName, without ".local"): a host name the OS
 	// responder owns and publishes the address records of. Empty is the
@@ -45,10 +62,26 @@ type MDNS struct {
 	Interfaces []string
 }
 
+func (MDNSOff) isMDNS()        {}
+func (MDNSAdvertiser) isMDNS() {}
+func (MDNSResponder) isMDNS()  {}
+
+// responderOf is the responder configuration m names: m's own, the zero
+// value for nil, and ok false for MDNSOff and a host's advertiser.
+func responderOf(m MDNS) (r MDNSResponder, ok bool) {
+	switch v := m.(type) {
+	case nil:
+		return MDNSResponder{}, true
+	case MDNSResponder:
+		return v, true
+	}
+	return MDNSResponder{}, false
+}
+
 // interfaceFilter is the responder's InterfaceFilter for the
 // configuration: the default container filter, and with Interfaces every
 // interface not named as well.
-func (m MDNS) interfaceFilter() func(string) bool {
+func (m MDNSResponder) interfaceFilter() func(string) bool {
 	if len(m.Interfaces) == 0 {
 		return mdns.DefaultInterfaceFilter
 	}
@@ -65,8 +98,8 @@ type MDNSFinding = mdns.Finding
 // mdns.Service).
 type MDNSService = mdns.Service
 
-// defaultAdvertiser is the advertiser of a nil Config.Advertiser: the
-// module's mDNS responder, or Noop when Network.MDNS.Off. The responder
+// defaultAdvertiser is the node's own advertiser: the module's mDNS
+// responder, or Noop under [MDNSOff]. The responder
 // publishes every record of a service — the subtype PTRs the
 // `_L<discriminator>._sub` browse of chip-tool, Apple Home and Google Home
 // asks for included — and binds its sockets on the first Publish, so New
@@ -78,27 +111,27 @@ type MDNSService = mdns.Service
 // ServerNetworkRuntime.ts:88-97: a ServerNode loads the MdnsService and
 // advertises through it unless the host configures otherwise.
 func (n *Node) defaultAdvertiser() mdns.Advertiser {
-	m := n.cfg.Network.MDNS
-	if m.Off {
+	m, ok := responderOf(n.cfg.Network.MDNS)
+	if !ok {
 		return mdns.NewNoop()
 	}
 	r := mdns.NewResponder()
 	r.SetLogger(n.logger)
+	r.SetClock(n.cfg.Clock)
 	r.HostName = m.HostName
 	r.InterfaceFilter = m.interfaceFilter()
 	r.SetInterfaceCheckInterval(n.cfg.Network.interfaceCheck())
 	return r
 }
 
-// resolveAdvertiser builds the node's own advertiser for a nil
-// Config.Advertiser.
+// resolveAdvertiser builds the node's own advertiser unless the host
+// gave one ([MDNSAdvertiser]).
 func (n *Node) resolveAdvertiser() {
 	if n.advertiser != nil {
 		return
 	}
 	n.advertiser = n.defaultAdvertiser()
 	n.ownsAdvertiser = true
-	n.cfg.Advertiser = n.advertiser
 }
 
 // MDNSEnabled reports whether the node's advertiser publishes on the
@@ -111,18 +144,21 @@ func (n *Node) MDNSServices() []MDNSService { return n.advertiser.Active() }
 
 // DiagnoseMDNS inspects the records the node currently advertises and
 // reports what would keep a controller from finding or commissioning it
-// (mdns.Diagnose), and with [MDNS].Interfaces each named interface the
+// (mdns.Diagnose), and with [MDNSResponder].Interfaces each named interface the
 // host does not have, the default filter keeps out or that carries no
 // advertised address (mdns.DiagnoseInterfaces); nil when the advertiser
-// publishes nothing on purpose ([MDNS].Off, or a host's Noop). Errors
-// come first.
+// publishes nothing on purpose ([MDNSOff], or a host's Noop). An
+// advertiser whose network path stopped for good (mdns.Advertiser.Err,
+// a responder receive loop that gave up) is the first finding
+// (mdns.DiagnoseFailure). Errors come first.
 func (n *Node) DiagnoseMDNS() []MDNSFinding {
 	if !n.MDNSEnabled() {
 		return nil
 	}
-	out := mdns.Diagnose(n.advertiser.Active())
+	out := append(mdns.DiagnoseFailure(n.advertiser.Err()), mdns.Diagnose(n.advertiser.Active())...)
 	if n.ownsAdvertiser {
-		out = append(out, mdns.DiagnoseInterfaces(n.cfg.Network.MDNS.Interfaces)...)
+		m, _ := responderOf(n.cfg.Network.MDNS)
+		out = append(out, mdns.DiagnoseInterfaces(m.Interfaces)...)
 		rank := func(f MDNSFinding) int {
 			if f.Severity == mdns.SeverityError {
 				return 0

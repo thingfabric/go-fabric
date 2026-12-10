@@ -16,6 +16,7 @@ func TestA(t *testing.T) {
 	use(nil)
 	a.Annotated()
 	useOuter(a.Outer{})
+	_ = a.Generic(1)
 }
 
 func use(a.I) {}

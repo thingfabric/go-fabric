@@ -19,6 +19,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -97,13 +100,13 @@ func newStartedBridgeWithSnapshotterNet(t *testing.T, snap Snapshotter) (*Bridge
 // chunkTestPeer wires a CASE session pair plus a peer UDP socket onto
 // b and returns the peer socket, the peer's session (for decrypting
 // what the bridge sends) and the peer address.
-func chunkTestPeer(t *testing.T, b *Bridge, n *memnet.Network, sessionID uint16) (*memnet.Conn, *channel.Session, *net.UDPAddr) {
+func chunkTestPeer(t *testing.T, b *Bridge, n *memnet.Network, sessionID datatype.SessionID) (*memnet.Conn, *channel.Session, *net.UDPAddr) {
 	t.Helper()
 	bridgeKey := bytes.Repeat([]byte{0x33}, 16)
 	peerKey := bytes.Repeat([]byte{0x44}, 16)
 	const (
-		bridgeNodeID uint64 = 0xAAAA3333
-		peerNodeID   uint64 = 0xBBBB4444
+		bridgeNodeID datatype.NodeID = 0xAAAA3333
+		peerNodeID   datatype.NodeID = 0xBBBB4444
 	)
 	bridgeSess, err := channel.New(channel.Config{
 		EncryptKey:     bridgeKey,
@@ -126,7 +129,7 @@ func chunkTestPeer(t *testing.T, b *Bridge, n *memnet.Network, sessionID uint16)
 		t.Fatalf("peer session: %v", err)
 	}
 	b.AttachSessionLookup(sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-		if id == sessionID {
+		if datatype.SessionID(id) == sessionID {
 			return bridgeSess, true
 		}
 		return nil, false
@@ -150,7 +153,7 @@ func chunkTestPeer(t *testing.T, b *Bridge, n *memnet.Network, sessionID uint16)
 // StatusResponse carries — so the responder names it explicitly.
 type chunkResponder struct {
 	b         *Bridge
-	sessionID uint16
+	sessionID datatype.SessionID
 	// acks, when non-nil, records the AckCounter each chunk after the
 	// first piggybacks (0 when none) and has the responder register the
 	// MRP ack obligation its StatusResponse creates, the way the receive
@@ -203,13 +206,13 @@ func drainReportDataChunks(t *testing.T, peerConn deadlineConn, peerSess *channe
 		if len(answer) > 0 && answer[0].acks != nil && len(reportCounts) > 1 {
 			var ack uint32
 			if proto.HasAck {
-				ack = proto.AckCounter
+				ack = uint32(proto.AckCounter)
 			}
 			*answer[0].acks = append(*answer[0].acks, ack)
 		}
 		if more && len(answer) > 0 && answer[0].acks != nil {
 			// The StatusResponse's own counter, owed an ack by the bridge.
-			answer[0].b.ackTracker.Owe(uint32(0x5000+len(reportCounts)), answer[0].sessionID, proto.ExchangeID, proto.Initiator, time.Now())
+			answer[0].b.ackTracker.Owe(datatype.MessageCounter(0x5000+len(reportCounts)), answer[0].sessionID, proto.ExchangeID, proto.Initiator, time.Now())
 		}
 		if more && len(answer) > 0 {
 			answer[0].b.signalStatusResponseRX(answer[0].sessionID, proto.ExchangeID, proto.Initiator, im.StatusSuccess)
@@ -233,7 +236,7 @@ func drainReportDataChunks(t *testing.T, peerConn deadlineConn, peerSess *channe
 func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 71
+		const sessionID datatype.SessionID = 71
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
@@ -252,7 +255,7 @@ func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 
 		const subID uint32 = 8181
 		b.routing.subTargets.Store(subID, subTarget{
-			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
@@ -295,13 +298,13 @@ func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 72
+		const sessionID datatype.SessionID = 72
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		const subID uint32 = 8282
 		b.routing.subTargets.Store(subID, subTarget{
-			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
@@ -315,9 +318,9 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 			events = append(events, im.EventReport{
 				Path: im.ConcreteEventPath{
 					HasEndpoint: true, HasCluster: true, HasEvent: true,
-					Endpoint: uint16(i + 1), Cluster: 0x003B, Event: 0x01,
+					Endpoint: datatype.EndpointNumber(i + 1), Cluster: 0x003B, Event: 0x01,
 				},
-				Number:    uint64(i + 1),
+				Number:    datatype.EventNumber(i + 1),
 				Priority:  im.EventPriorityInfo,
 				Timestamp: 1_700_000_000_000,
 				Data:      im.AttributeValue{Value: uint64(i)},
@@ -350,7 +353,7 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 73
+		const sessionID datatype.SessionID = 73
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
@@ -362,8 +365,8 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 		}
 		const subID uint32 = 8383
 		b.routing.subTargets.Store(subID, subTarget{
-			pase: true, // a PASE subscriber: the report is not ACL-gated
-			src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
+			subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 14, sessionID: sessionID, peerInitiator: true,
 		})
 		done := make(chan struct{})
@@ -391,7 +394,7 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 func TestOngoingReportChunkPiggybacksTheStatusResponseAck(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 74
+		const sessionID datatype.SessionID = 74
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.mu.Lock()
 		b.ackTracker = mrp.NewAckTracker(time.Hour) // obligations only; no pump
@@ -405,8 +408,8 @@ func TestOngoingReportChunkPiggybacksTheStatusResponseAck(t *testing.T) {
 		}
 		const subID uint32 = 8484
 		b.routing.subTargets.Store(subID, subTarget{
-			pase: true, // a PASE subscriber: the report is not ACL-gated
-			src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
+			subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 15, sessionID: sessionID, peerInitiator: true,
 		})
 		var acks []uint32

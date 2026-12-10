@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -49,7 +50,7 @@ var listAppendCluster = func() *spec.Cluster {
 func TestAttributeValueReader_ListAppendOfAScalarEntry(t *testing.T) {
 	t.Parallel()
 	spec.Register(listAppendCluster)
-	read := func(t *testing.T, attr uint32, put func(*tlv.Encoder)) im.AttributeValue {
+	read := func(t *testing.T, attr datatype.AttributeID, put func(*tlv.Encoder)) im.AttributeValue {
 		t.Helper()
 		enc := tlv.NewEncoder()
 		put(enc)

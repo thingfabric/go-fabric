@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/im"
@@ -46,16 +48,16 @@ func overlapServer(t *testing.T, on string) *boolcfg.Server {
 	t.Helper()
 	d := &clearingDelegate{on: on}
 	srv, err := boolcfg.New(boolcfg.Config{
-		Features:        boolcfg.FeatureVisual | boolcfg.FeatureAudible | boolcfg.FeatureAlarmSuppress,
-		AlarmsSupported: boolcfg.AlarmVisual | boolcfg.AlarmAudible,
-		AlarmsEnabled:   boolcfg.AlarmVisual | boolcfg.AlarmAudible,
+		Features:        def.FeatureVisual | def.FeatureAudible | def.FeatureAlarmSuppress,
+		AlarmsSupported: def.AlarmModeVisual | def.AlarmModeAudible,
+		AlarmsEnabled:   def.AlarmModeVisual | def.AlarmModeAudible,
 		Delegate:        d,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	d.srv = srv
-	if err := srv.SetAlarmsActive(boolcfg.AlarmVisual | boolcfg.AlarmAudible); err != nil {
+	if err := srv.SetAlarmsActive(def.AlarmModeVisual | def.AlarmModeAudible); err != nil {
 		t.Fatal(err)
 	}
 	return srv
@@ -68,12 +70,11 @@ func overlapServer(t *testing.T, on string) *boolcfg.Server {
 // suppressed.
 func TestACommandKeepsAHostChangeMadeWhileItsPortRan(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	t.Run("EnableDisableAlarm", func(t *testing.T) {
 		t.Parallel()
 		srv := overlapServer(t, "enabled")
-		if _, err := srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm, def.EnableDisableAlarmRequest{AlarmsToEnableDisable: boolcfg.AlarmVisual}); err != nil {
+		if _, err := srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm, def.EnableDisableAlarmRequest{AlarmsToEnableDisable: def.AlarmModeVisual}); err != nil {
 			t.Fatal(err)
 		}
 		if got := srv.State().AlarmsActive; got != 0 {
@@ -84,7 +85,7 @@ func TestACommandKeepsAHostChangeMadeWhileItsPortRan(t *testing.T) {
 	t.Run("SuppressAlarm", func(t *testing.T) {
 		t.Parallel()
 		srv := overlapServer(t, "suppressed")
-		_, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: boolcfg.AlarmVisual})
+		_, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: def.AlarmModeVisual})
 		var sc im.StatusCodeError
 		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusInvalidInState {
 			t.Errorf("SuppressAlarm of an alarm cleared meanwhile: %v, want INVALID_IN_STATE", err)

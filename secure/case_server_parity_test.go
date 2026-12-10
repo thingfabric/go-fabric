@@ -22,6 +22,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -39,38 +41,25 @@ func mustDecodeHex(t *testing.T, s string) []byte {
 // uncompressed P-256 public key (shortcut to avoid TLV certificate parsing).
 type caseTestVerifier struct{}
 
-func (caseTestVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey, error) {
+func (caseTestVerifier) Verify(noc, _ []byte) (sigma.PeerIdentity, error) {
 	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), noc)
 	if err != nil {
-		return nil, fmt.Errorf("caseTestVerifier: invalid noc fixture: %w", err)
+		return sigma.PeerIdentity{}, fmt.Errorf("caseTestVerifier: invalid noc fixture: %w", err)
 	}
-	return pub, nil
+	s, ok := caseTestSubjects.Load(string(noc))
+	if !ok {
+		return sigma.PeerIdentity{}, errors.New("caseTestVerifier: no subject for noc fixture")
+	}
+	subj := s.([2]uint64)
+	return sigma.PeerIdentity{PublicKey: pub, NodeID: datatype.NodeID(subj[0]), FabricID: datatype.FabricID(subj[1])}, nil
 }
 
 // caseTestSubjects is the rig's adapter for the NOC subject: the fixture
 // NOC is a bare public key, so newCaseIdentity records its node and
-// fabric id here and caseTestVerifier answers the extractor surfaces a
-// responder with an identity requires (it fails closed without them,
-// W1-sec-01).
+// fabric id here and caseTestVerifier returns them as the peer identity.
 var caseTestSubjects sync.Map // string(noc) → [2]uint64{nodeID, fabricID}
 
-func (caseTestVerifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
-	s, ok := caseTestSubjects.Load(string(noc))
-	if !ok {
-		return 0, errors.New("caseTestVerifier: no subject for noc fixture")
-	}
-	return s.([2]uint64)[0], nil
-}
-
-func (caseTestVerifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
-	s, ok := caseTestSubjects.Load(string(noc))
-	if !ok {
-		return 0, errors.New("caseTestVerifier: no subject for noc fixture")
-	}
-	return s.([2]uint64)[1], nil
-}
-
-func newCaseIdentity(t *testing.T, nodeID, fabricID uint64, ipk [16]byte) *sigma.Identity {
+func newCaseIdentity(t *testing.T, nodeID datatype.NodeID, fabricID datatype.FabricID, ipk [16]byte) *sigma.Identity {
 	t.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -84,8 +73,8 @@ func newCaseIdentity(t *testing.T, nodeID, fabricID uint64, ipk [16]byte) *sigma
 	if err != nil {
 		t.Fatalf("newCaseIdentity: PublicKey.Bytes: %v", err)
 	}
-	caseTestSubjects.Store(string(noc), [2]uint64{nodeID, fabricID})
-	return &sigma.Identity{NOC: noc, PrivateKey: priv, NodeID: nodeID, FabricID: fabricID, IPK: ipk}
+	caseTestSubjects.Store(string(noc), [2]uint64{uint64(nodeID), uint64(fabricID)})
+	return &sigma.Identity{NOC: noc, Signer: priv, NodeID: nodeID, FabricID: fabricID, IPK: ipk}
 }
 
 func randomIPK(t *testing.T) [16]byte {
@@ -430,7 +419,7 @@ func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 	responder := sigma.NewResponder(newCaseIdentity(t, 0xBBBB, 9, ipk), verifier, 0x600)
 
 	// Wire session parameters: non-zero SII + SAI to exercise field-5 emission.
-	sp := &sigma.SessionParameters{
+	sp := &sessionparams.Parameters{
 		SessionIdleInterval:   5000, // 5 s — larger than spec default 500 ms
 		SessionActiveInterval: 500,
 	}

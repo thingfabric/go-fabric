@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -171,7 +172,7 @@ func TestClientNodeRegistryParity(t *testing.T) {
 		site, pair := scannerPair(t, rec)
 		failing := errors.New("commissioning step failed")
 		o := client.CommissionOptions{Options: commissioner.Options{
-			FinalizeCommissioning: func(context.Context, handshake.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
+			FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 				return failing
 			},
 		}}
@@ -236,8 +237,8 @@ func TestClientNodeRegistryParity(t *testing.T) {
 			configure: func(c *node.Config) { c.RootServers = []contract.ClusterServer{battery} },
 		})
 		read := interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{}}, NoFabricFilter: !client.CacheFabricFiltered(cp.node)}
-		on0 := func(filters []im.DataVersionFilter) []uint32 {
-			var out []uint32
+		on0 := func(filters []im.DataVersionFilter) []datatype.ClusterID {
+			var out []datatype.ClusterID
 			for _, f := range filters {
 				if f.Endpoint == 0 {
 					out = append(out, f.Cluster)
@@ -247,7 +248,7 @@ func TestClientNodeRegistryParity(t *testing.T) {
 		}
 		plain := on0(client.KnownVersions(cp.node, read))
 		refreshing := on0(client.KnownReadVersions(cp.node, read))
-		for _, c := range []uint32{generaldiagnostics.ClusterID, accessControlCluster} {
+		for _, c := range []datatype.ClusterID{generaldiagnostics.ClusterID, accessControlCluster} {
 			if !slices.Contains(plain, c) {
 				t.Fatalf("filters %v lack cluster 0x%04x", plain, c)
 			}

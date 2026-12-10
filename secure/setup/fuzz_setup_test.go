@@ -6,6 +6,8 @@ package setup
 import (
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // This package carries no parser: its exported surface is [QRCode],
@@ -33,7 +35,7 @@ import (
 // payloads assert nothing beyond "an error came back".
 func FuzzQRCode(f *testing.F) {
 	add := func(p Payload) {
-		f.Add(p.Version, p.VendorID, p.ProductID, p.CustomFlow, uint8(p.DiscoveryCaps), p.Discriminator, p.Passcode)
+		f.Add(p.Version, uint16(p.VendorID), p.ProductID, p.CustomFlow, uint8(p.DiscoveryCaps), p.Discriminator, p.Passcode)
 	}
 	add(standardPayload)
 	add(Payload{DiscoveryCaps: DiscoveryOnIP, Discriminator: 0, Passcode: 1})
@@ -45,7 +47,7 @@ func FuzzQRCode(f *testing.F) {
 	f.Fuzz(func(t *testing.T, version uint8, vendorID, productID uint16, customFlow, caps uint8, discriminator uint16, passcode uint32) {
 		p := Payload{
 			Version:       version,
-			VendorID:      vendorID,
+			VendorID:      datatype.VendorID(vendorID),
 			ProductID:     productID,
 			CustomFlow:    customFlow,
 			DiscoveryCaps: DiscoveryCaps(caps),

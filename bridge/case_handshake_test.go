@@ -23,6 +23,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/tlv"
@@ -34,54 +35,41 @@ import (
 // CASE round-trip without TLV NOC parsing.
 type caseTestVerifier struct{}
 
-func (caseTestVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey, error) {
+func (caseTestVerifier) Verify(noc, _ []byte) (sigma.PeerIdentity, error) {
 	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), noc)
 	if err != nil {
-		return nil, fmt.Errorf("caseTestVerifier: invalid noc fixture: %w", err)
+		return sigma.PeerIdentity{}, fmt.Errorf("caseTestVerifier: invalid noc fixture: %w", err)
 	}
-	return pub, nil
+	s, ok := caseTestSubjects.Load(string(noc))
+	if !ok {
+		return sigma.PeerIdentity{}, errors.New("caseTestVerifier: no subject for noc fixture")
+	}
+	subj := s.([2]uint64)
+	return sigma.PeerIdentity{PublicKey: pub, NodeID: datatype.NodeID(subj[0]), FabricID: datatype.FabricID(subj[1])}, nil
 }
 
 // caseTestSubjects is the rig's adapter for the NOC subject: the fixture
 // NOC is a bare public key, so newCaseTestIdentity records its node and
-// fabric id here and caseTestVerifier answers the extractor surfaces a
-// responder with an identity requires (it fails closed without them,
-// W1-sec-01).
+// fabric id here and caseTestVerifier returns them as the peer identity.
 var caseTestSubjects sync.Map // string(noc) → [2]uint64{nodeID, fabricID}
-
-func (caseTestVerifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
-	s, ok := caseTestSubjects.Load(string(noc))
-	if !ok {
-		return 0, errors.New("caseTestVerifier: no subject for noc fixture")
-	}
-	return s.([2]uint64)[0], nil
-}
-
-func (caseTestVerifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
-	s, ok := caseTestSubjects.Load(string(noc))
-	if !ok {
-		return 0, errors.New("caseTestVerifier: no subject for noc fixture")
-	}
-	return s.([2]uint64)[1], nil
-}
 
 // newCaseTestIdentity returns a fresh sigma.Identity whose NOC is the
 // raw uncompressed public key — paired with caseTestVerifier this lets
 // the protocol layer run without certificate parsing.
-func newCaseTestIdentity(t *testing.T, nodeID, fabricID uint64, ipk [16]byte) *sigma.Identity {
+func newCaseTestIdentity(t *testing.T, nodeID datatype.NodeID, fabricID datatype.FabricID, ipk [16]byte) *sigma.Identity {
 	t.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("ecdsa.GenerateKey: %v", err)
 	}
 	noc := elliptic.Marshal(elliptic.P256(), priv.X, priv.Y) //nolint:staticcheck // SA1019: test fixture
-	caseTestSubjects.Store(string(noc), [2]uint64{nodeID, fabricID})
+	caseTestSubjects.Store(string(noc), [2]uint64{uint64(nodeID), uint64(fabricID)})
 	return &sigma.Identity{
-		NOC:        noc,
-		PrivateKey: priv,
-		NodeID:     nodeID,
-		FabricID:   fabricID,
-		IPK:        ipk,
+		NOC:      noc,
+		Signer:   priv,
+		NodeID:   nodeID,
+		FabricID: fabricID,
+		IPK:      ipk,
 	}
 }
 
@@ -118,7 +106,7 @@ func pairedCaseAdapter(t *testing.T) (*CaseAdapter, *sigma.Initiator, *sigma.Res
 func TestCaseAdapter_ProcessSigma1_NilResponder_Errors(t *testing.T) {
 	t.Parallel()
 	a := NewCaseAdapter(nil)
-	op, payload, err := a.ProcessSigma1([]byte{0x15, 0x18})
+	op, payload, err := replyParts(a.ProcessSigma1([]byte{0x15, 0x18}))
 	if err == nil {
 		t.Fatal("nil responder must error")
 	}
@@ -130,7 +118,7 @@ func TestCaseAdapter_ProcessSigma1_NilResponder_Errors(t *testing.T) {
 func TestCaseAdapter_ProcessSigma3_NilResponder_Errors(t *testing.T) {
 	t.Parallel()
 	a := NewCaseAdapter(nil)
-	op, payload, err := a.ProcessSigma3([]byte{0x15, 0x18})
+	op, payload, err := replyParts(a.ProcessSigma3([]byte{0x15, 0x18}))
 	if err == nil {
 		t.Fatal("nil responder must error")
 	}
@@ -146,7 +134,7 @@ func TestCaseAdapter_ProcessSigma1_MalformedPayload_Errors(t *testing.T) {
 	// A malformed payload causes the responder to reject it and the
 	// adapter emits a StatusReport(FAILURE) so the commissioner
 	// terminates the exchange instead of MRP-retransmitting.
-	op, payload, err := a.ProcessSigma1([]byte{0xFF})
+	op, payload, err := replyParts(a.ProcessSigma1([]byte{0xFF}))
 	if err != nil {
 		t.Fatalf("malformed Sigma1: expected StatusReport, got error: %v", err)
 	}
@@ -167,13 +155,13 @@ func TestCaseAdapter_ProcessSigma3_MalformedPayload_Errors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	if _, _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
+	if _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
 	// A malformed Sigma3 payload causes the responder to reject it; the
 	// adapter emits StatusReport(FAILURE) so the commissioner terminates
 	// the exchange instead of MRP-retransmitting.
-	op, payload, err := a.ProcessSigma3([]byte{0xFF})
+	op, payload, err := replyParts(a.ProcessSigma3([]byte{0xFF}))
 	if err != nil {
 		t.Fatalf("malformed Sigma3: expected StatusReport, got error: %v", err)
 	}
@@ -190,7 +178,7 @@ func TestCaseAdapter_ProcessSigma2Resume_AlwaysErrors(t *testing.T) {
 	// The bridge is always a CASE responder — opcode 0x33 inbound is a
 	// commissioner-side error that the adapter must reject.
 	a, _, _ := pairedCaseAdapter(t)
-	op, payload, err := a.ProcessSigma2Resume([]byte{0x01, 0x02, 0x03})
+	op, payload, err := replyParts(a.ProcessSigma2Resume([]byte{0x01, 0x02, 0x03}))
 	if err == nil {
 		t.Fatal("inbound Sigma2_Resume must always error (bridge is responder)")
 	}
@@ -206,7 +194,7 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 	a, initiator, responder := pairedCaseAdapter(t)
 
 	var gotKeys sigma.SessionKeys
-	var gotPeerSessionID uint16
+	var gotPeerSessionID datatype.SessionID
 	cbCalls := 0
 	a.SetOnEstablished(func(est sigma.Established) error {
 		keys, peerSessionID := est.Keys, est.PeerSessionID
@@ -221,7 +209,7 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	op, sigma2Bytes, err := a.ProcessSigma1(sigma1Bytes)
+	op, sigma2Bytes, err := replyParts(a.ProcessSigma1(sigma1Bytes))
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -246,7 +234,7 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 	}
 
 	// Sigma3 → StatusReport(Success).
-	op, statusBytes, err := a.ProcessSigma3(sigma3Bytes)
+	op, statusBytes, err := replyParts(a.ProcessSigma3(sigma3Bytes))
 	if err != nil {
 		t.Fatalf("ProcessSigma3: %v", err)
 	}
@@ -303,7 +291,7 @@ func TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	if _, _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
+	if _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
 	sigma2Struct, err := responder.ProcessSigma1(sigma1Bytes)
@@ -316,17 +304,17 @@ func TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce(t *testing.T) {
 	}
 
 	// First call: real success — callback fires.
-	if _, _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
+	if _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
 		t.Fatalf("ProcessSigma3 #1: %v", err)
 	}
 	// Second call: retransmit; responder returns nil (Finished state),
 	// adapter must skip the callback.
-	if _, _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
+	if _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
 		t.Fatalf("ProcessSigma3 #2 (retransmit): %v", err)
 	}
 	// Third call for good measure — Apple has been observed to retry
 	// at least twice when the StatusReport ACK is slow.
-	if _, _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
+	if _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
 		t.Fatalf("ProcessSigma3 #3 (retransmit): %v", err)
 	}
 
@@ -353,7 +341,7 @@ func TestCaseAdapter_ProcessSigma3_CallbackErrorBubbles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	if _, _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
+	if _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
 	sigma2Struct, err := responder.ProcessSigma1(sigma1Bytes)
@@ -365,7 +353,7 @@ func TestCaseAdapter_ProcessSigma3_CallbackErrorBubbles(t *testing.T) {
 		t.Fatalf("Initiator.ProcessSigma2: %v", err)
 	}
 
-	op, payload, err := a.ProcessSigma3(sigma3Bytes)
+	op, payload, err := replyParts(a.ProcessSigma3(sigma3Bytes))
 	if err == nil {
 		t.Fatal("callback error must bubble out of ProcessSigma3")
 	}
@@ -512,7 +500,7 @@ func TestCaseAdapter_ProcessSigma1_ResumeFastPath(t *testing.T) {
 		return nil
 	})
 
-	op, payload, err := a.ProcessSigma1(sigma1Bytes)
+	op, payload, err := replyParts(a.ProcessSigma1(sigma1Bytes))
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -550,7 +538,7 @@ func TestCaseAdapter_ProcessSigma1_ResumeFastPath_CallbackErrorBubbles(t *testin
 		return cbErr
 	})
 
-	op, payload, err := a.ProcessSigma1(sigma1Bytes)
+	op, payload, err := replyParts(a.ProcessSigma1(sigma1Bytes))
 	if err == nil {
 		t.Fatal("resume-path callback error must bubble out of ProcessSigma1")
 	}
@@ -578,12 +566,12 @@ func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 		return nil
 	})
 	sigma1Bytes, _ := initiator.GenerateSigma1()
-	if _, _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
+	if _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
 		t.Fatalf("ProcessSigma1 #1: %v", err)
 	}
 	sigma2Struct, _ := responder.ProcessSigma1(sigma1Bytes)
 	sigma3Bytes, _ := initiator.ProcessSigma2(sigma2Struct)
-	if _, _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
+	if _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
 		t.Fatalf("ProcessSigma3 #1: %v", err)
 	}
 	if calls != 1 {
@@ -606,7 +594,7 @@ func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1 #2: %v", err)
 	}
-	op, _, err := a.ProcessSigma1(sigma1Bytes2)
+	op, _, err := replyParts(a.ProcessSigma1(sigma1Bytes2))
 	if err != nil {
 		t.Fatalf("ProcessSigma1 #2: %v", err)
 	}
@@ -648,7 +636,7 @@ func TestCaseAdapter_ProcessSigma1_ResumeInfoReadableInsideOnEstablished(t *test
 		return nil
 	})
 
-	if _, _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
+	if _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
 	if !seen.Resumed {

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -49,7 +50,7 @@ import (
 // threshold, and on a node of one fabric, nothing changes; a node whose
 // host wired no counter keeps the per-session bound alone. A session
 // without a fabric — a PASE session, one the session lookup cannot place
-// or a lookup without a [SessionFabricResolver] — is held to no share
+// or a lookup without a [SessionDescriptorResolver] — is held to no share
 // and has no cap of its own: its claims count towards the threshold, and
 // it is bounded by [maxChunkWaitsPerSession] per session and by the
 // listener's dispatch slots (transport/udp/listener.go:50,
@@ -83,8 +84,8 @@ const chunkWaitFabricThreshold = 512
 // session and per fabric.
 type chunkWaitClaims struct {
 	mu       sync.Mutex
-	n        map[uint16]int
-	byFabric map[uint8]int
+	n        map[datatype.SessionID]int
+	byFabric map[datatype.FabricIndex]int
 	total    int
 	// fabrics counts the fabrics the node holds ([Bridge.SetFabricCounter]).
 	fabrics atomic.Pointer[func(context.Context) (int, error)]
@@ -95,7 +96,7 @@ type chunkWaitClaims struct {
 // the claims reach the threshold and the fabric already holds share
 // claims. Fabric 0 — no fabric — is held to no share. A true claim is
 // given back with [chunkWaitClaims.release].
-func (c *chunkWaitClaims) claim(sessionID uint16, fabric uint8, share int) bool {
+func (c *chunkWaitClaims) claim(sessionID datatype.SessionID, fabric datatype.FabricIndex, share int) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.n[sessionID] >= maxChunkWaitsPerSession {
@@ -105,7 +106,7 @@ func (c *chunkWaitClaims) claim(sessionID uint16, fabric uint8, share int) bool 
 		return false
 	}
 	if c.n == nil {
-		c.n, c.byFabric = map[uint16]int{}, map[uint8]int{}
+		c.n, c.byFabric = map[datatype.SessionID]int{}, map[datatype.FabricIndex]int{}
 	}
 	c.n[sessionID]++
 	c.byFabric[fabric]++
@@ -114,7 +115,7 @@ func (c *chunkWaitClaims) claim(sessionID uint16, fabric uint8, share int) bool 
 }
 
 // release gives back a claim [chunkWaitClaims.claim] granted.
-func (c *chunkWaitClaims) release(sessionID uint16, fabric uint8) {
+func (c *chunkWaitClaims) release(sessionID datatype.SessionID, fabric datatype.FabricIndex) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.n[sessionID] == 0 {
@@ -179,16 +180,16 @@ func (b *Bridge) SetFabricCounter(fn func(context.Context) (int, error)) {
 // ok is false when the session holds every claim, or its fabric its whole
 // share ([chunkWaitFabricThreshold]). A session without a fabric asks the
 // host's fabric count never: it is held to no share.
-func (b *Bridge) claimChunkWait(ctx context.Context, sessionID uint16, needed bool) (release func(), ok bool) {
+func (b *Bridge) claimChunkWait(ctx context.Context, sessionID datatype.SessionID, needed bool) (release func(), ok bool) {
 	if !needed {
 		return func() {}, true
 	}
-	var fabric uint8
+	var fabric datatype.FabricIndex
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
-	if r, has := sessions.(SessionFabricResolver); has {
-		fabric, _ = r.FabricFor(sessionID)
+	if d, has := describeSessionWith(sessions, sessionID); has {
+		fabric = d.Fabric
 	}
 	share := 0
 	if fabric != 0 && b.routing.chunkWaits.atThreshold() {
@@ -203,7 +204,7 @@ func (b *Bridge) claimChunkWait(ctx context.Context, sessionID uint16, needed bo
 
 // endSessionChunkWaits disarms every StatusResponse wait of sessionID: a
 // chunk loop waiting on one returns [errChunkWaitAborted] at once.
-func (b *Bridge) endSessionChunkWaits(sessionID uint16) {
+func (b *Bridge) endSessionChunkWaits(sessionID datatype.SessionID) {
 	b.routing.statusResponseWaits.Range(func(k, _ any) bool {
 		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID {
 			b.disarmStatusResponseWait(key.SessionID, key.ExchangeID, key.Initiator)

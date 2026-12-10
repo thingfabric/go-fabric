@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -28,14 +30,14 @@ import (
 func TestGroupSessionArmOfTheIMGateSendsNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 92
+		const sessionID datatype.SessionID = 92
 		b, nw := newStartedBridgeNet(t)
 		peerConn, _, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		for _, opcode := range []uint8{im.OpcodeReadRequest, im.OpcodeSubscribeRequest, im.OpcodeTimedRequest} {
 			hdr := &message.Header{SessionID: sessionID, SessionType: message.SessionGroup, MessageCounter: 7}
 			proto := message.ProtocolHeader{
-				ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: 0x2200 + uint16(opcode), Initiator: true,
+				ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: datatype.ExchangeID(0x2200 + uint16(opcode)), Initiator: true,
 			}
 			if got := classifyIMOpcode(proto.Opcode, hdr.SessionType, hdr.SessionID); got != imGateRejectGroupSession {
 				t.Fatalf("opcode %#x: gate = %v, want imGateRejectGroupSession", opcode, got)

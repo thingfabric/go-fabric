@@ -32,9 +32,11 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -62,23 +64,23 @@ const (
 // (:27-31) on the server, as the file comment says.
 func TestGroupKeyManagementProvisionalGroupcast(t *testing.T) {
 	t.Parallel()
-	gkm, err := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Run("rejects the provisional Groupcast feature", func(t *testing.T) {
 		t.Parallel()
-		if v, ok := gkm.MatterRead(cluster.AttrGlobalFeatureMap); !ok || v.(uint32)&0x2 != 0 {
+		if v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); !ok || v.(uint32)&0x2 != 0 {
 			t.Errorf("FeatureMap = %v, %v; want no Groupcast (GCAST, bit 1)", v, ok)
 		}
 	})
 	t.Run("does not implement the provisional GroupcastAdoption attribute by default", func(t *testing.T) {
 		t.Parallel()
-		if v, ok := gkm.MatterRead(0x0004); ok {
+		if v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); ok {
 			t.Errorf("GroupcastAdoption served: %v", v)
 		}
-		list, _ := gkm.MatterRead(cluster.AttrGlobalAttributeList)
-		if slices.Contains(list.([]uint32), 0x0004) || slices.Contains(gkm.MatterAttributes(), 0x0004) {
+		list, _ := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrAttributeList)
+		if slices.Contains(list.([]datatype.AttributeID), 0x0004) || slices.Contains(gkm.MatterDescribe().Attributes, 0x0004) {
 			t.Error("GroupcastAdoption listed")
 		}
 	})
@@ -106,17 +108,17 @@ func TestGroupKeyManagementTooManyGroupKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{MaxGroupKeysPerFabric: 3})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, MaxGroupKeysPerFabric: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, fabric)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 	for _, id := range []uint16{1, 2} {
-		if _, err := gkm.MatterInvoke(ctx, 0x00, core.KeySetWriteRequest{GroupKeySet: gkmKeySet(id)}); err != nil {
+		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gkmKeySet(id))); err != nil {
 			t.Fatalf("KeySetWrite %d: %v", id, err)
 		}
 	}
-	_, err = gkm.MatterInvoke(ctx, 0x00, core.KeySetWriteRequest{GroupKeySet: gkmKeySet(3)})
+	_, err = gkm.MatterInvoke(ctx, 0x00, keySetWrite(gkmKeySet(3)))
 	if statusOf(err) != im.StatusResourceExhausted { // 0x89, code 137
 		t.Errorf("KeySetWrite 3: %v, want ResourceExhausted (137)", err)
 	}

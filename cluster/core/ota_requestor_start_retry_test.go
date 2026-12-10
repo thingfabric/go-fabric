@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -38,7 +39,7 @@ func TestOTARequestor_StartAfterLoadFailureRetries(t *testing.T) {
 		c.Store = failing
 		c.Rand = func(int) int { return 5 }
 	})
-	_ = h.store.ReplaceDefaultOTAProviders(context.Background(), 1, []store.OTAProviderLocation{{ProviderNodeID: testProvider}})
+	_ = h.store.ReplaceDefaultOTAProviders(context.Background(), 1, []store.OTAProviderLocation{{ProviderNodeID: datatype.NodeID(testProvider)}})
 	failing.fail.Store(true)
 	if err := h.r.Start(context.Background()); err == nil {
 		t.Fatal("Start over a failing store answered nil")
@@ -47,7 +48,7 @@ func TestOTARequestor_StartAfterLoadFailureRetries(t *testing.T) {
 	if err := h.r.Start(context.Background()); err != nil {
 		t.Fatalf("Start after the store recovered: %v", err)
 	}
-	if len(h.r.active) != 1 || h.r.active[0].Location.ProviderNodeId != testProvider {
+	if len(h.r.active) != 1 || h.r.active[0].Location.ProviderNodeId != datatype.NodeID(testProvider) {
 		t.Errorf("active %+v, want the default provider", h.r.active)
 	}
 	if got := h.clock.pending(); len(got) != 1 || got[0] != 125*time.Second {

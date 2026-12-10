@@ -12,10 +12,14 @@ import (
 	"maps"
 	"slices"
 
+	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -24,7 +28,7 @@ import (
 // src/app/clusters/thread-network-diagnostics-server/
 // DirectThreadNetworkDiagnosticsProvider.cpp at 6170af84 (DTNDP below),
 // which reads an in-process OpenThread instance; here the instance is the
-// border router behind the [BorderRouter] port, its active dataset and its
+// border router behind the [tbrm.BorderRouter] port, its active dataset and its
 // own diagnostics record (ADR 0027 decision 3).
 
 // DiagnosticsFeatures are the features the server serves: the MLE and MAC
@@ -44,7 +48,7 @@ const DiagnosticsFeatures = tnd.FeaturePacketCounts | tnd.FeatureErrorCounts | t
 var ErrDiagnosticsFeature = errors.New("threadbr: ThreadNetworkDiagnostics serves PacketCounts, ErrorCounts, MleCounts and MacCounts only")
 
 // mleCountAttrs are the MleCounts attributes (DTNDP :325-371).
-var mleCountAttrs = []uint32{
+var mleCountAttrs = []datatype.AttributeID{
 	tnd.AttrDetachedRoleCount, tnd.AttrChildRoleCount, tnd.AttrRouterRoleCount, tnd.AttrLeaderRoleCount,
 	tnd.AttrAttachAttemptCount, tnd.AttrPartitionIdChangeCount, tnd.AttrBetterPartitionAttachAttemptCount,
 	tnd.AttrParentChangeCount,
@@ -58,7 +62,7 @@ var mleCountAttrs = []uint32{
 // tlv/diag/MacCounters.ts:17-27 at matter.js 862ad75f). The other
 // MacCounts attributes are optional under the feature ("[MACCNT]") and
 // have no counterpart in the record; they are not served.
-var macCountAttrs = []uint32{
+var macCountAttrs = []datatype.AttributeID{
 	tnd.AttrTxUnicastCount, tnd.AttrTxBroadcastCount, tnd.AttrRxUnicastCount, tnd.AttrRxBroadcastCount,
 }
 
@@ -66,7 +70,7 @@ var macCountAttrs = []uint32{
 // construction parameters.
 type DiagnosticsConfig struct {
 	// BorderRouter is the border router the server reads; required.
-	BorderRouter BorderRouter
+	BorderRouter tbrm.BorderRouter
 	// Features is the FeatureMap selection, a subset of
 	// [DiagnosticsFeatures] ([ErrDiagnosticsFeature] otherwise).
 	Features tnd.Feature
@@ -78,7 +82,7 @@ type DiagnosticsConfig struct {
 // ThreadNetworkDiagnostics: the mandatory attributes (the provisional
 // ExtAddress and Rloc16 among them) and, with the features, the MLE counts
 // and the MAC counts the border router's record carries, read from the
-// [BorderRouter] at construction and at every [DiagnosticsServer.Refresh].
+// [tbrm.BorderRouter] at construction and at every [DiagnosticsServer.Refresh].
 // With the ErrorCounts feature it accepts ResetCounts, which reads
 // OverrunCount 0 again ([DiagnosticsServer] resetCounts); it emits no
 // event.
@@ -88,7 +92,7 @@ type DiagnosticsServer struct {
 	specserver.SelfHeld
 
 	srv      *specserver.Server
-	br       BorderRouter
+	br       tbrm.BorderRouter
 	features tnd.Feature
 	logger   *slog.Logger
 }
@@ -97,7 +101,6 @@ type DiagnosticsServer struct {
 var (
 	_ contract.ClusterServer           = (*DiagnosticsServer)(nil)
 	_ contract.ClusterDataVersion      = (*DiagnosticsServer)(nil)
-	_ contract.ClusterAttributeLister  = (*DiagnosticsServer)(nil)
 	_ contract.AttributeChangeNotifier = (*DiagnosticsServer)(nil)
 )
 
@@ -119,7 +122,7 @@ func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsSer
 	// The provisional ExtAddress and Rloc16 ("P, M") are optional to the
 	// conformance (cluster/spec/conformance.go); chip serves both in its
 	// mandatory range (ThreadNetworkDiagnosticsCluster.cpp:80-83).
-	optional := []uint32{tnd.AttrExtAddress, tnd.AttrRloc16}
+	optional := []datatype.AttributeID{tnd.AttrExtAddress, tnd.AttrRloc16}
 	if cfg.Features&tnd.FeatureMleCounts != 0 {
 		optional = append(optional, mleCountAttrs...)
 	}
@@ -130,9 +133,9 @@ func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsSer
 	if err != nil {
 		s.logger.Warn("threadbr.diagnostics.refresh_failed", slog.Any("err", err))
 	}
-	var handlers map[uint32]specserver.CommandHandler
+	var handlers map[datatype.CommandID]specserver.CommandHandler
 	if cfg.Features&tnd.FeatureErrorCounts != 0 {
-		handlers = map[uint32]specserver.CommandHandler{tnd.CmdResetCounts: s.resetCounts}
+		handlers = map[datatype.CommandID]specserver.CommandHandler{tnd.CmdResetCounts: s.resetCounts}
 	}
 	srv, err := specserver.New(tnd.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: optional}, specserver.Config{
 		Initial:  initial,
@@ -149,7 +152,7 @@ func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsSer
 // to the provider, DTNDP :735-738): OverrunCount reads 0 again, which it
 // always does here.
 func (s *DiagnosticsServer) resetCounts(context.Context, any) (any, error) {
-	return nil, s.srv.SetAttributes(map[uint32]any{tnd.AttrOverrunCount: uint64(0)})
+	return nil, s.srv.SetAttributes(specbase.Values{tnd.AttrOverrunCount: uint64(0)})
 }
 
 // Refresh reads the border router again and reports what moved; a border
@@ -157,14 +160,14 @@ func (s *DiagnosticsServer) resetCounts(context.Context, any) (any, error) {
 // is returned.
 func (s *DiagnosticsServer) Refresh(ctx context.Context) error {
 	values, err := s.read(ctx)
-	if setErr := s.srv.SetAttributes(values); setErr != nil {
+	if setErr := s.srv.SetAttributes(specbase.Values(values)); setErr != nil {
 		return errors.Join(err, setErr)
 	}
 	return err
 }
 
 // read is every served attribute's value now.
-func (s *DiagnosticsServer) read(ctx context.Context) (map[uint32]any, error) {
+func (s *DiagnosticsServer) read(ctx context.Context) (map[datatype.AttributeID]any, error) {
 	diag, diagErr := s.br.Diagnostics(ctx)
 	ds, dsErr := s.br.Dataset(ctx, false)
 	var view thread.DatasetView
@@ -232,14 +235,14 @@ func (s *DiagnosticsServer) read(ctx context.Context) (map[uint32]any, error) {
 // unconfigured is a node without a configured dataset (DTNDP :65-92): the
 // nullable attributes null, RoutingRole Unspecified, the lists empty
 // (:699-702 serve them empty without a Thread stack).
-func unconfigured() map[uint32]any {
-	values := map[uint32]any{
+func unconfigured() map[datatype.AttributeID]any {
+	values := map[datatype.AttributeID]any{
 		tnd.AttrRoutingRole:             tnd.RoutingRoleUnspecified,
 		tnd.AttrNeighborTable:           spec.List[tnd.NeighborTableStruct]{},
 		tnd.AttrRouteTable:              spec.List[tnd.RouteTableStruct]{},
 		tnd.AttrActiveNetworkFaultsList: []any{}, // :666-670
 	}
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		tnd.AttrChannel, tnd.AttrNetworkName, tnd.AttrPanId, tnd.AttrExtendedPanId, tnd.AttrMeshLocalPrefix,
 		tnd.AttrPartitionId, tnd.AttrWeighting, tnd.AttrDataVersion, tnd.AttrStableDataVersion,
 		tnd.AttrLeaderRouterId, tnd.AttrSecurityPolicy, tnd.AttrChannelPage0Mask,
@@ -257,7 +260,7 @@ func unconfigured() map[uint32]any {
 // (:606-622), ChannelPage0Mask (:624-641) and OperationalDatasetComponents
 // (:643-664). A sub-TLV the dataset does not carry in chip's size keeps
 // its attribute null.
-func datasetValues(v thread.DatasetView, values map[uint32]any) {
+func datasetValues(v thread.DatasetView, values map[datatype.AttributeID]any) {
 	if ch, err := v.Channel(); err == nil {
 		values[tnd.AttrChannel] = ch
 	}
@@ -441,7 +444,8 @@ func extAddress(b []byte) any {
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // border router's ([specserver.ErrNotHeld] for a value other than the one
 // served); [DiagnosticsServer.Refresh] reads them again.
-func (s *DiagnosticsServer) SetAttributes(values map[uint32]any) error {
+func (s *DiagnosticsServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
 		if !sameValue(cur, values[id]) {
@@ -454,7 +458,9 @@ func (s *DiagnosticsServer) SetAttributes(values map[uint32]any) error {
 // --- plumbing -------------------------------------------------------------
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *DiagnosticsServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *DiagnosticsServer) MatterDataVersion() datatype.DataVersion {
+	return s.srv.MatterDataVersion()
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *DiagnosticsServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -462,18 +468,16 @@ func (s *DiagnosticsServer) OnAttributeChange(cb func(change contract.Change)) (
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *DiagnosticsServer) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *DiagnosticsServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
+}
 
 // MatterWrite implements [contract.ClusterServer]: every attribute is
 // read-only, which the definition answers.
-func (s *DiagnosticsServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *DiagnosticsServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *DiagnosticsServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke implements [contract.ClusterServer]: with the ErrorCounts
@@ -481,9 +485,19 @@ func (s *DiagnosticsServer) MatterWriteChanged(ctx context.Context, attrID uint3
 // (ThreadNetworkDiagnosticsCluster.cpp:237-250 hands it to the provider),
 // without it the definition answers; a host's handler runs in its place
 // ([specserver.SelfHeld.Handle]).
-func (s *DiagnosticsServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *DiagnosticsServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // The host methods the typed server's Host returns (brief CK-2).
 var _ tnd.Host = (*DiagnosticsServer)(nil)
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] DiagnosticsServer wraps, whose lifecycle a type assertion on DiagnosticsServer
+// would not otherwise find (decision A35).
+func (s *DiagnosticsServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] DiagnosticsServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *DiagnosticsServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

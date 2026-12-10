@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -29,11 +30,11 @@ import (
 // Implementations must be safe for concurrent use.
 type SubscriptionStore interface {
 	// SaveServerSubscription inserts or replaces the row of subscriptionID.
-	SaveServerSubscription(ctx context.Context, subscriptionID uint32, fabricIndex uint8, peerNodeID uint64, payload []byte) error
+	SaveServerSubscription(ctx context.Context, subscriptionID uint32, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, payload []byte) error
 	// DeleteServerSubscription removes one row; a missing row is no error.
 	DeleteServerSubscription(ctx context.Context, subscriptionID uint32) error
 	// DeleteServerSubscriptionsByFabric removes every row of a fabric.
-	DeleteServerSubscriptionsByFabric(ctx context.Context, fabricIndex uint8) error
+	DeleteServerSubscriptionsByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	// LoadServerSubscriptions returns every row's payload.
 	LoadServerSubscriptions(ctx context.Context) ([][]byte, error)
 	// ClearServerSubscriptions removes every row.
@@ -44,11 +45,11 @@ type SubscriptionStore interface {
 // loaded.
 type noopSubscriptionStore struct{}
 
-func (noopSubscriptionStore) SaveServerSubscription(context.Context, uint32, uint8, uint64, []byte) error {
+func (noopSubscriptionStore) SaveServerSubscription(context.Context, uint32, datatype.FabricIndex, datatype.NodeID, []byte) error {
 	return nil
 }
 func (noopSubscriptionStore) DeleteServerSubscription(context.Context, uint32) error { return nil }
-func (noopSubscriptionStore) DeleteServerSubscriptionsByFabric(context.Context, uint8) error {
+func (noopSubscriptionStore) DeleteServerSubscriptionsByFabric(context.Context, datatype.FabricIndex) error {
 	return nil
 }
 
@@ -112,8 +113,8 @@ type resumptionState struct {
 // persistedRow is the key of one persisted subscription row.
 type persistedRow struct {
 	subscriptionID uint32
-	fabricIndex    uint8
-	peerNodeID     uint64
+	fabricIndex    datatype.FabricIndex
+	peerNodeID     datatype.NodeID
 }
 
 // noteSavedLocked records a successful save of row: it becomes the most
@@ -142,7 +143,7 @@ func (r *resumptionState) forgetRowsLocked() {
 // caseInitiating is one CASE initiation of [Bridge.connectPeer]: its fabric
 // and the cancel of its context.
 type caseInitiating struct {
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	cancel      context.CancelCauseFunc
 }
 
@@ -296,7 +297,7 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 		return
 	}
 	target, ok := raw.(subTarget)
-	if !ok || target.pase || target.fabricIndex == 0 || target.fabricIndex == endpoint.FabricIndexUnresolvable || target.subjectNodeID == 0 {
+	if !ok || target.subject.IsPASE() || target.subject.Fabric == 0 || target.subject.Fabric == endpoint.FabricIndexUnresolvable || target.subject.NodeID == 0 {
 		return
 	}
 	if b.resumption.disabled {
@@ -309,9 +310,9 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 	if err != nil {
 		return
 	}
-	rec := sub.PeerSubscription(target.fabricFiltered)
-	rec.FabricIndex = target.fabricIndex
-	rec.PeerNodeID = target.subjectNodeID
+	rec := sub.PeerSubscription(target.subject.FabricFiltered)
+	rec.FabricIndex = target.subject.Fabric
+	rec.PeerNodeID = target.subject.NodeID
 	payload, err := subscription.MarshalPeerSubscription(rec)
 	if err != nil {
 		b.logger.Warn("matter.subscription.persist.encode", slog.Any("err", err))
@@ -531,7 +532,7 @@ func (b *Bridge) forgetPersistedSubscription(subID uint32) {
 
 // forgetFabricSubscriptions drops every record of a removed fabric, and
 // any former subscription of it still waiting to be re-established.
-func (b *Bridge) forgetFabricSubscriptions(ctx context.Context, fabricIndex uint8) {
+func (b *Bridge) forgetFabricSubscriptions(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	b.resumption.mu.Lock()
 	defer b.resumption.mu.Unlock()
 	kept := b.resumption.former[:0]

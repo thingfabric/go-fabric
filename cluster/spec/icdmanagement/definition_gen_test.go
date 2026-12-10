@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -38,13 +39,13 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, MonitoringRegistrationStruct{CheckInNodeId: uint64(1), MonitoredSubject: uint64(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), ClientType: ClientTypeEnum(0), FabricIndex: uint8(1)}, spec.DecodeStruct[MonitoringRegistrationStruct])
-	spectest.RoundTripCommand(t, Definition, CmdRegisterClient, spec.Request, RegisterClientRequest{CheckInNodeId: uint64(1), MonitoredSubject: uint64(1), Key: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, VerificationKey: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), ClientType: ClientTypeEnum(0)})
+	spectest.RoundTrip(t, MonitoringRegistrationStruct{CheckInNodeId: datatype.NodeID(1), MonitoredSubject: uint64(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), ClientType: ClientTypeEnum(0), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[MonitoringRegistrationStruct])
+	spectest.RoundTripCommand(t, Definition, CmdRegisterClient, spec.Request, RegisterClientRequest{CheckInNodeId: datatype.NodeID(1), MonitoredSubject: uint64(1), Key: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, VerificationKey: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), ClientType: ClientTypeEnum(0)})
 	spectest.RoundTripCommand(t, Definition, CmdRegisterClientResponse, spec.Response, RegisterClientResponse{IcdCounter: uint32(1)})
-	spectest.RoundTripCommand(t, Definition, CmdUnregisterClient, spec.Request, UnregisterClientRequest{CheckInNodeId: uint64(1), VerificationKey: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1})})
+	spectest.RoundTripCommand(t, Definition, CmdUnregisterClient, spec.Request, UnregisterClientRequest{CheckInNodeId: datatype.NodeID(1), VerificationKey: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1})})
 	spectest.RoundTripCommand(t, Definition, CmdStayActiveRequest, spec.Request, StayActiveRequestRequest{StayActiveDuration: uint32(1)})
 	spectest.RoundTripCommand(t, Definition, CmdStayActiveResponse, spec.Response, StayActiveResponse{PromisedActiveDuration: uint32(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrRegisteredClients, spec.List[MonitoringRegistrationStruct]([]MonitoringRegistrationStruct{MonitoringRegistrationStruct{CheckInNodeId: uint64(1), MonitoredSubject: uint64(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), ClientType: ClientTypeEnum(0), FabricIndex: uint8(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrRegisteredClients, spec.List[MonitoringRegistrationStruct]([]MonitoringRegistrationStruct{MonitoringRegistrationStruct{CheckInNodeId: datatype.NodeID(1), MonitoredSubject: uint64(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), ClientType: ClientTypeEnum(0), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -94,7 +95,7 @@ func TestTypedServer(t *testing.T) {
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
@@ -111,7 +112,7 @@ func TestTypedServer(t *testing.T) {
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -132,7 +133,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleRegisterClient(func(context.Context, RegisterClientRequest) (RegisterClientResponse, error) {
@@ -155,7 +156,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("Declare: NoFeatures beside Features is not refused")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -176,7 +177,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdRegisterClient}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdRegisterClient}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

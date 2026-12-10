@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/node"
@@ -44,21 +45,21 @@ type crashingCreds struct {
 	c *crashPoint
 }
 
-func (s crashingCreds) SetSetting(ctx context.Context, key, value string) error {
-	if land, err := s.c.write(key, value); !land {
+func (s crashingCreds) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	if land, err := s.c.write(key.Name(), value); !land {
 		return err
 	}
 	return s.Port.SetSetting(ctx, key, value)
 }
 
-func (s crashingCreds) SetSettings(ctx context.Context, values map[string]string) error {
+func (s crashingCreds) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
 	if s.c.crashed.Load() {
 		return errCrashed
 	}
 	return s.Port.SetSettings(ctx, values)
 }
 
-func (s crashingCreds) DeleteSettings(ctx context.Context, keys ...string) error {
+func (s crashingCreds) DeleteSettings(ctx context.Context, keys ...store.SettingKey) error {
 	if s.c.crashed.Load() {
 		return errCrashed
 	}
@@ -70,7 +71,7 @@ type crashingEndpoints struct {
 	c *crashPoint
 }
 
-func (s crashingEndpoints) UpsertEndpointAssigning(ctx context.Context, rec endpoint.Record) (uint16, error) {
+func (s crashingEndpoints) UpsertEndpointAssigning(ctx context.Context, rec endpoint.Record) (datatype.EndpointNumber, error) {
 	if s.c.crashed.Load() {
 		return 0, errCrashed
 	}
@@ -98,7 +99,7 @@ func TestForgetCrashKeepsTheHeldEndpointsNumber(t *testing.T) {
 	creds, eps := memstore.New(), epmem.New()
 	crash := &crashPoint{}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: crashingCreds{Port: creds, c: crash}, Endpoints: crashingEndpoints{Store: eps, c: crash}}
+	cfg.Store = node.StorePorts{Credentials: crashingCreds{Port: creds, c: crash}, Endpoints: crashingEndpoints{Store: eps, c: crash}}
 	n := newNode(t, cfg)
 	if err := n.Aggregator().Add(ctx, bridgedWithParts(t, "owner", partKey)); err != nil {
 		t.Fatal(err)
@@ -127,9 +128,9 @@ func TestForgetCrashKeepsTheHeldEndpointsNumber(t *testing.T) {
 	_ = n.Stop(ctx)
 
 	cfg2 := minimalConfig(nil)
-	cfg2.Store = node.Store{Credentials: creds, Endpoints: eps}
+	cfg2.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 	again := newNode(t, cfg2)
-	if v, ok, err := creds.GetSetting(ctx, forgetPendingSetting); err != nil || ok && v != "" {
+	if v, ok, err := creds.GetSetting(ctx, store.Setting(forgetPendingSetting)); err != nil || ok && v != "" {
 		t.Errorf("forget record %q (found %v, %v) after the next New finished it, want none", v, ok, err)
 	}
 	if hasEndpointRecord(t, eps, "owner") {
@@ -156,7 +157,7 @@ func TestForgetPendingRecordOfTheOldFormat(t *testing.T) {
 	ctx := t.Context()
 	creds, eps := memstore.New(), epmem.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+	cfg.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 	n := newNode(t, cfg)
 	if err := n.Aggregator().Add(ctx, bridgedWithParts(t, "owner", partKey)); err != nil {
 		t.Fatal(err)
@@ -170,18 +171,18 @@ func TestForgetPendingRecordOfTheOldFormat(t *testing.T) {
 	if !hasEndpointRecord(t, eps, partKey) {
 		t.Fatalf("no record of %s after the first run", partKey)
 	}
-	if err := creds.SetSetting(ctx, forgetPendingSetting, `[["owner","owner/light"]]`); err != nil {
+	if err := creds.SetSetting(ctx, store.Setting(forgetPendingSetting), `[["owner","owner/light"]]`); err != nil {
 		t.Fatal(err)
 	}
 	cfg2 := minimalConfig(nil)
-	cfg2.Store = node.Store{Credentials: creds, Endpoints: eps}
+	cfg2.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 	newNode(t, cfg2)
 	for _, k := range []string{"owner", partKey} {
 		if hasEndpointRecord(t, eps, k) {
 			t.Errorf("endpoint record of %s after the next New finished an old-format forget, want none", k)
 		}
 	}
-	if v, ok, err := creds.GetSetting(ctx, forgetPendingSetting); err != nil || ok && v != "" {
+	if v, ok, err := creds.GetSetting(ctx, store.Setting(forgetPendingSetting)); err != nil || ok && v != "" {
 		t.Errorf("forget record %q (found %v, %v) after it was finished, want none", v, ok, err)
 	}
 }

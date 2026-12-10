@@ -15,105 +15,106 @@ package doorlock
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0101
-	Name             = "DoorLock"
-	Revision  uint16 = 10
+	ClusterID datatype.ClusterID = 0x0101
+	Name                         = "DoorLock"
+	Revision  uint16             = 10
 )
 
 // Attribute ids.
 const (
-	AttrLockState                                          uint32 = 0x0000 // LockStateEnum, M, R V, X
-	AttrLockType                                           uint32 = 0x0001 // LockTypeEnum, M, R V
-	AttrActuatorEnabled                                    uint32 = 0x0002 // bool, M, R V
-	AttrDoorState                                          uint32 = 0x0003 // DoorStateEnum, DPS, R V, X
-	AttrDoorOpenEvents                                     uint32 = 0x0004 // uint32, [DPS], RW VM
-	AttrDoorClosedEvents                                   uint32 = 0x0005 // uint32, [DPS], RW VM
-	AttrOpenPeriod                                         uint32 = 0x0006 // uint16, [DPS], RW VM
-	AttrNumberOfTotalUsersSupported                        uint32 = 0x0011 // uint16, USR, R V, F
-	AttrNumberOfPinUsersSupported                          uint32 = 0x0012 // uint16, PIN, R V, F
-	AttrNumberOfRfidUsersSupported                         uint32 = 0x0013 // uint16, RID, R V, F
-	AttrNumberOfWeekDaySchedulesSupportedPerUser           uint32 = 0x0014 // uint8, WDSCH, R V, F
-	AttrNumberOfYearDaySchedulesSupportedPerUser           uint32 = 0x0015 // uint8, YDSCH, R V, F
-	AttrNumberOfHolidaySchedulesSupported                  uint32 = 0x0016 // uint8, HDSCH, R V, F
-	AttrMaxPinCodeLength                                   uint32 = 0x0017 // uint8, PIN, R V, F
-	AttrMinPinCodeLength                                   uint32 = 0x0018 // uint8, PIN, R V, F
-	AttrMaxRfidCodeLength                                  uint32 = 0x0019 // uint8, RID, R V, F
-	AttrMinRfidCodeLength                                  uint32 = 0x001A // uint8, RID, R V, F
-	AttrCredentialRulesSupport                             uint32 = 0x001B // CredentialRulesBitmap, USR, R V, F
-	AttrNumberOfCredentialsSupportedPerUser                uint32 = 0x001C // uint8, USR, R V, F
-	AttrLanguage                                           uint32 = 0x0021 // string, O, R[W] VM
-	AttrLedSettings                                        uint32 = 0x0022 // LEDSettingEnum, O, R[W] VM
-	AttrAutoRelockTime                                     uint32 = 0x0023 // uint32, O, R[W] VM
-	AttrSoundVolume                                        uint32 = 0x0024 // SoundVolumeEnum, O, R[W] VM
-	AttrOperatingMode                                      uint32 = 0x0025 // OperatingModeEnum, M, R[W] VM
-	AttrSupportedOperatingModes                            uint32 = 0x0026 // OperatingModesBitmap, M, R V, F
-	AttrDefaultConfigurationRegister                       uint32 = 0x0027 // ConfigurationRegisterBitmap, O, R V
-	AttrEnableLocalProgramming                             uint32 = 0x0028 // bool, O, R[W] VA
-	AttrEnableOneTouchLocking                              uint32 = 0x0029 // bool, O, RW VM
-	AttrEnableInsideStatusLed                              uint32 = 0x002A // bool, O, RW VM
-	AttrEnablePrivacyModeButton                            uint32 = 0x002B // bool, O, RW VM
-	AttrLocalProgrammingFeatures                           uint32 = 0x002C // LocalProgrammingFeaturesBitmap, O, R[W] VA
-	AttrWrongCodeEntryLimit                                uint32 = 0x0030 // uint8, PIN | RID, R[W] VA
-	AttrUserCodeTemporaryDisableTime                       uint32 = 0x0031 // uint8, PIN | RID, R[W] VA
-	AttrSendPinOverTheAir                                  uint32 = 0x0032 // bool, [!USR & PIN], R[W] VA
-	AttrRequirePinForRemoteOperation                       uint32 = 0x0033 // bool, COTA & PIN, R[W] VA
-	AttrSecurityLevel                                      uint32 = 0x0034 // untyped, D, R V
-	AttrExpiringUserTimeout                                uint32 = 0x0035 // uint16, [USR], R[W] VA
-	AttrAliroReaderVerificationKey                         uint32 = 0x0080 // octstr, ALIRO, R A, X
-	AttrAliroReaderGroupIdentifier                         uint32 = 0x0081 // octstr, ALIRO, R A, X
-	AttrAliroReaderGroupSubIdentifier                      uint32 = 0x0082 // octstr, ALIRO, R A, F
-	AttrAliroExpeditedTransactionSupportedProtocolVersions uint32 = 0x0083 // list[octstr], ALIRO, R A, F
-	AttrAliroGroupResolvingKey                             uint32 = 0x0084 // octstr, ALBU, R A, X
-	AttrAliroSupportedBleuwbProtocolVersions               uint32 = 0x0085 // list[octstr], ALBU, R A, F
-	AttrAliroBleAdvertisingVersion                         uint32 = 0x0086 // uint8, ALBU, R A, F
-	AttrNumberOfAliroCredentialIssuerKeysSupported         uint32 = 0x0087 // uint16, ALIRO, R V, F
-	AttrNumberOfAliroEndpointKeysSupported                 uint32 = 0x0088 // uint16, ALIRO, R V, F
+	AttrLockState                                          datatype.AttributeID = 0x0000 // LockStateEnum, M, R V, X
+	AttrLockType                                           datatype.AttributeID = 0x0001 // LockTypeEnum, M, R V
+	AttrActuatorEnabled                                    datatype.AttributeID = 0x0002 // bool, M, R V
+	AttrDoorState                                          datatype.AttributeID = 0x0003 // DoorStateEnum, DPS, R V, X
+	AttrDoorOpenEvents                                     datatype.AttributeID = 0x0004 // uint32, [DPS], RW VM
+	AttrDoorClosedEvents                                   datatype.AttributeID = 0x0005 // uint32, [DPS], RW VM
+	AttrOpenPeriod                                         datatype.AttributeID = 0x0006 // uint16, [DPS], RW VM
+	AttrNumberOfTotalUsersSupported                        datatype.AttributeID = 0x0011 // uint16, USR, R V, F
+	AttrNumberOfPinUsersSupported                          datatype.AttributeID = 0x0012 // uint16, PIN, R V, F
+	AttrNumberOfRfidUsersSupported                         datatype.AttributeID = 0x0013 // uint16, RID, R V, F
+	AttrNumberOfWeekDaySchedulesSupportedPerUser           datatype.AttributeID = 0x0014 // uint8, WDSCH, R V, F
+	AttrNumberOfYearDaySchedulesSupportedPerUser           datatype.AttributeID = 0x0015 // uint8, YDSCH, R V, F
+	AttrNumberOfHolidaySchedulesSupported                  datatype.AttributeID = 0x0016 // uint8, HDSCH, R V, F
+	AttrMaxPinCodeLength                                   datatype.AttributeID = 0x0017 // uint8, PIN, R V, F
+	AttrMinPinCodeLength                                   datatype.AttributeID = 0x0018 // uint8, PIN, R V, F
+	AttrMaxRfidCodeLength                                  datatype.AttributeID = 0x0019 // uint8, RID, R V, F
+	AttrMinRfidCodeLength                                  datatype.AttributeID = 0x001A // uint8, RID, R V, F
+	AttrCredentialRulesSupport                             datatype.AttributeID = 0x001B // CredentialRulesBitmap, USR, R V, F
+	AttrNumberOfCredentialsSupportedPerUser                datatype.AttributeID = 0x001C // uint8, USR, R V, F
+	AttrLanguage                                           datatype.AttributeID = 0x0021 // string, O, R[W] VM
+	AttrLedSettings                                        datatype.AttributeID = 0x0022 // LEDSettingEnum, O, R[W] VM
+	AttrAutoRelockTime                                     datatype.AttributeID = 0x0023 // uint32, O, R[W] VM
+	AttrSoundVolume                                        datatype.AttributeID = 0x0024 // SoundVolumeEnum, O, R[W] VM
+	AttrOperatingMode                                      datatype.AttributeID = 0x0025 // OperatingModeEnum, M, R[W] VM
+	AttrSupportedOperatingModes                            datatype.AttributeID = 0x0026 // OperatingModesBitmap, M, R V, F
+	AttrDefaultConfigurationRegister                       datatype.AttributeID = 0x0027 // ConfigurationRegisterBitmap, O, R V
+	AttrEnableLocalProgramming                             datatype.AttributeID = 0x0028 // bool, O, R[W] VA
+	AttrEnableOneTouchLocking                              datatype.AttributeID = 0x0029 // bool, O, RW VM
+	AttrEnableInsideStatusLed                              datatype.AttributeID = 0x002A // bool, O, RW VM
+	AttrEnablePrivacyModeButton                            datatype.AttributeID = 0x002B // bool, O, RW VM
+	AttrLocalProgrammingFeatures                           datatype.AttributeID = 0x002C // LocalProgrammingFeaturesBitmap, O, R[W] VA
+	AttrWrongCodeEntryLimit                                datatype.AttributeID = 0x0030 // uint8, PIN | RID, R[W] VA
+	AttrUserCodeTemporaryDisableTime                       datatype.AttributeID = 0x0031 // uint8, PIN | RID, R[W] VA
+	AttrSendPinOverTheAir                                  datatype.AttributeID = 0x0032 // bool, [!USR & PIN], R[W] VA
+	AttrRequirePinForRemoteOperation                       datatype.AttributeID = 0x0033 // bool, COTA & PIN, R[W] VA
+	AttrSecurityLevel                                      datatype.AttributeID = 0x0034 // untyped, D, R V
+	AttrExpiringUserTimeout                                datatype.AttributeID = 0x0035 // uint16, [USR], R[W] VA
+	AttrAliroReaderVerificationKey                         datatype.AttributeID = 0x0080 // octstr, ALIRO, R A, X
+	AttrAliroReaderGroupIdentifier                         datatype.AttributeID = 0x0081 // octstr, ALIRO, R A, X
+	AttrAliroReaderGroupSubIdentifier                      datatype.AttributeID = 0x0082 // octstr, ALIRO, R A, F
+	AttrAliroExpeditedTransactionSupportedProtocolVersions datatype.AttributeID = 0x0083 // list[octstr], ALIRO, R A, F
+	AttrAliroGroupResolvingKey                             datatype.AttributeID = 0x0084 // octstr, ALBU, R A, X
+	AttrAliroSupportedBleuwbProtocolVersions               datatype.AttributeID = 0x0085 // list[octstr], ALBU, R A, F
+	AttrAliroBleAdvertisingVersion                         datatype.AttributeID = 0x0086 // uint8, ALBU, R A, F
+	AttrNumberOfAliroCredentialIssuerKeysSupported         datatype.AttributeID = 0x0087 // uint16, ALIRO, R V, F
+	AttrNumberOfAliroEndpointKeysSupported                 datatype.AttributeID = 0x0088 // uint16, ALIRO, R V, F
 )
 
 // Command ids.
 const (
-	CmdLockDoor                    uint32 = 0x00 // request → status, timed, M
-	CmdUnlockDoor                  uint32 = 0x01 // request → status, timed, M
-	CmdToggle                      uint32 = 0x02 // request → status, timed, X
-	CmdUnlockWithTimeout           uint32 = 0x03 // request → status, timed, O
-	CmdSetWeekDaySchedule          uint32 = 0x0B // request → status, WDSCH
-	CmdGetWeekDaySchedule          uint32 = 0x0C // request → GetWeekDayScheduleResponse, WDSCH
-	CmdGetWeekDayScheduleResponse  uint32 = 0x0C // response, WDSCH
-	CmdClearWeekDaySchedule        uint32 = 0x0D // request → status, WDSCH
-	CmdSetYearDaySchedule          uint32 = 0x0E // request → status, YDSCH
-	CmdGetYearDaySchedule          uint32 = 0x0F // request → GetYearDayScheduleResponse, YDSCH
-	CmdGetYearDayScheduleResponse  uint32 = 0x0F // response, YDSCH
-	CmdClearYearDaySchedule        uint32 = 0x10 // request → status, YDSCH
-	CmdSetHolidaySchedule          uint32 = 0x11 // request → status, HDSCH
-	CmdGetHolidaySchedule          uint32 = 0x12 // request → GetHolidayScheduleResponse, HDSCH
-	CmdGetHolidayScheduleResponse  uint32 = 0x12 // response, HDSCH
-	CmdClearHolidaySchedule        uint32 = 0x13 // request → status, HDSCH
-	CmdSetUser                     uint32 = 0x1A // request → status, timed, USR
-	CmdGetUser                     uint32 = 0x1B // request → GetUserResponse, USR
-	CmdGetUserResponse             uint32 = 0x1C // response, USR
-	CmdClearUser                   uint32 = 0x1D // request → status, timed, USR
-	CmdSetCredential               uint32 = 0x22 // request → SetCredentialResponse, timed, USR
-	CmdSetCredentialResponse       uint32 = 0x23 // response, USR
-	CmdGetCredentialStatus         uint32 = 0x24 // request → GetCredentialStatusResponse, USR
-	CmdGetCredentialStatusResponse uint32 = 0x25 // response, USR
-	CmdClearCredential             uint32 = 0x26 // request → status, timed, USR
-	CmdUnboltDoor                  uint32 = 0x27 // request → status, timed, UBOLT
-	CmdSetAliroReaderConfig        uint32 = 0x28 // request → status, timed, ALIRO
-	CmdClearAliroReaderConfig      uint32 = 0x29 // request → status, timed, ALIRO
+	CmdLockDoor                    datatype.CommandID = 0x00 // request → status, timed, M
+	CmdUnlockDoor                  datatype.CommandID = 0x01 // request → status, timed, M
+	CmdToggle                      datatype.CommandID = 0x02 // request → status, timed, X
+	CmdUnlockWithTimeout           datatype.CommandID = 0x03 // request → status, timed, O
+	CmdSetWeekDaySchedule          datatype.CommandID = 0x0B // request → status, WDSCH
+	CmdGetWeekDaySchedule          datatype.CommandID = 0x0C // request → GetWeekDayScheduleResponse, WDSCH
+	CmdGetWeekDayScheduleResponse  datatype.CommandID = 0x0C // response, WDSCH
+	CmdClearWeekDaySchedule        datatype.CommandID = 0x0D // request → status, WDSCH
+	CmdSetYearDaySchedule          datatype.CommandID = 0x0E // request → status, YDSCH
+	CmdGetYearDaySchedule          datatype.CommandID = 0x0F // request → GetYearDayScheduleResponse, YDSCH
+	CmdGetYearDayScheduleResponse  datatype.CommandID = 0x0F // response, YDSCH
+	CmdClearYearDaySchedule        datatype.CommandID = 0x10 // request → status, YDSCH
+	CmdSetHolidaySchedule          datatype.CommandID = 0x11 // request → status, HDSCH
+	CmdGetHolidaySchedule          datatype.CommandID = 0x12 // request → GetHolidayScheduleResponse, HDSCH
+	CmdGetHolidayScheduleResponse  datatype.CommandID = 0x12 // response, HDSCH
+	CmdClearHolidaySchedule        datatype.CommandID = 0x13 // request → status, HDSCH
+	CmdSetUser                     datatype.CommandID = 0x1A // request → status, timed, USR
+	CmdGetUser                     datatype.CommandID = 0x1B // request → GetUserResponse, USR
+	CmdGetUserResponse             datatype.CommandID = 0x1C // response, USR
+	CmdClearUser                   datatype.CommandID = 0x1D // request → status, timed, USR
+	CmdSetCredential               datatype.CommandID = 0x22 // request → SetCredentialResponse, timed, USR
+	CmdSetCredentialResponse       datatype.CommandID = 0x23 // response, USR
+	CmdGetCredentialStatus         datatype.CommandID = 0x24 // request → GetCredentialStatusResponse, USR
+	CmdGetCredentialStatusResponse datatype.CommandID = 0x25 // response, USR
+	CmdClearCredential             datatype.CommandID = 0x26 // request → status, timed, USR
+	CmdUnboltDoor                  datatype.CommandID = 0x27 // request → status, timed, UBOLT
+	CmdSetAliroReaderConfig        datatype.CommandID = 0x28 // request → status, timed, ALIRO
+	CmdClearAliroReaderConfig      datatype.CommandID = 0x29 // request → status, timed, ALIRO
 )
 
 // Event ids.
 const (
-	EventDoorLockAlarm      uint32 = 0x00 // critical, M
-	EventDoorStateChange    uint32 = 0x01 // critical, DPS
-	EventLockOperation      uint32 = 0x02 // critical, M
-	EventLockOperationError uint32 = 0x03 // critical, M
-	EventLockUserChange     uint32 = 0x04 // info, USR
+	EventDoorLockAlarm      datatype.EventID = 0x00 // critical, M
+	EventDoorStateChange    datatype.EventID = 0x01 // critical, DPS
+	EventLockOperation      datatype.EventID = 0x02 // critical, M
+	EventLockOperationError datatype.EventID = 0x03 // critical, M
+	EventLockUserChange     datatype.EventID = 0x04 // info, USR
 )
 
 // Feature is a DoorLock FeatureMap bit.
@@ -1072,7 +1073,7 @@ func (v GetWeekDayScheduleResponse) Clone() GetWeekDayScheduleResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetWeekDayScheduleResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetWeekDayScheduleResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetWeekDayScheduleResponse
 }
 
@@ -1204,7 +1205,7 @@ func (v GetYearDayScheduleResponse) Clone() GetYearDayScheduleResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetYearDayScheduleResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetYearDayScheduleResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetYearDayScheduleResponse
 }
 
@@ -1339,7 +1340,7 @@ func (v GetHolidayScheduleResponse) Clone() GetHolidayScheduleResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetHolidayScheduleResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetHolidayScheduleResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetHolidayScheduleResponse
 }
 
@@ -1420,16 +1421,16 @@ func (v *GetUserRequest) DecodeTLV(n spec.Node) error {
 
 // GetUserResponse is the GetUserResponse command payload.
 type GetUserResponse struct {
-	UserIndex               uint16                            // 0: uint16, M, 1 to numberOfTotalUsersSupported
-	UserName                spec.Nullable[string]             // 1: string, M, max 10, X
-	UserUniqueId            spec.Nullable[uint32]             // 2: uint32, M, X
-	UserStatus              spec.Nullable[UserStatusEnum]     // 3: UserStatusEnum, M, X
-	UserType                spec.Nullable[UserTypeEnum]       // 4: UserTypeEnum, M, X
-	CredentialRule          spec.Nullable[CredentialRuleEnum] // 5: CredentialRuleEnum, M, desc, X
-	Credentials             spec.Nullable[[]CredentialStruct] // 6: list[CredentialStruct], M, 0 to numberOfCredentialsSupportedPerUser, X
-	CreatorFabricIndex      spec.Nullable[uint8]              // 7: fabric-idx, M, X
-	LastModifiedFabricIndex spec.Nullable[uint8]              // 8: fabric-idx, M, X
-	NextUserIndex           spec.Nullable[uint16]             // 9: uint16, M, 1 to numberOfTotalUsersSupported, X
+	UserIndex               uint16                              // 0: uint16, M, 1 to numberOfTotalUsersSupported
+	UserName                spec.Nullable[string]               // 1: string, M, max 10, X
+	UserUniqueId            spec.Nullable[uint32]               // 2: uint32, M, X
+	UserStatus              spec.Nullable[UserStatusEnum]       // 3: UserStatusEnum, M, X
+	UserType                spec.Nullable[UserTypeEnum]         // 4: UserTypeEnum, M, X
+	CredentialRule          spec.Nullable[CredentialRuleEnum]   // 5: CredentialRuleEnum, M, desc, X
+	Credentials             spec.Nullable[[]CredentialStruct]   // 6: list[CredentialStruct], M, 0 to numberOfCredentialsSupportedPerUser, X
+	CreatorFabricIndex      spec.Nullable[datatype.FabricIndex] // 7: fabric-idx, M, X
+	LastModifiedFabricIndex spec.Nullable[datatype.FabricIndex] // 8: fabric-idx, M, X
+	NextUserIndex           spec.Nullable[uint16]               // 9: uint16, M, 1 to numberOfTotalUsersSupported, X
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -1442,8 +1443,8 @@ func (v GetUserResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutNullable(spec.PutUint[UserTypeEnum])(enc, tlv.ContextTag(4), v.UserType)
 	spec.PutNullable(spec.PutUint[CredentialRuleEnum])(enc, tlv.ContextTag(5), v.CredentialRule)
 	spec.PutNullable(spec.PutList(spec.PutStruct[CredentialStruct]))(enc, tlv.ContextTag(6), v.Credentials)
-	spec.PutNullable(spec.PutUint[uint8])(enc, tlv.ContextTag(7), v.CreatorFabricIndex)
-	spec.PutNullable(spec.PutUint[uint8])(enc, tlv.ContextTag(8), v.LastModifiedFabricIndex)
+	spec.PutNullable(spec.PutUint[datatype.FabricIndex])(enc, tlv.ContextTag(7), v.CreatorFabricIndex)
+	spec.PutNullable(spec.PutUint[datatype.FabricIndex])(enc, tlv.ContextTag(8), v.LastModifiedFabricIndex)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(9), v.NextUserIndex)
 	_ = enc.EndContainer()
 }
@@ -1458,8 +1459,8 @@ func (v *GetUserResponse) DecodeTLV(n spec.Node) error {
 		spec.Bind(4, "UserType", true, &v.UserType, spec.DecodeNullable(spec.DecodeUint[UserTypeEnum](8))),
 		spec.Bind(5, "CredentialRule", true, &v.CredentialRule, spec.DecodeNullable(spec.DecodeUint[CredentialRuleEnum](8))),
 		spec.Bind(6, "Credentials", true, &v.Credentials, spec.DecodeNullable(spec.DecodeListIn(spec.DecodeStruct[CredentialStruct], 0, 2147483647))),
-		spec.Bind(7, "CreatorFabricIndex", true, &v.CreatorFabricIndex, spec.DecodeNullable(spec.DecodeUint[uint8](8))),
-		spec.Bind(8, "LastModifiedFabricIndex", true, &v.LastModifiedFabricIndex, spec.DecodeNullable(spec.DecodeUint[uint8](8))),
+		spec.Bind(7, "CreatorFabricIndex", true, &v.CreatorFabricIndex, spec.DecodeNullable(spec.DecodeUint[datatype.FabricIndex](8))),
+		spec.Bind(8, "LastModifiedFabricIndex", true, &v.LastModifiedFabricIndex, spec.DecodeNullable(spec.DecodeUint[datatype.FabricIndex](8))),
 		spec.Bind(9, "NextUserIndex", true, &v.NextUserIndex, spec.DecodeNullable(spec.DecodeUintIn[uint16](16, 1, 65535))),
 	)
 }
@@ -1481,7 +1482,7 @@ func (v GetUserResponse) Clone() GetUserResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetUserResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetUserResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetUserResponse
 }
 
@@ -1595,7 +1596,7 @@ func (v SetCredentialResponse) Clone() SetCredentialResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (SetCredentialResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (SetCredentialResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdSetCredentialResponse
 }
 
@@ -1620,12 +1621,12 @@ func (v *GetCredentialStatusRequest) DecodeTLV(n spec.Node) error {
 
 // GetCredentialStatusResponse is the GetCredentialStatusResponse command payload.
 type GetCredentialStatusResponse struct {
-	CredentialExists        bool                   // 0: bool, M
-	UserIndex               spec.Nullable[uint16]  // 1: uint16, M, 1 to numberOfTotalUsersSupported, X
-	CreatorFabricIndex      spec.Nullable[uint8]   // 2: fabric-idx, M, X
-	LastModifiedFabricIndex spec.Nullable[uint8]   // 3: fabric-idx, M, X
-	NextCredentialIndex     *spec.Nullable[uint16] // 4: uint16, O, desc, X
-	CredentialData          *spec.Nullable[[]byte] // 5: octstr, [ALIRO], desc, X
+	CredentialExists        bool                                // 0: bool, M
+	UserIndex               spec.Nullable[uint16]               // 1: uint16, M, 1 to numberOfTotalUsersSupported, X
+	CreatorFabricIndex      spec.Nullable[datatype.FabricIndex] // 2: fabric-idx, M, X
+	LastModifiedFabricIndex spec.Nullable[datatype.FabricIndex] // 3: fabric-idx, M, X
+	NextCredentialIndex     *spec.Nullable[uint16]              // 4: uint16, O, desc, X
+	CredentialData          *spec.Nullable[[]byte]              // 5: octstr, [ALIRO], desc, X
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -1633,8 +1634,8 @@ func (v GetCredentialStatusResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutBool(enc, tlv.ContextTag(0), v.CredentialExists)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(1), v.UserIndex)
-	spec.PutNullable(spec.PutUint[uint8])(enc, tlv.ContextTag(2), v.CreatorFabricIndex)
-	spec.PutNullable(spec.PutUint[uint8])(enc, tlv.ContextTag(3), v.LastModifiedFabricIndex)
+	spec.PutNullable(spec.PutUint[datatype.FabricIndex])(enc, tlv.ContextTag(2), v.CreatorFabricIndex)
+	spec.PutNullable(spec.PutUint[datatype.FabricIndex])(enc, tlv.ContextTag(3), v.LastModifiedFabricIndex)
 	spec.PutOptional(enc, tlv.ContextTag(4), v.NextCredentialIndex, spec.PutNullable(spec.PutUint[uint16]))
 	spec.PutOptional(enc, tlv.ContextTag(5), v.CredentialData, spec.PutNullable(spec.PutBytes))
 	_ = enc.EndContainer()
@@ -1645,8 +1646,8 @@ func (v *GetCredentialStatusResponse) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GetCredentialStatusResponse",
 		spec.Bind(0, "CredentialExists", true, &v.CredentialExists, spec.DecodeBool),
 		spec.Bind(1, "UserIndex", true, &v.UserIndex, spec.DecodeNullable(spec.DecodeUintIn[uint16](16, 1, 65535))),
-		spec.Bind(2, "CreatorFabricIndex", true, &v.CreatorFabricIndex, spec.DecodeNullable(spec.DecodeUint[uint8](8))),
-		spec.Bind(3, "LastModifiedFabricIndex", true, &v.LastModifiedFabricIndex, spec.DecodeNullable(spec.DecodeUint[uint8](8))),
+		spec.Bind(2, "CreatorFabricIndex", true, &v.CreatorFabricIndex, spec.DecodeNullable(spec.DecodeUint[datatype.FabricIndex](8))),
+		spec.Bind(3, "LastModifiedFabricIndex", true, &v.LastModifiedFabricIndex, spec.DecodeNullable(spec.DecodeUint[datatype.FabricIndex](8))),
 		spec.Bind(4, "NextCredentialIndex", false, &v.NextCredentialIndex, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[uint16](16)))),
 		spec.Bind(5, "CredentialData", false, &v.CredentialData, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeBytes))),
 	)
@@ -1682,7 +1683,7 @@ func (v GetCredentialStatusResponse) Clone() GetCredentialStatusResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetCredentialStatusResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetCredentialStatusResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetCredentialStatusResponse
 }
 
@@ -1874,12 +1875,12 @@ func (v *DoorStateChangeEvent) DecodeTLV(n spec.Node) error {
 
 // LockOperationEvent is the LockOperation event payload.
 type LockOperationEvent struct {
-	LockOperationType LockOperationTypeEnum              // 0: LockOperationTypeEnum, M
-	OperationSource   OperationSourceEnum                // 1: OperationSourceEnum, M
-	UserIndex         spec.Nullable[uint16]              // 2: uint16, M, X
-	FabricIndex       spec.Nullable[uint8]               // 3: fabric-idx, M, X
-	SourceNode        spec.Nullable[uint64]              // 4: node-id, M, X
-	Credentials       *spec.Nullable[[]CredentialStruct] // 5: list[CredentialStruct], [USR], 1 to numberOfCredentialsSupportedPerUser, X
+	LockOperationType LockOperationTypeEnum               // 0: LockOperationTypeEnum, M
+	OperationSource   OperationSourceEnum                 // 1: OperationSourceEnum, M
+	UserIndex         spec.Nullable[uint16]               // 2: uint16, M, X
+	FabricIndex       spec.Nullable[datatype.FabricIndex] // 3: fabric-idx, M, X
+	SourceNode        spec.Nullable[datatype.NodeID]      // 4: node-id, M, X
+	Credentials       *spec.Nullable[[]CredentialStruct]  // 5: list[CredentialStruct], [USR], 1 to numberOfCredentialsSupportedPerUser, X
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -1888,8 +1889,8 @@ func (v LockOperationEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutUint[LockOperationTypeEnum](enc, tlv.ContextTag(0), v.LockOperationType)
 	spec.PutUint[OperationSourceEnum](enc, tlv.ContextTag(1), v.OperationSource)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(2), v.UserIndex)
-	spec.PutNullable(spec.PutUint[uint8])(enc, tlv.ContextTag(3), v.FabricIndex)
-	spec.PutNullable(spec.PutUint[uint64])(enc, tlv.ContextTag(4), v.SourceNode)
+	spec.PutNullable(spec.PutUint[datatype.FabricIndex])(enc, tlv.ContextTag(3), v.FabricIndex)
+	spec.PutNullable(spec.PutUint[datatype.NodeID])(enc, tlv.ContextTag(4), v.SourceNode)
 	spec.PutOptional(enc, tlv.ContextTag(5), v.Credentials, spec.PutNullable(spec.PutList(spec.PutStruct[CredentialStruct])))
 	_ = enc.EndContainer()
 }
@@ -1900,8 +1901,8 @@ func (v *LockOperationEvent) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "LockOperationType", true, &v.LockOperationType, spec.DecodeUint[LockOperationTypeEnum](8)),
 		spec.Bind(1, "OperationSource", true, &v.OperationSource, spec.DecodeUint[OperationSourceEnum](8)),
 		spec.Bind(2, "UserIndex", true, &v.UserIndex, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
-		spec.Bind(3, "FabricIndex", true, &v.FabricIndex, spec.DecodeNullable(spec.DecodeUint[uint8](8))),
-		spec.Bind(4, "SourceNode", true, &v.SourceNode, spec.DecodeNullable(spec.DecodeUint[uint64](64))),
+		spec.Bind(3, "FabricIndex", true, &v.FabricIndex, spec.DecodeNullable(spec.DecodeUint[datatype.FabricIndex](8))),
+		spec.Bind(4, "SourceNode", true, &v.SourceNode, spec.DecodeNullable(spec.DecodeUint[datatype.NodeID](64))),
 		spec.Bind(5, "Credentials", false, &v.Credentials, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeListIn(spec.DecodeStruct[CredentialStruct], 1, 2147483647)))),
 	)
 }
@@ -1930,13 +1931,13 @@ func (v LockOperationEvent) Clone() LockOperationEvent {
 
 // LockOperationErrorEvent is the LockOperationError event payload.
 type LockOperationErrorEvent struct {
-	LockOperationType LockOperationTypeEnum              // 0: LockOperationTypeEnum, M
-	OperationSource   OperationSourceEnum                // 1: OperationSourceEnum, M
-	OperationError    OperationErrorEnum                 // 2: OperationErrorEnum, M
-	UserIndex         spec.Nullable[uint16]              // 3: uint16, M, X
-	FabricIndex       spec.Nullable[uint8]               // 4: fabric-idx, M, X
-	SourceNode        spec.Nullable[uint64]              // 5: node-id, M, X
-	Credentials       *spec.Nullable[[]CredentialStruct] // 6: list[CredentialStruct], [USR], 1 to numberOfCredentialsSupportedPerUser, X
+	LockOperationType LockOperationTypeEnum               // 0: LockOperationTypeEnum, M
+	OperationSource   OperationSourceEnum                 // 1: OperationSourceEnum, M
+	OperationError    OperationErrorEnum                  // 2: OperationErrorEnum, M
+	UserIndex         spec.Nullable[uint16]               // 3: uint16, M, X
+	FabricIndex       spec.Nullable[datatype.FabricIndex] // 4: fabric-idx, M, X
+	SourceNode        spec.Nullable[datatype.NodeID]      // 5: node-id, M, X
+	Credentials       *spec.Nullable[[]CredentialStruct]  // 6: list[CredentialStruct], [USR], 1 to numberOfCredentialsSupportedPerUser, X
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -1946,8 +1947,8 @@ func (v LockOperationErrorEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutUint[OperationSourceEnum](enc, tlv.ContextTag(1), v.OperationSource)
 	spec.PutUint[OperationErrorEnum](enc, tlv.ContextTag(2), v.OperationError)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(3), v.UserIndex)
-	spec.PutNullable(spec.PutUint[uint8])(enc, tlv.ContextTag(4), v.FabricIndex)
-	spec.PutNullable(spec.PutUint[uint64])(enc, tlv.ContextTag(5), v.SourceNode)
+	spec.PutNullable(spec.PutUint[datatype.FabricIndex])(enc, tlv.ContextTag(4), v.FabricIndex)
+	spec.PutNullable(spec.PutUint[datatype.NodeID])(enc, tlv.ContextTag(5), v.SourceNode)
 	spec.PutOptional(enc, tlv.ContextTag(6), v.Credentials, spec.PutNullable(spec.PutList(spec.PutStruct[CredentialStruct])))
 	_ = enc.EndContainer()
 }
@@ -1959,8 +1960,8 @@ func (v *LockOperationErrorEvent) DecodeTLV(n spec.Node) error {
 		spec.Bind(1, "OperationSource", true, &v.OperationSource, spec.DecodeUint[OperationSourceEnum](8)),
 		spec.Bind(2, "OperationError", true, &v.OperationError, spec.DecodeUint[OperationErrorEnum](8)),
 		spec.Bind(3, "UserIndex", true, &v.UserIndex, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
-		spec.Bind(4, "FabricIndex", true, &v.FabricIndex, spec.DecodeNullable(spec.DecodeUint[uint8](8))),
-		spec.Bind(5, "SourceNode", true, &v.SourceNode, spec.DecodeNullable(spec.DecodeUint[uint64](64))),
+		spec.Bind(4, "FabricIndex", true, &v.FabricIndex, spec.DecodeNullable(spec.DecodeUint[datatype.FabricIndex](8))),
+		spec.Bind(5, "SourceNode", true, &v.SourceNode, spec.DecodeNullable(spec.DecodeUint[datatype.NodeID](64))),
 		spec.Bind(6, "Credentials", false, &v.Credentials, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeListIn(spec.DecodeStruct[CredentialStruct], 1, 2147483647)))),
 	)
 }
@@ -1989,13 +1990,13 @@ func (v LockOperationErrorEvent) Clone() LockOperationErrorEvent {
 
 // LockUserChangeEvent is the LockUserChange event payload.
 type LockUserChangeEvent struct {
-	LockDataType      LockDataTypeEnum      // 0: LockDataTypeEnum, M
-	DataOperationType DataOperationTypeEnum // 1: DataOperationTypeEnum, M
-	OperationSource   OperationSourceEnum   // 2: OperationSourceEnum, M, aliro, unspecified, keypad, remote
-	UserIndex         spec.Nullable[uint16] // 3: uint16, M, X
-	FabricIndex       spec.Nullable[uint8]  // 4: fabric-idx, M, X
-	SourceNode        spec.Nullable[uint64] // 5: node-id, M, X
-	DataIndex         spec.Nullable[uint16] // 6: uint16, M, X
+	LockDataType      LockDataTypeEnum                    // 0: LockDataTypeEnum, M
+	DataOperationType DataOperationTypeEnum               // 1: DataOperationTypeEnum, M
+	OperationSource   OperationSourceEnum                 // 2: OperationSourceEnum, M, aliro, unspecified, keypad, remote
+	UserIndex         spec.Nullable[uint16]               // 3: uint16, M, X
+	FabricIndex       spec.Nullable[datatype.FabricIndex] // 4: fabric-idx, M, X
+	SourceNode        spec.Nullable[datatype.NodeID]      // 5: node-id, M, X
+	DataIndex         spec.Nullable[uint16]               // 6: uint16, M, X
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -2005,8 +2006,8 @@ func (v LockUserChangeEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutUint[DataOperationTypeEnum](enc, tlv.ContextTag(1), v.DataOperationType)
 	spec.PutUint[OperationSourceEnum](enc, tlv.ContextTag(2), v.OperationSource)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(3), v.UserIndex)
-	spec.PutNullable(spec.PutUint[uint8])(enc, tlv.ContextTag(4), v.FabricIndex)
-	spec.PutNullable(spec.PutUint[uint64])(enc, tlv.ContextTag(5), v.SourceNode)
+	spec.PutNullable(spec.PutUint[datatype.FabricIndex])(enc, tlv.ContextTag(4), v.FabricIndex)
+	spec.PutNullable(spec.PutUint[datatype.NodeID])(enc, tlv.ContextTag(5), v.SourceNode)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(6), v.DataIndex)
 	_ = enc.EndContainer()
 }
@@ -2018,8 +2019,8 @@ func (v *LockUserChangeEvent) DecodeTLV(n spec.Node) error {
 		spec.Bind(1, "DataOperationType", true, &v.DataOperationType, spec.DecodeUint[DataOperationTypeEnum](8)),
 		spec.Bind(2, "OperationSource", true, &v.OperationSource, spec.DecodeUint[OperationSourceEnum](8)),
 		spec.Bind(3, "UserIndex", true, &v.UserIndex, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
-		spec.Bind(4, "FabricIndex", true, &v.FabricIndex, spec.DecodeNullable(spec.DecodeUint[uint8](8))),
-		spec.Bind(5, "SourceNode", true, &v.SourceNode, spec.DecodeNullable(spec.DecodeUint[uint64](64))),
+		spec.Bind(4, "FabricIndex", true, &v.FabricIndex, spec.DecodeNullable(spec.DecodeUint[datatype.FabricIndex](8))),
+		spec.Bind(5, "SourceNode", true, &v.SourceNode, spec.DecodeNullable(spec.DecodeUint[datatype.NodeID](64))),
 		spec.Bind(6, "DataIndex", true, &v.DataIndex, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
 	)
 }

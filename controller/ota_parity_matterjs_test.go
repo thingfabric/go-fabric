@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	otaprov "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otareq "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
@@ -52,7 +54,7 @@ func optionsRig(t *testing.T, edit func(*controller.OTAConfig)) (r *otaRig, cons
 	}
 	expect = func(maxBlock *uint16, delay *time.Duration) {
 		t.Helper()
-		got := mgr.TransferOptionsFor(r.peer(t))
+		got := controller.UpdateManager(r.c).TransferOptionsFor(r.peer(t))
 		if !eqU16(got.MaxBlockSize, maxBlock) || !eqDur(got.AdditionalMrpDelay, delay) {
 			t.Errorf("transfer options %v/%v, want %v/%v", got.MaxBlockSize, got.AdditionalMrpDelay, maxBlock, delay)
 		}
@@ -270,14 +272,14 @@ func TestOTACancelByRemovingConsentParity(t *testing.T) {
 	// one long step fires — MockTime.resolve(queryImagePromise) (:1108).
 	r.eventually(t, "the device's query", queried.Load)
 	r.eventually(t, "the requestor idle", func() bool {
-		v, _ := r.dev.Node().Root().OTARequestor.MatterRead(otareq.AttrUpdateState)
+		v, _ := r.dev.Node().Root().OTARequestor.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otareq.AttrUpdateState)
 		return fmt.Sprint(v) == strconv.Itoa(int(otareq.UpdateStateIdle))
 	})
 	statuses, done, _ := r.snapshot()
 	if done != 0 || slices.Contains(statuses, mattercore.OTAUpdateDownloading) {
 		t.Errorf("statuses %v, done %d: the image was downloaded", statuses, done)
 	}
-	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(0x0009); v != uint32(1) {
+	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(1) {
 		t.Errorf("device SoftwareVersion %v, want 1", v)
 	}
 }
@@ -300,7 +302,7 @@ func TestOTADelegatesConsentOnlyWhenOnParity(t *testing.T) {
 			var got softwareupdate.AvailableDetails
 			var ok bool
 			r.run(t, func(ctx context.Context) error {
-				got, ok = r.c.SoftwareUpdates().UpdateExistsFor(ctx, r.peer(t), req)
+				got, ok = controller.UpdateManager(r.c).UpdateExistsFor(ctx, r.peer(t), req)
 				return nil
 			})
 			if ok != on || (on && (got.NewSoftwareVersion != 2 || !got.ConsentRequired)) {

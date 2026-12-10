@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestUnparsablePayloadFailsItsCandidate (F-db021da0-35): a group message
@@ -23,7 +25,7 @@ func TestUnparsablePayloadFailsItsCandidate(t *testing.T) {
 	op, sid := opKeyOf(t, 0xA1)
 
 	// Flags 0x00, opcode, exchange id: three bytes, no protocol id.
-	broken := sealGroup(t, op, sid, 0x0101, 1, 7, false, []byte{0x00, 0x08, 0x01})
+	broken := sealGroup(t, op, datatype.GroupID(sid), 0x0101, 1, 7, false, []byte{0x00, 0x08, 0x01})
 	_, err := m.Decode(ctx, broken)
 	var rejected *DecodeError
 	if !errors.As(err, &rejected) {
@@ -43,7 +45,7 @@ func TestUnparsablePayloadFailsItsCandidate(t *testing.T) {
 		t.Fatalf("%d reception windows after a message no candidate parsed, want none", windows)
 	}
 
-	msg, err := m.Decode(ctx, sealGroup(t, op, sid, 0x0101, 1, 7, false, imPayload([]byte("toggle"))))
+	msg, err := m.Decode(ctx, sealGroup(t, op, datatype.GroupID(sid), 0x0101, 1, 7, false, imPayload([]byte("toggle"))))
 	if err != nil || msg.Duplicate {
 		t.Fatalf("the parsable message under the same counter: err %v, duplicate %v", err, msg != nil && msg.Duplicate)
 	}

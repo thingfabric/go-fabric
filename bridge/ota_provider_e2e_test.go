@@ -12,12 +12,15 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -34,7 +37,7 @@ type otaProviderPeer struct {
 	*fakeController
 	image []byte
 	// nodeID is the provider's node id, which its ImageURI names.
-	nodeID uint64
+	nodeID datatype.NodeID
 
 	mu       sync.Mutex
 	queries  []provdef.QueryImageRequest
@@ -48,7 +51,7 @@ type otaProviderPeer struct {
 
 func newOtaProviderPeer(t *testing.T, n *memnet.Network, fab resumeFabric, image []byte) *otaProviderPeer {
 	t.Helper()
-	p := &otaProviderPeer{fakeController: newFakeController(t, n, fab), image: image, nodeID: resumeCtrlNode, ackEOF: make(chan uint32, 1)}
+	p := &otaProviderPeer{fakeController: newFakeController(t, n, fab), image: image, nodeID: datatype.NodeID(resumeCtrlNode), ackEOF: make(chan uint32, 1)}
 	p.mu.Lock()
 	p.fakeController.mu.Lock()
 	p.secureHook = p.handleSecure
@@ -224,9 +227,9 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 		if err := r.Start(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		ctx := im.WithFabricFilter(context.Background(), true, resumeFabricIndex)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: resumeFabricIndex, FabricFiltered: true})
 		if _, err := r.MatterInvoke(ctx, otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
-			ProviderNodeId: resumeCtrlNode, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: 0,
+			ProviderNodeId: datatype.NodeID(resumeCtrlNode), VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: 0,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -256,10 +259,12 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 // so ConnectOtaProvider finds the harness's session as the provider's.
 type peerListingRegistry struct {
 	*fakeSessionRegistry
-	ids []uint16
+	ids []datatype.SessionID
 }
 
-func (r *peerListingRegistry) SessionIDsForPeer(uint8, uint64) []uint16 { return r.ids }
+func (r *peerListingRegistry) SessionIDsForPeer(datatype.FabricIndex, datatype.NodeID) []datatype.SessionID {
+	return r.ids
+}
 
 // TestOtaRequestor_EndToEnd_TCPBlockSize: over a session bound to a TCP
 // connection, the requestor reuses that session for the provider (matter.js
@@ -269,7 +274,7 @@ func (r *peerListingRegistry) SessionIDsForPeer(uint8, uint64) []uint16 { return
 // MRP on the exchange the bridge opened.
 func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	h := newTCPHarness(t)
-	h.bridge.AttachSessionRegistry(&peerListingRegistry{fakeSessionRegistry: h.registry, ids: []uint16{harnessLocalSessionID}})
+	h.bridge.AttachSessionRegistry(&peerListingRegistry{fakeSessionRegistry: h.registry, ids: []datatype.SessionID{harnessLocalSessionID}})
 	h.bridge.mu.RLock()
 	lookup, _ := h.bridge.sessions.(*harnessLookup)
 	tl := h.bridge.tcpListener
@@ -277,7 +282,8 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	if lookup == nil || tl == nil {
 		t.Fatal("harness without lookup or TCP listener")
 	}
-	fabricIndex, _ := lookup.FabricFor(harnessLocalSessionID)
+	desc, _ := lookup.DescriptorFor(harnessLocalSessionID)
+	fabricIndex := desc.Fabric
 
 	image, err := otaimage.Create(otaimage.CreateOptions{
 		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 2, SoftwareVersionString: "2.0", Payload: bytes.Repeat([]byte{0x5A}, 20000),
@@ -304,7 +310,7 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = conn.Close() })
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
 	// Bind the session to the connection: its first message arrives on it.
 	if err := conn.Send(h.sealedInvoke(0x310)); err != nil {
 		t.Fatal(err)
@@ -335,7 +341,7 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	if err := r.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, fabricIndex)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
 	if _, err := r.MatterInvoke(ctx, otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
 		ProviderNodeId: harnessControllerNodeID, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: 0,
 	}); err != nil {

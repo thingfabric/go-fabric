@@ -21,7 +21,12 @@ type updateEvents struct {
 	events []softwareupdate.UpdateEvent
 }
 
+// add records ev; the statuses the provider reports (UpdateStatus) are
+// left to the cases that count them (otaRig.record).
 func (u *updateEvents) add(ev softwareupdate.UpdateEvent) {
+	if ev.Kind == softwareupdate.UpdateStatus {
+		return
+	}
 	u.mu.Lock()
 	u.events = append(u.events, ev)
 	u.mu.Unlock()
@@ -51,11 +56,12 @@ func (u *updateEvents) has(k softwareupdate.UpdateEventKind) func() bool {
 // TestOTAObserveAppliedUpdate: the observer of a queued and applied
 // update — consent, announcement, the BDX download, apply, the applied
 // notification (OtaTest.ts:91 at db021da0) — sees the consent, the
-// update queued (#queueUpdate, SoftwareUpdateManager.ts:892-920), its
-// transfer started (the provider's Downloading at the BDX session start,
-// OtaSoftwareUpdateProviderServer.ts:308-327), then the update applying
-// and done (SoftwareUpdateManager.ts:1317, :1279), each for the device's
-// peer and the target.
+// update queued (#queueUpdate, SoftwareUpdateManager.ts:1266-1293 at
+// db91886c), its transfer started (the provider's Downloading at the
+// BDX session start, OtaSoftwareUpdateProviderServer.ts:271-279), its
+// progress (Go-only: the provider reads no value, :281), then the
+// update applying and done (SoftwareUpdateManager.ts:2047, and #dequeue
+// :529-537), each for the device's peer and the target.
 func TestOTAObserveAppliedUpdate(t *testing.T) {
 	t.Parallel()
 	r := newOTARig(t, nil)
@@ -69,8 +75,16 @@ func TestOTAObserveAppliedUpdate(t *testing.T) {
 		return err
 	})
 	r.eventually(t, "the done event", u.has(softwareupdate.UpdateDone))
-	if got, want := u.kinds(), []string{"consent_changed", "queued", "transfer_started", "applying", "done"}; !slices.Equal(got, want) {
+	// The transfer's progress events are throttled on the clock, so their
+	// number varies: they are counted as one, and the last carries the
+	// transfer's end (issue #714).
+	if got, want := slices.Compact(u.kinds()), []string{"consent_changed", "queued", "transfer_started", "transfer_progress", "applying", "done"}; !slices.Equal(got, want) {
 		t.Fatalf("events %q, want %q", got, want)
+	}
+	evs := u.snapshot()
+	last := evs[slices.IndexFunc(evs, func(e softwareupdate.UpdateEvent) bool { return e.Kind == softwareupdate.UpdateApplying })-1]
+	if last.Length == nil || last.Transferred != *last.Length {
+		t.Errorf("last progress %d of %v, want the whole transfer", last.Transferred, last.Length)
 	}
 	p := r.peer(t)
 	for _, e := range u.snapshot() {
@@ -107,5 +121,28 @@ func TestOTAObserveRemovedConsent(t *testing.T) {
 	}
 	if !evs[0].Consented || evs[2].Consented || !errors.Is(evs[3].Err, softwareupdate.ErrUpdateCancelled) {
 		t.Errorf("events %+v", evs)
+	}
+}
+
+// TestOTACheckForUpdatesReportsTheCheck: the host's update check through
+// the facade finds the stored newer image for the device and ends with
+// one UpdateCheckFinished naming it.
+func TestOTACheckForUpdatesReportsTheCheck(t *testing.T) {
+	t.Parallel()
+	r := newOTARig(t, nil)
+	r.storeImage(t, 2)
+	su := r.c.SoftwareUpdates()
+	u := &updateEvents{}
+	defer su.Observe(u.add)()
+	r.run(t, func(ctx context.Context) error { return su.CheckForUpdates(ctx) })
+	r.eventually(t, "the check's end", u.has(softwareupdate.UpdateCheckFinished))
+	p := r.peer(t)
+	for _, e := range u.snapshot() {
+		if e.Kind != softwareupdate.UpdateCheckFinished {
+			continue
+		}
+		if e.Err != nil || len(e.Updates) != 1 || e.Updates[0].Peer != p {
+			t.Fatalf("check finished %+v, want one update for %v", e, p)
+		}
 	}
 }

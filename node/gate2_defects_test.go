@@ -16,6 +16,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -164,7 +165,7 @@ func newDimmable(t *testing.T, src *heldLevelSource, transitions bool) *dimmable
 	if src != nil {
 		decl = levelcontroldef.Declare{LevelSource: src, Transitions: transitions}
 	}
-	light, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("light"), Name: "Hall light"},
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "Hall light"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(true)}}, decl)
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +230,7 @@ func (r *reportedLevels) get() []uint64 {
 
 // subscribeLevel subscribes the pair's controller to the light's
 // CurrentLevel.
-func subscribeLevel(t *testing.T, pair *fabrictest.Pair, ep uint16) *reportedLevels {
+func subscribeLevel(t *testing.T, pair *fabrictest.Pair, ep datatype.EndpointNumber) *reportedLevels {
 	t.Helper()
 	r := &reportedLevels{}
 	sub, err := fabrictest.Subscribe(parityCtx(t), pair, interaction.SubscribeRequest{
@@ -366,7 +367,7 @@ func (h *heating) SetSystemMode(context.Context, uint8) error { return nil }
 
 func (*heating) SetTemperatureSetpointHold(context.Context, uint8) error { return nil }
 
-func (h *heating) SetSetpoint(_ context.Context, attrID uint32, value int16, _ []thermostatdef.SetpointChange) error {
+func (h *heating) SetSetpoint(_ context.Context, attrID datatype.AttributeID, value int16, _ []thermostatdef.SetpointChange) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if attrID == thermostatdef.AttrOccupiedHeatingSetpoint {
@@ -395,7 +396,7 @@ func TestThermostatControllerWriteReachesOnChanged(t *testing.T) {
 	ctx := parityCtx(t)
 	site := quietSite(t)
 	heat := &heating{}
-	thermo, err := device.NewThermostat(device.Options{StableKey: endpoint.StringKey("thermo"), Name: "Living room"},
+	thermo, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey("thermo"), Name: "Living room"},
 		thermostatdef.Declare{
 			Features: thermostatdef.FeatureHeating,
 			Initial:  thermostatdef.Patch{LocalTemperature: new(int16(1950)), OccupiedHeatingSetpoint: new(int16(2000))},

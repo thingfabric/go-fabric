@@ -9,26 +9,27 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // rollbackInFlight expires gc's fail-safe through a session closer that
 // names closed and blocks until release closes; it returns once the closer
 // runs, the rollback in flight.
-func rollbackInFlight(t *testing.T, gc *core.GeneralCommissioning, closed []uint16) (release, done chan struct{}) {
+func rollbackInFlight(t *testing.T, gc *core.GeneralCommissioning, closed []datatype.SessionID) (release, done chan struct{}) {
 	t.Helper()
 	entered := make(chan struct{})
 	release, done = make(chan struct{}), make(chan struct{})
-	gc.SetFailSafeSessionCloser(func(context.Context) []uint16 {
+	gc.SetFailSafeSessionCloserForTest(func(context.Context) []datatype.SessionID {
 		close(entered)
 		<-release
 		return closed
 	})
-	if err := gc.ArmFailSafeFor(t.Context(), 60, 0); err != nil {
+	if err := gc.Ctl().ArmFailSafeFor(t.Context(), 60, 0); err != nil {
 		t.Fatal(err)
 	}
 	go func() {
 		defer close(done)
-		gc.ExpireFailSafe(context.Background())
+		gc.Ctl().ExpireFailSafe(context.Background())
 	}()
 	<-entered
 	return release, done
@@ -45,15 +46,21 @@ func TestArmOnPaseSessionAfterTheRollbacksClose(t *testing.T) {
 		arm     func(ctx context.Context, gc *core.GeneralCommissioning) error
 		refused bool
 	}{
-		{"a session opened after the close", func(ctx context.Context, gc *core.GeneralCommissioning) error { return gc.ArmOnPaseSession(ctx, 7) }, false},
-		{"a session the close named", func(ctx context.Context, gc *core.GeneralCommissioning) error { return gc.ArmOnPaseSession(ctx, 5) }, true},
-		{"the unnamed arm", func(ctx context.Context, gc *core.GeneralCommissioning) error { return gc.ArmOnPaseSession(ctx, 0) }, true},
+		{"a session opened after the close", func(ctx context.Context, gc *core.GeneralCommissioning) error {
+			return gc.Ctl().ArmOnPaseSession(ctx, 7)
+		}, false},
+		{"a session the close named", func(ctx context.Context, gc *core.GeneralCommissioning) error {
+			return gc.Ctl().ArmOnPaseSession(ctx, 5)
+		}, true},
+		{"the unnamed arm", func(ctx context.Context, gc *core.GeneralCommissioning) error {
+			return gc.Ctl().ArmOnPaseSession(ctx, 0)
+		}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				gc := newGencomm(t, core.GeneralCommissioningConfig{})
-				release, done := rollbackInFlight(t, gc, []uint16{5})
+				release, done := rollbackInFlight(t, gc, []datatype.SessionID{5})
 				armed := make(chan error, 1)
 				go func() { armed <- c.arm(context.Background(), gc) }()
 				// The arm waits for the rollback in flight.
@@ -73,8 +80,8 @@ func TestArmOnPaseSessionAfterTheRollbacksClose(t *testing.T) {
 					t.Errorf("fail-safe armed %v after the arm, want %v", gc.FailSafeArmed(), !c.refused)
 				}
 				// The armed fail-safe's watch ends with it.
-				gc.SetFailSafeSessionCloser(nil)
-				gc.ExpireFailSafe(context.Background())
+				gc.SetFailSafeSessionCloserForTest(nil)
+				gc.Ctl().ExpireFailSafe(context.Background())
 				synctest.Wait()
 			})
 		})
@@ -90,13 +97,13 @@ func TestFailSafeExpiryNamesTheArmingAndTheAddedFabric(t *testing.T) {
 	gc := newGencomm(t, core.GeneralCommissioningConfig{})
 	var got []core.FailSafeExpiry
 	var old []uint8
-	gc.SetOnFailSafeExpiry(func(_ context.Context, e core.FailSafeExpiry) { got = append(got, e) })
-	gc.SetOnFailSafeExpiredForTest(func(_ context.Context, f uint8) { old = append(old, f) })
-	if err := gc.ArmOnPaseSession(t.Context(), 9); err != nil {
+	gc.SetOnFailSafeExpiryForTest(func(_ context.Context, e core.FailSafeExpiry) { got = append(got, e) })
+	gc.SetOnFailSafeExpiredForTest(func(_ context.Context, f datatype.FabricIndex) { old = append(old, uint8(f)) })
+	if err := gc.Ctl().ArmOnPaseSession(t.Context(), 9); err != nil {
 		t.Fatal(err)
 	}
-	gc.SetCurrentFabric(3) // AddNOC installed fabric 3
-	gc.ExpireFailSafe(t.Context())
+	gc.Ctl().SetCurrentFabric(3) // AddNOC installed fabric 3
+	gc.Ctl().ExpireFailSafe(t.Context())
 	if len(got) != 1 || got[0] != (core.FailSafeExpiry{ArmedFabric: 0, AddedFabric: 3, OverPASE: true}) {
 		t.Fatalf("SetOnFailSafeExpiry saw %+v, want armed over PASE, fabric 3 added", got)
 	}
@@ -104,10 +111,10 @@ func TestFailSafeExpiryNamesTheArmingAndTheAddedFabric(t *testing.T) {
 		t.Errorf("the deprecated hook saw %v, want the one fabric 3", old)
 	}
 
-	if err := gc.ArmFailSafeFor(t.Context(), 60, 2); err != nil {
+	if err := gc.Ctl().ArmFailSafeFor(t.Context(), 60, 2); err != nil {
 		t.Fatal(err)
 	}
-	gc.ExpireFailSafe(t.Context())
+	gc.Ctl().ExpireFailSafe(t.Context())
 	if len(got) != 2 || got[1] != (core.FailSafeExpiry{ArmedFabric: 2}) {
 		t.Errorf("an expiry armed over fabric 2's CASE session reported %+v, want ArmedFabric 2 only", got)
 	}

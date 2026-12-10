@@ -17,13 +17,13 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -60,7 +60,7 @@ var forgetDisconnectBound = 5 * time.Second
 // at db91886c); the abort signal is the call's context.
 type CertificateUpdateOptions struct {
 	// Address is the peer whose certificate to replace. Required.
-	Address handshake.PeerAddress
+	Address exchange.PeerAddress
 	// Fabric is the fabric of Address — matter.js peer.fabric; nil looks it
 	// up among the commissioner's [Context].Fabrics by the address's
 	// fabric index.
@@ -81,7 +81,7 @@ type CertificateUpdateResult struct {
 	// FabricIndexOnPeer is the CurrentFabricIndex the peer reported for
 	// our fabric before the update. An OK NOCResponse carries the same
 	// index; after a lost NOCResponse it is not confirmed that way.
-	FabricIndexOnPeer uint8
+	FabricIndexOnPeer datatype.FabricIndex
 	// OperationalPublicKey is the public key of the new node operational
 	// key pair.
 	OperationalPublicKey []byte
@@ -161,7 +161,7 @@ type CertificateUpdateError struct {
 	// FabricIndexOnPeer is the CurrentFabricIndex the peer reported for
 	// our fabric at the start of the update; 0 when the update failed
 	// before or while reading it, or the peer reported an invalid value.
-	FabricIndexOnPeer uint8
+	FabricIndexOnPeer datatype.FabricIndex
 	// Message is matter.js's message.
 	Message string
 	// Cause is the underlying error, nil when there is none.
@@ -239,8 +239,8 @@ type nocUpdateSeam struct {
 	invoke                 func(ctx context.Context, ia *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error)
 	read                   func(ctx context.Context, ia *interaction.Interaction, paths []im.ConcreteAttributePath) ([]spec.Node, []bool, error)
 	connect                func(ctx context.Context, p *peer.Peer, opts peer.ConnectOptions) (*exchange.Session, error)
-	deleteResumptionRecord func(a handshake.PeerAddress) error
-	closeForPeer           func(a handshake.PeerAddress)
+	deleteResumptionRecord func(a exchange.PeerAddress) error
+	closeForPeer           func(a exchange.PeerAddress)
 	disconnect             func(ctx context.Context, p *peer.Peer, cause error)
 	opened                 func(ia *interaction.Interaction)
 }
@@ -265,7 +265,7 @@ func (c *Commissioner) defaultNOCUpdateSeam() nocUpdateSeam {
 		connect: func(ctx context.Context, p *peer.Peer, opts peer.ConnectOptions) (*exchange.Session, error) {
 			return p.Connect(ctx, opts)
 		},
-		deleteResumptionRecord: func(a handshake.PeerAddress) error {
+		deleteResumptionRecord: func(a exchange.PeerAddress) error {
 			if c.ctx.Resumption == nil {
 				return nil
 			}
@@ -273,7 +273,7 @@ func (c *Commissioner) defaultNOCUpdateSeam() nocUpdateSeam {
 			return err
 		},
 		disconnect: func(ctx context.Context, p *peer.Peer, cause error) { p.Disconnect(ctx, cause) },
-		closeForPeer: func(a handshake.PeerAddress) {
+		closeForPeer: func(a exchange.PeerAddress) {
 			if c.ctx.Subscriptions != nil {
 				c.ctx.Subscriptions.CloseForPeer(a)
 			}
@@ -407,7 +407,7 @@ type nocUpdate struct {
 	c          *Commissioner
 	seam       nocUpdateSeam
 	peer       *peer.Peer
-	address    handshake.PeerAddress
+	address    exchange.PeerAddress
 	fabric     *Fabric
 	failsafe   time.Duration
 	breadcrumb uint64
@@ -479,7 +479,7 @@ func (u *nocUpdate) complete(ctx context.Context, installed installed, failsafeL
 
 // fabricOf is the fabric of address: f when given (it must be the
 // address's), else the commissioner's fabric of that index.
-func (c *Commissioner) fabricOf(address handshake.PeerAddress, f *Fabric) (*Fabric, error) {
+func (c *Commissioner) fabricOf(address exchange.PeerAddress, f *Fabric) (*Fabric, error) {
 	if f == nil {
 		for _, cand := range c.ctx.Fabrics {
 			if cand.FabricIndex == address.FabricIndex {
@@ -508,7 +508,7 @@ func connectionTimeoutOf(d time.Duration) time.Duration {
 
 // peerName is matter.js PeerAddress.toString, "@<fabric index>:<node id>"
 // in hex (packages/protocol/src/peer/PeerAddress.ts:59-62 at db91886c).
-func peerName(a handshake.PeerAddress) string {
+func peerName(a exchange.PeerAddress) string {
 	return fmt.Sprintf("@%x:%x", a.FabricIndex, a.NodeID)
 }
 
@@ -623,7 +623,7 @@ type installed struct {
 	cause error
 	// fabricIndex is the CurrentFabricIndex read before arming, 0 when
 	// the read failed.
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	// nocValue, operationalPublicKey and previousNOC are the new NOC, its
 	// key and the verified NOC the peer held before (set unless refused).
 	nocValue, operationalPublicKey, previousNOC []byte
@@ -634,7 +634,7 @@ type installed struct {
 
 // invoke sends one command on the root endpoint over ia, under a context
 // no cancel ends (W3).
-func (u *nocUpdate) invoke(ctx context.Context, ia *interaction.Interaction, cluster, command uint32, fields spec.Encodable, extended bool) (interaction.Result, error) {
+func (u *nocUpdate) invoke(ctx context.Context, ia *interaction.Interaction, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable, extended bool) (interaction.Result, error) {
 	path := im.ConcreteCommandPath{Endpoint: rootEndpoint, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true}
 	return u.seam.invoke(context.WithoutCancel(ctx), ia, path, fields, interaction.InvokeOptions{ExtendedFailSafeTimeout: extended})
 }
@@ -812,7 +812,7 @@ func (u *nocUpdate) issueCertificate(ctx context.Context, s adminSession, cats [
 	if err != nil {
 		return nil, nil, err
 	}
-	noc, err = u.fabric.CA.GenerateNOC(operationalKey, u.fabric.FabricID, u.address.NodeID, cats)
+	noc, err = u.fabric.CA.GenerateNOC(ctx, operationalKey, u.fabric.FabricID, u.address.NodeID, cats)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -824,7 +824,7 @@ func (u *nocUpdate) issueCertificate(ctx context.Context, s adminSession, cats [
 // fabricIndex. Mirrors matter.js OperationalCertificateUpdate.ts:849-877
 // at db91886c (armFailsafe): the expiry in whole seconds, rounded up, and
 // no extended response timeout.
-func (u *nocUpdate) armFailsafe(ctx context.Context, ia *interaction.Interaction, fabricIndex uint8) error {
+func (u *nocUpdate) armFailsafe(ctx context.Context, ia *interaction.Interaction, fabricIndex datatype.FabricIndex) error {
 	expiry := uint16((u.failsafe + time.Second - 1) / time.Second) //nolint:gosec // bounded by MaxCertificateUpdateFailsafe
 	res, err := u.invoke(ctx, ia, gencomm.ClusterID, gencomm.CmdArmFailSafe, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: expiry, Breadcrumb: u.breadcrumb}, false)
 	if err != nil {
@@ -1011,7 +1011,7 @@ type certificateState struct {
 	breadcrumb  *uint64
 	nocs        []operationalCertificate
 	hasNOCs     bool
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	// hasFabricIndex is CurrentFabricIndex reported as a number.
 	hasFabricIndex bool
 }
@@ -1055,7 +1055,7 @@ func (u *nocUpdate) certificateState(ctx context.Context, ia *interaction.Intera
 			st.hasFabricIndex = true
 			// An index out of a fabric index's range is reported as
 			// invalid by startState.
-			st.fabricIndex = uint8(min(v, 0xFF)) //nolint:gosec // bounded
+			st.fabricIndex = datatype.FabricIndex(min(v, 0xFF)) //nolint:gosec // bounded
 		}
 	}
 	return st, nil
@@ -1147,25 +1147,15 @@ func (u *nocUpdate) verifiedCurrentNOC(nocs []operationalCertificate, sessionCAT
 	if v == nil {
 		return nil, nil, errors.New("commissioner: the fabric has no certificate verifier")
 	}
-	if _, err := v.VerifyAndExtractPubKey(noc, icac); err != nil {
-		return nil, nil, err
-	}
-	nodeID, err := v.PeerNodeIDFromNOC(noc)
+	subject, err := v.Verify(noc, icac)
 	if err != nil {
 		return nil, nil, err
 	}
-	fabricID, err := v.PeerFabricIDFromNOC(noc)
-	if err != nil {
-		return nil, nil, err
-	}
-	if nodeID != u.address.NodeID || fabricID != u.fabric.FabricID {
+	if subject.NodeID != u.address.NodeID || subject.FabricID != u.fabric.FabricID {
 		return nil, nil, fmt.Errorf("%w: reported NOC is for node %016X of fabric %d, not node %016X of fabric %d",
-			errUnexpectedResponse, nodeID, fabricID, u.address.NodeID, u.fabric.FabricID)
+			errUnexpectedResponse, subject.NodeID, subject.FabricID, u.address.NodeID, u.fabric.FabricID)
 	}
-	cats, err = v.PeerCATsFromNOC(noc)
-	if err != nil {
-		return nil, nil, err
-	}
+	cats = subject.CATs
 	if len(cats) != len(sessionCATs) || slices.ContainsFunc(cats, func(t uint32) bool { return !slices.Contains(sessionCATs, t) }) {
 		return nil, nil, fmt.Errorf("%w: reported NOC carries CASE Authenticated Tags %s, not %s of the NOC the node authenticated with",
 			errUnexpectedResponse, catList(cats), catList(sessionCATs))

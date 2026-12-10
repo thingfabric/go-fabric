@@ -4,15 +4,20 @@
 package endpoint
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/cluster/specserver"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -56,7 +61,7 @@ const (
 // requirement for a host that acts on it.
 type DeviceTypeViolation struct {
 	// Endpoint is the endpoint that departs.
-	Endpoint uint16
+	Endpoint datatype.EndpointNumber
 	// DeviceType names the device type whose requirement is violated: one
 	// the endpoint lists, "Base", the device type declaring a misplaced
 	// singleton, the composing device type of a component, or the
@@ -64,7 +69,7 @@ type DeviceTypeViolation struct {
 	DeviceType string
 	// DeviceTypeID is that device type's id; zero for Base and where the
 	// violation names none.
-	DeviceTypeID uint32
+	DeviceTypeID datatype.DeviceTypeID
 	// Requirement is matter.js's requirement path: "Identify", "OnOff.LT",
 	// "client:OnOff", "Identify.TriggerEffect", "device:PowerSource",
 	// "device:ElectricalSensor#2", "condition:Cooler", or the stated
@@ -76,7 +81,7 @@ type DeviceTypeViolation struct {
 
 	// Cluster is the cluster the requirement concerns, where it concerns
 	// one (HasCluster).
-	Cluster    uint32
+	Cluster    datatype.ClusterID
 	HasCluster bool
 	// Element is the kind of an element requirement (feature, attribute,
 	// command, event); empty for a cluster, component or condition
@@ -151,14 +156,14 @@ func ValidateDeviceTypes(t *Topology) []DeviceTypeViolation {
 // [DeviceTypeSubject] per endpoint, in topology order, and the node's
 // conditions.
 func topologyTree(t *Topology) DeviceTypeTree {
-	byID := map[uint16]*Endpoint{}
+	byID := map[datatype.EndpointNumber]*Endpoint{}
 	for _, ep := range t.Endpoints {
 		if ep != nil {
 			byID[ep.ID] = ep
 		}
 	}
 	subjects := make([]*assembledSubject, 0, len(t.Endpoints))
-	byNumber := map[uint16]*assembledSubject{}
+	byNumber := map[datatype.EndpointNumber]*assembledSubject{}
 	for _, ep := range t.Endpoints {
 		if ep == nil {
 			continue
@@ -188,11 +193,11 @@ func topologyTree(t *Topology) DeviceTypeTree {
 
 // assembledParentOf: a bridged endpoint's ParentEndpointID; the root for
 // every other endpoint but the root itself, which owns the tree.
-func assembledParentOf(byID map[uint16]*Endpoint, e *Endpoint) (uint16, bool) {
+func assembledParentOf(byID map[datatype.EndpointNumber]*Endpoint, e *Endpoint) (datatype.EndpointNumber, bool) {
 	if e == nil || e.IsRoot() {
 		return 0, false
 	}
-	parent := uint16(0)
+	parent := datatype.EndpointNumber(0)
 	if e.HasParentEndpointID {
 		parent = e.ParentEndpointID
 	}
@@ -215,18 +220,18 @@ type assembledSubject struct {
 	ep         *Endpoint
 	servers    []contract.ClusterServer
 	descriptor *mattercore.Descriptor
-	parts      []uint16
+	parts      []datatype.EndpointNumber
 }
 
-func (s *assembledSubject) EndpointNumber() uint16 { return s.ep.ID }
+func (s *assembledSubject) EndpointNumber() datatype.EndpointNumber { return s.ep.ID }
 
 // DeviceTypeIDs: the Descriptor's DeviceTypeList, as a controller reads
 // it; the endpoint's DeviceType when it serves no Descriptor.
-func (s *assembledSubject) DeviceTypeIDs() []uint32 {
+func (s *assembledSubject) DeviceTypeIDs() []datatype.DeviceTypeID {
 	if d := s.descriptor; d != nil {
-		if v, ok := d.MatterRead(0x0000); ok {
-			if list, ok := v.([]mattercore.DeviceTypeStruct); ok {
-				ids := make([]uint32, 0, len(list))
+		if v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); ok {
+			if list, ok := v.([]descdef.DeviceTypeStruct); ok {
+				ids := make([]datatype.DeviceTypeID, 0, len(list))
 				for _, dt := range list {
 					ids = append(ids, dt.DeviceType)
 				}
@@ -235,26 +240,26 @@ func (s *assembledSubject) DeviceTypeIDs() []uint32 {
 		}
 	}
 	if s.ep.DeviceType != 0 {
-		return []uint32{uint32(s.ep.DeviceType)}
+		return []datatype.DeviceTypeID{s.ep.DeviceType}
 	}
 	return nil
 }
 
-func (s *assembledSubject) ServerClusterIDs() []uint32 {
-	var ids []uint32
+func (s *assembledSubject) ServerClusterIDs() []datatype.ClusterID {
+	var ids []datatype.ClusterID
 	for _, srv := range s.servers {
-		if srv != nil && !slices.Contains(ids, srv.MatterClusterID()) {
-			ids = append(ids, srv.MatterClusterID())
+		if srv != nil && !slices.Contains(ids, srv.MatterDescribe().ID) {
+			ids = append(ids, srv.MatterDescribe().ID)
 		}
 	}
 	return ids
 }
 
 // ClientClusterIDs: the Descriptor's ClientList.
-func (s *assembledSubject) ClientClusterIDs() []uint32 {
+func (s *assembledSubject) ClientClusterIDs() []datatype.ClusterID {
 	if d := s.descriptor; d != nil {
-		if v, ok := d.MatterRead(0x0002); ok {
-			if list, ok := v.([]uint32); ok {
+		if v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); ok {
+			if list, ok := v.([]datatype.ClusterID); ok {
 				return list
 			}
 		}
@@ -262,9 +267,9 @@ func (s *assembledSubject) ClientClusterIDs() []uint32 {
 	return nil
 }
 
-func (s *assembledSubject) server(clusterID uint32) contract.ClusterServer {
+func (s *assembledSubject) server(clusterID datatype.ClusterID) contract.ClusterServer {
 	for _, srv := range s.servers {
-		if srv != nil && srv.MatterClusterID() == clusterID {
+		if srv != nil && srv.MatterDescribe().ID == clusterID {
 			return srv
 		}
 	}
@@ -273,21 +278,19 @@ func (s *assembledSubject) server(clusterID uint32) contract.ClusterServer {
 
 // ServerClusterShape reads the server as a controller reads it; an
 // assembled server's shape is always known.
-func (s *assembledSubject) ServerClusterShape(clusterID uint32) (ClusterShape, bool) {
+func (s *assembledSubject) ServerClusterShape(clusterID datatype.ClusterID) (ClusterShape, bool) {
 	srv := s.server(clusterID)
 	if srv == nil {
 		return ClusterShape{}, false
 	}
 	sh := ClusterShape{
 		FeaturesKnown: true, AttributesKnown: true, CommandsKnown: true, EventsKnown: true,
-		Attributes:       GlobalList(srv, cluster.AttrGlobalAttributeList),
-		AcceptedCommands: GlobalList(srv, cluster.AttrGlobalAcceptedCommandList),
+		Attributes:       typedIDs[datatype.AttributeID](GlobalList(srv, spec.AttrAttributeList)),
+		AcceptedCommands: typedIDs[datatype.CommandID](GlobalList(srv, spec.AttrAcceptedCommandList)),
 	}
 	sh.FeatureMap = featureMapOf(srv)
-	if lister, ok := srv.(contract.ClusterEventLister); ok {
-		sh.Events = lister.MatterEvents()
-	}
-	if u, ok := srv.(interface{ UnimplementedMandatoryCommands() []uint32 }); ok {
+	sh.Events = srv.MatterDescribe().Events
+	if u, ok := srv.(specserver.CommandImplementationReporter); ok {
 		sh.UnimplementedCommands = u.UnimplementedMandatoryCommands()
 	}
 	return sh, true
@@ -295,12 +298,14 @@ func (s *assembledSubject) ServerClusterShape(clusterID uint32) (ClusterShape, b
 
 func (s *assembledSubject) StatedConditions() []string { return s.ep.DeviceConditions }
 
-func (s *assembledSubject) PartNumbers() []uint16 { return s.parts }
+func (s *assembledSubject) PartNumbers() []datatype.EndpointNumber { return s.parts }
 
 // featureMapOf reads the server's FeatureMap; 0 when it answers none or a
 // value that is not one.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func featureMapOf(srv contract.ClusterServer) uint32 {
-	v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		return 0
 	}
@@ -312,11 +317,11 @@ func featureMapOf(srv contract.ClusterServer) uint32 {
 // ServerEndpointFacts.nodeConditionsOf (ServerEndpointFacts.ts:131-145 at
 // db91886c): "a node that does not commission over BLE only supports
 // out-of-band-configured networking".
-func assembledNodeConditions(overBLE bool) func(uint16) []string {
+func assembledNodeConditions(overBLE bool) func(datatype.EndpointNumber) []string {
 	if overBLE {
-		return func(uint16) []string { return nil }
+		return func(datatype.EndpointNumber) []string { return nil }
 	}
-	return func(uint16) []string { return []string{condCustomNetworkConfig} }
+	return func(datatype.EndpointNumber) []string { return []string{condCustomNetworkConfig} }
 }
 
 // DeviceTypeValidationMode selects what [DeviceTypeValidator] does with a
@@ -401,16 +406,16 @@ type DeviceTypeValidator struct {
 	mode DeviceTypeValidationMode
 	// reported are the violations reported, by endpoint and key; the
 	// value is whether the report was flagged AssertedAtRoot.
-	reported map[uint16]map[string]bool
+	reported map[datatype.EndpointNumber]map[string]bool
 	recorded []DeviceTypeViolation
 	// known are the endpoints of the last recorded validation; one not
 	// among them is an addition. Nil before the first.
-	known map[uint16]bool
+	known map[datatype.EndpointNumber]bool
 }
 
 // NewDeviceTypeValidator returns a validator in mode.
 func NewDeviceTypeValidator(mode DeviceTypeValidationMode) *DeviceTypeValidator {
-	return &DeviceTypeValidator{mode: mode, reported: map[uint16]map[string]bool{}}
+	return &DeviceTypeValidator{mode: mode, reported: map[datatype.EndpointNumber]map[string]bool{}}
 }
 
 // Mode returns the validator's mode.
@@ -463,17 +468,17 @@ func (v *DeviceTypeValidator) Validate(t *Topology) (DeviceTypeVerdict, error) {
 // treeShape is what [DeviceTypeValidator] reads of a tree beside its
 // violations: the endpoints in tree order and each one's parent.
 type treeShape struct {
-	order  []uint16
-	parent map[uint16]uint16
+	order  []datatype.EndpointNumber
+	parent map[datatype.EndpointNumber]datatype.EndpointNumber
 }
 
 // shapeOfTopology is t's shape: the parent [assembledParentOf] names.
 func shapeOfTopology(t *Topology) treeShape {
-	sh := treeShape{parent: map[uint16]uint16{}}
+	sh := treeShape{parent: map[datatype.EndpointNumber]datatype.EndpointNumber{}}
 	if t == nil {
 		return sh
 	}
-	byID := map[uint16]*Endpoint{}
+	byID := map[datatype.EndpointNumber]*Endpoint{}
 	for _, ep := range t.Endpoints {
 		if ep != nil {
 			byID[ep.ID] = ep
@@ -505,7 +510,7 @@ func (v *DeviceTypeValidator) judge(all []DeviceTypeViolation, shape treeShape) 
 		// which the device-type validation mode does not switch off
 		// (ValidatedElements.ts:154-180 report, :357-372 at db021da0).
 		var verdict DeviceTypeVerdict
-		reported := map[uint16]map[string]bool{}
+		reported := map[datatype.EndpointNumber]map[string]bool{}
 		for i := range all {
 			if viol := &all[i]; viol.Kind == ViolationUnimplemented {
 				if reported[viol.Endpoint] == nil {
@@ -522,8 +527,8 @@ func (v *DeviceTypeValidator) judge(all []DeviceTypeViolation, shape treeShape) 
 	}
 	affected := v.affectedByAdditions(shape)
 	verdict := DeviceTypeVerdict{Violations: all}
-	byEndpoint := map[uint16]map[string]bool{}
-	refused := map[uint16]bool{}
+	byEndpoint := map[datatype.EndpointNumber]map[string]bool{}
+	refused := map[datatype.EndpointNumber]bool{}
 	for i := range all {
 		viol := &all[i]
 		if byEndpoint[viol.Endpoint] == nil {
@@ -559,7 +564,7 @@ func (v *DeviceTypeValidator) judge(all []DeviceTypeViolation, shape treeShape) 
 	}
 	v.reported = byEndpoint
 	v.recorded = all
-	v.known = map[uint16]bool{}
+	v.known = map[datatype.EndpointNumber]bool{}
 	for _, id := range shape.order {
 		v.known[id] = true
 	}
@@ -572,7 +577,7 @@ func (v *DeviceTypeValidator) judge(all []DeviceTypeViolation, shape treeShape) 
 // initialize and before the pass judges anything else
 // (DeviceTypeConformanceService.ts:371-382 #assertPlacement at db91886c,
 // DeviceTypeConformance.misplacedSingletons' first entry).
-func firstMisplacing(vs []DeviceTypeViolation, within map[uint16]bool) []DeviceTypeViolation {
+func firstMisplacing(vs []DeviceTypeViolation, within map[datatype.EndpointNumber]bool) []DeviceTypeViolation {
 	var out []DeviceTypeViolation
 	for i := range vs {
 		viol := &vs[i]
@@ -590,16 +595,16 @@ func firstMisplacing(vs []DeviceTypeViolation, within map[uint16]bool) []DeviceT
 // affectedByAdditions returns the endpoints of the tree an addition may
 // cause a violation on: each endpoint the last recorded validation did not
 // hold, its descendants, its ancestors and its siblings.
-func (v *DeviceTypeValidator) affectedByAdditions(shape treeShape) map[uint16]bool {
-	added, affected := map[uint16]bool{}, map[uint16]bool{}
-	children := map[uint16][]uint16{}
+func (v *DeviceTypeValidator) affectedByAdditions(shape treeShape) map[datatype.EndpointNumber]bool {
+	added, affected := map[datatype.EndpointNumber]bool{}, map[datatype.EndpointNumber]bool{}
+	children := map[datatype.EndpointNumber][]datatype.EndpointNumber{}
 	for _, id := range shape.order {
 		if p, ok := shape.parent[id]; ok {
 			children[p] = append(children[p], id)
 		}
 	}
-	var subtree func(id uint16)
-	subtree = func(id uint16) {
+	var subtree func(id datatype.EndpointNumber)
+	subtree = func(id datatype.EndpointNumber) {
 		if added[id] {
 			return
 		}
@@ -621,7 +626,7 @@ func (v *DeviceTypeValidator) affectedByAdditions(shape treeShape) map[uint16]bo
 		for _, sibling := range children[p] {
 			affected[sibling] = true
 		}
-		for seen := map[uint16]bool{}; ok && !seen[p]; p, ok = shape.parent[p] {
+		for seen := map[datatype.EndpointNumber]bool{}; ok && !seen[p]; p, ok = shape.parent[p] {
 			seen[p] = true
 			affected[p] = true
 		}

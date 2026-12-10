@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -18,23 +21,17 @@ import (
 // to fabric 2.
 type icdLookup struct{}
 
-func (icdLookup) Lookup(uint16) (*channel.Session, bool) { return nil, false }
+func (icdLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
-func (icdLookup) FabricFor(id uint16) (uint8, bool) {
+func (icdLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	switch id {
 	case 7:
-		return 1, true
+		return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1, PeerNodeID: 0x1234, PeerCATs: []uint32{0x0001_0001}}, true
 	case 8:
-		return 2, true
+		return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 2, PeerNodeID: 0x5678}, true
+	default:
+		return SessionDescriptor{}, false
 	}
-	return 0, false
-}
-
-func (icdLookup) SubjectFor(id uint16) (nodeID uint64, cats []uint32, ok bool) {
-	if id == 7 {
-		return 0x1234, []uint32{0x0001_0001}, true
-	}
-	return 0x5678, nil, id == 8
 }
 
 // TestICDSeams holds the bridge's ICD seams on their own: the MRP pad, the
@@ -133,19 +130,19 @@ func TestICDSeams(t *testing.T) {
 			b.sessions = icdLookup{}
 			b.mu.Unlock()
 			addr := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
-			b.sessionPeerAddrs.Store(uint16(7), addr)
-			b.sessionPeerAddrs.Store(uint16(8), &net.UDPAddr{IP: net.IPv6loopback, Port: 5541})
+			b.sessionPeerAddrs.Store(datatype.SessionID(7), addr)
+			b.sessionPeerAddrs.Store(datatype.SessionID(8), &net.UDPAddr{IP: net.IPv6loopback, Port: 5541})
 			if got := b.PeerSessionAddress(1, 0x1234); got != addr {
 				t.Fatalf("address %v", got)
 			}
 			if got := b.PeerSessionAddress(1, 0x9999); got != nil {
 				t.Fatalf("address of another subject %v", got)
 			}
-			b.routing.subTargets.Store(uint32(1), subTarget{sessionID: 7, fabricIndex: 1, subjectNodeID: 0x1234, subjectCATs: []uint32{0x0001_0001}})
-			b.routing.subTargets.Store(uint32(2), subTarget{sessionID: 7, fabricIndex: 1, subjectNodeID: 0x1234})
-			b.routing.subTargets.Store(uint32(3), subTarget{sessionID: 8, fabricIndex: 2, subjectNodeID: 0x5678})
-			b.routing.subTargets.Store(uint32(4), subTarget{sessionID: 9, fabricIndex: 1, subjectNodeID: 0x4444})
-			b.routing.subTargets.Store(uint32(5), subTarget{pase: true})
+			b.routing.subTargets.Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234, CATs: []uint32{0x0001_0001}}})
+			b.routing.subTargets.Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+			b.routing.subTargets.Store(uint32(3), subTarget{sessionID: 8, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x5678}})
+			b.routing.subTargets.Store(uint32(4), subTarget{sessionID: 9, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x4444}})
+			b.routing.subTargets.Store(uint32(5), subTarget{subject: contract.Subject{AuthMode: contract.AuthModePASE}})
 			got := b.ActiveSubscriptionSubjects(1)
 			if len(got) != 1 || got[0].NodeID != 0x1234 { // one per session, whichever subscription comes first
 				t.Fatalf("subjects %+v", got)
@@ -160,23 +157,18 @@ func TestICDSeams(t *testing.T) {
 
 // sessionTable resolves each session id to the fabric and subject it names,
 // and nothing for an id it does not hold.
-type sessionTable map[uint16]tableSession
+type sessionTable map[datatype.SessionID]tableSession
 
 type tableSession struct {
-	fabric uint8
-	node   uint64
+	fabric datatype.FabricIndex
+	node   datatype.NodeID
 }
 
-func (sessionTable) Lookup(uint16) (*channel.Session, bool) { return nil, false }
+func (sessionTable) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
-func (s sessionTable) FabricFor(id uint16) (uint8, bool) {
+func (s sessionTable) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	e, ok := s[id]
-	return e.fabric, ok
-}
-
-func (s sessionTable) SubjectFor(id uint16) (nodeID uint64, cats []uint32, ok bool) {
-	e, ok := s[id]
-	return e.node, nil, ok
+	return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: e.fabric, PeerNodeID: e.node}, ok
 }
 
 // TestPeerSessionAddressIsPerFabric holds the fabric filter of
@@ -195,11 +187,11 @@ func TestPeerSessionAddressIsPerFabric(t *testing.T) {
 	for range 8 {
 		table := sessionTable{7: {1, node}, 8: {2, node}}
 		b := &Bridge{}
-		b.sessionPeerAddrs.Store(uint16(7), a1)
-		b.sessionPeerAddrs.Store(uint16(8), a2)
+		b.sessionPeerAddrs.Store(datatype.SessionID(7), a1)
+		b.sessionPeerAddrs.Store(datatype.SessionID(8), a2)
 		for id := uint16(20); id < 36; id++ {
-			table[id] = tableSession{2, node}
-			b.sessionPeerAddrs.Store(id, (*net.UDPAddr)(nil))
+			table[datatype.SessionID(id)] = tableSession{2, node}
+			b.sessionPeerAddrs.Store(datatype.SessionID(id), (*net.UDPAddr)(nil))
 		}
 		b.sessions = table
 		if got := b.PeerSessionAddress(1, node); got != a1 {
@@ -217,7 +209,7 @@ func TestPeerSessionAddressIsPerFabric(t *testing.T) {
 // emptyResolver answers a resolve with no address and no error.
 type emptyResolver struct{}
 
-func (emptyResolver) ResolveOperational(context.Context, [8]byte, uint64) ([]*net.UDPAddr, error) {
+func (emptyResolver) ResolveOperational(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
 	return nil, nil
 }
 
@@ -245,9 +237,9 @@ func TestActiveSubscriptionSubjectsSkipsPASEAndDuplicates(t *testing.T) {
 		b.mu.Lock()
 		b.sessions = sessionTable{7: {1, 0x1234}, 10: {1, 0x9999}}
 		b.mu.Unlock()
-		b.routing.subTargets.Store(uint32(1), subTarget{sessionID: 7, fabricIndex: 1, subjectNodeID: 0x1234})
-		b.routing.subTargets.Store(uint32(2), subTarget{sessionID: 7, fabricIndex: 1, subjectNodeID: 0x1234})
-		b.routing.subTargets.Store(uint32(3), subTarget{sessionID: 10, fabricIndex: 1, subjectNodeID: 0x9999, pase: true})
+		b.routing.subTargets.Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+		b.routing.subTargets.Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+		b.routing.subTargets.Store(uint32(3), subTarget{sessionID: 10, subject: contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1, NodeID: 0x9999}})
 		for range 8 {
 			got := b.ActiveSubscriptionSubjects(1)
 			if len(got) != 1 || got[0].NodeID != 0x1234 {

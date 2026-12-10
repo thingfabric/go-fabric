@@ -15,32 +15,33 @@ package jointfabricadministrator
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0753
-	Name             = "JointFabricAdministrator"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0753
+	Name                         = "JointFabricAdministrator"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrAdministratorFabricIndex uint32 = 0x0000 // fabric-idx, M, R A, X
+	AttrAdministratorFabricIndex datatype.AttributeID = 0x0000 // fabric-idx, M, R A, X
 )
 
 // Command ids.
 const (
-	CmdIcaccsrRequest                   uint32 = 0x00 // request → IcaccsrResponse, M
-	CmdIcaccsrResponse                  uint32 = 0x01 // response, M
-	CmdAddIcac                          uint32 = 0x02 // request → IcacResponse, M
-	CmdIcacResponse                     uint32 = 0x03 // response, M
-	CmdOpenJointCommissioningWindow     uint32 = 0x04 // request → status, M
-	CmdTransferAnchorRequest            uint32 = 0x05 // request → TransferAnchorResponse, M
-	CmdTransferAnchorResponse           uint32 = 0x06 // response, M
-	CmdTransferAnchorComplete           uint32 = 0x07 // request → status, M
-	CmdAnnounceJointFabricAdministrator uint32 = 0x08 // request → status, M
+	CmdIcaccsrRequest                   datatype.CommandID = 0x00 // request → IcaccsrResponse, M
+	CmdIcaccsrResponse                  datatype.CommandID = 0x01 // response, M
+	CmdAddIcac                          datatype.CommandID = 0x02 // request → IcacResponse, M
+	CmdIcacResponse                     datatype.CommandID = 0x03 // response, M
+	CmdOpenJointCommissioningWindow     datatype.CommandID = 0x04 // request → status, M
+	CmdTransferAnchorRequest            datatype.CommandID = 0x05 // request → TransferAnchorResponse, M
+	CmdTransferAnchorResponse           datatype.CommandID = 0x06 // response, M
+	CmdTransferAnchorComplete           datatype.CommandID = 0x07 // request → status, M
+	CmdAnnounceJointFabricAdministrator datatype.CommandID = 0x08 // request → status, M
 )
 
 // ICACCSRResponseStatusCodeEnum is the ICACCSRResponseStatusCodeEnum enum8.
@@ -159,7 +160,7 @@ func (v IcaccsrResponse) Clone() IcaccsrResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (IcaccsrResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (IcaccsrResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdIcaccsrResponse
 }
 
@@ -218,7 +219,7 @@ func (v *IcacResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (IcacResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (IcacResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdIcacResponse
 }
 
@@ -311,7 +312,7 @@ func (v *TransferAnchorResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (TransferAnchorResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (TransferAnchorResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdTransferAnchorResponse
 }
 
@@ -331,20 +332,20 @@ func (v *TransferAnchorCompleteRequest) DecodeTLV(n spec.Node) error {
 
 // AnnounceJointFabricAdministratorRequest is the AnnounceJointFabricAdministrator command payload.
 type AnnounceJointFabricAdministratorRequest struct {
-	EndpointId uint16 // 0: endpoint-no, M
+	EndpointId datatype.EndpointNumber // 0: endpoint-no, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AnnounceJointFabricAdministratorRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.EndpointId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(0), v.EndpointId)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *AnnounceJointFabricAdministratorRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AnnounceJointFabricAdministrator",
-		spec.Bind(0, "EndpointId", true, &v.EndpointId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
 	)
 }
 

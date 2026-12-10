@@ -18,24 +18,26 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // supersessionRace establishes N1 on one goroutine and, while N1's
 // establishment sits between its computation and its hooks, N2 on
 // another; it returns N1 and N2. viaCompletion installs both establishing
-// and completes them ([Manager.completeEstablishment]) instead of
+// and completes them ([Manager.CompleteEstablishment]) instead of
 // installing them established. raceWindow bounds how long N1 waits for N2
 // to finish: N2 blocked behind N1 never finishes inside it.
 func supersessionRace(t *testing.T, m *Manager, n1ID, n2ID uint16, viaCompletion bool) (n1, n2 *Entry) {
 	t.Helper()
 	const raceWindow = 200 * time.Millisecond
 	establish := func(id uint16) *Entry {
-		e, err := m.openFromSigma(id, nil, sessionManagerFabric, sessionManagerLocal, establishingPeer, id, nil, closeParityKeys(byte(id)), false, viaCompletion)
+		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, viaCompletion)
 		if err != nil {
 			t.Errorf("open %#x: %v", id, err)
 			return nil
 		}
-		if viaCompletion && !m.completeEstablishment(e) {
+		if viaCompletion && !m.CompleteEstablishment(e) {
 			t.Errorf("complete %#x: not established", id)
 		}
 		return e
@@ -43,7 +45,7 @@ func supersessionRace(t *testing.T, m *Manager, n1ID, n2ID uint16, viaCompletion
 	n2Done := make(chan *Entry, 1)
 	var once sync.Once
 	m.testBeforeSupersede = func(newer *Entry) {
-		if newer.SessionID != n1ID {
+		if newer.SessionID != datatype.SessionID(n1ID) {
 			return
 		}
 		once.Do(func() {
@@ -74,12 +76,12 @@ func TestSupersessionHooksInEstablishmentOrder(t *testing.T) {
 				m, _ := newEstablishingManager(t)
 				var mu sync.Mutex
 				var pairs []string
-				m.SetOnSessionSuperseded(func(olderID, newerID uint16) {
+				m.SetOnSessionSuperseded(func(olderID, newerID datatype.SessionID) {
 					mu.Lock()
 					pairs = append(pairs, fmt.Sprintf("%#x->%#x", olderID, newerID))
 					mu.Unlock()
 				})
-				o, err := m.openFromSigma(1, nil, sessionManagerFabric, sessionManagerLocal, establishingPeer, 1, nil, closeParityKeys(1), false, false)
+				o, err := m.openFromSigma(1, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 1, nil, closeParityKeys(1), false, false)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -106,7 +108,7 @@ func TestSupersessionHooksInEstablishmentOrder(t *testing.T) {
 				// evicts it from the table before its hooks run.
 				var o *Entry
 				for id := uint16(1); id <= MaxSessionsPerPeer; id++ {
-					e, err := m.openFromSigma(id, nil, sessionManagerFabric, sessionManagerLocal, establishingPeer, id, nil, closeParityKeys(byte(id)), false, false)
+					e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -118,7 +120,7 @@ func TestSupersessionHooksInEstablishmentOrder(t *testing.T) {
 				// hook moves one.
 				var mu sync.Mutex
 				marker := o.SessionID
-				m.SetOnSessionSuperseded(func(olderID, newerID uint16) {
+				m.SetOnSessionSuperseded(func(olderID, newerID datatype.SessionID) {
 					mu.Lock()
 					if marker == olderID {
 						marker = newerID

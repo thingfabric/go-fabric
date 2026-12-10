@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -47,8 +48,8 @@ type Session struct {
 	encCipher atomic.Pointer[aesccm.CCM]
 	decCipher atomic.Pointer[aesccm.CCM]
 
-	localNodeID uint64
-	peerNodeID  uint64
+	localNodeID datatype.NodeID
+	peerNodeID  datatype.NodeID
 
 	// peerCATs is the set of CASE Authenticated Tags lifted out of the
 	// peer's NOC subject during CASE establishment. Used by the IM
@@ -66,7 +67,7 @@ type Session struct {
 	// inbound table. 0 is a valid wire value pre-establishment;
 	// callers that need to detect "not configured" must check
 	// out-of-band.
-	peerSessionID uint16
+	peerSessionID datatype.SessionID
 
 	out *mrp.Counter
 	in  *mrp.Window
@@ -100,9 +101,9 @@ type Config struct {
 	DecryptKey []byte
 	// LocalNodeID is the 64-bit node identifier the local side carries
 	// in outbound nonces.
-	LocalNodeID uint64
+	LocalNodeID datatype.NodeID
 	// PeerNodeID is the 64-bit node identifier of the peer.
-	PeerNodeID uint64
+	PeerNodeID datatype.NodeID
 	// PeerCATs is the set of CASE Authenticated Tags from the peer's
 	// NOC subject. Used by the ACL gate to evaluate CAT-bearing ACE
 	// subjects (Matter §9.10.5.6). PASE leaves this nil.
@@ -112,10 +113,10 @@ type Config struct {
 	// for PASE, Sigma1.InitiatorSessionID for CASE. Stamped into
 	// Header.SessionID by [Bridge.sendReply] so the peer resolves the
 	// session in its own table.
-	PeerSessionID uint16
+	PeerSessionID datatype.SessionID
 	// InitialCounter primes the outbound counter. Pass 0 to seed from
 	// crypto/rand. Tests typically pass a deterministic value.
-	InitialCounter uint32
+	InitialCounter datatype.MessageCounter
 }
 
 // New constructs a Session from cfg. Returns an error when the keys
@@ -190,13 +191,13 @@ func (s *Session) RolloverDue() bool {
 // PeerSessionID returns the SessionID the peer expects in our
 // outbound Header.SessionID — see [Config.PeerSessionID] for the
 // origin.
-func (s *Session) PeerSessionID() uint16 { return s.peerSessionID }
+func (s *Session) PeerSessionID() datatype.SessionID { return s.peerSessionID }
 
 // EncryptResult bundles the wire-ready bytes plus the counter the
 // session consumed — the caller writes the counter into the outbound
 // Message Header and concatenates Header || ciphertext for the wire.
 type EncryptResult struct {
-	Counter    uint32
+	Counter    datatype.MessageCounter
 	Ciphertext []byte // ciphertext || 16-byte MIC
 }
 
@@ -227,14 +228,18 @@ func (s *Session) Encrypt(header *message.Header, secFlags uint8, plaintext []by
 	// Secure unicast omits the Source Node ID on the wire (S flag = 0):
 	// the peer derives the nonce node id from the resolved session
 	// context, not from the header. Mirrors matter.js NodeSession.ts
-	// encode (packages/protocol/src/session/NodeSession.ts:218-231),
+	// encode (packages/protocol/src/session/NodeSession.ts:308-321 at db91886c),
 	// which stamps only the peer session id and builds the nonce from
 	// the local fabric node id. The nonce below still binds to
 	// s.localNodeID so the peer's session-derived node id matches.
 	nonce := buildNonce(secFlags, counter, s.localNodeID)
 	// Outbound AAD binds to the header we are about to marshal onto the
-	// wire (matter.js encode uses encodePacketHeader for AAD).
-	aad := header.Marshal()
+	// wire: matter.js encode uses encodePacketHeader for AAD, which
+	// refuses a header it cannot encode (message.Header.MarshalPacket).
+	aad, err := header.MarshalPacket()
+	if err != nil {
+		return nil, fmt.Errorf("channel: %w", err)
+	}
 	encCipher := s.encCipher.Load()
 	if encCipher == nil {
 		return nil, ErrSessionInactive
@@ -299,10 +304,10 @@ func (s *Session) Decrypt(header *message.Header, secFlags uint8, ciphertext []b
 
 // LocalNodeID returns the local node identifier configured at session
 // construction.
-func (s *Session) LocalNodeID() uint64 { return s.localNodeID }
+func (s *Session) LocalNodeID() datatype.NodeID { return s.localNodeID }
 
 // PeerNodeID returns the peer node identifier.
-func (s *Session) PeerNodeID() uint64 { return s.peerNodeID }
+func (s *Session) PeerNodeID() datatype.NodeID { return s.peerNodeID }
 
 // PeerCATs returns a copy of the peer's CASE Authenticated Tags
 // captured at session establishment. Returns nil for PASE / sessions
@@ -373,10 +378,10 @@ func (s *Session) Close() {
 //	nonce[0]    = secFlags
 //	nonce[1:5]  = counter (LE)
 //	nonce[5:13] = sourceNodeID (LE)
-func buildNonce(secFlags uint8, counter uint32, sourceNodeID uint64) []byte {
+func buildNonce(secFlags uint8, counter datatype.MessageCounter, sourceNodeID datatype.NodeID) []byte {
 	n := make([]byte, aesccm.NonceSize)
 	n[0] = secFlags
-	binary.LittleEndian.PutUint32(n[1:5], counter)
-	binary.LittleEndian.PutUint64(n[5:13], sourceNodeID)
+	binary.LittleEndian.PutUint32(n[1:5], uint32(counter))
+	binary.LittleEndian.PutUint64(n[5:13], uint64(sourceNodeID))
 	return n
 }

@@ -8,9 +8,10 @@
 // its own address space: no datagram of another test can reach it, as a
 // kernel socket on a loopback port handed out again can.
 //
-// A [Conn] is a udpseam.PacketConn: the production transport/udp.Listener
-// serves it (internal/udpseam). The network carries a datagram from a
-// writer to the addressee's receive queue and nothing more; loss, delay,
+// A [Conn] is a transport/udp.PacketConn: the production
+// transport/udp.Listener serves it (udp.NewFromConn). The network carries
+// a datagram from a writer to the addressee's receive queue and nothing
+// more; loss, delay,
 // duplication, filters, multicast groups and the counting of work in
 // flight are the policy of the network's owner, laid over it through
 // [Options].Route. fabrictest's site network is that policy for hosts;
@@ -171,7 +172,7 @@ func (n *Network) release(c *Conn) {
 	}
 }
 
-// Conn is one socket of a [Network]: a udpseam.PacketConn.
+// Conn is one socket of a [Network]: a transport/udp.PacketConn.
 type Conn struct {
 	net   *Network
 	key   netip.AddrPort

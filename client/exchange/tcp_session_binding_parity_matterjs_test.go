@@ -16,9 +16,13 @@ import (
 	"net"
 	"sync"
 	"testing"
+	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // fakeChannel is a connected TCP channel to remote.
@@ -45,11 +49,12 @@ func (c *fakeChannel) Send(msg []byte) error {
 	c.mu.Unlock()
 	return nil
 }
-func (c *fakeChannel) Reliable() bool          { return true }
-func (c *fakeChannel) MaxMessageSize() int     { return 64000 }
-func (c *fakeChannel) Remote() net.Addr        { return c.remote }
-func (c *fakeChannel) Close() error            { c.once.Do(func() { close(c.closed) }); return nil }
-func (c *fakeChannel) Closed() <-chan struct{} { return c.closed }
+func (c *fakeChannel) Transport() route.Transport  { return route.TransportTCP }
+func (c *fakeChannel) Reliable() bool              { return true }
+func (c *fakeChannel) MaxMessageSize() int         { return 64000 }
+func (c *fakeChannel) Remote() net.Addr            { return c.remote }
+func (c *fakeChannel) Close(context.Context) error { c.once.Do(func() { close(c.closed) }); return nil }
+func (c *fakeChannel) Closed() <-chan struct{}     { return c.closed }
 func (c *fakeChannel) isClosed() bool {
 	select {
 	case <-c.closed:
@@ -59,12 +64,22 @@ func (c *fakeChannel) isClosed() bool {
 	}
 }
 
+// attach attaches ch to m and returns its route.
+func attach(t *testing.T, m *Manager, ch Channel) route.Route {
+	t.Helper()
+	r, err := m.AttachChannel(ch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
 // sessionOn registers a secure session with id on ch.
 func sessionOn(t *testing.T, m *Manager, id uint16, ch Channel) *Session {
 	t.Helper()
 	s, err := m.NewSecureSession(SecureSessionConfig{
-		ID: id, Addr: m.AttachChannel(ch), FabricIndex: 1,
-		Channel:        channel.Config{EncryptKey: keyI2R, DecryptKey: keyR2I, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7000 + id},
+		ID: datatype.SessionID(id), Route: attach(t, m, ch), FabricIndex: 1,
+		Channel:        channel.Config{EncryptKey: keyI2R, DecryptKey: keyR2I, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: datatype.SessionID(0x7000 + id)},
 		PeerParameters: PeerParameters(nil),
 	})
 	if err != nil {
@@ -79,7 +94,7 @@ func bindingManager(t *testing.T) *Manager {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	return m
 }
 
@@ -98,7 +113,7 @@ func TestTCPSessionBindingParity(t *testing.T) {
 			m := bindingManager(t)
 			ch := newFakeChannel(5540)
 			s := sessionOn(t, m, 1, ch)
-			if s.channel != ch || s.Transport() != TransportTCP {
+			if s.channel != ch || s.Transport() != route.TransportTCP {
 				t.Error("the session is not bound to its connection")
 			}
 		})
@@ -106,7 +121,7 @@ func TestTCPSessionBindingParity(t *testing.T) {
 			m := bindingManager(t)
 			a, b := newFakeChannel(5540), newFakeChannel(5541)
 			sa, sb := sessionOn(t, m, 1, a), sessionOn(t, m, 2, b)
-			if sa.channel == sb.channel || sa.Addr() == sb.Addr() {
+			if sa.channel == sb.channel || sa.Route() == sb.Route() {
 				t.Error("two connections, one binding")
 			}
 		})
@@ -135,7 +150,7 @@ func TestTCPSessionBindingParity(t *testing.T) {
 			m := bindingManager(t)
 			ch := newFakeChannel(5540)
 			s1, s2 := sessionOn(t, m, 1, ch), sessionOn(t, m, 2, ch)
-			_ = ch.Close()
+			_ = ch.Close(context.Background())
 			eventuallyClosed(t, s1)
 			eventuallyClosed(t, s2)
 		})
@@ -143,7 +158,7 @@ func TestTCPSessionBindingParity(t *testing.T) {
 			m := bindingManager(t)
 			a, b := newFakeChannel(5540), newFakeChannel(5541)
 			sa, sb := sessionOn(t, m, 1, a), sessionOn(t, m, 2, b)
-			_ = a.Close()
+			_ = a.Close(context.Background())
 			eventuallyClosed(t, sa)
 			if sb.IsClosed() || b.isClosed() {
 				t.Error("the other connection's session closed")
@@ -157,7 +172,7 @@ func TestTCPSessionBindingParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_ = ch.Close()
+			_ = ch.Close(context.Background())
 			<-x.Done()
 			x.mu.Lock()
 			cause := x.closeCause
@@ -213,14 +228,14 @@ func TestTCPSessionBindingParity(t *testing.T) {
 		t.Run("TCP channels have type TCP", func(t *testing.T) {
 			m := bindingManager(t)
 			ch := newFakeChannel(5540)
-			if s := sessionOn(t, m, 1, ch); s.Transport() != TransportTCP || s.UsesMRP() || s.Channel() != ch {
+			if s := sessionOn(t, m, 1, ch); s.Transport() != route.TransportTCP || s.UsesMRP() || s.Channel() != ch {
 				t.Errorf("transport %v, MRP %v, channel %v", s.Transport(), s.UsesMRP(), s.Channel())
 			}
 		})
 		t.Run("UDP channels have type UDP", func(t *testing.T) {
 			m := bindingManager(t)
 			s, _ := newSecurePair(t, m, 1, false)
-			if s.Transport() != TransportUDP || !s.UsesMRP() || s.Channel() != nil {
+			if s.Transport() != route.TransportUDP || !s.UsesMRP() || s.Channel() != nil {
 				t.Errorf("transport %v, MRP %v, channel %v", s.Transport(), s.UsesMRP(), s.Channel())
 			}
 		})
@@ -242,6 +257,170 @@ func TestTCPSessionBindingParity(t *testing.T) {
 		ch.mu.Unlock()
 		if n != 1 {
 			t.Errorf("%d messages on the connection, want 1", n)
+		}
+	})
+}
+
+// TestRouteBindsTheCarrier: the route names the carrier, not a pointer's
+// identity (#159). A UDP route to the very address of an attached TCP
+// channel is another route and never selects the channel — on an
+// unsecured session, a secure one, or the session a datagram from the
+// socket opens; the session's transport is read off its route; a TCP
+// route of no attached channel, the zero route and a channel that is not
+// TCP are refused; two connections to one address are two routes.
+func TestRouteBindsTheCarrier(t *testing.T) {
+	t.Parallel()
+	t.Run("a UDP route equal in address to a channel's never selects it", func(t *testing.T) {
+		t.Parallel()
+		m := bindingManager(t)
+		ch := newFakeChannel(5540)
+		tcp := attach(t, m, ch)
+		udp := route.UDP(tcp.AddrPort())
+		if udp == tcp || udp.AddrPort() != tcp.AddrPort() {
+			t.Fatalf("routes %v and %v", udp, tcp)
+		}
+		u, err := m.NewUnsecuredSession(udp, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if u.Channel() != nil || u.Transport() != route.TransportUDP || !u.UsesMRP() {
+			t.Fatalf("unsecured session on %v: channel %v, transport %s", udp, u.Channel(), u.Transport())
+		}
+		s, err := m.NewSecureSession(SecureSessionConfig{
+			ID: 9, Route: udp, FabricIndex: 1,
+			Channel:        channel.Config{EncryptKey: keyI2R, DecryptKey: keyR2I, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7009},
+			PeerParameters: PeerParameters(nil),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Channel() != nil || s.Transport() != route.TransportUDP {
+			t.Fatalf("secure session on %v: channel %v, transport %s", udp, s.Channel(), s.Transport())
+		}
+		if got := tcpSession(t, m, tcp); got.Channel() != ch || got.Transport() != route.TransportTCP || got.UsesMRP() {
+			t.Fatalf("session on %v: channel %v, transport %s", tcp, got.Channel(), got.Transport())
+		}
+	})
+	t.Run("a datagram from the socket at a channel's address opens a UDP session", func(t *testing.T) {
+		t.Parallel()
+		m := bindingManager(t)
+		h, calls := recordingHandler(nil)
+		m.SetProtocolHandler(mrp.SecureChannelProtocolID, h)
+		tcp := attach(t, m, newFakeChannel(5540))
+		m.HandleMessage(sigma1Datagram(), route.UDP(tcp.AddrPort()))
+		got := waitHandled(t, calls)
+		if s := got.x.Session(); s.Channel() != nil || s.Route() != route.UDP(tcp.AddrPort()) {
+			t.Fatalf("opened on %v, channel %v", s.Route(), s.Channel())
+		}
+		got.x.Close()
+	})
+	t.Run("two connections to one address are two routes", func(t *testing.T) {
+		t.Parallel()
+		m := bindingManager(t)
+		a, b := attach(t, m, newFakeChannel(5540)), attach(t, m, newFakeChannel(5540))
+		if a == b || a.AddrPort() != b.AddrPort() {
+			t.Fatalf("routes %v and %v", a, b)
+		}
+		ch := newFakeChannel(5541)
+		if again := attach(t, m, ch); again != attach(t, m, ch) {
+			t.Fatal("attaching a channel again changed its route")
+		}
+	})
+	t.Run("a route that names no carrier is refused", func(t *testing.T) {
+		t.Parallel()
+		m := bindingManager(t)
+		other := bindingManager(t)
+		foreign := attach(t, other, newFakeChannel(5540))
+		for _, r := range []route.Route{{}, foreign} {
+			if _, err := m.NewUnsecuredSession(r, nil); !errors.Is(err, ErrUnboundRoute) {
+				t.Errorf("NewUnsecuredSession(%v) = %v", r, err)
+			}
+		}
+		if _, err := m.AttachChannel(udpChannel{newFakeChannel(5540)}); !errors.Is(err, ErrUnboundRoute) {
+			t.Errorf("a UDP channel attached: %v", err)
+		}
+	})
+	t.Run("a dropped connection's route is refused afterwards", func(t *testing.T) {
+		t.Parallel()
+		m := bindingManager(t)
+		ch := newFakeChannel(5540)
+		r := attach(t, m, ch)
+		s := tcpSession(t, m, r)
+		_ = ch.Close(context.Background())
+		eventuallyClosed(t, s)
+		for {
+			_, err := m.NewUnsecuredSession(r, nil)
+			if errors.Is(err, ErrUnboundRoute) {
+				break
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+}
+
+// udpChannel is a channel that names UDP as its transport.
+type udpChannel struct{ *fakeChannel }
+
+func (udpChannel) Transport() route.Transport { return route.TransportUDP }
+
+// tcpSession registers a secure session on the route r.
+func tcpSession(t *testing.T, m *Manager, r route.Route) *Session {
+	t.Helper()
+	s, err := m.NewSecureSession(SecureSessionConfig{
+		ID: 10, Route: r, FabricIndex: 1,
+		Channel:        channel.Config{EncryptKey: keyI2R, DecryptKey: keyR2I, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7010},
+		PeerParameters: PeerParameters(nil),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// sigma1Datagram is a Sigma1 a peer opens an unsecured session with.
+func sigma1Datagram() []byte {
+	hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xAAAA}
+	proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x1234, ProtocolID: mrp.SecureChannelProtocolID}
+	return append(append(headerBytes(hdr), headerBytes(proto)...), 0x15, 0x18)
+}
+
+// TestCloseWithAnExpiredContextReleases (#739, ADR 0026 P5): a Close
+// whose ctx is already done still closes every session and attached
+// channel and starts no goroutine afterwards; it returns at once — nil
+// when no goroutine of the manager is left, else an error wrapping
+// ctx's. synctest.Test fails on a goroutine left in the bubble, so the
+// channel's watcher ends too.
+func TestCloseWithAnExpiredContextReleases(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		idle, err := NewManager(&mxConn{sent: make(chan struct{}, 64)}, Config{Clock: newFakeClock()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := idle.Close(ctx); err != nil {
+			t.Fatalf("Close of an idle manager with an expired ctx = %v, want nil", err)
+		}
+
+		m, err := NewManager(&mxConn{sent: make(chan struct{}, 64)}, Config{Clock: newFakeClock()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ch := newFakeChannel(5540)
+		s := sessionOn(t, m, 1, ch)
+		if err := m.Close(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("Close with an expired ctx = %v, want nil or context.Canceled", err)
+		}
+		if !s.IsClosed() || !ch.isClosed() {
+			t.Fatalf("session closed %v, channel closed %v: want both released", s.IsClosed(), ch.isClosed())
+		}
+		synctest.Wait()
+		if err := m.Close(ctx); err != nil {
+			t.Fatalf("a second Close once the watcher ended = %v, want nil", err)
 		}
 	})
 }

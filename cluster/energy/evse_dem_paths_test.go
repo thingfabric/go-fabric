@@ -33,7 +33,10 @@ func TestDEMRefusals(t *testing.T) {
 	changed := 0
 	unsub := srv.OnAttributeChange(func(contract.Change) { changed++ })
 	defer unsub()
-	demWantStatus(t, "write", srv.MatterWrite(context.Background(), dem.AttrEsaState, uint64(1)), im.StatusUnsupportedWrite)
+	demWantStatus(t, "write", func() error {
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), dem.AttrEsaState, uint64(1))
+		return err
+	}(), im.StatusUnsupportedWrite)
 	now := demEpoch(time.Now())
 
 	// Null forecast.
@@ -67,7 +70,7 @@ func TestDEMRefusals(t *testing.T) {
 	}
 	demWantStatus(t, "constraints, host refusal", demInvoke(srv, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{}), im.StatusFailure)
 	demWantStatus(t, "pause, host refusal", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), im.StatusFailure)
-	if srv.EsaState() != energy.EsaStateOnline {
+	if srv.EsaState() != dem.ESAStateOnline {
 		t.Errorf("ESAState %d after a refused pause", srv.EsaState())
 	}
 	host.fail = nil
@@ -77,14 +80,14 @@ func TestDEMRefusals(t *testing.T) {
 	if err := demInvoke(srv, dem.CmdRequestConstraintBasedForecast, dem.RequestConstraintBasedForecastRequest{Cause: dem.AdjustmentCauseGridOptimization}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetOptOutState(energy.OptOutGrid); err != nil {
+	if err := srv.SetOptOutState(dem.OptOutStateGridOptOut); err != nil {
 		t.Fatal(err)
 	}
 	if srv.Forecast().ForecastUpdateReason != dem.ForecastUpdateReasonInternalOptimization {
 		t.Error("the grid opt-out left the forecast's Grid reason")
 	}
 	demWantStatus(t, "grid opted out", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20, Cause: dem.AdjustmentCauseGridOptimization}), im.StatusConstraintError)
-	if err := srv.SetOptOutState(energy.OptOutNone); err != nil {
+	if err := srv.SetOptOutState(dem.OptOutStateNoOptOut); err != nil {
 		t.Fatal(err)
 	}
 
@@ -93,14 +96,14 @@ func TestDEMRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	ev.take()
-	if err := srv.SetOptOutState(energy.OptOutLocal); err != nil {
+	if err := srv.SetOptOutState(dem.OptOutStateLocalOptOut); err != nil {
 		t.Fatal(err)
 	}
 	evs := ev.take()
 	if len(evs) != 1 || evs[0].data.(dem.ResumedEvent).Cause != dem.CauseUserOptOut {
 		t.Errorf("events %+v, want Resumed(UserOptOut)", evs)
 	}
-	if err := srv.SetOptOutState(energy.OptOutNone); err != nil {
+	if err := srv.SetOptOutState(dem.OptOutStateNoOptOut); err != nil {
 		t.Fatal(err)
 	}
 
@@ -120,16 +123,16 @@ func TestDEMRefusals(t *testing.T) {
 	if err := srv.SetForecast(g); !errors.Is(err, specserver.ErrConformance) {
 		t.Fatalf("a slot without SlotIsPausable under PAU: %v, want ErrConformance", err)
 	}
-	if err := srv.SetEsaState(energy.EsaStateFault); err != nil {
+	if err := srv.SetEsaState(dem.ESAStateFault); err != nil {
 		t.Fatal(err)
 	}
 	demWantStatus(t, "pause, faulted", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20}), im.StatusConstraintError)
 	demWantStatus(t, "resume, not paused", demInvoke(srv, dem.CmdResumeRequest, nil), im.StatusInvalidInState)
-	if err := srv.SetEsaState(energy.EsaStatePaused); err != nil {
+	if err := srv.SetEsaState(dem.ESAStatePaused); err != nil {
 		t.Fatal(err)
 	}
 	demWantStatus(t, "resume, no pause running", demInvoke(srv, dem.CmdResumeRequest, nil), im.StatusFailure)
-	if err := srv.SetEsaState(energy.EsaStateOnline); err != nil {
+	if err := srv.SetEsaState(dem.ESAStateOnline); err != nil {
 		t.Fatal(err)
 	}
 
@@ -138,7 +141,7 @@ func TestDEMRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancelHost := &failingCancel{}
-	srv3, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{Features: demPFRSet, EsaState: energy.EsaStateOnline, Manager: cancelHost})
+	srv3, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{Features: demPFRSet, EsaState: dem.ESAStateOnline, Manager: cancelHost})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,8 +164,8 @@ func TestDEMRefusals(t *testing.T) {
 // failingCancel refuses the cancel hooks.
 type failingCancel struct{ energy.NopDemManager }
 
-func (failingCancel) CancelRequest(context.Context) error     { return errors.New("refused") }
-func (failingCancel) CancelPowerAdjust(energy.DemCause) error { return errors.New("refused") }
+func (failingCancel) CancelRequest(context.Context) error   { return errors.New("refused") }
+func (failingCancel) CancelPowerAdjust(dem.CauseEnum) error { return errors.New("refused") }
 
 // TestEvseTransitions covers the state machine's remaining transitions
 // (EnergyEvseDelegateImpl.cpp:605-1160) and the enabled-until expiry of
@@ -170,7 +173,7 @@ func (failingCancel) CancelPowerAdjust(energy.DemCause) error { return errors.Ne
 func TestEvseTransitions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		srv, ev, _ := newEvse(t, energy.EvseFeatureChargingPreferences|energy.EvseFeatureV2X)
+		srv, ev, _ := newEvse(t, evse.FeatureChargingPreferences|evse.FeatureV2X)
 		if srv.MatterDataVersion() == 0 {
 			t.Error("data version not started")
 		}
@@ -181,10 +184,10 @@ func TestEvseTransitions(t *testing.T) {
 		}
 		basicFunctionality(t, srv)
 		// Plug-in and demand at once: EVConnected, then PluggedInDemand.
-		if err := srv.SetHardwareState(energy.EvsePluggedInDemand); err != nil {
+		if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
 			t.Fatal(err)
 		}
-		wantEvse(t, "demand", srv, energy.EvsePluggedInDemand, energy.SupplyDisabled)
+		wantEvse(t, "demand", srv, evse.StatePluggedInDemand, evse.SupplyStateDisabled)
 		// Discharging enabled while demanding: Discharging supply, the limit
 		// computed, State unchanged (:1072-1128).
 		now := evseNow()
@@ -192,28 +195,28 @@ func TestEvseTransitions(t *testing.T) {
 		if err := demInvoke(srv, evse.CmdEnableDischarging, evse.EnableDischargingRequest{DischargingEnabledUntil: spec.ValueOf(dUntil), MaximumDischargeCurrent: 16000}); err != nil {
 			t.Fatal(err)
 		}
-		wantEvse(t, "discharging", srv, energy.EvsePluggedInDemand, energy.SupplyDischargingEnabled)
+		wantEvse(t, "discharging", srv, evse.StatePluggedInDemand, evse.SupplyStateDischargingEnabled)
 		// Demand again with DischargingEnabled: PluggedInDischarging.
-		if err := srv.SetHardwareState(energy.EvsePluggedInNoDemand); err != nil {
+		if err := srv.SetHardwareState(evse.StatePluggedInNoDemand); err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.SetHardwareState(energy.EvsePluggedInDemand); err != nil {
+		if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
 			t.Fatal(err)
 		}
-		wantEvse(t, "discharging demand", srv, energy.EvsePluggedInDischarging, energy.SupplyDischargingEnabled)
+		wantEvse(t, "discharging demand", srv, evse.StatePluggedInDischarging, evse.SupplyStateDischargingEnabled)
 		cUntil := now + 5
 		enableCharging(t, srv, &cUntil, 6000, 16000)
-		wantEvse(t, "both", srv, energy.EvsePluggedInDischarging, energy.SupplyEnabled)
+		wantEvse(t, "both", srv, evse.StatePluggedInDischarging, evse.SupplyStateEnabled)
 		// Charging expires first: back to DischargingEnabled; then
 		// discharging expires: Disabled.
 		time.Sleep(6 * time.Second)
 		synctest.Wait()
-		if srv.SupplyState() != energy.SupplyDischargingEnabled {
+		if srv.SupplyState() != evse.SupplyStateDischargingEnabled {
 			t.Errorf("after the charging expiry: SupplyState %d", srv.SupplyState())
 		}
 		time.Sleep(5 * time.Second)
 		synctest.Wait()
-		wantEvse(t, "expired", srv, energy.EvsePluggedInDemand, energy.SupplyDisabled)
+		wantEvse(t, "expired", srv, evse.StatePluggedInDemand, evse.SupplyStateDisabled)
 		evs := ev.take()
 		if last := evs[len(evs)-1]; last.id != evse.EventEnergyTransferStopped || last.data.(evse.EnergyTransferStoppedEvent).EnergyDischarged == nil {
 			t.Errorf("last event %+v, want EnergyTransferStopped with EnergyDischarged", last)
@@ -227,7 +230,7 @@ func TestEvseTransitions(t *testing.T) {
 		}
 		time.Sleep(6 * time.Second)
 		synctest.Wait()
-		if srv.SupplyState() != energy.SupplyChargingEnabled {
+		if srv.SupplyState() != evse.SupplyStateChargingEnabled {
 			t.Errorf("after the discharging expiry: SupplyState %d", srv.SupplyState())
 		}
 		if err := demInvoke(srv, evse.CmdDisable, nil); err != nil {
@@ -238,16 +241,16 @@ func TestEvseTransitions(t *testing.T) {
 		if err := demInvoke(srv, evse.CmdEnableDischarging, evse.EnableDischargingRequest{DischargingEnabledUntil: spec.NullOf[uint32](), MaximumDischargeCurrent: 16000}); err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.SetHardwareState(energy.EvsePluggedInNoDemand); err != nil {
+		if err := srv.SetHardwareState(evse.StatePluggedInNoDemand); err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.SetHardwareState(energy.EvsePluggedInDemand); err != nil {
+		if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
 			t.Fatal(err)
 		}
-		wantEvse(t, "enabled demand", srv, energy.EvsePluggedInCharging, energy.SupplyEnabled)
+		wantEvse(t, "enabled demand", srv, evse.StatePluggedInCharging, evse.SupplyStateEnabled)
 		// Unplugging while charging stops the transfer with Other.
 		ev.take()
-		if err := srv.SetHardwareState(energy.EvseNotPluggedIn); err != nil {
+		if err := srv.SetHardwareState(evse.StateNotPluggedIn); err != nil {
 			t.Fatal(err)
 		}
 		evs = ev.take()
@@ -255,7 +258,7 @@ func TestEvseTransitions(t *testing.T) {
 			t.Errorf("unplug events %+v", evs)
 		}
 		// Repeated inputs change nothing.
-		for _, st := range []energy.EvseState{energy.EvseNotPluggedIn, energy.EvsePluggedInNoDemand, energy.EvsePluggedInNoDemand, energy.EvsePluggedInDemand, energy.EvsePluggedInDemand} {
+		for _, st := range []evse.StateEnum{evse.StateNotPluggedIn, evse.StatePluggedInNoDemand, evse.StatePluggedInNoDemand, evse.StatePluggedInDemand, evse.StatePluggedInDemand} {
 			if err := srv.SetHardwareState(st); err != nil {
 				t.Fatal(err)
 			}
@@ -266,16 +269,16 @@ func TestEvseTransitions(t *testing.T) {
 			t.Fatal(err)
 		}
 		enableCharging(t, srv, &past, 6000, 16000)
-		if srv.SupplyState() != energy.SupplyDisabled {
+		if srv.SupplyState() != evse.SupplyStateDisabled {
 			t.Errorf("SupplyState %d after a past ChargingEnabledUntil", srv.SupplyState())
 		}
 		demWantStatus(t, "malformed discharging", demInvoke(srv, evse.CmdEnableDischarging, 1), im.StatusInvalidCommand)
 		demWantStatus(t, "malformed targets", demInvoke(srv, evse.CmdSetTargets, 1), im.StatusInvalidCommand)
 		// A write to another writable attribute, and an unchanged user limit.
-		if err := srv.MatterWrite(context.Background(), evse.AttrRandomizationDelayWindow, uint64(60)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrRandomizationDelayWindow, uint64(60)); err != nil {
 			t.Error(err)
 		}
-		if err := srv.MatterWrite(context.Background(), evse.AttrUserMaximumChargeCurrent, int64(32000)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrUserMaximumChargeCurrent, int64(32000)); err != nil {
 			t.Error(err)
 		}
 		if err := srv.SetUserMaximumChargeCurrent(32000); err != nil {
@@ -288,10 +291,10 @@ func TestEvseTransitions(t *testing.T) {
 // most 100 (EnergyEvseCluster.cpp:540-547).
 func TestEvseSoCTargets(t *testing.T) {
 	t.Parallel()
-	srv, _, _ := newEvse(t, energy.EvseFeatureChargingPreferences|energy.EvseFeatureSoCReporting)
+	srv, _, _ := newEvse(t, evse.FeatureChargingPreferences|evse.FeatureSoCReporting)
 	added, over := int64(1000), uint8(101)
-	set := func(tg energy.ChargingTarget) error {
-		return demInvoke(srv, evse.CmdSetTargets, evse.SetTargetsRequest{ChargingTargetSchedules: []energy.ChargingTargetSchedule{{DayOfWeekForSequence: 1, ChargingTargets: []energy.ChargingTarget{tg}}}})
+	set := func(tg evse.ChargingTargetStruct) error {
+		return demInvoke(srv, evse.CmdSetTargets, evse.SetTargetsRequest{ChargingTargetSchedules: []evse.ChargingTargetScheduleStruct{{DayOfWeekForSequence: 1, ChargingTargets: []evse.ChargingTargetStruct{tg}}}})
 	}
 	demWantStatus(t, "no SoC", set(target(60, nil, &added)), im.StatusInvalidCommand)
 	demWantStatus(t, "SoC above 100", set(target(60, &over, nil)), im.StatusConstraintError)
@@ -299,7 +302,7 @@ func TestEvseSoCTargets(t *testing.T) {
 	if err := set(target(60, &fifty, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.Targets(); len(got) != 1 || !reflect.DeepEqual(got[0].ChargingTargets, []energy.ChargingTarget{target(60, &fifty, nil)}) {
+	if got := srv.Targets(); len(got) != 1 || !reflect.DeepEqual(got[0].ChargingTargets, []evse.ChargingTargetStruct{target(60, &fifty, nil)}) {
 		t.Errorf("targets %+v", got)
 	}
 }

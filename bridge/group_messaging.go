@@ -11,7 +11,10 @@ import (
 	"net"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -36,9 +39,9 @@ type GroupMessaging interface {
 	OnMembershipChanged(fn func())
 	// OnGroupTableChanged registers a callback for a change of a
 	// fabric's group table.
-	OnGroupTableChanged(fn func(fabricIndex uint8))
+	OnGroupTableChanged(fn func(fabricIndex datatype.FabricIndex))
 	// ForgetFabric drops a removed fabric's group state.
-	ForgetFabric(fabricIndex uint8)
+	ForgetFabric(fabricIndex datatype.FabricIndex)
 	// ReportGroupMessage hands the outcome of a received group message
 	// to whoever observes it — the Groupcast server while a fabric is
 	// under GroupcastTesting ([groups.Manager.ReportGroupMessage]).
@@ -61,10 +64,10 @@ func (noopGroupMessaging) Decode(context.Context, []byte) (*groups.Message, erro
 func (noopGroupMessaging) Memberships(context.Context) ([]groups.Membership, error) {
 	return nil, nil
 }
-func (noopGroupMessaging) OnMembershipChanged(func())                  {}
-func (noopGroupMessaging) OnGroupTableChanged(func(uint8))             {}
-func (noopGroupMessaging) ForgetFabric(uint8)                          {}
-func (noopGroupMessaging) ReportGroupMessage(groups.GroupMessageEvent) {}
+func (noopGroupMessaging) OnMembershipChanged(func())                     {}
+func (noopGroupMessaging) OnGroupTableChanged(func(datatype.FabricIndex)) {}
+func (noopGroupMessaging) ForgetFabric(datatype.FabricIndex)              {}
+func (noopGroupMessaging) ReportGroupMessage(groups.GroupMessageEvent)    {}
 
 // AttachGroupMessaging wires group communication: the bridge then
 // authenticates group messages through g and routes a group Invoke or
@@ -88,7 +91,7 @@ func (b *Bridge) AttachGroupMessaging(g GroupMessaging) {
 			b.reconcileGroupMemberships()
 		}
 	})
-	g.OnGroupTableChanged(func(uint8) {
+	g.OnGroupTableChanged(func(datatype.FabricIndex) {
 		if b.groupMessagingPort() == g {
 			b.markGroupTableDirty()
 		}
@@ -295,7 +298,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 	if msg.Duplicate {
 		b.logger.Debug("matter.rx.group.duplicate",
 			slog.String("src", srcString(src)), slog.Int("group_id", int(msg.GroupID)),
-			slog.Uint64("source_node_id", msg.SourceNodeID), slog.Uint64("counter", uint64(msg.Header.MessageCounter)))
+			slog.Uint64("source_node_id", uint64(msg.SourceNodeID)), slog.Uint64("counter", uint64(msg.Header.MessageCounter)))
 		// Mirrors the ExchangeManager DuplicateMessageError branch for a
 		// group session: reported as MessageReplay, then dropped.
 		port.ReportGroupMessage(groups.GroupMessageEvent{
@@ -327,11 +330,19 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		b.logger.Debug("matter.rx.group.rejected_opcode", slog.Int("opcode", int(proto.Opcode)))
 		return nil
 	}
-	dispatcher := b.Dispatcher()
+	dispatcher := b.groupDispatcher()
 	if dispatcher == nil {
 		return nil
 	}
-	subject := im.GroupSubject{GroupID: msg.GroupID, HasValidMapping: msg.HasValidMapping, Endpoints: msg.Endpoints}
+	// The message's Group subject: its fabric and group. A path naming
+	// another node writes nothing: this node's id on the group's fabric, as
+	// the unicast write states it (review II, R2-P4-imwrite-02).
+	subject := contract.Subject{
+		AuthMode:    contract.AuthModeGroup,
+		Fabric:      msg.FabricIndex,
+		Group:       contract.GroupSubject{GroupID: msg.GroupID, HasValidMapping: msg.HasValidMapping, Endpoints: msg.Endpoints},
+		LocalNodeID: msg.LocalNodeID,
+	}
 	dec := tlv.NewDecoder(msg.Payload[bodyOffset:])
 	var status im.StatusCode
 	switch proto.Opcode {
@@ -340,8 +351,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		if err != nil {
 			return fmt.Errorf("group invoke: %w", err)
 		}
-		gctx := im.WithGroupSubject(im.WithFabricFilter(ctx, false, msg.FabricIndex), subject)
-		report := b.handleGroupInvoke(gctx, dispatcher, req)
+		report := b.handleGroupInvoke(contract.WithSubject(ctx, subject), dispatcher, subject, req)
 		status = report.Status
 		for _, ev := range invokeOutcomeEvents(msg, srcIP, report) {
 			port.ReportGroupMessage(ev)
@@ -351,12 +361,8 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		if err != nil {
 			return fmt.Errorf("group write: %w", err)
 		}
-		gctx := im.WithGroupSubject(im.WithFabricFilter(ctx, true, msg.FabricIndex), subject)
-		gctx = im.WithWriteTransaction(gctx, im.NewWriteTransaction(&b.routing.writeHolds))
-		// A path naming another node writes nothing: this node's id on
-		// the group's fabric, as the unicast write stamps it (review II,
-		// R2-P4-imwrite-02).
-		gctx = im.WithLocalNodeID(gctx, msg.LocalNodeID)
+		subject.FabricFiltered = true
+		gctx := im.WithWriteTransaction(contract.WithSubject(ctx, subject), im.NewWriteTransaction(&b.routing.writeHolds))
 		// A group write is a write: a host's notifications of the
 		// endpoints it reaches are held with it, and the attributes its
 		// commits name are reported to subscribers as a unicast write's
@@ -366,7 +372,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		// BehaviorBacking.ts:434-437 → ProtocolService.ts:120-130).
 		var outcome im.GroupWriteOutcome
 		b.holdWrite(writeScopeOf(req), func() []im.WriteResult {
-			outcome = im.HandleGroupWrite(gctx, dispatcher, req)
+			outcome = im.HandleGroupWrite(gctx, dispatcher, subject, req)
 			return outcome.Results
 		})
 		b.reportWrittenAttributes(outcome.Results)
@@ -455,8 +461,19 @@ func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvok
 // the subscribers (R2-P6-par-0401) — matter.js runs a group invoke per
 // endpoint through the same command and commit as a concrete one
 // (CommandInvokeResponse.ts:330-358, :493 at db021da0).
-func (b *Bridge) handleGroupInvoke(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) im.GroupInvokeReport {
+func (b *Bridge) handleGroupInvoke(ctx context.Context, d im.GroupDispatcher, subject contract.Subject, req im.InvokeRequest) im.GroupInvokeReport {
 	before := b.snapshotInvokedClusters(ctx, d, req)
 	defer b.reportInvokeChanges(ctx, d, before)
-	return im.HandleGroupInvoke(ctx, d, req, schema.IsTimedInvoke)
+	return im.HandleGroupInvoke(ctx, d, subject, req, schema.IsTimedInvoke)
+}
+
+// groupDispatcher is the dispatcher a group message runs against, typed as
+// one that can run it ([im.GroupDispatcher]), or nil before Start.
+func (b *Bridge) groupDispatcher() im.GroupDispatcher {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	if b.dispatcher == nil {
+		return nil
+	}
+	return b.dispatcher
 }

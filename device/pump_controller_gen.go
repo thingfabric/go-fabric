@@ -6,15 +6,17 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // PumpController device type identity: 0x0304, revision 5.
 const (
-	PumpControllerID       schema.DeviceTypeID = 0x0304
-	PumpControllerRevision uint16              = 5
+	PumpControllerID       datatype.DeviceTypeID = 0x0304
+	PumpControllerRevision uint16                = 5
 )
 
 // PumpControllerType returns the PumpController device type, matter.js's packages/node/src/devices/pump-controller.ts;
@@ -78,8 +80,8 @@ type PumpController struct{ *Device }
 // NewPumpController returns a PumpController device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type PumpControllerID (see [New]).
-func NewPumpController(opts Options, decls ...Declaration) (*PumpController, error) {
-	d, err := FromSpec(Spec{Type: PumpControllerID, Options: opts, Declarations: decls})
+func NewPumpController(ctx context.Context, opts Options, decls ...Declaration) (*PumpController, error) {
+	d, err := FromSpec(ctx, Spec{Type: PumpControllerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

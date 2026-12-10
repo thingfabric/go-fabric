@@ -12,7 +12,11 @@ package mrp
 // newWindowNoRolloverUnanchored (EncryptedWithoutRollover), NewWindowEncryptedRollover
 // (EncryptedWithRollover) and NewWindow (UnencryptedWithRollover).
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 const (
 	mrsMax    = uint32(0xFFFFFFFF)
@@ -34,7 +38,7 @@ func mrsDiff(t *testing.T, w *Window, c uint32, wantDup bool, wantDiff int64) {
 	if d := w.diff(c); d != wantDiff {
 		t.Errorf("counter %d: diff = %d, want %d", c, d, wantDiff)
 	}
-	if dup := !w.Accept(c); dup != wantDup {
+	if dup := !w.Accept(datatype.MessageCounter(c)); dup != wantDup {
 		t.Errorf("counter %d: duplicate = %v, want %v", c, dup, wantDup)
 	}
 }
@@ -42,7 +46,7 @@ func mrsDiff(t *testing.T, w *Window, c uint32, wantDup bool, wantDiff int64) {
 func mrsAccept(t *testing.T, w *Window, cs ...uint32) {
 	t.Helper()
 	for _, c := range cs {
-		if !w.Accept(c) {
+		if !w.Accept(datatype.MessageCounter(c)) {
 			t.Fatalf("counter %d rejected", c)
 		}
 	}
@@ -51,7 +55,7 @@ func mrsAccept(t *testing.T, w *Window, cs ...uint32) {
 func mrsDup(t *testing.T, w *Window, cs ...uint32) {
 	t.Helper()
 	for _, c := range cs {
-		if w.Accept(c) {
+		if w.Accept(datatype.MessageCounter(c)) {
 			t.Errorf("counter %d accepted, want duplicate", c)
 		}
 	}

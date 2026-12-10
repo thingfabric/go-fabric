@@ -55,16 +55,35 @@ func Schema() string { return schemaDDL }
 // [ErrForeignKeysOff], before it writes anything. It reads one pooled
 // connection: a DSN sets the pragma for every connection or for none.
 //
-// After the DDL it runs [Upgrade], which brings a database created by an
-// earlier release of this package in line with the current schema.
+// The DDL runs in one transaction: a statement that fails, or a ctx that
+// ends, leaves none of the script applied, and the script costs one commit
+// rather than one per statement (issue #749: on a loaded Windows runner
+// the per-statement commits outlasted a ten-second start). After the DDL
+// it runs [Upgrade], which brings a database created by an earlier release
+// of this package in line with the current schema.
 func Apply(ctx context.Context, db *sql.DB) error {
 	if err := requireForeignKeys(ctx, db); err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
-	if _, err := db.ExecContext(ctx, schemaDDL); err != nil {
+	if err := applyScript(ctx, db, schemaDDL); err != nil {
 		return fmt.Errorf("store: apply schema: %w", err)
 	}
 	return Upgrade(ctx, db)
+}
+
+// applyScript runs script, a script of one or more statements, in one
+// transaction: all of it or none. The script holds no statement SQLite
+// refuses inside a transaction (PRAGMA journal_mode, VACUUM).
+func applyScript(ctx context.Context, db *sql.DB, script string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, script); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 // requireForeignKeys reads PRAGMA foreign_keys on one pooled connection

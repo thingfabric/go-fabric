@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -21,8 +22,8 @@ type payloadBoundServer struct {
 	bound atomic.Int64 // -1 when the context carried none
 }
 
-func (s *payloadBoundServer) MatterInvoke(ctx context.Context, cmd uint32, fields any) (any, error) {
-	if n, ok := im.MaxPayloadSizeFromContext(ctx); ok {
+func (s *payloadBoundServer) MatterInvoke(ctx context.Context, cmd datatype.CommandID, fields any) (any, error) {
+	if n, ok := contract.SubjectOf(ctx).MaxPayload, contract.SubjectOf(ctx).MaxPayload > 0; ok {
 		s.bound.Store(int64(n))
 	} else {
 		s.bound.Store(-1)
@@ -44,7 +45,7 @@ func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b, nw := newStartedBridgeNet(t)
 			srv := &payloadBoundServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
-			b.AttachRootClusters([]contract.ClusterServer{srv})
+			mustAttachRoot(t, b, []contract.ClusterServer{srv})
 			peerConn := memPeer(t, nw)
 			proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
@@ -60,7 +61,7 @@ func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 		t.Parallel()
 		h := newTCPHarness(t)
 		srv := &payloadBoundServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
-		h.bridge.AttachRootClusters([]contract.ClusterServer{srv})
+		mustAttachRoot(t, h.bridge, []contract.ClusterServer{srv})
 		conn, replies := h.dial()
 		if err := conn.Send(h.sealedInvoke(0x340)); err != nil {
 			t.Fatal(err)

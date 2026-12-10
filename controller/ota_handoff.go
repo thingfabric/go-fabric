@@ -8,11 +8,11 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/controller/client"
 )
 
-// otaHandoffs are the update manager's NodeDeleted calls the node hooks
-// handed to goroutines (ota.go otaHooks, decision 219). Close waits for
+// otaHandoffs are the update manager's NodeDeleted calls the node
+// observers handed to goroutines (ota.go observeOTA, decision 219). Close waits for
 // each, within its ctx, until its NodeDeleted returned — the only release.
 // Since C-17 NodeDeleted reports no event for the deleted node — its
 // queued update ends silently (#forgetPeer,
@@ -29,37 +29,40 @@ import (
 type otaHandoffs struct {
 	mu      sync.Mutex
 	closed  bool
-	pending map[softwareupdate.Peer][]*otaHandoff // per peer, in hand-off order
-	open    int                                   // hand-offs not yet released
-	idle    chan struct{}                         // closed when open reaches 0 while Close waits
+	pending map[client.PeerAddress][]*otaHandoff // per peer, in hand-off order
+	open    int                                  // hand-offs not yet released
+	idle    chan struct{}                        // closed when open reaches 0 while Close waits
 
-	// lastPeers holds, per node id, the address that node's hooks hand
-	// NodeDeleted (ota.go otaHooks): set by every hook that saw the node
+	// lastPeers holds, per node id, the address that node's observers hand
+	// NodeDeleted (ota.go observeOTA): set by every observer that saw the node
 	// with an address, and seeded by startOTA for the nodes the registry
 	// restored, so a node no hook saw is still forgotten (review II,
 	// R2-C2-fsm-2302).
-	lastPeers sync.Map // string → *atomic.Pointer[softwareupdate.Peer]
+	lastPeers sync.Map // string → *atomic.Pointer[exchange.PeerAddress]
 }
 
-// track registers the address cell of node id's hooks.
-func (h *otaHandoffs) track(id string) *atomic.Pointer[softwareupdate.Peer] {
-	cell := &atomic.Pointer[softwareupdate.Peer]{}
-	h.lastPeers.Store(id, cell)
+// cell is node id's address cell, made on first use.
+func (h *otaHandoffs) cell(id string) *atomic.Pointer[client.PeerAddress] {
+	v, _ := h.lastPeers.LoadOrStore(id, &atomic.Pointer[client.PeerAddress]{})
+	cell, _ := v.(*atomic.Pointer[client.PeerAddress])
 	return cell
 }
 
-// untrack drops cell, node id's, once its Deleted ran.
-func (h *otaHandoffs) untrack(id string, cell *atomic.Pointer[softwareupdate.Peer]) {
-	h.lastPeers.CompareAndDelete(id, cell)
+// take drops node id's cell once its Deleted ran and returns the address
+// it held, nil when none was seen.
+func (h *otaHandoffs) take(id string) *client.PeerAddress {
+	v, ok := h.lastPeers.LoadAndDelete(id)
+	if !ok {
+		return nil
+	}
+	cell, _ := v.(*atomic.Pointer[client.PeerAddress])
+	return cell.Load()
 }
 
-// seed gives node id's cell the address p unless a hook set one already.
-func (h *otaHandoffs) seed(id string, p softwareupdate.Peer) {
-	if v, ok := h.lastPeers.Load(id); ok {
-		if cell, ok := v.(*atomic.Pointer[softwareupdate.Peer]); ok {
-			cell.CompareAndSwap(nil, &p)
-		}
-	}
+// seed gives node id's cell the address p unless an observer set one
+// already.
+func (h *otaHandoffs) seed(id string, p client.PeerAddress) {
+	h.cell(id).CompareAndSwap(nil, &p)
 }
 
 // otaHandoff is one NodeDeleted call; released once it returned or
@@ -67,14 +70,14 @@ func (h *otaHandoffs) seed(id string, p softwareupdate.Peer) {
 type otaHandoff struct{ released bool }
 
 // start registers a hand-off for p; nil once Close began.
-func (h *otaHandoffs) start(p softwareupdate.Peer) *otaHandoff {
+func (h *otaHandoffs) start(p client.PeerAddress) *otaHandoff {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
 		return nil
 	}
 	if h.pending == nil {
-		h.pending = map[softwareupdate.Peer][]*otaHandoff{}
+		h.pending = map[client.PeerAddress][]*otaHandoff{}
 	}
 	o := &otaHandoff{}
 	h.pending[p] = append(h.pending[p], o)
@@ -83,7 +86,7 @@ func (h *otaHandoffs) start(p softwareupdate.Peer) *otaHandoff {
 }
 
 // release releases o; the caller holds h.mu.
-func (h *otaHandoffs) releaseLocked(p softwareupdate.Peer, o *otaHandoff) {
+func (h *otaHandoffs) releaseLocked(p client.PeerAddress, o *otaHandoff) {
 	if o.released {
 		return
 	}
@@ -106,7 +109,7 @@ func (h *otaHandoffs) releaseLocked(p softwareupdate.Peer, o *otaHandoff) {
 }
 
 // done releases o: its NodeDeleted returned.
-func (h *otaHandoffs) done(p softwareupdate.Peer, o *otaHandoff) {
+func (h *otaHandoffs) done(p client.PeerAddress, o *otaHandoff) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.releaseLocked(p, o)

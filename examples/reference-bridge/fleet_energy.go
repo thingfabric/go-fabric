@@ -9,10 +9,13 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/energy"
+
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	whmgdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -50,14 +53,14 @@ const (
 // same mask the SmokeCoAlarm triggers use here (control.go
 // smokeTriggerMask).
 const (
-	triggerWaterHeaterInstallation      uint64 = 0x0094_0000_0000_0000
-	triggerWaterHeaterInstallationClear uint64 = 0x0094_0000_0000_0001
-	triggerWaterTemperature20C          uint64 = 0x0094_0000_0000_0002
-	triggerWaterTemperature61C          uint64 = 0x0094_0000_0000_0003
-	triggerWaterTemperature66C          uint64 = 0x0094_0000_0000_0004
-	triggerWaterHeaterManual            uint64 = 0x0094_0000_0000_0005
-	triggerWaterHeaterOff               uint64 = 0x0094_0000_0000_0006
-	triggerDrawOffHotWater              uint64 = 0x0094_0000_0000_0007
+	triggerWaterHeaterInstallation      = energy.TriggerWaterHeaterBasicInstallation
+	triggerWaterHeaterInstallationClear = energy.TriggerWaterHeaterBasicInstallationClear
+	triggerWaterTemperature20C          = energy.TriggerWaterHeaterWaterTemperature20C
+	triggerWaterTemperature61C          = energy.TriggerWaterHeaterWaterTemperature61C
+	triggerWaterTemperature66C          = energy.TriggerWaterHeaterWaterTemperature66C
+	triggerWaterHeaterManual            = energy.TriggerWaterHeaterManualMode
+	triggerWaterHeaterOff               = energy.TriggerWaterHeaterOffMode
+	triggerDrawOffHotWater              = energy.TriggerWaterHeaterDrawOffHotWater
 )
 
 // demoWaterHeater is a hot-water tank with two immersion elements. Its
@@ -113,7 +116,7 @@ func (w *demoWaterHeater) device(opts device.Options) (*device.WaterHeater, erro
 		mode("Timed", waterHeaterTimed, whmdef.ModeTagTimed),
 	}
 	off, minHeat, maxHeat, setpoint := waterHeaterOff, int16(3000), int16(8000), waterTargetTemperature
-	d, err := device.NewWaterHeater(opts,
+	d, err := device.NewWaterHeater(context.Background(), opts,
 		whmgdef.Declare{
 			Features: whmgdef.FeatureEnergyManagement | whmgdef.FeatureTankPercent,
 			Booster:  w,
@@ -379,8 +382,8 @@ func newDemoMeter(name string) *demoMeter { return &demoMeter{name: name} }
 // PointOfDelivery null.
 func (m *demoMeter) device(opts device.Options) (*device.ElectricalUtilityMeter, error) {
 	serial := "DEMO-0001"
-	d, err := device.NewElectricalUtilityMeter(opts, mtrid.Declare{Initial: mtrid.Patch{
-		MeterSerialNumber: &serial, Null: []uint32{mtrid.AttrMeterType, mtrid.AttrPointOfDelivery},
+	d, err := device.NewElectricalUtilityMeter(context.Background(), opts, mtrid.Declare{Initial: mtrid.Patch{
+		MeterSerialNumber: &serial, Null: []datatype.AttributeID{mtrid.AttrMeterType, mtrid.AttrPointOfDelivery},
 	}})
 	if err != nil {
 		return withheldOr(d, err)
@@ -395,7 +398,7 @@ func (m *demoMeter) device(opts device.Options) (*device.ElectricalUtilityMeter,
 // to st's (nil to null).
 func identification(st mtrid.State) mtrid.Patch {
 	p := mtrid.Patch{MeterType: st.MeterType, PointOfDelivery: st.PointOfDelivery, MeterSerialNumber: st.MeterSerialNumber}
-	for id, v := range map[uint32]bool{
+	for id, v := range map[datatype.AttributeID]bool{
 		mtrid.AttrMeterType: st.MeterType == nil, mtrid.AttrPointOfDelivery: st.PointOfDelivery == nil,
 		mtrid.AttrMeterSerialNumber: st.MeterSerialNumber == nil,
 	} {
@@ -412,8 +415,8 @@ func identification(st mtrid.State) mtrid.Patch {
 // the endpoint bits first (:64, clearEndpointInEventTrigger), the same
 // mask the SmokeCoAlarm triggers use here (control.go smokeTriggerMask).
 const (
-	triggerMeterAttributesValueUpdate      uint64 = 0x0b06_0000_0000_0000
-	triggerMeterAttributesValueUpdateClear uint64 = 0x0b06_0000_0000_0001
+	triggerMeterAttributesValueUpdate      = energy.TriggerMeterIdentificationAttributesValueUpdate
+	triggerMeterAttributesValueUpdateClear = energy.TriggerMeterIdentificationAttributesValueUpdateClear
 )
 
 // meterPresets are the energy-gateway app's TestsDataPresets

@@ -15,8 +15,10 @@ import (
 	"sync"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,13 +27,13 @@ func TestClientInvokeParity(t *testing.T) {
 	t.Run("executes multiple commands sequentially", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
-		path := cp.lightPath(onoff.ClusterID, onoff.AttrOnOff)
+		path := cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnOff)
 		for _, c := range []struct {
-			cmd  uint32
+			cmd  datatype.CommandID
 			want bool
-		}{{onoff.CmdOff, false}, {onoff.CmdOn, true}, {onoff.CmdToggle, false}} {
+		}{{onoffdef.CmdOff, false}, {onoffdef.CmdOn, true}, {onoffdef.CmdToggle, false}} {
 			cp.run(t, func(ctx context.Context) error {
-				_, err := cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoff.ClusterID, Command: c.cmd}, nil, interaction.InvokeOptions{})
+				_, err := cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoffdef.ClusterID, Command: c.cmd}, nil, interaction.InvokeOptions{})
 				return err
 			})
 			if v := deviceValue(t, cp, path); v.El.Bool != c.want {
@@ -41,26 +43,26 @@ func TestClientInvokeParity(t *testing.T) {
 	})
 	for _, row := range []struct {
 		name string
-		cmds []uint32
+		cmds []datatype.CommandID
 		want bool
 	}{
 		// ClientInvokeTest.ts:382-415: on and toggle share a batch, the
 		// second on goes into one of its own.
-		{"batches different commands together while splitting duplicates", []uint32{onoff.CmdOn, onoff.CmdToggle, onoff.CmdOn}, true},
+		{"batches different commands together while splitting duplicates", []datatype.CommandID{onoffdef.CmdOn, onoffdef.CmdToggle, onoffdef.CmdOn}, true},
 		// :973-1003: two toggles of one tick — one path twice — leave the
 		// light as it was.
-		{"splits duplicate command paths into separate batches", []uint32{onoff.CmdToggle, onoff.CmdToggle}, false},
+		{"splits duplicate command paths into separate batches", []datatype.CommandID{onoffdef.CmdToggle, onoffdef.CmdToggle}, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
 			cp := newClientPair(t, clientPairOptions{})
-			path := cp.lightPath(onoff.ClusterID, onoff.AttrOnOff)
+			path := cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnOff)
 			cp.run(t, func(ctx context.Context) error {
 				var wg sync.WaitGroup
 				errs := make([]error, len(row.cmds))
 				for i, cmd := range row.cmds {
 					wg.Go(func() {
-						_, errs[i] = cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoff.ClusterID, Command: cmd}, nil, interaction.InvokeOptions{})
+						_, errs[i] = cp.node.Invoke(ctx, im.ConcreteCommandPath{Endpoint: cp.lightEP, Cluster: onoffdef.ClusterID, Command: cmd}, nil, interaction.InvokeOptions{})
 					})
 				}
 				wg.Wait()
@@ -73,7 +75,7 @@ func TestClientInvokeParity(t *testing.T) {
 			})
 			// The on/toggle/on order is the batches' order only when they
 			// share a tick; the duplicate case holds whatever the order.
-			if v := deviceValue(t, cp, path); row.cmds[0] == onoff.CmdToggle && v.El.Bool != row.want {
+			if v := deviceValue(t, cp, path); row.cmds[0] == onoffdef.CmdToggle && v.El.Bool != row.want {
 				t.Fatalf("device OnOff %v, want %v", v.El.Bool, row.want)
 			}
 		})

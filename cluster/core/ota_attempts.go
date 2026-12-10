@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // OTAUpdateAttempt is one update flow of a requestor: a QueryImage, the
@@ -258,10 +259,16 @@ type OTAUpdateAttempts struct {
 	ended []*OTAUpdateAttempt
 }
 
-// NewOTAUpdateAttempts returns an empty set on clk; nil is [clock.System],
-// as for the zero value, an empty set on the system clock.
-func NewOTAUpdateAttempts(clk clock.Clock) *OTAUpdateAttempts {
-	return &OTAUpdateAttempts{clock: clock.Or(clk)}
+// OTAUpdateAttemptsConfig is an [OTAUpdateAttempts] set's configuration.
+type OTAUpdateAttemptsConfig struct {
+	// Clock is the clock the attempts are timed on; nil is [clock.System].
+	Clock clock.Clock
+}
+
+// NewOTAUpdateAttempts returns an empty set on cfg.Clock; the zero value
+// is an empty set on the system clock too.
+func NewOTAUpdateAttempts(cfg OTAUpdateAttemptsConfig) (*OTAUpdateAttempts, error) {
+	return &OTAUpdateAttempts{clock: clock.Or(cfg.Clock)}, nil
 }
 
 // otaAttemptsPerFabric is the share of running attempts one fabric's
@@ -518,10 +525,10 @@ func (s *OTAUpdateAttempts) ApplyUpdate(peer OTAPeer, token []byte, newVersion u
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1802-1857 at db91886c
 // (admitQuery, the decision in its first #mutate).
-func (s *OTAUpdateAttempts) AdmitQuery(peer OTAPeer, sessionID uint16, transfer interface {
+func (s *OTAUpdateAttempts) AdmitQuery(peer OTAPeer, sessionID datatype.SessionID, transfer interface {
 	Peer() bdx.Peer
 	LastActivity() time.Time
-}, activity func(sessionID uint16) (time.Time, bool), now time.Time,
+}, activity func(sessionID datatype.SessionID) (time.Time, bool), now time.Time,
 ) (admitted bool, running *OTAUpdateAttempt, restart bool) {
 	for _, a := range s.Offered(peer) {
 		if a.IsStale(now) {
@@ -548,7 +555,7 @@ func (s *OTAUpdateAttempts) AdmitQuery(peer OTAPeer, sessionID uint16, transfer 
 func transferOlder(transfer interface {
 	Peer() bdx.Peer
 	LastActivity() time.Time
-}, querySessionID uint16, activity func(uint16) (time.Time, bool), now time.Time,
+}, querySessionID datatype.SessionID, activity func(datatype.SessionID) (time.Time, bool), now time.Time,
 ) bool {
 	if activity != nil {
 		t, okT := activity(transfer.Peer().SessionID)
@@ -601,7 +608,7 @@ func (s *OTAUpdateAttempts) RemoveConsent(peer OTAPeer, version uint32, all bool
 // their transfer scope: a later fabric that receives the index inherits
 // none of them (decision 167). matter.js ends nothing at a fabric's
 // removal.
-func (s *OTAUpdateAttempts) DropFabric(fabricIndex uint8) []OTAPeer {
+func (s *OTAUpdateAttempts) DropFabric(fabricIndex datatype.FabricIndex) []OTAPeer {
 	var peers []OTAPeer
 	for _, a := range s.All() {
 		if a.peer.FabricIndex == fabricIndex {
@@ -622,8 +629,8 @@ func (s *OTAUpdateAttempts) DropFabric(fabricIndex uint8) []OTAPeer {
 }
 
 // Fabrics are the fabrics of the running attempts, ascending.
-func (s *OTAUpdateAttempts) Fabrics() []uint8 {
-	out := make([]uint8, 0, len(s.attempts))
+func (s *OTAUpdateAttempts) Fabrics() []datatype.FabricIndex {
+	out := make([]datatype.FabricIndex, 0, len(s.attempts))
 	for _, a := range s.attempts {
 		out = append(out, a.peer.FabricIndex)
 	}

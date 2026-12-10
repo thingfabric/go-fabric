@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -18,35 +20,35 @@ import (
 
 // identityTestLookup resolves CASE sessions with a fabric and a subject.
 type identityTestLookup struct {
-	sess    map[uint16]*channel.Session
-	fabric  map[uint16]uint8
-	subject map[uint16]uint64
+	sess    map[datatype.SessionID]*channel.Session
+	fabric  map[datatype.SessionID]uint8
+	subject map[datatype.SessionID]uint64
 }
 
-func (l identityTestLookup) Lookup(id uint16) (*channel.Session, bool) {
+func (l identityTestLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
 	s, ok := l.sess[id]
 	return s, ok
 }
 
-func (l identityTestLookup) FabricFor(id uint16) (uint8, bool) {
+func (l identityTestLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	f, ok := l.fabric[id]
-	return f, ok
-}
-
-func (l identityTestLookup) SubjectFor(id uint16) (nodeID uint64, cats []uint32, ok bool) {
-	n, ok := l.subject[id]
-	return n, nil, ok
+	return SessionDescriptor{
+		AuthMode:    contract.AuthModeCASE,
+		Fabric:      datatype.FabricIndex(f),
+		PeerNodeID:  datatype.NodeID(l.subject[id]),
+		LocalNodeID: localNodeOf(l, id),
+	}, ok
 }
 
 // identityTestPair is a CASE session pair between the bridge and peer.
 func identityTestPair(t *testing.T, bridgeNode, peerNode uint64, k1, k2 byte) (bridgeSide, peerSide *channel.Session) {
 	t.Helper()
 	bk, pk := bytes.Repeat([]byte{k1}, 16), bytes.Repeat([]byte{k2}, 16)
-	bs, err := channel.New(channel.Config{EncryptKey: bk, DecryptKey: pk, LocalNodeID: bridgeNode, PeerNodeID: peerNode, InitialCounter: 100})
+	bs, err := channel.New(channel.Config{EncryptKey: bk, DecryptKey: pk, LocalNodeID: datatype.NodeID(bridgeNode), PeerNodeID: datatype.NodeID(peerNode), InitialCounter: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ps, err := channel.New(channel.Config{EncryptKey: pk, DecryptKey: bk, LocalNodeID: peerNode, PeerNodeID: bridgeNode, InitialCounter: 200})
+	ps, err := channel.New(channel.Config{EncryptKey: pk, DecryptKey: bk, LocalNodeID: datatype.NodeID(peerNode), PeerNodeID: datatype.NodeID(bridgeNode), InitialCounter: 200})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,18 +74,18 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 		bA, pA := identityTestPair(t, bridgeNode, nodeA, 0x10, 0x20)
 		bB, _ := identityTestPair(t, bridgeNode, nodeB, 0x30, 0x40)
 		b.AttachSessionLookup(identityTestLookup{
-			sess:    map[uint16]*channel.Session{sessA: bA, sessB: bB},
-			fabric:  map[uint16]uint8{sessA: 1, sessB: 1},
-			subject: map[uint16]uint64{sessA: nodeA, sessB: nodeB},
+			sess:    map[datatype.SessionID]*channel.Session{datatype.SessionID(sessA): bA, datatype.SessionID(sessB): bB},
+			fabric:  map[datatype.SessionID]uint8{datatype.SessionID(sessA): 1, datatype.SessionID(sessB): 1},
+			subject: map[datatype.SessionID]uint64{datatype.SessionID(sessA): nodeA, datatype.SessionID(sessB): nodeB},
 		})
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		path := []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}}
-		victim, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: nodeB, SessionID: sessB, MaxIntervalCeiling: 60, AttributePaths: path})
+		victim, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: datatype.NodeID(nodeB), SessionID: datatype.SessionID(sessB), MaxIntervalCeiling: 60, AttributePaths: path})
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { b.SessionClosed(sessA) }) // ends the attacker's priming wait
+		t.Cleanup(func() { b.SessionClosed(datatype.SessionID(sessA)) }) // ends the attacker's priming wait
 
 		conn, _ := newSubscribeTestPeer(t, nw)
 		bridgeAddr, err := net.ResolveUDPAddr("udp4", b.LocalAddr())
@@ -97,12 +99,12 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 			t.Fatal(err)
 		}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
-		hdr := message.Header{SessionID: sessA, HasSourceNodeID: true, SourceNodeID: nodeB}
-		sealed, err := pA.Encrypt(&hdr, securityFlagsByte(&hdr), append(proto.Marshal(), payload...))
+		hdr := message.Header{SessionID: datatype.SessionID(sessA), HasSourceNodeID: true, SourceNodeID: nodeB}
+		sealed, err := pA.Encrypt(&hdr, securityFlagsByte(&hdr), append(headerBytes(proto), payload...))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := conn.WriteToUDP(append(hdr.Marshal(), sealed.Ciphertext...), bridgeAddr); err != nil {
+		if _, err := conn.WriteToUDP(append(headerBytes(hdr), sealed.Ciphertext...), bridgeAddr); err != nil {
 			t.Fatal(err)
 		}
 		// The teardown runs before the priming report: the attacker's first
@@ -114,7 +116,7 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 			t.Fatalf("session B's subscription is gone after a request on session A named B's node id in its header: %v", err)
 		}
 		for _, in := range mgr.Snapshot() {
-			if in.SessionID == sessA && in.PeerNodeID != nodeA {
+			if in.SessionID == datatype.SessionID(sessA) && in.PeerNodeID != datatype.NodeID(nodeA) {
 				t.Errorf("session A's subscription %d is recorded under peer %#x, want the session's peer %#x", in.ID, in.PeerNodeID, nodeA)
 			}
 		}

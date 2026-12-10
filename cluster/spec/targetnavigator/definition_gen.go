@@ -15,31 +15,32 @@ package targetnavigator
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0505
-	Name             = "TargetNavigator"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0505
+	Name                         = "TargetNavigator"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrTargetList    uint32 = 0x0000 // list[TargetInfoStruct], M, R V
-	AttrCurrentTarget uint32 = 0x0001 // uint8, O, R V
+	AttrTargetList    datatype.AttributeID = 0x0000 // list[TargetInfoStruct], M, R V
+	AttrCurrentTarget datatype.AttributeID = 0x0001 // uint8, O, R V
 )
 
 // Command ids.
 const (
-	CmdNavigateTarget         uint32 = 0x00 // request → NavigateTargetResponse, M
-	CmdNavigateTargetResponse uint32 = 0x01 // response, M
+	CmdNavigateTarget         datatype.CommandID = 0x00 // request → NavigateTargetResponse, M
+	CmdNavigateTargetResponse datatype.CommandID = 0x01 // response, M
 )
 
 // Event ids.
 const (
-	EventTargetUpdated uint32 = 0x00 // info, O
+	EventTargetUpdated datatype.EventID = 0x00 // info, O
 )
 
 // StatusEnum is the StatusEnum enum8.
@@ -162,7 +163,7 @@ func (v NavigateTargetResponse) Clone() NavigateTargetResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (NavigateTargetResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (NavigateTargetResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdNavigateTargetResponse
 }
 

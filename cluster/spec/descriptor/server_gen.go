@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // State is the typed state of the Descriptor cluster: one field per attribute
@@ -19,12 +20,12 @@ import (
 // slice. [Server.Get] fills it from the stored values; an attribute the
 // server does not serve stays at its zero value.
 type State struct {
-	DeviceTypeList   []DeviceTypeStruct // attribute 0x0000: list[DeviceTypeStruct], M, R V, F
-	ServerList       []uint32           // attribute 0x0001: list[cluster-id], M, R V, F
-	ClientList       []uint32           // attribute 0x0002: list[cluster-id], M, R V, F
-	PartsList        []uint16           // attribute 0x0003: list[endpoint-no], M, R V
-	TagList          []Semtag           // attribute 0x0004: list[semtag], TAGLIST, R V, F
-	EndpointUniqueId string             // attribute 0x0005: string, O, R V, F
+	DeviceTypeList   []DeviceTypeStruct        // attribute 0x0000: list[DeviceTypeStruct], M, R V, F
+	ServerList       []datatype.ClusterID      // attribute 0x0001: list[cluster-id], M, R V, F
+	ClientList       []datatype.ClusterID      // attribute 0x0002: list[cluster-id], M, R V, F
+	PartsList        []datatype.EndpointNumber // attribute 0x0003: list[endpoint-no], M, R V
+	TagList          []Semtag                  // attribute 0x0004: list[semtag], TAGLIST, R V, F
+	EndpointUniqueId string                    // attribute 0x0005: string, O, R V, F
 }
 
 // Clone returns a deep copy of st: every list, octet string, nullable
@@ -40,27 +41,27 @@ func (st State) Clone() State {
 		copy(out, s)
 		return out
 	}(st.DeviceTypeList)
-	c.ServerList = func(s []uint32) []uint32 {
+	c.ServerList = func(s []datatype.ClusterID) []datatype.ClusterID {
 		if s == nil {
 			return nil
 		}
-		out := make([]uint32, len(s))
+		out := make([]datatype.ClusterID, len(s))
 		copy(out, s)
 		return out
 	}(st.ServerList)
-	c.ClientList = func(s []uint32) []uint32 {
+	c.ClientList = func(s []datatype.ClusterID) []datatype.ClusterID {
 		if s == nil {
 			return nil
 		}
-		out := make([]uint32, len(s))
+		out := make([]datatype.ClusterID, len(s))
 		copy(out, s)
 		return out
 	}(st.ClientList)
-	c.PartsList = func(s []uint16) []uint16 {
+	c.PartsList = func(s []datatype.EndpointNumber) []datatype.EndpointNumber {
 		if s == nil {
 			return nil
 		}
-		out := make([]uint16, len(s))
+		out := make([]datatype.EndpointNumber, len(s))
 		copy(out, s)
 		return out
 	}(st.PartsList)
@@ -80,19 +81,19 @@ func (st State) Clone() State {
 // Patch is a change to the Descriptor state: each non-nil field is set, the
 // others are left as they are.
 type Patch struct {
-	DeviceTypeList   *[]DeviceTypeStruct // attribute 0x0000
-	ServerList       *[]uint32           // attribute 0x0001
-	ClientList       *[]uint32           // attribute 0x0002
-	PartsList        *[]uint16           // attribute 0x0003
-	TagList          *[]Semtag           // attribute 0x0004
-	EndpointUniqueId *string             // attribute 0x0005
+	DeviceTypeList   *[]DeviceTypeStruct        // attribute 0x0000
+	ServerList       *[]datatype.ClusterID      // attribute 0x0001
+	ClientList       *[]datatype.ClusterID      // attribute 0x0002
+	PartsList        *[]datatype.EndpointNumber // attribute 0x0003
+	TagList          *[]Semtag                  // attribute 0x0004
+	EndpointUniqueId *string                    // attribute 0x0005
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
 // read answers for its attribute, converted to the field's type; an
 // attribute read does not answer, or answers with a value the field
 // cannot hold, leaves the field as it is.
-func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
+func (st *State) FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool)) {
 	if v, ok := read(AttrDeviceTypeList); ok {
 		spec.Assign(&st.DeviceTypeList, v)
 	}
@@ -119,15 +120,15 @@ func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
 // [Definition] and converted to its field's type as [Server.Get]
 // converts a stored one (spec.StateFrom). absent lists the attributes
 // of State the values do not hold; their fields stay at the zero value.
-func StateFrom(values spec.Values) (state State, absent []uint32) {
+func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {
 	return spec.StateFrom[State](Definition, values)
 }
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
-func (p Patch) AttributeValues() map[uint32]any {
-	v := map[uint32]any{}
+func (p Patch) AttributeValues() map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{}
 	if p.DeviceTypeList != nil {
 		v[AttrDeviceTypeList] = spec.List[DeviceTypeStruct](*p.DeviceTypeList)
 	}
@@ -194,7 +195,7 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...uint32) error {
+func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
@@ -217,7 +218,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 // is stored. nil removes the veto, never the server's own rule;
 // specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
-func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
+func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatype.AttributeID) error) error {
 	return specserver.OnWrite(s.Underlying(), fn)
 }
 
@@ -238,7 +239,7 @@ type Declare struct {
 	NoFeatures bool
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
-	OnWrite func(ctx context.Context, next State, attrID uint32) error
+	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
 	// HostServer is the host's own server for the cluster, mounted in
 	// place of the kit's — also for a cluster the device type does not
 	// list. The hooks above go on it; Initial, Features, the ports and the
@@ -247,7 +248,7 @@ type Declare struct {
 }
 
 // ClusterID implements device.Declaration: the cluster declared.
-func (Declare) ClusterID() uint32 { return ClusterID }
+func (Declare) ClusterID() datatype.ClusterID { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.

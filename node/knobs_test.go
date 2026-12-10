@@ -14,18 +14,19 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
 const (
-	clusterOperationalCredentials uint32 = 0x003E
-	attrSupportedFabrics          uint32 = 0x0002
-	attrServerList                uint32 = 0x0001
-	clusterGeneralDiagnostics     uint32 = 0x0033
-	cmdTimeSnapshot               uint32 = 0x01
-	cmdTimeSnapshotResponse       uint32 = 0x02
-	clusterTimeSynchronization    uint32 = 0x0038
+	clusterOperationalCredentials datatype.ClusterID   = 0x003E
+	attrSupportedFabrics          datatype.AttributeID = 0x0002
+	attrServerList                datatype.AttributeID = 0x0001
+	clusterGeneralDiagnostics     datatype.ClusterID   = 0x0033
+	cmdTimeSnapshot               datatype.CommandID   = 0x01
+	cmdTimeSnapshotResponse       datatype.CommandID   = 0x02
+	clusterTimeSynchronization    uint32               = 0x0038
 )
 
 // paseSession starts n and opens a PASE session to it.
@@ -83,7 +84,9 @@ func TestTimeSynchronizationOptional(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-			cfg.TimeSynchronization.Off = disable
+			if disable {
+				cfg.TimeSynchronization = node.TimeSynchronizationOff{}
+			}
 			n := newNode(t, cfg)
 			if (n.Root().TimeSynchronization == nil) != disable {
 				t.Errorf("Root().TimeSynchronization = %v with DisableTimeSynchronization %v", n.Root().TimeSynchronization, disable)

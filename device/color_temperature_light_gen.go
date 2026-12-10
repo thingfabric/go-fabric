@@ -6,19 +6,21 @@
 package device
 
 import (
+	"context"
 	colorcontroldef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ColorTemperatureLight device type identity: 0x010C, revision 5.
 const (
-	ColorTemperatureLightID       schema.DeviceTypeID = 0x010C
-	ColorTemperatureLightRevision uint16              = 5
+	ColorTemperatureLightID       datatype.DeviceTypeID = 0x010C
+	ColorTemperatureLightRevision uint16                = 5
 )
 
 // ColorTemperatureLightType returns the ColorTemperatureLight device type, matter.js's packages/node/src/devices/color-temperature-light.ts;
@@ -93,8 +95,8 @@ type ColorTemperatureLight struct{ *Device }
 // NewColorTemperatureLight returns a ColorTemperatureLight device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ColorTemperatureLightID (see [New]).
-func NewColorTemperatureLight(opts Options, decls ...Declaration) (*ColorTemperatureLight, error) {
-	d, err := FromSpec(Spec{Type: ColorTemperatureLightID, Options: opts, Declarations: decls})
+func NewColorTemperatureLight(ctx context.Context, opts Options, decls ...Declaration) (*ColorTemperatureLight, error) {
+	d, err := FromSpec(ctx, Spec{Type: ColorTemperatureLightID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

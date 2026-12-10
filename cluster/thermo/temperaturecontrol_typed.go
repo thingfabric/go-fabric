@@ -11,6 +11,7 @@ import (
 
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
@@ -31,7 +32,8 @@ var (
 // checked against the cluster's rules before either is applied. The
 // limits, Step and SupportedTemperatureLevels are the configuration's
 // ([specserver.ErrNotHeld]).
-func (s *TemperatureControlServer) SetAttributes(values map[uint32]any) error {
+func (s *TemperatureControlServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var apply []func() error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
@@ -64,17 +66,17 @@ func (s *TemperatureControlServer) SetAttributes(values map[uint32]any) error {
 }
 
 // Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]).
-func (s *TemperatureControlServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *TemperatureControlServer) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. TemperatureControl defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *TemperatureControlServer) EmitEvent(eventID uint32, data any) error {
+func (s *TemperatureControlServer) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.Elements, eventID, data)
 }
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).
-func (s *TemperatureControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *TemperatureControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }

@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/contract"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -25,7 +27,7 @@ import (
 func TestAttachedManagerReportsWithoutAFurtherHook(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		const sessionID uint16 = 83
+		const sessionID datatype.SessionID = 83
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
@@ -56,8 +58,8 @@ func TestAttachedManagerReportsWithoutAFurtherHook(t *testing.T) {
 			t.Fatalf("Subscribe: %v", err)
 		}
 		b.routing.subTargets.Store(sub.ID, subTarget{
-			pase: true, // a PASE subscriber: the report is not ACL-gated
-			src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB5555,
+			subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB5555,
 			exchangeID: 33, sessionID: sessionID, peerInitiator: true,
 		})
 		t0 := time.Now()

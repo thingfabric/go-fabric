@@ -6,16 +6,31 @@ package core_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
 // errStoreDown stands in for a persistence layer that cannot answer.
-var errStoreDown = errors.New("group store is unavailable")
+// It carries a host's status in its chain: the server answers FAILURE all
+// the same, and the host's status does not reach the wire (review II,
+// R2-P6-err-1027).
+var errStoreDown = fmt.Errorf("group store is unavailable: %w", contract.StatusError{Status: contract.StatusBusy, Message: "host store busy"})
+
+// isStoreFailure reports whether err answers FAILURE and still reaches
+// errStoreDown through errors.Is.
+func isStoreFailure(err error) bool {
+	return errors.Is(err, errStoreDown) && specserver.StatusOf(err) == im.StatusFailure
+}
 
 // brokenGroupStore fails the one call each test names and answers every
 // other call the way an empty store would. It exists because the
@@ -45,7 +60,7 @@ func (s *brokenGroupStore) UpsertGroupKeySet(context.Context, mstore.GroupKeySet
 	return nil
 }
 
-func (s *brokenGroupStore) GetGroupKeySet(_ context.Context, _ uint8, id uint16) (mstore.GroupKeySet, error) {
+func (s *brokenGroupStore) GetGroupKeySet(_ context.Context, _ datatype.FabricIndex, id uint16) (mstore.GroupKeySet, error) {
 	if s.failGet {
 		return mstore.GroupKeySet{}, errStoreDown
 	}
@@ -57,14 +72,14 @@ func (s *brokenGroupStore) GetGroupKeySet(_ context.Context, _ uint8, id uint16)
 	return mstore.GroupKeySet{}, mstore.ErrGroupKeySetNotFound
 }
 
-func (s *brokenGroupStore) ListGroupKeySets(context.Context, uint8) ([]mstore.GroupKeySet, error) {
+func (s *brokenGroupStore) ListGroupKeySets(context.Context, datatype.FabricIndex) ([]mstore.GroupKeySet, error) {
 	if s.failList {
 		return nil, errStoreDown
 	}
 	return s.sets, nil
 }
 
-func (s *brokenGroupStore) RemoveGroupKeySet(context.Context, uint8, uint16) error {
+func (s *brokenGroupStore) RemoveGroupKeySet(context.Context, datatype.FabricIndex, uint16) error {
 	if s.failRemoveSet {
 		return errStoreDown
 	}
@@ -78,21 +93,21 @@ func (s *brokenGroupStore) SetGroupKeyMapping(context.Context, mstore.GroupKeyMa
 	return nil
 }
 
-func (s *brokenGroupStore) RemoveGroupKeyMapping(context.Context, uint8, uint16) error {
+func (s *brokenGroupStore) RemoveGroupKeyMapping(context.Context, datatype.FabricIndex, datatype.GroupID) error {
 	if s.failRemoveMap {
 		return errStoreDown
 	}
 	return nil
 }
 
-func (s *brokenGroupStore) ReplaceGroupKeyMappings(context.Context, uint8, []mstore.GroupKeyMapping) error {
+func (s *brokenGroupStore) ReplaceGroupKeyMappings(context.Context, datatype.FabricIndex, []mstore.GroupKeyMapping) error {
 	if s.failReplaceMap {
 		return errStoreDown
 	}
 	return nil
 }
 
-func (s *brokenGroupStore) ListGroupKeyMappings(context.Context, uint8) ([]mstore.GroupKeyMapping, error) {
+func (s *brokenGroupStore) ListGroupKeyMappings(context.Context, datatype.FabricIndex) ([]mstore.GroupKeyMapping, error) {
 	if s.failListMappings {
 		return nil, errStoreDown
 	}
@@ -101,7 +116,7 @@ func (s *brokenGroupStore) ListGroupKeyMappings(context.Context, uint8) ([]mstor
 
 func newBrokenGKM(t *testing.T, s *brokenGroupStore) *core.GroupKeyManagement {
 	t.Helper()
-	gkm, err := core.NewGroupKeyManagement(s, core.GroupKeyMgmtConfig{})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: s})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -114,13 +129,19 @@ func newBrokenGKM(t *testing.T, s *brokenGroupStore) *core.GroupKeyManagement {
 // src/app/clusters/group-key-mgmt-server: epochKey.size() == 16) and
 // GroupKeySecurityPolicy is TrustFirst, the only policy matter.js
 // GroupKeyManagementServer.ts accepts.
-func validKeySet(id uint16) core.KeySetWriteRequest {
-	return core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
+func validKeySet(id uint16) gkmdef.KeySetWriteRequest {
+	return keySetWrite(validCoreKeySet(id))
+}
+
+// validCoreKeySet is [validKeySet]'s key set in the module's struct, for a
+// test that mutates it before it is sent.
+func validCoreKeySet(id uint16) core.GroupKeySetStruct {
+	return core.GroupKeySetStruct{
 		GroupKeySetID:          id,
 		GroupKeySecurityPolicy: uint8(mstore.SecurityPolicyTrustFirst),
 		EpochKey0:              make([]byte, 16),
 		EpochStartTime0:        1000,
-	}}
+	}
 }
 
 // TestGKMPrivilegesMatchTheElementAccessTags pins the privilege each
@@ -134,22 +155,22 @@ func TestGKMPrivilegesMatchTheElementAccessTags(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 
-	const administer, manage, operate uint8 = 5, 4, 3
+	const administer, manage, operate contract.Privilege = 5, 4, 3
 	for _, cmdID := range []uint32{0x00, 0x01, 0x03, 0x04} {
-		if got := gkm.MinInvokePrivilege(cmdID); got != administer {
+		if got := max(contract.PrivilegeOperate, gkm.MatterDescribe().InvokePrivilege[datatype.CommandID(cmdID)]); got != administer {
 			t.Errorf("MinInvokePrivilege(0x%02X) = %d, want %d (Administer, access \"F A\")", cmdID, got, administer)
 		}
 	}
 	// A command the cluster does not carry falls back to the standard
 	// default rather than accidentally advertising Administer.
-	if got := gkm.MinInvokePrivilege(0x7F); got != operate {
+	if got := max(contract.PrivilegeOperate, gkm.MatterDescribe().InvokePrivilege[0x7F]); got != operate {
 		t.Errorf("MinInvokePrivilege(unknown) = %d, want %d (Operate default)", got, operate)
 	}
 
-	if got := gkm.MinWritePrivilege(0x0000); got != manage {
+	if got := max(contract.PrivilegeOperate, gkm.MatterDescribe().WritePrivilege[0x0000]); got != manage {
 		t.Errorf("MinWritePrivilege(GroupKeyMap) = %d, want %d (Manage, access \"RW F VM\")", got, manage)
 	}
-	if got := gkm.MinWritePrivilege(0x0002); got != operate {
+	if got := max(contract.PrivilegeOperate, gkm.MatterDescribe().WritePrivilege[0x0002]); got != operate {
 		t.Errorf("MinWritePrivilege(MaxGroupsPerFabric) = %d, want %d (Operate default)", got, operate)
 	}
 }
@@ -190,7 +211,7 @@ func TestGKMCommandsRejectTheWrongRequestType(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			gkm := newGKM(t)
-			_, err := gkm.MatterInvoke(fabricCtx(1), cmdID, "not a request")
+			_, err := gkm.MatterInvoke(fabricCtx(1), datatype.CommandID(cmdID), "not a request")
 			var sce im.StatusCodeError
 			if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
 				t.Fatalf("%s with a payload of the wrong type: %v, want INVALID_COMMAND (W6-test-17, R2-P6-err-3112)", name, err)
@@ -211,23 +232,23 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 	t.Run("KeySetWrite upsert fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failUpsert: true})
-		if _, err := gkm.MatterInvoke(ctx, 0x00, validKeySet(7)); !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if _, err := gkm.MatterInvoke(ctx, 0x00, validKeySet(7)); !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("KeySetWrite budget list fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failList: true})
-		if _, err := gkm.MatterInvoke(ctx, 0x00, validKeySet(7)); !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if _, err := gkm.MatterInvoke(ctx, 0x00, validKeySet(7)); !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("KeySetRead get fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failGet: true})
-		_, err := gkm.MatterInvoke(ctx, 0x01, core.KeySetReadRequest{GroupKeySetID: 7})
-		if !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		_, err := gkm.MatterInvoke(ctx, 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
+		if !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 		// A store outage is not a NotFound: telling a controller the key
 		// set does not exist would have it write a fresh one over a key
@@ -240,8 +261,8 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 	t.Run("KeySetRemove existence check fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failGet: true})
-		if _, err := gkm.MatterInvoke(ctx, 0x03, core.KeySetRemoveRequest{GroupKeySetID: 7}); !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if _, err := gkm.MatterInvoke(ctx, 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7}); !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("KeySetRemove delete fails", func(t *testing.T) {
@@ -250,30 +271,30 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 			failRemoveSet: true,
 			sets:          []mstore.GroupKeySet{{FabricIndex: 1, GroupKeySetID: 7}},
 		})
-		if _, err := gkm.MatterInvoke(ctx, 0x03, core.KeySetRemoveRequest{GroupKeySetID: 7}); !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if _, err := gkm.MatterInvoke(ctx, 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7}); !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("KeySetReadAllIndices list fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failList: true})
-		if _, err := gkm.MatterInvoke(ctx, 0x04, nil); !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if _, err := gkm.MatterInvoke(ctx, 0x04, nil); !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("GroupKeyMap read fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failListMappings: true})
-		if _, ok := gkm.MatterReadFiltered(im.WithFabricFilter(ctx, true, 1), 0x0000); ok {
+		if _, ok := gkm.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0000); ok {
 			t.Fatal("GroupKeyMap answered ok=true while the store was down")
 		}
 	})
 	t.Run("GroupKeyMap write list fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failListMappings: true})
-		err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
-		if !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		_, err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
+		if !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("GroupKeyMap write replace fails", func(t *testing.T) {
@@ -282,9 +303,9 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 			failReplaceMap: true,
 			mappings:       []mstore.GroupKeyMapping{{FabricIndex: 1, GroupID: 9, GroupKeySetID: 2}},
 		})
-		err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
-		if !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		_, err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
+		if !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 }
@@ -298,11 +319,11 @@ type midReplaceStore struct {
 	*memstore.Store
 }
 
-func (midReplaceStore) RemoveGroupKeyMapping(context.Context, uint8, uint16) error {
+func (midReplaceStore) RemoveGroupKeyMapping(context.Context, datatype.FabricIndex, datatype.GroupID) error {
 	return errStoreDown
 }
 
-func (midReplaceStore) ReplaceGroupKeyMappings(context.Context, uint8, []mstore.GroupKeyMapping) error {
+func (midReplaceStore) ReplaceGroupKeyMappings(context.Context, datatype.FabricIndex, []mstore.GroupKeyMapping) error {
 	return errStoreDown
 }
 
@@ -322,14 +343,14 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 	if err := mem.SetGroupKeyMapping(ctx, mstore.GroupKeyMapping{FabricIndex: idx, GroupID: 9, GroupKeySetID: 2}); err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := core.NewGroupKeyManagement(midReplaceStore{mem}, core.GroupKeyMgmtConfig{})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: midReplaceStore{mem}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := gkm.MatterDataVersion()
-	err = gkm.MatterWrite(im.WithFabricFilter(ctx, false, idx), 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
-	if !errors.Is(err, errStoreDown) {
-		t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+	_, err = gkm.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx}), 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
+	if !isStoreFailure(err) {
+		t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 	}
 	got, err := mem.ListGroupKeyMappings(ctx, idx)
 	if err != nil {
@@ -351,7 +372,7 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	err := gkm.MatterWrite(context.Background(), 0x0000, "not a list")
+	_, err := gkm.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, "not a list")
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidDataType {
 		t.Fatalf("GroupKeyMap write of a string: %v, want INVALID_DATA_TYPE (owner decision 234; W6-test-17, R2-P6-err-3112)", err)
@@ -382,8 +403,8 @@ func TestGKMKeySetWriteEpochKeyLengthConstraint(t *testing.T) {
 		t.Parallel()
 		gkm := newGKM(t)
 		req := validKeySet(7)
-		req.GroupKeySet.EpochKey0 = make([]byte, 8)
-		if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, req); statusOf(err) != im.StatusConstraintError {
+		req.GroupKeySet.EpochKey0 = spec.Nullable[[]byte]{Value: make([]byte, 8)}
+		if _, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, req); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("an 8-byte EpochKey0: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 		}
 	})
@@ -391,9 +412,9 @@ func TestGKMKeySetWriteEpochKeyLengthConstraint(t *testing.T) {
 		t.Parallel()
 		gkm := newGKM(t)
 		req := validKeySet(7)
-		req.GroupKeySet.EpochKey1 = make([]byte, 17)
-		req.GroupKeySet.EpochStartTime1 = 2000
-		if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, req); statusOf(err) != im.StatusConstraintError {
+		req.GroupKeySet.EpochKey1 = spec.Nullable[[]byte]{Value: make([]byte, 17)}
+		req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: 2000}
+		if _, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, req); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("a 17-byte EpochKey1: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 		}
 	})
@@ -401,36 +422,43 @@ func TestGKMKeySetWriteEpochKeyLengthConstraint(t *testing.T) {
 		t.Parallel()
 		gkm := newGKM(t)
 		req := validKeySet(7)
-		req.GroupKeySet.EpochKey1 = make([]byte, 16)
-		req.GroupKeySet.EpochStartTime1 = 2000
-		req.GroupKeySet.EpochKey2 = make([]byte, 4)
-		req.GroupKeySet.EpochStartTime2 = 3000
-		if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, req); statusOf(err) != im.StatusConstraintError {
+		req.GroupKeySet.EpochKey1 = spec.Nullable[[]byte]{Value: make([]byte, 16)}
+		req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: 2000}
+		req.GroupKeySet.EpochKey2 = spec.Nullable[[]byte]{Value: make([]byte, 4)}
+		req.GroupKeySet.EpochStartTime2 = spec.Nullable[uint64]{Value: 3000}
+		if _, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, req); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("a 4-byte EpochKey2: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 		}
 	})
 }
 
 // TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime pins the
-// MAX_64BIT_TIME handling. matter.js GroupKeyManagementServer.ts:24,298-309
-// treats an EpochStartTime of 0xFFFFFFFFFFFFFFFF as "this slot is
-// disabled" and nulls the paired key. Slot 1 carrying the sentinel must
-// therefore leave a key set that is valid on slot 0 alone — not a
-// refusal, and not a stored key with a nonsensical start time.
+// MAX_64BIT_TIME handling: an EpochStartTime of 0xFFFFFFFFFFFFFFFF
+// disables its slot in the stored key set, the paired key nulled — after
+// the checks, which read the request as it came (see
+// TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel). Slot 1 carrying
+// the sentinel with its key leaves a stored key set valid on slot 0 alone
+// — not a refusal, and not a stored key with a nonsensical start time.
+// Two slots carrying it are not ordered (EpochStartTime2 must exceed
+// EpochStartTime1) and are refused.
 func TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 
 	req := validKeySet(7)
-	req.GroupKeySet.EpochKey1 = make([]byte, 16)
-	req.GroupKeySet.EpochStartTime1 = 0xFFFFFFFFFFFFFFFF
-	req.GroupKeySet.EpochKey2 = make([]byte, 16)
-	req.GroupKeySet.EpochStartTime2 = 0xFFFFFFFFFFFFFFFF
+	req.GroupKeySet.EpochKey1 = spec.Nullable[[]byte]{Value: make([]byte, 16)}
+	req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: 0xFFFFFFFFFFFFFFFF}
+	both := req
+	both.GroupKeySet.EpochKey2 = spec.Nullable[[]byte]{Value: make([]byte, 16)}
+	both.GroupKeySet.EpochStartTime2 = spec.Nullable[uint64]{Value: 0xFFFFFFFFFFFFFFFF}
+	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, both); specserver.StatusOf(err) != im.StatusInvalidCommand {
+		t.Fatalf("KeySetWrite with two slots at the sentinel: %v, want INVALID_COMMAND (not ordered)", err)
+	}
 
 	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, req); err != nil {
-		t.Fatalf("KeySetWrite with two disabled slots: %v", err)
+		t.Fatalf("KeySetWrite with slot 1 disabled: %v", err)
 	}
-	raw, err := gkm.MatterInvoke(fabricCtx(1), 0x01, core.KeySetReadRequest{GroupKeySetID: 7})
+	raw, err := gkm.MatterInvoke(fabricCtx(1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
 	if err != nil {
 		t.Fatalf("KeySetRead: %v", err)
 	}
@@ -485,8 +513,9 @@ func TestGKMKeySetWriteEpochSlotOrdering(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			gkm := newGKM(t)
-			req := validKeySet(7)
-			mutate(&req.GroupKeySet)
+			gks := validCoreKeySet(7)
+			mutate(&gks)
+			req := keySetWrite(gks)
 			if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, req); statusOf(err) != im.StatusInvalidCommand {
 				t.Fatalf("KeySetWrite with %s: %v (status %v), want INVALID_COMMAND", name, err, statusOf(err))
 			}

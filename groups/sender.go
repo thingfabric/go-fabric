@@ -15,6 +15,7 @@ import (
 	"slices"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -83,9 +84,9 @@ func (m *Manager) SetTransport(t MulticastTransport) {
 // fabric, the group session id and the operational key. Session ids are a
 // 16-bit hash of the key, so two key sets can share one; the key decides.
 type senderKey struct {
-	fabricIndex uint8
-	groupID     uint16
-	sessionID   uint16
+	fabricIndex datatype.FabricIndex
+	groupID     datatype.GroupID
+	sessionID   datatype.SessionID
 	key         string
 }
 
@@ -99,25 +100,25 @@ type Sender struct {
 	m      *Manager
 	closed atomic.Bool
 
-	fabricIndex uint8
-	groupID     uint16
-	sessionID   uint16
+	fabricIndex datatype.FabricIndex
+	groupID     datatype.GroupID
+	sessionID   datatype.SessionID
 	keySetID    uint16
 	key         []byte
 	privacyKey  []byte
 	address     net.IP
-	nodeID      uint64
+	nodeID      datatype.NodeID
 }
 
 // FabricIndex is the fabric the sender sends on.
-func (s *Sender) FabricIndex() uint8 { return s.fabricIndex }
+func (s *Sender) FabricIndex() datatype.FabricIndex { return s.fabricIndex }
 
 // GroupID is the destination group.
-func (s *Sender) GroupID() uint16 { return s.groupID }
+func (s *Sender) GroupID() datatype.GroupID { return s.groupID }
 
 // SessionID is the group session id of the operational key — the
 // Session ID of every message the sender sends.
-func (s *Sender) SessionID() uint16 { return s.sessionID }
+func (s *Sender) SessionID() datatype.SessionID { return s.sessionID }
 
 // KeySetID is the key set whose current epoch key the sender uses.
 func (s *Sender) KeySetID() uint16 { return s.keySetID }
@@ -127,7 +128,7 @@ func (s *Sender) Address() net.IP { return slices.Clone(s.address) }
 
 // NodeID is this node's node id on the fabric: the source node id of the
 // messages.
-func (s *Sender) NodeID() uint64 { return s.nodeID }
+func (s *Sender) NodeID() datatype.NodeID { return s.nodeID }
 
 // currentKey selects the key a sender uses for groupID: the key set
 // GroupKeyMap maps the group to, and of it the epoch key with the latest
@@ -146,7 +147,7 @@ func (s *Sender) NodeID() uint64 { return s.nodeID }
 // no key set the fabric holds — in matter.js it has no session id and
 // SessionManager.ts:719-723 fails.
 // Called with m.mu held.
-func (f *fabricGroups) currentKey(groupID uint16, nowMs int64) (uint16, epochKey, error) {
+func (f *fabricGroups) currentKey(groupID datatype.GroupID, nowMs int64) (uint16, epochKey, error) {
 	ksID, ok := f.idMap[groupID]
 	if !ok {
 		return 0, epochKey{}, fmt.Errorf("%w: no group key set found for groupId %d", ErrNoKey, groupID)
@@ -191,7 +192,7 @@ func (f *fabricGroups) currentKey(groupID uint16, nowMs int64) (uint16, epochKey
 //   - :163 the privacy key is derived from the operational key;
 //   - :742 the node-global group data counter numbers every message — a
 //     store that cannot persist it refuses ([ErrNoCounterStore]).
-func (m *Manager) Sender(ctx context.Context, fabricIndex uint8, groupID uint16) (*Sender, error) {
+func (m *Manager) Sender(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (*Sender, error) {
 	if groupID == 0 {
 		return nil, ErrInvalidGroupID
 	}
@@ -257,7 +258,7 @@ func (m *Manager) cachedSender(key senderKey) (*Sender, error) {
 // holds (GroupSession registers with fabric.addSession,
 // GroupSession.ts:104-105) closing with it, and GroupSession.close
 // leaving the manager (:432-435).
-func (m *Manager) closeSenders(fabricIndex uint8) {
+func (m *Manager) closeSenders(fabricIndex datatype.FabricIndex) {
 	m.senderMu.Lock()
 	defer m.senderMu.Unlock()
 	for k, s := range m.senders {
@@ -273,7 +274,7 @@ func (m *Manager) closeSenders(fabricIndex uint8) {
 // matter.js ExchangeCounter (packages/protocol/src/protocol/
 // ExchangeManager.ts:729-743) as initiateExchangeForSession uses it
 // (:145-146).
-func (m *Manager) nextExchangeID() (uint16, error) {
+func (m *Manager) nextExchangeID() (datatype.ExchangeID, error) {
 	m.senderMu.Lock()
 	defer m.senderMu.Unlock()
 	if !m.exchangeSeeded {
@@ -281,7 +282,7 @@ func (m *Manager) nextExchangeID() (uint16, error) {
 		if _, err := rand.Read(b[:]); err != nil {
 			return 0, fmt.Errorf("groups: exchange id seed: %w", err)
 		}
-		m.exchangeID, m.exchangeSeeded = binary.LittleEndian.Uint16(b[:]), true
+		m.exchangeID, m.exchangeSeeded = datatype.ExchangeID(binary.LittleEndian.Uint16(b[:])), true
 	}
 	m.exchangeID++ // wraps 0xFFFF to 0 as :738-740 does
 	return m.exchangeID, nil
@@ -346,15 +347,19 @@ func (s *Sender) seal(ctx context.Context, payload []byte, protocol uint16, opco
 
 // encode frames, seals and obfuscates one group message with the given
 // message counter and exchange id.
-func (s *Sender) encode(messageID uint32, exchangeID uint16, payload []byte, protocol uint16, opcode uint8) ([]byte, error) {
+func (s *Sender) encode(messageID datatype.MessageCounter, exchangeID datatype.ExchangeID, payload []byte, protocol uint16, opcode uint8) ([]byte, error) {
 	hdr := message.Header{
 		SessionID: s.sessionID, MessageCounter: messageID,
-		HasSourceNodeID: true, SourceNodeID: s.nodeID,
-		DestSize: message.DestGroup, DestGroupID: s.groupID,
+		HasSourceNodeID: true, SourceNodeID: uint64(s.nodeID),
+		DestSize: message.DestGroup, DestGroupID: uint16(s.groupID),
 		SessionType: message.SessionGroup, Privacy: true,
 	}
 	ph := message.ProtocolHeader{Initiator: true, Opcode: opcode, ExchangeID: exchangeID, ProtocolID: protocol}
-	plain := append(ph.Marshal(), payload...)
+	plain, err := ph.MarshalPayload()
+	if err != nil {
+		return nil, err
+	}
+	plain = append(plain, payload...)
 	headerBytes, ciphertext, err := channel.EncryptGroup(s.key, s.nodeID, hdr, plain)
 	if err != nil {
 		return nil, err

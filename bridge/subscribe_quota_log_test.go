@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
@@ -35,6 +36,7 @@ func TestSubscribeAdmittedAtTheQuotaLogsNoRefusal(t *testing.T) {
 		serveOn(t, b, nw)
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
+		skipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -43,7 +45,7 @@ func TestSubscribeAdmittedAtTheQuotaLogsNoRefusal(t *testing.T) {
 			defer stopCancel()
 			_ = b.Stop(stopCtx)
 		})
-		b.AttachRootClusters([]contract.ClusterServer{&panickingOnRead{}})
+		mustAttachRoot(t, b, []contract.ClusterServer{&panickingOnRead{}})
 		if err := b.Reassemble(ctx); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}
@@ -56,8 +58,8 @@ func TestSubscribeAdmittedAtTheQuotaLogsNoRefusal(t *testing.T) {
 		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 		opcodes := answerReportChunks(b, peerConn)
 		for i := range 2 {
-			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(200 + i)}
-			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: uint16(10 + i)}
+			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(200 + i)}
+			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: datatype.ExchangeID(10 + i)}
 			done := make(chan error, 1)
 			go func() { done <- b.handleSubscribeRequest(ctx, peerAddr, hdr, proto, req) }()
 			if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {

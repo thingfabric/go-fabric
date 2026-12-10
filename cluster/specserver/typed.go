@@ -10,6 +10,7 @@ import (
 	"reflect"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -32,9 +33,20 @@ import (
 // through. [*Server] implements all four.
 type (
 	// AttributeSetter is a server the host sets attributes of, all or
-	// nothing ([Server.SetAttributes]).
+	// nothing ([Server.SetAttributes]): the attributes a [Patch] — the
+	// cluster's generated Patch — sets, the form a [Tx] takes too.
 	AttributeSetter interface {
-		SetAttributes(values map[uint32]any) error
+		SetAttributes(patch Patch) error
+	}
+	// Restorer is a server that takes back the values a store kept of
+	// its nonvolatile attributes across a restart, once, after its
+	// construction and before it is served: the node's persister prefers
+	// it to [AttributeSetter]. A server implements it where a kept value
+	// is its own state the host may not set — the camera's allocated
+	// streams — or where its construction applied a start-up rule to
+	// values the restore replaces (OnOff's StartUpOnOff). All or nothing.
+	Restorer interface {
+		RestoreAttributes(patch Patch) error
 	}
 	// CommandRegistrar is a server that takes command handlers. The
 	// host's handler is the whole command method: once registered, the
@@ -47,13 +59,13 @@ type (
 	// does not accept is refused ([ErrNotAccepted]) — [Server.Handle],
 	// [HostHandlers].
 	CommandRegistrar interface {
-		Handle(cmdID uint32, fn CommandHandler) error
+		Handle(cmdID datatype.CommandID, fn CommandHandler) error
 	}
 	// EventEmitting is a server that emits its cluster's events on the
 	// endpoint it is mounted on ([Server.EmitEvent]): the call the
 	// generated typed server's Record<Event> makes.
 	EventEmitting interface {
-		EmitEvent(eventID uint32, data any) error
+		EmitEvent(eventID datatype.EventID, data any) error
 	}
 	// BeforeWriteSetter is a server that takes the host's write veto
 	// ([Server.SetBeforeWrite]): consulted behind the server's own rules
@@ -61,7 +73,7 @@ type (
 	// never reaches it, and never replacing the server's own rule
 	// ([Config.WriteRule]).
 	BeforeWriteSetter interface {
-		SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error)
+		SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error)
 	}
 )
 
@@ -82,7 +94,7 @@ var (
 // attributes it sets in their stored form, generated per cluster
 // (script/clustergen), so a list of a structure is its [spec.List].
 type Patch interface {
-	AttributeValues() map[uint32]any
+	AttributeValues() map[datatype.AttributeID]any
 }
 
 // SetPatch sets the attributes a generated Patch sets
@@ -94,19 +106,25 @@ func SetPatch(srv contract.ClusterServer, patch Patch) error {
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNotSettable, srv)
 	}
-	return setter.SetAttributes(patch.AttributeValues())
+	return setter.SetAttributes(patch)
 }
 
 // StateOf returns the generated State S of srv: each field the value srv
 // reads for its attribute (MatterRead), converted to the field's type
 // ([spec.StateReader]). An attribute srv does not answer, or answers with a
 // value the field's type cannot hold, leaves the field at its zero value.
+// It reads as a local actor does, with no request behind the read: every
+// fabric's entries whole.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func StateOf[S any, P interface {
 	*S
 	spec.StateReader
 }](srv contract.ClusterServer) S {
 	var st S
-	P(&st).FromAttributeValues(srv.MatterRead)
+	P(&st).FromAttributeValues(func(id datatype.AttributeID) (any, bool) {
+		return srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
+	})
 	return st
 }
 
@@ -114,13 +132,13 @@ func StateOf[S any, P interface {
 func stateWith[S any, P interface {
 	*S
 	spec.StateReader
-}](srv contract.ClusterServer, attrID uint32, value any) S {
+}](srv contract.ClusterServer, attrID datatype.AttributeID, value any) S {
 	var st S
-	P(&st).FromAttributeValues(func(id uint32) (any, bool) {
+	P(&st).FromAttributeValues(func(id datatype.AttributeID) (any, bool) {
 		if id == attrID {
 			return value, true
 		}
-		return srv.MatterRead(id)
+		return srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 	})
 	return st
 }
@@ -153,7 +171,7 @@ func Changes(srv contract.ClusterServer, fn func(contract.Change)) (unsubscribe 
 		return n.OnAttributeChange(fn)
 	case contract.ChangeNotifier:
 		return n.OnMatterValueChanged(func() {
-			fn(contract.Change{Attributes: srv.MatterReportable(), Origin: contract.OriginUnknown})
+			fn(contract.Change{Attributes: srv.MatterDescribe().Reportable, Origin: contract.OriginUnknown})
 		})
 	default:
 		return func() {}
@@ -188,7 +206,7 @@ func OnChangedAsync[S any, P interface {
 func OnWrite[S any, P interface {
 	*S
 	spec.StateReader
-}](srv contract.ClusterServer, fn func(ctx context.Context, next S, attrID uint32) error) error {
+}](srv contract.ClusterServer, fn func(ctx context.Context, next S, attrID datatype.AttributeID) error) error {
 	setter, ok := srv.(BeforeWriteSetter)
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNoWriteVeto, srv)
@@ -197,7 +215,7 @@ func OnWrite[S any, P interface {
 		setter.SetBeforeWrite(nil)
 		return nil
 	}
-	setter.SetBeforeWrite(func(ctx context.Context, attrID uint32, value any) error {
+	setter.SetBeforeWrite(func(ctx context.Context, attrID datatype.AttributeID, value any) error {
 		return fn(ctx, stateWith[S, P](srv, attrID, value), attrID)
 	})
 	return nil
@@ -208,7 +226,7 @@ func OnWrite[S any, P interface {
 // command back to the server. [ErrNoHandlers] for a server that is no
 // [CommandRegistrar], the server's refusal ([ErrNotAccepted]) for a
 // command it does not accept.
-func Handle[Req, Resp any](srv contract.ClusterServer, cmdID uint32, fn func(ctx context.Context, req Req) (Resp, error)) error {
+func Handle[Req, Resp any](srv contract.ClusterServer, cmdID datatype.CommandID, fn func(ctx context.Context, req Req) (Resp, error)) error {
 	reg, ok := srv.(CommandRegistrar)
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNoHandlers, srv)

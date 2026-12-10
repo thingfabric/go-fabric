@@ -9,9 +9,12 @@ import (
 	"slices"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -29,17 +32,6 @@ const (
 // corrections (DoorLockServer.ts:48-49).
 const maxExpiryDelay = 24 * time.Hour
 
-// occupiedError is DoorLock.OccupiedError: FAILURE with the cluster
-// status Occupied (matter.js ClusterType.ts:283-293 builds every cluster
-// status error on Status.Failure).
-type occupiedError struct{ msg string }
-
-func (e occupiedError) Error() string                 { return e.msg }
-func (occupiedError) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (occupiedError) MatterClusterStatus() uint8      { return uint8(lockdef.StatusCodeOccupied) }
-
-var _ im.MatterClusterStatusError = occupiedError{}
-
 // requestAs reads a command's decoded fields as T.
 func requestAs[T any](fields any) (T, error) {
 	switch v := fields.(type) {
@@ -56,8 +48,8 @@ func requestAs[T any](fields any) (T, error) {
 
 // requestFabric is matter.js #fabricIndex (DoorLockServer.ts:935-941):
 // the accessing fabric, UNSUPPORTED_ACCESS without one.
-func requestFabric(ctx context.Context) (uint8, error) {
-	if _, fabricIndex := im.FabricFilterFromContext(ctx); fabricIndex != 0 {
+func requestFabric(ctx context.Context) (datatype.FabricIndex, error) {
+	if fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric(); fabricIndex != 0 {
 		return fabricIndex, nil
 	}
 	return 0, spec.Errorf(im.StatusUnsupportedAccess, "lock: fabric required")
@@ -90,7 +82,10 @@ func (s *DoorLockServer) setUserLocked(ctx context.Context, req lockdef.SetUserR
 	switch req.OperationType {
 	case lockdef.DataOperationTypeAdd:
 		if existing != nil {
-			return occupiedError{fmt.Sprintf("lock: user slot %d is occupied", userIndex)}
+			// DoorLock.OccupiedError is FAILURE with the cluster status
+			// Occupied (matter.js ClusterType.ts:283-293 builds every
+			// cluster status error on Status.Failure).
+			return spec.ClusterErrorf(im.StatusFailure, uint8(lockdef.StatusCodeOccupied), "lock: user slot %d is occupied", userIndex)
 		}
 		user := store.DoorLockUser{
 			UserIndex:               userIndex,
@@ -135,7 +130,7 @@ func (s *DoorLockServer) setUserLocked(ctx context.Context, req lockdef.SetUserR
 // modifyUserLocked is the Modify branch of setUserLocked: mirrors matter.js
 // packages/node/src/behaviors/door-lock/DoorLockServer.ts:293-335 at
 // db91886c (setUser, DataOperationType.Modify).
-func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUserRequest, existing *store.DoorLockUser, fabricIndex uint8) error {
+func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUserRequest, existing *store.DoorLockUser, fabricIndex datatype.FabricIndex) error {
 	userIndex := req.UserIndex
 	if existing == nil {
 		return spec.Errorf(im.StatusInvalidCommand, "lock: user slot %d is available", userIndex)
@@ -218,8 +213,8 @@ func (s *DoorLockServer) getUserLocked(req lockdef.GetUserRequest) (any, error) 
 		UserType:                spec.NullOf[lockdef.UserTypeEnum](),
 		CredentialRule:          spec.NullOf[lockdef.CredentialRuleEnum](),
 		Credentials:             spec.NullOf[[]lockdef.CredentialStruct](),
-		CreatorFabricIndex:      spec.NullOf[uint8](),
-		LastModifiedFabricIndex: spec.NullOf[uint8](),
+		CreatorFabricIndex:      spec.NullOf[datatype.FabricIndex](),
+		LastModifiedFabricIndex: spec.NullOf[datatype.FabricIndex](),
 		NextUserIndex:           nullable(s.findNextOccupiedUserIndex(req.UserIndex)),
 	}
 	if user == nil {
@@ -243,15 +238,15 @@ func (s *DoorLockServer) getUserLocked(req lockdef.GetUserRequest) (any, error) 
 // fabricThroughMatter is a record's creator or last-modifier fabric as
 // GetUser and GetCredentialStatus answer it (R2-P5-port-08): the index
 // when a Matter command made the creation or the change, null for a record
-// the host seeded (DoorLockConfig.Initial), which no fabric made. Each
+// the host seeded (Config.Initial), which no fabric made. Each
 // index follows its own source: connectedhomeip sets the creator only when
 // the creation, and the last modifier only when the last modification,
 // came through Matter IM
 // (src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578,
 // :967-974 at 6170af84).
-func fabricThroughMatter(throughMatter bool, fabricIndex uint8) spec.Nullable[uint8] {
+func fabricThroughMatter(throughMatter bool, fabricIndex datatype.FabricIndex) spec.Nullable[datatype.FabricIndex] {
 	if !throughMatter {
-		return spec.NullOf[uint8]()
+		return spec.NullOf[datatype.FabricIndex]()
 	}
 	return spec.ValueOf(fabricIndex)
 }
@@ -338,7 +333,7 @@ func (s *DoorLockServer) armExpiryTimer(userIndex uint16, expiresAt int64) {
 	t := &serverTimer{}
 	// The action takes op: it runs in a goroutine of its own, as matter.js's
 	// callback waits for the lock (:166, `{ lock: true }`).
-	t.t = s.clock.AfterFunc(delay, func() { s.goTimerAction(t, func() { s.runExpireUser(userIndex, t) }) })
+	t.t = s.clock.AfterFunc(delay, func() { s.goTimerAction(t, func(ctx context.Context) { s.runExpireUser(ctx, userIndex, t) }) })
 	s.expiryTimers[userIndex] = t
 }
 
@@ -352,10 +347,10 @@ func (s *DoorLockServer) stopExpiryTimerLocked(userIndex uint16) {
 
 // runExpireUser mirrors matter.js DoorLockServer.ts:1246-1268 (#expireUser):
 // the deadline is checked again; one not reached yet re-arms the timer.
-func (s *DoorLockServer) runExpireUser(userIndex uint16, t *serverTimer) {
+func (s *DoorLockServer) runExpireUser(ctx context.Context, userIndex uint16, t *serverTimer) {
 	s.op.Lock()
 	defer s.op.Unlock()
-	_ = s.commit(s.base, func() error {
+	_ = s.commit(ctx, func() error { //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 		if s.expiryTimers[userIndex] == t {
 			delete(s.expiryTimers, userIndex)
 		}
@@ -388,8 +383,8 @@ func (s *DoorLockServer) disableUserLocked(userIndex uint16) {
 		DataOperationType: lockdef.DataOperationTypeModify,
 		OperationSource:   lockdef.OperationSourceUnspecified,
 		UserIndex:         spec.ValueOf(userIndex),
-		FabricIndex:       spec.NullOf[uint8](),
-		SourceNode:        spec.NullOf[uint64](),
+		FabricIndex:       spec.NullOf[datatype.FabricIndex](),
+		SourceNode:        spec.NullOf[datatype.NodeID](),
 		DataIndex:         spec.ValueOf(userIndex),
 	}})
 }

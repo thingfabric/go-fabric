@@ -11,7 +11,11 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -24,26 +28,26 @@ import (
 // one.
 func TestFailedAddNOCAcksOnlyItsOwnOwedEvent(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	inner := newFakeStore()
 	inner.owedID = 1
 	inner.owed = []mstore.OwedFabricEvent{{ID: 1, Kind: mstore.FabricPendingAdd, Fabric: mstore.FabricRecord{FabricIndex: 1}}}
 	wrapped := &upsertIdentityFailStore{fakeStore: inner, upsertIdentityErr: errors.New("injected UpsertIdentity failure")}
-	oc, err := core.NewOperationalCredentials(wrapped, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: wrapped, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{RootCACertificate: buildCoreSignedCert(t, rootPriv, true, rootPriv)}); err != nil {
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: buildCoreSignedCert(t, rootPriv, true, rootPriv)}); err != nil {
 		t.Fatal(err)
 	}
 	nocRaw := buildCoreSignedCertForPubKey(t, issueCSRPendingPubKey(ctx, t, oc, false), false, rootPriv, testDefaultFabricID, testDefaultNodeID)
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue: nocRaw, IPKValue: make([]byte, 16), CaseAdminSubject: 0x0001_0203_0405_0607, AdminVendorID: 0x1234,
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+		NocValue: nocRaw, IpkValue: make([]byte, 16), CaseAdminSubject: 0x0001_0203_0405_0607, AdminVendorId: 0x1234,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -7,16 +7,18 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Global attribute ids every server answers (Matter Core §7.13).
 const (
-	AttrGeneratedCommandList uint32 = 0xFFF8
-	AttrAcceptedCommandList  uint32 = 0xFFF9
-	AttrEventList            uint32 = 0xFFFA
-	AttrAttributeList        uint32 = 0xFFFB
-	AttrFeatureMap           uint32 = 0xFFFC
-	AttrClusterRevision      uint32 = 0xFFFD
+	AttrGeneratedCommandList datatype.AttributeID = 0xFFF8
+	AttrAcceptedCommandList  datatype.AttributeID = 0xFFF9
+	AttrEventList            datatype.AttributeID = 0xFFFA
+	AttrAttributeList        datatype.AttributeID = 0xFFFB
+	AttrFeatureMap           datatype.AttributeID = 0xFFFC
+	AttrClusterRevision      datatype.AttributeID = 0xFFFD
 )
 
 // The errors [CheckFeatures] reports; each wraps one of these.

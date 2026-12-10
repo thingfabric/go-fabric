@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -28,13 +29,13 @@ func TestTariffTimeSourceSubscriptionFollowsTheDevice(t *testing.T) {
 	// A hook on a cluster the type does not mount is refused after the
 	// servers are built (attachHooks).
 	unmounted := clusterOption{decl: specserver.ClusterDeclaration{Cluster: ccdef.ClusterID, Attach: func(contract.ClusterServer) error { return nil }}}
-	if _, err := NewElectricalEnergyTariff(testOptions("refused"), decl, unmounted); err == nil {
+	if _, err := NewElectricalEnergyTariff(context.Background(), testOptions("refused"), decl, unmounted); err == nil {
 		t.Fatal("New with a hook on an unmounted cluster succeeded")
 	}
 	if n := src.active.Load(); n != 0 {
 		t.Fatalf("subscriptions after a refused New %d, want 0", n)
 	}
-	d, err := NewElectricalEnergyTariff(testOptions("tariff"), decl)
+	d, err := NewElectricalEnergyTariff(context.Background(), testOptions("tariff"), decl)
 	if err != nil {
 		t.Fatal(err)
 	}

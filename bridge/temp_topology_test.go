@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -73,15 +74,16 @@ func manyTempSensorsSnapshotter(n int) (Snapshotter, []*fakeTempSource) {
 		src := &fakeTempSource{value: float64(20 + i)}
 		sources = append(sources, src)
 		specs = append(specs, endpoint.Spec{
-			StableKey:      endpoint.StringKey(fmt.Sprintf("ccu1|MANYTMP|%d|measurement|ACTUAL_TEMPERATURE", i+1)),
-			DeviceAddress:  "MANYTMP",
-			DeviceType:     contract.MeasurementClassDeviceType(contract.MeasurementTemperature),
-			FriendlyName:   fmt.Sprintf("Many-Temp %d", i+1),
-			ChannelAddress: fmt.Sprintf("MANYTMP:%d", i+1),
-			Measurement:    src,
+			StableKey:    endpoint.StringKey(fmt.Sprintf("ccu1|MANYTMP|%d|measurement|ACTUAL_TEMPERATURE", i+1)),
+			DeviceType:   contract.MeasurementClassDeviceType(contract.MeasurementTemperature),
+			DeviceKey:    endpoint.DeviceKeyOf("MANYTMP"),
+			FriendlyName: fmt.Sprintf("Many-Temp %d", i+1),
+			// Enabled, as the node facade enables it.
+			ConfigurationVersion: 1,
+			Measurement:          src,
 		})
 	}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	return func(ctx context.Context) (*endpoint.Topology, error) {
 		if err != nil {
 			return nil, err

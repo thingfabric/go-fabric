@@ -21,6 +21,7 @@ package attestation
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"encoding/hex"
@@ -157,14 +158,14 @@ func VerifyCDSignerCertificate(der, skid []byte) (*ecdsa.PublicKey, error) {
 // (dcl/DclCertificateService.ts:901-970 at db91886c): a CSA-issued
 // certificate, never the test signer, so a store's answer is no test
 // signer.
-func lookupCDSigner(store PAAStore, skid []byte) (CDSigner, bool) {
+func lookupCDSigner(ctx context.Context, store PAAStore, skid []byte) (CDSigner, bool) {
 	if s, ok := KnownCDSigner(skid); ok {
 		return s, true
 	}
 	if store == nil {
 		return CDSigner{}, false
 	}
-	if k, ok := store.CDSigner(skid); ok && k != nil {
+	if k, ok := store.CDSigner(ctx, skid); ok && k != nil {
 		return CDSigner{PublicKey: k}, true
 	}
 	return CDSigner{}, false

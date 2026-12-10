@@ -41,7 +41,7 @@ func TestNode(t *testing.T) {
 	}
 	p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:01", Discriminator: 3001, VendorID: 0xFFF1, ProductID: 0x8001}
 	radio := p.Radio()
-	loopback := node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNS{Off: true}}
+	loopback := node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}}
 	n, err := newNode(ctx, o, loopback, radio, joinAll{})
 	if err != nil {
 		t.Fatalf("newNode: %v", err)
@@ -107,7 +107,7 @@ func TestNodeWithoutWiFi(t *testing.T) {
 		t.Fatalf("parseFlags: %+v, %v", o, err)
 	}
 	p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:02", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
-	loopback := node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNS{Off: true}}
+	loopback := node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}}
 	n, err := newNode(ctx, o, loopback, p.Radio(), nil)
 	if err != nil {
 		t.Fatalf("newNode: %v", err)

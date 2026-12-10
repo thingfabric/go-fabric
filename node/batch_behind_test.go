@@ -54,7 +54,7 @@ func behindNode(t *testing.T, keys ...string) (*node.Node, *failingLabelReads, *
 	labels := &failingLabelReads{}
 	eps := epmem.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: eps}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: eps}
 	cfg.EndpointState = labels
 	n := newNode(t, cfg)
 	lights := map[string]*device.OnOffLight{}

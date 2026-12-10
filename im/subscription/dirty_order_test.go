@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -21,7 +22,7 @@ import (
 // (AttributeReadResponse.ts:88-100), each walked as the priming report walks it.
 func TestTakeDirtyOrderFollowsThePrimingReport(t *testing.T) {
 	t.Parallel()
-	at := func(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+	at := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
 	want := []im.ConcreteAttributePath{
@@ -59,7 +60,7 @@ func TestTakeDirtyOrderFollowsThePrimingReport(t *testing.T) {
 func BenchmarkTakeDirtyOfALargeSubscription(b *testing.B) {
 	paths := make([]im.ConcreteAttributePath, 10_000)
 	for i := range paths {
-		paths[i] = im.ConcreteAttributePath{Endpoint: uint16(i / 100), Cluster: 6, Attribute: uint32(i % 100), HasEndpoint: true, HasCluster: true, HasAttribute: true} //nolint:gosec // i < 10 000
+		paths[i] = im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(i / 100), Cluster: 6, Attribute: datatype.AttributeID(i % 100), HasEndpoint: true, HasCluster: true, HasAttribute: true} //nolint:gosec // i < 10 000
 	}
 	sub := &Subscription{AttributePaths: paths}
 	for b.Loop() {

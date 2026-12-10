@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
@@ -18,7 +19,7 @@ import (
 // device mounts the servers themselves.
 func TestTypedAccessors(t *testing.T) {
 	t.Parallel()
-	d, err := NewDimmableLight(testOptions("typed"))
+	d, err := NewDimmableLight(context.Background(), testOptions("typed"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +35,7 @@ func TestTypedAccessors(t *testing.T) {
 	}
 
 	host := struct{ contract.ClusterServer }{d.Server(levelcontroldef.ClusterID)}
-	d, err = NewDimmableLight(testOptions("typed-host"), withServer(host))
+	d, err = NewDimmableLight(context.Background(), testOptions("typed-host"), withServer(host))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +43,7 @@ func TestTypedAccessors(t *testing.T) {
 		t.Errorf("a host's server: %T mounted, %T wrapped", d.Server(levelcontroldef.ClusterID), got)
 	}
 
-	ap, err := NewAirPurifier(testOptions("typed-optional"), req("AirPurifier")...)
+	ap, err := NewAirPurifier(context.Background(), testOptions("typed-optional"), req("AirPurifier")...)
 	if err != nil {
 		t.Fatal(err)
 	}

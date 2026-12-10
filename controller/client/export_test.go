@@ -10,8 +10,10 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // ConnectionStateFor exposes the connection-state decision to the tests.
@@ -31,7 +33,7 @@ func SaveRecord(st Store, id string, rec Record) error {
 	if err != nil {
 		return err
 	}
-	return st.Save(id, 0, recordCluster, values, nil)
+	return st.SaveEntries(context.Background(), id, map[store.SettingKey]entryFields{entryRecord: values})
 }
 
 // WaitRegistry waits for the registry's background work (the reactions
@@ -96,7 +98,7 @@ func UpdateRecord(n *Node, f func(r *Record)) { n.updateRecord(f) }
 
 // MaxEventNumber is the highest event number the node stored —
 // matter.js peer.stateOf(NetworkClient).maxEventNumber.
-func MaxEventNumber(n *Node) uint64 {
+func MaxEventNumber(n *Node) datatype.EventNumber {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	return n.settings.maxEventNumber
@@ -107,7 +109,9 @@ func DeliverEvent(n *Node, e interaction.EventData) { n.deliverEvent(&e) }
 
 // ICDTable is the registry's ICD peer table of a fabric — matter.js
 // FabricManager.for(index).icd in the IcdClient tests.
-func ICDTable(r *Registry, fabricIndex uint8) *icd.PeerTable { return r.icdTable(fabricIndex) }
+func ICDTable(r *Registry, fabricIndex datatype.FabricIndex) *icd.PeerTable {
+	return r.icdTable(fabricIndex)
+}
 
 // SetICDCounterStart moves the stored registration's counter start, as
 // IcdClientTest.ts:188-194 writes state.counterStart.
@@ -167,7 +171,7 @@ func SetNewlyCommissioned(n *Node) {
 // OperationalCredentialsClient.removeFabric. fn gets the fabric index the
 // decommission removes and the invoke it replaces, which it may call with
 // any index. The returned restore removes the patch.
-func PatchRemoveFabric(r *Registry, fn func(fabricIndex uint8, invoke func(fabricIndex uint8) (Result, error)) (Result, error)) (restore func()) {
+func PatchRemoveFabric(r *Registry, fn func(fabricIndex datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (Result, error)) (Result, error)) (restore func()) {
 	r.mu.Lock()
 	r.removeFabric = fn
 	r.mu.Unlock()
@@ -181,7 +185,7 @@ func PatchRemoveFabric(r *Registry, fn func(fabricIndex uint8, invoke func(fabri
 // SetReactionGate sets the test seam every reaction of r to a
 // BasicInformation event calls, with the node and the event id, before it
 // runs.
-func SetReactionGate(r *Registry, gate func(n *Node, event uint32)) {
+func SetReactionGate(r *Registry, gate func(n *Node, event datatype.EventID)) {
 	r.mu.Lock()
 	r.reactionGate = gate
 	r.mu.Unlock()
@@ -190,7 +194,7 @@ func SetReactionGate(r *Registry, gate func(n *Node, event uint32)) {
 // NoteLeaveOnLatch arms a decommission's leave latch for fabricIndex on n,
 // delivers a Leave of fabricIndex to it as a report does — live as the
 // report's — and reports whether the latch saw it.
-func NoteLeaveOnLatch(r *Registry, n *Node, fabricIndex uint8, live bool) bool {
+func NoteLeaveOnLatch(r *Registry, n *Node, fabricIndex datatype.FabricIndex, live bool) bool {
 	latch := &leaveLatch{fabricIndex: fabricIndex}
 	r.mu.Lock()
 	r.leaves[n] = latch
@@ -208,7 +212,7 @@ func NoteLeaveOnLatch(r *Registry, n *Node, fabricIndex uint8, live bool) bool {
 // n's established subscription does (onEvent) and waits for the reaction it starts —
 // matter.js's leave.emit on the peer's BasicInformationClient events
 // (DecommissionTest.ts:239 at db91886c).
-func EmitLeave(r *Registry, n *Node, fabricIndex uint8) {
+func EmitLeave(r *Registry, n *Node, fabricIndex datatype.FabricIndex) {
 	r.onEvent(n, 0, basicinformation.ClusterID, basicinformation.EventLeave, basicinformation.LeaveEvent{FabricIndex: fabricIndex}, true)
 	r.work.Wait()
 }
@@ -231,30 +235,19 @@ func Started(n *Node) bool {
 // StoredDefaultSubscription is the default subscription st holds in node
 // id's settings, nil when it holds none.
 func StoredDefaultSubscription(st Store, id string) (*SubscribeOptions, error) {
-	eps, err := st.Load(id)
+	values, err := st.LoadEntry(context.Background(), id, entrySettings)
 	if err != nil {
 		return nil, err
 	}
-	for _, ep := range eps {
-		if ep.Number != 0 {
-			continue
-		}
-		for _, c := range ep.Clusters {
-			if c.ID != settingsCluster {
-				continue
-			}
-			s, err := decodeSettings(c.Values)
-			return s.defaultSubscription, err
-		}
-	}
-	return nil, nil
+	s, err := decodeSettings(values)
+	return s.defaultSubscription, err
 }
 
 // NewWithImageQuota is New with the node's image quota set to quota, as
 // [RegistryConfig].MaxImageBytesPerNode sets it for the registry's nodes.
 func NewWithImageQuota(cfg Config, quota int) (*Node, error) {
 	cfg.maxImageBytes = quota
-	return New(cfg)
+	return New(context.Background(), cfg)
 }
 
 // ApplyBridge hands n a wildcard report of a bridge of plugs plugs: the
@@ -263,7 +256,7 @@ func ApplyBridge(n *Node, plugs int) { n.apply(wildcard, &bridge(plugs).r, true)
 
 // ApplyAsked hands n attribute 0 of ep/cluster holding v, from a read
 // whose request names that endpoint and cluster.
-func ApplyAsked(n *Node, ep uint16, cluster uint32, v spec.Node) {
+func ApplyAsked(n *Node, ep datatype.EndpointNumber, cluster datatype.ClusterID, v spec.Node) {
 	b := &report{}
 	b.attr(ep, cluster, 0, v, 1)
 	n.apply(askedFor(ep, cluster), &b.r, true)

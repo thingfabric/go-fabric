@@ -13,6 +13,7 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -24,16 +25,16 @@ type refusingSettings struct {
 	vals map[string]string
 }
 
-func (s *refusingSettings) GetSetting(_ context.Context, k string) (value string, found bool, err error) {
-	value, found = s.vals[k]
+func (s *refusingSettings) GetSetting(_ context.Context, k store.SettingKey) (value string, found bool, err error) {
+	value, found = s.vals[k.Name()]
 	return value, found, nil
 }
 
-func (s *refusingSettings) SetSetting(_ context.Context, k, v string) error {
+func (s *refusingSettings) SetSetting(_ context.Context, k store.SettingKey, v string) error {
 	if s.fail {
 		return errors.New("store down")
 	}
-	s.vals[k] = v
+	s.vals[k.Name()] = v
 	return nil
 }
 
@@ -44,13 +45,13 @@ func (s *refusingSettings) SetSetting(_ context.Context, k, v string) error {
 // (by_design BD-chip-TimeSync-StateBeforePersist).
 func TestSetDSTOffsetEmptyStoreFailureIsConstraintError(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := &refusingSettings{vals: map[string]string{}}
-	srv, err := core.NewTimeSynchronizationWith(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st})
+	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var changes [][]uint32
+	var changes [][]datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { changes = append(changes, c.Attributes) })
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: []tsdef.DSTOffsetStruct{{Offset: 3600, ValidUntil: spec.NullOf[uint64]()}}}); err != nil {
 		t.Fatal(err)

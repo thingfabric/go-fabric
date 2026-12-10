@@ -20,8 +20,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
+	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -52,49 +56,49 @@ func (s *faultingReadStore) ListFabrics(ctx context.Context) ([]store.FabricReco
 	return s.Store.ListFabrics(ctx)
 }
 
-func (s *faultingReadStore) GetFabric(ctx context.Context, fabric uint8) (store.FabricRecord, error) {
+func (s *faultingReadStore) GetFabric(ctx context.Context, fabric datatype.FabricIndex) (store.FabricRecord, error) {
 	if err := s.fault(); err != nil {
 		return store.FabricRecord{}, err
 	}
 	return s.Store.GetFabric(ctx, fabric)
 }
 
-func (s *faultingReadStore) GetIdentity(ctx context.Context, fabric uint8) (store.IdentityRecord, error) {
+func (s *faultingReadStore) GetIdentity(ctx context.Context, fabric datatype.FabricIndex) (store.IdentityRecord, error) {
 	if err := s.fault(); err != nil {
 		return store.IdentityRecord{}, err
 	}
 	return s.Store.GetIdentity(ctx, fabric)
 }
 
-func (s *faultingReadStore) ListACL(ctx context.Context, fabric uint8) ([]store.ACLEntry, error) {
+func (s *faultingReadStore) ListACL(ctx context.Context, fabric datatype.FabricIndex) ([]store.ACLEntry, error) {
 	if err := s.fault(); err != nil {
 		return nil, err
 	}
 	return s.Store.ListACL(ctx, fabric)
 }
 
-func (s *faultingReadStore) ListGroupKeySets(ctx context.Context, fabric uint8) ([]store.GroupKeySet, error) {
+func (s *faultingReadStore) ListGroupKeySets(ctx context.Context, fabric datatype.FabricIndex) ([]store.GroupKeySet, error) {
 	if err := s.fault(); err != nil {
 		return nil, err
 	}
 	return s.Store.ListGroupKeySets(ctx, fabric)
 }
 
-func (s *faultingReadStore) ListGroupKeyMappings(ctx context.Context, fabric uint8) ([]store.GroupKeyMapping, error) {
+func (s *faultingReadStore) ListGroupKeyMappings(ctx context.Context, fabric datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	if err := s.fault(); err != nil {
 		return nil, err
 	}
 	return s.Store.ListGroupKeyMappings(ctx, fabric)
 }
 
-func (s *faultingReadStore) ListGroupTable(ctx context.Context, fabric uint8) ([]store.GroupTableEntry, error) {
+func (s *faultingReadStore) ListGroupTable(ctx context.Context, fabric datatype.FabricIndex) ([]store.GroupTableEntry, error) {
 	if err := s.fault(); err != nil {
 		return nil, err
 	}
 	return s.Store.ListGroupTable(ctx, fabric)
 }
 
-func (s *faultingReadStore) ListGroupcastGroups(ctx context.Context, fabric uint8) ([]store.GroupcastGroup, error) {
+func (s *faultingReadStore) ListGroupcastGroups(ctx context.Context, fabric datatype.FabricIndex) ([]store.GroupcastGroup, error) {
 	if err := s.fault(); err != nil {
 		return nil, err
 	}
@@ -121,14 +125,14 @@ func twoFabricStore(t *testing.T) *store.Store {
 		root[0] = 0x04
 		root[1] = byte(id)
 		f, err := st.AddFabric(ctx, store.FabricRecord{
-			FabricID: id, NodeID: 0x0B0B, RootPublicKey: root, VendorID: 0xFFF1,
+			FabricID: datatype.FabricID(id), NodeID: 0x0B0B, RootPublicKey: root, VendorID: 0xFFF1,
 			CompressedID: [8]byte{byte(id)},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := st.UpsertIdentity(ctx, store.IdentityRecord{
-			FabricIndex: f, NOC: []byte{0x15, f, 0x18}, PrivateKey: make([]byte, 32), IPK: make([]byte, 16),
+			FabricIndex: f, NOC: []byte{0x15, byte(f), 0x18}, PrivateKey: make([]byte, 32), IPK: make([]byte, 16),
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -139,16 +143,16 @@ func twoFabricStore(t *testing.T) *store.Store {
 		}
 		// The setting AccessControl restores a fabric's Extension from
 		// (aclExtensionSettingKey, cluster/core/access_control.go).
-		if err := st.SetSetting(ctx, fmt.Sprintf("access_control.extension.%d", f), hex.EncodeToString([]byte{0x15, 0x18})); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(fmt.Sprintf("access_control.extension.%d", f)), hex.EncodeToString([]byte{0x15, 0x18})); err != nil {
 			t.Fatal(err)
 		}
 		if err := st.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: f, GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStart0: 1}); err != nil {
 			t.Fatal(err)
 		}
-		if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: uint16(f), GroupKeySetID: 7}); err != nil {
+		if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: datatype.GroupID(f), GroupKeySetID: 7}); err != nil {
 			t.Fatal(err)
 		}
-		if err := st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: uint16(f), Endpoints: []uint16{1}}); err != nil {
+		if err := st.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: datatype.GroupID(f), Endpoints: []datatype.EndpointNumber{1}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -160,7 +164,7 @@ func twoFabricStore(t *testing.T) *store.Store {
 // root endpoint.
 func scopedReadDispatcher(t *testing.T, st *faultingReadStore) *TopologyDispatcher {
 	t.Helper()
-	acl, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: st})
+	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,11 +172,11 @@ func scopedReadDispatcher(t *testing.T, st *faultingReadStore) *TopologyDispatch
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := mattercore.NewGroupKeyManagement(st, mattercore.GroupKeyMgmtConfig{Groups: mgr})
+	gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st, Groups: mgr})
 	if err != nil {
 		t.Fatal(err)
 	}
-	opc, err := mattercore.NewOperationalCredentials(st, mattercore.OpcredsConfig{})
+	opc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Store: st, FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,27 +194,27 @@ func fabricsOfList(t *testing.T, v any) []uint8 {
 	switch x := v.(type) {
 	case []mattercore.AccessControlEntryStruct:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	case []mattercore.AccessControlExtensionEntry:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	case []mattercore.GroupKeyMapStruct:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	case []mattercore.GroupInfoMapStruct:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	case []mattercore.FabricDescriptorStruct:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	case []mattercore.NOCStruct:
 		for _, e := range x {
-			out = append(out, e.FabricIndex)
+			out = append(out, uint8(e.FabricIndex))
 		}
 	default:
 		t.Fatalf("value %T is not a fabric-scoped list this test knows", v)
@@ -229,8 +233,8 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 	st := twoFabricStore(t)
 	for _, tc := range []struct {
 		name      string
-		cluster   uint32
-		attribute uint32
+		cluster   datatype.ClusterID
+		attribute datatype.AttributeID
 	}{
 		{"Acl", 0x001F, 0x0000},
 		{"Extension", 0x001F, 0x0001},
@@ -243,12 +247,12 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 			t.Run(fmt.Sprintf("%s fabricFiltered=%v", tc.name, filtered), func(t *testing.T) {
 				t.Parallel()
 				path := im.ConcreteAttributePath{Endpoint: 0, Cluster: tc.cluster, Attribute: tc.attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-				ctx := im.WithFabricFilter(context.Background(), filtered, 1)
+				ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: filtered})
 				read := func(failAt int) (im.ReadResult, int) {
 					fs := &faultingReadStore{Store: st}
 					d := scopedReadDispatcher(t, fs)
 					fs.calls, fs.failAt = 0, failAt
-					res := d.Read(ctx, path)
+					res := d.Read(ctx, contract.SubjectOf(ctx), path)
 					if len(res) != 1 {
 						t.Fatalf("read answered %d results, want 1", len(res))
 					}
@@ -277,61 +281,63 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 	}
 }
 
-// hostScopedReader is a host's own FabricScopedReader on the
-// OperationalCredentials cluster id: its filtered read answers (nil,
-// false) for every attribute, and its MatterRead answers every one.
+// hostScopedReader is a host's own server on the OperationalCredentials
+// cluster id: its read on a request for a fabric-scoped attribute fails
+// (nil, false), and it answers every other read.
 type hostScopedReader struct{}
 
-func (hostScopedReader) MatterClusterID() uint32 { return 0x003E }
-
-func (hostScopedReader) MatterRead(attrID uint32) (any, bool) {
+func (hostScopedReader) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if cluster.ScopedReadFailed(ctx, 0x003E, attrID) {
+		return nil, false
+	}
 	return []uint8{1, 2}, true
 }
 
-func (hostScopedReader) MatterReadFiltered(context.Context, uint32) (any, bool) {
-	return nil, false
+func (hostScopedReader) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
-func (hostScopedReader) MatterWrite(context.Context, uint32, any) error { return nil }
+func (hostScopedReader) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
-func (hostScopedReader) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-
-func (hostScopedReader) MatterReportable() []uint32 { return nil }
-
-// MatterAttributes lists Fabrics (0x0001, fabric-scoped) and
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Attributes lists Fabrics (0x0001, fabric-scoped) and
 // SupportedFabrics (0x0002), not NOCs (0x0000, fabric-scoped).
-func (hostScopedReader) MatterAttributes() []uint32 { return []uint32{0x0001, 0x0002} }
+func (h hostScopedReader) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x003E,
+		Attributes: []datatype.AttributeID{0x0001, 0x0002},
+		Reportable: nil,
+	}
+}
 
-var (
-	_ contract.FabricScopedReader     = hostScopedReader{}
-	_ contract.ClusterAttributeLister = hostScopedReader{}
-)
-
-// TestFabricScopedReaderNotOkOnARequest holds the rule for every
-// FabricScopedReader, a host's included: on a request, (nil, false) for a
-// fabric-scoped attribute it serves answers FAILURE, for one it does not
-// serve UNSUPPORTED_ATTRIBUTE, and for any other attribute — or with no
-// request behind the read — MatterRead answers.
-func TestFabricScopedReaderNotOkOnARequest(t *testing.T) {
+// TestFabricScopedReadNotOkOnARequest holds the rule for every server, a
+// host's included: on a request, (nil, false) for a fabric-scoped
+// attribute it serves answers FAILURE, for one it does not serve
+// UNSUPPORTED_ATTRIBUTE, and for any other attribute — or with no request
+// behind the read — MatterRead answers.
+func TestFabricScopedReadNotOkOnARequest(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(&Topology{
 		Endpoints: []*Endpoint{rootEndpointWith(hostScopedReader{}), {ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
-	request := im.WithFabricFilter(context.Background(), false, 1)
+	request := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	for _, tc := range []struct {
 		name      string
 		ctx       context.Context
-		attribute uint32
+		attribute datatype.AttributeID
 		want      im.StatusCode
 	}{
 		{"served fabric-scoped attribute", request, 0x0001, im.StatusFailure},
 		{"unserved fabric-scoped attribute", request, 0x0000, im.StatusUnsupportedAttribute},
 		{"attribute that is not fabric-scoped", request, 0x0002, im.StatusSuccess},
-		{"fabric-scoped attribute without a request", context.Background(), 0x0001, im.StatusSuccess},
+		{"fabric-scoped attribute read by the node itself", contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001, im.StatusSuccess},
 	} {
 		path := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x003E, Attribute: tc.attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-		res := d.Read(tc.ctx, path)
+		res := d.Read(tc.ctx, contract.SubjectOf(tc.ctx), path)
 		if len(res) != 1 || res[0].Status != tc.want {
 			t.Errorf("%s: read answered %+v, want status %v", tc.name, res, tc.want)
 		}

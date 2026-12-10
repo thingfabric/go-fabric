@@ -6,16 +6,18 @@
 package device
 
 import (
+	"context"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // WaterLeakDetector device type identity: 0x0043, revision 2.
 const (
-	WaterLeakDetectorID       schema.DeviceTypeID = 0x0043
-	WaterLeakDetectorRevision uint16              = 2
+	WaterLeakDetectorID       datatype.DeviceTypeID = 0x0043
+	WaterLeakDetectorRevision uint16                = 2
 )
 
 // WaterLeakDetectorType returns the WaterLeakDetector device type, matter.js's packages/node/src/devices/water-leak-detector.ts;
@@ -55,8 +57,8 @@ type WaterLeakDetector struct{ *Device }
 // NewWaterLeakDetector returns a WaterLeakDetector device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type WaterLeakDetectorID (see [New]).
-func NewWaterLeakDetector(opts Options, decls ...Declaration) (*WaterLeakDetector, error) {
-	d, err := FromSpec(Spec{Type: WaterLeakDetectorID, Options: opts, Declarations: decls})
+func NewWaterLeakDetector(ctx context.Context, opts Options, decls ...Declaration) (*WaterLeakDetector, error) {
+	d, err := FromSpec(ctx, Spec{Type: WaterLeakDetectorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

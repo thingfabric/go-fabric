@@ -10,10 +10,9 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"slices"
-	"strconv"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/sealseam"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -27,42 +26,71 @@ func init() {
 }
 
 // dropEmptySealMark deletes the seal canary when the registry holds no
-// row of matter_client_values or matter_client_versions
-// ([sealseam.RegistryDropEmptySealMark]).
+// row of matter_client_values, matter_client_versions or
+// matter_client_entries ([sealseam.RegistryDropEmptySealMark]).
 func dropEmptySealMark(ctx context.Context, db *sql.DB) error {
 	if _, err := db.ExecContext(ctx, `DELETE FROM matter_client_metadata WHERE key = ?
-		AND NOT EXISTS (SELECT 1 FROM matter_client_values) AND NOT EXISTS (SELECT 1 FROM matter_client_versions)`, metadataKeySealCanary); err != nil {
+		AND NOT EXISTS (SELECT 1 FROM matter_client_values) AND NOT EXISTS (SELECT 1 FROM matter_client_versions)
+		AND NOT EXISTS (SELECT 1 FROM matter_client_entries)`, metadataKeySealCanary); err != nil {
 		return fmt.Errorf("sqlstore: drop the seal canary: %w", err)
 	}
 	return nil
 }
 
-// secretValue names one secret value of the registry: a cluster's
-// attribute, sealed on every node and endpoint.
-type secretValue struct{ cluster, attribute uint32 }
+// The v3 places of a node's own entries in the image's key space, which
+// migration v4 left (issue 36): endpoint 0 under cluster ids no cluster
+// has. Only the upgrade step names them — here and in v4.up.sql.
+const (
+	v3SettingsCluster   datatype.ClusterID = 0xFFFF_FFFF
+	v3RecordCluster     datatype.ClusterID = 0xFFFF_FFFE
+	v3ICDCluster        datatype.ClusterID = 0xFFFF_FFFD
+	v3OnboardingCluster datatype.ClusterID = 0xFFFF_FFFC
+)
 
-// secretValues are the values the store seals ([isSecret]); the seal
-// canary is not one of them. TestSecretsAddedAfterV3ShipAnUpgradeStep
-// holds the list to its v3 baseline: in a registry the canary marks a
-// clear secret value is refused, so a value added here later needs the
-// upgrade step that seals it there first.
-var secretValues = []secretValue{
-	{onboardingCluster, onboardingCodeValue},
-	{icdCluster, icdKeyValue},
-	{icdCluster, icdPendingKeyValue},
+// v3Entry is the entry migration v4 moves a v3 row of endpoint 0 to (the
+// CASE of v4.up.sql); ok is false for a row of the image.
+func v3Entry(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) (entry string, ok bool) {
+	if ep != 0 {
+		return "", false
+	}
+	switch cluster {
+	case v3SettingsCluster:
+		return "settings", true
+	case v3RecordCluster:
+		return "record", true
+	case v3ICDCluster:
+		if attr == 0 || attr == 1 {
+			return "icd.keys", true
+		}
+		return "icd", true
+	case v3OnboardingCluster:
+		if attr == 0 {
+			return "onboarding.code", true
+		}
+		return "onboarding", true
+	}
+	return "", false
 }
 
-// secretClusters is the SQL list of the clusters secretValues names, for
-// an IN clause: the package's constants.
-func secretClusters() string {
-	var ids []string
-	for _, v := range secretValues {
-		id := strconv.FormatUint(uint64(v.cluster), 10)
-		if !slices.Contains(ids, id) {
-			ids = append(ids, id)
-		}
+// legacySecretEntries are the entries whose fields were the secret values
+// of v3 — the kept onboarding code and the ICD Check-In key and pending
+// key, which v4 moved into entries of their own. Which entry is a secret
+// is its key's ([store.SecretSetting]), not this list's; the list is the
+// upgrade step, as store's legacySecretSettings: the first [NewSealed]
+// seals these where a store without a sealer wrote them in clear, and a
+// registry the canary marks refuses them in clear.
+// TestSecretsAddedAfterV3ShipAnUpgradeStep holds every secret entry
+// declared after them to a step of its own.
+var legacySecretEntries = []string{"icd.keys", "onboarding.code"}
+
+// legacySecretEntriesSQL is legacySecretEntries as the list of an IN
+// clause: the package's constants, quoted.
+func legacySecretEntriesSQL() string {
+	quoted := make([]string, 0, len(legacySecretEntries))
+	for _, e := range legacySecretEntries {
+		quoted = append(quoted, "'"+e+"'")
 	}
-	return strings.Join(ids, ", ")
+	return strings.Join(quoted, ", ")
 }
 
 // sealAADPrefix opens every aad of the registry, naming the scheme and its
@@ -158,48 +186,92 @@ func refuseClearSecretWrite(ctx context.Context, tx *sql.Tx) error {
 	return fmt.Errorf("%w: the node registry is sealed", store.ErrNoSealer)
 }
 
-// clearSecretValue names the first secret value q holds without the seal
-// mark, or "" when there is none.
+// clearSecretValue names the first field of a legacy secret entry q holds
+// without the seal mark, or "" when there is none.
 func clearSecretValue(ctx context.Context, q querier) (string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT node_id, endpoint, cluster, attribute FROM matter_client_values WHERE sealed = 0 AND cluster IN (`+secretClusters()+`)`) //nolint:gosec // the package's constants
+	var (
+		nodeID, entry string
+		field         uint32
+	)
+	err := q.QueryRowContext(ctx, `SELECT node_id, entry, field FROM matter_client_entries WHERE sealed = 0 AND entry IN (`+legacySecretEntriesSQL()+`) LIMIT 1`).Scan(&nodeID, &entry, &field) //nolint:gosec // the package's constants
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return "", nil
+	case err != nil:
+		return "", fmt.Errorf("inspect matter_client_entries: %w", err)
+	}
+	return fmt.Sprintf("node %q entry %s field %d", nodeID, entry, field), nil
+}
+
+// moveSealedV3Values moves every value a release before v4 sealed in
+// matter_client_values — a secret of a node's own entry, which v4's SQL
+// could not move because its aad names its old row — into its entry on
+// tx: opened under s with the old row's aad, sealed under s with the
+// entry's. A value that does not open is [store.ErrUnseal] and moves
+// nothing. It returns how many it moved.
+func moveSealedV3Values(ctx context.Context, tx *sql.Tx, s store.Sealer) (int, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT node_id, endpoint, cluster, attribute, value FROM matter_client_values WHERE sealed = 1`)
 	if err != nil {
-		return "", fmt.Errorf("inspect matter_client_values: %w", err)
+		return 0, err
 	}
-	found := ""
+	type row struct {
+		nodeID  string
+		ep      datatype.EndpointNumber
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
+		value   []byte
+	}
+	var held []row
 	for rows.Next() {
-		var (
-			nodeID        string
-			ep            uint16
-			cluster, attr uint32
-		)
-		if err := rows.Scan(&nodeID, &ep, &cluster, &attr); err != nil {
+		var r row
+		if err := rows.Scan(&r.nodeID, &r.ep, &r.cluster, &r.attr, &r.value); err != nil {
 			_ = rows.Close()
-			return "", fmt.Errorf("inspect matter_client_values: %w", err)
+			return 0, err
 		}
-		if isSecret(cluster, attr) {
-			found = fmt.Sprintf("node %q endpoint %d cluster 0x%X attribute %d", nodeID, ep, cluster, attr)
-			break
+		held = append(held, r)
+	}
+	if err := closeRows(rows); err != nil {
+		return 0, err
+	}
+	for _, r := range held {
+		entry, ok := v3Entry(r.ep, r.cluster, r.attr)
+		if !ok {
+			return 0, fmt.Errorf("%w: node %q endpoint %d cluster 0x%X attribute %d is sealed and no entry of v3", store.ErrUnseal, r.nodeID, r.ep, r.cluster, r.attr)
+		}
+		plain, err := s.Open(r.value, sealAAD(r.nodeID, r.ep, r.cluster, r.attr))
+		if err != nil {
+			return 0, fmt.Errorf("node %q: %w: %w", r.nodeID, store.ErrUnseal, err)
+		}
+		field := uint32(r.attr)
+		v, err := s.Seal(plain, entryAAD(r.nodeID, entry, field))
+		if err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO matter_client_entries(node_id, entry, field, value, sealed) VALUES(?, ?, ?, ?, 1)`, r.nodeID, entry, field, v); err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM matter_client_values WHERE node_id = ? AND endpoint = ? AND cluster = ? AND attribute = ?`, r.nodeID, r.ep, r.cluster, r.attr); err != nil {
+			return 0, err
 		}
 	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return "", fmt.Errorf("inspect matter_client_values: %w", err)
-	}
-	return found, nil
+	return len(held), nil
 }
 
 // checkSchema is the schema check of [NewSealed] and [Reseal]: the seal
-// mark of migration v2 and the canary's column of migration v3.
+// mark of migration v2, the canary's column of migration v3 and the
+// entries of migration v4.
 func checkSchema(ctx context.Context, q querier, op string) error {
 	for _, c := range []struct{ table, column string }{
 		{"matter_client_values", "sealed"},
 		{"matter_client_metadata", "data"},
+		{"matter_client_entries", "sealed"},
 	} {
 		has, err := hasColumn(ctx, q, c.table, c.column)
 		if err != nil {
 			return fmt.Errorf("sqlstore: %s: inspect %s: %w", op, c.table, err)
 		}
 		if !has {
-			return fmt.Errorf("sqlstore: %s: %s has no %s column: the registry needs schema v3 (sqlstore.Apply or sqlstore.Migrations)", op, c.table, c.column)
+			return fmt.Errorf("sqlstore: %s: %s has no %s column: the registry needs schema v4 (sqlstore.Apply or sqlstore.Migrations)", op, c.table, c.column)
 		}
 	}
 	return nil
@@ -244,7 +316,7 @@ func (s *Store) ScrubOwed(ctx context.Context) (bool, error) {
 // under the new key and the other only under the old.
 //
 // No Store may be open on db while Reseal runs, and no other process may
-// write the file. db must carry schema v3. There is no unseal.
+// write the file. db must carry schema v4. There is no unseal.
 func Reseal(ctx context.Context, db *sql.DB, old, next store.Sealer) error {
 	if old == nil || next == nil {
 		return errors.New("sqlstore: Reseal: nil Sealer")
@@ -309,10 +381,11 @@ func resealTx(ctx context.Context, tx *sql.Tx, old, next store.Sealer) error {
 		return fmt.Errorf("sqlstore: Reseal: %w", err)
 	}
 	type row struct {
-		nodeID        string
-		ep            uint16
-		cluster, attr uint32
-		value         []byte
+		nodeID  string
+		ep      datatype.EndpointNumber
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
+		value   []byte
 	}
 	var held []row
 	for rows.Next() {
@@ -340,11 +413,56 @@ func resealTx(ctx context.Context, tx *sql.Tx, old, next store.Sealer) error {
 			return fmt.Errorf("sqlstore: Reseal: %w", err)
 		}
 	}
+	if err := resealEntries(ctx, tx, old, next); err != nil {
+		return fmt.Errorf("sqlstore: Reseal: %w", err)
+	}
 	if err := writeCanary(ctx, tx, next); err != nil {
 		return fmt.Errorf("sqlstore: Reseal: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO matter_client_metadata (key, value) VALUES (?, 1)`, metadataKeySealScrubOwed); err != nil {
 		return fmt.Errorf("sqlstore: Reseal: %w", err)
+	}
+	return nil
+}
+
+// resealEntries moves every sealed field of matter_client_entries from
+// old to next on tx; a field that does not open under old is
+// [store.ErrUnseal].
+func resealEntries(ctx context.Context, tx *sql.Tx, old, next store.Sealer) error {
+	rows, err := tx.QueryContext(ctx, `SELECT node_id, entry, field, value FROM matter_client_entries WHERE sealed = 1`)
+	if err != nil {
+		return err
+	}
+	type row struct {
+		nodeID, entry string
+		field         uint32
+		value         []byte
+	}
+	var held []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.nodeID, &r.entry, &r.field, &r.value); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		held = append(held, r)
+	}
+	if err := closeRows(rows); err != nil {
+		return err
+	}
+	for _, r := range held {
+		aad := entryAAD(r.nodeID, r.entry, r.field)
+		plain, err := old.Open(r.value, aad)
+		if err != nil {
+			return fmt.Errorf("node %q entry %s: %w: %w", r.nodeID, r.entry, store.ErrUnseal, err)
+		}
+		v, err := next.Seal(plain, aad)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE matter_client_entries SET value = ? WHERE node_id = ? AND entry = ? AND field = ?`, v, r.nodeID, r.entry, r.field); err != nil {
+			return err
+		}
 	}
 	return nil
 }

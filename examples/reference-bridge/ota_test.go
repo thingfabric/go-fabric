@@ -21,12 +21,12 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-func testOtaImage(t *testing.T, vendor, product uint16, version uint32) []byte {
+func testOtaImage(t *testing.T, vendor datatype.VendorID, product uint16, version uint32) []byte {
 	t.Helper()
 	img, err := otaimage.Create(otaimage.CreateOptions{
 		VendorID: vendor, ProductID: product, SoftwareVersion: version, SoftwareVersionString: fmt.Sprintf("%d.0", version),
@@ -43,7 +43,7 @@ func testOtaImage(t *testing.T, vendor, product uint16, version uint32) []byte {
 // matter.js cert requestor runs it), for this vendor and product.
 func TestOtaApplier_Refusals(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ type harnessProvider struct {
 	notified []provdef.NotifyUpdateAppliedRequest
 }
 
-func (p *harnessProvider) ConnectOtaProvider(context.Context, uint8, uint64) (mattercore.OtaProviderSession, error) {
+func (p *harnessProvider) ConnectOtaProvider(context.Context, datatype.FabricIndex, datatype.NodeID) (mattercore.OtaProviderSession, error) {
 	return p, nil
 }
 
@@ -114,7 +114,7 @@ func (p *harnessProvider) node(v spec.Encodable) *spec.Node {
 	return &n
 }
 
-func (p *harnessProvider) Invoke(_ context.Context, _ uint16, _, cmd uint32, fields spec.Encodable) (*spec.Node, error) {
+func (p *harnessProvider) Invoke(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, cmd datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	switch cmd {
 	case provdef.CmdQueryImage:
 		uri, v, s, token := "bdx://00000000000000AA/img.ota", uint32(2), "2.0", []byte("token-12345678")
@@ -178,10 +178,10 @@ type otaEvents struct {
 	ids []uint32
 }
 
-func (e *otaEvents) MatterEmitEvent(_ uint16, cluster, event uint32, _ any, _ contract.EventPriority) {
+func (e *otaEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	if cluster == otadef.ClusterID {
 		e.mu.Lock()
-		e.ids = append(e.ids, event)
+		e.ids = append(e.ids, uint32(event))
 		e.mu.Unlock()
 	}
 }
@@ -198,14 +198,14 @@ func (e *otaEvents) saw(id uint32) bool {
 // (#handlePreviousUpdateOnStart, OtaSoftwareUpdateRequestorServer.ts:256-314).
 func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1, SoftwareVersionStr: "1"})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1, SoftwareVersionStr: "1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	provider := &harnessProvider{t: t, image: testOtaImage(t, testVendorID, testProductID, 2)}
-	// The requestor as the node builds it around the daemon's applier in
-	// harness mode (node/ota.go buildOtaRequestor), with the test's
-	// provider as its connector.
+	// The requestor as the node builds it around the daemon's applier
+	// under --ota-harness (main.go otaConfig), with the test's provider as
+	// its connector.
 	dir := t.TempDir()
 	var r *mattercore.OTASoftwareUpdateRequestor
 	applier := &otaApplier{
@@ -226,7 +226,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	if err := r.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
+	if _, err := r.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
 		ProviderNodeId: 0xAA, VendorId: testVendorID, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable,
 	}); err != nil {
 		t.Fatal(err)
@@ -236,7 +236,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	var applyingSince time.Time
 	for applyingSince.IsZero() {
-		if v, _ := r.MatterRead(otadef.AttrUpdateState); v == uint8(otadef.UpdateStateApplying) {
+		if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState); v == uint8(otadef.UpdateStateApplying) {
 			applyingSince = time.Now()
 			break
 		}
@@ -246,11 +246,11 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	time.Sleep(otaHarnessApplyHold / 2)
-	if v, _ := r.MatterRead(otadef.AttrUpdateState); v != uint8(otadef.UpdateStateApplying) {
+	if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState); v != uint8(otadef.UpdateStateApplying) {
 		t.Fatalf("state %v %v after entering Applying, want still Applying", v, time.Since(applyingSince))
 	}
 	deadline = time.Now().Add(5 * time.Second)
-	for !events.saw(otadef.EventVersionApplied) {
+	for !events.saw(uint32(otadef.EventVersionApplied)) {
 		if time.Now().After(deadline) {
 			t.Fatal("no VersionApplied")
 		}
@@ -271,27 +271,33 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if v, _ := r.MatterRead(otadef.AttrUpdateState); v != uint8(otadef.UpdateStateIdle) {
+	if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState); v != uint8(otadef.UpdateStateIdle) {
 		t.Fatalf("state %v", v)
 	}
 }
 
-// TestApplyOTAHarnessFailsWhenTheSeamRefuses holds R2-P6-doc-2605:
-// --ota-harness on a configuration the seam refuses (no OTA requestor) is
-// an error, not harness mode silently off; the daemon's own configuration
-// takes it; without the flag nothing is asked of the seam.
-func TestApplyOTAHarnessFailsWhenTheSeamRefuses(t *testing.T) {
+// TestOTAHarnessConfig: --ota-harness is ordinary node configuration —
+// the daemon's applier, CanConsent and the 250 ms wait after an
+// announcement; without the flag the requestor keeps matter.js's defaults
+// (no consent, the random wait), and the applier is the daemon's either way.
+func TestOTAHarnessConfig(t *testing.T) {
+	build := func(a *otaApplier) *node.OTAConfig {
+		cfg := nodeConfig(flags{dbPath: filepath.Join(t.TempDir(), "d.db"), salt: "go-fabric-ref-salt", iterations: 1000},
+			20202021, 3840, node.TCPConfig{}, a, nil, slog.New(slog.DiscardHandler))
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("the daemon's configuration: %v", err)
+		}
+		return cfg.OTA
+	}
 	harness := &otaApplier{harness: true, dir: t.TempDir()}
-	if err := applyOTAHarness(&node.Config{}, harness); err == nil {
-		t.Error("a configuration without OTA took the harness")
+	o := build(harness)
+	if o.Applier != harness || !o.CanConsent || o.AnnouncedUpdateQueryDelay == nil || *o.AnnouncedUpdateQueryDelay != 250*time.Millisecond {
+		t.Errorf("--ota-harness: %+v", o)
 	}
-	if err := applyOTAHarness(&node.Config{}, &otaApplier{}); err != nil {
-		t.Errorf("no --ota-harness: %v", err)
-	}
-	cfg := nodeConfig(flags{dbPath: filepath.Join(t.TempDir(), "d.db"), salt: "go-fabric-ref-salt", iterations: 1000},
-		20202021, 3840, node.TCPConfig{}, harness, nil, slog.New(slog.DiscardHandler))
-	if err := applyOTAHarness(&cfg, harness); err != nil {
-		t.Errorf("the daemon's configuration: %v", err)
+	plain := &otaApplier{dir: t.TempDir()}
+	o = build(plain)
+	if o.Applier != plain || o.CanConsent || o.AnnouncedUpdateQueryDelay != nil {
+		t.Errorf("no --ota-harness: %+v", o)
 	}
 }
 
@@ -324,7 +330,7 @@ type startUpEvents struct {
 	n  int
 }
 
-func (e *startUpEvents) MatterEmitEvent(_ uint16, cluster, event uint32, _ any, _ contract.EventPriority) {
+func (e *startUpEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	if cluster == 0x0028 && event == 0x00 {
 		e.mu.Lock()
 		e.n++
@@ -343,7 +349,7 @@ func (e *startUpEvents) count() int {
 // lifetime has ended; within it, it emits StartUp.
 func TestOtaHarnessRestartEndsWithTheDaemon(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

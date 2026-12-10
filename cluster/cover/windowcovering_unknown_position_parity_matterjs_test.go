@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -45,10 +46,10 @@ import (
 func TestParityMatterJS_WindowCoveringSetNullPosition(t *testing.T) {
 	t.Parallel()
 	s := typedCovering(t)
-	var changes [][]uint32
+	var changes [][]datatype.AttributeID
 	unsubscribe := s.OnChanged(func(_ wcdef.State, change contract.Change) { changes = append(changes, change.Attributes) })
 	defer unsubscribe()
-	if err := s.Set(wcdef.Patch{Null: []uint32{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
+	if err := s.Set(wcdef.Patch{Null: []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
 		t.Fatalf("a null current position: %v", err)
 	}
 	st := s.Get()
@@ -58,12 +59,12 @@ func TestParityMatterJS_WindowCoveringSetNullPosition(t *testing.T) {
 	if st.TargetPositionLiftPercent100ths == nil || *st.TargetPositionLiftPercent100ths != 5000 {
 		t.Errorf("after a null position the target is %v, want 5000 unchanged", st.TargetPositionLiftPercent100ths)
 	}
-	want := []uint32{wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrCurrentPositionLiftPercent100ths}
+	want := []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrCurrentPositionLiftPercent100ths}
 	if len(changes) != 1 || len(changes[0]) != 2 || changes[0][0] != want[0] || changes[0][1] != want[1] {
 		t.Errorf("changes %v, want [%v]", changes, want)
 	}
 	// Null again changes nothing.
-	if err := s.Set(wcdef.Patch{Null: []uint32{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
+	if err := s.Set(wcdef.Patch{Null: []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths}}); err != nil {
 		t.Fatal(err)
 	}
 	if len(changes) != 1 {
@@ -74,13 +75,13 @@ func TestParityMatterJS_WindowCoveringSetNullPosition(t *testing.T) {
 // readPositions reads CurrentPosition…Percent100ths, CurrentPosition…Percentage
 // and TargetPosition…Percent100ths of the lift axis, or of the tilt axis.
 func readPositions(srv *cover.WindowCoveringServer, tilt bool) (current, percentage, target any) {
-	ids := [3]uint32{wcdef.AttrCurrentPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrTargetPositionLiftPercent100ths}
+	ids := [3]uint32{uint32(wcdef.AttrCurrentPositionLiftPercent100ths), uint32(wcdef.AttrCurrentPositionLiftPercentage), uint32(wcdef.AttrTargetPositionLiftPercent100ths)}
 	if tilt {
-		ids = [3]uint32{wcdef.AttrCurrentPositionTiltPercent100ths, wcdef.AttrCurrentPositionTiltPercentage, wcdef.AttrTargetPositionTiltPercent100ths}
+		ids = [3]uint32{uint32(wcdef.AttrCurrentPositionTiltPercent100ths), uint32(wcdef.AttrCurrentPositionTiltPercentage), uint32(wcdef.AttrTargetPositionTiltPercent100ths)}
 	}
-	current, _ = srv.MatterRead(ids[0])
-	percentage, _ = srv.MatterRead(ids[1])
-	target, _ = srv.MatterRead(ids[2])
+	current, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(ids[0]))
+	percentage, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(ids[1]))
+	target, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(ids[2]))
 	return current, percentage, target
 }
 
@@ -88,7 +89,7 @@ func readPositions(srv *cover.WindowCoveringServer, tilt bool) (current, percent
 // type) whose two axes start without a known position.
 func unknownCovering(t *testing.T, cfg cover.Config) *cover.WindowCoveringServer {
 	t.Helper()
-	cfg.FeatureMap = cover.ServedLiftTiltFeatureMap
+	cfg.Features = cover.ServedLiftTiltFeatures
 	cfg.Type, cfg.EndProductType = uint8(wcdef.TypeTiltBlindLift), uint8(wcdef.EndProductTypeInteriorVenetianBlind)
 	cfg.InitialPositionUnknown, cfg.InitialTiltPositionUnknown = true, true
 	srv, err := cover.New(cfg)
@@ -100,8 +101,7 @@ func unknownCovering(t *testing.T, cfg cover.Config) *cover.WindowCoveringServer
 
 func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	t.Run("reads null until the host reports a position", func(t *testing.T) {
 		t.Parallel()
 		srv := unknownCovering(t, cover.Config{})
@@ -134,7 +134,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 		if _, _, g := readPositions(srv, false); g != nil {
 			t.Errorf("target after StopMotion %v, want null", g)
 		}
-		if v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
 			t.Errorf("OperationalStatus %v, want Stopped", v)
 		}
 	})
@@ -165,7 +165,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 		if c, p, g := readPositions(srv, false); c != nil || p != nil || g != uint16(0) {
 			t.Errorf("after UpOrOpen: current %v, percentage %v, target %v, want null, null, 0", c, p, g)
 		}
-		if v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
 			t.Errorf("OperationalStatus %v, want Stopped", v)
 		}
 	})
@@ -206,7 +206,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 
 	t.Run("a zero initial position is a position", func(t *testing.T) {
 		t.Parallel()
-		srv, err := cover.New(cover.Config{FeatureMap: cover.ServedFeatureMap})
+		srv, err := cover.New(cover.Config{Features: cover.ServedFeatures})
 		if err != nil {
 			t.Fatal(err)
 		}

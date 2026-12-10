@@ -9,6 +9,9 @@ import (
 	"testing"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 // TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase: the cache
@@ -23,12 +26,12 @@ func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) 
 	// Another service's resolution named the host first, in lower case.
 	onLoop(t, n, func() { n.get("host.local") })
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "HOST.local", 5540, 120, false)})
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { _, err := s.Resolve(ctx); done <- err }()
-	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
+	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	discovering := func() (ok bool) {
 		onLoop(t, n, func() { _, ok = n.solicitor.discovering[n.get("host.local")] })
 		return ok
@@ -57,7 +60,7 @@ func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) 
 func TestStatus_ResolutionRestartsWhenNeededAgainBeforeItsCleanup(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
-	svc := n.Service(opCFID, opNode)
+	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	defer svc.Close()
 	st := svc.Status()
 	rejected := make(chan bool)

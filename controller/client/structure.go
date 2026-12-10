@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -49,8 +50,8 @@ type pendingChange struct{ erase, install, rebuild bool }
 // (ClientStructure.ts:1095-1115 at b25ed960): the endpoint numbers it
 // names, in order and each once.
 type partsList struct {
-	order []uint16
-	has   map[uint16]bool
+	order []datatype.EndpointNumber
+	has   map[datatype.EndpointNumber]bool
 }
 
 // structure is matter.js ClientStructure (node/client/ClientStructure.ts:123-1846
@@ -63,7 +64,7 @@ type structure struct {
 	log *slog.Logger
 	p   *persister
 
-	endpoints map[uint16]*Endpoint
+	endpoints map[datatype.EndpointNumber]*Endpoint
 	root      *Endpoint
 	// bytes is the image's charge ([structure.imageBytes]) kept as a
 	// running total: each endpoint of endpoints, each of their clusters and
@@ -96,7 +97,7 @@ type structure struct {
 	// ([structure.findEndpointsOnTheNode]). keptOffTheNode is
 	// #keptOffTheNode (:152-153): endpoints that left the node but stay,
 	// because they hold endpoints on the node.
-	onTheNode      map[uint16]bool
+	onTheNode      map[datatype.EndpointNumber]bool
 	keptOffTheNode map[uint16]bool
 	// warnedIncompleteRootPartsList and warnedRootWithoutDeviceType keep
 	// those warnings to one per node and start (:155, :166).
@@ -130,7 +131,7 @@ type structure struct {
 func newStructure(mu *sync.RWMutex, log *slog.Logger, p *persister) *structure {
 	s := &structure{
 		mu: mu, log: log, p: p,
-		endpoints:      map[uint16]*Endpoint{},
+		endpoints:      map[datatype.EndpointNumber]*Endpoint{},
 		pending:        map[*Endpoint]*pendingChange{},
 		partsListOf:    map[*Endpoint]*partsList{},
 		composition:    map[*Endpoint]schema.Composition{},
@@ -186,10 +187,7 @@ func (s *structure) loadCache(stored []StoredEndpoint) error {
 			clusters = append([]StoredCluster{d}, slices.Delete(clusters, i, i+1)...)
 		}
 		for _, sc := range clusters {
-			if se.Number == 0 && (sc.ID == settingsCluster || sc.ID == icdCluster || sc.ID == onboardingCluster) {
-				continue
-			}
-			values := make(map[uint32]spec.Node, len(sc.Values))
+			values := make(map[datatype.AttributeID]spec.Node, len(sc.Values))
 			for id, b := range sc.Values {
 				n, err := decodeValue(b)
 				if err != nil {
@@ -204,7 +202,7 @@ func (s *structure) loadCache(stored []StoredEndpoint) error {
 			c.cache = newCache(s.p, se.Number, sc.ID, values, sc.Version)
 			s.attachCache(ep, c)
 			s.checkUnlistedSeedValues(c)
-			s.noteReportedLists(ep, c, func(id uint32) bool { _, ok := c.cache.values[id]; return ok })
+			s.noteReportedLists(ep, c, func(id datatype.AttributeID) bool { _, ok := c.cache.values[id]; return ok })
 			s.synchronizeCluster(ep, c, nil)
 		}
 	}
@@ -263,8 +261,8 @@ func (s *structure) withKnownVersions(sc scope, caller []DataVersionFilter, refr
 		return out
 	}
 	type key struct {
-		ep      uint16
-		cluster uint32
+		ep      datatype.EndpointNumber
+		cluster datatype.ClusterID
 	}
 	filtered := make(map[key]bool, len(caller))
 	for _, f := range caller {
@@ -292,21 +290,21 @@ func hasChangesOmittedAttribute(c *Cluster) bool {
 	if !c.in.attributeListReported {
 		return schema.ClusterHasChangesOmittedAttribute(c.id)
 	}
-	return slices.ContainsFunc(c.in.attributes, func(id uint32) bool { return schema.AttributeChangesOmitted(c.id, id) })
+	return slices.ContainsFunc(c.in.attributes, func(id datatype.AttributeID) bool { return schema.AttributeChangesOmitted(c.id, id) })
 }
 
 // batch is an AttributeUpdates (ClientStructure.ts:1887-1891 at b25ed960): the values
 // of one consecutive endpoint and cluster.
 type batch struct {
-	ep      uint16
-	cluster uint32
-	values  map[uint32]*spec.Node
-	version *uint32
+	ep      datatype.EndpointNumber
+	cluster datatype.ClusterID
+	values  map[datatype.AttributeID]*spec.Node
+	version *datatype.DataVersion
 }
 
 // mutateContext is the per-interaction state of mutate (:59-75 at b25ed960).
 type mutateContext struct {
-	endpointsWithData map[uint16]bool
+	endpointsWithData map[datatype.EndpointNumber]bool
 	clustersWithData  map[*Cluster]bool
 	// emitsEvents: the interaction's events reach the node's observers
 	// and its cursor — options.emitEvents (:421, :426, default false).
@@ -334,7 +332,7 @@ func (s *structure) mutate(sc scope, r *Report, emitEvents bool, in *epoch) {
 	if in == nil {
 		in = s.epoch
 	}
-	q := &mutateContext{endpointsWithData: map[uint16]bool{}, clustersWithData: map[*Cluster]bool{}, emitsEvents: emitEvents, epoch: in}
+	q := &mutateContext{endpointsWithData: map[datatype.EndpointNumber]bool{}, clustersWithData: map[*Cluster]bool{}, emitsEvents: emitEvents, epoch: in}
 	var cur *batch
 	attrs := s.admit(sc, r)
 	for i := range attrs {
@@ -376,7 +374,7 @@ func (s *structure) mutateAttribute(a *AttributeData, sc scope, cur *batch, q *m
 	}
 	v := a.Value
 	if cur == nil {
-		cur = &batch{ep: ep, cluster: cl, values: map[uint32]*spec.Node{a.Path.Attribute: &v}}
+		cur = &batch{ep: ep, cluster: cl, values: map[datatype.AttributeID]*spec.Node{a.Path.Attribute: &v}}
 		if sc.isWildcard(ep, cl) {
 			version := a.DataVersion
 			cur.version = &version
@@ -445,17 +443,17 @@ func (s *structure) updateCluster(b *batch, q *mutateContext) {
 	// Mirrors matter.js ClientStructure.ts:713-715 at b25ed960
 	// (#updateCluster): the Descriptor lists the batch carries count as
 	// reported before the cluster is synchronized.
-	s.noteReportedLists(ep, c, func(id uint32) bool { v, ok := b.values[id]; return ok && v != nil })
+	s.noteReportedLists(ep, c, func(id datatype.AttributeID) bool { v, ok := b.values[id]; return ok && v != nil })
 	s.synchronizeCluster(ep, c, q.clustersWithData)
 }
 
 // authoritativeAttributeList is the AttributeList a value states, nil
 // unless a non-empty list (:109-116 at b25ed960).
-func authoritativeAttributeList(v *spec.Node) []uint32 {
+func authoritativeAttributeList(v *spec.Node) []datatype.AttributeID {
 	if v == nil {
 		return nil
 	}
-	ids := idList(*v)
+	ids := idList[datatype.AttributeID](*v)
 	if len(ids) == 0 {
 		return nil
 	}
@@ -465,7 +463,7 @@ func authoritativeAttributeList(v *spec.Node) []uint32 {
 // invalidateOnDefinitionChange discards a shape the peer no longer matches:
 // a changed AttributeList, ClusterRevision, FeatureMap or
 // AcceptedCommandList (:764-791 at b25ed960).
-func (s *structure) invalidateOnDefinitionChange(c *Cluster, values map[uint32]*spec.Node) {
+func (s *structure) invalidateOnDefinitionChange(c *Cluster, values map[datatype.AttributeID]*spec.Node) {
 	if c.current == nil {
 		return
 	}
@@ -487,7 +485,7 @@ func (s *structure) invalidateOnDefinitionChange(c *Cluster, values map[uint32]*
 		}
 		changed = changed || !same
 	}
-	if v := values[spec.AttrAcceptedCommandList]; v != nil && isList(*v) && !slices.Equal(c.in.commands, idList(*v)) {
+	if v := values[spec.AttrAcceptedCommandList]; v != nil && isList(*v) && !slices.Equal(c.in.commands, idList[datatype.CommandID](*v)) {
 		changed = true
 	}
 	if changed {
@@ -498,7 +496,7 @@ func (s *structure) invalidateOnDefinitionChange(c *Cluster, values map[uint32]*
 // pruneUnlistedAttributes deletes the stored values of attributes a
 // reported AttributeList omits; the batch's own values and global
 // attributes stay (:800-813, :822-839 at b25ed960).
-func (s *structure) pruneUnlistedAttributes(c *Cluster, values map[uint32]*spec.Node) {
+func (s *structure) pruneUnlistedAttributes(c *Cluster, values map[datatype.AttributeID]*spec.Node) {
 	list := authoritativeAttributeList(values[spec.AttrAttributeList])
 	if list == nil {
 		return
@@ -569,23 +567,23 @@ func (s *structure) synchronizeCluster(ep *Endpoint, c *Cluster, clustersWithDat
 // b25ed960 (#noteReportedLists): the Descriptor behavior's state reads an
 // unreported mandatory list as empty, so whether the peer reported one is
 // kept apart.
-func (s *structure) noteReportedLists(ep *Endpoint, c *Cluster, carries func(id uint32) bool) {
+func (s *structure) noteReportedLists(ep *Endpoint, c *Cluster, carries func(id datatype.AttributeID) bool) {
 	if c.id != descriptor.ClusterID {
 		return
 	}
-	for _, id := range []uint32{descriptor.AttrDeviceTypeList, descriptor.AttrPartsList} {
+	for _, id := range []datatype.AttributeID{descriptor.AttrDeviceTypeList, descriptor.AttrPartsList} {
 		if !carries(id) {
 			continue
 		}
 		if s.reportedLists[ep] == nil {
 			s.reportedLists[ep] = map[uint32]bool{}
 		}
-		s.reportedLists[ep][id] = true
+		s.reportedLists[ep][uint32(id)] = true
 	}
 }
 
 // synchronizeDescriptor reads the Descriptor's lists (:1001-1116 at b25ed960).
-func (s *structure) synchronizeDescriptor(ep *Endpoint, values map[uint32]spec.Node, clustersWithData map[*Cluster]bool) {
+func (s *structure) synchronizeDescriptor(ep *Endpoint, values map[datatype.AttributeID]spec.Node, clustersWithData map[*Cluster]bool) {
 	if v, ok := values[descriptor.AttrDeviceTypeList]; ok && isList(v) {
 		s.synchronizeDeviceTypes(ep, deviceTypeEntries(v))
 	}
@@ -620,12 +618,8 @@ func isApplication(classification string) bool {
 // synchronizeDeviceTypes is the DeviceTypeList half of
 // deviceTypeDefinition is the snapshot's definition of a Descriptor
 // entry's 32-bit devtype-id; none for a manufacturer-specific one.
-func deviceTypeDefinition(devtype uint32) (*schema.DeviceTypeDefinition, bool) {
-	id, ok := schema.DeviceTypeIDOf(devtype)
-	if !ok {
-		return nil, false
-	}
-	return schema.DeviceTypeDefinitionOf(id)
+func deviceTypeDefinition(devtype datatype.DeviceTypeID) (*schema.DeviceTypeDefinition, bool) {
+	return schema.DeviceTypeDefinitionOf(devtype)
 }
 
 // #synchronizeDescriptor (:1008-1059 at b25ed960).
@@ -634,7 +628,7 @@ func (s *structure) synchronizeDeviceTypes(ep *Endpoint, entries []descriptor.De
 	// Mirrors matter.js ClientStructure.ts:1013-1016 at b25ed960
 	// (#synchronizeDescriptor): the root's list is checked only once the
 	// peer has reported it.
-	if ep.number == 0 && s.reportedLists[ep][descriptor.AttrDeviceTypeList] {
+	if ep.number == 0 && s.reportedLists[ep][uint32(descriptor.AttrDeviceTypeList)] {
 		s.checkRootDeviceTypes(entries)
 	}
 	for _, dt := range entries {
@@ -685,7 +679,7 @@ func (s *structure) noteComposition(ep *Endpoint, entries []descriptor.DeviceTyp
 // the list omits is deleted unless it has a pending shape or data arrived
 // for it in this interaction (:1076-1092).
 func (s *structure) synchronizeServerList(ep *Endpoint, v spec.Node, clustersWithData map[*Cluster]bool) {
-	var supported []uint32
+	var supported []datatype.ClusterID
 	for _, id := range slices.Sorted(maps.Keys(ep.clusters)) {
 		if ep.clusters[id].injected != nil {
 			supported = append(supported, id)
@@ -695,9 +689,9 @@ func (s *structure) synchronizeServerList(ep *Endpoint, v spec.Node, clustersWit
 		if !isUint(e) || e.El.Uint > 0xFFFF_FFFF {
 			continue
 		}
-		id := uint32(e.El.Uint)
+		id := datatype.ClusterID(e.El.Uint)
 		s.clusterFor(ep, id)
-		supported = slices.DeleteFunc(supported, func(x uint32) bool { return x == id })
+		supported = slices.DeleteFunc(supported, func(x datatype.ClusterID) bool { return x == id })
 	}
 	anyDelete := false
 	for _, id := range supported {
@@ -719,12 +713,12 @@ func (s *structure) synchronizeServerList(ep *Endpoint, v spec.Node, clustersWit
 // endpoint; which endpoint owns a part is decided by
 // [structure.placeParts] once every list of the interaction is in.
 func (s *structure) synchronizePartsList(ep *Endpoint, v spec.Node) {
-	named := &partsList{has: map[uint16]bool{}}
+	named := &partsList{has: map[datatype.EndpointNumber]bool{}}
 	for _, e := range v.Children {
 		if !isUint(e) || e.El.Uint == 0 || e.El.Uint > 0xFFFE {
 			continue
 		}
-		partNo := uint16(e.El.Uint)
+		partNo := datatype.EndpointNumber(e.El.Uint)
 		if named.has[partNo] {
 			continue
 		}
@@ -766,7 +760,7 @@ func (s *structure) visitBelowOnce(ep *Endpoint, f func(*Endpoint), seen map[*En
 }
 
 // endpointFor is #endpointFor (:1118-1144 at b25ed960).
-func (s *structure) endpointFor(number uint16) *Endpoint {
+func (s *structure) endpointFor(number datatype.EndpointNumber) *Endpoint {
 	if ep := s.endpoints[number]; ep != nil {
 		return ep
 	}
@@ -777,7 +771,7 @@ func (s *structure) endpointFor(number uint16) *Endpoint {
 }
 
 // clusterFor is #clusterFor (:1146-1164 at b25ed960).
-func (s *structure) clusterFor(ep *Endpoint, id uint32) *Cluster {
+func (s *structure) clusterFor(ep *Endpoint, id datatype.ClusterID) *Cluster {
 	if c := ep.clusters[id]; c != nil {
 		return c
 	}
@@ -848,7 +842,7 @@ func (s *structure) eraseOnce(ep *Endpoint, seen map[*Endpoint]bool) {
 	s.forgetPartsList(ep)
 	delete(s.composition, ep)
 	delete(s.reportedLists, ep)
-	delete(s.keptOffTheNode, ep.number)
+	delete(s.keptOffTheNode, uint16(ep.number))
 	if ep.destroyed {
 		return
 	}
@@ -860,7 +854,7 @@ func (s *structure) eraseOnce(ep *Endpoint, seen map[*Endpoint]bool) {
 	for _, c := range ep.clusters {
 		c.cache.discard()
 	}
-	if err := s.p.store.EraseEndpoint(s.p.nodeID, ep.number); err != nil {
+	if err := s.p.store.EraseEndpoint(ownStoreIO(), s.p.nodeID, ep.number); err != nil {
 		s.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep.number)), slog.Any("err", err))
 	}
 }
@@ -1017,7 +1011,7 @@ func (s *structure) isOnTheNode(ep *Endpoint) bool { return s.isNumberOnTheNode(
 // structural apply; every endpoint while the root has not reported its
 // PartsList. Mirrors matter.js ClientStructure.ts:1475-1481 at b25ed960
 // (#isNumberOnTheNode).
-func (s *structure) isNumberOnTheNode(number uint16) bool {
+func (s *structure) isNumberOnTheNode(number datatype.EndpointNumber) bool {
 	return number == 0 || s.onTheNode == nil || s.onTheNode[number]
 }
 
@@ -1027,12 +1021,12 @@ func (s *structure) isNumberOnTheNode(number uint16) bool {
 // names once the peer reported their DeviceTypeList or PartsList. Mirrors
 // matter.js ClientStructure.ts:1491-1511 at b25ed960
 // (#findEndpointsOnTheNode).
-func (s *structure) findEndpointsOnTheNode() map[uint16]bool {
+func (s *structure) findEndpointsOnTheNode() map[datatype.EndpointNumber]bool {
 	rootParts := s.rootPartsList()
 	if rootParts == nil {
 		return nil
 	}
-	found := make(map[uint16]bool, len(rootParts.order))
+	found := make(map[datatype.EndpointNumber]bool, len(rootParts.order))
 	pending := slices.Clone(rootParts.order)
 	for _, no := range pending {
 		found[no] = true
@@ -1057,7 +1051,7 @@ func (s *structure) findEndpointsOnTheNode() map[uint16]bool {
 
 // hasReportedDescriptorList: the peer reported the endpoint's
 // DeviceTypeList or PartsList (ClientStructure.ts:1513-1515 at b25ed960).
-func (s *structure) hasReportedDescriptorList(number uint16) bool {
+func (s *structure) hasReportedDescriptorList(number datatype.EndpointNumber) bool {
 	ep := s.endpoints[number]
 	return ep != nil && len(s.reportedLists[ep]) > 0
 }
@@ -1079,25 +1073,25 @@ func (s *structure) rootPartsList() *partsList {
 // that holds an endpoint still on the node is kept and checked again on
 // every apply, warned about the first time and logged at debug after
 // (:1538-1560).
-func (s *structure) eraseEndpointsOffTheNode(previous, current map[uint16]bool) {
+func (s *structure) eraseEndpointsOffTheNode(previous, current map[datatype.EndpointNumber]bool) {
 	candidates := maps.Clone(previous)
 	for no := range s.keptOffTheNode {
-		candidates[no] = true
+		candidates[datatype.EndpointNumber(no)] = true
 	}
 	for _, no := range slices.Sorted(maps.Keys(candidates)) {
 		ep := s.endpoints[no]
 		if current[no] || ep == nil || !s.isPlaced(ep) {
-			delete(s.keptOffTheNode, no)
+			delete(s.keptOffTheNode, uint16(no))
 			continue
 		}
-		var held []uint16
+		var held []datatype.EndpointNumber
 		s.visitBelow(ep, func(below *Endpoint) {
 			if current[below.number] {
 				held = append(held, below.number)
 			}
 		})
 		if len(held) == 0 {
-			delete(s.keptOffTheNode, no)
+			delete(s.keptOffTheNode, uint16(no))
 			s.schedule(ep, "erase")
 			continue
 		}
@@ -1105,12 +1099,12 @@ func (s *structure) eraseEndpointsOffTheNode(previous, current map[uint16]bool) 
 			slog.Int("endpoint", int(no)), slog.Any("holds", held),
 			slog.String("reason", "it is no longer on the node but holds endpoints that are"),
 		}
-		if s.keptOffTheNode[no] {
+		if s.keptOffTheNode[uint16(no)] {
 			s.log.Debug("matter.controller.client.endpoint_kept", attrs...)
 			continue
 		}
 		s.log.Warn("matter.controller.client.endpoint_kept", attrs...)
-		s.keptOffTheNode[no] = true
+		s.keptOffTheNode[uint16(no)] = true
 	}
 }
 
@@ -1122,7 +1116,7 @@ func (s *structure) checkRootPartsList() {
 	if s.warnedIncompleteRootPartsList || rootParts == nil || s.onTheNode == nil {
 		return
 	}
-	var unnamed []uint16
+	var unnamed []datatype.EndpointNumber
 	for no := range s.onTheNode {
 		if !rootParts.has[no] {
 			unnamed = append(unnamed, no)

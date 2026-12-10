@@ -7,12 +7,14 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // windowSetSink runs a host Set of Condition on another goroutine while
@@ -24,7 +26,7 @@ type windowSetSink struct {
 	setDone chan error
 }
 
-func (k *windowSetSink) MatterWriteAttribute(context.Context, uint32, any) error {
+func (k *windowSetSink) MatterWriteAttribute(context.Context, datatype.AttributeID, any) error {
 	go func() { k.setDone <- k.srv.Set(hepa.AttrCondition, uint8(41)) }()
 	<-k.stored
 	return errors.New("refused")
@@ -58,7 +60,7 @@ func TestSetInAWriteWindowIsToldAfterTheAdvance(t *testing.T) {
 	v0 := srv.MatterDataVersion()
 	var (
 		mu   sync.Mutex
-		seen []uint32
+		seen []datatype.DataVersion
 	)
 	srv.OnAttributeChange(func(ch contract.Change) {
 		if slices.Contains(ch.Attributes, hepa.AttrCondition) {
@@ -67,8 +69,8 @@ func TestSetInAWriteWindowIsToldAfterTheAdvance(t *testing.T) {
 			mu.Unlock()
 		}
 	})
-	if _, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000)); err == nil {
-		t.Fatal("the Sink's refusal was not the write's error")
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000)); err == nil || !strings.Contains(err.Error(), "refused") {
+		t.Fatalf("write: %v, want the Sink's refusal", err)
 	}
 	if setErr != nil {
 		t.Fatalf("Set: %v", setErr)

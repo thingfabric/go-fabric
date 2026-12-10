@@ -9,6 +9,8 @@ import (
 	"crypto/rand"
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // stubResumptionStore is a minimal in-memory [ResumptionStore] for
@@ -367,7 +369,7 @@ func TestResponder_ResumptionAccessors_ReturnDefensiveCopies(t *testing.T) {
 func TestSigma_Resume_AdoptsPeerSessionState(t *testing.T) {
 	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
 
-	const peerNodeID uint64 = 0xAABBCCDD00112233
+	const peerNodeID datatype.NodeID = 0xAABBCCDD00112233
 	peerCATs := []uint32{0xFABC0001}
 
 	store := newStubStore()
@@ -442,7 +444,7 @@ func TestSigma_Resume_AdoptsPeerSessionState(t *testing.T) {
 type stubFabricIndexResolver struct {
 	identity    *Identity
 	verifier    PeerVerifier
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 }
 
 // ResolveSigma1Destination answers with the stub's identity: the tests
@@ -453,7 +455,7 @@ func (s stubFabricIndexResolver) ResolveSigma1Destination(_ [32]byte, _ [RandomS
 	return s.identity, s.verifier, true
 }
 
-func (s stubFabricIndexResolver) ResolveFabricIndex(fabricIndex uint8) (*Identity, PeerVerifier, bool) {
+func (s stubFabricIndexResolver) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
 	if fabricIndex != s.fabricIndex {
 		return nil, nil, false
 	}
@@ -469,7 +471,7 @@ func (s stubFabricIndexResolver) ResolveFabricIndex(fabricIndex uint8) (*Identit
 func TestSigma_Resume_FabricIndexResolver_SelectsRecordFabric(t *testing.T) {
 	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
 
-	const wantFabricIndex uint8 = 7
+	const wantFabricIndex datatype.FabricIndex = 7
 	fabricIdentity := newTestIdentity(t, 0xCCCC, 2, fabricIPK())
 	fabricIdentity.FabricIndex = wantFabricIndex
 
@@ -514,7 +516,7 @@ func TestSigma_Resume_FabricIndexResolver_SelectsRecordFabric(t *testing.T) {
 func TestSigma_Resume_FabricIndexResolver_MissFallsToFullSigma(t *testing.T) {
 	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
 
-	const recordFabricIndex uint8 = 9
+	const recordFabricIndex datatype.FabricIndex = 9
 
 	store := newStubStore()
 	store.put(&ResumptionRecord{

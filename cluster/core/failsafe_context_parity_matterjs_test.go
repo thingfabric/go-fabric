@@ -19,7 +19,11 @@ import (
 	"crypto/rand"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // failsafeContextBuildFabric sends AddNOC under an armed fail-safe with a
@@ -27,27 +31,27 @@ import (
 // and caseAdminSubject, and returns the response status.
 func failsafeContextBuildFabric(t *testing.T, caseAdminSubject uint64) uint8 {
 	t.Helper()
-	ctx := context.Background()
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("GenerateKey: %v", err)
 	}
-	if _, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{
-		RootCACertificate: buildCoreSignedCert(t, rootPriv, true, rootPriv),
+	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
+		RootCaCertificate: buildCoreSignedCert(t, rootPriv, true, rootPriv),
 	}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 	issueCSRPendingPubKey(ctx, t, oc, false)
-	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue:         []byte{},
-		IPKValue:         make([]byte, 16),
+	resp, err := oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+		NocValue:         []byte{},
+		IpkValue:         make([]byte, 16),
 		CaseAdminSubject: caseAdminSubject,
-		AdminVendorID:    0xFFF1,
+		AdminVendorId:    0xFFF1,
 	})
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)

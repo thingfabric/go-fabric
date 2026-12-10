@@ -4,12 +4,14 @@
 package spectest_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // featureMapOverride is a server whose FeatureMap read answers what the
@@ -20,11 +22,11 @@ type featureMapOverride struct {
 	features any
 }
 
-func (s *featureMapOverride) MatterRead(id uint32) (any, bool) {
+func (s *featureMapOverride) MatterRead(ctx context.Context, id datatype.AttributeID) (any, bool) {
 	if id == spec.AttrFeatureMap {
 		return s.features, true
 	}
-	return s.ClusterServer.MatterRead(id)
+	return s.ClusterServer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 }
 
 func newGenerated(tb testing.TB, features uint32) contract.ClusterServer {

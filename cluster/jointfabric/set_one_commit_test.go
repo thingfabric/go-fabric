@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -14,5 +15,5 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	fx := newAdminFixture(t, AdministratorConfig{})
-	paritytest.SetIsOneCommit(t, "*jointfabric.Administrator", fx.a, map[uint32]any{jfadef.AttrAdministratorFabricIndex: uint8(5)})
+	paritytest.SetIsOneCommit(t, "*jointfabric.Administrator", fx.a, map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: uint8(5)})
 }

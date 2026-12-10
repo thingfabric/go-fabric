@@ -6,19 +6,21 @@
 package device
 
 import (
+	"context"
 	ovencavityoperationalstatedef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	ovenmodedef "thingfabric.dev/go-fabric/cluster/spec/ovenmode"
 	refrigeratorandtemperaturecontrolledcabinetmodedef "thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
 	temperaturealarmdef "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	temperaturecontroldef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // TemperatureControlledCabinet device type identity: 0x0071, revision 6.
 const (
-	TemperatureControlledCabinetID       schema.DeviceTypeID = 0x0071
-	TemperatureControlledCabinetRevision uint16              = 6
+	TemperatureControlledCabinetID       datatype.DeviceTypeID = 0x0071
+	TemperatureControlledCabinetRevision uint16                = 6
 )
 
 // TemperatureControlledCabinetType returns the TemperatureControlledCabinet device type, matter.js's packages/node/src/devices/temperature-controlled-cabinet.ts;
@@ -70,8 +72,8 @@ type TemperatureControlledCabinet struct{ *Device }
 // NewTemperatureControlledCabinet returns a TemperatureControlledCabinet device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type TemperatureControlledCabinetID (see [New]).
-func NewTemperatureControlledCabinet(opts Options, decls ...Declaration) (*TemperatureControlledCabinet, error) {
-	d, err := FromSpec(Spec{Type: TemperatureControlledCabinetID, Options: opts, Declarations: decls})
+func NewTemperatureControlledCabinet(ctx context.Context, opts Options, decls ...Declaration) (*TemperatureControlledCabinet, error) {
+	d, err := FromSpec(ctx, Spec{Type: TemperatureControlledCabinetID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

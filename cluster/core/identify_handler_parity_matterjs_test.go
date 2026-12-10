@@ -51,19 +51,21 @@ func (r *recordingIdentify) seen() []uint16 {
 // :100-127 at db021da0; W3-clucore-02).
 func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, entry := range []struct {
 		name string
 		run  func(*core.Identify) error
 	}{
-		{"write", func(id *core.Identify) error { return id.MatterWrite(ctx, 0x0000, uint64(2)) }},
+		{"write", func(id *core.Identify) error {
+			_, err := id.MatterWrite(ctx, 0x0000, uint64(2))
+			return err
+		}},
 		{"command", func(id *core.Identify) error { _, err := id.MatterInvoke(ctx, 0x00, uint16(2)); return err }},
 	} {
 		t.Run(entry.name, func(t *testing.T) {
 			t.Parallel()
 			clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
-			id := core.NewIdentify()
-			id.SetClock(clk)
+			id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
 			t.Cleanup(id.Close)
 			h := &recordingIdentify{}
 			id.SetHandler(h)
@@ -80,7 +82,7 @@ func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 				clk.Advance(time.Second)
 				want := uint16(1 - tick)
 				for range 10_000 {
-					if v, _ := id.MatterRead(0x0000); v == want {
+					if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v == want {
 						break
 					}
 					clk.Yield()
@@ -100,14 +102,14 @@ func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 
 	t.Run("a refusing handler refuses the write", func(t *testing.T) {
 		t.Parallel()
-		id := core.NewIdentify()
+		id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 		t.Cleanup(id.Close)
 		id.SetHandler(&recordingIdentify{refuse: contract.StatusError{Status: uint8(im.StatusBusy)}})
-		err := id.MatterWrite(ctx, 0x0000, uint64(5))
+		_, err := id.MatterWrite(ctx, 0x0000, uint64(5))
 		if se, ok := errors.AsType[contract.StatusError](err); !ok || se.Status != uint8(im.StatusBusy) {
 			t.Fatalf("write: %v, want the handler's BUSY", err)
 		}
-		if v, _ := id.MatterRead(0x0000); v != uint16(0) {
+		if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint16(0) {
 			t.Fatalf("IdentifyTime %v after a refused write, want 0", v)
 		}
 	})
@@ -162,19 +164,21 @@ func (h *tickingIdentify) MatterIdentify(ctx context.Context, t uint16) error {
 // (review II, R2-P0-conc-B07).
 func TestIdentifyCountdownStopDoesNotOvertakeAWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, entry := range []struct {
 		name string
 		run  func(*core.Identify) error
 	}{
-		{"write", func(id *core.Identify) error { return id.MatterWrite(ctx, 0x0000, uint64(10)) }},
+		{"write", func(id *core.Identify) error {
+			_, err := id.MatterWrite(ctx, 0x0000, uint64(10))
+			return err
+		}},
 		{"command", func(id *core.Identify) error { _, err := id.MatterInvoke(ctx, 0x00, uint16(10)); return err }},
 	} {
 		t.Run(entry.name, func(t *testing.T) {
 			t.Parallel()
 			clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
-			id := core.NewIdentify()
-			id.SetClock(clk)
+			id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
 			t.Cleanup(id.Close)
 			h := &tickingIdentify{clk: clk, during: 10, stopped: make(chan struct{})}
 			id.SetHandler(h)
@@ -194,12 +198,12 @@ func TestIdentifyCountdownStopDoesNotOvertakeAWrite(t *testing.T) {
 			}
 			// The tick that fired is the new countdown's first: 10 → 9.
 			for range 2_000 {
-				if v, _ := id.MatterRead(0x0000); v == uint16(9) {
+				if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v == uint16(9) {
 					break
 				}
 				clk.Yield()
 			}
-			v, _ := id.MatterRead(0x0000)
+			v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 			if got := h.seen(); len(got) != 2 || got[0] != 1 || got[1] != 10 || v != uint16(9) {
 				t.Fatalf("the host saw %v and IdentifyTime is %v; want [1 10] and 9: the countdown's stop overtook the %s", got, v, entry.name)
 			}

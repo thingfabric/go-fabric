@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // testVerifier is a stand-in for the M5/M6 NOC chain validator. It
@@ -20,37 +22,29 @@ import (
 // signature chain against the fabric root.
 type testVerifier struct{}
 
-func (testVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey, error) {
+func (testVerifier) Verify(noc, _ []byte) (PeerIdentity, error) {
 	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), noc)
 	if err != nil {
-		return nil, fmt.Errorf("test verifier: invalid noc fixture: %w", err)
+		return PeerIdentity{}, fmt.Errorf("test verifier: invalid noc fixture: %w", err)
 	}
-	return pub, nil
+	s, ok := testSubjects.Load(string(noc))
+	if !ok {
+		return PeerIdentity{}, errors.New("test verifier: no subject for noc fixture")
+	}
+	subj := s.(testSubject)
+	return PeerIdentity{PublicKey: pub, NodeID: subj.nodeID, FabricID: subj.fabricID}, nil
 }
 
 // testSubjects is the test rig's adapter for the NOC subject: the fixture
 // NOC is a bare public key that carries no node or fabric id, so
-// newTestIdentity records them here and testVerifier answers the
-// [PeerNodeIDExtractor] and [PeerFabricIDExtractor] surfaces from it — a
-// responder with an identity fails closed without them (W1-sec-01).
+// newTestIdentity records them here and testVerifier returns them as the
+// [PeerIdentity] — a NOC without a subject is a Verify error, as it is
+// for the production verifier.
 var testSubjects sync.Map // string(noc) → testSubject
 
-type testSubject struct{ nodeID, fabricID uint64 }
-
-func (testVerifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
-	s, ok := testSubjects.Load(string(noc))
-	if !ok {
-		return 0, errors.New("test verifier: no subject for noc fixture")
-	}
-	return s.(testSubject).nodeID, nil
-}
-
-func (testVerifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
-	s, ok := testSubjects.Load(string(noc))
-	if !ok {
-		return 0, errors.New("test verifier: no subject for noc fixture")
-	}
-	return s.(testSubject).fabricID, nil
+type testSubject struct {
+	nodeID   datatype.NodeID
+	fabricID datatype.FabricID
 }
 
 // newTestIdentity returns a fresh Identity whose NOC is just the
@@ -59,7 +53,7 @@ func (testVerifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
 // initiator and responder identities in a single round-trip share
 // the same fabric, so the IPK is taken from a per-test fixture
 // supplied by the caller.
-func newTestIdentity(t *testing.T, nodeID, fabricID uint64, ipk [16]byte) *Identity {
+func newTestIdentity(t *testing.T, nodeID datatype.NodeID, fabricID datatype.FabricID, ipk [16]byte) *Identity {
 	t.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -73,12 +67,12 @@ func newTestIdentity(t *testing.T, nodeID, fabricID uint64, ipk [16]byte) *Ident
 		t.Fatalf("PublicKey.Bytes: %v", err)
 	}
 	id := &Identity{
-		NOC:        noc,
-		ICAC:       nil,
-		PrivateKey: priv,
-		NodeID:     nodeID,
-		FabricID:   fabricID,
-		IPK:        ipk,
+		NOC:      noc,
+		ICAC:     nil,
+		Signer:   priv,
+		NodeID:   nodeID,
+		FabricID: fabricID,
+		IPK:      ipk,
 	}
 	testSubjects.Store(string(noc), testSubject{nodeID: nodeID, fabricID: fabricID})
 	return id

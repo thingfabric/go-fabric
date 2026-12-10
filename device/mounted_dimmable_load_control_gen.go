@@ -6,18 +6,20 @@
 package device
 
 import (
+	"context"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // MountedDimmableLoadControl device type identity: 0x0110, revision 3.
 const (
-	MountedDimmableLoadControlID       schema.DeviceTypeID = 0x0110
-	MountedDimmableLoadControlRevision uint16              = 3
+	MountedDimmableLoadControlID       datatype.DeviceTypeID = 0x0110
+	MountedDimmableLoadControlRevision uint16                = 3
 )
 
 // MountedDimmableLoadControlType returns the MountedDimmableLoadControl device type, matter.js's packages/node/src/devices/mounted-dimmable-load-control.ts;
@@ -83,8 +85,8 @@ type MountedDimmableLoadControl struct{ *Device }
 // NewMountedDimmableLoadControl returns a MountedDimmableLoadControl device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type MountedDimmableLoadControlID (see [New]).
-func NewMountedDimmableLoadControl(opts Options, decls ...Declaration) (*MountedDimmableLoadControl, error) {
-	d, err := FromSpec(Spec{Type: MountedDimmableLoadControlID, Options: opts, Declarations: decls})
+func NewMountedDimmableLoadControl(ctx context.Context, opts Options, decls ...Declaration) (*MountedDimmableLoadControl, error) {
+	d, err := FromSpec(ctx, Spec{Type: MountedDimmableLoadControlID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

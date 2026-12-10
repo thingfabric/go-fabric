@@ -6,9 +6,13 @@ package energy
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The CommodityMetering server embeds the generated server, which gives it
@@ -21,8 +25,8 @@ var (
 )
 
 // Set records a change the device made to attrID ([CommodityMeteringServer.SetAttributes]).
-func (s *CommodityMeteringServer) Set(attrID uint32, value any) error {
-	return s.SetAttributes(map[uint32]any{attrID: value})
+func (s *CommodityMeteringServer) Set(attrID datatype.AttributeID, value any) error {
+	return s.SetAttributes(specbase.Values{attrID: value})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change,
@@ -32,7 +36,8 @@ func (s *CommodityMeteringServer) Set(attrID uint32, value any) error {
 // definition's checks, which already refuse a MaximumMeteredQuantities
 // below 1 and more than 128 tariff component ids (constraints "min 1",
 // "max 128").
-func (s *CommodityMeteringServer) SetAttributes(values map[uint32]any) error {
+func (s *CommodityMeteringServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err
@@ -50,7 +55,7 @@ func (s *CommodityMeteringServer) SetAttributes(values map[uint32]any) error {
 			if v == nil {
 				continue
 			}
-			quantities, ok := listOf[MeteredQuantity](v)
+			quantities, ok := listOf[commtr.MeteredQuantityStruct](v)
 			if !ok {
 				return fmt.Errorf("%w: CommodityMetering MeteredQuantity %T", specserver.ErrInvalidValue, v)
 			}
@@ -61,16 +66,16 @@ func (s *CommodityMeteringServer) SetAttributes(values map[uint32]any) error {
 			if len(quantities) > int(n) {
 				return ErrMeteringListLength
 			}
-			out := make([]MeteredQuantity, len(quantities))
+			out := make([]commtr.MeteredQuantityStruct, len(quantities))
 			for i, q := range quantities {
-				out[i] = MeteredQuantity{TariffComponentIds: append([]uint32{}, q.TariffComponentIds...), Quantity: q.Quantity}
+				out[i] = commtr.MeteredQuantityStruct{TariffComponentIds: append([]uint32{}, q.TariffComponentIds...), Quantity: q.Quantity}
 			}
 			checked[id] = out
 		case commtr.AttrTariffUnit:
-			if u, ok := v.(uint8); ok && MeteringTariffUnit(u) > commtr.TariffUnitKVAh {
-				return statusError{im.StatusConstraintError, "energy: CommodityMetering: TariffUnit outside the enum"}
+			if u, ok := v.(uint8); ok && commtr.TariffUnitEnum(u) > commtr.TariffUnitKVAh {
+				return spec.Errorf(im.StatusConstraintError, "energy: CommodityMetering: TariffUnit outside the enum")
 			}
 		}
 	}
-	return s.Server.SetAttributes(checked)
+	return s.Server.SetAttributes(specbase.Values(checked))
 }

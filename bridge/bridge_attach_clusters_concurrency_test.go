@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -56,8 +57,8 @@ func TestAttachClustersConcurrentWithLiveRead(t *testing.T) {
 			defer wg.Done()
 			ctx := context.Background()
 			for range rounds {
-				dispatcher.Read(ctx, rootPath)
-				dispatcher.Read(ctx, aggPath)
+				dispatcher.Read(ctx, contract.InternalSubject(), rootPath)
+				dispatcher.Read(ctx, contract.InternalSubject(), aggPath)
 			}
 		}()
 
@@ -71,14 +72,14 @@ func TestAttachClustersConcurrentWithLiveRead(t *testing.T) {
 		for _, tc := range []struct {
 			name    string
 			path    im.ConcreteAttributePath
-			cluster uint32
+			cluster datatype.ClusterID
 		}{
 			{"root", rootPath, 0x0028},
 			{"aggregator", aggPath, 0x001D},
 		} {
 			path := tc.path
 			path.Cluster, path.HasCluster = tc.cluster, true
-			results := dispatcher.Read(context.Background(), path)
+			results := dispatcher.Read(context.Background(), contract.InternalSubject(), path)
 			if len(results) == 0 {
 				t.Errorf("%s: read of the attached cluster 0x%04X returned no results", tc.name, tc.cluster)
 				continue

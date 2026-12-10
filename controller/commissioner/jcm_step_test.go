@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -39,15 +40,16 @@ type jfbDevice struct {
 func (d *jfbDevice) handle(req imRequest) (opcode uint8, payload []byte, ok bool) {
 	switch req.opcode {
 	case im.OpcodeReadRequest:
-		noc := opcredsdef.NOCStruct{Noc: d.f.noc, FabricIndex: d.f.index}
+		noc := opcredsdef.NOCStruct{Noc: d.f.noc, FabricIndex: datatype.FabricIndex(d.f.index)}
 		noc.Icac.Value = d.f.icac
 		type attr struct {
-			ep            uint16
-			cluster, attr uint32
-			v             spec.Encodable
+			ep      datatype.EndpointNumber
+			cluster datatype.ClusterID
+			attr    datatype.AttributeID
+			v       spec.Encodable
 		}
 		attrs := []attr{
-			{0, opCredsCluster, opcredsdef.AttrFabrics, spec.List[opcredsdef.FabricDescriptorStruct]{{RootPublicKey: d.f.rootPub, VendorId: d.f.vendorID, FabricId: d.f.fabricID, NodeId: d.f.nodeID, FabricIndex: d.f.index}}},
+			{0, opCredsCluster, opcredsdef.AttrFabrics, spec.List[opcredsdef.FabricDescriptorStruct]{{RootPublicKey: d.f.rootPub, VendorId: d.f.vendorID, FabricId: d.f.fabricID, NodeId: d.f.nodeID, FabricIndex: datatype.FabricIndex(d.f.index)}}},
 			{0, opCredsCluster, opcredsdef.AttrNocs, spec.List[opcredsdef.NOCStruct]{noc}},
 			{0, opCredsCluster, opcredsdef.AttrTrustedRootCertificates, rawBytesList{d.f.rcac}},
 		}
@@ -112,9 +114,9 @@ func TestJointFabricStep(t *testing.T) {
 		dev := &jfbDevice{f: f, noAdmin: c.noAdmin}
 		fl, _ := newTestFlow(t, dev.handle)
 		dev.challenge = func() []byte { return fl.challenge }
-		var asked TrustInfo
+		var asked jcm.Info
 		consented := false
-		fl.opts.JointFabric = &JointFabricOptions{TrustAnchors: c.anchors, Consent: func(_ context.Context, info TrustInfo) (bool, error) {
+		fl.opts.JointFabric = &JointFabricOptions{TrustAnchors: c.anchors, Consent: func(_ context.Context, info jcm.Info) (bool, error) {
 			asked, consented = info, true
 			return c.consent, nil
 		}}

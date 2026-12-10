@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	accountlogindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	applicationbasicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
 	applicationlauncherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
@@ -14,13 +15,14 @@ import (
 	keypadinputdef "thingfabric.dev/go-fabric/cluster/spec/keypadinput"
 	mediaplaybackdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	targetnavigatordef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ContentApp device type identity: 0x0024, revision 2.
 const (
-	ContentAppID       schema.DeviceTypeID = 0x0024
-	ContentAppRevision uint16              = 2
+	ContentAppID       datatype.DeviceTypeID = 0x0024
+	ContentAppRevision uint16                = 2
 )
 
 // ContentAppType returns the ContentApp device type, matter.js's packages/node/src/devices/content-app.ts;
@@ -83,8 +85,8 @@ type ContentApp struct{ *Device }
 // NewContentApp returns a ContentApp device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ContentAppID (see [New]).
-func NewContentApp(opts Options, decls ...Declaration) (*ContentApp, error) {
-	d, err := FromSpec(Spec{Type: ContentAppID, Options: opts, Declarations: decls})
+func NewContentApp(ctx context.Context, opts Options, decls ...Declaration) (*ContentApp, error) {
+	d, err := FromSpec(ctx, Spec{Type: ContentAppID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

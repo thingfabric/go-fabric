@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
@@ -29,10 +30,10 @@ const noMatchClusterW2B2b uint32 = 0xFFFF0001
 // subscribeOnConnW2B2b drives req through handleSubscribeRequest on the
 // unsecured session from a recording connection and returns what the
 // bridge sent on it, plus the handler's error.
-func subscribeOnConnW2B2b(t *testing.T, b *Bridge, exchange uint16, req im.SubscribeRequest) (*fakeConn, error) {
+func subscribeOnConnW2B2b(t *testing.T, b *Bridge, exchange datatype.ExchangeID, req im.SubscribeRequest) (*fakeConn, error) {
 	t.Helper()
 	c := &fakeConn{}
-	hdr := &message.Header{SessionID: 0, MessageCounter: uint32(exchange), HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+	hdr := &message.Header{SessionID: 0, MessageCounter: datatype.MessageCounter(exchange), HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
 	err := b.handleSubscribeRequest(context.Background(), &connRoute{conn: c}, hdr, proto, req)
 	return c, err
@@ -54,7 +55,7 @@ func onlyStatusW2B2b(t *testing.T, c *fakeConn) im.StatusCode {
 func noMatchPathsW2B2b(n int) []im.ConcreteAttributePath {
 	out := make([]im.ConcreteAttributePath, n)
 	for i := range out {
-		out[i] = im.ConcreteAttributePath{HasCluster: true, Cluster: noMatchClusterW2B2b}
+		out[i] = im.ConcreteAttributePath{HasCluster: true, Cluster: datatype.ClusterID(noMatchClusterW2B2b)}
 	}
 	return out
 }
@@ -105,7 +106,7 @@ func TestSubscribeGatesAnswerBeforeTheRegistrationW2B2b(t *testing.T) {
 			{"manager refuses", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(1), MaxIntervalCeiling: 60}, im.StatusFailure},
 		}
 		for i, tc := range cases {
-			c, err := subscribeOnConnW2B2b(t, b, uint16(0x4100+i), tc.req)
+			c, err := subscribeOnConnW2B2b(t, b, datatype.ExchangeID(0x4100+i), tc.req)
 			if err != nil {
 				t.Fatalf("%s: handleSubscribeRequest: %v", tc.name, err)
 			}
@@ -227,7 +228,7 @@ func TestCurrentPeerAddrSkipsANilRouteW2B2b(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	fallback := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
-	b.sessionPeerAddrs.Store(uint16(9), net.Addr(&connRoute{}))
+	b.sessionPeerAddrs.Store(datatype.SessionID(9), net.Addr(&connRoute{}))
 	if got := b.currentPeerAddr(9, fallback); got != net.Addr(fallback) {
 		t.Fatalf("currentPeerAddr = %v, want the fallback for a route without a connection", got)
 	}
@@ -269,7 +270,7 @@ func TestSubscribeAtQuotaMatchingNothingEvictsNobodyW2B2b(t *testing.T) {
 type failingSecondSendConnW2B2b struct {
 	fakeConn
 	b        *Bridge
-	exchange uint16
+	exchange datatype.ExchangeID
 }
 
 func (c *failingSecondSendConnW2B2b) Send(msg []byte) error {

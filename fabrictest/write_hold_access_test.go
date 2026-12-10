@@ -63,12 +63,15 @@ func refusedChunkedWriteHoldsNothing(t *testing.T, demote func(ctx context.Conte
 		im.WriteRequest{
 			MoreChunkedMessages: true,
 			Writes:              []im.AttributeWrite{{Path: p, Value: im.AttributeValue{Value: emptyList}}},
-		}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { v.Value.(encodeFunc).EncodeTLV(e, tag) })
+		}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+			v.Value.(encodeFunc).EncodeTLV(e, tag)
+			return nil
+		})
 		payload, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)
 		}
-		m, err := fabrictestseam.Exchange(ctx, a, im.OpcodeWriteRequest, payload)
+		m, err := fabrictestseam.PairOf(a).Exchange(ctx, im.OpcodeWriteRequest, payload)
 		if err != nil {
 			t.Fatalf("chunk of %#x/%#x: %v", p.Cluster, p.Attribute, err)
 		}

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -27,60 +28,60 @@ import (
 func TestNewFabricLoadsOrMints(t *testing.T) {
 	t.Parallel()
 	mem := &ca.MemoryStore{}
-	authority, err := ca.New(ca.Config{Store: mem})
+	authority, err := ca.New(context.Background(), ca.Config{Store: mem})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, VendorID: 0xFFF1, Label: fabricLabel, Store: mem}
-	first, err := NewFabric(authority, cfg)
+	first, err := NewFabric(context.Background(), authority, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := NewFabric(authority, FabricConfig{Store: mem})
+	second, err := NewFabric(context.Background(), authority, FabricConfig{Store: mem})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if second.FabricID != first.FabricID || second.RootNodeID != first.RootNodeID || second.RootVendorID != 0xFFF1 ||
 		second.Label != fabricLabel || !bytes.Equal(second.IPK, first.IPK) || !bytes.Equal(second.Identity.NOC, first.Identity.NOC) ||
-		!second.Identity.PrivateKey.Equal(first.Identity.PrivateKey) || second.Identity.IPK != first.Identity.IPK {
+		!second.key.Equal(first.key) || second.Identity.IPK != first.Identity.IPK {
 		t.Fatal("the loaded fabric differs from the minted one")
 	}
 	for _, bad := range []FabricConfig{
 		{FabricID: testFabricID + 1, Store: mem},
 		{RootNodeID: controllerNodeID + 1, Store: mem},
 	} {
-		if _, err := NewFabric(authority, bad); !errors.Is(err, ErrFabricMismatch) {
+		if _, err := NewFabric(context.Background(), authority, bad); !errors.Is(err, ErrFabricMismatch) {
 			t.Fatalf("%+v: %v", bad, err)
 		}
 	}
-	other, err := ca.New(ca.Config{})
+	other, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewFabric(other, FabricConfig{Store: mem}); !errors.Is(err, ErrFabricMismatch) {
+	if _, err := NewFabric(context.Background(), other, FabricConfig{Store: mem}); !errors.Is(err, ErrFabricMismatch) {
 		t.Fatalf("another root: %v", err)
 	}
 
 	// A record of ids only: NewFabric mints a key and NOC and saves them.
 	idsOnly := &ca.MemoryStore{}
 	ipk := bytes.Repeat([]byte{3}, 16)
-	_ = idsOnly.SaveFabric(ca.FabricRecord{FabricID: 9, RootNodeID: 7, IPK: ipk})
-	f, err := NewFabric(authority, FabricConfig{Store: idsOnly})
+	_ = idsOnly.SaveFabric(context.Background(), ca.FabricRecord{FabricID: 9, RootNodeID: 7, IPK: ipk})
+	f, err := NewFabric(context.Background(), authority, FabricConfig{Store: idsOnly})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if f.FabricID != 9 || f.RootNodeID != 7 || f.FabricIndex != 1 || !bytes.Equal(f.IPK, ipk) {
 		t.Fatalf("fabric %+v", f)
 	}
-	if rec, _, _ := idsOnly.LoadFabric(); rec.KeyPair == nil || !bytes.Equal(rec.NOC, f.Identity.NOC) {
+	if rec, _, _ := idsOnly.LoadFabric(context.Background()); rec.KeyPair == nil || !bytes.Equal(rec.NOC, f.Identity.NOC) {
 		t.Fatal("the minted key and NOC were not saved")
 	}
-	_ = idsOnly.SaveFabric(ca.FabricRecord{FabricID: 9, RootNodeID: 7})
-	if _, err := NewFabric(authority, FabricConfig{Store: idsOnly}); !errors.Is(err, ErrFabricMismatch) {
+	_ = idsOnly.SaveFabric(context.Background(), ca.FabricRecord{FabricID: 9, RootNodeID: 7})
+	if _, err := NewFabric(context.Background(), authority, FabricConfig{Store: idsOnly}); !errors.Is(err, ErrFabricMismatch) {
 		t.Fatalf("incomplete record: %v", err)
 	}
-	_ = idsOnly.SaveFabric(ca.FabricRecord{FabricID: 9, RootNodeID: 7, IPK: ipk, KeyPair: &ca.KeyPair{PrivateKey: []byte{1}}, NOC: []byte{1}})
-	if _, err := NewFabric(authority, FabricConfig{Store: idsOnly}); !errors.Is(err, ErrFabricMismatch) {
+	_ = idsOnly.SaveFabric(context.Background(), ca.FabricRecord{FabricID: 9, RootNodeID: 7, IPK: ipk, KeyPair: &ca.KeyPair{PrivateKey: []byte{1}}, NOC: []byte{1}})
+	if _, err := NewFabric(context.Background(), authority, FabricConfig{Store: idsOnly}); !errors.Is(err, ErrFabricMismatch) {
 		t.Fatalf("bad key: %v", err)
 	}
 }
@@ -102,14 +103,14 @@ func TestFabricPersistsAcrossRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 		cs := ca.SettingStore{Settings: store.New(db)}
-		authority, err := ca.New(ca.Config{Store: cs})
+		authority, err := ca.New(context.Background(), ca.Config{Store: cs})
 		if err != nil {
 			t.Fatal(err)
 		}
 		conn := newFakeMDNS()
 		c, closeStack := newControllerWith(t, discovery.NewNames(conn, discard()), "127.0.0.1:0", authority,
 			FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, VendorID: 0xFFF1, Label: fabricLabel, Store: cs})
-		c.announceNode(t, conn, addr.Port, commissionedNode)
+		c.announceNode(t, conn, addr.Port, datatype.NodeID(commissionedNode))
 		return c, func() { closeStack(); _ = db.Close() }
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -117,7 +118,7 @@ func TestFabricPersistsAcrossRestart(t *testing.T) {
 
 	c, closeFirst := open()
 	dev := c.find(t)
-	res, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: commissionedNode, Addresses: udpAddrs(dev), DiscoveryData: &dev})
+	res, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev})
 	if err != nil {
 		t.Fatalf("Commission: %v", err)
 	}

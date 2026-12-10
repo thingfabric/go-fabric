@@ -9,11 +9,15 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	wdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -77,7 +81,7 @@ func TestThreadDirectoryStoreRefusals(t *testing.T) {
 	if _, st := invoke(s, tdir.CmdRemoveNetwork, tdir.RemoveNetworkRequest{ExtendedPanId: exPanID1}); st != im.StatusFailure {
 		t.Errorf("failing removal: %v, want FAILURE", st)
 	}
-	if v, _ := s.MatterRead(tdir.AttrThreadNetworks); len(v.(spec.List[netinfra.ThreadNetwork])) != 1 {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrThreadNetworks); len(v.(spec.List[tdir.ThreadNetworkStruct])) != 1 {
 		t.Errorf("ThreadNetworks %v after the failures, want the one network", v)
 	}
 	store.save = netinfra.ErrStoreFull
@@ -85,7 +89,7 @@ func TestThreadDirectoryStoreRefusals(t *testing.T) {
 		t.Errorf("store full: %v, want RESOURCE_EXHAUSTED", st)
 	}
 	for _, payload := range []any{nil, "x"} {
-		for _, cmd := range []uint32{tdir.CmdAddNetwork, tdir.CmdRemoveNetwork, tdir.CmdGetOperationalDataset} {
+		for _, cmd := range []datatype.CommandID{tdir.CmdAddNetwork, tdir.CmdRemoveNetwork, tdir.CmdGetOperationalDataset} {
 			if _, st := invoke(s, cmd, payload); st != im.StatusInvalidCommand {
 				t.Errorf("command 0x%02X with %v: %v, want INVALID_COMMAND", cmd, payload, st)
 			}
@@ -122,30 +126,30 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 	if err := s.SetPreferredExtendedPanID(exPanID3); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("unknown preferred: %v, want CONSTRAINT_ERROR", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{tdir.AttrPreferredExtendedPanId: 7}); statusOf(err) != im.StatusConstraintError {
+	if err := s.SetAttributes(specbase.Values{tdir.AttrPreferredExtendedPanId: 7}); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("non-octet preferred: %v, want CONSTRAINT_ERROR", err)
 	}
-	mustT(t, s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworkTableSize: uint8(netinfra.DefaultThreadNetworkCapacity)}))
-	if err := s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworkTableSize: uint8(1)}); !errors.Is(err, specserver.ErrNotHeld) {
+	mustT(t, s.SetAttributes(specbase.Values{tdir.AttrThreadNetworkTableSize: uint8(netinfra.DefaultThreadNetworkCapacity)}))
+	if err := s.SetAttributes(specbase.Values{tdir.AttrThreadNetworkTableSize: uint8(1)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("TableSize: %v, want ErrNotHeld", err)
 	}
-	cur, _ := s.MatterRead(tdir.AttrThreadNetworks)
-	mustT(t, s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworks: cur}))
-	if err := s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworks: spec.List[netinfra.ThreadNetwork]{}}); !errors.Is(err, specserver.ErrNotHeld) {
+	cur, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrThreadNetworks)
+	mustT(t, s.SetAttributes(specbase.Values{tdir.AttrThreadNetworks: cur}))
+	if err := s.SetAttributes(specbase.Values{tdir.AttrThreadNetworks: spec.List[tdir.ThreadNetworkStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("ThreadNetworks: %v, want ErrNotHeld", err)
 	}
-	mustT(t, s.SetAttributes(map[uint32]any{}))
-	if err := s.MatterWrite(caseCtx(), tdir.AttrThreadNetworks, nil); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+	mustT(t, s.SetAttributes(specbase.Values{}))
+	if _, err := s.MatterWrite(caseCtx(), tdir.AttrThreadNetworks, nil); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("ThreadNetworks write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 	before := s.MatterDataVersion()
 	mustT(t, store.RemoveNetwork(ctx, exPanID1))
 	dirty.clear()
 	mustT(t, s.ReloadNetworks(ctx))
-	if !dirty.has(tdir.AttrThreadNetworks) || !dirty.has(tdir.AttrPreferredExtendedPanId) || s.MatterDataVersion() == before {
+	if !dirty.has(uint32(tdir.AttrThreadNetworks)) || !dirty.has(uint32(tdir.AttrPreferredExtendedPanId)) || s.MatterDataVersion() == before {
 		t.Error("the reload reported no change")
 	}
-	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("PreferredExtendedPanID %X after its network left the store, want null", v)
 	}
 	// A dataset that does not frame: a TLV past the end, the extended
@@ -173,13 +177,13 @@ func TestWiFiManagementPlumbing(t *testing.T) {
 	if s.MatterDataVersion() == before {
 		t.Error("the data version did not move")
 	}
-	if err := s.MatterWrite(caseCtx(), wdef.AttrSsid, []byte("x")); err == nil {
+	if _, err := s.MatterWrite(caseCtx(), wdef.AttrSsid, []byte("x")); err == nil {
 		t.Error("Ssid was written")
 	}
-	if err := s.SetAttributes(map[uint32]any{wdef.AttrSsid: testSSID}); err != nil {
+	if err := s.SetAttributes(specbase.Values{wdef.AttrSsid: testSSID}); err != nil {
 		t.Errorf("the served Ssid again: %v", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{wdef.AttrPassphraseSurrogate: []byte("x")}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(specbase.Values{wdef.AttrPassphraseSurrogate: []byte("x")}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("PassphraseSurrogate as bytes: %v, want ErrNotHeld", err)
 	}
 }

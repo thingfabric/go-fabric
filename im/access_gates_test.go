@@ -5,9 +5,13 @@ package im
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -38,11 +42,11 @@ func TestWildcardInvokeTargetGates(t *testing.T) {
 		fabric, noFabric   uint8  = 1, 0
 		wantRun, wantNoRun        = true, false
 	)
-	if schema.IsFabricScopedInvoke(onOff, toggle) || !schema.IsFabricScopedInvoke(groups, addGroup) {
+	if schema.IsFabricScopedInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle)) || !schema.IsFabricScopedInvoke(datatype.ClusterID(groups), datatype.CommandID(addGroup)) {
 		t.Fatal("precondition: OnOff.Toggle is not fabric-scoped and Groups.AddGroup is")
 	}
-	pase := WithAuthModePASE(WithFabricFilter(context.Background(), false, noFabric))
-	caseSession := WithSubject(WithFabricFilter(context.Background(), false, fabric), caseSubject, nil)
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: datatype.FabricIndex(noFabric)})
+	caseSession := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), NodeID: datatype.NodeID(caseSubject)})
 	for _, c := range []struct {
 		name       string
 		ctx        context.Context
@@ -50,18 +54,18 @@ func TestWildcardInvokeTargetGates(t *testing.T) {
 		run        bool
 		aclChecked bool
 	}{
-		{"PASE, not fabric-scoped", pase, wildcardInvoke(onOff, toggle), wantRun, false},
-		{"PASE, fabric-scoped", pase, wildcardInvoke(groups, addGroup), wantNoRun, false},
-		{"CASE, fabric-scoped", caseSession, wildcardInvoke(groups, addGroup), wantRun, true},
+		{"PASE, not fabric-scoped", pase, wildcardInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle)), wantRun, false},
+		{"PASE, fabric-scoped", pase, wildcardInvoke(datatype.ClusterID(groups), datatype.CommandID(addGroup)), wantNoRun, false},
+		{"CASE, fabric-scoped", caseSession, wildcardInvoke(datatype.ClusterID(groups), datatype.CommandID(addGroup)), wantRun, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			d := &plainWildcardDispatcher{}
-			ctx := WithTimedInteraction(c.ctx, false)
-			HandleInvokeRequest(ctx, d, InvokeRequest{Invokes: []CommandInvocation{c.cmd}})
+			ctx := contract.WithSubject(c.ctx, func() contract.Subject { s := contract.SubjectOf(c.ctx); s.Timed = false; return s }())
+			HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), InvokeRequest{Invokes: []CommandInvocation{c.cmd}})
 			eps := make([]uint16, 0, len(d.ran()))
 			for _, p := range d.ran() {
-				eps = append(eps, p.Endpoint)
+				eps = append(eps, uint16(p.Endpoint))
 			}
 			want := []uint16(nil)
 			if c.run {
@@ -77,17 +81,15 @@ func TestWildcardInvokeTargetGates(t *testing.T) {
 	}
 }
 
-// TestGroupWriteNeedsGroupSubjectAndAuthorizingWriter pins
-// HandleGroupWriteRequest's guard: a write without a Group subject in the
-// context, or against a dispatcher that cannot authorize a write per
-// endpoint, is answered SUCCESS without judging or writing anything —
-// there is no group to map the path to and no gate to hold. The
-// unsuppressed and timed checks before it still apply (controls in
-// group_parity_matterjs_test.go). Mutation pair (R2-P5 fxcode 3): the
-// guard `!ok || !canWrite` turned off fails both cases — the first judges
-// the concrete path (InvalidAction), the second calls the absent writer
-// (nil interface).
-func TestGroupWriteNeedsGroupSubjectAndAuthorizingWriter(t *testing.T) {
+// TestGroupWriteNeedsGroupSubject pins HandleGroupWriteRequest's guard: a
+// write whose subject is no group's is answered SUCCESS without judging or
+// writing anything — there is no group to map the path to and no gate to
+// hold. The unsuppressed and timed checks before it still apply (controls
+// in group_parity_matterjs_test.go). Mutation (R2-P5 fxcode 3): the guard
+// turned off judges the concrete path (InvalidAction). A dispatcher that
+// cannot authorize a write per endpoint is no [GroupDispatcher]; handing
+// it to the handler does not compile (TestGroupHandlersNeedAGroupDispatcher).
+func TestGroupWriteNeedsGroupSubject(t *testing.T) {
 	t.Parallel()
 	group := ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}
 	concrete := group
@@ -98,20 +100,33 @@ func TestGroupWriteNeedsGroupSubjectAndAuthorizingWriter(t *testing.T) {
 	t.Run("no group subject", func(t *testing.T) {
 		t.Parallel()
 		d := &groupFakeDispatcher{}
-		ctx := WithFabricFilter(context.Background(), false, 7)
-		if got := HandleGroupWriteRequest(ctx, d, write(concrete)); got != StatusSuccess {
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7})
+		if got := HandleGroupWriteRequest(ctx, d, contract.SubjectOf(ctx), write(concrete)); got != StatusSuccess {
 			t.Errorf("status %v, want SUCCESS", got)
 		}
 		if len(d.written) != 0 || len(d.acl) != 0 {
 			t.Errorf("wrote %v, checked %v; want nothing", d.written, d.acl)
 		}
 	})
-	t.Run("no authorizing writer", func(t *testing.T) {
-		t.Parallel()
-		// plainDispatcher (group_parity_matterjs_test.go) is a Dispatcher
-		// and nothing else.
-		if got := HandleGroupWriteRequest(groupCtx(2, 3), plainDispatcher{}, write(group)); got != StatusSuccess {
-			t.Errorf("status %v, want SUCCESS", got)
+}
+
+// TestGroupHandlersNeedAGroupDispatcher pins that a group message to a
+// dispatcher that cannot run one is a compile error (B7, #68): every group
+// handler takes a [GroupDispatcher], and a plain [Dispatcher] is not one.
+func TestGroupHandlersNeedAGroupDispatcher(t *testing.T) {
+	t.Parallel()
+	group := reflect.TypeFor[GroupDispatcher]()
+	if reflect.TypeFor[Dispatcher]().Implements(group) {
+		t.Fatal("a plain Dispatcher implements GroupDispatcher")
+	}
+	for name, handler := range map[string]any{
+		"HandleGroupInvokeRequest": HandleGroupInvokeRequest,
+		"HandleGroupInvoke":        HandleGroupInvoke,
+		"HandleGroupWriteRequest":  HandleGroupWriteRequest,
+		"HandleGroupWrite":         HandleGroupWrite,
+	} {
+		if got := reflect.TypeOf(handler).In(1); got != group {
+			t.Errorf("%s takes a %v, want an im.GroupDispatcher", name, got)
 		}
-	})
+	}
 }

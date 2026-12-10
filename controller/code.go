@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
@@ -33,7 +34,8 @@ type PairingCode struct {
 	Version uint8
 	// VendorID and ProductID are the code's vendor and product; 0 is
 	// unspecified, as an 11-digit manual code always is.
-	VendorID, ProductID uint16
+	VendorID  datatype.VendorID
+	ProductID uint16
 	// Flow is the QR payload's commissioning flow: 0 Standard, 1 User
 	// Action Required, 2 Custom; 0 for a manual code, which carries none.
 	Flow uint8
@@ -95,7 +97,7 @@ func ParsePairingCode(code string) (PairingCode, error) {
 // its long discriminator for a QR code, its short one for a manual code —
 // the identifier matter.js's commissionNode discovers by
 // (CommissioningController.ts:465-503 at db021da0).
-func (p PairingCode) Identifier() discovery.Identifier {
+func (p PairingCode) Identifier() DiscoveryIdentifier {
 	if p.Manual {
 		return discovery.ByShortDiscriminator(uint8(p.Discriminator)) //nolint:gosec // a manual code's 4-bit discriminator
 	}
@@ -116,7 +118,7 @@ const DefaultDiscoveryTimeout = 15 * time.Minute
 // :84-116 at db021da0; a ContinuousDiscovery, Peers.discover,
 // packages/node/src/node/client/Peers.ts:204-206). The end of the
 // search's time or of ctx is no error; a closed controller is.
-func (c *Controller) Discover(ctx context.Context, id discovery.Identifier, timeout time.Duration) ([]client.Device, error) {
+func (c *Controller) Discover(ctx context.Context, id DiscoveryIdentifier, timeout time.Duration) ([]client.Device, error) {
 	return c.DiscoverWith(ctx, id, timeout, DiscoverOptions{})
 }
 
@@ -140,7 +142,7 @@ type DiscoverOptions struct {
 // discovery.FindAll session (matter.js ContinuousDiscovery), with First a
 // discovery.FindInstance one (InstanceDiscovery); a device is reported
 // once it has an address.
-func (c *Controller) DiscoverWith(ctx context.Context, id discovery.Identifier, timeout time.Duration, opts DiscoverOptions) ([]client.Device, error) {
+func (c *Controller) DiscoverWith(ctx context.Context, id DiscoveryIdentifier, timeout time.Duration, opts DiscoverOptions) ([]client.Device, error) {
 	st, ok := c.open()
 	if !ok || st.names == nil {
 		return nil, errClosed

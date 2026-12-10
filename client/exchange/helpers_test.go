@@ -8,13 +8,18 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/netip"
 	"sync"
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // fakeClock is the test clock, a [clocktest.Fake] (timers fire, in order,
@@ -33,7 +38,7 @@ func newFakeClock() *fakeClock { return &fakeClock{Fake: clocktest.New(time.Unix
 // a deadline that is set only afterwards and the timer never fires — the
 // stress job's "send did not return" of TestNextTimeoutIsMaxPeerResponseTime
 // (#306, nightly 2026-10-31), recorded before the arm until then.
-func (c *fakeClock) AfterFunc(d time.Duration, f func()) Timer {
+func (c *fakeClock) AfterFunc(d time.Duration, f func()) clock.Timer {
 	t := c.Fake.AfterFunc(d, f)
 	c.mu.Lock()
 	c.started = append(c.started, d)
@@ -53,7 +58,7 @@ func (c *fakeClock) pendingTimers() int { return c.Pending() }
 
 // sent is one datagram the manager sent.
 type sent struct {
-	to    *net.UDPAddr
+	to    route.Route
 	bytes []byte
 }
 
@@ -73,7 +78,7 @@ func (c *fakeConn) Send(dst *net.UDPAddr, payload []byte) error {
 	if c.fail != nil {
 		return c.fail
 	}
-	d := sent{to: dst, bytes: append([]byte(nil), payload...)}
+	d := sent{to: route.FromUDPAddr(dst), bytes: append([]byte(nil), payload...)}
 	c.out = append(c.out, d)
 	c.ch <- d
 	return nil
@@ -117,14 +122,18 @@ func (c *fakeConn) none(t *testing.T) {
 	}
 }
 
-var peerAddr = &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+var peerAddr = route.UDP(netip.MustParseAddrPort("[::1]:5540"))
+
+// bleRoute is the route of a BTP manager's peripheral: a reliable
+// carrier, its sessions run no MRP.
+var bleRoute = route.BLE("aa:bb:cc:dd:ee:ff")
 
 // newTestManager is a manager on a fake socket and clock, jitter fixed.
 func newTestManager(t *testing.T, cfg Config) (*Manager, *fakeConn, *fakeClock) {
 	t.Helper()
 	conn := newFakeConn()
-	clock := newFakeClock()
-	cfg.Clock = clock
+	clk := newFakeClock()
+	cfg.Clock = clk
 	if cfg.Rand == nil {
 		cfg.Rand = func() float64 { return 0.5 }
 	}
@@ -132,8 +141,8 @@ func newTestManager(t *testing.T, cfg Config) (*Manager, *fakeConn, *fakeClock) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
-	return m, conn, clock
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
+	return m, conn, clk
 }
 
 // decoded is a datagram split into its headers.
@@ -161,24 +170,24 @@ func decodeUnsecured(t *testing.T, b []byte) decoded {
 type peer struct {
 	m       *Manager
 	s       *Session
-	counter uint32
+	counter datatype.MessageCounter
 }
 
 // reply sends the peer's message on exchange xid as the responder.
-func (p *peer) reply(xid, protocol uint16, opcode uint8, needsAck bool, ack *uint32, payload []byte) uint32 {
+func (p *peer) reply(xid datatype.ExchangeID, protocol uint16, opcode uint8, needsAck bool, ack *datatype.MessageCounter, payload []byte) uint32 {
 	p.counter++
 	return p.replyWith(p.counter, xid, protocol, opcode, needsAck, ack, payload)
 }
 
-func (p *peer) replyWith(counter uint32, xid, protocol uint16, opcode uint8, needsAck bool, ack *uint32, payload []byte) uint32 {
-	hdr := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: p.s.NodeID()}
+func (p *peer) replyWith(counter datatype.MessageCounter, xid datatype.ExchangeID, protocol uint16, opcode uint8, needsAck bool, ack *datatype.MessageCounter, payload []byte) uint32 {
+	hdr := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: uint64(p.s.NodeID())}
 	proto := message.ProtocolHeader{NeedsAck: needsAck, Opcode: opcode, ExchangeID: xid, ProtocolID: protocol}
 	if ack != nil {
 		proto.HasAck, proto.AckCounter = true, *ack
 	}
-	b := append(hdr.Marshal(), proto.Marshal()...)
-	p.m.HandleDatagram(append(b, payload...), peerAddr)
-	return counter
+	b := append(headerBytes(hdr), headerBytes(proto)...)
+	p.m.HandleMessage(append(b, payload...), peerAddr)
+	return uint32(counter)
 }
 
 // securePeer is the far side of a secure session.
@@ -201,12 +210,18 @@ func newSecureConfig() channel.Config {
 // it with its peer.
 func newSecurePair(t *testing.T, m *Manager, id uint16, suppress bool) (*Session, *securePeer) {
 	t.Helper()
+	return newSecurePairOn(t, m, id, suppress, peerAddr)
+}
+
+// newSecurePairOn is newSecurePair on the route r.
+func newSecurePairOn(t *testing.T, m *Manager, id uint16, suppress bool, r route.Route) (*Session, *securePeer) {
+	t.Helper()
 	s, err := m.NewSecureSession(SecureSessionConfig{
-		ID:   id,
-		Addr: peerAddr,
+		ID:    datatype.SessionID(id),
+		Route: r,
 		Channel: channel.Config{
 			EncryptKey: keyI2R, DecryptKey: keyR2I,
-			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7000 + id,
+			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: datatype.SessionID(0x7000 + id),
 		},
 		PeerParameters:   PeerParameters(nil),
 		SuppressPeerLoss: suppress,
@@ -214,7 +229,7 @@ func newSecurePair(t *testing.T, m *Manager, id uint16, suppress bool) (*Session
 	if err != nil {
 		t.Fatal(err)
 	}
-	ch, err := channel.New(channel.Config{EncryptKey: keyR2I, DecryptKey: keyI2R, LocalNodeID: 0x2222, PeerNodeID: 0x1111, PeerSessionID: id})
+	ch, err := channel.New(channel.Config{EncryptKey: keyR2I, DecryptKey: keyI2R, LocalNodeID: 0x2222, PeerNodeID: 0x1111, PeerSessionID: datatype.SessionID(id)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,21 +255,21 @@ func (p *securePeer) decode(t *testing.T, b []byte) decoded {
 }
 
 // send delivers the peer's message to the manager and returns its bytes.
-func (p *securePeer) send(t *testing.T, sessionID uint16, proto message.ProtocolHeader, payload []byte) []byte {
+func (p *securePeer) send(t *testing.T, sessionID datatype.SessionID, proto message.ProtocolHeader, payload []byte) []byte {
 	t.Helper()
 	return p.sendFrom(t, peerAddr, sessionID, proto, payload)
 }
 
 // sendFrom is send from the source address src.
-func (p *securePeer) sendFrom(t *testing.T, src *net.UDPAddr, sessionID uint16, proto message.ProtocolHeader, payload []byte) []byte {
+func (p *securePeer) sendFrom(t *testing.T, src route.Route, sessionID datatype.SessionID, proto message.ProtocolHeader, payload []byte) []byte {
 	t.Helper()
 	hdr := message.Header{SessionID: sessionID}
-	sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
+	sealed, err := p.ch.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := append(hdr.Marshal(), sealed.Ciphertext...)
-	p.m.HandleDatagram(b, src)
+	b := append(headerBytes(hdr), sealed.Ciphertext...)
+	p.m.HandleMessage(b, src)
 	return b
 }
 
@@ -276,4 +291,4 @@ func waitErr(t *testing.T, ch <-chan error) error {
 	}
 }
 
-func u32(v uint32) *uint32 { return &v }
+func counterPtr(v datatype.MessageCounter) *datatype.MessageCounter { return &v }

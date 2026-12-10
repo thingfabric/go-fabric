@@ -9,9 +9,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
-	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/surface"
@@ -39,7 +40,7 @@ func TestGarageAheadFeatures(t *testing.T) {
 			t.Fatal(err)
 		}
 		srv := g.server()
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		latch := true
 		if _, err := d.Server(ccldef.ClusterID).MatterInvoke(ctx, ccldef.CmdMoveTo, ccldef.MoveToRequest{Latch: &latch}); err != nil {
 			t.Fatalf("MoveTo latch: %v", err)
@@ -112,7 +113,7 @@ func TestValveLevelFeatures(t *testing.T) {
 		v := newDemoValve("lvl", 300)
 		ctx := context.Background()
 		forty := uint8(40)
-		if err := v.Open(ctx, valve.OpenRequest{TargetLevel: &forty}); err != nil {
+		if err := v.Open(ctx, valvedef.OpenRequest{TargetLevel: &forty}); err != nil {
 			t.Fatal(err)
 		}
 		if l, ok := v.TargetLevel(); !ok || l != 40 {
@@ -126,7 +127,7 @@ func TestValveLevelFeatures(t *testing.T) {
 		if _, ok := v.TargetLevel(); ok {
 			t.Fatal("TargetLevel after arrival is not null")
 		}
-		if err := v.Open(ctx, valve.OpenRequest{TargetLevel: &forty}); err != nil {
+		if err := v.Open(ctx, valvedef.OpenRequest{TargetLevel: &forty}); err != nil {
 			t.Fatal(err)
 		}
 		if _, ok := v.TargetLevel(); ok {

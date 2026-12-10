@@ -13,12 +13,15 @@ package attestation
 // option; parseAttCert's flag is exercised by TestProfileAcceptViolation.
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // profileRefusal is a refusal the test expects: a profile violation or a
@@ -373,8 +376,8 @@ func TestProfileParser(t *testing.T) {
 // the attestation fields empty, so it fails at the first check.
 func profileValidate(t *testing.T, dac, pai []byte) *Error {
 	t.Helper()
-	_, err := Validate(Context{Challenge: make([]byte, 16)}, Data{
-		DAC: dac, PAI: pai, Signature: make([]byte, 64), Nonce: make([]byte, 32), VendorID: new(uint16(0xFFF1)), ProductID: new(uint16(0x8000)),
+	_, err := Validate(context.Background(), Context{Challenge: make([]byte, 16), Store: Unchecked()}, Data{
+		DAC: dac, PAI: pai, Signature: make([]byte, 64), Nonce: make([]byte, 32), VendorID: new(datatype.VendorID(0xFFF1)), ProductID: new(uint16(0x8000)),
 	})
 	var ae *Error
 	if !errors.As(err, &ae) {

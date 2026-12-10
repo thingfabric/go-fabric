@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -37,16 +38,16 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTripCommand(t, Definition, CmdAddGroup, spec.Request, AddGroupRequest{GroupId: uint16(1), GroupName: "x"})
-	spectest.RoundTripCommand(t, Definition, CmdAddGroupResponse, spec.Response, AddGroupResponse{Status: Status(0), GroupId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdViewGroup, spec.Request, ViewGroupRequest{GroupId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdViewGroupResponse, spec.Response, ViewGroupResponse{Status: Status(0), GroupId: uint16(1), GroupName: "x"})
-	spectest.RoundTripCommand(t, Definition, CmdGetGroupMembership, spec.Request, GetGroupMembershipRequest{GroupList: []uint16{uint16(1)}})
-	spectest.RoundTripCommand(t, Definition, CmdGetGroupMembershipResponse, spec.Response, GetGroupMembershipResponse{Capacity: spec.ValueOf(uint8(1)), GroupList: []uint16{uint16(1)}})
-	spectest.RoundTripCommand(t, Definition, CmdRemoveGroup, spec.Request, RemoveGroupRequest{GroupId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdRemoveGroupResponse, spec.Response, RemoveGroupResponse{Status: Status(0), GroupId: uint16(1)})
+	spectest.RoundTripCommand(t, Definition, CmdAddGroup, spec.Request, AddGroupRequest{GroupId: datatype.GroupID(1), GroupName: "x"})
+	spectest.RoundTripCommand(t, Definition, CmdAddGroupResponse, spec.Response, AddGroupResponse{Status: Status(0), GroupId: datatype.GroupID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdViewGroup, spec.Request, ViewGroupRequest{GroupId: datatype.GroupID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdViewGroupResponse, spec.Response, ViewGroupResponse{Status: Status(0), GroupId: datatype.GroupID(1), GroupName: "x"})
+	spectest.RoundTripCommand(t, Definition, CmdGetGroupMembership, spec.Request, GetGroupMembershipRequest{GroupList: []datatype.GroupID{datatype.GroupID(1)}})
+	spectest.RoundTripCommand(t, Definition, CmdGetGroupMembershipResponse, spec.Response, GetGroupMembershipResponse{Capacity: spec.ValueOf(uint8(1)), GroupList: []datatype.GroupID{datatype.GroupID(1)}})
+	spectest.RoundTripCommand(t, Definition, CmdRemoveGroup, spec.Request, RemoveGroupRequest{GroupId: datatype.GroupID(1)})
+	spectest.RoundTripCommand(t, Definition, CmdRemoveGroupResponse, spec.Response, RemoveGroupResponse{Status: Status(0), GroupId: datatype.GroupID(1)})
 	spectest.RoundTripCommand(t, Definition, CmdRemoveAllGroups, spec.Request, RemoveAllGroupsRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdAddGroupIfIdentifying, spec.Request, AddGroupIfIdentifyingRequest{GroupId: uint16(1), GroupName: "x"})
+	spectest.RoundTripCommand(t, Definition, CmdAddGroupIfIdentifying, spec.Request, AddGroupIfIdentifyingRequest{GroupId: datatype.GroupID(1), GroupName: "x"})
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -87,7 +88,7 @@ func TestTypedServer(t *testing.T) {
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
@@ -96,7 +97,7 @@ func TestTypedServer(t *testing.T) {
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -117,7 +118,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleAddGroup(func(context.Context, AddGroupRequest) (AddGroupResponse, error) { return AddGroupResponse{}, nil }); err == nil {
@@ -149,7 +150,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("Declare: NoFeatures beside Features is not refused")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -173,7 +174,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdAddGroup}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdAddGroup}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

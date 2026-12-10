@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"slices"
 
+	electricalgridconditions "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
+
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
@@ -20,11 +22,13 @@ import (
 	dwadef "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	hepadef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
+	washerdef "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	rfadef "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
 	tadef "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The appliance, sensor-configuration and energy servers of the
@@ -38,36 +42,50 @@ import (
 // the declaration's Initial, ModifyEnabledAlarms accepted where the
 // selection mandates it. A TemperatureAlarm without the thresholds its
 // features serve keeps the generated server.
-func alarmServer(build func(alarmbase.Config) (*alarmbase.Server, error)) serverFactory {
-	return func(b defaultBuild) (contract.ClusterServer, error) {
-		cfg := alarmbase.Config{
-			Features:            b.opts.Features,
-			ModifyEnabledAlarms: slices.Contains(b.opts.Commands, dwadef.CmdModifyEnabledAlarms),
-			Delegate:            alarmDelegateOf(b.ports),
+func alarmServer(b defaultBuild) (contract.ClusterServer, error) {
+	var in alarmInitial
+	configFrom(&in, b.def, b.initial)
+	commands, delegate := slices.Clone(b.opts.Commands), alarmDelegateOf(b.ports)
+	var (
+		srv *alarmbase.Server
+		err error
+	)
+	switch b.def.ID {
+	case dwadef.ClusterID:
+		srv, err = alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{
+			Features: dwadef.Feature(b.opts.Features), Supported: in.Supported, Latch: in.Latch, Mask: in.Mask, State: in.State,
+			Commands: commands, Delegate: delegate,
+		})
+	case rfadef.ClusterID:
+		srv, err = alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Supported: in.Supported, Mask: in.Mask, State: in.State})
+	default:
+		cfg := alarmbase.TemperatureAlarmConfig{
+			Features: tadef.Feature(b.opts.Features), Supported: in.Supported, Latch: in.Latch, Mask: in.Mask, State: in.State,
+			Commands: commands, Delegate: delegate,
 		}
-		configFrom(&cfg, b.def, b.initial)
-		for _, id := range []uint32{
+		for _, id := range []datatype.AttributeID{
 			tadef.AttrCriticalOverTemperatureThreshold, tadef.AttrMajorOverTemperatureThreshold, tadef.AttrMinorOverTemperatureThreshold,
 			tadef.AttrMinorUnderTemperatureThreshold, tadef.AttrMajorUnderTemperatureThreshold, tadef.AttrCriticalUnderTemperatureThreshold,
 		} {
-			if b.def.ID != tadef.ClusterID {
-				break
-			}
 			if v, ok := b.initial[id].(int16); ok {
 				if cfg.Thresholds == nil {
-					cfg.Thresholds = map[uint32]int16{}
+					cfg.Thresholds = map[datatype.AttributeID]int16{}
 				}
 				cfg.Thresholds[id] = v
 				delete(b.initial, id)
 			}
 		}
-		srv, err := build(cfg)
-		if errors.Is(err, alarmbase.ErrThresholds) || errors.Is(err, alarmbase.ErrAdjustableThresholds) {
-			return nil, notServed(err)
-		}
-		return srv, err
+		srv, err = alarmbase.NewTemperatureAlarm(cfg)
 	}
+	if errors.Is(err, alarmbase.ErrThresholds) || errors.Is(err, alarmbase.ErrAdjustableThresholds) {
+		return nil, notServed(err)
+	}
+	return srv, err
 }
+
+// alarmInitial are the alarm bitmaps of an AlarmBase derivation's
+// Initial, by attribute name (configFrom).
+type alarmInitial struct{ Supported, Latch, Mask, State uint32 }
 
 // alarmDelegateOf is the Delegate an AlarmBase derivation's declaration
 // carries, nil without one.
@@ -93,17 +111,7 @@ func alarmDelegateOf(ports any) alarmbase.Delegate {
 // BooleanStateConfiguration server without a delegate ([boolcfg.New]),
 // with the optional attributes the selection mandates.
 func newBooleanStateConfigurationServer(b defaultBuild) (contract.ClusterServer, error) {
-	var optional boolcfg.Optional
-	for id, o := range map[uint32]boolcfg.Optional{
-		bscdef.AttrDefaultSensitivityLevel: boolcfg.OptionalDefaultSensitivityLevel,
-		bscdef.AttrAlarmsEnabled:           boolcfg.OptionalAlarmsEnabled,
-		bscdef.AttrSensorFault:             boolcfg.OptionalSensorFault,
-	} {
-		if slices.Contains(b.opts.Attributes, id) {
-			optional |= o
-		}
-	}
-	cfg := boolcfg.Config{Features: boolcfg.Feature(b.opts.Features), Optional: optional}
+	cfg := boolcfg.Config{Features: bscdef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes)}
 	if d, ok := b.ports.(bscdef.Declare); ok && d.Delegate != nil {
 		cfg.Delegate = d.Delegate
 	}
@@ -129,25 +137,16 @@ func filterServer(build func(filter.Config) (*filter.Server, error)) serverFacto
 		if reset && resetter == nil {
 			return nil, notServed(filter.ErrNoResetter)
 		}
-		var optional filter.Optional
-		if reset {
-			optional |= filter.OptionalResetCondition
-		}
-		if slices.Contains(b.opts.Attributes, hepadef.AttrInPlaceIndicator) {
-			optional |= filter.OptionalInPlaceIndicator
-		}
-		if slices.Contains(b.opts.Attributes, hepadef.AttrLastChangedTime) {
-			optional |= filter.OptionalLastChangedTime
-		}
 		cfg := filter.Config{
-			Features: filter.Feature(b.opts.Features), Optional: optional, Resetter: resetter, LastChangedTimeWriter: writer,
+			Features: hepadef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes), Commands: slices.Clone(b.opts.Commands),
+			Resetter: resetter, LastChangedTimeWriter: writer,
 			Clock: b.clock,
 		}
 		configFrom(&cfg, b.def, b.initial)
 		// ReplacementProductList is Config.ReplacementProducts.
 		if v, ok := b.initial[hepadef.AttrReplacementProductList]; ok {
-			if c, ok := spec.Convert(v, reflect.TypeFor[[]filter.ReplacementProduct]()); ok && c.IsValid() {
-				cfg.ReplacementProducts, _ = c.Interface().([]filter.ReplacementProduct)
+			if c, ok := spec.Convert(v, reflect.TypeFor[[]hepadef.ReplacementProductStruct]()); ok && c.IsValid() {
+				cfg.ReplacementProducts, _ = c.Interface().([]hepadef.ReplacementProductStruct)
 				delete(b.initial, hepadef.AttrReplacementProductList)
 			}
 		}
@@ -187,7 +186,7 @@ func filterPortsOf(ports any) (filter.Resetter, filter.LastChangedTimeWriter) {
 // valid NumberOfRinses): without them that selection keeps the generated
 // server.
 func newLaundryWasherControlsServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := appliance.WasherConfig{Features: b.opts.Features}
+	cfg := appliance.WasherConfig{Features: washerdef.Feature(b.opts.Features)}
 	configFrom(&cfg, b.def, b.initial)
 	srv, err := appliance.NewLaundryWasherControls(cfg)
 	if errors.Is(err, appliance.ErrLaundryValue) {
@@ -201,7 +200,7 @@ func newLaundryWasherControlsServer(b defaultBuild) (contract.ClusterServer, err
 // Celsius, no lockout, ScheduleProgrammingVisibility where the selection
 // mandates it.
 func newThermostatUIServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := thermo.ThermostatUIConfig{}
+	cfg := thermo.ThermostatUIConfig{Logger: b.logger}
 	if d, ok := b.ports.(tuidef.Declare); ok && d.SettingStore != nil {
 		cfg.Settings = d.SettingStore
 		if b.key != "" {
@@ -219,7 +218,7 @@ func newThermostatUIServer(b defaultBuild) (contract.ClusterServer, error) {
 // ([energy.NewCommodityPrice]), without a price until the host sets one.
 func newCommodityPriceServer(b defaultBuild) (contract.ClusterServer, error) {
 	return energy.NewCommodityPrice(energy.CommodityPriceConfig{
-		Features:         energy.CommodityPriceFeature(b.opts.Features),
+		Features:         cpdef.Feature(b.opts.Features),
 		DetailedPrice:    slices.Contains(b.opts.Commands, cpdef.CmdGetDetailedPriceRequest),
 		DetailedForecast: slices.Contains(b.opts.Commands, cpdef.CmdGetDetailedForecastRequest),
 	})
@@ -229,7 +228,7 @@ func newCommodityPriceServer(b defaultBuild) (contract.ClusterServer, error) {
 // ([energy.NewElectricalGridConditions]).
 func newGridConditionsServer(b defaultBuild) (contract.ClusterServer, error) {
 	return energy.NewElectricalGridConditions(energy.GridConditionsConfig{
-		Features: energy.GridConditionsFeature(b.opts.Features),
+		Features: electricalgridconditions.Feature(b.opts.Features),
 	})
 }
 
@@ -238,7 +237,7 @@ func newGridConditionsServer(b defaultBuild) (contract.ClusterServer, error) {
 // attributes and commands the selection mandates.
 func newEnergyEvseServer(b defaultBuild) (contract.ClusterServer, error) {
 	return energy.NewEnergyEvse(energy.EvseConfig{
-		Features:                 energy.EvseFeature(b.opts.Features),
+		Features:                 evsedef.Feature(b.opts.Features),
 		UserMaximumChargeCurrent: slices.Contains(b.opts.Attributes, evsedef.AttrUserMaximumChargeCurrent),
 		RandomizationDelayWindow: slices.Contains(b.opts.Attributes, evsedef.AttrRandomizationDelayWindow),
 		ApproximateEvEfficiency:  slices.Contains(b.opts.Attributes, evsedef.AttrApproximateEvEfficiency),

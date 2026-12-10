@@ -10,12 +10,15 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // fakeClock is the test clock, a [clocktest.Fake]: timers fire, in order,
@@ -46,7 +49,7 @@ type scripted struct {
 	conn    *fakeConn
 	session *exchange.Session
 	peer    *channel.Session
-	counter uint32
+	counter datatype.MessageCounter
 }
 
 func newScripted(t *testing.T) *scripted {
@@ -57,10 +60,10 @@ func newScripted(t *testing.T) *scripted {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	i2r, r2i := bytes.Repeat([]byte{0x11}, 16), bytes.Repeat([]byte{0x22}, 16)
 	s, err := m.NewSecureSession(exchange.SecureSessionConfig{
-		ID: 0x0101, Addr: peerAddr, FabricIndex: 1,
+		ID: 0x0101, Route: route.FromUDPAddr(peerAddr), FabricIndex: 1,
 		Channel:        channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7101},
 		PeerParameters: exchange.PeerParameters(nil),
 	})
@@ -140,11 +143,11 @@ func (s *scripted) send(t *testing.T, proto message.ProtocolHeader, payload []by
 	t.Helper()
 	s.counter++
 	hdr := message.Header{SessionID: 0x0101, MessageCounter: 0x100 + s.counter}
-	sealed, err := s.peer.Encrypt(&hdr, hdr.SecurityFlags(), append(proto.Marshal(), payload...))
+	sealed, err := s.peer.Encrypt(&hdr, hdr.SecurityFlags(), append(headerBytes(proto), payload...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.mgr.HandleDatagram(append(hdr.Marshal(), sealed.Ciphertext...), peerAddr)
+	s.mgr.HandleMessage(append(headerBytes(hdr), sealed.Ciphertext...), route.FromUDPAddr(peerAddr))
 }
 
 // scriptedNode is a client node over a scripted session.
@@ -157,7 +160,7 @@ type scriptedNode struct {
 
 // newScriptedNode builds a node over a scripted session; cfg's Interaction
 // is set, its Clock and Rand default to the harness's.
-func newScriptedNode(t *testing.T, cfg client.Config) *scriptedNode {
+func newScriptedNode(t *testing.T, cfg client.Config, observe ...func(*client.Node)) *scriptedNode {
 	t.Helper()
 	s := newScripted(t)
 	reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
@@ -170,9 +173,12 @@ func newScriptedNode(t *testing.T, cfg client.Config) *scriptedNode {
 	if cfg.Rand == nil {
 		cfg.Rand = func() float64 { return 0 }
 	}
-	n, err := client.New(cfg)
+	n, err := client.New(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, o := range observe {
+		o(n)
 	}
 	t.Cleanup(func() { _ = n.Close(context.Background()) })
 	return &scriptedNode{scripted: s, reg: reg, c: c, node: n}

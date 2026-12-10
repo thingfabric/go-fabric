@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -35,12 +36,12 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, TLSCertStruct{Caid: uint16(1), Certificate: spectest.Ptr([]byte{1}), FabricIndex: uint8(1)}, spec.DecodeStruct[TLSCertStruct])
-	spectest.RoundTrip(t, TLSClientCertificateDetailStruct{Ccdid: uint16(1), ClientCertificate: spectest.Ptr(spec.ValueOf([]byte{1})), IntermediateCertificates: spectest.Ptr([][]byte{[]byte{1}}), FabricIndex: uint8(1)}, spec.DecodeStruct[TLSClientCertificateDetailStruct])
+	spectest.RoundTrip(t, TLSCertStruct{Caid: uint16(1), Certificate: spectest.Ptr([]byte{1}), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[TLSCertStruct])
+	spectest.RoundTrip(t, TLSClientCertificateDetailStruct{Ccdid: uint16(1), ClientCertificate: spectest.Ptr(spec.ValueOf([]byte{1})), IntermediateCertificates: spectest.Ptr([][]byte{[]byte{1}}), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[TLSClientCertificateDetailStruct])
 	spectest.RoundTripCommand(t, Definition, CmdProvisionRootCertificate, spec.Request, ProvisionRootCertificateRequest{Certificate: []byte{1}, Caid: spec.ValueOf(uint16(1))})
 	spectest.RoundTripCommand(t, Definition, CmdProvisionRootCertificateResponse, spec.Response, ProvisionRootCertificateResponse{Caid: uint16(1)})
 	spectest.RoundTripCommand(t, Definition, CmdFindRootCertificate, spec.Request, FindRootCertificateRequest{Caid: spec.ValueOf(uint16(1))})
-	spectest.RoundTripCommand(t, Definition, CmdFindRootCertificateResponse, spec.Response, FindRootCertificateResponse{CertificateDetails: []TLSCertStruct{TLSCertStruct{Caid: uint16(1), Certificate: spectest.Ptr([]byte{1}), FabricIndex: uint8(1)}}})
+	spectest.RoundTripCommand(t, Definition, CmdFindRootCertificateResponse, spec.Response, FindRootCertificateResponse{CertificateDetails: []TLSCertStruct{TLSCertStruct{Caid: uint16(1), Certificate: spectest.Ptr([]byte{1}), FabricIndex: datatype.FabricIndex(1)}}})
 	spectest.RoundTripCommand(t, Definition, CmdLookupRootCertificate, spec.Request, LookupRootCertificateRequest{Fingerprint: []byte{1}})
 	spectest.RoundTripCommand(t, Definition, CmdLookupRootCertificateResponse, spec.Response, LookupRootCertificateResponse{Caid: uint16(1)})
 	spectest.RoundTripCommand(t, Definition, CmdRemoveRootCertificate, spec.Request, RemoveRootCertificateRequest{Caid: uint16(1)})
@@ -48,12 +49,12 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTripCommand(t, Definition, CmdClientCsrResponse, spec.Response, ClientCsrResponse{Ccdid: uint16(1), Csr: []byte{1}, NonceSignature: []byte{1}})
 	spectest.RoundTripCommand(t, Definition, CmdProvisionClientCertificate, spec.Request, ProvisionClientCertificateRequest{Ccdid: uint16(1), ClientCertificate: []byte{1}, IntermediateCertificates: [][]byte{[]byte{1}}})
 	spectest.RoundTripCommand(t, Definition, CmdFindClientCertificate, spec.Request, FindClientCertificateRequest{Ccdid: spec.ValueOf(uint16(1))})
-	spectest.RoundTripCommand(t, Definition, CmdFindClientCertificateResponse, spec.Response, FindClientCertificateResponse{CertificateDetails: []TLSClientCertificateDetailStruct{TLSClientCertificateDetailStruct{Ccdid: uint16(1), ClientCertificate: spectest.Ptr(spec.ValueOf([]byte{1})), IntermediateCertificates: spectest.Ptr([][]byte{[]byte{1}}), FabricIndex: uint8(1)}}})
+	spectest.RoundTripCommand(t, Definition, CmdFindClientCertificateResponse, spec.Response, FindClientCertificateResponse{CertificateDetails: []TLSClientCertificateDetailStruct{TLSClientCertificateDetailStruct{Ccdid: uint16(1), ClientCertificate: spectest.Ptr(spec.ValueOf([]byte{1})), IntermediateCertificates: spectest.Ptr([][]byte{[]byte{1}}), FabricIndex: datatype.FabricIndex(1)}}})
 	spectest.RoundTripCommand(t, Definition, CmdLookupClientCertificate, spec.Request, LookupClientCertificateRequest{Fingerprint: []byte{1}})
 	spectest.RoundTripCommand(t, Definition, CmdLookupClientCertificateResponse, spec.Response, LookupClientCertificateResponse{Ccdid: uint16(1)})
 	spectest.RoundTripCommand(t, Definition, CmdRemoveClientCertificate, spec.Request, RemoveClientCertificateRequest{Ccdid: uint16(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrProvisionedRootCertificates, spec.List[TLSCertStruct]([]TLSCertStruct{TLSCertStruct{Caid: uint16(1), Certificate: spectest.Ptr([]byte{1}), FabricIndex: uint8(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrProvisionedClientCertificates, spec.List[TLSClientCertificateDetailStruct]([]TLSClientCertificateDetailStruct{TLSClientCertificateDetailStruct{Ccdid: uint16(1), ClientCertificate: spectest.Ptr(spec.ValueOf([]byte{1})), IntermediateCertificates: spectest.Ptr([][]byte{[]byte{1}}), FabricIndex: uint8(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrProvisionedRootCertificates, spec.List[TLSCertStruct]([]TLSCertStruct{TLSCertStruct{Caid: uint16(1), Certificate: spectest.Ptr([]byte{1}), FabricIndex: datatype.FabricIndex(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrProvisionedClientCertificates, spec.List[TLSClientCertificateDetailStruct]([]TLSClientCertificateDetailStruct{TLSClientCertificateDetailStruct{Ccdid: uint16(1), ClientCertificate: spectest.Ptr(spec.ValueOf([]byte{1})), IntermediateCertificates: spectest.Ptr([][]byte{[]byte{1}}), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -108,19 +109,19 @@ func TestTypedServer(t *testing.T) {
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
 		MaxRootCertificates:           spectest.Ptr(uint8(5)),
-		ProvisionedRootCertificates:   spectest.Ptr([]TLSCertStruct{TLSCertStruct{Caid: uint16(1), Certificate: spectest.Ptr([]byte{1}), FabricIndex: uint8(1)}}),
+		ProvisionedRootCertificates:   spectest.Ptr([]TLSCertStruct{TLSCertStruct{Caid: uint16(1), Certificate: spectest.Ptr([]byte{1}), FabricIndex: datatype.FabricIndex(1)}}),
 		MaxClientCertificates:         spectest.Ptr(uint8(2)),
-		ProvisionedClientCertificates: spectest.Ptr([]TLSClientCertificateDetailStruct{TLSClientCertificateDetailStruct{Ccdid: uint16(1), ClientCertificate: spectest.Ptr(spec.ValueOf([]byte{1})), IntermediateCertificates: spectest.Ptr([][]byte{[]byte{1}}), FabricIndex: uint8(1)}}),
+		ProvisionedClientCertificates: spectest.Ptr([]TLSClientCertificateDetailStruct{TLSClientCertificateDetailStruct{Ccdid: uint16(1), ClientCertificate: spectest.Ptr(spec.ValueOf([]byte{1})), IntermediateCertificates: spectest.Ptr([][]byte{[]byte{1}}), FabricIndex: datatype.FabricIndex(1)}}),
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -147,7 +148,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleProvisionRootCertificate(func(context.Context, ProvisionRootCertificateRequest) (ProvisionRootCertificateResponse, error) {
@@ -188,7 +189,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleRemoveClientCertificate: a command the server does not accept was registered")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -223,7 +224,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 9 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdProvisionRootCertificate}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdProvisionRootCertificate}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

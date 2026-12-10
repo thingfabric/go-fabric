@@ -6,6 +6,7 @@ package core
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	ecodef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -72,12 +74,12 @@ type EcosystemDirectory interface {
 //     the accessing fabric otherwise.
 //
 // Reading needs Manage ("R F M"), which the embedded definition instance
-// answers through [contract.ClusterAttributeReadPrivilege].
+// answers through [contract.ClusterDescription].
 type EcosystemInformation struct {
 	*specserver.Elements
 	cluster.AttributeChanges
 
-	dv  cluster.DataVersionTracker
+	dv  contract.DataVersionTracker
 	dir EcosystemDirectory
 
 	host   specserver.HostHandlers
@@ -87,17 +89,14 @@ type EcosystemInformation struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*EcosystemInformation)(nil)
-	_ contract.ClusterDataVersion            = (*EcosystemInformation)(nil)
-	_ contract.ClusterAttributeLister        = (*EcosystemInformation)(nil)
-	_ contract.ClusterAttributeReadPrivilege = (*EcosystemInformation)(nil)
-	_ contract.FabricScopedReader            = (*EcosystemInformation)(nil)
-	_ contract.AttributeChangeNotifier       = (*EcosystemInformation)(nil)
-	_ contract.EventReceiver                 = (*EcosystemInformation)(nil)
-	_ specserver.AttributeSetter             = (*EcosystemInformation)(nil)
-	_ specserver.CommandRegistrar            = (*EcosystemInformation)(nil)
-	_ specserver.EventEmitting               = (*EcosystemInformation)(nil)
-	_ specserver.BeforeWriteSetter           = (*EcosystemInformation)(nil)
+	_ contract.ClusterServer           = (*EcosystemInformation)(nil)
+	_ contract.ClusterDataVersion      = (*EcosystemInformation)(nil)
+	_ contract.AttributeChangeNotifier = (*EcosystemInformation)(nil)
+	_ contract.EventReceiver           = (*EcosystemInformation)(nil)
+	_ specserver.AttributeSetter       = (*EcosystemInformation)(nil)
+	_ specserver.CommandRegistrar      = (*EcosystemInformation)(nil)
+	_ specserver.EventEmitting         = (*EcosystemInformation)(nil)
+	_ specserver.BeforeWriteSetter     = (*EcosystemInformation)(nil)
 )
 
 // ecoInst is the definition bound: no features, both attributes
@@ -110,9 +109,20 @@ var ecoInst = func() *specserver.Elements {
 	return inst
 }()
 
-// NewEcosystemInformation builds the server over dir.
-func NewEcosystemInformation(dir EcosystemDirectory) *EcosystemInformation {
-	return &EcosystemInformation{Elements: ecoInst, dir: dir}
+// EcosystemInformationConfig is an EcosystemInformation server's
+// configuration.
+type EcosystemInformationConfig struct {
+	// Directory is the host's directory of devices and locations the
+	// server serves; required.
+	Directory EcosystemDirectory
+}
+
+// NewEcosystemInformation builds the server over cfg.Directory.
+func NewEcosystemInformation(cfg EcosystemInformationConfig) (*EcosystemInformation, error) {
+	if cfg.Directory == nil {
+		return nil, errors.New("core: EcosystemInformation: a directory is required")
+	}
+	return &EcosystemInformation{Elements: ecoInst, dir: cfg.Directory}, nil
 }
 
 // DirectoryChanged tells the server the host's directory moved: both
@@ -124,27 +134,52 @@ func (e *EcosystemInformation) DirectoryChanged() {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (e *EcosystemInformation) MatterDataVersion() uint32 { return e.dv.Current() }
+func (e *EcosystemInformation) MatterDataVersion() datatype.DataVersion { return e.dv.Current() }
 
-// MatterRead answers a read with no Interaction Model request behind it:
+// readPlain answers a read with no Interaction Model request behind it:
 // every fabric's entries in full.
-func (e *EcosystemInformation) MatterRead(attrID uint32) (any, bool) {
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
+func (e *EcosystemInformation) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return e.read(context.Background(), attrID, false, 0, false)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader].
-func (e *EcosystemInformation) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
-	filtered, fabric, request := im.LookupFabricFilter(ctx)
+// readScoped is MatterRead's read by its reader.
+func (e *EcosystemInformation) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	subject := contract.SubjectOf(ctx)
+	fabric, filtered, request := subject.FabricView()
 	if !request {
-		return e.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+		return e.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
 	return e.read(ctx, attrID, filtered, fabric, true)
+}
+
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (e *EcosystemInformation) MatterDescribe() contract.ClusterDescription {
+	d := e.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [EcosystemInformation.readScoped] for a reader its value depends on, and
+// [EcosystemInformation.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (e *EcosystemInformation) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := e.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, e.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return e.readPlain(attrID)
 }
 
 // read projects the directory for one reader. scoped is false for a local
 // read, which sees everything; otherwise filtered and fabric say whose
 // entries are listed and whose are disclosed.
-func (e *EcosystemInformation) read(ctx context.Context, attrID uint32, filtered bool, fabric uint8, scoped bool) (any, bool) {
+func (e *EcosystemInformation) read(ctx context.Context, attrID datatype.AttributeID, filtered bool, fabric datatype.FabricIndex, scoped bool) (any, bool) {
 	switch attrID {
 	case ecodef.AttrDeviceDirectory:
 		out := spec.List[spec.Encodable]{}
@@ -166,7 +201,7 @@ func (e *EcosystemInformation) read(ctx context.Context, attrID uint32, filtered
 			}
 		}
 		return out, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return e.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -177,7 +212,7 @@ func (e *EcosystemInformation) read(ctx context.Context, attrID uint32, filtered
 // every other read lists the entry whole. The dispatcher withholds the
 // fabric-sensitive fields of another fabric's entry from a request, as it
 // scopes every fabric-scoped attribute of the model.
-func scopeEntry(v spec.Encodable, owner uint8, filtered bool, fabric uint8, scoped bool) (spec.Encodable, bool) {
+func scopeEntry(v spec.Encodable, owner datatype.FabricIndex, filtered bool, fabric datatype.FabricIndex, scoped bool) (spec.Encodable, bool) {
 	if scoped && filtered && (owner != fabric || fabric == 0) {
 		return nil, false
 	}
@@ -251,22 +286,21 @@ func ecosystemLocations(in []ecodef.EcosystemLocationStruct) []ecodef.EcosystemL
 	return out
 }
 
-func validFabricIndex(f uint8) bool { return f >= ecoMinFabricIndex && f <= ecoMaxFabricIndex }
-
-// MatterWrite refuses: both attributes are read-only (access "R F M").
-func (e *EcosystemInformation) MatterWrite(_ context.Context, attrID uint32, value any) error {
-	_, err := e.ValidateWrite(attrID, value, nil)
-	return err
+func validFabricIndex(f datatype.FabricIndex) bool {
+	return f >= ecoMinFabricIndex && f <= ecoMaxFabricIndex
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (e *EcosystemInformation) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return false, e.MatterWrite(ctx, attrID, value)
+// MatterWrite refuses: both attributes are read-only (access "R F M").
+func (e *EcosystemInformation) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	_, err := e.ValidateWrite(attrID, value, nil)
+	if err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke answers UNSUPPORTED_COMMAND: the cluster has no commands.
-func (e *EcosystemInformation) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (e *EcosystemInformation) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, im.UnsupportedCommandf("EcosystemInformation: command 0x%02X is not supported", cmdID)
 }
 
@@ -276,7 +310,8 @@ func (e *EcosystemInformation) MatterInvoke(_ context.Context, cmdID uint32, _ a
 // read from the host's [EcosystemDirectory], which tells a change with
 // [EcosystemInformation.DirectoryChanged]. Each refuses with
 // [specserver.ErrNotHeld]; an empty map changes nothing.
-func (e *EcosystemInformation) SetAttributes(values map[uint32]any) error {
+func (e *EcosystemInformation) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
 		if _, err := e.CheckSet(id, values[id], nil); err != nil {
@@ -291,13 +326,13 @@ func (e *EcosystemInformation) SetAttributes(values map[uint32]any) error {
 
 // Handle implements [specserver.CommandRegistrar]. EcosystemInformation has no
 // command, so every handler is refused with [specserver.ErrNotAccepted].
-func (e *EcosystemInformation) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (e *EcosystemInformation) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return e.host.Register(e.Elements, cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. EcosystemInformation defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (e *EcosystemInformation) EmitEvent(eventID uint32, data any) error {
+func (e *EcosystemInformation) EmitEvent(eventID datatype.EventID, data any) error {
 	return e.events.EmitEvent(e.Elements, eventID, data)
 }
 
@@ -309,7 +344,7 @@ func (e *EcosystemInformation) SetMatterEventEmitter(emitter contract.EventEmitt
 // SetBeforeWrite implements [specserver.BeforeWriteSetter]. Both attributes are
 // read-only, so every controller write is refused before a veto would
 // run; fn is kept and never called.
-func (e *EcosystemInformation) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (e *EcosystemInformation) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	e.veto.Set(fn)
 }
 

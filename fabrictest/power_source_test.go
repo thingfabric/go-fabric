@@ -10,6 +10,7 @@ import (
 	"time"
 
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -20,13 +21,13 @@ import (
 func TestPowerSourceEndpointList(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	own, err := device.NewPowerSource(device.Options{StableKey: device.StringKey("own"), Name: "own"},
+	own, err := device.NewPowerSource(context.Background(), device.Options{StableKey: device.StringKey("own"), Name: "own"},
 		powersourcedef.Declare{Features: powersourcedef.FeatureWired, Initial: powersourcedef.Patch{Order: new(uint8(0))}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	named := []uint16{7, 8}
-	declared, err := device.NewPowerSource(device.Options{StableKey: device.StringKey("declared"), Name: "declared"},
+	named := []datatype.EndpointNumber{7, 8}
+	declared, err := device.NewPowerSource(context.Background(), device.Options{StableKey: device.StringKey("declared"), Name: "declared"},
 		powersourcedef.Declare{Features: powersourcedef.FeatureWired, Initial: powersourcedef.Patch{Order: new(uint8(1)), EndpointList: &named}})
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +50,7 @@ func TestPowerSourceEndpointList(t *testing.T) {
 	}
 	ownEP, _ := own.EndpointNumber()
 	st := read(own)
-	if got := st.EndpointList; !slices.Equal(got, []uint16{ownEP}) {
+	if got := st.EndpointList; !slices.Equal(got, []datatype.EndpointNumber{ownEP}) {
 		t.Errorf("EndpointList %v, want the device's own endpoint %d", got, ownEP)
 	}
 	// matter.js PowerSourceServer.initialize's defaults for a wired source.

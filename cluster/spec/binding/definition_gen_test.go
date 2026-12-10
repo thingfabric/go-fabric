@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -35,8 +36,8 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, TargetStruct{Node: spectest.Ptr(uint64(1)), Group: spectest.Ptr(uint16(1)), Endpoint: spectest.Ptr(uint16(1)), Cluster: spectest.Ptr(uint32(1)), FabricIndex: uint8(1)}, spec.DecodeStruct[TargetStruct])
-	spectest.RoundTripAttribute(t, Definition, AttrBinding, spec.List[TargetStruct]([]TargetStruct{TargetStruct{Node: spectest.Ptr(uint64(1)), Group: spectest.Ptr(uint16(1)), Endpoint: spectest.Ptr(uint16(1)), Cluster: spectest.Ptr(uint32(1)), FabricIndex: uint8(1)}}))
+	spectest.RoundTrip(t, TargetStruct{Node: spectest.Ptr(datatype.NodeID(1)), Group: spectest.Ptr(datatype.GroupID(1)), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Cluster: spectest.Ptr(datatype.ClusterID(1)), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[TargetStruct])
+	spectest.RoundTripAttribute(t, Definition, AttrBinding, spec.List[TargetStruct]([]TargetStruct{TargetStruct{Node: spectest.Ptr(datatype.NodeID(1)), Group: spectest.Ptr(datatype.GroupID(1)), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Cluster: spectest.Ptr(datatype.ClusterID(1)), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -84,11 +85,11 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)

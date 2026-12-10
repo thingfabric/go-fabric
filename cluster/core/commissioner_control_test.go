@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -36,13 +37,13 @@ func (f reverseCommissionerFunc) CommissionNode(ctx context.Context, rc ReverseC
 type ccEvents struct {
 	mu  sync.Mutex
 	got []commctrldef.CommissioningRequestResultEvent
-	eps []uint16
+	eps []datatype.EndpointNumber
 	ch  chan struct{}
 }
 
 func newCCEvents() *ccEvents { return &ccEvents{ch: make(chan struct{}, 16)} }
 
-func (e *ccEvents) MatterEmitEvent(endpoint uint16, clusterID, eventID uint32, data any, _ contract.EventPriority) {
+func (e *ccEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, _ contract.EventPriority) {
 	if clusterID != commctrldef.ClusterID || eventID != commctrldef.EventCommissioningRequestResult {
 		return
 	}
@@ -102,14 +103,14 @@ func newCCHarness(t *testing.T, edit func(*CommissionerControlConfig)) *ccHarnes
 	}
 	c.SetMatterEventEmitter(h.events)
 	c.SetEndpoint(1)
-	t.Cleanup(c.Close)
+	t.Cleanup(func() { _ = c.Close(context.Background()) })
 	h.c = c
 	return h
 }
 
 // caseCtx is a request over CASE from nodeID on fabric 1.
-func caseCtx(nodeID uint64) context.Context {
-	return im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), nodeID, nil)
+func caseCtx(nodeID datatype.NodeID) context.Context {
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: nodeID, FabricFiltered: true})
 }
 
 func (h *ccHarness) request(ctx context.Context, id uint64) error {
@@ -124,9 +125,9 @@ func (h *ccHarness) commission(ctx context.Context, id uint64, timeout uint16) (
 }
 
 const (
-	goodRequest uint64 = 0x1234567887654321
-	badRequest  uint64 = 0x1234567887654322
-	clientNode  uint64 = 112233
+	goodRequest uint64          = 0x1234567887654321
+	badRequest  uint64          = 0x1234567887654322
+	clientNode  datatype.NodeID = 112233
 )
 
 // TestCommissionerControlCASEOnly: both commands over PASE, a group or a
@@ -136,9 +137,18 @@ func TestCommissionerControlCASEOnly(t *testing.T) {
 	t.Parallel()
 	h := newCCHarness(t, nil)
 	for name, ctx := range map[string]context.Context{
-		"PASE":       im.WithAuthModePASE(caseCtx(clientNode)),
-		"group":      im.WithGroupSubject(caseCtx(clientNode), im.GroupSubject{GroupID: 7}),
-		"no subject": im.WithFabricFilter(context.Background(), true, 1),
+		"PASE": contract.WithSubject(caseCtx(clientNode), func() contract.Subject {
+			s := contract.SubjectOf(caseCtx(clientNode))
+			s.AuthMode = contract.AuthModePASE
+			return s
+		}()),
+		"group": contract.WithSubject(caseCtx(clientNode), func() contract.Subject {
+			s := contract.SubjectOf(caseCtx(clientNode))
+			s.AuthMode = contract.AuthModeGroup
+			s.Group = contract.GroupSubject{GroupID: 7}
+			return s
+		}()),
+		"no subject": contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}),
 	} {
 		if err := h.request(ctx, goodRequest); statusOf(err) != im.StatusUnsupportedAccess {
 			t.Errorf("%s RequestCommissioningApproval: %v", name, err)
@@ -149,7 +159,11 @@ func TestCommissionerControlCASEOnly(t *testing.T) {
 	}
 	// ResponseTimeoutSeconds is checked before the session (CCC:189-201).
 	for _, timeout := range []uint16{29, 121} {
-		if _, err := h.commission(im.WithAuthModePASE(caseCtx(clientNode)), goodRequest, timeout); statusOf(err) != im.StatusConstraintError {
+		if _, err := h.commission(contract.WithSubject(caseCtx(clientNode), func() contract.Subject {
+			s := contract.SubjectOf(caseCtx(clientNode))
+			s.AuthMode = contract.AuthModePASE
+			return s
+		}()), goodRequest, timeout); statusOf(err) != im.StatusConstraintError {
 			t.Errorf("timeout %d: %v", timeout, err)
 		}
 	}
@@ -205,7 +219,7 @@ func TestCommissionerControlApproved(t *testing.T) {
 			"unknown request id": func() error { _, err := h.commission(ctx, badRequest, 30); return err },
 			"another client":     func() error { _, err := h.commission(caseCtx(clientNode+1), goodRequest, 30); return err },
 			"another fabric": func() error {
-				_, err := h.commission(im.WithSubject(im.WithFabricFilter(context.Background(), true, 2), clientNode, nil), goodRequest, 30)
+				_, err := h.commission(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: clientNode, FabricFiltered: true}), goodRequest, 30)
 				return err
 			},
 		} {
@@ -331,7 +345,9 @@ func TestCommissionerControlClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-h.approved
-	h.c.Close()
+	if err := h.c.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	select {
 	case <-h.events.ch:
 		t.Fatal("a result after Close")
@@ -339,6 +355,42 @@ func TestCommissionerControlClose(t *testing.T) {
 	}
 	if err := h.request(caseCtx(clientNode), goodRequest); statusOf(err) != im.StatusFailure {
 		t.Fatalf("after Close: %v", err)
+	}
+}
+
+// TestCommissionerControlCloseBounded: a ReverseCommissioner that ignores
+// its cancelled context holds Close only until Close's own context ends
+// (ADR 0026 principle 5); a later Close, once the call returned, waits it
+// out.
+func TestCommissionerControlCloseBounded(t *testing.T) {
+	t.Parallel()
+	release := make(chan struct{})
+	started := make(chan struct{})
+	h := newCCHarness(t, func(c *CommissionerControlConfig) {
+		c.Commissioner = reverseCommissionerFunc(func(context.Context, ReverseCommissioning) error {
+			close(started)
+			<-release
+			return nil
+		})
+	})
+	if err := h.request(caseCtx(clientNode), goodRequest); err != nil {
+		t.Fatal(err)
+	}
+	<-h.approved
+	h.decisions <- true
+	h.events.next(t)
+	if _, err := h.commission(caseCtx(clientNode), goodRequest, 30); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if err := h.c.Close(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Close with the commissioning held: %v, want the deadline", err)
+	}
+	close(release)
+	if err := h.c.Close(context.Background()); err != nil {
+		t.Fatalf("Close after the commissioning returned: %v", err)
 	}
 }
 
@@ -364,8 +416,9 @@ func TestCommissioningApprovalRequestMatches(t *testing.T) {
 	t.Parallel()
 	r := CommissioningApprovalRequest{VendorID: 0xFFF1, ProductID: 0x8001}
 	for _, tc := range []struct {
-		vid, pid uint16
-		want     bool
+		vid  datatype.VendorID
+		pid  uint16
+		want bool
 	}{
 		{0xFFF1, 0x8001, true},
 		{0, 0, true},

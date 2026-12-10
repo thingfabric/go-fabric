@@ -7,8 +7,11 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	sdef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestHeldServerReadsTheServersState: the specserver.Server a self-held server
@@ -18,17 +21,17 @@ import (
 func TestHeldServerReadsTheServersState(t *testing.T) {
 	t.Parallel()
 	sentinel := struct{ held bool }{true}
-	srv, err := newHeld(sdef.Definition, specserver.Selection{Features: uint32(sdef.FeatureSmokeAlarm)}, func(uint32) (any, bool) { return sentinel, true },
-		func(context.Context, uint32, any) (any, error) { return nil, nil })
+	srv, err := newHeld(sdef.Definition, specserver.Selection{Features: uint32(sdef.FeatureSmokeAlarm)}, func(datatype.AttributeID) (any, bool) { return sentinel, true },
+		func(context.Context, datatype.CommandID, any) (any, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
 	read := 0
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		if id >= 0xFFF8 {
 			continue // the globals are the instance's
 		}
-		if v, _ := srv.MatterRead(id); v != any(sentinel) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != any(sentinel) {
 			t.Errorf("attribute 0x%04X reads %v, want the server's own value", id, v)
 		}
 		read++

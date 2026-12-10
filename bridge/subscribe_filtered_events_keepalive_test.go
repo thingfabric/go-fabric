@@ -31,6 +31,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -40,7 +42,7 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 	t.Parallel()
 	const switchCluster, initialPress = 0x003B, 0x01
 	// A CASE subscriber of fabric 1 that no ACL entry grants anything.
-	rig := func(t *testing.T, sessionID uint16, eventPath im.ConcreteEventPath) (m *subscription.Manager, sub *subscription.Subscription, next func(what string) im.ReportData, t0 time.Time) {
+	rig := func(t *testing.T, sessionID datatype.SessionID, eventPath im.ConcreteEventPath) (m *subscription.Manager, sub *subscription.Subscription, next func(what string) im.ReportData, t0 time.Time) {
 		t.Helper()
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
@@ -55,9 +57,13 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 			t.Fatalf("Subscribe: %v", err)
 		}
 		target := subTarget{
-			fabricIndex: 1, subjectNodeID: 0xBBBB5555,
-			src: peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB5555,
-			exchangeID: 31, sessionID: sessionID, peerInitiator: true,
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB5555,
+			exchangeID:          31,
+			sessionID:           sessionID,
+			peerInitiator:       true,
+			subject:             contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB5555},
 		}
 		b.routing.subTargets.Store(sub.ID, target)
 		t0 = time.Now()
@@ -67,7 +73,7 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 		owed := []im.EventReport{{Path: im.ConcreteEventPath{
 			HasEndpoint: true, HasCluster: true, HasEvent: true, Endpoint: 1, Cluster: switchCluster, Event: initialPress,
 		}, Number: 1}}
-		if left := b.authorizedEventReports(context.Background(), target, owed); len(left) != 0 {
+		if left := b.authorizedEventReports(context.Background(), b.Dispatcher(), target, owed); len(left) != 0 {
 			t.Fatal("the event passes the subscriber's access check: the test filters nothing")
 		}
 		next = func(what string) im.ReportData {

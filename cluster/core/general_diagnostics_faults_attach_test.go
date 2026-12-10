@@ -27,16 +27,15 @@ func (h *lateFaultHost) OnMatterValueChanged(cb func()) func() {
 }
 
 // TestGeneralDiagnosticsFaultsChangedWhileAttaching pins R2-P1-core-09: a
-// fault the host registers while SetFaultSource attaches — after the old
+// fault the host registers while the server attaches its Faults port — after the old
 // order's read, before its subscription — is served, not lost until the
 // host's next notification.
 func TestGeneralDiagnosticsFaultsChangedWhileAttaching(t *testing.T) {
 	t.Parallel()
 	sensor := uint8(gendiagdef.HardwareFaultSensor)
-	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
-	t.Cleanup(g.Stop)
 	host := &lateFaultHost{late: contract.Faults{Hardware: []uint8{sensor}}}
-	g.SetFaultSource(host)
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot, Faults: host}))
+	t.Cleanup(g.Stop)
 	settle(t, g)
 	if got := readFaults(t, g, gendiagAttrActiveHardwareFaults); !slices.Equal(got, []uint8{sensor}) {
 		t.Fatalf("ActiveHardwareFaults %v, want the fault registered while the server attached", got)

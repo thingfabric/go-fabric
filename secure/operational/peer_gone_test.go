@@ -10,12 +10,13 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // peerGoneCall is one call of the peer-gone hook.
 type peerGoneCall struct {
-	fabricIndex uint8
-	peerNodeID  uint64
+	fabricIndex datatype.FabricIndex
+	peerNodeID  datatype.NodeID
 	cause       PeerGoneCause
 }
 
@@ -26,7 +27,7 @@ type peerGoneRecorder struct {
 }
 
 func (r *peerGoneRecorder) wire(m *Manager) {
-	m.SetOnPeerGone(func(fabricIndex uint8, peerNodeID uint64, cause PeerGoneCause) {
+	m.SetOnPeerGone(func(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, cause PeerGoneCause) {
 		r.mu.Lock()
 		r.calls = append(r.calls, peerGoneCall{fabricIndex, peerNodeID, cause})
 		r.mu.Unlock()
@@ -60,10 +61,10 @@ func TestPeerGoneHookCarriesTheCause(t *testing.T) {
 		sessionManagerOpen(t, m, 0x0100, peerGoneA, 0x0100, false)
 		sessionManagerOpen(t, m, 0x0101, peerGoneA, 0x0101, false)
 		sessionManagerOpen(t, m, 0x0200, peerGoneB, 0x0200, false)
-		if n := m.ClosePeerLostBefore(sessionManagerFabric, peerGoneA, m.RegistrationCount()); n != 2 {
+		if n := m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(peerGoneA), m.RegistrationCount()); n != 2 {
 			t.Fatalf("closed %d, want 2", n)
 		}
-		want := []peerGoneCall{{sessionManagerFabric, peerGoneA, PeerGoneLost}}
+		want := []peerGoneCall{{sessionManagerFabric, datatype.NodeID(peerGoneA), PeerGoneLost}}
 		if got := rec.snapshot(); !slices.Equal(got, want) {
 			t.Fatalf("hook calls %v, want %v", got, want)
 		}
@@ -76,7 +77,7 @@ func TestPeerGoneHookCarriesTheCause(t *testing.T) {
 		sessionManagerOpen(t, m, 0x0100, peerGoneA, 0x0100, false)
 		before := m.RegistrationCount()
 		sessionManagerOpen(t, m, 0x0101, peerGoneA, 0x0101, false)
-		if n := m.ClosePeerLostBefore(sessionManagerFabric, peerGoneA, before); n != 1 {
+		if n := m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(peerGoneA), before); n != 1 {
 			t.Fatalf("closed %d, want 1", n)
 		}
 		if got := rec.snapshot(); len(got) != 0 {
@@ -92,7 +93,7 @@ func TestPeerGoneHookCarriesTheCause(t *testing.T) {
 		if err := m.Close(e.SessionID); err != nil {
 			t.Fatal(err)
 		}
-		want := []peerGoneCall{{sessionManagerFabric, peerGoneA, PeerGoneClosed}}
+		want := []peerGoneCall{{sessionManagerFabric, datatype.NodeID(peerGoneA), PeerGoneClosed}}
 		if got := rec.snapshot(); !slices.Equal(got, want) {
 			t.Fatalf("hook calls %v, want %v", got, want)
 		}
@@ -107,7 +108,7 @@ func TestPeerGoneHookCarriesTheCause(t *testing.T) {
 		sessionManagerOpen(t, m, 0x0100, peerGoneA, 0x0100, false)
 		clk.Advance(reaperTestIdle + time.Second)
 		m.reapIdle(reaperTestIdle)
-		want := []peerGoneCall{{sessionManagerFabric, peerGoneA, PeerGoneClosed}}
+		want := []peerGoneCall{{sessionManagerFabric, datatype.NodeID(peerGoneA), PeerGoneClosed}}
 		if got := rec.snapshot(); !slices.Equal(got, want) {
 			t.Fatalf("hook calls %v, want %v", got, want)
 		}
@@ -150,13 +151,13 @@ func TestPeerGoneHookRunsOutsideTheLock(t *testing.T) {
 	other := sessionManagerOpen(t, m, 0x0200, peerGoneB, 0x0200, false)
 	sessionManagerOpen(t, m, 0x0100, peerGoneA, 0x0100, false)
 	var reentered []PeerGoneCause
-	m.SetOnPeerGone(func(_ uint8, peerNodeID uint64, cause PeerGoneCause) {
+	m.SetOnPeerGone(func(_ datatype.FabricIndex, peerNodeID datatype.NodeID, cause PeerGoneCause) {
 		reentered = append(reentered, cause)
-		if peerNodeID == peerGoneA {
+		if peerNodeID == datatype.NodeID(peerGoneA) {
 			_ = m.Close(other.SessionID)
 		}
 	})
-	m.ClosePeerLostBefore(sessionManagerFabric, peerGoneA, m.RegistrationCount())
+	m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(peerGoneA), m.RegistrationCount())
 	if len(reentered) != 2 || reentered[0] != PeerGoneLost || reentered[1] != PeerGoneClosed {
 		t.Fatalf("causes %v, want [lost closed]", reentered)
 	}

@@ -14,13 +14,14 @@ import (
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // gatedEnableDelegate holds the first AlarmsEnabledChanged it hears until
 // release closes, and records every value in the order it heard them.
 type gatedEnableDelegate struct {
 	mu      sync.Mutex
-	heard   []boolcfg.AlarmMode
+	heard   []def.AlarmModeBitmap
 	entered chan struct{}
 	release chan struct{}
 }
@@ -51,10 +52,10 @@ func newGatedEnable(t *testing.T) (*boolcfg.Server, *gatedEnableDelegate) {
 	t.Helper()
 	d := &gatedEnableDelegate{entered: make(chan struct{}), release: make(chan struct{})}
 	srv, err := boolcfg.New(boolcfg.Config{
-		Features:        boolcfg.FeatureVisual | boolcfg.FeatureAudible,
-		Optional:        boolcfg.OptionalAlarmsEnabled,
-		AlarmsSupported: boolcfg.AlarmVisual | boolcfg.AlarmAudible,
-		AlarmsEnabled:   boolcfg.AlarmVisual | boolcfg.AlarmAudible,
+		Features:        def.FeatureVisual | def.FeatureAudible,
+		Attributes:      []datatype.AttributeID{def.AttrAlarmsEnabled},
+		AlarmsSupported: def.AlarmModeVisual | def.AlarmModeAudible,
+		AlarmsEnabled:   def.AlarmModeVisual | def.AlarmModeAudible,
 		Delegate:        d,
 	})
 	if err != nil {
@@ -63,7 +64,7 @@ func newGatedEnable(t *testing.T) (*boolcfg.Server, *gatedEnableDelegate) {
 	return srv, d
 }
 
-func enableDisable(ctx context.Context, srv *boolcfg.Server, alarms boolcfg.AlarmMode, done chan<- error) {
+func enableDisable(ctx context.Context, srv *boolcfg.Server, alarms def.AlarmModeBitmap, done chan<- error) {
 	_, err := srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm, def.EnableDisableAlarmRequest{AlarmsToEnableDisable: alarms})
 	done <- err
 }
@@ -78,9 +79,9 @@ func TestEnableDisableAlarmStoresInTheOrderTheDelegateHeard(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv, d := newGatedEnable(t)
 		doneA, doneB := make(chan error, 1), make(chan error, 1)
-		go enableDisable(context.Background(), srv, boolcfg.AlarmVisual, doneA)
+		go enableDisable(context.Background(), srv, def.AlarmModeVisual, doneA)
 		<-d.entered
-		go enableDisable(context.Background(), srv, boolcfg.AlarmAudible, doneB)
+		go enableDisable(context.Background(), srv, def.AlarmModeAudible, doneB)
 		synctest.Wait() // B is through, or waits behind A
 		close(d.release)
 		for _, done := range []chan error{doneA, doneB} {
@@ -92,7 +93,7 @@ func TestEnableDisableAlarmStoresInTheOrderTheDelegateHeard(t *testing.T) {
 		if got := srv.State().AlarmsEnabled; got != last {
 			t.Errorf("AlarmsEnabled 0x%02X; the Delegate heard 0x%02X last (order %v)", got, last, d.heard)
 		}
-		if got, _ := srv.MatterRead(def.AttrAlarmsEnabled); fmt.Sprint(got) != strconv.FormatUint(uint64(last), 10) {
+		if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrAlarmsEnabled); fmt.Sprint(got) != strconv.FormatUint(uint64(last), 10) {
 			t.Errorf("AlarmsEnabled serves %v; the Delegate heard 0x%02X last", got, last)
 		}
 	})
@@ -108,11 +109,11 @@ func TestWaitingAlarmCommandEndsWithItsContext(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv, d := newGatedEnable(t)
 		doneA := make(chan error, 1)
-		go enableDisable(context.Background(), srv, boolcfg.AlarmVisual, doneA)
+		go enableDisable(context.Background(), srv, def.AlarmModeVisual, doneA)
 		<-d.entered
 		ctx, cancel := context.WithCancel(context.Background())
 		doneB := make(chan error, 1)
-		go enableDisable(ctx, srv, boolcfg.AlarmAudible, doneB)
+		go enableDisable(ctx, srv, def.AlarmModeAudible, doneB)
 		synctest.Wait()
 		cancel()
 		if err := <-doneB; err == nil {
@@ -123,7 +124,7 @@ func TestWaitingAlarmCommandEndsWithItsContext(t *testing.T) {
 			if again {
 				again = false
 				done := make(chan error, 1)
-				enableDisable(context.Background(), srv, boolcfg.AlarmVisual|boolcfg.AlarmAudible, done)
+				enableDisable(context.Background(), srv, def.AlarmModeVisual|def.AlarmModeAudible, done)
 				<-done
 			}
 		})
@@ -132,10 +133,10 @@ func TestWaitingAlarmCommandEndsWithItsContext(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if got := srv.State().AlarmsEnabled; got != boolcfg.AlarmVisual|boolcfg.AlarmAudible {
+		if got := srv.State().AlarmsEnabled; got != def.AlarmModeVisual|def.AlarmModeAudible {
 			t.Errorf("AlarmsEnabled 0x%02X after the listener's EnableDisableAlarm(0x03)", got)
 		}
-		if len(d.heard) != 2 || d.heard[1] != boolcfg.AlarmVisual|boolcfg.AlarmAudible {
+		if len(d.heard) != 2 || d.heard[1] != def.AlarmModeVisual|def.AlarmModeAudible {
 			t.Errorf("the Delegate heard %v, want [0x01 0x03]", d.heard)
 		}
 	})

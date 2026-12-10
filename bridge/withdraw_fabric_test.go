@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -47,6 +48,7 @@ func TestWithdrawFabric_RemovesAnnouncedOperationalRecord(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: unexpected error: %v", err)
 		}
@@ -59,16 +61,16 @@ func TestWithdrawFabric_RemovesAnnouncedOperationalRecord(t *testing.T) {
 		compressedID := [8]byte{0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88}
 		nodeID := uint64(0x0102030405060708)
 
-		b.AnnounceFabric(ctx, 1, compressedID, nodeID)
+		b.AnnounceFabric(ctx, 1, compressedID, datatype.NodeID(nodeID))
 		svc := mdns.BuildOperationalService(mdns.OperationalServiceConfig{
 			CompressedFabricID: compressedID,
-			NodeID:             nodeID,
+			NodeID:             datatype.NodeID(nodeID),
 		})
 		if !activeOperationalInstances(noop)[svc.InstanceName] {
 			t.Fatalf("AnnounceFabric: instance %q not found in Active() after publish", svc.InstanceName)
 		}
 
-		b.WithdrawFabric(ctx, 1, compressedID, nodeID)
+		b.WithdrawFabric(ctx, 1, compressedID, datatype.NodeID(nodeID))
 		if activeOperationalInstances(noop)[svc.InstanceName] {
 			t.Errorf("WithdrawFabric: instance %q still present in Active() after withdraw", svc.InstanceName)
 		}
@@ -94,6 +96,7 @@ func TestWithdrawFabric_NeverAnnounced_NoPanic(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: unexpected error: %v", err)
 		}

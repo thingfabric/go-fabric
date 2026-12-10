@@ -8,9 +8,12 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/cluster/modebase"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	demdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -21,28 +24,28 @@ import (
 // harness resolves it there (internal/chiptool dtStateForecastEsa).
 func TestStateForecastEsa(t *testing.T) {
 	_, br := startFleetBridge(t)
-	esa := mountedEndpoint(t, br, "demo-esa-1")
-	if esa.DeviceType != deviceTypeDeviceEnergyManagement || !slices.Equal(esa.DeviceConditions, []string{conditionControllableEsa}) {
+	esa := mountedEndpoint(t, br, "demo:esa:1")
+	if esa.DeviceType != datatype.DeviceTypeID(deviceTypeDeviceEnergyManagement) || !slices.Equal(esa.DeviceConditions, []string{conditionControllableEsa}) {
 		t.Fatalf("esa endpoint %+v", esa)
 	}
-	if fm := readMounted(t, esa, demdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(0x7C) {
+	if fm := readMounted(t, esa, demdef.ClusterID, spec.AttrFeatureMap); fm != uint32(0x7C) {
 		t.Errorf("DeviceEnergyManagement FeatureMap = %v, want 0x7C", fm)
 	}
-	readMounted(t, esa, modebase.ClusterIDDeviceEnergyManagementMode, modebase.AttrCurrentMode)
+	readMounted(t, esa, deviceenergymanagementmode.ClusterID, rvcrunmode.AttrCurrentMode)
 	for _, v := range endpoint.ValidateDeviceTypes(br.Topology()) {
 		if v.Endpoint == esa.ID {
 			t.Errorf("device type violation: %s", v)
 		}
 	}
-	meter := mountedEndpoint(t, br, "demo-electricalmeter-1")
-	charger := mountedEndpoint(t, br, "demo-evse-1")
+	meter := mountedEndpoint(t, br, "demo:electricalmeter:1")
+	charger := mountedEndpoint(t, br, "demo:evse:1")
 	if esa.ID <= meter.ID || esa.ID <= charger.ID {
 		t.Errorf("esa endpoint %d, meter %d, charger %d: the ESA must come after both", esa.ID, meter.ID, charger.ID)
 	}
 	// No DeviceEnergyManagement endpoint lies between the meter and the
 	// ESA, so the harness's endpointAfter(meter, 0x050D) lands on it.
 	for _, ep := range br.Topology().Endpoints {
-		if ep.ID > meter.ID && ep.ID < esa.ID && ep.DeviceType == deviceTypeDeviceEnergyManagement {
+		if ep.ID > meter.ID && ep.ID < esa.ID && ep.DeviceType == datatype.DeviceTypeID(deviceTypeDeviceEnergyManagement) {
 			t.Errorf("endpoint %d (DeviceEnergyManagement) lies between the meter and the ESA", ep.ID)
 		}
 	}

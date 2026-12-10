@@ -4,6 +4,7 @@
 package paritytest
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"reflect"
@@ -12,15 +13,21 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // OneCommitSetter is a cluster server a host sets attributes of
-// (specserver.AttributeSetter) and that tells its change listeners of
-// them ([contract.AttributeChangeNotifier]).
+// (specserver.AttributeSetter), that tells its change listeners of them
+// ([contract.AttributeChangeNotifier]) and describes itself
+// ([contract.ClusterServer]'s MatterDescribe, which names the definition
+// the quieter attributes are read from).
 type OneCommitSetter interface {
-	MatterRead(attrID uint32) (value any, ok bool)
-	SetAttributes(values map[uint32]any) error
+	MatterDescribe() contract.ClusterDescription
+	MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool)
+	SetAttributes(patch specserver.Patch) error
 	OnAttributeChange(cb func(change contract.Change)) (unsubscribe func())
 }
 
@@ -41,7 +48,7 @@ type OneCommitSetter interface {
 //     quieter ("Q"): the set's own report. A quieter attribute's report is
 //     its throttle's, one each when it lets the change out at once; which
 //     attributes are quieter is read from the cluster's registered
-//     definition ([spec.Lookup] of MatterClusterID), and a second report
+//     definition ([spec.Lookup] of the description's ID), and a second report
 //     the definition cannot classify fails as not measurable;
 //   - when srv keeps a data version of its own (MatterDataVersion), the
 //     set advanced it at most once.
@@ -49,7 +56,7 @@ type OneCommitSetter interface {
 // The coverage test in this package holds every SetAttributes of a
 // cluster server under cluster/ to a call of this function naming its
 // type, or to an entry that says why the measurement is not performable.
-func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[uint32]any) {
+func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[datatype.AttributeID]any) {
 	tb.Helper()
 	if got := fmt.Sprintf("%T", srv); got != name {
 		tb.Fatalf("SetIsOneCommit: the server is %s, the call names %s", got, name)
@@ -58,12 +65,12 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 		tb.Fatalf("%s: SetIsOneCommit needs a set of one attribute or more", name)
 	}
 	ids := slices.Sorted(maps.Keys(values))
-	before := map[uint32]any{}
+	before := map[datatype.AttributeID]any{}
 	for _, id := range ids {
-		before[id], _ = srv.MatterRead(id)
+		before[id], _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 	}
-	versioned, ownVersion := srv.(interface{ MatterDataVersion() uint32 })
-	var v0 uint32
+	versioned, ownVersion := srv.(contract.ClusterDataVersion)
+	var v0 datatype.DataVersion
 	if ownVersion {
 		v0 = versioned.MatterDataVersion()
 	}
@@ -89,7 +96,7 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 			mu.Unlock()
 		})
 	}
-	err := srv.SetAttributes(values)
+	err := srv.SetAttributes(specbase.Values(values))
 	unsubscribe()
 	unreport()
 	mu.Lock()
@@ -98,7 +105,7 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 		tb.Fatalf("%s: SetAttributes(%v): %v", name, values, err)
 	}
 	for _, id := range ids {
-		if after, _ := srv.MatterRead(id); reflect.DeepEqual(after, before[id]) {
+		if after, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); reflect.DeepEqual(after, before[id]) {
 			tb.Fatalf("%s: attribute 0x%04X reads %v before and after the set: the set does not change it", name, id, after)
 		}
 	}
@@ -125,7 +132,7 @@ func checkReports(tb testing.TB, name string, srv OneCommitSetter, reports []con
 	if early {
 		tb.Errorf("%s: a report listener was told before the change listeners", name)
 	}
-	seen := map[uint32]bool{}
+	seen := map[datatype.AttributeID]bool{}
 	for _, r := range reports {
 		for _, id := range r.Attributes {
 			if seen[id] {
@@ -137,17 +144,14 @@ func checkReports(tb testing.TB, name string, srv OneCommitSetter, reports []con
 	if len(reports) < 2 {
 		return
 	}
-	var def *spec.Cluster
-	if c, ok := srv.(interface{ MatterClusterID() uint32 }); ok {
-		def = spec.Lookup(c.MatterClusterID())
-	}
+	def := spec.Lookup(srv.MatterDescribe().ID)
 	if def == nil {
 		tb.Errorf("%s: %d reports for one SetAttributes (%v) and no registered definition to tell the quieter attributes: not measurable", name, len(reports), reports)
 		return
 	}
 	plain := 0
 	for _, r := range reports {
-		if slices.ContainsFunc(r.Attributes, func(id uint32) bool {
+		if slices.ContainsFunc(r.Attributes, func(id datatype.AttributeID) bool {
 			a := def.Attribute(id)
 			return a == nil || !a.Quality.Quieter
 		}) {

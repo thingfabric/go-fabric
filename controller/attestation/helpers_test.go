@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -30,7 +31,7 @@ var (
 
 // chainSpec describes a PAI and DAC under the CSA test PAA (VID 0xFFF1).
 type chainSpec struct {
-	paiVID, dacVID, dacPID uint16
+	paiVID, dacVID, dacPID datatype.VendorID
 	paiNoVID               bool
 	// dacNoPID leaves the ProductID out of the DAC's subject; paiPID, when
 	// non-nil, puts one into the PAI's.
@@ -80,7 +81,7 @@ func skid(pub *ecdsa.PublicKey) []byte {
 	return s[:]
 }
 
-func name(cn string, vid uint16, withVID bool, pid uint16, withPID bool) pkix.Name {
+func name(cn string, vid datatype.VendorID, withVID bool, pid uint16, withPID bool) pkix.Name {
 	extra := []pkix.AttributeTypeAndValue{{Type: oidCN, Value: cn}}
 	if withVID {
 		extra = append(extra, pkix.AttributeTypeAndValue{Type: oidVID, Value: fmt.Sprintf("%04X", vid)})
@@ -137,7 +138,7 @@ func buildChain(t *testing.T, s chainSpec) (dac, pai []byte, dacKey *ecdsa.Priva
 	}
 	dacTmpl := &x509.Certificate{
 		SerialNumber:          big.NewInt(0x5678),
-		Subject:               name("Test DAC", s.dacVID, true, s.dacPID, !s.dacNoPID),
+		Subject:               name("Test DAC", s.dacVID, true, uint16(s.dacPID), !s.dacNoPID),
 		NotBefore:             s.dacNotBefore,
 		NotAfter:              notAfterOr(s.dacNotAfter),
 		KeyUsage:              x509.KeyUsageDigitalSignature,
@@ -157,7 +158,7 @@ func buildChain(t *testing.T, s chainSpec) (dac, pai []byte, dacKey *ecdsa.Priva
 
 // cdSpec describes a Certification Declaration.
 type cdSpec struct {
-	vid                    uint16
+	vid                    datatype.VendorID
 	pids                   []uint16
 	certType               uint8
 	originVID, originPID   *uint16
@@ -322,7 +323,7 @@ func newFixture(t *testing.T, s chainSpec, cd cdSpec) fixture {
 		ctx: attestation.Context{Challenge: challenge, Store: attestation.TestStore()},
 		data: attestation.Data{
 			DAC: dac, PAI: pai, Elements: el, Signature: sign(t, key, el, challenge), Nonce: nonce,
-			VendorID: new(uint16(0xFFF1)), ProductID: new(uint16(0x8000)),
+			VendorID: new(datatype.VendorID(0xFFF1)), ProductID: new(uint16(0x8000)),
 		},
 	}
 }

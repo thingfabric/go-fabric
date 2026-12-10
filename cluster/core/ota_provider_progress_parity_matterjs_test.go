@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityMatterJS_OTAProviderTransferKeepsEntryAlive ports OtaTest.ts:
@@ -47,9 +48,9 @@ func TestParityMatterJS_OTAProviderTransferKeepsEntryAlive(t *testing.T) {
 				t.Fatalf("%s: the attempt kept its aged activity", what)
 			}
 		}
-		block := func(m *bdx.Messenger, counter uint32) bdx.MessageType {
+		block := func(m *bdx.Messenger, counter datatype.MessageCounter) bdx.MessageType {
 			t.Helper()
-			if err := m.SendBlockQuery(ctx, counter); err != nil {
+			if err := m.SendBlockQuery(ctx, uint32(counter)); err != nil {
 				t.Fatal(err)
 			}
 			typ, _, err := m.ReadBlock(ctx)
@@ -64,7 +65,7 @@ func TestParityMatterJS_OTAProviderTransferKeepsEntryAlive(t *testing.T) {
 		block(m, 0)
 		refreshed("the first transfer", aged)
 		counter := uint32(1)
-		for block(m, counter) != bdx.MessageBlockEOF {
+		for block(m, datatype.MessageCounter(counter)) != bdx.MessageBlockEOF {
 			counter++
 		}
 		if err := m.SendBlockAckEOF(ctx, counter); err != nil {
@@ -87,7 +88,7 @@ func TestParityMatterJS_OTAProviderTransferKeepsEntryAlive(t *testing.T) {
 		aged = age()
 		block(retry, 0)
 		refreshed("the retry", aged)
-		_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode}, "ota", true)
+		_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}, "ota", true)
 		<-retryDone
 	})
 }

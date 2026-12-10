@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"math/big"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -116,16 +117,17 @@ type Identity struct {
 	// ICAC is the optional Intermediate CA certificate. Empty means
 	// the NOC is signed directly by the fabric root.
 	ICAC []byte
-	// PrivateKey is the P-256 private key matching the NOC public key.
-	PrivateKey *ecdsa.PrivateKey
-	// Signer, when set, signs the Sigma2 / Sigma3 transcript in place of
-	// PrivateKey: a P-256 crypto.Signer whose private key lives outside
-	// the process (a key file, an HSM, a KMS). PrivateKey may then be nil.
+	// Signer signs the Sigma2 / Sigma3 transcript with the operational
+	// key matching the NOC public key: a crypto.Signer whose Public is a
+	// P-256 *ecdsa.PublicKey. An *ecdsa.PrivateKey is one; a signer whose
+	// private key lives outside the process (a key file, an HSM, a KMS)
+	// is another. The handshake never reads a private scalar from it: it
+	// calls Sign and checks what comes back.
 	Signer crypto.Signer
 	// NodeID is the 64-bit operational node identifier.
-	NodeID uint64
+	NodeID datatype.NodeID
 	// FabricID is the 64-bit fabric identifier.
-	FabricID uint64
+	FabricID datatype.FabricID
 	// CompressedFabricID is the 8-byte derived fabric identifier
 	// (see fabric.New).
 	CompressedFabricID [8]byte
@@ -143,48 +145,50 @@ type Identity struct {
 	// the daemon attaches it so [Responder.SessionFabricIndex] can
 	// report which fabric the multi-fabric resolver landed on without
 	// a second FabricID-to-index lookup.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 }
 
-// PeerVerifier is the trust-anchor side: given the peer's NOC bytes
-// the implementation MUST extract the embedded operational public
-// key and verify the certificate chain back to the local fabric root.
+// PeerIdentity is what a [PeerVerifier] reads out of a peer's NOC once
+// the certificate chain verified: the operational public key the
+// transcript signature is checked against, and the subject the session
+// is opened for.
+type PeerIdentity struct {
+	// PublicKey is the operational public key embedded in the NOC.
+	PublicKey *ecdsa.PublicKey
+	// NodeID is the subject's matter-node-id. It is the session's
+	// subject and feeds the AES-CCM nonce of the peer's packets
+	// (Matter §4.5.1.4: nonce = securityFlags || counter || sourceNodeID).
+	NodeID datatype.NodeID
+	// FabricID is the subject's matter-fabric-id (Matter §6.5.6.1). The
+	// chain walk proves only that the NOC links to the fabric root, so the
+	// handshake compares it with its own fabric separately.
+	FabricID datatype.FabricID
+	// CATs are the subject's CASE Authenticated Tags, nil when the NOC
+	// carries none. They feed the ACL gate's per-subject match (Matter
+	// §9.10.5.6).
+	CATs []uint32
+}
+
+// PeerVerifier is the trust-anchor side of a handshake: it verifies the
+// peer's NOC (and ICAC) back to the local fabric root and returns the
+// [PeerIdentity] read from the same decoded NOC.
 //
-// The Sigma protocol layer treats certificate parsing as opaque so a
-// TLV-aware verifier from the cluster layer can plug in without
-// changing the protocol package. For round-trip tests the [TestVerifier]
-// type returns a known public key.
+// The identity comes out in one piece, from one decode: a NOC whose
+// subject cannot be read in full — node id, fabric id or CATs — is an
+// error of Verify, never a partial identity. matter.js reads the public
+// key, fabric id, node id and CATs from one Noc.fromTlv decode, so it has
+// no path that proceeds without the CATs when that decode fails
+// (packages/protocol/src/session/case/CaseServer.ts:298-301).
+// A wrapper around a PeerVerifier — logging, metrics, a cache — keeps the
+// whole identity by delegating the one method.
+//
+// The Sigma layer treats certificate parsing as opaque so a TLV-aware
+// verifier (mattercert.Verifier) plugs in without changing this package.
 type PeerVerifier interface {
-	// VerifyAndExtractPubKey validates noc + icac and returns the
-	// operational public key embedded in noc. Errors translate into
-	// [ErrSignatureInvalid] at the Sigma layer.
-	VerifyAndExtractPubKey(noc, icac []byte) (*ecdsa.PublicKey, error)
-}
-
-// PeerNodeIDExtractor is an OPTIONAL interface a [PeerVerifier]
-// implementation may also satisfy. When it does, the responder calls
-// it after Sigma3 verification to lift the peer's NodeID out of the
-// NOC subject — that value feeds the AES-CCM nonce on the outbound
-// secure channel (Matter §4.5.1.4 nonce = securityFlags || counter
-// || sourceNodeID; the peer's encrypts use ITS OWN NodeID, so we
-// need it to verify their tags). Verifiers that don't implement
-// this surface (e.g. test fixtures) leave [Responder.PeerNodeID]
-// at zero — fine for round-trip tests, broken for real CASE.
-type PeerNodeIDExtractor interface {
-	PeerNodeIDFromNOC(noc []byte) (uint64, error)
-}
-
-// PeerCATsExtractor is an OPTIONAL interface a [PeerVerifier]
-// implementation may also satisfy. When it does, the responder calls
-// it after Sigma3 verification to lift the peer's CASE Authenticated
-// Tags out of the NOC subject. The CATs feed the IM dispatcher's
-// per-subject ACL match (Matter §9.10.5.6 + chip
-// src/access/AccessControl.cpp:481). Verifiers that don't implement
-// this surface leave [Responder.PeerCATs] empty — the ACL gate then
-// only matches operational-node-id subjects, which is sufficient for
-// single-admin fabrics.
-type PeerCATsExtractor interface {
-	PeerCATsFromNOC(noc []byte) ([]uint32, error)
+	// Verify validates noc + icac and returns the peer identity. An
+	// error becomes [ErrSignatureInvalid] at the Sigma layer, which keeps
+	// it wrapped for diagnostics.
+	Verify(noc, icac []byte) (PeerIdentity, error)
 }
 
 // IdentityResolver picks the per-fabric operational identity that a
@@ -228,7 +232,7 @@ type IdentityResolver interface {
 // (_, _, false) means the record's fabric no longer has an installed
 // identity — the responder then falls through to Full Sigma.
 type FabricIndexResolver interface {
-	ResolveFabricIndex(fabricIndex uint8) (*Identity, PeerVerifier, bool)
+	ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*Identity, PeerVerifier, bool)
 }
 
 // --- Sigma1 ---
@@ -236,7 +240,7 @@ type FabricIndexResolver interface {
 // Sigma1 is the first message: plaintext on the wire.
 type Sigma1 struct {
 	InitiatorRandom    [RandomSize]byte
-	InitiatorSessionID uint16
+	InitiatorSessionID datatype.SessionID
 	DestinationID      [32]byte // HMAC-SHA256 truncated/full over fabric+nodeID
 	InitiatorEphPubKey []byte   // 65-byte uncompressed P-256
 	// ResumptionID is the optional 16-byte resumption id from a prior CASE
@@ -252,7 +256,7 @@ type Sigma1 struct {
 	// initiator's advertised idle/active intervals — matter.js
 	// MRP.ts:129 retransmissionIntervalOf reads them from the
 	// session's parameters.
-	InitiatorSessionParams *SessionParameters
+	InitiatorSessionParams *sessionparams.Parameters
 }
 
 // Marshal serialises Sigma1 as a Matter TLV anonymous structure per
@@ -414,7 +418,7 @@ func peek(b []byte, n int) []byte {
 
 // --- Sigma2 ---
 
-// SessionParameters carries the responder's MRP tuning hints emitted
+// The SessionParameters structure carries the responder's MRP tuning hints emitted
 // inside Sigma2 (and Sigma2_Resume) as context-tag 5. Mirrors matter.js
 // `packages/protocol/src/session/SessionParameters.ts` and chip
 // `src/protocols/secure_channel/Constants.h` `SessionParameters`. The
@@ -442,21 +446,20 @@ func peek(b []byte, n int) []byte {
 // SessionParameters is the handshake's SessionParameters structure,
 // shared with the PASE path: [sessionparams.Parameters] (tags 1-9,
 // PaseMessages.ts:28-58; CaseMessages.ts:34, :46, :55 reuse the schema).
-type SessionParameters = sessionparams.Parameters
 
 // parseSessionParameters reads a SessionParameters container the
 // decoder has just entered (Sigma1 initiatorSessionParams, Sigma2 and
 // Sigma2_Resume responderSessionParams) with the one decoder the PASE
 // messages use: decoded strictly, unknown tags skipped
 // ([sessionparams.DecodeFields]).
-func parseSessionParameters(dec *sigmaDecoder) (SessionParameters, error) {
+func parseSessionParameters(dec *sigmaDecoder) (sessionparams.Parameters, error) {
 	return sessionparams.DecodeFields(dec.dec)
 }
 
 // encodeSessionParameters writes sp into `enc` as a context-tag-`outerTag`
 // sub-struct (Sigma2 uses 5; Sigma2_Resume uses 4 — Matter §4.14.2.3 /
 // §4.14.2.4). Widths and the tag-9 rule are [sessionparams.Parameters.Encode].
-func encodeSessionParameters(enc *sigmaEncoder, outerTag uint8, sp SessionParameters) {
+func encodeSessionParameters(enc *sigmaEncoder, outerTag uint8, sp sessionparams.Parameters) {
 	sp.Encode(enc.enc, tlv.ContextTag(outerTag))
 }
 
@@ -465,7 +468,7 @@ func encodeSessionParameters(enc *sigmaEncoder, outerTag uint8, sp SessionParame
 // Encrypted2 (AES-CCM under S2K).
 type Sigma2 struct {
 	ResponderRandom    [RandomSize]byte
-	ResponderSessionID uint16
+	ResponderSessionID datatype.SessionID
 	ResponderEphPubKey []byte // 65-byte uncompressed P-256
 	Encrypted2         []byte // AES-CCM ciphertext + 16-byte tag
 	// SessionParams, when non-nil and non-empty, emits Sigma2's
@@ -475,7 +478,7 @@ type Sigma2 struct {
 	// defaults to spec values (500/300/4000 ms) which can be wrong for
 	// a bridge that wants longer idle intervals to coalesce upstream
 	// poll bursts.
-	SessionParams *SessionParameters
+	SessionParams *sessionparams.Parameters
 }
 
 // Marshal serialises Sigma2 as a Matter TLV anonymous structure per
@@ -501,7 +504,7 @@ func (s Sigma2) Marshal() []byte {
 	enc := sigmaTLVEncoder()
 	enc.startStruct()
 	enc.putOctets(1, s.ResponderRandom[:])
-	enc.putUint16(2, s.ResponderSessionID)
+	enc.putUint16(2, uint16(s.ResponderSessionID))
 	enc.putOctets(3, s.ResponderEphPubKey)
 	enc.putOctets(4, s.Encrypted2)
 	if s.SessionParams != nil && !s.SessionParams.IsEmpty() {
@@ -741,7 +744,7 @@ type Sigma2Resume struct {
 	// holds the same shared secret as the initiator (KDFSR2 path).
 	Sigma2ResumeMIC []byte
 	// ResponderSessionID is the bridge's newly-allocated session id.
-	ResponderSessionID uint16
+	ResponderSessionID datatype.SessionID
 	// SessionParams, when non-nil and non-empty, emits the optional
 	// context-tag-4 responderSessionParams sub-struct so a resuming
 	// peer learns the bridge's preferred MRP intervals.
@@ -750,7 +753,7 @@ type Sigma2Resume struct {
 	// (`sendSigma2Resume({ ..., responderSessionParams: this.#sessions.sessionParameters })`
 	// Sigma2ResumeTags tag 4 = kResponderSessionParams) and chip
 	// CASESession.cpp:1113,1144 (`outSigma2ResData.responderMrpConfig`).
-	SessionParams *SessionParameters
+	SessionParams *sessionparams.Parameters
 }
 
 // MarshalSigma2Resume encodes the Sigma2Resume reply as a Matter TLV
@@ -775,7 +778,7 @@ func MarshalSigma2Resume(s Sigma2Resume) []byte {
 	enc.startStruct()
 	enc.putOctets(1, s.ResumptionID)
 	enc.putOctets(2, s.Sigma2ResumeMIC)
-	enc.putUint16(3, s.ResponderSessionID)
+	enc.putUint16(3, uint16(s.ResponderSessionID))
 	if s.SessionParams != nil && !s.SessionParams.IsEmpty() {
 		encodeSessionParameters(enc, 4, *s.SessionParams)
 	}
@@ -802,13 +805,13 @@ func MarshalSigma2Resume(s Sigma2Resume) []byte {
 // Used by [IdentityResolver] implementations to match an inbound
 // Sigma1.DestinationID against every installed fabric. Mirrors
 // matter.js `Fabric.ts::destinationIdsFor` / `#generateSalt`.
-func ComputeDestinationID(opIPK [16]byte, initiatorRandom [RandomSize]byte, rootPublicKey []byte, fabricID, nodeID uint64) [32]byte {
+func ComputeDestinationID(opIPK [16]byte, initiatorRandom [RandomSize]byte, rootPublicKey []byte, fabricID datatype.FabricID, nodeID datatype.NodeID) [32]byte {
 	var (
 		fabricBytes [8]byte
 		nodeBytes   [8]byte
 	)
-	binary.LittleEndian.PutUint64(fabricBytes[:], fabricID)
-	binary.LittleEndian.PutUint64(nodeBytes[:], nodeID)
+	binary.LittleEndian.PutUint64(fabricBytes[:], uint64(fabricID))
+	binary.LittleEndian.PutUint64(nodeBytes[:], uint64(nodeID))
 
 	mac := hmac.New(sha256.New, opIPK[:])
 	mac.Write(initiatorRandom[:])
@@ -848,14 +851,18 @@ func signedDataBytes(noc, icac, selfEph, peerEph []byte) []byte {
 	return enc.bytes()
 }
 
-// signingKey is the key the identity signs with: Signer when set, else
-// PrivateKey; nil when it has neither.
-func (id *Identity) signingKey() crypto.Signer {
-	if id.Signer != nil {
-		return id.Signer
+// checkSigner refuses a missing signer and one whose Public is not a
+// P-256 ECDSA key — the only operational key Matter has (§3.5.1,
+// ECDSA with P-256 and SHA-256). A nil *ecdsa.PrivateKey is a missing
+// signer too: it is not a nil interface, and its Public would
+// dereference the nil key.
+func checkSigner(key crypto.Signer) error {
+	if k, ok := key.(*ecdsa.PrivateKey); key == nil || (ok && k == nil) {
+		return errors.New("sigma: no operational signing key")
 	}
-	if id.PrivateKey != nil {
-		return id.PrivateKey
+	pub, ok := key.Public().(*ecdsa.PublicKey)
+	if !ok || pub == nil || pub.Curve != elliptic.P256() {
+		return errors.New("sigma: the operational signer's public key is not a P-256 ECDSA key")
 	}
 	return nil
 }
@@ -865,10 +872,13 @@ func (id *Identity) signingKey() crypto.Signer {
 // key.Sign (for an *ecdsa.PrivateKey that is ecdsa.SignASN1, which
 // ecdsa.Sign wraps); output is the 64-byte concatenation of 32-byte BE
 // r || 32-byte BE s expected by chip-tool / matter.js for downstream
-// parsing.
+// parsing. The signer is checked first ([checkSigner]), and what it
+// returns is parsed as an ASN.1 ECDSA signature with both components in
+// (0, n), n the order of the P-256 group, before it is packed: a signer
+// outside the process is not trusted to produce the shape the wire needs.
 func signTranscript(key crypto.Signer, noc, icac, selfEph, peerEph []byte) ([]byte, error) {
-	if key == nil {
-		return nil, errors.New("sigma: no operational signing key")
+	if err := checkSigner(key); err != nil {
+		return nil, err
 	}
 	digest := sha256.Sum256(signedDataBytes(noc, icac, selfEph, peerEph))
 	der, err := key.Sign(rand.Reader, digest[:], crypto.SHA256)
@@ -879,7 +889,7 @@ func signTranscript(key crypto.Signer, noc, icac, selfEph, peerEph []byte) ([]by
 	if rest, err := asn1.Unmarshal(der, &sig); err != nil || len(rest) != 0 {
 		return nil, errors.New("sigma: sign: not an ASN.1 ECDSA signature")
 	}
-	if sig.R.Sign() <= 0 || sig.S.Sign() <= 0 || sig.R.BitLen() > 256 || sig.S.BitLen() > 256 {
+	if n := elliptic.P256().Params().N; sig.R.Sign() <= 0 || sig.S.Sign() <= 0 || sig.R.Cmp(n) >= 0 || sig.S.Cmp(n) >= 0 {
 		return nil, errors.New("sigma: sign: signature component out of range")
 	}
 	return packECDSASig(sig.R, sig.S), nil
@@ -888,8 +898,14 @@ func signTranscript(key crypto.Signer, noc, icac, selfEph, peerEph []byte) ([]by
 // verifyTranscript verifies a signature produced by [signTranscript].
 // The verifier reconstructs the `signed-data` layout from the peer's
 // NOC + ICAC + ephemerals, hashes, and validates against the supplied
-// public key.
+// public key. The key comes from the [PeerVerifier], which may be the
+// host's: one that is nil or not on P-256 fails the check as an invalid
+// signature before ecdsa.Verify runs, which would dereference a nil key
+// on network input.
 func verifyTranscript(pub *ecdsa.PublicKey, sig, noc, icac, selfEph, peerEph []byte) error {
+	if pub == nil || pub.Curve != elliptic.P256() {
+		return ErrSignatureInvalid
+	}
 	r, s, err := unpackECDSASig(sig)
 	if err != nil {
 		return err

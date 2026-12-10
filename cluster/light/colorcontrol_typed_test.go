@@ -13,6 +13,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func ptrOf[T any](v T) *T { return &v }
@@ -21,8 +22,8 @@ func ptrOf[T any](v T) *T { return &v }
 // saturation, colour temperature 153–500 mireds) under its typed server.
 func typedColorControl(t *testing.T) *ccdef.Server {
 	t.Helper()
-	srv, err := light.NewColorControl(light.ColorControlServerConfig{
-		Features:  light.ColorFeatureHueSaturation | light.ColorFeatureColorTemperature,
+	srv, err := light.New(light.Config{
+		Features:  ccdef.FeatureHueSaturation | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 500, InitialMireds: 250,
 	})
 	if err != nil {
@@ -34,7 +35,7 @@ func typedColorControl(t *testing.T) *ccdef.Server {
 func TestColorControlTypedSetGetOnChanged(t *testing.T) {
 	t.Parallel()
 	s := typedColorControl(t)
-	var changes [][]uint32
+	var changes [][]datatype.AttributeID
 	unsubscribe := s.OnChanged(func(_ ccdef.State, change contract.Change) {
 		changed := change.Attributes
 		changes = append(changes, changed)
@@ -54,11 +55,11 @@ func TestColorControlTypedSetGetOnChanged(t *testing.T) {
 	if st.EnhancedColorMode != ccdef.EnhancedColorModeEnum(st.ColorMode) {
 		t.Errorf("EnhancedColorMode %v did not follow ColorMode %v", st.EnhancedColorMode, st.ColorMode)
 	}
-	var reported []uint32
+	var reported []datatype.AttributeID
 	for _, c := range changes {
 		reported = append(reported, c...)
 	}
-	for _, id := range []uint32{ccdef.AttrColorMode, ccdef.AttrOptions} {
+	for _, id := range []datatype.AttributeID{ccdef.AttrColorMode, ccdef.AttrOptions} {
 		if !slices.Contains(reported, id) {
 			t.Errorf("0x%04X not reported: %v", id, changes)
 		}
@@ -85,7 +86,7 @@ func TestColorControlTypedSetGetOnChanged(t *testing.T) {
 
 func TestColorControlTypedHandleReplacesTheCommand(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedColorControl(t)
 	var got []ccdef.MoveToColorTemperatureRequest
 	if err := s.HandleMoveToColorTemperature(func(_ context.Context, req ccdef.MoveToColorTemperatureRequest) (struct{}, error) {
@@ -122,7 +123,7 @@ func TestColorControlTypedHandleReplacesTheCommand(t *testing.T) {
 
 func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedColorControl(t)
 	// ColorControl defines no event.
 	if err := s.Underlying().(specserver.EventEmitting).EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
@@ -130,7 +131,7 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	}
 	refusal := errors.New("the lamp stays as it is")
 	var seen []ccdef.OptionsBitmap
-	if err := s.OnWrite(func(_ context.Context, next ccdef.State, attrID uint32) error {
+	if err := s.OnWrite(func(_ context.Context, next ccdef.State, attrID datatype.AttributeID) error {
 		if attrID == ccdef.AttrOptions {
 			seen = append(seen, next.Options)
 			return refusal
@@ -139,7 +140,7 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(1)); !errors.Is(err, refusal) {
+	if _, err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(1)); !errors.Is(err, refusal) {
 		t.Fatalf("a vetoed write: %v", err)
 	}
 	if len(seen) != 1 || seen[0] != ccdef.OptionsExecuteIfOff || s.Get().Options != 0 {
@@ -147,13 +148,13 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	}
 	// A write of the held value (Options 0) calls no veto and changes
 	// nothing (R2-P5-apispec-02).
-	if changed, err := s.Underlying().(contract.ChangeReportingWriter).MatterWriteChanged(ctx, ccdef.AttrOptions, uint64(0)); err != nil || changed || len(seen) != 1 {
-		t.Errorf("held Options: changed %v err %v; the veto saw %v", changed, err, seen)
+	if changedIDs, err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(0)); err != nil || (len(changedIDs) > 0) || len(seen) != 1 {
+		t.Errorf("held Options: changed %v err %v; the veto saw %v", (len(changedIDs) > 0), err, seen)
 	}
 	if err := s.OnWrite(nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(1)); err != nil || s.Get().Options != ccdef.OptionsExecuteIfOff {
+	if _, err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(1)); err != nil || s.Get().Options != ccdef.OptionsExecuteIfOff {
 		t.Errorf("without the veto: %v, Options %v", err, s.Get().Options)
 	}
 }

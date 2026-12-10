@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -139,7 +139,7 @@ func TestParityErrorClassification(t *testing.T) {
 func TestParityOperationalCredentialsResults(t *testing.T) {
 	t.Parallel()
 	f, _ := newTestFlow(t, func(imRequest) (uint8, []byte, bool) { return 0, nil, false })
-	idx, debug := uint8(3), "dbg"
+	idx, debug := datatype.FabricIndex(3), "dbg"
 	rows := []struct {
 		context string
 		status  uint8
@@ -189,18 +189,18 @@ func TestParityAddNOCFields(t *testing.T) {
 	}
 	var noc, icac, ipk []byte
 	var subject uint64
-	var vendor uint16
+	var vendor datatype.VendorID
 	err = spec.DecodeFields(n, "AddNoc",
 		spec.Bind(0, "NocValue", true, &noc, spec.DecodeBytes),
 		spec.Bind(1, "IcacValue", true, &icac, spec.DecodeBytes),
 		spec.Bind(2, "IpkValue", true, &ipk, spec.DecodeBytesIn(16, 16)),
 		spec.Bind(3, "CaseAdminSubject", true, &subject, spec.DecodeUint[uint64](64)),
-		spec.Bind(4, "AdminVendorId", true, &vendor, spec.DecodeUint[uint16](16)))
+		spec.Bind(4, "AdminVendorId", true, &vendor, spec.DecodeUint[datatype.VendorID](16)))
 	if err != nil || len(icac) != 0 || subject != 112233 || vendor != 0xFFF1 {
 		t.Fatalf("AddNoc %v: icac %x subject %d vendor %x", err, icac, subject, vendor)
 	}
 	addr := (&Fabric{FabricIndex: 4}).AddressOf(9)
-	if addr != (handshake.PeerAddress{FabricIndex: 4, NodeID: 9}) {
+	if addr != (exchange.PeerAddress{FabricIndex: 4, NodeID: 9}) {
 		t.Fatalf("AddressOf %+v", addr)
 	}
 	if !isOperationalNodeID(1) || isOperationalNodeID(0) || !isOperationalNodeID(0xFFFF_FFEF_FFFF_FFFF) || isOperationalNodeID(0xFFFF_FFF0_0000_0000) {

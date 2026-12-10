@@ -5,6 +5,7 @@ package attestation
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/sha256"
 	"encoding/hex"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -35,8 +37,9 @@ const cdFormatVersion = 1
 type Context struct {
 	// Challenge is the PASE session's attestation challenge.
 	Challenge []byte
-	// Store is the trust store; nil skips the PAA, chain and revocation
-	// checks (dclCertificateService undefined), and the CD signature is
+	// Store is the trust store. Required: nil is [ErrNoTrustStore].
+	// [Unchecked] skips the PAA, chain and revocation checks
+	// (dclCertificateService undefined), and the CD signature is
 	// verified with the built-in signers only ([KnownCDSigner]: the CSA
 	// keys and the Matter test CD signer; DAV:224-230).
 	Store PAAStore
@@ -61,7 +64,8 @@ type Data struct {
 	// 239-243 at db91886c). An unreported value never matches the
 	// Certification Declaration: it is the error finding
 	// [CertificationDeclarationFieldMismatch].
-	VendorID, ProductID *uint16
+	VendorID  *datatype.VendorID
+	ProductID *uint16
 }
 
 // Result is a successful validation — matter.js ValidationResult
@@ -85,16 +89,28 @@ type Result struct {
 	TestCDSigner bool
 }
 
+// ErrNoTrustStore is [Validate]'s error for a [Context] without a Store: a
+// trust store that was never set is refused, not read as "check no
+// chain" — that is [Unchecked], named.
+var ErrNoTrustStore = errors.New("attestation: no trust store (Unchecked checks no chain)")
+
 // Validate validates the device's attestation. Mirrors matter.js
 // packages/protocol/src/certificate/DeviceAttestationValidator.ts:283-293
 // at db91886c (validate): validateCollecting runs the checks, and a hard
 // failure — an [*Error] — carries the findings collected before it in
-// [Error].PrecedingFindings. Any other error is the trust store's (a
+// [Error].PrecedingFindings. [ErrNoTrustStore] is a Context without a
+// Store. Any other error is the trust store's (a
 // stored PAA that does not parse, a revocation lookup that fails), which
 // the commissioner reports as a ValidationError finding, and carries none.
-func Validate(ctx Context, data Data) (Result, error) {
+// ctx bounds the trust store's lookups; when it ends, Validate fails with
+// its error — a lookup it cut short never passes as "trusted" or "not
+// revoked".
+func Validate(ctx context.Context, vc Context, data Data) (Result, error) {
+	if vc.Store == nil {
+		return Result{}, ErrNoTrustStore
+	}
 	var findings []Finding
-	res, err := validateCollecting(ctx, data, &findings)
+	res, err := validateCollecting(ctx, vc, data, &findings)
 	if err != nil {
 		var ae *Error
 		if errors.As(err, &ae) {
@@ -110,7 +126,7 @@ func Validate(ctx Context, data Data) (Result, error) {
 // (DeviceAttestationValidator.ts:295-694 at db91886c), check for check and
 // in its order; each step cites the DAV lines it ports. findings collects
 // the non-fatal findings, also those raised before a hard failure.
-func validateCollecting(ctx Context, data Data, findings *[]Finding) (Result, error) {
+func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]Finding) (Result, error) {
 	// Step 1: parse the PAI, then the DAC, as the CHIP SDK checks the PAI
 	// format first (DeviceAttestationValidator.ts:262-264 at db021da0).
 	pai, err := parsePeerCertificate(kindPAI, data.PAI)
@@ -153,7 +169,7 @@ func validateCollecting(ctx Context, data Data, findings *[]Finding) (Result, er
 
 	// Step 7: the attestation signature over elements ‖ challenge verifies
 	// with the DAC key (DAV:336-353); the signature is the raw r‖s.
-	if !verifyRaw(dacPublicKey, slices.Concat(data.Elements, ctx.Challenge), data.Signature) {
+	if !verifyRaw(dacPublicKey, slices.Concat(data.Elements, vc.Challenge), data.Signature) {
 		return Result{}, fail(AttestationSignatureInvalid, "Attestation signature verification failed against DAC public key")
 	}
 
@@ -163,13 +179,20 @@ func validateCollecting(ctx Context, data Data, findings *[]Finding) (Result, er
 	// hard failure, so the policy decides and the attested pair is
 	// withheld (review II, R2-P6-par-1804, R2-P6-par-1805, owner decision
 	// 193; ahead of matter.js).
-	*findings = append(*findings, deviceCertificateFindings(ctx.Clock, dac, pai)...)
+	*findings = append(*findings, deviceCertificateFindings(vc.Clock, dac, pai)...)
 
 	// === DCL-dependent checks (only with a store), DAV:355 ===
 
+	// The store the checks below consult: nil for [Unchecked], which
+	// stands for matter.js's validator without a DclCertificateService
+	// (Validate refuses a nil Context.Store up front).
+	store := vc.Store
+	if isUnchecked(store) {
+		store = nil
+	}
 	var paa *attCert
 	testPAA := false
-	if ctx.Store == nil {
+	if store == nil {
 		// DAV:359-366 at db91886c.
 		*findings = append(*findings, Finding{
 			Level: LevelWarning, Check: DclServiceUnavailable,
@@ -177,7 +200,7 @@ func validateCollecting(ctx Context, data Data, findings *[]Finding) (Result, er
 				"Register DclCertificateService in the environment for full attestation.",
 		})
 	} else {
-		if paa, testPAA, err = checkChain(ctx.Store, dac, pai, findings); err != nil {
+		if paa, testPAA, err = checkChain(ctx, store, dac, pai, findings); err != nil {
 			return Result{}, err
 		}
 	}
@@ -198,17 +221,21 @@ func validateCollecting(ctx Context, data Data, findings *[]Finding) (Result, er
 	// Its signer is a known CD signer — the built-in ones, then what the
 	// trust store knows — and its signature always verifies; the test
 	// signer under a production-only policy is a recoverable error
-	// (DeviceAttestationValidator.ts:458-486 at db021da0).
+	// (DeviceAttestationValidator.ts:503-533: lookup :507-510, unknown
+	// signer :511-516, signature :517-524, test signer :525-533).
 	cdSignerSkidHex := hex.EncodeToString(cd.signerSubjectKeyID)
-	signer, ok := lookupCDSigner(ctx.Store, cd.signerSubjectKeyID)
+	signer, ok := lookupCDSigner(ctx, store, cd.signerSubjectKeyID)
 	if !ok {
+		if err := ctx.Err(); err != nil {
+			return Result{}, fmt.Errorf("attestation: CD signer lookup: %w", err)
+		}
 		return Result{}, fail(CdSignerUnknown, "CD signer SKID "+cdSignerSkidHex+" is not known to be a CD signer")
 	}
 	digest := sha256.Sum256(cd.signedData)
 	if !ecdsa.VerifyASN1(signer.PublicKey, digest[:], cd.signature) {
 		return Result{}, fail(CertificationDeclarationSignatureInvalid, "Certification Declaration signature verification failed")
 	}
-	if signer.IsTestSigner && ctx.Store != nil && !ctx.Store.AcceptsTestCertificates() {
+	if signer.IsTestSigner && store != nil && !store.AcceptsTestCertificates() {
 		*findings = append(*findings, Finding{
 			Level: LevelError, Check: TrustedAsTestCertificate,
 			Message: "CD is signed by the Matter test CD signer " + cdSignerSkidHex + "; " +
@@ -256,12 +283,15 @@ func deviceCertificateFindings(clk clock.Clock, dac, pai *attCert) []Finding {
 // checkChain is the store branch, DAV:367-499: the PAA, the chain, the
 // validity at the DAC's notBefore, the PAA vendor id, revocation. It
 // returns the PAA and whether the store holds it as not production.
-func checkChain(store PAAStore, dac, pai *attCert, findings *[]Finding) (*attCert, bool, error) {
+func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings *[]Finding) (*attCert, bool, error) {
 	// Step 2: the PAA by the PAI's authority key identifier, test roots
 	// considered (DAV:368-376).
 	paiAkid := pai.x509.AuthorityKeyId
-	meta, ok := store.PAA(paiAkid)
+	meta, ok := store.PAA(ctx, paiAkid)
 	if !ok {
+		if err := ctx.Err(); err != nil {
+			return nil, false, fmt.Errorf("attestation: PAA lookup: %w", err)
+		}
 		return nil, false, fail(PaaNotTrusted, "PAA not found in trust store for authority key identifier "+hex.EncodeToString(paiAkid))
 	}
 	// A test root under a production policy (DAV:378-386).
@@ -337,23 +367,28 @@ func checkChain(store PAAStore, dac, pai *attCert, findings *[]Finding) (*attCer
 	}
 
 	// Step 5: revocation of the DAC, then the PAI, keyed by (AKID, serial,
-	// issuer DN) (DAV:477-498). A store without Revocations revokes
-	// nothing.
-	if r, ok := store.(Revocations); ok {
-		revoked, err := r.IsRevoked(dac.x509.AuthorityKeyId, serialBytes(dac.x509.SerialNumber), strings.ToUpper(hex.EncodeToString(dac.x509.RawIssuer)))
-		if err != nil {
-			return nil, false, fmt.Errorf("attestation: revocation check: %w", err)
-		}
-		if revoked {
-			return nil, false, fail(CertificateRevoked, "Device Attestation Certificate has been revoked")
-		}
-		revoked, err = r.IsRevoked(paiAkid, serialBytes(pai.x509.SerialNumber), strings.ToUpper(hex.EncodeToString(pai.x509.RawIssuer)))
-		if err != nil {
-			return nil, false, fmt.Errorf("attestation: revocation check: %w", err)
-		}
-		if revoked {
-			return nil, false, fail(CertificateRevoked, "Product Attestation Intermediate certificate has been revoked")
-		}
+	// issuer DN) (DAV:477-498). A store with no revocation information
+	// says so by embedding NoRevocationCheck. "Not revoked" counts only
+	// from a lookup ctx did not end, whatever the store answered (E7).
+	revoked, err := store.IsRevoked(ctx, dac.x509.AuthorityKeyId, serialBytes(dac.x509.SerialNumber), strings.ToUpper(hex.EncodeToString(dac.x509.RawIssuer)))
+	if err == nil && !revoked {
+		err = ctx.Err()
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("attestation: revocation check: %w", err)
+	}
+	if revoked {
+		return nil, false, fail(CertificateRevoked, "Device Attestation Certificate has been revoked")
+	}
+	revoked, err = store.IsRevoked(ctx, paiAkid, serialBytes(pai.x509.SerialNumber), strings.ToUpper(hex.EncodeToString(pai.x509.RawIssuer)))
+	if err == nil && !revoked {
+		err = ctx.Err()
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("attestation: revocation check: %w", err)
+	}
+	if revoked {
+		return nil, false, fail(CertificateRevoked, "Product Attestation Intermediate certificate has been revoked")
 	}
 	return paa, !meta.Production, nil
 }
@@ -487,7 +522,7 @@ func verifyRaw(key *ecdsa.PublicKey, msg, sig []byte) bool {
 
 // sameID compares two optional ids as matter.js's !== on numbers or
 // undefined does.
-func sameID(a, b *uint16) bool {
+func sameID[T ~uint16](a, b *T) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}
@@ -495,7 +530,7 @@ func sameID(a, b *uint16) bool {
 }
 
 // idHex is DAV:211-213.
-func idHex(id *uint16) string {
+func idHex[T ~uint16](id *T) string {
 	if id == nil {
 		return "undefined"
 	}
@@ -505,7 +540,7 @@ func idHex(id *uint16) string {
 // basicInformationValue is DeviceAttestationValidator.ts:215-217 at
 // db91886c: a BasicInformation value the device did not report is named
 // as such.
-func basicInformationValue(id *uint16) string {
+func basicInformationValue[T ~uint16](id *T) string {
 	if id == nil {
 		return "(not reported by the device)"
 	}

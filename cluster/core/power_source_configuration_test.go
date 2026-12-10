@@ -8,7 +8,10 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	pscfgdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestPowerSourceConfigurationSources pins the list rules: the host's
@@ -16,35 +19,35 @@ import (
 // :41, :72-73), and the read-time provider replacing the constructed list.
 func TestPowerSourceConfigurationSources(t *testing.T) {
 	t.Parallel()
-	read := func(p *PowerSourceConfiguration) []uint16 {
+	read := func(p *PowerSourceConfiguration) []datatype.EndpointNumber {
 		t.Helper()
-		v, ok := p.MatterRead(pscfgdef.AttrSources)
-		l, isList := v.([]uint16)
+		v, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pscfgdef.AttrSources)
+		l, isList := v.([]datatype.EndpointNumber)
 		if !ok || !isList {
 			t.Fatalf("Sources = %#v (%v)", v, ok)
 		}
 		return l
 	}
-	p, err := NewPowerSourceConfiguration([]uint16{9, 2, 7, 4, 5, 6, 8})
+	p, err := NewPowerSourceConfiguration(PowerSourceConfigurationConfig{Sources: []datatype.EndpointNumber{9, 2, 7, 4, 5, 6, 8}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := read(p); !slices.Equal(got, []uint16{9, 2, 7, 4, 5, 6}) {
+	if got := read(p); !slices.Equal(got, []datatype.EndpointNumber{9, 2, 7, 4, 5, 6}) {
 		t.Errorf("Sources = %v, want the first six in the given order", got)
 	}
-	empty, err := NewPowerSourceConfiguration(nil)
+	empty, err := NewPowerSourceConfiguration(PowerSourceConfigurationConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := read(empty); got == nil || len(got) != 0 {
 		t.Errorf("empty Sources = %#v, want an empty list", got)
 	}
-	ids := []uint16{12}
-	p.SetSourcesProvider(func() []uint16 { return ids })
-	if got := read(p); !slices.Equal(got, []uint16{12}) {
+	ids := []datatype.EndpointNumber{12}
+	p.SetSourcesProvider(func() []datatype.EndpointNumber { return ids })
+	if got := read(p); !slices.Equal(got, []datatype.EndpointNumber{12}) {
 		t.Errorf("provided Sources = %v", got)
 	}
-	ids = []uint16{1, 2, 3, 4, 5, 6, 7, 8}
+	ids = []datatype.EndpointNumber{1, 2, 3, 4, 5, 6, 7, 8}
 	if got := read(p); len(got) != PowerSourceConfigurationMaxSources {
 		t.Errorf("provided Sources = %v, want six", got)
 	}
@@ -55,7 +58,7 @@ func TestPowerSourceConfigurationSources(t *testing.T) {
 	if _, ok := (pscfgSource{p}).MatterAttribute(pscfgdef.AttrSources + 1); ok {
 		t.Error("the source answered an attribute other than Sources")
 	}
-	if err := p.MatterWrite(context.Background(), pscfgdef.AttrSources, []uint16{1}); err == nil {
+	if _, err := p.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), pscfgdef.AttrSources, []datatype.EndpointNumber{1}); err == nil {
 		t.Error("Sources write accepted")
 	}
 }

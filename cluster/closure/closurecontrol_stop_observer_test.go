@@ -10,7 +10,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -30,9 +29,9 @@ var _ closuredef.StopObserver = (*observingMover)(nil)
 
 // stopServer is a ControlServer on m in state, with the changes it
 // reports counted.
-func stopServer(t *testing.T, m closure.Mover, state clusterwire.ClosureMainState) (srv *closure.ControlServer, changes *int) {
+func stopServer(t *testing.T, m closuredef.Mover, state closuredef.MainStateEnum) (srv *closure.ControlServer, changes *int) {
 	t.Helper()
-	srv = closure.NewControlServer(closure.Config{Mover: m})
+	srv = mustServer(closure.NewControl(closure.ControlConfig{Mover: m}))
 	srv.SetMainState(state)
 	n, ok := any(srv).(contract.AttributeChangeNotifier)
 	if !ok {
@@ -45,7 +44,7 @@ func stopServer(t *testing.T, m closure.Mover, state clusterwire.ClosureMainStat
 
 func mainState(t *testing.T, srv *closure.ControlServer) uint8 {
 	t.Helper()
-	raw, ok := srv.MatterRead(clusterwire.ClosureControlAttrMainState)
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState)
 	if !ok {
 		t.Fatal("MainState unreadable")
 	}
@@ -58,14 +57,14 @@ func mainState(t *testing.T, srv *closure.ControlServer) uint8 {
 func TestClosureControlIdleStopReachesTheObserver(t *testing.T) {
 	t.Parallel()
 	m := &observingMover{}
-	srv, changes := stopServer(t, m, clusterwire.ClosureMainStateStopped)
-	if _, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdStop, nil); err != nil {
+	srv, changes := stopServer(t, m, closuredef.MainStateStopped)
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil); err != nil {
 		t.Fatalf("idle Stop: %v, want SUCCESS", err)
 	}
 	if m.ignored != 1 || m.stopped != 0 {
 		t.Errorf("StopIgnored %d, Mover.Stop %d; want 1, 0", m.ignored, m.stopped)
 	}
-	if got := mainState(t, srv); got != uint8(clusterwire.ClosureMainStateStopped) {
+	if got := mainState(t, srv); got != uint8(closuredef.MainStateStopped) {
 		t.Errorf("MainState %d after an idle Stop, want Stopped", got)
 	}
 	if *changes != 0 {
@@ -78,11 +77,11 @@ func TestClosureControlIdleStopObserverError(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("drive unreachable")
 	m := &observingMover{ignoreErr: sentinel}
-	srv, changes := stopServer(t, m, clusterwire.ClosureMainStateStopped)
-	if _, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdStop, nil); !errors.Is(err, sentinel) {
+	srv, changes := stopServer(t, m, closuredef.MainStateStopped)
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil); !errors.Is(err, sentinel) {
 		t.Fatalf("idle Stop: %v, want it to wrap %v", err, sentinel)
 	}
-	if got := mainState(t, srv); got != uint8(clusterwire.ClosureMainStateStopped) || *changes != 0 {
+	if got := mainState(t, srv); got != uint8(closuredef.MainStateStopped) || *changes != 0 {
 		t.Errorf("MainState %d, %d changes after a refused idle Stop; want Stopped, none", got, *changes)
 	}
 }
@@ -92,8 +91,8 @@ func TestClosureControlIdleStopObserverError(t *testing.T) {
 func TestClosureControlMovingStopSkipsTheObserver(t *testing.T) {
 	t.Parallel()
 	m := &observingMover{}
-	srv, changes := stopServer(t, m, clusterwire.ClosureMainStateMoving)
-	if _, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdStop, nil); err != nil {
+	srv, changes := stopServer(t, m, closuredef.MainStateMoving)
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil); err != nil {
 		t.Fatal(err)
 	}
 	if m.stopped != 1 || m.ignored != 0 {
@@ -109,8 +108,8 @@ func TestClosureControlMovingStopSkipsTheObserver(t *testing.T) {
 func TestClosureControlIdleStopWithoutObserver(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
-	srv, changes := stopServer(t, h, clusterwire.ClosureMainStateStopped)
-	if _, err := srv.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdStop, nil); err != nil {
+	srv, changes := stopServer(t, h, closuredef.MainStateStopped)
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil); err != nil {
 		t.Fatal(err)
 	}
 	if h.stopped != 0 || *changes != 0 {

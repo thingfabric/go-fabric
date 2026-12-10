@@ -13,6 +13,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -26,7 +27,7 @@ import (
 func TestHostStatusError(t *testing.T) {
 	t.Parallel()
 	clusterStatus := uint8(0x42)
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "light"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"},
 		onoffdef.Declare{
 			HandleToggle: func(context.Context, onoffdef.ToggleRequest) (struct{}, error) {
 				return struct{}{}, contract.StatusError{Status: contract.StatusTimeout, Message: "the device did not answer"}
@@ -37,7 +38,7 @@ func TestHostStatusError(t *testing.T) {
 			HandleOff: func(context.Context, onoffdef.OffRequest) (struct{}, error) {
 				return struct{}{}, errors.New("plain")
 			},
-			OnWrite: func(context.Context, onoffdef.State, uint32) error {
+			OnWrite: func(context.Context, onoffdef.State, datatype.AttributeID) error {
 				return contract.StatusError{Status: uint8(im.StatusConstraintError)}
 			},
 		})
@@ -50,7 +51,7 @@ func TestHostStatusError(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	for _, tc := range []struct {
-		cmd           uint32
+		cmd           datatype.CommandID
 		fields        spec.Encodable
 		status        im.StatusCode
 		clusterStatus *uint8

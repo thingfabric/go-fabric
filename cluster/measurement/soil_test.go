@@ -9,7 +9,7 @@ import (
 	"math"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
@@ -48,8 +48,8 @@ func demoSoilLimits() soildef.MeasurementAccuracyStruct {
 func TestSoilMeasurementReadsLimitsAsGiven(t *testing.T) {
 	t.Parallel()
 	src := &soilStub{limits: demoSoilLimits()}
-	srv := NewSoilMeasurementServer(src)
-	v, ok := srv.MatterRead(soildef.AttrSoilMoistureMeasurementLimits)
+	srv := mustServer(NewSoilMeasurement(SoilMeasurementConfig{Source: src}))
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), soildef.AttrSoilMoistureMeasurementLimits)
 	got, isStruct := v.(soildef.MeasurementAccuracyStruct)
 	if !ok || !isStruct || got.MinMeasuredValue != 10 || got.MaxMeasuredValue != 90 || len(got.AccuracyRanges) != 1 {
 		t.Fatalf("limits = %#v (%v)", v, ok)
@@ -58,13 +58,13 @@ func TestSoilMeasurementReadsLimitsAsGiven(t *testing.T) {
 	if _, err := soildef.Definition.Attribute(soildef.AttrSoilMoistureMeasurementLimits).Decode(spectest.Decode(t, spectest.Encode(t, got))); err != nil {
 		t.Errorf("limits do not decode: %v", err)
 	}
-	if srv.MatterClusterID() != 0x0430 {
-		t.Errorf("cluster id = 0x%04X", srv.MatterClusterID())
+	if srv.MatterDescribe().ID != 0x0430 {
+		t.Errorf("cluster id = 0x%04X", srv.MatterDescribe().ID)
 	}
-	if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != soildef.Revision {
+	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != soildef.Revision {
 		t.Errorf("ClusterRevision = %v", rev)
 	}
-	if _, ok := srv.MatterRead(0x0002); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); ok {
 		t.Error("an unknown attribute read succeeded")
 	}
 }
@@ -76,10 +76,10 @@ func TestSoilMeasurementReadsLimitsAsGiven(t *testing.T) {
 func TestSoilMeasurementMeasuredValueFollowsChipBounds(t *testing.T) {
 	t.Parallel()
 	src := &soilStub{limits: demoSoilLimits()}
-	srv := NewSoilMeasurementServer(src)
+	srv := mustServer(NewSoilMeasurement(SoilMeasurementConfig{Source: src}))
 	read := func() any {
 		t.Helper()
-		v, ok := srv.MatterRead(soildef.AttrSoilMoistureMeasuredValue)
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), soildef.AttrSoilMoistureMeasuredValue)
 		if !ok {
 			t.Fatal("SoilMoistureMeasuredValue unreadable")
 		}
@@ -114,17 +114,17 @@ func TestSoilMeasurementMeasuredValueFollowsChipBounds(t *testing.T) {
 
 func TestSoilMeasurementIsReadOnlyAndHasNoCommands(t *testing.T) {
 	t.Parallel()
-	srv := NewSoilMeasurementServer(&soilStub{limits: demoSoilLimits()})
-	if err := srv.MatterWrite(context.Background(), soildef.AttrSoilMoistureMeasuredValue, uint8(1)); err == nil {
+	srv := mustServer(NewSoilMeasurement(SoilMeasurementConfig{Source: &soilStub{limits: demoSoilLimits()}}))
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), soildef.AttrSoilMoistureMeasuredValue, uint8(1)); err == nil {
 		t.Error("write accepted")
 	}
-	if _, err := srv.MatterInvoke(context.Background(), 0, nil); !errors.Is(err, errNoCommands) {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, nil); !errors.Is(err, errNoCommands) {
 		t.Errorf("invoke = %v, want errNoCommands", err)
 	}
-	if got := srv.MatterReportable(); len(got) != 1 || got[0] != soildef.AttrSoilMoistureMeasuredValue {
+	if got := srv.MatterDescribe().Reportable; len(got) != 1 || got[0] != soildef.AttrSoilMoistureMeasuredValue {
 		t.Errorf("reportable = %v", got)
 	}
-	if got := srv.MatterAttributes(); len(got) != 2 {
+	if got := srv.MatterDescribe().Attributes; len(got) != 2 {
 		t.Errorf("attributes = %v", got)
 	}
 	if srv.MatterDataVersion() != srv.Current() {
@@ -141,7 +141,7 @@ func TestSoilMoistureMaterializes(t *testing.T) {
 		t.Fatal("no materialiser for MeasurementSoilMoisture")
 	}
 	got := m(&soilStub{limits: demoSoilLimits()}, contract.MeasurementContext{EndpointID: 3})
-	if len(got) != 1 || got[0].MatterClusterID() != ClusterSoilMeasurement {
+	if len(got) != 1 || got[0].MatterDescribe().ID != soildef.ClusterID {
 		t.Errorf("materialised %v", got)
 	}
 	if got := m(stubFloatSrc(1), contract.MeasurementContext{}); got != nil {
@@ -162,7 +162,7 @@ func TestSoilMaterializedReadKeepsNoPreviousReading(t *testing.T) {
 	src := &soilStub{value: 40, observed: true, limits: demoSoilLimits()}
 	kept := m(src, contract.MeasurementContext{EndpointID: 3})[0]
 	read := func(srv contract.ClusterServer) any {
-		v, _ := srv.MatterRead(soildef.AttrSoilMoistureMeasuredValue)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), soildef.AttrSoilMoistureMeasuredValue)
 		return v
 	}
 	if v := read(kept); v != uint8(40) {
@@ -175,12 +175,10 @@ func TestSoilMaterializedReadKeepsNoPreviousReading(t *testing.T) {
 	if v := read(kept); v != uint8(40) {
 		t.Errorf("out of limits through the kept instance: %v, want 40", v)
 	}
-	stateful, ok := kept.(contract.StatefulServer)
-	if !ok {
-		t.Fatal("SoilMeasurementServer does not opt into the endpoint's kept servers (contract.StatefulServer)")
+	if !kept.MatterDescribe().KeepInstance {
+		t.Fatal("SoilMeasurementServer does not opt into the endpoint's kept servers (ClusterDescription.KeepInstance)")
 	}
-	stateful.MatterKeepInstance() // the marker is a no-op: the reading stands
 	if v := read(kept); v != uint8(40) {
-		t.Errorf("after MatterKeepInstance: %v, want 40", v)
+		t.Errorf("after MatterDescribe: %v, want 40", v)
 	}
 }

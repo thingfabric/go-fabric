@@ -37,7 +37,9 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // ccAttempt is one establishSession call.
@@ -105,7 +107,7 @@ func ccStart(t *testing.T, o ccOptions, script ccScript) *ccHarness {
 		t.Fatal(err)
 	}
 	h.mgr = mgr
-	t.Cleanup(mgr.Close)
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 	h.pos = make(map[string]int)
 	for _, d := range o.devices {
 		for _, a := range d.addrs {
@@ -230,7 +232,7 @@ func (h *ccHarness) session() *exchange.Session {
 	id := h.nextID
 	h.mu.Unlock()
 	key := make([]byte, 16)
-	s, err := h.mgr.NewSecureSession(exchange.SecureSessionConfig{ID: id, Addr: deviceAddr, Channel: channel.Config{EncryptKey: key, DecryptKey: key, PeerSessionID: id}, PeerParameters: exchange.PeerParameters(nil)})
+	s, err := h.mgr.NewSecureSession(exchange.SecureSessionConfig{ID: datatype.SessionID(id), Route: route.FromUDPAddr(deviceAddr), Channel: channel.Config{EncryptKey: key, DecryptKey: key, PeerSessionID: datatype.SessionID(id)}, PeerParameters: exchange.PeerParameters(nil)})
 	if err != nil {
 		panic(err)
 	}

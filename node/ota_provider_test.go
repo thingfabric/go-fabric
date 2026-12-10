@@ -6,19 +6,24 @@ package node_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io/fs"
 	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 
 	"thingfabric.dev/go-fabric/bdx"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -44,7 +49,7 @@ func providerEndpoint(t *testing.T, n *node.Node) *endpoint.Endpoint {
 	t.Helper()
 	for _, ep := range n.Bridge().Topology().Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterClusterID() == provdef.ClusterID {
+			if srv.MatterDescribe().ID == provdef.ClusterID {
 				return ep
 			}
 		}
@@ -93,17 +98,17 @@ func TestOTAProviderEndpoint(t *testing.T) {
 		t.Fatalf("endpoint %d device type 0x%04X parent %d", ep.ID, ep.DeviceType, ep.ParentEndpointID)
 	}
 	d := descriptorOf(t, ep)
-	dts, _ := d.MatterRead(0x0000)
-	if got := dts.([]mattercore.DeviceTypeStruct); len(got) != 1 || got[0].DeviceType != 0x0014 || got[0].Revision != 1 {
+	dts, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
+	if got := dts.([]descdef.DeviceTypeStruct); len(got) != 1 || got[0].DeviceType != 0x0014 || got[0].Revision != 1 {
 		t.Fatalf("DeviceTypeList %+v", got)
 	}
-	servers, _ := d.MatterRead(0x0001)
-	if got := servers.([]uint32); !slices.Contains(got, 0x0029) || !slices.Contains(got, 0x001D) || slices.Contains(got, 0x0039) {
+	servers, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
+	if got := servers.([]datatype.ClusterID); !slices.Contains(got, 0x0029) || !slices.Contains(got, 0x001D) || slices.Contains(got, 0x0039) {
 		t.Fatalf("ServerList %v", got)
 	}
 	topo := n.Bridge().Topology()
-	rootParts := readAttr(t, topo, 0, 0x001D, 0x0003).([]uint16)
-	aggParts := readAttr(t, topo, 1, 0x001D, 0x0003).([]uint16)
+	rootParts := readAttr(t, topo, 0, 0x001D, 0x0003).([]datatype.EndpointNumber)
+	aggParts := readAttr(t, topo, 1, 0x001D, 0x0003).([]datatype.EndpointNumber)
 	plugEP, _ := endpointOf(t, n, "plug-1")
 	if !slices.Contains(rootParts, ep.ID) || !slices.Contains(rootParts, plugEP) {
 		t.Fatalf("root PartsList %v lacks %d or %d", rootParts, ep.ID, plugEP)
@@ -163,11 +168,11 @@ func otaProviderACLFabrics(t *testing.T, adjust func(*node.OTAProviderConfig)) (
 	}
 	st := store.New(db)
 	for i := range 2 {
-		idx, err := st.AddFabric(ctx, store.FabricRecord{FabricID: uint64(0x0A00 + i), NodeID: uint64(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
+		idx, err := st.AddFabric(ctx, store.FabricRecord{FabricID: datatype.FabricID(0x0A00 + i), NodeID: datatype.NodeID(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		all = append(all, idx)
+		all = append(all, uint8(idx))
 	}
 	cfg := minimalConfig(db)
 	cfg.OTAProvider = &node.OTAProviderConfig{ImageSource: &oneImage{img: mattercore.OTAImage{FileDesignator: bdx.FileDesignator("img.ota"), SoftwareVersion: 2, SoftwareVersionString: "2"}}}
@@ -175,11 +180,12 @@ func otaProviderACLFabrics(t *testing.T, adjust func(*node.OTAProviderConfig)) (
 		adjust(cfg.OTAProvider)
 	}
 	n := newNode(t, cfg)
-	if err := n.Start(ctx); err != nil {
+	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+	if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 		t.Fatal(err)
 	}
 	for _, idx := range all {
-		acl, err := st.ListACL(ctx, idx)
+		acl, err := st.ListACL(ctx, datatype.FabricIndex(idx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -211,7 +217,7 @@ func TestOTAProviderACLOnGrantedFabrics(t *testing.T) {
 	var asked []uint8
 	all, granted := otaProviderACLFabrics(t, func(c *node.OTAProviderConfig) {
 		c.GrantFabric = func(f node.FabricInfo) bool {
-			asked = append(asked, f.FabricIndex)
+			asked = append(asked, uint8(f.FabricIndex))
 			return f.FabricID == 0x0A01
 		}
 	})
@@ -240,11 +246,11 @@ func TestOTAProviderACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 	st := store.New(db)
 	all := make([]uint8, 0, 2)
 	for i := range 2 {
-		idx, err := st.AddFabric(ctx, store.FabricRecord{FabricID: uint64(0x0A00 + i), NodeID: uint64(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
+		idx, err := st.AddFabric(ctx, store.FabricRecord{FabricID: datatype.FabricID(0x0A00 + i), NodeID: datatype.NodeID(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		all = append(all, idx)
+		all = append(all, uint8(idx))
 	}
 	start := func(grant func(node.FabricInfo) bool) *node.Node {
 		t.Helper()
@@ -254,7 +260,8 @@ func TestOTAProviderACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 			GrantFabric: grant,
 		}
 		n := newNode(t, cfg)
-		if err := n.Start(ctx); err != nil {
+		// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+		if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 			t.Fatal(err)
 		}
 		return n
@@ -262,7 +269,7 @@ func TestOTAProviderACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 	holding := func() (out []uint8) {
 		t.Helper()
 		for _, idx := range all {
-			acl, err := st.ListACL(ctx, idx)
+			acl, err := st.ListACL(ctx, datatype.FabricIndex(idx))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -315,7 +322,7 @@ func TestOTAProviderStatusWithAHostManager(t *testing.T) {
 	if err := n.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x55, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x55})
 	ctx = mattercore.WithInvokeSessionID(ctx, 7)
 	resp, err := n.OTAProvider().QueryImage(ctx, provdef.QueryImageRequest{
 		VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: 1,

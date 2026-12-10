@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -37,22 +38,22 @@ const (
 // fabricDescriptor is one FabricDescriptorStruct of the peer's Fabrics.
 type fabricDescriptor struct {
 	RootPublicKey []byte
-	VendorID      uint16
-	FabricID      uint64
-	NodeID        uint64
+	VendorID      datatype.VendorID
+	FabricID      datatype.FabricID
+	NodeID        datatype.NodeID
 	Label         string
-	FabricIndex   uint8
+	FabricIndex   datatype.FabricIndex
 }
 
 func decodeFabricDescriptor(n spec.Node) (fabricDescriptor, error) {
 	var f fabricDescriptor
 	err := spec.DecodeFields(n, "FabricDescriptorStruct",
 		spec.Bind(1, "RootPublicKey", true, &f.RootPublicKey, spec.DecodeBytes),
-		spec.Bind(2, "VendorId", true, &f.VendorID, spec.DecodeUint[uint16](16)),
-		spec.Bind(3, "FabricId", true, &f.FabricID, spec.DecodeUint[uint64](64)),
-		spec.Bind(4, "NodeId", true, &f.NodeID, spec.DecodeUint[uint64](64)),
+		spec.Bind(2, "VendorId", true, &f.VendorID, spec.DecodeUint[datatype.VendorID](16)),
+		spec.Bind(3, "FabricId", true, &f.FabricID, spec.DecodeUint[datatype.FabricID](64)),
+		spec.Bind(4, "NodeId", true, &f.NodeID, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(5, "Label", true, &f.Label, spec.DecodeString),
-		spec.Bind(0xFE, "FabricIndex", false, &f.FabricIndex, spec.DecodeUint[uint8](8)))
+		spec.Bind(0xFE, "FabricIndex", false, &f.FabricIndex, spec.DecodeUint[datatype.FabricIndex](8)))
 	return f, err
 }
 
@@ -86,15 +87,15 @@ func (n *Node) backfillFabricIndexOnPeer() {
 	if idx == 0 {
 		return
 	}
-	n.updateRecord(func(r *Record) {
+	n.warnUnsaved(n.updateRecord(func(r *Record) {
 		if r.PeerAddress != nil && r.FabricIndexOnPeer == 0 {
 			r.FabricIndexOnPeer = idx
 		}
-	})
+	}))
 }
 
 // currentFabricIndex is the image's CurrentFabricIndex, 0 when absent.
-func currentFabricIndex(c *Cluster) uint8 {
+func currentFabricIndex(c *Cluster) datatype.FabricIndex {
 	if c == nil {
 		return 0
 	}
@@ -109,7 +110,9 @@ func currentFabricIndex(c *Cluster) uint8 {
 	return idx
 }
 
-func decodeFabricIndex(v spec.Node) (uint8, error) { return spec.DecodeUint[uint8](8)(v) }
+func decodeFabricIndex(v spec.Node) (datatype.FabricIndex, error) {
+	return spec.DecodeUint[datatype.FabricIndex](8)(v)
+}
 
 // peerFabrics is the image's Fabrics; an entry that does not decode is
 // skipped.
@@ -132,7 +135,7 @@ func peerFabrics(c *Cluster) []fabricDescriptor {
 
 // sameFabric is FabricManager.forDescriptor's match (D5 of brief AL): the
 // root public key and the fabric id.
-func sameFabric(rootPublicKey []byte, fabricID uint64, f fabricDescriptor) bool {
+func sameFabric(rootPublicKey []byte, fabricID datatype.FabricID, f fabricDescriptor) bool {
 	return f.FabricID == fabricID && bytes.Equal(f.RootPublicKey, rootPublicKey)
 }
 
@@ -158,7 +161,7 @@ func (r updateFabricLabelRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DebugText}.
 type nocResponse struct {
 	status      uint8
-	fabricIndex *uint8
+	fabricIndex *datatype.FabricIndex
 	debugText   *string
 }
 
@@ -172,7 +175,7 @@ func nocResponseOf(res Result) (nocResponse, error) {
 	}
 	err := spec.DecodeFields(res.Fields, "NocResponse",
 		spec.Bind(0, "StatusCode", true, &r.status, spec.DecodeUint[uint8](8)),
-		spec.Bind(1, "FabricIndex", false, &r.fabricIndex, spec.DecodeOptional(spec.DecodeUintIn[uint8](8, 1, 254))),
+		spec.Bind(1, "FabricIndex", false, &r.fabricIndex, spec.DecodeOptional(spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254))),
 		spec.Bind(2, "DebugText", false, &r.debugText, spec.DecodeOptional(spec.DecodeStringIn(0, 128))))
 	if err != nil {
 		return r, fmt.Errorf("client: NocResponse: %w", err)
@@ -180,6 +183,6 @@ func nocResponseOf(res Result) (nocResponse, error) {
 	return r, nil
 }
 
-func opCredsCommand(cmd uint32) CommandPath {
+func opCredsCommand(cmd datatype.CommandID) CommandPath {
 	return CommandPath{Endpoint: 0, Cluster: opCredsCluster, Command: cmd}
 }

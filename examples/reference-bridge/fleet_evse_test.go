@@ -10,13 +10,18 @@ import (
 	"testing/synctest"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/cluster/energy"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
+	"thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
+	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	demdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -31,14 +36,14 @@ func TestEvseHasItsParts(t *testing.T) {
 		deviceTypeEnergyEvse: "EnergyEvse", deviceTypeDeviceEnergyManagement: "DeviceEnergyManagement",
 		deviceTypeElectricalSensor: "ElectricalSensor", deviceTypePowerSource: "PowerSource",
 	} {
-		if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(id)); name != want {
+		if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
 			t.Errorf("device type 0x%04X is %q in the snapshot, want %q", id, name, want)
 		}
 	}
 	_, br := startFleetBridge(t)
 	topo := br.Topology()
-	charger := mountedEndpoint(t, br, "demo-evse-1")
-	if charger.DeviceType != deviceTypeEnergyEvse || len(charger.PartIDs) != 3 {
+	charger := mountedEndpoint(t, br, "demo:evse:1")
+	if charger.DeviceType != datatype.DeviceTypeID(deviceTypeEnergyEvse) || len(charger.PartIDs) != 3 {
 		t.Fatalf("charger %+v: want an EnergyEvse with three parts", charger)
 	}
 	parts := map[uint16]*endpoint.Endpoint{}
@@ -47,7 +52,7 @@ func TestEvseHasItsParts(t *testing.T) {
 		if p == nil {
 			t.Fatalf("part %d not in the topology", id)
 		}
-		parts[p.DeviceType] = p
+		parts[uint16(p.DeviceType)] = p
 	}
 	for _, v := range endpoint.ValidateDeviceTypes(topo) {
 		if v.Endpoint == charger.ID || slices.Contains(charger.PartIDs, v.Endpoint) {
@@ -58,22 +63,22 @@ func TestEvseHasItsParts(t *testing.T) {
 	if demPart == nil || !slices.Equal(demPart.DeviceConditions, []string{conditionControllableEsa}) {
 		t.Fatalf("DeviceEnergyManagement part %+v", demPart)
 	}
-	if fm := readMounted(t, demPart, demdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(0x7B) {
+	if fm := readMounted(t, demPart, demdef.ClusterID, spec.AttrFeatureMap); fm != uint32(0x7B) {
 		t.Errorf("DeviceEnergyManagement FeatureMap = %v, want 0x7B", fm)
 	}
-	readMounted(t, demPart, modebase.ClusterIDDeviceEnergyManagementMode, modebase.AttrCurrentMode)
-	if fm := readMounted(t, charger, evsedef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(0x1F) {
+	readMounted(t, demPart, deviceenergymanagementmode.ClusterID, rvcrunmode.AttrCurrentMode)
+	if fm := readMounted(t, charger, evsedef.ClusterID, spec.AttrFeatureMap); fm != uint32(0x1F) {
 		t.Errorf("EnergyEvse FeatureMap = %v, want PREF|SOC|PNC|RFID|V2X", fm)
 	}
-	readMounted(t, charger, modebase.ClusterIDEnergyEvseMode, modebase.AttrCurrentMode)
+	readMounted(t, charger, energyevsemode.ClusterID, rvcrunmode.AttrCurrentMode)
 	power := parts[deviceTypePowerSource]
 	if power == nil {
 		t.Fatal("no PowerSource part")
 	}
-	if fm := readMounted(t, power, psdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(psdef.FeatureWired) {
+	if fm := readMounted(t, power, psdef.ClusterID, spec.AttrFeatureMap); fm != uint32(psdef.FeatureWired) {
 		t.Errorf("PowerSource FeatureMap = %v, want WIRED", fm)
 	}
-	if v := readMounted(t, power, psdef.ClusterID, psdef.AttrEndpointList); !slices.Equal(v.([]uint16), []uint16{power.ID}) {
+	if v := readMounted(t, power, psdef.ClusterID, psdef.AttrEndpointList); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{power.ID}) {
 		t.Errorf("PowerSource EndpointList %v", v)
 	}
 	if parts[deviceTypeElectricalSensor] == nil {
@@ -100,20 +105,20 @@ func TestEvseTriggerSession(t *testing.T) {
 		s := e.evse
 		fire(t, e, triggerEvseBasicFunctionality)
 		fire(t, e, triggerEvsePluggedIn|0x0000_0002_0000_0000) // an endpoint in the trigger is ignored
-		if s.State() != energy.EvsePluggedInNoDemand {
+		if s.State() != evsedef.StatePluggedInNoDemand {
 			t.Fatalf("State %d after plug-in", s.State())
 		}
 		req := evsedef.EnableChargingRequest{ChargingEnabledUntil: spec.NullOf[uint32](), MinimumChargeCurrent: 6000, MaximumChargeCurrent: 60000}
-		if _, err := s.MatterInvoke(context.Background(), evsedef.CmdEnableCharging, req); err != nil {
+		if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.CmdEnableCharging, req); err != nil {
 			t.Fatal(err)
 		}
 		fire(t, e, triggerEvseChargeDemand)
-		if s.State() != energy.EvsePluggedInCharging || s.MaximumChargeCurrent() != 32000 {
+		if s.State() != evsedef.StatePluggedInCharging || s.MaximumChargeCurrent() != 32000 {
 			t.Errorf("charging: State %d, MaximumChargeCurrent %d", s.State(), s.MaximumChargeCurrent())
 		}
 		fire(t, e, triggerEvseChargeDemandClear)
 		fire(t, e, triggerEvsePluggedInClear)
-		if s.State() != energy.EvseNotPluggedIn {
+		if s.State() != evsedef.StateNotPluggedIn {
 			t.Errorf("State %d after unplug", s.State())
 		}
 		fire(t, e, triggerEvseBasicFunctionalityClear)
@@ -149,20 +154,20 @@ func TestEvseChargingSchedule(t *testing.T) {
 	fire(t, e, triggerEvseBasicFunctionality)
 	fire(t, e, triggerEvsePluggedIn)
 	hundred := uint8(100)
-	if _, err := s.MatterInvoke(context.Background(), evsedef.CmdSetTargets, evsedef.SetTargetsRequest{ChargingTargetSchedules: []energy.ChargingTargetSchedule{
-		{DayOfWeekForSequence: 0x7F, ChargingTargets: []energy.ChargingTarget{{TargetTimeMinutesPastMidnight: 1439, TargetSoC: &hundred}}},
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.CmdSetTargets, evsedef.SetTargetsRequest{ChargingTargetSchedules: []evsedef.ChargingTargetScheduleStruct{
+		{DayOfWeekForSequence: 0x7F, ChargingTargets: []evsedef.ChargingTargetStruct{{TargetTimeMinutesPastMidnight: 1439, TargetSoC: &hundred}}},
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := s.MatterRead(evsedef.AttrNextChargeTargetTime); v != nil {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.AttrNextChargeTargetTime); v != nil {
 		t.Errorf("NextChargeTargetTime %v before charging is enabled", v)
 	}
 	req := evsedef.EnableChargingRequest{ChargingEnabledUntil: spec.NullOf[uint32](), MinimumChargeCurrent: 6000, MaximumChargeCurrent: 60000}
-	if _, err := s.MatterInvoke(context.Background(), evsedef.CmdEnableCharging, req); err != nil {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.CmdEnableCharging, req); err != nil {
 		t.Fatal(err)
 	}
-	target, _ := s.MatterRead(evsedef.AttrNextChargeTargetTime)
-	start, _ := s.MatterRead(evsedef.AttrNextChargeStartTime)
+	target, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.AttrNextChargeTargetTime)
+	start, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.AttrNextChargeStartTime)
 	now := uint32(e.now().Unix() - 946684800)                         //nolint:gosec // test clock
 	if tt, ok := target.(uint32); !ok || tt != (now/60+1439-600)*60 { // 23:59 local, today
 		t.Errorf("NextChargeTargetTime %v", target)
@@ -170,25 +175,25 @@ func TestEvseChargingSchedule(t *testing.T) {
 	if st, ok := start.(uint32); !ok || st != now { // 1000 MWh at 32 A cannot finish: start now
 		t.Errorf("NextChargeStartTime %v", start)
 	}
-	if v, _ := s.MatterRead(evsedef.AttrNextChargeTargetSoC); v != uint8(100) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.AttrNextChargeTargetSoC); v != uint8(100) {
 		t.Errorf("NextChargeTargetSoC %v", v)
 	}
-	if v, _ := s.MatterRead(evsedef.AttrNextChargeRequiredEnergy); v != nil {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.AttrNextChargeRequiredEnergy); v != nil {
 		t.Errorf("NextChargeRequiredEnergy %v", v)
 	}
 	// With the vehicle's SoC known, the energy is the SoC gap.
 	fire(t, e, triggerEvseSetSoCLow)
 	e.computeChargingSchedule()
-	if v, _ := s.MatterRead(evsedef.AttrNextChargeRequiredEnergy); v != nil {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.AttrNextChargeRequiredEnergy); v != nil {
 		t.Errorf("NextChargeRequiredEnergy %v with SoC", v)
 	}
-	if st, _ := s.MatterRead(evsedef.AttrNextChargeStartTime); st == start {
+	if st, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.AttrNextChargeStartTime); st == start {
 		t.Errorf("NextChargeStartTime did not move with the SoC: %v", st)
 	}
-	if _, err := s.MatterInvoke(context.Background(), evsedef.CmdClearTargets, nil); err != nil {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.CmdClearTargets, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := s.MatterRead(evsedef.AttrNextChargeTargetTime); v != nil {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.AttrNextChargeTargetTime); v != nil {
 		t.Errorf("NextChargeTargetTime %v after ClearTargets", v)
 	}
 	s.Close()
@@ -205,8 +210,8 @@ func TestDemTriggers(t *testing.T) {
 	}
 	d := e.dem.server()
 	defer d.Host().Close()
-	invoke := func(cmd uint32, fields any) error {
-		_, err := d.Underlying().MatterInvoke(context.Background(), cmd, fields)
+	invoke := func(cmd datatype.CommandID, fields any) error {
+		_, err := d.Underlying().MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, fields)
 		return err
 	}
 	fire(t, e, triggerDemPowerAdjustment)
@@ -214,11 +219,11 @@ func TestDemTriggers(t *testing.T) {
 		t.Errorf("PowerAdjustRequest: %v", err)
 	}
 	fire(t, e, triggerDemUserOptOutLocalOptimization)
-	if st := d.Get().EsaState; st != energy.EsaStateOnline {
+	if st := d.Get().EsaState; st != demdef.ESAStateOnline {
 		t.Errorf("ESAState %d after the local opt-out", st)
 	}
 	fire(t, e, triggerDemUserOptOutGridOptimization)
-	if st := d.Get().OptOutState; st != energy.OptOutAll {
+	if st := d.Get().OptOutState; st != demdef.OptOutStateOptOut {
 		t.Errorf("OptOutState %d", st)
 	}
 	fire(t, e, triggerDemUserOptOutClearAll)
@@ -244,7 +249,7 @@ func TestDemTriggers(t *testing.T) {
 	f := d.Get().Forecast
 	power := int64(1000)
 	if err := invoke(demdef.CmdModifyForecastRequest, demdef.ModifyForecastRequestRequest{
-		ForecastId: f.ForecastId, SlotAdjustments: []energy.SlotAdjustment{{SlotIndex: 0, NominalPower: &power, Duration: 180}},
+		ForecastId: f.ForecastId, SlotAdjustments: []demdef.SlotAdjustmentStruct{{SlotIndex: 0, NominalPower: &power, Duration: 180}},
 		Cause: demdef.AdjustmentCauseGridOptimization,
 	}); err != nil {
 		t.Errorf("ModifyForecastRequest: %v", err)
@@ -286,10 +291,10 @@ func TestDemTriggers(t *testing.T) {
 	if e.testEventTrigger(0x0098_0000_0000_00FF) {
 		t.Error("an unknown DEM trigger was handled")
 	}
-	if status, _, err := e.dem.ChangeToMode(context.Background(), demModeAllOptimization); err != nil || status != uint8(modebase.StatusSuccess) {
+	if status, _, err := e.dem.ChangeToMode(context.Background(), demModeAllOptimization); err != nil || status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusSuccess)) {
 		t.Errorf("DEM ChangeToMode %v %v", status, err)
 	}
-	if status, _, err := e.ChangeToMode(context.Background(), evseModeSolarCharging); err != nil || status != uint8(modebase.StatusSuccess) {
+	if status, _, err := e.ChangeToMode(context.Background(), evseModeSolarCharging); err != nil || status != uint8(modebase.Status(rvcrunmode.ModeChangeStatusSuccess)) {
 		t.Errorf("EVSE ChangeToMode %v %v", status, err)
 	}
 }

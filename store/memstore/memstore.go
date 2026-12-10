@@ -23,7 +23,7 @@
 //
 // Wire it as the node's credentials store with the in-memory endpoint store:
 //
-//	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+//	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 //
 // where epmem is go-fabric/endpoint/memstore.
 package memstore
@@ -38,6 +38,7 @@ import (
 	"strings"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -45,10 +46,10 @@ import (
 // and counters for the same state (store/metadata.go, store/ota.go,
 // store/doorlock.go, store/icd.go).
 const (
-	metadataKeyNextFabricIndex = "next_fabric_index"
-	otaRequestorStateKey       = "ota_requestor.state"
-	settingDoorLockSaved       = "door_lock.saved:"
-	metadataKeyICDCounter      = "icd_management.counter"
+	metadataKeyNextFabricIndex               = "next_fabric_index"
+	otaRequestorStateKey       store.Setting = "ota_requestor.state"
+	settingDoorLockSaved                     = "door_lock.saved:"
+	metadataKeyICDCounter                    = "icd_management.counter"
 )
 
 // maxMetadataCounter is SQLite's bound: the counter rides in an INTEGER.
@@ -69,25 +70,25 @@ type Store struct {
 // fresh one, so a field added here is erased without a second edit
 // (review II, R2-P5-tassert-13).
 type tables struct {
-	fabrics    map[uint8]store.FabricRecord
-	identities map[uint8]store.IdentityRecord
+	fabrics    map[datatype.FabricIndex]store.FabricRecord
+	identities map[datatype.FabricIndex]store.IdentityRecord
 	// priors are the values an uncommitted UpdateNOC replaced, by fabric:
 	// SQLite's prior_* columns, held while the row is FabricPendingUpdate.
-	priors    map[uint8]fabricPrior
-	acl       map[uint8][]store.ACLEntry
+	priors    map[datatype.FabricIndex]fabricPrior
+	acl       map[datatype.FabricIndex][]store.ACLEntry
 	aclNextID int64
-	keySets   map[uint8]map[uint16]store.GroupKeySet
+	keySets   map[datatype.FabricIndex]map[uint16]store.GroupKeySet
 	// keyMap is each fabric's key map in the order it was written.
-	keyMap     map[uint8][]store.GroupKeyMapping
-	groupTable map[uint8]map[uint16]store.GroupTableEntry
-	groupcast  map[uint8]map[uint16]store.GroupcastGroup
+	keyMap     map[datatype.FabricIndex][]store.GroupKeyMapping
+	groupTable map[datatype.FabricIndex]map[datatype.GroupID]store.GroupTableEntry
+	groupcast  map[datatype.FabricIndex]map[datatype.GroupID]store.GroupcastGroup
 	resumption map[resumptionKey]store.ResumptionRecord
 	// resumptionWritten is each record's write sequence (resumptionSeq at
 	// its last UpsertResumption), the order the per-fabric cap evicts in.
 	resumptionWritten map[resumptionKey]uint64
 	resumptionSeq     uint64
-	otaDefault        map[uint8][]store.OTAProviderLocation
-	icd               map[uint8][]store.ICDRegistration
+	otaDefault        map[datatype.FabricIndex][]store.OTAProviderLocation
+	icd               map[datatype.FabricIndex][]store.ICDRegistration
 	subs              map[uint32]subscription
 	subsSeq           uint64
 	settings          map[string]string
@@ -103,19 +104,19 @@ type tables struct {
 // fabricPrior is what UpdateFabricCredentials keeps of a committed fabric:
 // every field it may change, the row's and the identity's.
 type fabricPrior struct {
-	nodeID                uint64
-	vendorID              uint16
+	nodeID                datatype.NodeID
+	vendorID              datatype.VendorID
 	statement, vvsc       []byte
 	noc, icac, privateKey []byte
 }
 
 type resumptionKey struct {
-	fabric uint8
-	peer   uint64
+	fabric datatype.FabricIndex
+	peer   datatype.NodeID
 }
 
 type subscription struct {
-	fabric  uint8
+	fabric  datatype.FabricIndex
 	payload []byte
 	seq     uint64
 }
@@ -136,19 +137,19 @@ func New() *Store {
 // hold the next-fabric-index counter at 1.
 func newTables() tables {
 	return tables{
-		fabrics:           map[uint8]store.FabricRecord{},
-		identities:        map[uint8]store.IdentityRecord{},
-		priors:            map[uint8]fabricPrior{},
-		acl:               map[uint8][]store.ACLEntry{},
+		fabrics:           map[datatype.FabricIndex]store.FabricRecord{},
+		identities:        map[datatype.FabricIndex]store.IdentityRecord{},
+		priors:            map[datatype.FabricIndex]fabricPrior{},
+		acl:               map[datatype.FabricIndex][]store.ACLEntry{},
 		aclNextID:         1,
-		keySets:           map[uint8]map[uint16]store.GroupKeySet{},
-		keyMap:            map[uint8][]store.GroupKeyMapping{},
-		groupTable:        map[uint8]map[uint16]store.GroupTableEntry{},
-		groupcast:         map[uint8]map[uint16]store.GroupcastGroup{},
+		keySets:           map[datatype.FabricIndex]map[uint16]store.GroupKeySet{},
+		keyMap:            map[datatype.FabricIndex][]store.GroupKeyMapping{},
+		groupTable:        map[datatype.FabricIndex]map[datatype.GroupID]store.GroupTableEntry{},
+		groupcast:         map[datatype.FabricIndex]map[datatype.GroupID]store.GroupcastGroup{},
 		resumption:        map[resumptionKey]store.ResumptionRecord{},
 		resumptionWritten: map[resumptionKey]uint64{},
-		otaDefault:        map[uint8][]store.OTAProviderLocation{},
-		icd:               map[uint8][]store.ICDRegistration{},
+		otaDefault:        map[datatype.FabricIndex][]store.OTAProviderLocation{},
+		icd:               map[datatype.FabricIndex][]store.ICDRegistration{},
 		subs:              map[uint32]subscription{},
 		settings:          map[string]string{},
 		metadata:          map[string]uint64{metadataKeyNextFabricIndex: 1},
@@ -171,7 +172,7 @@ func (s *Store) Erase(context.Context) error {
 }
 
 // hasFabric reports whether the fabric exists; the caller holds mu.
-func (s *Store) hasFabric(fabricIndex uint8) bool {
+func (s *Store) hasFabric(fabricIndex datatype.FabricIndex) bool {
 	_, ok := s.fabrics[fabricIndex]
 	return ok
 }
@@ -182,7 +183,7 @@ func (s *Store) hasFabric(fabricIndex uint8) bool {
 // the next free index from the counter, which then moves past it, wrapping
 // after 254 and skipping occupied indexes (store/fabric.go AddFabric,
 // matter.js FabricManager.ts:178-179).
-func (s *Store) AddFabric(_ context.Context, rec store.FabricRecord) (uint8, error) {
+func (s *Store) AddFabric(_ context.Context, rec store.FabricRecord) (datatype.FabricIndex, error) {
 	switch rec.Pending {
 	case store.FabricCommitted, store.FabricPendingAdd:
 	default:
@@ -218,17 +219,17 @@ func (s *Store) AddFabric(_ context.Context, rec store.FabricRecord) (uint8, err
 }
 
 // counter is the persisted next fabric index; the caller holds mu.
-func (s *Store) counter() uint8 {
+func (s *Store) counter() datatype.FabricIndex {
 	v := s.metadata[metadataKeyNextFabricIndex]
 	if v < 1 || v > 254 {
 		return 1
 	}
-	return uint8(v)
+	return datatype.FabricIndex(v)
 }
 
 // nextFreeFrom walks forward from candidate to the first free index,
 // wrapping 254 → 1; the caller checked that one is free.
-func (s *Store) nextFreeFrom(candidate uint8) uint8 {
+func (s *Store) nextFreeFrom(candidate datatype.FabricIndex) datatype.FabricIndex {
 	for range 254 {
 		if !s.hasFabric(candidate) {
 			return candidate
@@ -251,7 +252,7 @@ func (s *Store) bumpCounter() {
 	}
 }
 
-func nextIndex(i uint8) uint8 {
+func nextIndex(i datatype.FabricIndex) datatype.FabricIndex {
 	if i >= 254 {
 		return 1
 	}
@@ -259,7 +260,7 @@ func nextIndex(i uint8) uint8 {
 }
 
 // GetFabric implements [store.Fabrics].
-func (s *Store) GetFabric(_ context.Context, fabricIndex uint8) (store.FabricRecord, error) {
+func (s *Store) GetFabric(_ context.Context, fabricIndex datatype.FabricIndex) (store.FabricRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f, ok := s.fabrics[fabricIndex]
@@ -284,23 +285,23 @@ func (s *Store) ListFabrics(_ context.Context) ([]store.FabricRecord, error) {
 }
 
 // UpdateFabricLabel implements [store.Fabrics].
-func (s *Store) UpdateFabricLabel(_ context.Context, fabricIndex uint8, label string) error {
+func (s *Store) UpdateFabricLabel(_ context.Context, fabricIndex datatype.FabricIndex, label string) error {
 	return s.updateFabric(fabricIndex, func(f *store.FabricRecord) { f.Label = label })
 }
 
 // UpdateFabricVendorID implements [store.Fabrics].
-func (s *Store) UpdateFabricVendorID(_ context.Context, fabricIndex uint8, vendorID uint16) error {
+func (s *Store) UpdateFabricVendorID(_ context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error {
 	return s.updateFabric(fabricIndex, func(f *store.FabricRecord) { f.VendorID = vendorID })
 }
 
 // UpdateFabricNodeID implements [store.Fabrics].
-func (s *Store) UpdateFabricNodeID(_ context.Context, fabricIndex uint8, nodeID uint64) error {
+func (s *Store) UpdateFabricNodeID(_ context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	return s.updateFabric(fabricIndex, func(f *store.FabricRecord) { f.NodeID = nodeID })
 }
 
 // UpdateFabricVIDVerification implements [store.Fabrics]: the live values
 // only; a pending update's prior values stay.
-func (s *Store) UpdateFabricVIDVerification(_ context.Context, fabricIndex uint8, statement, vvsc []byte) error {
+func (s *Store) UpdateFabricVIDVerification(_ context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error {
 	return s.updateFabric(fabricIndex, func(f *store.FabricRecord) {
 		f.VIDVerificationStatement, f.VVSC = cloneNoneIfEmpty(statement), cloneNoneIfEmpty(vvsc)
 	})
@@ -308,7 +309,7 @@ func (s *Store) UpdateFabricVIDVerification(_ context.Context, fabricIndex uint8
 
 // UpdateFabricVendorVerification implements [store.Fabrics]: both parts
 // under the one mutex; a pending update's prior values stay.
-func (s *Store) UpdateFabricVendorVerification(_ context.Context, fabricIndex uint8, u store.FabricVendorUpdate) error {
+func (s *Store) UpdateFabricVendorVerification(_ context.Context, fabricIndex datatype.FabricIndex, u store.FabricVendorUpdate) error {
 	return s.updateFabric(fabricIndex, func(f *store.FabricRecord) {
 		if u.VendorID != nil {
 			f.VendorID = *u.VendorID
@@ -323,9 +324,9 @@ func (s *Store) UpdateFabricVendorVerification(_ context.Context, fabricIndex ui
 // a committed fabric's current values are kept as its prior and the row
 // marked, then the new identity and node id written; the vendor id and VID
 // verification data stay.
-func (s *Store) UpdateFabricCredentials(_ context.Context, fabricIndex uint8, c store.FabricCredentials) error {
-	if len(c.NOC) == 0 || len(c.PrivateKey) == 0 {
-		return errors.New("memstore: update fabric credentials: a NOC and a private key are required")
+func (s *Store) UpdateFabricCredentials(_ context.Context, fabricIndex datatype.FabricIndex, c store.FabricCredentials) error {
+	if len(c.NOC) == 0 {
+		return errors.New("memstore: update fabric credentials: a NOC is required")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -352,7 +353,7 @@ func (s *Store) UpdateFabricCredentials(_ context.Context, fabricIndex uint8, c 
 }
 
 // CommitFabric implements [store.Fabrics].
-func (s *Store) CommitFabric(_ context.Context, fabricIndex uint8) error {
+func (s *Store) CommitFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f, ok := s.fabrics[fabricIndex]
@@ -369,7 +370,7 @@ func (s *Store) CommitFabric(_ context.Context, fabricIndex uint8) error {
 // event is recorded, then a pending add goes as RemoveFabric removes it; a
 // pending update gets its prior values back and loses its resumption
 // records.
-func (s *Store) RollbackFabric(_ context.Context, fabricIndex uint8) (store.FabricPending, error) {
+func (s *Store) RollbackFabric(_ context.Context, fabricIndex datatype.FabricIndex) (store.FabricPending, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f, ok := s.fabrics[fabricIndex]
@@ -435,7 +436,7 @@ func (s *Store) AckOwedFabricEvent(_ context.Context, id uint64) error {
 	return nil
 }
 
-func (s *Store) updateFabric(fabricIndex uint8, change func(*store.FabricRecord)) error {
+func (s *Store) updateFabric(fabricIndex datatype.FabricIndex, change func(*store.FabricRecord)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f, ok := s.fabrics[fabricIndex]
@@ -452,7 +453,7 @@ func (s *Store) updateFabric(fabricIndex uint8, change func(*store.FabricRecord)
 // sets, key map, group table, groupcast groups, ACL, resumption records,
 // default OTA providers and ICD registrations. Server subscriptions, presets, lock records,
 // settings and counters stay, as they do in SQLite.
-func (s *Store) RemoveFabric(_ context.Context, fabricIndex uint8) error {
+func (s *Store) RemoveFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.hasFabric(fabricIndex) {
@@ -463,7 +464,7 @@ func (s *Store) RemoveFabric(_ context.Context, fabricIndex uint8) error {
 }
 
 // removeFabric deletes the fabric and the rows it owns; the caller holds mu.
-func (s *Store) removeFabric(fabricIndex uint8) {
+func (s *Store) removeFabric(fabricIndex datatype.FabricIndex) {
 	delete(s.fabrics, fabricIndex)
 	delete(s.priors, fabricIndex)
 	delete(s.identities, fabricIndex)
@@ -479,7 +480,7 @@ func (s *Store) removeFabric(fabricIndex uint8) {
 
 // removeResumptions deletes the fabric's resumption records; the caller
 // holds mu.
-func (s *Store) removeResumptions(fabricIndex uint8) {
+func (s *Store) removeResumptions(fabricIndex datatype.FabricIndex) {
 	for k := range s.resumption {
 		if k.fabric == fabricIndex {
 			delete(s.resumption, k)
@@ -492,10 +493,8 @@ func (s *Store) removeResumptions(fabricIndex uint8) {
 
 // UpsertIdentity implements [store.Identity].
 func (s *Store) UpsertIdentity(_ context.Context, rec store.IdentityRecord) error {
-	// store.Store's checkIdentity: a non-empty private key, a 16-byte IPK.
-	if len(rec.PrivateKey) == 0 {
-		return errors.New("memstore: upsert identity: empty private_key")
-	}
+	// store.Store's checkIdentity: a 16-byte IPK; the private key may be
+	// empty (a host keystore keeps it).
 	if len(rec.IPK) != identityIPKSize {
 		return fmt.Errorf("memstore: upsert identity: ipk length=%d (want %d)", len(rec.IPK), identityIPKSize)
 	}
@@ -509,7 +508,7 @@ func (s *Store) UpsertIdentity(_ context.Context, rec store.IdentityRecord) erro
 }
 
 // GetIdentity implements [store.Identity].
-func (s *Store) GetIdentity(_ context.Context, fabricIndex uint8) (store.IdentityRecord, error) {
+func (s *Store) GetIdentity(_ context.Context, fabricIndex datatype.FabricIndex) (store.IdentityRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rec, ok := s.identities[fabricIndex]
@@ -522,7 +521,7 @@ func (s *Store) GetIdentity(_ context.Context, fabricIndex uint8) (store.Identit
 // --- ACL ---
 
 // ListACL implements [store.ACL].
-func (s *Store) ListACL(_ context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (s *Store) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.acl[fabricIndex]) == 0 {
@@ -537,7 +536,7 @@ func (s *Store) ListACL(_ context.Context, fabricIndex uint8) ([]store.ACLEntry,
 
 // ReplaceACL implements [store.ACL]. Each entry takes a fresh ID, as
 // SQLite's AUTOINCREMENT gives one, and Position its place in entries.
-func (s *Store) ReplaceACL(_ context.Context, fabricIndex uint8, entries []store.ACLEntry) error {
+func (s *Store) ReplaceACL(_ context.Context, fabricIndex datatype.FabricIndex, entries []store.ACLEntry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(entries) > 0 && !s.hasFabric(fabricIndex) {
@@ -600,7 +599,7 @@ func (s *Store) UpsertGroupKeySet(_ context.Context, rec store.GroupKeySet) erro
 }
 
 // GetGroupKeySet implements [store.GroupKeys].
-func (s *Store) GetGroupKeySet(_ context.Context, fabricIndex uint8, groupKeySetID uint16) (store.GroupKeySet, error) {
+func (s *Store) GetGroupKeySet(_ context.Context, fabricIndex datatype.FabricIndex, groupKeySetID uint16) (store.GroupKeySet, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rec, ok := s.keySets[fabricIndex][groupKeySetID]
@@ -611,14 +610,14 @@ func (s *Store) GetGroupKeySet(_ context.Context, fabricIndex uint8, groupKeySet
 }
 
 // ListGroupKeySets implements [store.GroupKeys].
-func (s *Store) ListGroupKeySets(_ context.Context, fabricIndex uint8) ([]store.GroupKeySet, error) {
+func (s *Store) ListGroupKeySets(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupKeySet, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return sortedValues(s.keySets[fabricIndex], cloneKeySet), nil
 }
 
 // RemoveGroupKeySet implements [store.GroupKeys].
-func (s *Store) RemoveGroupKeySet(_ context.Context, fabricIndex uint8, groupKeySetID uint16) error {
+func (s *Store) RemoveGroupKeySet(_ context.Context, fabricIndex datatype.FabricIndex, groupKeySetID uint16) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.keyMap[fabricIndex] = slices.DeleteFunc(s.keyMap[fabricIndex], func(m store.GroupKeyMapping) bool {
@@ -629,7 +628,7 @@ func (s *Store) RemoveGroupKeySet(_ context.Context, fabricIndex uint8, groupKey
 }
 
 // RemoveGroupKeysByFabric implements [store.GroupKeys].
-func (s *Store) RemoveGroupKeysByFabric(_ context.Context, fabricIndex uint8) error {
+func (s *Store) RemoveGroupKeysByFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.keyMap, fabricIndex)
@@ -656,14 +655,14 @@ func (s *Store) SetGroupKeyMapping(_ context.Context, m store.GroupKeyMapping) e
 
 // ReplaceGroupKeyMappings implements [store.GroupKeys] under the one
 // mutex: the new map is built whole, then swapped in.
-func (s *Store) ReplaceGroupKeyMappings(_ context.Context, fabricIndex uint8, mappings []store.GroupKeyMapping) error {
+func (s *Store) ReplaceGroupKeyMappings(_ context.Context, fabricIndex datatype.FabricIndex, mappings []store.GroupKeyMapping) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(mappings) > 0 && !s.hasFabric(fabricIndex) {
 		return fmt.Errorf("memstore: replace group key mappings: %w %d", errUnknownFabric, fabricIndex)
 	}
 	next := make([]store.GroupKeyMapping, 0, len(mappings))
-	seen := make(map[uint16]bool, len(mappings))
+	seen := make(map[datatype.GroupID]bool, len(mappings))
 	for i, m := range mappings {
 		if seen[m.GroupID] {
 			return fmt.Errorf("memstore: replace group key mappings: mapping %d: group %d twice", i, m.GroupID)
@@ -681,7 +680,7 @@ func (s *Store) ReplaceGroupKeyMappings(_ context.Context, fabricIndex uint8, ma
 }
 
 // RemoveGroupKeyMapping implements [store.GroupKeys].
-func (s *Store) RemoveGroupKeyMapping(_ context.Context, fabricIndex uint8, groupID uint16) error {
+func (s *Store) RemoveGroupKeyMapping(_ context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.keyMap[fabricIndex] = slices.DeleteFunc(s.keyMap[fabricIndex], func(m store.GroupKeyMapping) bool { return m.GroupID == groupID })
@@ -690,7 +689,7 @@ func (s *Store) RemoveGroupKeyMapping(_ context.Context, fabricIndex uint8, grou
 
 // ListGroupKeyMappings implements [store.GroupKeys]: the map in the order
 // it was written.
-func (s *Store) ListGroupKeyMappings(_ context.Context, fabricIndex uint8) ([]store.GroupKeyMapping, error) {
+func (s *Store) ListGroupKeyMappings(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.keyMap[fabricIndex]), nil
@@ -713,7 +712,7 @@ func (s *Store) UpsertGroupTableEntry(_ context.Context, e store.GroupTableEntry
 }
 
 // RemoveGroupTableEntry implements [store.Groups].
-func (s *Store) RemoveGroupTableEntry(_ context.Context, fabricIndex uint8, groupID uint16) error {
+func (s *Store) RemoveGroupTableEntry(_ context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.groupTable[fabricIndex], groupID)
@@ -721,7 +720,7 @@ func (s *Store) RemoveGroupTableEntry(_ context.Context, fabricIndex uint8, grou
 }
 
 // ListGroupTable implements [store.Groups].
-func (s *Store) ListGroupTable(_ context.Context, fabricIndex uint8) ([]store.GroupTableEntry, error) {
+func (s *Store) ListGroupTable(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupTableEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return sortedValues(s.groupTable[fabricIndex], cloneGroupEntry), nil
@@ -739,7 +738,7 @@ func (s *Store) UpsertGroupcastGroup(_ context.Context, g store.GroupcastGroup) 
 }
 
 // RemoveGroupcastGroup implements [store.Groups].
-func (s *Store) RemoveGroupcastGroup(_ context.Context, fabricIndex uint8, groupID uint16) error {
+func (s *Store) RemoveGroupcastGroup(_ context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.groupcast[fabricIndex], groupID)
@@ -747,7 +746,7 @@ func (s *Store) RemoveGroupcastGroup(_ context.Context, fabricIndex uint8, group
 }
 
 // ListGroupcastGroups implements [store.Groups].
-func (s *Store) ListGroupcastGroups(_ context.Context, fabricIndex uint8) ([]store.GroupcastGroup, error) {
+func (s *Store) ListGroupcastGroups(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupcastGroup, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return sortedValues(s.groupcast[fabricIndex], identity[store.GroupcastGroup]), nil
@@ -802,7 +801,7 @@ const (
 // evictResumptions deletes the fabric's records of the role initiator
 // beyond that role's cap, the least recently written first, as SQLite's
 // UpsertResumption does; the caller holds mu.
-func (s *Store) evictResumptions(fabricIndex uint8, initiator bool) {
+func (s *Store) evictResumptions(fabricIndex datatype.FabricIndex, initiator bool) {
 	limit := resumptionRecordsPerFabric
 	if initiator {
 		limit = resumptionClientRecordsPerFabric
@@ -843,7 +842,7 @@ func (s *Store) GetResumptionByID(_ context.Context, resumptionID []byte) (store
 }
 
 // GetResumptionByPeer implements [store.Resumption].
-func (s *Store) GetResumptionByPeer(_ context.Context, fabricIndex uint8, peerNodeID uint64) (store.ResumptionRecord, error) {
+func (s *Store) GetResumptionByPeer(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (store.ResumptionRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r, ok := s.resumption[resumptionKey{fabricIndex, peerNodeID}]
@@ -854,7 +853,7 @@ func (s *Store) GetResumptionByPeer(_ context.Context, fabricIndex uint8, peerNo
 }
 
 // RemoveResumption implements [store.Resumption].
-func (s *Store) RemoveResumption(_ context.Context, fabricIndex uint8, peerNodeID uint64) error {
+func (s *Store) RemoveResumption(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.resumption, resumptionKey{fabricIndex, peerNodeID})
@@ -863,7 +862,7 @@ func (s *Store) RemoveResumption(_ context.Context, fabricIndex uint8, peerNodeI
 }
 
 // RemoveResumptionsByFabric implements [store.Resumption].
-func (s *Store) RemoveResumptionsByFabric(_ context.Context, fabricIndex uint8) error {
+func (s *Store) RemoveResumptionsByFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.removeResumptions(fabricIndex)
@@ -874,7 +873,7 @@ func (s *Store) RemoveResumptionsByFabric(_ context.Context, fabricIndex uint8) 
 
 // SaveServerSubscription implements [store.ServerSubscriptions]. A save
 // makes the row the most recent.
-func (s *Store) SaveServerSubscription(_ context.Context, subscriptionID uint32, fabricIndex uint8, _ uint64, payload []byte) error {
+func (s *Store) SaveServerSubscription(_ context.Context, subscriptionID uint32, fabricIndex datatype.FabricIndex, _ datatype.NodeID, payload []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.subsSeq++
@@ -891,7 +890,7 @@ func (s *Store) DeleteServerSubscription(_ context.Context, subscriptionID uint3
 }
 
 // DeleteServerSubscriptionsByFabric implements [store.ServerSubscriptions].
-func (s *Store) DeleteServerSubscriptionsByFabric(_ context.Context, fabricIndex uint8) error {
+func (s *Store) DeleteServerSubscriptionsByFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for id, sub := range s.subs {
@@ -932,40 +931,79 @@ func (s *Store) ClearServerSubscriptions(_ context.Context) error {
 
 // --- Settings ---
 
-// GetSetting implements [store.Settings].
-func (s *Store) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+// GetSetting implements [store.Settings]. A memory store seals nothing:
+// a [store.SecretSetting]'s value is kept as it is, as by store.New's.
+func (s *Store) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
+	if key == nil {
+		return "", false, errNilSettingKey
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v, ok := s.settings[key]
+	v, ok := s.settings[key.Name()]
 	return v, ok, nil
 }
 
+// errNilSettingKey is a Settings call with a nil key.
+var errNilSettingKey = errors.New("memstore: nil setting key")
+
 // SetSetting implements [store.Settings].
-func (s *Store) SetSetting(_ context.Context, key, value string) error {
+func (s *Store) SetSetting(_ context.Context, key store.SettingKey, value string) error {
+	if key == nil {
+		return errNilSettingKey
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.settings[key] = value
+	s.settings[key.Name()] = value
 	return nil
 }
 
 // SetSettings implements [store.Settings]: every key is written under the
 // one mutex, so a reader sees all of them or none.
-func (s *Store) SetSettings(_ context.Context, values map[string]string) error {
+func (s *Store) SetSettings(_ context.Context, values map[store.SettingKey]string) error {
+	seen := make(map[string]bool, len(values))
+	for k := range values {
+		if k == nil {
+			return errNilSettingKey
+		}
+		if seen[k.Name()] {
+			return fmt.Errorf("memstore: set settings: %w: %q is given as a Setting and as a SecretSetting", store.ErrSettingKind, k.Name())
+		}
+		seen[k.Name()] = true
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for k, v := range values {
-		s.settings[k] = v
+		s.settings[k.Name()] = v
 	}
 	return nil
 }
 
+// CreateSetting implements [store.Settings] under the one mutex.
+func (s *Store) CreateSetting(_ context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
+	if key == nil {
+		return "", false, errNilSettingKey
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if v, ok := s.settings[key.Name()]; ok {
+		return v, false, nil
+	}
+	s.settings[key.Name()] = value
+	return value, true, nil
+}
+
 // DeleteSettings implements [store.Settings]: every key under the one
 // mutex.
-func (s *Store) DeleteSettings(_ context.Context, keys ...string) error {
+func (s *Store) DeleteSettings(_ context.Context, keys ...store.SettingKey) error {
+	for _, k := range keys {
+		if k == nil {
+			return errNilSettingKey
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, k := range keys {
-		delete(s.settings, k)
+		delete(s.settings, k.Name())
 	}
 	return nil
 }
@@ -1019,7 +1057,7 @@ func (s *Store) ListDefaultOTAProviders(_ context.Context) ([]store.OTAProviderL
 }
 
 // ReplaceDefaultOTAProviders implements [store.OTA].
-func (s *Store) ReplaceDefaultOTAProviders(_ context.Context, fabricIndex uint8, entries []store.OTAProviderLocation) error {
+func (s *Store) ReplaceDefaultOTAProviders(_ context.Context, fabricIndex datatype.FabricIndex, entries []store.OTAProviderLocation) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(entries) == 0 {
@@ -1069,7 +1107,7 @@ func (s *Store) ListICDRegistrations(_ context.Context) ([]store.ICDRegistration
 }
 
 // ReplaceICDRegistrations implements [store.ICD].
-func (s *Store) ReplaceICDRegistrations(_ context.Context, fabricIndex uint8, regs []store.ICDRegistration) error {
+func (s *Store) ReplaceICDRegistrations(_ context.Context, fabricIndex datatype.FabricIndex, regs []store.ICDRegistration) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(regs) == 0 {

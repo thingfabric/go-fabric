@@ -4,10 +4,11 @@
 package measurement
 
 import (
+	"context"
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -41,26 +42,26 @@ func TestElectricalPowerCurrentKind(t *testing.T) {
 		{"AC", acReadings{}, epmdef.FeatureAlternatingCurrent, 2, true},
 		{"DC", dcReadings{}, epmdef.FeatureDirectCurrent, 1, false},
 	} {
-		for _, s := range []*ElectricalPowerServer{NewElectricalPowerServerFromReadings(c.src), NewElectricalPowerServer(c.src)} {
-			if fm, _ := s.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(c.feature) {
+		for _, s := range []*ElectricalPowerServer{mustServer(NewElectricalPower(ElectricalPowerConfig{Source: c.src, Readings: c.src})), mustServer(NewElectricalPower(ElectricalPowerConfig{Source: c.src}))} {
+			if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(c.feature) {
 				t.Errorf("%s: FeatureMap %v, want %d", c.name, fm, c.feature)
 			}
-			if m, _ := s.MatterRead(epmdef.AttrPowerMode); m != c.mode {
+			if m, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrPowerMode); m != c.mode {
 				t.Errorf("%s: PowerMode %v, want %d", c.name, m, c.mode)
 			}
-			if got := slices.Contains(s.MatterAttributes(), epmdef.AttrFrequency); got != c.frequency {
+			if got := slices.Contains(s.MatterDescribe().Attributes, epmdef.AttrFrequency); got != c.frequency {
 				t.Errorf("%s: Frequency served %v, want %v", c.name, got, c.frequency)
 			}
-			if _, ok := s.MatterRead(epmdef.AttrFrequency); ok != c.frequency {
+			if _, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrFrequency); ok != c.frequency {
 				t.Errorf("%s: Frequency read %v, want %v", c.name, ok, c.frequency)
 			}
-			acc, _ := s.MatterRead(epmdef.AttrAccuracy)
+			acc, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrAccuracy)
 			list, _ := acc.([]AccuracyStruct)
 			hasFreq := slices.ContainsFunc(list, func(a AccuracyStruct) bool { return a.MeasurementType == uint16(epmdef.MeasurementTypeFrequency) })
 			if hasFreq != c.frequency {
 				t.Errorf("%s: Accuracy %+v lists Frequency %v, want %v", c.name, list, hasFreq, c.frequency)
 			}
-			if n, _ := s.MatterRead(epmdef.AttrNumberOfMeasurementTypes); n != uint8(len(list)) {
+			if n, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrNumberOfMeasurementTypes); n != uint8(len(list)) {
 				t.Errorf("%s: NumberOfMeasurementTypes %v, want %d", c.name, n, len(list))
 			}
 		}

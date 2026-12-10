@@ -8,6 +8,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -23,9 +26,9 @@ type invokeCountingDispatcher struct {
 	invokes int
 }
 
-func (d *invokeCountingDispatcher) Invoke(ctx context.Context, p ConcreteCommandPath, f any) InvokeResult {
+func (d *invokeCountingDispatcher) Invoke(ctx context.Context, subject contract.Subject, p ConcreteCommandPath, f any) InvokeResult {
 	d.invokes++
-	return d.fakeDispatcher.Invoke(ctx, p, f)
+	return d.fakeDispatcher.Invoke(ctx, subject, p, f)
 }
 
 // encodeTwoCommandInvoke builds an InvokeRequest with two commands whose
@@ -95,7 +98,7 @@ func TestInvokeRequest_TypedFieldsRejectBecomesPerCommandStatus(t *testing.T) {
 	}
 
 	d := &invokeCountingDispatcher{}
-	resp := HandleInvokeRequest(unchecked(), d, req)
+	resp := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if d.invokes != 1 {
 		t.Errorf("dispatcher.Invoke called %d times, want 1 (the rejected command must not execute)", d.invokes)
 	}
@@ -156,7 +159,7 @@ func TestInvokeRequest_ConsumedContainerRejectIsNotDrainedTwice(t *testing.T) {
 		t.Fatalf("decoded %d invokes, want 2", len(req.Invokes))
 	}
 	for i, inv := range req.Invokes {
-		if inv.DecodeStatus != StatusInvalidCommand || inv.Path.Command != uint32(i+1) {
+		if inv.DecodeStatus != StatusInvalidCommand || inv.Path.Command != datatype.CommandID(i+1) {
 			t.Errorf("invoke %d = %+v, want InvalidCommand on command %d", i, inv, i+1)
 		}
 	}

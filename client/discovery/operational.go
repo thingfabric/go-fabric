@@ -5,9 +5,12 @@ package discovery
 
 import (
 	"context"
+	"fmt"
+	"net"
 	"net/netip"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -17,14 +20,14 @@ import (
 // packages/protocol/src/mdns/MdnsConsts.ts:36-37
 // (getOperationalDeviceQname); it is [mdns.OperationalInstanceQName]
 // without the root dot.
-func OperationalQName(compressedFabricID [8]byte, nodeID uint64) string {
+func OperationalQName(compressedFabricID [8]byte, nodeID datatype.NodeID) string {
 	return strings.TrimSuffix(mdns.OperationalInstanceQName(compressedFabricID, nodeID), ".")
 }
 
 // Service returns the operational service of nodeID on the fabric with
 // compressedFabricID — the view a matter.js Peer owns for its node
 // (packages/protocol/src/peer/Peer.ts:108-117). Close it when done.
-func (n *Names) Service(compressedFabricID [8]byte, nodeID uint64) *Service {
+func (n *Names) Service(compressedFabricID [8]byte, nodeID datatype.NodeID) *Service {
 	return NewService(n, OperationalQName(compressedFabricID, nodeID))
 }
 
@@ -35,12 +38,33 @@ func (n *Names) Service(compressedFabricID [8]byte, nodeID uint64) *Service {
 // target that has no address yet, on the solicitor's default schedule,
 // following the SRV targets as they change. It returns ctx's error when
 // ctx ends first and [ErrClosed] when the cache closes. Mirrors matter.js
-// 0ceb202d packages/general/src/net/dns-sd/IpServiceResolution.ts:26-134.
+// packages/general/src/net/dns-sd/IpServiceResolution.ts:26-134 at
+// db91886c.
 func (s *Service) Resolve(ctx context.Context) ([]Address, error) {
+	return s.resolve(ctx, false)
+}
+
+// resolve is [Service.Resolve]; with knownSuffices it returns the
+// addresses the service already knows, most desirable first, without
+// starting a resolution, and resolves only when it knows none — checked
+// and started in one step on the loop, so an address arriving in between
+// is not taken for the known set.
+func (s *Service) resolve(ctx context.Context, knownSuffices bool) ([]Address, error) {
 	found := make(chan struct{})
 	var stop func()
-	if err := s.names.loop.call(func() { stop = s.startResolution(found) }); err != nil {
+	var known []Address
+	if err := s.names.loop.call(func() {
+		if knownSuffices {
+			if known = s.orderedAddresses(); len(known) > 0 {
+				return
+			}
+		}
+		stop = s.startResolution(found)
+	}); err != nil {
 		return nil, err
+	}
+	if len(known) > 0 {
+		return known, nil
 	}
 	var err error
 	select {
@@ -63,6 +87,38 @@ func (s *Service) Resolve(ctx context.Context) ([]Address, error) {
 	return addrs, nil
 }
 
+// ResolveOperational returns the addresses of nodeID's operational
+// instance on the fabric with compressedFabricID, most desirable first.
+// Addresses the cache holds for it (records not yet expired) are returned
+// at once; only when it holds none does it run one [Service.Resolve] on a
+// view of the cache, closed when it returns. It is the bridge's port
+// bridge.OperationalResolver, so a *Names is attached to a bridge as it is
+// (Bridge.AttachOperationalResolver) and the bridge never imports this
+// package. It returns ctx's error when ctx ends before an address is
+// known and [ErrClosed] when the cache closes.
+//
+// Mirrors matter.js's cut at db91886c: a peer's address stream starts
+// with every known address (packages/general/src/net/dns-sd/IpService.ts:151-170),
+// and IpServiceResolution runs only while the service is not reachable
+// and a connection attempt is outstanding (IpServiceStatus.ts:152-155) —
+// a service with an address is reachable (IpService.ts:324-325). The port
+// has no "unreachable" report back, so a cached address that fails is
+// returned again until its record expires or the peer re-announces
+// (notes/parity/by_design.md BD-Matter-OperationalResolveKnownFirst).
+func (n *Names) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
+	svc := n.Service(compressedFabricID, nodeID) //nolint:contextcheck // the view takes no ctx: a status resolution it may start runs on the cache's context (status.go maybeStartResolving); this call's work, svc.resolve, takes ctx
+	defer svc.Close()
+	found, err := svc.resolve(ctx, true)
+	if err != nil {
+		return nil, fmt.Errorf("discovery: resolve %s: %w", OperationalQName(compressedFabricID, nodeID), err)
+	}
+	addrs := make([]*net.UDPAddr, len(found))
+	for i, a := range found {
+		addrs[i] = a.UDPAddr()
+	}
+	return addrs, nil
+}
+
 // maxHostDiscoveries is how many host discoveries one service resolution
 // runs at once. A target beyond them waits, in the order the SRV records
 // named it, until one ends because its host is no longer targeted; a host
@@ -76,7 +132,7 @@ const maxHostDiscoveries = 4
 // hasAddress reports whether nm holds an A or AAAA record.
 func hasAddress(nm *Name) bool {
 	for _, r := range nm.records.values() {
-		if r.Type == TypeA || r.Type == TypeAAAA {
+		if r.Type == mdns.DNSTypeA || r.Type == mdns.DNSTypeAAAA {
 			return true
 		}
 	}
@@ -124,7 +180,7 @@ func (s *Service) startResolution(found chan struct{}) func() { //nolint:funlen 
 			if hasAddress(nm) {
 				continue
 			}
-			cancel, _ := s.names.solicitor.discover(&solicitation{name: nm, types: []mdns.DNSType{TypeA, TypeAAAA}}, nil)
+			cancel, _ := s.names.solicitor.discover(&solicitation{name: nm, types: []mdns.DNSType{mdns.DNSTypeA, mdns.DNSTypeAAAA}}, nil)
 			resolvers[nm] = cancel
 		}
 	}
@@ -154,7 +210,7 @@ func (s *Service) startResolution(found chan struct{}) func() { //nolint:funlen 
 
 	// Initial SRV targets (:77-84).
 	for _, r := range s.name.records.values() {
-		if r.Type == TypeSRV {
+		if r.Type == mdns.DNSTypeSRV {
 			addHost(s.names.get(r.SRV.Target))
 		}
 	}
@@ -178,7 +234,7 @@ func (s *Service) startResolution(found chan struct{}) func() { //nolint:funlen 
 		// By *Name: the cache folds case, so a target need not equal nm.qname.
 		targets := make(map[*Name]bool)
 		for _, r := range s.name.records.values() {
-			if r.Type == TypeSRV {
+			if r.Type == mdns.DNSTypeSRV {
 				nm := s.names.get(r.SRV.Target)
 				targets[nm] = true
 				addHost(nm)
@@ -195,7 +251,7 @@ func (s *Service) startResolution(found chan struct{}) func() { //nolint:funlen 
 	// leave it out of the additional records (:119-130).
 	mainCancel, _ = s.names.solicitor.discover(&solicitation{
 		name:       s.name,
-		types:      []mdns.DNSType{TypeSRV, TypeTXT},
+		types:      []mdns.DNSType{mdns.DNSTypeSRV, mdns.DNSTypeTXT},
 		associated: &associated{fn: hosts.snapshotKeys},
 	}, nil)
 	return stop

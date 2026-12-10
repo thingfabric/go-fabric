@@ -9,6 +9,7 @@ import (
 	"math"
 	"unicode/utf8"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -144,13 +145,11 @@ func outOfRange(format string, args ...any) error {
 type Decoder[T any] func(Node) (T, error)
 
 // Unsigned is the set of unsigned integer types, named ones included.
-// fabric:reachable:reason="generic: every generated EncodeTLV / DecodeTLV calls an instantiation of it, and RTA records the instantiation, not the generic declaration"
 type Unsigned interface {
 	~uint8 | ~uint16 | ~uint32 | ~uint64
 }
 
 // Signed is the set of signed integer types, named ones included.
-// fabric:reachable:reason="generic: every generated EncodeTLV / DecodeTLV calls an instantiation of it, and RTA records the instantiation, not the generic declaration"
 type Signed interface {
 	~int8 | ~int16 | ~int32 | ~int64
 }
@@ -433,7 +432,7 @@ type Encodable interface {
 // response's command id rather than the request's.
 type ResponsePayload interface {
 	Encodable
-	ResponseCommand() (clusterID, commandID uint32)
+	ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID)
 }
 
 // List is a list of generated values that encodes as a TLV array — what a

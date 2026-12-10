@@ -10,7 +10,7 @@ import "testing"
 func TestSetCurrentFabricWhileDisarmedWritesNoIndex(t *testing.T) {
 	t.Parallel()
 	g := &GeneralCommissioning{}
-	g.SetCurrentFabric(3)
+	g.Ctl().SetCurrentFabric(3)
 	if g.failSafeFabricIndex != 0 || g.failSafeFabricAdded {
 		t.Errorf("after a re-stamp while disarmed: index %d, added %v; want 0, false", g.failSafeFabricIndex, g.failSafeFabricAdded)
 	}

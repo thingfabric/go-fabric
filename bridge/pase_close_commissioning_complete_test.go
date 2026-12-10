@@ -12,8 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -37,7 +40,7 @@ func newSessionListingRegistry(sessions ...operational.SessionInfo) *sessionList
 	return &sessionListingRegistry{sessions: sessions, closedOne: make(chan struct{})}
 }
 
-func (r *sessionListingRegistry) Close(sessionID uint16) error {
+func (r *sessionListingRegistry) Close(sessionID datatype.SessionID) error {
 	err := r.fakeSessionRegistry.Close(sessionID)
 	r.closedOnce.Do(func() { close(r.closedOne) })
 	return err
@@ -62,7 +65,7 @@ func (r *sessionListingRegistry) Sessions() []operational.SessionInfo {
 	return slices.Clone(r.sessions)
 }
 
-func (r *sessionListingRegistry) closedIDs() []uint16 {
+func (r *sessionListingRegistry) closedIDs() []datatype.SessionID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.closed)
@@ -72,21 +75,15 @@ func (r *sessionListingRegistry) closedIDs() []uint16 {
 type caseOnFabricLookup struct {
 	SessionLookup
 	id     uint16
-	fabric uint8
+	fabric datatype.FabricIndex
 }
 
-func (l caseOnFabricLookup) FabricFor(id uint16) (uint8, bool) {
-	if id != l.id {
-		return 0, false
+func (l caseOnFabricLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
+	if id != datatype.SessionID(l.id) {
+		return SessionDescriptor{}, false
 	}
-	return l.fabric, true
+	return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: l.fabric, PeerNodeID: 0x1234, LocalNodeID: localNodeOf(l, id)}, true
 }
-
-func (l caseOnFabricLookup) SubjectFor(id uint16) (nodeID uint64, cats []uint32, ok bool) {
-	return 0x1234, nil, id == l.id
-}
-
-func (l caseOnFabricLookup) IsPASE(id uint16) (pase, ok bool) { return false, id == l.id }
 
 // TestCommissioningCompleteThroughTheBridgeClosesThePASESessions: a host
 // that wires the bridge and the root clusters itself — no node facade —
@@ -102,9 +99,9 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			caseSession uint16 = 91
-			paseSession uint16 = 77
-			exchangeID  uint16 = 0x3091
+			caseSession uint16              = 91
+			paseSession uint16              = 77
+			exchangeID  datatype.ExchangeID = 0x3091
 		)
 		var logs syncBuffer
 		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
@@ -116,6 +113,7 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 		defer cancel()
 		nw := newTestNet()
 		serveOn(t, b, nw)
+		skipRequiredPortCheck(b)
 		if err := b.Start(startCtx); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -125,29 +123,26 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 			_ = b.Stop(stopCtx)
 		})
 		b.AttachACLLister(endpoint.UnenforcedACL{})
-		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
+		gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+			LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600,
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		b.AttachRootClusters([]contract.ClusterServer{gc})
+		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 		reg := newSessionListingRegistry(
-			operational.SessionInfo{SessionID: paseSession, FabricIndex: 1, IsPASE: true},
-			operational.SessionInfo{SessionID: caseSession, FabricIndex: 1},
+			operational.SessionInfo{SessionID: datatype.SessionID(paseSession), FabricIndex: 1, IsPASE: true},
+			operational.SessionInfo{SessionID: datatype.SessionID(caseSession), FabricIndex: 1},
 		)
 		b.AttachSessionRegistry(reg)
-		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, caseSession)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, datatype.SessionID(caseSession))
 		b.mu.RLock()
 		inner := b.sessions
 		b.mu.RUnlock()
 		b.AttachSessionLookup(caseOnFabricLookup{SessionLookup: inner, id: caseSession, fabric: 1})
 
 		// The fail-safe of the commissioning AddNOC moved onto fabric 1.
-		if err := gc.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
+		if err := gcRole.Control().ArmFailSafeFor(context.Background(), 60, 1); err != nil {
 			t.Fatalf("ArmFailSafeFor: %v", err)
 		}
-		request := encryptIMFromPeer(t, peerSess, caseSession, message.ProtocolHeader{
+		request := encryptIMFromPeer(t, peerSess, datatype.SessionID(caseSession), message.ProtocolHeader{
 			Opcode: im.OpcodeInvokeRequest, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
 		}, encodeInvokeRequestSuppress(t, false, im.ConcreteCommandPath{
 			Endpoint: 0, Cluster: 0x0030, Command: 0x04, HasEndpoint: true,
@@ -163,7 +158,7 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 			t.Fatal("the fail-safe is still armed: CommissioningComplete did not succeed, the test checks nothing")
 		}
 		// The close precedes the response: it is done once the reply is here.
-		if got := reg.closedIDs(); !slices.Equal(got, []uint16{paseSession}) {
+		if got := reg.closedIDs(); !slices.Equal(got, []datatype.SessionID{datatype.SessionID(paseSession)}) {
 			t.Fatalf("sessions closed after CommissioningComplete = %v, want the PASE session [%d] alone", got, paseSession)
 		}
 		// The line is written before the first close, so it is there now.

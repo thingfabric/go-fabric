@@ -14,11 +14,16 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -29,12 +34,14 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -42,11 +49,11 @@ import (
 // 6170af84: the DUT is node 1, TH2 node 2, TH3 node 3, TH1 the commissioner
 // 112233).
 const (
-	bindFabricID   uint64 = 0x0000_0000_0000_0B1D
-	bindController uint64 = 112233
-	bindDUT        uint64 = 1
-	bindTH2        uint64 = 2
-	bindTH3        uint64 = 3
+	bindFabricID   datatype.FabricID = 0x0000_0000_0000_0B1D
+	bindController datatype.NodeID   = 112233
+	bindDUT        datatype.NodeID   = 1
+	bindTH2        datatype.NodeID   = 2
+	bindTH3        datatype.NodeID   = 3
 )
 
 // injectedMDNS is an mDNS socket that sends nowhere and receives what the
@@ -59,7 +66,7 @@ func (f *injectedMDNS) Close() error                         { return nil }
 
 // announce injects the operational records of nodes, each on 127.0.0.1 at
 // its port, into conn.
-func announce(t *testing.T, conn *injectedMDNS, cfid [8]byte, ports map[uint64]uint16) {
+func announce(t *testing.T, conn *injectedMDNS, cfid [8]byte, ports map[datatype.NodeID]uint16) {
 	t.Helper()
 	hdr := func(name string, typ uint16) dns.RR_Header {
 		return dns.RR_Header{Name: dns.Fqdn(name), Rrtype: typ, Class: dns.ClassINET | 0x8000, Ttl: 120}
@@ -87,7 +94,7 @@ type bindNode struct {
 	n    *node.Node
 	cfg  node.Config
 	port uint16
-	ep   uint16
+	ep   datatype.EndpointNumber
 	plug *plug
 }
 
@@ -113,8 +120,8 @@ func startBindNode(t *testing.T, name string, mutate func(*node.Config), add fun
 // aclList is an AccessControl ACL value: TH1 administers, the DUT operates
 // the OnOff cluster on one endpoint — the two entries of TC-BIND-2.1 step 7.
 type aclList struct {
-	admin, operator uint64
-	endpoint        uint16
+	admin, operator datatype.NodeID
+	endpoint        datatype.EndpointNumber
 }
 
 func (a aclList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
@@ -123,7 +130,7 @@ func (a aclList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.PutUint(tlv.ContextTag(1), 5) // Administer
 	enc.PutUint(tlv.ContextTag(2), 2) // CASE
 	enc.StartArray(tlv.ContextTag(3))
-	enc.PutUint(tlv.AnonymousTag(), a.admin)
+	enc.PutUint(tlv.AnonymousTag(), uint64(a.admin))
 	_ = enc.EndContainer()
 	enc.PutNull(tlv.ContextTag(4))
 	_ = enc.EndContainer()
@@ -131,11 +138,11 @@ func (a aclList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.PutUint(tlv.ContextTag(1), 3) // Operate
 	enc.PutUint(tlv.ContextTag(2), 2) // CASE
 	enc.StartArray(tlv.ContextTag(3))
-	enc.PutUint(tlv.AnonymousTag(), a.operator)
+	enc.PutUint(tlv.AnonymousTag(), uint64(a.operator))
 	_ = enc.EndContainer()
 	enc.StartArray(tlv.ContextTag(4))
 	enc.StartStruct(tlv.AnonymousTag())
-	enc.PutUint(tlv.ContextTag(0), uint64(onoff.ClusterID))
+	enc.PutUint(tlv.ContextTag(0), uint64(onoffdef.ClusterID))
 	enc.PutUint(tlv.ContextTag(1), uint64(a.endpoint))
 	enc.PutNull(tlv.ContextTag(2))
 	_ = enc.EndContainer()
@@ -193,7 +200,10 @@ func (k keySetWrite) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 }
 
 // groupKeyMap is a GroupKeyMap value of one mapping.
-type groupKeyMap struct{ group, keySet uint16 }
+type groupKeyMap struct {
+	group  datatype.GroupID
+	keySet uint16
+}
 
 func (g groupKeyMap) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartArray(tag)
@@ -208,7 +218,7 @@ func (g groupKeyMap) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // saw.
 type bindHost struct {
 	mu          sync.Mutex
-	established map[uint64]binding.Resolution
+	established map[datatype.NodeID]binding.Resolution
 	removed     []binding.Resolution
 }
 
@@ -225,10 +235,10 @@ func (h *bindHost) onRemoved(r binding.Resolution) {
 	h.mu.Unlock()
 }
 
-func (h *bindHost) nodes() []uint64 {
+func (h *bindHost) nodes() []datatype.NodeID {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	out := make([]uint64, 0, len(h.established))
+	out := make([]datatype.NodeID, 0, len(h.established))
 	for id := range h.established {
 		out = append(out, id)
 	}
@@ -249,20 +259,20 @@ func (h *bindHost) resolutions() []binding.Resolution {
 // switchCommand is the DUT's "switch on" / "switch off" (TC-BIND-2.1
 // steps 7 and 10): the OnOff command to every established binding,
 // through its resolution's interaction.
-func (h *bindHost) switchCommand(ctx context.Context, t *testing.T, cmd uint32) {
+func (h *bindHost) switchCommand(ctx context.Context, t *testing.T, cmd datatype.CommandID) {
 	t.Helper()
 	for _, r := range h.resolutions() {
 		if r.Kind != binding.KindClient {
 			t.Fatalf("resolution %+v", r)
 		}
-		res, err := r.Interaction.Invoke(ctx, im.ConcreteCommandPath{Endpoint: r.Endpoint, Cluster: onoff.ClusterID, Command: cmd}, nil, interaction.InvokeOptions{})
+		res, err := r.Interaction.Invoke(ctx, im.ConcreteCommandPath{Endpoint: r.Endpoint, Cluster: onoffdef.ClusterID, Command: cmd}, nil, interaction.InvokeOptions{})
 		if err != nil || res.Status != im.StatusSuccess {
 			t.Fatalf("command 0x%02X to node %d: %+v %v", cmd, r.Entry.Node, res, err)
 		}
 	}
 }
 
-func attrPath(ep uint16, cluster, attribute uint32) im.ConcreteAttributePath {
+func attrPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -284,7 +294,7 @@ func waitLive(t *testing.T, what string, cond func() bool) {
 }
 
 func onOff(srv *onoff.Server) bool {
-	v, _ := srv.MatterRead(onoff.AttrOnOff)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnOff)
 	b, _ := v.(bool)
 	return b
 }
@@ -316,15 +326,15 @@ func TestLiveBinding(t *testing.T) {
 		c.Logger = slog.New(dutLog)
 	}, func(n *node.Node) error {
 		var err error
-		if sw, err = device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"}); err != nil {
+		if sw, err = device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"}); err != nil {
 			return err
 		}
 		return n.Aggregator().Add(context.Background(), sw)
 	})
-	targets := map[uint64]*bindNode{}
-	for _, id := range []uint64{bindTH2, bindTH3} {
+	targets := map[datatype.NodeID]*bindNode{}
+	for _, id := range []datatype.NodeID{bindTH2, bindTH3} {
 		p := newPlug(t, "plug")
-		bn := startBindNode(t, map[uint64]string{bindTH2: "th2", bindTH3: "th3"}[id], nil, func(n *node.Node) error {
+		bn := startBindNode(t, map[datatype.NodeID]string{bindTH2: "th2", bindTH3: "th3"}[id], nil, func(n *node.Node) error {
 			return n.Aggregator().Add(context.Background(), p)
 		})
 		bn.plug = p
@@ -352,19 +362,19 @@ func TestLiveBinding(t *testing.T) {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(serveCtx, mgr.HandleDatagram)
+		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	th1MDNS := &injectedMDNS{out: make(chan mdns.QueryResponse, 16)}
 	names := discovery.NewNames(th1MDNS, slog.New(slog.DiscardHandler))
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: bindFabricID, RootNodeID: bindController, VendorID: 0xFFF1, Label: "bind"})
+	fabric, err := commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: bindFabricID, RootNodeID: bindController, VendorID: 0xFFF1, Label: "bind"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumption := &peer.MemoryResumptionStore{}
+	resumption := &handshake.MemoryResumptionStore{}
 	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: resumption})
 	if err != nil {
 		t.Fatal(err)
@@ -377,7 +387,7 @@ func TestLiveBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg, err := client.NewRegistry(client.RegistryConfig{
+	reg, err := client.NewRegistry(context.Background(), client.RegistryConfig{
 		Commissioner: com, Peers: set, Exchanges: mgr, Fabrics: []*commissioner.Fabric{fabric}, Subscriptions: subs,
 		Logger: slog.New(slog.DiscardHandler), Node: client.Config{Logger: slog.New(slog.DiscardHandler)},
 	})
@@ -389,13 +399,13 @@ func TestLiveBinding(t *testing.T) {
 		_ = subs.Close(context.Background())
 		com.Close()
 		set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		stopServe()
 		<-served
 		_ = names.Close()
 	})
 	cfid := fabric.Identity.CompressedFabricID
-	ports := map[uint64]uint16{bindDUT: dut.port, bindTH2: targets[bindTH2].port, bindTH3: targets[bindTH3].port}
+	ports := map[datatype.NodeID]uint16{bindDUT: dut.port, bindTH2: targets[bindTH2].port, bindTH3: targets[bindTH3].port}
 	announce(t, th1MDNS, cfid, ports)
 	if err := reg.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -403,10 +413,10 @@ func TestLiveBinding(t *testing.T) {
 
 	// Steps 2-4: TH1 commissions the DUT, TH2 and TH3.
 	noSubscribe := false
-	commissioned := map[uint64]*client.Node{}
-	for _, id := range []uint64{bindDUT, bindTH2, bindTH3} {
+	commissioned := map[datatype.NodeID]*client.Node{}
+	for _, id := range []datatype.NodeID{bindDUT, bindTH2, bindTH3} {
 		cn, err := reg.ForDevice(ctx, discovery.Device{
-			InstanceID: map[uint64]string{bindDUT: "dut", bindTH2: "th2", bindTH3: "th3"}[id],
+			InstanceID: map[datatype.NodeID]string{bindDUT: "dut", bindTH2: "th2", bindTH3: "th3"}[id],
 			Addresses:  []discovery.Address{{IP: netip.MustParseAddr("127.0.0.1"), Port: ports[id]}},
 		}, "")
 		if err != nil {
@@ -426,16 +436,16 @@ func TestLiveBinding(t *testing.T) {
 	}
 	dutFabric := fabrics[0].FabricIndex
 	// The DUT finds TH2 and TH3 on DNS-SD.
-	announce(t, dutMDNS, cfid, map[uint64]uint16{bindTH2: ports[bindTH2], bindTH3: ports[bindTH3]})
+	announce(t, dutMDNS, cfid, map[datatype.NodeID]uint16{bindTH2: ports[bindTH2], bindTH3: ports[bindTH3]})
 
 	// Step 5: TH1 writes the two Binding entries on the DUT's switch.
 	b := sw.Binding().Underlying().(*mattercore.Binding)
-	writeBinding := func(entries ...uint64) {
+	writeBinding := func(entries ...datatype.NodeID) {
 		t.Helper()
 		list := make(spec.List[bindingdef.TargetStruct], 0, len(entries))
 		local := make([]mattercore.TargetStruct, 0, len(entries))
 		for _, id := range entries {
-			node, ep, cl := id, targets[id].ep, onoff.ClusterID
+			node, ep, cl := id, targets[id].ep, onoffdef.ClusterID
 			list = append(list, bindingdef.TargetStruct{Node: &node, Endpoint: &ep, Cluster: &cl})
 			local = append(local, mattercore.TargetStruct{Node: id, Endpoint: ep, Cluster: cl})
 		}
@@ -451,7 +461,7 @@ func TestLiveBinding(t *testing.T) {
 		// written on the DUT as the bridge would hand them over — on the
 		// session's fabric (report AO, open question 1).
 		t.Logf("Binding write over the wire: %v %v; writing it locally", st, err)
-		if err := b.MatterWrite(im.WithFabricFilter(ctx, false, dutFabric), bindingdef.AttrBinding, local); err != nil {
+		if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: dutFabric}), bindingdef.AttrBinding, local); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -462,12 +472,12 @@ func TestLiveBinding(t *testing.T) {
 
 	// Step 6: the DUT's host observes established — the entries woke from
 	// dormancy and connect.
-	host := &bindHost{established: map[uint64]binding.Resolution{}}
+	host := &bindHost{established: map[datatype.NodeID]binding.Resolution{}}
 	dut.n.Bindings().OnRemoved(host.onRemoved)
 	dut.n.Bindings().OnEstablished(host.onEstablished)
-	waitLive(t, "both bindings established", func() bool { return slices.Equal(host.nodes(), []uint64{bindTH2, bindTH3}) })
+	waitLive(t, "both bindings established", func() bool { return slices.Equal(host.nodes(), []datatype.NodeID{bindTH2, bindTH3}) })
 	for id, r := range host.established {
-		if r.SourceEndpoint != switchEP || r.Endpoint != targets[id].ep || !slices.Equal(r.Clients, []uint32{onoff.ClusterID}) || r.Peer == nil {
+		if r.SourceEndpoint != switchEP || r.Endpoint != targets[id].ep || !slices.Equal(r.Clients, []datatype.ClusterID{onoffdef.ClusterID}) || r.Peer == nil {
 			t.Fatalf("resolution of node %d: %+v", id, r)
 		}
 	}
@@ -491,7 +501,7 @@ func TestLiveBinding(t *testing.T) {
 
 	// Step 9: TH1 removes TH3's entry; the DUT's host hears removed.
 	writeBinding(bindTH2)
-	waitLive(t, "TH3's binding removed", func() bool { return slices.Equal(host.nodes(), []uint64{bindTH2}) })
+	waitLive(t, "TH3's binding removed", func() bool { return slices.Equal(host.nodes(), []datatype.NodeID{bindTH2}) })
 	host.mu.Lock()
 	removed := slices.Clone(host.removed)
 	host.mu.Unlock()
@@ -510,9 +520,9 @@ func TestLiveBinding(t *testing.T) {
 	// node does not have before brief AN: it waits for the key, and once
 	// TH1 has written a key set and mapped the group, the manager asks for
 	// the group's sender and, finding none, drops the entry.
-	const group, keySet uint16 = 0x0101, 0x01A1
-	if err := b.MatterWrite(im.WithFabricFilter(ctx, false, dutFabric), bindingdef.AttrBinding, []mattercore.TargetStruct{
-		{Node: bindTH2, Endpoint: targets[bindTH2].ep, Cluster: onoff.ClusterID}, {Group: group},
+	const group, keySet = datatype.GroupID(0x0101), uint16(0x01A1)
+	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: dutFabric}), bindingdef.AttrBinding, []mattercore.TargetStruct{
+		{Node: bindTH2, Endpoint: targets[bindTH2].ep, Cluster: onoffdef.ClusterID}, {Group: group},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -546,7 +556,7 @@ func TestLiveBinding(t *testing.T) {
 	// the binding manager registers it (BindingServer.ts:120-126), so the
 	// host's handler sees both entries established again without a write.
 	restarted := newNode(t, dut.cfg)
-	sw2, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+	sw2, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -559,14 +569,14 @@ func TestLiveBinding(t *testing.T) {
 	if got := coreEntries(sw2.Binding().Host()); len(got) != 2 || got[0].Node != bindTH2 || got[1].Group != group || got[0].FabricIndex != dutFabric {
 		t.Fatalf("the restored Binding list %+v", got)
 	}
-	again := &bindHost{established: map[uint64]binding.Resolution{}}
+	again := &bindHost{established: map[datatype.NodeID]binding.Resolution{}}
 	restarted.Bindings().OnEstablished(again.onEstablished)
 	waitLive(t, "the restored entries established", func() bool {
 		return slices.Contains(again.nodes(), bindTH2) &&
 			slices.ContainsFunc(again.resolutions(), func(r binding.Resolution) bool { return r.Kind == binding.KindGroup })
 	})
 	// The restored client entry drives the plug as before.
-	host2 := &bindHost{established: map[uint64]binding.Resolution{}}
+	host2 := &bindHost{established: map[datatype.NodeID]binding.Resolution{}}
 	for _, r := range again.resolutions() {
 		if r.Kind == binding.KindClient {
 			host2.established[r.Entry.Node] = r

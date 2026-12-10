@@ -8,8 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/internal/sessionseam"
-	"thingfabric.dev/go-fabric/secure/operational"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestLivePeerSessionNewestByPeerActivity: of two live sessions with the
@@ -24,19 +23,15 @@ func TestLivePeerSessionNewestByPeerActivity(t *testing.T) {
 		nw := newTestNet()
 		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
 		const (
-			olderSID = uint16(0x0B01)
-			newerSID = uint16(0x0B02)
+			olderSID = datatype.SessionID(0x0B01)
+			newerSID = datatype.SessionID(0x0B02)
 		)
-		olderEntry, err := sessionseam.OpenAt(dev.sessions, olderSID, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0C01, nil, peerLossKeys(t))
+		older, err := openAt(dev.sessions, olderSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0C01, nil, peerLossKeys(t))
 		if err != nil {
 			t.Fatal(err)
 		}
-		older, ok := olderEntry.(*operational.Entry)
-		if !ok {
-			t.Fatalf("OpenAt installed %T", olderEntry)
-		}
 		advance(time.Millisecond) // the bubble's clock orders the stamps
-		if _, err := sessionseam.OpenAt(dev.sessions, newerSID, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0C02, nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, newerSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0C02, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		udp := &net.UDPAddr{IP: net.IPv6loopback, Port: 5541}
@@ -46,11 +41,11 @@ func TestLivePeerSessionNewestByPeerActivity(t *testing.T) {
 		// The peer sends on the session with the lower id.
 		advance(time.Millisecond)
 		older.MarkActiveRx()
-		link, ok := dev.br.existingPeerSession(resumeFabricIndex, resumeCtrlNode)
+		link, ok := dev.br.existingPeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 		if !ok || link.sessionID != olderSID {
 			t.Fatalf("reused session %#x (found %v), want %#x — the one the peer sent on last", link.sessionID, ok, olderSID)
 		}
-		s, ok := dev.br.LivePeerSession(resumeFabricIndex, resumeCtrlNode, PeerSessionRequirement{})
+		s, ok := dev.br.LivePeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode), PeerSessionRequirement{})
 		if !ok || s.link.sessionID != olderSID {
 			t.Fatalf("LivePeerSession = %+v, %v; want %#x", s, ok, olderSID)
 		}
@@ -65,18 +60,18 @@ func TestLivePeerSessionNewestByPeerActivity(t *testing.T) {
 
 		// A Large Message requirement: no TCP session, none — and no handshake
 		// (no initiator is attached; LivePeerSession never reaches for one).
-		if _, ok := dev.br.LivePeerSession(resumeFabricIndex, resumeCtrlNode, PeerSessionRequirement{LargeMessage: true}); ok {
+		if _, ok := dev.br.LivePeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode), PeerSessionRequirement{LargeMessage: true}); ok {
 			t.Fatal("a UDP session was offered for a Large Message request")
 		}
 		// The newer-id session moves onto a TCP connection: it is the one a
 		// Large Message request takes, although the peer sent on the other
 		// one last.
 		dev.br.sessionPeerAddrs.Store(newerSID, dev.br.routeFor(&fakeConn{}))
-		s, ok = dev.br.LivePeerSession(resumeFabricIndex, resumeCtrlNode, PeerSessionRequirement{LargeMessage: true})
+		s, ok = dev.br.LivePeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode), PeerSessionRequirement{LargeMessage: true})
 		if !ok || s.link.sessionID != newerSID || s.transport() != "tcp" {
 			t.Fatalf("Large Message session = %+v, %v; want %#x over tcp", s, ok, newerSID)
 		}
-		if _, ok := dev.br.LivePeerSession(resumeFabricIndex+1, resumeCtrlNode, PeerSessionRequirement{}); ok {
+		if _, ok := dev.br.LivePeerSession(resumeFabricIndex+1, datatype.NodeID(resumeCtrlNode), PeerSessionRequirement{}); ok {
 			t.Error("a session of another fabric was offered")
 		}
 	})

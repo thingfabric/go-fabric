@@ -13,13 +13,14 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/node"
 )
 
-const clusterGroupKeyManagement uint32 = 0x003F
+const clusterGroupKeyManagement datatype.ClusterID = 0x003F
 
 // TestLimitsAttributes: every capacity field of node.Limits is the root
 // attribute of its name — the configured value when set, the default (the
@@ -36,8 +37,8 @@ func TestLimitsAttributes(t *testing.T) {
 	}
 	fields := []struct {
 		name      string
-		cluster   uint32
-		attribute uint32
+		cluster   datatype.ClusterID
+		attribute datatype.AttributeID
 		set, def  uint16
 	}{
 		{"SubjectsPerAccessControlEntry", clusterAccessControl, 0x0002, set.SubjectsPerAccessControlEntry, mattercore.DefaultSubjectsPerAccessControlEntry},

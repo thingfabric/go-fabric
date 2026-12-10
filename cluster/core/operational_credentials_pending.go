@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -24,15 +25,15 @@ import (
 // them.
 
 // pendingNOCSettingKey held an AddNOC's marker (review II, R2-P1-core-01).
-const pendingNOCSettingKey = "operational_credentials.pending_noc"
+const pendingNOCSettingKey store.SecretSetting = "operational_credentials.pending_noc"
 
 // pendingNOCUpdateSettingKey held an UpdateNOC's marker (review II,
 // R2-P1-dr-sec-04).
-const pendingNOCUpdateSettingKey = "operational_credentials.pending_noc_update"
+const pendingNOCUpdateSettingKey store.SecretSetting = "operational_credentials.pending_noc_update"
 
 // pendingNOCKeys are the marker's keys, in the order a start rolls them
 // back. Each holds one marker, which says by its op what it names.
-var pendingNOCKeys = [...]string{pendingNOCSettingKey, pendingNOCUpdateSettingKey}
+var pendingNOCKeys = [...]store.SecretSetting{pendingNOCSettingKey, pendingNOCUpdateSettingKey}
 
 // pendingNOC* name the marker's op.
 const (
@@ -49,18 +50,18 @@ const (
 // at the index, so a fabric index reused after a removal is never
 // mistaken for the one the marker names.
 type pendingNOCMarker struct {
-	Op            string `json:"op"`
-	FabricIndex   uint8  `json:"fabric_index,omitempty"`
-	FabricID      uint64 `json:"fabric_id"`
-	RootPublicKey []byte `json:"root_public_key"`
-	NOC           []byte `json:"noc,omitempty"`
-	ICAC          []byte `json:"icac,omitempty"`
-	PrivateKey    []byte `json:"private_key,omitempty"`
-	IPK           []byte `json:"ipk,omitempty"`
-	NodeID        uint64 `json:"node_id,omitempty"`
-	VendorID      uint16 `json:"vendor_id,omitempty"`
-	VIDStatement  []byte `json:"vid_statement,omitempty"`
-	VVSC          []byte `json:"vvsc,omitempty"`
+	Op            string               `json:"op"`
+	FabricIndex   datatype.FabricIndex `json:"fabric_index,omitempty"`
+	FabricID      datatype.FabricID    `json:"fabric_id"`
+	RootPublicKey []byte               `json:"root_public_key"`
+	NOC           []byte               `json:"noc,omitempty"`
+	ICAC          []byte               `json:"icac,omitempty"`
+	PrivateKey    []byte               `json:"private_key,omitempty"`
+	IPK           []byte               `json:"ipk,omitempty"`
+	NodeID        datatype.NodeID      `json:"node_id,omitempty"`
+	VendorID      datatype.VendorID    `json:"vendor_id,omitempty"`
+	VIDStatement  []byte               `json:"vid_statement,omitempty"`
+	VVSC          []byte               `json:"vvsc,omitempty"`
 }
 
 // updateRevert is the marker's update as the in-memory revert record.
@@ -79,11 +80,11 @@ func (m pendingNOCMarker) updateRevert() nocUpdateRevert {
 // nocUpdateRevert is what an UpdateNOC of a release before v8 replaced,
 // as its marker carries it.
 type nocUpdateRevert struct {
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	identity    store.IdentityRecord
-	nodeID      uint64
+	nodeID      datatype.NodeID
 	vid         vidData
-	vendorID    uint16
+	vendorID    datatype.VendorID
 }
 
 // vidData is a fabric's VID verification statement and VVSC.
@@ -108,7 +109,7 @@ func (o *OperationalCredentials) recoverLegacyPendingNOC(ctx context.Context) er
 }
 
 // recoverPendingNOCKey rolls back what the marker at key names and clears it.
-func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key string) error {
+func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key store.SecretSetting) error {
 	raw, found, err := o.store.GetSetting(ctx, key)
 	if err != nil {
 		return fmt.Errorf("core: OperationalCredentials: read the pending NOC marker: %w", err)
@@ -164,7 +165,7 @@ func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key s
 	default:
 		return fmt.Errorf("core: OperationalCredentials: pending NOC marker with op %q", m.Op)
 	}
-	if err := o.store.SetSettings(ctx, map[string]string{key: ""}); err != nil {
+	if err := o.store.SetSettings(ctx, map[store.SettingKey]string{key: ""}); err != nil {
 		return fmt.Errorf("core: OperationalCredentials: clear the pending NOC marker: %w", err)
 	}
 	return nil
@@ -206,7 +207,7 @@ func (o *OperationalCredentials) restoreUpdateNOC(ctx context.Context, r nocUpda
 // writes the identity after the index marker — a fabric with an identity
 // was there before this AddNOC, and the store refused the duplicate
 // (review II, R2-P1-dr-sec-01).
-func (o *OperationalCredentials) uncommittedAddFabric(ctx context.Context, m pendingNOCMarker) (uint8, error) {
+func (o *OperationalCredentials) uncommittedAddFabric(ctx context.Context, m pendingNOCMarker) (datatype.FabricIndex, error) {
 	if m.FabricIndex != 0 {
 		fab, err := o.store.GetFabric(ctx, m.FabricIndex)
 		switch {

@@ -102,7 +102,7 @@ func TestDoorLockServerParity(t *testing.T) {
 	})
 
 	t.Run("reports OCCUPIED when no user slot remains for the new credential", func(t *testing.T) {
-		f := createLock(t, func(c *lock.DoorLockConfig) { c.NumberOfTotalUsersSupported = 1 })
+		f := createLock(t, func(c *lock.Config) { c.NumberOfTotalUsersSupported = 1 })
 		if got := f.setCredential(addPin(1, "1234", noUser)); got.Status != statusOccupied {
 			t.Errorf("exhausted %d, want OCCUPIED", got.Status)
 		}

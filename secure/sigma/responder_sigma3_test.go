@@ -10,6 +10,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 )
 
@@ -23,16 +24,17 @@ type nocSubjectVerifier struct {
 	cats    map[string][]uint32
 }
 
-func (v nocSubjectVerifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
-	id, ok := v.nodeIDs[string(noc)]
-	if !ok {
-		return 0, errors.New("test verifier: no node id for noc fixture")
+func (v nocSubjectVerifier) Verify(noc, icac []byte) (PeerIdentity, error) {
+	id, err := v.testVerifier.Verify(noc, icac)
+	if err != nil {
+		return PeerIdentity{}, err
 	}
+	nodeID, ok := v.nodeIDs[string(noc)]
+	if !ok {
+		return PeerIdentity{}, errors.New("test verifier: no node id for noc fixture")
+	}
+	id.NodeID, id.CATs = datatype.NodeID(nodeID), v.cats[string(noc)]
 	return id, nil
-}
-
-func (v nocSubjectVerifier) PeerCATsFromNOC(noc []byte) ([]uint32, error) {
-	return v.cats[string(noc)], nil
 }
 
 // newTestNOC returns a fresh uncompressed P-256 public key usable as a
@@ -42,7 +44,7 @@ func (v nocSubjectVerifier) PeerCATsFromNOC(noc []byte) ([]uint32, error) {
 // around it reaches the transcript signature check. Without the subject
 // the fabric-id check refuses the forgery first and a test that expects
 // the signature to reject it holds nothing (R2-P5-tmut-04).
-func newTestNOC(t *testing.T, nodeID, fabricID uint64) []byte {
+func newTestNOC(t *testing.T, nodeID datatype.NodeID, fabricID datatype.FabricID) []byte {
 	t.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -97,8 +99,8 @@ func TestResponderSigma3SignatureFailureCommitsNoPeerIdentity(t *testing.T) {
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
 
-	attackerID := newTestIdentity(t, 0xAAAA, fabricID, ipk)
-	victimNOC := newTestNOC(t, 0x5151, fabricID)
+	attackerID := newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk)
+	victimNOC := newTestNOC(t, 0x5151, datatype.FabricID(fabricID))
 	ver := nocSubjectVerifier{
 		nodeIDs: map[string]uint64{
 			string(attackerID.NOC): 0xAAAA,
@@ -108,7 +110,7 @@ func TestResponderSigma3SignatureFailureCommitsNoPeerIdentity(t *testing.T) {
 			string(victimNOC): {0xABCD0001},
 		},
 	}
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, fabricID, ipk), ver, 0x2001)
+	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), ver, 0x2001)
 	initiator := NewInitiator(attackerID, testVerifier{}, 0x1001, [32]byte{0x01})
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
@@ -147,8 +149,8 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
 
-	attackerID := newTestIdentity(t, 0xAAAA, fabricID, ipk)
-	victimNOC := newTestNOC(t, 0x5151, fabricID)
+	attackerID := newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk)
+	victimNOC := newTestNOC(t, 0x5151, datatype.FabricID(fabricID))
 	ver := nocSubjectVerifier{
 		nodeIDs: map[string]uint64{
 			string(attackerID.NOC): 0xAAAA,
@@ -158,7 +160,7 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 			string(victimNOC): {0xABCD0001},
 		},
 	}
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, fabricID, ipk), ver, 0x2001)
+	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), ver, 0x2001)
 	initiator := NewInitiator(attackerID, testVerifier{}, 0x1001, [32]byte{0x01})
 
 	sigma1Bytes, err := initiator.GenerateSigma1()

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -62,7 +63,7 @@ func TestDuplicateAckRouteIsTheExchangesW2B2b(t *testing.T) {
 	exchangeRoute := &net.UDPAddr{IP: net.IPv6loopback, Port: 1111}
 	sessionRoute := &net.UDPAddr{IP: net.IPv6loopback, Port: 2222}
 	b.routing.exchangeSrcs.Store(mrp.ExchangeKey{SessionID: 5, ExchangeID: 9, Initiator: false}, exchangeReplyTarget{src: exchangeRoute})
-	b.sessionPeerAddrs.Store(uint16(5), net.Addr(sessionRoute))
+	b.sessionPeerAddrs.Store(datatype.SessionID(5), net.Addr(sessionRoute))
 
 	got := b.inboundAckRoute(&net.UDPAddr{IP: net.IPv6loopback, Port: 3333}, &message.Header{SessionID: 5}, message.ProtocolHeader{ExchangeID: 9, Initiator: true}, true)
 	if got != net.Addr(exchangeRoute) {
@@ -79,10 +80,10 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, tracker, nw := trackedBridgeW2B2b(t)
-		body := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), 0, nil)
+		body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusSuccess)
 		hdr := &message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xA}
 
-		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x5200, Initiator: true}
+		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x5200, Initiator: true}
 		tracker.Owe(1, 0, proto.ExchangeID, false, time.Now())
 		if err := b.sendHandshakeFailureReport(&connRoute{conn: &fakeConn{}}, hdr, proto, body, nil); err != nil {
 			t.Fatalf("sendHandshakeFailureReport: %v", err)
@@ -141,7 +142,9 @@ func TestTimedSweepRunsOncePerIntervalW2B2b(t *testing.T) {
 	t.Parallel()
 	var r exchangeRouting
 	now := time.Now()
-	expired := func(ex uint16) { r.timedDeadlines.Store(timedKey{sessionID: 1, exchangeID: ex}, now.Add(-time.Second)) }
+	expired := func(ex uint16) {
+		r.timedDeadlines.Store(timedKey{sessionID: 1, exchangeID: datatype.ExchangeID(ex)}, now.Add(-time.Second))
+	}
 	const start = time.Hour
 
 	expired(1)

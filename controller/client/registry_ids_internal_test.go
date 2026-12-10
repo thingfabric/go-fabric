@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"testing"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 )
 
 // TestCallerChosenIDIsReserved (review II, R2-P1-ctl-01): a local id the
@@ -46,10 +46,10 @@ func TestCallerChosenIDIsReserved(t *testing.T) {
 	}
 
 	// ForAddress: the caller's "peer7" moves the counter past it.
-	if n, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x40}, "peer7"); err != nil || n.ID() != "peer7" {
+	if n, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x40}, "peer7"); err != nil || n.ID() != "peer7" {
 		t.Fatalf("ForAddress with an own id: %v %v", n, err)
 	}
-	n8, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x41}, "")
+	n8, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x41}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

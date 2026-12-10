@@ -102,7 +102,7 @@ func (b *browse) start() {
 	b.ptrObs = &nameObserver{fn: func(Changes) { b.follow() }}
 	b.ptr.on(b.ptrObs)
 	b.follow()
-	b.cancel, _ = b.n.solicitor.discover(&solicitation{name: b.ptr, types: []mdns.DNSType{TypePTR}}, nil)
+	b.cancel, _ = b.n.solicitor.discover(&solicitation{name: b.ptr, types: []mdns.DNSType{mdns.DNSTypePTR}}, nil)
 }
 
 // follow opens a view of every instance the type's PTR records name and
@@ -114,7 +114,7 @@ func (b *browse) start() {
 func (b *browse) follow() {
 	named := make(map[string]bool)
 	for _, r := range b.ptr.records.values() {
-		if r.Type != TypePTR || !b.matches(&Record{Name: r.PTR}) {
+		if r.Type != mdns.DNSTypePTR || !b.matches(&Record{Name: r.PTR}) {
 			continue
 		}
 		qname := strings.TrimSuffix(r.PTR, ".")
@@ -143,7 +143,7 @@ func (b *browse) pruneHosts() {
 	targets := make(map[string]bool, len(b.hosts))
 	for _, in := range b.instances.values() {
 		for _, r := range in.svc.name.records.values() {
-			if r.Type == TypeSRV {
+			if r.Type == mdns.DNSTypeSRV {
 				targets[strings.ToLower(strings.TrimSuffix(r.SRV.Target, "."))] = true
 			}
 		}
@@ -169,15 +169,15 @@ func (b *browse) track(qname string) {
 	b.instances.set(key, in)
 	hasSRV, hasTXT := false, false
 	for _, r := range nm.records.values() {
-		hasSRV = hasSRV || r.Type == TypeSRV
-		hasTXT = hasTXT || r.Type == TypeTXT
+		hasSRV = hasSRV || r.Type == mdns.DNSTypeSRV
+		hasTXT = hasTXT || r.Type == mdns.DNSTypeTXT
 	}
 	var types []mdns.DNSType
 	if !hasSRV {
-		types = append(types, TypeSRV)
+		types = append(types, mdns.DNSTypeSRV)
 	}
 	if !hasTXT {
-		types = append(types, TypeTXT)
+		types = append(types, mdns.DNSTypeTXT)
 	}
 	if len(types) > 0 {
 		b.n.solicitor.solicit(&solicitation{name: nm, types: types})
@@ -194,7 +194,7 @@ func (b *browse) resolveHosts(nm *Name) {
 		b.pruneHosts()
 	}
 	for _, r := range nm.records.values() {
-		if r.Type != TypeSRV {
+		if r.Type != mdns.DNSTypeSRV {
 			continue
 		}
 		host := strings.ToLower(strings.TrimSuffix(r.SRV.Target, "."))
@@ -205,10 +205,10 @@ func (b *browse) resolveHosts(nm *Name) {
 		h := b.n.get(r.SRV.Target)
 		resolved := false
 		for _, hr := range h.records.values() {
-			resolved = resolved || hr.Type == TypeA || hr.Type == TypeAAAA
+			resolved = resolved || hr.Type == mdns.DNSTypeA || hr.Type == mdns.DNSTypeAAAA
 		}
 		if !resolved {
-			b.n.solicitor.solicit(&solicitation{name: h, types: []mdns.DNSType{TypeA, TypeAAAA}})
+			b.n.solicitor.solicit(&solicitation{name: h, types: []mdns.DNSType{mdns.DNSTypeA, mdns.DNSTypeAAAA}})
 		}
 	}
 }
@@ -217,7 +217,7 @@ func (b *browse) resolveHosts(nm *Name) {
 func (b *browse) collect() []Instance {
 	advertised := map[string]bool{}
 	for _, r := range b.ptr.records.values() {
-		if r.Type == TypePTR {
+		if r.Type == mdns.DNSTypePTR {
 			advertised[strings.ToLower(strings.TrimSuffix(r.PTR, "."))] = true
 		}
 	}

@@ -37,6 +37,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -402,7 +403,7 @@ func testNodeEndpointConditions(t *testing.T) {
 		s, f, root, widget := guardedNode(t, DeviceTypeValidationWarn)
 		l := standIn(f, root, "light", dtOnOffLight)
 		s.mustPass()
-		l.deviceTypes = []uint32{dtOnOffLight, asserterID}
+		l.deviceTypes = []datatype.DeviceTypeID{dtOnOffLight, asserterID}
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(widget), unguardedWidget)
 	})
@@ -433,7 +434,7 @@ func testNodeEndpointConditions(t *testing.T) {
 		asserter := standIn(f, root, "asserter", asserterID)
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(widget), unguardedWidget)
-		asserter.deviceTypes = []uint32{dtOnOffLight}
+		asserter.deviceTypes = []datatype.DeviceTypeID{dtOnOffLight}
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(widget))
 	})
@@ -451,7 +452,7 @@ func testNodeEndpointConditions(t *testing.T) {
 		standIn(f, root, "light", dtOnOffLight)
 		nested := standIn(f, root, "nested", rootID, duplicateAsserID)
 		s.mustPass()
-		nested.deviceTypes = []uint32{rootID, duplicateAsserID, dtOnOffLight}
+		nested.deviceTypes = []datatype.DeviceTypeID{rootID, duplicateAsserID, dtOnOffLight}
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(widget))
 	})
@@ -469,7 +470,7 @@ func testNodeEndpointConditions(t *testing.T) {
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(widget), unguardedWidget)
 		delete(l.servers, clNetworkComm)
-		l.order = slices.DeleteFunc(l.order, func(c uint32) bool { return c == clNetworkComm })
+		l.order = slices.DeleteFunc(l.order, func(c datatype.ClusterID) bool { return c == clNetworkComm })
 		standIn(f, shelf, "asserter2", wifiAsserterID)
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(widget))
@@ -497,7 +498,7 @@ func testNodeScopePasses(t *testing.T) {
 		standIn(f, nested, "asserter", asserterID)
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(widget))
-		nested.deviceTypes = []uint32{dtOnOffLight}
+		nested.deviceTypes = []datatype.DeviceTypeID{dtOnOffLight}
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(widget), unguardedWidget)
 	})
@@ -508,10 +509,10 @@ func testNodeScopePasses(t *testing.T) {
 		standIn(f, l, "asserter", asserterID)
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(widget), unguardedWidget)
-		l.deviceTypes = []uint32{rootID}
+		l.deviceTypes = []datatype.DeviceTypeID{rootID}
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(widget))
-		l.deviceTypes = []uint32{dtOnOffLight}
+		l.deviceTypes = []datatype.DeviceTypeID{dtOnOffLight}
 		s.mustPass()
 		wantRequirements(t, s.requirementsOf(widget), unguardedWidget)
 	})
@@ -747,7 +748,7 @@ func testRuntimeOffMode(t *testing.T) {
 func violationsAt(vs []DeviceTypeViolation, ep *fakeEP) []string {
 	var out []string
 	for i := range vs {
-		if vs[i].Endpoint == ep.id {
+		if vs[i].Endpoint == datatype.EndpointNumber(ep.id) {
 			out = append(out, vs[i].Key())
 		}
 	}

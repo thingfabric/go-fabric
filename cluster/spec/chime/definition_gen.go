@@ -15,31 +15,32 @@ package chime
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0556
-	Name             = "Chime"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0556
+	Name                         = "Chime"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrInstalledChimeSounds uint32 = 0x0000 // list[ChimeSoundStruct], M, R V
-	AttrSelectedChime        uint32 = 0x0001 // uint8, M, RW VO, N
-	AttrEnabled              uint32 = 0x0002 // bool, M, RW VO, N
+	AttrInstalledChimeSounds datatype.AttributeID = 0x0000 // list[ChimeSoundStruct], M, R V
+	AttrSelectedChime        datatype.AttributeID = 0x0001 // uint8, M, RW VO, N
+	AttrEnabled              datatype.AttributeID = 0x0002 // bool, M, RW VO, N
 )
 
 // Command ids.
 const (
-	CmdPlayChimeSound uint32 = 0x00 // request, M
+	CmdPlayChimeSound datatype.CommandID = 0x00 // request, M
 )
 
 // Event ids.
 const (
-	EventChimeStartedPlaying uint32 = 0x00 // info, Rev >= v2
+	EventChimeStartedPlaying datatype.EventID = 0x00 // info, Rev >= v2
 )
 
 // ChimeSoundStruct is the ChimeSoundStruct struct.

@@ -62,6 +62,9 @@ func (c *deviceClock) setNode(n clock.Clock) {
 // Now implements [clock.Clock].
 func (c *deviceClock) Now() time.Time { return c.get().Now() }
 
+// Monotonic implements [clock.Clock].
+func (c *deviceClock) Monotonic() time.Duration { return c.get().Monotonic() }
+
 // InflightGroup is the in-flight group the node's clock carries
 // (internal/inflight.Of), nil before the device is added or on a clock
 // that carries none.

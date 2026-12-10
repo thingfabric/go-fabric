@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -37,9 +38,9 @@ func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
 	spectest.RoundTripCommand(t, Definition, CmdGetSetupPin, spec.Request, GetSetupPinRequest{TempAccountIdentifier: "xxxxxxxxxxxxxxxx"})
 	spectest.RoundTripCommand(t, Definition, CmdGetSetupPinResponse, spec.Response, GetSetupPinResponse{SetupPin: "x"})
-	spectest.RoundTripCommand(t, Definition, CmdLogin, spec.Request, LoginRequest{TempAccountIdentifier: "xxxxxxxxxxxxxxxx", SetupPin: "xxxxxxxx", Node: spectest.Ptr(uint64(1))})
-	spectest.RoundTripCommand(t, Definition, CmdLogout, spec.Request, LogoutRequest{Node: spectest.Ptr(uint64(1))})
-	spectest.RoundTripEvent(t, Definition, EventLoggedOut, LoggedOutEvent{Node: spectest.Ptr(uint64(1))})
+	spectest.RoundTripCommand(t, Definition, CmdLogin, spec.Request, LoginRequest{TempAccountIdentifier: "xxxxxxxxxxxxxxxx", SetupPin: "xxxxxxxx", Node: spectest.Ptr(datatype.NodeID(1))})
+	spectest.RoundTripCommand(t, Definition, CmdLogout, spec.Request, LogoutRequest{Node: spectest.Ptr(datatype.NodeID(1))})
+	spectest.RoundTripEvent(t, Definition, EventLoggedOut, LoggedOutEvent{Node: spectest.Ptr(datatype.NodeID(1))})
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -86,7 +87,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleGetSetupPin(func(context.Context, GetSetupPinRequest) (GetSetupPinResponse, error) {
@@ -106,7 +107,7 @@ func TestTypedServer(t *testing.T) {
 		t.Errorf("RecordLoggedOut on a server without EmitEvent: %v", err)
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -126,10 +127,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdGetSetupPin}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdGetSetupPin}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []uint32{EventLoggedOut}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: []datatype.EventID{EventLoggedOut}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/filter"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -22,17 +25,17 @@ func TestResetConditionStampsLastChangedTime(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
 	srv, err := filter.NewHepaFilterMonitoring(filter.Config{
-		Features: filter.FeatureCondition, Optional: filter.OptionalLastChangedTime | filter.OptionalResetCondition,
+		Features: hepa.FeatureCondition, Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime}, Commands: []datatype.CommandID{hepa.CmdResetCondition},
 		Resetter: &host{}, Clock: clk, Initial: filter.State{LastChangedTime: u32(5)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), hepa.CmdResetCondition, nil); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.CmdResetCondition, nil); err != nil {
 		t.Fatal(err)
 	}
 	want := uint32(clk.Now().Unix() - 946684800)
-	if v, _ := srv.MatterRead(hepa.AttrLastChangedTime); v != want {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime); v != want {
 		t.Errorf("LastChangedTime %v after the reset, want %d", v, want)
 	}
 	if st := srv.State(); st.LastChangedTime == nil || *st.LastChangedTime != want {

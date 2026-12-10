@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 )
 
@@ -33,7 +34,7 @@ func twoFabrics(t *testing.T, topo fabrictest.Topology) (dev *fabrictest.Device,
 }
 
 // pairFabricIndex is the device's index of the pair's fabric.
-func pairFabricIndex(t *testing.T, p *fabrictest.Pair) uint8 {
+func pairFabricIndex(t *testing.T, p *fabrictest.Pair) datatype.FabricIndex {
 	t.Helper()
 	fabrics, err := p.Device.Node().FabricInfos(context.Background())
 	if err != nil {

@@ -6,16 +6,18 @@
 package device
 
 import (
+	"context"
 	flowmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	valveconfigurationandcontroldef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // WaterValve device type identity: 0x0042, revision 1.
 const (
-	WaterValveID       schema.DeviceTypeID = 0x0042
-	WaterValveRevision uint16              = 1
+	WaterValveID       datatype.DeviceTypeID = 0x0042
+	WaterValveRevision uint16                = 1
 )
 
 // WaterValveType returns the WaterValve device type, matter.js's packages/node/src/devices/water-valve.ts;
@@ -56,8 +58,8 @@ type WaterValve struct{ *Device }
 // NewWaterValve returns a WaterValve device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type WaterValveID (see [New]).
-func NewWaterValve(opts Options, decls ...Declaration) (*WaterValve, error) {
-	d, err := FromSpec(Spec{Type: WaterValveID, Options: opts, Declarations: decls})
+func NewWaterValve(ctx context.Context, opts Options, decls ...Declaration) (*WaterValve, error) {
+	d, err := FromSpec(ctx, Spec{Type: WaterValveID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

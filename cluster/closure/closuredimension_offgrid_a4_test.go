@@ -8,7 +8,8 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/closure"
+	"thingfabric.dev/go-fabric/contract"
+
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -25,10 +26,10 @@ func TestStepFromAnOffGridCurrentPositionAnswersFailureAfterTheHandler(t *testin
 	t.Parallel()
 	p := &panel{}
 	cfg := chipPanel(p) // Resolution 100, StepValue 1000
-	cfg.CurrentState = &closure.DimensionState{Position: pos(1234), Latch: latch(false)}
+	cfg.CurrentState = &cd.DimensionStateStruct{Position: pos(1234), Latch: latch(false)}
 	srv := newDimension(t, cfg)
 	before := srv.TargetState()
-	_, err := srv.MatterInvoke(context.Background(), cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionIncrease, NumberOfSteps: 1})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionIncrease, NumberOfSteps: 1})
 	var sc im.StatusCodeError
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusFailure {
 		t.Fatalf("Step from 1234 by 1000 at Resolution 100: %v, want FAILURE", err)
@@ -45,7 +46,7 @@ func TestStepFromAnOffGridCurrentPositionAnswersFailureAfterTheHandler(t *testin
 
 	// The clamp catches it: 1234 down by 2000 is clamped to the bound 0,
 	// which is on the grid, and the Step succeeds.
-	if _, err := srv.MatterInvoke(context.Background(), cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionDecrease, NumberOfSteps: 2}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionDecrease, NumberOfSteps: 2}); err != nil {
 		t.Fatalf("Step from 1234 down by 2000, clamped to 0: %v, want success", err)
 	}
 	if after := srv.TargetState(); after.Position == nil || after.Position.Null || after.Position.Value != 0 {

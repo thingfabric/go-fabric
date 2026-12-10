@@ -31,7 +31,7 @@ func (c *dlStartHoldA2) StartLogCollection(ctx context.Context, intent uint8) (c
 }
 
 // TestDiagLogsBDX_QuiesceCancelsTheStartingCollection (review II,
-// R4-conc-4155): a MatterQuiesce that lands while the collector starts
+// R4-conc-4155): a MatterClose that lands while the collector starts
 // the collection cancels the context the collector was called with — the
 // transfer's — so the start ends cancelled, the command is Denied and the
 // quiesce returns, instead of waiting for a whole transfer it never
@@ -42,9 +42,7 @@ func TestDiagLogsBDX_QuiesceCancelsTheStartingCollection(t *testing.T) {
 		dlCollector: &dlCollector{logs: make([]byte, 5*1024), ended: make(chan error, 1)},
 		entered:     make(chan struct{}), release: make(chan struct{}), startErr: make(chan error, 1),
 	}
-	d := core.NewDiagnosticLogs()
-	d.AttachCollector(c)
-	d.AttachExchangeOpener(newDLOpener())
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, Exchanges: newDLOpener()}))
 
 	ctx, after := invokeCtx()
 	answered := make(chan core.RetrieveLogsResponse, 1)
@@ -60,9 +58,9 @@ func TestDiagLogsBDX_QuiesceCancelsTheStartingCollection(t *testing.T) {
 	go func() {
 		defer close(quiesced)
 		header <- goroutineHeaderA2()
-		d.MatterQuiesce()
+		_ = d.MatterClose(context.Background())
 	}()
-	waitParkedOrDoneA2(t, <-header, "MatterQuiesce", "sync.(*Cond).Wait", quiesced)
+	waitParkedOrDoneA2(t, <-header, "MatterClose", "sync.(*Cond).Wait", quiesced)
 	close(c.release)
 
 	if err := <-c.startErr; err == nil {

@@ -13,6 +13,7 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -29,7 +30,7 @@ import (
 
 // consumerEvent is one change a controller made to the light.
 type consumerEvent struct {
-	Attribute uint32
+	Attribute datatype.AttributeID
 	On        bool
 	Level     uint8
 }
@@ -47,7 +48,7 @@ type consumerDevices struct {
 func newConsumerDevices(onControl func(consumerEvent)) (*consumerDevices, error) {
 	d := &consumerDevices{level: 1, contact: true}
 	var err error
-	d.Light, err = device.NewDimmableLight(
+	d.Light, err = device.NewDimmableLight(context.Background(),
 		device.Options{StableKey: endpoint.StringKey("light:1"), Name: "Kitchen light", Vendor: "G1"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(uint8(1))}},
@@ -55,7 +56,7 @@ func newConsumerDevices(onControl func(consumerEvent)) (*consumerDevices, error)
 	if err != nil {
 		return nil, err
 	}
-	d.Sensor, err = device.NewContactSensor(
+	d.Sensor, err = device.NewContactSensor(context.Background(),
 		device.Options{StableKey: endpoint.StringKey("contact:1"), Name: "Front door", Vendor: "G1"},
 		booleanstatedef.Declare{Initial: booleanstatedef.Patch{StateValue: new(true)}},
 	)
@@ -121,7 +122,7 @@ func TestDeclarationConsumer(t *testing.T) {
 	}
 	sensorEP, _ := devs.Sensor.EndpointNumber()
 
-	read := func(ep uint16, cluster, attr uint32) (uint64, bool) {
+	read := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) (uint64, bool) {
 		t.Helper()
 		got, err := fabrictest.Read(ctx, pair, lifecycleAttr(ep, cluster, attr))
 		if err != nil {

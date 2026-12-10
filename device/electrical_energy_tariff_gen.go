@@ -6,17 +6,19 @@
 package device
 
 import (
+	"context"
 	commoditypricedef "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	commoditytariffdef "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	electricalgridconditionsdef "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ElectricalEnergyTariff device type identity: 0x0513, revision 1.
 const (
-	ElectricalEnergyTariffID       schema.DeviceTypeID = 0x0513
-	ElectricalEnergyTariffRevision uint16              = 1
+	ElectricalEnergyTariffID       datatype.DeviceTypeID = 0x0513
+	ElectricalEnergyTariffRevision uint16                = 1
 )
 
 // ElectricalEnergyTariffType returns the ElectricalEnergyTariff device type, matter.js's packages/node/src/devices/electrical-energy-tariff.ts;
@@ -57,8 +59,8 @@ type ElectricalEnergyTariff struct{ *Device }
 // NewElectricalEnergyTariff returns a ElectricalEnergyTariff device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ElectricalEnergyTariffID (see [New]).
-func NewElectricalEnergyTariff(opts Options, decls ...Declaration) (*ElectricalEnergyTariff, error) {
-	d, err := FromSpec(Spec{Type: ElectricalEnergyTariffID, Options: opts, Declarations: decls})
+func NewElectricalEnergyTariff(ctx context.Context, opts Options, decls ...Declaration) (*ElectricalEnergyTariff, error) {
+	d, err := FromSpec(ctx, Spec{Type: ElectricalEnergyTariffID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

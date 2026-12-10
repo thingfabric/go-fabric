@@ -27,7 +27,7 @@ func TestPairByAddress(t *testing.T) {
 	site, dev, c := siteController(t, fabrictest.Topology{}, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	adv := fabrictestseam.Advertiser(dev)
+	adv := fabrictestseam.DeviceOf(dev).Advertiser()
 	for _, svc := range adv.Active() {
 		if err := adv.Withdraw(ctx, svc.InstanceName, svc.ServiceType); err != nil {
 			t.Fatal(err)

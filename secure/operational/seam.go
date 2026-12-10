@@ -5,66 +5,28 @@ package operational
 
 // This file installs the module-internal seams of internal/sessionseam. It
 // declares no exported identifier on purpose: an install under a chosen id
-// is what the stake installs exist to refuse in production, and the close
-// of one entry is the node facade's, not a consumer's. See the sessionseam
-// package doc.
+// is what the stake installs exist to refuse in production. See the
+// sessionseam package doc.
 
 import (
 	"errors"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
-// errSeamManager is the error of a seam hook handed something other than a
-// *Manager.
-var errSeamManager = errors.New("operational: sessionseam: not a *operational.Manager")
-
-// errSeamStake is the error of an install hook handed something other than
-// a Stake.
-var errSeamStake = errors.New("operational: sessionseam: not an operational.Stake")
+// errSeamManager is the error of the seam's install handed a nil manager.
+var errSeamManager = errors.New("operational: sessionseam: nil manager")
 
 func init() {
-	sessionseam.OpenAt = func(mgr any, id uint16, initiator bool, fabricIndex uint8, localNodeID, peerNodeID uint64, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (any, error) {
-		m, ok := mgr.(*Manager)
-		if !ok || m == nil {
-			return nil, errSeamManager
-		}
-		e, err := m.openFromSigma(id, nil, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, initiator, false)
-		if err != nil {
-			return nil, err
-		}
-		return e, nil
+	sessionseam.OpenAt = openAt
+}
+
+// openAt is the install under a chosen id (sessionseam.OpenAt).
+func openAt(m *Manager, id datatype.SessionID, initiator bool, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
+	if m == nil {
+		return nil, errSeamManager
 	}
-	sessionseam.CloseEntry = func(mgr, entry any) bool {
-		m, ok := mgr.(*Manager)
-		if !ok || m == nil {
-			return false
-		}
-		e, ok := entry.(*Entry)
-		return ok && m.closeEntry(e)
-	}
-	sessionseam.OpenEstablishing = func(mgr, stake any, fabricIndex uint8, localNodeID, peerNodeID uint64, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (any, error) {
-		m, ok := mgr.(*Manager)
-		if !ok || m == nil {
-			return nil, errSeamManager
-		}
-		s, ok := stake.(Stake)
-		if !ok {
-			return nil, errSeamStake
-		}
-		e, err := m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, false, true)
-		if err != nil {
-			return nil, err
-		}
-		return e, nil
-	}
-	sessionseam.CompleteEstablishment = func(mgr, entry any) bool {
-		m, ok := mgr.(*Manager)
-		if !ok || m == nil {
-			return false
-		}
-		e, ok := entry.(*Entry)
-		return ok && m.completeEstablishment(e)
-	}
+	return m.openFromSigma(id, nil, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, initiator, false)
 }

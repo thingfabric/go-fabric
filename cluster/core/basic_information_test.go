@@ -13,16 +13,21 @@ import (
 	"strings"
 	"testing"
 
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-func validBasicInfoConfig() core.Config {
-	return core.Config{
+func validBasicInfoConfig() core.BasicInformationConfig {
+	return core.BasicInformationConfig{
 		VendorID:    0x1234,
 		ProductID:   0x5678,
 		NodeLabel:   "go-fabric-bridge",
@@ -63,7 +68,7 @@ func TestBasicInfo_ValidationProductIDZero(t *testing.T) {
 func TestBasicInfo_DefaultLocation(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(0x0006)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0006)
 	if !ok {
 		t.Fatal("Location: ok=false")
 	}
@@ -84,7 +89,7 @@ func TestBasicInfo_DefaultDataModelRevision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0000)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("DataModelRevision: ok=false")
 	}
@@ -101,7 +106,7 @@ func TestBasicInfo_DefaultMaxPathsPerInvoke(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0016)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0016)
 	if !ok {
 		t.Fatal("MaxPathsPerInvoke: ok=false")
 	}
@@ -113,15 +118,15 @@ func TestBasicInfo_DefaultMaxPathsPerInvoke(t *testing.T) {
 func TestBasicInfo_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	if got := b.MatterClusterID(); got != 0x0028 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0028", got)
+	if got := b.MatterDescribe().ID; got != 0x0028 {
+		t.Fatalf("description ID = 0x%04X, want 0x0028", got)
 	}
 }
 
 func TestBasicInfo_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -133,7 +138,7 @@ func TestBasicInfo_ClusterRevision(t *testing.T) {
 func TestBasicInfo_ReadSpecificationVersion(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(0x0015)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0015)
 	if !ok {
 		t.Fatal("SpecificationVersion: ok=false")
 	}
@@ -169,11 +174,11 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 		0x0013, // CapabilityMinima
 		0x0015, // SpecificationVersion
 		0x0016, // MaxPathsPerInvoke
-		cluster.AttrGlobalFeatureMap,
-		cluster.AttrGlobalClusterRevision,
+		uint32(spec.AttrFeatureMap),
+		uint32(spec.AttrClusterRevision),
 	}
 	for _, id := range mandatoryIDs {
-		v, ok := b.MatterRead(id)
+		v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) = (_, false), want true", id)
 		}
@@ -182,7 +187,7 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 	// LocalConfigDisabled must NOT be advertised when unset (matter.js
 	// parity); ConfigurationVersion is mandatory from revision 6.
 	for _, id := range []uint32{0x0010} {
-		if _, ok := b.MatterRead(id); ok {
+		if _, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id)); ok {
 			t.Errorf("MatterRead(0x%04X) returned true; should be unimplemented", id)
 		}
 	}
@@ -202,7 +207,7 @@ func TestBasicInfo_OptionalAttributesAbsentWhenUnset(t *testing.T) {
 	}
 	b := newValidBasicInfo(t) // helper builds Config with none of the optional fields set
 	for _, id := range optionalIDs {
-		v, ok := b.MatterRead(id)
+		v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		if ok {
 			t.Errorf("MatterRead(0x%04X) = (%v, true), want (nil, false) when unset", id, v)
 		}
@@ -215,7 +220,7 @@ func TestBasicInfo_OptionalAttributesAbsentWhenUnset(t *testing.T) {
 func TestBasicInfo_SerialNumberFallback(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	if v, ok := b.MatterRead(0x000F); ok {
+	if v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F); ok {
 		t.Fatalf("MatterRead(SerialNumber) = %v, want not served", v)
 	}
 }
@@ -229,13 +234,13 @@ func TestBasicInfo_OptionalAttributesPresentWhenSet(t *testing.T) {
 	cfg.ProductURL = "https://example.com"
 	cfg.ProductLabel = "My Bridge"
 	cfg.SerialNumber = "SN-001"
-	cfg.ProductAppearance = core.ProductAppearanceStruct{Finish: 1, PrimaryColor: 3}
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bidef.ColorEnum](3)}
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
 	cases := []struct {
-		id   uint32
+		id   datatype.AttributeID
 		name string
 	}{
 		{0x000B, "ManufacturingDate"},
@@ -246,7 +251,7 @@ func TestBasicInfo_OptionalAttributesPresentWhenSet(t *testing.T) {
 		{0x0014, "ProductAppearance"},
 	}
 	for _, tc := range cases {
-		v, ok := b.MatterRead(tc.id)
+		v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.id)
 		if !ok {
 			t.Errorf("MatterRead(0x%04X %s) = (_, false), want (value, true) when set", tc.id, tc.name)
 		}
@@ -264,7 +269,7 @@ func TestBasicInfo_UniqueIDIs32CharHex(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0012)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 	if !ok {
 		t.Fatal("UniqueID: ok=false")
 	}
@@ -287,8 +292,8 @@ func TestBasicInfo_UniqueIDDeterministicAcrossInstances(t *testing.T) {
 	cfg.SerialNumber = "SN001"
 	b1, _ := core.NewBasicInformation(cfg)
 	b2, _ := core.NewBasicInformation(cfg)
-	v1, _ := b1.MatterRead(0x0012)
-	v2, _ := b2.MatterRead(0x0012)
+	v1, _ := b1.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
+	v2, _ := b2.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 	if v1.(string) != v2.(string) {
 		t.Fatalf("UniqueID drift across same-config instances: %q vs %q", v1, v2)
 	}
@@ -302,8 +307,8 @@ func TestBasicInfo_UniqueIDDiffersForDifferentSerial(t *testing.T) {
 	cfgB.SerialNumber = "SN002"
 	bA, _ := core.NewBasicInformation(cfgA)
 	bB, _ := core.NewBasicInformation(cfgB)
-	vA, _ := bA.MatterRead(0x0012)
-	vB, _ := bB.MatterRead(0x0012)
+	vA, _ := bA.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
+	vB, _ := bB.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 	if vA.(string) == vB.(string) {
 		t.Fatalf("UniqueID collision for different SerialNumber: %q == %q", vA, vB)
 	}
@@ -312,11 +317,11 @@ func TestBasicInfo_UniqueIDDiffersForDifferentSerial(t *testing.T) {
 func TestBasicInfo_WriteNodeLabelValid(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	err := b.MatterWrite(context.Background(), 0x0005, "new-label")
+	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, "new-label")
 	if err != nil {
 		t.Fatalf("MatterWrite NodeLabel valid: %v", err)
 	}
-	v, _ := b.MatterRead(0x0005)
+	v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005)
 	if v.(tlv.BoundedString).Value != "new-label" {
 		t.Fatalf("NodeLabel = %q, want new-label", v.(tlv.BoundedString).Value)
 	}
@@ -326,7 +331,7 @@ func TestBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	long := strings.Repeat("x", 33)
-	err := b.MatterWrite(context.Background(), 0x0005, long)
+	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, long)
 	if specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Fatalf("NodeLabel > 32 bytes: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
@@ -335,7 +340,7 @@ func TestBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 func TestBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	err := b.MatterWrite(context.Background(), 0x0005, 42)
+	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, 42)
 	if specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
@@ -344,11 +349,11 @@ func TestBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 func TestBasicInfo_WriteLocationValid(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	err := b.MatterWrite(context.Background(), 0x0006, "DE")
+	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0006, "DE")
 	if err != nil {
 		t.Fatalf("MatterWrite Location=DE: %v", err)
 	}
-	v, _ := b.MatterRead(0x0006)
+	v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0006)
 	if v.(tlv.BoundedString).Value != "DE" {
 		t.Fatalf("Location = %q, want DE", v.(tlv.BoundedString).Value)
 	}
@@ -358,7 +363,7 @@ func TestBasicInfo_WriteLocationWrongLength(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	for _, s := range []string{"", "D", "DEU", "DEUU"} {
-		err := b.MatterWrite(context.Background(), 0x0006, s)
+		_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0006, s)
 		if specserver.StatusOf(err) != im.StatusConstraintError {
 			t.Errorf("Location=%q (len=%d): status %v (%v), want %v", s, len(s), specserver.StatusOf(err), err, im.StatusConstraintError)
 		}
@@ -368,9 +373,9 @@ func TestBasicInfo_WriteLocationWrongLength(t *testing.T) {
 func TestBasicInfo_WriteReadOnlyAttrReturnsErrBasicInfoUnknown(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	// VendorID (0x0002) is read-only.
-	err := b.MatterWrite(ctx, 0x0002, uint16(0x9999))
+	_, err := b.MatterWrite(ctx, 0x0002, uint16(0x9999))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("read-only VendorID: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -382,13 +387,12 @@ func TestBasicInfo_WriteReadOnlyAttrReturnsErrBasicInfoUnknown(t *testing.T) {
 func TestBasicInfo_WriteReadOnlyAttrSentinelViaIs(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	err := b.MatterWrite(context.Background(), 0x0004, uint16(1))
+	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004, uint16(1))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("read-only ProductID: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
-	// errBasicInfoUnknown is unexported, but we can check it is wrapped via errors.Unwrap.
-	unwrapped := errors.Unwrap(err)
-	if unwrapped == nil {
+	// errBasicInfoUnknown is unexported, but we can check it is wrapped.
+	if se, ok := errors.AsType[*spec.StatusError](err); !ok || len(se.Unwrap()) == 0 {
 		t.Fatal("expected wrapped sentinel error, Unwrap returned nil")
 	}
 }
@@ -399,7 +403,7 @@ func TestBasicInfo_RestoreNodeLabelValid(t *testing.T) {
 	if err := b.RestoreNodeLabel("updated"); err != nil {
 		t.Fatalf("RestoreNodeLabel: %v", err)
 	}
-	v, _ := b.MatterRead(0x0005)
+	v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005)
 	if v.(tlv.BoundedString).Value != "updated" {
 		t.Fatalf("NodeLabel = %q, want updated", v.(tlv.BoundedString).Value)
 	}
@@ -420,7 +424,7 @@ func TestBasicInfo_RestoreNodeLabelTooLong(t *testing.T) {
 		if err := b.RestoreNodeLabel(stored); err != nil {
 			t.Fatalf("RestoreNodeLabel(%d bytes): %v", len(stored), err)
 		}
-		if v, _ := b.MatterRead(0x0005); v.(tlv.BoundedString).Value != want {
+		if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005); v.(tlv.BoundedString).Value != want {
 			t.Errorf("NodeLabel %q, want %q", v.(tlv.BoundedString).Value, want)
 		}
 	}
@@ -434,7 +438,7 @@ func TestBasicInfo_ReadConfigurationVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0018)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018)
 	if !ok {
 		t.Fatal("ConfigurationVersion: ok=false")
 	}
@@ -446,40 +450,72 @@ func TestBasicInfo_ReadConfigurationVersion(t *testing.T) {
 func TestBasicInfo_ReadProductAppearanceRoundTrip(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
-	cfg.ProductAppearance = core.ProductAppearanceStruct{Finish: 2, PrimaryColor: 5}
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bidef.ColorEnum](5)}
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0014)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0014)
 	if !ok {
 		t.Fatal("ProductAppearance: ok=false")
 	}
-	pa := v.(core.ProductAppearanceStruct)
-	if pa.Finish != 2 || pa.PrimaryColor != 5 {
+	pa := v.(bidef.ProductAppearanceStruct)
+	if pa.Finish != 2 || pa.PrimaryColor != spec.ValueOf[bidef.ColorEnum](5) {
 		t.Fatalf("ProductAppearance = %+v, want {Finish:2 PrimaryColor:5}", pa)
+	}
+}
+
+// TestBasicInfo_ProductAppearanceOtherBlackIsServed (#123): the zero
+// appearance — Finish Other, PrimaryColor Black — is a value, not "unset":
+// a configured {Other, Black} is served, and only nil leaves the optional
+// attribute out.
+func TestBasicInfo_ProductAppearanceOtherBlackIsServed(t *testing.T) {
+	t.Parallel()
+	cfg := validBasicInfoConfig()
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: bidef.ProductFinishEnum(0), PrimaryColor: spec.ValueOf(bidef.ColorEnum(0))}
+	b, err := core.NewBasicInformation(cfg)
+	if err != nil {
+		t.Fatalf("NewBasicInformation: %v", err)
+	}
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrProductAppearance)
+	if !ok {
+		t.Fatal("ProductAppearance {Other, Black}: not served")
+	}
+	if pa := v.(bidef.ProductAppearanceStruct); pa.Finish != 0 || pa.PrimaryColor != spec.ValueOf(bidef.ColorEnum(0)) {
+		t.Fatalf("ProductAppearance = %+v, want {Other, Black}", pa)
+	}
+	if !slices.Contains(b.MatterDescribe().Attributes, bidef.AttrProductAppearance) {
+		t.Error("description Attributes: ProductAppearance {Other, Black} not listed")
+	}
+	cfg.ProductAppearance = nil
+	bare, err := core.NewBasicInformation(cfg)
+	if err != nil {
+		t.Fatalf("NewBasicInformation: %v", err)
+	}
+	if _, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrProductAppearance); ok {
+		t.Error("ProductAppearance nil: served")
 	}
 }
 
 func TestBasicInfo_InvokeReturnsError(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x00, 0x01, 0xFF} {
-		_, err := b.MatterInvoke(ctx, cmdID, nil)
+		_, err := b.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
 	}
 }
 
-// TestBasicInfo_MatterEventsContainsAllThree asserts that MatterEvents()
+// TestBasicInfo_MatterEventsContainsAllThree asserts that the description's Events()
 // returns all three event ids (StartUp=0x0000, ShutDown=0x0001,
 // Leave=0x0002), satisfying the MatterClusterEventLister contract.
 func TestBasicInfo_MatterEventsContainsAllThree(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	events := b.MatterEvents()
+	events := b.MatterDescribe().Events
 	want := map[uint32]string{
 		0x0000: "StartUp",
 		0x0001: "ShutDown",
@@ -487,11 +523,11 @@ func TestBasicInfo_MatterEventsContainsAllThree(t *testing.T) {
 	}
 	got := make(map[uint32]bool, len(events))
 	for _, ev := range events {
-		got[ev] = true
+		got[uint32(ev)] = true
 	}
 	for id, name := range want {
 		if !got[id] {
-			t.Errorf("MatterEvents() missing %s (0x%04X)", name, id)
+			t.Errorf("description Events missing %s (0x%04X)", name, id)
 		}
 	}
 }
@@ -534,9 +570,9 @@ func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
 	if ev.priority != contract.EventPriorityCritical {
 		t.Errorf("priority = %v, want Critical", ev.priority)
 	}
-	payload, ok := ev.data.(core.StartUpEvent)
+	payload, ok := ev.data.(bidef.StartUpEvent)
 	if !ok {
-		t.Fatalf("data = %T, want core.StartUpEvent", ev.data)
+		t.Fatalf("data = %T, want basicinformation.StartUpEvent", ev.data)
 	}
 	if payload.SoftwareVersion != 42 {
 		t.Errorf("SoftwareVersion = %d, want 42", payload.SoftwareVersion)
@@ -573,8 +609,8 @@ func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
 	if ev.priority != contract.EventPriorityCritical {
 		t.Errorf("priority = %v, want Critical", ev.priority)
 	}
-	if _, ok := ev.data.(core.ShutDownEvent); !ok {
-		t.Fatalf("data = %T, want core.ShutDownEvent", ev.data)
+	if _, ok := ev.data.(bidef.ShutDownEvent); !ok {
+		t.Fatalf("data = %T, want basicinformation.ShutDownEvent", ev.data)
 	}
 }
 
@@ -608,9 +644,9 @@ func TestBasicInfo_EmitLeave_FiresEvent(t *testing.T) {
 	if ev.priority != contract.EventPriorityInfo {
 		t.Errorf("priority = %v, want Info", ev.priority)
 	}
-	payload, ok := ev.data.(core.LeaveEvent)
+	payload, ok := ev.data.(bidef.LeaveEvent)
 	if !ok {
-		t.Fatalf("data = %T, want core.LeaveEvent", ev.data)
+		t.Fatalf("data = %T, want basicinformation.LeaveEvent", ev.data)
 	}
 	if payload.FabricIndex != 3 {
 		t.Errorf("FabricIndex = %d, want 3", payload.FabricIndex)
@@ -676,7 +712,7 @@ func TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewBasicInformation: %v", err)
 			}
-			v, ok := b.MatterRead(0x0013)
+			v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0013)
 			if !ok {
 				t.Fatal("MatterRead(0x0013): ok=false")
 			}
@@ -795,7 +831,7 @@ func TestBasicInfo_PersistentWriteHook_FiresOnNodeLabelWrite(t *testing.T) {
 		return nil
 	})
 
-	if err := b.MatterWrite(context.Background(), 0x0005, "living-room"); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, "living-room"); err != nil {
 		t.Fatalf("MatterWrite NodeLabel: %v", err)
 	}
 	if calls != 1 {
@@ -824,7 +860,7 @@ func TestBasicInfo_PersistentWriteHook_FiresOnLocationWrite(t *testing.T) {
 		return nil
 	})
 
-	if err := b.MatterWrite(context.Background(), 0x0006, "DE"); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0006, "DE"); err != nil {
 		t.Fatalf("MatterWrite Location: %v", err)
 	}
 	if calls != 1 {
@@ -882,7 +918,7 @@ func TestBasicInfo_PersistentWriteHook_DetachedByNil(t *testing.T) {
 	b.SetOnPersistentWrite(func(string, string) error { calls++; return nil })
 	b.SetOnPersistentWrite(nil)
 
-	if err := b.MatterWrite(context.Background(), 0x0005, "no-hook"); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, "no-hook"); err != nil {
 		t.Fatalf("MatterWrite NodeLabel with detached hook: %v", err)
 	}
 	if calls != 0 {
@@ -892,14 +928,14 @@ func TestBasicInfo_PersistentWriteHook_DetachedByNil(t *testing.T) {
 
 // fakeEventEmitter records the last emitted event for BasicInformation event assertions.
 type fakeEventEmitter struct {
-	endpoint  uint16
-	clusterID uint32
-	eventID   uint32
+	endpoint  datatype.EndpointNumber
+	clusterID datatype.ClusterID
+	eventID   datatype.EventID
 	payload   any
 	priority  contract.EventPriority
 }
 
-func (f *fakeEventEmitter) MatterEmitEvent(ep uint16, clID, evID uint32, payload any, pri contract.EventPriority) {
+func (f *fakeEventEmitter) MatterEmitEvent(ep datatype.EndpointNumber, clID datatype.ClusterID, evID datatype.EventID, payload any, pri contract.EventPriority) {
 	f.endpoint = ep
 	f.clusterID = clID
 	f.eventID = evID
@@ -908,11 +944,11 @@ func (f *fakeEventEmitter) MatterEmitEvent(ep uint16, clID, evID uint32, payload
 }
 
 // TestBasicInfo_MatterEventsIncludesReachableChanged verifies that
-// MatterEvents() includes the ReachableChanged event (0x0003) so the IM
+// The description's Events() includes the ReachableChanged event (0x0003) so the IM
 // dispatcher synthesises the correct EventList attribute for the cluster.
 func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 	t.Parallel()
-	bi, err := core.NewBasicInformation(core.Config{
+	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID:  0xFFF1,
 		ProductID: 0x8000,
 		NodeLabel: "test-bridge",
@@ -921,11 +957,11 @@ func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
 
-	events := bi.MatterEvents()
-	const wantID uint32 = 0x0003
+	events := bi.MatterDescribe().Events
+	const wantID datatype.EventID = 0x0003
 	found := slices.Contains(events, wantID)
 	if !found {
-		t.Errorf("MatterEvents() = %v, want to contain 0x%04X (ReachableChanged)", events, wantID)
+		t.Errorf("description Events = %v, want to contain 0x%04X (ReachableChanged)", events, wantID)
 	}
 }
 
@@ -934,7 +970,7 @@ func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 // priority, and is a no-op when no emitter is wired.
 func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 	t.Parallel()
-	bi, err := core.NewBasicInformation(core.Config{
+	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID:  0xFFF1,
 		ProductID: 0x8000,
 		NodeLabel: "test-bridge",
@@ -952,8 +988,8 @@ func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 	bi.SetEndpoint(0)
 	bi.EmitReachableChanged(true)
 
-	const wantCluster uint32 = 0x0028
-	const wantEvent uint32 = 0x0003
+	const wantCluster datatype.ClusterID = 0x0028
+	const wantEvent datatype.EventID = 0x0003
 	if em.clusterID != wantCluster {
 		t.Errorf("emitted clusterID=0x%04X, want 0x%04X", em.clusterID, wantCluster)
 	}
@@ -963,7 +999,7 @@ func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 	if em.priority != contract.EventPriorityInfo {
 		t.Errorf("priority=%v, want Info", em.priority)
 	}
-	payload, ok := em.payload.(core.ReachableChangedEvent)
+	payload, ok := em.payload.(bdbidef.ReachableChangedEvent)
 	if !ok {
 		t.Fatalf("payload type=%T, want ReachableChangedEvent", em.payload)
 	}
@@ -985,7 +1021,7 @@ func TestBasicInfo_ValidationVendorIDAboveFFF4(t *testing.T) {
 		t.Run(fmt.Sprintf("VendorID=0x%04X", vid), func(t *testing.T) {
 			t.Parallel()
 			cfg := validBasicInfoConfig()
-			cfg.VendorID = vid
+			cfg.VendorID = datatype.VendorID(vid)
 			_, err := core.NewBasicInformation(cfg)
 			if err == nil {
 				t.Fatalf("NewBasicInformation with VendorID=0x%04X: expected error, got nil", vid)
@@ -1028,7 +1064,7 @@ func TestBasicInfo_ValidationVendorID0001Accepted(t *testing.T) {
 func TestBasicInfo_MatterRead_UnknownAttr(t *testing.T) {
 	t.Parallel()
 	bi := newValidBasicInfo(t)
-	v, ok := bi.MatterRead(0xDEAD)
+	v, ok := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xDEAD)
 	if ok || v != nil {
 		t.Errorf("MatterRead(0xDEAD): got (%v, %v), want (nil, false)", v, ok)
 	}
@@ -1040,20 +1076,20 @@ func TestBasicInfo_MatterWrite_LocationTypeMismatch(t *testing.T) {
 	t.Parallel()
 	bi := newValidBasicInfo(t)
 	const attrLocation = 0x0006
-	err := bi.MatterWrite(context.Background(), attrLocation, uint32(42))
+	_, err := bi.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrLocation, uint32(42))
 	if specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Fatalf("MatterWrite(Location, uint32): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
 }
 
-// TestBasicInfo_MatterReportable verifies MatterReportable returns a non-empty
+// TestBasicInfo_MatterReportable verifies the description's Reportable returns a non-empty
 // slice of subscribable attributes.
 func TestBasicInfo_MatterReportable(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	list := b.MatterReportable()
+	list := b.MatterDescribe().Reportable
 	if len(list) == 0 {
-		t.Fatal("MatterReportable() is empty — subscribe-path broken")
+		t.Fatal("description Reportable is empty — subscribe-path broken")
 	}
 }
 
@@ -1061,14 +1097,14 @@ func TestBasicInfo_MatterReportable(t *testing.T) {
 func TestBasicInfo_MatterAttributes(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	list := b.MatterAttributes()
+	list := b.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0001, 0x0002, 0x0003, 0x0004} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X", want)
+			t.Errorf("description Attributes missing attr 0x%04X", want)
 		}
 	}
 }
@@ -1081,7 +1117,7 @@ func TestBasicInfo_MatterDataVersion(t *testing.T) {
 }
 
 // TestBasicInfo_MatterAttributesWithOptionals verifies that optional fields
-// populated in the config appear in MatterAttributes.
+// populated in the config appear in the description's Attributes.
 func TestBasicInfo_MatterAttributesWithOptionals(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()
@@ -1090,16 +1126,16 @@ func TestBasicInfo_MatterAttributesWithOptionals(t *testing.T) {
 	cfg.ProductURL = "https://example.com"
 	cfg.ProductLabel = "My Bridge"
 	cfg.SerialNumber = "SN-001"
-	cfg.ProductAppearance = core.ProductAppearanceStruct{Finish: 1, PrimaryColor: 3}
+	cfg.ProductAppearance = &bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bidef.ColorEnum](3)}
 	cfg.ConfigurationVersion = 7
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	list := b.MatterAttributes()
+	list := b.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	optionals := map[uint32]string{
 		0x000B: "ManufacturingDate",
@@ -1111,7 +1147,7 @@ func TestBasicInfo_MatterAttributesWithOptionals(t *testing.T) {
 	}
 	for id, name := range optionals {
 		if !have[id] {
-			t.Errorf("MatterAttributes() missing %s (0x%04X) when set", name, id)
+			t.Errorf("description Attributes missing %s (0x%04X) when set", name, id)
 		}
 	}
 }
@@ -1163,14 +1199,14 @@ func TestBasicInfo_SoftwareVersionDerivedFromVersionString(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewBasicInformation: %v", err)
 		}
-		v, ok := b.MatterRead(0x0009)
+		v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009)
 		if !ok {
 			t.Fatal("SoftwareVersion: ok=false")
 		}
 		if got := v.(uint32); got != 32_001 {
 			t.Errorf("SoftwareVersion = %d, want 32001 (derived from %q)", got, cfg.SoftwareVersionStr)
 		}
-		s, ok := b.MatterRead(0x000A)
+		s, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000A)
 		if !ok {
 			t.Fatal("SoftwareVersionString: ok=false")
 		}
@@ -1187,7 +1223,7 @@ func TestBasicInfo_SoftwareVersionDerivedFromVersionString(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewBasicInformation: %v", err)
 		}
-		v, ok := b.MatterRead(0x0009)
+		v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009)
 		if !ok {
 			t.Fatal("SoftwareVersion: ok=false")
 		}
@@ -1204,7 +1240,7 @@ func TestBasicInfo_SoftwareVersionDerivedFromVersionString(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewBasicInformation: %v", err)
 		}
-		v, ok := b.MatterRead(0x0009)
+		v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009)
 		if !ok {
 			t.Fatal("SoftwareVersion: ok=false")
 		}
@@ -1227,22 +1263,22 @@ func TestBasicInfo_UniqueIDSurvivesNodeLabelWrite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	uidBefore, _ := b.MatterRead(0x0012)
-	serialBefore, _ := b.MatterRead(0x000F)
+	uidBefore, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
+	serialBefore, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F)
 
-	if err := b.MatterWrite(context.Background(), 0x0005, "Wohnzimmer"); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, "Wohnzimmer"); err != nil {
 		t.Fatalf("MatterWrite(NodeLabel): %v", err)
 	}
 
-	uidAfter, _ := b.MatterRead(0x0012)
+	uidAfter, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 	if uidAfter != uidBefore {
 		t.Errorf("UniqueID changed on a NodeLabel write: %v → %v", uidBefore, uidAfter)
 	}
-	serialAfter, _ := b.MatterRead(0x000F)
+	serialAfter, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F)
 	if serialAfter != serialBefore {
 		t.Errorf("SerialNumber changed on a NodeLabel write: %v → %v", serialBefore, serialAfter)
 	}
-	if label, _ := b.MatterRead(0x0005); !strings.Contains(fmt.Sprint(label), "Wohnzimmer") {
+	if label, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005); !strings.Contains(fmt.Sprint(label), "Wohnzimmer") {
 		t.Errorf("NodeLabel = %v, want the written value", label)
 	}
 }
@@ -1261,17 +1297,17 @@ func TestBasicInfo_UniqueIDSurvivesRestoredNodeLabel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	uidBefore, _ := b.MatterRead(0x0012)
-	serialBefore, _ := b.MatterRead(0x000F)
+	uidBefore, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
+	serialBefore, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F)
 
 	if err := b.RestoreNodeLabel("Wohnzimmer"); err != nil {
 		t.Fatalf("RestoreNodeLabel: %v", err)
 	}
 
-	if uidAfter, _ := b.MatterRead(0x0012); uidAfter != uidBefore {
+	if uidAfter, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012); uidAfter != uidBefore {
 		t.Errorf("UniqueID changed when the persisted NodeLabel was restored: %v → %v", uidBefore, uidAfter)
 	}
-	if serialAfter, _ := b.MatterRead(0x000F); serialAfter != serialBefore {
+	if serialAfter, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F); serialAfter != serialBefore {
 		t.Errorf("SerialNumber changed when the persisted NodeLabel was restored: %v → %v", serialBefore, serialAfter)
 	}
 }
@@ -1288,7 +1324,7 @@ func TestBasicInfo_PinnedUniqueIDIsAuthoritative(t *testing.T) {
 	cfg.SerialNumber = ""
 	// The value a first boot derived and the daemon persisted.
 	persisted := core.DeriveUniqueID(cfg.VendorID, cfg.ProductID, cfg.NodeLabel, cfg.SerialNumber)
-	if got, _ := newValidBasicInfoWithSerial(t, cfg).MatterRead(0x0012); got != persisted {
+	if got, _ := newValidBasicInfoWithSerial(t, cfg).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012); got != persisted {
 		t.Fatalf("DeriveUniqueID = %q, want the value the cluster derives (%v) — a migration could not seed the store from it", persisted, got)
 	}
 
@@ -1300,10 +1336,10 @@ func TestBasicInfo_PinnedUniqueIDIsAuthoritative(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	if got, _ := b.MatterRead(0x0012); got != persisted {
+	if got, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012); got != persisted {
 		t.Errorf("UniqueID = %v, want the persisted %q — the attribute is quality F and must not follow the label", got, persisted)
 	}
-	if got, ok := b.MatterRead(0x000F); ok {
+	if got, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F); ok {
 		t.Errorf("SerialNumber = %v, want none: it is no longer derived from UniqueID (decision 166)", got)
 	}
 }
@@ -1327,7 +1363,7 @@ func TestBasicInfo_PinnedUniqueIDValidation(t *testing.T) {
 
 // newValidBasicInfoWithSerial builds a cluster from cfg, failing the test
 // on a construction error.
-func newValidBasicInfoWithSerial(t *testing.T, cfg core.Config) *core.BasicInformation {
+func newValidBasicInfoWithSerial(t *testing.T, cfg core.BasicInformationConfig) *core.BasicInformation {
 	t.Helper()
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
@@ -1342,14 +1378,14 @@ func newValidBasicInfoWithSerial(t *testing.T, cfg core.Config) *core.BasicInfor
 // unless the host sets them. Found by the CHIP Python harness (TC-IDM-2.3).
 func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 	t.Parallel()
-	b, err := core.NewBasicInformation(core.Config{
+	b, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s",
 		CapabilityMinima: core.CapabilityMinimaStruct{ReadPathsSupported: 50},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := b.MatterRead(0x0013)
+	v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0013)
 	cm, ok := v.(core.CapabilityMinimaStruct)
 	if !ok {
 		t.Fatalf("CapabilityMinima = %T", v)
@@ -1379,7 +1415,7 @@ func TestBasicInfo_LocalConfigDisabledWriteIsUnsupportedAttribute(t *testing.T) 
 	var calls int
 	b.SetOnPersistentWrite(func(string, string) error { calls++; return nil })
 	before := b.MatterDataVersion()
-	err = b.MatterWrite(context.Background(), 0x0010, true)
+	_, err = b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0010, true)
 	var sc interface{ MatterStatusCode() im.StatusCode }
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedAttribute {
 		t.Fatalf("LocalConfigDisabled write = %v, want UNSUPPORTED_ATTRIBUTE", err)

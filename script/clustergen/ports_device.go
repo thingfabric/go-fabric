@@ -87,10 +87,10 @@ var devicePorts = map[string]portSet{
 			"memory (cluster/thermo SettingStore).",
 		},
 		methods: []string{
-			"GetSetting(ctx context.Context, key string) (value string, ok bool, err error)",
-			"SetSetting(ctx context.Context, key, value string) error",
+			"GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)",
+			"SetSetting(ctx context.Context, key store.SettingKey, value string) error",
 		},
-	}}},
+	}}, imports: []string{"thingfabric.dev/go-fabric/store"}},
 	"BooleanStateConfiguration": {ports: []portDecl{{
 		name: "Delegate",
 		doc: []string{
@@ -440,7 +440,7 @@ var operationalCommands = portSet{ports: []portDecl{{
 		"ErrorStateStruct the response reports, the zero value for",
 		"NoError; an error answers its status, FAILURE without one.",
 	},
-	methods: []string{"HandleOperationalCommand(ctx context.Context, cmdID uint32) (ErrorStateStruct, error)"},
+	methods: []string{"HandleOperationalCommand(ctx context.Context, cmdID datatype.CommandID) (ErrorStateStruct, error)"},
 }}}
 
 // alarmDelegate is the port of the three AlarmBase derivations: the one

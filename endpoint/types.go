@@ -10,10 +10,15 @@ import (
 	"sync"
 	"sync/atomic"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 )
 
@@ -65,7 +70,7 @@ type Snapshot struct {
 type Endpoint struct {
 	// ID is the Matter endpoint identifier. 0 = root, 1 = aggregator,
 	// 2..65534 = bridged.
-	ID uint16
+	ID datatype.EndpointNumber
 	// Aggregator marks the Aggregator endpoint: the one whose served
 	// clusters are the published set ([Endpoint.PublishClusterServers])
 	// and on which the bridge mounts the Aggregator's servers. The role is
@@ -81,7 +86,7 @@ type Endpoint struct {
 	// DeviceType is the Matter Device Type ID this endpoint
 	// advertises (e.g. 0x010A OnOffPlugInUnit, 0x0301 Thermostat,
 	// 0x000E AggregatorEndpoint for the root).
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 	// Reachable mirrors the underlying device's availability. Maps
 	// to BridgedDeviceBasicInformation.Reachable (Matter §9.13.3).
 	// Always true for the root endpoint.
@@ -99,10 +104,6 @@ type Endpoint struct {
 	// forever. Reachable above carries that reading for callers that
 	// only inspect the assembled topology.
 	Availability AvailabilityProbe
-	// ChannelAddress is the source's address in the owner's own
-	// namespace, carried through from [Spec.ChannelAddress] for
-	// diagnostics. Empty for the root endpoint.
-	ChannelAddress string
 	// Source is the rich-model implementation of the cluster
 	// surface. nil for the root endpoint and for measurement-only
 	// sub-endpoints (which use Measurement instead).
@@ -123,32 +124,24 @@ type Endpoint struct {
 	// Scope is the [Snapshot.Scope] the endpoint was assembled from.
 	// Empty for the root and aggregator endpoints.
 	Scope string
-	// DeviceAddress is the address of the PHYSICAL device behind this
-	// endpoint, in the owner's own namespace. Several endpoints of one
-	// device share it, which is what lets a device-level signal —
-	// reachability above all — be fanned out to all of them
-	// ([Bridge.NotifyDeviceReachable]). Empty when the owner has no
-	// such notion, and on the root and aggregator endpoints.
-	DeviceAddress string
+	// DeviceKey is the physical device this endpoint belongs to
+	// ([Spec.DeviceKey]; the endpoint's own StableKey when the spec names
+	// none). Zero on the root and aggregator endpoints.
+	DeviceKey DeviceKey
 
-	// BridgeVendorID / BridgeProductID carry the bridge-wide VID/PID
-	// the assembler copies from the topology. The bridged-endpoint
-	// BridgedDeviceBasicInformation cluster server reports these so an
-	// operator-supplied production VID/PID surfaces on every bridged
-	// endpoint instead of the CSA test pair (0xFFF1/0x8001). Zero
-	// values trigger the test-pair fallback for the dev workflow.
-	BridgeVendorID  uint16
-	BridgeProductID uint16
-	// BridgeVendorName is the node's own VendorName ([Config.VendorName]),
-	// stamped like BridgeVendorID: the BridgedDeviceBasicInformation
-	// VendorName of a bridged endpoint without one of its own.
-	BridgeVendorName string
 	// VendorName is the bridged device's own manufacturer
-	// ([Spec.VendorName]); empty falls back to BridgeVendorName.
+	// ([Spec.VendorName]); empty serves none.
 	VendorName string
 	// BridgedBasicInformation is [Spec.BridgedBasicInformation]: what the
 	// host states of the bridged device's BridgedDeviceBasicInformation.
 	BridgedBasicInformation bdbidef.Patch
+	// IdentifyType is [Spec.IdentifyType]: the IdentifyType the
+	// endpoint's Identify server serves. The assembler hands it to the
+	// endpoint's key state when the topology is committed; an endpoint
+	// built without the assembler serves it from its first request. A
+	// value outside IdentifyTypeEnum — which the assembler refuses —
+	// serves None.
+	IdentifyType identifydef.IdentifyTypeEnum
 	// fabrics is the assembler's [Config.Fabrics], handed to the
 	// endpoint's Binding servers (mountBinding).
 	fabrics mattercore.FabricSource
@@ -166,7 +159,7 @@ type Endpoint struct {
 	// for every bridged endpoint. We mirror chip's behaviour.
 	// Mirrors chip examples/bridge-app/linux/main.cpp:261-276
 	// AddDeviceEndpoint(..., parentEndpointId=1).
-	ParentEndpointID uint16
+	ParentEndpointID datatype.EndpointNumber
 	// HasParentEndpointID is true when ParentEndpointID carries a
 	// meaningful value (i.e. for any bridged endpoint with ID ≥ 2).
 	HasParentEndpointID bool
@@ -182,7 +175,7 @@ type Endpoint struct {
 	// full-family — and its direct parts otherwise. Mirrors matter.js
 	// packages/node/src/behaviors/descriptor/DescriptorServer.ts:227-254
 	// (#currentPartsListNumbers).
-	PartIDs []uint16
+	PartIDs []datatype.EndpointNumber
 
 	// DeviceConditions are the device-type conditions the host states for
 	// this endpoint (Core § 9.2.6), as declared ("PhysicalInputs",
@@ -203,22 +196,22 @@ type Endpoint struct {
 	// as BridgeTestInstance.ts:323-335 lists Power Source on its composed
 	// device. The device-type validator reads the composition from the
 	// same list. Carried from [Spec.DeviceTypes].
-	DeviceTypes []uint16
+	DeviceTypes []datatype.DeviceTypeID
 
 	// Tags are the semantic tags the endpoint's Descriptor serves in
 	// TagList; non-empty opts the Descriptor into the TagList feature
 	// (matter.js DescriptorServer.with("TagList") with a tagList state,
 	// BridgeTestInstance.ts:306-317). Nil leaves it off, the default
 	// (cluster/core Descriptor.EnableTagList). Carried from [Spec.Tags].
-	Tags []mattercore.SemanticTag
+	Tags []descdef.Semtag
 
 	// ClientClusters are the client clusters the endpoint declares, served
 	// as its Descriptor ClientList. Carried from [Spec.ClientClusters].
-	ClientClusters []uint32
+	ClientClusters []datatype.ClusterID
 
 	// OptIn are the stack-mounted optional server clusters the endpoint
 	// opts into (Groups, ScenesManagement). Carried from [Spec.OptIn].
-	OptIn []uint32
+	OptIn []datatype.ClusterID
 
 	// attachedClusters holds the cluster servers that come from OUTSIDE
 	// the assembler: the daemon builds them and hands them to the bridge,
@@ -286,6 +279,9 @@ type Endpoint struct {
 	// persistence is [Config.Persistence] (or the deprecated hooks it
 	// adapts); nil keeps the label and the scene table in memory.
 	persistence Persistence
+	// uniqueIDSalt is [Config.UniqueIDSalt], set by the assembler on the
+	// endpoints it builds; zero on a hand-built one.
+	uniqueIDSalt [16]byte
 	// log is the Assembler's logger for an endpoint it built; nil logs on
 	// the process default ([Endpoint.logger]).
 	log *slog.Logger
@@ -360,6 +356,11 @@ func (e *Endpoint) endpointState() *endpointState {
 	defer e.stateMu.Unlock()
 	if e.state == nil {
 		e.state = newEndpointState(nil) // not the registry's: the system clock
+		// A fresh state has no Identify server yet: its type is set, the
+		// server is built of it on its first request.
+		if e.IdentifyType <= identifydef.IdentifyTypeActuator {
+			e.state.identifyType = e.IdentifyType
+		}
 	}
 	return e.state
 }
@@ -395,7 +396,7 @@ func (e *Endpoint) boundState() *endpointState {
 // [endpointStateRegistry] keyed by [Endpoint.SourceKey], so the version
 // survives reassembly; a bare endpoint gets a private state. Safe for
 // concurrent use.
-func (e *Endpoint) clusterTracker(clusterID uint32) *contract.DataVersionTracker {
+func (e *Endpoint) clusterTracker(clusterID datatype.ClusterID) *contract.DataVersionTracker {
 	return e.endpointState().tracker(clusterID)
 }
 
@@ -440,8 +441,8 @@ type endpointState struct {
 	assembled bool
 	// instMu guards trackers and kept.
 	instMu   sync.Mutex
-	trackers map[uint32]*contract.DataVersionTracker
-	// kept holds the [contract.StatefulServer] instances the endpoint's
+	trackers map[datatype.ClusterID]*contract.DataVersionTracker
+	// kept holds the [contract.ClusterDescription] instances the endpoint's
 	// materialisers built, kept across materialisations
 	// ([Endpoint.keepStateful]); it goes with the instance.
 	kept map[keptKey]keptServer
@@ -452,25 +453,22 @@ type endpointState struct {
 // wrote (NodeLabel, the scene table, the Binding, a running Identify), the
 // host's name and the ConfigurationVersion (decision 594).
 type keyState struct {
-	// mu guards configVersion, identify, nodeLabel, hostName, scenes and
-	// binding.
+	// mu guards identify, bridged, scenes and binding.
 	mu       sync.Mutex
 	identify *mattercore.Identify
+	// identifyType is the IdentifyType identify serves
+	// (setIdentifyType).
+	identifyType identifydef.IdentifyTypeEnum
 	// clock is the Identify countdown's time source; nil is the system
 	// clock.
 	clock clock.Clock
-	// nodeLabel is a BridgedDeviceBasicInformation NodeLabel a controller
-	// wrote (or the host restored from its own storage, Spec.NodeLabel);
-	// nil reads the FriendlyName. It lives here because the cluster
-	// server is rebuilt on every dispatch — a label stored on the server
-	// was lost the moment the write returned.
-	nodeLabel *string
-	// hostName is the host's current name (Endpoint.SetHostName), served
-	// while nodeLabel is nil; never persisted.
-	hostName *string
-	// configVersion is the BridgedDeviceBasicInformation
-	// ConfigurationVersion; 0 until set, served as 1.
-	configVersion uint32
+	// bridged is the BridgedDeviceBasicInformation server, created on
+	// first use ([Endpoint.bridgedInfo]): one server for the key, which
+	// holds the device's Reachable, NodeLabel (written, restored, the
+	// host's name) and ConfigurationVersion across every reassembly and
+	// every instance behind the key (review E17, finding 133; decision
+	// 594).
+	bridged *mattercore.BridgedDeviceBasicInformation
 	// scenes is the ScenesManagement scene table, created on first use.
 	scenes *mattercore.ScenesState
 	// binding is the Binding server [mountBinding] mounts, created on first
@@ -479,11 +477,6 @@ type keyState struct {
 	// nilServerLogged is set once [Endpoint.dropNilServers] logged a
 	// dropped nil server for this endpoint.
 	nilServerLogged atomic.Bool
-	// labelMu serialises a NodeLabel's store and its set — the host's
-	// [Endpoint.SetNodeLabel] and a controller's write alike — so the
-	// label served is the label stored last (R2-P5-apidev-16, decision
-	// 226). It is never taken with mu held.
-	labelMu sync.Mutex
 	// served is the instance state the key is served from: the state the
 	// registry holds for the key, or a bare endpoint's private one. A
 	// write of key-held state through a superseded instance advances its
@@ -493,105 +486,54 @@ type keyState struct {
 
 // holdsCluster reports whether the state of clusterID lives in the key
 // state, so a change of it is served by whichever instance serves the
-// key: Identify (identify), BridgedDeviceBasicInformation (nodeLabel,
-// hostName, configVersion), ScenesManagement (scenes) and Binding
-// (binding). TestKeyStateFieldsAreClassified holds this set to the
+// key: Identify (identify), BridgedDeviceBasicInformation (bridged),
+// ScenesManagement (scenes) and Binding (binding). TestKeyStateFieldsAreClassified holds this set to the
 // struct's fields.
-func holdsCluster(clusterID uint32) bool {
+func holdsCluster(clusterID datatype.ClusterID) bool {
 	switch clusterID {
 	case identifyClusterID, mattercore.BridgedDeviceBasicInformationClusterID,
-		mattercore.ScenesManagementClusterID, bindingClusterID:
+		scenesdef.ClusterID, bindingClusterID:
 		return true
 	}
 	return false
 }
 
-// configurationVersion returns the version, 1 when never raised.
-func (s *endpointState) configurationVersion() uint32 {
+// bridgedServer returns the key's BridgedDeviceBasicInformation server,
+// creating it from describe on first use; nil when describe's description
+// is refused (an invalid identity a hand-built endpoint states — the
+// assembler refuses it before, checkBridgedInfo).
+func (s *keyState) bridgedServer(describe func() mattercore.BridgedConfig) *mattercore.BridgedDeviceBasicInformation {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return max(s.configVersion, 1)
-}
-
-// increaseConfigurationVersion raises the version by one and returns it.
-// Mirrors matter.js BasicInformationServer.nextConfigurationVersion: the
-// uint32 wraps to 1, never to 0.
-func (s *endpointState) increaseConfigurationVersion() uint32 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	next := max(s.configVersion, 1) + 1
-	if next == 0 {
-		next = 1
+	if s.bridged == nil {
+		srv, err := mattercore.NewBridgedDeviceBasicInformation(describe())
+		if err != nil {
+			return nil
+		}
+		s.bridged = srv
 	}
-	s.configVersion = next
-	return next
+	return s.bridged
 }
 
-// restoreConfigurationVersion installs a host-persisted version; it never
-// lowers the current one.
-func (s *endpointState) restoreConfigurationVersion(v uint32) {
-	s.mu.Lock()
-	s.configVersion = max(s.configVersion, v)
-	s.mu.Unlock()
-}
-
-// label returns the written label, if any.
-func (s *endpointState) label() (string, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.nodeLabel == nil {
-		return "", false
+// describeBridged is what a committed assembly states of the key's
+// device: the server's new description (created with it when the key has
+// none yet), the host's name dropped — the Spec carries the current one —
+// the label the host restored, unless one is written, and the
+// ConfigurationVersion the host persisted (cfg's, never lowered).
+func (s *keyState) describeBridged(cfg mattercore.BridgedConfig, label string) {
+	srv := s.bridgedServer(func() mattercore.BridgedConfig { return cfg })
+	if srv == nil {
+		return
 	}
-	return *s.nodeLabel, true
-}
-
-// setHostName stores the host's current name: what the endpoint serves
-// as its NodeLabel until a label is written. It reports whether no label
-// is written, so the served NodeLabel changed with it.
-func (s *endpointState) setHostName(n string) (served bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.hostName = &n
-	return s.nodeLabel == nil
-}
-
-// clearHostName drops the host's name, so FriendlyName is served again.
-func (s *endpointState) clearHostName() {
-	s.mu.Lock()
-	s.hostName = nil
-	s.mu.Unlock()
-}
-
-// name is the host's current name, false when the host set none since
-// this state was created.
-func (s *endpointState) name() (string, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.hostName == nil {
-		return "", false
+	_ = srv.Describe(cfg) // refused only for what the assembler refused before
+	srv.ClearHostName()
+	if label != "" {
+		srv.RestoreNodeLabel(label)
 	}
-	return *s.hostName, true
-}
-
-// setLabel stores a written label.
-func (s *endpointState) setLabel(l string) {
-	s.mu.Lock()
-	s.nodeLabel = &l
-	s.mu.Unlock()
-}
-
-// restoreLabel installs a host-restored label unless a controller has
-// written one since this state was created.
-func (s *endpointState) restoreLabel(l string) {
-	s.mu.Lock()
-	if s.nodeLabel == nil {
-		s.nodeLabel = &l
-	}
-	s.mu.Unlock()
 }
 
 func newEndpointState(clk clock.Clock) *endpointState {
-	s := &endpointState{keyState: &keyState{clock: clk}, trackers: make(map[uint32]*contract.DataVersionTracker)}
+	s := &endpointState{keyState: &keyState{clock: clk}, trackers: make(map[datatype.ClusterID]*contract.DataVersionTracker)}
 	s.served.Store(s)
 	return s
 }
@@ -601,7 +543,7 @@ func newEndpointState(clk clock.Clock) *endpointState {
 // samples a new version per Datasource, Datasource.ts:763 at db91886c),
 // no kept servers, and s's key state.
 func (s *endpointState) renewed(instance any) *endpointState {
-	return &endpointState{keyState: s.keyState, instance: instance, assembled: true, trackers: make(map[uint32]*contract.DataVersionTracker)}
+	return &endpointState{keyState: s.keyState, instance: instance, assembled: true, trackers: make(map[datatype.ClusterID]*contract.DataVersionTracker)}
 }
 
 // bumpWritten advances s's version of clusterID after a write changed
@@ -610,7 +552,7 @@ func (s *endpointState) renewed(instance any) *endpointState {
 // instance serves what the write stored, so its version moves with it
 // (R5-conc-5107, decision 640). The superseded instance's own version
 // advances too; nothing reads it.
-func (s *endpointState) bumpWritten(clusterID uint32) {
+func (s *endpointState) bumpWritten(clusterID datatype.ClusterID) {
 	s.tracker(clusterID).Bump()
 	if !holdsCluster(clusterID) {
 		return
@@ -621,7 +563,7 @@ func (s *endpointState) bumpWritten(clusterID uint32) {
 }
 
 // tracker returns (lazily creating) the tracker for clusterID.
-func (s *endpointState) tracker(clusterID uint32) *contract.DataVersionTracker {
+func (s *endpointState) tracker(clusterID datatype.ClusterID) *contract.DataVersionTracker {
 	s.instMu.Lock()
 	defer s.instMu.Unlock()
 	t := s.trackers[clusterID]
@@ -632,15 +574,45 @@ func (s *endpointState) tracker(clusterID uint32) *contract.DataVersionTracker {
 	return t
 }
 
-// identifyServer returns (lazily creating) the Identify cluster server.
+// identifyServer returns (lazily creating) the Identify cluster server,
+// serving the key's IdentifyType ([keyState.setIdentifyType]). The server
+// is the key's: a running countdown survives a new instance under the key.
 func (s *endpointState) identifyServer() *mattercore.Identify {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.identify == nil {
-		s.identify = mattercore.NewIdentify()
-		s.identify.SetClock(s.clock)
+		identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Type: s.identifyType, Clock: s.clock})
+		if err != nil {
+			panic("endpoint: " + err.Error()) // unreachable: setIdentifyType keeps an IdentifyTypeEnum value
+		}
+		s.identify = identify
 	}
 	return s.identify
+}
+
+// setIdentifyType makes typ the IdentifyType the key's Identify server
+// serves. The assembler sets it when the topology that states it is
+// committed ([Assembler] restoredState), so the outgoing and the incoming
+// topology of a reassembly never set it in turn. A server of another type
+// is replaced — the next request builds one of typ — and closed, which
+// ends its countdown. A typ outside IdentifyTypeEnum, which the assembler
+// refuses before ([checkIdentifyType]), serves None.
+func (s *keyState) setIdentifyType(typ identifydef.IdentifyTypeEnum) {
+	if typ > identifydef.IdentifyTypeActuator {
+		typ = identifydef.IdentifyTypeNone
+	}
+	s.mu.Lock()
+	if s.identifyType == typ {
+		s.mu.Unlock()
+		return
+	}
+	s.identifyType = typ
+	stale := s.identify
+	s.identify = nil
+	s.mu.Unlock()
+	if stale != nil {
+		stale.Close()
+	}
 }
 
 // close releases the key state's stateful cluster servers. Called when the
@@ -768,7 +740,7 @@ func (r *endpointStateRegistry) retain(keep map[SourceKey]struct{}) (dropped []*
 // ClusterDataVersion returns the stable per-(endpoint, cluster)
 // DataVersion for a bridged endpoint. First access installs the
 // random initial value, 0 included (see [contract.DataVersionTracker]).
-func (e *Endpoint) ClusterDataVersion(clusterID uint32) uint32 {
+func (e *Endpoint) ClusterDataVersion(clusterID datatype.ClusterID) datatype.DataVersion {
 	return e.clusterTracker(clusterID).Current()
 }
 
@@ -779,7 +751,7 @@ func (e *Endpoint) ClusterDataVersion(clusterID uint32) uint32 {
 // changed a property calls once (:1456-1457); past 0xFFFF_FFFF it wraps to
 // 0 there (:696-698), and so does the tracker
 // ([contract.DataVersionTracker.Bump]).
-func (e *Endpoint) BumpClusterDataVersion(clusterID uint32) {
+func (e *Endpoint) BumpClusterDataVersion(clusterID datatype.ClusterID) {
 	e.clusterTracker(clusterID).Bump()
 }
 
@@ -790,10 +762,10 @@ func (e *Endpoint) BumpClusterDataVersion(clusterID uint32) {
 // ([contract.ClusterDataVersion]) — that server advances it itself, so
 // nothing is advanced twice and no cluster's version stays behind its
 // data (review II, decision 46).
-func (e *Endpoint) BumpDataVersionOf(clusterID uint32) {
+func (e *Endpoint) BumpDataVersionOf(clusterID datatype.ClusterID) {
 	if e.IsRoot() || e.IsAggregator() {
 		for _, srv := range ClusterServers(e) {
-			if srv.MatterClusterID() != clusterID {
+			if srv.MatterDescribe().ID != clusterID {
 				continue
 			}
 			if _, own := ownDataVersion(e, srv); own {
@@ -805,14 +777,27 @@ func (e *Endpoint) BumpDataVersionOf(clusterID uint32) {
 	e.BumpClusterDataVersion(clusterID)
 }
 
+// bridgedInfo returns the endpoint's BridgedDeviceBasicInformation server:
+// the one its key holds ([keyState.bridged]), created from the endpoint's
+// description on first use. nil only for a hand-built endpoint whose
+// statement the server refuses.
+func (e *Endpoint) bridgedInfo() *mattercore.BridgedDeviceBasicInformation {
+	return e.endpointState().bridgedServer(func() mattercore.BridgedConfig {
+		cfg := bridgedDescription(e.uniqueIDSalt, e.SourceKey, e.VendorName, e.BridgedBasicInformation, e.FriendlyName, e.labelStore(), e.logger())
+		cfg.Reachable = true
+		if e.Availability != nil {
+			cfg.Reachable = e.Availability()
+		}
+		return cfg
+	})
+}
+
 // NodeLabel returns the endpoint's BridgedDeviceBasicInformation
-// NodeLabel: the label a controller last wrote, else the FriendlyName.
+// NodeLabel: the label a controller or the host last wrote, else the
+// host's name, else the FriendlyName.
 func (e *Endpoint) NodeLabel() string {
-	if l, ok := e.endpointState().label(); ok {
-		return l
-	}
-	if n, ok := e.endpointState().name(); ok {
-		return n
+	if srv := e.bridgedInfo(); srv != nil {
+		return srv.NodeLabel()
 	}
 	return e.FriendlyName
 }
@@ -822,107 +807,86 @@ func (e *Endpoint) NodeLabel() string {
 // in place of FriendlyName. It is a host statement, not a write: nothing
 // is persisted, and a written label — a controller's, or the host's
 // Rename — keeps winning. served reports whether the served NodeLabel is
-// the new name; the caller marks the attribute changed for subscriptions
-// then (bridge.Bridge.NotifyEndpointHostName).
+// the new name; a change of it is reported by the cluster's server
+// ([contract.AttributeChangeNotifier]).
 func (e *Endpoint) SetHostName(name string) (served bool) {
-	return e.endpointState().setHostName(truncateLabel(name))
+	if srv := e.bridgedInfo(); srv != nil {
+		return srv.SetHostName(truncateLabel(name))
+	}
+	return false
+}
+
+// SetReachable sets whether the bridged device behind the endpoint is
+// reachable: its BridgedDeviceBasicInformation Reachable. On a change —
+// and only then — the cluster's server emits ReachableChanged and reports
+// the attribute ([mattercore.BridgedDeviceBasicInformation.SetReachable]).
+// changed reports whether the value changed. Mirrors matter.js, where the
+// host sets the bridged server's reachable state and the server emits the
+// event (BridgedDeviceBasicInformationServer.ts:37, :100-102 at db91886c).
+func (e *Endpoint) SetReachable(reachable bool) (changed bool) {
+	if srv := e.bridgedInfo(); srv != nil {
+		return srv.SetReachable(reachable)
+	}
+	return false
 }
 
 // ConfigurationVersion returns the endpoint's
-// BridgedDeviceBasicInformation ConfigurationVersion (1 until raised).
+// BridgedDeviceBasicInformation ConfigurationVersion; 0 when it is not
+// enabled ([Spec.ConfigurationVersion]).
 func (e *Endpoint) ConfigurationVersion() uint32 {
-	return e.endpointState().configurationVersion()
+	if srv := e.bridgedInfo(); srv != nil {
+		return srv.ConfigurationVersion()
+	}
+	return 0
 }
 
 // IncreaseConfigurationVersion raises the endpoint's
-// BridgedDeviceBasicInformation ConfigurationVersion by one, bumps the
-// cluster's DataVersion and returns the new version for the host to
-// persist (hand it back as [Spec.ConfigurationVersion]). Call it when the
-// bridged device's functionality changes — matter.js
-// BridgedDeviceBasicInformationServer.increaseConfigurationVersion. To
-// reach subscribers, go through bridge.Bridge.IncreaseConfigurationVersion,
-// which also marks the attribute dirty.
-func (e *Endpoint) IncreaseConfigurationVersion() uint32 {
-	v := e.endpointState().increaseConfigurationVersion()
-	e.BumpClusterDataVersion(mattercore.BridgedDeviceBasicInformationClusterID)
-	return v
-}
-
-// stores reports whether the endpoint hands a written NodeLabel to a
-// [Persistence]: it has one and a stable key.
-func (e *Endpoint) stores() bool { return e.persistence != nil && e.SourceKey != nil }
-
-// storeLabel stores label ([Persistence.SaveNodeLabel], when the endpoint
-// [Endpoint.stores]) and then holds it in the endpoint's state, which
-// outlives the per-dispatch server — both under the state's labelMu, so
-// two writes cannot end served one label and stored the other. A refused
-// store holds nothing and is returned.
-func (e *Endpoint) storeLabel(ctx context.Context, label string) error {
-	s := e.endpointState()
-	s.labelMu.Lock()
-	defer s.labelMu.Unlock()
-	return e.storeLabelHeld(ctx, label)
-}
-
-// storeLabelHeld is [Endpoint.storeLabel] with the state's labelMu held
-// by the caller — a controller's write, which holds it across its
-// comparison ([Endpoint.holdNodeLabel]).
-func (e *Endpoint) storeLabelHeld(ctx context.Context, label string) error {
-	if e.stores() {
-		if err := e.persistence.SaveNodeLabel(ctx, e.SourceKey, label); err != nil {
-			return err
-		}
+// BridgedDeviceBasicInformation ConfigurationVersion alone and returns
+// the new version for the host to persist (hand it back as
+// [Spec.ConfigurationVersion]); the cluster's server reports the change.
+// It does not raise the bridge's version: bridge.Bridge.IncreaseConfigurationVersion
+// is the entry that does (matter.js BridgedDeviceBasicInformationServer.ts:79-88
+// at db91886c). A version not enabled refuses with
+// [mattercore.ErrConfigurationVersionNotEnabled].
+func (e *Endpoint) IncreaseConfigurationVersion() (uint32, error) {
+	srv := e.bridgedInfo()
+	if srv == nil {
+		return 0, mattercore.ErrConfigurationVersionNotEnabled
 	}
-	e.endpointState().setLabel(label)
-	return nil
+	return srv.IncreaseConfigurationVersion()
 }
 
-// holdNodeLabel is the BridgedDeviceBasicInformation server's
-// [mattercore.BridgedConfig.HoldNodeLabel]: the state's labelMu, which
-// every server instance built for this endpoint and the host's rename
-// share, and the NodeLabel the endpoint serves under it (F-db021da0-43).
-func (e *Endpoint) holdNodeLabel() (label string, unlock func()) {
-	s := e.endpointState()
-	s.labelMu.Lock()
-	return e.NodeLabel(), s.labelMu.Unlock
+// labelStore returns the store a written NodeLabel goes to before it is
+// served ([Persistence.SaveNodeLabel]); nil when the endpoint has no
+// persistence or no stable key.
+func (e *Endpoint) labelStore() func(context.Context, string) error {
+	return labelStoreFor(e.persistence, e.SourceKey)
 }
 
-// nodeLabelSaver returns the hook a BridgedDeviceBasicInformation server
-// calls with a controller's NodeLabel before it holds it, under
-// [Endpoint.holdNodeLabel]: the label is stored and held
-// ([Endpoint.storeLabelHeld]); the store's error refuses the write. Nil
-// when the endpoint does not [Endpoint.stores].
-func (e *Endpoint) nodeLabelSaver() func(context.Context, string) error {
-	if !e.stores() {
+// labelStoreFor is [Endpoint.labelStore] of persistence p and key.
+func labelStoreFor(p Persistence, key SourceKey) func(context.Context, string) error {
+	if p == nil || key == nil {
 		return nil
 	}
-	return e.storeLabelHeld
-}
-
-// nodeLabelWriter returns the hook a BridgedDeviceBasicInformation server
-// calls with a written NodeLabel once it is stored, under
-// [Endpoint.holdNodeLabel]: the label goes to the endpoint's state, which
-// outlives the per-dispatch server. Nil when the endpoint
-// [Endpoint.stores]: the saver already set it.
-func (e *Endpoint) nodeLabelWriter() func(string) {
-	if e.stores() {
-		return nil
-	}
-	return func(label string) { e.endpointState().setLabel(label) }
+	return func(ctx context.Context, label string) error { return p.SaveNodeLabel(ctx, key, label) }
 }
 
 // SetNodeLabel sets the endpoint's BridgedDeviceBasicInformation
 // NodeLabel to label (capped at the Matter maximum): handed to
-// [Persistence.SaveNodeLabel] first and then held in the endpoint's
-// state, so every later read serves it — as a controller's write of it
+// [Persistence.SaveNodeLabel] first and then held by the cluster's
+// server, so every later read serves it — as a controller's write of it
 // is. It is the host's rename (device.Device.Rename through the node). A
 // refused store serves nothing and is returned; the store and the set
-// are one step under the endpoint's lock, so concurrent renames and
+// are one step under the server's lock, so concurrent renames and
 // controller writes end served and stored alike (R2-P5-apidev-16,
-// decision 226). The caller marks the attribute changed for
-// subscriptions (bridge.Bridge.NotifyEndpointNodeLabel).
+// decision 226). A change is reported by the server.
 func (e *Endpoint) SetNodeLabel(label string) error {
-	return e.storeLabel(context.Background(), truncateLabel(label))
+	srv := e.bridgedInfo()
+	if srv == nil {
+		return nil
+	}
+	_, err := srv.SetNodeLabel(context.Background(), truncateLabel(label))
+	return err
 }
 
 // IsRoot reports whether this is the root bridge endpoint (ID 0).
@@ -954,13 +918,10 @@ type Topology struct {
 	Endpoints []*Endpoint
 	// VendorID is the bridge's IANA-assigned vendor identifier
 	// (BasicInformation.VendorID, Matter §11.1.5.2).
-	VendorID uint16
+	VendorID datatype.VendorID
 	// ProductID is the bridge's vendor-assigned product identifier
 	// (BasicInformation.ProductID, Matter §11.1.5.4).
 	ProductID uint16
-	// VendorName is the node's BasicInformation VendorName
-	// ([Config.VendorName]).
-	VendorName string
 	// CommissionsOverBLE states that the node commissions over Bluetooth
 	// LE (a node with a BLE radio, node.Network.GATT): the node condition
 	// CustomNetworkConfig does not hold for it, so RootNode requires
@@ -999,7 +960,7 @@ func (t *Topology) Commit() {
 // FindByID returns the endpoint with id ID, or nil when no such
 // endpoint exists. The lookup is linear; topologies fit in cache so
 // the cost is negligible.
-func (t *Topology) FindByID(id uint16) *Endpoint {
+func (t *Topology) FindByID(id datatype.EndpointNumber) *Endpoint {
 	for _, ep := range t.Endpoints {
 		if ep != nil && ep.ID == id {
 			return ep
@@ -1017,6 +978,25 @@ func (t *Topology) Aggregator() *Endpoint {
 		}
 	}
 	return nil
+}
+
+// Device returns the bridged endpoints of the physical device with key
+// device ([Spec.DeviceKey]) that serve BridgedDeviceBasicInformation — no
+// part — in endpoint order; none for the zero key. A device-level
+// operation addresses its endpoints through it: reachability
+// ([Endpoint.SetReachable] on each), the ConfigurationVersion
+// (bridge.Bridge.IncreaseConfigurationVersion).
+func (t *Topology) Device(device DeviceKey) []*Endpoint {
+	if t == nil || device.IsZero() {
+		return nil
+	}
+	var out []*Endpoint
+	for _, ep := range t.Bridged() {
+		if ep != nil && !ep.Part && ep.DeviceKey == device {
+			out = append(out, ep)
+		}
+	}
+	return out
 }
 
 // Bridged returns the bridged endpoints: everything except the root, the
@@ -1047,22 +1027,24 @@ func (e *Endpoint) scenesState() *mattercore.ScenesState {
 	if st.scenes != nil {
 		return st.scenes
 	}
-	if e.persistence == nil || e.SourceKey == nil {
-		st.scenes = mattercore.NewScenesState(nil)
-		return st.scenes
+	cfg := mattercore.ScenesStateConfig{Logger: e.logger()}
+	if e.persistence != nil && e.SourceKey != nil {
+		p, key := e.persistence, e.SourceKey
+		cfg.Load = func(ctx context.Context) ([]byte, error) { return p.LoadScenes(ctx, key) }
+		cfg.Save = func(ctx context.Context, table []byte) error { return p.SaveScenes(ctx, key, table) }
 	}
-	p, key := e.persistence, e.SourceKey
-	st.scenes = mattercore.NewPersistedScenesState(
-		func(ctx context.Context) ([]byte, error) { return p.LoadScenes(ctx, key) },
-		func(ctx context.Context, table []byte) error { return p.SaveScenes(ctx, key, table) },
-	)
+	scenes, err := mattercore.NewScenesState(cfg)
+	if err != nil {
+		panic("endpoint: " + err.Error()) // unreachable: Load and Save, or neither, is valid
+	}
+	st.scenes = scenes
 	return st.scenes
 }
 
 // ForgetFabricScenes drops a removed fabric's scenes from the endpoint's
 // scene table, if it has one: the entries are fabric-scoped state that
 // matter.js removes with the fabric.
-func (e *Endpoint) ForgetFabricScenes(fabricIndex uint8) {
+func (e *Endpoint) ForgetFabricScenes(fabricIndex datatype.FabricIndex) {
 	st := e.endpointState()
 	st.mu.Lock()
 	loaded := st.scenes != nil
@@ -1085,7 +1067,7 @@ func (e *Endpoint) ForgetFabricScenes(fabricIndex uint8) {
 // to do so: matter.js's OnOffServer invalidates only when OnOff changes
 // (OnOffServer.ts:97-100, :119-122), its LevelControlServer and
 // ColorControlServer only past the ExecuteIfOff gate.
-func (e *Endpoint) invalidateSceneOnCommand(srv contract.ClusterServer, clusterID uint32) {
+func (e *Endpoint) invalidateSceneOnCommand(srv contract.ClusterServer, clusterID datatype.ClusterID) {
 	if clusterID != 0x0006 && clusterID != 0x0008 && clusterID != 0x0300 {
 		return
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // reading is one EnergyReporting reading on one endpoint.
@@ -135,7 +136,7 @@ func TestEnergyReportingFakeReadings(t *testing.T) { //nolint:gocognit,cyclop,fu
 		g := newFakeReadingsRig(t)
 		numbers := [2]uint16{7, 8}
 		for i, r := range g.r {
-			r.target.endpoint = func() (uint16, bool) { return numbers[i], true }
+			r.target.endpoint = func() (datatype.EndpointNumber, bool) { return datatype.EndpointNumber(numbers[i]), true }
 		}
 		fireMarket(t, g.f, triggerFakeReadingsLoadStart|8<<32)
 		if g.pending[0] != nil || g.pending[1] == nil {
@@ -188,7 +189,7 @@ func newMountedReadings(t *testing.T) *mountedReadings {
 	if !ok || n == 0 {
 		t.Fatalf("the sensor part has no endpoint number (%d, %v)", n, ok)
 	}
-	m.number = n
+	m.number = uint16(n)
 	for _, r := range readings {
 		r.mu.Lock()
 		r.schedule = func(d time.Duration, fn func()) func() {
@@ -344,7 +345,7 @@ func TestFakeElectricalReadingsHandler(t *testing.T) { //nolint:gocognit,cyclop 
 		m := newMountedReadings(t)
 		meter, _ := m.f.electricalMeter.readings[0].target.endpoint()
 		other := uint16(0xfffe)
-		if other == meter || other == m.number {
+		if datatype.EndpointNumber(other) == meter || other == m.number {
 			t.Fatalf("endpoint 0x%04X is the meter's", other)
 		}
 		if err := m.trigger(triggerFakeReadingsLoadStart | uint64(other)<<32); err == nil {

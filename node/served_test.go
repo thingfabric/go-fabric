@@ -18,6 +18,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -32,9 +33,9 @@ func TestReadServedAttributes(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	label := spec.Nullable[string]{Value: "Left"}
-	light, err := device.NewOnOffLight(device.Options{
+	light, err := device.NewOnOffLight(context.Background(), device.Options{
 		StableKey: device.StringKey("light"), Name: "Lamp",
-		Tags: []device.SemanticTag{{MfgCode: spec.Nullable[uint16]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label}},
+		Tags: []device.SemanticTag{{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label}},
 	}, onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(true)}})
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +56,7 @@ func TestReadServedAttributes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids := make([]uint32, 0, len(values))
+	ids := make([]datatype.AttributeID, 0, len(values))
 	for _, a := range values {
 		ids = append(ids, a.Attribute)
 	}
@@ -106,9 +107,9 @@ func TestReadServedAttributes(t *testing.T) {
 	}
 
 	for _, c := range []struct {
-		endpoint  uint16
-		cluster   uint32
-		attribute uint32
+		endpoint  datatype.EndpointNumber
+		cluster   datatype.ClusterID
+		attribute datatype.AttributeID
 		status    im.StatusCode
 	}{
 		{0x7777, onoffdef.ClusterID, onoffdef.AttrOnOff, im.StatusUnsupportedEndpoint},
@@ -153,7 +154,7 @@ func TestServedEvents(t *testing.T) {
 	n := pair.Device.Node()
 	ctx := observeContext(t)
 
-	startUp := n.Events(node.EventQuery{Endpoint: new(uint16(0)), Cluster: new(basicinfo.ClusterID), Event: new(basicinfo.EventStartUp)})
+	startUp := n.Events(node.EventQuery{Endpoint: new(datatype.EndpointNumber(0)), Cluster: new(basicinfo.ClusterID), Event: new(basicinfo.EventStartUp)})
 	if len(startUp) != 1 || startUp[0].Priority != contract.EventPriorityCritical || startUp[0].Time.IsZero() {
 		t.Fatalf("StartUp events %+v", startUp)
 	}
@@ -205,15 +206,21 @@ func TestServedEvents(t *testing.T) {
 // beyond the ones it reads — an attribute whose read fails.
 type listedServer struct {
 	*fakeServer
-	listed []uint32
+	listed []datatype.AttributeID
 }
 
-func (l *listedServer) MatterAttributes() []uint32 { return l.listed }
+// MatterDescribe implements [contract.ClusterServer].
+func (l *listedServer) MatterDescribe() contract.ClusterDescription {
+	d := l.fakeServer.MatterDescribe()
+	d.Attributes = l.listed
+	return d
+}
 
 // TestReadClusterReportsFailedAttributes (issue #396): ReadCluster returns
 // every attribute the wildcard read reports, in its order, and a failed
-// one with its status and no value, while ReadAttribute keeps returning
-// the failure as its error. A controller's wildcard read of the same
+// one with its status and no value — FAILURE for a listed attribute the
+// server has no value for (decision A34) — while ReadAttribute keeps
+// returning the failure as its error. A controller's wildcard read of the same
 // cluster reports the same values and no status: a status answers a fully
 // concrete path only (review II, R2-P4-imread-03; matter.js
 // AttributeReadResponse.ts:419-424 at db021da0 skips an attribute without
@@ -222,8 +229,8 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 	t.Parallel()
 	const cluster, readable, unreadable = 0xFFF1FC01, 0x0000, 0x0001
 	srv := &listedServer{
-		fakeServer: &fakeServer{cluster: cluster, attrs: map[uint32]any{readable: uint8(7)}},
-		listed:     []uint32{readable, unreadable},
+		fakeServer: &fakeServer{cluster: cluster, attrs: map[datatype.AttributeID]any{readable: uint8(7)}},
+		listed:     []datatype.AttributeID{readable, unreadable},
 	}
 	ep := &customEndpoint{key: "listed", deviceType: chimeDeviceType, servers: []contract.ClusterServer{srv}}
 	site := fabrictest.NewSite(t, fabrictest.Options{})
@@ -250,8 +257,8 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 	if served == nil || served.Status != 0 || served.Value != uint8(7) {
 		t.Fatalf("readable attribute %+v", served)
 	}
-	if failed == nil || failed.Status != uint8(im.StatusUnsupportedAttribute) || failed.Value != nil {
-		t.Fatalf("unreadable attribute %+v, want status UNSUPPORTED_ATTRIBUTE without a value", failed)
+	if failed == nil || failed.Status != uint8(im.StatusFailure) || failed.Value != nil {
+		t.Fatalf("unreadable attribute %+v, want status FAILURE without a value", failed)
 	}
 	if _, err := n.ReadAttribute(ctx, num, cluster, unreadable); err == nil {
 		t.Fatal("ReadAttribute of the unreadable attribute succeeded")
@@ -259,9 +266,9 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 
 	// The controller's wildcard read of the cluster reports the same
 	// values in the same order and no status.
-	var rep *fabrictest.Report
+	var rep *client.Report
 	if err := site.Run(ctx, func(ctx context.Context) (err error) {
-		rep, err = fabrictest.ReadWith(ctx, pair, fabrictest.ReadRequest{Attributes: []fabrictest.AttributePath{client.ClusterAt(num, cluster)}})
+		rep, err = fabrictest.ReadWith(ctx, pair, client.ReadPaths{Attributes: []client.AttributePath{client.ClusterAt(num, cluster)}})
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -269,21 +276,21 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 	wireValues := make([]uint32, 0, len(rep.Attributes))
 	facadeValues := make([]uint32, 0, len(values))
 	for _, a := range rep.Attributes {
-		wireValues = append(wireValues, a.Path.Attribute)
+		wireValues = append(wireValues, uint32(a.Path.Attribute))
 	}
 	wireStatus := map[uint32]uint8{}
 	for _, st := range rep.Statuses {
-		wireStatus[st.Path.Attribute] = uint8(st.Status)
+		wireStatus[uint32(st.Path.Attribute)] = uint8(st.Status)
 	}
 	facadeStatus := map[uint32]uint8{}
 	for _, v := range values {
 		if v.Status == 0 {
-			facadeValues = append(facadeValues, v.Attribute)
+			facadeValues = append(facadeValues, uint32(v.Attribute))
 		} else {
-			facadeStatus[v.Attribute] = v.Status
+			facadeStatus[uint32(v.Attribute)] = v.Status
 		}
 	}
-	if !slices.Equal(facadeValues, wireValues) || len(wireStatus) != 0 || facadeStatus[unreadable] != uint8(im.StatusUnsupportedAttribute) {
+	if !slices.Equal(facadeValues, wireValues) || len(wireStatus) != 0 || facadeStatus[unreadable] != uint8(im.StatusFailure) {
 		t.Fatalf("facade values %v statuses %v, wire values %v statuses %v", facadeValues, facadeStatus, wireValues, wireStatus)
 	}
 }

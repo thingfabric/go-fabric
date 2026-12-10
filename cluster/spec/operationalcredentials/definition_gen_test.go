@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -34,25 +35,25 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, FabricDescriptorStruct{RootPublicKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, VendorId: uint16(1), FabricId: uint64(1), NodeId: uint64(1), Label: "x", VidVerificationStatement: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), FabricIndex: uint8(1)}, spec.DecodeStruct[FabricDescriptorStruct])
-	spectest.RoundTrip(t, NOCStruct{Noc: []byte{1}, Icac: spec.ValueOf([]byte{1}), Vvsc: spectest.Ptr([]byte{1}), FabricIndex: uint8(1)}, spec.DecodeStruct[NOCStruct])
+	spectest.RoundTrip(t, FabricDescriptorStruct{RootPublicKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, VendorId: datatype.VendorID(1), FabricId: datatype.FabricID(1), NodeId: datatype.NodeID(1), Label: "x", VidVerificationStatement: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[FabricDescriptorStruct])
+	spectest.RoundTrip(t, NOCStruct{Noc: []byte{1}, Icac: spec.ValueOf([]byte{1}), Vvsc: spectest.Ptr([]byte{1}), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[NOCStruct])
 	spectest.RoundTripCommand(t, Definition, CmdAttestationRequest, spec.Request, AttestationRequestRequest{AttestationNonce: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}})
 	spectest.RoundTripCommand(t, Definition, CmdAttestationResponse, spec.Response, AttestationResponse{AttestationElements: []byte{1}, AttestationSignature: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}})
 	spectest.RoundTripCommand(t, Definition, CmdCertificateChainRequest, spec.Request, CertificateChainRequestRequest{CertificateType: CertificateChainTypeEnum(1)})
 	spectest.RoundTripCommand(t, Definition, CmdCertificateChainResponse, spec.Response, CertificateChainResponse{Certificate: []byte{1}})
 	spectest.RoundTripCommand(t, Definition, CmdCsrRequest, spec.Request, CsrRequestRequest{CsrNonce: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, IsForUpdateNoc: spectest.Ptr(true)})
 	spectest.RoundTripCommand(t, Definition, CmdCsrResponse, spec.Response, CsrResponse{NocsrElements: []byte{1}, AttestationSignature: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}})
-	spectest.RoundTripCommand(t, Definition, CmdAddNoc, spec.Request, AddNocRequest{NocValue: []byte{1}, IcacValue: spectest.Ptr([]byte{1}), IpkValue: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, CaseAdminSubject: uint64(1), AdminVendorId: uint16(1)})
+	spectest.RoundTripCommand(t, Definition, CmdAddNoc, spec.Request, AddNocRequest{NocValue: []byte{1}, IcacValue: spectest.Ptr([]byte{1}), IpkValue: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, CaseAdminSubject: uint64(1), AdminVendorId: datatype.VendorID(1)})
 	spectest.RoundTripCommand(t, Definition, CmdUpdateNoc, spec.Request, UpdateNocRequest{NocValue: []byte{1}, IcacValue: spectest.Ptr([]byte{1})})
-	spectest.RoundTripCommand(t, Definition, CmdNocResponse, spec.Response, NocResponse{StatusCode: NodeOperationalCertStatusEnum(0), FabricIndex: spectest.Ptr(uint8(1)), DebugText: spectest.Ptr("x")})
+	spectest.RoundTripCommand(t, Definition, CmdNocResponse, spec.Response, NocResponse{StatusCode: NodeOperationalCertStatusEnum(0), FabricIndex: spectest.Ptr(datatype.FabricIndex(1)), DebugText: spectest.Ptr("x")})
 	spectest.RoundTripCommand(t, Definition, CmdUpdateFabricLabel, spec.Request, UpdateFabricLabelRequest{Label: "x"})
-	spectest.RoundTripCommand(t, Definition, CmdRemoveFabric, spec.Request, RemoveFabricRequest{FabricIndex: uint8(1)})
+	spectest.RoundTripCommand(t, Definition, CmdRemoveFabric, spec.Request, RemoveFabricRequest{FabricIndex: datatype.FabricIndex(1)})
 	spectest.RoundTripCommand(t, Definition, CmdAddTrustedRootCertificate, spec.Request, AddTrustedRootCertificateRequest{RootCaCertificate: []byte{1}})
-	spectest.RoundTripCommand(t, Definition, CmdSetVidVerificationStatement, spec.Request, SetVidVerificationStatementRequest{VendorId: spectest.Ptr(uint16(1)), VidVerificationStatement: spectest.Ptr([]byte{1}), Vvsc: spectest.Ptr([]byte{1})})
-	spectest.RoundTripCommand(t, Definition, CmdSignVidVerificationRequest, spec.Request, SignVidVerificationRequestRequest{FabricIndex: uint8(1), ClientChallenge: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}})
-	spectest.RoundTripCommand(t, Definition, CmdSignVidVerificationResponse, spec.Response, SignVidVerificationResponse{FabricIndex: uint8(1), FabricBindingVersion: uint8(1), Signature: []byte{1}})
-	spectest.RoundTripAttribute(t, Definition, AttrNocs, spec.List[NOCStruct]([]NOCStruct{NOCStruct{Noc: []byte{1}, Icac: spec.ValueOf([]byte{1}), Vvsc: spectest.Ptr([]byte{1}), FabricIndex: uint8(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrFabrics, spec.List[FabricDescriptorStruct]([]FabricDescriptorStruct{FabricDescriptorStruct{RootPublicKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, VendorId: uint16(1), FabricId: uint64(1), NodeId: uint64(1), Label: "x", VidVerificationStatement: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), FabricIndex: uint8(1)}}))
+	spectest.RoundTripCommand(t, Definition, CmdSetVidVerificationStatement, spec.Request, SetVidVerificationStatementRequest{VendorId: spectest.Ptr(datatype.VendorID(1)), VidVerificationStatement: spectest.Ptr([]byte{1}), Vvsc: spectest.Ptr([]byte{1})})
+	spectest.RoundTripCommand(t, Definition, CmdSignVidVerificationRequest, spec.Request, SignVidVerificationRequestRequest{FabricIndex: datatype.FabricIndex(1), ClientChallenge: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}})
+	spectest.RoundTripCommand(t, Definition, CmdSignVidVerificationResponse, spec.Response, SignVidVerificationResponse{FabricIndex: datatype.FabricIndex(1), FabricBindingVersion: uint8(1), Signature: []byte{1}})
+	spectest.RoundTripAttribute(t, Definition, AttrNocs, spec.List[NOCStruct]([]NOCStruct{NOCStruct{Noc: []byte{1}, Icac: spec.ValueOf([]byte{1}), Vvsc: spectest.Ptr([]byte{1}), FabricIndex: datatype.FabricIndex(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrFabrics, spec.List[FabricDescriptorStruct]([]FabricDescriptorStruct{FabricDescriptorStruct{RootPublicKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, VendorId: datatype.VendorID(1), FabricId: datatype.FabricID(1), NodeId: datatype.NodeID(1), Label: "x", VidVerificationStatement: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -88,12 +89,12 @@ func TestTypedState(t *testing.T) {
 		SupportedFabrics:        new(uint8),
 		CommissionedFabrics:     new(uint8),
 		TrustedRootCertificates: new([][]byte),
-		CurrentFabricIndex:      new(uint8),
+		CurrentFabricIndex:      new(datatype.FabricIndex),
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
@@ -101,11 +102,11 @@ func TestTypedState(t *testing.T) {
 		SupportedFabrics:        spectest.Ptr(uint8(5)),
 		CommissionedFabrics:     spectest.Ptr(uint8(1)),
 		TrustedRootCertificates: spectest.Ptr([][]byte{[]byte{1}}),
-		CurrentFabricIndex:      spectest.Ptr(uint8(1)),
+		CurrentFabricIndex:      spectest.Ptr(datatype.FabricIndex(1)),
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value

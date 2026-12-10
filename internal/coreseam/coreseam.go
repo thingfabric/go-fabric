@@ -12,27 +12,43 @@
 // CountingIcdServer and RefusingIcdServer do (IcdClientTest.ts:265-274,
 // :298-312 at db021da0). Unset, a server serves as it always does.
 //
-// Direction of the edge: package cluster/core installs the hook from its
-// init; package node calls it when internal/nodeseam.UseSpecificationVersion
-// marked its config. A testing-only field on cluster/core's public Config
-// would be a production affordance every consumer sees; the seam is
-// module-internal, so it cannot become a consumer-visible surface.
+// One hook serves production: the bridge installs its live PartsList on
+// the root's and the Aggregator's Descriptor through
+// [SetPartsListProvider]. The list is the bridge's own (its topology), so
+// no public method lets a host replace it (review K6).
+//
+// Direction of the edge: package cluster/core installs the hooks from its
+// init; package node calls the test hooks when
+// internal/nodeseam.UseSpecificationVersion marked its config, and package
+// bridge calls SetPartsListProvider. A testing-only field on cluster/core's
+// public Config would be a production affordance every consumer sees, and
+// a public provider setter a second owner of the bridge's PartsList; the
+// seam is module-internal, so it cannot become a consumer-visible surface.
 package coreseam
 
-// SetSpecificationVersion makes server (a *core.BasicInformation, threaded
-// through as any because this package must not import cluster/core) report
-// version as its SpecificationVersion. Call it before the server is
-// served. Reports false when server is not a *core.BasicInformation or
-// version is 0. Set by cluster/core's init; nil until that package is
-// linked.
-var SetSpecificationVersion func(server any, version uint32) bool
-
-// ObserveICDRegistrations makes server (a *core.ICDManagement) call hook
-// at the start of every RegisterClient (register true) and UnregisterClient
-// (register false) command, before the command touches anything; a
-// non-nil error from hook fails the command with the FAILURE status, as
-// matter.js's RefusingIcdServer throws StatusResponse.FailureError. nil
-// removes the hook. Reports false when server is not a
-// *core.ICDManagement. Set by cluster/core's init; nil until that package
-// is linked.
-var ObserveICDRegistrations func(server any, hook func(register bool) error) bool
+// The hooks, in form V: this package must not import cluster/core
+// (cluster/core imports it to install them), so each is held as any and
+// carries its function type in its comment; a consumer asserts that type
+// once, at its own package initialisation, so a mismatch fails the first
+// test that links it, not a call. Each is set by cluster/core's init; nil
+// until that package is linked.
+var (
+	// SetSpecificationVersion is func(*core.BasicInformation, uint32): it
+	// makes the server report version as its SpecificationVersion. Call
+	// it before the server is served. A nil server or a version of 0
+	// leaves the server's own.
+	SetSpecificationVersion any
+	// ObserveICDRegistrations is func(*core.ICDManagement, func(register
+	// bool) error): it makes the server call hook at the start of every
+	// RegisterClient (register true) and UnregisterClient (register false)
+	// command, before the command touches anything; a non-nil error from
+	// hook fails the command with the FAILURE status, as matter.js's
+	// RefusingIcdServer throws StatusResponse.FailureError. A nil hook
+	// removes it. The server must not be nil.
+	ObserveICDRegistrations any
+	// SetPartsListProvider is func(*core.Descriptor, func()
+	// []datatype.EndpointNumber): it installs a closure the Descriptor
+	// consults on every PartsList read, in place of its static list; nil
+	// reverts to the static list. The server must not be nil.
+	SetPartsListProvider any
+)

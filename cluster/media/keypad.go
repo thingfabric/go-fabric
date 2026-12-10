@@ -11,18 +11,11 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
-// Keypad is the KeypadInput host port (the generated [keypaddef.Keypad],
-// the declaration's Keypad): SendKey with the CEC key code
-// (keypad-input.element.ts:29-32), answered by SendKeyResponse with its
-// Status (:33-36) — UnsupportedKey or InvalidKeyInCurrentState for a key
-// the device does not take.
-type Keypad = keypaddef.Keypad
-
 // KeypadConfig carries the construction parameters of a KeypadInput
 // server.
 type KeypadConfig struct {
 	// Port carries out SendKey; required.
-	Port Keypad
+	Port keypaddef.Keypad
 	// Features is the FeatureMap (NV, LK, NK; :22-27): the key groups the
 	// device takes.
 	Features keypaddef.Feature

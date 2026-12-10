@@ -11,21 +11,28 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
-// fabricResolvingLookup implements both SessionLookup and SessionFabricResolver.
+// fabricResolvingLookup implements both SessionLookup and
+// SessionDescriptorResolver, describing each session of its map as a CASE
+// session on that fabric.
 type fabricResolvingLookup struct {
-	fabricMap map[uint16]uint8
+	fabricMap map[datatype.SessionID]uint8
 }
 
-func (f fabricResolvingLookup) Lookup(_ uint16) (*channel.Session, bool) { return nil, false }
-func (f fabricResolvingLookup) FabricFor(sessionID uint16) (uint8, bool) {
+func (f fabricResolvingLookup) Lookup(_ datatype.SessionID) (*channel.Session, bool) {
+	return nil, false
+}
+
+func (f fabricResolvingLookup) DescriptorFor(sessionID datatype.SessionID) (SessionDescriptor, bool) {
 	idx, ok := f.fabricMap[sessionID]
-	return idx, ok
+	return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(idx)}, ok
 }
 
 // ─── resolveSessionFabric ────────────────────────────────────────────────────
@@ -48,7 +55,7 @@ func TestResolveSessionFabric_NoResolver_IsUnresolvable(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		// noopSessionLookup does not implement SessionFabricResolver.
+		// noopSessionLookup does not implement SessionDescriptorResolver.
 		b.AttachSessionLookup(nil) // revert to noop
 		if idx := b.resolveSessionFabric(7); idx != endpointpkg.FabricIndexUnresolvable {
 			t.Errorf("noop lookup: want FabricIndexUnresolvable, got %d", idx)
@@ -61,7 +68,7 @@ func TestResolveSessionFabric_WithResolver_ReturnsCorrectFabric(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachSessionLookup(fabricResolvingLookup{
-			fabricMap: map[uint16]uint8{5: 3},
+			fabricMap: map[datatype.SessionID]uint8{5: 3},
 		})
 		if idx := b.resolveSessionFabric(5); idx != 3 {
 			t.Errorf("sessionID=5: want fabricIndex=3, got %d", idx)
@@ -69,15 +76,20 @@ func TestResolveSessionFabric_WithResolver_ReturnsCorrectFabric(t *testing.T) {
 	})
 }
 
-func TestResolveSessionFabric_WithResolver_UnknownSession_ReturnsZero(t *testing.T) {
+// TestResolveSessionFabric_WithResolver_UnknownSession_IsUnresolvable pins
+// the low of the F1 read (notes/review/fact-f1-f3.md §2): a wired resolver
+// that does not know the session leaves its fabric unknown,
+// FabricIndexUnresolvable, not 0 — which would read as "PASE before
+// AddNOC".
+func TestResolveSessionFabric_WithResolver_UnknownSession_IsUnresolvable(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachSessionLookup(fabricResolvingLookup{
-			fabricMap: map[uint16]uint8{5: 3},
+			fabricMap: map[datatype.SessionID]uint8{5: 3},
 		})
-		if idx := b.resolveSessionFabric(99); idx != 0 {
-			t.Errorf("unknown sessionID: want 0, got %d", idx)
+		if idx := b.resolveSessionFabric(99); idx != endpointpkg.FabricIndexUnresolvable {
+			t.Errorf("unknown sessionID: want FabricIndexUnresolvable, got %d", idx)
 		}
 	})
 }

@@ -75,8 +75,8 @@ func TestIcdClientPeerParity(t *testing.T) {
 				t.Fatal("verification failed")
 			}
 			h.udp.none(t) // no probe
-			if !p.HasSession() || n.s.Addr().String() != addr2 {
-				t.Fatalf("session at %v", n.s.Addr())
+			if !p.HasSession() || n.s.Route().String() != addr2 {
+				t.Fatalf("session at %v", n.s.Route())
 			}
 			eventually(t, "the operational address", func() bool { return p.Descriptor().OperationalAddress.String() == addr2 })
 		})
@@ -92,8 +92,8 @@ func TestIcdClientPeerParity(t *testing.T) {
 				t.Fatal("verification failed")
 			}
 			h.udp.none(t)
-			if !p.HasSession() || n.s.Addr().String() != addr1 {
-				t.Fatalf("session at %v", n.s.Addr())
+			if !p.HasSession() || n.s.Route().String() != addr1 {
+				t.Fatalf("session at %v", n.s.Route())
 			}
 		})
 	})

@@ -10,15 +10,16 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/store"
 )
 
 // ownNodeSetting is the own-node record a database of the releases before
 // phase 37 holds (ota_provider.go ownNodeKey).
-func ownNodeSetting(t *testing.T, st *store.Store, nodeID uint64) {
+func ownNodeSetting(t *testing.T, st *store.Store, nodeID datatype.NodeID) {
 	t.Helper()
-	if err := st.SetSetting(t.Context(), "controller.ownnode", fmt.Sprintf(`{"nodeId":%d}`, nodeID)); err != nil {
+	if err := st.SetSetting(t.Context(), store.Setting("controller.ownnode"), fmt.Sprintf(`{"nodeId":%d}`, nodeID)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -54,7 +55,7 @@ func TestOwnNodeRetiredWithoutOTA(t *testing.T) {
 	if got := c2.Registry().GetByAddress(addr); got != nil {
 		t.Fatalf("the former own node %s is still in the registry", got.ID())
 	}
-	if _, ok, err := st.GetSetting(ctx, "controller.ownnode"); err != nil || ok {
+	if _, ok, err := st.GetSetting(ctx, store.Setting("controller.ownnode")); err != nil || ok {
 		t.Fatalf("the own-node record after the start: ok=%v err=%v, want gone", ok, err)
 	}
 }

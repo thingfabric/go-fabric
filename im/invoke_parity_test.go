@@ -15,6 +15,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -37,7 +39,7 @@ func TestInvokeParity_HandlerEncodeSimpleCommandData(t *testing.T) {
 			{Path: ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Command: 0x00, HasCommand: true}},
 		},
 	}
-	ir := HandleInvokeRequest(unchecked(), d, req)
+	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(ir.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(ir.Responses))
 	}
@@ -68,7 +70,7 @@ func TestInvokeParity_HandlerEncodeSimpleStatusCode(t *testing.T) {
 			{Path: ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Command: 0x01, HasCommand: true}},
 		},
 	}
-	ir := HandleInvokeRequest(unchecked(), d, req)
+	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(ir.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(ir.Responses))
 	}
@@ -101,7 +103,7 @@ func TestInvokeParity_HandlerNotExistCommand(t *testing.T) {
 			}},
 		},
 	}
-	ir := HandleInvokeRequest(unchecked(), d, req)
+	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(ir.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(ir.Responses))
 	}
@@ -174,7 +176,7 @@ func TestInvokeParity_HandlerEmptyDataMsg_TimedMismatch(t *testing.T) {
 		}
 		// Simulate "transaction requires timed" by having the dispatcher
 		// return NeedsTimedInteraction.
-		ir := HandleInvokeRequest(unchecked(), d, req)
+		ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 		if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus {
 			t.Fatalf("expected status-only response, got %+v", ir.Responses)
 		}
@@ -224,7 +226,7 @@ func TestInvokeParity_CommandSender_ExtendableCallbackBatchCommandRefEcho(t *tes
 			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x02, HasCommand: true}, CommandRef: ref2, HasCommandRef: true},
 		},
 	}
-	ir := HandleInvokeRequest(unchecked(), d, req)
+	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(ir.Responses) != 2 {
 		t.Fatalf("responses=%d, want 2", len(ir.Responses))
 	}
@@ -266,7 +268,7 @@ func TestInvokeParity_CommandSender_CommandRefAbsent(t *testing.T) {
 			},
 		},
 	}
-	ir := HandleInvokeRequest(unchecked(), d, req)
+	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(ir.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(ir.Responses))
 	}
@@ -291,7 +293,7 @@ func TestInvokeParity_CommandHandler_FillsUpResponse(t *testing.T) {
 			{Path: ConcreteCommandPath{Cluster: 0x0006, HasCluster: true, Command: 0x02, HasCommand: true}},
 		},
 	}
-	ir := HandleInvokeRequest(unchecked(), d, req)
+	ir := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if len(ir.Responses) != 3 {
 		t.Fatalf("responses=%d, want 3 (one per invocation)", len(ir.Responses))
 	}
@@ -301,19 +303,21 @@ func TestInvokeParity_CommandHandler_FillsUpResponse(t *testing.T) {
 
 // batchDispatcher returns preconfigured InvokeResults in order.
 type batchDispatcher struct {
+	testCapabilities
+
 	results []InvokeResult
 	idx     int
 }
 
-func (b *batchDispatcher) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
+func (b *batchDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: StatusSuccess}}
 }
 
-func (b *batchDispatcher) Write(_ context.Context, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
+func (b *batchDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	return []WriteResult{{Path: p, Status: StatusSuccess}}
 }
 
-func (b *batchDispatcher) Invoke(_ context.Context, _ ConcreteCommandPath, _ any) InvokeResult {
+func (b *batchDispatcher) Invoke(_ context.Context, subject contract.Subject, _ ConcreteCommandPath, _ any) InvokeResult {
 	if b.idx >= len(b.results) {
 		return InvokeResult{Status: StatusUnsupportedCommand}
 	}

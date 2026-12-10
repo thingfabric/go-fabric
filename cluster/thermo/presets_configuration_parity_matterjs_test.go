@@ -25,9 +25,12 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -52,13 +55,13 @@ func onlineThermostat(t *testing.T, cfg thermo.ThermostatConfig) (*fabrictest.Si
 }
 
 // servedPresets is the Presets attribute as the server serves it.
-func servedPresets(t *testing.T, srv *thermo.ThermostatServer) []thermo.Preset {
+func servedPresets(t *testing.T, srv *thermo.ThermostatServer) []tdef.PresetStruct {
 	t.Helper()
-	v, ok := srv.MatterRead(presetsAttribute)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), presetsAttribute)
 	if !ok {
 		t.Fatal("Presets not served")
 	}
-	return []thermo.Preset(v.(spec.List[thermo.Preset]))
+	return []tdef.PresetStruct(v.(spec.List[tdef.PresetStruct]))
 }
 
 func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
@@ -68,7 +71,7 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 
 		// Presets carries quality T, so a client may only write it inside an
 		// atomic write.
-		statuses, err := p.writePresets(ctx, p.pair, []thermo.Preset{newPreset()})
+		statuses, err := p.writePresets(ctx, p.pair, []tdef.PresetStruct{newPreset()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,14 +85,14 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 		// The same write inside an atomic write is accepted, so the refusal
 		// above is the atomicity rule rather than the endpoint failing to
 		// serve the attribute at all.
-		if _, err := p.atomicRequest(ctx, p.pair, beginWrite, []uint32{presetsAttribute}, timeoutMs(5000)); err != nil {
+		if _, err := p.atomicRequest(ctx, p.pair, beginWrite, []datatype.AttributeID{presetsAttribute}, timeoutMs(5000)); err != nil {
 			t.Fatal(err)
 		}
-		statuses, err = p.writePresets(ctx, p.pair, []thermo.Preset{newPreset()})
+		statuses, err = p.writePresets(ctx, p.pair, []tdef.PresetStruct{newPreset()})
 		if err != nil || statuses.Err() != nil {
 			t.Fatalf("write inside the atomic write: %+v, %v", statuses, err)
 		}
-		if _, err := p.atomicRequest(ctx, p.pair, commitWrite, []uint32{presetsAttribute}, nil); err != nil {
+		if _, err := p.atomicRequest(ctx, p.pair, commitWrite, []datatype.AttributeID{presetsAttribute}, nil); err != nil {
 			t.Fatal(err)
 		}
 		got := servedPresets(t, p.srv)
@@ -101,11 +104,11 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 	t.Run("validates a local write when the application configured no presets", func(t *testing.T) {
 		_, dev, srv := onlineThermostat(t, unconfiguredPresets())
 		err := act(t, dev, func(ctx context.Context) error {
-			return srv.SetPresets(ctx, []thermo.Preset{newPreset(withHandle([]byte{1, 2, 3, 4}))})
+			return srv.SetPresets(ctx, []tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))})
 		})
 		wantStatusCode(t, err, im.StatusNotFound, "does not exist in old Presets")
 
-		if err := act(t, dev, func(ctx context.Context) error { return srv.SetPresets(ctx, []thermo.Preset{newPreset()}) }); err != nil {
+		if err := act(t, dev, func(ctx context.Context) error { return srv.SetPresets(ctx, []tdef.PresetStruct{newPreset()}) }); err != nil {
 			t.Fatal(err)
 		}
 		if got := servedPresets(t, srv); len(got) != 1 || len(got[0].PresetHandle.Value) != 16 {
@@ -115,7 +118,7 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 
 	t.Run("serves presets a behavior type supplies as its own default", func(t *testing.T) {
 		preset := newPreset(withHandle(filled(16, 9)))
-		_, _, srv := onlineThermostat(t, thermostatConfig(5, []thermo.Preset{preset}))
+		_, _, srv := onlineThermostat(t, thermostatConfig(5, []tdef.PresetStruct{preset}))
 		got := servedPresets(t, srv)
 		if len(got) != 1 || !bytes.Equal(got[0].PresetHandle.Value, preset.PresetHandle.Value) {
 			t.Errorf("presets %+v, want the configured one with its handle", got)
@@ -124,7 +127,7 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 
 	t.Run("leaves the presets a behavior type supplies untouched", func(t *testing.T) {
 		preset := newPreset()
-		cfg := thermostatConfig(5, []thermo.Preset{preset})
+		cfg := thermostatConfig(5, []tdef.PresetStruct{preset})
 		_, _, srv := onlineThermostat(t, cfg)
 		// The configuration is the caller's, and validation issues handles
 		// into the presets it is given — into a copy.
@@ -140,13 +143,13 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 		// One PresetStore across both starts is the environment's storage;
 		// the second start configures NumberOfPresets 1.
 		ps := &gatedPresetStore{}
-		namedPresets := func(numberOfPresets uint8, presets []thermo.Preset) thermo.ThermostatConfig {
+		namedPresets := func(numberOfPresets uint8, presets []tdef.PresetStruct) thermo.ThermostatConfig {
 			cfg := thermostatConfig(numberOfPresets, presets)
 			cfg.PresetTypes[0].PresetTypeFeatures = tdef.PresetTypeFeaturesSupportsNames
 			cfg.PresetStore = ps
 			return cfg
 		}
-		onlineThermostat(t, namedPresets(5, []thermo.Preset{
+		onlineThermostat(t, namedPresets(5, []tdef.PresetStruct{
 			newPreset(withHandle([]byte{1}), withName("Home")),
 			newPreset(withHandle([]byte{2}), withName("Office")),
 		}))
@@ -155,7 +158,7 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 		if n := len(srv.Presets()); n != 2 {
 			t.Errorf("%d stored presets, want 2", n)
 		}
-		if v, _ := srv.MatterRead(tdef.AttrNumberOfPresets); v != uint8(2) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrNumberOfPresets); v != uint8(2) {
 			t.Errorf("NumberOfPresets reads %v (%T), want 2", v, v)
 		}
 	})

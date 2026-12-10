@@ -16,70 +16,76 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // gateServer keeps one value per attribute and counts the commands it runs.
 type gateServer struct {
 	id      uint32
-	attrs   []uint32
-	vals    map[uint32]any
+	attrs   []datatype.AttributeID
+	vals    map[datatype.AttributeID]any
 	writes  int
 	invokes int
 }
 
-func (s *gateServer) MatterClusterID() uint32 { return s.id }
-func (s *gateServer) MatterRead(a uint32) (any, bool) {
+func (s *gateServer) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	v, ok := s.vals[a]
 	return v, ok
 }
-func (s *gateServer) MatterReportable() []uint32 { return s.attrs }
-func (s *gateServer) MatterAttributes() []uint32 { return s.attrs }
-func (s *gateServer) MatterWrite(_ context.Context, a uint32, v any) error {
-	s.writes++
-	s.vals[a] = v
-	return nil
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *gateServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id))
+	d.Attributes = s.attrs
+	d.Reportable = s.attrs
+	return d
 }
 
-func (s *gateServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *gateServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
+	s.writes++
+	s.vals[a] = v
+	return []datatype.AttributeID{a}, nil
+}
+
+func (s *gateServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.invokes++
 	return nil, nil
 }
 
 type gateSource struct{ srvs []contract.ClusterServer }
 
-func (s gateSource) MatterDeviceType() uint16                       { return 0x010A }
+func (s gateSource) MatterDeviceType() datatype.DeviceTypeID        { return 0x010A }
 func (s gateSource) MatterClusterServers() []contract.ClusterServer { return s.srvs }
 
 // gateDispatcher is a topology with endpoint 2 serving srvs, behind an ACL
 // that grants fabric 1's CASE subjects priv.
-func gateDispatcher(t *testing.T, priv store.Privilege, srvs ...contract.ClusterServer) *TopologyDispatcher {
+func gateDispatcher(t *testing.T, priv contract.Privilege, srvs ...contract.ClusterServer) *TopologyDispatcher {
 	t.Helper()
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: srvs}}))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, priv, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, priv, nil)}})
 	return d
 }
 
 // caseCtx is a CASE request on fabric 1, timed or not.
 func caseCtx(timed bool) context.Context {
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
-	ctx = im.WithSubject(ctx, 0x1111, nil)
-	return im.WithTimedInteraction(ctx, timed)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111})
+	return contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.Timed = timed; return s }())
 }
 
 // paseCtx is a PASE request before AddNOC: no fabric.
 func paseCtx() context.Context {
-	return im.WithAuthModePASE(im.WithTimedInteraction(im.WithFabricFilter(context.Background(), false, 0), false))
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 }
 
-func cmdAt(endpoint uint16, cluster, command uint32) im.ConcreteCommandPath {
+func cmdAt(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) im.ConcreteCommandPath {
 	return im.ConcreteCommandPath{Endpoint: endpoint, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true}
 }
 
 func invokeStatus(ctx context.Context, t *testing.T, d im.Dispatcher, p im.ConcreteCommandPath) im.StatusCode {
 	t.Helper()
-	resp := im.HandleInvokeRequest(ctx, d, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: p}}})
+	resp := im.HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: p}}})
 	if len(resp.Responses) != 1 || !resp.Responses[0].IsStatus {
 		t.Fatalf("responses %+v, want one status", resp.Responses)
 	}
@@ -100,19 +106,19 @@ func TestInvokeExistenceBeforeFlagGatesParity(t *testing.T) {
 		openCommissionWd = uint32(0x00)
 		keySetRead       = uint32(0x01)
 	)
-	srv := &gateServer{id: onOff, attrs: []uint32{0x0000}, vals: map[uint32]any{}}
-	d := gateDispatcher(t, store.PrivilegeAdminister, srv)
+	srv := &gateServer{id: onOff, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{}}
+	d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
 	for _, c := range []struct {
 		name string
 		ctx  context.Context
 		path im.ConcreteCommandPath
 		want im.StatusCode
 	}{
-		{"timed command untimed, endpoint absent", caseCtx(false), cmdAt(42, adminCommission, openCommissionWd), im.StatusUnsupportedEndpoint},
-		{"timed command untimed, cluster absent", caseCtx(false), cmdAt(2, adminCommission, openCommissionWd), im.StatusUnsupportedCluster},
-		{"timed command in a timed interaction, cluster absent", caseCtx(true), cmdAt(2, adminCommission, openCommissionWd), im.StatusUnsupportedCluster},
-		{"fabric-scoped command without a fabric, endpoint absent", paseCtx(), cmdAt(42, groupKeyMgmt, keySetRead), im.StatusUnsupportedEndpoint},
-		{"fabric-scoped command without a fabric, cluster absent", paseCtx(), cmdAt(2, groupKeyMgmt, keySetRead), im.StatusUnsupportedCluster},
+		{"timed command untimed, endpoint absent", caseCtx(false), cmdAt(42, datatype.ClusterID(adminCommission), datatype.CommandID(openCommissionWd)), im.StatusUnsupportedEndpoint},
+		{"timed command untimed, cluster absent", caseCtx(false), cmdAt(2, datatype.ClusterID(adminCommission), datatype.CommandID(openCommissionWd)), im.StatusUnsupportedCluster},
+		{"timed command in a timed interaction, cluster absent", caseCtx(true), cmdAt(2, datatype.ClusterID(adminCommission), datatype.CommandID(openCommissionWd)), im.StatusUnsupportedCluster},
+		{"fabric-scoped command without a fabric, endpoint absent", paseCtx(), cmdAt(42, datatype.ClusterID(groupKeyMgmt), datatype.CommandID(keySetRead)), im.StatusUnsupportedEndpoint},
+		{"fabric-scoped command without a fabric, cluster absent", paseCtx(), cmdAt(2, datatype.ClusterID(groupKeyMgmt), datatype.CommandID(keySetRead)), im.StatusUnsupportedCluster},
 	} {
 		if got := invokeStatus(c.ctx, t, d, c.path); got != c.want {
 			t.Errorf("%s: status %v, want %v", c.name, got, c.want)
@@ -133,17 +139,17 @@ func TestInvokeExistenceBeforeFlagGatesParity(t *testing.T) {
 func TestWildcardInvokeUndecodableFieldsParity(t *testing.T) {
 	t.Parallel()
 	const onOff, off = uint32(0x0006), uint32(0x00)
-	wild := im.ConcreteCommandPath{Cluster: onOff, Command: off, HasCluster: true, HasCommand: true}
+	wild := im.ConcreteCommandPath{Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(off), HasCluster: true, HasCommand: true}
 	inv := im.CommandInvocation{Path: wild, DecodeStatus: im.StatusInvalidCommand, CommandRef: 4, HasCommandRef: true}
 
-	srv := &gateServer{id: onOff, attrs: []uint32{0x0000}, vals: map[uint32]any{}}
-	d := gateDispatcher(t, store.PrivilegeAdminister, srv)
-	resp := im.HandleInvokeRequest(caseCtx(false), d, im.InvokeRequest{Invokes: []im.CommandInvocation{inv}})
+	srv := &gateServer{id: onOff, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{}}
+	d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
+	resp := im.HandleInvokeRequest(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.InvokeRequest{Invokes: []im.CommandInvocation{inv}})
 	if len(resp.Responses) != 1 {
 		t.Fatalf("responses %+v, want one", resp.Responses)
 	}
 	r := resp.Responses[0]
-	if !r.IsStatus || r.Status.Status != im.StatusInvalidCommand || r.Path != cmdAt(2, onOff, off) || r.CommandRef != 4 || !r.HasCommandRef {
+	if !r.IsStatus || r.Status.Status != im.StatusInvalidCommand || r.Path != cmdAt(2, datatype.ClusterID(onOff), datatype.CommandID(off)) || r.CommandRef != 4 || !r.HasCommandRef {
 		t.Errorf("response %+v, want INVALID_COMMAND at endpoint 2 with CommandRef 4", r)
 	}
 	if srv.invokes != 0 {
@@ -151,8 +157,8 @@ func TestWildcardInvokeUndecodableFieldsParity(t *testing.T) {
 	}
 
 	// No endpoint the session may invoke the command on: no status at all.
-	denied := gateDispatcher(t, store.PrivilegeView, &gateServer{id: onOff, attrs: []uint32{0x0000}, vals: map[uint32]any{}})
-	if resp := im.HandleInvokeRequest(caseCtx(false), denied, im.InvokeRequest{Invokes: []im.CommandInvocation{inv}}); len(resp.Responses) != 0 {
+	denied := gateDispatcher(t, contract.PrivilegeView, &gateServer{id: onOff, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{}})
+	if resp := im.HandleInvokeRequest(caseCtx(false), denied, contract.SubjectOf(caseCtx(false)), im.InvokeRequest{Invokes: []im.CommandInvocation{inv}}); len(resp.Responses) != 0 {
 		t.Errorf("denied everywhere: responses %+v, want none", resp.Responses)
 	}
 }

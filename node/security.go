@@ -12,6 +12,7 @@ package node
 import (
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -23,12 +24,10 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im/subscription"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
-	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -71,11 +70,11 @@ type caseFabric struct {
 // NOC's authorityKeyIdentifier is checked against the root's
 // subjectKeyIdentifier (matter.js Noc.ts:174-188 at db91886c); from the
 // root's public key alone for a legacy row without it.
-func peerVerifier(rcac, rootPublicKey []byte, ts mattercert.TimeSource) (*mattercert.Verifier, error) {
+func peerVerifier(rcac, rootPublicKey []byte) (*mattercert.Verifier, error) {
 	if len(rcac) > 0 {
-		return mattercert.NewVerifierFromRCAC(rcac, ts)
+		return mattercert.NewVerifierFromRCAC(rcac)
 	}
-	return mattercert.NewVerifier(rootPublicKey, ts)
+	return mattercert.NewVerifier(rootPublicKey)
 }
 
 // caseIdentities holds one [caseFabric] per installed fabric and resolves an
@@ -115,11 +114,11 @@ type caseIdentities struct {
 	refreshMu sync.Mutex
 	// mu guards byIdx and latest.
 	mu     sync.RWMutex
-	byIdx  map[uint8]*caseFabric
+	byIdx  map[datatype.FabricIndex]*caseFabric
 	latest *caseFabric
 	logger *slog.Logger
 	// clock is the certificate verifiers' time; nil is clock.System.
-	clock clock.Clock
+	clock Clock
 	// groups holds key set 0, the IPK key set, per fabric; nil keeps the
 	// AddNOC key alone.
 	groups *groups.Manager
@@ -129,10 +128,15 @@ type caseIdentities struct {
 	// [caseIdentities.persistAdmitted] removes one again that an update
 	// overtook. Nil keeps every record (tests that build no node).
 	resumptions store.Resumption
+	// keys is the node's operational keystore
+	// ([mattercore.OperationalCredentials.Keystore]): each identity signs
+	// through its Signer, and a fabric without a key there does not load.
+	// Nil loads identities that cannot sign (tests that build no node).
+	keys contract.OperationalKeystore
 }
 
 func newCaseIdentities(logger *slog.Logger, g *groups.Manager) *caseIdentities {
-	return &caseIdentities{byIdx: make(map[uint8]*caseFabric), logger: logger, groups: g}
+	return &caseIdentities{byIdx: make(map[datatype.FabricIndex]*caseFabric), logger: logger, groups: g}
 }
 
 // ResolveSigma1Destination implements [sigma.IdentityResolver]: it recomputes
@@ -180,7 +184,7 @@ func (c *caseIdentities) resolveSigma1Destination(destinationID [32]byte, initia
 // answered whatever the group state. The current key is matter.js
 // Fabric.currentDestinationIdFor's (Fabric.ts:391-393: the second-newest
 // of three, else the only one), the AddNOC key without key set 0.
-func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex uint8, addNOCIPK [16]byte) (current [16]byte, ipks [][16]byte) {
+func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex datatype.FabricIndex, addNOCIPK [16]byte) (current [16]byte, ipks [][16]byte) {
 	current = addNOCIPK
 	if c.groups == nil {
 		return current, [][16]byte{addNOCIPK}
@@ -216,7 +220,7 @@ func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex uint8, a
 // outside its locks, so two KeySetWrites on two sessions can refresh at
 // once, and the one that read the older set must not install over — or
 // in place of — the newer one.
-func (c *caseIdentities) refreshIPK(ctx context.Context, fabricIndex uint8) {
+func (c *caseIdentities) refreshIPK(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	c.refreshMu.Lock()
 	defer c.refreshMu.Unlock()
 	c.mu.RLock()
@@ -254,14 +258,14 @@ func (c *caseIdentities) refreshIPK(ctx context.Context, fabricIndex uint8) {
 // most recently installed one. Without it a controller resuming on fabric
 // 1 after fabric 2 was installed got a session on fabric 2, and every
 // access check failed (TC-ACL-2.10 after the reboot).
-func (c *caseIdentities) ResolveFabricIndex(fabricIndex uint8) (*sigma.Identity, sigma.PeerVerifier, bool) { //nolint:unparam // sigma.FabricIndexResolver's signature
+func (c *caseIdentities) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) { //nolint:unparam // sigma.FabricIndexResolver's signature
 	id, ver, _, ok := c.resolveFabricIndex(fabricIndex)
 	return id, ver, ok
 }
 
 // resolveFabricIndex is ResolveFabricIndex, with the load the identity
 // comes from ([caseFabric.gen]).
-func (c *caseIdentities) resolveFabricIndex(fabricIndex uint8) (*sigma.Identity, sigma.PeerVerifier, uint64, bool) {
+func (c *caseIdentities) resolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, uint64, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	f, ok := c.byIdx[fabricIndex]
@@ -300,7 +304,7 @@ func (r handshakeResolver) ResolveSigma1Destination(destinationID [32]byte, init
 	return id, ver, ok
 }
 
-func (r handshakeResolver) ResolveFabricIndex(fabricIndex uint8) (*sigma.Identity, sigma.PeerVerifier, bool) {
+func (r handshakeResolver) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
 	id, ver, gen, ok := r.ids.resolveFabricIndex(fabricIndex)
 	if ok {
 		r.held.resolved(fabricIndex, gen)
@@ -314,7 +318,7 @@ func (r handshakeResolver) ResolveFabricIndex(fabricIndex uint8) (*sigma.Identit
 // commissioning of the same fabric ID would otherwise land its sessions
 // on the stale index (TC-CGEN-2.4). Returns the identity's DNS-SD names
 // so the caller can withdraw the record.
-func (c *caseIdentities) forget(fabricIndex uint8) (compressedID [8]byte, nodeID uint64, ok bool) {
+func (c *caseIdentities) forget(fabricIndex datatype.FabricIndex) (compressedID [8]byte, nodeID datatype.NodeID, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry, ok := c.byIdx[fabricIndex]
@@ -362,7 +366,7 @@ var errCASEFabricUpdated = errors.New("node: the CASE session's fabric was updat
 // open and closes it, or leaves the second check without the identity, and
 // the session is closed here — the session open returned, only while it
 // still holds its id.
-func (c *caseIdentities) admitSession(sessions *operational.Manager, fabricIndex uint8, open func() (*operational.Entry, error)) (*operational.Entry, error) {
+func (c *caseIdentities) admitSession(sessions *operational.Manager, fabricIndex datatype.FabricIndex, open func() (*operational.Entry, error)) (*operational.Entry, error) {
 	return c.admitSessionAt(sessions, fabricIndex, 0, open)
 }
 
@@ -375,7 +379,7 @@ func (c *caseIdentities) admitSession(sessions *operational.Manager, fabricIndex
 // (src/protocols/secure_channel/CASESession.h:149-153 OnFabricUpdated →
 // InvalidateIfPendingEstablishmentOnFabric, CASESession.cpp:423-434 at
 // 6170af84; review II, R2-P6-sec-2412).
-func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricIndex uint8, gen uint64, open func() (*operational.Entry, error)) (*operational.Entry, error) {
+func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricIndex datatype.FabricIndex, gen uint64, open func() (*operational.Entry, error)) (*operational.Entry, error) {
 	if err := c.admissible(fabricIndex, gen); err != nil {
 		return nil, err
 	}
@@ -386,7 +390,7 @@ func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricInd
 	if err := c.admissible(fabricIndex, gen); err != nil {
 		// The entry itself, not its id: by now the id may name another
 		// session or another handshake's stake (decision 159).
-		sessionseam.CloseEntry(sessions, entry)
+		sessions.CloseEntry(entry)
 		return nil, err
 	}
 	return entry, nil
@@ -429,7 +433,7 @@ func (c *caseIdentities) dropIfReplaced(ctx context.Context, gen uint64, rec sto
 // admissible reports why a handshake that began under load gen (0: any)
 // of fabricIndex's identity may not admit its session: the fabric's
 // identity is gone, or another load replaced it.
-func (c *caseIdentities) admissible(fabricIndex uint8, gen uint64) error {
+func (c *caseIdentities) admissible(fabricIndex datatype.FabricIndex, gen uint64) error {
 	f, ok := c.forFabric(fabricIndex)
 	switch {
 	case !ok:
@@ -454,7 +458,7 @@ func (c *caseIdentities) current() *caseFabric {
 // entry the CASE responder answers with is the point — announcing an
 // identity the responder does not hold advertises a bridge that cannot
 // complete the Sigma1 it just invited.
-func (c *caseIdentities) announceIdentity(fabricIndex uint8) (compressedID [8]byte, nodeID uint64, ok bool) {
+func (c *caseIdentities) announceIdentity(fabricIndex datatype.FabricIndex) (compressedID [8]byte, nodeID datatype.NodeID, ok bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	entry, ok := c.byIdx[fabricIndex]
@@ -465,7 +469,7 @@ func (c *caseIdentities) announceIdentity(fabricIndex uint8) (compressedID [8]by
 }
 
 // forFabric returns the loaded identity of one fabric.
-func (c *caseIdentities) forFabric(fabricIndex uint8) (*caseFabric, bool) {
+func (c *caseIdentities) forFabric(fabricIndex datatype.FabricIndex) (*caseFabric, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	entry, ok := c.byIdx[fabricIndex]
@@ -474,14 +478,19 @@ func (c *caseIdentities) forFabric(fabricIndex uint8) (*caseFabric, bool) {
 
 // fabricIdentities is what loading a fabric's CASE identity reads.
 type fabricIdentities interface {
-	GetFabric(ctx context.Context, fabricIndex uint8) (store.FabricRecord, error)
-	GetIdentity(ctx context.Context, fabricIndex uint8) (store.IdentityRecord, error)
+	GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (store.FabricRecord, error)
+	GetIdentity(ctx context.Context, fabricIndex datatype.FabricIndex) (store.IdentityRecord, error)
 }
 
 // load rebuilds the identity for one fabric from its persisted rows. Called
 // at boot for every already-installed fabric and again from
-// OperationalCredentials' OnFabricInstalled hook after each AddNOC.
-func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIndex uint8) error {
+// OperationalCredentials' OnFabricInstalled hook after each AddNOC. The
+// operational key stays in the keystore: the identity signs through the
+// keystore's Signer, which signs with the key active for the fabric at
+// each handshake — the activated pending key of an AddNOC or UpdateNOC,
+// else the committed one — so a key the fail-safe's end discarded signs
+// no handshake, whether or not this load ran again since.
+func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIndex datatype.FabricIndex) error {
 	fabric, err := st.GetFabric(ctx, fabricIndex)
 	if err != nil {
 		return fmt.Errorf("get fabric %d: %w", fabricIndex, err)
@@ -490,11 +499,22 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 	if err != nil {
 		return fmt.Errorf("get identity %d: %w", fabricIndex, err)
 	}
-	priv, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), identity.PrivateKey)
-	if err != nil {
-		return fmt.Errorf("parse operational key %d: %w", fabricIndex, err)
+	var signer crypto.Signer
+	if c.keys != nil {
+		if !c.keys.Has(ctx, fabricIndex) {
+			return fmt.Errorf("operational key %d: %w", fabricIndex, contract.ErrKeystoreFabric)
+		}
+		signer = c.keys.Signer(fabricIndex)
+		// The key that signs must be the one the NOC certifies: a keystore
+		// whose active key is another — a crash between the store's commit
+		// and the keystore's, or a host keystore out of step — loads no
+		// identity, rather than one whose every Sigma2 the peer refuses
+		// (review W2 B5).
+		if err := signerMatchesNOC(signer, identity.NOC); err != nil {
+			return fmt.Errorf("operational key %d: %w", fabricIndex, err)
+		}
 	}
-	verifier, err := peerVerifier(fabric.RootCert, fabric.RootPublicKey, clock.Or(c.clock))
+	verifier, err := peerVerifier(fabric.RootCert, fabric.RootPublicKey)
 	if err != nil {
 		return fmt.Errorf("peer verifier %d: %w", fabricIndex, err)
 	}
@@ -511,7 +531,7 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 		identity: &sigma.Identity{
 			NOC:                identity.NOC,
 			ICAC:               identity.ICAC,
-			PrivateKey:         priv,
+			Signer:             signer,
 			NodeID:             fabric.NodeID,
 			FabricID:           fabric.FabricID,
 			CompressedFabricID: fabric.CompressedID,
@@ -532,8 +552,36 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 	c.mu.Unlock()
 	c.logger.Info("case.identity.loaded",
 		slog.Int("fabric_index", int(fabricIndex)),
-		slog.Uint64("fabric_id", fabric.FabricID),
-		slog.Uint64("node_id", fabric.NodeID))
+		slog.Uint64("fabric_id", uint64(fabric.FabricID)),
+		slog.Uint64("node_id", uint64(fabric.NodeID)))
+	return nil
+}
+
+// errSignerNotNOCKey is a keystore whose active key for a fabric is not
+// the key the fabric's NOC certifies.
+var errSignerNotNOCKey = errors.New("node: the keystore's key is not the key the NOC certifies")
+
+// signerMatchesNOC reports whether signer's public key is the NOC's.
+// A host keystore's nil signer, or one without a public key, matches no
+// NOC (review W2 H2). A nil *ecdsa.PrivateKey is a nil signer too: it is
+// not a nil interface, and its Public would dereference the nil key (as
+// secure/sigma's checkSigner; review W2 N2).
+func signerMatchesNOC(signer crypto.Signer, noc []byte) error {
+	if k, ok := signer.(*ecdsa.PrivateKey); signer == nil || (ok && k == nil) {
+		return errSignerNotNOCKey
+	}
+	pub, ok := signer.Public().(*ecdsa.PublicKey)
+	if !ok || pub == nil {
+		return errSignerNotNOCKey
+	}
+	cert, err := mattercert.Decode(noc)
+	if err != nil {
+		return fmt.Errorf("decode the NOC: %w", err)
+	}
+	raw, err := pub.Bytes()
+	if err != nil || !bytes.Equal(raw, cert.PublicKey) {
+		return errSignerNotNOCKey
+	}
 	return nil
 }
 
@@ -551,7 +599,7 @@ type security struct {
 	casep  *bridge.PerExchangeCaseProvider
 	// br is the node's bridge, whose CASE handshake lifetime sizes the CASE
 	// provider's reaper TTL at start ([caseAdapterTTL]).
-	br *bridge.Bridge
+	br *Bridge
 	// responderParams is what every PASE and CASE responder advertises.
 	responderParams *sessionparams.Parameters
 	// peerGone is the queue that ends a lost requestor's WebRTC sessions
@@ -589,7 +637,7 @@ func responderSessionParams(tcp bridge.TCPConfig, maxPathsPerInvoke uint16, inte
 	if maxPathsPerInvoke != 0 {
 		p.MaxPathsPerInvoke = maxPathsPerInvoke
 	}
-	intervals.apply(&p)
+	resolvedSessions(intervals).Apply(&p)
 	return &p
 }
 
@@ -602,8 +650,8 @@ func responderSessionParams(tcp bridge.TCPConfig, maxPathsPerInvoke uint16, inte
 // drops every PBKDFParamRequest at debug level and the commissioner just
 // times out.
 func wireSecurity(
-	br *bridge.Bridge,
-	st store.Port,
+	br *Bridge,
+	st StorePort,
 	root *RootClusters,
 	ids *caseIdentities,
 	pase paseParams,
@@ -611,7 +659,7 @@ func wireSecurity(
 	limits Limits,
 	logger *slog.Logger,
 	events *sessionEvents,
-) *security {
+) (*security, error) {
 	sessions := operational.NewManager(st)
 	sessions.SetClock(br.Clock())
 
@@ -620,14 +668,14 @@ func wireSecurity(
 	// resolvers are what the dispatcher's ACL gate reads; without them every
 	// operational request is evaluated against fabric 0.
 	lookup := bridge.NewOperationalSessionLookup(
-		func(id uint16) (*channel.Session, bool) {
+		func(id datatype.SessionID) (*channel.Session, bool) {
 			entry, err := sessions.Get(id)
 			if err != nil || entry == nil {
 				return nil, false
 			}
 			return entry.Session, true
 		},
-	).WithTransportResolver(func(id uint16) (uint16, uint32, bool) {
+	).WithTransportResolver(func(id datatype.SessionID) (uint16, uint32, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return 0, 0, false
@@ -635,54 +683,41 @@ func wireSecurity(
 		tr, mx := e.PeerTransportParameters()
 		return tr, mx, tr != 0 || mx != 0
 	}).WithPeerScheduleResolver(peerScheduleOf(sessions)).
-		WithRetransmitIntervalResolver(retransmitIntervalOf(sessions)).WithFabricResolver(func(id uint16) (uint8, bool) {
-		entry, err := sessions.Get(id)
-		if err != nil || entry == nil {
-			return 0, false
-		}
-		return entry.FabricIndex(), true
-	}).WithSubjectResolver(func(id uint16) (uint64, []uint32, bool) {
-		entry, err := sessions.Get(id)
-		if err != nil || entry == nil || entry.Session == nil {
-			return 0, nil, false
-		}
-		return entry.Session.PeerNodeID(), entry.Session.PeerCATs(), true
-	}).WithPASEResolver(func(id uint16) (bool, bool) {
-		entry, err := sessions.Get(id)
-		if err != nil || entry == nil {
-			return false, false
-		}
-		return entry.IsPASE(), true
-	}).WithActivityMarkers(
-		func(id uint16) {
-			if e, err := sessions.Get(id); err == nil && e != nil {
-				e.MarkActiveRx()
-			}
-		},
-		func(id uint16) {
-			if e, err := sessions.Get(id); err == nil && e != nil {
-				e.MarkActiveTx()
-			}
-		},
-	)
-	br.AttachSessionLookup(lookup)
-	br.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
+		WithRetransmitIntervalResolver(retransmitIntervalOf(sessions)).
+		WithDescriptorResolver(sessionDescriptorOf(sessions)).
+		WithActivityMarkers(
+			func(id datatype.SessionID) {
+				if e, err := sessions.Get(id); err == nil && e != nil {
+					e.MarkActiveRx()
+				}
+			},
+			func(id datatype.SessionID) {
+				if e, err := sessions.Get(id); err == nil && e != nil {
+					e.MarkActiveTx()
+				}
+			},
+		)
+	// The required ports are attached before Start, which fixes them; an
+	// attach error here is a facade defect, not a host's.
+	var attachErrs []error
+	attachErrs = append(attachErrs,
+		br.AttachSessionLookup(lookup),
+		br.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)))
 
 	// The attach installs the bridge's report sender: every report of
 	// the manager goes out through it (review II, R2-P6-api-0508).
 	subs := subscription.NewManager(limits.subscriptionConfig(br.Clock()), logger)
-	br.AttachSubscriptionManager(subs)
-	// One close hook, two observers: the session's subscriptions fall
-	// with it, and the bridge forgets its route — closing a TCP
-	// connection whose last session it was (bridge.SessionClosed).
-	sessions.SetOnSessionClose(func(id uint16) {
-		subs.CloseSession(id)
-		br.SessionClosed(id)
-		events.closed(id)
-	})
+	attachErrs = append(attachErrs, br.AttachSubscriptionManager(subs))
+	// Three close observers, run in the order they are registered: the
+	// session's subscriptions fall with it; then the bridge forgets its
+	// route — closing a TCP connection whose last session it was — which
+	// AttachSessionRegistry registers (bridge.SessionClosed); then the
+	// node's session events.
+	sessions.OnSessionClose(subs.CloseSession)
 	wireSupersession(sessions, br)
 	subs.SetOnSessionSubscriptionsChanged(events.subscriptionsChanged)
-	br.AttachSessionRegistry(sessions)
+	attachErrs = append(attachErrs, br.AttachSessionRegistry(sessions))
+	sessions.OnSessionClose(events.closed)
 
 	// PASE, one adapter per exchange. The session id has to be allocated
 	// before the adapter is built: it rides out in PBKDFParamResponse and
@@ -713,9 +748,11 @@ func wireSecurity(
 		}
 		return adapter
 	})
-	caseProvider.SetOnEvict(br.ForgetSigma1Replied)
 	caseProvider.SetClock(br.Clock())
-	br.AttachCaseHandlerProvider(caseProvider.Resolve)
+	// The attach registers the bridge's eviction observer
+	// (bridge.ForgetSigma1Replied), so a reaped adapter's handshake state
+	// in the bridge goes with it.
+	attachErrs = append(attachErrs, br.AttachCaseHandlerProvider(caseProvider))
 
 	// Subscription persistence and re-establishment (docs/adr/0008). The
 	// store keeps each CASE subscription across a restart; after one, the
@@ -723,12 +760,16 @@ func wireSecurity(
 	// initiator, and resumes the subscription under its old id — Start
 	// calls ReestablishFormerSubscriptions once the identities are loaded.
 	// Skip these and every restart costs each controller its subscription
-	// liveness timeout before it re-subscribes.
+	// liveness timeout before it re-subscribes. The operational resolver
+	// is attached at Start (Node.attachOperationalResolver): its DNS-SD
+	// cache is a socket, and New opens none of its own.
 	br.AttachSubscriptionStore(st)
-	br.AttachOperationalResolver(operationalResolver(logger, br.Clock()))
 	br.AttachCaseInitiatorProvider(caseInitiatorProvider(st, sessions, ids, logger, events.opened))
 
-	return &security{sessions: sessions, lookup: lookup, subs: subs, pase: paseProvider, salts: pase.salts, casep: caseProvider, br: br, responderParams: responderParams}
+	if err := errors.Join(attachErrs...); err != nil {
+		return nil, fmt.Errorf("node: security ports: %w", err)
+	}
+	return &security{sessions: sessions, lookup: lookup, subs: subs, pase: paseProvider, salts: pase.salts, casep: caseProvider, br: br, responderParams: responderParams}, nil
 }
 
 // start runs the subscription engine and the session, PASE and CASE
@@ -759,8 +800,8 @@ func (s *security) caseReaperTTL() time.Duration {
 //
 // onOpened, when set, learns the session id of every session a handshake
 // opened (the node's OnSessionOpened).
-func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID uint16)) bridge.CaseInitiatorProvider {
-	return func(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (*bridge.CaseInitiation, error) {
+func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) bridge.CaseInitiatorProvider {
+	return func(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*bridge.CaseInitiation, error) {
 		fabric, ok := ids.forFabric(fabricIndex)
 		if !ok {
 			return nil, fmt.Errorf("node: no CASE identity loaded for fabric %d", fabricIndex)
@@ -844,6 +885,36 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 	}
 }
 
+// sessionDescriptorOf answers a session's [bridge.SessionDescriptor] from
+// one read of its operational entry. Of the parts, only the fabric changes
+// while the session lives — [operational.Manager.AdoptFabricIndex] rewrites
+// it under the entry's lock when AddNOC adopts a PASE session — and it is
+// read once, under that lock ([operational.Entry.FabricIndex]). The PASE
+// mark is fixed when the entry is built, and the peer node, its CATs and
+// this node's own node id when its [channel.Session] is: none of them can
+// change between this read and the fabric's, so the descriptor is one
+// state the session had. An entry without a session (a placeholder
+// [operational.Manager.Get] does not hand out) is unknown.
+func sessionDescriptorOf(sessions *operational.Manager) func(datatype.SessionID) (bridge.SessionDescriptor, bool) {
+	return func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
+		e, err := sessions.Get(id)
+		if err != nil || e == nil || e.Session == nil {
+			return bridge.SessionDescriptor{}, false
+		}
+		mode := contract.AuthModeCASE
+		if e.IsPASE() {
+			mode = contract.AuthModePASE
+		}
+		return bridge.SessionDescriptor{
+			AuthMode:    mode,
+			Fabric:      e.FabricIndex(),
+			PeerNodeID:  e.Session.PeerNodeID(),
+			PeerCATs:    e.Session.PeerCATs(),
+			LocalNodeID: e.Session.LocalNodeID(),
+		}, true
+	}
+}
+
 // retransmitIntervalOf answers the base interval of a (re)transmission on
 // a session from its entry: the interval the peer advertised for its
 // state now, active or idle, the spec default where it advertised none
@@ -854,8 +925,8 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 // (every transmission takes the peer's session parameters and
 // isPeerActive) into packages/protocol/src/protocol/MRP.ts:162-190 (the
 // base `isPeerActive ? activeInterval : idleInterval`, :181).
-func retransmitIntervalOf(sessions *operational.Manager) func(uint16, time.Time) (time.Duration, bool) {
-	return func(id uint16, now time.Time) (time.Duration, bool) {
+func retransmitIntervalOf(sessions *operational.Manager) func(datatype.SessionID, time.Time) (time.Duration, bool) {
+	return func(id datatype.SessionID, now time.Time) (time.Duration, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return 0, false
@@ -866,8 +937,8 @@ func retransmitIntervalOf(sessions *operational.Manager) func(uint16, time.Time)
 
 // peerScheduleOf answers a session's peer MRP schedule from its entry
 // ([operational.Entry.PeerMRPSchedule]; review II, F-db021da0-13).
-func peerScheduleOf(sessions *operational.Manager) func(uint16) (time.Duration, time.Duration, time.Duration, bool, bool) {
-	return func(id uint16) (time.Duration, time.Duration, time.Duration, bool, bool) {
+func peerScheduleOf(sessions *operational.Manager) func(datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
+	return func(id datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return 0, 0, 0, false, false
@@ -964,14 +1035,10 @@ func (w *windowSalt) current() ([]byte, *spake2.VerifierContext, error) {
 	}
 	if w.vc == nil {
 		// Derived on the first exchange of the window, not in the window's
-		// transition, which keeps the transition hook short. The window
-		// reads as open before the hook has run (the hooks fire after the
-		// window's lock is released), and the hook renews the salt before
-		// it attaches the PASE acceptor (renewSalt before attachPase): a
-		// PBKDFParamRequest that arrives in between finds no acceptor and
-		// is consumed by the fail-closed noop. A derivation in the hook
-		// widened that gap; it is older than decision 251 and open in the
-		// findings register.
+		// transition, which keeps the transition hook short: one
+		// PBKDFParamRequest that arrives before the hook attached the
+		// acceptor waits for it (Bridge.awaitPaseAcceptorOfOpening), at
+		// most paseWindowSettleBound.
 		vc, err := spake2.NewVerifierContext(w.passcode, w.salt, w.iterations)
 		if err != nil {
 			return nil, nil, fmt.Errorf("spake2 verifier context: %w", err)
@@ -1012,7 +1079,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 	// (review II, R2-P3-lan-dev-02) — this handshake's stake only, which
 	// leaves a live session and another handshake's stake alone
 	// (R2-P3-dr-dev-07).
-	adapter.SetOnUnfinished(func(uint16) { sessions.ReleaseStake(stake) })
+	adapter.SetOnUnfinished(func(datatype.SessionID) { sessions.ReleaseStake(stake) })
 	// Our session parameters, the TCP roles included (PaseServer.ts:151
 	// responderSessionParams = sessions.sessionParameters); nil keeps the
 	// adapter's defaults.
@@ -1020,7 +1087,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		p := *responderParams
 		adapter.SetResponderSessionParams(&p)
 	}
-	adapter.SetOnSessionEstablished(func(sharedSecret []byte, peerSessionID uint16) error {
+	adapter.SetOnSessionEstablished(func(sharedSecret []byte, peerSessionID datatype.SessionID) error {
 		// Ke has served once the session's keys are derived from it, and
 		// this is the only copy outside the handshake's verifier
 		// (bridge.PaseSessionEstablished): overwritten on every way out.
@@ -1054,8 +1121,8 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// src/app/server/CommissioningWindowManager.cpp:240-242 at
 		// 6170af84, MarkForEviction and HandleFailedAttempt; review II,
 		// R2-P3-pase-03).
-		if err := root.GeneralCommissioning.ArmOnPaseSession(life, sessionID); err != nil {
-			sessionseam.CloseEntry(sessions, entry)
+		if err := root.failSafe.ArmOnPaseSession(life, sessionID); err != nil {
+			sessions.CloseEntry(entry)
 			return fmt.Errorf("node: the PASE session's fail-safe: %w", err)
 		}
 		return nil
@@ -1075,19 +1142,19 @@ type handshakeStake struct {
 	ids    *caseIdentities
 	mu     sync.Mutex
 	stake  operational.Stake
-	fabric uint8
+	fabric datatype.FabricIndex
 	gen    uint64
 	// pending is the resolution of the Sigma1 being judged, committed to
 	// fabric and gen only once the responder accepts it
 	// ([handshakeResolver.CommitResolution]).
 	pending       bool
-	pendingFabric uint8
+	pendingFabric datatype.FabricIndex
 	pendingGen    uint64
 }
 
 // answers records that the handshake answers under load gen of fabric's
 // identity.
-func (h *handshakeStake) answers(fabric uint8, gen uint64) {
+func (h *handshakeStake) answers(fabric datatype.FabricIndex, gen uint64) {
 	h.mu.Lock()
 	h.fabric, h.gen, h.pending = fabric, gen, false
 	h.mu.Unlock()
@@ -1095,7 +1162,7 @@ func (h *handshakeStake) answers(fabric uint8, gen uint64) {
 
 // resolved records the resolution of the Sigma1 being judged: load gen of
 // fabric's identity. It stands for the handshake only once committed.
-func (h *handshakeStake) resolved(fabric uint8, gen uint64) {
+func (h *handshakeStake) resolved(fabric datatype.FabricIndex, gen uint64) {
 	h.mu.Lock()
 	h.pending, h.pendingFabric, h.pendingGen = true, fabric, gen
 	h.mu.Unlock()
@@ -1115,7 +1182,7 @@ func (h *handshakeStake) commit() {
 // its first, or one that starts over — and releases the stake it held
 // before, if any: the responder's [sigma.Responder.SetSessionIDRenewer]
 // source.
-func (h *handshakeStake) renew(uint16) (uint16, bool) {
+func (h *handshakeStake) renew(datatype.SessionID) (datatype.SessionID, bool) {
 	next, err := h.sessions.AllocateStake()
 	if err != nil {
 		return 0, false
@@ -1133,7 +1200,7 @@ func (h *handshakeStake) renew(uint16) (uint16, bool) {
 // fabric's — no UpdateNOC replaced it since (review II, R2-P6-sec-2412);
 // otherwise the zero Stake, which every install refuses
 // ([operational.ErrStakeLost]).
-func (h *handshakeStake) of(id uint16) operational.Stake {
+func (h *handshakeStake) of(id datatype.SessionID) operational.Stake {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.stake.ID != id {
@@ -1149,7 +1216,7 @@ func (h *handshakeStake) of(id uint16) operational.Stake {
 // when the handshake resolved another fabric or none: generations are one
 // counter over every fabric, so another fabric's would refuse a good
 // session (review II, R2-P6-sec-2412).
-func (h *handshakeStake) genOf(fabric uint8) uint64 {
+func (h *handshakeStake) genOf(fabric datatype.FabricIndex) uint64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.fabric != fabric {
@@ -1160,7 +1227,7 @@ func (h *handshakeStake) genOf(fabric uint8) uint64 {
 
 // release releases the stake when it is the one of id, the id the
 // handshake announced.
-func (h *handshakeStake) release(id uint16) {
+func (h *handshakeStake) release(id datatype.SessionID) {
 	h.mu.Lock()
 	s := h.stake
 	h.mu.Unlock()
@@ -1176,7 +1243,7 @@ func (h *handshakeStake) release(id uint16) {
 //
 // onOpened, when set, learns the id of the session the handshake opened
 // (the node's OnSessionOpened).
-func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, responderParams *sessionparams.Parameters, logger *slog.Logger, onOpened func(sessionID uint16)) (*bridge.CaseAdapter, error) {
+func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, responderParams *sessionparams.Parameters, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) (*bridge.CaseAdapter, error) {
 	current := ids.current()
 	// The handshake stakes its session id once its Sigma1 is accepted, not
 	// here: a Sigma1 that starts no handshake stakes nothing, so it cannot
@@ -1198,7 +1265,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 		if genErr != nil {
 			return nil, fmt.Errorf("ephemeral CASE key: %w", genErr)
 		}
-		identity = &sigma.Identity{PrivateKey: ephemeral}
+		identity = &sigma.Identity{Signer: ephemeral}
 		verifier = rejectingVerifier{}
 	}
 
@@ -1236,10 +1303,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 	adapter.SetOnUnfinished(held.release)
 	// The session is installed establishing; the bridge reports its
 	// handshake's end ([caseEstablishment]).
-	establishing, err := newCaseEstablishment(adapter, sessions, ids, logger, onOpened)
-	if err != nil {
-		return nil, err
-	}
+	establishing := newCaseEstablishment(adapter, sessions, ids, logger, onOpened)
 	adapter.SetOnEstablished(func(est sigma.Established) error {
 		// Everything is taken from the session the handshake step built
 		// (est) rather than captured at factory time — the destination
@@ -1276,7 +1340,10 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 			if ids.testAfterStake != nil {
 				ids.testAfterStake()
 			}
-			return openEstablishing(sessions, stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
+			// Establishing: the pickers, the listing and the per-peer cap
+			// leave it out until the adapter reports the handshake
+			// completed ([caseEstablishment.complete]).
+			return sessions.OpenEstablishing(stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
 		})
 		if openErr != nil {
 			held.release(effectiveID)
@@ -1325,27 +1392,10 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 		logger.Debug("case.session_establishing",
 			slog.Int("session_id", int(entry.SessionID)),
 			slog.Int("fabric_index", int(fabricIndex)),
-			slog.Uint64("node_id", peerNodeID))
+			slog.Uint64("node_id", uint64(peerNodeID)))
 		return nil
 	})
 	return adapter, nil
-}
-
-// openEstablishing installs a CASE responder session under stake
-// establishing (internal/sessionseam OpenEstablishing): it routes, and the
-// pickers, the session listing and the per-peer cap leave it out until
-// [caseEstablishment.complete] (matter.js CaseServer.ts:314-327 at
-// db91886c, `establishing: true`).
-func openEstablishing(sessions *operational.Manager, stake operational.Stake, fabricIndex uint8, localNodeID, peerNodeID uint64, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (*operational.Entry, error) {
-	opened, err := sessionseam.OpenEstablishing(sessions, stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
-	if err != nil {
-		return nil, err
-	}
-	entry, ok := opened.(*operational.Entry)
-	if !ok {
-		return nil, errors.New("node: CASE session of a foreign type")
-	}
-	return entry, nil
 }
 
 // caseEstablishment holds the sessions one CASE adapter installed
@@ -1373,7 +1423,7 @@ type caseEstablishment struct {
 	ids *caseIdentities
 	// onOpened, when set, learns the id of every session established (the
 	// node's OnSessionOpened).
-	onOpened func(sessionID uint16)
+	onOpened func(sessionID datatype.SessionID)
 	// logger logs each session established (case.session_established).
 	logger *slog.Logger
 
@@ -1381,7 +1431,7 @@ type caseEstablishment struct {
 	afterPut func()
 
 	mu      sync.Mutex
-	entries map[uint16]*pendingCASE
+	entries map[datatype.SessionID]*pendingCASE
 }
 
 // pendingCASE is a session installed establishing with what its
@@ -1405,18 +1455,14 @@ func (p *pendingCASE) discard(claims *resumeClaims) {
 }
 
 // newCaseEstablishment is the bookkeeping of adapter, whose completion hook
-// it installs (internal/bridgeseam SetCaseEstablishmentCompletion). A hook
-// the adapter does not take fails the adapter's construction: every session
-// it installs would stay establishing for good.
-func newCaseEstablishment(adapter *bridge.CaseAdapter, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID uint16)) (*caseEstablishment, error) {
+// it installs ([bridge.CaseAdapter.SetOnEstablishmentCompletion]).
+func newCaseEstablishment(adapter *bridge.CaseAdapter, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) *caseEstablishment {
 	e := &caseEstablishment{sessions: sessions, ids: ids, onOpened: onOpened, logger: logger, afterPut: ids.testAfterAdmit}
-	if !bridgeseam.SetCaseEstablishmentCompletion(adapter, e.complete) {
-		return nil, errors.New("node: the CASE adapter takes no establishment completion hook")
-	}
+	adapter.SetOnEstablishmentCompletion(e.complete)
 	if ids.testEstablishment != nil {
 		ids.testEstablishment(e)
 	}
-	return e, nil
+	return e
 }
 
 // complete is the bridge's report on the session sessionID installed
@@ -1439,18 +1485,18 @@ func newCaseEstablishment(adapter *bridge.CaseAdapter, sessions *operational.Man
 // first transmission, so the record is saved then, where matter.js saves
 // it once the send's acknowledgement wait ended; the outcome is the same in
 // every branch.
-func (s *caseEstablishment) complete(sessionID uint16, completed bool) bool {
+func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed bool) bool {
 	p := s.take(sessionID)
 	if p == nil {
 		return completed
 	}
 	entry := p.entry
 	if !completed {
-		sessionseam.CloseEntry(s.sessions, entry)
+		s.sessions.CloseEntry(entry)
 		p.discard(&s.ids.claims)
 		return false
 	}
-	if !sessionseam.CompleteEstablishment(s.sessions, entry) {
+	if !s.sessions.CompleteEstablishment(entry) {
 		p.discard(&s.ids.claims)
 		return false
 	}
@@ -1458,14 +1504,14 @@ func (s *caseEstablishment) complete(sessionID uint16, completed bool) bool {
 	// per-peer cap and OnSessionOpened see — not as it was installed:
 	// one meaning of "established" for state and log (owner decision 353).
 	if s.logger != nil {
-		var peer uint64
+		var peer datatype.NodeID
 		if entry.Session != nil {
 			peer = entry.Session.PeerNodeID()
 		}
 		s.logger.Info("case.session_established",
 			slog.Int("session_id", int(entry.SessionID)),
 			slog.Int("fabric_index", int(entry.FabricIndex())),
-			slog.Uint64("node_id", peer))
+			slog.Uint64("node_id", uint64(peer)))
 	}
 	if s.onOpened != nil {
 		s.onOpened(entry.SessionID)
@@ -1501,7 +1547,7 @@ func (s *caseEstablishment) save(p *pendingCASE) {
 func (s *caseEstablishment) put(p *pendingCASE) {
 	s.mu.Lock()
 	if s.entries == nil {
-		s.entries = map[uint16]*pendingCASE{}
+		s.entries = map[datatype.SessionID]*pendingCASE{}
 	}
 	replaced := s.entries[p.entry.SessionID]
 	s.entries[p.entry.SessionID] = p
@@ -1516,7 +1562,7 @@ func (s *caseEstablishment) put(p *pendingCASE) {
 
 // take returns, once, the session installed establishing under id with
 // what its establishment saves; nil when none is.
-func (s *caseEstablishment) take(id uint16) *pendingCASE {
+func (s *caseEstablishment) take(id datatype.SessionID) *pendingCASE {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	e := s.entries[id]
@@ -1601,17 +1647,9 @@ func (l resumptionLookup) GetByID(resumptionID []byte) (*sigma.ResumptionRecord,
 // letting a random ephemeral key surface as an opaque crypto error.
 type rejectingVerifier struct{}
 
-// VerifyAndExtractPubKey implements [sigma.PeerVerifier].
-func (rejectingVerifier) VerifyAndExtractPubKey(_, _ []byte) (*ecdsa.PublicKey, error) {
-	return nil, errors.New("node: no fabric installed yet: commission the bridge before opening a CASE session")
-}
-
-// operationalResolver is the mDNS resolver of the node's CASE initiator,
-// its query retries on c.
-func operationalResolver(logger *slog.Logger, c clock.Clock) *mdns.OperationalResolver {
-	r := mdns.NewOperationalResolver(logger)
-	r.SetClock(c)
-	return r
+// Verify implements [sigma.PeerVerifier].
+func (rejectingVerifier) Verify(_, _ []byte) (sigma.PeerIdentity, error) {
+	return sigma.PeerIdentity{}, errors.New("node: no fabric installed yet: commission the bridge before opening a CASE session")
 }
 
 // handshakeAdapterTTL is how long an idle PASE or CASE handshake adapter
@@ -1628,16 +1666,15 @@ const (
 // caseAdapterTTL is the CASE provider's reaper TTL: a backstop, never the
 // end of a handshake. The bridge ends a CASE handshake and its adapter by
 // the handshake's own events, at the latest the bridge's own bound after
-// the Sigma1 that began it (internal/bridgeseam CaseHandshakeLifetime); the
+// the Sigma1 that began it ([bridge.Bridge.CaseHandshakeLifetime]); the
 // TTL lies one reap interval above that bound, so the reaper takes only
 // adapters no event ends — one whose Sigma1 is still judged, one a host
 // keeps without its bridge — and it is never below the PASE adapters' TTL.
-func caseAdapterTTL(br *bridge.Bridge) time.Duration {
-	life, ok := bridgeseam.CaseHandshakeLifetime(br)
-	if !ok {
+func caseAdapterTTL(br *Bridge) time.Duration {
+	if br == nil {
 		return handshakeAdapterTTL
 	}
-	return max(handshakeAdapterTTL, life+handshakeReapInterval)
+	return max(handshakeAdapterTTL, br.CaseHandshakeLifetime()+handshakeReapInterval)
 }
 
 // wireSupersession hands a newer CASE session of the same subscriber the
@@ -1647,6 +1684,6 @@ func caseAdapterTTL(br *bridge.Bridge) time.Duration {
 // packages/node/src/node/server/ServerSubscription.ts:819-834 at db91886c).
 // The bridge's method closes what it moved onto a newer session already
 // closed (bridge.Bridge.SessionSuperseded).
-func wireSupersession(sessions *operational.Manager, br *bridge.Bridge) {
+func wireSupersession(sessions *operational.Manager, br *Bridge) {
 	sessions.SetOnSessionSuperseded(br.SessionSuperseded)
 }

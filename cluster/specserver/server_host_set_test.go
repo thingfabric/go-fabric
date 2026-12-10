@@ -8,10 +8,14 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	eem "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 	tm "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestSetAttributesJudgesBoundsAgainstItsOwnPatch holds a host's
@@ -25,7 +29,7 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 	t.Parallel()
 	newSrv := func(t *testing.T) *specserver.Server {
 		t.Helper()
-		s, err := specserver.New(tm.Definition, specserver.Selection{}, specserver.Config{Initial: map[uint32]any{
+		s, err := specserver.New(tm.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
 			tm.AttrMinMeasuredValue: int16(0), tm.AttrMaxMeasuredValue: int16(50), tm.AttrMeasuredValue: int16(20),
 		}})
 		if err != nil {
@@ -36,7 +40,7 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 
 	// A coherent new state the stored range would refuse.
 	s := newSrv(t)
-	if err := s.SetAttributes(map[uint32]any{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(150)}); err != nil {
+	if err := s.SetAttributes(specbase.Values{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(150)}); err != nil {
 		t.Errorf("SetAttributes{min 100, max 200, measured 150} over {0, 50, 20}: %v, want nil", err)
 	}
 	if v, _ := s.Value(tm.AttrMeasuredValue); v != int16(150) {
@@ -46,14 +50,14 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 	// An incoherent new state the stored range would admit: judged as
 	// New judges it, against the patch's own siblings.
 	s = newSrv(t)
-	err := s.SetAttributes(map[uint32]any{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(20)})
+	err := s.SetAttributes(specbase.Values{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(20)})
 	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetAttributes{min 100, max 200, measured 20}: %v, want ErrInvalidValue", err)
 	}
 	if v, _ := s.Value(tm.AttrMinMeasuredValue); v != int16(0) {
 		t.Errorf("a refused patch stored MinMeasuredValue %v, want the old 0", v)
 	}
-	if _, err := specserver.New(tm.Definition, specserver.Selection{}, specserver.Config{Initial: map[uint32]any{
+	if _, err := specserver.New(tm.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
 		tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(20),
 	}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("the same state as Initial: %v, want ErrInvalidValue", err)
@@ -138,7 +142,7 @@ func TestHostValuesAreHeldToFieldConformance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MatterWrite(context.Background(), 2, disallowed); !errors.Is(err, specserver.ErrConformance) {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 2, disallowed); !errors.Is(err, specserver.ErrConformance) {
 		t.Errorf("controller write of C{A:1, B:2} with LT off: %v, want ErrConformance", err)
 	}
 	if err := s.Set(2, disallowed); !errors.Is(err, specserver.ErrConformance) || !errors.Is(err, specserver.ErrInvalidValue) {
@@ -147,12 +151,12 @@ func TestHostValuesAreHeldToFieldConformance(t *testing.T) {
 	if err := s.Set(2, allowed); err != nil {
 		t.Errorf("host Set of C{A:1} with LT off: %v, want nil", err)
 	}
-	if _, err := specserver.New(conformanceProbeDefinition(), specserver.Selection{}, specserver.Config{Initial: map[uint32]any{2: disallowed}}); !errors.Is(err, specserver.ErrConformance) {
+	if _, err := specserver.New(conformanceProbeDefinition(), specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{2: disallowed}}); !errors.Is(err, specserver.ErrConformance) {
 		t.Errorf("Initial C{A:1, B:2} with LT off: %v, want ErrConformance", err)
 	}
 
 	// With LT selected the field is mandatory on both paths.
-	s, err = specserver.New(conformanceProbeDefinition(), specserver.Selection{Features: 1}, specserver.Config{Initial: map[uint32]any{2: disallowed}})
+	s, err = specserver.New(conformanceProbeDefinition(), specserver.Selection{Features: 1}, specserver.Config{Initial: map[datatype.AttributeID]any{2: disallowed}})
 	if err != nil {
 		t.Fatalf("Initial C{A:1, B:2} with LT on: %v", err)
 	}

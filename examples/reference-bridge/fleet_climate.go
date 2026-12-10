@@ -20,6 +20,7 @@ import (
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -119,7 +120,7 @@ func (f *demoFan) ApplyFanSettings(_ context.Context, s fandef.Patch) error {
 
 // settingOf is the setting after a patch: null when the patch names the
 // attribute in Null, the patched value when it sets one, else unchanged.
-func settingOf(cur, v *uint8, attr uint32, null []uint32) *uint8 {
+func settingOf(cur, v *uint8, attr datatype.AttributeID, null []datatype.AttributeID) *uint8 {
 	switch {
 	case slices.Contains(null, attr):
 		return nil
@@ -195,8 +196,8 @@ func copyUint8(v *uint8) *uint8 {
 // day, and one built-in week program, active. The daemon gates the
 // feature behind the flag, off by default, until a live ecosystem pairing
 // is verified (issue #273) — the host's own gate, not the module's; the
-// chip-tool suite turns it on. The retired extension
-// BD-chip-Thermostat-Schedules in --extensions selects nothing.
+// chip-tool suite turns it on. --extensions no longer accepts
+// BD-chip-Thermostat-Schedules: its row closed when matter.js caught up.
 //
 // It serves ThermostatSuggestions (cluster/thermo suggestions.go), as
 // matter.js's ThermostatServer serves the feature
@@ -270,13 +271,13 @@ func (t *demoThermostat) device(opts device.Options) (*device.Thermostat, error)
 		t.declareSchedules(&decl)
 	}
 	decl.Features |= thermostatdef.FeatureThermostatSuggestions
-	d, err := device.NewThermostat(opts,
+	d, err := device.NewThermostat(context.Background(), opts,
 		decl,
 		epdef.Declare{
 			Features: epdef.FeatureEnergyBalance,
 			Initial:  epdef.Patch{EnergyBalances: &balances, EnergyPriorities: &priorities, CurrentEnergyBalance: &balance},
 			// The thermostat takes every balance the server lets through.
-			OnWrite: func(_ context.Context, next epdef.State, attrID uint32) error {
+			OnWrite: func(_ context.Context, next epdef.State, attrID datatype.AttributeID) error {
 				slog.Info("thermostat.preference", slog.String("device", t.name), slog.Int("attribute", int(attrID)),
 					slog.Int("index", int(next.CurrentEnergyBalance)))
 				return nil
@@ -390,7 +391,7 @@ func (p *demoPump) declarations() []device.Declaration {
 		pumpdef.Declare{
 			Features:    pumpdef.FeatureConstantSpeed,
 			StateSource: p,
-			Events:      []uint32{pumpdef.EventDryRunning, pumpdef.EventPumpBlocked},
+			Events:      []datatype.EventID{pumpdef.EventDryRunning, pumpdef.EventPumpBlocked},
 			Initial: pumpdef.Patch{
 				MaxPressure: &maxPressure, MaxSpeed: &maxSpeed, MaxFlow: &maxFlow,
 				MinConstSpeed: &minSpeed, MaxConstSpeed: &maxConstSpeed,
@@ -404,7 +405,7 @@ func (p *demoPump) declarations() []device.Declaration {
 // device builds the pump: Pump with the device layer's default OnOff
 // server, which the pump follows through the device's OnChanged hook.
 func (p *demoPump) device(opts device.Options) (*device.Pump, error) {
-	dev, err := device.NewPump(opts, append(p.declarations(), device.WithChangeNotifier(p))...)
+	dev, err := device.NewPump(context.Background(), opts, append(p.declarations(), device.WithChangeNotifier(p))...)
 	if err != nil {
 		return nil, err
 	}
@@ -455,7 +456,7 @@ func (p *demoPump) setOn(on bool) {
 }
 
 // reportEvent is the pump raising one of its declared fault events.
-func (p *demoPump) reportEvent(event uint32) error {
+func (p *demoPump) reportEvent(event datatype.EventID) error {
 	p.mu.Lock()
 	dev := p.dev
 	p.mu.Unlock()
@@ -507,22 +508,22 @@ func (p *demoAirPurifier) declarations() []device.Declaration {
 		p.declaration(),
 		hepadef.Declare{
 			Features: hepadef.FeatureCondition | hepadef.FeatureWarning | hepadef.FeatureReplacementProductList,
-			Commands: []uint32{hepadef.CmdResetCondition},
+			Commands: []datatype.CommandID{hepadef.CmdResetCondition},
 			Resetter: filterReset{name: p.name + " HEPA filter"},
 			Initial: hepadef.Patch{
 				Condition: &condition, DegradationDirection: &hepaDown, ChangeIndication: &hepaWarning,
 				InPlaceIndicator: &inPlace, ReplacementProductList: &hepaProducts,
-				Null: []uint32{hepadef.AttrLastChangedTime},
+				Null: []datatype.AttributeID{hepadef.AttrLastChangedTime},
 			},
 		},
 		acfdef.Declare{
 			Features: acfdef.FeatureCondition | acfdef.FeatureReplacementProductList,
-			Commands: []uint32{acfdef.CmdResetCondition},
+			Commands: []datatype.CommandID{acfdef.CmdResetCondition},
 			Resetter: filterReset{name: p.name + " carbon filter"},
 			Initial: acfdef.Patch{
 				Condition: &condition, DegradationDirection: &carbonDown, ChangeIndication: &carbonCritical,
 				InPlaceIndicator: &inPlace, ReplacementProductList: &carbonProducts,
-				Null: []uint32{acfdef.AttrLastChangedTime},
+				Null: []datatype.AttributeID{acfdef.AttrLastChangedTime},
 			},
 		},
 	}

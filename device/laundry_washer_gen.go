@@ -6,19 +6,21 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	laundrywashercontrolsdef "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	laundrywashermodedef "thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	operationalstatedef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	temperaturecontroldef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // LaundryWasher device type identity: 0x0073, revision 2.
 const (
-	LaundryWasherID       schema.DeviceTypeID = 0x0073
-	LaundryWasherRevision uint16              = 2
+	LaundryWasherID       datatype.DeviceTypeID = 0x0073
+	LaundryWasherRevision uint16                = 2
 )
 
 // LaundryWasherType returns the LaundryWasher device type, matter.js's packages/node/src/devices/laundry-washer.ts;
@@ -69,8 +71,8 @@ type LaundryWasher struct{ *Device }
 // NewLaundryWasher returns a LaundryWasher device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type LaundryWasherID (see [New]).
-func NewLaundryWasher(opts Options, decls ...Declaration) (*LaundryWasher, error) {
-	d, err := FromSpec(Spec{Type: LaundryWasherID, Options: opts, Declarations: decls})
+func NewLaundryWasher(ctx context.Context, opts Options, decls ...Declaration) (*LaundryWasher, error) {
+	d, err := FromSpec(ctx, Spec{Type: LaundryWasherID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

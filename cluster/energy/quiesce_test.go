@@ -4,6 +4,7 @@
 package energy_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -14,20 +15,20 @@ import (
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 )
 
-// TestDEMQuiesceStopsItsTimers holds contract.ClusterQuiescer for
-// DeviceEnergyManagement: after MatterQuiesce neither the power-adjustment
+// TestDEMQuiesceStopsItsTimers holds contract.Lifecycle for
+// DeviceEnergyManagement: after MatterClose neither the power-adjustment
 // nor the pause timer is armed, and advancing the clock past both ends
 // changes no attribute, emits no event and tells the host nothing. The
 // SetEndpoint of a reassembly that puts the server back arms both again
 // for the time left to their deadlines, as EvseServer re-arms its own.
-// Before, MatterQuiesce left both armed and only the uncalled Close
+// Before, MatterClose left both armed and only the uncalled Close
 // stopped them (review II, R2-P6-conc-1605, N-clumisc-4).
 func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1700000000, 0))
 	host := &demHost{}
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
-		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: energy.EsaStateOnline,
+		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: host, Clock: clk,
 	})
 	if err != nil {
@@ -55,12 +56,12 @@ func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 	clk.Advance(5 * time.Second)
 	ev.take()
 
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 	if n := clk.Pending(); n != 0 {
-		t.Fatalf("%d timers armed after MatterQuiesce", n)
+		t.Fatalf("%d timers armed after MatterClose", n)
 	}
 	clk.Advance(5 * time.Second)
-	if ids := ev.ids(); len(ids) != 0 || srv.EsaState() != energy.EsaStatePaused {
+	if ids := ev.ids(); len(ids) != 0 || srv.EsaState() != dem.ESAStatePaused {
 		t.Fatalf("while quiesced: events %v, ESAState %d", ids, srv.EsaState())
 	}
 
@@ -71,7 +72,7 @@ func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 		t.Fatalf("expired before the time left: events %v", ids)
 	}
 	clk.Advance(time.Second)
-	if ids := ev.ids(); len(ids) != 2 || srv.EsaState() != energy.EsaStateOnline {
+	if ids := ev.ids(); len(ids) != 2 || srv.EsaState() != dem.ESAStateOnline {
 		t.Fatalf("after the remount: events %v, ESAState %d", ids, srv.EsaState())
 	}
 }
@@ -93,11 +94,11 @@ func TestTariffRemountResumesTheTimeSync(t *testing.T) {
 	delayed := sample2()
 	start := uint32(1748736000-946684800) + 45
 	delayed.StartDate = &start
-	delayed.CalendarPeriods = []energy.TariffCalendarPeriod{{StartDate: spec.ValueOf(start), DayPatternIds: []uint32{0}}}
+	delayed.CalendarPeriods = []ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(start), DayPatternIds: []uint32{0}}}
 	if err := srv.UpdateTariff(delayed); err != nil {
 		t.Fatal(err)
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 	clk.Advance(2 * interval)
 	if v := read(t, srv, ct.AttrStartDate); v != nil {
 		t.Fatalf("StartDate = %v while quiesced, want the update pending", v)
@@ -116,7 +117,7 @@ func TestTariffRemountResumesTheTimeSync(t *testing.T) {
 }
 
 // TestDEMCommandAfterQuiesceArmsNoTimer (R2-P6-conc-1606 follow-on): a
-// command in flight across MatterQuiesce — here one that arms after it —
+// command in flight across MatterClose — here one that arms after it —
 // keeps its deadline but arms no timer; the SetEndpoint of a reassembly
 // arms it for the time left. Before, the PowerAdjustRequest and
 // PauseRequest armed their timers on the quiesced server.
@@ -124,7 +125,7 @@ func TestDEMCommandAfterQuiesceArmsNoTimer(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1700000000, 0))
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
-		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: energy.EsaStateOnline,
+		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: &demHost{}, Clock: clk,
 	})
 	if err != nil {
@@ -140,7 +141,7 @@ func TestDEMCommandAfterQuiesceArmsNoTimer(t *testing.T) {
 	if err := srv.SetForecast(triggerForecast(demEpoch(clk.Now()))); err != nil {
 		t.Fatal(err)
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 	if err := demInvoke(srv, dem.CmdPowerAdjustRequest, dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}); err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +158,7 @@ func TestDEMCommandAfterQuiesceArmsNoTimer(t *testing.T) {
 		t.Fatalf("%d timers armed after the remount, want 2", n)
 	}
 	clk.Advance(15 * time.Second)
-	if ids := ev.ids(); len(ids) != 2 || srv.EsaState() != energy.EsaStateOnline {
+	if ids := ev.ids(); len(ids) != 2 || srv.EsaState() != dem.ESAStateOnline {
 		t.Fatalf("after the time left: events %v, ESAState %d", ids, srv.EsaState())
 	}
 }

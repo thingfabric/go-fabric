@@ -13,11 +13,16 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -26,7 +31,7 @@ import (
 // servedCluster is the manufacturer-specific cluster the fake dispatcher
 // serves: attribute n reads as a string of sizes[n] bytes, command n
 // answers with a blob of sizes[n] bytes.
-const servedCluster uint32 = 0xFFF1FC00
+const servedCluster datatype.ClusterID = 0xFFF1FC00
 
 // oversized is a size no single message carries.
 const oversized = 2000
@@ -43,6 +48,8 @@ func (b blob) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // fakeDispatcher is an [im.Dispatcher] over servedCluster on endpoint 1,
 // plus Groups' AddGroup, recording the timed flag of each write and invoke.
 type fakeDispatcher struct {
+	paritytest.DispatcherCapabilities
+
 	sizes map[uint32]int
 
 	mu     sync.Mutex
@@ -50,47 +57,42 @@ type fakeDispatcher struct {
 	timed  []bool
 }
 
-func (d *fakeDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
-	n, ok := d.sizes[p.Attribute]
+func (d *fakeDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
+	n, ok := d.sizes[uint32(p.Attribute)]
 	if !ok || p.Cluster != servedCluster {
 		return []im.ReadResult{{Path: p, Status: im.StatusUnsupportedAttribute}}
 	}
 	return []im.ReadResult{{Path: p, Value: im.AttributeValue{Value: strings.Repeat("x", n)}, DataVersion: 7}}
 }
 
-func (d *fakeDispatcher) Write(ctx context.Context, p im.ConcreteAttributePath, _ im.AttributeValue) []im.WriteResult {
+func (d *fakeDispatcher) Write(ctx context.Context, subject contract.Subject, p im.ConcreteAttributePath, _ im.AttributeValue) []im.WriteResult {
 	d.mu.Lock()
-	d.writes = append(d.writes, timedOf(ctx))
+	d.writes = append(d.writes, subject.Timed)
 	d.mu.Unlock()
 	return []im.WriteResult{{Path: p, Status: im.StatusSuccess}}
 }
 
 // CheckACL grants: the role's ACL is not what these tests are about, and
 // a dispatcher without a checker denies (review II, R2-P6-sec-0560).
-func (*fakeDispatcher) CheckACL(context.Context, uint8, uint64, []uint32, uint16, uint32, uint8) im.StatusCode {
+func (*fakeDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
 	return im.StatusSuccess
 }
 
-func (d *fakeDispatcher) Invoke(ctx context.Context, p im.ConcreteCommandPath, _ any) im.InvokeResult {
+func (d *fakeDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
 	d.mu.Lock()
-	d.timed = append(d.timed, timedOf(ctx))
+	d.timed = append(d.timed, subject.Timed)
 	d.mu.Unlock()
 	if p.Cluster == groups.ClusterID {
 		return im.InvokeResult{Path: p, Response: groups.AddGroupResponse{GroupId: 1}}
 	}
-	return im.InvokeResult{Path: p, Response: blob(d.sizes[p.Command])}
-}
-
-func timedOf(ctx context.Context) bool {
-	timed, _ := im.TimedInteractionFromContext(ctx)
-	return timed
+	return im.InvokeResult{Path: p, Response: blob(d.sizes[uint32(p.Command)])}
 }
 
 // plainQualities marks no cluster Diagnostics and no attribute Fixed.
 type plainQualities struct{}
 
-func (plainQualities) DiagnosticsCluster(uint32) bool     { return false }
-func (plainQualities) AttributeFixed(uint32, uint32) bool { return false }
+func (plainQualities) DiagnosticsCluster(datatype.ClusterID) bool                   { return false }
+func (plainQualities) AttributeFixed(datatype.ClusterID, datatype.AttributeID) bool { return false }
 
 // serverRig is handlerRig with a fake dispatcher served.
 func serverRig(t *testing.T, maxPaths int) (*scripted, *interaction.Subscriptions, *fakeDispatcher) {
@@ -102,18 +104,18 @@ func serverRig(t *testing.T, maxPaths int) (*scripted, *interaction.Subscription
 }
 
 func servedAttr(id uint32) im.ConcreteAttributePath {
-	return im.ConcreteAttributePath{Endpoint: 1, Cluster: servedCluster, Attribute: id, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	return im.ConcreteAttributePath{Endpoint: 1, Cluster: servedCluster, Attribute: datatype.AttributeID(id), HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
 func servedCmd(id uint32) im.ConcreteCommandPath {
-	return im.ConcreteCommandPath{Endpoint: 1, Cluster: servedCluster, Command: id, HasEndpoint: true, HasCluster: true, HasCommand: true}
+	return im.ConcreteCommandPath{Endpoint: 1, Cluster: servedCluster, Command: datatype.CommandID(id), HasEndpoint: true, HasCluster: true, HasCommand: true}
 }
 
-func readRequest(t *testing.T, attrs ...uint32) []byte {
+func readRequest(t *testing.T, attrs ...datatype.AttributeID) []byte {
 	t.Helper()
 	req := im.ReadRequest{}
 	for _, a := range attrs {
-		req.AttributeRequests = append(req.AttributeRequests, servedAttr(a))
+		req.AttributeRequests = append(req.AttributeRequests, servedAttr(uint32(a)))
 	}
 	return encode(t, func(e *tlv.Encoder) { req.MarshalTLV(e) })
 }
@@ -227,7 +229,7 @@ func TestServeReadAnswersForItsOwnNodeOnly(t *testing.T) {
 		const others = 40
 		for k := range others {
 			p := servedAttr(20)
-			p.Node, p.HasNode = 0xDEAD_0000_0000_0000+uint64(k), true
+			p.Node, p.HasNode = datatype.NodeID(0xDEAD_0000_0000_0000+uint64(k)), true
 			req.AttributeRequests = append(req.AttributeRequests, p)
 		}
 		own := servedAttr(20)
@@ -296,7 +298,7 @@ func TestServeRefusals(t *testing.T) {
 		s, reg, _ := serverRig(t, 0)
 		garbage := []byte{0x15, 0x24}
 		for i, op := range []uint8{im.OpcodeReadRequest, im.OpcodeWriteRequest, im.OpcodeInvokeRequest, im.OpcodeTimedRequest} {
-			s.push(t, 0x7220+uint16(i), op, garbage)
+			s.push(t, datatype.ExchangeID(0x7220+uint16(i)), op, garbage)
 			s.ackPushed(t, expectStatus(t, s, im.StatusFailure))
 		}
 		// A typed decode error answers its own status: an endpoint beyond
@@ -321,7 +323,7 @@ func TestServeRefusals(t *testing.T) {
 			_ = e.EndContainer()
 		})
 		for i, op := range []uint8{im.OpcodeWriteRequest, im.OpcodeInvokeRequest} {
-			s.push(t, 0x722C+uint16(i), op, suppressed)
+			s.push(t, datatype.ExchangeID(0x722C+uint16(i)), op, suppressed)
 			synctest.Wait()
 			for done := false; !done; {
 				select {
@@ -497,10 +499,10 @@ type blockingDispatcher struct {
 	entered, release chan struct{}
 }
 
-func (d *blockingDispatcher) Invoke(ctx context.Context, p im.ConcreteCommandPath, f any) im.InvokeResult {
+func (d *blockingDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
 	close(d.entered)
 	<-d.release
-	return d.fakeDispatcher.Invoke(ctx, p, f)
+	return d.fakeDispatcher.Invoke(ctx, subject, p, f)
 }
 
 // TestServeBlockedAndAwaited: once the registry blocks new activity a
@@ -647,7 +649,7 @@ func TestServeTimed(t *testing.T) {
 func TestReportValues(t *testing.T) {
 	t.Parallel()
 	node := func(v uint64) spec.Node { return spec.Node{El: tlv.Element{Type: tlv.TypeUnsignedInt1, Uint: v}} }
-	path := func(ep uint16, cl, attr uint32) im.ConcreteAttributePath {
+	path := func(ep datatype.EndpointNumber, cl datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Endpoint: ep, Cluster: cl, Attribute: attr}
 	}
 	r := &interaction.Report{Attributes: []interaction.AttributeData{
@@ -674,13 +676,13 @@ type lazyDispatcher struct {
 	reads atomic.Int32
 }
 
-func (d *lazyDispatcher) Read(ctx context.Context, p im.ConcreteAttributePath) []im.ReadResult {
+func (d *lazyDispatcher) Read(ctx context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	d.reads.Add(1)
-	return d.fakeDispatcher.Read(ctx, p)
+	return d.fakeDispatcher.Read(ctx, subject, p)
 }
 
-func (d *lazyDispatcher) AttributePathStatus(_ context.Context, p im.ConcreteAttributePath) im.StatusCode {
-	if _, ok := d.sizes[p.Attribute]; !ok || p.Cluster != servedCluster {
+func (d *lazyDispatcher) AttributePathStatus(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) im.StatusCode {
+	if _, ok := d.sizes[uint32(p.Attribute)]; !ok || p.Cluster != servedCluster {
 		return im.StatusUnsupportedAttribute
 	}
 	return im.StatusSuccess
@@ -724,11 +726,23 @@ func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 }
 
 // TestServeRefusesANonCASESession: a request a peer opens on a session
-// that is not CASE — a commissionee's PASE session carries no fabric — is
-// answered UnsupportedAccess before anything is dispatched, whatever the
-// dispatcher's ACL would say (review II, R2-P6-acl-2108).
+// that is not CASE — a commissionee's PASE session carries no fabric, and
+// a session that names no peer node has no subject — is answered
+// UnsupportedAccess before anything is dispatched, whatever the
+// dispatcher's ACL would say (review II, R2-P6-acl-2108; W5 B7 L3).
 func TestServeRefusesANonCASESession(t *testing.T) {
 	t.Parallel()
+	for _, sess := range []struct {
+		name   string
+		fabric datatype.FabricIndex
+		peer   datatype.NodeID
+	}{{"no fabric", 0, 0x2222}, {"no peer node", 1, 0}} {
+		testServeRefusesOn(t, sess.name, sess.fabric, sess.peer)
+	}
+}
+
+func testServeRefusesOn(t *testing.T, session string, fabric datatype.FabricIndex, peerNode datatype.NodeID) {
+	t.Helper()
 	for name, req := range map[string]struct {
 		opcode  uint8
 		payload func(t *testing.T) []byte
@@ -738,10 +752,10 @@ func TestServeRefusesANonCASESession(t *testing.T) {
 		"invoke": {im.OpcodeInvokeRequest, func(t *testing.T) []byte { t.Helper(); return invokeRequest(t, false, false, 20) }},
 		"timed":  {im.OpcodeTimedRequest, func(t *testing.T) []byte { t.Helper(); return timedRequest(t, 1000) }},
 	} {
-		t.Run(name, func(t *testing.T) {
+		t.Run(session+"/"+name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				s := newScriptedOn(t, nil, 0)
+				s := newScriptedFor(t, nil, fabric, peerNode)
 				reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 				reg.Register(s.mgr)
 				t.Cleanup(func() { s.mgr.SetProtocolHandler(im.InteractionModelProtocolID, nil) })
@@ -752,7 +766,7 @@ func TestServeRefusesANonCASESession(t *testing.T) {
 				d.mu.Lock()
 				defer d.mu.Unlock()
 				if len(d.writes)+len(d.timed) != 0 {
-					t.Fatalf("dispatched %d writes and %d invokes on a session without a fabric", len(d.writes), len(d.timed))
+					t.Fatalf("dispatched %d writes and %d invokes on a session with %s", len(d.writes), len(d.timed), session)
 				}
 			})
 		})

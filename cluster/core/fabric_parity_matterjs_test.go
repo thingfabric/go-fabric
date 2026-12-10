@@ -17,8 +17,10 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -32,11 +34,11 @@ func fabricTestSetLabel(t *testing.T, label string) (string, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, ierr := oc.MatterInvoke(im.WithFabricFilter(ctx, false, idx), 0x09, core.UpdateFabricLabelRequest{Label: label})
+	resp, ierr := oc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx}), 0x09, opcredsdef.UpdateFabricLabelRequest{Label: label})
 	if ierr == nil {
 		if noc, ok := resp.(core.NOCResponse); !ok || noc.StatusCode != core.NOCStatusOK {
 			t.Fatalf("UpdateFabricLabel(%q) = %#v, want OK", label, resp)

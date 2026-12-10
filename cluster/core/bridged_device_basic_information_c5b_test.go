@@ -4,11 +4,15 @@
 package core_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // reachHoldA2 records the ReachableChanged values and holds the first
@@ -21,7 +25,7 @@ type reachHoldA2 struct {
 	release chan struct{}
 }
 
-func (e *reachHoldA2) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (e *reachHoldA2) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	e.mu.Lock()
 	hold := !e.first
 	e.first = true
@@ -31,7 +35,7 @@ func (e *reachHoldA2) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contrac
 		<-e.release
 	}
 	e.mu.Lock()
-	e.values = append(e.values, data.(core.ReachableChangedEvent).ReachableNewValue)
+	e.values = append(e.values, data.(bdbidef.ReachableChangedEvent).ReachableNewValue)
 	e.mu.Unlock()
 }
 
@@ -69,7 +73,7 @@ func TestBridgedReachableLastEventIsTheFinalValue(t *testing.T) {
 	<-first
 	<-second
 
-	got, _ := b.MatterRead(0x0011)
+	got, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0011)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if len(e.values) == 0 || e.values[len(e.values)-1] != got {

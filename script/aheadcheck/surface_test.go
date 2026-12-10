@@ -29,6 +29,7 @@ import (
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -37,10 +38,9 @@ import (
 )
 
 // declaredRows are the register IDs the servers declare: the device
-// layer's and the node's, sorted and unique. The retired IDs node.AheadRows
-// also lists (surface.RetiredExtensions) are no row of the register.
+// layer's and the node's, sorted and unique.
 func declaredRows() []string {
-	out := slices.DeleteFunc(node.AheadRows(), surface.ExtensionRetired)
+	out := node.AheadRows()
 	slices.Sort(out)
 	return slices.Compact(out)
 }
@@ -173,7 +173,7 @@ func measureThermostat(t *testing.T, row string, with bool) surface.Cluster {
 	}
 	decl.Features = features
 	p := surface.Policies{Extensions: surface.NewExtensions(thermo.Ahead.IDs()...)}
-	d, err := device.NewThermostat(device.Options{StableKey: endpoint.StringKey("t"), Name: "t", Surface: p}, decl)
+	d, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey("t"), Name: "t", Surface: p}, decl)
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
 	}
@@ -201,13 +201,13 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 			VendorName: "aheadcheck", ProductName: "aheadcheck", NodeLabel: "aheadcheck", SerialNumber: "AHEAD-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:   node.Store{DB: db},
+		Store:   node.StoreDB{DB: db},
 		Logger:  slog.New(slog.DiscardHandler),
-		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNS{Off: true}},
+		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}},
 		Surface: surface.Policies{Extensions: surface.NewExtensions(row)},
 	}
 	if with {
-		cfg.TimeSynchronization.Config = &node.TimeSynchronizationConfig{Features: tsdef.Feature(core.TimeSynchronizationAhead[row].Features)}
+		cfg.TimeSynchronization = node.TimeSynchronizationFeatures{Features: tsdef.Feature(core.TimeSynchronizationAhead[row].Features)}
 	}
 	n, err := node.New(context.Background(), cfg)
 	if err != nil {
@@ -215,7 +215,7 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
 	for _, c := range n.Surface().Effective.Root.Clusters {
-		if c.ID == tsdef.ClusterID {
+		if datatype.ClusterID(c.ID) == tsdef.ClusterID {
 			return c
 		}
 	}
@@ -229,7 +229,7 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 func measureNetworkCommissioning(t *testing.T, row string, with bool) surface.Cluster {
 	t.Helper()
 	if !with {
-		return endpoint.ClusterSurface(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{}))
+		return endpoint.ClusterSurface(mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{})))
 	}
 	srv, err := core.NewThreadNetworkCommissioning(context.Background(), core.ThreadNetworkCommissioningConfig{BorderRouter: silentBorderRouter{}})
 	if err != nil {
@@ -343,9 +343,9 @@ func measureGeneralCommissioning(t *testing.T, row string, with bool) surface.Cl
 			VendorName: "aheadcheck", ProductName: "aheadcheck", NodeLabel: "aheadcheck", SerialNumber: "AHEAD-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:   node.Store{DB: db},
+		Store:   node.StoreDB{DB: db},
 		Logger:  slog.New(slog.DiscardHandler),
-		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNS{Off: true}},
+		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}},
 		Surface: surface.Policies{Extensions: surface.NewExtensions(row)},
 	}
 	if with {
@@ -357,7 +357,7 @@ func measureGeneralCommissioning(t *testing.T, row string, with bool) surface.Cl
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
 	for _, c := range n.Surface().Effective.Root.Clusters {
-		if c.ID == gencommdef.ClusterID {
+		if datatype.ClusterID(c.ID) == gencommdef.ClusterID {
 			return c
 		}
 	}

@@ -10,7 +10,7 @@ without endpoint numbers, so a change of that encoding moves it as well.
 
 | Metric | Value |
 |---|---|
-| Effective surface digest | `cfcbea38816637d968ef41f88794ed656562c9ab070e573f7970beb660e6db30` |
+| Effective surface digest | `ee9f387e3a333d7991e7a5c48df146607194699e9e20d55133c2900318dd85fc` |
 | Policies digest | `fc6822f08d6c5d98a1632f05ea480c2666bc0701ab657f56500011c73e050c24` |
 | Specification level | 1.6.1 |
 | Endpoints (the root included) | 45 |

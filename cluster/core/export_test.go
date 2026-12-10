@@ -8,6 +8,8 @@ import (
 	"crypto/ecdsa"
 	"slices"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // UpTimeFrom exposes upTimeFrom to the external parity tests: UpTime from
@@ -35,17 +37,18 @@ func (o *OperationalCredentials) OnRollbackWaitsForNOC(fn func()) {
 }
 
 // CSRKeyPending reports whether the fail-safe context holds a CSR's
-// operational key pair (pendingPrivKey).
+// operational key pair (pendingCSR, and the keystore's pending key).
 func (o *OperationalCredentials) CSRKeyPending() bool {
 	o.mu.RLock()
-	defer o.mu.RUnlock()
-	return o.pendingPrivKey != nil
+	csr := o.pendingCSR != nil
+	o.mu.RUnlock()
+	return csr && o.keystore.HasPending()
 }
 
 // CheckGroupKeyMapping exposes checkGroupKeyMapping to the external parity
 // tests: the GroupKeyMap check a Groupcast binding passes through, whose
 // key set id the Groupcast commands already hold to "min 1" before it.
-func (g *GroupKeyManagement) CheckGroupKeyMapping(ctx context.Context, fabric uint8, groupID, keySetID uint16) error {
+func (g *GroupKeyManagement) CheckGroupKeyMapping(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID, keySetID uint16) error {
 	return g.checkGroupKeyMapping(ctx, fabric, groupID, keySetID)
 }
 
@@ -63,9 +66,9 @@ func (o *OperationalCredentials) NOCLockFree() bool {
 // FailCSRBuild makes every later CSR build fail with err (review II,
 // N4-coresec-2).
 func (o *OperationalCredentials) FailCSRBuild(err error) {
-	o.nocMu.Lock()
-	o.csrBuilder = func(*ecdsa.PrivateKey) ([]byte, error) { return nil, err }
-	o.nocMu.Unlock()
+	o.storeKeys.mu.Lock()
+	o.storeKeys.csrBuilder = func(*ecdsa.PrivateKey) ([]byte, error) { return nil, err }
+	o.storeKeys.mu.Unlock()
 }
 
 // BeginAuxiliaryBatch and EndAuxiliaryBatch expose the batch a Groupcast
@@ -75,10 +78,10 @@ func (a *AccessControl) EndAuxiliaryBatch(ctx context.Context) { a.endAuxiliaryB
 
 // StaleGroupFabrics reports the fabrics GroupKeyManagement holds marked
 // stale (review II, R2-P6-err-1701 R-1).
-func (g *GroupKeyManagement) StaleGroupFabrics() []uint8 {
+func (g *GroupKeyManagement) StaleGroupFabrics() []datatype.FabricIndex {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	out := make([]uint8, 0, len(g.staleGroups))
+	out := make([]datatype.FabricIndex, 0, len(g.staleGroups))
 	for f := range g.staleGroups {
 		out = append(out, f)
 	}
@@ -102,11 +105,8 @@ func SceneTable(st *ScenesState) []SceneEntry {
 	return slices.Clone(st.table)
 }
 
-// SetOnFailSafeExpiredForTest replaces the hook
-// [GeneralCommissioningConfig].OnFailSafeExpired installed, for the tests
-// that wire it after construction.
-func (g *GeneralCommissioning) SetOnFailSafeExpiredForTest(fn func(ctx context.Context, fabricIndex uint8)) {
-	g.mu.Lock()
-	g.onFailSafeExpired = fn
-	g.mu.Unlock()
+// SetPartsListProvider exposes setPartsListProvider to the external tests;
+// the bridge reaches it through internal/coreseam.
+func (d *Descriptor) SetPartsListProvider(p func() []datatype.EndpointNumber) {
+	d.setPartsListProvider(p)
 }

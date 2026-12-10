@@ -52,21 +52,18 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/attestation"
-	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
 	"thingfabric.dev/go-fabric/controller/commissioner"
-	"thingfabric.dev/go-fabric/controller/softwareupdate"
-	"thingfabric.dev/go-fabric/dcl"
-	"thingfabric.dev/go-fabric/diag"
+	"thingfabric.dev/go-fabric/controller/internal/updates"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
-	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
-	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -87,7 +84,7 @@ var errClosed = fmt.Errorf("%w: the controller is closed", ErrConfiguration)
 
 // DefaultVendorID is the vendor ID of our fabric when [Config] sets none:
 // 0xFFF1, one of the test vendor IDs (0xFFF1–0xFFF4).
-const DefaultVendorID uint16 = 0xFFF1
+const DefaultVendorID datatype.VendorID = 0xFFF1
 
 // DefaultPairTimeout bounds the search of [Controller.Pair] for the
 // device when its context has no deadline: a code no device answers
@@ -114,23 +111,25 @@ type Config struct {
 	DB *sql.DB
 	// Attestation is the trust store of the Product Attestation
 	// Authorities a node's attestation is checked against (required) —
-	// attestation.TestStore() for development devices, a DCL-backed
-	// store (controller/dcl) in production. There is no default: a
-	// controller that trusts the test PAAs by accident commissions
-	// counterfeit devices.
-	Attestation attestation.PAAStore
+	// [Trust] of the mode the host names, attestation.TestStore() for
+	// development devices alone, a DCL-backed store (controller/dcl) in
+	// production, attestation.Unchecked() to check no chain. There is no
+	// default, and nil is an [ErrConfiguration]: a controller that trusts
+	// the test PAAs by accident commissions counterfeit devices, and one
+	// that checks nothing by accident commissions any device.
+	Attestation PAAStore
 	// Scanners are told to forget a device once it is commissioned — a
 	// BLE scanner (controller/ble.Scanner) still holding its commissioning
 	// advertisement, say: matter.js's ScannerSet, which the commissioner
 	// walks after the commissioning steps succeeded
 	// (packages/protocol/src/peer/ControllerCommissioner.ts:321-341,
 	// :721-723 at db021da0). nil is none.
-	Scanners []commissioner.CommissionedScanner
+	Scanners []CommissionedScanner
 	// Listen is the UDP address to listen on; "" is "[::]:0".
 	Listen string
 	// VendorID is our fabric's vendor ID on its first run; 0 is
 	// [DefaultVendorID]. A loaded fabric keeps its own.
-	VendorID uint16
+	VendorID datatype.VendorID
 	// Label is our fabric's label on its first run.
 	Label string
 	// Logger receives the stack's logs; nil is slog.Default().
@@ -138,17 +137,13 @@ type Config struct {
 	// Node configures every client node of the registry (client.Config;
 	// its Logger defaults to Logger, its Clock to Clock).
 	Node client.Config
-	// HooksFor, when set, returns the hooks of the client node with local
-	// id ("peer1", …) in place of Node.Hooks, so a host tells its nodes'
-	// reports, events and subscription signals apart
-	// (client.RegistryConfig.HooksFor) — matter.js gives each paired node
-	// its own events (packages/matter.js/src/device/PairedNode.ts:277-290
-	// at db021da0, attributeChanged and eventTriggered among them).
-	HooksFor func(id string) client.Hooks
 	// ManualStart leaves the commissioned nodes stopped when New returns;
 	// false starts each, as matter.js's start connects them unless
 	// autoConnect is false (CommissioningController.ts:878-880 at db021da0). A
-	// program that only pairs, or reads once, sets it.
+	// program that only pairs, or reads once, sets it; so does one that
+	// observes its nodes from their start: it registers its observers on
+	// [Controller.Registry] (client.Registry.OnNode…) and then starts the
+	// nodes with the registry's Start.
 	ManualStart bool
 	// KeepOnboardingCodes keeps the QR or manual pairing code of every
 	// device [Controller.Pair] commissions with the node
@@ -163,7 +158,7 @@ type Config struct {
 	// device — and the database then holds one per node.
 	KeepOnboardingCodes bool
 	// Sealer seals the secrets of the controller's database at rest
-	// (opt-in, off by default), the same sealer node.Store.Sealer takes;
+	// (opt-in, off by default), the same sealer node.StorePath.Sealer and node.StoreDB.Sealer take;
 	// [NewAESGCMSealer] builds the module's own.
 	// New opens the store with store.NewSealed and the node registry with
 	// sqlstore.NewSealed: what is sealed is the CA (controller.ca, with
@@ -186,21 +181,21 @@ type Config struct {
 	// first); without one, New fails reading the sealed CA with
 	// [ErrNoSealer]. The node registry carries its own seal canary
 	// (sqlstore.NewSealed).
-	Sealer store.Sealer
+	Sealer Sealer
 	// Names opens the DNS-SD browser; nil is discovery.Open. A test
 	// passes one over its own socket.
-	Names func(*slog.Logger) (*discovery.Names, error)
+	Names func(*slog.Logger) (*DiscoveryNames, error)
 	// Clock is the time source of the whole stack — the exchanges' and
 	// MRP's timers, the certificate authority's issuing instant, the
 	// peers' back-off, the subscriptions' liveness, the registry's
 	// expiry; nil is the system clock. A test passes its fake clock
 	// (fabrictest.Site.ControllerConfig).
-	Clock clock.Clock
+	Clock Clock
 	// Listener, when set, is the UDP socket the controller serves on in
 	// place of opening Listen: New serves its datagrams and Close closes
 	// it, as a New that fails does. A test passes one on its own network
 	// (fabrictest.Site.ControllerConfig); a program leaves it nil.
-	Listener *udp.Listener
+	Listener *UDPListener
 	// CAKey, when set, is the root key of our certificate authority, held
 	// outside the database: a P-256 crypto.Signer over a key file
 	// (controller/ca/keyfile), an HSM or a KMS (ca.Config.RootSigner). A
@@ -221,7 +216,7 @@ type Config struct {
 	// (client/peer NetworkProfiles; matter.js NetworkServer.State.profiles,
 	// packages/node/src/behavior/system/network/NetworkServer.ts:162-183,
 	// :254 at db021da0). nil keeps the defaults.
-	Networks *peer.ProfilesConfig
+	Networks *NetworkProfiles
 	// OwnNetworkProfile is the profile of our own network, whose margin
 	// pads every exchange's sends: matter.js ownNetworkProfileId
 	// (NetworkServer.ts:238-242, "fast" by default, "thread" on a Thread
@@ -240,11 +235,11 @@ type Config struct {
 	// from 0 to the field's bound is [ErrConfiguration].
 	Sessions *SessionIntervals
 	// TransportPreference is the transport each peer prefers for its
-	// connections: exchange.TransportTCP is a soft hint — a connection
+	// connections: route.TransportTCP is a soft hint — a connection
 	// falls back to UDP when the peer does not serve TCP — and needs
 	// TCP.Outgoing; anything else is UDP (NetworkServer.ts:225-228,
 	// NetworkClient.ts:73-79 at db91886c).
-	TransportPreference exchange.Transport
+	TransportPreference Transport
 	// PeerTiming sets the connection timing of the controller's peer set,
 	// every parameter [client.Timing] names: the connection timeout, the
 	// address stagger, the delays after an error, the kick and probe
@@ -260,7 +255,7 @@ type Config struct {
 	// GroupTransport is the transport group messages leave on; nil is the
 	// controller's own UDP socket, as matter.js's node sends from its own
 	// interface. A test hands a redirecting transport here.
-	GroupTransport groups.MulticastTransport
+	GroupTransport GroupTransport
 	// BorderRouters configures the passive Thread border-router registry
 	// the controller keeps on its DNS-SD cache ([Controller.BorderRouters],
 	// thread/brdiscovery); the zero value keeps one, as matterjs-server's
@@ -274,14 +269,14 @@ type Config struct {
 	// Advertiser publishes the Advertise record; nil is
 	// mdns.NewResponder(), which Close closes. A test passes
 	// mdns.NewNoop().
-	Advertiser mdns.Advertiser
+	Advertiser Advertiser
 	// DCL configures the controller's ledger services ([DCLConfig]); the
 	// zero value is the production ledger, online.
 	DCL DCLConfig
 	// Diagnostics sizes the controller's diagnostic trace
 	// ([Controller.DiagnosticEvents]); the zero value keeps
 	// diag.DefaultDiagnosticsCapacity events.
-	Diagnostics diag.Diagnostics
+	Diagnostics Diagnostics
 	// MaxReportBytesPerSession bounds the report chunks the interactions of
 	// one session hold while the rest of their chunks arrive, each charged
 	// its message payload, its entries and its decoded elements (the
@@ -340,14 +335,14 @@ type Controller struct {
 	log       *slog.Logger
 	// keepCodes is Config.KeepOnboardingCodes.
 	keepCodes bool
-	clock     clock.Clock
-	fabric    *commissioner.Fabric
+	clock     Clock
+	fabric    *Fabric
 	mgr       *exchange.Manager
-	names     *discovery.Names
-	brs       *brdiscovery.Registry
-	peers     *peer.Set
+	names     *DiscoveryNames
+	brs       *BorderRouterRegistry
+	peers     *PeerSet
 	subs      *interaction.Subscriptions
-	com       *commissioner.Commissioner
+	com       *Commissioner
 	reg       *client.Registry
 	// stopping is the registry a Close left with nodes still stopping —
 	// report jobs and the store's final flush queued behind a hook that
@@ -357,7 +352,7 @@ type Controller struct {
 	// the other.
 	stopping *client.Registry
 	eraseMu  sync.Mutex
-	udp      *udp.Listener
+	udp      *UDPListener
 	stop     func()
 	// stopTCP closes the TCP listener (tcp.go); tcpAddr is its address;
 	// tcp is the configuration they follow.
@@ -369,7 +364,7 @@ type Controller struct {
 	// adv is the advertiser of the controller's records (the commissioner
 	// record, the operational record of a served tree); advOwn says Close
 	// closes it.
-	adv    mdns.Advertiser
+	adv    Advertiser
 	advOwn bool
 	// served is the controller's own endpoint tree (serve.go), nil
 	// without one.
@@ -379,7 +374,7 @@ type Controller struct {
 	// vendor information service built on first use (vendorinfo.go).
 	dcl        DCLConfig
 	vendorMu   sync.Mutex
-	vendorInfo *dcl.VendorInfoService
+	vendorInfo *VendorInfoService
 	// vendorBuilding is closed when the build of vendorInfo in flight
 	// ends; nil while none runs. The build runs without vendorMu, so
 	// Close does not wait for the ledger (review II, R2-P6-err-2317).
@@ -387,7 +382,7 @@ type Controller struct {
 
 	// The OTA push (ota.go): the update manager and the reboot armer;
 	// registry is reg for the node hooks, which run while New builds it.
-	ota atomic.Pointer[softwareupdate.Manager]
+	ota atomic.Pointer[updates.Manager]
 	// otaHandoffs are the update manager's NodeDeleted calls the node
 	// hooks handed off (ota_handoff.go).
 	otaHandoffs otaHandoffs
@@ -395,7 +390,7 @@ type Controller struct {
 	armer       *peer.RebootResubscribeArmer
 	armerObs    atomic.Pointer[armerObserver] // a test seam, nil in production (ota.go)
 	// groups is the controller's group sender (groups.go).
-	groups *groups.Manager
+	groups *Groups
 	// otaProvider is the OTA provider on the controller's identity
 	// (ota_provider.go), nil without Config.OTA.
 	otaProvider *otaProvider
@@ -406,7 +401,7 @@ type Controller struct {
 	// stop of the discovery watch.
 	diagRing *diagevent.Ring
 	metrics  contract.Metrics
-	peerSet  atomic.Pointer[peer.Set]
+	peerSet  atomic.Pointer[PeerSet]
 	// live holds the components the background callbacks reach — the
 	// reboot armer's timers, the peer set's and the subscriptions'
 	// session hooks, the update manager's session lookup. Those run on
@@ -416,7 +411,7 @@ type Controller struct {
 	// that finds nil does nothing (review II, R2-P6-conc-2305).
 	live struct {
 		mgr   atomic.Pointer[exchange.Manager]
-		peers atomic.Pointer[peer.Set]
+		peers atomic.Pointer[PeerSet]
 		subs  atomic.Pointer[interaction.Subscriptions]
 	}
 	// closeMu is the controller's one closed gate: Close sets closed
@@ -443,7 +438,7 @@ func checkRequired(cfg *Config) error {
 	case cfg.DB == nil:
 		return fmt.Errorf("%w: DB is required", ErrConfiguration)
 	case cfg.Attestation == nil:
-		return fmt.Errorf("%w: Attestation is required (attestation.TestStore() for development devices)", ErrConfiguration)
+		return fmt.Errorf("%w: Attestation is required (Trust(attestation.Development) for development devices, attestation.Unchecked() to check no chain)", ErrConfiguration)
 	case cfg.MaxReportBytesPerSession < 0:
 		return fmt.Errorf("%w: MaxReportBytesPerSession %d is negative", ErrConfiguration, cfg.MaxReportBytesPerSession)
 	case cfg.MaxImageBytesPerNode < 0:
@@ -501,12 +496,12 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 		return nil, err
 	}
 	keep := ca.SettingStore{Settings: c.st} // "controller.ca" and "controller.ca.fabric"
-	authority, err := ca.New(ca.Config{Store: keep, Clock: clk, RootSigner: cfg.CAKey})
+	authority, err := ca.New(ctx, ca.Config{Store: keep, Clock: clk, RootSigner: cfg.CAKey})
 	if err != nil {
 		return nil, err
 	}
-	fcfg := commissioner.FabricConfig{VendorID: vendor, Label: cfg.Label, Store: keep, FabricID: max(random(), 1), RootNodeID: random()%0xFFFF_FFEF_FFFF_FFFF + 1}
-	if _, found, err := keep.LoadFabric(); err != nil { //nolint:contextcheck // the settings store's Load takes no context
+	fcfg := commissioner.FabricConfig{VendorID: vendor, Label: cfg.Label, Store: keep, FabricID: datatype.FabricID(max(random(), 1)), RootNodeID: datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF + 1), Logger: log}
+	if _, found, err := keep.LoadFabric(ctx); err != nil {
 		return nil, err
 	} else if found {
 		fcfg.FabricID, fcfg.RootNodeID = 0, 0 // the stored record decides
@@ -515,7 +510,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// controller does for the fabric it keeps itself (FabricAuthority
 	// defaultFabric with rotateNoc, packages/matter.js/src/MatterController.ts:402-415
 	// at db021da0).
-	if c.fabric, err = commissioner.NewFabricAuthority(authority, log).DefaultFabric(fcfg, true); err != nil {
+	if c.fabric, err = commissioner.NewFabricAuthority(authority, log).DefaultFabric(ctx, fcfg, true); err != nil {
 		return nil, err
 	}
 	// The own fabric row before the socket opens and the CASE responder is
@@ -536,11 +531,10 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// socket opened and before the peer set and the CASE responder below
 	// read the table.
 	resumption := handshake.NewStoreResumption(c.st)
-	fabrics := []*commissioner.Fabric{c.fabric}
+	fabrics := []*Fabric{c.fabric}
 	pctx := peer.Context{
 		Exchanges: c.mgr, Names: c.names, Fabrics: c.fabric.Lookup, Resumption: resumption, Logger: log, Clock: clk, Networks: networks,
-		TransportPreference: cfg.TransportPreference, SessionAdded: c.sessionAdded, PeerAdded: c.peerAdded,
-		PeerRemoved: c.peerRemoved, Timing: cfg.PeerTiming,
+		TransportPreference: cfg.TransportPreference, Timing: cfg.PeerTiming,
 	}
 	if cfg.TCP.Outgoing {
 		pctx.DialTCP = c.dialTCP()
@@ -563,7 +557,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	}); err != nil {
 		return nil, err
 	}
-	if err := c.openRegistry(cfg, fabrics, clk, log); err != nil { //nolint:contextcheck // the registry's hooks run on its own lifetime, as otaHooks notes
+	if err := c.openRegistry(ctx, cfg, fabrics, clk, log); err != nil {
 		return nil, err
 	}
 	if err := c.serveAndStart(ctx, cfg, log); err != nil {
@@ -579,7 +573,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 
 // openRegistry builds the node registry over the commissioner and, with
 // OTA, starts the OTA push: the steps of [New] after the commissioner.
-func (c *Controller) openRegistry(cfg Config, fabrics []*commissioner.Fabric, clk clock.Clock, log *slog.Logger) error {
+func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fabric, clk Clock, log *slog.Logger) error {
 	nodeCfg := cfg.Node
 	if nodeCfg.Logger == nil {
 		nodeCfg.Logger = log
@@ -587,25 +581,19 @@ func (c *Controller) openRegistry(cfg Config, fabrics []*commissioner.Fabric, cl
 	if nodeCfg.Clock == nil {
 		nodeCfg.Clock = clk
 	}
-	hooksFor := cfg.HooksFor
-	if hooksFor == nil {
-		// The registry takes Node.Hooks without HooksFor; the chains below
-		// replace HooksFor, so they start from them.
-		node := nodeCfg.Hooks
-		hooksFor = func(string) client.Hooks { return node }
-	}
-	if cfg.OTA != nil {
-		hooksFor = c.otaHooks(hooksFor) //nolint:contextcheck // node hooks carry no context; the manager's work runs on its own lifetime
-	}
-	hooksFor = c.diagHooks(hooksFor)
 	var err error
-	//nolint:contextcheck // as commissioner.New
-	if c.reg, err = client.NewRegistry(client.RegistryConfig{
+	if c.reg, err = client.NewRegistry(ctx, client.RegistryConfig{
 		Store: c.nodeStore, Commissioner: c.com, Peers: c.peers, Exchanges: c.mgr,
-		Fabrics: fabrics, Subscriptions: c.subs, Logger: log, Clock: clk, Node: nodeCfg, HooksFor: hooksFor, AutoStart: !cfg.ManualStart,
+		Fabrics: fabrics, Subscriptions: c.subs, Logger: log, Clock: clk, Node: nodeCfg, AutoStart: true,
 		MaxImageBytesPerNode: cfg.MaxImageBytesPerNode,
 	}); err != nil {
 		return err
+	}
+	// The controller observes its nodes as a host does, and first: the
+	// trace, then the update manager, then whatever the host registers.
+	c.observeTrace(c.reg)
+	if cfg.OTA != nil {
+		c.observeOTA(c.reg) //nolint:contextcheck // the observers carry no context; the manager's work runs on its own lifetime
 	}
 	c.registry.Store(c.reg)
 	c.startTrace()
@@ -642,8 +630,31 @@ func (c *Controller) openPeers(pctx peer.Context) (err error) {
 	if c.peers, err = peer.NewSet(pctx); err != nil {
 		return err
 	}
+	// The controller observes its peers as a host would: the reboot armer
+	// first, then the diagnostic trace. Both see every session of a peer,
+	// also one an Adopt of the same address hands it while they register:
+	// its announcement waits until they returned (peer.Set.OnPeerAdded).
+	c.peers.OnPeerAdded(func(p *peer.Peer) {
+		p.OnSessionAdded(c.sessionAdded)
+	})
+	c.peers.OnPeerAdded(c.peerAdded)
+	c.peers.OnPeerRemoved(c.peerRemoved)
+	c.peers.OnSessionMigrated(c.sessionMigrated)
 	c.live.peers.Store(c.peers)
 	return nil
+}
+
+// sessionMigrated closes the subscriptions of a peer whose session the
+// address monitor moved to another of its addresses, so they are
+// re-established, as matter.js's address monitor does after it moved the
+// session (PeerAddressMonitor.ts:243-246 at db91886c,
+// interaction.subscriptions.closeForPeer). It runs on the monitor's
+// goroutine, which Close does not wait for: it reads the registry from
+// live and does nothing once Close cleared it.
+func (c *Controller) sessionMigrated(addr client.PeerAddress) {
+	if subs := c.live.subs.Load(); subs != nil {
+		subs.CloseForPeer(addr)
+	}
 }
 
 // openSubscriptions builds the client subscriptions and publishes them to
@@ -706,7 +717,7 @@ func openStores(ctx context.Context, cfg Config, log *slog.Logger) (st *store.St
 // the own profile's margin, the TCP listener with TCP.Incoming and the
 // commissioner advertisement with Advertise: the steps of [New] between
 // the fabric and the peers.
-func (c *Controller) openTransports(ctx context.Context, cfg Config, listen string, openNames func(*slog.Logger) (*discovery.Names, error), clk clock.Clock, log *slog.Logger) (*peer.NetworkProfiles, error) {
+func (c *Controller) openTransports(ctx context.Context, cfg Config, listen string, openNames func(*slog.Logger) (*DiscoveryNames, error), clk Clock, log *slog.Logger) (*peer.NetworkProfiles, error) {
 	networks := peer.NewNetworkProfiles(clk, nil, log)
 	if cfg.Networks != nil {
 		networks.SetDefaults(*cfg.Networks)
@@ -715,7 +726,7 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	if err != nil {
 		return nil, fmt.Errorf("%w: OwnNetworkProfile: %w", ErrConfiguration, err)
 	}
-	if err := cfg.Sessions.validate(); err != nil {
+	if err := validSessions(cfg.Sessions); err != nil {
 		return nil, err
 	}
 	l := cfg.Listener
@@ -753,11 +764,11 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 // openNetwork opens the socket (or takes the one [Config].Listener
 // gives), the exchanges over it and DNS-SD: the steps of [New] between
 // the fabric and the peers.
-func (c *Controller) openNetwork(ctx context.Context, listen string, l *udp.Listener, openNames func(*slog.Logger) (*discovery.Names, error), xcfg exchange.Config) error {
+func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListener, openNames func(*slog.Logger) (*DiscoveryNames, error), xcfg exchange.Config) error {
 	log := c.log
 	if l == nil {
 		var err error
-		if l, err = udp.New(udp.Config{LocalAddr: listen}); err != nil {
+		if l, err = udp.New(udp.Config{LocalAddr: listen, Logger: log}); err != nil {
 			return err
 		}
 	}
@@ -770,7 +781,7 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *udp.List
 	c.live.mgr.Store(c.mgr)
 	serveCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	served := make(chan struct{})
-	handle := c.mgr.HandleDatagram // bound here: Close clears c.mgr while Serve runs
+	mgr := c.mgr // bound here: Close clears c.mgr while Serve runs
 	// A secure session's datagrams are handled in arrival order
 	// (message.SessionOrderKey), as the node's are: matter.js runs one
 	// unawaited chain per datagram (ExchangeManager.ts:661 at db021da0) and
@@ -778,12 +789,12 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *udp.List
 	// before the next I/O callback (a runtime property); chip dispatches
 	// run-to-completion on its one thread (ExchangeMgr.cpp:295-302 at
 	// 6170af84). So a request on a later exchange cannot overtake the
-	// acknowledgement that finished a BDX transfer. HandleDatagram never
+	// acknowledgement that finished a BDX transfer. HandleMessage never
 	// waits for a later datagram of its own session — protocol handlers run
 	// on goroutines of their own — so the turn is released on return.
 	go func() {
 		defer close(served)
-		_ = l.ServeOrdered(serveCtx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { handle(buf, src) })
+		_ = l.ServeOrdered(serveCtx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	c.stop = func() { cancel(); <-served; _ = l.Close() }
 	if c.names, err = openNames(log); err != nil {
@@ -880,7 +891,7 @@ func (c *Controller) Close(ctx context.Context) error {
 		c.stopTCP = nil
 	}
 	if c.mgr != nil {
-		c.mgr.Close()
+		errs = append(errs, c.mgr.Close(ctx))
 		c.mgr = nil
 	}
 	c.stop()
@@ -994,7 +1005,7 @@ type BorderRouterConfig struct {
 // matterjs-server at 0bd06f2). Nil when [BorderRouterConfig].Disabled;
 // the registry's methods are safe on nil (no entries, no events). Nil
 // once Close has begun.
-func (c *Controller) BorderRouters() *brdiscovery.Registry {
+func (c *Controller) BorderRouters() *BorderRouterRegistry {
 	if _, ok := c.open(); !ok {
 		return nil
 	}
@@ -1002,8 +1013,13 @@ func (c *Controller) BorderRouters() *brdiscovery.Registry {
 }
 
 // Registry is the registry of the paired nodes: Commissioned lists them,
-// Get finds one by id. A seam of the role (docs/guides/advanced-seams.md).
-// Nil once Close has begun.
+// Get finds one by id, and its OnNode… registrations observe every node's
+// events (matter.js gives each paired node its own events,
+// packages/matter.js/src/device/PairedNode.ts:277-290 at db021da0,
+// attributeChanged and eventTriggered among them). A registration sees
+// the events from the moment it is made; [Config].ManualStart says how to
+// see a node's from its start. A seam of the role
+// (docs/guides/advanced-seams.md). Nil once Close has begun.
 func (c *Controller) Registry() *client.Registry {
 	st, _ := c.open()
 	return st.reg
@@ -1023,11 +1039,11 @@ func (c *Controller) Nodes() []*client.Node {
 // while the controller was open.
 type stack struct {
 	reg    *client.Registry
-	peers  *peer.Set
-	com    *commissioner.Commissioner
-	names  *discovery.Names
-	groups *groups.Manager
-	bdx    *bdx.Responder
+	peers  *PeerSet
+	com    *Commissioner
+	names  *DiscoveryNames
+	groups *Groups
+	bdx    *BDXResponder
 }
 
 // open is the stack of an open controller, read under the closed gate;
@@ -1049,7 +1065,7 @@ func (c *Controller) open() (stack, bool) {
 
 // Fabric is our fabric: its ID, our node ID, the root of trust. A seam of
 // the role.
-func (c *Controller) Fabric() *commissioner.Fabric { return c.fabric }
+func (c *Controller) Fabric() *Fabric { return c.fabric }
 
 // Peers is the peer set the registry and the commissioner reach nodes
 // through: a program that talks to a node it did not pair through the
@@ -1058,7 +1074,7 @@ func (c *Controller) Fabric() *commissioner.Fabric { return c.fabric }
 // Commissioner().Interaction. A seam of the role — matter.js's node
 // peers (packages/node/src/node/client/Peers.ts:93 at db021da0).
 // Nil once Close has begun.
-func (c *Controller) Peers() *peer.Set {
+func (c *Controller) Peers() *PeerSet {
 	st, _ := c.open()
 	return st.peers
 }
@@ -1066,7 +1082,7 @@ func (c *Controller) Peers() *peer.Set {
 // Clock is the time source of the controller's stack ([Config.Clock], the
 // system clock without one), for a service composed over the controller
 // that paces on the same clock.
-func (c *Controller) Clock() clock.Clock { return c.clock }
+func (c *Controller) Clock() Clock { return c.clock }
 
 // TCP is the controller's TCP configuration ([Config.TCP]): whether it
 // accepts and whether it opens TCP connections.
@@ -1079,7 +1095,7 @@ func (c *Controller) Addr() *net.UDPAddr { return c.udp.LocalAddr() }
 
 // Commissioner is the commissioner the registry pairs through. A seam of
 // the role. Nil once Close has begun.
-func (c *Controller) Commissioner() *commissioner.Commissioner {
+func (c *Controller) Commissioner() *Commissioner {
 	st, _ := c.open()
 	return st.com
 }
@@ -1093,14 +1109,14 @@ type PairOptions struct {
 	AutoSubscribe *bool
 	// OnAttestationFailure decides a node whose attestation fails; the zero
 	// value rejects it (attestation.Reject()).
-	OnAttestationFailure attestation.Policy
+	OnAttestationFailure AttestationPolicy
 	// BLE, when set, is the Bluetooth LE central Pair finds the device
 	// through, by its advertisement in place of DNS-SD, and commissions it
 	// over BTP: PASE over BLE, then the network steps put the device on
 	// WiFi or Thread, where CASE finds it over DNS-SD (ADR 0024). A device
 	// on BLE has no network yet, so one of WiFi and Thread is required
 	// ([ErrConfiguration] otherwise). The BlueZ central is ble/bluez's.
-	BLE ble.Central
+	BLE BLECentral
 	// Address, when set, is the device's UDP address: Pair dials it
 	// without DNS-SD — no advertisement is needed — as a client.Device
 	// holding that address alone (no instance id, no TXT record, so the
@@ -1116,8 +1132,8 @@ type PairOptions struct {
 	// provisions on a device that advertises Wi-Fi or Thread
 	// (commissioner.Options.WiFiNetwork, ThreadNetwork); nil provisions
 	// none.
-	WiFi   *commissioner.WiFiNetwork
-	Thread *commissioner.ThreadNetwork
+	WiFi   *WiFiNetwork
+	Thread *ThreadNetwork
 	// TermsAndConditions is the user's acknowledgement of the device's
 	// terms and conditions (commissioner.Options.TermsAndConditions): the
 	// commissioning sends it with SetTCAcknowledgements before
@@ -1127,7 +1143,7 @@ type PairOptions struct {
 	// *commissioner.TermsRequiredError naming the version; a caller shows
 	// the terms and pairs again with the acknowledgement. nil acknowledges
 	// nothing, as a device without terms needs.
-	TermsAndConditions *commissioner.TermsAndConditionsAcknowledgement
+	TermsAndConditions *TermsAndConditionsAcknowledgement
 	// Progress, when set, is called as each step of the pairing starts
 	// and ends ([PairingStep]): the search for the device (skipped with
 	// Address), PASE, the commissioning steps under matter.js's names,
@@ -1138,7 +1154,7 @@ type PairOptions struct {
 	// It is the commissioner's Options.Progress, which Edit may replace.
 	Progress func(PairingStep)
 	// Edit adjusts the commissioner's options last (a seam).
-	Edit func(*commissioner.Options)
+	Edit func(*CommissioningOptions)
 	// CommissionTimeout, when positive, bounds the commissioning of a
 	// device once it is reached — from PASE to the commit cut-off, for each
 	// device a search found and for one [PairOptions].Address or
@@ -1198,10 +1214,10 @@ type PairingPhase = commissioner.StepPhase
 
 // The phases of a [PairingStep].
 const (
-	PairingStarted   = commissioner.StepStarted
-	PairingSucceeded = commissioner.StepSucceeded
-	PairingFailed    = commissioner.StepFailed
-	PairingSkipped   = commissioner.StepSkipped
+	PairingStarted   PairingPhase = commissioner.StepStarted
+	PairingSucceeded PairingPhase = commissioner.StepSucceeded
+	PairingFailed    PairingPhase = commissioner.StepFailed
+	PairingSkipped   PairingPhase = commissioner.StepSkipped
 )
 
 // Pair finds the commissionable device a QR code ("MT:…") or a manual
@@ -1385,13 +1401,13 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 // [client.CommissionOptions].CommissionTimeout, so that one
 // implementation (internal/commissionbound) bounds the commissioning and
 // the bound ends at the commit cut-off on both paths (go-fabric#675).
-func (opts PairOptions) commissionContext(ctx context.Context, clk clock.Clock) (bounded context.Context, cancel context.CancelFunc, ended func(error) error, remaining func() time.Duration) {
+func (opts PairOptions) commissionContext(ctx context.Context, clk Clock) (bounded context.Context, cancel context.CancelFunc, ended func(error) error, remaining func() time.Duration) {
 	return commissionbound.WithRemaining(ctx, clk, opts.CommissionTimeout, "PairOptions.CommissionTimeout")
 }
 
 // keptCode is the code to keep for a commissioning with the options o:
 // none when Edit replaced the passcode the code carries.
-func (opts PairOptions) keptCode(o commissioner.Options, passcode uint32) string {
+func (opts PairOptions) keptCode(o CommissioningOptions, passcode uint32) string {
 	if o.Passcode != passcode {
 		return ""
 	}
@@ -1402,8 +1418,8 @@ func (opts PairOptions) keptCode(o commissioner.Options, passcode uint32) string
 // the channel (nil over IP), the network, the terms acknowledgement,
 // progress and the attestation policy (Reject by default), then
 // opts.Edit.
-func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, opts PairOptions, progress func(PairingStep)) commissioner.Options {
-	o := commissioner.Options{
+func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, opts PairOptions, progress func(PairingStep)) CommissioningOptions {
+	o := CommissioningOptions{
 		Passcode: passcode, OnAttestationFailure: opts.OnAttestationFailure,
 		Channel: channel, WiFiNetwork: opts.WiFi, ThreadNetwork: opts.Thread,
 		TermsAndConditions: opts.TermsAndConditions, Progress: progress,

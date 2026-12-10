@@ -8,6 +8,9 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -18,14 +21,14 @@ type endpointZeroDenied struct {
 	status im.StatusCode
 }
 
-func (d *endpointZeroDenied) CheckACL(_ context.Context, _ uint8, _ uint64, _ []uint32, ep uint16, _ uint32, _ uint8) im.StatusCode {
+func (d *endpointZeroDenied) CheckACL(_ context.Context, subject contract.Subject, ep datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) im.StatusCode {
 	if ep == 0 {
 		return d.status
 	}
 	return im.StatusSuccess
 }
 
-func (d *endpointZeroDenied) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
+func (d *endpointZeroDenied) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	if !p.HasEndpoint {
 		p0, p1 := p, p
 		p0.Endpoint, p0.HasEndpoint = 0, true
@@ -52,7 +55,7 @@ func TestPrimingReportAnswersADeniedConcretePath(t *testing.T) {
 	denied := accessControlACLPath()
 	allowed := im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true, Attribute: 0, HasAttribute: true}
 	wildcard := im.ConcreteAttributePath{Cluster: 6, HasCluster: true, Attribute: 0, HasAttribute: true}
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 0x1111, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	b := &Bridge{logger: slog.New(slog.DiscardHandler)}
 
 	for _, status := range []im.StatusCode{im.StatusUnsupportedAccess, im.StatusAccessRestricted} {
@@ -89,9 +92,9 @@ type countingReads struct {
 	reads int
 }
 
-func (d *countingReads) Read(ctx context.Context, p im.ConcreteAttributePath) []im.ReadResult {
+func (d *countingReads) Read(ctx context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	d.reads++
-	return d.endpointZeroDenied.Read(ctx, p)
+	return d.endpointZeroDenied.Read(ctx, subject, p)
 }
 
 // TestPrimingMatchesStopsAtTheFirstMatch: whether a Subscribe matches
@@ -101,11 +104,11 @@ func (d *countingReads) Read(ctx context.Context, p im.ConcreteAttributePath) []
 // priming report gives its statuses plays no part in it.
 func TestPrimingMatchesStopsAtTheFirstMatch(t *testing.T) {
 	t.Parallel()
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 0x1111, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	b := &Bridge{logger: slog.New(slog.DiscardHandler)}
 	paths := make([]im.ConcreteAttributePath, 5)
 	for i := range paths {
-		paths[i] = im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true, Attribute: uint32(i), HasAttribute: true}
+		paths[i] = im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true, Attribute: datatype.AttributeID(i), HasAttribute: true}
 	}
 	d := &countingReads{endpointZeroDenied: endpointZeroDenied{status: im.StatusUnsupportedAccess}}
 	if !b.primingMatches(ctx, d, im.SubscribeRequest{AttributeRequests: paths}) {

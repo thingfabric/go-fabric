@@ -391,7 +391,7 @@ func TestPeripheralDisconnect(t *testing.T) {
 		}
 		return c2 != nil
 	})
-	if err := c2.Disconnect(); err != nil {
+	if err := c2.Disconnect(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(b.called(), string(fc2.device)+" "+ifaceDevice+".Disconnect") {
@@ -538,7 +538,7 @@ func TestPeripheralConfirmAfterRefusedCentral(t *testing.T) {
 	a.mu.Lock()
 	refused := a.conns[1]
 	a.mu.Unlock()
-	if err := refused.Disconnect(); err != nil { // as the bridge refuses it
+	if err := refused.Disconnect(context.Background()); err != nil { // as the bridge refuses it
 		t.Fatal(err)
 	}
 	errc := make(chan error, 1)

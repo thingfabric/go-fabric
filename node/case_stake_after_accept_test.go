@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -27,7 +28,7 @@ func TestAnUnacceptedSigma1ClosesNoLiveSession(t *testing.T) {
 		}
 		// Sessions this node opened, which the per-peer bound leaves
 		// alone, so the table fills without a walk per session.
-		if _, err := sessions.OpenFromSigmaAsInitiatorWithStake(stake, 1, 0x1, uint64(0x1000+i), 0x100, nil, sigma.SessionKeys{}); err != nil {
+		if _, err := sessions.OpenFromSigmaAsInitiatorWithStake(stake, 1, 0x1, datatype.NodeID(0x1000+i), 0x100, nil, sigma.SessionKeys{}); err != nil {
 			t.Fatalf("OpenFromSigmaAsInitiatorWithStake %d: %v", i, err)
 		}
 	}
@@ -46,7 +47,7 @@ func TestAnUnacceptedSigma1ClosesNoLiveSession(t *testing.T) {
 	if h == nil {
 		t.Fatal("no handler for the Sigma1")
 	}
-	_, _, _ = h.ProcessSigma1([]byte{0x15, 0x18})
+	_, _ = h.ProcessSigma1([]byte{0x15, 0x18})
 	if occ := sessions.Occupancy(); occ.Live != operational.SessionIDSpace {
 		t.Fatalf("after a Sigma1 that does not parse: occupancy %+v, want every live session kept", occ)
 	}

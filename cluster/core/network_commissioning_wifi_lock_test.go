@@ -8,8 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,7 +23,7 @@ import (
 // cluster without deadlocking it.
 func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	var w *WiFiNetworkCommissioning
 	blocked := 0
 	// The write runs on the command's goroutine: the cluster's lock is
@@ -33,18 +36,18 @@ func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 			return
 		}
 		w.mu.Unlock()
-		w.MatterRead(netcommAttrNetworks)
+		w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks)
 	}
 	var err error
 	w, err = NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: &simDriver{}, FailSafe: func() (uint8, bool) { return 0, true }, SetBreadcrumb: readsBack,
+		Driver: &simDriver{}, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: readsBack,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
 		name string
-		cmd  uint32
+		cmd  datatype.CommandID
 		req  any
 	}{
 		{"AddOrUpdateWiFiNetwork", netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12"), Breadcrumb: bc(1)}},
@@ -87,12 +90,12 @@ func (d *stallingWiFiDriver) ConnectNetwork(_ context.Context, _, _ []byte) (sta
 // on a null handle (:850-857).
 func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	armed := true
 	var crumbs []uint64
 	d := &stallingWiFiDriver{entered: make(chan struct{}), release: make(chan struct{})}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (uint8, bool) { return 0, armed },
+		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed },
 		SetBreadcrumb: func(v uint64) { crumbs = append(crumbs, v) },
 		// A held clock: the rejoin the expiry arms stays armed.
 		Clock: clocktest.New(time.Unix(0, 0)),

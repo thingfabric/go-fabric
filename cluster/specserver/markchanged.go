@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -26,7 +27,7 @@ var (
 // ChangeMarker is a server that reports a change of attributes it
 // computes on read ([Server.MarkChanged]).
 type ChangeMarker interface {
-	MarkChanged(attrIDs ...uint32) error
+	MarkChanged(attrIDs ...datatype.AttributeID) error
 }
 
 // MarkChanged reports attributes the host computes on read — served from
@@ -53,15 +54,14 @@ type ChangeMarker interface {
 // :205; Datasource.ts:151 advanceVersion). matter.js also refuses a call
 // before the behavior is initialized (:179-181); a Server exists only
 // constructed, so there is no such state.
-func (s *Server) MarkChanged(attrIDs ...uint32) error {
+func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 	return s.markChanged(nil, attrIDs...)
 }
 
 // markChanged is [Server.MarkChanged] inside tx, when it collects for this
-// server (internal/changetx): the change is told, and the version
-// advanced, when the host set closes tx. Reached from outside the package
-// through internal/specseam.MarkChangedIn.
-func (s *Server) markChanged(tx *changetx.Tx, attrIDs ...uint32) error {
+// server (a [Tx]'s): the change is told, and the version advanced, when
+// the host set commits ([Tx.MarkChanged]).
+func (s *Server) markChanged(tx *changetx.Tx, attrIDs ...datatype.AttributeID) error {
 	if len(attrIDs) == 0 {
 		return fmt.Errorf("%w: %s cannot report a change without naming an attribute", ErrNotReportable, s.def.Name)
 	}
@@ -112,7 +112,7 @@ func (s *Server) markChanged(tx *changetx.Tx, attrIDs ...uint32) error {
 // db021da0: the base backing's markChanged refuses ("only a server
 // behavior reports changes"), so a backing that does not own its version
 // never advances it.
-func MarkChanged(srv contract.ClusterServer, attrIDs ...uint32) error {
+func MarkChanged(srv contract.ClusterServer, attrIDs ...datatype.AttributeID) error {
 	m, ok := srv.(ChangeMarker)
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNoMarkChanged, srv)

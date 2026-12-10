@@ -47,6 +47,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
@@ -58,6 +60,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -224,7 +227,7 @@ func (p *ocuPair) dev() *node.Node { return p.pair.Device.Node() }
 // peer is the controller's peer of the device.
 func (p *ocuPair) peer() *peer.Peer {
 	p.t.Helper()
-	pr := fabrictestseam.Peers(p.pair.Controller).Get(*p.node.Record().PeerAddress)
+	pr := fabrictestseam.ControllerOf(p.pair.Controller).Peers().Get(*p.node.Record().PeerAddress)
 	if pr == nil {
 		p.t.Fatal("no peer")
 	}
@@ -232,7 +235,7 @@ func (p *ocuPair) peer() *peer.Peer {
 }
 
 // fabricIndex is the device's index of the fabric (deviceFabric).
-func (p *ocuPair) fabricIndex() uint8 {
+func (p *ocuPair) fabricIndex() datatype.FabricIndex {
 	p.t.Helper()
 	fs, err := p.dev().FabricInfos(ocuCtx(p.t))
 	if err != nil || len(fs) != 1 {
@@ -269,14 +272,14 @@ func (p *ocuPair) gc() *mattercore.GeneralCommissioning { return p.dev().Root().
 func (p *ocuPair) armed() bool { return p.gc().FailSafeArmed() }
 
 func (p *ocuPair) breadcrumb() uint64 {
-	v, _ := p.gc().MatterRead(gencomm.AttrBreadcrumb)
+	v, _ := p.gc().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gencomm.AttrBreadcrumb)
 	b, _ := v.(uint64)
 	return b
 }
 
 func (p *ocuPair) setBreadcrumb(v uint64) {
 	p.t.Helper()
-	if err := p.gc().MatterWrite(context.Background(), gencomm.AttrBreadcrumb, v); err != nil {
+	if _, err := p.gc().MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), gencomm.AttrBreadcrumb, v); err != nil {
 		p.t.Fatal(err)
 	}
 }
@@ -284,8 +287,8 @@ func (p *ocuPair) setBreadcrumb(v uint64) {
 // expireFailsafe ends the device's fail-safe as an expiry does: the
 // device rolls back the pending NOC.
 func (p *ocuPair) expireFailsafe(ctx context.Context) {
-	ctx = im.WithFabricFilter(ctx, true, p.fabricIndex())
-	if _, err := p.gc().MatterInvoke(ctx, gencomm.CmdArmFailSafe, mattercore.ArmFailSafeRequest{}); err != nil {
+	ctx = contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: p.fabricIndex(), FabricFiltered: true})
+	if _, err := p.gc().MatterInvoke(ctx, gencomm.CmdArmFailSafe, gencomm.ArmFailSafeRequest{}); err != nil {
 		p.t.Error(err)
 	}
 }
@@ -312,7 +315,7 @@ type fault struct {
 
 // intercept is interceptCommand (:315-355): the number of attempts to
 // send the command.
-func (p *ocuPair) intercept(cluster, command uint32, f fault) *atomic.Int32 {
+func (p *ocuPair) intercept(cluster datatype.ClusterID, command datatype.CommandID, f fault) *atomic.Int32 {
 	sent := new(atomic.Int32)
 	p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
 		next := s.Invoke
@@ -340,7 +343,7 @@ func (p *ocuPair) intercept(cluster, command uint32, f fault) *atomic.Int32 {
 
 // answer replaces the device's handling of a command: fn returns the
 // answer the controller sees; next delivers the command to the device.
-func (p *ocuPair) answer(cluster, command uint32, fn func(fields spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error)) {
+func (p *ocuPair) answer(cluster datatype.ClusterID, command datatype.CommandID, fn func(fields spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error)) {
 	p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
 		inner := s.Invoke
 		s.Invoke = func(ctx context.Context, ia *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error) {
@@ -378,7 +381,7 @@ func (p *ocuPair) refuseDisarm() {
 // missingResponse is reportMissingResponse (:375-412): the first matching
 // command's answer lacks its entry; delivered says whether the device
 // executed it.
-func (p *ocuPair) missingResponse(cluster, command uint32, delivered bool) {
+func (p *ocuPair) missingResponse(cluster datatype.ClusterID, command datatype.CommandID, delivered bool) {
 	var faulted atomic.Bool
 	p.answer(cluster, command, func(f spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error) {
 		if faulted.Swap(true) {
@@ -488,11 +491,11 @@ func (l nocList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (p *ocuPair) devicePublicKey() []byte {
 	p.t.Helper()
 	noc, icac := p.identity()
-	pub, err := p.pair.Controller.Fabric().Verifier.VerifyAndExtractPubKey(noc, icac)
+	subject, err := p.pair.Controller.Fabric().Verifier.Verify(noc, icac)
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	return keyBytes(p.t, pub)
+	return keyBytes(p.t, subject.PublicKey)
 }
 
 func keyBytes(t *testing.T, pub *ecdsa.PublicKey) []byte {
@@ -534,7 +537,7 @@ func (p *ocuPair) expectForgedRefused(forge func([]opcreds.NOCStruct) []opcreds.
 // now; the CA numbers its certificates in sequence.
 func (p *ocuPair) probeSerial() uint64 {
 	p.t.Helper()
-	noc, err := p.pair.Controller.CA().GenerateNOC(p.devicePublicKey(), p.pair.Controller.Fabric().FabricID, 0x4242, nil)
+	noc, err := p.pair.Controller.CA().GenerateNOC(context.Background(), p.devicePublicKey(), p.pair.Controller.Fabric().FabricID, 0x4242, nil)
 	if err != nil {
 		p.t.Fatal(err)
 	}
@@ -861,7 +864,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 
 	// § 11.18.6.9: UpdateNOC answers OK with the index of the updated
 	// fabric, which the update never changes.
-	answerUpdateNOCFor := func(p *ocuPair, index uint8, sent func(noc []byte)) {
+	answerUpdateNOCFor := func(p *ocuPair, index datatype.FabricIndex, sent func(noc []byte)) {
 		p.answer(opcreds.ClusterID, opcreds.CmdUpdateNoc, func(f spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error) {
 			if req, ok := f.(opcreds.UpdateNocRequest); ok && sent != nil {
 				sent(req.NocValue)
@@ -953,7 +956,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 
 	t.Run("refuses a fabric whose certificate authority the controller does not hold", func(t *testing.T) {
 		p := newOCUPair(t, ocuOptions{})
-		other, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+		other, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1041,20 +1044,20 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 
 	t.Run("refuses a reported NOC that another CA signed", func(t *testing.T) {
 		p := newOCUPair(t, ocuOptions{})
-		other, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+		other, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		f := p.pair.Controller.Fabric()
-		noc, err := other.GenerateNOC(p.devicePublicKey(), f.FabricID, p.node.Record().PeerAddress.NodeID, []uint32{0xfffd_0001})
+		noc, err := other.GenerateNOC(context.Background(), p.devicePublicKey(), f.FabricID, p.node.Record().PeerAddress.NodeID, []uint32{0xfffd_0001})
 		if err != nil {
 			t.Fatal(err)
 		}
 		p.expectForgedRefused(forged(noc))
 	})
 
-	ownNOC := func(p *ocuPair, fabricID, nodeID uint64, cats []uint32) []byte {
-		noc, err := p.pair.Controller.CA().GenerateNOC(p.devicePublicKey(), fabricID, nodeID, cats)
+	ownNOC := func(p *ocuPair, fabricID datatype.FabricID, nodeID datatype.NodeID, cats []uint32) []byte {
+		noc, err := p.pair.Controller.CA().GenerateNOC(context.Background(), p.devicePublicKey(), fabricID, nodeID, cats)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1185,11 +1188,11 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 	t.Run("keeps the CASE Authenticated Tags of the current NOC", func(t *testing.T) {
 		p := newOCUPair(t, withCATs)
 		tags := func() []uint32 {
-			cats, err := p.pair.Controller.Fabric().Verifier.PeerCATsFromNOC(p.noc())
+			c, err := mattercert.Decode(p.noc())
 			if err != nil {
 				t.Fatal(err)
 			}
-			return cats
+			return c.Subject.CASEAuthTags
 		}
 		if got := tags(); len(got) != 1 || got[0] != 0x1234_0001 {
 			t.Fatalf("CATs %#x", got)

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 )
 
 // TestContextPeerAdded: the set calls PeerAdded once for every peer that
@@ -21,23 +20,21 @@ import (
 func TestContextPeerAdded(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
-	var added []handshake.PeerAddress
-	sessions := map[handshake.PeerAddress]int{}
-	var h *harness
-	h = newHarness(t, func(c *Context) {
-		c.PeerAdded = func(p *Peer) {
-			if !h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it
-				t.Errorf("peer %v is not in the set yet", p.Address())
-			}
-			mu.Lock()
-			added = append(added, p.Address())
-			mu.Unlock()
-			p.Observe(Observer{SessionAdded: func(*exchange.Session) {
-				mu.Lock()
-				sessions[p.Address()]++
-				mu.Unlock()
-			}})
+	var added []exchange.PeerAddress
+	sessions := map[exchange.PeerAddress]int{}
+	h := newHarness(t, nil)
+	h.set.OnPeerAdded(func(p *Peer) {
+		if !h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it
+			t.Errorf("peer %v is not in the set yet", p.Address())
 		}
+		mu.Lock()
+		added = append(added, p.Address())
+		mu.Unlock()
+		p.OnSessionAdded(func(*exchange.Session) {
+			mu.Lock()
+			sessions[p.Address()]++
+			mu.Unlock()
+		})
 	})
 	s := h.secureSession(t, 0x60, udpAddr(addr1))
 	p := h.set.Adopt(s)
@@ -47,7 +44,7 @@ func TestContextPeerAdded(t *testing.T) {
 	if again := h.set.Adopt(h.secureSession(t, 0x61, udpAddr(addr1))); again != p {
 		t.Fatal("a second session made another peer")
 	}
-	if _, err := h.set.For(handshake.PeerAddress{FabricIndex: 1, NodeID: testNode + 1}); err != nil {
+	if _, err := h.set.For(exchange.PeerAddress{FabricIndex: 1, NodeID: testNode + 1}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.set.For(p.Address()); err != nil {
@@ -74,11 +71,11 @@ type verdict struct {
 func observeVerdicts(p *Peer) func() []verdict {
 	var mu sync.Mutex
 	var got []verdict
-	p.Observe(Observer{ReachabilityVerified: func(reason ReachabilityReason, ok bool, address string) {
+	p.OnReachabilityVerified(func(r Reachability) {
 		mu.Lock()
-		got = append(got, verdict{reason, ok, address})
+		got = append(got, verdict{r.Reason, r.OK, r.Address})
 		mu.Unlock()
-	}})
+	})
 	return func() []verdict {
 		mu.Lock()
 		defer mu.Unlock()
@@ -176,17 +173,15 @@ func TestReachabilityVerifiedOncePerRun(t *testing.T) {
 func TestContextPeerRemoved(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
-	var removed []handshake.PeerAddress
-	var h *harness
-	h = newHarness(t, func(c *Context) {
-		c.PeerRemoved = func(p *Peer) {
-			if h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it
-				t.Errorf("peer %v is still in the set", p.Address())
-			}
-			mu.Lock()
-			removed = append(removed, p.Address())
-			mu.Unlock()
+	var removed []exchange.PeerAddress
+	h := newHarness(t, nil)
+	h.set.OnPeerRemoved(func(p *Peer) {
+		if h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it
+			t.Errorf("peer %v is still in the set", p.Address())
 		}
+		mu.Lock()
+		removed = append(removed, p.Address())
+		mu.Unlock()
 	})
 	p := h.set.Adopt(h.secureSession(t, 0x62, udpAddr(addr1)))
 	p.Close(context.Background())

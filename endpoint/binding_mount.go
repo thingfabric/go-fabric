@@ -9,11 +9,12 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // bindingClusterID is the Binding cluster (binding.element.ts, 0x001E).
-const bindingClusterID uint32 = 0x001E
+const bindingClusterID datatype.ClusterID = 0x001E
 
 // baseMandatesBinding reports whether the Base device type mandates the
 // Binding server on an endpoint whose DeviceTypeList lists deviceTypes and
@@ -31,12 +32,12 @@ const bindingClusterID uint32 = 0x001E
 // Simple, Dynamic, Client); Base's requirement is evaluated against them,
 // not hand-coded. A device type the schema does not define decides
 // nothing; an endpoint listing none it defines is not judged.
-func baseMandatesBinding(deviceTypes []uint16, clients []uint32) bool {
+func baseMandatesBinding(deviceTypes []datatype.DeviceTypeID, clients []datatype.ClusterID) bool {
 	l := deviceTypeLookups()
 	conds := map[string]bool{}
 	known := false
 	for _, id := range deviceTypes {
-		dt, ok := schema.DeviceTypeDefinitionOf(schema.DeviceTypeID(id))
+		dt, ok := schema.DeviceTypeDefinitionOf(id)
 		if !ok {
 			continue
 		}
@@ -65,7 +66,7 @@ func baseMandatesBinding(deviceTypes []uint16, clients []uint32) bool {
 		all, _ := l.knownNames(base, 0, false)
 		for i := range base.Requirements {
 			r := &base.Requirements[i]
-			if r.Element != schema.RequirementServerCluster || !r.Referent.Resolved || r.Referent.ID != bindingClusterID {
+			if r.Element != schema.RequirementServerCluster || !r.Referent.Resolved || r.Referent.ID != uint32(bindingClusterID) {
 				continue
 			}
 			if l.requirementApplicability(r, conds, all) == spec.ApplicabilityMandatory {
@@ -88,7 +89,7 @@ func mountBinding(ep *Endpoint, inner []contract.ClusterServer) []contract.Clust
 	out := slices.Clone(inner)
 	mounted := false
 	for _, srv := range inner {
-		if srv != nil && srv.MatterClusterID() == bindingClusterID {
+		if srv != nil && srv.MatterDescribe().ID == bindingClusterID {
 			mounted = true
 			break
 		}
@@ -115,7 +116,11 @@ func (s *endpointState) bindingServer() *mattercore.Binding {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.binding == nil {
-		s.binding = mattercore.NewBinding()
+		b, err := mattercore.NewBinding(mattercore.BindingConfig{})
+		if err != nil {
+			panic("endpoint: " + err.Error()) // unreachable: the zero config is valid
+		}
+		s.binding = b
 	}
 	return s.binding
 }

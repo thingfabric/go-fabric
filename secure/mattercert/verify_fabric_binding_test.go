@@ -4,33 +4,32 @@
 package mattercert_test
 
 // Crosses the seam between the production NOC verifier and the CASE
-// responder: the chain check in VerifyAndExtractPubKey only proves a
+// responder: the chain check in Verify only proves a
 // peer NOC links back to the fabric ROOT, so two fabrics provisioned
 // from the same root would otherwise accept each other's certificates.
-// The binding that stops that lives in the responder but can only run
-// when the production verifier exposes the fabric-id, which is what
-// these tests drive end-to-end.
+// The binding that stops that lives in the responder and compares the
+// fabric-id the production verifier returns, which is what these tests
+// drive end-to-end.
 
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
-// The production verifier must keep exposing the optional fabric-id
-// surface — without it the responder's binding check silently turns
-// into dead code in every shipped daemon.
-var _ sigma.PeerFabricIDExtractor = (*mattercert.Verifier)(nil)
+// The production verifier is a [sigma.PeerVerifier].
+var _ sigma.PeerVerifier = (*mattercert.Verifier)(nil)
 
 // buildNOCForFabric mints a NOC for (nodeID, fabricID) signed directly
 // by rootPriv, together with its operational private key.
-func buildNOCForFabric(t *testing.T, rootPriv *ecdsa.PrivateKey, nodeID, fabricID uint64) ([]byte, *ecdsa.PrivateKey) {
+func buildNOCForFabric(t *testing.T, rootPriv *ecdsa.PrivateKey, nodeID datatype.NodeID, fabricID datatype.FabricID) ([]byte, *ecdsa.PrivateKey) {
 	t.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -54,13 +53,13 @@ func buildNOCForFabric(t *testing.T, rootPriv *ecdsa.PrivateKey, nodeID, fabricI
 // ends carry real Matter NOCs issued by one root and the responder uses
 // the production [mattercert.Verifier]. It returns the responder's
 // ProcessSigma3 error.
-func runCaseWithRealCerts(t *testing.T, responderFabricID, peerFabricID uint64) error {
+func runCaseWithRealCerts(t *testing.T, responderFabricID, peerFabricID datatype.FabricID) error {
 	t.Helper()
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("root GenerateKey: %v", err)
 	}
-	verifier, err := mattercert.NewVerifier(marshalPub(rootPriv), clock.System{})
+	verifier, err := mattercert.NewVerifier(marshalPub(rootPriv))
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -74,8 +73,8 @@ func runCaseWithRealCerts(t *testing.T, responderFabricID, peerFabricID uint64) 
 	if _, err := rand.Read(ipk[:]); err != nil {
 		t.Fatalf("ipk: %v", err)
 	}
-	respID := &sigma.Identity{NOC: respNOC, PrivateKey: respPriv, NodeID: 0xB21D6E, FabricID: responderFabricID, IPK: ipk}
-	peerID := &sigma.Identity{NOC: peerNOC, PrivateKey: peerPriv, NodeID: 0xC0FFEE, FabricID: peerFabricID, IPK: ipk}
+	respID := &sigma.Identity{NOC: respNOC, Signer: respPriv, NodeID: 0xB21D6E, FabricID: responderFabricID, IPK: ipk}
+	peerID := &sigma.Identity{NOC: peerNOC, Signer: peerPriv, NodeID: 0xC0FFEE, FabricID: peerFabricID, IPK: ipk}
 
 	initiator := sigma.NewInitiator(peerID, verifier, 0x1001, [32]byte{0x07})
 	responder := sigma.NewResponder(respID, verifier, 0x2001)
@@ -118,29 +117,49 @@ func TestVerifier_CaseHandshake_ForeignFabricRejected(t *testing.T) {
 	}
 }
 
-// TestVerifier_PeerFabricIDFromNOC_ReadsSubjectFabricID pins the
-// extractor in isolation so a decode-shape change surfaces here rather
-// than as a skipped security check.
-func TestVerifier_PeerFabricIDFromNOC_ReadsSubjectFabricID(t *testing.T) {
+// TestVerifier_Verify_ReturnsSubject pins the identity Verify reads out
+// of the NOC it verified — public key, node id, fabric id and CATs from
+// the one decode — so a decode-shape change surfaces here rather than as
+// a session with the wrong subject.
+func TestVerifier_Verify_ReturnsSubject(t *testing.T) {
 	t.Parallel()
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("root GenerateKey: %v", err)
 	}
-	v, err := mattercert.NewVerifier(marshalPub(rootPriv), clock.System{})
+	v, err := mattercert.NewVerifier(marshalPub(rootPriv))
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
-	noc, _ := buildNOCForFabric(t, rootPriv, 0xC0FFEE, 0xFAB7)
-
-	got, err := v.PeerFabricIDFromNOC(noc)
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
-		t.Fatalf("PeerFabricIDFromNOC: %v", err)
+		t.Fatalf("GenerateKey: %v", err)
 	}
-	if got != 0xFAB7 {
-		t.Fatalf("PeerFabricIDFromNOC = %#x, want 0xFAB7", got)
+	noc := buildSignedCert(t, verifyTestCertOpts{
+		notBefore:          nowEpoch() - 100,
+		issuerRCACID:       0x0001,
+		subjectHasNodeID:   true,
+		subjectNodeID:      0xC0FFEE,
+		subjectHasFabricID: true,
+		subjectFabricID:    0xFAB7,
+		subjectCATs:        []uint32{0xABCD0001, 0x12340002},
+		pubKey:             marshalPub(priv),
+	}, rootPriv)
+
+	id, err := v.Verify(noc, nil)
+	if err != nil {
+		t.Fatalf("Verify: %v", err)
 	}
-	if _, err := v.PeerFabricIDFromNOC([]byte{0x00}); err == nil {
-		t.Error("PeerFabricIDFromNOC on undecodable bytes returned nil error")
+	if id.NodeID != 0xC0FFEE || id.FabricID != 0xFAB7 {
+		t.Fatalf("Verify subject = node %#x fabric %#x, want 0xC0FFEE / 0xFAB7", id.NodeID, id.FabricID)
+	}
+	if !slices.Equal(id.CATs, []uint32{0xABCD0001, 0x12340002}) {
+		t.Fatalf("Verify CATs = %#x, want [0xABCD0001 0x12340002]", id.CATs)
+	}
+	if id.PublicKey == nil || !id.PublicKey.Equal(&priv.PublicKey) {
+		t.Fatal("Verify public key is not the NOC's")
+	}
+	if _, err := v.Verify([]byte{0x00}, nil); err == nil {
+		t.Error("Verify on undecodable bytes returned nil error")
 	}
 }

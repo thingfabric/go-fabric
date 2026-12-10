@@ -7,6 +7,9 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -42,7 +45,7 @@ func TestAllowedEventPathsCountsExistingEvents(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		revision := func(ep uint16) im.ConcreteAttributePath {
+		revision := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 			return im.ConcreteAttributePath{Endpoint: ep, Cluster: 0x0028, Attribute: clusterRevisionAttributeID, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
 		onOffRevision := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0006, Attribute: clusterRevisionAttributeID, HasEndpoint: true, HasCluster: true, HasAttribute: true}
@@ -56,7 +59,7 @@ func TestAllowedEventPathsCountsExistingEvents(t *testing.T) {
 				{Path: onOffRevision, Value: im.AttributeValue{Value: uint16(6)}, Status: im.StatusSuccess},
 			},
 		}}
-		auth := im.EventReadAuthorizer{PASE: true, Paths: d}
+		auth := im.EventReadAuthorizer{Paths: d, Subject: contract.Subject{AuthMode: contract.AuthModePASE}}
 		for _, tc := range []struct {
 			name string
 			path im.ConcreteEventPath

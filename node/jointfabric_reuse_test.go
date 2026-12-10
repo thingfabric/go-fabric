@@ -10,11 +10,13 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/cluster/jointfabric"
 	jfdsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -35,8 +37,15 @@ func TestReusedFabricIndexDoesNotInheritTheAnchor(t *testing.T) {
 	defer cancel()
 	path := filepath.Join(t.TempDir(), "node.db")
 	db := openDB(t, path)
-	n := newNode(t, minimalConfig(db))
-	dev, err := device.NewJointFabricAdministrator(device.Options{StableKey: device.StringKey("jf"), Name: "JF"},
+	cfg := minimalConfig(db)
+	// The node's debug log is kept for a failure: the test failed once
+	// (#720) with nothing left to say at which step. Its second
+	// commissioning follows the window's reopen, as #721's does, and
+	// failed the same way when the reopen's PASE acceptor came late, which
+	// the bridge now waits for (Bridge.awaitPaseAcceptorOfOpening).
+	cfg.Logger = keptDebugLog(t, "node log")
+	n := newNode(t, cfg)
+	dev, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: device.StringKey("jf"), Name: "JF"},
 		jfdsdef.Declare{Sync: nullSync{}})
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +85,7 @@ func TestReusedFabricIndexDoesNotInheritTheAnchor(t *testing.T) {
 	)
 	n.Observe(node.Observers{OnFabricAdded: func(node.FabricInfo) {
 		mu.Lock()
-		anchors = append(anchors, ds.AnchorFabricIndex())
+		anchors = append(anchors, uint8(ds.AnchorFabricIndex()))
 		nodes = append(nodes, len(ds.NodeList()))
 		mu.Unlock()
 	}})
@@ -107,7 +116,7 @@ func TestNodeAttachesTheKitDatastore(t *testing.T) {
 	defer cancel()
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
 	n := newNode(t, minimalConfig(db))
-	dev, err := device.NewJointFabricAdministrator(device.Options{StableKey: device.StringKey("jf"), Name: "JF"},
+	dev, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: device.StringKey("jf"), Name: "JF"},
 		jfdsdef.Declare{Sync: nullSync{}})
 	if err != nil {
 		t.Fatal(err)
@@ -133,8 +142,8 @@ func TestNodeAttachesTheKitDatastore(t *testing.T) {
 	if err := ds.SetFriendlyName(ctx, "jf"); err != nil {
 		t.Fatal(err)
 	}
-	read := func(fabric uint8) any {
-		v, _ := ds.MatterReadFiltered(im.WithSubject(im.WithFabricFilter(ctx, true, fabric), 0x77, nil), jfdsdef.AttrFriendlyName)
+	read := func(fabric datatype.FabricIndex) any {
+		v, _ := ds.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: 0x77, FabricFiltered: true}), jfdsdef.AttrFriendlyName)
 		return v
 	}
 	if v := read(fi); v != "jf" {

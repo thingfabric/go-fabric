@@ -12,6 +12,7 @@ import (
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
 	ecodef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -35,11 +36,11 @@ const (
 // endpointByKey returns the live endpoint number of the bridged device or
 // part with key; false before the first assembly or for a key the
 // topology does not hold.
-func endpointByKey(topology node.BridgeTopology, key device.StringKey) (uint16, bool) {
+func endpointByKey(topology node.BridgeTopology, key device.StringKey) (datatype.EndpointNumber, bool) {
 	return findByKey(topology.Devices, key)
 }
 
-func findByKey(devices []node.BridgedDevice, key device.StringKey) (uint16, bool) {
+func findByKey(devices []node.BridgedDevice, key device.StringKey) (datatype.EndpointNumber, bool) {
 	for i := range devices {
 		d := &devices[i]
 		if d.Key == key {
@@ -57,19 +58,19 @@ func findByKey(devices []node.BridgedDevice, key device.StringKey) (uint16, bool
 // the fleet's endpoint lookup at the live topology. Attached after Start,
 // as the PartsList providers are.
 func attachNodeProviders(topology func() node.BridgeTopology, pscfg *node.PowerSourceConfigurationServer, f *fleet) {
-	resolve := func(key device.StringKey) (uint16, bool) { return endpointByKey(topology(), key) }
+	resolve := func(key device.StringKey) (datatype.EndpointNumber, bool) { return endpointByKey(topology(), key) }
 	f.endpointOf = resolve
 	actions := f.actions
 	if pscfg != nil {
-		pscfg.SetSourcesProvider(func() []uint16 {
+		pscfg.SetSourcesProvider(func() []datatype.EndpointNumber {
 			if id, ok := resolve(evsePowerKey); ok {
-				return []uint16{id}
+				return []datatype.EndpointNumber{id}
 			}
 			return nil
 		})
 	}
 	if actions != nil {
-		actions.setLampEndpoint(func() (uint16, bool) { return resolve(lampKey) })
+		actions.setLampEndpoint(func() (datatype.EndpointNumber, bool) { return resolve(lampKey) })
 	}
 }
 
@@ -93,14 +94,14 @@ type demoActions struct {
 	light *demoLight
 
 	mu   sync.RWMutex
-	lamp func() (uint16, bool)
+	lamp func() (datatype.EndpointNumber, bool)
 }
 
 var _ node.ActionsHost = (*demoActions)(nil)
 
 func newDemoActions(light *demoLight) *demoActions { return &demoActions{light: light} }
 
-func (a *demoActions) setLampEndpoint(fn func() (uint16, bool)) {
+func (a *demoActions) setLampEndpoint(fn func() (datatype.EndpointNumber, bool)) {
 	a.mu.Lock()
 	a.lamp = fn
 	a.mu.Unlock()
@@ -125,7 +126,7 @@ func (*demoActions) ActionList() []actionsdef.ActionStruct {
 // EndpointLists implements [node.ActionsHost]: the living room, with
 // the desk lamp once the topology numbers it.
 func (a *demoActions) EndpointLists() []actionsdef.EndpointListStruct {
-	endpoints := []uint16{}
+	endpoints := []datatype.EndpointNumber{}
 	a.mu.RLock()
 	lamp := a.lamp
 	a.mu.RUnlock()
@@ -156,7 +157,7 @@ func (a *demoActions) HandleAction(_ context.Context, req node.ActionRequest) er
 // demoEcosystemFabric is the fabric the demo directory belongs to: the
 // first fabric index a commissioner is given. A controller on another
 // fabric reads the directory empty (filtered) or redacted (unfiltered).
-const demoEcosystemFabric uint8 = 1
+const demoEcosystemFabric datatype.FabricIndex = 1
 
 // demoEcosystem is a static [node.EcosystemDirectory]: the air
 // quality sensor as the ecosystem behind the bridge knows it, in one room.
@@ -167,8 +168,8 @@ var _ node.EcosystemDirectory = demoEcosystem{}
 // EcosystemDevices implements [node.EcosystemDirectory].
 func (e demoEcosystem) EcosystemDevices(context.Context) []ecodef.EcosystemDeviceStruct {
 	name := e.name
-	original := uint16(1)
-	airQuality := uint32(contract.MeasurementClassDeviceType(contract.MeasurementCO2))
+	original := datatype.EndpointNumber(1)
+	airQuality := contract.MeasurementClassDeviceType(contract.MeasurementCO2)
 	return []ecodef.EcosystemDeviceStruct{{
 		DeviceName:       &name,
 		OriginalEndpoint: &original,

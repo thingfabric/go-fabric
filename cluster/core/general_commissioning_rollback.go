@@ -8,16 +8,18 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The order between a fail-safe's end and the next arm (core2 item 1b).
 //
 // Every path that ends a fail-safe with its expiry hook — the watcher,
 // the wire disarm, ExpireFailSafe — disarms under g.mu and runs the hook
-// (OperationalCredentials.OnFailSafeExpiry: the rollback of a pending
+// (FailSafeControl.RollBackCredentials: the rollback of a pending
 // AddNOC / UpdateNOC) after releasing it. An arm in that gap used to see
 // a disarmed fail-safe and fire the fresh-arm hook
-// (OperationalCredentials.ClearPendingState), which dropped the pending
+// (FailSafeControl.PrepareCredentials), which dropped the pending
 // NOC before the rollback read it: the uncommitted fabric stayed. Now the
 // rollback is recorded as in flight under the lock it disarms with, and an
 // arm settles first: it waits for every rollback in flight, and expires a
@@ -34,7 +36,7 @@ type expiryRollbackKey struct{}
 // closer is wired, and windowFabric when the window's
 // AddNOC added it (failSafeFabricAdded). A nil hook is nothing to wait
 // for. Caller holds g.mu.
-func (g *GeneralCommissioning) trackRollbackLocked(hook expiryHook, windowFabric uint8) func(ctx context.Context, fabricIndex uint8) {
+func (g *GeneralCommissioning) trackRollbackLocked(hook expiryHook, windowFabric datatype.FabricIndex) func(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	if hook == nil {
 		return nil
 	}
@@ -43,13 +45,13 @@ func (g *GeneralCommissioning) trackRollbackLocked(hook expiryHook, windowFabric
 	}
 	g.expiryRollbacks++
 	// The session closer names the PASE sessions it closes.
-	pasesClosed := g.failSafeSessionCloser != nil
-	var removed uint8
+	pasesClosed := g.sessions != nil
+	var removed datatype.FabricIndex
 	if g.failSafeFabricAdded {
 		removed = windowFabric
 	}
-	return func(ctx context.Context, fabricIndex uint8) {
-		var closed []uint16
+	return func(ctx context.Context, fabricIndex datatype.FabricIndex) {
+		var closed []datatype.SessionID
 		defer func() {
 			g.mu.Lock()
 			if pasesClosed {
@@ -60,7 +62,7 @@ func (g *GeneralCommissioning) trackRollbackLocked(hook expiryHook, windowFabric
 			}
 			if removed != 0 {
 				if g.rollbackFabricRemovals == nil {
-					g.rollbackFabricRemovals = map[uint8]uint64{}
+					g.rollbackFabricRemovals = map[datatype.FabricIndex]uint64{}
 				}
 				g.rollbackFabricRemovals[removed]++
 			}
@@ -75,10 +77,10 @@ func (g *GeneralCommissioning) trackRollbackLocked(hook expiryHook, windowFabric
 	}
 }
 
-// startFailSafeLocked runs onFailSafeStarting when an arm finds the
-// fail-safe disarmed, before the arm is judged and recorded (an arm
-// refused afterwards, as a CASE arm while a window is open is, has run it
-// too), counted as a rollback in flight — an arm on
+// startFailSafeLocked runs the role's FailSafeStarting when an arm finds the
+// fail-safe disarmed, after the wire arm is judged ([GeneralCommissioning.judgeArmLocked]:
+// an arm refused BusyWithOtherAdmin runs none) and before it is recorded,
+// counted as a rollback in flight — an arm on
 // another goroutine waits for it in settleExpiryLocked, so nothing is armed
 // while it runs — and adds the fabrics it removed to
 // rollbackFabricRemovals. Before, the new context's rollback ran after the
@@ -87,23 +89,22 @@ func (g *GeneralCommissioning) trackRollbackLocked(hook expiryHook, windowFabric
 // fail-safe armed for it (review II, R2-P2-dr-noc-04). With forSession, an
 // arm from sessFabric's session that the rollback removed, or whose row it
 // could not roll back and left pending (review II, R2-P2-rr-dev-01), is
-// errGencommArmFabricUnsettled. Nothing runs when the fail-safe is armed or no
-// hook is wired; a closed server, before the hook or after it, is
+// errGencommArmFabricUnsettled. Nothing runs when the fail-safe is armed; a
+// closed server, before the role's start or after it, is
 // errGencommClosed. Caller holds g.mu; it is held again on return, and
 // released in between.
-func (g *GeneralCommissioning) startFailSafeLocked(ctx context.Context, sessFabric uint8, forSession bool) error {
+func (g *GeneralCommissioning) startFailSafeLocked(ctx context.Context, sessFabric datatype.FabricIndex, forSession bool) error {
 	// The arm's closed check ran before the settle released the lock, and
 	// the hook releases it again: Close may have run in either gap, and
 	// from Close on no arm is taken (R2-C2-conc-1002).
 	if g.closed {
 		return errGencommClosed
 	}
-	hook := g.onFailSafeStarting
-	if hook == nil || g.failSafeArmed {
+	if g.failSafeArmed {
 		return nil
 	}
 	removals := g.rollbackFabricRemovals[sessFabric]
-	g.runFailSafeStartingLocked(ctx, hook)
+	g.runFailSafeStartingLocked(ctx, g.failSafeCtx.FailSafeStarting)
 	if g.closed {
 		return errGencommClosed
 	}
@@ -117,18 +118,18 @@ func (g *GeneralCommissioning) startFailSafeLocked(ctx context.Context, sessFabr
 // and accounts the fabrics it returns — those it removed and those whose
 // pending row it left — as rollbackFabricRemovals. Caller holds g.mu; it is held again on
 // return — on a panic of the hook too.
-func (g *GeneralCommissioning) runFailSafeStartingLocked(ctx context.Context, hook func(ctx context.Context) []uint8) {
+func (g *GeneralCommissioning) runFailSafeStartingLocked(ctx context.Context, hook func(ctx context.Context) []datatype.FabricIndex) {
 	if g.expiryRollbacksDone == nil {
 		g.expiryRollbacksDone = make(chan struct{})
 	}
 	g.expiryRollbacks++
 	g.mu.Unlock()
-	var removed []uint8
+	var removed []datatype.FabricIndex
 	defer func() {
 		g.mu.Lock()
 		for _, idx := range removed {
 			if g.rollbackFabricRemovals == nil {
-				g.rollbackFabricRemovals = map[uint8]uint64{}
+				g.rollbackFabricRemovals = map[datatype.FabricIndex]uint64{}
 			}
 			g.rollbackFabricRemovals[idx]++
 		}
@@ -147,7 +148,7 @@ type settledExpiry struct {
 	expired bool
 	// fabricIndex is the fabric the window was armed for at its end, and
 	// fabricAdded that AddNOC re-stamped it so (the rollback removes it).
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	fabricAdded bool
 	// pasesClosed: the rollback ran the session closer, which ends every
 	// PASE session (the bridge wires the closer,
@@ -162,7 +163,7 @@ type settledExpiry struct {
 // armed for such a session would be armed for nobody: until it expires,
 // OpenCommissioningWindow answers Busy and every other admin's ArmFailSafe
 // BusyWithOtherAdmin (review II, R2-P1-dr-sec-03).
-func (s settledExpiry) endedSession(sessFabric uint8) bool {
+func (s settledExpiry) endedSession(sessFabric datatype.FabricIndex) bool {
 	if !s.expired {
 		return false
 	}
@@ -183,7 +184,7 @@ var errGencommArmRolledBack = errors.New("core: GeneralCommissioning: the fail-s
 var errGencommArmFabricUnsettled = errors.New("core: GeneralCommissioning: the arming fabric's row was pending; the new fail-safe context removed the fabric or could not settle its row")
 
 // errGencommClosed answers an arm once the server is closed
-// ([GeneralCommissioning.Close]): the node is stopping, and a fail-safe
+// ([FailSafeControl.Close]): the node is stopping, and a fail-safe
 // armed then would outlive the expiry its stop ran. The IM layer answers
 // it as FAILURE.
 var errGencommClosed = errors.New("core: GeneralCommissioning: closed, the node is stopping")
@@ -195,17 +196,17 @@ var errGencommArmedForAnotherFabric = errors.New("core: GeneralCommissioning: th
 // settleArmLocked is settleExpiryLocked for an arm from sessFabric's
 // session: errGencommArmRolledBack when a rollback it settled ended that
 // session — one it ran itself over a due window, or one in flight on
-// another goroutine that it waited for (review II, R2-P1-rw-05) — or, on
-// a disarmed fail-safe, the start of the new context (startFailSafeLocked)
-// removed sessFabric. A
+// another goroutine that it waited for (review II, R2-P1-rw-05). A
 // rollback that finishes while the arm waits ran its PASE close or its
-// fabric removal after the arm's session existed. Caller holds g.mu, as
-// for settleExpiryLocked.
+// fabric removal after the arm's session existed. It starts no new
+// fail-safe context: the caller judges the arm first and then runs
+// startFailSafeLocked, which refuses an arm whose fabric that start
+// removed. Caller holds g.mu, as for settleExpiryLocked.
 //
 // paseSession names the arming PASE session (ArmOnPaseSession; 0 unnamed):
 // a named session is refused by the session closer's close only when that
 // close named it (review II, R2-P2-comm-11).
-func (g *GeneralCommissioning) settleArmLocked(ctx context.Context, sessFabric uint8, paseSession uint16) error {
+func (g *GeneralCommissioning) settleArmLocked(ctx context.Context, sessFabric datatype.FabricIndex, paseSession datatype.SessionID) error {
 	// A closed server arms nothing: the node is stopping, and the
 	// fail-safe its stop expired is not armed again behind it.
 	if g.closed {
@@ -242,7 +243,7 @@ func (g *GeneralCommissioning) settleArmLocked(ctx context.Context, sessFabric u
 	case (sessFabric == 0 && g.rollbackPaseCloses != paseCloses) || (sessFabric != 0 && g.rollbackFabricRemovals[sessFabric] != removals):
 		return errGencommArmRolledBack
 	}
-	return g.startFailSafeLocked(ctx, sessFabric, true)
+	return nil
 }
 
 // settleExpiryLocked returns once no fail-safe expiry is left half done: a
@@ -266,7 +267,7 @@ func (g *GeneralCommissioning) settleExpiryLocked(ctx context.Context) (settledE
 				expired:     true,
 				fabricIndex: g.failSafeFabricIndex,
 				fabricAdded: g.failSafeFabricAdded,
-				pasesClosed: g.failSafeSessionCloser != nil,
+				pasesClosed: g.sessions != nil,
 			}
 			after := g.expireLocked(fabricIndex)
 			func() {
@@ -289,24 +290,4 @@ func (g *GeneralCommissioning) settleExpiryLocked(ctx context.Context) (settledE
 			return settled, fmt.Errorf("core: GeneralCommissioning: arm while the expired fail-safe rolls back: %w", ctx.Err())
 		}
 	}
-}
-
-// FailSafeCommitFunc is the durable commit of CommissioningComplete
-// ([GeneralCommissioning.SetFailSafeCommit]): it runs complete with
-// everything the commit must not interleave with held off — on the node,
-// OperationalCredentials' NOC commands, RemoveFabric and the fail-safe's
-// rollback — and hands it commit, the last fallible write of the
-// commissioning: on the node, the Wi-Fi network list, then the commit of
-// the fabric row this fail-safe's AddNOC or UpdateNOC wrote. A commit
-// error must leave what it wrote undone. [OperationalCredentials.CommitFailSafe]
-// is one.
-type FailSafeCommitFunc func(ctx context.Context, complete func(commit func(ctx context.Context) error))
-
-// SetFailSafeCommit wires CommissioningComplete's durable commit. Without
-// one CommissioningComplete commits the terms acceptance only. Pass nil
-// to detach.
-func (g *GeneralCommissioning) SetFailSafeCommit(fn FailSafeCommitFunc) {
-	g.mu.Lock()
-	g.failSafeCommit = fn
-	g.mu.Unlock()
 }

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	matterid "thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -57,7 +58,7 @@ func TestBoundNodeTypesAreComputed(t *testing.T) {
 	}
 
 	type limits struct{ Max uint8 }
-	peers := func(id uint32) (any, bool) {
+	peers := func(id matterid.AttributeID) (any, bool) {
 		switch id {
 		case 1:
 			return uint8(40), true
@@ -69,7 +70,7 @@ func TestBoundNodeTypesAreComputed(t *testing.T) {
 	mandatory := spec.Conformance{Text: "M", Op: spec.ConfMandatory}
 	attr := func(id uint32, name string, typ spec.Type, c spec.Constraint) spec.Attribute {
 		return spec.Attribute{
-			ID: id, Name: name, Type: typ, Conformance: mandatory, Constraint: c,
+			ID: matterid.AttributeID(id), Name: name, Type: typ, Conformance: mandatory, Constraint: c,
 			Access: spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
 		}
 	}

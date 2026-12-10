@@ -11,14 +11,16 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 )
 
-func undatedEntry(id uint32, start uint16) energy.TariffDayEntry {
-	return energy.TariffDayEntry{DayEntryId: id, StartTime: start, RandomizationOffset: ptrTo(int16(0)), RandomizationType: ptrTo(ct.DayEntryRandomizationTypeNone)}
+func undatedEntry(id uint32, start uint16) ct.DayEntryStruct {
+	return ct.DayEntryStruct{DayEntryId: id, StartTime: start, RandomizationOffset: ptrTo(int16(0)), RandomizationType: ptrTo(ct.DayEntryRandomizationTypeNone)}
 }
 
 // TestCommodityTariffDays covers the day lookups the presets do not
@@ -34,22 +36,22 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 	// Day entries without Duration: 20 at 23:00 runs across midnight to
 	// 21's start at 01:00; 21 runs to 22's start; 22 to the end of the day.
 	tariff.DayEntries = append(tariff.DayEntries, undatedEntry(20, 1380), undatedEntry(21, 60), undatedEntry(22, 600))
-	tariff.IndividualDays = []energy.TariffDay{{Date: today + 10, DayType: ct.DayTypeEvent, DayEntryIds: []uint32{20, 21, 22}}}
+	tariff.IndividualDays = []ct.DayStruct{{Date: today + 10, DayType: ct.DayTypeEvent, DayEntryIds: []uint32{20, 21, 22}}}
 	tariff.TariffPeriods = append(
 		tariff.TariffPeriods,
-		energy.TariffPeriod{Label: spec.ValueOf(strings.Repeat("L", 100)), DayEntryIds: []uint32{20}, TariffComponentIds: []uint32{10}},
-		energy.TariffPeriod{Label: spec.ValueOf(strings.Repeat("M", 100)), DayEntryIds: []uint32{21, 22}, TariffComponentIds: []uint32{10}},
+		ct.TariffPeriodStruct{Label: spec.ValueOf(strings.Repeat("L", 100)), DayEntryIds: []uint32{20}, TariffComponentIds: []uint32{10}},
+		ct.TariffPeriodStruct{Label: spec.ValueOf(strings.Repeat("M", 100)), DayEntryIds: []uint32{21, 22}, TariffComponentIds: []uint32{10}},
 	)
 	if err := srv.UpdateTariff(tariff); err != nil {
 		t.Fatal(err)
 	}
-	day := read(t, srv, ct.AttrCurrentDay).(energy.TariffDay)
+	day := read(t, srv, ct.AttrCurrentDay).(ct.DayStruct)
 	if day.DayType != ct.DayTypeEvent || day.Date != today+10 {
 		t.Fatalf("CurrentDay %+v", day)
 	}
 	// 00:00: entry 20's window starts at 23:00 and 21's at 01:00, so no
 	// entry covers 00:00; the walk ends on the last entry (22), no next.
-	if e := read(t, srv, ct.AttrCurrentDayEntry).(energy.TariffDayEntry); e.DayEntryId != 22 {
+	if e := read(t, srv, ct.AttrCurrentDayEntry).(ct.DayEntryStruct); e.DayEntryId != 22 {
 		t.Errorf("CurrentDayEntry at 00:00 %+v", e)
 	}
 	if read(t, srv, ct.AttrNextDayEntry) != nil || read(t, srv, ct.AttrNextDayEntryDate) != nil {
@@ -59,7 +61,7 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 	if err := srv.SyncTime(); err != nil {
 		t.Fatal(err)
 	}
-	if e := read(t, srv, ct.AttrCurrentDayEntry).(energy.TariffDayEntry); e.DayEntryId != 21 {
+	if e := read(t, srv, ct.AttrCurrentDayEntry).(ct.DayEntryStruct); e.DayEntryId != 21 {
 		t.Errorf("CurrentDayEntry at 02:00 %+v", e)
 	}
 	// NextDayEntryDate is CurrentDayEntryDate plus the minutes the current
@@ -71,13 +73,13 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 	if err := srv.SyncTime(); err != nil {
 		t.Fatal(err)
 	}
-	if e := read(t, srv, ct.AttrCurrentDayEntry).(energy.TariffDayEntry); e.DayEntryId != 20 {
+	if e := read(t, srv, ct.AttrCurrentDayEntry).(ct.DayEntryStruct); e.DayEntryId != 20 {
 		t.Errorf("CurrentDayEntry at 23:30 %+v", e)
 	}
 	// The labels of the periods holding component 10, joined and cut at
 	// 128 characters; the day entry ids of the periods reached before the
 	// label filled up, sorted (the third period's are not: :1161-1165).
-	resp, err := srv.MatterInvoke(context.Background(), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,11 +95,11 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 	srv2, _ := newTariff(t)
 	tariff = sample2()
 	tariff.StartDate = ptrTo(today)
-	tariff.CalendarPeriods = []energy.TariffCalendarPeriod{{StartDate: spec.ValueOf(today), DayPatternIds: []uint32{0}}}
+	tariff.CalendarPeriods = []ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(today), DayPatternIds: []uint32{0}}}
 	if err := srv2.UpdateTariff(tariff); err != nil {
 		t.Fatal(err)
 	}
-	if d, ok := read(t, srv2, ct.AttrCurrentDay).(energy.TariffDay); !ok || d.Date != today {
+	if d, ok := read(t, srv2, ct.AttrCurrentDay).(ct.DayStruct); !ok || d.Date != today {
 		t.Errorf("calendar day %v", read(t, srv2, ct.AttrCurrentDay))
 	}
 	// A day entry no tariff period references leaves the derived day
@@ -121,7 +123,7 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 	srv4, clock4 := newTariff(t)
 	tariff = sample2()
 	tariff.StartDate = ptrTo(today)
-	tariff.CalendarPeriods = []energy.TariffCalendarPeriod{{StartDate: spec.ValueOf(today), DayPatternIds: []uint32{0}}}
+	tariff.CalendarPeriods = []ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(today), DayPatternIds: []uint32{0}}}
 	if err := srv4.UpdateTariff(tariff); err != nil {
 		t.Fatal(err)
 	}
@@ -137,13 +139,13 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 func TestCommodityTariffNoRandomization(t *testing.T) {
 	t.Parallel()
 	srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{
-		Features: allTariffFeatures &^ energy.TariffFeatureRandomization,
+		Features: allTariffFeatures &^ ct.FeatureRandomization,
 		Clock:    clocktest.New(time.Unix(1748736000, 0)),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := srv.MatterRead(ct.AttrDefaultRandomizationType); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.AttrDefaultRandomizationType); ok {
 		t.Error("DefaultRandomizationType served without RNDM")
 	}
 	tariff := sample2()
@@ -161,19 +163,19 @@ func TestCommodityTariffNoRandomization(t *testing.T) {
 		want   error
 	}{
 		"dates not increasing": {func(x *energy.Tariff) {
-			x.IndividualDays = []energy.TariffDay{{Date: 5, DayEntryIds: []uint32{99}}, {Date: 5, DayEntryIds: []uint32{98}}}
+			x.IndividualDays = []ct.DayStruct{{Date: 5, DayEntryIds: []uint32{99}}, {Date: 5, DayEntryIds: []uint32{98}}}
 		}, energy.ErrTariffInvalid},
-		"51 days":     {func(x *energy.Tariff) { x.IndividualDays = make([]energy.TariffDay, 51) }, energy.ErrTariffListLength},
-		"29 patterns": {func(x *energy.Tariff) { x.DayPatterns = make([]energy.TariffDayPattern, 29) }, energy.ErrTariffListLength},
-		"673 entries": {func(x *energy.Tariff) { x.DayEntries = make([]energy.TariffDayEntry, 673) }, energy.ErrTariffListLength},
+		"51 days":     {func(x *energy.Tariff) { x.IndividualDays = make([]ct.DayStruct, 51) }, energy.ErrTariffListLength},
+		"29 patterns": {func(x *energy.Tariff) { x.DayPatterns = make([]ct.DayPatternStruct, 29) }, energy.ErrTariffListLength},
+		"673 entries": {func(x *energy.Tariff) { x.DayEntries = make([]ct.DayEntryStruct, 673) }, energy.ErrTariffListLength},
 		"673 components": {func(x *energy.Tariff) {
-			x.TariffComponents = make([]energy.TariffComponent, 673)
+			x.TariffComponents = make([]ct.TariffComponentStruct, 673)
 		}, energy.ErrTariffListLength},
-		"673 periods": {func(x *energy.Tariff) { x.TariffPeriods = make([]energy.TariffPeriod, 673) }, energy.ErrTariffListLength},
+		"673 periods": {func(x *energy.Tariff) { x.TariffPeriods = make([]ct.TariffPeriodStruct, 673) }, energy.ErrTariffListLength},
 		"later calendar period at 0": {func(x *energy.Tariff) {
-			x.DayPatterns = append(x.DayPatterns, energy.TariffDayPattern{DayPatternId: 1, DaysOfWeek: 0x7F, DayEntryIds: []uint32{99}})
-			x.CalendarPeriods = append(x.CalendarPeriods, energy.TariffCalendarPeriod{StartDate: spec.ValueOf(uint32(5)), DayPatternIds: []uint32{1}},
-				energy.TariffCalendarPeriod{StartDate: spec.ValueOf(uint32(5)), DayPatternIds: []uint32{2}})
+			x.DayPatterns = append(x.DayPatterns, ct.DayPatternStruct{DayPatternId: 1, DaysOfWeek: 0x7F, DayEntryIds: []uint32{99}})
+			x.CalendarPeriods = append(x.CalendarPeriods, ct.CalendarPeriodStruct{StartDate: spec.ValueOf(uint32(5)), DayPatternIds: []uint32{1}},
+				ct.CalendarPeriodStruct{StartDate: spec.ValueOf(uint32(5)), DayPatternIds: []uint32{2}})
 		}, energy.ErrTariffInvalid},
 		"first calendar period undated under a set StartDate": {func(x *energy.Tariff) {
 			x.StartDate = ptrTo(uint32(1748736000 - 946684800 + 60))

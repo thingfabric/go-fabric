@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -59,13 +60,15 @@ type CaseInitiation struct {
 // CaseInitiatorProvider prepares a CASE handshake towards peerNodeID on the
 // fabric at fabricIndex. It is consulted to re-establish former
 // subscriptions; ctx bounds the attempt.
-type CaseInitiatorProvider func(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (*CaseInitiation, error)
+type CaseInitiatorProvider func(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*CaseInitiation, error)
 
 // OperationalResolver finds the addresses of a peer's operational instance
 // (`<CompressedFabricID>-<NodeID>._matter._tcp.local`), most desirable
-// first. *mdns.OperationalResolver implements it.
+// first. client/discovery's DNS-SD cache (*discovery.Names) implements it
+// with the module's one operational resolution, and node attaches one at
+// Start; the bridge stays off client/ (ADR 0032).
 type OperationalResolver interface {
-	ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID uint64) ([]*net.UDPAddr, error)
+	ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error)
 }
 
 // AttachCaseInitiatorProvider wires the CASE initiator the re-establishment
@@ -87,25 +90,35 @@ func (b *Bridge) AttachOperationalResolver(r OperationalResolver) {
 	b.resumption.mu.Unlock()
 }
 
+// OperationalResolverAttached reports whether an operational resolver is
+// attached ([Bridge.AttachOperationalResolver]). A host that attaches its
+// own resolver at Start only when none is reads it first, so a resolver
+// attached earlier stays.
+func (b *Bridge) OperationalResolverAttached() bool {
+	b.resumption.mu.Lock()
+	defer b.resumption.mu.Unlock()
+	return b.resumption.resolver != nil
+}
+
 // peerLink is a secure session to a peer, ready to carry reports.
 type peerLink struct {
-	sessionID uint16
+	sessionID datatype.SessionID
 	// addr is the session's route: the peer's UDP address, or the
 	// *connRoute of the TCP connection the session is bound to.
 	addr net.Addr
 }
 
-// peerSessionLister is the optional [SessionRegistry] capability that
+// PeerSessionLister is the optional [SessionRegistry] capability that
 // names the live sessions of a peer (secure/operational.Manager has it).
-type peerSessionLister interface {
-	SessionIDsForPeer(fabricIndex uint8, peerNodeID uint64) []uint16
+type PeerSessionLister interface {
+	SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []datatype.SessionID
 }
 
 // connectPeer obtains a secure session with the peer, establishing one as
 // necessary — matter.js Peer.connect: reuse the newest session, otherwise
 // discover the peer and run CASE (PeerConnection → CaseClient.pair). ctx
 // bounds the whole attempt (matter.js `connectionTimeout`).
-func (b *Bridge) connectPeer(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (peerLink, error) {
+func (b *Bridge) connectPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (peerLink, error) {
 	if link, ok := b.existingPeerSession(fabricIndex, peerNodeID); ok {
 		return link, nil
 	}
@@ -130,7 +143,7 @@ func (b *Bridge) connectPeer(ctx context.Context, fabricIndex uint8, peerNodeID 
 
 // initiateCASE is [Bridge.connectPeer]'s handshake: prepare, resolve, and
 // run CASE to each address until one completes.
-func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvider, resolver OperationalResolver, fabricIndex uint8, peerNodeID uint64) (peerLink, error) {
+func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvider, resolver OperationalResolver, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (peerLink, error) {
 	init, err := provider(ctx, fabricIndex, peerNodeID)
 	if err != nil {
 		return peerLink{}, fmt.Errorf("bridge: prepare CASE: %w", err)
@@ -143,14 +156,14 @@ func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvide
 	// (TC-SU-2.4 in CI, 2026-10-31: Querying reported, no Sigma1 sent in
 	// 60 s), so its start and outcome are logged here.
 	started := b.clk().Now()
-	b.logger.Debug("matter.case.initiator.resolving", slog.Int("fabric_index", int(fabricIndex)), slog.Uint64("node_id", peerNodeID))
+	b.logger.Debug("matter.case.initiator.resolving", slog.Int("fabric_index", int(fabricIndex)), slog.Uint64("node_id", uint64(peerNodeID)))
 	addrs, err := resolver.ResolveOperational(ctx, init.CompressedFabricID, peerNodeID)
 	if err != nil {
-		b.logger.Debug("matter.case.initiator.resolve_failed", slog.Uint64("node_id", peerNodeID), slog.Duration("took", b.clk().Now().Sub(started)), slog.Any("err", err))
+		b.logger.Debug("matter.case.initiator.resolve_failed", slog.Uint64("node_id", uint64(peerNodeID)), slog.Duration("took", b.clk().Now().Sub(started)), slog.Any("err", err))
 		abandon(init)
 		return peerLink{}, err
 	}
-	b.logger.Debug("matter.case.initiator.resolved", slog.Uint64("node_id", peerNodeID), slog.Int("addresses", len(addrs)), slog.Duration("took", b.clk().Now().Sub(started)))
+	b.logger.Debug("matter.case.initiator.resolved", slog.Uint64("node_id", uint64(peerNodeID)), slog.Int("addresses", len(addrs)), slog.Duration("took", b.clk().Now().Sub(started)))
 	var lastErr error
 	for i, addr := range addrs {
 		if i > 0 {
@@ -183,7 +196,7 @@ var errFabricUpdated = errors.New("bridge: the fabric of the CASE initiation was
 // beginInitiation registers a CASE initiation on fabricIndex: the returned
 // context ends with errFabricUpdated when the fabric is updated before the
 // initiation is done; done deregisters it.
-func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex uint8) (initCtx context.Context, done func()) {
+func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex datatype.FabricIndex) (initCtx context.Context, done func()) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	in := &caseInitiating{fabricIndex: fabricIndex, cancel: cancel}
 	b.resumption.mu.Lock()
@@ -213,7 +226,7 @@ func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex uint8) (initCt
 // session admission's identity compare stays the backstop for a handshake
 // that completes before its abort is seen. Returns how many it ended.
 // Review II, R2-P6-sec-2412, owner decision 233.
-func (b *Bridge) abortFabricInitiations(fabricIndex uint8) int {
+func (b *Bridge) abortFabricInitiations(fabricIndex datatype.FabricIndex) int {
 	b.resumption.mu.Lock()
 	defer b.resumption.mu.Unlock()
 	ended := 0
@@ -232,19 +245,19 @@ func abandon(init *CaseInitiation) {
 	}
 }
 
-// newestPeerSessionFinder is the optional [SessionRegistry] capability
+// NewestPeerSessionFinder is the optional [SessionRegistry] capability
 // that names the live session of a peer the peer sent on last
 // (secure/operational.Manager.NewestSessionForPeer has it). Its contract,
 // which livePeerLink relies on: usable is asked newest first and not
 // again after its first true, whose id is the one returned.
-type newestPeerSessionFinder interface {
-	NewestSessionForPeer(fabricIndex uint8, peerNodeID uint64, usable func(id uint16) bool) (uint16, bool)
+type NewestPeerSessionFinder interface {
+	NewestSessionForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, usable func(id datatype.SessionID) bool) (datatype.SessionID, bool)
 }
 
 // existingPeerSession returns the newest live session with the peer whose
 // address is known, of any transport — matter.js Peer.connect returns
 // `newestSession()` before it considers a new handshake.
-func (b *Bridge) existingPeerSession(fabricIndex uint8, peerNodeID uint64) (peerLink, bool) {
+func (b *Bridge) existingPeerSession(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (peerLink, bool) {
 	return b.livePeerLink(fabricIndex, peerNodeID, PeerSessionRequirement{})
 }
 
@@ -256,7 +269,7 @@ func (b *Bridge) existingPeerSession(fabricIndex uint8, peerNodeID uint64) (peer
 // requirement being that channel type: a required transport is the only
 // one considered (:369-376, :440-448). A registry without the activity
 // order falls back to the highest live id.
-func (b *Bridge) livePeerLink(fabricIndex uint8, peerNodeID uint64, req PeerSessionRequirement) (peerLink, bool) {
+func (b *Bridge) livePeerLink(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, req PeerSessionRequirement) (peerLink, bool) {
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	lookup := b.sessions
@@ -265,7 +278,7 @@ func (b *Bridge) livePeerLink(fabricIndex uint8, peerNodeID uint64, req PeerSess
 		return peerLink{}, false
 	}
 	var link peerLink
-	usable := func(id uint16) bool {
+	usable := func(id datatype.SessionID) bool {
 		if _, live := lookup.Lookup(id); !live {
 			return false
 		}
@@ -284,13 +297,13 @@ func (b *Bridge) livePeerLink(fabricIndex uint8, peerNodeID uint64, req PeerSess
 		link = peerLink{sessionID: id, addr: addr}
 		return true
 	}
-	if f, ok := reg.(newestPeerSessionFinder); ok {
+	if f, ok := reg.(NewestPeerSessionFinder); ok {
 		if _, found := f.NewestSessionForPeer(fabricIndex, peerNodeID, usable); found {
 			return link, true
 		}
 		return peerLink{}, false
 	}
-	lister, ok := reg.(peerSessionLister)
+	lister, ok := reg.(PeerSessionLister)
 	if !ok {
 		return peerLink{}, false
 	}
@@ -306,8 +319,8 @@ func (b *Bridge) livePeerLink(fabricIndex uint8, peerNodeID uint64, req PeerSess
 // initiatedMessage is one Secure-Channel message the peer sent on an
 // exchange this node opened.
 type initiatedMessage struct {
-	opcode  uint8
-	counter uint32
+	opcode  mrp.SCOpcode
+	counter datatype.MessageCounter
 	payload []byte
 }
 
@@ -329,7 +342,8 @@ type initiatedExchange struct {
 // packages/protocol/src/protocol/ExchangeManager.ts:306-312 at db021da0) and
 // the exchange inside it (:398-401), as the responder side does here.
 func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
-	if proto.Initiator || hdr.SessionID != 0 || proto.Opcode == mrp.StandaloneAckOpcode {
+	op := mrp.SCOpcode(proto.Opcode)
+	if proto.Initiator || hdr.SessionID != 0 || op == mrp.StandaloneAckOpcode {
 		return false
 	}
 	raw, ok := b.resumption.initiated.Load(handshakeKeyOf(hdr, proto.ExchangeID))
@@ -341,7 +355,7 @@ func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto messag
 		return false
 	}
 	select {
-	case ex.ch <- initiatedMessage{opcode: proto.Opcode, counter: hdr.MessageCounter, payload: append([]byte(nil), payload...)}:
+	case ex.ch <- initiatedMessage{opcode: op, counter: hdr.MessageCounter, payload: append([]byte(nil), payload...)}:
 	default: // a retransmitted duplicate while the handshake is busy; MRP re-sends it
 	}
 	return true
@@ -352,7 +366,7 @@ func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto messag
 // CaseClient.ts:pair on an unsecured exchange: Sigma1 → Sigma2 → Sigma3 →
 // StatusReport(Success), or Sigma1 → Sigma2_Resume → StatusReport(Success)
 // sent by the initiator.
-func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *CaseInitiation) (uint16, error) {
+func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *CaseInitiation) (datatype.SessionID, error) {
 	exchangeID := b.nextOutboundExchangeID()
 	// The unsecured session of the initiator is identified by an
 	// ephemeral source node id (Matter §4.13.2.1 / chip
@@ -421,12 +435,15 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 			return 0, perr
 		}
 		abandon()
-		ok := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+		ok := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 		// matter.js CaseClient: "Error sending Sigma2Resume-Success,
 		// assume session still valid" — a send failure is not fatal.
 		if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeStatusReport, ok, &reply.counter); err != nil {
 			b.logger.Debug("matter.case.initiator.resume_success_send", slog.Any("err", err))
 		}
+	default:
+		// A Success StatusReport ended the wait; the result check below
+		// decides.
 	}
 
 	result, ok := init.Initiator.Result()
@@ -453,7 +470,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 // awaitInitiated waits for the next message on the exchange. A
 // StatusReport always ends the wait; with opcodes given, any other opcode
 // is skipped as a stray retransmission.
-func awaitInitiated(ctx context.Context, ex *initiatedExchange, opcodes ...uint8) (initiatedMessage, error) {
+func awaitInitiated(ctx context.Context, ex *initiatedExchange, opcodes ...mrp.SCOpcode) (initiatedMessage, error) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -481,11 +498,11 @@ func statusReportSuccess(payload []byte) error {
 }
 
 func statusReportSuccessOr(payload []byte, failure error) error {
-	general, protocolID, code, ok := decodeStatusReport(payload)
-	if ok && general == mrp.SCStatusGeneralSuccess && protocolID == uint32(mrp.SecureChannelProtocolID) && code == mrp.SCStatusProtocolSessionEstablishmentSuccess {
+	r, ok := mrp.DecodeStatusReport(payload)
+	if ok && r.General == mrp.GeneralStatusSuccess && onSecureChannel(r) && r.Protocol == uint16(mrp.SecureChannelStatusSuccess) {
 		return nil
 	}
-	return fmt.Errorf("%w: general=%d protocol=%#x code=%d", failure, general, protocolID, code)
+	return fmt.Errorf("%w: general=%d protocol=%#x code=%d", failure, r.General, uint32(r.VendorID)<<16|uint32(r.ProtocolID), r.Protocol)
 }
 
 // sendCASEError reports a failed handshake to the peer, best effort —
@@ -496,7 +513,7 @@ func statusReportSuccessOr(payload []byte, failure error) error {
 // [Bridge.endHandshakeUnreported] on the responder side, which also says
 // where the guard is still reached since decision 277: a reply that does
 // not acknowledge the Sigma1 is refused on receive).
-func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID uint16, ephemeral uint64, ackCounter uint32, sigma1Unacked bool) {
+func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, ackCounter datatype.MessageCounter, sigma1Unacked bool) {
 	if sigma1Unacked {
 		b.logger.Debug("matter.sc.handshake.failure_report_skipped",
 			slog.String("stage", "case_initiator"),
@@ -504,7 +521,7 @@ func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID uint16, ephemeral u
 			slog.String("reason", "reply_unacknowledged"))
 		return
 	}
-	report := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+	report := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 	if err := b.sendInitiatedUnsecured(addr, exchangeID, ephemeral, mrp.SCOpcodeStatusReport, report, &ackCounter); err != nil {
 		b.logger.Debug("matter.case.initiator.error_send", slog.Any("err", err))
 	}
@@ -517,7 +534,7 @@ func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID uint16, ephemeral u
 // entry and never leaves a new message untracked ([unsecuredEntryLimit]).
 // ackCounter, when non-nil, piggybacks the acknowledgement of the peer's
 // last message and discharges the pump's standalone-ack obligation for it.
-func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID uint16, ephemeral uint64, opcode uint8, payload []byte, ackCounter *uint32) error {
+func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, opcode mrp.SCOpcode, payload []byte, ackCounter *datatype.MessageCounter) error {
 	b.mu.RLock()
 	listener := b.listener
 	tracker := b.outboundReliable
@@ -527,7 +544,7 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID uint16, ep
 	}
 	proto := message.ProtocolHeader{
 		Initiator:  true,
-		Opcode:     opcode,
+		Opcode:     uint8(opcode),
 		ExchangeID: exchangeID,
 		ProtocolID: mrp.SecureChannelProtocolID,
 		NeedsAck:   tracker != nil,
@@ -540,10 +557,16 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID uint16, ep
 		SessionID:       0,
 		MessageCounter:  b.nextUnsecuredCounter(),
 		HasSourceNodeID: true,
-		SourceNodeID:    ephemeral,
+		SourceNodeID:    uint64(ephemeral),
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...) //nolint:gocritic // single-allocation join
-	datagram = append(datagram, payload...)
+	body, err := payloadBytes(proto, payload)
+	if err != nil {
+		return err
+	}
+	datagram, err := packetBytes(hdr, body)
+	if err != nil {
+		return err
+	}
 	// Tracked before it is sent, so an ack handled before Send returns is
 	// not lost (bridge/reply.go sendReplyReliable).
 	if tracker != nil {
@@ -564,7 +587,7 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID uint16, ep
 // sendInitiatedAck sends the standalone acknowledgement of counter on an
 // unsecured exchange this node initiated. Best effort: a lost ack makes the
 // peer retransmit, which the unsecured handler answers by nothing worse.
-func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID uint16, ephemeral uint64, counter uint32) {
+func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID datatype.ExchangeID, ephemeral datatype.NodeID, counter datatype.MessageCounter) {
 	b.mu.RLock()
 	listener := b.listener
 	b.mu.RUnlock()
@@ -573,7 +596,7 @@ func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID uint16, ephemera
 	}
 	proto := message.ProtocolHeader{
 		Initiator:  true,
-		Opcode:     mrp.StandaloneAckOpcode,
+		Opcode:     uint8(mrp.StandaloneAckOpcode),
 		ExchangeID: exchangeID,
 		ProtocolID: mrp.SecureChannelProtocolID,
 		HasAck:     true,
@@ -583,10 +606,16 @@ func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID uint16, ephemera
 		SessionID:       0,
 		MessageCounter:  b.nextUnsecuredCounter(),
 		HasSourceNodeID: true,
-		SourceNodeID:    ephemeral,
+		SourceNodeID:    uint64(ephemeral),
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...) //nolint:gocritic // single-allocation join
-	if err := listener.Send(addr, datagram); err != nil {
+	body, err := payloadBytes(proto, nil)
+	if err == nil {
+		var datagram []byte
+		if datagram, err = packetBytes(hdr, body); err == nil {
+			err = listener.Send(addr, datagram)
+		}
+	}
+	if err != nil {
 		b.logger.Debug("matter.case.initiator.ack_send", slog.Any("err", err))
 	}
 	b.dischargeOwedHandshakeAck(HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}, true)
@@ -594,14 +623,14 @@ func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID uint16, ephemera
 
 // randomEphemeralNodeID draws the initiator's ephemeral node id for the
 // unsecured session: random, non-zero.
-func randomEphemeralNodeID() (uint64, error) {
+func randomEphemeralNodeID() (datatype.NodeID, error) {
 	var b [8]byte
 	for {
 		if _, err := rand.Read(b[:]); err != nil {
 			return 0, fmt.Errorf("bridge: ephemeral node id: %w", err)
 		}
 		if id := binary.LittleEndian.Uint64(b[:]); id != 0 {
-			return id, nil
+			return datatype.NodeID(id), nil
 		}
 	}
 }

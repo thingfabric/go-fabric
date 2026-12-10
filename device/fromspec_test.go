@@ -4,13 +4,15 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
 )
 
 // sameDevice reports where a and b — one device built twice, as data and
@@ -30,24 +32,20 @@ func sameDevice(t *testing.T, name string, a, b *Device) {
 	}
 	for i := range as {
 		x, y := as[i], bs[i]
-		if x.MatterClusterID() != y.MatterClusterID() || reflect.TypeOf(x) != reflect.TypeOf(y) {
-			t.Errorf("%s: server %d is 0x%04X %T and 0x%04X %T", name, i, x.MatterClusterID(), x, y.MatterClusterID(), y)
+		if x.MatterDescribe().ID != y.MatterDescribe().ID || reflect.TypeOf(x) != reflect.TypeOf(y) {
+			t.Errorf("%s: server %d is 0x%04X %T and 0x%04X %T", name, i, x.MatterDescribe().ID, x, y.MatterDescribe().ID, y)
 			continue
 		}
-		fx, _ := x.MatterRead(spec.AttrFeatureMap)
-		fy, _ := y.MatterRead(spec.AttrFeatureMap)
+		fx, _ := x.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
+		fy, _ := y.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 		if fx != fy {
-			t.Errorf("%s: cluster 0x%04X FeatureMap %v and %v", name, x.MatterClusterID(), fx, fy)
+			t.Errorf("%s: cluster 0x%04X FeatureMap %v and %v", name, x.MatterDescribe().ID, fx, fy)
 		}
-		if l, ok := x.(contract.ClusterAttributeLister); ok {
-			if !slices.Equal(l.MatterAttributes(), y.(contract.ClusterAttributeLister).MatterAttributes()) {
-				t.Errorf("%s: cluster 0x%04X attribute lists differ", name, x.MatterClusterID())
-			}
+		if !slices.Equal(x.MatterDescribe().Attributes, y.MatterDescribe().Attributes) {
+			t.Errorf("%s: cluster 0x%04X attribute lists differ", name, x.MatterDescribe().ID)
 		}
-		if l, ok := x.(contract.ClusterCommandLister); ok {
-			if !slices.Equal(l.MatterAcceptedCommands(), y.(contract.ClusterCommandLister).MatterAcceptedCommands()) {
-				t.Errorf("%s: cluster 0x%04X command lists differ", name, x.MatterClusterID())
-			}
+		if !slices.Equal(x.MatterDescribe().AcceptedCommands, y.MatterDescribe().AcceptedCommands) {
+			t.Errorf("%s: cluster 0x%04X command lists differ", name, x.MatterDescribe().ID)
 		}
 	}
 	sa, sb := a.Spec(), b.Spec()
@@ -59,7 +57,7 @@ func sameDevice(t *testing.T, name string, a, b *Device) {
 // TestFromSpecRefusesAnUnknownType: a Spec names a generated device type.
 func TestFromSpecRefusesAnUnknownType(t *testing.T) {
 	t.Parallel()
-	if _, err := FromSpec(Spec{Type: 0xFFF0, Options: testOptions("x")}); !errors.Is(err, ErrConfiguration) {
-		t.Errorf("FromSpec(0xFFF0): %v, want ErrConfiguration", err)
+	if _, err := FromSpec(context.Background(), Spec{Type: 0xFFF0, Options: testOptions("x")}); !errors.Is(err, ErrConfiguration) {
+		t.Errorf("FromSpec(context.Background(), 0xFFF0): %v, want ErrConfiguration", err)
 	}
 }

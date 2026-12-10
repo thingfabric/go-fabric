@@ -12,18 +12,19 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // withPreset2Schedule adds the unoccupied preset 02 and schedule 01, which
 // switches to it, to presetsAndSchedulesServer's configuration.
 func withPreset2Schedule(cfg *ThermostatConfig) {
 	cool, heat := int16(2600), int16(2000)
-	cfg.Presets = append(cfg.Presets, Preset{
+	cfg.Presets = append(cfg.Presets, tdef.PresetStruct{
 		PresetHandle: spec.ValueOf([]byte{0x02}), PresetScenario: tdef.PresetScenarioUnoccupied,
 		CoolingSetpoint: &cool, HeatingSetpoint: &heat, BuiltIn: spec.ValueOf(false),
 	})
 	cfg.ScheduleTypes[0].ScheduleTypeFeatures |= tdef.ScheduleTypeFeaturesSupportsPresets
-	cfg.Schedules = []Schedule{usesPreset2()}
+	cfg.Schedules = []tdef.ScheduleStruct{usesPreset2()}
 }
 
 // TestScheduleCommitCheckRunsAfterStaging: the Schedules commit check —
@@ -38,10 +39,10 @@ func TestScheduleCommitCheckRunsAfterStaging(t *testing.T) {
 	if err := s.SetActiveScheduleHandle([]byte{0x01}); err != nil {
 		t.Fatal(err)
 	}
-	both := []uint32{tdef.AttrPresets, tdef.AttrSchedules}
+	both := []datatype.AttributeID{tdef.AttrPresets, tdef.AttrSchedules}
 	atomicAs(t, s, atomicBeginWrite, both)
 	stage(t, s, tdef.AttrPresets, s.Presets()[:1])
-	stage(t, s, tdef.AttrSchedules, []Schedule{})
+	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{})
 	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusFailure,
 		tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrPresets, StatusCode: tdef.StatusSuccess},
 		tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrSchedules, StatusCode: tdef.StatusInvalidInState})
@@ -56,7 +57,7 @@ type activatingSchedulePort struct {
 
 func (*activatingSchedulePort) SetActiveSchedule(context.Context, []byte) error { return nil }
 
-func (p *activatingSchedulePort) CommitSchedules(context.Context, []Schedule) error {
+func (p *activatingSchedulePort) CommitSchedules(context.Context, []tdef.ScheduleStruct) error {
 	if p.handle == nil {
 		return nil
 	}
@@ -71,7 +72,7 @@ type scheduleEventsA4 struct {
 	events []tdef.ActiveScheduleChangeEvent
 }
 
-func (r *scheduleEventsA4) MatterEmitEvent(_ uint16, _, event uint32, data any, _ contract.EventPriority) {
+func (r *scheduleEventsA4) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	if event != tdef.EventActiveScheduleChange {
 		return
 	}
@@ -97,20 +98,20 @@ func (r *scheduleEventsA4) take() []tdef.ActiveScheduleChangeEvent {
 func TestCommitClearsAHandleTheHostSetMeanwhile(t *testing.T) {
 	port := &activatingSchedulePort{}
 	s := presetsAndSchedulesServer(t, func(cfg *ThermostatConfig) {
-		cfg.Features |= ThermostatFeatureTEVT
-		cfg.Schedules = []Schedule{scheduleWithHandle1(360)}
+		cfg.Features |= tdef.FeatureEvents
+		cfg.Schedules = []tdef.ScheduleStruct{scheduleWithHandle1(360)}
 		cfg.SchedulePort = port
 	})
 	rec := &scheduleEventsA4{}
 	s.SetMatterEventEmitter(rec)
 	s.SetEndpoint(1)
 	port.s, port.handle = s, []byte{0x01}
-	schedules := []uint32{tdef.AttrSchedules}
+	schedules := []datatype.AttributeID{tdef.AttrSchedules}
 	ok := tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrSchedules, StatusCode: tdef.StatusSuccess}
 
 	// The commit drops schedule 01; the port activates it meanwhile.
 	atomicAs(t, s, atomicBeginWrite, schedules)
-	stage(t, s, tdef.AttrSchedules, []Schedule{scheduleAt(480)})
+	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(480)})
 	_ = rec.take()
 	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, schedules), tdef.StatusSuccess, ok)
 	if h := s.ActiveScheduleHandle(); h != nil {
@@ -127,6 +128,6 @@ func TestCommitClearsAHandleTheHostSetMeanwhile(t *testing.T) {
 
 	// The next commit is judged on the stored list and passes.
 	atomicAs(t, s, atomicBeginWrite, schedules)
-	stage(t, s, tdef.AttrSchedules, []Schedule{scheduleAt(600)})
+	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(600)})
 	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, schedules), tdef.StatusSuccess, ok)
 }

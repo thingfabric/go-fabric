@@ -6,19 +6,21 @@
 package device
 
 import (
+	"context"
 	colorcontroldef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ExtendedColorLight device type identity: 0x010D, revision 5.
 const (
-	ExtendedColorLightID       schema.DeviceTypeID = 0x010D
-	ExtendedColorLightRevision uint16              = 5
+	ExtendedColorLightID       datatype.DeviceTypeID = 0x010D
+	ExtendedColorLightRevision uint16                = 5
 )
 
 // ExtendedColorLightType returns the ExtendedColorLight device type, matter.js's packages/node/src/devices/extended-color-light.ts;
@@ -93,8 +95,8 @@ type ExtendedColorLight struct{ *Device }
 // NewExtendedColorLight returns a ExtendedColorLight device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ExtendedColorLightID (see [New]).
-func NewExtendedColorLight(opts Options, decls ...Declaration) (*ExtendedColorLight, error) {
-	d, err := FromSpec(Spec{Type: ExtendedColorLightID, Options: opts, Declarations: decls})
+func NewExtendedColorLight(ctx context.Context, opts Options, decls ...Declaration) (*ExtendedColorLight, error) {
+	d, err := FromSpec(ctx, Spec{Type: ExtendedColorLightID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

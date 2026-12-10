@@ -63,7 +63,7 @@ func TestResponderSessionParamsCarryTCP(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := bridgeseam.CaseResponder(ca).SessionParameters(); got == nil || got.SupportedTransports != tc.want {
+			if got := bridgeseam.AdapterOf(ca).Responder().SessionParameters(); got == nil || got.SupportedTransports != tc.want {
 				t.Errorf("CASE responder parameters %+v, want transports %#x", got, tc.want)
 			}
 			// PASE: PBKDFParamResponse tag 5 (PaseServer.ts:151).
@@ -75,7 +75,8 @@ func TestResponderSessionParamsCarryTCP(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, respBytes, err := pa.ProcessPBKDFParamRequest(pbkdfParamRequest())
+			respBytesReply, err := pa.ProcessPBKDFParamRequest(pbkdfParamRequest())
+			respBytes := respBytesReply.Payload
 			if err != nil {
 				t.Fatalf("ProcessPBKDFParamRequest: %v", err)
 			}

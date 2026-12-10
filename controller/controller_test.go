@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -59,7 +60,10 @@ func TestNewKeepsTheFabric(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	db := openDB(t)
-	var fabricID, nodeID uint64
+	var (
+		fabricID datatype.FabricID
+		nodeID   datatype.NodeID
+	)
 	var noc []byte
 	for run := range 2 {
 		c, err := controller.New(ctx, config(db))

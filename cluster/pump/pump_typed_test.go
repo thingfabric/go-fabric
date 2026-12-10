@@ -12,8 +12,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -24,8 +24,8 @@ import (
 // OnWrite vetoes a controller write before the setter sees it.
 func TestTypedPumpServer(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	d := &device{st: pump.State{OperationMode: pump.OperationNormal}}
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	d := &device{st: pumpdef.State{OperationMode: pumpdef.OperationModeNormal}}
 	srv := newFull(t, d)
 	srv.SetEndpoint(3)
 	s := pumpdef.Wrap(srv)
@@ -46,8 +46,8 @@ func TestTypedPumpServer(t *testing.T) {
 	if err := s.RecordDryRunning(pumpdef.DryRunningEvent{}); err != nil {
 		t.Fatal(err)
 	}
-	if len(rec.events) != 1 || rec.events[0].endpoint != 3 || rec.events[0].event != pump.EventDryRunning ||
-		rec.events[0].data != (clusterwire.FieldlessEvent{}) || rec.events[0].priority != contract.EventPriorityCritical {
+	if len(rec.events) != 1 || rec.events[0].endpoint != 3 || rec.events[0].event != pumpdef.EventDryRunning ||
+		rec.events[0].data != (pumpdef.DryRunningEvent{}) || rec.events[0].priority != contract.EventPriorityCritical {
 		t.Errorf("emitted %+v", rec.events)
 	}
 	if err := s.RecordPumpBlocked(pumpdef.PumpBlockedEvent{}); !errors.Is(err, specserver.ErrNotEmitted) || !errors.Is(err, pump.ErrEventUndeclared) {
@@ -60,22 +60,22 @@ func TestTypedPumpServer(t *testing.T) {
 
 	refusal := spec.Errorf(im.StatusConstraintError, "the pump is locked")
 	var seen []pumpdef.State
-	if err := s.OnWrite(func(_ context.Context, next pumpdef.State, attrID uint32) error {
+	if err := s.OnWrite(func(_ context.Context, next pumpdef.State, attrID datatype.AttributeID) error {
 		seen = append(seen, next)
-		if attrID == pump.AttrOperationMode && next.OperationMode == pumpdef.OperationModeMaximum {
+		if attrID == pumpdef.AttrOperationMode && next.OperationMode == pumpdef.OperationModeMaximum {
 			return refusal
 		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, pump.AttrOperationMode, uint64(pump.OperationMaximum)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(pumpdef.OperationModeMaximum)); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
-	if d.st.OperationMode != pump.OperationNormal {
+	if d.st.OperationMode != pumpdef.OperationModeNormal {
 		t.Error("a vetoed write reached the setter")
 	}
-	if err := srv.MatterWrite(ctx, pump.AttrOperationMode, uint64(pump.OperationMinimum)); err != nil || d.st.OperationMode != pump.OperationMinimum {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(pumpdef.OperationModeMinimum)); err != nil || d.st.OperationMode != pumpdef.OperationModeMinimum {
 		t.Errorf("an accepted write: %v, mode %d", err, d.st.OperationMode)
 	}
 	if len(seen) != 2 || seen[0].OperationMode != pumpdef.OperationModeMaximum {

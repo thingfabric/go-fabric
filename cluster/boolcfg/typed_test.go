@@ -12,6 +12,7 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func pv[T any](v T) *T { return &v }
@@ -27,27 +28,27 @@ func TestTypedBooleanStateConfiguration(t *testing.T) {
 	var changed int
 	defer s.OnChanged(func(def.State, contract.Change) { changed++ })()
 
-	if err := s.Set(def.Patch{CurrentSensitivityLevel: pv(uint8(2)), AlarmsActive: pv(boolcfg.AlarmVisual)}); err != nil {
+	if err := s.Set(def.Patch{CurrentSensitivityLevel: pv(uint8(2)), AlarmsActive: pv(def.AlarmModeVisual)}); err != nil {
 		t.Fatal(err)
 	}
-	if st := s.Get(); st.CurrentSensitivityLevel != 2 || st.AlarmsActive != boolcfg.AlarmVisual {
+	if st := s.Get(); st.CurrentSensitivityLevel != 2 || st.AlarmsActive != def.AlarmModeVisual {
 		t.Errorf("state %+v", st)
 	}
 	if changed == 0 || len(em.take()) != 1 {
 		t.Errorf("changes %d, want the AlarmsStateChanged event", changed)
 	}
 	// Disabling the visual alarm clears it from AlarmsActive.
-	if err := s.Set(def.Patch{AlarmsEnabled: pv(boolcfg.AlarmAudible)}); err != nil {
+	if err := s.Set(def.Patch{AlarmsEnabled: pv(def.AlarmModeAudible)}); err != nil {
 		t.Fatal(err)
 	}
-	if st := s.Get(); st.AlarmsActive != 0 || st.AlarmsEnabled != boolcfg.AlarmAudible {
+	if st := s.Get(); st.AlarmsActive != 0 || st.AlarmsEnabled != def.AlarmModeAudible {
 		t.Errorf("state after disabling %+v", st)
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != def.EventAlarmsStateChanged {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventAlarmsStateChanged {
 		t.Errorf("disabling an active alarm emitted %+v", evs)
 	}
 	// All or nothing: an active alarm that is not enabled is refused.
-	if err := s.Set(def.Patch{CurrentSensitivityLevel: pv(uint8(0)), AlarmsActive: pv(boolcfg.AlarmVisual)}); !errors.Is(err, boolcfg.ErrNotEnabled) || s.Get().CurrentSensitivityLevel != 2 {
+	if err := s.Set(def.Patch{CurrentSensitivityLevel: pv(uint8(0)), AlarmsActive: pv(def.AlarmModeVisual)}); !errors.Is(err, boolcfg.ErrNotEnabled) || s.Get().CurrentSensitivityLevel != 2 {
 		t.Errorf("a refused patch: %v, level %d", err, s.Get().CurrentSensitivityLevel)
 	}
 	if err := s.Set(def.Patch{SupportedSensitivityLevels: pv(uint8(4))}); !errors.Is(err, specserver.ErrNotHeld) {
@@ -61,22 +62,22 @@ func TestTypedBooleanStateConfiguration(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), def.CmdSuppressAlarm, &def.SuppressAlarmRequest{AlarmsToSuppress: boolcfg.AlarmAudible}); err != nil || len(seen) != 1 {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), def.CmdSuppressAlarm, &def.SuppressAlarmRequest{AlarmsToSuppress: def.AlarmModeAudible}); err != nil || len(seen) != 1 {
 		t.Errorf("host SuppressAlarm: %v, %v", err, seen)
 	}
 
 	if err := s.RecordSensorFault(def.SensorFaultEvent{SensorFault: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != def.EventSensorFault {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventSensorFault {
 		t.Errorf("events %+v", evs)
 	}
 
 	refusal := errors.New("not now")
-	if err := s.OnWrite(func(context.Context, def.State, uint32) error { return refusal }); err != nil {
+	if err := s.OnWrite(func(context.Context, def.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), def.AttrCurrentSensitivityLevel, uint64(1)); !errors.Is(err, refusal) || s.Get().CurrentSensitivityLevel != 2 {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrCurrentSensitivityLevel, uint64(1)); !errors.Is(err, refusal) || s.Get().CurrentSensitivityLevel != 2 {
 		t.Errorf("a vetoed write: %v, level %d", err, s.Get().CurrentSensitivityLevel)
 	}
 }

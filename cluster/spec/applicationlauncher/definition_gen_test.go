@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -36,13 +37,13 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(uint16(1))}, spec.DecodeStruct[ApplicationEPStruct])
+	spectest.RoundTrip(t, ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(datatype.EndpointNumber(1))}, spec.DecodeStruct[ApplicationEPStruct])
 	spectest.RoundTrip(t, ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, spec.DecodeStruct[ApplicationStruct])
 	spectest.RoundTripCommand(t, Definition, CmdLaunchApp, spec.Request, LaunchAppRequest{Application: spectest.Ptr(ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}), Data: spectest.Ptr([]byte{1})})
 	spectest.RoundTripCommand(t, Definition, CmdStopApp, spec.Request, StopAppRequest{Application: spectest.Ptr(ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"})})
 	spectest.RoundTripCommand(t, Definition, CmdHideApp, spec.Request, HideAppRequest{Application: spectest.Ptr(ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"})})
 	spectest.RoundTripCommand(t, Definition, CmdLauncherResponse, spec.Response, LauncherResponse{Status: StatusEnum(0), Data: spectest.Ptr([]byte{1})})
-	spectest.RoundTripAttribute(t, Definition, AttrCurrentApp, ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(uint16(1))})
+	spectest.RoundTripAttribute(t, Definition, AttrCurrentApp, ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(datatype.EndpointNumber(1))})
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -83,22 +84,22 @@ func TestTypedServer(t *testing.T) {
 	full := Patch{
 		CatalogList: new([]uint16),
 		CurrentApp:  new(ApplicationEPStruct),
-		Null:        []uint32{0xFFFFFFFF},
+		Null:        []datatype.AttributeID{0xFFFFFFFF},
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
 		CatalogList: spectest.Ptr([]uint16{uint16(1)}),
-		CurrentApp:  spectest.Ptr(ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(uint16(1))}),
+		CurrentApp:  spectest.Ptr(ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(datatype.EndpointNumber(1))}),
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -119,7 +120,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleLaunchApp(func(context.Context, LaunchAppRequest) (LauncherResponse, error) { return LauncherResponse{}, nil }); err == nil {
@@ -138,7 +139,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("Declare: NoFeatures beside Features is not refused")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -156,7 +157,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdLaunchApp}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdLaunchApp}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

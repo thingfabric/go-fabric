@@ -16,21 +16,23 @@ import (
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/store"
 )
 
 // AdministratorCmdAnnounce is AnnounceJointFabricAdministrator's id.
 const AdministratorCmdAnnounce = jfadef.CmdAnnounceJointFabricAdministrator
 
-func announce(endpoint uint16) jfadef.AnnounceJointFabricAdministratorRequest {
+func announce(endpoint datatype.EndpointNumber) jfadef.AnnounceJointFabricAdministratorRequest {
 	return jfadef.AnnounceJointFabricAdministratorRequest{EndpointId: endpoint}
 }
 
 func clusterCode(err error) (uint8, bool) {
 	var cs im.MatterClusterStatusError
 	if errors.As(err, &cs) {
-		return cs.MatterClusterStatus(), true
+		return cs.MatterClusterStatus()
 	}
 	return 0, false
 }
@@ -39,9 +41,9 @@ func ojcw() jfadef.OpenJointCommissioningWindowRequest {
 	return jfadef.OpenJointCommissioningWindowRequest{CommissioningTimeout: 180, PakePasscodeVerifier: make([]byte, 97), Discriminator: 3840, Iterations: 1000, Salt: make([]byte, 16)}
 }
 
-func setAdminIndex(t *testing.T, a *Administrator, idx uint8) {
+func setAdminIndex(t *testing.T, a *Administrator, idx datatype.FabricIndex) {
 	t.Helper()
-	if err := a.SetAttributes(map[uint32]any{jfadef.AttrAdministratorFabricIndex: idx}); err != nil {
+	if err := a.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: idx}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -147,7 +149,7 @@ func TestICACCSRRequestStatuses(t *testing.T) {
 	call := func(ctx context.Context) (any, error) {
 		return fx.a.MatterInvoke(ctx, jfadef.CmdIcaccsrRequest, jfadef.IcaccsrRequestRequest{})
 	}
-	if _, err := call(im.WithAuthModePASE(ctx)); statusOf(err) != im.StatusInvalidCommand { // :322
+	if _, err := call(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }())); statusOf(err) != im.StatusInvalidCommand { // :322
 		t.Errorf("PASE: %v", err)
 	}
 	if _, err := call(ctx); statusOf(err) != im.StatusFailsafeRequired { // :325
@@ -196,7 +198,7 @@ func TestAddICAC(t *testing.T) {
 	call := func(icac []byte) (any, error) {
 		return fx.a.MatterInvoke(ctx, jfadef.CmdAddIcac, jfadef.AddIcacRequest{IcacValue: icac})
 	}
-	if _, err := fx.a.MatterInvoke(im.WithAuthModePASE(ctx), jfadef.CmdAddIcac, jfadef.AddIcacRequest{}); statusOf(err) != im.StatusInvalidCommand {
+	if _, err := fx.a.MatterInvoke(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }()), jfadef.CmdAddIcac, jfadef.AddIcacRequest{}); statusOf(err) != im.StatusInvalidCommand {
 		t.Errorf("PASE: %v", err)
 	}
 	if _, err := call(fx.f.icac); statusOf(err) != im.StatusFailsafeRequired {
@@ -215,7 +217,7 @@ func TestAddICAC(t *testing.T) {
 	other := newJFFabric(t, 3)
 	for name, c := range map[string]struct {
 		icac []byte
-		want ICACStatus
+		want jfadef.ICACResponseStatusEnum
 	}{
 		"another root":  {other.icac, jfadef.ICACResponseStatusInvalidIcac},
 		"not decodable": {[]byte("icac"), jfadef.ICACResponseStatusInvalidIcac},
@@ -289,7 +291,7 @@ func TestAnchorOnCommissioningComplete(t *testing.T) {
 // ask `IsFailSafeArmed(ctx.mCommandHandler.GetAccessingFabricIndex())`.
 func TestICACCommandsNeedTheAccessingFabricsFailSafe(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
-	fx.a.AttachFailSafe(func() (uint8, bool) { return 5, true }, nil) // the fixture's CASE fabric is 3
+	fx.a.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 5, true }, nil) // the fixture's CASE fabric is 3
 	ctx := caseCtx(t.Context(), 3)
 	if _, err := fx.a.MatterInvoke(ctx, jfadef.CmdIcaccsrRequest, jfadef.IcaccsrRequestRequest{}); statusOf(err) != im.StatusFailsafeRequired {
 		t.Errorf("ICACCSRRequest under fabric 5's fail-safe = %v, want FailsafeRequired", err)

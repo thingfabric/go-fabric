@@ -37,8 +37,9 @@
 // scenesmanagementdef.Declare{}) and mounted by the assembler.
 //
 // The package is public API from its first commit (README.md §API
-// stability). A device type matter.js renames becomes an alias with a
-// deprecation, not a break.
+// stability). A device type matter.js renames is renamed here in the
+// release that follows: before v1.0.0 there is no alias and no deprecation
+// window, the CHANGELOG announces the break with its migration.
 //
 // The lists of typed cluster packages and device types below are
 // generated (doc_gen.go); each type's cluster requirements are listed in

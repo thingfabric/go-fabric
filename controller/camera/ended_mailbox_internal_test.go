@@ -35,9 +35,9 @@ func TestEndedMailboxDiscardsUnreadSignals(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			b := newMailbox(context.Background(), nil)
-			b.put(Signal{Kind: SignalAnswer, SDP: "x"})
+			b.put(controller.CameraSignal{Kind: controller.CameraSignalAnswer, SDP: "x"})
 			synctest.Wait() // the pump took the signal and offers it
-			b.put(Signal{Kind: SignalEnd})
+			b.put(controller.CameraSignal{Kind: controller.CameraSignalEnd})
 			b.close()
 			synctest.Wait()
 			if pumpEnded(b) {
@@ -63,14 +63,14 @@ func TestEndedMailboxDiscardsUnreadSignals(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			b := newMailbox(context.Background(), nil)
-			b.put(Signal{Kind: SignalAnswer, SDP: "x"})
-			b.put(Signal{Kind: SignalEnd})
+			b.put(controller.CameraSignal{Kind: controller.CameraSignalAnswer, SDP: "x"})
+			b.put(controller.CameraSignal{Kind: controller.CameraSignalEnd})
 			b.close()
 			var kinds []controller.CameraSignalKind
 			for sig := range b.out {
 				kinds = append(kinds, sig.Kind)
 			}
-			if len(kinds) != 2 || kinds[1] != SignalEnd {
+			if len(kinds) != 2 || kinds[1] != controller.CameraSignalEnd {
 				t.Errorf("read %v, want the Answer and the End", kinds)
 			}
 			synctest.Wait()

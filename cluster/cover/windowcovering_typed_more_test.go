@@ -13,14 +13,15 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // recordingEmitter records every event the server emits.
 type recordingEmitter struct{ events []uint32 }
 
-func (e *recordingEmitter) MatterEmitEvent(_ uint16, _, eventID uint32, _ any, _ contract.EventPriority) {
-	e.events = append(e.events, eventID)
+func (e *recordingEmitter) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, eventID datatype.EventID, _ any, _ contract.EventPriority) {
+	e.events = append(e.events, uint32(eventID))
 }
 
 // TestWindowCoveringTypedSetRules: OperationalStatus is the host's to set
@@ -30,7 +31,7 @@ func (e *recordingEmitter) MatterEmitEvent(_ uint16, _, eventID uint32, _ any, _
 func TestWindowCoveringTypedSetRules(t *testing.T) {
 	t.Parallel()
 	s := typedCovering(t)
-	var changes [][]uint32
+	var changes [][]datatype.AttributeID
 	defer s.OnChanged(func(_ wcdef.State, change contract.Change) {
 		changed := change.Attributes
 		changes = append(changes, changed)
@@ -43,7 +44,7 @@ func TestWindowCoveringTypedSetRules(t *testing.T) {
 	if got := s.Get().OperationalStatus; got != moving {
 		t.Errorf("OperationalStatus %v, want %v", got, moving)
 	}
-	if len(changes) != 1 || !slices.Equal(changes[0], []uint32{wcdef.AttrOperationalStatus}) {
+	if len(changes) != 1 || !slices.Equal(changes[0], []datatype.AttributeID{wcdef.AttrOperationalStatus}) {
 		t.Errorf("changes %v, want [[OperationalStatus]]", changes)
 	}
 
@@ -69,7 +70,7 @@ func TestWindowCoveringTypedSetRules(t *testing.T) {
 // and nothing reaches the emitter.
 func TestWindowCoveringTypedEmitThroughTheEmitter(t *testing.T) {
 	t.Parallel()
-	srv, err := cover.New(cover.Config{FeatureMap: cover.ServedFeatureMap})
+	srv, err := cover.New(cover.Config{Features: cover.ServedFeatures})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,27 +92,26 @@ func TestWindowCoveringModeWriteRules(t *testing.T) {
 	t.Parallel()
 	s := typedCovering(t)
 	srv := s.Underlying()
-	ctx := context.Background()
-
-	err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeCalibrationMode))
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	_, err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeCalibrationMode))
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
 		t.Errorf("CalibrationMode write: %v, want CONSTRAINT_ERROR", err)
 	}
 
 	var vetted []any
-	if err := s.OnWrite(func(_ context.Context, next wcdef.State, attrID uint32) error {
+	if err := s.OnWrite(func(_ context.Context, next wcdef.State, attrID datatype.AttributeID) error {
 		vetted = append(vetted, next.Mode)
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	var changes [][]uint32
+	var changes [][]datatype.AttributeID
 	defer s.OnChanged(func(_ wcdef.State, change contract.Change) {
 		changed := change.Attributes
 		changes = append(changes, changed)
 	})()
-	if err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeMaintenanceMode|wcdef.ModeCalibrationMode)); err != nil {
+	if _, err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeMaintenanceMode|wcdef.ModeCalibrationMode)); err != nil {
 		t.Fatalf("Maintenance+Calibration write: %v", err)
 	}
 	if got := s.Get(); got.Mode != wcdef.ModeMaintenanceMode || got.ConfigStatus&wcdef.ConfigStatusOperational != 0 {

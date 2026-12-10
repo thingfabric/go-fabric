@@ -11,7 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -26,7 +29,7 @@ type pausingACLPort struct {
 	release chan struct{}
 }
 
-func (p *pausingACLPort) ListACL(ctx context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (p *pausingACLPort) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
 	acl, err := p.Port.ListACL(ctx, fabricIndex)
 	if p.armed.CompareAndSwap(true, false) {
 		close(p.entered)
@@ -38,7 +41,7 @@ func (p *pausingACLPort) ListACL(ctx context.Context, fabricIndex uint8) ([]stor
 				return acl, err
 			default:
 			}
-			if blockedIn("MatterWriteChanged") {
+			if blockedIn("(*AccessControl).MatterWrite") {
 				break
 			}
 		}
@@ -49,7 +52,7 @@ func (p *pausingACLPort) ListACL(ctx context.Context, fabricIndex uint8) ([]stor
 // TestLocalACLEntryTakesTheACLWriteLock (review II, R2-P6-sec-2401): the
 // node's own ACL entries — the WebRtcTransportRequestor's and the OTA
 // provider's — are read, compared and stored under the AccessControl
-// server's write lock, so a controller's ACL write of the same fabric
+// server's write lock (AccessControl.EnsureEntry), so a controller's ACL write of the same fabric
 // runs before or after them as a whole; the controller's entry is in the
 // fabric's ACL at the end, beside the node's when the node's ran first.
 func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
@@ -57,10 +60,17 @@ func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
 	for _, site := range []string{"requestor", "ota provider"} {
 		t.Run(site, func(t *testing.T) {
 			t.Parallel()
-			ctx := t.Context()
+			ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 			n, _, idx := commissionedKeeperNode(t, mdns.NewNoop())
 			port := &pausingACLPort{Port: n.st, entered: make(chan struct{}), release: make(chan struct{})}
-			n.st = port
+			// The entry is the AccessControl server's write
+			// (AccessControl.EnsureEntry): the server reads through the
+			// pausing port.
+			server, err := core.NewAccessControl(ctx, core.AccessControlConfig{Store: port})
+			if err != nil {
+				t.Fatal(err)
+			}
+			n.root.AccessControl = server
 			port.armed.Store(true)
 
 			done := make(chan struct{})
@@ -77,9 +87,12 @@ func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
 			admin := uint64(0x0000_0000_0000_1122)
 			written := make(chan error, 1)
 			go func() {
-				written <- n.root.AccessControl.MatterWrite(ctx, 0x0000, []core.AccessControlEntryStruct{{
-					Privilege: 5, AuthMode: 2, Subjects: []uint64{admin}, FabricIndex: idx,
-				}})
+				written <- func() error {
+					_, err := n.root.AccessControl.MatterWrite(ctx, 0x0000, []core.AccessControlEntryStruct{{
+						Privilege: 5, AuthMode: 2, Subjects: []uint64{admin}, FabricIndex: idx,
+					}})
+					return err
+				}()
 				close(port.release)
 			}()
 			<-done

@@ -15,20 +15,21 @@ package contentappobserver
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0510
-	Name             = "ContentAppObserver"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0510
+	Name                         = "ContentAppObserver"
+	Revision  uint16             = 1
 )
 
 // Command ids.
 const (
-	CmdContentAppMessage         uint32 = 0x00 // request → ContentAppMessageResponse, M
-	CmdContentAppMessageResponse uint32 = 0x01 // response, M
+	CmdContentAppMessage         datatype.CommandID = 0x00 // request → ContentAppMessageResponse, M
+	CmdContentAppMessageResponse datatype.CommandID = 0x01 // response, M
 )
 
 // StatusEnum is the StatusEnum enum8.
@@ -131,7 +132,7 @@ func (v ContentAppMessageResponse) Clone() ContentAppMessageResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ContentAppMessageResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ContentAppMessageResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdContentAppMessageResponse
 }
 

@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -21,15 +23,15 @@ type unsealedSettings struct {
 	writes atomic.Int32
 }
 
-func (u *unsealedSettings) GetSetting(ctx context.Context, key string) (value string, ok bool, err error) {
-	if key == wifiNetworksKey {
+func (u *unsealedSettings) GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error) {
+	if key.Name() == wifiNetworksKey.Name() {
 		return "", false, store.ErrUnseal
 	}
 	return u.Store.GetSetting(ctx, key)
 }
 
-func (u *unsealedSettings) SetSetting(ctx context.Context, key, value string) error {
-	if key == wifiNetworksKey {
+func (u *unsealedSettings) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	if key.Name() == wifiNetworksKey.Name() {
 		u.writes.Add(1)
 	}
 	return u.Store.SetSetting(ctx, key, value)
@@ -43,7 +45,7 @@ func (u *unsealedSettings) SetSetting(ctx context.Context, key, value string) er
 // unreadable list read as empty and the next commit overwrote it.
 func TestUnreadableStoredNetworksAreNeverOverwritten(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := &unsealedSettings{Store: memstore.New()}
 	w := wifiOn(t, st, &simDriver{})
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12")}); err != nil {

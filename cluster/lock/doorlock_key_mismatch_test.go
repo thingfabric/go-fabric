@@ -26,7 +26,7 @@ func TestNewRefusesCredentialsTheLoadedKeyDoesNotOpen(t *testing.T) {
 	newLock := func() (*lock.DoorLockServer, error) {
 		cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		cfg.Auth, cfg.AuthKey = st, "lock:front"
-		return lock.New(cfg)
+		return lock.New(context.Background(), cfg)
 	}
 	srv, err := newLock()
 	if err != nil {

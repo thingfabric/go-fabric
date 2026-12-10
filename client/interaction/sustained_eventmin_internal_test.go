@@ -6,6 +6,8 @@ package interaction
 import (
 	"math"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestSustainedEventMinAtTheTopOfTheRange: after an event numbered
@@ -22,9 +24,9 @@ func TestSustainedEventMinAtTheTopOfTheRange(t *testing.T) {
 		{math.MaxUint64 - 1, math.MaxUint64},
 		{math.MaxUint64, math.MaxUint64},
 	} {
-		st := &sustainedState{maxEvent: tc.max, hasEvent: true}
+		st := &sustainedState{maxEvent: datatype.EventNumber(tc.max), hasEvent: true}
 		req := st.requestNewEvents(SubscribeRequest{})
-		if len(req.EventFilters) != 1 || req.EventFilters[0].EventMin != tc.want {
+		if len(req.EventFilters) != 1 || req.EventFilters[0].EventMin != datatype.EventNumber(tc.want) {
 			t.Fatalf("after event %d: filters %+v, want EventMin %d", tc.max, req.EventFilters, tc.want)
 		}
 	}

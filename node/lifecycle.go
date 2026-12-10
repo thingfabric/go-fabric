@@ -8,11 +8,14 @@ import (
 	"fmt"
 	"slices"
 
-	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
@@ -32,7 +35,7 @@ type nodeHost struct{ n *Node }
 var _ deviceseam.Host = nodeHost{}
 
 // Clock implements [deviceseam.Host].
-func (h nodeHost) Clock() clock.Clock { return h.n.cfg.Clock }
+func (h nodeHost) Clock() Clock { return h.n.cfg.Clock }
 
 // Running implements [deviceseam.Host]: the node serves its devices —
 // from before the bridge's start takes its snapshot until a failed start
@@ -62,12 +65,12 @@ func (n *Node) markDevicesLive(live bool) {
 // of it is (decisions 580, 599), and so is a key checked twice in one
 // move — the parts tree it adds holds the key twice, as an Add of such a
 // tree is refused (review II, R4-api-4790, decision 617).
-func (h nodeHost) AdmitParts(move func(check func(key endpoint.SourceKey) error) error) error {
+func (h nodeHost) AdmitParts(move func(check func(key device.SourceKey) error) error) error {
 	a := h.n.agg
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	checked := map[string]bool{}
-	return move(func(key endpoint.SourceKey) error {
+	return move(func(key device.SourceKey) error {
 		k, ok := keyString(key)
 		if !ok {
 			return nil
@@ -90,7 +93,7 @@ func (h nodeHost) AdmitParts(move func(check func(key endpoint.SourceKey) error)
 func (h nodeHost) StructureMoved() { h.n.agg.structure.Add(1) }
 
 // EndpointNumber implements [deviceseam.Host].
-func (h nodeHost) EndpointNumber(key endpoint.SourceKey) (uint16, bool) {
+func (h nodeHost) EndpointNumber(key device.SourceKey) (datatype.EndpointNumber, bool) {
 	if ep := h.n.assembled(key); ep != nil {
 		return ep.ID, true
 	}
@@ -98,9 +101,9 @@ func (h nodeHost) EndpointNumber(key endpoint.SourceKey) (uint16, bool) {
 }
 
 // NotifyReachable implements [deviceseam.Host].
-func (h nodeHost) NotifyReachable(_ context.Context, key endpoint.SourceKey, reachable bool) {
+func (h nodeHost) NotifyReachable(_ context.Context, key device.SourceKey, reachable bool) {
 	if ep := h.n.assembled(key); ep != nil {
-		h.n.br.NotifyEndpointReachable(ep.ID, reachable)
+		ep.SetReachable(reachable)
 	}
 }
 
@@ -114,7 +117,7 @@ func (h nodeHost) NotifyReachable(_ context.Context, key endpoint.SourceKey, rea
 // is only stored, and the assembly restores it (Aggregator.snapshot); an
 // assembly that lands between that store and the second look serves it
 // through the bridge as well.
-func (h nodeHost) Rename(ctx context.Context, key endpoint.SourceKey, name string) error {
+func (h nodeHost) Rename(ctx context.Context, key device.SourceKey, name string) error {
 	if ep := h.n.assembled(key); ep != nil {
 		return h.renameAssembled(ctx, key, ep.ID, name)
 	}
@@ -131,7 +134,7 @@ func (h nodeHost) Rename(ctx context.Context, key endpoint.SourceKey, name strin
 // the bridge no longer serves (a reassembly dropped it between the look
 // and the call) has its label stored directly, so the next assembly
 // restores it.
-func (h nodeHost) renameAssembled(ctx context.Context, key endpoint.SourceKey, id uint16, name string) error {
+func (h nodeHost) renameAssembled(ctx context.Context, key device.SourceKey, id datatype.EndpointNumber, name string) error {
 	found, err := h.n.br.NotifyEndpointNodeLabel(id, name) //nolint:contextcheck // the host's rename outlives the call; the endpoint's save is not bound by it
 	if err != nil || found {
 		return err
@@ -143,7 +146,7 @@ func (h nodeHost) renameAssembled(ctx context.Context, key endpoint.SourceKey, i
 // assembled endpoint (bridge.Bridge.NotifyEndpointHostName), persisted
 // nowhere; before the node assembled it the assembly reads the name from
 // the device's Spec.
-func (h nodeHost) HostName(_ context.Context, key endpoint.SourceKey, name string) {
+func (h nodeHost) HostName(_ context.Context, key device.SourceKey, name string) {
 	if ep := h.n.assembled(key); ep != nil {
 		h.n.br.NotifyEndpointHostName(ep.ID, name)
 	}
@@ -151,7 +154,7 @@ func (h nodeHost) HostName(_ context.Context, key endpoint.SourceKey, name strin
 
 // assembled returns the endpoint of the running topology with key — a
 // bridged endpoint or a part — or nil.
-func (n *Node) assembled(key endpoint.SourceKey) *endpoint.Endpoint {
+func (n *Node) assembled(key device.SourceKey) *endpoint.Endpoint {
 	if key == nil {
 		return nil
 	}
@@ -174,7 +177,7 @@ func (n *Node) assembled(key endpoint.SourceKey) *endpoint.Endpoint {
 type BridgeTopology struct {
 	// Aggregator is the Aggregator's endpoint number; 0 before the node
 	// assembled its endpoints.
-	Aggregator uint16
+	Aggregator datatype.EndpointNumber
 	// Devices are the bridged devices, by endpoint number.
 	Devices []BridgedDevice
 }
@@ -185,12 +188,12 @@ type BridgedDevice struct {
 	// Key is the device's stable key ([device.Options].StableKey).
 	Key device.SourceKey
 	// Endpoint is its endpoint number.
-	Endpoint uint16
+	Endpoint datatype.EndpointNumber
 	// DeviceType is its device type id, DeviceTypeRevision the revision
 	// its Descriptor's DeviceTypeList serves for it (the generated
 	// schema's, schema.DeviceTypeRevision; 0 for an id the schema does
 	// not know).
-	DeviceType         uint16
+	DeviceType         datatype.DeviceTypeID
 	DeviceTypeRevision uint16
 	// Clusters are the cluster servers mounted on the endpoint, in the
 	// order its Descriptor's ServerList lists them — for every endpoint,
@@ -235,7 +238,7 @@ type Label struct {
 // ClusterInfo names one cluster server a [BridgedDevice] serves.
 type ClusterInfo struct {
 	// ID is the cluster id.
-	ID uint32
+	ID datatype.ClusterID
 	// Name is the cluster's name in the generated schema
 	// (schema.ClusterName: "OnOff", "LevelControl", …); empty for a
 	// cluster the schema does not know (a manufacturer-specific one).
@@ -291,12 +294,12 @@ func (n *Node) Topology() BridgeTopology {
 func mountedClusters(ep *endpoint.Endpoint) []ClusterInfo {
 	servers := endpoint.ClusterServers(ep)
 	out := make([]ClusterInfo, 0, len(servers))
-	seen := make(map[uint32]bool, len(servers))
+	seen := make(map[datatype.ClusterID]bool, len(servers))
 	for _, srv := range servers {
 		if srv == nil {
 			continue
 		}
-		id := srv.MatterClusterID()
+		id := srv.MatterDescribe().ID
 		if seen[id] {
 			continue
 		}
@@ -313,26 +316,28 @@ func mountedClusters(ep *endpoint.Endpoint) []ClusterInfo {
 // while the feature is off: MatterRead answers no value) and the
 // LabelLists of its FixedLabel and UserLabel servers, read as a
 // controller would.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func tagsAndLabels(ep *endpoint.Endpoint) (tags []SemanticTag, labels []Label) {
 	var fixed, user []Label
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if srv == nil {
 			continue
 		}
-		switch srv.MatterClusterID() {
+		switch srv.MatterDescribe().ID {
 		case descdef.ClusterID:
-			if v, ok := srv.MatterRead(descdef.AttrTagList); ok {
+			if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descdef.AttrTagList); ok {
 				spec.Assign(&tags, v)
 			}
 		case fixedlabeldef.ClusterID:
 			var st fixedlabeldef.State
-			st.FromAttributeValues(srv.MatterRead)
+			st.FromAttributeValues(specserver.LocalRead(srv))
 			for _, l := range st.LabelList {
 				fixed = append(fixed, Label{Label: l.Label, Value: l.Value})
 			}
 		case userlabeldef.ClusterID:
 			var st userlabeldef.State
-			st.FromAttributeValues(srv.MatterRead)
+			st.FromAttributeValues(specserver.LocalRead(srv))
 			for _, l := range st.LabelList {
 				user = append(user, Label{Label: l.Label, Value: l.Value, User: true})
 			}
@@ -352,9 +357,7 @@ func bridgedDevice(topo *endpoint.Topology, ep *endpoint.Endpoint) BridgedDevice
 		Scope: ep.Scope, Clusters: mountedClusters(ep),
 	}
 	d.Tags, d.Labels = tagsAndLabels(ep)
-	if id, ok := schema.DeviceTypeIDOf(uint32(ep.DeviceType)); ok {
-		d.DeviceTypeRevision, _ = schema.DeviceTypeRevision(id)
-	}
+	d.DeviceTypeRevision, _ = schema.DeviceTypeRevision(ep.DeviceType)
 	// Its parts are the endpoints whose parent it is (the PartsList of a
 	// bridged node lists every descendant).
 	for _, part := range topo.Endpoints {

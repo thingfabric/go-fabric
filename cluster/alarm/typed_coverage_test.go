@@ -10,9 +10,13 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -33,36 +37,15 @@ func (n *notifyingDevice) fire() {
 	}
 }
 
-// TestOptionalForNamesTheOptionalBitsOfTheAttributes: each optional
-// attribute sets its own bit, every other id is ignored.
-func TestOptionalForNamesTheOptionalBitsOfTheAttributes(t *testing.T) {
-	t.Parallel()
-
-	if got := alarm.OptionalFor(nil); got != 0 {
-		t.Errorf("OptionalFor(nil) = %v, want 0", got)
-	}
-	got := alarm.OptionalFor([]uint32{
-		alarm.AttrExpressedState, // mandatory: ignored
-		alarm.AttrDeviceMuted, alarm.AttrInterconnectSmokeAlarm, alarm.AttrInterconnectCOAlarm,
-		alarm.AttrContaminationState, alarm.AttrSmokeSensitivityLevel, alarm.AttrExpiryDate, alarm.AttrUnmounted,
-	})
-	if got != everyOptional {
-		t.Errorf("OptionalFor(all) = %v, want %v", got, everyOptional)
-	}
-	if got := alarm.OptionalFor([]uint32{alarm.AttrExpiryDate, 0xFFFF}); got != alarm.OptionalExpiryDate {
-		t.Errorf("OptionalFor(ExpiryDate, unknown) = %v, want ExpiryDate", got)
-	}
-}
-
 // TestHostSetRefusesEveryAttribute: the state is the source's.
 func TestHostSetRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
 
 	srv := newFull(t, &device{})
-	if err := srv.SetAttributes(nil); err != nil {
-		t.Errorf("SetAttributes(nil) = %v, want nil", err)
+	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+		t.Errorf("SetAttributes(specbase.Values(nil)) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(map[uint32]any{alarm.AttrDeviceMuted: uint8(1)})
+	err := srv.SetAttributes(specbase.Values{smokedef.AttrDeviceMuted: uint8(1)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes = %v, want ErrNotHeld", err)
 	}
@@ -77,26 +60,26 @@ func TestHostSetRefusesEveryAttribute(t *testing.T) {
 func TestHandleReplacesSelfTestRequest(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
-	d.set(func(s *smokedef.State) { s.SmokeState = alarm.AlarmCritical })
+	d.set(func(s *smokedef.State) { s.SmokeState = smokedef.AlarmStateCritical })
 
 	calls := 0
-	if err := srv.Handle(alarm.CmdSelfTestRequest, func(context.Context, any) (any, error) {
+	if err := srv.Handle(smokedef.CmdSelfTestRequest, func(context.Context, any) (any, error) {
 		calls++
 		return nil, nil
 	}); err != nil {
 		t.Fatalf("Handle: %v", err)
 	}
 	// Alarming would be BUSY on the server's own logic.
-	if _, err := srv.MatterInvoke(ctx, alarm.CmdSelfTestRequest, nil); err != nil || calls != 1 || d.selfTests != 0 {
+	if _, err := srv.MatterInvoke(ctx, smokedef.CmdSelfTestRequest, nil); err != nil || calls != 1 || d.selfTests != 0 {
 		t.Errorf("host handler: err %v, calls %d, self-tests %d; want the handler only", err, calls, d.selfTests)
 	}
-	if err := srv.Handle(alarm.CmdSelfTestRequest, nil); err != nil {
+	if err := srv.Handle(smokedef.CmdSelfTestRequest, nil); err != nil {
 		t.Fatalf("Handle(nil): %v", err)
 	}
-	_, err := srv.MatterInvoke(ctx, alarm.CmdSelfTestRequest, nil)
+	_, err := srv.MatterInvoke(ctx, smokedef.CmdSelfTestRequest, nil)
 	if statusOf(t, err) != im.StatusBusy {
 		t.Errorf("after nil: %v, want Busy", err)
 	}
@@ -113,27 +96,27 @@ func TestHandleReplacesSelfTestRequest(t *testing.T) {
 func TestEmitServedAndUnservedEvents(t *testing.T) {
 	t.Parallel()
 
-	srv, err := alarm.NewServer(alarm.Config{Source: &device{}, Features: alarm.FeatureCOAlarm})
+	srv, err := alarm.New(alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Without an emitter a served event is not emitted: the server is not
 	// in the topology.
-	if err := srv.EmitEvent(alarm.EventLowBattery, nil); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := srv.EmitEvent(smokedef.EventLowBattery, nil); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("EmitEvent without an emitter = %v, want ErrNotMounted", err)
 	}
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(3)
-	if err := srv.EmitEvent(alarm.EventLowBattery, "data"); err != nil {
+	if err := srv.EmitEvent(smokedef.EventLowBattery, "data"); err != nil {
 		t.Fatalf("Emit(LowBattery) = %v", err)
 	}
 	got := rec.take()
-	if len(got) != 1 || got[0].endpoint != 3 || got[0].event != alarm.EventLowBattery || got[0].data != "data" {
+	if len(got) != 1 || got[0].endpoint != 3 || got[0].event != smokedef.EventLowBattery || got[0].data != "data" {
 		t.Errorf("emitted %+v, want one LowBattery on endpoint 3", got)
 	}
 	// SmokeAlarm needs the SMOKE feature, which this server lacks.
-	if err := srv.EmitEvent(alarm.EventSmokeAlarm, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := srv.EmitEvent(smokedef.EventSmokeAlarm, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("Emit(SmokeAlarm) = %v, want ErrNotEmitted", err)
 	}
 	if got := rec.take(); len(got) != 0 {
@@ -146,29 +129,29 @@ func TestEmitServedAndUnservedEvents(t *testing.T) {
 func TestSetBeforeWriteVetoesTheSensitivityWrite(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
 	veto := errors.New("vetoed")
 	var seenAttr uint32
-	srv.SetBeforeWrite(func(_ context.Context, attrID uint32, _ any) error {
-		seenAttr = attrID
+	srv.SetBeforeWrite(func(_ context.Context, attrID datatype.AttributeID, _ any) error {
+		seenAttr = uint32(attrID)
 		return veto
 	})
 	before := srv.MatterDataVersion()
 	// The level the device holds (High) reaches no veto (R2-P5-apispec-02).
-	if err := srv.MatterWrite(ctx, alarm.AttrSmokeSensitivityLevel, uint64(alarm.SensitivityHigh)); err != nil || seenAttr != 0 {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityHigh)); err != nil || seenAttr != 0 {
 		t.Fatalf("a write of the held level: %v, veto heard 0x%X", err, seenAttr)
 	}
-	if err := srv.MatterWrite(ctx, alarm.AttrSmokeSensitivityLevel, uint64(alarm.SensitivityLow)); !errors.Is(err, veto) {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); !errors.Is(err, veto) {
 		t.Fatalf("MatterWrite = %v, want the veto", err)
 	}
-	if seenAttr != alarm.AttrSmokeSensitivityLevel || len(d.written) != 0 || srv.MatterDataVersion() != before {
+	if datatype.AttributeID(seenAttr) != smokedef.AttrSmokeSensitivityLevel || len(d.written) != 0 || srv.MatterDataVersion() != before {
 		t.Errorf("attr 0x%X, source saw %v, version moved %v; want a refusal with no effect",
 			seenAttr, d.written, srv.MatterDataVersion() != before)
 	}
 	srv.SetBeforeWrite(nil)
-	if err := srv.MatterWrite(ctx, alarm.AttrSmokeSensitivityLevel, uint64(alarm.SensitivityLow)); err != nil {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
 		t.Errorf("MatterWrite after removing the veto = %v", err)
 	}
 }
@@ -181,10 +164,10 @@ func TestOnMatterValueChangedRefreshesThenNotifies(t *testing.T) {
 	t.Parallel()
 
 	nd := &notifyingDevice{device: &device{}}
-	srv, err := alarm.NewServer(alarm.Config{
-		Source:   nd,
-		Features: alarm.FeatureSmokeAlarm | alarm.FeatureCOAlarm,
-		Optional: alarm.OptionalDeviceMuted,
+	srv, err := alarm.New(alarm.Config{
+		Source:     nd,
+		Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
+		Attributes: []datatype.AttributeID{smokedef.AttrDeviceMuted},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -192,18 +175,18 @@ func TestOnMatterValueChangedRefreshesThenNotifies(t *testing.T) {
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
 
-	var atCallback []uint32
+	var atCallback []datatype.EventID
 	notified := 0
 	unsub := srv.OnMatterValueChanged(func() {
 		notified++
 		atCallback = ids(rec.take())
 	})
-	nd.set(func(s *smokedef.State) { s.SmokeState = alarm.AlarmCritical })
+	nd.set(func(s *smokedef.State) { s.SmokeState = smokedef.AlarmStateCritical })
 	nd.fire()
 	if notified != 1 {
 		t.Fatalf("callback ran %d times, want 1", notified)
 	}
-	if !slices.Contains(atCallback, alarm.EventSmokeAlarm) {
+	if !slices.Contains(atCallback, smokedef.EventSmokeAlarm) {
 		t.Errorf("events at the callback = %v, want SmokeAlarm already emitted", atCallback)
 	}
 	unsub()

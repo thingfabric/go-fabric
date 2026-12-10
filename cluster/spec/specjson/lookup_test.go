@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/specjson"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // unregistered is a cluster id no definition registers (a manufacturer
@@ -22,7 +23,7 @@ const unregistered = 0xFFF1FC00
 
 // wantUnknown fails unless err is an [*specjson.UnknownError] of kind
 // for cluster and id that errors.Is matches to ErrUnknown.
-func wantUnknown(t *testing.T, err error, kind specjson.Kind, cluster, id uint32) {
+func wantUnknown(t *testing.T, err error, kind specjson.Kind, cluster datatype.ClusterID, id uint32) {
 	t.Helper()
 	if !errors.Is(err, specjson.ErrUnknown) {
 		t.Fatalf("err %v, want ErrUnknown", err)
@@ -52,13 +53,13 @@ func TestAttributeFieldLookup(t *testing.T) {
 	// unregistered one alike, to its cluster-independent type.
 	globals := 0
 	for id := uint32(0xFFF0); id <= 0xFFFF; id++ {
-		typ, ok := spec.GlobalAttributeType(id)
+		typ, ok := spec.GlobalAttributeType(datatype.AttributeID(id))
 		if !ok {
 			continue
 		}
 		globals++
-		for _, cluster := range []uint32{doorlock.ClusterID, unregistered} {
-			f, err := specjson.AttributeField(cluster, id)
+		for _, cluster := range []uint32{uint32(doorlock.ClusterID), unregistered} {
+			f, err := specjson.AttributeField(datatype.ClusterID(cluster), datatype.AttributeID(id))
 			if err != nil || f == nil || f.ID != id || !reflect.DeepEqual(f.Type, typ) {
 				t.Fatalf("global 0x%04X of 0x%X: %+v, %v", id, cluster, f, err)
 			}
@@ -79,11 +80,11 @@ func TestCommandFieldsLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := commandField(t, doorlock.Definition, doorlock.CmdGetUser, spec.Request); !reflect.DeepEqual(req, want) {
+	if want := commandField(t, doorlock.Definition, uint32(doorlock.CmdGetUser), spec.Request); !reflect.DeepEqual(req, want) {
 		t.Fatalf("GetUser %+v", req)
 	}
 	// The response is the request's, by name.
-	if want := commandField(t, doorlock.Definition, doorlock.CmdGetUserResponse, spec.Response); !reflect.DeepEqual(resp, want) {
+	if want := commandField(t, doorlock.Definition, uint32(doorlock.CmdGetUserResponse), spec.Response); !reflect.DeepEqual(resp, want) {
 		t.Fatalf("GetUser's response %+v, want GetUserResponse", resp)
 	}
 	// A command answered with a status only has no response field.
@@ -93,7 +94,7 @@ func TestCommandFieldsLookup(t *testing.T) {
 	}
 	// A response command's id is no request.
 	_, _, err = specjson.CommandFields(doorlock.ClusterID, doorlock.CmdGetUserResponse)
-	wantUnknown(t, err, specjson.KindCommand, doorlock.ClusterID, doorlock.CmdGetUserResponse)
+	wantUnknown(t, err, specjson.KindCommand, doorlock.ClusterID, uint32(doorlock.CmdGetUserResponse))
 	_, _, err = specjson.CommandFields(unregistered, 0)
 	wantUnknown(t, err, specjson.KindCluster, unregistered, unregistered)
 }
@@ -104,12 +105,12 @@ func TestResponseFieldLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := commandField(t, doorlock.Definition, doorlock.CmdGetUserResponse, spec.Response); !reflect.DeepEqual(got, want) {
+	if want := commandField(t, doorlock.Definition, uint32(doorlock.CmdGetUserResponse), spec.Response); !reflect.DeepEqual(got, want) {
 		t.Fatalf("GetUserResponse %+v", got)
 	}
 	// A request command's id is no response.
 	_, err = specjson.ResponseField(doorlock.ClusterID, doorlock.CmdGetUser)
-	wantUnknown(t, err, specjson.KindResponse, doorlock.ClusterID, doorlock.CmdGetUser)
+	wantUnknown(t, err, specjson.KindResponse, doorlock.ClusterID, uint32(doorlock.CmdGetUser))
 	_, err = specjson.ResponseField(unregistered, 0)
 	wantUnknown(t, err, specjson.KindCluster, unregistered, unregistered)
 }
@@ -136,7 +137,7 @@ func TestEveryElementResolves(t *testing.T) {
 	t.Parallel()
 	var clusters, elements int
 	for id := range uint32(0x8000) {
-		def := spec.Lookup(id)
+		def := spec.Lookup(datatype.ClusterID(id))
 		if def == nil {
 			continue
 		}
@@ -146,7 +147,7 @@ func TestEveryElementResolves(t *testing.T) {
 			if _, global := spec.GlobalAttributeType(a.ID); global {
 				continue
 			}
-			if f, err := specjson.AttributeField(id, a.ID); err != nil || !reflect.DeepEqual(f, spec.AttributeField(a)) {
+			if f, err := specjson.AttributeField(datatype.ClusterID(id), a.ID); err != nil || !reflect.DeepEqual(f, spec.AttributeField(a)) {
 				t.Fatalf("%s.%s: %v", def.Name, a.Name, err)
 			}
 			elements++
@@ -154,13 +155,13 @@ func TestEveryElementResolves(t *testing.T) {
 		for i := range def.Commands {
 			c := &def.Commands[i]
 			if c.Direction == spec.Response {
-				if f, err := specjson.ResponseField(id, c.ID); err != nil || !reflect.DeepEqual(f, spec.CommandField(c)) {
+				if f, err := specjson.ResponseField(datatype.ClusterID(id), c.ID); err != nil || !reflect.DeepEqual(f, spec.CommandField(c)) {
 					t.Fatalf("%s.%s: %v", def.Name, c.Name, err)
 				}
 				elements++
 				continue
 			}
-			req, resp, err := specjson.CommandFields(id, c.ID)
+			req, resp, err := specjson.CommandFields(datatype.ClusterID(id), c.ID)
 			if err != nil || !reflect.DeepEqual(req, spec.CommandField(c)) {
 				t.Fatalf("%s.%s: %v", def.Name, c.Name, err)
 			}
@@ -171,7 +172,7 @@ func TestEveryElementResolves(t *testing.T) {
 		}
 		for i := range def.Events {
 			e := &def.Events[i]
-			if f, err := specjson.EventField(id, e.ID); err != nil || !reflect.DeepEqual(f, spec.EventField(e)) {
+			if f, err := specjson.EventField(datatype.ClusterID(id), e.ID); err != nil || !reflect.DeepEqual(f, spec.EventField(e)) {
 				t.Fatalf("%s.%s: %v", def.Name, e.Name, err)
 			}
 			elements++
@@ -248,14 +249,15 @@ func TestAttributeRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var v specjson.Encodable = spec.List[descdef.Semtag](tags)
+	var v spec.Encodable = spec.List[descdef.Semtag](tags)
 	if got, err := specjson.Marshal(f, v); err != nil || string(got) != tagsJSON {
 		t.Fatalf("TagList round trip %s, %v", got, err)
 	}
 	for _, c := range []struct {
-		cluster, attribute uint32
-		data               string
-		dst                any
+		cluster   datatype.ClusterID
+		attribute datatype.AttributeID
+		data      string
+		dst       any
 	}{
 		{doorlock.ClusterID, doorlock.AttrLockState, `2`, new(*doorlock.LockStateEnum)},
 		{doorlock.ClusterID, doorlock.AttrLockState, `null`, new(*doorlock.LockStateEnum)},

@@ -6,6 +6,10 @@
   Consequences bullet 1 — the OTA requestor no longer "initiates CASE to a
   provider through the ADR 0008 initiator generalised to one Invoke and one
   BDX transfer"; the rest of ADR 0019 stands
+- **Followed by**: [ADR 0034 — one transport seam](./0034-one-transport-seam.md)
+  (2026-12-06): the two stacks share one StatusReport, handshake reply,
+  session-intervals type, resolver and typed transport ids; the one
+  session layer below stays the direction
 - **Stands**: [ADR 0008 — subscription resumption (the narrow CASE initiator)](./0008-subscription-resumption.md)
 - **Related**: [ADR 0020 — commissioner and controller role](./0020-commissioner-and-controller-role.md),
   [ADR 0026 — architecture principles](./0026-architecture-principles.md) (principle 12: `client/` below the roles),
@@ -39,7 +43,7 @@ InvalidTransportType:
   peer address is TCP (`src/transport/SecureSession.h:163`).
 
 Every WebRTC signal is such a command. With the gate in place — this module
-now has it too (`im.WithLargeMessageSession`) — a camera of this module
+now has it too (`contract.Subject.LargeMessage`) — a camera of this module
 signalling over UDP is refused by every conformant requestor, including one
 of this module.
 
@@ -156,7 +160,7 @@ note `peer`, Shape 2).
 ## Consequences
 
 - `im`: the Large Message gate in the invoke path and its session fact
-  (`WithLargeMessageSession`), stated by both servers — the bridge from the
+  (`contract.Subject.LargeMessage`), stated by both servers — the bridge from the
   route, the client stack's server from the session's transport.
 - `secure/operational`: `Entry.LastPeerActivity`,
   `Entry.LastPeerActivityMonotonic`, `Manager.NewestSessionForPeer`,
@@ -179,3 +183,31 @@ note `peer`, Shape 2).
   `Peer.ts:440-448`) — with the bridge's dispatcher, gates and request
   facts. The remainder (no subscription, no events in a read, no session id)
   is an open point of this shape; the single session layer closes it.
+
+## Amendment of 2026-12-07 — the request facts are one subject
+
+Wave v0.36.0, review finding E10, [ADR 0036](./0036-the-server-contract.md)
+decision 5. The request facts this ADR found in the context — the
+accessing fabric, the fabric filter, timed, the Large Message session —
+are fields of one value, `contract.Subject`, an explicit parameter of
+`im`'s handlers, `im.Dispatcher` and `ACLChecker`, and reach a cluster
+server as `contract.SubjectOf(ctx)`. The Large Message gate reads
+`contract.Subject.LargeMessage` (Consequences above); the maximum payload
+of the request's exchange is `Subject.MaxPayload`, which the client
+stack's server sets from its session (`im.WithMaxPayloadSize` is removed).
+The two stacks of decision 1 state the same subject.
+
+## Amendment of 2026-12-09 — `ConnectPeer` and `ConnectOtaProvider` are removed
+
+PR D, review K8. The Context and the decision describe
+`bridge.Bridge.ConnectPeer` and `ConnectOtaProvider` as deprecated and
+working until their removal. Both were removed in `v0.34.0` by the cleanup
+wave of issue 682 (`CHANGELOG.md` [0.34.0], `### Removed`): a node reaches
+a peer through the peer path of this decision, and no bridge method of
+those names exists. The names that remain are the ports of the two
+servers — `camera.PeerConnector.ConnectPeer`
+(`cluster/camera/provider_peer.go`) and
+`core.OtaProviderConnector.ConnectOtaProvider`
+(`cluster/core/ota_software_update_requestor.go`) — which the node
+implements over its peer path (`node/peer_path.go`). The Context paragraph keeps
+its wording as the history of the decision.

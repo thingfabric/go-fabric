@@ -7,6 +7,8 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/clock/clocktest"
 )
 
 // TestMRPRTTMeasuresFirstTryOnly is the negative control for the controller
@@ -27,8 +29,13 @@ func TestMRPRTTMeasuresFirstTryOnly(t *testing.T) {
 
 	t.Run("a first-try ACK is measured", func(t *testing.T) {
 		t.Parallel()
-		tr := newOutboundReliableTracker(nil, nil)
+		// The tracker's own clock times the round-trip; a fake clock keeps the
+		// measurement off the wall clock, whose resolution on Windows reads an
+		// immediate ACK as 0 — a non-positive sample record discards.
+		fake := clocktest.New(now)
+		tr := newOutboundReliableTracker(nil, fake)
 		tr.Track(1, 7, 9, []byte{0x01}, dest, now)
+		fake.Advance(5 * time.Millisecond)
 
 		if !tr.Ack(7, 1) {
 			t.Fatal("Ack reported no pending entry for a counter that was just tracked")

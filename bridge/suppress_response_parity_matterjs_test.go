@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/tlv"
@@ -49,7 +50,7 @@ func encodeInvokeWith(t *testing.T, suppress, timed bool, paths ...im.ConcreteCo
 
 // dispatchReply dispatches one Interaction Model datagram and returns the
 // bridge's reply, nil when it sent none within the wait.
-func dispatchReply(t *testing.T, b *Bridge, nw *memnet.Network, opcode uint8, payload []byte, counter uint32) []byte {
+func dispatchReply(t *testing.T, b *Bridge, nw *memnet.Network, opcode uint8, payload []byte, counter datatype.MessageCounter) []byte {
 	t.Helper()
 	peer := memPeer(t, nw)
 	buf := secureTestDatagram(t, b, buildProtocolHeader(im.InteractionModelProtocolID, opcode), payload)
@@ -115,7 +116,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 				payload: func(s bool) []byte {
 					paths := make([]im.ConcreteCommandPath, im.DefaultMaxPathsPerInvoke+1)
 					for i := range paths {
-						paths[i] = im.ConcreteCommandPath{Endpoint: uint16(i), Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+						paths[i] = im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
 					}
 					return encodeInvokeWith(t, s, false, paths...)
 				},
@@ -140,19 +141,19 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 			counter++
 			if c.status == suppressedOnly {
 				counter++
-				if reply := dispatchReply(t, b, nw, c.opcode, c.payload(true), counter); reply != nil {
+				if reply := dispatchReply(t, b, nw, c.opcode, c.payload(true), datatype.MessageCounter(counter)); reply != nil {
 					t.Errorf("%s with SuppressResponse: the bridge sent a %d-byte reply, want none", c.name, len(reply))
 				}
 				continue
 			}
-			reply := dispatchReply(t, b, nw, c.opcode, c.payload(false), counter)
+			reply := dispatchReply(t, b, nw, c.opcode, c.payload(false), datatype.MessageCounter(counter))
 			if reply == nil {
 				t.Errorf("%s without SuppressResponse: no StatusResponse", c.name)
 			} else if got := decodeWriteChunkedStatusResponse(t, reply); got != c.status && c.status != anyStatus {
 				t.Errorf("%s without SuppressResponse: status %v, want %v", c.name, got, c.status)
 			}
 			counter++
-			if reply := dispatchReply(t, b, nw, c.opcode, c.payload(true), counter); reply != nil {
+			if reply := dispatchReply(t, b, nw, c.opcode, c.payload(true), datatype.MessageCounter(counter)); reply != nil {
 				t.Errorf("%s with SuppressResponse: the bridge sent a %d-byte reply, want none", c.name, len(reply))
 			}
 		}
@@ -335,9 +336,9 @@ func TestSuppressedRequestAcknowledgedParity(t *testing.T) {
 				// as a peer does (MessageExchange.ts:521-525 at db021da0).
 				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: c.opcode, ExchangeID: x, Initiator: true, NeedsAck: true}
 				if counter, ok := pendingCounterOfExchange(b, paseTestSessionID, x); ok {
-					proto.HasAck, proto.AckCounter = true, counter
+					proto.HasAck, proto.AckCounter = true, datatype.MessageCounter(counter)
 				}
-				if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto.Marshal(), c.payload), p.conn.LocalAddr()); (err != nil) != c.undecoded {
+				if err := b.dispatch(context.Background(), secureTestDatagram(t, b, headerBytes(proto), c.payload), p.conn.LocalAddr()); (err != nil) != c.undecoded {
 					t.Fatalf("dispatch: %v", err)
 				}
 				b.RunAckPumpOnce(b.clk().Now())

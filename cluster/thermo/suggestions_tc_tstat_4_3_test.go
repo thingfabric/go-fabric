@@ -20,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -39,15 +41,15 @@ var (
 // the hold served (its steps 7a-7c), and the Matter time of clk.
 func tsuggestConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	cfg := thermo.DefaultThermostatConfig()
-	cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureTSUGGEST
+	cfg.Features = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeaturePresets | tdef.FeatureThermostatSuggestions
 	cfg.NumberOfPresets = 5
-	cfg.PresetTypes = []thermo.PresetType{
+	cfg.PresetTypes = []tdef.PresetTypeStruct{
 		{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 1},
 		{PresetScenario: tdef.PresetScenarioUserDefined, NumberOfPresets: 1},
 		{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 1},
 	}
 	heat, cool, warm := int16(2000), int16(2600), int16(2200)
-	cfg.Presets = []thermo.Preset{
+	cfg.Presets = []tdef.PresetStruct{
 		{PresetHandle: spec.ValueOf(handleA), PresetScenario: tdef.PresetScenarioOccupied, HeatingSetpoint: &heat, CoolingSetpoint: &cool, BuiltIn: spec.ValueOf(false)},
 		{PresetHandle: spec.ValueOf(handleB), PresetScenario: tdef.PresetScenarioUserDefined, HeatingSetpoint: &warm, CoolingSetpoint: &cool, BuiltIn: spec.ValueOf(false)},
 		{PresetHandle: spec.ValueOf(handleC), PresetScenario: tdef.PresetScenarioUnoccupied, HeatingSetpoint: &heat, CoolingSetpoint: &cool, BuiltIn: spec.ValueOf(true)},
@@ -71,7 +73,7 @@ func TestChipSuggestionsAttributesAndAddRemoveCommands(t *testing.T) {
 	changes := recordChanges(srv)
 
 	// :180-183
-	if v, _ := srv.MatterRead(tdef.AttrMaxThermostatSuggestions); v != uint8(5) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrMaxThermostatSuggestions); v != uint8(5) {
 		t.Errorf("MaxThermostatSuggestions %v, want 5", v)
 	}
 	// 1. :185-192, no synced clock.
@@ -127,8 +129,8 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	t.Parallel()
 	clk := newSuggestClock()
 	srv := newTSUGGEST(t, tsuggestConfig(clk))
-	ctx := context.Background()
-	if v, _ := srv.MatterRead(0xFFFC); v.(uint32)&thermo.ThermostatFeatureTSUGGEST == 0 { // 2a
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&uint32(tdef.FeatureThermostatSuggestions) == 0 { // 2a
 		t.Fatal("FeatureMap without ThermostatSuggestions")
 	}
 
@@ -144,7 +146,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 		t.Fatalf("step 6a: %v", err)
 	}
 	cur, ok := readCurrent(t, srv)
-	want := thermo.Suggestion{UniqueId: id, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 30*60}
+	want := tdef.ThermostatSuggestionStruct{UniqueId: id, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 30*60}
 	if !ok || !equalSuggestion(cur, want) {
 		t.Errorf("step 6a: CurrentThermostatSuggestion %+v, %v; want %+v", cur, ok, want)
 	}
@@ -156,7 +158,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	}
 	// The thermostat took the preset's heating setpoint, as
 	// SetActivePresetRequest does.
-	if v, _ := srv.MatterRead(tdef.AttrOccupiedHeatingSetpoint); v != int16(2200) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint); v != int16(2200) {
 		t.Errorf("step 6a: OccupiedHeatingSetpoint %v, want the preset's 2200", v)
 	}
 	// 6b
@@ -171,10 +173,10 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	}
 
 	// 7a: hold on, a suggestion of another preset.
-	if err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, nil); err != nil {
 		t.Fatal(err)
 	}
 	now = clk.epoch()
@@ -195,7 +197,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	}
 	// 7b: hold off; the thermostat follows.
 	clk.Advance(2 * time.Second)
-	if err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(tdef.TemperatureSetpointHoldSetpointHoldOff)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(tdef.TemperatureSetpointHoldSetpointHoldOff)); err != nil {
 		t.Fatal(err)
 	}
 	if r := readReason(t, srv); r != nil {

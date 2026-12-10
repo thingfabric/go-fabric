@@ -96,8 +96,10 @@ type BLEConnection interface {
 	// than the handlers', while a handler runs. value is not retained
 	// past the call.
 	Indicate(ctx context.Context, value []byte) error
-	// Disconnect drops the connection. A second call does nothing.
-	Disconnect() error
+	// Disconnect drops the connection, its wait on the radio stack bounded
+	// by ctx; the connection is gone afterwards whatever the stack
+	// answered. A second call does nothing.
+	Disconnect(ctx context.Context) error
 	// Disconnected is closed when the connection is gone, from either
 	// side.
 	Disconnected() <-chan struct{}

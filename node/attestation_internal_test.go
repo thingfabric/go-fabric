@@ -6,6 +6,7 @@ package node
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
 	"crypto/x509"
 	"errors"
 	"os"
@@ -27,7 +28,7 @@ func writeChainFiles(t *testing.T) (files AttestationFiles, chain *attestation.C
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := x509.MarshalPKCS8PrivateKey(chain.DACKey)
+	key, err := x509.MarshalPKCS8PrivateKey(chain.DACSigner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,44 +46,45 @@ func writeChainFiles(t *testing.T) (files AttestationFiles, chain *attestation.C
 	}, chain, cd
 }
 
-// Attestation.Files loads the chain into Chain and the CD; files that
-// name nothing keep the test chain; a chain that does not load is an
-// error, or with BlockCommissioningOnError the error to block with.
+// AttestationFromFiles loads the chain and the CD into an
+// AttestationMaterial; files that name nothing keep the test chain; a
+// chain that does not load is an error, or with BlockCommissioningOnError
+// the error to block with. A pointer to a variant is refused (#126).
 func TestAttestationFilesLoad(t *testing.T) {
 	files, chain, cd := writeChainFiles(t)
-	c := Config{Attestation: Attestation{Files: &files}}
+	c := Config{Attestation: AttestationFromFiles{Files: files}}
 	if blocked, err := c.resolveAttestation(); err != nil || blocked != nil {
 		t.Fatal(blocked, err)
 	}
-	a := c.Attestation
+	a, _ := c.Attestation.(AttestationMaterial)
 	if a.Chain == nil || !bytes.Equal(a.Chain.DAC, chain.DAC) || !bytes.Equal(a.Chain.PAI, chain.PAI) ||
-		!a.Chain.DACKey.Equal(chain.DACKey) || !bytes.Equal(a.CertificationDeclaration, cd) {
-		t.Fatal("Attestation.Files did not load the chain and the CD")
+		!a.Chain.DACSigner.Public().(*ecdsa.PublicKey).Equal(chain.DACSigner.Public()) || !bytes.Equal(a.CertificationDeclaration, cd) {
+		t.Fatal("AttestationFromFiles did not load the chain and the CD")
 	}
 
-	c = Config{Attestation: Attestation{Files: &AttestationFiles{}}}
-	if blocked, err := c.resolveAttestation(); err != nil || blocked != nil || c.Attestation.Chain != nil || c.Attestation.CertificationDeclaration != nil {
-		t.Fatalf("empty files: %v %v, chain %v — want the test chain", blocked, err, c.Attestation.Chain)
+	c = Config{Attestation: AttestationFromFiles{}}
+	if blocked, err := c.resolveAttestation(); err != nil || blocked != nil || c.Attestation != nil {
+		t.Fatalf("empty files: %v %v, attestation %v — want the test chain", blocked, err, c.Attestation)
 	}
 
 	broken := files
 	broken.PAIPath = filepath.Join(t.TempDir(), "missing.der")
-	c = Config{Attestation: Attestation{Files: &broken}}
+	c = Config{Attestation: AttestationFromFiles{Files: broken}}
 	if blocked, err := c.resolveAttestation(); err == nil || blocked != nil || !strings.Contains(err.Error(), "attestation files") {
 		t.Fatalf("missing PAI: %v %v, want an error", blocked, err)
 	}
-	c = Config{Attestation: Attestation{Files: &broken, BlockCommissioningOnError: true}}
-	if blocked, err := c.resolveAttestation(); err != nil || blocked == nil || c.Attestation.Chain != nil {
+	c = Config{Attestation: AttestationFromFiles{Files: broken, BlockCommissioningOnError: true}}
+	if blocked, err := c.resolveAttestation(); err != nil || blocked == nil || c.Attestation != nil {
 		t.Fatalf("missing PAI, blocking: %v %v, want the error to block with and the test chain", blocked, err)
 	}
 
-	c = Config{Attestation: Attestation{Files: &files, Chain: chain}}
-	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "Attestation.Files excludes") {
-		t.Fatalf("Files with Chain: %v, want refused", err)
+	c = Config{Attestation: &AttestationMaterial{Chain: chain}}
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "is not AttestationFromFiles") {
+		t.Fatalf("a pointer variant: %v, want refused", err)
 	}
-	c = Config{Attestation: Attestation{BlockCommissioningOnError: true}}
-	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "needs Files") {
-		t.Fatalf("BlockCommissioningOnError without Files: %v, want refused", err)
+	c = Config{Attestation: AttestationProvider(nil)}
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "AttestationProvider is nil") {
+		t.Fatalf("a nil provider: %v, want refused", err)
 	}
 }
 
@@ -92,8 +94,8 @@ func TestAttestationBlocksCommissioning(t *testing.T) {
 	files, _, _ := writeChainFiles(t)
 	files.CDPath = filepath.Join(t.TempDir(), "missing.der")
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
-	cfg.Attestation = Attestation{Files: &files, BlockCommissioningOnError: true}
+	cfg.Network.MDNS = MDNSOff{}
+	cfg.Attestation = AttestationFromFiles{Files: files, BlockCommissioningOnError: true}
 	n := newMDNSTestNode(t, cfg)
 	if n.AttestationError() == nil {
 		t.Fatal("AttestationError is nil for a chain that did not load")
@@ -103,23 +105,23 @@ func TestAttestationBlocksCommissioning(t *testing.T) {
 	}
 }
 
-// Attestation.Files are judged against the product (matter.js
+// AttestationFromFiles are judged against the product (matter.js
 // DeviceCertification.#validateCertification, DeviceCertification.ts:107-145
 // at db91886c): a chain of another product id fails New, or blocks
 // commissioning under BlockCommissioningOnError; a config without a
 // product (the zero description) does not judge.
 func TestAttestationFilesProduct(t *testing.T) {
 	files, _, _ := writeChainFiles(t) // VID 0xFFF1, PID 0x8002
-	c := Config{ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8002}, Attestation: Attestation{Files: &files}}
-	if blocked, err := c.resolveAttestation(); err != nil || blocked != nil || c.Attestation.Chain == nil {
+	c := Config{ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8002}, Attestation: AttestationFromFiles{Files: files}}
+	if blocked, err := c.resolveAttestation(); err != nil || blocked != nil || c.Attestation == nil {
 		t.Fatalf("matching product: %v %v", blocked, err)
 	}
-	c = Config{ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8003}, Attestation: Attestation{Files: &files}}
+	c = Config{ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8003}, Attestation: AttestationFromFiles{Files: files}}
 	if _, err := c.resolveAttestation(); !errors.Is(err, attestation.ErrProductMismatch) {
 		t.Fatalf("other product id: err = %v, want ErrProductMismatch", err)
 	}
-	c = Config{ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8003}, Attestation: Attestation{Files: &files, BlockCommissioningOnError: true}}
-	if blocked, err := c.resolveAttestation(); err != nil || !errors.Is(blocked, attestation.ErrProductMismatch) || c.Attestation.Chain != nil {
+	c = Config{ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8003}, Attestation: AttestationFromFiles{Files: files, BlockCommissioningOnError: true}}
+	if blocked, err := c.resolveAttestation(); err != nil || !errors.Is(blocked, attestation.ErrProductMismatch) || c.Attestation != nil {
 		t.Fatalf("other product id, blocking: blocked %v err %v", blocked, err)
 	}
 }

@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"log/slog"
 	"net"
 	"net/netip"
@@ -12,10 +13,12 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -23,15 +26,15 @@ func fullRecord() Record {
 	at := time.UnixMilli(1_700_000_000_123)
 	yes := false
 	return Record{
-		PeerAddress: &handshake.PeerAddress{FabricIndex: 2, NodeID: 0x4323},
+		PeerAddress: &exchange.PeerAddress{FabricIndex: 2, NodeID: 0x4323},
 		Addresses: []NetworkAddress{
 			{IP: netip.MustParseAddr("fe80::1%eth0"), Port: 5540, TTL: 120 * time.Second, DiscoveredAt: at},
 			{IP: netip.MustParseAddr("192.0.2.7"), Port: 5541},
 		},
 		Hostname: "host", OperationalHost: "b25f4dcb247973d5.local", DiscoveredAt: at, CommissionedAt: at.Add(time.Second), FabricIndexOnPeer: 3, TTL: 90 * time.Second,
 		DeviceIdentifier: "ABCD", Discriminator: ptr(uint16(3840)), CommissioningMode: 2,
-		VendorID: ptr(uint16(0xFFF1)), ProductID: ptr(uint16(0x8001)), DeviceType: ptr(uint32(0x10A)), DeviceName: "plug",
-		AttestedVendorID: ptr(uint16(0xFFF2)), AttestedProductID: ptr(uint16(0x8002)),
+		VendorID: new(datatype.VendorID(0xFFF1)), ProductID: ptr(uint16(0x8001)), DeviceType: new(datatype.DeviceTypeID(0x10A)), DeviceName: "plug",
+		AttestedVendorID: new(datatype.VendorID(0xFFF2)), AttestedProductID: ptr(uint16(0x8002)),
 		RotatingIdentifier: "RI", PairingHint: ptr(uint32(33)), PairingInstructions: "press",
 		ReportedSessionParameters: &sessionparams.Parameters{SessionIdleInterval: 500, SessionActiveInterval: 300, DataModelRevision: 19, SpecificationVersion: 0x01040200},
 		AdvertisedIntervals:       &AdvertisedIntervals{IdleInterval: ptr(500 * time.Millisecond), ActiveThreshold: ptr(4 * time.Second)},
@@ -82,7 +85,7 @@ func TestRecordRoundTrip(t *testing.T) {
 	}
 	// A clone shares nothing.
 	c := in.clone()
-	*c.PeerAddress = handshake.PeerAddress{}
+	*c.PeerAddress = exchange.PeerAddress{}
 	c.Addresses[0].Port = 1
 	*c.AdvertisedIntervals.IdleInterval = 0
 	if in.PeerAddress.NodeID != 0x4323 || in.Addresses[0].Port != 5540 || *in.AdvertisedIntervals.IdleInterval != 500*time.Millisecond {
@@ -98,7 +101,7 @@ func TestRecordDecodeErrors(t *testing.T) {
 		if id == recRetiredCATs {
 			continue // read and ignored (TestRecordIgnoresRetiredCATs)
 		}
-		values := map[uint32][]byte{id: good[recDeviceIdentifier]}
+		values := entryFields{id: good[recDeviceIdentifier]}
 		if id == recDeviceIdentifier || id == recHostname || id == recOperationalHost || id == recDeviceName || id == recRotatingIdentifier || id == recPairingInstructions {
 			values[id] = good[recFabricIndexOnPeer]
 		}
@@ -106,7 +109,7 @@ func TestRecordDecodeErrors(t *testing.T) {
 			t.Errorf("field %d: a value of the wrong type decoded", id)
 		}
 	}
-	if _, err := decodeRecord(map[uint32][]byte{recAddresses: {0xFF}}); err == nil {
+	if _, err := decodeRecord(entryFields{recAddresses: {0xFF}}); err == nil {
 		t.Error("an unreadable value decoded")
 	}
 	bad, _ := Record{Addresses: []NetworkAddress{{}}}.encode()
@@ -226,7 +229,7 @@ func TestRecordAttestedProduct(t *testing.T) {
 	if !reflect.DeepEqual(legacy, want) {
 		t.Fatalf("legacy record\n got %+v\nwant %+v", legacy, want)
 	}
-	half, err := Record{AttestedVendorID: ptr(uint16(1))}.encode()
+	half, err := Record{AttestedVendorID: new(datatype.VendorID(1))}.encode()
 	if err != nil || half[recAttestedProduct] != nil {
 		t.Fatalf("a half-set pair stored %x, %v", half[recAttestedProduct], err)
 	}
@@ -285,17 +288,17 @@ func TestNodeRecord(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}
 	values, _ := fullRecord().encode()
-	_ = st.Save("peer1", 0, recordCluster, values, nil)
+	_ = st.SaveEntries(t.Context(), "peer1", map[store.SettingKey]entryFields{entryRecord: values})
 	logs := &logRecorder{}
-	n, err := New(Config{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
+	n, err := New(context.Background(), Config{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a, ok := n.PeerAddress(); !ok || a.NodeID != 0x4323 || !n.IsCommissioned() || n.Record().Hostname != "host" {
 		t.Fatalf("record %+v", n.Record())
 	}
-	if root := n.Endpoint(0); root == nil || root.Cluster(recordCluster) != nil {
-		t.Fatal("the record is in the image")
+	if eps, err := st.Load(t.Context(), "peer1"); err != nil || len(eps) != 0 {
+		t.Fatalf("the record is in the image: %v (%v)", eps, err)
 	}
 	n.updateRecord(func(r *Record) { r.Addresses = r.Addresses[:1] })
 	n.updateRecord(func(r *Record) { r.Addresses = nil })
@@ -306,7 +309,7 @@ func TestNodeRecord(t *testing.T) {
 			t.Errorf("no %s", want)
 		}
 	}
-	again, err := New(Config{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
+	again, err := New(context.Background(), Config{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,8 +317,8 @@ func TestNodeRecord(t *testing.T) {
 		t.Fatalf("reloaded record %+v", again.Record())
 	}
 	// A malformed stored record fails the load.
-	_ = st.Save("bad", 0, recordCluster, map[uint32][]byte{recHostname: {0xFF}}, nil)
-	if _, err := New(Config{ID: "bad", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})}); err == nil {
+	_ = st.SaveEntries(t.Context(), "bad", map[store.SettingKey]entryFields{entryRecord: {recHostname: {0xFF}}})
+	if _, err := New(context.Background(), Config{ID: "bad", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})}); err == nil {
 		t.Fatal("a malformed record loaded")
 	}
 	if err := n.Erase(t.Context()); err != nil || n.IsCommissioned() || n.Record().Hostname != "" {

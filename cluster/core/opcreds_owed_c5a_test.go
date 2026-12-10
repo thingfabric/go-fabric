@@ -8,9 +8,17 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	mstore "thingfabric.dev/go-fabric/store"
 )
+
+// setOwedFabricEventA1 is cluster/core's facade setter
+// (internal/facadeseam, form V), asserted once at the test package's
+// initialisation.
+//
+//nolint:errcheck,forcetypeassert // a setter of the wrong type is a build defect: it panics at initialisation, by design
+var setOwedFabricEventA1 = facadeseam.SetOwedFabricEvent.(func(*core.OperationalCredentials, func(ctx context.Context, hooks, ack func(context.Context))))
 
 // owedJobA1 is one delivery the facade's slot queued: its hooks and its
 // acknowledgement, run by the test's worker once gate closes.
@@ -31,7 +39,7 @@ func TestOwedFabricEventAckIsBoundToItsDeliveryA1(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := newFakeStore()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,11 +51,9 @@ func TestOwedFabricEventAckIsBoundToItsDeliveryA1(t *testing.T) {
 		t.Fatal(err)
 	}
 	jobs := make(chan *owedJobA1, 2)
-	if !facadeseam.SetOwedFabricEvent(oc, func(ctx context.Context, hooks, ack func(context.Context)) {
+	setOwedFabricEventA1(oc, func(ctx context.Context, hooks, ack func(context.Context)) {
 		jobs <- &owedJobA1{ctx: ctx, hooks: hooks, ack: ack, gate: make(chan struct{}), ran: make(chan struct{})}
-	}) {
-		t.Fatal("the facade's owed-event slot was not set")
-	}
+	})
 	var queued []*owedJobA1
 	worker := make(chan *owedJobA1, 2)
 	go func() {
@@ -59,7 +65,7 @@ func TestOwedFabricEventAckIsBoundToItsDeliveryA1(t *testing.T) {
 		}
 	}()
 	t.Cleanup(func() { close(worker) })
-	rollBackAnUpdate := func(nodeID uint64) {
+	rollBackAnUpdate := func(nodeID datatype.NodeID) {
 		t.Helper()
 		if err := st.UpdateFabricCredentials(ctx, idx, mstore.FabricCredentials{NodeID: nodeID, NOC: []byte{2}}); err != nil {
 			t.Fatal(err)

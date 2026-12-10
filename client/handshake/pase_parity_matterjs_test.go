@@ -14,19 +14,19 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // pasePairingCallbacks pairs against script and counts onPbkdfParamResponse.
-func pasePairingCallbacks(t *testing.T, script func(opcode uint8, payload []byte) (reply, bool)) (int32, error) {
+func pasePairingCallbacks(t *testing.T, script func(opcode mrp.SCOpcode, payload []byte) (reply, bool)) (int32, error) {
 	t.Helper()
 	m, _ := newScripted(t, script)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	var calls atomic.Int32
-	_, err := handshake.PASE(ctx, m, scriptAddr, testPasscode, handshake.PASEOptions{
+	_, err := handshake.PASE(ctx, m, route.FromUDPAddr(scriptAddr), testPasscode, handshake.PASEOptions{
 		OnPBKDFParamResponse: func() { calls.Add(1) },
 	})
 	return calls.Load(), err
@@ -38,12 +38,13 @@ func TestPasePairingPBKDFIterationsFromTheResponder(t *testing.T) {
 		t.Parallel()
 		// Iterations 1000; the test stops after Pake1 (a Pake2 that does
 		// not decode), as matter.js's does (PasePairingTest.ts:141-143).
-		calls, err := pasePairingCallbacks(t, func(opcode uint8, _ []byte) (reply, bool) {
+		calls, err := pasePairingCallbacks(t, func(opcode mrp.SCOpcode, _ []byte) (reply, bool) {
 			switch opcode {
 			case mrp.SCOpcodePBKDFParamRequest:
 				return reply{mrp.SCOpcodePBKDFParamResponse, pbkdfResponse(true)}, true
 			case mrp.SCOpcodePake1:
 				return reply{mrp.SCOpcodePake2, []byte{0x15, 0x18}}, true
+			default:
 			}
 			return reply{}, false
 		})
@@ -54,8 +55,8 @@ func TestPasePairingPBKDFIterationsFromTheResponder(t *testing.T) {
 	t.Run("does not call onPbkdfParamResponse when the responder does not answer", func(t *testing.T) {
 		t.Parallel()
 		// No PBKDFParamResponse: the responder fails the exchange instead.
-		failure := exchange.StatusReport{GeneralCode: mrp.SCStatusGeneralFailure, ProtocolCode: mrp.SCStatusProtocolInvalidParameter}.Encode()
-		calls, err := pasePairingCallbacks(t, func(opcode uint8, _ []byte) (reply, bool) {
+		failure := mrp.StatusReport{General: mrp.GeneralStatusFailure, Protocol: uint16(mrp.SecureChannelStatusInvalidParam)}.Encode()
+		calls, err := pasePairingCallbacks(t, func(opcode mrp.SCOpcode, _ []byte) (reply, bool) {
 			if opcode == mrp.SCOpcodePBKDFParamRequest {
 				return reply{mrp.SCOpcodeStatusReport, failure}, true
 			}

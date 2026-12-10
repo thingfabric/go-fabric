@@ -6,6 +6,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -16,6 +17,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -119,7 +122,7 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 		return nil
 	}
 	if !desired {
-		n.endDefaultSubscription()
+		n.endDefaultSubscription() //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		return nil
 	}
 	return n.establishDefaultSubscription(ctx, req, didRead)
@@ -138,7 +141,7 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 // unchanged request is nothing.
 //
 // The adoption waits, within ctx, for the node's queued report jobs —
-// their store writes and hooks ([Hooks]) — so a hook must not call
+// their store writes and hooks (the observers) — so a hook must not call
 // SetDefaultSubscription. When ctx ends while jobs are still queued — a
 // hook that blocks — it returns ctx's error and the request is not
 // replaced: the settings, stored ones included, name the default
@@ -165,19 +168,23 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 	}
 	before := n.settings.defaultSubscription
 	n.settings.defaultSubscription = o.clone()
-	n.saveSettingsLocked()
+	if err := n.saveSettingsLocked(); err != nil { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+		n.settings.defaultSubscription = before
+		n.mu.Unlock()
+		return err
+	}
 	started := n.started && !n.closing
 	n.mu.Unlock()
 	// notReplaced puts the previous request back: the one whose filter the
 	// cache still has is the node's again, so a later start or change
 	// adopts from a state that agrees with itself.
-	notReplaced := func(err error) error {
+	notReplaced := func(err error) error { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		n.mu.Lock()
 		n.settings.defaultSubscription = before
-		n.saveSettingsLocked()
+		perr := n.saveSettingsLocked()
 		n.mu.Unlock()
 		n.recompute()
-		return err
+		return errors.Join(err, perr)
 	}
 	if started {
 		off := false
@@ -278,7 +285,7 @@ func (n *Node) adoptFabricFilter(ctx context.Context, filtered bool) (begun bool
 	if err := n.jobs.waitContext(ctx); err != nil {
 		return false, err
 	}
-	return true, n.adoptFabricFilterDrained(filtered)
+	return true, n.adoptFabricFilterDrained(filtered) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 }
 
 // adoptFabricFilterDrained is adoptFabricFilter past its drain. The
@@ -319,7 +326,7 @@ func (n *Node) adoptFabricFilterDrained(filtered bool) error {
 // recordCacheFabricFilteredLocked records the cache's fabric filter in the
 // store — ClientNodeStore.recordCacheFabricFiltered
 // (packages/node/src/storage/client/ClientNodeStore.ts:88-97 at db91886c),
-// under the settings' place. The caller holds n.mu.
+// in the settings' entry. The caller holds n.mu.
 func (n *Node) recordCacheFabricFilteredLocked(filtered bool) error {
 	if n.erased {
 		return nil
@@ -328,7 +335,7 @@ func (n *Node) recordCacheFabricFilteredLocked(filtered bool) error {
 	e.PutBool(tlv.AnonymousTag(), filtered)
 	b, err := e.Bytes()
 	if err == nil {
-		err = n.store.Save(n.cfg.ID, 0, settingsCluster, map[uint32][]byte{settingCacheFabricFiltered: b}, nil)
+		err = n.store.SaveEntries(ownStoreIO(), n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: {settingCacheFabricFiltered: b}})
 	}
 	if err != nil {
 		return err
@@ -374,12 +381,12 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribePa
 	n.icdSustainHooks(&sreq)
 	sreq.Updated = func(*Report) error { alive(); return nil }
 	sreq.KeepaliveReceived = alive
-	sreq.Closed = func() {
+	sreq.Closed = func() { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		if isCurrent() {
 			n.endDefaultSubscription()
 		}
 	}
-	sreq.ActiveChanged = func(active bool) {
+	sreq.ActiveChanged = func(active bool) { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		n.mu.Lock()
 		if n.subOwner != owner {
 			n.mu.Unlock()
@@ -423,9 +430,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribePa
 // and on going live the alive hook of owner's subscription and a flush of
 // the cache.
 func (n *Node) announceSubscriptionStatus(active bool, owner *subscriptionOwner) {
-	if h := n.cfg.Hooks.SubscriptionStatusChanged; h != nil {
-		h(active)
-	}
+	fire(n, "subscription_status_changed", &n.on.subscriptionStatusChanged, &n.all.subscriptionStatusChanged, active)
 	if n.icd != nil {
 		n.icd.onSubscriptionActive(active)
 	}
@@ -446,7 +451,7 @@ func (n *Node) announceSubscriptionStatus(active bool, owner *subscriptionOwner)
 	n.recompute()
 }
 
-// queueAlive runs Hooks.SubscriptionAlive on the node's job queue, behind
+// queueAlive tells the subscription-alive observers on the node's job queue, behind
 // the store writes and hooks of the reports before it: matter.js's
 // updated iterates the whole mutate — its drained queue, the structural
 // announcements, the delayed events — before it emits subscriptionAlive
@@ -470,10 +475,6 @@ func (n *Node) announceSubscriptionStatus(active bool, owner *subscriptionOwner)
 // the node's, so a subscription ended meanwhile (Stop, a replacement)
 // emits no alive for its successor.
 func (n *Node) queueAlive(owner *subscriptionOwner, needID bool) {
-	h := n.cfg.Hooks.SubscriptionAlive
-	if h == nil {
-		return
-	}
 	if needID {
 		n.mu.RLock()
 		s := n.sub
@@ -489,7 +490,13 @@ func (n *Node) queueAlive(owner *subscriptionOwner, needID bool) {
 		if !current {
 			return
 		}
-		h()
+		// The registry's own reaction runs before the observers (D6 of
+		// brief AL): the fabric label it reconciles once per start
+		// (label.go).
+		if r := n.owner; r != nil && n.latchLabel() {
+			r.goWork(func() { r.reconcileLabel(n) })
+		}
+		fire(n, "subscription_alive", &n.on.subscriptionAlive, &n.all.subscriptionAlive, struct{}{})
 	})
 }
 
@@ -541,7 +548,7 @@ func (n *Node) bootstrapRead(ctx context.Context, req SubscribePaths, emitEvents
 	if err != nil {
 		return err
 	}
-	n.applyIn(sc, rep, emitEvents, in)
+	n.applyIn(sc, rep, emitEvents, in) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	return nil
 }
 
@@ -574,23 +581,23 @@ func (n *Node) observePeer() func() {
 			}
 		}()
 	}
-	stop := p.Observe(peer.Observer{
-		SessionAdded: func(*exchange.Session) {
-			n.mu.Lock()
-			n.likelyOffline = false
-			n.mu.Unlock()
-			n.recompute()
-		},
-		SessionDeleted: func(*exchange.Session) { n.recompute() },
-		EstablishmentUnresponsive: func() {
-			n.mu.Lock()
-			n.likelyOffline = true
-			n.mu.Unlock()
-			n.recompute()
-		},
+	stopAdded := p.OnSessionAdded(func(*exchange.Session) {
+		n.mu.Lock()
+		n.likelyOffline = false
+		n.mu.Unlock()
+		n.recompute()
+	})
+	stopDeleted := p.OnSessionDeleted(func(*exchange.Session) { n.recompute() })
+	stopUnresponsive := p.OnEstablishmentUnresponsive(func() {
+		n.mu.Lock()
+		n.likelyOffline = true
+		n.mu.Unlock()
+		n.recompute()
 	})
 	return func() {
-		stop()
+		stopAdded()
+		stopDeleted()
+		stopUnresponsive()
 		cancel()
 	}
 }
@@ -635,7 +642,7 @@ func (n *Node) recompute() {
 	}
 	changed := st != n.connState
 	n.connState = st
-	if changed && n.cfg.Hooks.ConnectionStateChanged != nil {
+	if changed {
 		n.pendingStates = append(n.pendingStates, st)
 	}
 	if n.draining || len(n.pendingStates) == 0 {
@@ -657,7 +664,7 @@ func (n *Node) recompute() {
 		next := n.pendingStates[0]
 		n.pendingStates = n.pendingStates[1:]
 		n.mu.Unlock()
-		n.cfg.Hooks.ConnectionStateChanged(next)
+		fire(n, "connection_state_changed", &n.on.connectionStateChanged, &n.all.connectionStateChanged, next)
 	}
 }
 
@@ -710,14 +717,18 @@ func (n *Node) deliverEvent(e *EventData) {
 			n.log.Warn("matter.controller.client.event_undecodable", slog.Uint64("cluster", uint64(path.Cluster)), slog.Uint64("event", uint64(path.Event)), slog.Any("err", err))
 		}
 	}
-	n.events.record(RecordedEvent{EventData: *e, Decoded: value})
-	if h := n.cfg.Hooks.Event; h != nil {
-		h(path.Endpoint, path.Cluster, path.Event, *e, value)
+	rec := RecordedEvent{EventData: *e, Decoded: value}
+	n.events.record(rec)
+	// The registry's own reactions run before the observers (D6 of brief
+	// AL).
+	if r := n.owner; r != nil {
+		r.onEvent(n, path.Endpoint, path.Cluster, path.Event, value, n.deliveryLive.Load())
 	}
+	fire(n, "event", &n.on.event, &n.all.event, rec)
 	n.mu.Lock()
 	if e.Number > n.settings.maxEventNumber {
 		n.settings.maxEventNumber = e.Number
-		n.saveSettingsLocked()
+		n.warnUnsaved(n.saveSettingsLocked())
 	}
 	n.mu.Unlock()
 }
@@ -735,7 +746,7 @@ const maxUnknownWarned = 256
 
 // noteUnknown logs an unknown cluster, or an unknown event of a cluster,
 // once (ClientEventEmitter.ts:138-156), up to maxUnknownWarned of them.
-func (n *Node) noteUnknown(cluster, event uint32, isEvent bool) {
+func (n *Node) noteUnknown(cluster datatype.ClusterID, event datatype.EventID, isEvent bool) {
 	key := [2]uint64{uint64(cluster), 1 << 32}
 	if isEvent {
 		key[1] = uint64(event)
@@ -790,7 +801,7 @@ func (n *Node) evaluateSeeded() {
 	parts, partsReported := reportedParts(desc)
 	if partsReported {
 		for _, no := range parts {
-			if ep := n.s.endpoints[no]; ep == nil || !ep.installed {
+			if ep := n.s.endpoints[datatype.EndpointNumber(no)]; ep == nil || !ep.installed {
 				n.mu.Unlock()
 				return
 			}
@@ -815,9 +826,7 @@ func (n *Node) evaluateSeeded() {
 			slog.String("node", n.cfg.ID),
 			slog.String("reason", "has no endpoint besides its root and no device type besides Root Node, so it offers no function beyond node management"))
 	}
-	if h := n.cfg.Hooks.Seeded; h != nil {
-		h()
-	}
+	fire(n, "seeded", &n.on.seeded, &n.all.seeded, struct{}{})
 }
 
 // reportedParts is the root Descriptor's PartsList, its valid endpoint
@@ -857,7 +866,7 @@ func rootDeviceTypesOnly(desc *Cluster) bool {
 	return true
 }
 
-// Seeded reports whether the node's structure is known ([Hooks].Seeded;
+// Seeded reports whether the node's structure is known ([Node.OnSeeded];
 // ClientNodeLifecycle.ts:51-57).
 func (n *Node) Seeded() bool {
 	n.mu.RLock()

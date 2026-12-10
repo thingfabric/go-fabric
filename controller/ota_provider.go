@@ -11,11 +11,15 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
-	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/controller/internal/updates"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -35,7 +39,7 @@ import (
 // [OTAProviderEndpoint].
 type otaProvider struct {
 	server  *mattercore.OTAProvider
-	bdx     *bdx.Responder
+	bdx     *BDXResponder
 	restore func()
 	// ctx bounds the transfers the responder serves; stop ends them.
 	ctx  context.Context
@@ -50,7 +54,7 @@ type otaProvider struct {
 // over the update manager's ports — image source, consent, the update
 // manager and the apply delay — with the manager's scripted commands in front of it, as
 // node/controllernode wrapped them for the own node.
-func (c *Controller) newOTAProvider(ctx context.Context, mgr *softwareupdate.Manager, bdxDelay *time.Duration) (*otaProvider, error) {
+func (c *Controller) newOTAProvider(ctx context.Context, mgr *updates.Manager, bdxDelay *time.Duration) (*otaProvider, error) {
 	p := mgr.ProviderConfig()
 	responder := bdx.NewResponder(c.log)
 	responder.SetClock(c.clock)
@@ -66,7 +70,7 @@ func (c *Controller) newOTAProvider(ctx context.Context, mgr *softwareupdate.Man
 		Manager:    p.Manager,
 		ApplyDelay: p.ApplyDelay,
 		BDX:        responder,
-		NodeID: func(fabricIndex uint8) (uint64, bool) {
+		NodeID: func(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool) {
 			if fabricIndex != ours {
 				return 0, false
 			}
@@ -90,7 +94,7 @@ func (c *Controller) newOTAProvider(ctx context.Context, mgr *softwareupdate.Man
 // manager: a node that downloads an image opens a BDX exchange to the
 // provider, and the responder serves it over that exchange — the device
 // side's bridge.deliverRespondedBDX on the client stack's exchanges.
-func serveBDX(ctx context.Context, r *bdx.Responder, hook *atomic.Pointer[func(context.Context, bdx.Message)]) exchange.ProtocolHandler {
+func serveBDX(ctx context.Context, r *BDXResponder, hook *atomic.Pointer[func(context.Context, bdx.Message)]) exchange.ProtocolHandler {
 	return func(x *exchange.Exchange, first *exchange.Message) {
 		sess := x.Session()
 		peer := bdx.Peer{FabricIndex: sess.FabricIndex(), NodeID: sess.PeerNodeID(), SessionID: sess.ID()}
@@ -157,10 +161,10 @@ func (e *bdxExchange) Close() error {
 var _ bdx.ReceiveNotifier = (*bdxExchange)(nil)
 
 // wrapProviderCommands puts the manager's scripted commands
-// ([softwareupdate.ProviderCommands]) in front of the provider's own
+// (updates.ProviderCommands) in front of the provider's own
 // handlers: a script answers for the requestor it is written for, the
 // provider for every other. The returned function restores the handlers.
-func wrapProviderCommands(p *mattercore.OTAProvider, cmds *softwareupdate.ProviderCommands) (restore func()) {
+func wrapProviderCommands(p *mattercore.OTAProvider, cmds *updates.ProviderCommands) (restore func()) {
 	if p == nil || cmds == nil {
 		return func() {}
 	}
@@ -207,7 +211,7 @@ func wrapProviderCommands(p *mattercore.OTAProvider, cmds *softwareupdate.Provid
 		})
 	}
 	return func() {
-		for _, cmd := range []uint32{provdef.CmdQueryImage, provdef.CmdApplyUpdateRequest, provdef.CmdNotifyUpdateApplied} {
+		for _, cmd := range []datatype.CommandID{provdef.CmdQueryImage, provdef.CmdApplyUpdateRequest, provdef.CmdNotifyUpdateApplied} {
 			_ = p.Handle(cmd, nil)
 		}
 	}
@@ -216,9 +220,9 @@ func wrapProviderCommands(p *mattercore.OTAProvider, cmds *softwareupdate.Provid
 // requestorOf is the requestor a provider command came from: the
 // session's fabric and subject, which a CASE session carries.
 func requestorOf(ctx context.Context) (mattercore.OTAPeer, bool) {
-	_, fabric := im.FabricFilterFromContext(ctx)
-	nodeID, _ := im.SubjectFromContext(ctx)
-	if fabric == 0 || nodeID == 0 || im.IsPASEFromContext(ctx) {
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
+	nodeID := contract.SubjectOf(ctx).NodeID
+	if fabric == 0 || nodeID == 0 || contract.SubjectOf(ctx).IsPASE() {
 		return mattercore.OTAPeer{}, false
 	}
 	return mattercore.OTAPeer{FabricIndex: fabric, NodeID: nodeID}, true
@@ -234,14 +238,8 @@ func fieldsAs[T any](fields any) (T, error) {
 		return f, nil
 	}
 	var zero T
-	return zero, invalidCommand(fmt.Sprintf("controller: command fields %T", fields))
+	return zero, spec.Errorf(im.StatusInvalidCommand, "controller: command fields %T", fields)
 }
-
-type invalidCommand string
-
-func (e invalidCommand) Error() string { return string(e) }
-
-func (invalidCommand) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
 
 // ownNodeKey is the settings key the own node of releases before phase 37
 // was kept under: its passcode, discriminator, salt and node id.
@@ -255,12 +253,12 @@ const ownNodeKey = "controller.ownnode"
 // (softwareupdate/announcements.go announceDefaultProvider, which writes
 // our record unless the node holds the same one).
 func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *slog.Logger) error {
-	v, ok, err := st.GetSetting(ctx, ownNodeKey)
+	v, ok, err := st.GetSetting(ctx, store.Setting(ownNodeKey))
 	if err != nil || !ok {
 		return err
 	}
 	var rec struct {
-		NodeID uint64 `json:"nodeId"`
+		NodeID datatype.NodeID `json:"nodeId"`
 	}
 	if err := json.Unmarshal([]byte(v), &rec); err != nil {
 		return fmt.Errorf("%s: %w", ownNodeKey, err)
@@ -276,7 +274,7 @@ func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *sl
 			}
 		}
 	}
-	if err := st.DeleteSettings(ctx, ownNodeKey); err != nil {
+	if err := st.DeleteSettings(ctx, store.Setting(ownNodeKey)); err != nil {
 		return err
 	}
 	// The record held the own node's passcode, discriminator and salt in

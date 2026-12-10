@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -33,7 +34,7 @@ const (
 	ciOff          = 0
 )
 
-func ciPath(ep uint16, cmd uint32) im.ConcreteCommandPath {
+func ciPath(ep datatype.EndpointNumber, cmd datatype.CommandID) im.ConcreteCommandPath {
 	return im.ConcreteCommandPath{Endpoint: ep, Cluster: ciOnOffCluster, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true}
 }
 

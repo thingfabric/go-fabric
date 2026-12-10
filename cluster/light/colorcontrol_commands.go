@@ -7,9 +7,12 @@ import (
 	"context"
 	"math"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,7 +23,7 @@ import (
 // the rate or step size the command forbids to be 0, then the ExecuteIfOff
 // gate (#optionsAllowExecution), then the colour mode switch, then the
 // transition.
-func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if !s.inst.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("light: command 0x%02X is not supported", cmdID)
 	}
@@ -70,7 +73,7 @@ func (s *ColorControlServer) rollback(prev colorState, gen uint64) {
 	s.report(nil, contract.OriginCommand, cur, prev)
 }
 
-func (s *ColorControlServer) invoke(ctx context.Context, cmdID uint32, fields any) error { //nolint:gocyclo // a dispatch table: one case per command
+func (s *ColorControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) error { //nolint:gocyclo // a dispatch table: one case per command
 	switch cmdID {
 	case ccdef.CmdMoveToHue:
 		return s.moveToHue(ctx, fields)
@@ -117,7 +120,7 @@ func (s *ColorControlServer) invoke(ctx context.Context, cmdID uint32, fields an
 // assertRate is matter.js #assertRate.
 func assertRate(mode ccdef.MoveModeEnum, rate float64) error {
 	if (mode == ccdef.MoveModeUp || mode == ccdef.MoveModeDown) && rate == 0 {
-		return colorControlInvalidCommandErr("light: Rate must not be 0 when moving Up or Down")
+		return spec.Errorf(im.StatusInvalidCommand, "light: Rate must not be 0 when moving Up or Down")
 	}
 	return nil
 }
@@ -125,7 +128,7 @@ func assertRate(mode ccdef.MoveModeEnum, rate float64) error {
 // assertStepSize is matter.js #assertStepSize.
 func assertStepSize(step float64, what string) error {
 	if step == 0 {
-		return colorControlInvalidCommandErr("light: " + what + " step size must not be 0")
+		return spec.Errorf(im.StatusInvalidCommand, "%s", "light: "+what+" step size must not be 0")
 	}
 	return nil
 }
@@ -515,7 +518,7 @@ func (s *ColorControlServer) stepColor(ctx context.Context, fields any) error {
 		return err
 	}
 	if r.StepX == 0 && r.StepY == 0 {
-		return colorControlInvalidCommandErr("light: Color step sizes must not be 0")
+		return spec.Errorf(im.StatusInvalidCommand, "light: Color step sizes must not be 0")
 	}
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
@@ -762,7 +765,7 @@ func (s *ColorControlServer) stopMoveStep(_ context.Context, fields any) error {
 	}
 	// Without the ColorLoop feature the attribute reads undefined in
 	// matter.js, so only an explicitly active loop is carved out.
-	looping := s.has(ColorFeatureColorLoop) && s.state().loopActive == colorLoopActiveActive
+	looping := s.has(ccdef.FeatureColorLoop) && s.state().loopActive == colorLoopActiveActive
 	if !looping {
 		s.engine.Stop(propEnhancedHue)
 	}

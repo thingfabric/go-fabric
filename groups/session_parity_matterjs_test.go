@@ -24,6 +24,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -35,7 +36,7 @@ import (
 func secureSessionGroupFabric(t *testing.T) (*Manager, *memStore, *fakeTransport) {
 	t.Helper()
 	rootPub := mustHex(t, "044a9f42b1ca4840d37292bbc7f6a7e11e22200c976fc900dbc98a7a383a641cb8254a2e56d4e295a847943b4e3897c4a773e930277b4d9fbede8a052686bfacfa")
-	const fabricID uint64 = 0x456789ABCDEF1234
+	const fabricID datatype.FabricID = 0x456789ABCDEF1234
 	compressed, err := ca.CompressedFabricID(rootPub, fabricID)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +62,7 @@ func secureSessionGroupFabric(t *testing.T) (*Manager, *memStore, *fakeTransport
 // (SecureSessionTest.ts:190-215): counter, source node id, group 2, P flag
 // as given, an initiator payload header with exchange 0x1234, protocol 1,
 // opcode 5, and the payload 00112233.
-func secureSessionGroupEncode(t *testing.T, s *Sender, counter uint32, source uint64, privacy bool) []byte {
+func secureSessionGroupEncode(t *testing.T, s *Sender, counter datatype.MessageCounter, source uint64, privacy bool) []byte {
 	t.Helper()
 	hdr := message.Header{
 		SessionID: s.sessionID, MessageCounter: counter,
@@ -70,7 +71,7 @@ func secureSessionGroupEncode(t *testing.T, s *Sender, counter uint32, source ui
 		SessionType: message.SessionGroup, Privacy: privacy,
 	}
 	ph := message.ProtocolHeader{Initiator: true, Opcode: 0x05, ExchangeID: 0x1234, ProtocolID: 0x0001}
-	raw, ct, err := channel.EncryptGroup(s.key, source, hdr, append(ph.Marshal(), 0x00, 0x11, 0x22, 0x33))
+	raw, ct, err := channel.EncryptGroup(s.key, datatype.NodeID(source), hdr, append(headerBytes(ph), 0x00, 0x11, 0x22, 0x33))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +109,7 @@ func secureSessionUnmap(t *testing.T, m *Manager, st *memStore) {
 // there is no candidate fabric, and the group is the plain header's id
 // without a fabric — none behind privacy (SecureSessionTest.ts:431-436,
 // :488-493 at db021da0).
-func secureSessionWantNoCandidate(t *testing.T, err error, group uint16, hasGroup bool) {
+func secureSessionWantNoCandidate(t *testing.T, err error, group datatype.GroupID, hasGroup bool) {
 	t.Helper()
 	var rejected *DecodeError
 	if !errors.As(err, &rejected) || !errors.Is(err, ErrNoKey) || len(rejected.CandidateFabrics) != 0 ||
@@ -268,7 +269,7 @@ func TestSecureSessionGroupPrivacy(t *testing.T) {
 
 // secureSessionKeyMap replaces fabric idx's GroupKeyMap with the given
 // group → key set pairs and reloads it (groupKeyIdMap = new Map(...)).
-func secureSessionKeyMap(t *testing.T, m *Manager, st *memStore, idx uint8, pairs ...[2]uint16) {
+func secureSessionKeyMap(t *testing.T, m *Manager, st *memStore, idx datatype.FabricIndex, pairs ...[2]uint16) {
 	t.Helper()
 	st.mu.Lock()
 	st.maps[idx] = nil
@@ -286,7 +287,7 @@ func secureSessionKeyMap(t *testing.T, m *Manager, st *memStore, idx uint8, pair
 // the current key of key set 1 (epoch key 000102…0f), node 1, counter
 // 0x1234567b, privacy, an initiator payload header for exchange 0x1234,
 // protocol 1, opcode 5 and the payload 00112233.
-func secureSessionDatagram(t *testing.T, st *memStore, groupID uint16) []byte {
+func secureSessionDatagram(t *testing.T, st *memStore, groupID datatype.GroupID) []byte {
 	t.Helper()
 	st.mu.Lock()
 	compressed := st.fabrics[1].CompressedID
@@ -300,7 +301,7 @@ func secureSessionDatagram(t *testing.T, st *memStore, groupID uint16) []byte {
 		t.Fatal(err)
 	}
 	ph := message.ProtocolHeader{Initiator: true, Opcode: 0x05, ExchangeID: 0x1234, ProtocolID: 0x0001}
-	return sealGroup(t, op, sid, groupID, 1, 0x1234567b, true, append(ph.Marshal(), 0x00, 0x11, 0x22, 0x33))
+	return sealGroup(t, op, datatype.GroupID(sid), groupID, 1, 0x1234567b, true, append(headerBytes(ph), 0x00, 0x11, 0x22, 0x33))
 }
 
 // secureSessionAddTwin is addTwinFabric (SecureSessionTest.ts:565-588 at
@@ -338,9 +339,9 @@ func secureSessionRejection(t *testing.T, m *Manager, datagram []byte) *DecodeEr
 func TestSecureSessionGroupKeyMapCheck(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	wantGroup := func(t *testing.T, r *DecodeError, fabrics []uint8, group uint16, owner uint8) {
+	wantGroup := func(t *testing.T, r *DecodeError, fabrics []datatype.FabricIndex, group datatype.GroupID, owner uint8) {
 		t.Helper()
-		if !slices.Equal(r.CandidateFabrics, fabrics) || !r.HasGroupID || r.GroupID != group || r.GroupFabricIndex != owner {
+		if !slices.Equal(r.CandidateFabrics, fabrics) || !r.HasGroupID || r.GroupID != group || r.GroupFabricIndex != datatype.FabricIndex(owner) {
 			t.Errorf("rejection %+v, want candidates %v and group %d of fabric %d", r, fabrics, group, owner)
 		}
 	}
@@ -349,7 +350,7 @@ func TestSecureSessionGroupKeyMapCheck(t *testing.T) {
 		t.Parallel()
 		m, st, _ := secureSessionGroupFabric(t)
 		secureSessionKeyMap(t, m, st, 1, [2]uint16{3, 1})
-		wantGroup(t, secureSessionRejection(t, m, secureSessionDatagram(t, st, 2)), []uint8{1}, 2, 1)
+		wantGroup(t, secureSessionRejection(t, m, secureSessionDatagram(t, st, 2)), []datatype.FabricIndex{1}, 2, 1)
 	})
 
 	t.Run("reports a key that GroupKeyMap maps only to another group as failed authentication", func(t *testing.T) {
@@ -363,7 +364,7 @@ func TestSecureSessionGroupKeyMapCheck(t *testing.T) {
 			t.Fatalf("events %+v, want one", got)
 		}
 		ev := got[0]
-		if ev.FabricIndex != 0 || !slices.Equal(ev.CandidateFabrics, []uint8{1}) || ev.HeaderGroupID != 2 ||
+		if ev.FabricIndex != 0 || !slices.Equal(ev.CandidateFabrics, []datatype.FabricIndex{1}) || ev.HeaderGroupID != 2 ||
 			ev.HeaderGroupFabricIndex != 1 || !ev.SourceIP.Equal(net.ParseIP("fd00::1")) {
 			t.Errorf("event %+v", ev)
 		}
@@ -378,7 +379,7 @@ func TestSecureSessionGroupKeyMapCheck(t *testing.T) {
 		secureSessionKeyMap(t, m, st, 1, [2]uint16{3, 1})
 		secureSessionAddTwin(t, m, st)
 		secureSessionKeyMap(t, m, st, 2, [2]uint16{4, 1})
-		wantGroup(t, secureSessionRejection(t, m, secureSessionDatagram(t, st, 2)), []uint8{1, 2}, 2, 1)
+		wantGroup(t, secureSessionRejection(t, m, secureSessionDatagram(t, st, 2)), []datatype.FabricIndex{1, 2}, 2, 1)
 	})
 
 	t.Run("tries the next candidate after one fails the GroupKeyMap check", func(t *testing.T) {
@@ -398,7 +399,7 @@ func TestSecureSessionGroupKeyMapCheck(t *testing.T) {
 		m, st, _ := secureSessionGroupFabric(t)
 		st.putKeySet(1, store.GroupKeySet{GroupKeySetID: 2, EpochKey0: mustHex(t, "000102030405060708090a0b0c0d0e0f"), EpochStart0: 1})
 		secureSessionKeyMap(t, m, st, 1, [2]uint16{3, 1}, [2]uint16{4, 2})
-		if r := secureSessionRejection(t, m, secureSessionDatagram(t, st, 2)); !slices.Equal(r.CandidateFabrics, []uint8{1}) {
+		if r := secureSessionRejection(t, m, secureSessionDatagram(t, st, 2)); !slices.Equal(r.CandidateFabrics, []datatype.FabricIndex{1}) {
 			t.Errorf("candidate fabrics %v, want [1]", r.CandidateFabrics)
 		}
 	})
@@ -409,7 +410,7 @@ func TestSecureSessionGroupKeyMapCheck(t *testing.T) {
 		secureSessionKeyMap(t, m, st, 1, [2]uint16{3, 1})
 		secureSessionAddTwin(t, m, st)
 		secureSessionKeyMap(t, m, st, 2)
-		if r := secureSessionRejection(t, m, secureSessionDatagram(t, st, 2)); !slices.Equal(r.CandidateFabrics, []uint8{1}) {
+		if r := secureSessionRejection(t, m, secureSessionDatagram(t, st, 2)); !slices.Equal(r.CandidateFabrics, []datatype.FabricIndex{1}) {
 			t.Errorf("candidate fabrics %v, want [1]", r.CandidateFabrics)
 		}
 	})
@@ -419,7 +420,7 @@ func TestSecureSessionGroupKeyMapCheck(t *testing.T) {
 		m, st, _ := secureSessionGroupFabric(t)
 		st.putKeySet(1, store.GroupKeySet{GroupKeySetID: 2, EpochKey0: mustHex(t, "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"), EpochStart0: 1})
 		secureSessionKeyMap(t, m, st, 1, [2]uint16{3, 1}, [2]uint16{2, 2})
-		if r := secureSessionRejection(t, m, secureSessionDatagram(t, st, 2)); !slices.Equal(r.CandidateFabrics, []uint8{1}) {
+		if r := secureSessionRejection(t, m, secureSessionDatagram(t, st, 2)); !slices.Equal(r.CandidateFabrics, []datatype.FabricIndex{1}) {
 			t.Errorf("candidate fabrics %v, want [1]", r.CandidateFabrics)
 		}
 	})
@@ -438,7 +439,7 @@ func TestSecureSessionGroupKeyMapCheck(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wire := sealGroup(t, op, sid, 2, 1, 0x1234567b, false, []byte{0x00})
+		wire := sealGroup(t, op, datatype.GroupID(sid), 2, 1, 0x1234567b, false, []byte{0x00})
 		// matter.js removes key set 1 (removeGroupKeySet).
 		st.mu.Lock()
 		st.sets[1] = nil

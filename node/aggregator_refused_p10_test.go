@@ -8,8 +8,13 @@ import (
 	"errors"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -23,23 +28,35 @@ func (p *p10Plug) Spec() endpoint.Spec { return p.spec }
 // mode.
 type p10Singleton struct{}
 
-func (p10Singleton) MatterClusterID() uint32                                { return 0x0028 }
-func (p10Singleton) MatterRead(uint32) (any, bool)                          { return nil, false }
-func (p10Singleton) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (p10Singleton) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (p10Singleton) MatterReportable() []uint32                             { return nil }
+func (p10Singleton) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
+
+func (p10Singleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (p10Singleton) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (p p10Singleton) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0028)
+	return d
+}
 
 // p10Source serves the plug's servers.
 type p10Source struct{ servers []contract.ClusterServer }
 
-func (p *p10Source) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *p10Source) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *p10Source) MatterClusterServers() []contract.ClusterServer { return p.servers }
 
 // newP10Plug is a plug under key; misplaced adds a RootNode singleton.
 func newP10Plug(t *testing.T, key string, misplaced bool) *p10Plug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,16 +65,16 @@ func newP10Plug(t *testing.T, key string, misplaced bool) *p10Plug {
 		servers = append(servers, p10Singleton{})
 	}
 	return &p10Plug{spec: endpoint.Spec{
-		StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: onoff.DeviceTypeOnOffPlugInUnit,
-		FriendlyName: key, ChannelAddress: key + ":1", Source: &p10Source{servers: servers},
+		StableKey: endpoint.StringKey(key), DeviceType: device.OnOffPlugInUnitID,
+		FriendlyName: key, Source: &p10Source{servers: servers},
 	}}
 }
 
-func p10DataVersion(t *testing.T, n *Node, key string) uint32 {
+func p10DataVersion(t *testing.T, n *Node, key string) datatype.DataVersion {
 	t.Helper()
 	for _, ep := range n.Bridge().Topology().Endpoints {
 		if ep.SourceKey != nil && ep.SourceKey.String() == key {
-			return ep.ClusterDataVersion(onoff.ClusterID)
+			return ep.ClusterDataVersion(onoffdef.ClusterID)
 		}
 	}
 	t.Fatalf("key %s is not in the served topology", key)
@@ -73,7 +90,7 @@ func TestRefusedReassemblyKeepsTheServedInstance(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.DeviceTypeValidation = endpoint.DeviceTypeValidationOff
 	n := newMDNSTestNode(t, cfg)
 	k, bad := newP10Plug(t, "k", false), newP10Plug(t, "bad", true)

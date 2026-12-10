@@ -16,12 +16,13 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // discovered is a PeerBehavior.DiscoveredClusterShape as the peer reports
 // it: the revision (0: none), FeatureMap and AttributeList.
 func discovered(id uint32, revision, features uint64, attributes ...uint64) *Cluster {
-	values := map[uint32]spec.Node{
+	values := map[datatype.AttributeID]spec.Node{
 		spec.AttrFeatureMap:           uintNode(features),
 		spec.AttrAttributeList:        listNode(attributes...),
 		spec.AttrAcceptedCommandList:  listNode(),
@@ -90,7 +91,7 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		first, second := discovered(unknownCluster, 1, 0, 1), discovered(unknownCluster, 1, 0, 33)
 		a1, _ := first.Extra()
 		a2, _ := second.Extra()
-		if !slices.Equal(a1, []uint32{1}) || !slices.Equal(a2, []uint32{33}) {
+		if !slices.Equal(a1, []datatype.AttributeID{1}) || !slices.Equal(a2, []datatype.AttributeID{33}) {
 			t.Fatalf("extra attributes %v and %v", a1, a2)
 		}
 		if unknownName("attr", a1[0]) != "attr$1" || unknownName("attr", a2[0]) != "attr$21" {

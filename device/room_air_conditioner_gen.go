@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	activatedcarbonfiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
@@ -17,13 +18,14 @@ import (
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	thermostatuserinterfaceconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // RoomAirConditioner device type identity: 0x0072, revision 4.
 const (
-	RoomAirConditionerID       schema.DeviceTypeID = 0x0072
-	RoomAirConditionerRevision uint16              = 4
+	RoomAirConditionerID       datatype.DeviceTypeID = 0x0072
+	RoomAirConditionerRevision uint16                = 4
 )
 
 // RoomAirConditionerType returns the RoomAirConditioner device type, matter.js's packages/node/src/devices/room-air-conditioner.ts;
@@ -96,8 +98,8 @@ type RoomAirConditioner struct{ *Device }
 // NewRoomAirConditioner returns a RoomAirConditioner device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type RoomAirConditionerID (see [New]).
-func NewRoomAirConditioner(opts Options, decls ...Declaration) (*RoomAirConditioner, error) {
-	d, err := FromSpec(Spec{Type: RoomAirConditionerID, Options: opts, Declarations: decls})
+func NewRoomAirConditioner(ctx context.Context, opts Options, decls ...Declaration) (*RoomAirConditioner, error) {
+	d, err := FromSpec(ctx, Spec{Type: RoomAirConditionerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

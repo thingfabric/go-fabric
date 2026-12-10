@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
@@ -20,7 +21,7 @@ import (
 func TestUndecodableWriteEndsTheInteractionWithFailure(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv := levelcontrol.NewServer(levelcontrol.Config{Source: &notifyingLevelPort{}})
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &notifyingLevelPort{}}))
 		h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x0101]
 
@@ -60,7 +61,7 @@ func TestUndecodableWriteEndsTheInteractionWithFailure(t *testing.T) {
 		if st := decodeTLVTree(t, payload).mustChild(t, 0).El.Uint; st != 0x01 {
 			t.Errorf("StatusResponse status 0x%02X, want FAILURE", st)
 		}
-		v, _ := srv.MatterRead(lvldef.AttrOnLevel)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOnLevel)
 		if got, isLevel := v.(uint8); !isLevel || got != 77 {
 			t.Errorf("OnLevel is %#v, want 77 — the first data written, the structure not", v)
 		}

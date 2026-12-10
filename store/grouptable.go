@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // GroupTableEntry is one row of the group table: the endpoints of this
@@ -14,10 +16,10 @@ import (
 // (Matter §11.2.6.2 GroupInfoMapStruct). Endpoints keeps the order the
 // endpoints joined in.
 type GroupTableEntry struct {
-	FabricIndex uint8
-	GroupID     uint16
+	FabricIndex datatype.FabricIndex
+	GroupID     datatype.GroupID
 	GroupName   string
-	Endpoints   []uint16
+	Endpoints   []datatype.EndpointNumber
 }
 
 // UpsertGroupTableEntry inserts or replaces the row of (FabricIndex,
@@ -46,7 +48,7 @@ ON CONFLICT(fabric_index, group_id) DO UPDATE SET
 
 // RemoveGroupTableEntry deletes the row of (fabricIndex, groupID). A
 // missing row is not an error.
-func (s *Store) RemoveGroupTableEntry(ctx context.Context, fabricIndex uint8, groupID uint16) error {
+func (s *Store) RemoveGroupTableEntry(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
 	if _, err := s.db.ExecContext(ctx, `
 DELETE FROM matter_group_table WHERE fabric_index = ? AND group_id = ?`,
 		fabricIndex, groupID); err != nil {
@@ -57,7 +59,7 @@ DELETE FROM matter_group_table WHERE fabric_index = ? AND group_id = ?`,
 
 // ListGroupTable returns every group table row of fabricIndex ordered by
 // group id ascending.
-func (s *Store) ListGroupTable(ctx context.Context, fabricIndex uint8) ([]GroupTableEntry, error) {
+func (s *Store) ListGroupTable(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupTableEntry, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT fabric_index, group_id, group_name, endpoints_json
 FROM matter_group_table WHERE fabric_index = ?

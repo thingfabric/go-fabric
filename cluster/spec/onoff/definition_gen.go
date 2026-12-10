@@ -15,33 +15,34 @@ package onoff
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0006
-	Name             = "OnOff"
-	Revision  uint16 = 6
+	ClusterID datatype.ClusterID = 0x0006
+	Name                         = "OnOff"
+	Revision  uint16             = 6
 )
 
 // Attribute ids.
 const (
-	AttrOnOff              uint32 = 0x0000 // bool, M, R V, N S
-	AttrGlobalSceneControl uint32 = 0x4000 // bool, LT, R V
-	AttrOnTime             uint32 = 0x4001 // uint16, LT, RW VO
-	AttrOffWaitTime        uint32 = 0x4002 // uint16, LT, RW VO
-	AttrStartUpOnOff       uint32 = 0x4003 // StartUpOnOffEnum, LT, RW VM, X N
+	AttrOnOff              datatype.AttributeID = 0x0000 // bool, M, R V, N S
+	AttrGlobalSceneControl datatype.AttributeID = 0x4000 // bool, LT, R V
+	AttrOnTime             datatype.AttributeID = 0x4001 // uint16, LT, RW VO
+	AttrOffWaitTime        datatype.AttributeID = 0x4002 // uint16, LT, RW VO
+	AttrStartUpOnOff       datatype.AttributeID = 0x4003 // StartUpOnOffEnum, LT, RW VM, X N
 )
 
 // Command ids.
 const (
-	CmdOff                     uint32 = 0x00 // request → status, M
-	CmdOn                      uint32 = 0x01 // request → status, !OFFONLY
-	CmdToggle                  uint32 = 0x02 // request → status, !OFFONLY
-	CmdOffWithEffect           uint32 = 0x40 // request → status, LT
-	CmdOnWithRecallGlobalScene uint32 = 0x41 // request → status, LT
-	CmdOnWithTimedOff          uint32 = 0x42 // request → status, LT
+	CmdOff                     datatype.CommandID = 0x00 // request → status, M
+	CmdOn                      datatype.CommandID = 0x01 // request → status, !OFFONLY
+	CmdToggle                  datatype.CommandID = 0x02 // request → status, !OFFONLY
+	CmdOffWithEffect           datatype.CommandID = 0x40 // request → status, LT
+	CmdOnWithRecallGlobalScene datatype.CommandID = 0x41 // request → status, LT
+	CmdOnWithTimedOff          datatype.CommandID = 0x42 // request → status, LT
 )
 
 // Feature is a OnOff FeatureMap bit.

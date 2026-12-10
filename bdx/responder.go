@@ -16,16 +16,17 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Peer is the peer of a BDX exchange: its node on one of this node's
 // fabrics (matter.js PeerAddress), and the secure session the exchange
 // runs on.
 type Peer struct {
-	FabricIndex uint8
-	NodeID      uint64
+	FabricIndex datatype.FabricIndex
+	NodeID      datatype.NodeID
 	// SessionID is this node's id of the secure session.
-	SessionID uint16
+	SessionID datatype.SessionID
 }
 
 // key is the peer address without the session (PeerAddress.is compares
@@ -33,8 +34,8 @@ type Peer struct {
 func (p Peer) key() peerKey { return peerKey{fabricIndex: p.FabricIndex, nodeID: p.NodeID} }
 
 type peerKey struct {
-	fabricIndex uint8
-	nodeID      uint64
+	fabricIndex datatype.FabricIndex
+	nodeID      datatype.NodeID
 }
 
 // Storage is the files of one storage scope a [Responder] serves: matter.js
@@ -203,7 +204,7 @@ func (r *Responder) EnablePeerForScope(peer Peer, scope string, storage Storage,
 	if existing, ok := r.scopes[key]; ok {
 		if !sameStorage(existing.storage, storage) || !reflect.DeepEqual(existing.cfg, cfg) {
 			if r.activeForLocked(key) != nil {
-				r.logger.Warn("bdx.enable_refused", slog.String("scope", scope), slog.Uint64("node_id", peer.NodeID),
+				r.logger.Warn("bdx.enable_refused", slog.String("scope", scope), slog.Uint64("node_id", uint64(peer.NodeID)),
 					slog.String("reason", "different storage or config while a transfer is active"))
 				return false
 			}
@@ -405,7 +406,7 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 	r.register(s)
 	_, err = Serve(sessCtx, m, opts)
 	if err != nil {
-		r.logger.Warn("bdx.transfer_failed", slog.String("scope", scope), slog.Uint64("node_id", peer.NodeID), slog.Any("err", err))
+		r.logger.Warn("bdx.transfer_failed", slog.String("scope", scope), slog.Uint64("node_id", uint64(peer.NodeID)), slog.Any("err", err))
 	}
 	r.unregister(s)
 }

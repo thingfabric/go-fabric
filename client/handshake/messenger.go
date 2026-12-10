@@ -38,14 +38,11 @@ const (
 	DefaultNormalProcessingTime  = 2 * time.Second
 )
 
-// statusInvalidParam is the Secure Channel protocol code INVALID_PARAMETER.
-const statusInvalidParam = mrp.SCStatusProtocolInvalidParameter
-
 // nextMessage waits for the next message on x and checks it: a
 // StatusReport that is not Success is a [*exchange.StatusReportError],
 // any other message than want an [ErrUnexpectedData]. Mirrors matter.js
 // SecureChannelMessenger.ts:83-100 (nextMessage, throwIfErrorStatusReport).
-func nextMessage(ctx context.Context, x *exchange.Exchange, want uint8, ept time.Duration) (*exchange.Message, error) {
+func nextMessage(ctx context.Context, x *exchange.Exchange, want mrp.SCOpcode, ept time.Duration) (*exchange.Message, error) {
 	msg, err := x.Next(ctx, exchange.ReceiveOptions{ExpectedProcessingTime: ept})
 	if err != nil {
 		return nil, err
@@ -53,15 +50,15 @@ func nextMessage(ctx context.Context, x *exchange.Exchange, want uint8, ept time
 	if err := checkStatus(msg); err != nil {
 		return nil, err
 	}
-	if msg.Opcode != want {
-		return nil, fmt.Errorf("%w: message type 0x%02X, expected 0x%02X", ErrUnexpectedData, msg.Opcode, want)
+	if op := mrp.SCOpcode(msg.Opcode); op != want {
+		return nil, fmt.Errorf("%w: message type 0x%02X, expected 0x%02X", ErrUnexpectedData, op, want)
 	}
 	return msg, nil
 }
 
 // checkStatus fails on a StatusReport that is not Success.
 func checkStatus(msg *exchange.Message) error {
-	if msg.ProtocolID != mrp.SecureChannelProtocolID || msg.Opcode != mrp.SCOpcodeStatusReport {
+	if msg.ProtocolID != mrp.SecureChannelProtocolID || mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodeStatusReport {
 		return nil
 	}
 	return exchange.CheckStatusReport(msg.Payload)
@@ -69,9 +66,16 @@ func checkStatus(msg *exchange.Message) error {
 
 // sendStatus sends a reliable Secure Channel StatusReport — matter.js
 // SecureChannelMessenger.ts:170-176, :209-232 (sendError, sendSuccess).
-func sendStatus(ctx context.Context, x *exchange.Exchange, general, code uint16) error {
-	report := exchange.StatusReport{GeneralCode: general, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: code}
-	return x.Send(ctx, mrp.SCOpcodeStatusReport, report.Encode(), exchange.SendOptions{})
+func sendStatus(ctx context.Context, x *exchange.Exchange, general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode) error {
+	report := mrp.StatusReport{General: general, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code)}
+	return send(ctx, x, mrp.SCOpcodeStatusReport, report.Encode(), exchange.SendOptions{})
+}
+
+// send sends one Secure Channel message of opcode on x. The exchange
+// carries the opcodes of every protocol as the header's uint8; this is the
+// one place the handshake's typed opcode becomes that byte.
+func send(ctx context.Context, x *exchange.Exchange, opcode mrp.SCOpcode, payload []byte, opts exchange.SendOptions) error {
+	return x.Send(ctx, uint8(opcode), payload, opts)
 }
 
 // reportsFailureToPeer reports whether a handshake that failed with err

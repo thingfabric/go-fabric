@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // IdentityRecord is the per-fabric node operational credential bundle.
@@ -15,7 +17,7 @@ import (
 // per fabric.
 type IdentityRecord struct {
 	// FabricIndex links this identity to matter_fabrics.fabric_index.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// NOC is the Node Operational Certificate bytes (Matter-cert TLV
 	// per §11.18.5.2).
 	NOC []byte
@@ -23,8 +25,11 @@ type IdentityRecord struct {
 	// the NOC is signed directly by the fabric root.
 	ICAC []byte
 	// PrivateKey is the 32-byte raw P-256 scalar matching the NOC's
-	// public key. A [Store] made by [NewSealed] seals it at rest; one made
-	// by [New] persists it as it is.
+	// public key: the storage of the node's default operational keystore
+	// (cluster/core, contract.OperationalKeystore), which alone writes
+	// and reads it. A [Store] made by [NewSealed] seals it at rest; one
+	// made by [New] persists it as it is. It is empty when the host's
+	// keystore holds the key (node.Config.OperationalKeystore).
 	PrivateKey []byte
 	// IPK is the 16-byte Identity Protection Key for this fabric
 	// (used in CASE Sigma).
@@ -36,13 +41,10 @@ type IdentityRecord struct {
 // refuse another.
 const ipkSize = 16
 
-// checkIdentity is the write side of the identity's lengths: a non-empty
-// private key and an ipkSize IPK, what GetIdentity accepts
-// (store/memstore copies the rule).
+// checkIdentity is the write side of the identity's lengths: an ipkSize
+// IPK, what GetIdentity accepts (store/memstore copies the rule). The
+// private key may be empty: a host keystore keeps it.
 func checkIdentity(rec IdentityRecord) error {
-	if len(rec.PrivateKey) == 0 {
-		return errors.New("store: empty private_key")
-	}
 	if len(rec.IPK) != ipkSize {
 		return fmt.Errorf("store: ipk length=%d (want %d)", len(rec.IPK), ipkSize)
 	}
@@ -54,14 +56,15 @@ const identityTable = "matter_node_identities"
 
 // UpsertIdentity inserts or replaces the identity row for
 // rec.FabricIndex. The fabric must already exist (FK constraint). The
-// private key must not be empty and the IPK must be 16 bytes, what
-// GetIdentity accepts. A pending UpdateNOC's prior credentials stay. Without a sealer it refuses
+// IPK must be 16 bytes, what GetIdentity accepts; the private key may be
+// empty (a host keystore's), and is stored as an empty value, not NULL. A pending UpdateNOC's prior credentials stay. Without a sealer it refuses
 // a row a sealer sealed, whose prior key it would leave sealed under a
 // clear mark.
 func (s *Store) UpsertIdentity(ctx context.Context, rec IdentityRecord) error {
 	if err := checkIdentity(rec); err != nil {
 		return fmt.Errorf("store: upsert identity: %w", err)
 	}
+	rec.PrivateKey = nonNilKey(rec.PrivateKey)
 	if s.sealer != nil {
 		return s.inTx(ctx, "upsert identity", func(tx *sql.Tx) error { return s.upsertSealedIdentity(ctx, tx, rec) })
 	}
@@ -138,7 +141,7 @@ ON CONFLICT(fabric_index) DO UPDATE SET
 
 // GetIdentity returns the identity for fabricIndex. Returns
 // [ErrIdentityNotFound] when no row exists.
-func (s *Store) GetIdentity(ctx context.Context, fabricIndex uint8) (IdentityRecord, error) {
+func (s *Store) GetIdentity(ctx context.Context, fabricIndex datatype.FabricIndex) (IdentityRecord, error) {
 	var (
 		rec    IdentityRecord
 		icac   sql.NullString
@@ -163,13 +166,20 @@ WHERE fabric_index = ?`, fabricIndex).Scan(&rec.NOC, &icac, &rec.PrivateKey, &re
 	if rec.IPK, err = s.openColumn(rec.IPK, sealed, identityTable, "ipk", fabricIndex); err != nil {
 		return IdentityRecord{}, fmt.Errorf("store: get identity: %w", err)
 	}
-	if len(rec.PrivateKey) == 0 {
-		return IdentityRecord{}, errors.New("store: get identity: empty private_key")
-	}
 	if len(rec.IPK) != ipkSize {
 		return IdentityRecord{}, fmt.Errorf("store: get identity: ipk length=%d (want %d)", len(rec.IPK), ipkSize)
 	}
 	return rec, nil
+}
+
+// nonNilKey is key, or an empty value for a nil one: the private_key
+// column is NOT NULL, and an empty key — a host keystore's — is stored
+// (and sealed) as an empty value.
+func nonNilKey(key []byte) []byte {
+	if key == nil {
+		return []byte{}
+	}
+	return key
 }
 
 // nullableBytes turns a nil byte slice into a SQL NULL. modernc.org/sqlite

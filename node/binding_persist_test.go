@@ -5,12 +5,16 @@ package node_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -25,19 +29,20 @@ import (
 // node drops the entries of a fabric it does not hold at start.
 func TestNodeBindingPersisted(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
 	boot := func() (*node.Node, *mattercore.Binding) {
 		t.Helper()
 		n := newNode(t, minimalConfig(db))
-		sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+		sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := n.Aggregator().Add(ctx, sw); err != nil {
 			t.Fatal(err)
 		}
-		if err := n.Start(ctx); err != nil {
+		// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+		if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 			t.Fatal(err)
 		}
 		b, _ := sw.Binding().Underlying().(*mattercore.Binding)
@@ -46,7 +51,7 @@ func TestNodeBindingPersisted(t *testing.T) {
 
 	n, b := boot()
 	for i := range 2 {
-		rec := store.FabricRecord{FabricIndex: uint8(i + 1), FabricID: uint64(0x0A00 + i), NodeID: uint64(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}}
+		rec := store.FabricRecord{FabricIndex: datatype.FabricIndex(i + 1), FabricID: datatype.FabricID(0x0A00 + i), NodeID: datatype.NodeID(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}}
 		if _, err := n.Store().AddFabric(ctx, rec); err != nil {
 			t.Fatal(err)
 		}
@@ -59,7 +64,7 @@ func TestNodeBindingPersisted(t *testing.T) {
 		// the restart (core.TargetStruct's presence flags).
 		{Node: 5, Endpoint: 0, EndpointPresent: true, Cluster: 0, ClusterPresent: true, FabricIndex: 2},
 	}
-	if err := b.MatterWrite(ctx, bindingdef.AttrBinding, entries); err != nil {
+	if _, err := b.MatterWrite(ctx, bindingdef.AttrBinding, entries); err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Stop(ctx); err != nil {

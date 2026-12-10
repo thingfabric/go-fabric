@@ -23,10 +23,14 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	matterparity "thingfabric.dev/go-fabric/parity"
@@ -37,8 +41,9 @@ import (
 
 // gcEvent is one event a cluster emitted.
 type gcEvent struct {
-	cluster, event uint32
-	data           any
+	cluster datatype.ClusterID
+	event   datatype.EventID
+	data    any
 }
 
 type gcRecordingEmitter struct {
@@ -46,7 +51,7 @@ type gcRecordingEmitter struct {
 	events []gcEvent
 }
 
-func (r *gcRecordingEmitter) MatterEmitEvent(_ uint16, clusterID, event uint32, data any, _ contract.EventPriority) {
+func (r *gcRecordingEmitter) MatterEmitEvent(_ datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.events = append(r.events, gcEvent{clusterID, event, data})
@@ -79,7 +84,7 @@ type gcFixture struct {
 	timers  []*testingTimer
 }
 
-const gcAdminNode uint64 = 0x0000_0000_0000_0077
+const gcAdminNode datatype.NodeID = 0x0000_0000_0000_0077
 
 func newGCFixture(t *testing.T, fabrics int) *gcFixture {
 	t.Helper()
@@ -94,7 +99,7 @@ func newGCFixtureWith(t *testing.T, fabrics int, edit func(*core.GroupcastConfig
 	ctx := context.Background()
 	f := &gcFixture{fs: newFakeStore(), emitter: &gcRecordingEmitter{}}
 	for i := range fabrics {
-		if _, err := f.fs.AddFabric(ctx, mstore.FabricRecord{FabricID: uint64(0x0FA0 + i), CompressedID: [8]byte{byte(i), 2, 3, 4, 5, 6, 7, 8}}); err != nil {
+		if _, err := f.fs.AddFabric(ctx, mstore.FabricRecord{FabricID: datatype.FabricID(0x0FA0 + i), CompressedID: [8]byte{byte(i), 2, 3, 4, 5, 6, 7, 8}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -102,10 +107,10 @@ func newGCFixtureWith(t *testing.T, fabrics int, edit func(*core.GroupcastConfig
 	if f.mgr, err = groups.NewManager(f.fs, nil); err != nil {
 		t.Fatal(err)
 	}
-	if f.gkm, err = core.NewGroupKeyManagement(f.fs, core.GroupKeyMgmtConfig{Groups: f.mgr}); err != nil {
+	if f.gkm, err = core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: f.fs, Groups: f.mgr}); err != nil {
 		t.Fatal(err)
 	}
-	if f.acl, err = core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: f.fs}); err != nil {
+	if f.acl, err = core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: f.fs}); err != nil {
 		t.Fatal(err)
 	}
 	f.acl.SetMatterEventEmitter(f.emitter)
@@ -124,7 +129,7 @@ func newGCFixtureWith(t *testing.T, fabrics int, edit func(*core.GroupcastConfig
 		t.Fatal(err)
 	}
 	f.gc.SetMatterEventEmitter(f.emitter)
-	if f.ep3, err = core.NewGroups(3, f.mgr, nil); err != nil {
+	if f.ep3, err = core.NewGroups(core.GroupsConfig{Endpoint: 3, Manager: f.mgr}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.gc.Close)
@@ -132,9 +137,9 @@ func newGCFixtureWith(t *testing.T, fabrics int, edit func(*core.GroupcastConfig
 }
 
 // as is a CASE request of fabric holding privilege on the Groupcast server.
-func as(fabric, privilege uint8) context.Context {
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), true, fabric), gcAdminNode, nil)
-	return im.WithAuthority(ctx, func(_ uint16, _ uint32, need uint8) im.StatusCode {
+func as(fabric datatype.FabricIndex, privilege uint8) context.Context {
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: gcAdminNode, FabricFiltered: true})
+	return im.WithAuthority(ctx, func(_ datatype.EndpointNumber, _ datatype.ClusterID, need uint8) im.StatusCode {
 		if need <= privilege {
 			return im.StatusSuccess
 		}
@@ -153,7 +158,7 @@ func statusOf(err error) im.StatusCode {
 	return im.StatusFailure
 }
 
-func (f *gcFixture) invoke(ctx context.Context, cmd uint32, fields any) (any, im.StatusCode) {
+func (f *gcFixture) invoke(ctx context.Context, cmd datatype.CommandID, fields any) (any, im.StatusCode) {
 	resp, err := f.gc.MatterInvoke(ctx, cmd, fields)
 	return resp, statusOf(err)
 }
@@ -164,7 +169,7 @@ func boolp(v bool) *bool    { return &v }
 func u8p(v uint8) *uint8    { return &v }
 func u16p(v uint16) *uint16 { return &v }
 
-func (f *gcFixture) join(ctx context.Context, t *testing.T, req core.JoinGroupRequest) {
+func (f *gcFixture) join(ctx context.Context, t *testing.T, req groupcastdef.JoinGroupRequest) {
 	t.Helper()
 	if _, st := f.invoke(ctx, 0x00, req); st != im.StatusSuccess {
 		t.Fatalf("JoinGroup %+v: %v", req, st)
@@ -173,17 +178,17 @@ func (f *gcFixture) join(ctx context.Context, t *testing.T, req core.JoinGroupRe
 
 func (f *gcFixture) membership(t *testing.T) []core.GroupcastMembershipStruct {
 	t.Helper()
-	v, ok := f.gc.MatterRead(0x0000)
+	v, ok := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("Membership unreadable")
 	}
 	return v.([]core.GroupcastMembershipStruct)
 }
 
-func (f *gcFixture) memberOf(t *testing.T, fabric uint8, gid uint16) (core.GroupcastMembershipStruct, bool) {
+func (f *gcFixture) memberOf(t *testing.T, fabric datatype.FabricIndex, gid uint16) (core.GroupcastMembershipStruct, bool) {
 	t.Helper()
 	for _, m := range f.membership(t) {
-		if m.FabricIndex == fabric && m.GroupID == gid {
+		if m.FabricIndex == fabric && m.GroupID == datatype.GroupID(gid) {
 			return m, true
 		}
 	}
@@ -197,9 +202,9 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	t.Run("adds a membership entry on the IANA address with its key", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey, McastAddrPolicy: u8p(groups.PolicyIanaAddr)})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyIanaAddr))})
 		m, ok := f.memberOf(t, 1, 1)
-		if !ok || *m.KeySetID != 1 || m.McastAddrPolicy != groups.PolicyIanaAddr || !slices.Equal(m.Endpoints, []uint16{3}) || m.HasAuxiliaryACL {
+		if !ok || *m.KeySetID != 1 || m.McastAddrPolicy != groups.PolicyIanaAddr || !slices.Equal(m.Endpoints, []datatype.EndpointNumber{3}) || m.HasAuxiliaryACL {
 			t.Fatalf("membership = %+v", m)
 		}
 		if addr, _ := f.mgr.MulticastAddressFor(context.Background(), 1, 1); !addr.Equal(net.ParseIP("ff05::fa")) {
@@ -217,15 +222,15 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	t.Run("McastAddrPolicy defaults to IanaAddr; PerGroup uses the group address", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey})
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 2, Endpoints: []uint16{3}, KeySetID: 1, McastAddrPolicy: u8p(groups.PolicyPerGroup)})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
 		if m, _ := f.memberOf(t, 1, 1); m.McastAddrPolicy != groups.PolicyIanaAddr {
 			t.Errorf("omitted policy = %d, want IanaAddr", m.McastAddrPolicy)
 		}
 		if addr, _ := f.mgr.MulticastAddressFor(context.Background(), 1, 2); !addr.Equal(groups.MulticastAddress(0x0FA0, 2)) {
 			t.Errorf("PerGroup address = %s", addr)
 		}
-		if v, _ := f.gc.MatterRead(0x0003); v != uint16(2) {
+		if v, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v != uint16(2) {
 			t.Errorf("UsedMcastAddrCount = %v, want 2 (one IANA, one per-group)", v)
 		}
 	})
@@ -233,23 +238,23 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	t.Run("rejects invalid group ids, KeySetId 0, a short key and an unknown policy", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		for name, req := range map[string]core.JoinGroupRequest{
-			"GroupId 0":      {GroupID: 0, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey},
-			"GroupId 0xFFF8": {GroupID: 0xFFF8, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey},
-			"KeySetId 0":     {GroupID: 1, Endpoints: []uint16{3}, KeySetID: 0},
-			"15-byte key":    {GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: make([]byte, 15)},
-			"policy 2":       {GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey, McastAddrPolicy: u8p(2)},
+		for name, req := range map[string]groupcastdef.JoinGroupRequest{
+			"GroupId 0":      {GroupId: 0, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)},
+			"GroupId 0xFFF8": {GroupId: 0xFFF8, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)},
+			"KeySetId 0":     {GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 0},
+			"15-byte key":    {GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(make([]byte, 15))},
+			"policy 2":       {GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(2))},
 			// 21 endpoints with an unknown key set: the "desc" constraint
 			// (chip kMaxCommandEndpoints, TC-GC-2.2 step 12) answers before
 			// the key set is looked up.
-			"21 endpoints": {GroupID: 1, Endpoints: twentyOneEndpoints(), KeySetID: 9},
+			"21 endpoints": {GroupId: 1, Endpoints: twentyOneEndpoints(), KeySetId: 9},
 		} {
 			if _, st := f.invoke(admin, 0x00, req); st != im.StatusConstraintError {
 				t.Errorf("%s: %v, want ConstraintError", name, st)
 			}
 		}
 		for _, ep := range []uint16{0, 0xFFFF} {
-			if _, st := f.invoke(admin, 0x00, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{ep}, KeySetID: 1, Key: testKey}); st != im.StatusUnsupportedEndpoint {
+			if _, st := f.invoke(admin, 0x00, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(ep)}, KeySetId: 1, Key: new(testKey)}); st != im.StatusUnsupportedEndpoint {
 				t.Errorf("endpoint %d: %v, want UnsupportedEndpoint", ep, st)
 			}
 		}
@@ -268,7 +273,7 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
 		ctx := context.Background()
-		if _, st := f.invoke(admin, 0x00, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{}, KeySetID: 1, Key: testKey, UseAuxiliaryACL: boolp(true)}); st != im.StatusSuccess {
+		if _, st := f.invoke(admin, 0x00, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{}, KeySetId: 1, Key: new(testKey), UseAuxiliaryAcl: boolp(true)}); st != im.StatusSuccess {
 			t.Fatalf("empty endpoint list: %v, want Success", st)
 		}
 		m, ok := f.memberOf(t, 1, 1)
@@ -287,12 +292,12 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 		if ok, _ := f.mgr.HasKeyMapping(ctx, 1, 1); !ok {
 			t.Error("the GroupKeyMap binding is missing")
 		}
-		if v, _ := f.gc.MatterRead(0x0003); v != uint16(1) {
+		if v, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v != uint16(1) {
 			t.Errorf("UsedMcastAddrCount = %v, want 1", v)
 		}
 		// A later join with endpoints adds them to the same membership.
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1})
-		if m, _ := f.memberOf(t, 1, 1); !slices.Equal(m.Endpoints, []uint16{3}) {
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1})
+		if m, _ := f.memberOf(t, 1, 1); !slices.Equal(m.Endpoints, []datatype.EndpointNumber{3}) {
 			t.Errorf("after joining endpoint 3: %v", m.Endpoints)
 		}
 	})
@@ -302,8 +307,8 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	t.Run("replacing the endpoints with none keeps the group sender-only", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3, 4}, KeySetID: 1, Key: testKey, McastAddrPolicy: u8p(groups.PolicyPerGroup)})
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{}, KeySetID: 1, ReplaceEndpoints: boolp(true), McastAddrPolicy: u8p(groups.PolicyPerGroup)})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3, 4}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{}, KeySetId: 1, ReplaceEndpoints: boolp(true), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
 		m, ok := f.memberOf(t, 1, 1)
 		if !ok || len(m.Endpoints) != 0 || m.McastAddrPolicy != groups.PolicyPerGroup {
 			t.Fatalf("after replacing with none: %+v (%v), want a sender-only member", m, ok)
@@ -316,11 +321,11 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	t.Run("KeySetId must exist without a key, must not with one", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		if _, st := f.invoke(admin, 0x00, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 99}); st != im.StatusNotFound {
+		if _, st := f.invoke(admin, 0x00, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 99}); st != im.StatusNotFound {
 			t.Errorf("missing key set: %v, want NotFound", st)
 		}
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey})
-		if _, st := f.invoke(admin, 0x00, core.JoinGroupRequest{GroupID: 2, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey}); st != im.StatusAlreadyExists {
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)})
+		if _, st := f.invoke(admin, 0x00, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)}); st != im.StatusAlreadyExists {
 			t.Errorf("existing key set with a key: %v, want AlreadyExists", st)
 		}
 	})
@@ -329,18 +334,18 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
 		manage := as(1, 4)
-		if _, st := f.invoke(manage, 0x00, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey}); st != im.StatusUnsupportedAccess {
+		if _, st := f.invoke(manage, 0x00, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)}); st != im.StatusUnsupportedAccess {
 			t.Errorf("key at Manage: %v, want UnsupportedAccess", st)
 		}
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey})
-		if _, st := f.invoke(manage, 0x00, core.JoinGroupRequest{GroupID: 2, Endpoints: []uint16{3}, KeySetID: 1, UseAuxiliaryACL: boolp(false)}); st != im.StatusUnsupportedAccess {
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)})
+		if _, st := f.invoke(manage, 0x00, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, UseAuxiliaryAcl: boolp(false)}); st != im.StatusUnsupportedAccess {
 			t.Errorf("UseAuxiliaryAcl at Manage: %v, want UnsupportedAccess", st)
 		}
-		f.join(manage, t, core.JoinGroupRequest{GroupID: 2, Endpoints: []uint16{3}, KeySetID: 1})
-		if _, st := f.invoke(im.WithFabricFilter(context.Background(), true, 1), 0x00, core.JoinGroupRequest{GroupID: 3, Endpoints: []uint16{3}, KeySetID: 2, Key: testKey}); st != im.StatusUnsupportedAccess {
+		f.join(manage, t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1})
+		if _, st := f.invoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x00, groupcastdef.JoinGroupRequest{GroupId: 3, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 2, Key: new(testKey)}); st != im.StatusUnsupportedAccess {
 			t.Errorf("no access check at all: %v, want UnsupportedAccess", st)
 		}
-		if _, st := f.invoke(context.Background(), 0x00, core.JoinGroupRequest{GroupID: 3, Endpoints: []uint16{3}, KeySetID: 1}); st != im.StatusUnsupportedAccess {
+		if _, st := f.invoke(context.Background(), 0x00, groupcastdef.JoinGroupRequest{GroupId: 3, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1}); st != im.StatusUnsupportedAccess {
 			t.Errorf("no accessing fabric: %v, want UnsupportedAccess", st)
 		}
 	})
@@ -348,18 +353,18 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	t.Run("merges endpoints, or replaces them with ReplaceEndpoints", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3, 4}, KeySetID: 1, Key: testKey, UseAuxiliaryACL: boolp(true)})
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{5}, KeySetID: 1})
-		if m, _ := f.memberOf(t, 1, 1); !slices.Equal(m.Endpoints, []uint16{3, 4, 5}) || !m.HasAuxiliaryACL {
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3, 4}, KeySetId: 1, Key: new(testKey), UseAuxiliaryAcl: boolp(true)})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{5}, KeySetId: 1})
+		if m, _ := f.memberOf(t, 1, 1); !slices.Equal(m.Endpoints, []datatype.EndpointNumber{3, 4, 5}) || !m.HasAuxiliaryACL {
 			t.Fatalf("merge = %+v (a plain re-join must keep HasAuxiliaryAcl)", m)
 		}
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{6, 4}, KeySetID: 1, ReplaceEndpoints: boolp(true)})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{6, 4}, KeySetId: 1, ReplaceEndpoints: boolp(true)})
 		m, _ := f.memberOf(t, 1, 1)
-		if !slices.Equal(m.Endpoints, []uint16{4, 6}) || !m.HasAuxiliaryACL {
+		if !slices.Equal(m.Endpoints, []datatype.EndpointNumber{4, 6}) || !m.HasAuxiliaryACL {
 			t.Errorf("replace = %+v, want [4 6] with the flag kept", m)
 		}
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{7}, KeySetID: 1, ReplaceEndpoints: boolp(true)})
-		if m, _ := f.memberOf(t, 1, 1); !slices.Equal(m.Endpoints, []uint16{7}) || !m.HasAuxiliaryACL {
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{7}, KeySetId: 1, ReplaceEndpoints: boolp(true)})
+		if m, _ := f.memberOf(t, 1, 1); !slices.Equal(m.Endpoints, []datatype.EndpointNumber{7}) || !m.HasAuxiliaryACL {
 			t.Errorf("a disjoint replace = %+v, want [7] with the flag kept", m)
 		}
 	})
@@ -368,28 +373,28 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 3)
 		for fabric := uint8(1); fabric <= 2; fabric++ {
-			ctx := as(fabric, 5)
-			f.join(ctx, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey})
+			ctx := as(datatype.FabricIndex(fabric), 5)
+			f.join(ctx, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)})
 			for gid := uint16(2); gid <= 22; gid++ {
-				f.join(ctx, t, core.JoinGroupRequest{GroupID: gid, Endpoints: []uint16{3}, KeySetID: 1})
+				f.join(ctx, t, groupcastdef.JoinGroupRequest{GroupId: datatype.GroupID(gid), Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1})
 			}
 		}
-		if _, st := f.invoke(as(1, 5), 0x00, core.JoinGroupRequest{GroupID: 23, Endpoints: []uint16{3}, KeySetID: 1}); st != im.StatusResourceExhausted {
+		if _, st := f.invoke(as(1, 5), 0x00, groupcastdef.JoinGroupRequest{GroupId: 23, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1}); st != im.StatusResourceExhausted {
 			t.Errorf("23rd group of a fabric: %v, want ResourceExhausted", st)
 		}
-		if _, st := f.invoke(as(3, 5), 0x00, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey}); st != im.StatusResourceExhausted {
+		if _, st := f.invoke(as(3, 5), 0x00, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)}); st != im.StatusResourceExhausted {
 			t.Errorf("45th membership: %v, want ResourceExhausted", st)
 		}
 		if _, err := f.fs.GetGroupKeySet(context.Background(), 3, 1); !errors.Is(err, mstore.ErrGroupKeySetNotFound) {
 			t.Error("the refused join installed its key")
 		}
-		f.join(as(1, 5), t, core.JoinGroupRequest{GroupID: 22, Endpoints: []uint16{4}, KeySetID: 1})
+		f.join(as(1, 5), t, groupcastdef.JoinGroupRequest{GroupId: 22, Endpoints: []datatype.EndpointNumber{4}, KeySetId: 1})
 	})
 
 	t.Run("a group id outside the application range fails the GroupKeyMap binding", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		if _, st := f.invoke(admin, 0x00, core.JoinGroupRequest{GroupID: 0xFF00, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey}); st != im.StatusInvalidAction {
+		if _, st := f.invoke(admin, 0x00, groupcastdef.JoinGroupRequest{GroupId: 0xFF00, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)}); st != im.StatusInvalidAction {
 			t.Errorf("GroupId 0xFF00: %v, want InvalidAction (#validateGroupKeyMap)", st)
 		}
 		if len(f.membership(t)) != 0 {
@@ -404,17 +409,17 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 	setup := func(t *testing.T) *gcFixture {
 		t.Helper()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3, 4}, KeySetID: 1, Key: testKey, UseAuxiliaryACL: boolp(true)})
-		f.join(admin, t, core.JoinGroupRequest{GroupID: 2, Endpoints: []uint16{3, 5}, KeySetID: 1})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3, 4}, KeySetId: 1, Key: new(testKey), UseAuxiliaryAcl: boolp(true)})
+		f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{3, 5}, KeySetId: 1})
 		return f
 	}
 
 	t.Run("removes the entry and answers its endpoints", func(t *testing.T) {
 		t.Parallel()
 		f := setup(t)
-		resp, st := f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 1})
+		resp, st := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1})
 		r := resp.(core.LeaveGroupResponse)
-		if st != im.StatusSuccess || r.GroupID != 1 || !slices.Equal(r.Endpoints, []uint16{3, 4}) {
+		if st != im.StatusSuccess || r.GroupID != 1 || !slices.Equal(r.Endpoints, []datatype.EndpointNumber{3, 4}) {
 			t.Fatalf("LeaveGroup = %+v, %v", r, st)
 		}
 		if _, ok := f.memberOf(t, 1, 1); ok {
@@ -433,15 +438,15 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := setup(t)
 		ctx := context.Background()
-		resp, _ := f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 1, Endpoints: []uint16{4, 9}, HasEndpoints: true})
-		if r := resp.(core.LeaveGroupResponse); !slices.Equal(r.Endpoints, []uint16{4}) {
+		resp, _ := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1, Endpoints: new([]datatype.EndpointNumber{4, 9})})
+		if r := resp.(core.LeaveGroupResponse); !slices.Equal(r.Endpoints, []datatype.EndpointNumber{4}) {
 			t.Errorf("removed %v, want [4]", r.Endpoints)
 		}
-		if m, _ := f.memberOf(t, 1, 1); !slices.Equal(m.Endpoints, []uint16{3}) {
+		if m, _ := f.memberOf(t, 1, 1); !slices.Equal(m.Endpoints, []datatype.EndpointNumber{3}) {
 			t.Errorf("remaining %v", m.Endpoints)
 		}
-		resp, _ = f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 1, Endpoints: []uint16{3}, HasEndpoints: true})
-		if r := resp.(core.LeaveGroupResponse); !slices.Equal(r.Endpoints, []uint16{3}) {
+		resp, _ = f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1, Endpoints: new([]datatype.EndpointNumber{3})})
+		if r := resp.(core.LeaveGroupResponse); !slices.Equal(r.Endpoints, []datatype.EndpointNumber{3}) {
 			t.Errorf("removed %v, want [3]", r.Endpoints)
 		}
 		m, ok := f.memberOf(t, 1, 1)
@@ -451,18 +456,18 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 		if ok, _ := f.mgr.HasKeyMapping(ctx, 1, 1); !ok {
 			t.Error("the GroupKeyMap binding of a sender-only group was removed")
 		}
-		if acl, _ := f.mgr.AuxiliaryACL(ctx, 1); slices.ContainsFunc(acl, func(e mstore.ACLEntry) bool { return slices.Contains(e.Subjects, 1) }) {
+		if acl, _ := f.mgr.AuxiliaryACL(ctx, 1); slices.ContainsFunc(acl, func(e contract.ACLEntry) bool { return slices.Contains(e.Subjects, 1) }) {
 			t.Errorf("a sender-only group kept its auxiliary ACL entry: %+v", acl)
 		}
 		// Listing endpoints it no longer has removes nothing and keeps it.
-		resp, _ = f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 1, Endpoints: []uint16{3}, HasEndpoints: true})
+		resp, _ = f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1, Endpoints: new([]datatype.EndpointNumber{3})})
 		if r := resp.(core.LeaveGroupResponse); len(r.Endpoints) != 0 {
 			t.Errorf("removed %v from a sender-only group", r.Endpoints)
 		}
 		if _, ok := f.memberOf(t, 1, 1); !ok {
 			t.Error("a sender-only group left on an empty removal")
 		}
-		f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 1})
+		f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1})
 		if _, ok := f.memberOf(t, 1, 1); ok {
 			t.Error("LeaveGroup without endpoints kept the group")
 		}
@@ -477,16 +482,16 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 	t.Run("a Groups-cluster group kept sender-only keeps its policy", func(t *testing.T) {
 		t.Parallel()
 		f := setup(t)
-		if _, err := f.gkm.MatterInvoke(admin, 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5}}); err != nil {
+		if _, err := f.gkm.MatterInvoke(admin, 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5})); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.gkm.MatterWrite(admin, 0, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 1}, {GroupID: 2, GroupKeySetID: 1}, {GroupID: 0x10, GroupKeySetID: 7}}); err != nil {
+		if _, err := f.gkm.MatterWrite(admin, 0, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 1}, {GroupID: 2, GroupKeySetID: 1}, {GroupID: 0x10, GroupKeySetID: 7}}); err != nil {
 			t.Fatal(err)
 		}
-		if resp, _ := f.ep3.MatterInvoke(admin, 0x00, core.AddGroupRequest{GroupID: 0x10}); resp.(core.AddGroupResponse).Status != im.StatusSuccess {
+		if resp, _ := f.ep3.MatterInvoke(admin, 0x00, groupsdef.AddGroupRequest{GroupId: 0x10}); resp.(core.AddGroupResponse).Status != im.StatusSuccess {
 			t.Fatal("AddGroup failed")
 		}
-		f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 0x10, Endpoints: []uint16{3}, HasEndpoints: true})
+		f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0x10, Endpoints: new([]datatype.EndpointNumber{3})})
 		m, ok := f.memberOf(t, 1, 0x10)
 		if !ok || len(m.Endpoints) != 0 || m.McastAddrPolicy != groups.PolicyPerGroup {
 			t.Fatalf("legacy group after LeaveGroup = %+v (%v), want sender-only on PerGroup", m, ok)
@@ -496,20 +501,20 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 	t.Run("GroupID 0 applies its Endpoints to every group of the fabric (0d30528a)", func(t *testing.T) {
 		t.Parallel()
 		f := setup(t)
-		resp, st := f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 0, Endpoints: []uint16{3}, HasEndpoints: true})
+		resp, st := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0, Endpoints: new([]datatype.EndpointNumber{3})})
 		if r := resp.(core.LeaveGroupResponse); st != im.StatusSuccess || r.GroupID != 0 || len(r.Endpoints) != 0 {
 			t.Fatalf("wildcard response = %+v, %v", r, st)
 		}
 		m1, _ := f.memberOf(t, 1, 1)
 		m2, _ := f.memberOf(t, 1, 2)
-		if !slices.Equal(m1.Endpoints, []uint16{4}) || !slices.Equal(m2.Endpoints, []uint16{5}) {
+		if !slices.Equal(m1.Endpoints, []datatype.EndpointNumber{4}) || !slices.Equal(m2.Endpoints, []datatype.EndpointNumber{5}) {
 			t.Errorf("after the wildcard leave: %v / %v, want [4] / [5]", m1.Endpoints, m2.Endpoints)
 		}
-		f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 0})
+		f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0})
 		if len(f.membership(t)) != 0 {
 			t.Error("GroupID 0 without endpoints left groups behind")
 		}
-		if _, st := f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 0}); st != im.StatusNotFound {
+		if _, st := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0}); st != im.StatusNotFound {
 			t.Errorf("wildcard without groups: %v, want NotFound", st)
 		}
 	})
@@ -517,13 +522,13 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 	t.Run("unknown group, and an empty or long endpoint list", func(t *testing.T) {
 		t.Parallel()
 		f := setup(t)
-		if _, st := f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 7}); st != im.StatusNotFound {
+		if _, st := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 7}); st != im.StatusNotFound {
 			t.Errorf("unknown group: %v", st)
 		}
-		if _, st := f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 1, HasEndpoints: true, Endpoints: []uint16{}}); st != im.StatusConstraintError {
+		if _, st := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1, Endpoints: new([]datatype.EndpointNumber{})}); st != im.StatusConstraintError {
 			t.Errorf("empty Endpoints: %v, want ConstraintError (1 to 20)", st)
 		}
-		if _, st := f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 1, HasEndpoints: true, Endpoints: make([]uint16, 21)}); st != im.StatusConstraintError {
+		if _, st := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1, Endpoints: new(make([]datatype.EndpointNumber, 21))}); st != im.StatusConstraintError {
 			t.Errorf("21 Endpoints: %v, want ConstraintError", st)
 		}
 	})
@@ -534,7 +539,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 		if _, err := f.fs.AddFabric(context.Background(), mstore.FabricRecord{FabricID: 0xBEEF}); err != nil {
 			t.Fatal(err)
 		}
-		if _, st := f.invoke(as(2, 5), 0x01, core.LeaveGroupRequest{GroupID: 1}); st != im.StatusNotFound {
+		if _, st := f.invoke(as(2, 5), 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1}); st != im.StatusNotFound {
 			t.Errorf("fabric 2 leaving fabric 1's group: %v, want NotFound", st)
 		}
 	})
@@ -544,51 +549,51 @@ func TestGroupcastUpdateKeyAndAuxiliaryACLParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
 	f := newGCFixture(t, 1)
-	f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey})
+	f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)})
 
-	if _, st := f.invoke(admin, 0x03, core.UpdateGroupKeyRequest{GroupID: 1, KeySetID: 2, Key: testKey}); st != im.StatusSuccess {
+	if _, st := f.invoke(admin, 0x03, groupcastdef.UpdateGroupKeyRequest{GroupId: 1, KeySetId: 2, Key: new(testKey)}); st != im.StatusSuccess {
 		t.Fatalf("UpdateGroupKey: %v", st)
 	}
 	if m, _ := f.memberOf(t, 1, 1); *m.KeySetID != 2 {
 		t.Errorf("KeySetId = %d, want 2", *m.KeySetID)
 	}
-	if _, st := f.invoke(admin, 0x03, core.UpdateGroupKeyRequest{GroupID: 9, KeySetID: 1}); st != im.StatusNotFound {
+	if _, st := f.invoke(admin, 0x03, groupcastdef.UpdateGroupKeyRequest{GroupId: 9, KeySetId: 1}); st != im.StatusNotFound {
 		t.Errorf("unknown group: %v", st)
 	}
-	if _, st := f.invoke(as(1, 4), 0x03, core.UpdateGroupKeyRequest{GroupID: 1, KeySetID: 3, Key: testKey}); st != im.StatusUnsupportedAccess {
+	if _, st := f.invoke(as(1, 4), 0x03, groupcastdef.UpdateGroupKeyRequest{GroupId: 1, KeySetId: 3, Key: new(testKey)}); st != im.StatusUnsupportedAccess {
 		t.Errorf("key at Manage: %v", st)
 	}
-	if _, st := f.invoke(admin, 0x03, core.UpdateGroupKeyRequest{GroupID: 1, KeySetID: 0}); st != im.StatusConstraintError {
+	if _, st := f.invoke(admin, 0x03, groupcastdef.UpdateGroupKeyRequest{GroupId: 1, KeySetId: 0}); st != im.StatusConstraintError {
 		t.Errorf("KeySetId 0: %v", st)
 	}
 
-	if _, st := f.invoke(admin, 0x04, core.ConfigureAuxiliaryACLRequest{GroupID: 1, UseAuxiliaryACL: true}); st != im.StatusSuccess {
+	if _, st := f.invoke(admin, 0x04, groupcastdef.ConfigureAuxiliaryAclRequest{GroupId: 1, UseAuxiliaryAcl: true}); st != im.StatusSuccess {
 		t.Fatalf("ConfigureAuxiliaryAcl: %v", st)
 	}
 	if m, _ := f.memberOf(t, 1, 1); !m.HasAuxiliaryACL {
 		t.Error("flag not set")
 	}
-	if _, st := f.invoke(admin, 0x04, core.ConfigureAuxiliaryACLRequest{GroupID: 9}); st != im.StatusNotFound {
+	if _, st := f.invoke(admin, 0x04, groupcastdef.ConfigureAuxiliaryAclRequest{GroupId: 9}); st != im.StatusNotFound {
 		t.Errorf("unknown group: %v", st)
 	}
 
 	// A legacy group keeps the PerGroup default when the flag is set
 	// ("keeps the feature-aware mcastAddrPolicy default on a legacy-only
 	// group").
-	if _, err := f.gkm.MatterInvoke(admin, 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5}}); err != nil {
+	if _, err := f.gkm.MatterInvoke(admin, 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5})); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.gkm.MatterWrite(admin, 0, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}, {GroupID: 0x10, GroupKeySetID: 7}}); err != nil {
+	if _, err := f.gkm.MatterWrite(admin, 0, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}, {GroupID: 0x10, GroupKeySetID: 7}}); err != nil {
 		t.Fatal(err)
 	}
-	if resp, _ := f.ep3.MatterInvoke(admin, 0x00, core.AddGroupRequest{GroupID: 0x10}); resp.(core.AddGroupResponse).Status != im.StatusSuccess {
+	if resp, _ := f.ep3.MatterInvoke(admin, 0x00, groupsdef.AddGroupRequest{GroupId: 0x10}); resp.(core.AddGroupResponse).Status != im.StatusSuccess {
 		t.Fatal("AddGroup failed")
 	}
 	legacy, ok := f.memberOf(t, 1, 0x10)
 	if !ok || legacy.McastAddrPolicy != groups.PolicyPerGroup || legacy.HasAuxiliaryACL || *legacy.KeySetID != 7 {
 		t.Fatalf("a Groups-cluster group in Membership = %+v, want PerGroup defaults", legacy)
 	}
-	f.invoke(admin, 0x04, core.ConfigureAuxiliaryACLRequest{GroupID: 0x10, UseAuxiliaryACL: true})
+	f.invoke(admin, 0x04, groupcastdef.ConfigureAuxiliaryAclRequest{GroupId: 0x10, UseAuxiliaryAcl: true})
 	if m, _ := f.memberOf(t, 1, 0x10); m.McastAddrPolicy != groups.PolicyPerGroup || !m.HasAuxiliaryACL {
 		t.Errorf("legacy group after ConfigureAuxiliaryAcl = %+v", m)
 	}
@@ -606,15 +611,15 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
 	f := newGCFixture(t, 2)
-	f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey, McastAddrPolicy: u8p(groups.PolicyPerGroup)})
+	f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
 	var notified int
 	unsub := f.gc.OnMatterValueChanged(func() { notified++ })
 	defer unsub()
 
-	for name, req := range map[string]core.GroupcastTestingRequest{
-		"unknown operation": {TestOperation: 3},
-		"9 seconds":         {TestOperation: 1, DurationSeconds: u16p(9)},
-		"1201 seconds":      {TestOperation: 1, DurationSeconds: u16p(1201)},
+	for name, req := range map[string]groupcastdef.GroupcastTestingRequest{
+		"unknown operation": {TestOperation: groupcastdef.GroupcastTestingEnum(3)},
+		"9 seconds":         {TestOperation: groupcastdef.GroupcastTestingEnum(1), DurationSeconds: u16p(9)},
+		"1201 seconds":      {TestOperation: groupcastdef.GroupcastTestingEnum(1), DurationSeconds: u16p(1201)},
 	} {
 		if _, st := f.invoke(admin, 0x05, req); st != im.StatusConstraintError {
 			t.Errorf("%s: %v, want ConstraintError", name, st)
@@ -622,10 +627,10 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 	}
 
 	// Testing ends after 60 s when the request omits the duration (452d6f5c).
-	if _, st := f.invoke(admin, 0x05, core.GroupcastTestingRequest{TestOperation: 1}); st != im.StatusSuccess {
+	if _, st := f.invoke(admin, 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(1)}); st != im.StatusSuccess {
 		t.Fatal(st)
 	}
-	if v, _ := f.gc.MatterRead(0x0004); v != uint8(1) || notified == 0 {
+	if v, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); v != datatype.FabricIndex(1) || notified == 0 {
 		t.Fatalf("FabricUnderTest = %v (notified %d), want 1", v, notified)
 	}
 	if len(f.timers) != 1 || f.timers[0].d != 60*time.Second {
@@ -662,7 +667,7 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 	if got := report(groups.GroupMessageEvent{Result: groups.TestResultMessageReplay, FabricIndex: 2, GroupID: 1, HasGroupID: true}); len(got) != 0 {
 		t.Errorf("another fabric's message reported: %+v", got)
 	}
-	got = report(groups.GroupMessageEvent{Result: groups.TestResultFailedAuth, CandidateFabrics: []uint8{1}, HeaderGroupID: 9, HasHeaderGroupID: true, SourceIP: net.IPv4(10, 0, 0, 1)})
+	got = report(groups.GroupMessageEvent{Result: groups.TestResultFailedAuth, CandidateFabrics: []datatype.FabricIndex{1}, HeaderGroupID: 9, HasHeaderGroupID: true, SourceIP: net.IPv4(10, 0, 0, 1)})
 	if len(got) != 1 || got[0].GroupID != nil || got[0].SourceIPAddress != nil ||
 		!slices.Equal(got[0].DestinationIPAddress, net.ParseIP("ff05::fa").To16()) || got[0].GroupcastTestResult != groups.TestResultFailedAuth || got[0].FabricIndex != 1 {
 		t.Errorf("FailedAuth event = %+v", got)
@@ -670,7 +675,7 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 
 	// The period ends: FabricUnderTest clears and reports stop.
 	f.timers[0].fire()
-	if v, _ := f.gc.MatterRead(0x0004); v != uint8(0) {
+	if v, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); v != datatype.FabricIndex(0) {
 		t.Errorf("FabricUnderTest after the period = %v", v)
 	}
 	if got := report(groups.GroupMessageEvent{Result: groups.TestResultFailedAuth}); len(got) != 0 {
@@ -678,29 +683,29 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 	}
 
 	// Disable stops a running period; a later stale timer changes nothing.
-	f.invoke(admin, 0x05, core.GroupcastTestingRequest{TestOperation: 1, DurationSeconds: u16p(10)})
-	f.invoke(as(2, 5), 0x05, core.GroupcastTestingRequest{TestOperation: 0})
+	f.invoke(admin, 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(1), DurationSeconds: u16p(10)})
+	f.invoke(as(2, 5), 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(0)})
 	if !f.timers[1].stopped {
 		t.Error("Disable did not stop the period's timer")
 	}
-	f.invoke(admin, 0x05, core.GroupcastTestingRequest{TestOperation: 1, DurationSeconds: u16p(1200)})
+	f.invoke(admin, 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(1), DurationSeconds: u16p(1200)})
 	f.timers[1].fire() // superseded
-	if v, _ := f.gc.MatterRead(0x0004); v != uint8(1) {
+	if v, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); v != datatype.FabricIndex(1) {
 		t.Errorf("a superseded timer cleared FabricUnderTest: %v", v)
 	}
 
 	// EnableSenderTesting (conformance SD) is accepted like
 	// EnableListenerTesting: FabricUnderTest is the accessing fabric for
 	// 60 s by default (GroupcastServer.ts:404-424, :80).
-	if _, st := f.invoke(as(2, 5), 0x05, core.GroupcastTestingRequest{TestOperation: 2}); st != im.StatusSuccess {
+	if _, st := f.invoke(as(2, 5), 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(2)}); st != im.StatusSuccess {
 		t.Fatalf("EnableSenderTesting: %v", st)
 	}
 	last := f.timers[len(f.timers)-1]
-	if v, _ := f.gc.MatterRead(0x0004); v != uint8(2) || last.d != 60*time.Second || !f.timers[2].stopped {
+	if v, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); v != datatype.FabricIndex(2) || last.d != 60*time.Second || !f.timers[2].stopped {
 		t.Fatalf("EnableSenderTesting: FabricUnderTest %v, timer %v, previous stopped %v", v, last.d, f.timers[2].stopped)
 	}
 	last.fire()
-	if v, _ := f.gc.MatterRead(0x0004); v != uint8(0) {
+	if v, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); v != datatype.FabricIndex(0) {
 		t.Errorf("FabricUnderTest after the sender testing period = %v", v)
 	}
 }
@@ -712,21 +717,21 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 	ctx := context.Background()
 
 	// Listener requires the Auxiliary feature, which NewGroupcast turned on.
-	if v, _ := f.acl.MatterRead(cluster.AttrGlobalFeatureMap); v != uint32(0x5) {
+	if v, _ := f.acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); v != uint32(0x5) {
 		t.Errorf("AccessControl FeatureMap = %v, want Extension|Auxiliary", v)
 	}
-	if !slices.Contains(f.acl.MatterAttributes(), 0x0007) || !slices.Contains(f.acl.MatterEvents(), 0x0003) {
+	if !slices.Contains(f.acl.MatterDescribe().Attributes, 0x0007) || !slices.Contains(f.acl.MatterDescribe().Events, 0x0003) {
 		t.Error("AuxiliaryAcl / AuxiliaryAccessUpdated not advertised")
 	}
-	if f.acl.MinReadPrivilege(0x0007) != 5 {
+	if max(contract.PrivilegeView, f.acl.MatterDescribe().ReadPrivilege[0x0007]) != 5 {
 		t.Error("AuxiliaryAcl is not Administer-read")
 	}
-	if slices.Contains(f.acl.MatterReportable(), 0x0007) {
+	if slices.Contains(f.acl.MatterDescribe().Reportable, 0x0007) {
 		t.Error("AuxiliaryAcl (quality C) is reported on change")
 	}
 
 	f.emitter.take()
-	f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3, 4, 5, 6, 7}, KeySetID: 1, Key: testKey, UseAuxiliaryACL: boolp(true)})
+	f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3, 4, 5, 6, 7}, KeySetId: 1, Key: new(testKey), UseAuxiliaryAcl: boolp(true)})
 	evs := f.emitter.take()
 	var updates []core.AuxiliaryAccessUpdatedEvent
 	for _, e := range evs {
@@ -740,7 +745,7 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 
 	// Five endpoints split to the four targets per entry
 	// (#auxiliaryAclFor chunking).
-	v, _ := f.acl.MatterReadFiltered(im.WithFabricFilter(ctx, true, 1), 0x0007)
+	v, _ := f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0007)
 	aux := v.([]core.AccessControlAuxiliaryEntryStruct)
 	if len(aux) != 2 || len(aux[0].Entry.Targets) != 4 || len(aux[1].Entry.Targets) != 1 {
 		t.Fatalf("AuxiliaryAcl = %+v", aux)
@@ -754,38 +759,38 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 	// Another fabric's read: filtered sees nothing, unfiltered the
 	// entries whole — on the wire as their FabricIndex alone, the
 	// dispatcher withholding every fabric-sensitive field.
-	if v, _ := f.acl.MatterReadFiltered(im.WithFabricFilter(ctx, true, 2), 0x0007); len(v.([]core.AccessControlAuxiliaryEntryStruct)) != 0 {
+	if v, _ := f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0007); len(v.([]core.AccessControlAuxiliaryEntryStruct)) != 0 {
 		t.Error("fabric 2's filtered read sees fabric 1's entries")
 	}
-	v, _ = f.acl.MatterReadFiltered(im.WithFabricFilter(ctx, false, 2), 0x0007)
+	v, _ = f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), 0x0007)
 	if r := v.([]core.AccessControlAuxiliaryEntryStruct); len(r) != 2 {
 		t.Errorf("fabric 2's unfiltered read = %+v, want the entries whole", r)
 	}
-	for _, e := range wireEntries(t, readWire(im.WithFabricFilter(ctx, false, 2), t, f.acl, 0x0007)) {
+	for _, e := range wireEntries(t, readWire(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), t, f.acl, 0x0007)) {
 		if !slices.Equal(e.tags, []uint32{0xFE}) {
 			t.Errorf("fabric 2's unfiltered read on the wire: fabric %d's entry carries %v, want its FabricIndex alone", e.fabric, e.tags)
 		}
 	}
-	if v, _ := f.acl.MatterReadFiltered(im.WithFabricFilter(ctx, true, 0), 0x0007); len(v.([]core.AccessControlAuxiliaryEntryStruct)) != 0 {
+	if v, _ := f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, FabricFiltered: true}), 0x0007); len(v.([]core.AccessControlAuxiliaryEntryStruct)) != 0 {
 		t.Error("a read without a fabric sees entries")
 	}
 
 	// An unchanged command emits nothing; a LeaveGroup one event.
-	f.join(admin, t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1})
+	f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1})
 	if evs := f.emitter.take(); len(evs) != 0 {
 		t.Errorf("an unchanged aux ACL emitted %+v", evs)
 	}
-	f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 1})
+	f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1})
 	if evs := f.emitter.take(); len(evs) != 1 {
 		t.Errorf("LeaveGroup emitted %d events, want one AuxiliaryAccessUpdated", len(evs))
 	}
-	if v, _ := f.acl.MatterRead(0x0007); len(v.([]core.AccessControlAuxiliaryEntryStruct)) != 0 {
+	if v, _ := f.acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007); len(v.([]core.AccessControlAuxiliaryEntryStruct)) != 0 {
 		t.Error("entries left after the group was left")
 	}
 
 	// A controller may not write an AuxiliaryType: Failure, as CHIP.
 	auxType := uint8(1)
-	err := f.acl.MatterWrite(admin, 0, []core.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{gcAdminNode}, AuxiliaryType: &auxType}})
+	_, err := f.acl.MatterWrite(admin, 0, []core.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{uint64(gcAdminNode)}, AuxiliaryType: &auxType}})
 	if statusOf(err) != im.StatusFailure {
 		t.Errorf("ACL write with AuxiliaryType: %v, want Failure", err)
 	}
@@ -794,12 +799,11 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 func TestGroupcastMembershipReadsAndSurfaceParityMatterJS(t *testing.T) {
 	t.Parallel()
 	f := newGCFixture(t, 2)
-	f.join(as(1, 5), t, core.JoinGroupRequest{GroupID: 1, Endpoints: []uint16{3}, KeySetID: 1, Key: testKey})
-	f.join(as(2, 5), t, core.JoinGroupRequest{GroupID: 2, Endpoints: []uint16{4}, KeySetID: 1, Key: testKey})
-	ctx := context.Background()
-
-	read := func(filtered bool, fabric uint8) []core.GroupcastMembershipStruct {
-		v, ok := f.gc.MatterReadFiltered(im.WithFabricFilter(ctx, filtered, fabric), 0x0000)
+	f.join(as(1, 5), t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1, Key: new(testKey)})
+	f.join(as(2, 5), t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{4}, KeySetId: 1, Key: new(testKey)})
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	read := func(filtered bool, fabric datatype.FabricIndex) []core.GroupcastMembershipStruct {
+		v, ok := f.gc.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: filtered}), 0x0000)
 		if !ok {
 			t.Fatal("Membership unreadable")
 		}
@@ -809,47 +813,47 @@ func TestGroupcastMembershipReadsAndSurfaceParityMatterJS(t *testing.T) {
 		t.Errorf("filtered = %+v", got)
 	}
 	got := read(false, 1)
-	if len(got) != 2 || got[0].KeySetID == nil || got[1].KeySetID == nil || got[1].GroupID != 2 || !slices.Equal(got[1].Endpoints, []uint16{4}) {
+	if len(got) != 2 || got[0].KeySetID == nil || got[1].KeySetID == nil || got[1].GroupID != 2 || !slices.Equal(got[1].Endpoints, []datatype.EndpointNumber{4}) {
 		t.Errorf("unfiltered = %+v, want both entries whole", got)
 	}
 	// On the wire the dispatcher withholds fabric 2's KeySetId (2, access S).
-	wire := wireEntries(t, readWire(im.WithFabricFilter(ctx, false, 1), t, f.gc, 0x0000))
+	wire := wireEntries(t, readWire(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), t, f.gc, 0x0000))
 	if len(wire) != 2 || !slices.Contains(wire[0].tags, 2) || slices.Contains(wire[1].tags, 2) || !slices.Contains(wire[1].tags, 1) {
 		t.Errorf("unfiltered on the wire = %+v, want fabric 2's KeySetId withheld", wire)
 	}
 
 	// The surface matter.js derives from groupcast.element.ts with
 	// Listener, Sender and PerGroup.
-	for attr, want := range map[uint32]any{
+	for attr, want := range map[datatype.AttributeID]any{
 		0x0001: uint16(44), 0x0002: uint16(44), 0x0003: uint16(1),
-		cluster.AttrGlobalFeatureMap: uint32(0x7), cluster.AttrGlobalClusterRevision: uint16(1),
+		spec.AttrFeatureMap: uint32(0x7), spec.AttrClusterRevision: uint16(1),
 	} {
-		if v, _ := f.gc.MatterRead(attr); v != want {
+		if v, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); v != want {
 			t.Errorf("attribute 0x%04X = %v, want %v", attr, v, want)
 		}
 	}
-	if _, ok := f.gc.MatterRead(0x0005); ok {
+	if _, ok := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005); ok {
 		t.Error("an unknown attribute read succeeded")
 	}
-	if !slices.Equal(f.gc.MatterAttributes(), []uint32{0, 1, 2, 3, 4}) ||
-		!slices.Equal(f.gc.MatterAcceptedCommands(), []uint32{0, 1, 3, 4, 5}) ||
-		!slices.Equal(f.gc.MatterGeneratedCommands(), []uint32{2}) ||
-		!slices.Equal(f.gc.MatterEvents(), []uint32{0}) {
+	if !slices.Equal(f.gc.MatterDescribe().Attributes, []datatype.AttributeID{0, 1, 2, 3, 4}) ||
+		!slices.Equal(f.gc.MatterDescribe().AcceptedCommands, []datatype.CommandID{0, 1, 3, 4, 5}) ||
+		!slices.Equal(f.gc.MatterDescribe().GeneratedCommands, []datatype.CommandID{2}) ||
+		!slices.Equal(f.gc.MatterDescribe().Events, []datatype.EventID{0}) {
 		t.Error("attribute / command / event lists differ from groupcast.element.ts")
 	}
-	for cmd, want := range map[uint32]uint8{0: 4, 1: 4, 3: 4, 4: 5, 5: 5} {
-		if got := f.gc.MinInvokePrivilege(cmd); got != want {
+	for cmd, want := range map[uint32]contract.Privilege{0: 4, 1: 4, 3: 4, 4: 5, 5: 5} {
+		if got := max(contract.PrivilegeOperate, f.gc.MatterDescribe().InvokePrivilege[datatype.CommandID(cmd)]); got != want {
 			t.Errorf("command %d privilege %d, want %d", cmd, got, want)
 		}
 	}
-	if err := f.gc.MatterWrite(ctx, 0, nil); err == nil {
+	if _, err := f.gc.MatterWrite(ctx, 0, nil); err == nil {
 		t.Error("a write succeeded")
 	}
 	if _, st := f.invoke(as(1, 5), 0x09, nil); st != im.StatusUnsupportedCommand {
 		t.Errorf("unknown command: %v", st)
 	}
 	for _, cmd := range []uint32{0, 1, 3, 4, 5} {
-		if _, st := f.invoke(as(1, 5), cmd, "wrong"); st != im.StatusInvalidCommand {
+		if _, st := f.invoke(as(1, 5), datatype.CommandID(cmd), "wrong"); st != im.StatusInvalidCommand {
 			t.Errorf("command %d with a wrong payload: %v, want InvalidCommand", cmd, st)
 		}
 	}
@@ -868,8 +872,8 @@ func TestNewGroupcastRequiresItsCollaborators(t *testing.T) {
 	fs := newFakeStore()
 	mgr, _ := groups.NewManager(fs, nil)
 	other, _ := groups.NewManager(fs, nil)
-	gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{Groups: mgr})
-	acl, _ := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: fs})
+	gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Groups: mgr})
+	acl, _ := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: fs})
 	for name, cfg := range map[string]core.GroupcastConfig{
 		"no group state":           {GroupKeyManagement: gkm, AccessControl: acl},
 		"no GroupKeyManagement":    {Groups: mgr, AccessControl: acl},
@@ -886,7 +890,7 @@ func TestNewGroupcastRequiresItsCollaborators(t *testing.T) {
 	}
 	gc.SetEndpoint(0)
 	gc.Close()
-	if gc.MatterClusterID() != 0x0065 || gc.MatterDataVersion() == 0 {
+	if gc.MatterDescribe().ID != 0x0065 || gc.MatterDataVersion() == 0 {
 		t.Error("identity")
 	}
 }
@@ -894,11 +898,13 @@ func TestNewGroupcastRequiresItsCollaborators(t *testing.T) {
 // schemaSurface is the attribute, command and event surface parity/schema.json
 // (the matter.js HEAD extract) gives a cluster under a feature set.
 type schemaSurface struct {
-	attrs, accepted, generated, events []uint32
-	featureMap                         uint32
+	attrs               []datatype.AttributeID
+	accepted, generated []datatype.CommandID
+	events              []datatype.EventID
+	featureMap          uint32
 }
 
-func surfaceFromSchema(t *testing.T, clusterID uint32, features ...string) schemaSurface {
+func surfaceFromSchema(t *testing.T, clusterID datatype.ClusterID, features ...string) schemaSurface {
 	t.Helper()
 	var doc struct {
 		Clusters []struct {
@@ -929,13 +935,13 @@ func surfaceFromSchema(t *testing.T, clusterID uint32, features ...string) schem
 		return conformance == "M" || slices.Contains(features, conformance)
 	}
 	for _, c := range doc.Clusters {
-		if c.ID != clusterID {
+		if datatype.ClusterID(c.ID) != clusterID {
 			continue
 		}
 		var s schemaSurface
 		for _, a := range c.Attributes {
 			if a.ID < 0xFFF8 && on(a.Conformance) {
-				s.attrs = append(s.attrs, a.ID)
+				s.attrs = append(s.attrs, datatype.AttributeID(a.ID))
 			}
 		}
 		for _, cmd := range c.Commands {
@@ -943,14 +949,14 @@ func surfaceFromSchema(t *testing.T, clusterID uint32, features ...string) schem
 				continue
 			}
 			if cmd.Direction == "request" {
-				s.accepted = append(s.accepted, cmd.ID)
+				s.accepted = append(s.accepted, datatype.CommandID(cmd.ID))
 			} else {
-				s.generated = append(s.generated, cmd.ID)
+				s.generated = append(s.generated, datatype.CommandID(cmd.ID))
 			}
 		}
 		for _, e := range c.Events {
 			if on(e.Conformance) {
-				s.events = append(s.events, e.ID)
+				s.events = append(s.events, datatype.EventID(e.ID))
 			}
 		}
 		for _, f := range c.Features {
@@ -973,39 +979,39 @@ func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
 	t.Parallel()
 	f := newGCFixture(t, 1)
 	gc := surfaceFromSchema(t, 0x0065, "LN", "SD", "PGA")
-	fm, _ := f.gc.MatterRead(cluster.AttrGlobalFeatureMap)
-	if !slices.Equal(f.gc.MatterAttributes(), gc.attrs) || !slices.Equal(f.gc.MatterAcceptedCommands(), gc.accepted) ||
-		!slices.Equal(f.gc.MatterGeneratedCommands(), gc.generated) || !slices.Equal(f.gc.MatterEvents(), gc.events) || fm != gc.featureMap {
+	fm, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
+	if !slices.Equal(f.gc.MatterDescribe().Attributes, gc.attrs) || !slices.Equal(f.gc.MatterDescribe().AcceptedCommands, gc.accepted) ||
+		!slices.Equal(f.gc.MatterDescribe().GeneratedCommands, gc.generated) || !slices.Equal(f.gc.MatterDescribe().Events, gc.events) || fm != gc.featureMap {
 		t.Errorf("Groupcast surface (%v %v %v %v %#x) != schema (%v %v %v %v %#x)",
-			f.gc.MatterAttributes(), f.gc.MatterAcceptedCommands(), f.gc.MatterGeneratedCommands(), f.gc.MatterEvents(), fm,
+			f.gc.MatterDescribe().Attributes, f.gc.MatterDescribe().AcceptedCommands, f.gc.MatterDescribe().GeneratedCommands, f.gc.MatterDescribe().Events, fm,
 			gc.attrs, gc.accepted, gc.generated, gc.events, gc.featureMap)
 	}
 	ac := surfaceFromSchema(t, 0x001F, "EXTS", "AUX")
-	afm, _ := f.acl.MatterRead(cluster.AttrGlobalFeatureMap)
-	if !slices.Equal(f.acl.MatterAttributes(), ac.attrs) || !slices.Equal(f.acl.MatterEvents(), ac.events) || afm != ac.featureMap {
+	afm, _ := f.acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
+	if !slices.Equal(f.acl.MatterDescribe().Attributes, ac.attrs) || !slices.Equal(f.acl.MatterDescribe().Events, ac.events) || afm != ac.featureMap {
 		t.Errorf("AccessControl surface (%v %v %#x) != schema (%v %v %#x)",
-			f.acl.MatterAttributes(), f.acl.MatterEvents(), afm, ac.attrs, ac.events, ac.featureMap)
+			f.acl.MatterDescribe().Attributes, f.acl.MatterDescribe().Events, afm, ac.attrs, ac.events, ac.featureMap)
 	}
 	// Without Groupcast the AccessControl surface stays Extension-only.
-	plain, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	plain, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ext := surfaceFromSchema(t, 0x001F, "EXTS")
-	pfm, _ := plain.MatterRead(cluster.AttrGlobalFeatureMap)
-	if !slices.Equal(plain.MatterAttributes(), ext.attrs) || !slices.Equal(plain.MatterEvents(), ext.events) || pfm != ext.featureMap {
-		t.Errorf("AccessControl without AUX: (%v %v %#x) != schema (%v %v %#x)", plain.MatterAttributes(), plain.MatterEvents(), pfm, ext.attrs, ext.events, ext.featureMap)
+	pfm, _ := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
+	if !slices.Equal(plain.MatterDescribe().Attributes, ext.attrs) || !slices.Equal(plain.MatterDescribe().Events, ext.events) || pfm != ext.featureMap {
+		t.Errorf("AccessControl without AUX: (%v %v %#x) != schema (%v %v %#x)", plain.MatterDescribe().Attributes, plain.MatterDescribe().Events, pfm, ext.attrs, ext.events, ext.featureMap)
 	}
-	if _, ok := plain.MatterRead(0x0007); ok {
+	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007); ok {
 		t.Error("AuxiliaryAcl readable without the Auxiliary feature")
 	}
 }
 
 // twentyOneEndpoints is a JoinGroup endpoint list one past the limit.
-func twentyOneEndpoints() []uint16 {
-	out := make([]uint16, 21)
+func twentyOneEndpoints() []datatype.EndpointNumber {
+	out := make([]datatype.EndpointNumber, 21)
 	for i := range out {
-		out[i] = uint16(i + 1)
+		out[i] = datatype.EndpointNumber(i + 1)
 	}
 	return out
 }
@@ -1022,7 +1028,7 @@ func twentyOneEndpoints() []uint16 {
 // status matter.js rejects with is the IM status plus the Go error text.
 
 // gcProps is node.stateOf(GroupcastServer).groupProperties of a fabric.
-func (f *gcFixture) gcProps(t *testing.T, fabric uint8) map[uint16]mstore.GroupcastGroup {
+func (f *gcFixture) gcProps(t *testing.T, fabric datatype.FabricIndex) map[uint16]mstore.GroupcastGroup {
 	t.Helper()
 	rows, err := f.fs.ListGroupcastGroups(context.Background(), fabric)
 	if err != nil {
@@ -1030,15 +1036,15 @@ func (f *gcFixture) gcProps(t *testing.T, fabric uint8) map[uint16]mstore.Groupc
 	}
 	out := make(map[uint16]mstore.GroupcastGroup, len(rows))
 	for _, r := range rows {
-		out[r.GroupID] = r
+		out[uint16(r.GroupID)] = r
 	}
 	return out
 }
 
 // keyMap is the fabric's GroupKeyManagement GroupKeyMap.
-func (f *gcFixture) keyMap(t *testing.T, fabric uint8) []core.GroupKeyMapStruct {
+func (f *gcFixture) keyMap(t *testing.T, fabric datatype.FabricIndex) []core.GroupKeyMapStruct {
 	t.Helper()
-	v, ok := f.gkm.MatterReadFiltered(as(fabric, 5), 0x0000)
+	v, ok := f.gkm.MatterRead(as(fabric, 5), 0x0000)
 	if !ok {
 		t.Fatal("GroupKeyMap unreadable")
 	}
@@ -1052,9 +1058,9 @@ func (f *gcFixture) keyMap(t *testing.T, fabric uint8) []core.GroupKeyMapStruct 
 }
 
 // groupTable is the fabric's GroupKeyManagement GroupTable.
-func (f *gcFixture) groupTable(t *testing.T, fabric uint8) []core.GroupInfoMapStruct {
+func (f *gcFixture) groupTable(t *testing.T, fabric datatype.FabricIndex) []core.GroupInfoMapStruct {
 	t.Helper()
-	v, ok := f.gkm.MatterReadFiltered(as(fabric, 5), 0x0001)
+	v, ok := f.gkm.MatterRead(as(fabric, 5), 0x0001)
 	if !ok {
 		t.Fatal("GroupTable unreadable")
 	}
@@ -1068,9 +1074,9 @@ func (f *gcFixture) groupTable(t *testing.T, fabric uint8) []core.GroupInfoMapSt
 }
 
 // auxACL is the fabric's entries of AccessControl AuxiliaryAcl.
-func (f *gcFixture) auxACL(t *testing.T, fabric uint8) []core.AccessControlAuxiliaryEntryStruct {
+func (f *gcFixture) auxACL(t *testing.T, fabric datatype.FabricIndex) []core.AccessControlAuxiliaryEntryStruct {
 	t.Helper()
-	v, ok := f.acl.MatterRead(0x0007)
+	v, ok := f.acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007)
 	if !ok {
 		t.Fatal("AuxiliaryAcl unreadable")
 	}
@@ -1084,19 +1090,19 @@ func (f *gcFixture) auxACL(t *testing.T, fabric uint8) []core.AccessControlAuxil
 }
 
 // writeKeyMap is a local write of state.groupKeyMap for the fabric.
-func (f *gcFixture) writeKeyMap(t *testing.T, fabric uint8, list ...core.GroupKeyMapStruct) {
+func (f *gcFixture) writeKeyMap(t *testing.T, fabric datatype.FabricIndex, list ...core.GroupKeyMapStruct) {
 	t.Helper()
 	if list == nil {
 		list = []core.GroupKeyMapStruct{}
 	}
-	if err := f.gkm.MatterWrite(as(fabric, 5), 0x0000, list); err != nil {
+	if _, err := f.gkm.MatterWrite(as(fabric, 5), 0x0000, list); err != nil {
 		t.Fatalf("GroupKeyMap write: %v", err)
 	}
 }
 
 // clearGroupTable is state.groupTable = [] for the fabric: every endpoint
 // leaves every group, the external removal path.
-func (f *gcFixture) clearGroupTable(t *testing.T, fabric uint8) {
+func (f *gcFixture) clearGroupTable(t *testing.T, fabric datatype.FabricIndex) {
 	t.Helper()
 	ctx := context.Background()
 	table, err := f.mgr.GroupTable(ctx, fabric)
@@ -1114,10 +1120,10 @@ func (f *gcFixture) clearGroupTable(t *testing.T, fabric uint8) {
 
 // ianaReq is the file's usual JoinGroup: key set 1, the key when it
 // creates the set, the IanaAddr policy.
-func ianaReq(groupID uint16, endpoints []uint16, withKey bool) core.JoinGroupRequest {
-	req := core.JoinGroupRequest{GroupID: groupID, Endpoints: endpoints, KeySetID: 1, McastAddrPolicy: u8p(groups.PolicyIanaAddr)}
+func ianaReq(groupID datatype.GroupID, endpoints []datatype.EndpointNumber, withKey bool) groupcastdef.JoinGroupRequest {
+	req := groupcastdef.JoinGroupRequest{GroupId: groupID, Endpoints: endpoints, KeySetId: 1, McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyIanaAddr))}
 	if withKey {
-		req.Key = testKey
+		req.Key = new(testKey)
 	}
 	return req
 }
@@ -1152,7 +1158,7 @@ func TestGroupcastJoinGroupPropertiesParityMatterJS(t *testing.T) {
 	t.Run("records groupProperties flags", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0102, []uint16{1}, true))
+		f.join(admin, t, ianaReq(0x0102, []datatype.EndpointNumber{1}, true))
 		p, ok := f.gcProps(t, 1)[0x0102]
 		if !ok || p.FabricIndex != 1 || p.McastAddrPolicy != groups.PolicyIanaAddr || p.HasAuxiliaryACL {
 			t.Errorf("groupProperties entry %+v (%v), want fabric 1, IanaAddr, no auxiliary ACL", p, ok)
@@ -1162,10 +1168,10 @@ func TestGroupcastJoinGroupPropertiesParityMatterJS(t *testing.T) {
 	t.Run("does not overwrite hasAuxiliaryAcl on a plain re-join", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		req := ianaReq(0x0102, []uint16{1}, true)
-		req.UseAuxiliaryACL = boolp(true)
+		req := ianaReq(0x0102, []datatype.EndpointNumber{1}, true)
+		req.UseAuxiliaryAcl = boolp(true)
 		f.join(admin, t, req)
-		f.join(admin, t, ianaReq(0x0102, []uint16{2}, false))
+		f.join(admin, t, ianaReq(0x0102, []datatype.EndpointNumber{2}, false))
 		if p := f.gcProps(t, 1)[0x0102]; !p.HasAuxiliaryACL {
 			t.Errorf("a re-join without UseAuxiliaryAcl reset the flag: %+v", p)
 		}
@@ -1184,14 +1190,14 @@ func TestGroupcastLeaveGroupMirrorParityMatterJS(t *testing.T) {
 	t.Run("keeps a group a wildcard request empties as sender-only", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0001, []uint16{1}, true))
-		f.join(admin, t, ianaReq(0x0002, []uint16{1, 2}, false))
-		if _, st := f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 0, Endpoints: []uint16{1}, HasEndpoints: true}); st != im.StatusSuccess {
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
+		f.join(admin, t, ianaReq(0x0002, []datatype.EndpointNumber{1, 2}, false))
+		if _, st := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0, Endpoints: new([]datatype.EndpointNumber{1})}); st != im.StatusSuccess {
 			t.Fatal(st)
 		}
 		m1, ok1 := f.memberOf(t, 1, 0x0001)
 		m2, _ := f.memberOf(t, 1, 0x0002)
-		if !ok1 || len(m1.Endpoints) != 0 || !slices.Equal(m2.Endpoints, []uint16{2}) {
+		if !ok1 || len(m1.Endpoints) != 0 || !slices.Equal(m2.Endpoints, []datatype.EndpointNumber{2}) {
 			t.Errorf("after the wildcard leave: group 1 %+v (%v), group 2 %v", m1, ok1, m2.Endpoints)
 		}
 		if !slices.ContainsFunc(f.keyMap(t, 1), func(e core.GroupKeyMapStruct) bool { return e.GroupID == 0x0001 }) {
@@ -1202,8 +1208,8 @@ func TestGroupcastLeaveGroupMirrorParityMatterJS(t *testing.T) {
 	t.Run("removes groupProperties entry", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0102, []uint16{1}, true))
-		f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 0x0102})
+		f.join(admin, t, ianaReq(0x0102, []datatype.EndpointNumber{1}, true))
+		f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0x0102})
 		if _, ok := f.gcProps(t, 1)[0x0102]; ok {
 			t.Error("LeaveGroup kept the groupProperties entry")
 		}
@@ -1212,9 +1218,9 @@ func TestGroupcastLeaveGroupMirrorParityMatterJS(t *testing.T) {
 	t.Run("leaves all groups of the fabric with the wildcard group id", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0001, []uint16{1}, true))
-		f.join(admin, t, ianaReq(0x0002, []uint16{1}, false))
-		resp, st := f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 0})
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
+		f.join(admin, t, ianaReq(0x0002, []datatype.EndpointNumber{1}, false))
+		resp, st := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0})
 		if r, ok := resp.(core.LeaveGroupResponse); st != im.StatusSuccess || !ok || r.GroupID != 0 {
 			t.Fatalf("LeaveGroup(0) = %+v, %v", resp, st)
 		}
@@ -1232,8 +1238,8 @@ func TestGroupcastUpdateGroupKeyMirrorParityMatterJS(t *testing.T) {
 		t.Parallel()
 		admin := as(1, 5)
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0001, []uint16{1}, true))
-		if _, st := f.invoke(admin, 0x03, core.UpdateGroupKeyRequest{GroupID: 0x0001, KeySetID: 2, Key: testKey}); st != im.StatusSuccess {
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
+		if _, st := f.invoke(admin, 0x03, groupcastdef.UpdateGroupKeyRequest{GroupId: 0x0001, KeySetId: 2, Key: new(testKey)}); st != im.StatusSuccess {
 			t.Fatal(st)
 		}
 		if ms := f.membership(t); len(ms) != 1 || ms[0].KeySetID == nil || *ms[0].KeySetID != 2 {
@@ -1251,8 +1257,8 @@ func TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS(t *testing.T) {
 	t.Run("sets hasAuxiliaryAcl on a membership entry", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0001, []uint16{1}, true))
-		if _, st := f.invoke(admin, 0x04, core.ConfigureAuxiliaryACLRequest{GroupID: 0x0001, UseAuxiliaryACL: true}); st != im.StatusSuccess {
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
+		if _, st := f.invoke(admin, 0x04, groupcastdef.ConfigureAuxiliaryAclRequest{GroupId: 0x0001, UseAuxiliaryAcl: true}); st != im.StatusSuccess {
 			t.Fatal(st)
 		}
 		if ms := f.membership(t); len(ms) != 1 || !ms[0].HasAuxiliaryACL {
@@ -1275,7 +1281,7 @@ func TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS(t *testing.T) {
 		if _, ok := f.gcProps(t, 1)[0x0400]; ok {
 			t.Fatal("a legacy group has groupProperties")
 		}
-		if _, st := f.invoke(admin, 0x04, core.ConfigureAuxiliaryACLRequest{GroupID: 0x0400, UseAuxiliaryACL: true}); st != im.StatusSuccess {
+		if _, st := f.invoke(admin, 0x04, groupcastdef.ConfigureAuxiliaryAclRequest{GroupId: 0x0400, UseAuxiliaryAcl: true}); st != im.StatusSuccess {
 			t.Fatal(st)
 		}
 		if m, _ := f.memberOf(t, 1, 0x0400); m.McastAddrPolicy != groups.PolicyPerGroup {
@@ -1310,7 +1316,7 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 	t.Run("propagates Membership keySetId mappings to GKM groupKeyMap", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0001, []uint16{1}, true))
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
 		if got, want := f.keyMap(t, 1), []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 1, FabricIndex: 1}}; !slices.Equal(got, want) {
 			t.Errorf("GroupKeyMap %+v, want %+v", got, want)
 		}
@@ -1329,10 +1335,10 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 		if err := f.mgr.AddEndpointForGroup(ctx, 1, 0x0300, 1, "Legacy"); err != nil {
 			t.Fatal(err)
 		}
-		f.join(admin, t, ianaReq(0x0001, []uint16{1}, true))
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
 		km := map[uint16]uint16{}
 		for _, e := range f.keyMap(t, 1) {
-			km[e.GroupID] = e.GroupKeySetID
+			km[uint16(e.GroupID)] = e.GroupKeySetID
 		}
 		if km[0x0300] != 5 || km[0x0001] != 1 {
 			t.Errorf("GroupKeyMap %v, want 0x0300→5 and 0x0001→1", km)
@@ -1348,7 +1354,7 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 		if got := name(); got != "Legacy" {
 			t.Errorf("legacy group name %q", got)
 		}
-		f.join(admin, t, ianaReq(0x0300, []uint16{2}, false))
+		f.join(admin, t, ianaReq(0x0300, []datatype.EndpointNumber{2}, false))
 		if got := name(); got != "Legacy" {
 			t.Errorf("legacy group name after the Groupcast join %q", got)
 		}
@@ -1357,8 +1363,8 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 	t.Run("shrinks Membership and auxiliary ACLs when groups are removed via the GKM group table", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		req := ianaReq(0x0001, []uint16{1}, true)
-		req.UseAuxiliaryACL = boolp(true)
+		req := ianaReq(0x0001, []datatype.EndpointNumber{1}, true)
+		req.UseAuxiliaryAcl = boolp(true)
 		f.join(admin, t, req)
 		if aux := f.auxACL(t, 1); len(aux) != 1 {
 			t.Fatalf("auxiliary ACL %+v, want one entry", aux)
@@ -1375,7 +1381,7 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 	t.Run("membership KeySetId follows the GroupKeyMap link", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0001, []uint16{1}, true))
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
 		f.writeKeyMap(t, 1)
 		if ms := f.membership(t); len(ms) != 1 || *ms[0].KeySetID != groups.UnmappedKeySetID {
 			t.Errorf("membership after clearing GroupKeyMap %+v, want KeySetId 0xFFFF", ms)
@@ -1389,13 +1395,13 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 	t.Run("keeps unmapped groups out of the operational group key map", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0001, []uint16{1}, true))
-		f.join(admin, t, ianaReq(0x0002, []uint16{1}, false))
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
+		f.join(admin, t, ianaReq(0x0002, []datatype.EndpointNumber{1}, false))
 		f.writeKeyMap(t, 1, core.GroupKeyMapStruct{GroupID: 1, GroupKeySetID: 1})
 		if m, _ := f.memberOf(t, 1, 0x0002); *m.KeySetID != groups.UnmappedKeySetID {
 			t.Errorf("group 2 KeySetId %d, want 0xFFFF", *m.KeySetID)
 		}
-		f.join(admin, t, ianaReq(0x0001, []uint16{1, 2}, false))
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1, 2}, false))
 		if ok, _ := f.mgr.HasKeyMapping(ctx, 1, 0x0001); !ok {
 			t.Error("group 1 left the operational key map")
 		}
@@ -1410,8 +1416,8 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 	t.Run("Groupcast per-fabric cap aligns with GKM maxGroupsPerFabric", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		gkmCap := uintOf(t)(f.gkm.MatterReadFiltered(admin, 0x0002))
-		gcMax := uintOf(t)(f.gc.MatterRead(0x0001))
+		gkmCap := uintOf(t)(f.gkm.MatterRead(admin, 0x0002))
+		gcMax := uintOf(t)(f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001))
 		if gcMax/2 != gkmCap {
 			t.Errorf("floor(MaxMembershipCount %d / 2) != MaxGroupsPerFabric %d", gcMax, gkmCap)
 		}
@@ -1420,26 +1426,26 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 	t.Run("mirror fills GKM up to maxGroupsPerFabric without tripping the validator", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		gkmCap := uintOf(t)(f.gkm.MatterReadFiltered(admin, 0x0002))
+		gkmCap := uintOf(t)(f.gkm.MatterRead(admin, 0x0002))
 		for i := 1; i <= gkmCap; i++ {
-			f.join(admin, t, ianaReq(uint16(i), []uint16{1}, i == 1)) //nolint:gosec // i ≤ 22
+			f.join(admin, t, ianaReq(datatype.GroupID(i), []datatype.EndpointNumber{1}, i == 1)) //nolint:gosec // i ≤ 22
 		}
 		if n, km := len(f.membership(t)), len(f.keyMap(t, 1)); n != gkmCap || km != gkmCap {
 			t.Errorf("membership %d, GroupKeyMap %d, want %d each", n, km, gkmCap)
 		}
-		_, err := f.gc.MatterInvoke(admin, 0x00, ianaReq(uint16(gkmCap+1), []uint16{1}, false)) //nolint:gosec // 23
+		_, err := f.gc.MatterInvoke(admin, 0x00, ianaReq(datatype.GroupID(gkmCap+1), []datatype.EndpointNumber{1}, false)) //nolint:gosec // 23
 		refusal(t, err, im.StatusResourceExhausted, "Per-fabric membership limit reached")
 	})
 
 	t.Run("direct GKM attribute write still enforces maxGroupsPerFabric", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		gkmCap := uintOf(t)(f.gkm.MatterReadFiltered(admin, 0x0002))
+		gkmCap := uintOf(t)(f.gkm.MatterRead(admin, 0x0002))
 		tooMany := make([]core.GroupKeyMapStruct, 0, gkmCap+1)
 		for i := range gkmCap + 1 {
-			tooMany = append(tooMany, core.GroupKeyMapStruct{GroupID: uint16(i + 1), GroupKeySetID: 1, FabricIndex: 1}) //nolint:gosec // ≤ 23
+			tooMany = append(tooMany, core.GroupKeyMapStruct{GroupID: datatype.GroupID(i + 1), GroupKeySetID: 1, FabricIndex: 1}) //nolint:gosec // ≤ 23
 		}
-		refusal(t, f.gkm.MatterWrite(admin, 0x0000, tooMany), im.StatusResourceExhausted, "Too many groups per fabric")
+		refusal(t, func() error { _, err := f.gkm.MatterWrite(admin, 0x0000, tooMany); return err }(), im.StatusResourceExhausted, "Too many groups per fabric")
 	})
 }
 
@@ -1452,13 +1458,13 @@ func TestGroupcastEndpointMirrorParityMatterJS(t *testing.T) {
 	t.Run("propagates Membership endpoints to GKM groupTable and FabricGroups.endpoints", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0103, []uint16{1, 2}, true))
+		f.join(admin, t, ianaReq(0x0103, []datatype.EndpointNumber{1, 2}, true))
 		table := f.groupTable(t, 1)
-		if len(table) != 1 || table[0].GroupID != 0x0103 || !slices.Equal(slices.Sorted(slices.Values(table[0].Endpoints)), []uint16{1, 2}) {
+		if len(table) != 1 || table[0].GroupID != 0x0103 || !slices.Equal(slices.Sorted(slices.Values(table[0].Endpoints)), []datatype.EndpointNumber{1, 2}) {
 			t.Errorf("GroupTable %+v, want group 0x0103 on [1 2]", table)
 		}
 		entries, err := f.mgr.GroupTable(context.Background(), 1)
-		if err != nil || len(entries) != 1 || !slices.Equal(entries[0].Endpoints, []uint16{1, 2}) {
+		if err != nil || len(entries) != 1 || !slices.Equal(entries[0].Endpoints, []datatype.EndpointNumber{1, 2}) {
 			t.Errorf("FabricGroups endpoints %+v, %v", entries, err)
 		}
 	})
@@ -1466,8 +1472,8 @@ func TestGroupcastEndpointMirrorParityMatterJS(t *testing.T) {
 	t.Run("removes endpoints from GKM groupTable and FabricGroups when group is left", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0103, []uint16{1}, true))
-		f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 0x0103})
+		f.join(admin, t, ianaReq(0x0103, []datatype.EndpointNumber{1}, true))
+		f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0x0103})
 		if table := f.groupTable(t, 1); len(table) != 0 {
 			t.Errorf("GroupTable after the leave %+v", table)
 		}
@@ -1485,7 +1491,7 @@ func TestGroupcastLegacyRemovalPruneParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
 	ctx := context.Background()
-	removeAll := func(t *testing.T, f *gcFixture, ep uint16) {
+	removeAll := func(t *testing.T, f *gcFixture, ep datatype.EndpointNumber) {
 		t.Helper()
 		if _, err := f.mgr.RemoveEndpoint(ctx, 1, ep, 0, true); err != nil {
 			t.Fatal(err)
@@ -1495,8 +1501,8 @@ func TestGroupcastLegacyRemovalPruneParityMatterJS(t *testing.T) {
 	t.Run("legacy RemoveAllGroups fully removes a groupcast listener group", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		req := ianaReq(0x0103, []uint16{1}, true)
-		req.UseAuxiliaryACL = boolp(true)
+		req := ianaReq(0x0103, []datatype.EndpointNumber{1}, true)
+		req.UseAuxiliaryAcl = boolp(true)
 		f.join(admin, t, req)
 		if aux := f.auxACL(t, 1); len(aux) != 1 {
 			t.Fatalf("auxiliary ACL %+v", aux)
@@ -1518,8 +1524,8 @@ func TestGroupcastLegacyRemovalPruneParityMatterJS(t *testing.T) {
 	t.Run("legacy RemoveAllGroups does not touch a sender-only group", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0104, []uint16{}, true))
-		f.join(admin, t, ianaReq(0x0103, []uint16{1}, false))
+		f.join(admin, t, ianaReq(0x0104, []datatype.EndpointNumber{}, true))
+		f.join(admin, t, ianaReq(0x0103, []datatype.EndpointNumber{1}, false))
 		removeAll(t, f, 1)
 		if _, ok := f.memberOf(t, 1, 0x0104); !ok {
 			t.Error("the sender-only group left")
@@ -1532,8 +1538,8 @@ func TestGroupcastLegacyRemovalPruneParityMatterJS(t *testing.T) {
 	t.Run("leaveGroup keeps a Sender-feature group as sender-only after emptying its endpoints", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0106, []uint16{1}, true))
-		f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 0x0106, Endpoints: []uint16{1}, HasEndpoints: true})
+		f.join(admin, t, ianaReq(0x0106, []datatype.EndpointNumber{1}, true))
+		f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0x0106, Endpoints: new([]datatype.EndpointNumber{1})})
 		if _, ok := f.memberOf(t, 1, 0x0106); !ok {
 			t.Error("the group left instead of staying sender-only")
 		}
@@ -1542,9 +1548,9 @@ func TestGroupcastLegacyRemovalPruneParityMatterJS(t *testing.T) {
 	t.Run("a no-op leaveGroup on an already sender-only group does not leak a stale retained mark", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0107, []uint16{}, true))
-		f.invoke(admin, 0x01, core.LeaveGroupRequest{GroupID: 0x0107, Endpoints: []uint16{9}, HasEndpoints: true})
-		f.join(admin, t, ianaReq(0x0107, []uint16{1}, false))
+		f.join(admin, t, ianaReq(0x0107, []datatype.EndpointNumber{}, true))
+		f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0x0107, Endpoints: new([]datatype.EndpointNumber{9})})
+		f.join(admin, t, ianaReq(0x0107, []datatype.EndpointNumber{1}, false))
 		f.clearGroupTable(t, 1)
 		if _, ok := f.memberOf(t, 1, 0x0107); ok {
 			t.Error("the externally removed group stayed a member")
@@ -1563,14 +1569,14 @@ func TestGroupcastPerFabricQuotaFillParityMatterJS(t *testing.T) {
 	t.Run("two fabrics each fill to quota using full M_max (even alignment, no spillover)", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 2)
-		maxCount := uintOf(t)(f.gc.MatterRead(0x0001))
+		maxCount := uintOf(t)(f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001))
 		quota := maxCount / 2
 		if 2*quota != maxCount {
 			t.Fatalf("MaxMembershipCount %d is odd", maxCount)
 		}
-		fill := func(fabric uint8, start int) {
+		fill := func(fabric datatype.FabricIndex, start int) {
 			for i := range quota {
-				f.join(as(fabric, 5), t, ianaReq(uint16(start+i), []uint16{1}, i == 0)) //nolint:gosec // ≤ 44
+				f.join(as(fabric, 5), t, ianaReq(datatype.GroupID(start+i), []datatype.EndpointNumber{1}, i == 0)) //nolint:gosec // ≤ 44
 			}
 		}
 		fill(1, 1)
@@ -1578,7 +1584,7 @@ func TestGroupcastPerFabricQuotaFillParityMatterJS(t *testing.T) {
 		if n := len(f.membership(t)); n != maxCount {
 			t.Errorf("membership %d, want %d", n, maxCount)
 		}
-		_, err := f.gc.MatterInvoke(as(1, 5), 0x00, ianaReq(uint16(2*quota+1), []uint16{1}, false)) //nolint:gosec // 45
+		_, err := f.gc.MatterInvoke(as(1, 5), 0x00, ianaReq(datatype.GroupID(2*quota+1), []datatype.EndpointNumber{1}, false)) //nolint:gosec // 45
 		refusal(t, err, im.StatusResourceExhausted, "Per-fabric membership limit reached")
 	})
 }
@@ -1590,26 +1596,26 @@ func TestGroupcastPerFabricQuotaFillParityMatterJS(t *testing.T) {
 func TestGroupcastMaxMcastAddrCountParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
-	nodeWithAddrLimit := func(t *testing.T) (*gcFixture, func(groupID uint16, policy uint8) error) {
+	nodeWithAddrLimit := func(t *testing.T) (*gcFixture, func(groupID datatype.GroupID, policy uint8) error) {
 		t.Helper()
 		f := newGCFixtureWith(t, 1, func(cfg *core.GroupcastConfig) { cfg.MaxMcastAddrCount = 4 })
-		join := func(groupID uint16, policy uint8) error {
-			req := ianaReq(groupID, []uint16{1}, groupID == 1)
-			req.McastAddrPolicy = &policy
+		join := func(groupID datatype.GroupID, policy uint8) error {
+			req := ianaReq(groupID, []datatype.EndpointNumber{1}, groupID == 1)
+			req.McastAddrPolicy = new(groupcastdef.MulticastAddrPolicyEnum(policy))
 			_, err := f.gc.MatterInvoke(admin, 0x00, req)
 			return err
 		}
 		for _, id := range []uint16{1, 2, 3} {
-			if err := join(id, groups.PolicyPerGroup); err != nil {
+			if err := join(datatype.GroupID(id), groups.PolicyPerGroup); err != nil {
 				t.Fatal(err)
 			}
 		}
 		for _, id := range []uint16{4, 5} {
-			if err := join(id, groups.PolicyIanaAddr); err != nil {
+			if err := join(datatype.GroupID(id), groups.PolicyIanaAddr); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if used := uintOf(t)(f.gc.MatterRead(0x0003)); used != 4 {
+		if used := uintOf(t)(f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)); used != 4 {
 			t.Fatalf("UsedMcastAddrCount %d, want 4", used)
 		}
 		return f, join
@@ -1622,7 +1628,7 @@ func TestGroupcastMaxMcastAddrCountParityMatterJS(t *testing.T) {
 		if err := join(6, groups.PolicyIanaAddr); err != nil {
 			t.Fatalf("another IANA group: %v", err)
 		}
-		if used := uintOf(t)(f.gc.MatterRead(0x0003)); used != 4 {
+		if used := uintOf(t)(f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)); used != 4 {
 			t.Errorf("UsedMcastAddrCount %d, want 4", used)
 		}
 	})
@@ -1631,7 +1637,7 @@ func TestGroupcastMaxMcastAddrCountParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f, join := nodeWithAddrLimit(t)
 		refusal(t, join(5, groups.PolicyPerGroup), im.StatusResourceExhausted, "MaxMcastAddrCount limit reached")
-		if used := uintOf(t)(f.gc.MatterRead(0x0003)); used != 4 {
+		if used := uintOf(t)(f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)); used != 4 {
 			t.Errorf("UsedMcastAddrCount %d, want 4", used)
 		}
 	})
@@ -1649,10 +1655,13 @@ func TestGroupcastTestingDurationParityMatterJS(t *testing.T) {
 		f := newGCFixtureWith(t, 1, func(cfg *core.GroupcastConfig) { cfg.TestingTimer, cfg.Clock = nil, clk })
 		return f, clk
 	}
-	underTest := func(t *testing.T, f *gcFixture) int { t.Helper(); return uintOf(t)(f.gc.MatterRead(0x0004)) }
+	underTest := func(t *testing.T, f *gcFixture) int {
+		t.Helper()
+		return uintOf(t)(f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004))
+	}
 	runTesting := func(t *testing.T, f *gcFixture, op uint8, seconds *uint16) {
 		t.Helper()
-		if _, st := f.invoke(admin, 0x05, core.GroupcastTestingRequest{TestOperation: op, DurationSeconds: seconds}); st != im.StatusSuccess {
+		if _, st := f.invoke(admin, 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(op), DurationSeconds: seconds}); st != im.StatusSuccess {
 			t.Fatal(st)
 		}
 	}
@@ -1701,9 +1710,9 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
 	iana := groups.IANAGroupcastAddress.To16()
-	enable := func(t *testing.T, f *gcFixture, fabric uint8) {
+	enable := func(t *testing.T, f *gcFixture, fabric datatype.FabricIndex) {
 		t.Helper()
-		if _, st := f.invoke(as(fabric, 5), 0x05, core.GroupcastTestingRequest{TestOperation: 1, DurationSeconds: u16p(60)}); st != im.StatusSuccess {
+		if _, st := f.invoke(as(fabric, 5), 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(1), DurationSeconds: u16p(60)}); st != im.StatusSuccess {
 			t.Fatal(st)
 		}
 		f.emitter.take()
@@ -1722,7 +1731,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	t.Run("derives multicast destination and source addresses for testing events", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0001, []uint16{1}, true))
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
 		enable(t, f, 1)
 		f.mgr.ReportGroupMessage(groups.GroupMessageEvent{
 			Result: groups.TestResultSuccess, FabricIndex: 1, GroupID: 1, HasGroupID: true,
@@ -1764,15 +1773,15 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	}
 	// joinOn is joinGroup (GroupcastServerTest.ts:1897-1912): endpoint 1,
 	// key set 1, TEST_KEY, the given policy.
-	joinOn := func(t *testing.T, f *gcFixture, fabric uint8, group uint16, policy uint8) {
+	joinOn := func(t *testing.T, f *gcFixture, fabric datatype.FabricIndex, group datatype.GroupID, policy uint8) {
 		t.Helper()
-		f.join(as(fabric, 5), t, core.JoinGroupRequest{GroupID: group, Endpoints: []uint16{1}, KeySetID: 1, Key: testKey, McastAddrPolicy: u8p(policy)})
+		f.join(as(fabric, 5), t, groupcastdef.JoinGroupRequest{GroupId: group, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy))})
 		f.emitter.take()
 	}
-	rejection := func(candidates []uint8, group uint16, owner uint8) groups.GroupMessageEvent {
+	rejection := func(candidates []datatype.FabricIndex, group datatype.GroupID, owner uint8) groups.GroupMessageEvent {
 		return groups.GroupMessageEvent{
 			Result: groups.TestResultNoAvailableKey, CandidateFabrics: candidates,
-			HeaderGroupID: group, HasHeaderGroupID: true, HeaderGroupFabricIndex: owner, SourceIP: net.ParseIP("fd00::1"),
+			HeaderGroupID: group, HasHeaderGroupID: true, HeaderGroupFabricIndex: datatype.FabricIndex(owner), SourceIP: net.ParseIP("fd00::1"),
 		}
 	}
 
@@ -1782,7 +1791,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		for _, fabric := range []uint8{2, 1} {
 			for _, result := range []uint8{groups.TestResultSuccess, groups.TestResultMessageReplay} {
 				f.mgr.ReportGroupMessage(groups.GroupMessageEvent{
-					Result: result, FabricIndex: fabric, GroupID: 1, HasGroupID: true, SourceIP: net.ParseIP("fd00::1"),
+					Result: result, FabricIndex: datatype.FabricIndex(fabric), GroupID: 1, HasGroupID: true, SourceIP: net.ParseIP("fd00::1"),
 				})
 			}
 		}
@@ -1807,7 +1816,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	t.Run("reports failed authentication only to a fabric whose key was a candidate", func(t *testing.T) {
 		t.Parallel()
 		f := twoFabrics(t)
-		for _, candidates := range [][]uint8{{2}, {2, 1}} {
+		for _, candidates := range [][]datatype.FabricIndex{{2}, {2, 1}} {
 			f.mgr.ReportGroupMessage(rejection(candidates, 1, 0))
 		}
 		evs := events(f)
@@ -1821,7 +1830,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := twoFabrics(t)
 		joinOn(t, f, 1, 1, groups.PolicyPerGroup)
-		f.mgr.ReportGroupMessage(rejection([]uint8{1}, 1, 2))
+		f.mgr.ReportGroupMessage(rejection([]datatype.FabricIndex{1}, 1, 2))
 		if evs := events(f); len(evs) != 1 || !slices.Equal(evs[0].DestinationIPAddress, iana) {
 			t.Errorf("events %+v, want one from the IANA address", evs)
 		}
@@ -1832,7 +1841,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		f := twoFabrics(t)
 		joinOn(t, f, 1, 1, groups.PolicyIanaAddr)
 		joinOn(t, f, 2, 1, groups.PolicyPerGroup)
-		f.mgr.ReportGroupMessage(rejection([]uint8{1}, 1, 2))
+		f.mgr.ReportGroupMessage(rejection([]datatype.FabricIndex{1}, 1, 2))
 		addr, err := f.mgr.MulticastAddressFor(context.Background(), 2, 1)
 		if err != nil || addr.Equal(groups.IANAGroupcastAddress) {
 			t.Fatalf("fabric 2's address for group 1: %v, %v", addr, err)
@@ -1849,7 +1858,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.mgr.ForgetFabric(2)
-		f.mgr.ReportGroupMessage(rejection([]uint8{1}, 1, 2))
+		f.mgr.ReportGroupMessage(rejection([]datatype.FabricIndex{1}, 1, 2))
 		if evs := events(f); len(evs) != 1 || !slices.Equal(evs[0].DestinationIPAddress, iana) {
 			t.Errorf("events %+v, want one from the IANA address", evs)
 		}
@@ -1860,7 +1869,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		f := twoFabrics(t)
 		joinOn(t, f, 1, 1, groups.PolicyPerGroup)
 		other := []byte{0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff}
-		f.join(as(1, 5), t, core.JoinGroupRequest{GroupID: 2, Endpoints: []uint16{1}, KeySetID: 2, Key: other, McastAddrPolicy: u8p(groups.PolicyPerGroup)})
+		f.join(as(1, 5), t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 2, Key: new(other), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))})
 		f.emitter.take()
 		// Key set 2 is mapped to group 2 only, so it does not authenticate
 		// a message for group 1.
@@ -1900,14 +1909,14 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	t.Run("derives the destination from each group's policy when groups share a key set", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		f.join(admin, t, ianaReq(0x0001, []uint16{1}, true))
-		perGroup := ianaReq(0x0002, []uint16{1}, false)
-		perGroup.McastAddrPolicy = u8p(groups.PolicyPerGroup)
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
+		perGroup := ianaReq(0x0002, []datatype.EndpointNumber{1}, false)
+		perGroup.McastAddrPolicy = new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup))
 		f.join(admin, t, perGroup)
 		enable(t, f, 1)
 		for _, gid := range []uint16{1, 2} {
 			f.mgr.ReportGroupMessage(groups.GroupMessageEvent{
-				Result: groups.TestResultSuccess, FabricIndex: 1, GroupID: gid, HasGroupID: true,
+				Result: groups.TestResultSuccess, FabricIndex: 1, GroupID: datatype.GroupID(gid), HasGroupID: true,
 				SourceIP: net.ParseIP("fd00::1"), HasEndpoint: true, EndpointID: 1, AccessAllowed: &allowed,
 			})
 		}
@@ -1929,8 +1938,8 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	t.Run("a sender-only group's message arrives on the IANA address", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		if _, st := f.invoke(admin, 0x00, core.JoinGroupRequest{
-			GroupID: 2, Endpoints: []uint16{}, KeySetID: 1, Key: testKey, McastAddrPolicy: u8p(groups.PolicyPerGroup),
+		if _, st := f.invoke(admin, 0x00, groupcastdef.JoinGroupRequest{
+			GroupId: 2, Endpoints: []datatype.EndpointNumber{}, KeySetId: 1, Key: new(testKey), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(groups.PolicyPerGroup)),
 		}); st != im.StatusSuccess {
 			t.Fatalf("sender-only PerGroup join: %v", st)
 		}
@@ -1951,7 +1960,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 // privacy group message to groupID from source with counter, an initiator
 // payload header (exchange 0x1234, protocol 1, opcode 8) and no payload,
 // as GroupcastServerTest.ts:2073-2108 encodes it.
-func gcSealGroup(t *testing.T, f *gcFixture, fabric uint8, epochKey []byte, groupID uint16, counter uint32, source uint64) []byte {
+func gcSealGroup(t *testing.T, f *gcFixture, fabric datatype.FabricIndex, epochKey []byte, groupID datatype.GroupID, counter datatype.MessageCounter, source uint64) []byte {
 	t.Helper()
 	rec, err := f.fs.GetFabric(context.Background(), fabric)
 	if err != nil {
@@ -1971,10 +1980,10 @@ func gcSealGroup(t *testing.T, f *gcFixture, fabric uint8, epochKey []byte, grou
 	}
 	hdr := message.Header{
 		SessionID: sid, MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: source,
-		DestSize: message.DestGroup, DestGroupID: groupID, SessionType: message.SessionGroup, Privacy: true,
+		DestSize: message.DestGroup, DestGroupID: uint16(groupID), SessionType: message.SessionGroup, Privacy: true,
 	}
 	ph := message.ProtocolHeader{Initiator: true, Opcode: 0x08, ExchangeID: 0x1234, ProtocolID: 0x0001}
-	raw, ct, err := channel.EncryptGroup(op, source, hdr, ph.Marshal())
+	raw, ct, err := channel.EncryptGroup(op, datatype.NodeID(source), hdr, headerBytes(ph))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1994,11 +2003,11 @@ func TestGroupcastDerivedMembershipParityMatterJS(t *testing.T) {
 	t.Run("derives Membership from groupProperties + GKM tables", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		req := ianaReq(0x0102, []uint16{1}, true)
-		req.KeySetID, req.UseAuxiliaryACL = 3, boolp(true)
+		req := ianaReq(0x0102, []datatype.EndpointNumber{1}, true)
+		req.KeySetId, req.UseAuxiliaryAcl = 3, boolp(true)
 		f.join(admin, t, req)
 		m, ok := f.memberOf(t, 1, 0x0102)
-		if !ok || !slices.Equal(m.Endpoints, []uint16{1}) || *m.KeySetID != 3 || !m.HasAuxiliaryACL || m.McastAddrPolicy != groups.PolicyIanaAddr {
+		if !ok || !slices.Equal(m.Endpoints, []datatype.EndpointNumber{1}) || *m.KeySetID != 3 || !m.HasAuxiliaryACL || m.McastAddrPolicy != groups.PolicyIanaAddr {
 			t.Errorf("membership %+v (%v)", m, ok)
 		}
 	})
@@ -2025,7 +2034,7 @@ func TestGroupcastDerivedMembershipParityMatterJS(t *testing.T) {
 		var fired atomic.Bool
 		unsub := f.gc.OnMatterValueChanged(func() { fired.Store(true) })
 		defer unsub()
-		f.join(admin, t, ianaReq(0x0001, []uint16{1}, true))
+		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
 		if !fired.Load() {
 			t.Error("no change notification on JoinGroup")
 		}

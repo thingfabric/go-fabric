@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -85,7 +85,7 @@ func TestWindowSnapshotGeneration(t *testing.T) {
 		t.Errorf("after a revoke without an open: %+v, want closed with the last generation %d", closed, reopen.Generation)
 	}
 	admin := step("an administrator's window", func() error {
-		return win.OpenWindow(ctx, wire.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100, IsUncommissioned: true})
+		return win.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Discriminator: 100, IsUncommissioned: true})
 	})
 	if admin.Own {
 		t.Errorf("administrator's window %+v reads as the own one", admin)

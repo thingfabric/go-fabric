@@ -11,10 +11,19 @@ package bridge
 
 import (
 	"bytes"
+	"errors"
 	"testing"
+
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
+	electricalenergymeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	mattermeasure "thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -142,7 +151,7 @@ func TestDefaultAttributeValueWriter_CapabilityMinimaStruct(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_ProductAppearanceStruct(t *testing.T) {
 	t.Parallel()
-	v := mattercore.ProductAppearanceStruct{Finish: 1, PrimaryColor: 2}
+	v := bidef.ProductAppearanceStruct{Finish: 1, PrimaryColor: spec.ValueOf[bidef.ColorEnum](2)}
 	verifyNonEmpty(t, "ProductAppearanceStruct", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 
@@ -155,12 +164,18 @@ func TestDefaultAttributeValueWriter_ACLEntrySlice(t *testing.T) {
 	verifyNonEmpty(t, "[]AccessControlEntryStruct", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 
-func TestDefaultAttributeValueWriter_UnknownType_FallsThrough(t *testing.T) {
+func TestDefaultAttributeValueWriter_UnknownType_IsUnencodable(t *testing.T) {
 	t.Parallel()
-	// An unrecognized type should produce a null (fall-through path).
+	// An unrecognized type is unencodable (E6): an error, and nothing
+	// written in its place.
 	type unknownType struct{ X int }
-	enc := callAttributeWriter(im.AttributeValue{Value: unknownType{X: 1}})
-	verifyNonEmpty(t, "unknown type fallthrough", enc)
+	enc := tlv.NewEncoder()
+	if err := defaultAttributeValueWriter(enc, tlv.AnonymousTag(), im.AttributeValue{Value: unknownType{X: 1}}); !errors.Is(err, im.ErrUnencodableValue) {
+		t.Fatalf("unknown type: %v, want ErrUnencodableValue", err)
+	}
+	if b, _ := enc.Bytes(); len(b) != 0 {
+		t.Fatalf("unknown type wrote %X, want nothing", b)
+	}
 }
 
 func TestDefaultAttributeValueWriter_NetworkInterfaceStruct_NullableNil(t *testing.T) {
@@ -271,7 +286,7 @@ func TestDefaultAttributeValueWriter_GroupKeyMapStructSlice(t *testing.T) {
 func TestDefaultAttributeValueWriter_GroupInfoMapStructSlice(t *testing.T) {
 	t.Parallel()
 	v := []mattercore.GroupInfoMapStruct{
-		{GroupID: 1, Endpoints: []uint16{2, 3}, GroupName: "lights", FabricIndex: 1},
+		{GroupID: 1, Endpoints: []datatype.EndpointNumber{2, 3}, GroupName: "lights", FabricIndex: 1},
 	}
 	verifyNonEmpty(t, "[]GroupInfoMapStruct", callAttributeWriter(im.AttributeValue{Value: v}))
 }
@@ -287,7 +302,7 @@ func TestDefaultAttributeValueWriter_TargetStructSlice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_DeviceTypeStructSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.DeviceTypeStruct{
+	v := []descdef.DeviceTypeStruct{
 		{DeviceType: 0x0100, Revision: 2},
 		{DeviceType: 0x0013, Revision: 1},
 	}
@@ -373,7 +388,7 @@ func TestDefaultAttributeValueWriter_EnergyMeasurementStruct(t *testing.T) {
 	// with "Wrong TLV type". Matter §2.14.5.2; matter.js
 	// electrical-energy-measurement.element.ts:88-96.
 	b := verifyNonEmpty(t, "EnergyMeasurementStruct",
-		callAttributeWriter(im.AttributeValue{Value: mattermeasure.EnergyMeasurementStruct{Energy: 1500000}}))
+		callAttributeWriter(im.AttributeValue{Value: electricalenergymeasurement.EnergyMeasurementStruct{Energy: 1500000}}))
 	// TLV control byte 0x15 = structure, anonymous tag. A signed-int
 	// encoding (control 0x00-0x03) here would regress to the bare-int
 	// wire shape.
@@ -384,17 +399,17 @@ func TestDefaultAttributeValueWriter_EnergyMeasurementStruct(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_StartUpEvent(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "StartUpEvent", callAttributeWriter(im.AttributeValue{Value: mattercore.StartUpEvent{SoftwareVersion: 42}}))
+	verifyNonEmpty(t, "StartUpEvent", callAttributeWriter(im.AttributeValue{Value: bidef.StartUpEvent{SoftwareVersion: 42}}))
 }
 
 func TestDefaultAttributeValueWriter_ShutDownEvent(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "ShutDownEvent", callAttributeWriter(im.AttributeValue{Value: mattercore.ShutDownEvent{}}))
+	verifyNonEmpty(t, "ShutDownEvent", callAttributeWriter(im.AttributeValue{Value: bidef.ShutDownEvent{}}))
 }
 
 func TestDefaultAttributeValueWriter_LeaveEvent(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "LeaveEvent", callAttributeWriter(im.AttributeValue{Value: mattercore.LeaveEvent{FabricIndex: 3}}))
+	verifyNonEmpty(t, "LeaveEvent", callAttributeWriter(im.AttributeValue{Value: bidef.LeaveEvent{FabricIndex: 3}}))
 }
 
 func TestDefaultAttributeValueWriter_BootReasonEvent(t *testing.T) {
@@ -404,12 +419,12 @@ func TestDefaultAttributeValueWriter_BootReasonEvent(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_ReachableChangedEvent(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "ReachableChangedEvent", callAttributeWriter(im.AttributeValue{Value: mattercore.ReachableChangedEvent{ReachableNewValue: true}}))
+	verifyNonEmpty(t, "ReachableChangedEvent", callAttributeWriter(im.AttributeValue{Value: bdbidef.ReachableChangedEvent{ReachableNewValue: true}}))
 }
 
 func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_NilLatestValue(t *testing.T) {
 	t.Parallel()
-	nodeID := uint64(0xABCD)
+	nodeID := datatype.NodeID(0xABCD)
 	passcodeID := uint16(7)
 	v := mattercore.AccessControlEntryChangedEvent{
 		AdminNodeID:     &nodeID,
@@ -441,9 +456,9 @@ func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithLatestVa
 
 func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithTargets(t *testing.T) {
 	t.Parallel()
-	cluster := uint32(0x0006)
-	endpoint := uint16(1)
-	devType := uint32(0x0100)
+	cluster := datatype.ClusterID(0x0006)
+	endpoint := datatype.EndpointNumber(1)
+	devType := datatype.DeviceTypeID(0x0100)
 	lv := &mattercore.AccessControlEntryStruct{
 		Privilege: 3,
 		AuthMode:  1,
@@ -471,7 +486,7 @@ func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithTargets(
 // two outcomes.
 func TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_NilLatestValue(t *testing.T) {
 	t.Parallel()
-	nodeID := uint64(0xABCD)
+	nodeID := datatype.NodeID(0xABCD)
 	passcodeID := uint16(7)
 	v := mattercore.AccessControlExtensionChangedEvent{
 		AdminNodeID:     &nodeID,

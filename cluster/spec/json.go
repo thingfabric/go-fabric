@@ -17,6 +17,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -70,18 +72,18 @@ func jsonErr(path, format string, args ...any) error {
 
 // AttributeField is the [Field] an attribute's value is encoded as.
 func AttributeField(a *Attribute) *Field {
-	return &Field{ID: a.ID, Name: a.Name, Type: a.Type, Conformance: a.Conformance, Quality: a.Quality, Constraint: a.Constraint, Secret: a.Secret}
+	return &Field{ID: uint32(a.ID), Name: a.Name, Type: a.Type, Conformance: a.Conformance, Quality: a.Quality, Constraint: a.Constraint, Secret: a.Secret}
 }
 
 // CommandField is the [Field] of a command's payload: a struct of its
 // fields.
 func CommandField(c *Command) *Field {
-	return &Field{ID: c.ID, Name: c.Name, Type: Type{Name: c.Name, Kind: KindStruct, Struct: &Struct{Name: c.Name, Fields: c.Fields}}}
+	return &Field{ID: uint32(c.ID), Name: c.Name, Type: Type{Name: c.Name, Kind: KindStruct, Struct: &Struct{Name: c.Name, Fields: c.Fields}}}
 }
 
 // EventField is the [Field] of an event's payload: a struct of its fields.
 func EventField(e *Event) *Field {
-	return &Field{ID: e.ID, Name: e.Name, Type: Type{Name: e.Name, Kind: KindStruct, Struct: &Struct{Name: e.Name, Fields: e.Fields}}}
+	return &Field{ID: uint32(e.ID), Name: e.Name, Type: Type{Name: e.Name, Kind: KindStruct, Struct: &Struct{Name: e.Name, Fields: e.Fields}}}
 }
 
 // EncodeJSON encodes the JSON value raw as a value of field into a node
@@ -338,7 +340,7 @@ func encodeStruct(tag tlv.Tag, st *Struct, m map[string]any, path string) (Node,
 			// A fabric-scoped struct's FabricIndex (254) is the server's to
 			// set on a write; chip-tool's encoder leaves it out then
 			// (CustomArgument.h:292-294 — kIsFabricScoped).
-			if f.Mandatory() && f.ID != fabricIndexFieldID {
+			if f.Mandatory() && f.ID != specbase.FabricIndexFieldID {
 				return Node{}, jsonErr(path, "%s is required. Should be provided as {%q: value}", f.Name, camel(f.Name))
 			}
 			continue
@@ -357,8 +359,6 @@ func encodeStruct(tag tlv.Tag, st *Struct, m map[string]any, path string) (Node,
 	}
 	return n, nil
 }
-
-const fabricIndexFieldID = 0xFE
 
 func joinPath(path, name string) string {
 	if path == "" {
@@ -681,7 +681,7 @@ func PropertyName(name string) string { return camel(name) }
 // GlobalAttributeType is the type of a global attribute (Matter Core
 // §7.13: ClusterRevision, FeatureMap and the four id lists), whatever the
 // cluster; false for another attribute id.
-func GlobalAttributeType(attrID uint32) (Type, bool) { return globalType(attrID) }
+func GlobalAttributeType(attrID datatype.AttributeID) (Type, bool) { return globalType(attrID) }
 
 // camel is the camelCase property name of a model name, as matter.js's
 // camelize writes it: a leading acronym is lower-cased whole

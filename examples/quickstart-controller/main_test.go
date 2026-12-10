@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -49,7 +50,10 @@ func TestQuickstartControllerStack(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	var fabricID, nodeID uint64
+	var (
+		fabricID datatype.FabricID
+		nodeID   datatype.NodeID
+	)
 	for run := range 2 {
 		c, err := open(ctx, db, "127.0.0.1:0", slog.Default(), silent)
 		if err != nil {

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -25,7 +26,7 @@ import (
 // its stored address, and when the registry forgets it the update manager
 // forgets that address (logged ota.manager.node_deleted) and the consent
 // the host gave for it goes. Before the fix the unavailable node did not
-// carry the controller's HooksFor chain, so startOTA's seed found no
+// carry the controller's per-node hooks, so startOTA's seed found no
 // address cell and NodeDeleted never ran for it.
 func TestOTAForgetsADeletedNodeThatFailedToLoad(t *testing.T) {
 	t.Parallel()
@@ -55,15 +56,15 @@ func TestOTAForgetsADeletedNodeThatFailedToLoad(t *testing.T) {
 	})
 	run(first.Close)
 
-	// commissionedAt (field 5 of the record, cluster 0xFFFF_FFFE on
-	// endpoint 0) that is not a timestamp: the node loads unavailable.
+	// commissionedAt (field 5 of the node's record entry) that is not a
+	// timestamp: the node loads unavailable.
 	e := tlv.NewEncoder()
 	e.PutUTF8(tlv.AnonymousTag(), "not a timestamp")
 	b, err := e.Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.New(cfg.DB).Save(id, 0, 0xFFFF_FFFE, map[uint32][]byte{5: b}, nil); err != nil {
+	if err := sqlstore.New(cfg.DB).SaveEntries(context.Background(), id, map[store.SettingKey]map[uint32][]byte{store.Setting("record"): {5: b}}); err != nil {
 		t.Fatal(err)
 	}
 

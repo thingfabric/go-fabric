@@ -21,7 +21,7 @@ import (
 // after, so the writers are not driven with the converted colour; the
 // command's own movement writes the target (issue #79). A command whose
 // movement then fails rolls the switch back ([ColorControlServer.MatterInvoke]).
-func (s *ColorControlServer) setColorMode(ctx context.Context, mode ColorMode) error {
+func (s *ColorControlServer) setColorMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum) error {
 	if s.state().mode == mode {
 		return nil
 	}
@@ -58,7 +58,7 @@ func (s *ColorControlServer) convert(origin contract.Origin, change func(st *col
 // saturation mode switches without a conversion, and a hue command in the
 // enhanced mode leaves EnhancedColorMode enhanced (setColorMode finds
 // ColorMode unchanged).
-func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode ColorMode) error {
+func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum) error {
 	if s.state().enhancedMode == mode {
 		return nil
 	}
@@ -80,7 +80,7 @@ func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode Colo
 // schema pin, unchanged at HEAD), a transcription error that reads x as
 // degrees and y as a saturation; the module does not carry it over
 // (notes/parity/by_design.md BD-Matter-ColorControl-XYToHS).
-func (s *ColorControlServer) switchColorMode(st *colorState, oldMode, newMode ColorMode) {
+func (s *ColorControlServer) switchColorMode(st *colorState, oldMode, newMode ccdef.EnhancedColorModeEnum) {
 	if oldMode == newMode {
 		return
 	}

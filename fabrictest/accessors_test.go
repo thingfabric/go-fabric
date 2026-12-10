@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -31,17 +32,17 @@ func TestAccessors(t *testing.T) {
 	if d.Index() != 2 || c.Index() != 1 {
 		t.Fatalf("indexes %d %d", d.Index(), c.Index())
 	}
-	if d.Passcode() != fabrictest.DefaultPasscode || d.Discriminator() != fabrictest.DefaultDiscriminator {
+	if d.Passcode() != fabrictest.DefaultPasscode || datatype.VendorID(d.Discriminator()) != datatype.VendorID(fabrictest.DefaultDiscriminator) {
 		t.Fatalf("passcode %d discriminator %d", d.Passcode(), d.Discriminator())
 	}
-	if d.Node().Aggregator() != nil || len(fabrictestseam.Endpoints(d)) < 2 {
-		t.Fatalf("host topology: aggregator %v, %d endpoints", d.Node().Aggregator(), len(fabrictestseam.Endpoints(d)))
+	if d.Node().Aggregator() != nil || len(fabrictestseam.DeviceOf(d).Endpoints()) < 2 {
+		t.Fatalf("host topology: aggregator %v, %d endpoints", d.Node().Aggregator(), len(fabrictestseam.DeviceOf(d).Endpoints()))
 	}
 	if _, ok := d.EndpointOf("nothing"); ok {
 		t.Fatal("an endpoint for an unknown key")
 	}
 	ops := 0
-	for _, svc := range fabrictestseam.Advertiser(d).Active() {
+	for _, svc := range fabrictestseam.DeviceOf(d).Advertiser().Active() {
 		if svc.ServiceType == mdns.ServiceTypeOperational {
 			ops++
 		}
@@ -52,8 +53,8 @@ func TestAccessors(t *testing.T) {
 	if d.Node().Store() == nil || d.Node().Bridge() == nil {
 		t.Fatal("no store or bridge")
 	}
-	if fabrictestseam.Exchanges(c) == nil || fabrictestseam.Names(c) == nil || c.CA() == nil || fabrictestseam.Peers(c) == nil || fabrictestseam.Resumption(c) == nil ||
-		c.Commissioner() == nil || c.Registry() == nil || fabrictestseam.Subscriptions(c) == nil || c.Addr() == nil {
+	if fabrictestseam.ControllerOf(c).Exchanges() == nil || fabrictestseam.ControllerOf(c).Names() == nil || c.CA() == nil || fabrictestseam.ControllerOf(c).Peers() == nil || fabrictestseam.ControllerOf(c).Resumption() == nil ||
+		c.Commissioner() == nil || c.Registry() == nil || fabrictestseam.ControllerOf(c).Subscriptions() == nil || c.Addr() == nil {
 		t.Fatal("a controller part is missing")
 	}
 	if c.Fabric().FabricID != fabrictest.DefaultFabricID {

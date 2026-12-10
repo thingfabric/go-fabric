@@ -4,9 +4,13 @@
 package node
 
 import (
+	"context"
 	"slices"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 )
@@ -16,16 +20,16 @@ import (
 // serves.
 type EndpointInfo struct {
 	// Endpoint is the endpoint number.
-	Endpoint uint16
+	Endpoint datatype.EndpointNumber
 	// Parent is the endpoint whose part this one is — the root for the
 	// Aggregator, the Aggregator for a bridged device, the device for one
 	// of its parts — valid when HasParent is set. The root has none.
-	Parent    uint16
+	Parent    datatype.EndpointNumber
 	HasParent bool
 	// Parts is the Descriptor PartsList the endpoint serves, in its
 	// order: every endpoint below it (the root's lists every other
 	// endpoint, a bridged device's its parts), as a controller reads it.
-	Parts []uint16
+	Parts []datatype.EndpointNumber
 	// DeviceTypes is the Descriptor DeviceTypeList the endpoint serves,
 	// in its order, each with the revision it reports.
 	DeviceTypes []DeviceTypeInfo
@@ -47,7 +51,7 @@ type EndpointInfo struct {
 // type id (a 32-bit devtype-id on the wire) and the revision the endpoint
 // reports for it.
 type DeviceTypeInfo struct {
-	ID       uint32
+	ID       datatype.DeviceTypeID
 	Revision uint16
 }
 
@@ -104,20 +108,22 @@ func endpointInfos(topo *endpoint.Topology) []EndpointInfo {
 
 // descriptorLists are the DeviceTypeList and PartsList ep's Descriptor
 // serves, read as a controller would (MatterRead).
-func descriptorLists(ep *endpoint.Endpoint) (types []DeviceTypeInfo, parts []uint16) {
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
+func descriptorLists(ep *endpoint.Endpoint) (types []DeviceTypeInfo, parts []datatype.EndpointNumber) {
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != descdef.ClusterID {
+		if srv == nil || srv.MatterDescribe().ID != descdef.ClusterID {
 			continue
 		}
-		if v, ok := srv.MatterRead(descdef.AttrDeviceTypeList); ok {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descdef.AttrDeviceTypeList); ok {
 			if list, ok := v.([]descdef.DeviceTypeStruct); ok {
 				for _, dt := range list {
 					types = append(types, DeviceTypeInfo{ID: dt.DeviceType, Revision: dt.Revision})
 				}
 			}
 		}
-		if v, ok := srv.MatterRead(descdef.AttrPartsList); ok {
-			if list, ok := v.([]uint16); ok {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descdef.AttrPartsList); ok {
+			if list, ok := v.([]datatype.EndpointNumber); ok {
 				parts = slices.Clone(list)
 			}
 		}

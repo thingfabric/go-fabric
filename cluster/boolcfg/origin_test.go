@@ -20,7 +20,7 @@ func TestBooleanStateConfigurationWriteOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
-		srv, err := boolcfg.New(boolcfg.Config{Features: boolcfg.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
+		srv, err := boolcfg.New(boolcfg.Config{Features: bcdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
 		if err != nil {
 			tb.Fatal(err)
 		}

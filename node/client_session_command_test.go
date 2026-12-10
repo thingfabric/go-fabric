@@ -10,9 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -25,11 +26,11 @@ import (
 // the device's server-stack sessions with the controller and has the
 // device open a session to the controller from its client stack: the
 // controller's commands then arrive on the session the device opened.
-func controllerOnClientSession(t *testing.T) (p *fabrictest.Pair, ctlAddr handshake.PeerAddress) {
+func controllerOnClientSession(t *testing.T) (p *fabrictest.Pair, ctlAddr exchange.PeerAddress) {
 	t.Helper()
 	ctx := parityCtx(t)
 	site := tcpSite(t)
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("l:1"), Name: "l"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("l:1"), Name: "l"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +38,7 @@ func controllerOnClientSession(t *testing.T) (p *fabrictest.Pair, ctlAddr handsh
 		cfg.Client = &node.ClientConfig{}
 	}}})
 	fabric := oneFabric(t, p.Device)
-	ctlAddr = handshake.PeerAddress{FabricIndex: fabric.FabricIndex, NodeID: p.Controller.Fabric().RootNodeID}
+	ctlAddr = exchange.PeerAddress{FabricIndex: fabric.FabricIndex, NodeID: p.Controller.Fabric().RootNodeID}
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		p.Device.Node().Sessions().CloseAllGraceful(time.Now().Add(time.Second))
 		pr, err := p.Device.Node().Peers().For(ctlAddr)
@@ -75,13 +76,13 @@ func controllerOnClientSession(t *testing.T) (p *fabrictest.Pair, ctlAddr handsh
 	// device already closed (R2-P6-test-3106, N6a-flake-3; a hardening,
 	// the stale window was not seen in 120 probe runs).
 	waitLive(t, "the controller to drop the device's closed server-stack sessions", func() bool {
-		opened := map[uint16]bool{}
+		opened := map[datatype.SessionID]bool{}
 		if dp := p.Device.Node().Peers().Get(ctlAddr); dp != nil {
 			for _, s := range dp.Sessions() {
 				opened[s.ID()] = true
 			}
 		}
-		for _, s := range fabrictestseam.Peer(p).Sessions() {
+		for _, s := range fabrictestseam.PairOf(p).Peer().Sessions() {
 			if !s.IsClosed() && !opened[s.PeerSessionID()] {
 				return false
 			}
@@ -92,7 +93,7 @@ func controllerOnClientSession(t *testing.T) (p *fabrictest.Pair, ctlAddr handsh
 }
 
 // clientSessionsWith is the device's client-stack sessions with addr.
-func clientSessionsWith(d *fabrictest.Device, addr handshake.PeerAddress) int {
+func clientSessionsWith(d *fabrictest.Device, addr exchange.PeerAddress) int {
 	pr := d.Node().Peers().Get(addr)
 	if pr == nil {
 		return 0
@@ -102,7 +103,7 @@ func clientSessionsWith(d *fabrictest.Device, addr handshake.PeerAddress) int {
 
 // eventuallyNoClientSession waits until the device holds no client-stack
 // session with addr.
-func eventuallyNoClientSession(t *testing.T, d *fabrictest.Device, addr handshake.PeerAddress) {
+func eventuallyNoClientSession(t *testing.T, d *fabrictest.Device, addr exchange.PeerAddress) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); clientSessionsWith(d, addr) != 0; {
 		if time.Now().After(deadline) {

@@ -17,46 +17,47 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0098
-	Name             = "DeviceEnergyManagement"
-	Revision  uint16 = 4
+	ClusterID datatype.ClusterID = 0x0098
+	Name                         = "DeviceEnergyManagement"
+	Revision  uint16             = 4
 )
 
 // Attribute ids.
 const (
-	AttrEsaType                   uint32 = 0x0000 // ESATypeEnum, M, R V, F
-	AttrEsaCanGenerate            uint32 = 0x0001 // bool, M, R V, F
-	AttrEsaState                  uint32 = 0x0002 // ESAStateEnum, M, R V
-	AttrAbsMinPower               uint32 = 0x0003 // power-mW, M, R V
-	AttrAbsMaxPower               uint32 = 0x0004 // power-mW, M, R V
-	AttrPowerAdjustmentCapability uint32 = 0x0005 // PowerAdjustCapabilityStruct, PA, R V, X Q
-	AttrForecast                  uint32 = 0x0006 // ForecastStruct, PFR | SFR, R V, X Q
-	AttrOptOutState               uint32 = 0x0007 // OptOutStateEnum, PA | STA | PAU | FA | CON, R V
+	AttrEsaType                   datatype.AttributeID = 0x0000 // ESATypeEnum, M, R V, F
+	AttrEsaCanGenerate            datatype.AttributeID = 0x0001 // bool, M, R V, F
+	AttrEsaState                  datatype.AttributeID = 0x0002 // ESAStateEnum, M, R V
+	AttrAbsMinPower               datatype.AttributeID = 0x0003 // power-mW, M, R V
+	AttrAbsMaxPower               datatype.AttributeID = 0x0004 // power-mW, M, R V
+	AttrPowerAdjustmentCapability datatype.AttributeID = 0x0005 // PowerAdjustCapabilityStruct, PA, R V, X Q
+	AttrForecast                  datatype.AttributeID = 0x0006 // ForecastStruct, PFR | SFR, R V, X Q
+	AttrOptOutState               datatype.AttributeID = 0x0007 // OptOutStateEnum, PA | STA | PAU | FA | CON, R V
 )
 
 // Command ids.
 const (
-	CmdPowerAdjustRequest             uint32 = 0x00 // request → status, PA
-	CmdCancelPowerAdjustRequest       uint32 = 0x01 // request → status, PA
-	CmdStartTimeAdjustRequest         uint32 = 0x02 // request → status, STA
-	CmdPauseRequest                   uint32 = 0x03 // request → status, PAU
-	CmdResumeRequest                  uint32 = 0x04 // request → status, PAU
-	CmdModifyForecastRequest          uint32 = 0x05 // request → status, FA
-	CmdRequestConstraintBasedForecast uint32 = 0x06 // request → status, CON
-	CmdCancelRequest                  uint32 = 0x07 // request → status, STA | FA | CON
+	CmdPowerAdjustRequest             datatype.CommandID = 0x00 // request → status, PA
+	CmdCancelPowerAdjustRequest       datatype.CommandID = 0x01 // request → status, PA
+	CmdStartTimeAdjustRequest         datatype.CommandID = 0x02 // request → status, STA
+	CmdPauseRequest                   datatype.CommandID = 0x03 // request → status, PAU
+	CmdResumeRequest                  datatype.CommandID = 0x04 // request → status, PAU
+	CmdModifyForecastRequest          datatype.CommandID = 0x05 // request → status, FA
+	CmdRequestConstraintBasedForecast datatype.CommandID = 0x06 // request → status, CON
+	CmdCancelRequest                  datatype.CommandID = 0x07 // request → status, STA | FA | CON
 )
 
 // Event ids.
 const (
-	EventPowerAdjustStart uint32 = 0x00 // info, PA
-	EventPowerAdjustEnd   uint32 = 0x01 // info, PA
-	EventPaused           uint32 = 0x02 // info, PAU
-	EventResumed          uint32 = 0x03 // info, PAU
+	EventPowerAdjustStart datatype.EventID = 0x00 // info, PA
+	EventPowerAdjustEnd   datatype.EventID = 0x01 // info, PA
+	EventPaused           datatype.EventID = 0x02 // info, PAU
+	EventResumed          datatype.EventID = 0x03 // info, PAU
 )
 
 // Feature is a DeviceEnergyManagement FeatureMap bit.

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -39,7 +40,7 @@ func (c *nowHookClock) Now() time.Time {
 func (c *nowHookClock) armAtInfosLastRead(t *testing.T, e *sessionEvents, id uint16, hook func()) {
 	t.Helper()
 	c.calls.Store(0)
-	if _, ok := e.info(id); !ok {
+	if _, ok := e.info(datatype.SessionID(id)); !ok {
 		t.Fatal("the session is not in the table")
 	}
 	c.at.Store(c.calls.Load())
@@ -70,7 +71,7 @@ func (c *sessionEventCounts) list() []string {
 func sessionEventsNode(t *testing.T) (*Node, *nowHookClock, uint16) {
 	t.Helper()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	clk := &nowHookClock{}
 	cfg.Clock = clk
 	n := newMDNSTestNode(t, cfg)
@@ -78,7 +79,7 @@ func sessionEventsNode(t *testing.T) (*Node, *nowHookClock, uint16) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return n, clk, entry.SessionID
+	return n, clk, uint16(entry.SessionID)
 }
 
 // TestSessionClosedWhileOpenedRecordsItLeavesNoOpenSession: a session that
@@ -94,17 +95,17 @@ func TestSessionClosedWhileOpenedRecordsItLeavesNoOpenSession(t *testing.T) {
 		OnSessionClosed: func(SessionInfo) { got.add("closed") },
 	})
 	closeIt := func() {
-		if err := n.sec.sessions.Close(id); err != nil {
+		if err := n.sec.sessions.Close(datatype.SessionID(id)); err != nil {
 			t.Error(err)
 		}
 	}
 	clk.armAtInfosLastRead(t, &n.sessionEvents, id, closeIt)
-	n.sessionEvents.opened(id)
+	n.sessionEvents.opened(datatype.SessionID(id))
 	if clk.hook.Load() != nil {
 		t.Fatal("opened read no clock: the close did not run inside it")
 	}
 	n.sessionEvents.mu.Lock()
-	_, stale := n.sessionEvents.known[id]
+	_, stale := n.sessionEvents.known[datatype.SessionID(id)]
 	n.sessionEvents.mu.Unlock()
 	if stale {
 		t.Error("the closed session stays recorded as announced")
@@ -122,7 +123,7 @@ func TestSessionClosedDuringItsOpenHookReportsOpenBeforeClose(t *testing.T) {
 	n, _, id := sessionEventsNode(t)
 	var second sessionEventCounts
 	n.Observe(Observers{OnSessionOpened: func(SessionInfo) {
-		if err := n.sec.sessions.Close(id); err != nil {
+		if err := n.sec.sessions.Close(datatype.SessionID(id)); err != nil {
 			t.Error(err)
 		}
 	}})
@@ -130,7 +131,7 @@ func TestSessionClosedDuringItsOpenHookReportsOpenBeforeClose(t *testing.T) {
 		OnSessionOpened: func(SessionInfo) { second.add("opened") },
 		OnSessionClosed: func(SessionInfo) { second.add("closed") },
 	})
-	n.sessionEvents.opened(id)
+	n.sessionEvents.opened(datatype.SessionID(id))
 	if events := second.list(); len(events) != 2 || events[0] != "opened" || events[1] != "closed" {
 		t.Errorf("the second observer's hooks %v, want [opened closed]", events)
 	}

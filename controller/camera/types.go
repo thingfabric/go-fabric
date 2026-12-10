@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The quirks of tested cameras that this package works around, each a named
@@ -191,8 +192,8 @@ type allocatedSnapshotStream struct {
 // packages/ws-controller/src/camera/cameraTypes.ts:123-132 at 0bd06f2.
 type managedSession struct {
 	webRTCSessionID uint16
-	nodeID          uint64
-	endpointID      uint16
+	nodeID          datatype.NodeID
+	endpointID      datatype.EndpointNumber
 	connectionID    string
 	// clientSessionKey is the owner's own name for the session; "" when it
 	// gave none. matterjs-server's record also carries the session's video
@@ -257,8 +258,8 @@ type cameraSessionEnded struct {
 	// life is the ended session's identity (managedSession.life); nil for
 	// an id no registration named.
 	life            *lifecycle
-	nodeID          uint64
-	endpointID      uint16
+	nodeID          datatype.NodeID
+	endpointID      datatype.EndpointNumber
 	webRTCSessionID uint16
 	// ownerID is the connection that established the session; "" for a
 	// session with no recorded owner, which every camera-aware connection

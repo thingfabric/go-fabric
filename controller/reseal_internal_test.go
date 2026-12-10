@@ -4,6 +4,7 @@
 package controller
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -25,16 +26,16 @@ func TestEraseDropsTheRegistrysSealMark(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.SaveEntries(context.Background(), "n", keptCodeEntry); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Erase(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.New(db).Save("m", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := sqlstore.New(db).SaveEntries(context.Background(), "m", keptCodeEntry); err != nil {
 		t.Errorf("a kept code without a sealer after the factory reset: %v", err)
 	}
-	if err := sqlstore.New(db).EraseNode("m"); err != nil {
+	if err := sqlstore.New(db).EraseNode(context.Background(), "m"); err != nil {
 		t.Fatal(err)
 	}
 	other, err := New(ctx, sealerConfig(db, aesSealer(t, 8)))
@@ -61,7 +62,7 @@ func TestNewOpensWithAnOwedRegistryScrub(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.SaveEntries(context.Background(), "n", keptCodeEntry); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Close(ctx); err != nil {
@@ -79,8 +80,8 @@ WHEN OLD.key = 'sqlstore.seal_scrub_owed' BEGIN SELECT RAISE(ABORT, 'kept'); END
 	if owed, err := sealed.nodeStore.ScrubOwed(ctx); err != nil || !owed {
 		t.Errorf("the registry's ScrubOwed = %v, %v; want true", owed, err)
 	}
-	eps, err := sealed.nodeStore.Load("n")
-	if err != nil || len(eps) != 1 || string(eps[0].Clusters[0].Values[0]) != keptCode {
+	eps, err := sealed.nodeStore.LoadEntry(context.Background(), "n", onboardingCodeEntry)
+	if err != nil || string(eps[0]) != keptCode {
 		t.Errorf("the kept code under the owed scrub: %+v, %v", eps, err)
 	}
 }
@@ -105,7 +106,7 @@ func TestResealMovesTheControllersDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	fabricID := c.Fabric().FabricID
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.SaveEntries(context.Background(), "n", keptCodeEntry); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Close(ctx); err != nil {
@@ -116,7 +117,7 @@ func TestResealMovesTheControllersDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	var oldCode []byte
-	if err := db.QueryRowContext(ctx, `SELECT value FROM matter_client_values WHERE node_id = 'n'`).Scan(&oldCode); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT value FROM matter_client_entries WHERE node_id = 'n'`).Scan(&oldCode); err != nil {
 		t.Fatal(err)
 	}
 
@@ -127,13 +128,13 @@ func TestResealMovesTheControllersDatabase(t *testing.T) {
 	}
 	// One transaction: a registry value that does not open under the old
 	// key fails Reseal after store's half ran, and store's half rolls back.
-	if _, err := db.ExecContext(ctx, `UPDATE matter_client_values SET node_id = 'moved' WHERE node_id = 'n'`); err != nil {
+	if _, err := db.ExecContext(ctx, `UPDATE matter_client_entries SET node_id = 'moved' WHERE node_id = 'n'`); err != nil {
 		t.Fatal(err)
 	}
 	if err := Reseal(ctx, db, old, next); !errors.Is(err, store.ErrUnseal) {
 		t.Errorf("Reseal over a registry value that does not open = %v, want store.ErrUnseal", err)
 	}
-	if _, err := db.ExecContext(ctx, `UPDATE matter_client_values SET node_id = 'n' WHERE node_id = 'moved'`); err != nil {
+	if _, err := db.ExecContext(ctx, `UPDATE matter_client_entries SET node_id = 'n' WHERE node_id = 'moved'`); err != nil {
 		t.Fatal(err)
 	}
 	if again, err := New(ctx, sealerConfig(db, old)); err != nil {
@@ -159,8 +160,8 @@ func TestResealMovesTheControllersDatabase(t *testing.T) {
 	if f := moved.Fabric(); f.FabricID != fabricID {
 		t.Errorf("the fabric after Reseal: %x, want %x", f.FabricID, fabricID)
 	}
-	eps, err := moved.nodeStore.Load("n")
-	if err != nil || len(eps) != 1 || string(eps[0].Clusters[0].Values[0]) != keptCode {
+	eps, err := moved.nodeStore.LoadEntry(context.Background(), "n", onboardingCodeEntry)
+	if err != nil || string(eps[0]) != keptCode {
 		t.Errorf("the kept code after Reseal: %+v, %v", eps, err)
 	}
 	for _, owed := range []func() (bool, error){

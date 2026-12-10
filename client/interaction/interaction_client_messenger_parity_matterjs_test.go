@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -141,7 +142,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 			t.Fatalf("SubscribeRequest %+v (%v)", sr, err)
 		}
 		priming := encode(t, func(e *tlv.Encoder) {
-			im.ReportData{HasSubscription: true, SubscriptionID: 1}.MarshalTLV(e, func(*tlv.Encoder, tlv.Tag, im.AttributeValue) {})
+			im.ReportData{HasSubscription: true, SubscriptionID: 1}.MarshalTLV(e, func(*tlv.Encoder, tlv.Tag, im.AttributeValue) error { return nil })
 		})
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeReportData, priming)
 		status := s.next(t)
@@ -204,7 +205,7 @@ func icmOctetList(n int) spec.Node {
 
 // icmWrite is attributeData of InteractionClientMessengerTest.ts:535-544:
 // endpoint 1, cluster 0x1234.
-func icmWrite(attribute uint32, value spec.Node) interaction.WriteRequest {
+func icmWrite(attribute datatype.AttributeID, value spec.Node) interaction.WriteRequest {
 	return interaction.WriteRequest{Path: attrPath(1, 0x1234, attribute), Value: interaction.Raw(value)}
 }
 
@@ -243,7 +244,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 			t.Fatalf("WriteRequest %+v (%v)", wr, err)
 		}
 		for i, w := range wr.Writes {
-			if w.Path != attrPath(1, 0x1234, uint32(i+1)) || w.HasDataVersion || !bytes.Equal(w.Value.Value.(spec.Node).El.Octets, icmEntry) {
+			if w.Path != attrPath(1, 0x1234, datatype.AttributeID(i+1)) || w.HasDataVersion || !bytes.Equal(w.Value.Value.(spec.Node).El.Octets, icmEntry) {
 				t.Fatalf("write %d: %+v", i, w.Path)
 			}
 		}
@@ -278,14 +279,14 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 		small := func(n int) []im.AttributeWrite {
 			out := make([]im.AttributeWrite, 0, n)
 			for i := range n {
-				out = append(out, im.AttributeWrite{Path: attrPath(1, 0x1234, uint32(i)), Value: im.AttributeValue{Value: true}})
+				out = append(out, im.AttributeWrite{Path: attrPath(1, 0x1234, datatype.AttributeID(i)), Value: im.AttributeValue{Value: true}})
 			}
 			return out
 		}
 		size := func(f func(*tlv.Encoder)) int { return len(encode(t, f)) }
 		requestSize := func(n int) int {
 			return size(func(e *tlv.Encoder) {
-				im.WriteRequest{Writes: small(n)}.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) { e.PutBool(tag, true) })
+				im.WriteRequest{Writes: small(n)}.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error { e.PutBool(tag, true); return nil })
 			})
 		}
 		count := 1
@@ -301,7 +302,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 		}
 		writes := make([]interaction.WriteRequest, 0, count)
 		for i := range count {
-			writes = append(writes, interaction.WriteRequest{Path: attrPath(1, 0x1234, uint32(i)), Value: interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}})})
+			writes = append(writes, interaction.WriteRequest{Path: attrPath(1, 0x1234, datatype.AttributeID(i)), Value: interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}})})
 		}
 		s := newScripted(t)
 		c := interaction.New(s.mgr, s.session, nil)
@@ -315,7 +316,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 			c := interaction.New(s.mgr, s.session, nil)
 			writes := make([]interaction.WriteRequest, 0, 10)
 			for i := range 10 {
-				writes = append(writes, icmWrite(uint32(i), icmOctets(icmEntry)))
+				writes = append(writes, icmWrite(datatype.AttributeID(i), icmOctets(icmEntry)))
 			}
 			opts := interaction.WriteOptions{Timed: flag == "timedRequest", SuppressResponse: flag == "suppressResponse"}
 			icmRefused(t, s, writeAsync(c, writes, opts))
@@ -347,7 +348,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 		s := newScripted(t)
 		c := interaction.New(s.mgr, s.session, nil)
 		w := icmWrite(1, icmOctetList(2))
-		version := uint32(7)
+		version := datatype.DataVersion(7)
 		w.DataVersion = &version
 		done := writeAsync(c, []interaction.WriteRequest{w}, interaction.WriteOptions{Timed: true})
 		timed := s.next(t)

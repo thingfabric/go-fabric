@@ -10,6 +10,7 @@ package commissioner
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -36,11 +37,11 @@ func TestFabricAuthorityRotation(t *testing.T) {
 		t.Parallel()
 		// :130-163.
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
-		initial, err := a.CreateFabric(cfgOf(st, []uint32{0x00010001}))
+		initial, err := a.CreateFabric(context.Background(), cfgOf(st, []uint32{0x00010001}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		rotated, err := a.DefaultFabric(cfgOf(st, []uint32{0x00010001}), true)
+		rotated, err := a.DefaultFabric(context.Background(), cfgOf(st, []uint32{0x00010001}), true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,11 +61,11 @@ func TestFabricAuthorityRotation(t *testing.T) {
 		// :207-234 and "rotatedFabricIndices Set correctly prevents
 		// duplicate rotations" (:236-259).
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
-		initial, err := a.CreateFabric(cfgOf(st, nil))
+		initial, err := a.CreateFabric(context.Background(), cfgOf(st, nil))
 		if err != nil {
 			t.Fatal(err)
 		}
-		first, err := a.DefaultFabric(cfgOf(st, nil), true)
+		first, err := a.DefaultFabric(context.Background(), cfgOf(st, nil), true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +73,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 			t.Fatal("the first call did not rotate")
 		}
 		for range 2 {
-			again, err := a.DefaultFabric(cfgOf(st, nil), true)
+			again, err := a.DefaultFabric(context.Background(), cfgOf(st, nil), true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -81,7 +82,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 			}
 		}
 		// Another authority is another runtime.
-		next, err := NewFabricAuthority(a.CA(), nil).DefaultFabric(cfgOf(st, nil), true)
+		next, err := NewFabricAuthority(a.CA(), nil).DefaultFabric(context.Background(), cfgOf(st, nil), true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,14 +95,14 @@ func TestFabricAuthorityRotation(t *testing.T) {
 		// :261-288: a later load sees the rotated key.
 		c, st := faCA(t), &ca.MemoryStore{}
 		a := NewFabricAuthority(c, nil)
-		if _, err := a.CreateFabric(cfgOf(st, nil)); err != nil {
+		if _, err := a.CreateFabric(context.Background(), cfgOf(st, nil)); err != nil {
 			t.Fatal(err)
 		}
-		rotated, err := a.DefaultFabric(cfgOf(st, nil), true)
+		rotated, err := a.DefaultFabric(context.Background(), cfgOf(st, nil), true)
 		if err != nil {
 			t.Fatal(err)
 		}
-		loaded, err := NewFabric(c, cfgOf(st, nil))
+		loaded, err := NewFabric(context.Background(), c, cfgOf(st, nil))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -113,11 +114,11 @@ func TestFabricAuthorityRotation(t *testing.T) {
 		t.Parallel()
 		// :290-307.
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
-		initial, err := a.CreateFabric(cfgOf(st, nil))
+		initial, err := a.CreateFabric(context.Background(), cfgOf(st, nil))
 		if err != nil {
 			t.Fatal(err)
 		}
-		again, err := a.DefaultFabric(cfgOf(st, nil), false)
+		again, err := a.DefaultFabric(context.Background(), cfgOf(st, nil), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -137,10 +138,10 @@ func TestFabricAuthorityRotation(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
 			a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
-			if _, err := a.CreateFabric(cfgOf(st, row.cats)); err != nil {
+			if _, err := a.CreateFabric(context.Background(), cfgOf(st, row.cats)); err != nil {
 				t.Fatal(err)
 			}
-			rotated, err := a.DefaultFabric(cfgOf(st, nil), true)
+			rotated, err := a.DefaultFabric(context.Background(), cfgOf(st, nil), true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -158,20 +159,20 @@ func TestFabricAuthorityRotation(t *testing.T) {
 		st1, st2 := &ca.MemoryStore{}, &ca.MemoryStore{}
 		cfg2 := cfgOf(st2, nil)
 		cfg2.FabricID, cfg2.FabricIndex = 2, 2
-		f1, err := a.CreateFabric(cfgOf(st1, nil))
+		f1, err := a.CreateFabric(context.Background(), cfgOf(st1, nil))
 		if err != nil {
 			t.Fatal(err)
 		}
-		f2, err := a.CreateFabric(cfg2)
+		f2, err := a.CreateFabric(context.Background(), cfg2)
 		if err != nil {
 			t.Fatal(err)
 		}
-		r1, err := a.DefaultFabric(cfgOf(st1, nil), true)
+		r1, err := a.DefaultFabric(context.Background(), cfgOf(st1, nil), true)
 		if err != nil {
 			t.Fatal(err)
 		}
 		cfg2.FabricID = 0
-		r2, err := a.DefaultFabric(cfg2, true)
+		r2, err := a.DefaultFabric(context.Background(), cfg2, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -187,12 +188,12 @@ func TestFabricAuthorityRotation(t *testing.T) {
 		// FabricAuthority.ts:190-193.
 		c := faCA(t)
 		a := NewFabricAuthority(c, nil)
-		f, err := a.CreateFabric(FabricConfig{FabricID: 1, RootNodeID: 100})
+		f, err := a.CreateFabric(context.Background(), FabricConfig{FabricID: 1, RootNodeID: 100})
 		if err != nil {
 			t.Fatal(err)
 		}
 		f.RootNodeID = 101
-		if _, err := a.rotate(f, FabricConfig{}); !errors.Is(err, ErrNodeIDChanged) {
+		if _, err := a.rotate(context.Background(), f, FabricConfig{}); !errors.Is(err, ErrNodeIDChanged) {
 			t.Fatalf("err %v, want ErrNodeIDChanged", err)
 		}
 	})
@@ -200,12 +201,12 @@ func TestFabricAuthorityRotation(t *testing.T) {
 		t.Parallel()
 		// :97-99.
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
-		if _, err := a.CreateFabric(cfgOf(st, nil)); err != nil {
+		if _, err := a.CreateFabric(context.Background(), cfgOf(st, nil)); err != nil {
 			t.Fatal(err)
 		}
 		cfg := cfgOf(st, nil)
 		cfg.Label = "renamed"
-		f, err := a.DefaultFabric(cfg, false)
+		f, err := a.DefaultFabric(context.Background(), cfg, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -223,20 +224,20 @@ func TestFabricAuthorityFabricAdded(t *testing.T) {
 	a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 	var added []*Fabric
 	stop := a.OnFabricAdded(func(f *Fabric) {
-		if _, ok, _ := st.LoadFabric(); !ok {
+		if _, ok, _ := st.LoadFabric(context.Background()); !ok {
 			t.Error("fabricAdded before the fabric was persisted")
 		}
 		added = append(added, f)
 	})
-	f, err := a.CreateFabric(FabricConfig{FabricID: 1, RootNodeID: 100, Store: st})
+	f, err := a.CreateFabric(context.Background(), FabricConfig{FabricID: 1, RootNodeID: 100, Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.DefaultFabric(FabricConfig{Store: st}, true); err != nil {
+	if _, err := a.DefaultFabric(context.Background(), FabricConfig{Store: st}, true); err != nil {
 		t.Fatal(err)
 	}
 	stop()
-	if _, err := a.CreateFabric(FabricConfig{FabricID: 2, RootNodeID: 100}); err != nil {
+	if _, err := a.CreateFabric(context.Background(), FabricConfig{FabricID: 2, RootNodeID: 100}); err != nil {
 		t.Fatal(err)
 	}
 	if len(added) != 1 || added[0] != f {

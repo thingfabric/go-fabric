@@ -13,18 +13,21 @@
 // bridge decodes the cluster's request payloads.
 package powersourceconfiguration
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x002E
-	Name             = "PowerSourceConfiguration"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x002E
+	Name                         = "PowerSourceConfiguration"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrSources uint32 = 0x0000 // list[endpoint-no], M, R V, N
+	AttrSources datatype.AttributeID = 0x0000 // list[endpoint-no], M, R V, N
 )
 
 // Definition is the PowerSourceConfiguration cluster definition.

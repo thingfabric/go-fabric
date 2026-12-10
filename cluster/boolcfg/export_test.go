@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // WriteSensitivityThroughSink hands level to the server's Sink as the
@@ -20,9 +21,9 @@ func WriteSensitivityThroughSink(ctx context.Context, s *Server, level uint8) er
 
 // HoldNextPublish makes the first publish of s that names attrID signal
 // entered and wait until release closes.
-func HoldNextPublish(s *Server, attrID uint32, entered chan<- struct{}, release <-chan struct{}) {
+func HoldNextPublish(s *Server, attrID datatype.AttributeID, entered chan<- struct{}, release <-chan struct{}) {
 	var held atomic.Bool
-	s.publishing = func(values map[uint32]any) {
+	s.publishing = func(values map[datatype.AttributeID]any) {
 		if _, ok := values[attrID]; !ok || !held.CompareAndSwap(false, true) {
 			return
 		}

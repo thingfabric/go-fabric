@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/surface/surfacetest"
 )
@@ -140,8 +141,8 @@ const zeroPoliciesDigest = "fc6822f08d6c5d98a1632f05ea480c2666bc0701ab657f565000
 
 func TestAheadSet(t *testing.T) {
 	s := surface.AheadSet{
-		rowB: {Features: 0x200, Events: []uint32{3}},
-		rowA: {Features: 0x80, Attributes: []uint32{0x51}, Commands: []uint32{4}},
+		rowB: {Features: 0x200, Events: []datatype.EventID{3}},
+		rowA: {Features: 0x80, Attributes: []datatype.AttributeID{0x51}, Commands: []datatype.CommandID{4}},
 	}
 	if !slices.Equal(s.IDs(), []string{rowA, rowB}) {
 		t.Errorf("IDs() = %v", s.IDs())
@@ -192,46 +193,5 @@ func TestIDsDecodeBothForms(t *testing.T) {
 		if err := json.Unmarshal([]byte(bad), &s); err == nil {
 			t.Errorf("%s decoded", bad)
 		}
-	}
-}
-
-// TestRetiredExtensionSelectsNothing: a retired register ID
-// (surface.RetiredExtensions) stays nameable in Policies.Extensions for its
-// deprecation window and has no effect — the digest and the report are
-// those of the policies without it, Has and IDs still show it as the host
-// named it, and an element tagged with another row is still refused
-// (owner decision 740).
-func TestRetiredExtensionSelectsNothing(t *testing.T) {
-	retired := surface.RetiredExtensions()
-	if !slices.Contains(retired, "BD-chip-Thermostat-Schedules") || !slices.IsSorted(retired) {
-		t.Fatalf("RetiredExtensions() = %v, want BD-chip-Thermostat-Schedules, sorted", retired)
-	}
-	for _, id := range retired {
-		if !surface.ExtensionRetired(id) {
-			t.Errorf("ExtensionRetired(%q) = false", id)
-		}
-	}
-	if surface.ExtensionRetired(rowA) {
-		t.Errorf("ExtensionRetired(%q) = true", rowA)
-	}
-	named := surface.Policies{Extensions: surface.NewExtensions(retired...)}
-	if named.Digest() != (surface.Policies{}).Digest() {
-		t.Error("a retired ID moves the digest")
-	}
-	if r := named.Report(); r.Extensions != nil || r.Policies != (surface.Policies{}).Digest() {
-		t.Errorf("report %+v names a retired ID", r)
-	}
-	withA := surface.Policies{Extensions: surface.NewExtensions(append([]string{rowA}, retired...)...)}
-	if withA.Digest() != (surface.Policies{Extensions: surface.NewExtensions(rowA)}).Digest() {
-		t.Error("a retired ID beside an enabled row moves the digest")
-	}
-	if r := withA.Report(); !slices.Equal(r.Extensions, []string{rowA}) {
-		t.Errorf("report extensions %v, want [%s]", r.Extensions, rowA)
-	}
-	if !named.Extensions.Has(retired[0]) || !slices.Equal(named.Extensions.IDs(), retired) {
-		t.Errorf("Has/IDs do not show the named IDs: %v", named.Extensions.IDs())
-	}
-	if _, _, err := surface.Evaluate(aheadCandidates(), named); !errors.Is(err, surface.ErrExtensionNotEnabled) {
-		t.Errorf("err = %v, want the rows still refused", err)
 	}
 }

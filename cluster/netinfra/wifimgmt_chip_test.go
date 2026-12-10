@@ -5,14 +5,19 @@ package netinfra_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"slices"
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	wdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -35,9 +40,9 @@ func newWiFi(t *testing.T) *netinfra.WiFiManagementServer {
 }
 
 // readNullable reads attrID: nil for null.
-func readNullable(t *testing.T, s *netinfra.WiFiManagementServer, attrID uint32) any {
+func readNullable(t *testing.T, s *netinfra.WiFiManagementServer, attrID datatype.AttributeID) any {
 	t.Helper()
-	v, ok := s.MatterRead(attrID)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attrID)
 	}
@@ -48,7 +53,7 @@ func readNullable(t *testing.T, s *netinfra.WiFiManagementServer, attrID uint32)
 func TestWiFiNetworkManagementCluster_AttributeListTest(t *testing.T) {
 	t.Parallel()
 	got := clusterAttributes(newWiFi(t))
-	if want := []uint32{wdef.AttrSsid, wdef.AttrPassphraseSurrogate}; !slices.Equal(got, want) {
+	if want := []datatype.AttributeID{wdef.AttrSsid, wdef.AttrPassphraseSurrogate}; !slices.Equal(got, want) {
 		t.Errorf("attributes %v, want %v", got, want)
 	}
 }
@@ -57,17 +62,17 @@ func TestWiFiNetworkManagementCluster_AttributeListTest(t *testing.T) {
 func TestWiFiNetworkManagementCluster_ReadGlobalAttributesTest(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	if rev, _ := s.MatterRead(0xFFFD); rev != wdef.Revision {
+	if rev, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD); rev != wdef.Revision {
 		t.Errorf("ClusterRevision %v, want %d", rev, wdef.Revision)
 	}
-	if fm, _ := s.MatterRead(0xFFFC); fm != uint32(0) {
+	if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0", fm)
 	}
-	cmds := s.MatterAcceptedCommands()
-	if !slices.Equal(cmds, []uint32{wdef.CmdNetworkPassphraseRequest}) {
+	cmds := s.MatterDescribe().AcceptedCommands
+	if !slices.Equal(cmds, []datatype.CommandID{wdef.CmdNetworkPassphraseRequest}) {
 		t.Errorf("AcceptedCommandList %v", cmds)
 	}
-	if gen := s.MatterGeneratedCommands(); !slices.Equal(gen, []uint32{wdef.CmdNetworkPassphraseResponse}) {
+	if gen := s.MatterDescribe().GeneratedCommands; !slices.Equal(gen, []datatype.CommandID{wdef.CmdNetworkPassphraseResponse}) {
 		t.Errorf("GeneratedCommandList %v", gen)
 	}
 }
@@ -102,7 +107,7 @@ func TestWiFiNetworkManagementCluster_SetNetworkCredentials(t *testing.T) {
 	if v := readNullable(t, s, wdef.AttrPassphraseSurrogate); v == nil {
 		t.Error("PassphraseSurrogate null with credentials")
 	}
-	if !dirty.has(wdef.AttrSsid) || !dirty.has(wdef.AttrPassphraseSurrogate) {
+	if !dirty.has(uint32(wdef.AttrSsid)) || !dirty.has(uint32(wdef.AttrPassphraseSurrogate)) {
 		t.Error("Ssid and PassphraseSurrogate not reported")
 	}
 	// The same credentials again report nothing.
@@ -133,7 +138,7 @@ func TestWiFiNetworkManagementCluster_ClearNetworkCredentials(t *testing.T) {
 	if v := readNullable(t, s, wdef.AttrPassphraseSurrogate); v != nil {
 		t.Errorf("PassphraseSurrogate %v, want null", v)
 	}
-	if !dirty.has(wdef.AttrSsid) || !dirty.has(wdef.AttrPassphraseSurrogate) {
+	if !dirty.has(uint32(wdef.AttrSsid)) || !dirty.has(uint32(wdef.AttrPassphraseSurrogate)) {
 		t.Error("Ssid and PassphraseSurrogate not reported")
 	}
 	// Clearing again reports nothing.
@@ -252,8 +257,8 @@ func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestSuccess(t *testing
 func TestWiFiManagementCredentialsAreNotHeldAttributes(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	if err := s.SetAttributes(map[uint32]any{wdef.AttrSsid: []byte("x")}); err == nil {
+	if err := s.SetAttributes(specbase.Values{wdef.AttrSsid: []byte("x")}); err == nil {
 		t.Error("SetAttributes moved Ssid")
 	}
-	mustT(t, s.SetAttributes(map[uint32]any{wdef.AttrSsid: nil}))
+	mustT(t, s.SetAttributes(specbase.Values{wdef.AttrSsid: nil}))
 }

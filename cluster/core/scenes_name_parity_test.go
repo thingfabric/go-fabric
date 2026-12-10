@@ -8,6 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -21,18 +25,18 @@ import (
 func TestScenesAddSceneNameLengthParity(t *testing.T) {
 	t.Parallel()
 	s, _ := newScenes(t, &sceneOnOff{}, nil)
-	long := invoke(t, s, 0x00, core.AddSceneRequest{GroupID: 0x0101, SceneID: 1, SceneName: "seventeen-chars-x"}).(core.SceneStatusResponse)
+	long := invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0x0101, SceneId: 1, SceneName: "seventeen-chars-x"}).(core.SceneStatusResponse)
 	if long.Status != im.StatusConstraintError || long.SceneID != 1 || long.GroupID != 0x0101 {
 		t.Fatalf("AddScene with 17 characters: %+v, want CONSTRAINT_ERROR", long)
 	}
-	if v := invoke(t, s, 0x01, core.SceneRef{GroupID: 0x0101, SceneID: 1}).(core.ViewSceneResponse); v.Status != im.StatusNotFound {
+	if v := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 1}).(core.ViewSceneResponse); v.Status != im.StatusNotFound {
 		t.Fatalf("ViewScene after the refused AddScene: %v, want NOT_FOUND", v.Status)
 	}
 	name := strings.Repeat("ä", 8) // 8 characters, 16 bytes
-	if r := invoke(t, s, 0x00, core.AddSceneRequest{GroupID: 0x0101, SceneID: 2, SceneName: name}).(core.SceneStatusResponse); r.Status != im.StatusSuccess {
+	if r := invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 0x0101, SceneId: 2, SceneName: name}).(core.SceneStatusResponse); r.Status != im.StatusSuccess {
 		t.Fatalf("AddScene with 16 bytes: %v", r.Status)
 	}
-	if v := invoke(t, s, 0x01, core.SceneRef{GroupID: 0x0101, SceneID: 2}).(core.ViewSceneResponse); v.SceneName != name {
+	if v := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 2}).(core.ViewSceneResponse); v.SceneName != name {
 		t.Fatalf("ViewScene name %q, want %q", v.SceneName, name)
 	}
 }
@@ -43,15 +47,15 @@ func TestScenesAddSceneNameLengthParity(t *testing.T) {
 // accessing fabric gets none (W3-clucore-14).
 func TestScenesFabricSceneInfoWithoutFabrics(t *testing.T) {
 	t.Parallel()
-	srv, err := core.NewScenesManagement(core.ScenesConfig{State: core.NewScenesState(nil)})
+	srv, err := core.NewScenesManagement(core.ScenesConfig{State: mustNew(core.NewScenesState(core.ScenesStateConfig{}))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := srv.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 3), 0x0002)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true}), 0x0002)
 	if info := v.([]core.SceneInfoStruct); len(info) != 1 || info[0].FabricIndex != 3 {
 		t.Fatalf("FabricSceneInfo for fabric 3: %+v, want its own entry", info)
 	}
-	v, _ = srv.MatterReadFiltered(context.Background(), 0x0002)
+	v, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if info := v.([]core.SceneInfoStruct); len(info) != 0 {
 		t.Fatalf("FabricSceneInfo without an accessing fabric: %+v, want none", info)
 	}

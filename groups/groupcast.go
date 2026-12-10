@@ -10,6 +10,8 @@ import (
 	"net"
 	"slices"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -56,11 +58,11 @@ type GroupProperties struct {
 // (groupcast.element.ts MembershipStruct), derived from its sources: the
 // Groupcast properties, the group table and the GroupKeyMap.
 type GroupcastMembership struct {
-	FabricIndex uint8
-	GroupID     uint16
+	FabricIndex datatype.FabricIndex
+	GroupID     datatype.GroupID
 	// Endpoints are the group's local member endpoints, in the order they
 	// joined; empty for a group without one.
-	Endpoints []uint16
+	Endpoints []datatype.EndpointNumber
 	// KeySetID is the key set GroupKeyMap binds the group to, or
 	// [UnmappedKeySetID].
 	KeySetID        uint16
@@ -71,7 +73,7 @@ type GroupcastMembership struct {
 // multicastAddress returns the address a group of f is received on.
 // Mirrors matter.js Groups.multicastAddress: IanaAddr shares FF05::FA,
 // everything else uses the per-group address. Called with m.mu held.
-func (f *fabricGroups) multicastAddress(groupID uint16) net.IP {
+func (f *fabricGroups) multicastAddress(groupID datatype.GroupID) net.IP {
 	if p, ok := f.props[groupID]; ok && p.McastAddrPolicy == PolicyIanaAddr {
 		return slices.Clone(IANAGroupcastAddress)
 	}
@@ -81,7 +83,7 @@ func (f *fabricGroups) multicastAddress(groupID uint16) net.IP {
 // MulticastAddressFor returns the multicast address groupID of the fabric is
 // received on, following its policy. Mirrors matter.js
 // FabricGroups.multicastAddressFor. Group id 0 is [ErrInvalidGroupID].
-func (m *Manager) MulticastAddressFor(ctx context.Context, fabricIndex uint8, groupID uint16) (net.IP, error) {
+func (m *Manager) MulticastAddressFor(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (net.IP, error) {
 	// Mirrors matter.js packages/protocol/src/groups/Groups.ts:98-99
 	// (GroupId.assertGroupId refuses the unspecified group id 0).
 	if groupID == 0 {
@@ -118,7 +120,7 @@ func (m *Manager) GroupcastMemberships(ctx context.Context) ([]GroupcastMembersh
 // fabricMembershipsLocked derives one fabric's Membership entries. Called
 // with m.mu held.
 func (m *Manager) fabricMembershipsLocked(f *fabricGroups) []GroupcastMembership {
-	ids := make([]uint16, 0, len(f.props)+len(f.table))
+	ids := make([]datatype.GroupID, 0, len(f.props)+len(f.table))
 	for id := range f.props {
 		ids = append(ids, id)
 	}
@@ -131,7 +133,7 @@ func (m *Manager) fabricMembershipsLocked(f *fabricGroups) []GroupcastMembership
 	out := make([]GroupcastMembership, 0, len(ids))
 	for _, id := range ids {
 		e := GroupcastMembership{
-			FabricIndex: f.index, GroupID: id, Endpoints: []uint16{},
+			FabricIndex: f.index, GroupID: id, Endpoints: []datatype.EndpointNumber{},
 			KeySetID: UnmappedKeySetID, McastAddrPolicy: DefaultMcastAddrPolicy,
 		}
 		if t, ok := f.table[id]; ok {
@@ -154,7 +156,7 @@ func (m *Manager) fabricMembershipsLocked(f *fabricGroups) []GroupcastMembership
 // Mirrors matter.js GroupcastServer #upsertGroupProperties. A policy change
 // of a group with member endpoints moves its multicast membership, as
 // ServerGroupNetworking rebinds on a policy change.
-func (m *Manager) SetGroupProperties(ctx context.Context, fabricIndex uint8, groupID uint16, policy *uint8, hasAuxiliaryACL *bool) error {
+func (m *Manager) SetGroupProperties(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, policy *uint8, hasAuxiliaryACL *bool) error {
 	// Computed under mu, written to the store under storeMu alone,
 	// installed under mu again (Manager.storeMu).
 	m.storeMu.Lock()
@@ -203,7 +205,7 @@ func (m *Manager) SetGroupProperties(ctx context.Context, fabricIndex uint8, gro
 
 // RemoveGroupProperties deletes the Groupcast properties of a group.
 // Mirrors matter.js GroupcastServer #removeGroupProperties.
-func (m *Manager) RemoveGroupProperties(ctx context.Context, fabricIndex uint8, groupID uint16) error {
+func (m *Manager) RemoveGroupProperties(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
 	m.storeMu.Lock()
 	f, err := m.fabricStore(ctx, fabricIndex)
 	if err != nil {
@@ -235,7 +237,7 @@ func (m *Manager) RemoveGroupProperties(ctx context.Context, fabricIndex uint8, 
 
 // hasEndpoints reports whether the group table holds an endpoint of
 // groupID. Called with m.mu held.
-func (f *fabricGroups) hasEndpoints(groupID uint16) bool {
+func (f *fabricGroups) hasEndpoints(groupID datatype.GroupID) bool {
 	e, ok := f.table[groupID]
 	return ok && len(e.Endpoints) > 0
 }
@@ -247,13 +249,13 @@ func (f *fabricGroups) hasEndpoints(groupID uint16) bool {
 // the group id and whose targets are the group's endpoints. Mirrors matter.js
 // GroupcastServer #emitAuxAcl (core§11.27.10: sender-only memberships get
 // none); the entries carry AuxiliaryType Groupcast on the wire.
-func (m *Manager) AuxiliaryACL(ctx context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (m *Manager) AuxiliaryACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	if err := m.ensureAllLoaded(ctx, loadOnDemand); err != nil {
 		return nil, err
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	var out []store.ACLEntry
+	var out []contract.ACLEntry
 	for _, idx := range m.fabricIndexesLocked() {
 		if fabricIndex != 0 && idx != fabricIndex {
 			continue
@@ -262,12 +264,12 @@ func (m *Manager) AuxiliaryACL(ctx context.Context, fabricIndex uint8) ([]store.
 			if !ms.HasAuxiliaryACL || len(ms.Endpoints) == 0 {
 				continue
 			}
-			targets := make([]store.ACLTarget, 0, len(ms.Endpoints))
+			targets := make([]contract.ACLTarget, 0, len(ms.Endpoints))
 			for _, ep := range ms.Endpoints {
-				targets = append(targets, store.ACLTarget{Endpoint: &ep})
+				targets = append(targets, contract.ACLTarget{Endpoint: &ep})
 			}
-			out = append(out, store.ACLEntry{
-				FabricIndex: idx, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup,
+			out = append(out, contract.ACLEntry{
+				FabricIndex: idx, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeGroup,
 				Subjects: []uint64{uint64(ms.GroupID)}, Targets: targets,
 			})
 		}
@@ -284,7 +286,7 @@ func (m *Manager) AuxiliaryACL(ctx context.Context, fabricIndex uint8) ([]store.
 // GroupcastServer registers on groupTable$Changed, groupKeyMap$Changed and
 // the FabricManager events, each of which re-derives Membership and
 // re-emits the auxiliary ACL.
-func (m *Manager) OnGroupcastChanged(fn func(ctx context.Context, fabricIndex uint8)) {
+func (m *Manager) OnGroupcastChanged(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
 	if fn == nil {
 		return
 	}
@@ -293,7 +295,7 @@ func (m *Manager) OnGroupcastChanged(fn func(ctx context.Context, fabricIndex ui
 	m.observersMu.Unlock()
 }
 
-func (m *Manager) notifyGroupcast(ctx context.Context, fabricIndex uint8) {
+func (m *Manager) notifyGroupcast(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	m.observersMu.Lock()
 	obs := slices.Clone(m.groupcastObservers)
 	m.observersMu.Unlock()

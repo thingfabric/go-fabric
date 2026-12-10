@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // blackhole is a channel whose peer never answers.
@@ -26,12 +28,11 @@ type blackhole struct {
 
 func (b *blackhole) Send(*net.UDPAddr, []byte) error { return nil }
 func (b *blackhole) Exchanges() *exchange.Manager    { return b.mgr }
-func (b *blackhole) PeerAddress() *net.UDPAddr {
-	return &net.UDPAddr{IP: net.IPv6zero, Zone: "ble-test"}
-}
-func (b *blackhole) Closed() <-chan struct{} { return b.closed }
-func (b *blackhole) ClosedCause() error      { return errors.New("gone") }
-func (b *blackhole) Close() error {
+func (b *blackhole) Route() route.Route              { return route.BLE("test") }
+func (b *blackhole) Closed() <-chan struct{}         { return b.closed }
+func (b *blackhole) ClosedCause() error              { return errors.New("gone") }
+func (b *blackhole) PeripheralAddress() string       { return "" }
+func (b *blackhole) Close(context.Context) error {
 	b.mu.Lock()
 	b.closes++
 	b.mu.Unlock()
@@ -44,17 +45,17 @@ func (b *blackhole) Close() error {
 func TestCommissionOverChannelClosesItOnFailure(t *testing.T) {
 	t.Parallel()
 	b := &blackhole{closed: make(chan struct{})}
-	mgr, err := exchange.NewManager(b, exchange.Config{Reliable: true})
+	mgr, err := exchange.NewManager(b, exchange.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer mgr.Close()
+	defer func() { _ = mgr.Close(context.Background()) }()
 	b.mgr = mgr
-	authority, err := ca.New(ca.Config{})
+	authority, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := NewFabric(authority, FabricConfig{FabricID: 7, RootNodeID: 1, VendorID: 0xFFF1})
+	fabric, err := NewFabric(context.Background(), authority, FabricConfig{FabricID: 7, RootNodeID: 1, VendorID: 0xFFF1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,8 +63,8 @@ func TestCommissionOverChannelClosesItOnFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer udp.Close()
-	c := &Commissioner{ctx: Context{Exchanges: udp, Clock: exchange.SystemClock{}}, log: discard()}
+	defer func() { _ = udp.Close(context.Background()) }()
+	c := &Commissioner{ctx: Context{Exchanges: udp, Clock: clock.System{}}, log: discard()}
 	_, err = c.Commission(context.Background(), Options{Fabric: fabric, Passcode: 20202021, Channel: b, Timeout: 200 * time.Millisecond})
 	if err == nil {
 		t.Fatal("PASE over a silent channel succeeded")

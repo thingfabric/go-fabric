@@ -574,7 +574,7 @@ func (n *Names) evictOverflow() {
 // Mirrors matter.js 0ceb202d DnssdNames.ts:246-271.
 func (n *Names) unstageGoodbyes(records []*Record, consumed []bool) {
 	for i, r := range records {
-		if consumed[i] || (r.Type != TypeA && r.Type != TypeAAAA) || r.TTL != 0 {
+		if consumed[i] || (r.Type != mdns.DNSTypeA && r.Type != mdns.DNSTypeAAAA) || r.TTL != 0 {
 			continue
 		}
 		key := strings.ToLower(r.Name)
@@ -601,7 +601,7 @@ func (n *Names) unstageGoodbyes(records []*Record, consumed []bool) {
 // Mirrors matter.js 0ceb202d DnssdNames.ts:273-311.
 func (n *Names) stageAddresses(records []*Record, consumed []bool, packetAt time.Time, sourceIntf string) {
 	for i, r := range records {
-		if consumed[i] || (r.Type != TypeA && r.Type != TypeAAAA) || r.TTL == 0 {
+		if consumed[i] || (r.Type != mdns.DNSTypeA && r.Type != mdns.DNSTypeAAAA) || r.TTL == 0 {
 			continue
 		}
 		key := strings.ToLower(r.Name)

@@ -8,25 +8,29 @@ import (
 	"maps"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // TestColorControlFieldShapes: every command takes its fields as the
-// generated request (value or pointer), as the generic tag map an
-// in-process caller hands over; any other shape is INVALID_COMMAND. A tag
-// map is held to the statuses the generated decoder gives the wire form
-// (R2-P6-api-1411): every field is mandatory, so an absent one is
-// INVALID_COMMAND, a value that is not an integer of the field's
-// signedness is INVALID_COMMAND, and one wider than the field is
+// generated request (value or pointer) alone; any other shape is
+// INVALID_COMMAND. The tag map of a case is the wire payload, decoded
+// through the definition as the bridge decodes it ([invokeWire]), with the
+// statuses it answers (R2-P6-api-1411): every field is mandatory, so an
+// absent one is INVALID_COMMAND, a value that is not an integer of the
+// field's signedness is INVALID_COMMAND, and one wider than the field is
 // CONSTRAINT_ERROR. The table is the guard over every decoder: each tag of
-// each command's map is dropped in turn.
+// each command's payload is dropped in turn.
 func TestColorControlFieldShapes(t *testing.T) {
 	t.Parallel()
 	u := func(v uint64) uint64 { return v }
 	cases := []struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		typed  any
 		ptr    any
 		tagMap map[uint8]any
@@ -89,7 +93,7 @@ func TestColorControlFieldShapes(t *testing.T) {
 			ccdef.CmdStepColor,
 			ccdef.StepColorRequest{StepY: -1},
 			&ccdef.StepColorRequest{StepX: 1},
-			map[uint8]any{0: int16(4), 1: int8(-2), 2: int32(0), 3: u(0), 4: u(0)},
+			map[uint8]any{0: int16(4), 1: int8(-2), 2: u(0), 3: u(0), 4: u(0)},
 		},
 		{
 			ccdef.CmdMoveToColorTemperature,
@@ -141,25 +145,28 @@ func TestColorControlFieldShapes(t *testing.T) {
 			map[uint8]any{0: u(1), 1: u(5), 2: u(0), 3: u(0), 4: u(0), 5: u(0), 6: u(0)},
 		},
 	}
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures})
+	srv := mustServer(light.New(light.Config{Features: allColorFeatures}))
 	for _, tc := range cases {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.tagMap); !statusIs(err, im.StatusInvalidCommand) {
+			t.Errorf("command 0x%02X with a tag map handed over: %v, want INVALID_COMMAND", tc.cmd, err)
+		}
 		for _, fields := range []any{tc.typed, tc.ptr, tc.tagMap} {
-			if _, err := srv.MatterInvoke(context.Background(), tc.cmd, fields); err != nil {
+			if _, err := invokeWire(context.Background(), srv, tc.cmd, fields); err != nil {
 				t.Errorf("command 0x%02X with %T: %v", tc.cmd, fields, err)
 			}
 		}
-		if _, err := srv.MatterInvoke(context.Background(), tc.cmd, "fields"); !statusIs(err, im.StatusInvalidCommand) {
+		if _, err := invokeWire(context.Background(), srv, tc.cmd, "fields"); !statusIs(err, im.StatusInvalidCommand) {
 			t.Errorf("command 0x%02X with a string: %v, want INVALID_COMMAND", tc.cmd, err)
 		}
 		for tag := range tc.tagMap {
 			m := maps.Clone(tc.tagMap)
 			delete(m, tag)
-			if _, err := srv.MatterInvoke(context.Background(), tc.cmd, m); !statusIs(err, im.StatusInvalidCommand) {
+			if _, err := invokeWire(context.Background(), srv, tc.cmd, m); !statusIs(err, im.StatusInvalidCommand) {
 				t.Errorf("command 0x%02X without tag %d: %v, want INVALID_COMMAND", tc.cmd, tag, err)
 			}
 			m = maps.Clone(tc.tagMap)
 			m[tag] = "x"
-			if _, err := srv.MatterInvoke(context.Background(), tc.cmd, m); !statusIs(err, im.StatusInvalidCommand) {
+			if _, err := invokeWire(context.Background(), srv, tc.cmd, m); !statusIs(err, im.StatusInvalidCommand) {
 				t.Errorf("command 0x%02X with a string at tag %d: %v, want INVALID_COMMAND", tc.cmd, tag, err)
 			}
 		}
@@ -167,16 +174,16 @@ func TestColorControlFieldShapes(t *testing.T) {
 	before := srv.Color()
 	for _, tc := range []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields map[uint8]any
 		want   im.StatusCode
 	}{
 		{"ColorX wider than uint16", ccdef.CmdMoveToColor, map[uint8]any{0: uint64(1 << 20), 1: uint64(0), 2: uint64(0), 3: uint64(0), 4: uint64(0)}, im.StatusConstraintError},
 		{"ColorY negative", ccdef.CmdMoveToColor, map[uint8]any{0: uint64(0), 1: int64(-1), 2: uint64(0), 3: uint64(0), 4: uint64(0)}, im.StatusInvalidCommand},
-		{"RateX beyond int16", ccdef.CmdMoveColor, map[uint8]any{0: uint64(1 << 63), 1: int64(0), 2: uint64(0), 3: uint64(0)}, im.StatusConstraintError},
+		{"RateX beyond int16", ccdef.CmdMoveColor, map[uint8]any{0: int64(-40000), 1: int64(0), 2: uint64(0), 3: uint64(0)}, im.StatusConstraintError},
 		{"RateY beyond int16", ccdef.CmdMoveColor, map[uint8]any{0: int64(0), 1: int64(40000), 2: uint64(0), 3: uint64(0)}, im.StatusConstraintError},
 	} {
-		if _, err := srv.MatterInvoke(context.Background(), tc.cmd, tc.fields); !statusIs(err, tc.want) {
+		if _, err := invokeWire(context.Background(), srv, tc.cmd, tc.fields); !statusIs(err, tc.want) {
 			t.Errorf("%s: %v, want %v", tc.name, err, tc.want)
 		}
 	}
@@ -189,8 +196,8 @@ func TestColorControlFieldShapes(t *testing.T) {
 // payload uses no options.
 func TestColorControlStopMoveStepWithoutFields(t *testing.T) {
 	t.Parallel()
-	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
-	if _, err := srv.MatterInvoke(context.Background(), ccdef.CmdStopMoveStep, nil); err != nil {
+	srv := mustServer(light.New(light.DefaultConfig()))
+	if _, err := invokeWire(context.Background(), srv, ccdef.CmdStopMoveStep, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -204,8 +211,8 @@ func TestColorControlStopMoveStepWithoutFields(t *testing.T) {
 func TestColorControlRefusedModeSwitch(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		start    light.ColorMode
-		cmd      uint32
+		start    ccdef.EnhancedColorModeEnum
+		cmd      datatype.CommandID
 		req      any
 		switches bool
 	}{
@@ -229,12 +236,12 @@ func TestColorControlRefusedModeSwitch(t *testing.T) {
 		{light.ColorModeHueSaturation, ccdef.CmdStepColor, ccdef.StepColorRequest{StepX: 1}, false},
 	} {
 		start := tc.start
-		srv := light.NewColorControlServer(light.ColorControlServerConfig{
+		srv := mustServer(light.New(light.Config{
 			Features: allColorFeatures, MinMireds: 153, MaxMireds: 370, InitialMireds: 250, InitialColorMode: &start,
 			InitialHue: 100, InitialSaturation: 100,
-		})
+		}))
 		srv.SetColorWriter(&colorSink{err: context.Canceled})
-		_, err := srv.MatterInvoke(context.Background(), tc.cmd, tc.req)
+		_, err := invokeWire(context.Background(), srv, tc.cmd, tc.req)
 		if tc.switches {
 			if err != nil {
 				t.Errorf("command 0x%02X failed without a write: %v", tc.cmd, err)
@@ -253,13 +260,13 @@ func TestColorControlRefusedModeSwitch(t *testing.T) {
 	}
 	for _, err := range []error{
 		func() error {
-			_, err := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures}).
-				MatterInvoke(context.Background(), ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Direction: 9})
+			_, err := mustServer(light.New(light.Config{Features: allColorFeatures})).
+				MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Direction: 9})
 			return err
 		}(),
 		func() error {
-			_, err := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures}).
-				MatterInvoke(context.Background(), ccdef.CmdStepColor, ccdef.StepColorRequest{})
+			_, err := mustServer(light.New(light.Config{Features: allColorFeatures})).
+				MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdStepColor, ccdef.StepColorRequest{})
 			return err
 		}(),
 	} {
@@ -267,4 +274,22 @@ func TestColorControlRefusedModeSwitch(t *testing.T) {
 			t.Errorf("error %v carries no text", err)
 		}
 	}
+}
+
+// invokeWire invokes cmd on srv as the bridge does: a tag map stands for
+// the payload a controller sends, decoded through the ColorControl
+// definition first ([paritytest.WireRequest]), whose refusal answers the
+// command; any other value is handed over as it is.
+func invokeWire(ctx context.Context, srv interface {
+	MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
+}, cmd datatype.CommandID, fields any,
+) (any, error) {
+	if m, ok := fields.(map[uint8]any); ok {
+		req, err := paritytest.WireRequest(ccdef.Definition, cmd, m)
+		if err != nil {
+			return nil, err
+		}
+		fields = req
+	}
+	return srv.MatterInvoke(ctx, cmd, fields)
 }

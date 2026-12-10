@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -72,7 +73,7 @@ func TestChunkedWriteCapIsPerSession(t *testing.T) {
 	var r exchangeRouting
 	now := time.Unix(1000, 0)
 	for i := range uint16(maxChunkedWritesPerSession) {
-		if r.writeTransaction(mrp.ExchangeKey{SessionID: 1, ExchangeID: 10 + i}, true, monoOf(now)) == nil {
+		if r.writeTransaction(mrp.ExchangeKey{SessionID: 1, ExchangeID: datatype.ExchangeID(10 + i)}, true, monoOf(now)) == nil {
 			t.Fatalf("chunked write %d of session 1 refused", i)
 		}
 	}

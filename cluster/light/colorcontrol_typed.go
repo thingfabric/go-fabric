@@ -12,6 +12,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -19,6 +20,7 @@ import (
 // [specserver.CommandRegistrar], [specserver.EventEmitting], [specserver.BeforeWriteSetter]).
 var (
 	_ specserver.AttributeSetter   = (*ColorControlServer)(nil)
+	_ specserver.Restorer          = (*ColorControlServer)(nil)
 	_ specserver.CommandRegistrar  = (*ColorControlServer)(nil)
 	_ specserver.EventEmitting     = (*ColorControlServer)(nil)
 	_ specserver.BeforeWriteSetter = (*ColorControlServer)(nil)
@@ -48,7 +50,8 @@ var (
 // CoupleColorTempToLevelMinMireds and the colour points are the
 // configuration's: a value other than the one they read is refused with
 // [specserver.ErrNotHeld].
-func (s *ColorControlServer) SetAttributes(values map[uint32]any) error {
+func (s *ColorControlServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	checked, err := s.checkSet(values)
 	if err != nil || len(checked) == 0 {
 		return err
@@ -59,7 +62,7 @@ func (s *ColorControlServer) SetAttributes(values map[uint32]any) error {
 	prev := s.st
 	next := prev
 	next.apply(checked)
-	var plain []uint32
+	var plain []datatype.AttributeID
 	if v, ok := checked[ccdef.AttrOptions].(uint8); ok && v != s.options {
 		s.options = v
 		plain = append(plain, ccdef.AttrOptions)
@@ -96,10 +99,10 @@ func (s *ColorControlServer) SetAttributes(values map[uint32]any) error {
 
 // checkSet checks every value of a [ColorControlServer.SetAttributes] and
 // returns the held ones in their stored form.
-func (s *ColorControlServer) checkSet(values map[uint32]any) (map[uint32]any, error) {
-	checked := make(map[uint32]any, len(values))
+func (s *ColorControlServer) checkSet(values map[datatype.AttributeID]any) (map[datatype.AttributeID]any, error) {
+	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
-		v, err := s.inst.CheckSet(id, values[id], s.MatterRead)
+		v, err := s.inst.CheckSet(id, values[id], specserver.LocalRead(s))
 		if err != nil {
 			return nil, err
 		}
@@ -109,12 +112,12 @@ func (s *ColorControlServer) checkSet(values map[uint32]any) (map[uint32]any, er
 			return nil, fmt.Errorf("%w: colorcontrol: RemainingTime is derived from the running transition", specserver.ErrNotHeld)
 		case isPoint, id == ccdef.AttrNumberOfPrimaries, id == ccdef.AttrColorCapabilities, id == ccdef.AttrColorTempPhysicalMinMireds,
 			id == ccdef.AttrColorTempPhysicalMaxMireds, id == ccdef.AttrCoupleColorTempToLevelMinMireds:
-			if cur, _ := s.MatterRead(id); v != cur {
+			if cur, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != cur {
 				return nil, fmt.Errorf("%w: colorcontrol: attribute 0x%04X is the configuration's (%v)", specserver.ErrNotHeld, id, cur)
 			}
 			continue
 		case id == ccdef.AttrColorMode, id == ccdef.AttrEnhancedColorMode:
-			if m, _ := v.(uint8); !s.supportsColorMode(ColorMode(m)) {
+			if m, _ := v.(uint8); !s.supportsColorMode(ccdef.EnhancedColorModeEnum(m)) {
 				return nil, fmt.Errorf("%w: colorcontrol: colour mode %d has no feature here", specserver.ErrInvalidValue, m)
 			}
 		}
@@ -125,8 +128,8 @@ func (s *ColorControlServer) checkSet(values map[uint32]any) (map[uint32]any, er
 
 // apply sets the colour state attributes checked holds; ColorMode and
 // EnhancedColorMode follow each other when only one is given.
-func (st *colorState) apply(checked map[uint32]any) {
-	for id, dst := range map[uint32]*uint8{
+func (st *colorState) apply(checked map[datatype.AttributeID]any) {
+	for id, dst := range map[datatype.AttributeID]*uint8{
 		ccdef.AttrCurrentHue: &st.hue, ccdef.AttrCurrentSaturation: &st.saturation,
 		ccdef.AttrColorLoopActive: &st.loopActive, ccdef.AttrColorLoopDirection: &st.loopDirection,
 	} {
@@ -134,7 +137,7 @@ func (st *colorState) apply(checked map[uint32]any) {
 			*dst = v
 		}
 	}
-	for id, dst := range map[uint32]*uint16{
+	for id, dst := range map[datatype.AttributeID]*uint16{
 		ccdef.AttrEnhancedCurrentHue: &st.enhancedHue, ccdef.AttrCurrentX: &st.x, ccdef.AttrCurrentY: &st.y,
 		ccdef.AttrColorTemperatureMireds: &st.mireds, ccdef.AttrColorLoopTime: &st.loopTime,
 		ccdef.AttrColorLoopStartEnhancedHue: &st.loopStart, ccdef.AttrColorLoopStoredEnhancedHue: &st.loopStored,
@@ -147,11 +150,11 @@ func (st *colorState) apply(checked map[uint32]any) {
 	enhanced, hasEnhanced := checked[ccdef.AttrEnhancedColorMode].(uint8)
 	switch {
 	case hasMode && hasEnhanced:
-		st.mode, st.enhancedMode = ColorMode(mode), ColorMode(enhanced)
+		st.mode, st.enhancedMode = ccdef.EnhancedColorModeEnum(mode), ccdef.EnhancedColorModeEnum(enhanced)
 	case hasMode:
-		st.mode, st.enhancedMode = ColorMode(mode), ColorMode(mode)
+		st.mode, st.enhancedMode = ccdef.EnhancedColorModeEnum(mode), ccdef.EnhancedColorModeEnum(mode)
 	case hasEnhanced:
-		st.mode, st.enhancedMode = colorModeOf(ColorMode(enhanced)), ColorMode(enhanced)
+		st.mode, st.enhancedMode = colorModeOf(ccdef.EnhancedColorModeEnum(enhanced)), ccdef.EnhancedColorModeEnum(enhanced)
 	}
 }
 
@@ -165,13 +168,13 @@ func equalMireds(a, b *uint16) bool {
 // Handle implements [specserver.CommandRegistrar]; fn runs outside the server's
 // command queue. A scene recall reaches the server's own logic, never fn
 // ([ColorControlServer.MatterApplySceneValues]).
-func (s *ColorControlServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *ColorControlServer) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. ColorControl defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *ColorControlServer) EmitEvent(eventID uint32, data any) error {
+func (s *ColorControlServer) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
@@ -184,6 +187,6 @@ func (s *ColorControlServer) SetMatterEventEmitter(emitter contract.EventEmitter
 // controller's write of Options or StartUpColorTemperatureMireds after the
 // definition's checks and before it is stored, with the value in its
 // stored form.
-func (s *ColorControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *ColorControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }

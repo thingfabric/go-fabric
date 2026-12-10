@@ -4,28 +4,25 @@
 package device_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	tndef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
-	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
 // threadDiagAttributes builds a ThreadBorderRouter whose
 // ThreadNetworkDiagnostics declaration is decl and returns the cluster's
 // AttributeList.
-func threadDiagAttributes(t *testing.T, key string, decl tndef.Declare) []uint32 {
+func threadDiagAttributes(t *testing.T, key string, decl tndef.Declare) []datatype.AttributeID {
 	t.Helper()
-	d, err := device.NewThreadBorderRouter(device.Options{StableKey: device.StringKey(key), Name: key}, required("ThreadBorderRouter", decl)...)
+	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey(key), Name: key}, required("ThreadBorderRouter", decl)...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	lister, ok := d.Server(tndef.ClusterID).(contract.ClusterAttributeLister)
-	if !ok {
-		t.Fatal("the ThreadNetworkDiagnostics server lists no attributes")
-	}
-	return lister.MatterAttributes()
+	return d.Server(tndef.ClusterID).MatterDescribe().Attributes
 }
 
 // TestParityMatterJS_ThreadNetworkDiagnosticsProvisional ports
@@ -49,7 +46,7 @@ func TestParityMatterJS_ThreadNetworkDiagnosticsProvisional(t *testing.T) {
 	t.Run("are present once the application supplies a value", func(t *testing.T) {
 		t.Parallel()
 		ids := threadDiagAttributes(t, "tnd-supplied", tndef.Declare{
-			Initial: tndef.Patch{Null: []uint32{tndef.AttrExtAddress, tndef.AttrRloc16}},
+			Initial: tndef.Patch{Null: []datatype.AttributeID{tndef.AttrExtAddress, tndef.AttrRloc16}},
 		})
 		if !slices.Contains(ids, tndef.AttrExtAddress) || !slices.Contains(ids, tndef.AttrRloc16) {
 			t.Errorf("AttributeList %v misses ExtAddress or Rloc16", ids)

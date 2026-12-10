@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -132,31 +133,31 @@ func storedValueCharge(b []byte) int {
 }
 
 // descriptorList reads a Descriptor list of one endpoint.
-type descriptorList func(ep uint16, attr uint32) (spec.Node, bool)
+type descriptorList func(ep datatype.EndpointNumber, attr datatype.AttributeID) (spec.Node, bool)
 
 // structureNames is what the peer's structure names: endpoint 0 and every
 // endpoint reached from it through PartsLists, each visited once, with
 // every cluster on it.
-func structureNames(list descriptorList) func(ep uint16, cluster uint32) bool {
-	named := map[uint16]bool{0: true}
+func structureNames(list descriptorList) func(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool {
+	named := map[datatype.EndpointNumber]bool{0: true}
 	queue := []uint16{0}
 	for len(queue) > 0 {
 		ep := queue[0]
 		queue = queue[1:]
-		parts, ok := list(ep, descriptor.AttrPartsList)
+		parts, ok := list(datatype.EndpointNumber(ep), descriptor.AttrPartsList)
 		if !ok {
 			continue
 		}
 		for _, e := range parts.Children {
 			// EndpointNumber.isValid, 0 to 0xFFFE, as synchronizePartsList.
-			if !isUint(e) || e.El.Uint > 0xFFFE || named[uint16(e.El.Uint)] {
+			if !isUint(e) || e.El.Uint > 0xFFFE || named[datatype.EndpointNumber(e.El.Uint)] {
 				continue
 			}
-			named[uint16(e.El.Uint)] = true
+			named[datatype.EndpointNumber(e.El.Uint)] = true
 			queue = append(queue, uint16(e.El.Uint))
 		}
 	}
-	return func(ep uint16, _ uint32) bool { return named[ep] }
+	return func(ep datatype.EndpointNumber, _ datatype.ClusterID) bool { return named[ep] }
 }
 
 // admit is the attribute data of r the image takes (review II,
@@ -190,7 +191,7 @@ func (s *structure) admit(sc scope, r *Report) []AttributeData {
 		return r.Attributes
 	}
 	reported, described := reportedDescriptorLists(r)
-	names := structureNames(func(ep uint16, attr uint32) (spec.Node, bool) {
+	names := structureNames(func(ep datatype.EndpointNumber, attr datatype.AttributeID) (spec.Node, bool) {
 		if v, ok := reported[ep][attr]; ok {
 			return v, true
 		}
@@ -206,7 +207,7 @@ func (s *structure) admit(sc scope, r *Report) []AttributeData {
 	type place = imagePlace
 	type key struct {
 		place
-		attr uint32
+		attr datatype.AttributeID
 	}
 	decided := map[place]bool{}
 	sizes := map[key]int{}
@@ -238,7 +239,7 @@ func (s *structure) admit(sc scope, r *Report) []AttributeData {
 		}
 	}
 	after := before
-	newEndpoints, newClusters := map[uint16]bool{}, map[place]bool{}
+	newEndpoints, newClusters := map[datatype.EndpointNumber]bool{}, map[place]bool{}
 	for k, size := range sizes {
 		e := s.endpoints[k.ep]
 		switch {
@@ -270,8 +271,8 @@ func (s *structure) admit(sc scope, r *Report) []AttributeData {
 // PartsLists it carries, per endpoint, and the endpoints that describe
 // themselves in it — it carries their DeviceTypeList or PartsList (owner
 // decision 342).
-func reportedDescriptorLists(r *Report) (reported map[uint16]map[uint32]spec.Node, described map[uint16]bool) {
-	reported, described = map[uint16]map[uint32]spec.Node{}, map[uint16]bool{}
+func reportedDescriptorLists(r *Report) (reported map[datatype.EndpointNumber]map[datatype.AttributeID]spec.Node, described map[datatype.EndpointNumber]bool) {
+	reported, described = map[datatype.EndpointNumber]map[datatype.AttributeID]spec.Node{}, map[datatype.EndpointNumber]bool{}
 	for i := range r.Attributes {
 		a := &r.Attributes[i]
 		p := a.Path
@@ -285,7 +286,7 @@ func reportedDescriptorLists(r *Report) (reported map[uint16]map[uint32]spec.Nod
 			continue
 		}
 		if reported[p.Endpoint] == nil {
-			reported[p.Endpoint] = map[uint32]spec.Node{}
+			reported[p.Endpoint] = map[datatype.AttributeID]spec.Node{}
 		}
 		reported[p.Endpoint][p.Attribute] = a.Value
 	}
@@ -294,8 +295,8 @@ func reportedDescriptorLists(r *Report) (reported map[uint16]map[uint32]spec.Nod
 
 // imagePlace is a cluster of an endpoint, as admit charges it.
 type imagePlace struct {
-	ep      uint16
-	cluster uint32
+	ep      datatype.EndpointNumber
+	cluster datatype.ClusterID
 }
 
 // chargeDescriptorLists adds to newEndpoints and newClusters what the
@@ -306,7 +307,7 @@ type imagePlace struct {
 // now — what a reported list would create, not only what the report
 // carries values for (review II, R2-P6-bound-2351, owner decision 54).
 // The structure code that creates them stays as it is.
-func (s *structure) chargeDescriptorLists(kept []AttributeData, newEndpoints map[uint16]bool, newClusters map[imagePlace]bool) {
+func (s *structure) chargeDescriptorLists(kept []AttributeData, newEndpoints map[datatype.EndpointNumber]bool, newClusters map[imagePlace]bool) {
 	for i := range kept {
 		a := &kept[i]
 		if a.Path.Cluster != descriptor.ClusterID || !isList(a.Value) {
@@ -323,7 +324,7 @@ func (s *structure) chargeDescriptorLists(kept []AttributeData, newEndpoints map
 				if !isUint(c) || c.El.Uint > 0xFFFF_FFFF {
 					continue
 				}
-				if at := (imagePlace{ep, uint32(c.El.Uint)}); e == nil || e.clusters[at.cluster] == nil {
+				if at := (imagePlace{ep, datatype.ClusterID(c.El.Uint)}); e == nil || e.clusters[at.cluster] == nil {
 					newClusters[at] = true
 				}
 			}
@@ -334,7 +335,7 @@ func (s *structure) chargeDescriptorLists(kept []AttributeData, newEndpoints map
 				if !isUint(c) || c.El.Uint > 0xFFFE || c.El.Uint == 0 || c.El.Uint == uint64(ep) {
 					continue
 				}
-				if part := uint16(c.El.Uint); s.endpoints[part] == nil {
+				if part := datatype.EndpointNumber(c.El.Uint); s.endpoints[part] == nil {
 					newEndpoints[part] = true
 				}
 			}
@@ -342,23 +343,13 @@ func (s *structure) chargeDescriptorLists(kept []AttributeData, newEndpoints map
 	}
 }
 
-// privateCluster is one of the node's own entries the store keeps on
-// endpoint 0 beside the image (settings, record, ICD, onboarding).
-func privateCluster(ep uint16, cluster uint32) bool {
-	return ep == 0 && (cluster == settingsCluster || cluster == recordCluster || cluster == icdCluster || cluster == onboardingCluster)
-}
-
 // storedImageBytes is what the image stored is charged, as
-// [structure.imageBytes] charges the image it loads into, the node's own
-// entries aside.
+// [structure.imageBytes] charges the image it loads into.
 func storedImageBytes(stored []StoredEndpoint) int {
 	total := 0
 	for _, se := range stored {
 		endpoint := 0
 		for _, sc := range se.Clusters {
-			if privateCluster(se.Number, sc.ID) {
-				continue
-			}
 			endpoint = imageEndpointBytes
 			total += imageClusterBytes
 			for _, b := range sc.Values {
@@ -382,7 +373,7 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 	if total <= quota {
 		return stored
 	}
-	lists := map[uint16]map[uint32][]byte{}
+	lists := map[datatype.EndpointNumber]map[datatype.AttributeID][]byte{}
 	for _, se := range stored {
 		for _, sc := range se.Clusters {
 			if sc.ID == descriptor.ClusterID {
@@ -390,7 +381,7 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 			}
 		}
 	}
-	names := structureNames(func(ep uint16, attr uint32) (spec.Node, bool) {
+	names := structureNames(func(ep datatype.EndpointNumber, attr datatype.AttributeID) (spec.Node, bool) {
 		b, ok := lists[ep][attr]
 		if !ok {
 			return spec.Node{}, false
@@ -405,9 +396,9 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 	dropped := 0
 	for _, se := range stored {
 		keep := StoredEndpoint{Number: se.Number}
-		var cut []uint32
+		var cut []datatype.ClusterID
 		for _, sc := range se.Clusters {
-			if privateCluster(se.Number, sc.ID) || names(se.Number, sc.ID) {
+			if names(se.Number, sc.ID) {
 				keep.Clusters = append(keep.Clusters, sc)
 			} else {
 				cut = append(cut, sc.ID)
@@ -415,9 +406,7 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 		}
 		dropped += len(cut)
 		// Only what is cut is erased. An endpoint whose every stored
-		// cluster is cut goes whole; endpoint 0, always named, never does:
-		// the store keeps the node's record, ICD and onboarding entries
-		// there, which New took out of stored before (node.go).
+		// cluster is cut goes whole; endpoint 0, always named, never does.
 		whole := len(keep.Clusters) == 0 && len(cut) > 0 && se.Number != 0
 		s.eraseStored(se.Number, cut, whole)
 		if whole {
@@ -438,15 +427,15 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 
 // eraseStored erases clusters of endpoint ep from the store, or with whole
 // the endpoint; a failure is logged.
-func (s *structure) eraseStored(ep uint16, clusters []uint32, whole bool) {
+func (s *structure) eraseStored(ep datatype.EndpointNumber, clusters []datatype.ClusterID, whole bool) {
 	if whole {
-		if err := s.p.store.EraseEndpoint(s.p.nodeID, ep); err != nil {
+		if err := s.p.store.EraseEndpoint(ownStoreIO(), s.p.nodeID, ep); err != nil {
 			s.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)), slog.Any("err", err))
 		}
 		return
 	}
 	for _, id := range clusters {
-		if err := s.p.store.EraseCluster(s.p.nodeID, ep, id); err != nil {
+		if err := s.p.store.EraseCluster(ownStoreIO(), s.p.nodeID, ep, id); err != nil {
 			s.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)),
 				slog.Uint64("cluster", uint64(id)), slog.Any("err", err))
 		}

@@ -16,9 +16,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/eligibility"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 )
 
 // The host's own Matter projection: Flow Sensor (device type 0x0306)
@@ -30,15 +31,26 @@ import (
 // it exists — a host may project a reading its own way even where a
 // built-in would also fit.
 const (
-	hostFlowDeviceType uint16 = 0x0306
-	hostFlowClusterID  uint32 = 0x0404
+	hostFlowDeviceType datatype.DeviceTypeID = 0x0306
+	hostFlowClusterID  datatype.ClusterID    = 0x0404
 	// MeasuredValue (0x0000) per the FlowMeasurement cluster.
-	hostFlowMeasuredValue uint32 = 0x0000
+	hostFlowMeasuredValue datatype.AttributeID = 0x0000
 )
+
+// mustRegisterMeasurementKind registers kind under id at package init, as
+// a host's wiring does before the bridge serves its first read; a refused
+// registration is a wiring mistake the test binary does not survive.
+func mustRegisterMeasurementKind(id string, kind contract.MeasurementKind) contract.MeasurementClass {
+	class, err := contract.RegisterMeasurementKind(id, kind)
+	if err != nil {
+		panic(err)
+	}
+	return class
+}
 
 // hostFlowClass is minted at package init, the way a host mints one in
 // its wiring before the bridge serves its first read.
-var hostFlowClass = contract.RegisterMeasurementKind(contract.MeasurementKind{
+var hostFlowClass = mustRegisterMeasurementKind("dev.thingfabric.test.endpoint.host-flow", contract.MeasurementKind{
 	Name:       "Flow",
 	DeviceType: hostFlowDeviceType,
 	ClusterID:  hostFlowClusterID,
@@ -71,12 +83,10 @@ func (s *hostFlowSource) MatterFloatValue() (float64, bool) { return s.value, tr
 // whose attributes name the endpoint they belong to.
 type hostFlowServer struct {
 	src      contract.FloatMeasurementSource
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 }
 
-func (s *hostFlowServer) MatterClusterID() uint32 { return hostFlowClusterID }
-
-func (s *hostFlowServer) MatterRead(attrID uint32) (any, bool) {
+func (s *hostFlowServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != hostFlowMeasuredValue {
 		return nil, false
 	}
@@ -88,13 +98,21 @@ func (s *hostFlowServer) MatterRead(attrID uint32) (any, bool) {
 	return uint16(v * 10), true //nolint:gosec // test fixture value range is controlled
 }
 
-func (s *hostFlowServer) MatterWrite(context.Context, uint32, any) error { return nil }
+func (s *hostFlowServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
-func (s *hostFlowServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *hostFlowServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil //nolint:nilnil // command-less cluster
 }
 
-func (s *hostFlowServer) MatterReportable() []uint32 { return []uint32{hostFlowMeasuredValue} }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *hostFlowServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         hostFlowClusterID,
+		Reportable: []datatype.AttributeID{hostFlowMeasuredValue},
+	}
+}
 
 // TestHostRegisteredMeasurementKindMaterialisesAnEndpoint is the
 // milestone: a measurement kind registered from outside the library
@@ -113,7 +131,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 
 	// Half one: the advertised verdict.
 	verdict := eligibility.Classify(src)
-	if verdict.State != eligibility.StateMappable {
+	if verdict.State != contract.EligibilityMappable {
 		t.Fatalf("Classify(host source) state = %v (%s), want Mappable", verdict.State, verdict.Reason)
 	}
 	if verdict.DeviceType != hostFlowDeviceType {
@@ -124,7 +142,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 	}
 
 	// Half two: the endpoint the verdict promises.
-	assembler, err := endpoint.New(endpointtest.NewFakeStore(), endpoint.Config{
+	assembler, err := endpoint.New(memstore.New(), endpoint.Config{
 		VendorID:  0xFFF1,
 		ProductID: 0x8001,
 	}, nil)
@@ -155,7 +173,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 
 	var flow contract.ClusterServer
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv != nil && srv.MatterClusterID() == hostFlowClusterID {
+		if srv != nil && srv.MatterDescribe().ID == hostFlowClusterID {
 			flow = srv
 			break
 		}
@@ -163,7 +181,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 	if flow == nil {
 		t.Fatalf("no cluster 0x%04X on the bridged endpoint; the registry advertised an exposure the assembler did not build", hostFlowClusterID)
 	}
-	got, ok := flow.MatterRead(hostFlowMeasuredValue)
+	got, ok := flow.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hostFlowMeasuredValue)
 	if !ok || got != uint16(42) {
 		t.Errorf("MeasuredValue = %v, %v; want 42, true — the mounted server is not reading the host source", got, ok)
 	}
@@ -188,7 +206,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 func TestHostRegisteredMeasurementKindReceivesTheEndpointID(t *testing.T) {
 	t.Parallel()
 
-	assembler, err := endpoint.New(endpointtest.NewFakeStore(), endpoint.Config{
+	assembler, err := endpoint.New(memstore.New(), endpoint.Config{
 		VendorID:  0xFFF1,
 		ProductID: 0x8001,
 	}, nil)

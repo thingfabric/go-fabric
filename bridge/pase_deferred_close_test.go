@@ -10,6 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im"
@@ -25,7 +29,7 @@ import (
 type deferredRevokeRig struct {
 	dev           *resumeDevice
 	w             *CommissioningWindow
-	sid, peerSID  uint16
+	sid, peerSID  datatype.SessionID
 	peer          revokePeer
 	peerSess      *channel.Session
 	sink          net.Addr
@@ -67,7 +71,11 @@ func (r *deferredRevokeRig) revokeOverPASE(t *testing.T, tracked bool) {
 	b := r.dev.br
 	turn := b.enterSessionTurn(r.sid)
 	after := &im.AfterResponse{}
-	ctx := im.WithAfterResponse(im.WithAuthModePASE(core.WithInvokeSessionID(context.Background(), r.sid)), after)
+	ctx := im.WithAfterResponse(contract.WithSubject(core.WithInvokeSessionID(context.Background(), r.sid), func() contract.Subject {
+		s := contract.SubjectOf(core.WithInvokeSessionID(context.Background(), r.sid))
+		s.AuthMode = contract.AuthModePASE
+		return s
+	}()), after)
 	if err := r.w.RevokeWindow(ctx); err != nil {
 		t.Fatalf("RevokeWindow: %v", err)
 	}
@@ -82,7 +90,7 @@ func (r *deferredRevokeRig) revokeOverPASE(t *testing.T, tracked bool) {
 // responder exchange in the retransmit table, unacknowledged.
 func (r *deferredRevokeRig) trackResponse(t *testing.T) {
 	t.Helper()
-	if err := r.outbound.TrackOnExchange(r.responseCount, r.sid, r.responseExch, false, []byte{0}, r.sink, r.dev.br.clk().Now()); err != nil {
+	if err := r.outbound.TrackOnExchange(datatype.MessageCounter(r.responseCount), r.sid, datatype.ExchangeID(r.responseExch), false, []byte{0}, r.sink, r.dev.br.clk().Now()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -90,13 +98,13 @@ func (r *deferredRevokeRig) trackResponse(t *testing.T) {
 // fromPeer seals a message of the commissioner on the PASE session.
 func (r *deferredRevokeRig) fromPeer(t *testing.T, proto message.ProtocolHeader, payload []byte) []byte {
 	t.Helper()
-	body := append(proto.Marshal(), payload...)
+	body := append(headerBytes(proto), payload...)
 	hdr := message.Header{SessionID: r.sid}
 	enc, err := r.peerSess.Encrypt(&hdr, securityFlagsByte(&hdr), body)
 	if err != nil {
 		t.Fatalf("peer Encrypt: %v", err)
 	}
-	return append(hdr.Marshal(), enc.Ciphertext...)
+	return append(headerBytes(hdr), enc.Ciphertext...)
 }
 
 // ackResponse has the commissioner acknowledge the tracked response with
@@ -104,8 +112,8 @@ func (r *deferredRevokeRig) fromPeer(t *testing.T, proto message.ProtocolHeader,
 func (r *deferredRevokeRig) ackResponse(t *testing.T) {
 	t.Helper()
 	d := r.fromPeer(t, message.ProtocolHeader{
-		Initiator: true, HasAck: true, AckCounter: r.responseCount,
-		Opcode: mrp.StandaloneAckOpcode, ExchangeID: r.responseExch, ProtocolID: mrp.SecureChannelProtocolID,
+		Initiator: true, HasAck: true, AckCounter: datatype.MessageCounter(r.responseCount),
+		Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: datatype.ExchangeID(r.responseExch), ProtocolID: mrp.SecureChannelProtocolID,
 	}, nil)
 	if err := r.dev.br.dispatch(context.Background(), d, r.peerAddr); err != nil {
 		t.Fatalf("dispatch ack: %v", err)
@@ -211,7 +219,7 @@ func TestRevokeClosesThePASESessionWhenItIsIdle(t *testing.T) {
 			// db91886c, getPaseSession skips a closing session).
 			r := newDeferredRevokeRig(t)
 			r.revokeOverPASE(t, true)
-			r.dev.br.FailSafeExpired(context.Background())
+			r.dev.br.failSafeSessionsClosed(context.Background())
 			r.assertOpenAndQuiet(t, "after the fail-safe's expiry")
 			r.ackResponse(t)
 			assertOneCloseSession(t, r.peer.read(t), r.peerSID)
@@ -304,7 +312,7 @@ func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 			t.Logf("dispatch duplicate: %v", err)
 		}
 		got := r.peer.read(t)
-		if len(got) != 1 || got[0].proto.Opcode != mrp.StandaloneAckOpcode || got[0].proto.ExchangeID != 0x0101 {
+		if len(got) != 1 || mrp.SCOpcode(got[0].proto.Opcode) != mrp.StandaloneAckOpcode || got[0].proto.ExchangeID != 0x0101 {
 			t.Fatalf("the duplicate got %+v, want one standalone ack on exchange 0x0101", got)
 		}
 		r.ackResponse(t)
@@ -355,10 +363,10 @@ func TestRevokeMarksASessionOnce(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newDeferredRevokeRig(t)
 		b := r.dev.br
-		if got := b.markPASECloses([]uint16{r.sid}); len(got) != 1 {
+		if got := b.markPASECloses([]datatype.SessionID{r.sid}); len(got) != 1 {
 			t.Fatalf("first mark %v, want [%d]", got, r.sid)
 		}
-		if got := b.markPASECloses([]uint16{r.sid}); len(got) != 0 {
+		if got := b.markPASECloses([]datatype.SessionID{r.sid}); len(got) != 0 {
 			t.Fatalf("second mark %v, want none: the first revoke's", got)
 		}
 		if n := b.paseDeferredN.Load(); n != 1 {
@@ -417,7 +425,7 @@ func TestRevokeLeavesAForceClosingPASESessionAlone(t *testing.T) {
 		if closeNow == nil || len(ids) != 1 || ids[0] != r.sid {
 			t.Fatalf("force close named %v, want [%d]", ids, r.sid)
 		}
-		if got := b.markPASECloses([]uint16{r.sid}); len(got) != 0 {
+		if got := b.markPASECloses([]datatype.SessionID{r.sid}); len(got) != 0 {
 			t.Fatalf("the revoke marked %v, a session already force-closing", got)
 		}
 		if b.paseCloseDeferred(r.sid) || b.paseDeferredN.Load() != 0 {

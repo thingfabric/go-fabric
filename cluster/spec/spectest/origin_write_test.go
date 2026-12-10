@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // writing is a notifying server whose MatterWrite reports what notify
@@ -20,12 +21,12 @@ type writing struct {
 	err    error
 }
 
-func (w *writing) MatterWrite(ctx context.Context, id uint32, _ any) error {
+func (w *writing) MatterWrite(ctx context.Context, id datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	if w.err != nil {
-		return w.err
+		return nil, w.err
 	}
-	w.notify(w.notifying, ctx, id)
-	return nil
+	w.notify(w.notifying, ctx, uint32(id))
+	return []datatype.AttributeID{id}, nil
 }
 
 func newWriting(notify func(n *notifying, ctx context.Context, id uint32), err error) func(tb testing.TB) contract.ClusterServer {
@@ -45,7 +46,9 @@ func newWriting(notify func(n *notifying, ctx context.Context, id uint32), err e
 // names no attribute.
 func TestCheckOriginsWrite(t *testing.T) {
 	t.Parallel()
-	asWritten := func(n *notifying, ctx context.Context, id uint32) { n.NotifyFrom(contract.OriginFrom(ctx), id) }
+	asWritten := func(n *notifying, ctx context.Context, id uint32) {
+		n.NotifyFrom(contract.OriginFrom(ctx), datatype.AttributeID(id))
+	}
 	if errs := run(t, func(tb *recorder) {
 		spectest.CheckOrigins(tb, newWriting(asWritten, nil), spectest.Write(0, uint64(1)))
 	}); len(errs) != 0 {
@@ -67,7 +70,7 @@ func TestCheckOriginsWrite(t *testing.T) {
 			Name: "unnamed write", Want: contract.OriginControllerWrite,
 			Act: func(tb testing.TB, srv contract.ClusterServer) {
 				tb.Helper()
-				_ = srv.MatterWrite(contract.WithOrigin(context.Background(), contract.OriginControllerWrite), 0, uint64(1))
+				_, _ = srv.MatterWrite(contract.WithOrigin(context.Background(), contract.OriginControllerWrite), 0, uint64(1))
 			},
 		})
 	}), "unnamed write: a controller-write case names the attribute it writes")

@@ -11,11 +11,15 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -29,7 +33,7 @@ type plug struct{ srv *onoff.Server }
 
 func newPlug(t *testing.T) *plug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,23 +42,22 @@ func newPlug(t *testing.T) *plug {
 
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey: endpoint.StringKey("plug:1"), DeviceAddress: "plug:1", ChannelAddress: "plug:1:0",
-		DeviceType: onoff.DeviceTypeOnOffPlugInUnit, FriendlyName: "plug", Source: p,
+		StableKey: endpoint.StringKey("plug:1"), DeviceType: device.OnOffPlugInUnitID, FriendlyName: "plug", Source: p,
 	}
 }
 
-func (p *plug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
 
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
 }
 
-func rootAttr(cluster, attr uint32) im.ConcreteAttributePath {
+func rootAttr(cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: 0, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
-func onOffPath(ep uint16) im.ConcreteAttributePath {
-	return im.ConcreteAttributePath{Endpoint: ep, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+func onOffPath(ep datatype.EndpointNumber) im.ConcreteAttributePath {
+	return im.ConcreteAttributePath{Endpoint: ep, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
 func stringValue(v string) spec.Encodable {
@@ -69,7 +72,7 @@ func testContext(t *testing.T) context.Context {
 }
 
 // pairWithPlug is a commissioned pair whose device serves one plug.
-func pairWithPlug(t *testing.T, opts fabrictest.Options) (*fabrictest.Site, *fabrictest.Pair, *plug, uint16) {
+func pairWithPlug(t *testing.T, opts fabrictest.Options) (*fabrictest.Site, *fabrictest.Pair, *plug, datatype.EndpointNumber) {
 	t.Helper()
 	site := fabrictest.NewSite(t, opts)
 	pl := newPlug(t)
@@ -93,7 +96,7 @@ func TestCommissionedPair(t *testing.T) {
 	if site.Fake() == nil || site.Net() == nil || site.Loopback() {
 		t.Fatal("the default site is not in memory on a fake clock")
 	}
-	if !p.Commissioned() || !fabrictestseam.Peer(p).HasSession() {
+	if !p.Commissioned() || !fabrictestseam.PairOf(p).Peer().HasSession() {
 		t.Fatal("no CASE session after commissioning")
 	}
 	fabrics, err := p.Device.Node().FabricInfos(ctx)
@@ -124,7 +127,7 @@ func TestCommissionedPair(t *testing.T) {
 	if _, err := fabrictest.Read(ctx, p, rootAttr(basicinfo.ClusterID, 0x7777)); !errors.As(err, &se) || se.Status != im.StatusUnsupportedAttribute {
 		t.Fatalf("unknown attribute read: %v", err)
 	}
-	toggle := im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: onoff.CmdToggle}
+	toggle := im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdToggle}
 	if res, err := fabrictest.Invoke(ctx, p, toggle, nil); err != nil || res.Status != im.StatusSuccess {
 		t.Fatalf("Toggle: %+v, %v", res, err)
 	}
@@ -134,10 +137,10 @@ func TestCommissionedPair(t *testing.T) {
 	if d, err := fabrictest.Read(ctx, p, onOffPath(ep)); err != nil || d.Value.El.Bool {
 		t.Fatalf("OnOff after two toggles: %+v, %v", d, err)
 	}
-	if _, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: 0x77}, nil); !errors.As(err, &se) {
+	if _, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: 0x77}, nil); !errors.As(err, &se) {
 		t.Fatalf("unknown command: %v", err)
 	}
-	if ix, err := fabrictestseam.Connect(ctx, p); err != nil || ix != fabrictestseam.Interaction(p) {
+	if ix, err := fabrictestseam.PairOf(p).Connect(ctx); err != nil || ix != fabrictestseam.PairOf(p).Interaction() {
 		t.Fatalf("Connect: %v", err)
 	}
 }
@@ -170,7 +173,7 @@ func TestEventsAndSubscribe(t *testing.T) {
 	if err := site.Eventually(ctx, "the report of OnOff true", func() bool {
 		select {
 		case r := <-reports:
-			v, ok := r.Value(ep, onoff.ClusterID, onoff.AttrOnOff)
+			v, ok := r.Value(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)
 			on = ok && v.El.Bool
 		default:
 		}
@@ -208,7 +211,7 @@ func TestNetworkLossAndDelay(t *testing.T) {
 	if got := site.Net().Options(); got.Delay != 300*time.Millisecond || got.Seed != 3 {
 		t.Fatalf("options %+v", got)
 	}
-	if _, err := fabrictestseam.Connect(ctx, p); err != nil {
+	if _, err := fabrictestseam.PairOf(p).Connect(ctx); err != nil {
 		t.Fatalf("Connect after the loss: %v", err)
 	}
 	if _, err := fabrictest.Read(ctx, p, label); err != nil {
@@ -304,7 +307,7 @@ func testDeviceRestart(t *testing.T, opts fabrictest.Options) {
 	if err := p.Device.Start(ctx); err == nil {
 		t.Fatal("a running device started again")
 	}
-	if _, err := fabrictestseam.Connect(ctx, p); err != nil {
+	if _, err := fabrictestseam.PairOf(p).Connect(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := fabrictest.Read(ctx, p, onOffPath(ep)); err != nil {

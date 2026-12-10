@@ -12,12 +12,12 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
-func setTrustedOn(t *testing.T, srv *core.TimeSynchronization, fabric uint8) error {
+func setTrustedOn(t *testing.T, srv *core.TimeSynchronization, fabric datatype.FabricIndex) error {
 	t.Helper()
-	ctx := im.WithFabricFilter(context.Background(), false, fabric)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric})
 	req := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 0x55, Endpoint: 0})}
 	_, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, req)
 	return err
@@ -31,14 +31,14 @@ func setTrustedOn(t *testing.T, srv *core.TimeSynchronization, fabric uint8) err
 func TestTimeSyncDropRefusedStoreStaysOwed(t *testing.T) {
 	st := &tsSettings{m: map[string]string{}}
 	cfg := core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st}
-	srv, err := core.NewTimeSynchronizationWith(cfg)
+	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := setTrustedOn(t, srv, 2); err != nil {
 		t.Fatal(err)
 	}
-	var reported [][]uint32
+	var reported [][]datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { reported = append(reported, c.Attributes) })
 	st.mu.Lock()
 	st.fail = true
@@ -61,10 +61,10 @@ func TestTimeSyncDropRefusedStoreStaysOwed(t *testing.T) {
 	if held := srv.MatterHeldFabrics(); len(held) != 0 {
 		t.Errorf("MatterHeldFabrics = %v after the owed clear landed, want none", held)
 	}
-	if !slices.ContainsFunc(reported, func(a []uint32) bool { return slices.Contains(a, tsdef.AttrTrustedTimeSource) }) {
+	if !slices.ContainsFunc(reported, func(a []datatype.AttributeID) bool { return slices.Contains(a, tsdef.AttrTrustedTimeSource) }) {
 		t.Errorf("reported %v after the owed clear landed, want TrustedTimeSource", reported)
 	}
-	re, err := core.NewTimeSynchronizationWith(cfg)
+	re, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestTimeSyncDropRefusedStoreStaysOwed(t *testing.T) {
 func TestTimeSyncOwedDropSettledByALaterStore(t *testing.T) {
 	st := &tsSettings{m: map[string]string{}}
 	cfg := core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st}
-	srv, err := core.NewTimeSynchronizationWith(cfg)
+	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,11 +96,14 @@ func TestTimeSyncOwedDropSettledByALaterStore(t *testing.T) {
 	if err := setTrustedOn(t, srv, 1); err != nil {
 		t.Fatal(err)
 	}
-	if held := srv.MatterHeldFabrics(); !slices.Equal(held, []uint8{1}) {
+	if held := srv.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{1}) {
 		t.Errorf("MatterHeldFabrics = %v, want [1]", held)
 	}
 	_ = srv.MatterDropFabric(context.Background(), 2)
-	re, _ := core.NewTimeSynchronizationWith(cfg)
+	re, _ := core.NewTimeSynchronization(cfg)
+	if err := re.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	if got, ok := re.TrustedTimeSource(); !ok || got.FabricIndex != 1 {
 		t.Errorf("after a restart the source is %+v (%v), want fabric 1's", got, ok)
 	}
@@ -112,11 +115,11 @@ func TestTimeSyncOwedDropSettledByALaterStore(t *testing.T) {
 // decision 603).
 func TestSetTrustedTimeSourceRefusedStoreReportsNothing(t *testing.T) {
 	st := &tsSettings{m: map[string]string{}, fail: true}
-	srv, err := core.NewTimeSynchronizationWith(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st})
+	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var reported [][]uint32
+	var reported [][]datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { reported = append(reported, c.Attributes) })
 	if err := setTrustedOn(t, srv, 1); err != nil {
 		t.Errorf("answer %v, want SUCCESS", err)
@@ -144,7 +147,7 @@ func TestSetTrustedTimeSourceRefusedStoreReportsNothing(t *testing.T) {
 func TestTimeSyncClearedSourceReloadsAsNone(t *testing.T) {
 	st := &tsSettings{m: map[string]string{}}
 	cfg := core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st}
-	srv, err := core.NewTimeSynchronizationWith(cfg)
+	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +157,7 @@ func TestTimeSyncClearedSourceReloadsAsNone(t *testing.T) {
 	if err := srv.MatterDropFabric(context.Background(), 2); err != nil {
 		t.Fatal(err)
 	}
-	re, err := core.NewTimeSynchronizationWith(cfg)
+	re, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

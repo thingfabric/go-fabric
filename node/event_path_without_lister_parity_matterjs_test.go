@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -18,7 +19,7 @@ import (
 // TestSubscribeToEventsOfAClusterWithoutEventsIsRefused (review II,
 // R2-P4-nw-05): a subscription whose only path is an event path on a
 // cluster whose server lists no event — GeneralCommissioning's on the root
-// endpoint, which implements no contract.ClusterEventLister — selects
+// endpoint, which implements no contract.ClusterDescription — selects
 // nothing, whether the path names an event or not, and is refused with
 // INVALID_ACTION; the same path on BasicInformation, which has events,
 // establishes. Mirrors matter.js
@@ -31,7 +32,7 @@ import (
 func TestSubscribeToEventsOfAClusterWithoutEventsIsRefused(t *testing.T) {
 	t.Parallel()
 	m := newMockPair(t, mockOptions{})
-	subscribe := func(p im.ConcreteEventPath) (*fabrictest.Subscription, error) {
+	subscribe := func(p im.ConcreteEventPath) (*client.Subscription, error) {
 		return fabrictest.Subscribe(parityCtx(t), m.pair, interaction.SubscribeRequest{
 			Events:             []im.ConcreteEventPath{p},
 			MinIntervalFloor:   interaction.Interval(0),

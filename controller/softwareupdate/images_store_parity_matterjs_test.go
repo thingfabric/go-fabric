@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 )
 
@@ -79,7 +80,7 @@ func (f *fetchMock) callLog() []string {
 }
 
 // createOtaImage is dcl-ota-test-helpers.ts createOtaImage.
-func createOtaImage(t *testing.T, vid, pid uint16, version uint32) []byte {
+func createOtaImage(t *testing.T, vid datatype.VendorID, pid uint16, version uint32) []byte {
 	t.Helper()
 	b, err := otaimage.Create(otaimage.CreateOptions{
 		VendorID: vid, ProductID: pid, SoftwareVersion: version, SoftwareVersionString: fmt.Sprintf("v%d.0.0", version),
@@ -93,15 +94,15 @@ func createOtaImage(t *testing.T, vid, pid uint16, version uint32) []byte {
 
 // ledgerUpdate is an update of the production ledger whose image is at
 // url — the cases' updateInfo literals (e.g. :771-784, :1847-1861).
-func ledgerUpdate(url string, vid, pid uint16, version uint32, size int, spec uint32) UpdateInfo {
+func ledgerUpdate(url string, vid datatype.VendorID, pid uint16, version uint32, size int, spec uint32) UpdateInfo {
 	v := dcl.SoftwareVersion{
 		VID: vid, PID: pid, SoftwareVersion: version, SoftwareVersionString: fmt.Sprintf("v%d.0.0", version),
 		CDVersionNumber: 1, SoftwareVersionValid: true, OTAURL: url, OTAFileSize: uint64(size), //nolint:gosec // a test image
 		MinApplicableSoftwareVersion: version - 1, MaxApplicableSoftwareVersion: version - 1, SpecificationVersion: spec,
 	}
 	return UpdateInfo{
-		VendorID: vid, ProductID: pid, SoftwareVersion: version, SoftwareVersionString: v.SoftwareVersionString,
-		MinApplicable: version - 1, MaxApplicable: version - 1, SpecificationVersion: spec, Source: SourceProd, ledger: &v,
+		VendorID: uint16(vid), ProductID: pid, SoftwareVersion: version, SoftwareVersionString: v.SoftwareVersionString,
+		MinApplicable: version - 1, MaxApplicable: version - 1, SpecificationVersion: spec, Source: dcl.SourceProduction, ledger: &v,
 	}
 }
 
@@ -239,7 +240,7 @@ func deleteFixture(t *testing.T) (*Images, *MemoryBlobs, *fetchMock) {
 func TestImagesDeleteParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	vendor, product := uint16(0xfff1), uint16(0x8000)
+	vendor, product := datatype.VendorID(0xfff1), uint16(0x8000)
 	yes := true
 	remainingIs8001 := func(t *testing.T, imgs *Images) {
 		t.Helper()
@@ -383,7 +384,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	const meta = "fff1.8000.prod.3" + metaSuffix
-	vendor, product := uint16(0xfff1), uint16(0x8000)
+	vendor, product := datatype.VendorID(0xfff1), uint16(0x8000)
 	// storedUpdate (:1347-1366): the v3 image served by the mock.
 	storedUpdate := func(t *testing.T, spec uint32) (UpdateInfo, *fetchMock) {
 		t.Helper()
@@ -410,7 +411,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 			t.Fatalf("specification version %#x", got)
 		}
 		yes := true
-		u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true, IsProduction: &yes})
+		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true, IsProduction: &yes}))
 		if !ok || u.SoftwareVersion != 3 || u.SpecificationVersion != 0x01040200 {
 			t.Fatalf("update %+v (%v)", u, ok)
 		}
@@ -552,7 +553,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if info.Source != SourceLocal || info.MaxApplicable != 2 || info.MinApplicable != 0 {
+		if info.Source != dcl.SourceLocal || info.MaxApplicable != 2 || info.MinApplicable != 0 {
 			t.Fatalf("update info %+v", info)
 		}
 		if _, err := imgs.Store(ctx, img, ModeLocal, &info); err != nil {
@@ -597,7 +598,7 @@ func (f *flakyBlobs) Get(ctx context.Context, name string) ([]byte, error) {
 func TestImagesOfflineParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	vendor, product := uint16(0xfff1), uint16(0x8000)
+	vendor, product := datatype.VendorID(0xfff1), uint16(0x8000)
 	// storedV3Service (:1873-1879): v3 stored as prod, offline unless asked.
 	storedV3 := func(t *testing.T, f *fetchMock, b Blobs, offline bool) (*Images, UpdateInfo) {
 		t.Helper()
@@ -627,11 +628,11 @@ func TestImagesOfflineParity(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
 		imgs, _ := storedV3(t, f, nil, true)
-		u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true})
-		if !ok || u.SoftwareVersion != 3 || u.Source != SourceProd {
+		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}))
+		if !ok || u.SoftwareVersion != 3 || u.Source != dcl.SourceProduction {
 			t.Fatalf("stored update %+v (%v)", u, ok)
 		}
-		if u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{}); ok {
+		if u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{})); ok {
 			t.Fatalf("found %+v without the stored images", u)
 		}
 		if got := f.callLog(); len(got) != 0 {
@@ -795,7 +796,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if info.Source != SourceLocal || info.SoftwareVersion != 3 || info.MaxApplicable != 2 {
+		if info.Source != dcl.SourceLocal || info.SoftwareVersion != 3 || info.MaxApplicable != 2 {
 			t.Fatalf("update info %+v", info)
 		}
 		if name := mustDownload(t, imgs, info, false); name != "fff1.8000.local.3" {

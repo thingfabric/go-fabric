@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
@@ -30,9 +31,9 @@ func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *tes
 		mu     sync.Mutex
 		closed []uint16
 	)
-	m.SetOnSessionClose(func(id uint16) {
+	m.OnSessionClose(func(id datatype.SessionID) {
 		mu.Lock()
-		closed = append(closed, id)
+		closed = append(closed, uint16(id))
 		mu.Unlock()
 	})
 	const leastRecent = uint16(42)
@@ -43,8 +44,8 @@ func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *tes
 		if id == leastRecent {
 			mono = time.Second
 		}
-		m.sessions[id] = &Entry{
-			SessionID: id, fabricIndex: 1, Session: sess,
+		m.sessions[datatype.SessionID(id)] = &Entry{
+			SessionID: datatype.SessionID(id), fabricIndex: 1, Session: sess,
 			lastActivity: base, lastActivityMono: mono, createdAt: base,
 		}
 	}
@@ -54,7 +55,7 @@ func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *tes
 	if err != nil {
 		t.Fatalf("AllocateStake with every id held by a live session: %v, want the least recently active session's id", err)
 	}
-	if stake.ID != leastRecent {
+	if stake.ID != datatype.SessionID(leastRecent) {
 		t.Fatalf("AllocateStake = %d, want %d (the least recently active session)", stake.ID, leastRecent)
 	}
 	mu.Lock()
@@ -84,9 +85,9 @@ func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T)
 		mu     sync.Mutex
 		closed []uint16
 	)
-	m.SetOnSessionClose(func(id uint16) {
+	m.OnSessionClose(func(id datatype.SessionID) {
 		mu.Lock()
-		closed = append(closed, id)
+		closed = append(closed, uint16(id))
 		mu.Unlock()
 	})
 	const (
@@ -106,8 +107,8 @@ func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T)
 		case fabricOneOldest:
 			mono = 5 * time.Second
 		}
-		m.sessions[id] = &Entry{
-			SessionID: id, fabricIndex: fabric, Session: sess,
+		m.sessions[datatype.SessionID(id)] = &Entry{
+			SessionID: datatype.SessionID(id), fabricIndex: datatype.FabricIndex(fabric), Session: sess,
 			lastActivity: base, lastActivityMono: mono, createdAt: base,
 		}
 	}
@@ -117,7 +118,7 @@ func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T)
 	if err != nil {
 		t.Fatalf("AllocateStake at a full table: %v", err)
 	}
-	if stake.ID != fabricOneOldest {
+	if stake.ID != datatype.SessionID(fabricOneOldest) {
 		t.Fatalf("AllocateStake = %d, want %d (fabric 1's least recently active); fabric 2's idle session %d must stay", stake.ID, fabricOneOldest, victimIdle)
 	}
 	mu.Lock()
@@ -125,7 +126,7 @@ func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T)
 	if len(closed) != 1 || closed[0] != fabricOneOldest {
 		t.Fatalf("sessions closed = %v, want [%d]", closed, fabricOneOldest)
 	}
-	if e, err := m.Get(victimIdle); err != nil || e.Session == nil {
+	if e, err := m.Get(datatype.SessionID(victimIdle)); err != nil || e.Session == nil {
 		t.Fatalf("fabric 2's session %d was taken", victimIdle)
 	}
 }

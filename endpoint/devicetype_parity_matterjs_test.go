@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -144,11 +145,11 @@ func TestParityMatterJSNodeConditions(t *testing.T) {
 	f := newFakeTree()
 	root := f.add("root", nil, rootID)
 	light := f.add("light", root, lightID).server(6)
-	if newDTPass(f, l).collect(root.id).conditionsOf(light.id)[condCustomNetworkConfig] {
+	if newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(light.id))[condCustomNetworkConfig] {
 		t.Error("CustomNetworkConfig holds without the node stating it")
 	}
 	f.node = []string{condCustomNetworkConfig}
-	if !newDTPass(f, l).collect(root.id).conditionsOf(light.id)[condCustomNetworkConfig] {
+	if !newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(light.id))[condCustomNetworkConfig] {
 		t.Error("CustomNetworkConfig does not hold although the node states it")
 	}
 }
@@ -445,7 +446,7 @@ func TestParityMatterJSBaseRequirements(t *testing.T) {
 	// "counts an extended application server for the Server condition"
 	f := newFakeTree()
 	target := f.add("switch", f.add("root", nil, rootID), 0xfff1_0010).server(6)
-	if !newDTPass(f, l).ownStructuralConditions(target.id)[condServer] {
+	if !newDTPass(f, l).ownStructuralConditions(datatype.EndpointNumber(target.id))[condServer] {
 		t.Error("an application server does not make Server true")
 	}
 }

@@ -8,9 +8,11 @@ import (
 	"maps"
 	"slices"
 
+	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
+
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/internal/specseam"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -34,31 +36,32 @@ var (
 // of Mask and State to its last store, so a command cannot move them
 // between the check and the change, and every value is checked before any
 // is stored (R2-P6-conc-1586).
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	s.op.Lock()
 	defer s.op.Unlock()
 	mask, state := s.Mask(), s.State()
 	var setMask, setState bool
-	thresholds := map[uint32]int16{}
+	thresholds := map[datatype.AttributeID]int16{}
 	for _, id := range ids {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {
 			return err
 		}
 		switch id {
-		case AttrSupported, AttrLatch:
+		case dwa.AttrSupported, dwa.AttrLatch:
 			fixed := s.supported
-			if id == AttrLatch {
+			if id == dwa.AttrLatch {
 				fixed = s.latch
 			}
 			if n, _ := v.(uint32); n != fixed {
 				return fmt.Errorf("%w: alarmbase: attribute 0x%04X is fixed at 0x%X", specserver.ErrNotHeld, id, fixed)
 			}
-		case AttrMask:
+		case dwa.AttrMask:
 			mask, _ = v.(uint32)
 			setMask = true
-		case AttrState:
+		case dwa.AttrState:
 			state, _ = v.(uint32)
 			setState = true
 		default: // a TemperatureAlarm threshold, the only other served attribute
@@ -73,8 +76,8 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 	// checked above under the queue, cannot be refused after them.
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := specseam.Begin(s.srv)
-	defer tx.Close()
+	tx := s.srv.Begin()
+	defer tx.Commit()
 	if len(thresholds) > 0 {
 		if err := s.setThresholds(tx, thresholds); err != nil {
 			return err

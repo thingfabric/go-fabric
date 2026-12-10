@@ -9,9 +9,14 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"encoding/asn1"
 	"errors"
 	"io"
+	"math/big"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
 // nocVerifier is a test verifier whose NOCs are bare public keys and whose
@@ -23,28 +28,20 @@ type nocVerifier struct {
 	cats    map[string][]uint32
 }
 
-func (nocVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey, error) {
-	return testVerifier{}.VerifyAndExtractPubKey(noc, nil)
-}
-
-func (v nocVerifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
-	id, ok := v.nodes[string(noc)]
-	if !ok {
-		return 0, errors.New("unknown noc")
+func (v nocVerifier) Verify(noc, _ []byte) (PeerIdentity, error) {
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), noc)
+	if err != nil {
+		return PeerIdentity{}, err
 	}
-	return id, nil
-}
-
-func (v nocVerifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
-	id, ok := v.fabrics[string(noc)]
+	node, ok := v.nodes[string(noc)]
 	if !ok {
-		return 0, errors.New("unknown noc")
+		return PeerIdentity{}, errors.New("unknown noc")
 	}
-	return id, nil
-}
-
-func (v nocVerifier) PeerCATsFromNOC(noc []byte) ([]uint32, error) {
-	return v.cats[string(noc)], nil
+	fabric, ok := v.fabrics[string(noc)]
+	if !ok {
+		return PeerIdentity{}, errors.New("unknown noc")
+	}
+	return PeerIdentity{PublicKey: pub, NodeID: datatype.NodeID(node), FabricID: datatype.FabricID(fabric), CATs: v.cats[string(noc)]}, nil
 }
 
 // singleFabricResolver resolves a Sigma1 destination the way a real
@@ -62,7 +59,7 @@ func (r singleFabricResolver) ResolveSigma1Destination(dest [32]byte, random [Ra
 	return nil, nil, false
 }
 
-func (r singleFabricResolver) ResolveFabricIndex(uint8) (*Identity, PeerVerifier, bool) {
+func (r singleFabricResolver) ResolveFabricIndex(datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
 	return r.id, r.verifier, true
 }
 
@@ -100,8 +97,8 @@ func newPeerFixture(t *testing.T) peerFixture {
 		controller: controller,
 		root:       root,
 		verifier: nocVerifier{
-			nodes:   map[string]uint64{string(device.NOC): device.NodeID, string(controller.NOC): controller.NodeID},
-			fabrics: map[string]uint64{string(device.NOC): device.FabricID, string(controller.NOC): controller.FabricID},
+			nodes:   map[string]uint64{string(device.NOC): uint64(device.NodeID), string(controller.NOC): uint64(controller.NodeID)},
+			fabrics: map[string]uint64{string(device.NOC): uint64(device.FabricID), string(controller.NOC): uint64(controller.FabricID)},
 			cats:    map[string][]uint32{string(controller.NOC): {0x00010001}},
 		},
 	}
@@ -109,13 +106,13 @@ func newPeerFixture(t *testing.T) peerFixture {
 
 // responder builds the controller side, resolving destinations against
 // the controller's identity exactly as a production responder does.
-func (f peerFixture) responder(sessionID uint16) *Responder {
+func (f peerFixture) responder(sessionID datatype.SessionID) *Responder {
 	r := NewResponder(f.controller, f.verifier, sessionID)
 	r.SetIdentityResolver(singleFabricResolver{id: f.controller, verifier: f.verifier, root: f.root})
 	return r
 }
 
-func (f peerFixture) initiator(t *testing.T, sessionID uint16, rec *ResumptionRecord) *Initiator {
+func (f peerFixture) initiator(t *testing.T, sessionID datatype.SessionID, rec *ResumptionRecord) *Initiator {
 	t.Helper()
 	i, err := NewPeerInitiator(InitiatorConfig{
 		Identity:      f.device,
@@ -124,7 +121,7 @@ func (f peerFixture) initiator(t *testing.T, sessionID uint16, rec *ResumptionRe
 		PeerNodeID:    f.controller.NodeID,
 		RootPublicKey: f.root,
 		Resumption:    rec,
-		SessionParams: &SessionParameters{SessionIdleInterval: 500, SessionActiveInterval: 300},
+		SessionParams: &sessionparams.Parameters{SessionIdleInterval: 500, SessionActiveInterval: 300},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -368,18 +365,54 @@ func TestNewPeerInitiator_RequiresIdentityVerifierAndRoot(t *testing.T) {
 	}
 }
 
-// bareVerifier verifies a chain but cannot bind the NOC to a node or fabric.
-type bareVerifier struct{ PeerVerifier }
+// wrappedVerifier is a host's wrapper around a verifier — logging,
+// metrics, a cache — that forwards the one PeerVerifier method and
+// nothing else.
+type wrappedVerifier struct{ PeerVerifier }
 
-// A peer initiator must be able to bind the responder's NOC to the node and
-// fabric it dials (matter.js CaseClient.ts:#doPair checks both
-// unconditionally); a verifier that cannot is refused, not silently trusted.
-func TestNewPeerInitiator_RefusesVerifierWithoutIdentityBinding(t *testing.T) {
+// TestPeerVerifier_WrapperKeepsIdentity: a wrapper that forwards only
+// Verify keeps the whole peer identity on both sides of the handshake —
+// the initiator binds the responder's node and fabric, and the responder
+// keeps the initiator's node id and CATs. Under the former optional
+// extractor interfaces such a wrapper silently dropped them (E21).
+func TestPeerVerifier_WrapperKeepsIdentity(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)
-	cfg := InitiatorConfig{Identity: f.device, Verifier: bareVerifier{f.verifier}, RootPublicKey: f.root}
-	if _, err := NewPeerInitiator(cfg); err == nil {
-		t.Fatal("verifier without node-id / fabric-id extractors: want an error")
+	f.verifier.cats[string(f.device.NOC)] = []uint32{0x00020001}
+	wrapped := wrappedVerifier{f.verifier}
+	initiator, err := NewPeerInitiator(InitiatorConfig{
+		Identity: f.device, Verifier: wrapped, SessionID: 0x1111,
+		PeerNodeID: f.controller.NodeID, RootPublicKey: f.root,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	responder := NewResponder(f.controller, wrapped, 0x2222)
+	responder.SetIdentityResolver(singleFabricResolver{id: f.controller, verifier: wrapped, root: f.root})
+	s1, err := initiator.GenerateSigma1()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sigma2, err := responder.ProcessSigma1(s1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s3, err := initiator.ProcessSigma2Bytes(sigma2.Marshal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := responder.ProcessSigma3(s3); err != nil {
+		t.Fatal(err)
+	}
+	res, _ := initiator.Result()
+	if res.PeerNodeID != f.controller.NodeID || len(res.PeerCATs) != 1 || res.PeerCATs[0] != 0x00010001 {
+		t.Fatalf("initiator result = %+v, want the controller's node id and CATs", res)
+	}
+	if got := responder.PeerNodeID(); got != f.device.NodeID {
+		t.Fatalf("responder PeerNodeID = 0x%X, want 0x%X", got, f.device.NodeID)
+	}
+	if cats := responder.PeerCATs(); len(cats) != 1 || cats[0] != 0x00020001 {
+		t.Fatalf("responder PeerCATs = %v, want [0x00020001]", cats)
 	}
 }
 
@@ -397,8 +430,9 @@ func TestUnmarshalSigma2_RejectsMissingFields(t *testing.T) {
 	}
 }
 
-// countingSigner is a crypto.Signer outside the identity's PrivateKey —
-// what a key file, HSM or KMS signer is to the handshake.
+// countingSigner is a crypto.Signer that keeps its key to itself — what a
+// key file, HSM or KMS signer is to the handshake: nothing outside it
+// can read the private scalar, only Public and Sign.
 type countingSigner struct {
 	key   *ecdsa.PrivateKey
 	signs int
@@ -411,14 +445,16 @@ func (s *countingSigner) Sign(r io.Reader, digest []byte, opts crypto.SignerOpts
 	return s.key.Sign(r, digest, opts)
 }
 
-// TestPeerInitiator_SignsThroughSigner: an identity with a Signer and no
-// PrivateKey completes the handshake; Sigma3 is signed by the Signer once,
-// and the responder verifies it against the NOC.
-func TestPeerInitiator_SignsThroughSigner(t *testing.T) {
+// TestHandshake_SignsThroughOpaqueSigners: both identities sign through
+// a signer without a readable scalar; Sigma2 is signed by the responder's
+// signer once and Sigma3 by the initiator's once, and each side verifies
+// the other's against the NOC (E13).
+func TestHandshake_SignsThroughOpaqueSigners(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)
-	signer := &countingSigner{key: f.device.PrivateKey}
-	f.device.Signer, f.device.PrivateKey = signer, nil
+	devSigner := &countingSigner{key: f.device.Signer.(*ecdsa.PrivateKey)}
+	ctlSigner := &countingSigner{key: f.controller.Signer.(*ecdsa.PrivateKey)}
+	f.device.Signer, f.controller.Signer = devSigner, ctlSigner
 	initiator := f.initiator(t, 0x1111, nil)
 	responder := f.responder(0x2222)
 	s1, err := initiator.GenerateSigma1()
@@ -431,15 +467,100 @@ func TestPeerInitiator_SignsThroughSigner(t *testing.T) {
 	}
 	s3, err := initiator.ProcessSigma2Bytes(sigma2.Marshal())
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("initiator rejected the signer's Sigma2: %v", err)
 	}
 	if err := responder.ProcessSigma3(s3); err != nil {
 		t.Fatalf("responder rejected the signer's Sigma3: %v", err)
 	}
-	if signer.signs != 1 {
-		t.Fatalf("signer used %d times, want 1", signer.signs)
+	if devSigner.signs != 1 || ctlSigner.signs != 1 {
+		t.Fatalf("signers used %d (initiator) and %d (responder) times, want 1 each", devSigner.signs, ctlSigner.signs)
 	}
 	if _, err := NewPeerInitiator(InitiatorConfig{Identity: &Identity{NOC: f.device.NOC}, Verifier: f.verifier, RootPublicKey: f.root}); err == nil {
-		t.Fatal("an identity without PrivateKey and Signer was accepted")
+		t.Fatal("an identity without a Signer was accepted")
+	}
+}
+
+// shapeSigner returns a fixed signature and names a fixed public key, to
+// drive signTranscript's checks on what a signer hands back.
+type shapeSigner struct {
+	pub crypto.PublicKey
+	sig []byte
+}
+
+func (s shapeSigner) Public() crypto.PublicKey { return s.pub }
+
+func (s shapeSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) { return s.sig, nil }
+
+// TestSignTranscript_ChecksSignerAndSignature: a signer whose key is not
+// P-256 is refused before it signs, and a signature that is not ASN.1 or
+// whose components fall outside (0, n) is refused instead of being
+// packed into a Sigma2 / Sigma3 the peer would reject (E13).
+func TestSignTranscript_ChecksSignerAndSignature(t *testing.T) {
+	t.Parallel()
+	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := signTranscript(p384, nil, nil, nil, nil); err == nil {
+		t.Error("a P-384 signer was accepted")
+	}
+	if _, err := NewPeerInitiator(InitiatorConfig{Identity: &Identity{Signer: p384}, Verifier: nocVerifier{}, RootPublicKey: []byte{4}}); err == nil {
+		t.Error("NewPeerInitiator accepted a P-384 signer")
+	}
+	p256, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der := func(r, s *big.Int) []byte {
+		b, err := asn1.Marshal(struct{ R, S *big.Int }{r, s})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	for name, sig := range map[string][]byte{
+		"not ASN.1":       {0x01, 0x02},
+		"trailing bytes":  append(der(big.NewInt(1), big.NewInt(1)), 0),
+		"r zero":          der(big.NewInt(0), big.NewInt(1)),
+		"s negative":      der(big.NewInt(1), big.NewInt(-1)),
+		"r over 256 bits": der(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(1)),
+		"r equal to n":    der(elliptic.P256().Params().N, big.NewInt(1)),
+		"s above n":       der(big.NewInt(1), new(big.Int).Add(elliptic.P256().Params().N, big.NewInt(1))),
+	} {
+		if _, err := signTranscript(shapeSigner{pub: &p256.PublicKey, sig: sig}, nil, nil, nil, nil); err == nil {
+			t.Errorf("%s: signature accepted", name)
+		}
+	}
+}
+
+// nilPublicSigner names no public key at all.
+type nilPublicSigner struct{}
+
+func (nilPublicSigner) Public() crypto.PublicKey { return nil }
+
+func (nilPublicSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) { return nil, nil }
+
+// TestCheckSigner_TypedNilAndNilPublicAreErrors: a crypto.Signer that
+// holds a nil *ecdsa.PrivateKey is not a nil interface, and its Public
+// dereferences the nil key; it, and a signer whose Public is nil or a nil
+// *ecdsa.PublicKey, is refused with an error instead of a panic (L1).
+func TestCheckSigner_TypedNilAndNilPublicAreErrors(t *testing.T) {
+	t.Parallel()
+	var typedNil *ecdsa.PrivateKey
+	for name, s := range map[string]crypto.Signer{
+		"typed nil *ecdsa.PrivateKey":         typedNil,
+		"Public returns nil":                  nilPublicSigner{},
+		"Public returns nil *ecdsa.PublicKey": shapeSigner{pub: (*ecdsa.PublicKey)(nil)},
+	} {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("%s: checkSigner panicked: %v", name, r)
+				}
+			}()
+			if err := checkSigner(s); err == nil {
+				t.Errorf("%s: checkSigner accepted", name)
+			}
+		}()
 	}
 }

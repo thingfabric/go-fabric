@@ -9,6 +9,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/energy"
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 )
@@ -23,7 +25,7 @@ type gatedBooster struct {
 	once     sync.Once
 }
 
-func (g *gatedBooster) Boost(ctx context.Context, info energy.BoostInfo) error {
+func (g *gatedBooster) Boost(ctx context.Context, info whm.WaterHeaterBoostInfoStruct) error {
 	err := g.booster.Boost(ctx, info)
 	select {
 	case g.boosted <- struct{}{}:
@@ -48,15 +50,15 @@ func TestWaterHeaterBoostAndCancelAreSerialised(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := &gatedBooster{release: make(chan struct{}), inCancel: make(chan struct{}), boosted: make(chan struct{}, 1)}
 		srv2, err := energy.NewWaterHeaterManagement(energy.WaterHeaterConfig{
-			HeaterTypes: energy.HeatSourceImmersionElement1,
+			HeaterTypes: whm.WaterHeaterHeatSourceImmersionElement1,
 			Initial:     energy.WaterHeaterState{TankVolume: 100},
 			Booster:     g,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		ctx := context.Background()
-		if _, err := srv2.MatterInvoke(ctx, whm.CmdBoost, whm.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 5}}); err != nil {
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+		if _, err := srv2.MatterInvoke(ctx, whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 5}}); err != nil {
 			t.Fatal(err)
 		}
 		<-g.boosted
@@ -71,7 +73,7 @@ func TestWaterHeaterBoostAndCancelAreSerialised(t *testing.T) {
 		<-g.inCancel
 		go func() {
 			defer wg.Done()
-			if _, err := srv2.MatterInvoke(ctx, whm.CmdBoost, whm.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 600}}); err != nil {
+			if _, err := srv2.MatterInvoke(ctx, whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 600}}); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -84,7 +86,7 @@ func TestWaterHeaterBoostAndCancelAreSerialised(t *testing.T) {
 		}
 		close(g.release)
 		wg.Wait()
-		if got := srv2.BoostState(); got != energy.BoostStateActive {
+		if got := srv2.BoostState(); got != whm.BoostStateActive {
 			t.Errorf("BoostState %d after Cancel then Boost, want Active (the host runs the newer boost)", got)
 		}
 	})

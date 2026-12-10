@@ -4,6 +4,7 @@
 package commissioner
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -14,6 +15,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestStoredFabricIdentityIsChecked: a stored fabric record whose NOC is
@@ -46,7 +48,7 @@ func TestStoredFabricIdentityIsChecked(t *testing.T) {
 		}},
 		{"a NOC of another CA, the record's root key cleared", func(t *testing.T, _ *ca.CA, own []byte, r *ca.FabricRecord) {
 			t.Helper()
-			other, err := ca.New(ca.Config{})
+			other, err := ca.New(context.Background(), ca.Config{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -56,29 +58,29 @@ func TestStoredFabricIdentityIsChecked(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			st := &ca.MemoryStore{}
-			authority, err := ca.New(ca.Config{Store: st})
+			authority, err := ca.New(context.Background(), ca.Config{Store: st})
 			if err != nil {
 				t.Fatal(err)
 			}
 			cfg := FabricConfig{FabricID: 1, RootNodeID: 1, Store: st}
-			if _, err := NewFabric(authority, cfg); err != nil {
+			if _, err := NewFabric(context.Background(), authority, cfg); err != nil {
 				t.Fatal(err)
 			}
-			rec, _, _ := st.LoadFabric()
+			rec, _, _ := st.LoadFabric(context.Background())
 			c.damage(t, authority, rec.KeyPair.PublicKey, &rec)
-			if err := st.SaveFabric(rec); err != nil {
+			if err := st.SaveFabric(context.Background(), rec); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := NewFabric(authority, cfg); !errors.Is(err, ErrFabricMismatch) {
+			if _, err := NewFabric(context.Background(), authority, cfg); !errors.Is(err, ErrFabricMismatch) {
 				t.Fatalf("NewFabric = %v, want ErrFabricMismatch", err)
 			}
 		})
 	}
 }
 
-func mustNOC(t *testing.T, c *ca.CA, pub []byte, fabricID, nodeID uint64) []byte {
+func mustNOC(t *testing.T, c *ca.CA, pub []byte, fabricID datatype.FabricID, nodeID datatype.NodeID) []byte {
 	t.Helper()
-	noc, err := c.GenerateNOC(pub, fabricID, nodeID, nil)
+	noc, err := c.GenerateNOC(context.Background(), pub, fabricID, nodeID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,43 +97,43 @@ func TestFabricLabelIsBoundInBytes(t *testing.T) {
 	tooLong := []string{strings.Repeat("x", 33), strings.Repeat("ä", 17), strings.Repeat("😀", 9)}
 	fits := []string{strings.Repeat("x", 32), strings.Repeat("ä", 16), strings.Repeat("😀", 8), ""}
 	for _, l := range tooLong {
-		if _, err := NewFabric(faCA(t), FabricConfig{FabricID: 1, RootNodeID: 1, Label: l}); !errors.Is(err, ErrLabel) {
+		if _, err := NewFabric(context.Background(), faCA(t), FabricConfig{FabricID: 1, RootNodeID: 1, Label: l}); !errors.Is(err, ErrLabel) {
 			t.Errorf("NewFabric with %d bytes: %v, want ErrLabel", len(l), err)
 		}
-		if _, err := NewFabricAuthority(faCA(t), nil).CreateFabric(FabricConfig{FabricID: 1, RootNodeID: 1, Label: l}); !errors.Is(err, ErrLabel) {
+		if _, err := NewFabricAuthority(faCA(t), nil).CreateFabric(context.Background(), FabricConfig{FabricID: 1, RootNodeID: 1, Label: l}); !errors.Is(err, ErrLabel) {
 			t.Errorf("CreateFabric with %d bytes: %v, want ErrLabel", len(l), err)
 		}
-		f, err := NewFabric(faCA(t), FabricConfig{FabricID: 1, RootNodeID: 1})
+		f, err := NewFabric(context.Background(), faCA(t), FabricConfig{FabricID: 1, RootNodeID: 1})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := f.SetLabel(l); !errors.Is(err, ErrLabel) {
+		if err := f.SetLabel(context.Background(), l); !errors.Is(err, ErrLabel) {
 			t.Errorf("SetLabel with %d bytes: %v, want ErrLabel", len(l), err)
 		}
 		st := &ca.MemoryStore{}
-		c, err := ca.New(ca.Config{Store: st})
+		c, err := ca.New(context.Background(), ca.Config{Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}
 		cfg := FabricConfig{FabricID: 1, RootNodeID: 1, Store: st}
-		if _, err := NewFabric(c, cfg); err != nil {
+		if _, err := NewFabric(context.Background(), c, cfg); err != nil {
 			t.Fatal(err)
 		}
-		rec, _, _ := st.LoadFabric()
+		rec, _, _ := st.LoadFabric(context.Background())
 		rec.Label = l
-		_ = st.SaveFabric(rec)
+		_ = st.SaveFabric(context.Background(), rec)
 		// A stored label is cut at load, not refused (go-fabric #587,
 		// decision 557; TestStoredFabricLabelOverTheBoundIsCutAtLoad).
-		if f, err := NewFabric(c, cfg); err != nil || len(f.CurrentLabel()) > MaxLabelLength {
+		if f, err := NewFabric(context.Background(), c, cfg); err != nil || len(f.CurrentLabel()) > MaxLabelLength {
 			t.Errorf("a stored label of %d bytes: %v, want it loaded and cut to %d bytes", len(l), err, MaxLabelLength)
 		}
 	}
 	for _, l := range fits {
-		f, err := NewFabric(faCA(t), FabricConfig{FabricID: 1, RootNodeID: 1, Label: l})
+		f, err := NewFabric(context.Background(), faCA(t), FabricConfig{FabricID: 1, RootNodeID: 1, Label: l})
 		if err != nil {
 			t.Fatalf("NewFabric with %d bytes: %v", len(l), err)
 		}
-		if err := f.SetLabel(l + ""); err != nil {
+		if err := f.SetLabel(context.Background(), l+""); err != nil {
 			t.Fatalf("SetLabel with %d bytes: %v", len(l), err)
 		}
 	}
@@ -147,7 +149,7 @@ func TestZeroFabricLabelIsSafe(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range 8 {
 		wg.Add(2)
-		go func() { defer wg.Done(); _ = f.SetLabel(strings.Repeat("x", i)) }()
+		go func() { defer wg.Done(); _ = f.SetLabel(context.Background(), strings.Repeat("x", i)) }()
 		go func() { defer wg.Done(); _ = f.CurrentLabel() }()
 	}
 	wg.Wait()
@@ -156,7 +158,7 @@ func TestZeroFabricLabelIsSafe(t *testing.T) {
 	entered := make(chan struct{})
 	f2 := &Fabric{CA: faCA(t), store: &blockingFabricStore{entered: entered, release: block}}
 	done := make(chan error, 1)
-	go func() { done <- f2.SetLabel("new") }()
+	go func() { done <- f2.SetLabel(context.Background(), "new") }()
 	<-entered
 	if got := f2.CurrentLabel(); got != "" {
 		t.Fatalf("CurrentLabel %q while the save runs, want the old label", got)
@@ -171,11 +173,11 @@ type blockingFabricStore struct {
 	entered, release chan struct{}
 }
 
-func (s *blockingFabricStore) LoadFabric() (ca.FabricRecord, bool, error) {
+func (s *blockingFabricStore) LoadFabric(ctx context.Context) (ca.FabricRecord, bool, error) {
 	return ca.FabricRecord{}, false, nil
 }
 
-func (s *blockingFabricStore) SaveFabric(ca.FabricRecord) error {
+func (s *blockingFabricStore) SaveFabric(context.Context, ca.FabricRecord) error {
 	close(s.entered)
 	<-s.release
 	return nil
@@ -188,20 +190,20 @@ func (s *blockingFabricStore) SaveFabric(ca.FabricRecord) error {
 func TestCreateFabricNeverReplacesAStoredFabric(t *testing.T) {
 	t.Parallel()
 	st := &ca.MemoryStore{}
-	c, err := ca.New(ca.Config{Store: st})
+	c, err := ca.New(context.Background(), ca.Config{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	a := NewFabricAuthority(c, nil)
 	cfg := FabricConfig{FabricID: 1, RootNodeID: 1, Store: st}
-	if _, err := a.CreateFabric(cfg); err != nil {
+	if _, err := a.CreateFabric(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
-	before, _, _ := st.LoadFabric()
-	if _, err := a.CreateFabric(cfg); err == nil {
+	before, _, _ := st.LoadFabric(context.Background())
+	if _, err := a.CreateFabric(context.Background(), cfg); err == nil {
 		t.Fatal("the second CreateFabric succeeded")
 	}
-	if after, _, _ := st.LoadFabric(); !reflect.DeepEqual(after, before) {
+	if after, _, _ := st.LoadFabric(context.Background()); !reflect.DeepEqual(after, before) {
 		t.Fatal("the stored fabric changed")
 	}
 }
@@ -213,19 +215,19 @@ func TestCreateFabricNeverReplacesAStoredFabric(t *testing.T) {
 func TestRotationDoesNotHoldTheObserverLock(t *testing.T) {
 	t.Parallel()
 	mem := &ca.MemoryStore{}
-	c, err := ca.New(ca.Config{Store: mem})
+	c, err := ca.New(context.Background(), ca.Config{Store: mem})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := FabricConfig{FabricID: 1, RootNodeID: 1, Store: mem}
-	if _, err := NewFabric(c, cfg); err != nil {
+	if _, err := NewFabric(context.Background(), c, cfg); err != nil {
 		t.Fatal(err)
 	}
 	entered, release := make(chan struct{}), make(chan struct{})
 	cfg.Store = &onceBlockingStore{FabricStore: mem, entered: entered, release: release}
 	a := NewFabricAuthority(c, nil)
 	done := make(chan error, 1)
-	go func() { _, err := a.DefaultFabric(cfg, true); done <- err }()
+	go func() { _, err := a.DefaultFabric(context.Background(), cfg, true); done <- err }()
 	<-entered
 	observed := make(chan struct{})
 	go func() { a.OnFabricAdded(func(*Fabric) {})(); close(observed) }()
@@ -243,9 +245,9 @@ type onceBlockingStore struct {
 	once             sync.Once
 }
 
-func (s *onceBlockingStore) SaveFabric(r ca.FabricRecord) error {
+func (s *onceBlockingStore) SaveFabric(ctx context.Context, r ca.FabricRecord) error {
 	s.once.Do(func() { close(s.entered); <-s.release })
-	return s.FabricStore.SaveFabric(r)
+	return s.FabricStore.SaveFabric(ctx, r)
 }
 
 // TestStoredOperationalKeyIsNeverDropped: a stored fabric record whose
@@ -259,12 +261,12 @@ func TestStoredOperationalKeyIsNeverDropped(t *testing.T) {
 	setup := func(t *testing.T) (*ca.CA, *ca.MemoryStore, FabricConfig) {
 		t.Helper()
 		st := &ca.MemoryStore{}
-		c, err := ca.New(ca.Config{Store: st})
+		c, err := ca.New(context.Background(), ca.Config{Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}
 		cfg := FabricConfig{FabricID: 1, RootNodeID: 1, Store: st}
-		if _, err := NewFabric(c, cfg); err != nil {
+		if _, err := NewFabric(context.Background(), c, cfg); err != nil {
 			t.Fatal(err)
 		}
 		return c, st, cfg
@@ -281,18 +283,18 @@ func TestStoredOperationalKeyIsNeverDropped(t *testing.T) {
 		t.Run(d.name, func(t *testing.T) {
 			t.Parallel()
 			c, st, cfg := setup(t)
-			rec, _, _ := st.LoadFabric()
+			rec, _, _ := st.LoadFabric(context.Background())
 			d.damage(&rec)
-			if err := st.SaveFabric(rec); err != nil {
+			if err := st.SaveFabric(context.Background(), rec); err != nil {
 				t.Fatal(err)
 			}
 			if d.signer {
 				cfg.OperationalSigner = newOpSigner(t)
 			}
-			if _, err := NewFabric(c, cfg); !errors.Is(err, ca.ErrConfig) {
+			if _, err := NewFabric(context.Background(), c, cfg); !errors.Is(err, ca.ErrConfig) {
 				t.Fatalf("NewFabric = %v, want ca.ErrConfig", err)
 			}
-			if after, _, _ := st.LoadFabric(); !reflect.DeepEqual(after, rec) {
+			if after, _, _ := st.LoadFabric(context.Background()); !reflect.DeepEqual(after, rec) {
 				t.Fatal("the stored record changed")
 			}
 		})

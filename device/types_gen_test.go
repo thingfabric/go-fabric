@@ -15,10 +15,10 @@ import "testing"
 // it with the same error.
 func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	t.Parallel()
-	if _, err := NewAggregator(Options{}); err == nil {
+	if _, err := NewAggregator(t.Context(), Options{}); err == nil {
 		t.Error("Aggregator: constructed without a StableKey")
 	}
-	if d, err := NewAggregator(testOptions("Aggregator"), testWith(t, "Aggregator")...); err == nil {
+	if d, err := NewAggregator(t.Context(), testOptions("Aggregator"), testWith(t, "Aggregator")...); err == nil {
 		if d.Type().ID != AggregatorType().ID {
 			t.Errorf("Aggregator: type %v", d.Type().Name)
 		}
@@ -28,20 +28,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.CommissionerControl(), d.Server(0x0751); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("Aggregator: optional CommissionerControl is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: AggregatorID, Options: testOptions("Aggregator"), Declarations: testWith(t, "Aggregator")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: AggregatorID, Options: testOptions("Aggregator"), Declarations: testWith(t, "Aggregator")}); err != nil {
 			t.Errorf("Aggregator: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Aggregator", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: AggregatorID, Options: testOptions("Aggregator"), Declarations: testWith(t, "Aggregator")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: AggregatorID, Options: testOptions("Aggregator"), Declarations: testWith(t, "Aggregator")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Aggregator: FromSpec refuses with %v, NewAggregator with %v", serr, err)
 	} else if !refusesFixture("Aggregator") {
 		t.Errorf("Aggregator: %v", err)
 	}
-	if _, err := NewAirPurifier(Options{}); err == nil {
+	if _, err := NewAirPurifier(t.Context(), Options{}); err == nil {
 		t.Error("AirPurifier: constructed without a StableKey")
 	}
-	if d, err := NewAirPurifier(testOptions("AirPurifier"), testWith(t, "AirPurifier")...); err == nil {
+	if d, err := NewAirPurifier(t.Context(), testOptions("AirPurifier"), testWith(t, "AirPurifier")...); err == nil {
 		if d.Type().ID != AirPurifierType().ID {
 			t.Errorf("AirPurifier: type %v", d.Type().Name)
 		}
@@ -57,20 +57,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.ActivatedCarbonFilterMonitoring(), d.Server(0x0072); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("AirPurifier: optional ActivatedCarbonFilterMonitoring is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: AirPurifierID, Options: testOptions("AirPurifier"), Declarations: testWith(t, "AirPurifier")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: AirPurifierID, Options: testOptions("AirPurifier"), Declarations: testWith(t, "AirPurifier")}); err != nil {
 			t.Errorf("AirPurifier: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "AirPurifier", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: AirPurifierID, Options: testOptions("AirPurifier"), Declarations: testWith(t, "AirPurifier")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: AirPurifierID, Options: testOptions("AirPurifier"), Declarations: testWith(t, "AirPurifier")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("AirPurifier: FromSpec refuses with %v, NewAirPurifier with %v", serr, err)
 	} else if !refusesFixture("AirPurifier") {
 		t.Errorf("AirPurifier: %v", err)
 	}
-	if _, err := NewAirQualitySensor(Options{}); err == nil {
+	if _, err := NewAirQualitySensor(t.Context(), Options{}); err == nil {
 		t.Error("AirQualitySensor: constructed without a StableKey")
 	}
-	if d, err := NewAirQualitySensor(testOptions("AirQualitySensor"), testWith(t, "AirQualitySensor")...); err == nil {
+	if d, err := NewAirQualitySensor(t.Context(), testOptions("AirQualitySensor"), testWith(t, "AirQualitySensor")...); err == nil {
 		if d.Type().ID != AirQualitySensorType().ID {
 			t.Errorf("AirQualitySensor: type %v", d.Type().Name)
 		}
@@ -113,20 +113,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.RadonConcentrationMeasurement(), d.Server(0x042F); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("AirQualitySensor: optional RadonConcentrationMeasurement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: AirQualitySensorID, Options: testOptions("AirQualitySensor"), Declarations: testWith(t, "AirQualitySensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: AirQualitySensorID, Options: testOptions("AirQualitySensor"), Declarations: testWith(t, "AirQualitySensor")}); err != nil {
 			t.Errorf("AirQualitySensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "AirQualitySensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: AirQualitySensorID, Options: testOptions("AirQualitySensor"), Declarations: testWith(t, "AirQualitySensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: AirQualitySensorID, Options: testOptions("AirQualitySensor"), Declarations: testWith(t, "AirQualitySensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("AirQualitySensor: FromSpec refuses with %v, NewAirQualitySensor with %v", serr, err)
 	} else if !refusesFixture("AirQualitySensor") {
 		t.Errorf("AirQualitySensor: %v", err)
 	}
-	if _, err := NewAudioDoorbell(Options{}); err == nil {
+	if _, err := NewAudioDoorbell(t.Context(), Options{}); err == nil {
 		t.Error("AudioDoorbell: constructed without a StableKey")
 	}
-	if d, err := NewAudioDoorbell(testOptions("AudioDoorbell"), testWith(t, "AudioDoorbell")...); err == nil {
+	if d, err := NewAudioDoorbell(t.Context(), testOptions("AudioDoorbell"), testWith(t, "AudioDoorbell")...); err == nil {
 		if d.Type().ID != AudioDoorbellType().ID {
 			t.Errorf("AudioDoorbell: type %v", d.Type().Name)
 		}
@@ -148,20 +148,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.PushAvStreamTransport(), d.Server(0x0555); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("AudioDoorbell: optional PushAvStreamTransport is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: AudioDoorbellID, Options: testOptions("AudioDoorbell"), Declarations: testWith(t, "AudioDoorbell")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: AudioDoorbellID, Options: testOptions("AudioDoorbell"), Declarations: testWith(t, "AudioDoorbell")}); err != nil {
 			t.Errorf("AudioDoorbell: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "AudioDoorbell", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: AudioDoorbellID, Options: testOptions("AudioDoorbell"), Declarations: testWith(t, "AudioDoorbell")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: AudioDoorbellID, Options: testOptions("AudioDoorbell"), Declarations: testWith(t, "AudioDoorbell")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("AudioDoorbell: FromSpec refuses with %v, NewAudioDoorbell with %v", serr, err)
 	} else if !refusesFixture("AudioDoorbell") {
 		t.Errorf("AudioDoorbell: %v", err)
 	}
-	if _, err := NewBasicVideoPlayer(Options{}); err == nil {
+	if _, err := NewBasicVideoPlayer(t.Context(), Options{}); err == nil {
 		t.Error("BasicVideoPlayer: constructed without a StableKey")
 	}
-	if d, err := NewBasicVideoPlayer(testOptions("BasicVideoPlayer"), testWith(t, "BasicVideoPlayer")...); err == nil {
+	if d, err := NewBasicVideoPlayer(t.Context(), testOptions("BasicVideoPlayer"), testWith(t, "BasicVideoPlayer")...); err == nil {
 		if d.Type().ID != BasicVideoPlayerType().ID {
 			t.Errorf("BasicVideoPlayer: type %v", d.Type().Name)
 		}
@@ -198,37 +198,37 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.ContentControl(), d.Server(0x050F); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("BasicVideoPlayer: optional ContentControl is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: BasicVideoPlayerID, Options: testOptions("BasicVideoPlayer"), Declarations: testWith(t, "BasicVideoPlayer")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: BasicVideoPlayerID, Options: testOptions("BasicVideoPlayer"), Declarations: testWith(t, "BasicVideoPlayer")}); err != nil {
 			t.Errorf("BasicVideoPlayer: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "BasicVideoPlayer", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: BasicVideoPlayerID, Options: testOptions("BasicVideoPlayer"), Declarations: testWith(t, "BasicVideoPlayer")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: BasicVideoPlayerID, Options: testOptions("BasicVideoPlayer"), Declarations: testWith(t, "BasicVideoPlayer")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("BasicVideoPlayer: FromSpec refuses with %v, NewBasicVideoPlayer with %v", serr, err)
 	} else if !refusesFixture("BasicVideoPlayer") {
 		t.Errorf("BasicVideoPlayer: %v", err)
 	}
-	if _, err := NewBatteryStorage(Options{}); err == nil {
+	if _, err := NewBatteryStorage(t.Context(), Options{}); err == nil {
 		t.Error("BatteryStorage: constructed without a StableKey")
 	}
-	if d, err := NewBatteryStorage(testOptions("BatteryStorage"), testWith(t, "BatteryStorage")...); err == nil {
+	if d, err := NewBatteryStorage(t.Context(), testOptions("BatteryStorage"), testWith(t, "BatteryStorage")...); err == nil {
 		if d.Type().ID != BatteryStorageType().ID {
 			t.Errorf("BatteryStorage: type %v", d.Type().Name)
 		}
-		if s, err := FromSpec(Spec{Type: BatteryStorageID, Options: testOptions("BatteryStorage"), Declarations: testWith(t, "BatteryStorage")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: BatteryStorageID, Options: testOptions("BatteryStorage"), Declarations: testWith(t, "BatteryStorage")}); err != nil {
 			t.Errorf("BatteryStorage: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "BatteryStorage", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: BatteryStorageID, Options: testOptions("BatteryStorage"), Declarations: testWith(t, "BatteryStorage")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: BatteryStorageID, Options: testOptions("BatteryStorage"), Declarations: testWith(t, "BatteryStorage")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("BatteryStorage: FromSpec refuses with %v, NewBatteryStorage with %v", serr, err)
 	} else if !refusesFixture("BatteryStorage") {
 		t.Errorf("BatteryStorage: %v", err)
 	}
-	if _, err := NewBridgedNode(Options{}); err == nil {
+	if _, err := NewBridgedNode(t.Context(), Options{}); err == nil {
 		t.Error("BridgedNode: constructed without a StableKey")
 	}
-	if d, err := NewBridgedNode(testOptions("BridgedNode"), testWith(t, "BridgedNode")...); err == nil {
+	if d, err := NewBridgedNode(t.Context(), testOptions("BridgedNode"), testWith(t, "BridgedNode")...); err == nil {
 		if d.Type().ID != BridgedNodeType().ID {
 			t.Errorf("BridgedNode: type %v", d.Type().Name)
 		}
@@ -244,20 +244,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.EcosystemInformation(), d.Server(0x0750); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("BridgedNode: optional EcosystemInformation is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: BridgedNodeID, Options: testOptions("BridgedNode"), Declarations: testWith(t, "BridgedNode")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: BridgedNodeID, Options: testOptions("BridgedNode"), Declarations: testWith(t, "BridgedNode")}); err != nil {
 			t.Errorf("BridgedNode: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "BridgedNode", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: BridgedNodeID, Options: testOptions("BridgedNode"), Declarations: testWith(t, "BridgedNode")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: BridgedNodeID, Options: testOptions("BridgedNode"), Declarations: testWith(t, "BridgedNode")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("BridgedNode: FromSpec refuses with %v, NewBridgedNode with %v", serr, err)
 	} else if !refusesFixture("BridgedNode") {
 		t.Errorf("BridgedNode: %v", err)
 	}
-	if _, err := NewCamera(Options{}); err == nil {
+	if _, err := NewCamera(t.Context(), Options{}); err == nil {
 		t.Error("Camera: constructed without a StableKey")
 	}
-	if d, err := NewCamera(testOptions("Camera"), testWith(t, "Camera")...); err == nil {
+	if d, err := NewCamera(t.Context(), testOptions("Camera"), testWith(t, "Camera")...); err == nil {
 		if d.Type().ID != CameraType().ID {
 			t.Errorf("Camera: type %v", d.Type().Name)
 		}
@@ -282,40 +282,40 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.OccupancySensing(), d.Server(0x0406); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("Camera: optional OccupancySensing is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: CameraID, Options: testOptions("Camera"), Declarations: testWith(t, "Camera")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: CameraID, Options: testOptions("Camera"), Declarations: testWith(t, "Camera")}); err != nil {
 			t.Errorf("Camera: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Camera", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: CameraID, Options: testOptions("Camera"), Declarations: testWith(t, "Camera")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: CameraID, Options: testOptions("Camera"), Declarations: testWith(t, "Camera")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Camera: FromSpec refuses with %v, NewCamera with %v", serr, err)
 	} else if !refusesFixture("Camera") {
 		t.Errorf("Camera: %v", err)
 	}
-	if _, err := NewCameraController(Options{}); err == nil {
+	if _, err := NewCameraController(t.Context(), Options{}); err == nil {
 		t.Error("CameraController: constructed without a StableKey")
 	}
-	if d, err := NewCameraController(testOptions("CameraController"), testWith(t, "CameraController")...); err == nil {
+	if d, err := NewCameraController(t.Context(), testOptions("CameraController"), testWith(t, "CameraController")...); err == nil {
 		if d.Type().ID != CameraControllerType().ID {
 			t.Errorf("CameraController: type %v", d.Type().Name)
 		}
 		if s := d.WebRtcTransportRequestor(); s == nil || s.Underlying() != d.Server(0x0554) {
 			t.Error("CameraController: mandatory WebRtcTransportRequestor not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: CameraControllerID, Options: testOptions("CameraController"), Declarations: testWith(t, "CameraController")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: CameraControllerID, Options: testOptions("CameraController"), Declarations: testWith(t, "CameraController")}); err != nil {
 			t.Errorf("CameraController: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "CameraController", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: CameraControllerID, Options: testOptions("CameraController"), Declarations: testWith(t, "CameraController")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: CameraControllerID, Options: testOptions("CameraController"), Declarations: testWith(t, "CameraController")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("CameraController: FromSpec refuses with %v, NewCameraController with %v", serr, err)
 	} else if !refusesFixture("CameraController") {
 		t.Errorf("CameraController: %v", err)
 	}
-	if _, err := NewCastingVideoClient(Options{}); err == nil {
+	if _, err := NewCastingVideoClient(t.Context(), Options{}); err == nil {
 		t.Error("CastingVideoClient: constructed without a StableKey")
 	}
-	if d, err := NewCastingVideoClient(testOptions("CastingVideoClient"), testWith(t, "CastingVideoClient")...); err == nil {
+	if d, err := NewCastingVideoClient(t.Context(), testOptions("CastingVideoClient"), testWith(t, "CastingVideoClient")...); err == nil {
 		if d.Type().ID != CastingVideoClientType().ID {
 			t.Errorf("CastingVideoClient: type %v", d.Type().Name)
 		}
@@ -325,20 +325,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.ContentAppObserver(), d.Server(0x0510); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("CastingVideoClient: optional ContentAppObserver is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: CastingVideoClientID, Options: testOptions("CastingVideoClient"), Declarations: testWith(t, "CastingVideoClient")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: CastingVideoClientID, Options: testOptions("CastingVideoClient"), Declarations: testWith(t, "CastingVideoClient")}); err != nil {
 			t.Errorf("CastingVideoClient: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "CastingVideoClient", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: CastingVideoClientID, Options: testOptions("CastingVideoClient"), Declarations: testWith(t, "CastingVideoClient")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: CastingVideoClientID, Options: testOptions("CastingVideoClient"), Declarations: testWith(t, "CastingVideoClient")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("CastingVideoClient: FromSpec refuses with %v, NewCastingVideoClient with %v", serr, err)
 	} else if !refusesFixture("CastingVideoClient") {
 		t.Errorf("CastingVideoClient: %v", err)
 	}
-	if _, err := NewCastingVideoPlayer(Options{}); err == nil {
+	if _, err := NewCastingVideoPlayer(t.Context(), Options{}); err == nil {
 		t.Error("CastingVideoPlayer: constructed without a StableKey")
 	}
-	if d, err := NewCastingVideoPlayer(testOptions("CastingVideoPlayer"), testWith(t, "CastingVideoPlayer")...); err == nil {
+	if d, err := NewCastingVideoPlayer(t.Context(), testOptions("CastingVideoPlayer"), testWith(t, "CastingVideoPlayer")...); err == nil {
 		if d.Type().ID != CastingVideoPlayerType().ID {
 			t.Errorf("CastingVideoPlayer: type %v", d.Type().Name)
 		}
@@ -384,120 +384,120 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.ContentControl(), d.Server(0x050F); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("CastingVideoPlayer: optional ContentControl is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: CastingVideoPlayerID, Options: testOptions("CastingVideoPlayer"), Declarations: testWith(t, "CastingVideoPlayer")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: CastingVideoPlayerID, Options: testOptions("CastingVideoPlayer"), Declarations: testWith(t, "CastingVideoPlayer")}); err != nil {
 			t.Errorf("CastingVideoPlayer: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "CastingVideoPlayer", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: CastingVideoPlayerID, Options: testOptions("CastingVideoPlayer"), Declarations: testWith(t, "CastingVideoPlayer")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: CastingVideoPlayerID, Options: testOptions("CastingVideoPlayer"), Declarations: testWith(t, "CastingVideoPlayer")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("CastingVideoPlayer: FromSpec refuses with %v, NewCastingVideoPlayer with %v", serr, err)
 	} else if !refusesFixture("CastingVideoPlayer") {
 		t.Errorf("CastingVideoPlayer: %v", err)
 	}
-	if _, err := NewChime(Options{}); err == nil {
+	if _, err := NewChime(t.Context(), Options{}); err == nil {
 		t.Error("Chime: constructed without a StableKey")
 	}
-	if d, err := NewChime(testOptions("Chime"), testWith(t, "Chime")...); err == nil {
+	if d, err := NewChime(t.Context(), testOptions("Chime"), testWith(t, "Chime")...); err == nil {
 		if d.Type().ID != ChimeType().ID {
 			t.Errorf("Chime: type %v", d.Type().Name)
 		}
 		if s := d.Chime(); s == nil || s.Underlying() != d.Server(0x0556) {
 			t.Error("Chime: mandatory Chime not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: ChimeID, Options: testOptions("Chime"), Declarations: testWith(t, "Chime")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ChimeID, Options: testOptions("Chime"), Declarations: testWith(t, "Chime")}); err != nil {
 			t.Errorf("Chime: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Chime", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ChimeID, Options: testOptions("Chime"), Declarations: testWith(t, "Chime")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ChimeID, Options: testOptions("Chime"), Declarations: testWith(t, "Chime")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Chime: FromSpec refuses with %v, NewChime with %v", serr, err)
 	} else if !refusesFixture("Chime") {
 		t.Errorf("Chime: %v", err)
 	}
-	if _, err := NewClosure(Options{}); err == nil {
+	if _, err := NewClosure(t.Context(), Options{}); err == nil {
 		t.Error("Closure: constructed without a StableKey")
 	}
-	if d, err := NewClosure(testOptions("Closure"), testWith(t, "Closure")...); err == nil {
+	if d, err := NewClosure(t.Context(), testOptions("Closure"), testWith(t, "Closure")...); err == nil {
 		if d.Type().ID != ClosureType().ID {
 			t.Errorf("Closure: type %v", d.Type().Name)
 		}
 		if s := d.ClosureControl(); s == nil || s.Underlying() != d.Server(0x0104) {
 			t.Error("Closure: mandatory ClosureControl not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: ClosureID, Options: testOptions("Closure"), Declarations: testWith(t, "Closure")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ClosureID, Options: testOptions("Closure"), Declarations: testWith(t, "Closure")}); err != nil {
 			t.Errorf("Closure: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Closure", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ClosureID, Options: testOptions("Closure"), Declarations: testWith(t, "Closure")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ClosureID, Options: testOptions("Closure"), Declarations: testWith(t, "Closure")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Closure: FromSpec refuses with %v, NewClosure with %v", serr, err)
 	} else if !refusesFixture("Closure") {
 		t.Errorf("Closure: %v", err)
 	}
-	if _, err := NewClosureController(Options{}); err == nil {
+	if _, err := NewClosureController(t.Context(), Options{}); err == nil {
 		t.Error("ClosureController: constructed without a StableKey")
 	}
-	if d, err := NewClosureController(testOptions("ClosureController"), testWith(t, "ClosureController")...); err == nil {
+	if d, err := NewClosureController(t.Context(), testOptions("ClosureController"), testWith(t, "ClosureController")...); err == nil {
 		if d.Type().ID != ClosureControllerType().ID {
 			t.Errorf("ClosureController: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("ClosureController: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: ClosureControllerID, Options: testOptions("ClosureController"), Declarations: testWith(t, "ClosureController")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ClosureControllerID, Options: testOptions("ClosureController"), Declarations: testWith(t, "ClosureController")}); err != nil {
 			t.Errorf("ClosureController: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ClosureController", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ClosureControllerID, Options: testOptions("ClosureController"), Declarations: testWith(t, "ClosureController")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ClosureControllerID, Options: testOptions("ClosureController"), Declarations: testWith(t, "ClosureController")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ClosureController: FromSpec refuses with %v, NewClosureController with %v", serr, err)
 	} else if !refusesFixture("ClosureController") {
 		t.Errorf("ClosureController: %v", err)
 	}
-	if _, err := NewClosurePanel(Options{}); err == nil {
+	if _, err := NewClosurePanel(t.Context(), Options{}); err == nil {
 		t.Error("ClosurePanel: constructed without a StableKey")
 	}
-	if d, err := NewClosurePanel(testOptions("ClosurePanel"), testWith(t, "ClosurePanel")...); err == nil {
+	if d, err := NewClosurePanel(t.Context(), testOptions("ClosurePanel"), testWith(t, "ClosurePanel")...); err == nil {
 		if d.Type().ID != ClosurePanelType().ID {
 			t.Errorf("ClosurePanel: type %v", d.Type().Name)
 		}
 		if s := d.ClosureDimension(); s == nil || s.Underlying() != d.Server(0x0105) {
 			t.Error("ClosurePanel: mandatory ClosureDimension not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: ClosurePanelID, Options: testOptions("ClosurePanel"), Declarations: testWith(t, "ClosurePanel")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ClosurePanelID, Options: testOptions("ClosurePanel"), Declarations: testWith(t, "ClosurePanel")}); err != nil {
 			t.Errorf("ClosurePanel: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ClosurePanel", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ClosurePanelID, Options: testOptions("ClosurePanel"), Declarations: testWith(t, "ClosurePanel")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ClosurePanelID, Options: testOptions("ClosurePanel"), Declarations: testWith(t, "ClosurePanel")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ClosurePanel: FromSpec refuses with %v, NewClosurePanel with %v", serr, err)
 	} else if !refusesFixture("ClosurePanel") {
 		t.Errorf("ClosurePanel: %v", err)
 	}
-	if _, err := NewColorDimmerSwitch(Options{}); err == nil {
+	if _, err := NewColorDimmerSwitch(t.Context(), Options{}); err == nil {
 		t.Error("ColorDimmerSwitch: constructed without a StableKey")
 	}
-	if d, err := NewColorDimmerSwitch(testOptions("ColorDimmerSwitch"), testWith(t, "ColorDimmerSwitch")...); err == nil {
+	if d, err := NewColorDimmerSwitch(t.Context(), testOptions("ColorDimmerSwitch"), testWith(t, "ColorDimmerSwitch")...); err == nil {
 		if d.Type().ID != ColorDimmerSwitchType().ID {
 			t.Errorf("ColorDimmerSwitch: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("ColorDimmerSwitch: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: ColorDimmerSwitchID, Options: testOptions("ColorDimmerSwitch"), Declarations: testWith(t, "ColorDimmerSwitch")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ColorDimmerSwitchID, Options: testOptions("ColorDimmerSwitch"), Declarations: testWith(t, "ColorDimmerSwitch")}); err != nil {
 			t.Errorf("ColorDimmerSwitch: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ColorDimmerSwitch", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ColorDimmerSwitchID, Options: testOptions("ColorDimmerSwitch"), Declarations: testWith(t, "ColorDimmerSwitch")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ColorDimmerSwitchID, Options: testOptions("ColorDimmerSwitch"), Declarations: testWith(t, "ColorDimmerSwitch")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ColorDimmerSwitch: FromSpec refuses with %v, NewColorDimmerSwitch with %v", serr, err)
 	} else if !refusesFixture("ColorDimmerSwitch") {
 		t.Errorf("ColorDimmerSwitch: %v", err)
 	}
-	if _, err := NewColorTemperatureLight(Options{}); err == nil {
+	if _, err := NewColorTemperatureLight(t.Context(), Options{}); err == nil {
 		t.Error("ColorTemperatureLight: constructed without a StableKey")
 	}
-	if d, err := NewColorTemperatureLight(testOptions("ColorTemperatureLight"), testWith(t, "ColorTemperatureLight")...); err == nil {
+	if d, err := NewColorTemperatureLight(t.Context(), testOptions("ColorTemperatureLight"), testWith(t, "ColorTemperatureLight")...); err == nil {
 		if d.Type().ID != ColorTemperatureLightType().ID {
 			t.Errorf("ColorTemperatureLight: type %v", d.Type().Name)
 		}
@@ -510,20 +510,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s := d.ColorControl(); s == nil || s.Underlying() != d.Server(0x0300) {
 			t.Error("ColorTemperatureLight: mandatory ColorControl not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: ColorTemperatureLightID, Options: testOptions("ColorTemperatureLight"), Declarations: testWith(t, "ColorTemperatureLight")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ColorTemperatureLightID, Options: testOptions("ColorTemperatureLight"), Declarations: testWith(t, "ColorTemperatureLight")}); err != nil {
 			t.Errorf("ColorTemperatureLight: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ColorTemperatureLight", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ColorTemperatureLightID, Options: testOptions("ColorTemperatureLight"), Declarations: testWith(t, "ColorTemperatureLight")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ColorTemperatureLightID, Options: testOptions("ColorTemperatureLight"), Declarations: testWith(t, "ColorTemperatureLight")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ColorTemperatureLight: FromSpec refuses with %v, NewColorTemperatureLight with %v", serr, err)
 	} else if !refusesFixture("ColorTemperatureLight") {
 		t.Errorf("ColorTemperatureLight: %v", err)
 	}
-	if _, err := NewContactSensor(Options{}); err == nil {
+	if _, err := NewContactSensor(t.Context(), Options{}); err == nil {
 		t.Error("ContactSensor: constructed without a StableKey")
 	}
-	if d, err := NewContactSensor(testOptions("ContactSensor"), testWith(t, "ContactSensor")...); err == nil {
+	if d, err := NewContactSensor(t.Context(), testOptions("ContactSensor"), testWith(t, "ContactSensor")...); err == nil {
 		if d.Type().ID != ContactSensorType().ID {
 			t.Errorf("ContactSensor: type %v", d.Type().Name)
 		}
@@ -533,20 +533,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.BooleanStateConfiguration(), d.Server(0x0080); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("ContactSensor: optional BooleanStateConfiguration is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: ContactSensorID, Options: testOptions("ContactSensor"), Declarations: testWith(t, "ContactSensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ContactSensorID, Options: testOptions("ContactSensor"), Declarations: testWith(t, "ContactSensor")}); err != nil {
 			t.Errorf("ContactSensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ContactSensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ContactSensorID, Options: testOptions("ContactSensor"), Declarations: testWith(t, "ContactSensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ContactSensorID, Options: testOptions("ContactSensor"), Declarations: testWith(t, "ContactSensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ContactSensor: FromSpec refuses with %v, NewContactSensor with %v", serr, err)
 	} else if !refusesFixture("ContactSensor") {
 		t.Errorf("ContactSensor: %v", err)
 	}
-	if _, err := NewContentApp(Options{}); err == nil {
+	if _, err := NewContentApp(t.Context(), Options{}); err == nil {
 		t.Error("ContentApp: constructed without a StableKey")
 	}
-	if d, err := NewContentApp(testOptions("ContentApp"), testWith(t, "ContentApp")...); err == nil {
+	if d, err := NewContentApp(t.Context(), testOptions("ContentApp"), testWith(t, "ContentApp")...); err == nil {
 		if d.Type().ID != ContentAppType().ID {
 			t.Errorf("ContentApp: type %v", d.Type().Name)
 		}
@@ -574,40 +574,40 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.AccountLogin(), d.Server(0x050E); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("ContentApp: optional AccountLogin is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: ContentAppID, Options: testOptions("ContentApp"), Declarations: testWith(t, "ContentApp")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ContentAppID, Options: testOptions("ContentApp"), Declarations: testWith(t, "ContentApp")}); err != nil {
 			t.Errorf("ContentApp: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ContentApp", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ContentAppID, Options: testOptions("ContentApp"), Declarations: testWith(t, "ContentApp")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ContentAppID, Options: testOptions("ContentApp"), Declarations: testWith(t, "ContentApp")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ContentApp: FromSpec refuses with %v, NewContentApp with %v", serr, err)
 	} else if !refusesFixture("ContentApp") {
 		t.Errorf("ContentApp: %v", err)
 	}
-	if _, err := NewControlBridge(Options{}); err == nil {
+	if _, err := NewControlBridge(t.Context(), Options{}); err == nil {
 		t.Error("ControlBridge: constructed without a StableKey")
 	}
-	if d, err := NewControlBridge(testOptions("ControlBridge"), testWith(t, "ControlBridge")...); err == nil {
+	if d, err := NewControlBridge(t.Context(), testOptions("ControlBridge"), testWith(t, "ControlBridge")...); err == nil {
 		if d.Type().ID != ControlBridgeType().ID {
 			t.Errorf("ControlBridge: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("ControlBridge: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: ControlBridgeID, Options: testOptions("ControlBridge"), Declarations: testWith(t, "ControlBridge")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ControlBridgeID, Options: testOptions("ControlBridge"), Declarations: testWith(t, "ControlBridge")}); err != nil {
 			t.Errorf("ControlBridge: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ControlBridge", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ControlBridgeID, Options: testOptions("ControlBridge"), Declarations: testWith(t, "ControlBridge")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ControlBridgeID, Options: testOptions("ControlBridge"), Declarations: testWith(t, "ControlBridge")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ControlBridge: FromSpec refuses with %v, NewControlBridge with %v", serr, err)
 	} else if !refusesFixture("ControlBridge") {
 		t.Errorf("ControlBridge: %v", err)
 	}
-	if _, err := NewCookSurface(Options{}); err == nil {
+	if _, err := NewCookSurface(t.Context(), Options{}); err == nil {
 		t.Error("CookSurface: constructed without a StableKey")
 	}
-	if d, err := NewCookSurface(testOptions("CookSurface"), testWith(t, "CookSurface")...); err == nil {
+	if d, err := NewCookSurface(t.Context(), testOptions("CookSurface"), testWith(t, "CookSurface")...); err == nil {
 		if d.Type().ID != CookSurfaceType().ID {
 			t.Errorf("CookSurface: type %v", d.Type().Name)
 		}
@@ -620,40 +620,40 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.TemperatureMeasurement(), d.Server(0x0402); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("CookSurface: optional TemperatureMeasurement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: CookSurfaceID, Options: testOptions("CookSurface"), Declarations: testWith(t, "CookSurface")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: CookSurfaceID, Options: testOptions("CookSurface"), Declarations: testWith(t, "CookSurface")}); err != nil {
 			t.Errorf("CookSurface: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "CookSurface", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: CookSurfaceID, Options: testOptions("CookSurface"), Declarations: testWith(t, "CookSurface")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: CookSurfaceID, Options: testOptions("CookSurface"), Declarations: testWith(t, "CookSurface")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("CookSurface: FromSpec refuses with %v, NewCookSurface with %v", serr, err)
 	} else if !refusesFixture("CookSurface") {
 		t.Errorf("CookSurface: %v", err)
 	}
-	if _, err := NewCooktop(Options{}); err == nil {
+	if _, err := NewCooktop(t.Context(), Options{}); err == nil {
 		t.Error("Cooktop: constructed without a StableKey")
 	}
-	if d, err := NewCooktop(testOptions("Cooktop"), testWith(t, "Cooktop")...); err == nil {
+	if d, err := NewCooktop(t.Context(), testOptions("Cooktop"), testWith(t, "Cooktop")...); err == nil {
 		if d.Type().ID != CooktopType().ID {
 			t.Errorf("Cooktop: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
 			t.Error("Cooktop: mandatory OnOff not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: CooktopID, Options: testOptions("Cooktop"), Declarations: testWith(t, "Cooktop")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: CooktopID, Options: testOptions("Cooktop"), Declarations: testWith(t, "Cooktop")}); err != nil {
 			t.Errorf("Cooktop: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Cooktop", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: CooktopID, Options: testOptions("Cooktop"), Declarations: testWith(t, "Cooktop")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: CooktopID, Options: testOptions("Cooktop"), Declarations: testWith(t, "Cooktop")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Cooktop: FromSpec refuses with %v, NewCooktop with %v", serr, err)
 	} else if !refusesFixture("Cooktop") {
 		t.Errorf("Cooktop: %v", err)
 	}
-	if _, err := NewDeviceEnergyManagement(Options{}); err == nil {
+	if _, err := NewDeviceEnergyManagement(t.Context(), Options{}); err == nil {
 		t.Error("DeviceEnergyManagement: constructed without a StableKey")
 	}
-	if d, err := NewDeviceEnergyManagement(testOptions("DeviceEnergyManagement"), testWith(t, "DeviceEnergyManagement")...); err == nil {
+	if d, err := NewDeviceEnergyManagement(t.Context(), testOptions("DeviceEnergyManagement"), testWith(t, "DeviceEnergyManagement")...); err == nil {
 		if d.Type().ID != DeviceEnergyManagementType().ID {
 			t.Errorf("DeviceEnergyManagement: type %v", d.Type().Name)
 		}
@@ -663,20 +663,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.DeviceEnergyManagementMode(), d.Server(0x009F); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("DeviceEnergyManagement: optional DeviceEnergyManagementMode is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: DeviceEnergyManagementID, Options: testOptions("DeviceEnergyManagement"), Declarations: testWith(t, "DeviceEnergyManagement")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: DeviceEnergyManagementID, Options: testOptions("DeviceEnergyManagement"), Declarations: testWith(t, "DeviceEnergyManagement")}); err != nil {
 			t.Errorf("DeviceEnergyManagement: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "DeviceEnergyManagement", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: DeviceEnergyManagementID, Options: testOptions("DeviceEnergyManagement"), Declarations: testWith(t, "DeviceEnergyManagement")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: DeviceEnergyManagementID, Options: testOptions("DeviceEnergyManagement"), Declarations: testWith(t, "DeviceEnergyManagement")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("DeviceEnergyManagement: FromSpec refuses with %v, NewDeviceEnergyManagement with %v", serr, err)
 	} else if !refusesFixture("DeviceEnergyManagement") {
 		t.Errorf("DeviceEnergyManagement: %v", err)
 	}
-	if _, err := NewDimmableLight(Options{}); err == nil {
+	if _, err := NewDimmableLight(t.Context(), Options{}); err == nil {
 		t.Error("DimmableLight: constructed without a StableKey")
 	}
-	if d, err := NewDimmableLight(testOptions("DimmableLight"), testWith(t, "DimmableLight")...); err == nil {
+	if d, err := NewDimmableLight(t.Context(), testOptions("DimmableLight"), testWith(t, "DimmableLight")...); err == nil {
 		if d.Type().ID != DimmableLightType().ID {
 			t.Errorf("DimmableLight: type %v", d.Type().Name)
 		}
@@ -686,20 +686,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s := d.LevelControl(); s == nil || s.Underlying() != d.Server(0x0008) {
 			t.Error("DimmableLight: mandatory LevelControl not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: DimmableLightID, Options: testOptions("DimmableLight"), Declarations: testWith(t, "DimmableLight")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: DimmableLightID, Options: testOptions("DimmableLight"), Declarations: testWith(t, "DimmableLight")}); err != nil {
 			t.Errorf("DimmableLight: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "DimmableLight", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: DimmableLightID, Options: testOptions("DimmableLight"), Declarations: testWith(t, "DimmableLight")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: DimmableLightID, Options: testOptions("DimmableLight"), Declarations: testWith(t, "DimmableLight")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("DimmableLight: FromSpec refuses with %v, NewDimmableLight with %v", serr, err)
 	} else if !refusesFixture("DimmableLight") {
 		t.Errorf("DimmableLight: %v", err)
 	}
-	if _, err := NewDimmablePlugInUnit(Options{}); err == nil {
+	if _, err := NewDimmablePlugInUnit(t.Context(), Options{}); err == nil {
 		t.Error("DimmablePlugInUnit: constructed without a StableKey")
 	}
-	if d, err := NewDimmablePlugInUnit(testOptions("DimmablePlugInUnit"), testWith(t, "DimmablePlugInUnit")...); err == nil {
+	if d, err := NewDimmablePlugInUnit(t.Context(), testOptions("DimmablePlugInUnit"), testWith(t, "DimmablePlugInUnit")...); err == nil {
 		if d.Type().ID != DimmablePlugInUnitType().ID {
 			t.Errorf("DimmablePlugInUnit: type %v", d.Type().Name)
 		}
@@ -709,40 +709,40 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s := d.LevelControl(); s == nil || s.Underlying() != d.Server(0x0008) {
 			t.Error("DimmablePlugInUnit: mandatory LevelControl not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: DimmablePlugInUnitID, Options: testOptions("DimmablePlugInUnit"), Declarations: testWith(t, "DimmablePlugInUnit")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: DimmablePlugInUnitID, Options: testOptions("DimmablePlugInUnit"), Declarations: testWith(t, "DimmablePlugInUnit")}); err != nil {
 			t.Errorf("DimmablePlugInUnit: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "DimmablePlugInUnit", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: DimmablePlugInUnitID, Options: testOptions("DimmablePlugInUnit"), Declarations: testWith(t, "DimmablePlugInUnit")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: DimmablePlugInUnitID, Options: testOptions("DimmablePlugInUnit"), Declarations: testWith(t, "DimmablePlugInUnit")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("DimmablePlugInUnit: FromSpec refuses with %v, NewDimmablePlugInUnit with %v", serr, err)
 	} else if !refusesFixture("DimmablePlugInUnit") {
 		t.Errorf("DimmablePlugInUnit: %v", err)
 	}
-	if _, err := NewDimmerSwitch(Options{}); err == nil {
+	if _, err := NewDimmerSwitch(t.Context(), Options{}); err == nil {
 		t.Error("DimmerSwitch: constructed without a StableKey")
 	}
-	if d, err := NewDimmerSwitch(testOptions("DimmerSwitch"), testWith(t, "DimmerSwitch")...); err == nil {
+	if d, err := NewDimmerSwitch(t.Context(), testOptions("DimmerSwitch"), testWith(t, "DimmerSwitch")...); err == nil {
 		if d.Type().ID != DimmerSwitchType().ID {
 			t.Errorf("DimmerSwitch: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("DimmerSwitch: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: DimmerSwitchID, Options: testOptions("DimmerSwitch"), Declarations: testWith(t, "DimmerSwitch")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: DimmerSwitchID, Options: testOptions("DimmerSwitch"), Declarations: testWith(t, "DimmerSwitch")}); err != nil {
 			t.Errorf("DimmerSwitch: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "DimmerSwitch", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: DimmerSwitchID, Options: testOptions("DimmerSwitch"), Declarations: testWith(t, "DimmerSwitch")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: DimmerSwitchID, Options: testOptions("DimmerSwitch"), Declarations: testWith(t, "DimmerSwitch")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("DimmerSwitch: FromSpec refuses with %v, NewDimmerSwitch with %v", serr, err)
 	} else if !refusesFixture("DimmerSwitch") {
 		t.Errorf("DimmerSwitch: %v", err)
 	}
-	if _, err := NewDishwasher(Options{}); err == nil {
+	if _, err := NewDishwasher(t.Context(), Options{}); err == nil {
 		t.Error("Dishwasher: constructed without a StableKey")
 	}
-	if d, err := NewDishwasher(testOptions("Dishwasher"), testWith(t, "Dishwasher")...); err == nil {
+	if d, err := NewDishwasher(t.Context(), testOptions("Dishwasher"), testWith(t, "Dishwasher")...); err == nil {
 		if d.Type().ID != DishwasherType().ID {
 			t.Errorf("Dishwasher: type %v", d.Type().Name)
 		}
@@ -761,60 +761,60 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.DishwasherAlarm(), d.Server(0x005D); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("Dishwasher: optional DishwasherAlarm is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: DishwasherID, Options: testOptions("Dishwasher"), Declarations: testWith(t, "Dishwasher")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: DishwasherID, Options: testOptions("Dishwasher"), Declarations: testWith(t, "Dishwasher")}); err != nil {
 			t.Errorf("Dishwasher: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Dishwasher", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: DishwasherID, Options: testOptions("Dishwasher"), Declarations: testWith(t, "Dishwasher")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: DishwasherID, Options: testOptions("Dishwasher"), Declarations: testWith(t, "Dishwasher")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Dishwasher: FromSpec refuses with %v, NewDishwasher with %v", serr, err)
 	} else if !refusesFixture("Dishwasher") {
 		t.Errorf("Dishwasher: %v", err)
 	}
-	if _, err := NewDoorLock(Options{}); err == nil {
+	if _, err := NewDoorLock(t.Context(), Options{}); err == nil {
 		t.Error("DoorLock: constructed without a StableKey")
 	}
-	if d, err := NewDoorLock(testOptions("DoorLock"), testWith(t, "DoorLock")...); err == nil {
+	if d, err := NewDoorLock(t.Context(), testOptions("DoorLock"), testWith(t, "DoorLock")...); err == nil {
 		if d.Type().ID != DoorLockType().ID {
 			t.Errorf("DoorLock: type %v", d.Type().Name)
 		}
 		if s := d.DoorLock(); s == nil || s.Underlying() != d.Server(0x0101) {
 			t.Error("DoorLock: mandatory DoorLock not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: DoorLockID, Options: testOptions("DoorLock"), Declarations: testWith(t, "DoorLock")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: DoorLockID, Options: testOptions("DoorLock"), Declarations: testWith(t, "DoorLock")}); err != nil {
 			t.Errorf("DoorLock: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "DoorLock", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: DoorLockID, Options: testOptions("DoorLock"), Declarations: testWith(t, "DoorLock")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: DoorLockID, Options: testOptions("DoorLock"), Declarations: testWith(t, "DoorLock")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("DoorLock: FromSpec refuses with %v, NewDoorLock with %v", serr, err)
 	} else if !refusesFixture("DoorLock") {
 		t.Errorf("DoorLock: %v", err)
 	}
-	if _, err := NewDoorLockController(Options{}); err == nil {
+	if _, err := NewDoorLockController(t.Context(), Options{}); err == nil {
 		t.Error("DoorLockController: constructed without a StableKey")
 	}
-	if d, err := NewDoorLockController(testOptions("DoorLockController"), testWith(t, "DoorLockController")...); err == nil {
+	if d, err := NewDoorLockController(t.Context(), testOptions("DoorLockController"), testWith(t, "DoorLockController")...); err == nil {
 		if d.Type().ID != DoorLockControllerType().ID {
 			t.Errorf("DoorLockController: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("DoorLockController: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: DoorLockControllerID, Options: testOptions("DoorLockController"), Declarations: testWith(t, "DoorLockController")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: DoorLockControllerID, Options: testOptions("DoorLockController"), Declarations: testWith(t, "DoorLockController")}); err != nil {
 			t.Errorf("DoorLockController: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "DoorLockController", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: DoorLockControllerID, Options: testOptions("DoorLockController"), Declarations: testWith(t, "DoorLockController")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: DoorLockControllerID, Options: testOptions("DoorLockController"), Declarations: testWith(t, "DoorLockController")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("DoorLockController: FromSpec refuses with %v, NewDoorLockController with %v", serr, err)
 	} else if !refusesFixture("DoorLockController") {
 		t.Errorf("DoorLockController: %v", err)
 	}
-	if _, err := NewDoorbell(Options{}); err == nil {
+	if _, err := NewDoorbell(t.Context(), Options{}); err == nil {
 		t.Error("Doorbell: constructed without a StableKey")
 	}
-	if d, err := NewDoorbell(testOptions("Doorbell"), testWith(t, "Doorbell")...); err == nil {
+	if d, err := NewDoorbell(t.Context(), testOptions("Doorbell"), testWith(t, "Doorbell")...); err == nil {
 		if d.Type().ID != DoorbellType().ID {
 			t.Errorf("Doorbell: type %v", d.Type().Name)
 		}
@@ -824,20 +824,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("Doorbell: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: DoorbellID, Options: testOptions("Doorbell"), Declarations: testWith(t, "Doorbell")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: DoorbellID, Options: testOptions("Doorbell"), Declarations: testWith(t, "Doorbell")}); err != nil {
 			t.Errorf("Doorbell: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Doorbell", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: DoorbellID, Options: testOptions("Doorbell"), Declarations: testWith(t, "Doorbell")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: DoorbellID, Options: testOptions("Doorbell"), Declarations: testWith(t, "Doorbell")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Doorbell: FromSpec refuses with %v, NewDoorbell with %v", serr, err)
 	} else if !refusesFixture("Doorbell") {
 		t.Errorf("Doorbell: %v", err)
 	}
-	if _, err := NewElectricalEnergyTariff(Options{}); err == nil {
+	if _, err := NewElectricalEnergyTariff(t.Context(), Options{}); err == nil {
 		t.Error("ElectricalEnergyTariff: constructed without a StableKey")
 	}
-	if d, err := NewElectricalEnergyTariff(testOptions("ElectricalEnergyTariff"), testWith(t, "ElectricalEnergyTariff")...); err == nil {
+	if d, err := NewElectricalEnergyTariff(t.Context(), testOptions("ElectricalEnergyTariff"), testWith(t, "ElectricalEnergyTariff")...); err == nil {
 		if d.Type().ID != ElectricalEnergyTariffType().ID {
 			t.Errorf("ElectricalEnergyTariff: type %v", d.Type().Name)
 		}
@@ -850,20 +850,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.CommodityTariff(), d.Server(0x0700); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("ElectricalEnergyTariff: optional CommodityTariff is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: ElectricalEnergyTariffID, Options: testOptions("ElectricalEnergyTariff"), Declarations: testWith(t, "ElectricalEnergyTariff")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ElectricalEnergyTariffID, Options: testOptions("ElectricalEnergyTariff"), Declarations: testWith(t, "ElectricalEnergyTariff")}); err != nil {
 			t.Errorf("ElectricalEnergyTariff: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ElectricalEnergyTariff", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ElectricalEnergyTariffID, Options: testOptions("ElectricalEnergyTariff"), Declarations: testWith(t, "ElectricalEnergyTariff")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ElectricalEnergyTariffID, Options: testOptions("ElectricalEnergyTariff"), Declarations: testWith(t, "ElectricalEnergyTariff")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ElectricalEnergyTariff: FromSpec refuses with %v, NewElectricalEnergyTariff with %v", serr, err)
 	} else if !refusesFixture("ElectricalEnergyTariff") {
 		t.Errorf("ElectricalEnergyTariff: %v", err)
 	}
-	if _, err := NewElectricalMeter(Options{}); err == nil {
+	if _, err := NewElectricalMeter(t.Context(), Options{}); err == nil {
 		t.Error("ElectricalMeter: constructed without a StableKey")
 	}
-	if d, err := NewElectricalMeter(testOptions("ElectricalMeter"), testWith(t, "ElectricalMeter")...); err == nil {
+	if d, err := NewElectricalMeter(t.Context(), testOptions("ElectricalMeter"), testWith(t, "ElectricalMeter")...); err == nil {
 		if d.Type().ID != ElectricalMeterType().ID {
 			t.Errorf("ElectricalMeter: type %v", d.Type().Name)
 		}
@@ -876,20 +876,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.CommodityMetering(), d.Server(0x0B07); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("ElectricalMeter: optional CommodityMetering is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: ElectricalMeterID, Options: testOptions("ElectricalMeter"), Declarations: testWith(t, "ElectricalMeter")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ElectricalMeterID, Options: testOptions("ElectricalMeter"), Declarations: testWith(t, "ElectricalMeter")}); err != nil {
 			t.Errorf("ElectricalMeter: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ElectricalMeter", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ElectricalMeterID, Options: testOptions("ElectricalMeter"), Declarations: testWith(t, "ElectricalMeter")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ElectricalMeterID, Options: testOptions("ElectricalMeter"), Declarations: testWith(t, "ElectricalMeter")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ElectricalMeter: FromSpec refuses with %v, NewElectricalMeter with %v", serr, err)
 	} else if !refusesFixture("ElectricalMeter") {
 		t.Errorf("ElectricalMeter: %v", err)
 	}
-	if _, err := NewElectricalSensor(Options{}); err == nil {
+	if _, err := NewElectricalSensor(t.Context(), Options{}); err == nil {
 		t.Error("ElectricalSensor: constructed without a StableKey")
 	}
-	if d, err := NewElectricalSensor(testOptions("ElectricalSensor"), testWith(t, "ElectricalSensor")...); err == nil {
+	if d, err := NewElectricalSensor(t.Context(), testOptions("ElectricalSensor"), testWith(t, "ElectricalSensor")...); err == nil {
 		if d.Type().ID != ElectricalSensorType().ID {
 			t.Errorf("ElectricalSensor: type %v", d.Type().Name)
 		}
@@ -902,40 +902,40 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.ElectricalEnergyMeasurement(), d.Server(0x0091); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("ElectricalSensor: optional ElectricalEnergyMeasurement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: ElectricalSensorID, Options: testOptions("ElectricalSensor"), Declarations: testWith(t, "ElectricalSensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ElectricalSensorID, Options: testOptions("ElectricalSensor"), Declarations: testWith(t, "ElectricalSensor")}); err != nil {
 			t.Errorf("ElectricalSensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ElectricalSensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ElectricalSensorID, Options: testOptions("ElectricalSensor"), Declarations: testWith(t, "ElectricalSensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ElectricalSensorID, Options: testOptions("ElectricalSensor"), Declarations: testWith(t, "ElectricalSensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ElectricalSensor: FromSpec refuses with %v, NewElectricalSensor with %v", serr, err)
 	} else if !refusesFixture("ElectricalSensor") {
 		t.Errorf("ElectricalSensor: %v", err)
 	}
-	if _, err := NewElectricalUtilityMeter(Options{}); err == nil {
+	if _, err := NewElectricalUtilityMeter(t.Context(), Options{}); err == nil {
 		t.Error("ElectricalUtilityMeter: constructed without a StableKey")
 	}
-	if d, err := NewElectricalUtilityMeter(testOptions("ElectricalUtilityMeter"), testWith(t, "ElectricalUtilityMeter")...); err == nil {
+	if d, err := NewElectricalUtilityMeter(t.Context(), testOptions("ElectricalUtilityMeter"), testWith(t, "ElectricalUtilityMeter")...); err == nil {
 		if d.Type().ID != ElectricalUtilityMeterType().ID {
 			t.Errorf("ElectricalUtilityMeter: type %v", d.Type().Name)
 		}
 		if s := d.MeterIdentification(); s == nil || s.Underlying() != d.Server(0x0B06) {
 			t.Error("ElectricalUtilityMeter: mandatory MeterIdentification not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: ElectricalUtilityMeterID, Options: testOptions("ElectricalUtilityMeter"), Declarations: testWith(t, "ElectricalUtilityMeter")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ElectricalUtilityMeterID, Options: testOptions("ElectricalUtilityMeter"), Declarations: testWith(t, "ElectricalUtilityMeter")}); err != nil {
 			t.Errorf("ElectricalUtilityMeter: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ElectricalUtilityMeter", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ElectricalUtilityMeterID, Options: testOptions("ElectricalUtilityMeter"), Declarations: testWith(t, "ElectricalUtilityMeter")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ElectricalUtilityMeterID, Options: testOptions("ElectricalUtilityMeter"), Declarations: testWith(t, "ElectricalUtilityMeter")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ElectricalUtilityMeter: FromSpec refuses with %v, NewElectricalUtilityMeter with %v", serr, err)
 	} else if !refusesFixture("ElectricalUtilityMeter") {
 		t.Errorf("ElectricalUtilityMeter: %v", err)
 	}
-	if _, err := NewEnergyEvse(Options{}); err == nil {
+	if _, err := NewEnergyEvse(t.Context(), Options{}); err == nil {
 		t.Error("EnergyEvse: constructed without a StableKey")
 	}
-	if d, err := NewEnergyEvse(testOptions("EnergyEvse"), testWith(t, "EnergyEvse")...); err == nil {
+	if d, err := NewEnergyEvse(t.Context(), testOptions("EnergyEvse"), testWith(t, "EnergyEvse")...); err == nil {
 		if d.Type().ID != EnergyEvseType().ID {
 			t.Errorf("EnergyEvse: type %v", d.Type().Name)
 		}
@@ -948,20 +948,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.TemperatureMeasurement(), d.Server(0x0402); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("EnergyEvse: optional TemperatureMeasurement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: EnergyEvseID, Options: testOptions("EnergyEvse"), Declarations: testWith(t, "EnergyEvse")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: EnergyEvseID, Options: testOptions("EnergyEvse"), Declarations: testWith(t, "EnergyEvse")}); err != nil {
 			t.Errorf("EnergyEvse: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "EnergyEvse", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: EnergyEvseID, Options: testOptions("EnergyEvse"), Declarations: testWith(t, "EnergyEvse")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: EnergyEvseID, Options: testOptions("EnergyEvse"), Declarations: testWith(t, "EnergyEvse")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("EnergyEvse: FromSpec refuses with %v, NewEnergyEvse with %v", serr, err)
 	} else if !refusesFixture("EnergyEvse") {
 		t.Errorf("EnergyEvse: %v", err)
 	}
-	if _, err := NewExtendedColorLight(Options{}); err == nil {
+	if _, err := NewExtendedColorLight(t.Context(), Options{}); err == nil {
 		t.Error("ExtendedColorLight: constructed without a StableKey")
 	}
-	if d, err := NewExtendedColorLight(testOptions("ExtendedColorLight"), testWith(t, "ExtendedColorLight")...); err == nil {
+	if d, err := NewExtendedColorLight(t.Context(), testOptions("ExtendedColorLight"), testWith(t, "ExtendedColorLight")...); err == nil {
 		if d.Type().ID != ExtendedColorLightType().ID {
 			t.Errorf("ExtendedColorLight: type %v", d.Type().Name)
 		}
@@ -974,20 +974,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s := d.ColorControl(); s == nil || s.Underlying() != d.Server(0x0300) {
 			t.Error("ExtendedColorLight: mandatory ColorControl not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: ExtendedColorLightID, Options: testOptions("ExtendedColorLight"), Declarations: testWith(t, "ExtendedColorLight")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ExtendedColorLightID, Options: testOptions("ExtendedColorLight"), Declarations: testWith(t, "ExtendedColorLight")}); err != nil {
 			t.Errorf("ExtendedColorLight: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ExtendedColorLight", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ExtendedColorLightID, Options: testOptions("ExtendedColorLight"), Declarations: testWith(t, "ExtendedColorLight")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ExtendedColorLightID, Options: testOptions("ExtendedColorLight"), Declarations: testWith(t, "ExtendedColorLight")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ExtendedColorLight: FromSpec refuses with %v, NewExtendedColorLight with %v", serr, err)
 	} else if !refusesFixture("ExtendedColorLight") {
 		t.Errorf("ExtendedColorLight: %v", err)
 	}
-	if _, err := NewExtractorHood(Options{}); err == nil {
+	if _, err := NewExtractorHood(t.Context(), Options{}); err == nil {
 		t.Error("ExtractorHood: constructed without a StableKey")
 	}
-	if d, err := NewExtractorHood(testOptions("ExtractorHood"), testWith(t, "ExtractorHood")...); err == nil {
+	if d, err := NewExtractorHood(t.Context(), testOptions("ExtractorHood"), testWith(t, "ExtractorHood")...); err == nil {
 		if d.Type().ID != ExtractorHoodType().ID {
 			t.Errorf("ExtractorHood: type %v", d.Type().Name)
 		}
@@ -1000,20 +1000,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.ActivatedCarbonFilterMonitoring(), d.Server(0x0072); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("ExtractorHood: optional ActivatedCarbonFilterMonitoring is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: ExtractorHoodID, Options: testOptions("ExtractorHood"), Declarations: testWith(t, "ExtractorHood")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ExtractorHoodID, Options: testOptions("ExtractorHood"), Declarations: testWith(t, "ExtractorHood")}); err != nil {
 			t.Errorf("ExtractorHood: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ExtractorHood", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ExtractorHoodID, Options: testOptions("ExtractorHood"), Declarations: testWith(t, "ExtractorHood")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ExtractorHoodID, Options: testOptions("ExtractorHood"), Declarations: testWith(t, "ExtractorHood")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ExtractorHood: FromSpec refuses with %v, NewExtractorHood with %v", serr, err)
 	} else if !refusesFixture("ExtractorHood") {
 		t.Errorf("ExtractorHood: %v", err)
 	}
-	if _, err := NewFan(Options{}); err == nil {
+	if _, err := NewFan(t.Context(), Options{}); err == nil {
 		t.Error("Fan: constructed without a StableKey")
 	}
-	if d, err := NewFan(testOptions("Fan"), testWith(t, "Fan")...); err == nil {
+	if d, err := NewFan(t.Context(), testOptions("Fan"), testWith(t, "Fan")...); err == nil {
 		if d.Type().ID != FanType().ID {
 			t.Errorf("Fan: type %v", d.Type().Name)
 		}
@@ -1023,32 +1023,32 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.OnOff(), d.Server(0x0006); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("Fan: optional OnOff is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: FanID, Options: testOptions("Fan"), Declarations: testWith(t, "Fan")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: FanID, Options: testOptions("Fan"), Declarations: testWith(t, "Fan")}); err != nil {
 			t.Errorf("Fan: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Fan", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: FanID, Options: testOptions("Fan"), Declarations: testWith(t, "Fan")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: FanID, Options: testOptions("Fan"), Declarations: testWith(t, "Fan")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Fan: FromSpec refuses with %v, NewFan with %v", serr, err)
 	} else if !refusesFixture("Fan") {
 		t.Errorf("Fan: %v", err)
 	}
-	if _, err := NewFloodlightCamera(testOptions("FloodlightCamera"), nil, nil); err == nil {
+	if _, err := NewFloodlightCamera(t.Context(), testOptions("FloodlightCamera"), nil, nil); err == nil {
 		t.Error("FloodlightCamera: constructed without its components")
 	}
 	{
-		onOffLight, err := NewOnOffLight(testOptions("FloodlightCamera/OnOffLight"), testWith(t, "OnOffLight")...)
+		onOffLight, err := NewOnOffLight(t.Context(), testOptions("FloodlightCamera/OnOffLight"), testWith(t, "OnOffLight")...)
 		if err != nil {
 			t.Fatalf("FloodlightCamera: component OnOffLight: %v", err)
 		}
-		camera, err := NewCamera(testOptions("FloodlightCamera/Camera"), testWith(t, "Camera")...)
+		camera, err := NewCamera(t.Context(), testOptions("FloodlightCamera/Camera"), testWith(t, "Camera")...)
 		if err != nil {
 			t.Fatalf("FloodlightCamera: component Camera: %v", err)
 		}
-		if _, err := NewFloodlightCamera(Options{}, onOffLight, camera); err == nil {
+		if _, err := NewFloodlightCamera(t.Context(), Options{}, onOffLight, camera); err == nil {
 			t.Error("FloodlightCamera: constructed without a StableKey")
 		}
-		d, err := NewFloodlightCamera(testOptions("FloodlightCamera"), onOffLight, camera, testWith(t, "FloodlightCamera")...)
+		d, err := NewFloodlightCamera(t.Context(), testOptions("FloodlightCamera"), onOffLight, camera, testWith(t, "FloodlightCamera")...)
 		if err != nil {
 			t.Fatalf("FloodlightCamera: %v", err)
 		}
@@ -1065,87 +1065,87 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 			t.Error("FloodlightCamera: Camera accessor")
 		}
 	}
-	if _, err := NewFlowSensor(Options{}); err == nil {
+	if _, err := NewFlowSensor(t.Context(), Options{}); err == nil {
 		t.Error("FlowSensor: constructed without a StableKey")
 	}
-	if d, err := NewFlowSensor(testOptions("FlowSensor"), testWith(t, "FlowSensor")...); err == nil {
+	if d, err := NewFlowSensor(t.Context(), testOptions("FlowSensor"), testWith(t, "FlowSensor")...); err == nil {
 		if d.Type().ID != FlowSensorType().ID {
 			t.Errorf("FlowSensor: type %v", d.Type().Name)
 		}
 		if s := d.FlowMeasurement(); s == nil || s.Underlying() != d.Server(0x0404) {
 			t.Error("FlowSensor: mandatory FlowMeasurement not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: FlowSensorID, Options: testOptions("FlowSensor"), Declarations: testWith(t, "FlowSensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: FlowSensorID, Options: testOptions("FlowSensor"), Declarations: testWith(t, "FlowSensor")}); err != nil {
 			t.Errorf("FlowSensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "FlowSensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: FlowSensorID, Options: testOptions("FlowSensor"), Declarations: testWith(t, "FlowSensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: FlowSensorID, Options: testOptions("FlowSensor"), Declarations: testWith(t, "FlowSensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("FlowSensor: FromSpec refuses with %v, NewFlowSensor with %v", serr, err)
 	} else if !refusesFixture("FlowSensor") {
 		t.Errorf("FlowSensor: %v", err)
 	}
-	if _, err := NewGenericSwitch(Options{}); err == nil {
+	if _, err := NewGenericSwitch(t.Context(), Options{}); err == nil {
 		t.Error("GenericSwitch: constructed without a StableKey")
 	}
-	if d, err := NewGenericSwitch(testOptions("GenericSwitch"), testWith(t, "GenericSwitch")...); err == nil {
+	if d, err := NewGenericSwitch(t.Context(), testOptions("GenericSwitch"), testWith(t, "GenericSwitch")...); err == nil {
 		if d.Type().ID != GenericSwitchType().ID {
 			t.Errorf("GenericSwitch: type %v", d.Type().Name)
 		}
 		if s := d.Switch(); s == nil || s.Underlying() != d.Server(0x003B) {
 			t.Error("GenericSwitch: mandatory Switch not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: GenericSwitchID, Options: testOptions("GenericSwitch"), Declarations: testWith(t, "GenericSwitch")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: GenericSwitchID, Options: testOptions("GenericSwitch"), Declarations: testWith(t, "GenericSwitch")}); err != nil {
 			t.Errorf("GenericSwitch: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "GenericSwitch", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: GenericSwitchID, Options: testOptions("GenericSwitch"), Declarations: testWith(t, "GenericSwitch")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: GenericSwitchID, Options: testOptions("GenericSwitch"), Declarations: testWith(t, "GenericSwitch")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("GenericSwitch: FromSpec refuses with %v, NewGenericSwitch with %v", serr, err)
 	} else if !refusesFixture("GenericSwitch") {
 		t.Errorf("GenericSwitch: %v", err)
 	}
-	if _, err := NewHeatPump(Options{}); err == nil {
+	if _, err := NewHeatPump(t.Context(), Options{}); err == nil {
 		t.Error("HeatPump: constructed without a StableKey")
 	}
-	if d, err := NewHeatPump(testOptions("HeatPump"), testWith(t, "HeatPump")...); err == nil {
+	if d, err := NewHeatPump(t.Context(), testOptions("HeatPump"), testWith(t, "HeatPump")...); err == nil {
 		if d.Type().ID != HeatPumpType().ID {
 			t.Errorf("HeatPump: type %v", d.Type().Name)
 		}
-		if s, err := FromSpec(Spec{Type: HeatPumpID, Options: testOptions("HeatPump"), Declarations: testWith(t, "HeatPump")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: HeatPumpID, Options: testOptions("HeatPump"), Declarations: testWith(t, "HeatPump")}); err != nil {
 			t.Errorf("HeatPump: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "HeatPump", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: HeatPumpID, Options: testOptions("HeatPump"), Declarations: testWith(t, "HeatPump")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: HeatPumpID, Options: testOptions("HeatPump"), Declarations: testWith(t, "HeatPump")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("HeatPump: FromSpec refuses with %v, NewHeatPump with %v", serr, err)
 	} else if !refusesFixture("HeatPump") {
 		t.Errorf("HeatPump: %v", err)
 	}
-	if _, err := NewHumiditySensor(Options{}); err == nil {
+	if _, err := NewHumiditySensor(t.Context(), Options{}); err == nil {
 		t.Error("HumiditySensor: constructed without a StableKey")
 	}
-	if d, err := NewHumiditySensor(testOptions("HumiditySensor"), testWith(t, "HumiditySensor")...); err == nil {
+	if d, err := NewHumiditySensor(t.Context(), testOptions("HumiditySensor"), testWith(t, "HumiditySensor")...); err == nil {
 		if d.Type().ID != HumiditySensorType().ID {
 			t.Errorf("HumiditySensor: type %v", d.Type().Name)
 		}
 		if s := d.RelativeHumidityMeasurement(); s == nil || s.Underlying() != d.Server(0x0405) {
 			t.Error("HumiditySensor: mandatory RelativeHumidityMeasurement not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: HumiditySensorID, Options: testOptions("HumiditySensor"), Declarations: testWith(t, "HumiditySensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: HumiditySensorID, Options: testOptions("HumiditySensor"), Declarations: testWith(t, "HumiditySensor")}); err != nil {
 			t.Errorf("HumiditySensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "HumiditySensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: HumiditySensorID, Options: testOptions("HumiditySensor"), Declarations: testWith(t, "HumiditySensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: HumiditySensorID, Options: testOptions("HumiditySensor"), Declarations: testWith(t, "HumiditySensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("HumiditySensor: FromSpec refuses with %v, NewHumiditySensor with %v", serr, err)
 	} else if !refusesFixture("HumiditySensor") {
 		t.Errorf("HumiditySensor: %v", err)
 	}
-	if _, err := NewIntercom(Options{}); err == nil {
+	if _, err := NewIntercom(t.Context(), Options{}); err == nil {
 		t.Error("Intercom: constructed without a StableKey")
 	}
-	if d, err := NewIntercom(testOptions("Intercom"), testWith(t, "Intercom")...); err == nil {
+	if d, err := NewIntercom(t.Context(), testOptions("Intercom"), testWith(t, "Intercom")...); err == nil {
 		if d.Type().ID != IntercomType().ID {
 			t.Errorf("Intercom: type %v", d.Type().Name)
 		}
@@ -1161,20 +1161,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.CameraAvSettingsUserLevelManagement(), d.Server(0x0552); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("Intercom: optional CameraAvSettingsUserLevelManagement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: IntercomID, Options: testOptions("Intercom"), Declarations: testWith(t, "Intercom")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: IntercomID, Options: testOptions("Intercom"), Declarations: testWith(t, "Intercom")}); err != nil {
 			t.Errorf("Intercom: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Intercom", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: IntercomID, Options: testOptions("Intercom"), Declarations: testWith(t, "Intercom")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: IntercomID, Options: testOptions("Intercom"), Declarations: testWith(t, "Intercom")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Intercom: FromSpec refuses with %v, NewIntercom with %v", serr, err)
 	} else if !refusesFixture("Intercom") {
 		t.Errorf("Intercom: %v", err)
 	}
-	if _, err := NewIrrigationSystem(Options{}); err == nil {
+	if _, err := NewIrrigationSystem(t.Context(), Options{}); err == nil {
 		t.Error("IrrigationSystem: constructed without a StableKey")
 	}
-	if d, err := NewIrrigationSystem(testOptions("IrrigationSystem"), testWith(t, "IrrigationSystem")...); err == nil {
+	if d, err := NewIrrigationSystem(t.Context(), testOptions("IrrigationSystem"), testWith(t, "IrrigationSystem")...); err == nil {
 		if d.Type().ID != IrrigationSystemType().ID {
 			t.Errorf("IrrigationSystem: type %v", d.Type().Name)
 		}
@@ -1184,20 +1184,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.FlowMeasurement(), d.Server(0x0404); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("IrrigationSystem: optional FlowMeasurement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: IrrigationSystemID, Options: testOptions("IrrigationSystem"), Declarations: testWith(t, "IrrigationSystem")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: IrrigationSystemID, Options: testOptions("IrrigationSystem"), Declarations: testWith(t, "IrrigationSystem")}); err != nil {
 			t.Errorf("IrrigationSystem: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "IrrigationSystem", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: IrrigationSystemID, Options: testOptions("IrrigationSystem"), Declarations: testWith(t, "IrrigationSystem")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: IrrigationSystemID, Options: testOptions("IrrigationSystem"), Declarations: testWith(t, "IrrigationSystem")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("IrrigationSystem: FromSpec refuses with %v, NewIrrigationSystem with %v", serr, err)
 	} else if !refusesFixture("IrrigationSystem") {
 		t.Errorf("IrrigationSystem: %v", err)
 	}
-	if _, err := NewJointFabricAdministrator(Options{}); err == nil {
+	if _, err := NewJointFabricAdministrator(t.Context(), Options{}); err == nil {
 		t.Error("JointFabricAdministrator: constructed without a StableKey")
 	}
-	if d, err := NewJointFabricAdministrator(testOptions("JointFabricAdministrator"), testWith(t, "JointFabricAdministrator")...); err == nil {
+	if d, err := NewJointFabricAdministrator(t.Context(), testOptions("JointFabricAdministrator"), testWith(t, "JointFabricAdministrator")...); err == nil {
 		if d.Type().ID != JointFabricAdministratorType().ID {
 			t.Errorf("JointFabricAdministrator: type %v", d.Type().Name)
 		}
@@ -1207,20 +1207,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s := d.JointFabricAdministrator(); s == nil || s.Underlying() != d.Server(0x0753) {
 			t.Error("JointFabricAdministrator: mandatory JointFabricAdministrator not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: JointFabricAdministratorID, Options: testOptions("JointFabricAdministrator"), Declarations: testWith(t, "JointFabricAdministrator")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: JointFabricAdministratorID, Options: testOptions("JointFabricAdministrator"), Declarations: testWith(t, "JointFabricAdministrator")}); err != nil {
 			t.Errorf("JointFabricAdministrator: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "JointFabricAdministrator", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: JointFabricAdministratorID, Options: testOptions("JointFabricAdministrator"), Declarations: testWith(t, "JointFabricAdministrator")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: JointFabricAdministratorID, Options: testOptions("JointFabricAdministrator"), Declarations: testWith(t, "JointFabricAdministrator")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("JointFabricAdministrator: FromSpec refuses with %v, NewJointFabricAdministrator with %v", serr, err)
 	} else if !refusesFixture("JointFabricAdministrator") {
 		t.Errorf("JointFabricAdministrator: %v", err)
 	}
-	if _, err := NewLaundryDryer(Options{}); err == nil {
+	if _, err := NewLaundryDryer(t.Context(), Options{}); err == nil {
 		t.Error("LaundryDryer: constructed without a StableKey")
 	}
-	if d, err := NewLaundryDryer(testOptions("LaundryDryer"), testWith(t, "LaundryDryer")...); err == nil {
+	if d, err := NewLaundryDryer(t.Context(), testOptions("LaundryDryer"), testWith(t, "LaundryDryer")...); err == nil {
 		if d.Type().ID != LaundryDryerType().ID {
 			t.Errorf("LaundryDryer: type %v", d.Type().Name)
 		}
@@ -1239,20 +1239,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.TemperatureControl(), d.Server(0x0056); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("LaundryDryer: optional TemperatureControl is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: LaundryDryerID, Options: testOptions("LaundryDryer"), Declarations: testWith(t, "LaundryDryer")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: LaundryDryerID, Options: testOptions("LaundryDryer"), Declarations: testWith(t, "LaundryDryer")}); err != nil {
 			t.Errorf("LaundryDryer: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "LaundryDryer", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: LaundryDryerID, Options: testOptions("LaundryDryer"), Declarations: testWith(t, "LaundryDryer")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: LaundryDryerID, Options: testOptions("LaundryDryer"), Declarations: testWith(t, "LaundryDryer")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("LaundryDryer: FromSpec refuses with %v, NewLaundryDryer with %v", serr, err)
 	} else if !refusesFixture("LaundryDryer") {
 		t.Errorf("LaundryDryer: %v", err)
 	}
-	if _, err := NewLaundryWasher(Options{}); err == nil {
+	if _, err := NewLaundryWasher(t.Context(), Options{}); err == nil {
 		t.Error("LaundryWasher: constructed without a StableKey")
 	}
-	if d, err := NewLaundryWasher(testOptions("LaundryWasher"), testWith(t, "LaundryWasher")...); err == nil {
+	if d, err := NewLaundryWasher(t.Context(), testOptions("LaundryWasher"), testWith(t, "LaundryWasher")...); err == nil {
 		if d.Type().ID != LaundryWasherType().ID {
 			t.Errorf("LaundryWasher: type %v", d.Type().Name)
 		}
@@ -1271,57 +1271,57 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.TemperatureControl(), d.Server(0x0056); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("LaundryWasher: optional TemperatureControl is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: LaundryWasherID, Options: testOptions("LaundryWasher"), Declarations: testWith(t, "LaundryWasher")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: LaundryWasherID, Options: testOptions("LaundryWasher"), Declarations: testWith(t, "LaundryWasher")}); err != nil {
 			t.Errorf("LaundryWasher: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "LaundryWasher", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: LaundryWasherID, Options: testOptions("LaundryWasher"), Declarations: testWith(t, "LaundryWasher")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: LaundryWasherID, Options: testOptions("LaundryWasher"), Declarations: testWith(t, "LaundryWasher")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("LaundryWasher: FromSpec refuses with %v, NewLaundryWasher with %v", serr, err)
 	} else if !refusesFixture("LaundryWasher") {
 		t.Errorf("LaundryWasher: %v", err)
 	}
-	if _, err := NewLightSensor(Options{}); err == nil {
+	if _, err := NewLightSensor(t.Context(), Options{}); err == nil {
 		t.Error("LightSensor: constructed without a StableKey")
 	}
-	if d, err := NewLightSensor(testOptions("LightSensor"), testWith(t, "LightSensor")...); err == nil {
+	if d, err := NewLightSensor(t.Context(), testOptions("LightSensor"), testWith(t, "LightSensor")...); err == nil {
 		if d.Type().ID != LightSensorType().ID {
 			t.Errorf("LightSensor: type %v", d.Type().Name)
 		}
 		if s := d.IlluminanceMeasurement(); s == nil || s.Underlying() != d.Server(0x0400) {
 			t.Error("LightSensor: mandatory IlluminanceMeasurement not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: LightSensorID, Options: testOptions("LightSensor"), Declarations: testWith(t, "LightSensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: LightSensorID, Options: testOptions("LightSensor"), Declarations: testWith(t, "LightSensor")}); err != nil {
 			t.Errorf("LightSensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "LightSensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: LightSensorID, Options: testOptions("LightSensor"), Declarations: testWith(t, "LightSensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: LightSensorID, Options: testOptions("LightSensor"), Declarations: testWith(t, "LightSensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("LightSensor: FromSpec refuses with %v, NewLightSensor with %v", serr, err)
 	} else if !refusesFixture("LightSensor") {
 		t.Errorf("LightSensor: %v", err)
 	}
-	if _, err := NewMeterReferencePoint(Options{}); err == nil {
+	if _, err := NewMeterReferencePoint(t.Context(), Options{}); err == nil {
 		t.Error("MeterReferencePoint: constructed without a StableKey")
 	}
-	if d, err := NewMeterReferencePoint(testOptions("MeterReferencePoint"), testWith(t, "MeterReferencePoint")...); err == nil {
+	if d, err := NewMeterReferencePoint(t.Context(), testOptions("MeterReferencePoint"), testWith(t, "MeterReferencePoint")...); err == nil {
 		if d.Type().ID != MeterReferencePointType().ID {
 			t.Errorf("MeterReferencePoint: type %v", d.Type().Name)
 		}
-		if s, err := FromSpec(Spec{Type: MeterReferencePointID, Options: testOptions("MeterReferencePoint"), Declarations: testWith(t, "MeterReferencePoint")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: MeterReferencePointID, Options: testOptions("MeterReferencePoint"), Declarations: testWith(t, "MeterReferencePoint")}); err != nil {
 			t.Errorf("MeterReferencePoint: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "MeterReferencePoint", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: MeterReferencePointID, Options: testOptions("MeterReferencePoint"), Declarations: testWith(t, "MeterReferencePoint")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: MeterReferencePointID, Options: testOptions("MeterReferencePoint"), Declarations: testWith(t, "MeterReferencePoint")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("MeterReferencePoint: FromSpec refuses with %v, NewMeterReferencePoint with %v", serr, err)
 	} else if !refusesFixture("MeterReferencePoint") {
 		t.Errorf("MeterReferencePoint: %v", err)
 	}
-	if _, err := NewMicrowaveOven(Options{}); err == nil {
+	if _, err := NewMicrowaveOven(t.Context(), Options{}); err == nil {
 		t.Error("MicrowaveOven: constructed without a StableKey")
 	}
-	if d, err := NewMicrowaveOven(testOptions("MicrowaveOven"), testWith(t, "MicrowaveOven")...); err == nil {
+	if d, err := NewMicrowaveOven(t.Context(), testOptions("MicrowaveOven"), testWith(t, "MicrowaveOven")...); err == nil {
 		if d.Type().ID != MicrowaveOvenType().ID {
 			t.Errorf("MicrowaveOven: type %v", d.Type().Name)
 		}
@@ -1337,40 +1337,40 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.FanControl(), d.Server(0x0202); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("MicrowaveOven: optional FanControl is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: MicrowaveOvenID, Options: testOptions("MicrowaveOven"), Declarations: testWith(t, "MicrowaveOven")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: MicrowaveOvenID, Options: testOptions("MicrowaveOven"), Declarations: testWith(t, "MicrowaveOven")}); err != nil {
 			t.Errorf("MicrowaveOven: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "MicrowaveOven", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: MicrowaveOvenID, Options: testOptions("MicrowaveOven"), Declarations: testWith(t, "MicrowaveOven")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: MicrowaveOvenID, Options: testOptions("MicrowaveOven"), Declarations: testWith(t, "MicrowaveOven")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("MicrowaveOven: FromSpec refuses with %v, NewMicrowaveOven with %v", serr, err)
 	} else if !refusesFixture("MicrowaveOven") {
 		t.Errorf("MicrowaveOven: %v", err)
 	}
-	if _, err := NewModeSelect(Options{}); err == nil {
+	if _, err := NewModeSelect(t.Context(), Options{}); err == nil {
 		t.Error("ModeSelect: constructed without a StableKey")
 	}
-	if d, err := NewModeSelect(testOptions("ModeSelect"), testWith(t, "ModeSelect")...); err == nil {
+	if d, err := NewModeSelect(t.Context(), testOptions("ModeSelect"), testWith(t, "ModeSelect")...); err == nil {
 		if d.Type().ID != ModeSelectType().ID {
 			t.Errorf("ModeSelect: type %v", d.Type().Name)
 		}
 		if s := d.ModeSelect(); s == nil || s.Underlying() != d.Server(0x0050) {
 			t.Error("ModeSelect: mandatory ModeSelect not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: ModeSelectID, Options: testOptions("ModeSelect"), Declarations: testWith(t, "ModeSelect")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ModeSelectID, Options: testOptions("ModeSelect"), Declarations: testWith(t, "ModeSelect")}); err != nil {
 			t.Errorf("ModeSelect: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ModeSelect", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ModeSelectID, Options: testOptions("ModeSelect"), Declarations: testWith(t, "ModeSelect")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ModeSelectID, Options: testOptions("ModeSelect"), Declarations: testWith(t, "ModeSelect")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ModeSelect: FromSpec refuses with %v, NewModeSelect with %v", serr, err)
 	} else if !refusesFixture("ModeSelect") {
 		t.Errorf("ModeSelect: %v", err)
 	}
-	if _, err := NewMountedDimmableLoadControl(Options{}); err == nil {
+	if _, err := NewMountedDimmableLoadControl(t.Context(), Options{}); err == nil {
 		t.Error("MountedDimmableLoadControl: constructed without a StableKey")
 	}
-	if d, err := NewMountedDimmableLoadControl(testOptions("MountedDimmableLoadControl"), testWith(t, "MountedDimmableLoadControl")...); err == nil {
+	if d, err := NewMountedDimmableLoadControl(t.Context(), testOptions("MountedDimmableLoadControl"), testWith(t, "MountedDimmableLoadControl")...); err == nil {
 		if d.Type().ID != MountedDimmableLoadControlType().ID {
 			t.Errorf("MountedDimmableLoadControl: type %v", d.Type().Name)
 		}
@@ -1380,20 +1380,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s := d.LevelControl(); s == nil || s.Underlying() != d.Server(0x0008) {
 			t.Error("MountedDimmableLoadControl: mandatory LevelControl not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: MountedDimmableLoadControlID, Options: testOptions("MountedDimmableLoadControl"), Declarations: testWith(t, "MountedDimmableLoadControl")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: MountedDimmableLoadControlID, Options: testOptions("MountedDimmableLoadControl"), Declarations: testWith(t, "MountedDimmableLoadControl")}); err != nil {
 			t.Errorf("MountedDimmableLoadControl: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "MountedDimmableLoadControl", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: MountedDimmableLoadControlID, Options: testOptions("MountedDimmableLoadControl"), Declarations: testWith(t, "MountedDimmableLoadControl")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: MountedDimmableLoadControlID, Options: testOptions("MountedDimmableLoadControl"), Declarations: testWith(t, "MountedDimmableLoadControl")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("MountedDimmableLoadControl: FromSpec refuses with %v, NewMountedDimmableLoadControl with %v", serr, err)
 	} else if !refusesFixture("MountedDimmableLoadControl") {
 		t.Errorf("MountedDimmableLoadControl: %v", err)
 	}
-	if _, err := NewMountedOnOffControl(Options{}); err == nil {
+	if _, err := NewMountedOnOffControl(t.Context(), Options{}); err == nil {
 		t.Error("MountedOnOffControl: constructed without a StableKey")
 	}
-	if d, err := NewMountedOnOffControl(testOptions("MountedOnOffControl"), testWith(t, "MountedOnOffControl")...); err == nil {
+	if d, err := NewMountedOnOffControl(t.Context(), testOptions("MountedOnOffControl"), testWith(t, "MountedOnOffControl")...); err == nil {
 		if d.Type().ID != MountedOnOffControlType().ID {
 			t.Errorf("MountedOnOffControl: type %v", d.Type().Name)
 		}
@@ -1403,20 +1403,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.LevelControl(), d.Server(0x0008); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("MountedOnOffControl: optional LevelControl is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: MountedOnOffControlID, Options: testOptions("MountedOnOffControl"), Declarations: testWith(t, "MountedOnOffControl")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: MountedOnOffControlID, Options: testOptions("MountedOnOffControl"), Declarations: testWith(t, "MountedOnOffControl")}); err != nil {
 			t.Errorf("MountedOnOffControl: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "MountedOnOffControl", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: MountedOnOffControlID, Options: testOptions("MountedOnOffControl"), Declarations: testWith(t, "MountedOnOffControl")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: MountedOnOffControlID, Options: testOptions("MountedOnOffControl"), Declarations: testWith(t, "MountedOnOffControl")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("MountedOnOffControl: FromSpec refuses with %v, NewMountedOnOffControl with %v", serr, err)
 	} else if !refusesFixture("MountedOnOffControl") {
 		t.Errorf("MountedOnOffControl: %v", err)
 	}
-	if _, err := NewNetworkInfrastructureManager(Options{}); err == nil {
+	if _, err := NewNetworkInfrastructureManager(t.Context(), Options{}); err == nil {
 		t.Error("NetworkInfrastructureManager: constructed without a StableKey")
 	}
-	if d, err := NewNetworkInfrastructureManager(testOptions("NetworkInfrastructureManager"), testWith(t, "NetworkInfrastructureManager")...); err == nil {
+	if d, err := NewNetworkInfrastructureManager(t.Context(), testOptions("NetworkInfrastructureManager"), testWith(t, "NetworkInfrastructureManager")...); err == nil {
 		if d.Type().ID != NetworkInfrastructureManagerType().ID {
 			t.Errorf("NetworkInfrastructureManager: type %v", d.Type().Name)
 		}
@@ -1432,20 +1432,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s := d.ThreadNetworkDirectory(); s == nil || s.Underlying() != d.Server(0x0453) {
 			t.Error("NetworkInfrastructureManager: mandatory ThreadNetworkDirectory not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: NetworkInfrastructureManagerID, Options: testOptions("NetworkInfrastructureManager"), Declarations: testWith(t, "NetworkInfrastructureManager")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: NetworkInfrastructureManagerID, Options: testOptions("NetworkInfrastructureManager"), Declarations: testWith(t, "NetworkInfrastructureManager")}); err != nil {
 			t.Errorf("NetworkInfrastructureManager: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "NetworkInfrastructureManager", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: NetworkInfrastructureManagerID, Options: testOptions("NetworkInfrastructureManager"), Declarations: testWith(t, "NetworkInfrastructureManager")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: NetworkInfrastructureManagerID, Options: testOptions("NetworkInfrastructureManager"), Declarations: testWith(t, "NetworkInfrastructureManager")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("NetworkInfrastructureManager: FromSpec refuses with %v, NewNetworkInfrastructureManager with %v", serr, err)
 	} else if !refusesFixture("NetworkInfrastructureManager") {
 		t.Errorf("NetworkInfrastructureManager: %v", err)
 	}
-	if _, err := NewOccupancySensor(Options{}); err == nil {
+	if _, err := NewOccupancySensor(t.Context(), Options{}); err == nil {
 		t.Error("OccupancySensor: constructed without a StableKey")
 	}
-	if d, err := NewOccupancySensor(testOptions("OccupancySensor"), testWith(t, "OccupancySensor")...); err == nil {
+	if d, err := NewOccupancySensor(t.Context(), testOptions("OccupancySensor"), testWith(t, "OccupancySensor")...); err == nil {
 		if d.Type().ID != OccupancySensorType().ID {
 			t.Errorf("OccupancySensor: type %v", d.Type().Name)
 		}
@@ -1455,20 +1455,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.BooleanStateConfiguration(), d.Server(0x0080); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("OccupancySensor: optional BooleanStateConfiguration is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: OccupancySensorID, Options: testOptions("OccupancySensor"), Declarations: testWith(t, "OccupancySensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: OccupancySensorID, Options: testOptions("OccupancySensor"), Declarations: testWith(t, "OccupancySensor")}); err != nil {
 			t.Errorf("OccupancySensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "OccupancySensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: OccupancySensorID, Options: testOptions("OccupancySensor"), Declarations: testWith(t, "OccupancySensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: OccupancySensorID, Options: testOptions("OccupancySensor"), Declarations: testWith(t, "OccupancySensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("OccupancySensor: FromSpec refuses with %v, NewOccupancySensor with %v", serr, err)
 	} else if !refusesFixture("OccupancySensor") {
 		t.Errorf("OccupancySensor: %v", err)
 	}
-	if _, err := NewOnOffLight(Options{}); err == nil {
+	if _, err := NewOnOffLight(t.Context(), Options{}); err == nil {
 		t.Error("OnOffLight: constructed without a StableKey")
 	}
-	if d, err := NewOnOffLight(testOptions("OnOffLight"), testWith(t, "OnOffLight")...); err == nil {
+	if d, err := NewOnOffLight(t.Context(), testOptions("OnOffLight"), testWith(t, "OnOffLight")...); err == nil {
 		if d.Type().ID != OnOffLightType().ID {
 			t.Errorf("OnOffLight: type %v", d.Type().Name)
 		}
@@ -1478,40 +1478,40 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.LevelControl(), d.Server(0x0008); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("OnOffLight: optional LevelControl is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: OnOffLightID, Options: testOptions("OnOffLight"), Declarations: testWith(t, "OnOffLight")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: OnOffLightID, Options: testOptions("OnOffLight"), Declarations: testWith(t, "OnOffLight")}); err != nil {
 			t.Errorf("OnOffLight: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "OnOffLight", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: OnOffLightID, Options: testOptions("OnOffLight"), Declarations: testWith(t, "OnOffLight")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: OnOffLightID, Options: testOptions("OnOffLight"), Declarations: testWith(t, "OnOffLight")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("OnOffLight: FromSpec refuses with %v, NewOnOffLight with %v", serr, err)
 	} else if !refusesFixture("OnOffLight") {
 		t.Errorf("OnOffLight: %v", err)
 	}
-	if _, err := NewOnOffLightSwitch(Options{}); err == nil {
+	if _, err := NewOnOffLightSwitch(t.Context(), Options{}); err == nil {
 		t.Error("OnOffLightSwitch: constructed without a StableKey")
 	}
-	if d, err := NewOnOffLightSwitch(testOptions("OnOffLightSwitch"), testWith(t, "OnOffLightSwitch")...); err == nil {
+	if d, err := NewOnOffLightSwitch(t.Context(), testOptions("OnOffLightSwitch"), testWith(t, "OnOffLightSwitch")...); err == nil {
 		if d.Type().ID != OnOffLightSwitchType().ID {
 			t.Errorf("OnOffLightSwitch: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("OnOffLightSwitch: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: OnOffLightSwitchID, Options: testOptions("OnOffLightSwitch"), Declarations: testWith(t, "OnOffLightSwitch")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: OnOffLightSwitchID, Options: testOptions("OnOffLightSwitch"), Declarations: testWith(t, "OnOffLightSwitch")}); err != nil {
 			t.Errorf("OnOffLightSwitch: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "OnOffLightSwitch", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: OnOffLightSwitchID, Options: testOptions("OnOffLightSwitch"), Declarations: testWith(t, "OnOffLightSwitch")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: OnOffLightSwitchID, Options: testOptions("OnOffLightSwitch"), Declarations: testWith(t, "OnOffLightSwitch")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("OnOffLightSwitch: FromSpec refuses with %v, NewOnOffLightSwitch with %v", serr, err)
 	} else if !refusesFixture("OnOffLightSwitch") {
 		t.Errorf("OnOffLightSwitch: %v", err)
 	}
-	if _, err := NewOnOffPlugInUnit(Options{}); err == nil {
+	if _, err := NewOnOffPlugInUnit(t.Context(), Options{}); err == nil {
 		t.Error("OnOffPlugInUnit: constructed without a StableKey")
 	}
-	if d, err := NewOnOffPlugInUnit(testOptions("OnOffPlugInUnit"), testWith(t, "OnOffPlugInUnit")...); err == nil {
+	if d, err := NewOnOffPlugInUnit(t.Context(), testOptions("OnOffPlugInUnit"), testWith(t, "OnOffPlugInUnit")...); err == nil {
 		if d.Type().ID != OnOffPlugInUnitType().ID {
 			t.Errorf("OnOffPlugInUnit: type %v", d.Type().Name)
 		}
@@ -1521,137 +1521,137 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.LevelControl(), d.Server(0x0008); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("OnOffPlugInUnit: optional LevelControl is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: OnOffPlugInUnitID, Options: testOptions("OnOffPlugInUnit"), Declarations: testWith(t, "OnOffPlugInUnit")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: OnOffPlugInUnitID, Options: testOptions("OnOffPlugInUnit"), Declarations: testWith(t, "OnOffPlugInUnit")}); err != nil {
 			t.Errorf("OnOffPlugInUnit: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "OnOffPlugInUnit", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: OnOffPlugInUnitID, Options: testOptions("OnOffPlugInUnit"), Declarations: testWith(t, "OnOffPlugInUnit")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: OnOffPlugInUnitID, Options: testOptions("OnOffPlugInUnit"), Declarations: testWith(t, "OnOffPlugInUnit")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("OnOffPlugInUnit: FromSpec refuses with %v, NewOnOffPlugInUnit with %v", serr, err)
 	} else if !refusesFixture("OnOffPlugInUnit") {
 		t.Errorf("OnOffPlugInUnit: %v", err)
 	}
-	if _, err := NewOnOffSensor(Options{}); err == nil {
+	if _, err := NewOnOffSensor(t.Context(), Options{}); err == nil {
 		t.Error("OnOffSensor: constructed without a StableKey")
 	}
-	if d, err := NewOnOffSensor(testOptions("OnOffSensor"), testWith(t, "OnOffSensor")...); err == nil {
+	if d, err := NewOnOffSensor(t.Context(), testOptions("OnOffSensor"), testWith(t, "OnOffSensor")...); err == nil {
 		if d.Type().ID != OnOffSensorType().ID {
 			t.Errorf("OnOffSensor: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("OnOffSensor: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: OnOffSensorID, Options: testOptions("OnOffSensor"), Declarations: testWith(t, "OnOffSensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: OnOffSensorID, Options: testOptions("OnOffSensor"), Declarations: testWith(t, "OnOffSensor")}); err != nil {
 			t.Errorf("OnOffSensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "OnOffSensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: OnOffSensorID, Options: testOptions("OnOffSensor"), Declarations: testWith(t, "OnOffSensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: OnOffSensorID, Options: testOptions("OnOffSensor"), Declarations: testWith(t, "OnOffSensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("OnOffSensor: FromSpec refuses with %v, NewOnOffSensor with %v", serr, err)
 	} else if !refusesFixture("OnOffSensor") {
 		t.Errorf("OnOffSensor: %v", err)
 	}
-	if _, err := NewOtaProvider(Options{}); err == nil {
+	if _, err := NewOtaProvider(t.Context(), Options{}); err == nil {
 		t.Error("OtaProvider: constructed without a StableKey")
 	}
-	if d, err := NewOtaProvider(testOptions("OtaProvider"), testWith(t, "OtaProvider")...); err == nil {
+	if d, err := NewOtaProvider(t.Context(), testOptions("OtaProvider"), testWith(t, "OtaProvider")...); err == nil {
 		if d.Type().ID != OtaProviderType().ID {
 			t.Errorf("OtaProvider: type %v", d.Type().Name)
 		}
 		if s := d.OtaSoftwareUpdateProvider(); s == nil || s.Underlying() != d.Server(0x0029) {
 			t.Error("OtaProvider: mandatory OtaSoftwareUpdateProvider not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: OtaProviderID, Options: testOptions("OtaProvider"), Declarations: testWith(t, "OtaProvider")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: OtaProviderID, Options: testOptions("OtaProvider"), Declarations: testWith(t, "OtaProvider")}); err != nil {
 			t.Errorf("OtaProvider: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "OtaProvider", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: OtaProviderID, Options: testOptions("OtaProvider"), Declarations: testWith(t, "OtaProvider")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: OtaProviderID, Options: testOptions("OtaProvider"), Declarations: testWith(t, "OtaProvider")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("OtaProvider: FromSpec refuses with %v, NewOtaProvider with %v", serr, err)
 	} else if !refusesFixture("OtaProvider") {
 		t.Errorf("OtaProvider: %v", err)
 	}
-	if _, err := NewOtaRequestor(Options{}); err == nil {
+	if _, err := NewOtaRequestor(t.Context(), Options{}); err == nil {
 		t.Error("OtaRequestor: constructed without a StableKey")
 	}
-	if d, err := NewOtaRequestor(testOptions("OtaRequestor"), testWith(t, "OtaRequestor")...); err == nil {
+	if d, err := NewOtaRequestor(t.Context(), testOptions("OtaRequestor"), testWith(t, "OtaRequestor")...); err == nil {
 		if d.Type().ID != OtaRequestorType().ID {
 			t.Errorf("OtaRequestor: type %v", d.Type().Name)
 		}
 		if s := d.OtaSoftwareUpdateRequestor(); s == nil || s.Underlying() != d.Server(0x002A) {
 			t.Error("OtaRequestor: mandatory OtaSoftwareUpdateRequestor not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: OtaRequestorID, Options: testOptions("OtaRequestor"), Declarations: testWith(t, "OtaRequestor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: OtaRequestorID, Options: testOptions("OtaRequestor"), Declarations: testWith(t, "OtaRequestor")}); err != nil {
 			t.Errorf("OtaRequestor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "OtaRequestor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: OtaRequestorID, Options: testOptions("OtaRequestor"), Declarations: testWith(t, "OtaRequestor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: OtaRequestorID, Options: testOptions("OtaRequestor"), Declarations: testWith(t, "OtaRequestor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("OtaRequestor: FromSpec refuses with %v, NewOtaRequestor with %v", serr, err)
 	} else if !refusesFixture("OtaRequestor") {
 		t.Errorf("OtaRequestor: %v", err)
 	}
-	if _, err := NewOven(Options{}); err == nil {
+	if _, err := NewOven(t.Context(), Options{}); err == nil {
 		t.Error("Oven: constructed without a StableKey")
 	}
-	if d, err := NewOven(testOptions("Oven"), testWith(t, "Oven")...); err == nil {
+	if d, err := NewOven(t.Context(), testOptions("Oven"), testWith(t, "Oven")...); err == nil {
 		if d.Type().ID != OvenType().ID {
 			t.Errorf("Oven: type %v", d.Type().Name)
 		}
-		if s, err := FromSpec(Spec{Type: OvenID, Options: testOptions("Oven"), Declarations: testWith(t, "Oven")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: OvenID, Options: testOptions("Oven"), Declarations: testWith(t, "Oven")}); err != nil {
 			t.Errorf("Oven: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Oven", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: OvenID, Options: testOptions("Oven"), Declarations: testWith(t, "Oven")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: OvenID, Options: testOptions("Oven"), Declarations: testWith(t, "Oven")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Oven: FromSpec refuses with %v, NewOven with %v", serr, err)
 	} else if !refusesFixture("Oven") {
 		t.Errorf("Oven: %v", err)
 	}
-	if _, err := NewPowerSource(Options{}); err == nil {
+	if _, err := NewPowerSource(t.Context(), Options{}); err == nil {
 		t.Error("PowerSource: constructed without a StableKey")
 	}
-	if d, err := NewPowerSource(testOptions("PowerSource"), testWith(t, "PowerSource")...); err == nil {
+	if d, err := NewPowerSource(t.Context(), testOptions("PowerSource"), testWith(t, "PowerSource")...); err == nil {
 		if d.Type().ID != PowerSourceType().ID {
 			t.Errorf("PowerSource: type %v", d.Type().Name)
 		}
 		if s := d.PowerSource(); s == nil || s.Underlying() != d.Server(0x002F) {
 			t.Error("PowerSource: mandatory PowerSource not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: PowerSourceID, Options: testOptions("PowerSource"), Declarations: testWith(t, "PowerSource")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: PowerSourceID, Options: testOptions("PowerSource"), Declarations: testWith(t, "PowerSource")}); err != nil {
 			t.Errorf("PowerSource: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "PowerSource", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: PowerSourceID, Options: testOptions("PowerSource"), Declarations: testWith(t, "PowerSource")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: PowerSourceID, Options: testOptions("PowerSource"), Declarations: testWith(t, "PowerSource")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("PowerSource: FromSpec refuses with %v, NewPowerSource with %v", serr, err)
 	} else if !refusesFixture("PowerSource") {
 		t.Errorf("PowerSource: %v", err)
 	}
-	if _, err := NewPressureSensor(Options{}); err == nil {
+	if _, err := NewPressureSensor(t.Context(), Options{}); err == nil {
 		t.Error("PressureSensor: constructed without a StableKey")
 	}
-	if d, err := NewPressureSensor(testOptions("PressureSensor"), testWith(t, "PressureSensor")...); err == nil {
+	if d, err := NewPressureSensor(t.Context(), testOptions("PressureSensor"), testWith(t, "PressureSensor")...); err == nil {
 		if d.Type().ID != PressureSensorType().ID {
 			t.Errorf("PressureSensor: type %v", d.Type().Name)
 		}
 		if s := d.PressureMeasurement(); s == nil || s.Underlying() != d.Server(0x0403) {
 			t.Error("PressureSensor: mandatory PressureMeasurement not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: PressureSensorID, Options: testOptions("PressureSensor"), Declarations: testWith(t, "PressureSensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: PressureSensorID, Options: testOptions("PressureSensor"), Declarations: testWith(t, "PressureSensor")}); err != nil {
 			t.Errorf("PressureSensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "PressureSensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: PressureSensorID, Options: testOptions("PressureSensor"), Declarations: testWith(t, "PressureSensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: PressureSensorID, Options: testOptions("PressureSensor"), Declarations: testWith(t, "PressureSensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("PressureSensor: FromSpec refuses with %v, NewPressureSensor with %v", serr, err)
 	} else if !refusesFixture("PressureSensor") {
 		t.Errorf("PressureSensor: %v", err)
 	}
-	if _, err := NewPump(Options{}); err == nil {
+	if _, err := NewPump(t.Context(), Options{}); err == nil {
 		t.Error("Pump: constructed without a StableKey")
 	}
-	if d, err := NewPump(testOptions("Pump"), testWith(t, "Pump")...); err == nil {
+	if d, err := NewPump(t.Context(), testOptions("Pump"), testWith(t, "Pump")...); err == nil {
 		if d.Type().ID != PumpType().ID {
 			t.Errorf("Pump: type %v", d.Type().Name)
 		}
@@ -1673,40 +1673,40 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.FlowMeasurement(), d.Server(0x0404); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("Pump: optional FlowMeasurement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: PumpID, Options: testOptions("Pump"), Declarations: testWith(t, "Pump")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: PumpID, Options: testOptions("Pump"), Declarations: testWith(t, "Pump")}); err != nil {
 			t.Errorf("Pump: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Pump", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: PumpID, Options: testOptions("Pump"), Declarations: testWith(t, "Pump")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: PumpID, Options: testOptions("Pump"), Declarations: testWith(t, "Pump")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Pump: FromSpec refuses with %v, NewPump with %v", serr, err)
 	} else if !refusesFixture("Pump") {
 		t.Errorf("Pump: %v", err)
 	}
-	if _, err := NewPumpController(Options{}); err == nil {
+	if _, err := NewPumpController(t.Context(), Options{}); err == nil {
 		t.Error("PumpController: constructed without a StableKey")
 	}
-	if d, err := NewPumpController(testOptions("PumpController"), testWith(t, "PumpController")...); err == nil {
+	if d, err := NewPumpController(t.Context(), testOptions("PumpController"), testWith(t, "PumpController")...); err == nil {
 		if d.Type().ID != PumpControllerType().ID {
 			t.Errorf("PumpController: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("PumpController: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: PumpControllerID, Options: testOptions("PumpController"), Declarations: testWith(t, "PumpController")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: PumpControllerID, Options: testOptions("PumpController"), Declarations: testWith(t, "PumpController")}); err != nil {
 			t.Errorf("PumpController: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "PumpController", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: PumpControllerID, Options: testOptions("PumpController"), Declarations: testWith(t, "PumpController")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: PumpControllerID, Options: testOptions("PumpController"), Declarations: testWith(t, "PumpController")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("PumpController: FromSpec refuses with %v, NewPumpController with %v", serr, err)
 	} else if !refusesFixture("PumpController") {
 		t.Errorf("PumpController: %v", err)
 	}
-	if _, err := NewRainSensor(Options{}); err == nil {
+	if _, err := NewRainSensor(t.Context(), Options{}); err == nil {
 		t.Error("RainSensor: constructed without a StableKey")
 	}
-	if d, err := NewRainSensor(testOptions("RainSensor"), testWith(t, "RainSensor")...); err == nil {
+	if d, err := NewRainSensor(t.Context(), testOptions("RainSensor"), testWith(t, "RainSensor")...); err == nil {
 		if d.Type().ID != RainSensorType().ID {
 			t.Errorf("RainSensor: type %v", d.Type().Name)
 		}
@@ -1716,20 +1716,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.BooleanStateConfiguration(), d.Server(0x0080); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("RainSensor: optional BooleanStateConfiguration is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: RainSensorID, Options: testOptions("RainSensor"), Declarations: testWith(t, "RainSensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: RainSensorID, Options: testOptions("RainSensor"), Declarations: testWith(t, "RainSensor")}); err != nil {
 			t.Errorf("RainSensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "RainSensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: RainSensorID, Options: testOptions("RainSensor"), Declarations: testWith(t, "RainSensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: RainSensorID, Options: testOptions("RainSensor"), Declarations: testWith(t, "RainSensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("RainSensor: FromSpec refuses with %v, NewRainSensor with %v", serr, err)
 	} else if !refusesFixture("RainSensor") {
 		t.Errorf("RainSensor: %v", err)
 	}
-	if _, err := NewRefrigerator(Options{}); err == nil {
+	if _, err := NewRefrigerator(t.Context(), Options{}); err == nil {
 		t.Error("Refrigerator: constructed without a StableKey")
 	}
-	if d, err := NewRefrigerator(testOptions("Refrigerator"), testWith(t, "Refrigerator")...); err == nil {
+	if d, err := NewRefrigerator(t.Context(), testOptions("Refrigerator"), testWith(t, "Refrigerator")...); err == nil {
 		if d.Type().ID != RefrigeratorType().ID {
 			t.Errorf("Refrigerator: type %v", d.Type().Name)
 		}
@@ -1742,20 +1742,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.ActivatedCarbonFilterMonitoring(), d.Server(0x0072); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("Refrigerator: optional ActivatedCarbonFilterMonitoring is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: RefrigeratorID, Options: testOptions("Refrigerator"), Declarations: testWith(t, "Refrigerator")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: RefrigeratorID, Options: testOptions("Refrigerator"), Declarations: testWith(t, "Refrigerator")}); err != nil {
 			t.Errorf("Refrigerator: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Refrigerator", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: RefrigeratorID, Options: testOptions("Refrigerator"), Declarations: testWith(t, "Refrigerator")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: RefrigeratorID, Options: testOptions("Refrigerator"), Declarations: testWith(t, "Refrigerator")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Refrigerator: FromSpec refuses with %v, NewRefrigerator with %v", serr, err)
 	} else if !refusesFixture("Refrigerator") {
 		t.Errorf("Refrigerator: %v", err)
 	}
-	if _, err := NewRoboticVacuumCleaner(Options{}); err == nil {
+	if _, err := NewRoboticVacuumCleaner(t.Context(), Options{}); err == nil {
 		t.Error("RoboticVacuumCleaner: constructed without a StableKey")
 	}
-	if d, err := NewRoboticVacuumCleaner(testOptions("RoboticVacuumCleaner"), testWith(t, "RoboticVacuumCleaner")...); err == nil {
+	if d, err := NewRoboticVacuumCleaner(t.Context(), testOptions("RoboticVacuumCleaner"), testWith(t, "RoboticVacuumCleaner")...); err == nil {
 		if d.Type().ID != RoboticVacuumCleanerType().ID {
 			t.Errorf("RoboticVacuumCleaner: type %v", d.Type().Name)
 		}
@@ -1771,20 +1771,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.ServiceArea(), d.Server(0x0150); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("RoboticVacuumCleaner: optional ServiceArea is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: RoboticVacuumCleanerID, Options: testOptions("RoboticVacuumCleaner"), Declarations: testWith(t, "RoboticVacuumCleaner")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: RoboticVacuumCleanerID, Options: testOptions("RoboticVacuumCleaner"), Declarations: testWith(t, "RoboticVacuumCleaner")}); err != nil {
 			t.Errorf("RoboticVacuumCleaner: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "RoboticVacuumCleaner", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: RoboticVacuumCleanerID, Options: testOptions("RoboticVacuumCleaner"), Declarations: testWith(t, "RoboticVacuumCleaner")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: RoboticVacuumCleanerID, Options: testOptions("RoboticVacuumCleaner"), Declarations: testWith(t, "RoboticVacuumCleaner")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("RoboticVacuumCleaner: FromSpec refuses with %v, NewRoboticVacuumCleaner with %v", serr, err)
 	} else if !refusesFixture("RoboticVacuumCleaner") {
 		t.Errorf("RoboticVacuumCleaner: %v", err)
 	}
-	if _, err := NewRoomAirConditioner(Options{}); err == nil {
+	if _, err := NewRoomAirConditioner(t.Context(), Options{}); err == nil {
 		t.Error("RoomAirConditioner: constructed without a StableKey")
 	}
-	if d, err := NewRoomAirConditioner(testOptions("RoomAirConditioner"), testWith(t, "RoomAirConditioner")...); err == nil {
+	if d, err := NewRoomAirConditioner(t.Context(), testOptions("RoomAirConditioner"), testWith(t, "RoomAirConditioner")...); err == nil {
 		if d.Type().ID != RoomAirConditionerType().ID {
 			t.Errorf("RoomAirConditioner: type %v", d.Type().Name)
 		}
@@ -1812,20 +1812,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.RelativeHumidityMeasurement(), d.Server(0x0405); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("RoomAirConditioner: optional RelativeHumidityMeasurement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: RoomAirConditionerID, Options: testOptions("RoomAirConditioner"), Declarations: testWith(t, "RoomAirConditioner")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: RoomAirConditionerID, Options: testOptions("RoomAirConditioner"), Declarations: testWith(t, "RoomAirConditioner")}); err != nil {
 			t.Errorf("RoomAirConditioner: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "RoomAirConditioner", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: RoomAirConditionerID, Options: testOptions("RoomAirConditioner"), Declarations: testWith(t, "RoomAirConditioner")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: RoomAirConditionerID, Options: testOptions("RoomAirConditioner"), Declarations: testWith(t, "RoomAirConditioner")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("RoomAirConditioner: FromSpec refuses with %v, NewRoomAirConditioner with %v", serr, err)
 	} else if !refusesFixture("RoomAirConditioner") {
 		t.Errorf("RoomAirConditioner: %v", err)
 	}
-	if _, err := newRootNode(Options{}); err == nil {
+	if _, err := newRootNode(t.Context(), Options{}); err == nil {
 		t.Error("RootNode: constructed without a StableKey")
 	}
-	if d, err := newRootNode(testOptions("RootNode"), testWith(t, "RootNode")...); err == nil {
+	if d, err := newRootNode(t.Context(), testOptions("RootNode"), testWith(t, "RootNode")...); err == nil {
 		if d.Type().ID != RootNodeType().ID {
 			t.Errorf("RootNode: type %v", d.Type().Name)
 		}
@@ -1886,20 +1886,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.TlsClientManagement(), d.Server(0x0802); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("RootNode: optional TlsClientManagement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: RootNodeID, Options: testOptions("RootNode"), Declarations: testWith(t, "RootNode")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: RootNodeID, Options: testOptions("RootNode"), Declarations: testWith(t, "RootNode")}); err != nil {
 			t.Errorf("RootNode: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "RootNode", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: RootNodeID, Options: testOptions("RootNode"), Declarations: testWith(t, "RootNode")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: RootNodeID, Options: testOptions("RootNode"), Declarations: testWith(t, "RootNode")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("RootNode: FromSpec refuses with %v, newRootNode with %v", serr, err)
 	} else if !refusesFixture("RootNode") {
 		t.Errorf("RootNode: %v", err)
 	}
-	if _, err := NewSecondaryNetworkInterface(Options{}); err == nil {
+	if _, err := NewSecondaryNetworkInterface(t.Context(), Options{}); err == nil {
 		t.Error("SecondaryNetworkInterface: constructed without a StableKey")
 	}
-	if d, err := NewSecondaryNetworkInterface(testOptions("SecondaryNetworkInterface"), testWith(t, "SecondaryNetworkInterface")...); err == nil {
+	if d, err := NewSecondaryNetworkInterface(t.Context(), testOptions("SecondaryNetworkInterface"), testWith(t, "SecondaryNetworkInterface")...); err == nil {
 		if d.Type().ID != SecondaryNetworkInterfaceType().ID {
 			t.Errorf("SecondaryNetworkInterface: type %v", d.Type().Name)
 		}
@@ -1915,20 +1915,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.EthernetNetworkDiagnostics(), d.Server(0x0037); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("SecondaryNetworkInterface: optional EthernetNetworkDiagnostics is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: SecondaryNetworkInterfaceID, Options: testOptions("SecondaryNetworkInterface"), Declarations: testWith(t, "SecondaryNetworkInterface")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: SecondaryNetworkInterfaceID, Options: testOptions("SecondaryNetworkInterface"), Declarations: testWith(t, "SecondaryNetworkInterface")}); err != nil {
 			t.Errorf("SecondaryNetworkInterface: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "SecondaryNetworkInterface", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: SecondaryNetworkInterfaceID, Options: testOptions("SecondaryNetworkInterface"), Declarations: testWith(t, "SecondaryNetworkInterface")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: SecondaryNetworkInterfaceID, Options: testOptions("SecondaryNetworkInterface"), Declarations: testWith(t, "SecondaryNetworkInterface")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("SecondaryNetworkInterface: FromSpec refuses with %v, NewSecondaryNetworkInterface with %v", serr, err)
 	} else if !refusesFixture("SecondaryNetworkInterface") {
 		t.Errorf("SecondaryNetworkInterface: %v", err)
 	}
-	if _, err := NewSmokeCoAlarm(Options{}); err == nil {
+	if _, err := NewSmokeCoAlarm(t.Context(), Options{}); err == nil {
 		t.Error("SmokeCoAlarm: constructed without a StableKey")
 	}
-	if d, err := NewSmokeCoAlarm(testOptions("SmokeCoAlarm"), testWith(t, "SmokeCoAlarm")...); err == nil {
+	if d, err := NewSmokeCoAlarm(t.Context(), testOptions("SmokeCoAlarm"), testWith(t, "SmokeCoAlarm")...); err == nil {
 		if d.Type().ID != SmokeCoAlarmType().ID {
 			t.Errorf("SmokeCoAlarm: type %v", d.Type().Name)
 		}
@@ -1944,20 +1944,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.CarbonMonoxideConcentrationMeasurement(), d.Server(0x040C); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("SmokeCoAlarm: optional CarbonMonoxideConcentrationMeasurement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: SmokeCoAlarmID, Options: testOptions("SmokeCoAlarm"), Declarations: testWith(t, "SmokeCoAlarm")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: SmokeCoAlarmID, Options: testOptions("SmokeCoAlarm"), Declarations: testWith(t, "SmokeCoAlarm")}); err != nil {
 			t.Errorf("SmokeCoAlarm: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "SmokeCoAlarm", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: SmokeCoAlarmID, Options: testOptions("SmokeCoAlarm"), Declarations: testWith(t, "SmokeCoAlarm")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: SmokeCoAlarmID, Options: testOptions("SmokeCoAlarm"), Declarations: testWith(t, "SmokeCoAlarm")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("SmokeCoAlarm: FromSpec refuses with %v, NewSmokeCoAlarm with %v", serr, err)
 	} else if !refusesFixture("SmokeCoAlarm") {
 		t.Errorf("SmokeCoAlarm: %v", err)
 	}
-	if _, err := NewSnapshotCamera(Options{}); err == nil {
+	if _, err := NewSnapshotCamera(t.Context(), Options{}); err == nil {
 		t.Error("SnapshotCamera: constructed without a StableKey")
 	}
-	if d, err := NewSnapshotCamera(testOptions("SnapshotCamera"), testWith(t, "SnapshotCamera")...); err == nil {
+	if d, err := NewSnapshotCamera(t.Context(), testOptions("SnapshotCamera"), testWith(t, "SnapshotCamera")...); err == nil {
 		if d.Type().ID != SnapshotCameraType().ID {
 			t.Errorf("SnapshotCamera: type %v", d.Type().Name)
 		}
@@ -1973,20 +1973,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.CameraAvSettingsUserLevelManagement(), d.Server(0x0552); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("SnapshotCamera: optional CameraAvSettingsUserLevelManagement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: SnapshotCameraID, Options: testOptions("SnapshotCamera"), Declarations: testWith(t, "SnapshotCamera")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: SnapshotCameraID, Options: testOptions("SnapshotCamera"), Declarations: testWith(t, "SnapshotCamera")}); err != nil {
 			t.Errorf("SnapshotCamera: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "SnapshotCamera", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: SnapshotCameraID, Options: testOptions("SnapshotCamera"), Declarations: testWith(t, "SnapshotCamera")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: SnapshotCameraID, Options: testOptions("SnapshotCamera"), Declarations: testWith(t, "SnapshotCamera")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("SnapshotCamera: FromSpec refuses with %v, NewSnapshotCamera with %v", serr, err)
 	} else if !refusesFixture("SnapshotCamera") {
 		t.Errorf("SnapshotCamera: %v", err)
 	}
-	if _, err := NewSoilSensor(Options{}); err == nil {
+	if _, err := NewSoilSensor(t.Context(), Options{}); err == nil {
 		t.Error("SoilSensor: constructed without a StableKey")
 	}
-	if d, err := NewSoilSensor(testOptions("SoilSensor"), testWith(t, "SoilSensor")...); err == nil {
+	if d, err := NewSoilSensor(t.Context(), testOptions("SoilSensor"), testWith(t, "SoilSensor")...); err == nil {
 		if d.Type().ID != SoilSensorType().ID {
 			t.Errorf("SoilSensor: type %v", d.Type().Name)
 		}
@@ -1996,37 +1996,37 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.TemperatureMeasurement(), d.Server(0x0402); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("SoilSensor: optional TemperatureMeasurement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: SoilSensorID, Options: testOptions("SoilSensor"), Declarations: testWith(t, "SoilSensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: SoilSensorID, Options: testOptions("SoilSensor"), Declarations: testWith(t, "SoilSensor")}); err != nil {
 			t.Errorf("SoilSensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "SoilSensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: SoilSensorID, Options: testOptions("SoilSensor"), Declarations: testWith(t, "SoilSensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: SoilSensorID, Options: testOptions("SoilSensor"), Declarations: testWith(t, "SoilSensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("SoilSensor: FromSpec refuses with %v, NewSoilSensor with %v", serr, err)
 	} else if !refusesFixture("SoilSensor") {
 		t.Errorf("SoilSensor: %v", err)
 	}
-	if _, err := NewSolarPower(Options{}); err == nil {
+	if _, err := NewSolarPower(t.Context(), Options{}); err == nil {
 		t.Error("SolarPower: constructed without a StableKey")
 	}
-	if d, err := NewSolarPower(testOptions("SolarPower"), testWith(t, "SolarPower")...); err == nil {
+	if d, err := NewSolarPower(t.Context(), testOptions("SolarPower"), testWith(t, "SolarPower")...); err == nil {
 		if d.Type().ID != SolarPowerType().ID {
 			t.Errorf("SolarPower: type %v", d.Type().Name)
 		}
-		if s, err := FromSpec(Spec{Type: SolarPowerID, Options: testOptions("SolarPower"), Declarations: testWith(t, "SolarPower")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: SolarPowerID, Options: testOptions("SolarPower"), Declarations: testWith(t, "SolarPower")}); err != nil {
 			t.Errorf("SolarPower: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "SolarPower", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: SolarPowerID, Options: testOptions("SolarPower"), Declarations: testWith(t, "SolarPower")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: SolarPowerID, Options: testOptions("SolarPower"), Declarations: testWith(t, "SolarPower")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("SolarPower: FromSpec refuses with %v, NewSolarPower with %v", serr, err)
 	} else if !refusesFixture("SolarPower") {
 		t.Errorf("SolarPower: %v", err)
 	}
-	if _, err := NewSpeaker(Options{}); err == nil {
+	if _, err := NewSpeaker(t.Context(), Options{}); err == nil {
 		t.Error("Speaker: constructed without a StableKey")
 	}
-	if d, err := NewSpeaker(testOptions("Speaker"), testWith(t, "Speaker")...); err == nil {
+	if d, err := NewSpeaker(t.Context(), testOptions("Speaker"), testWith(t, "Speaker")...); err == nil {
 		if d.Type().ID != SpeakerType().ID {
 			t.Errorf("Speaker: type %v", d.Type().Name)
 		}
@@ -2036,20 +2036,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s := d.LevelControl(); s == nil || s.Underlying() != d.Server(0x0008) {
 			t.Error("Speaker: mandatory LevelControl not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: SpeakerID, Options: testOptions("Speaker"), Declarations: testWith(t, "Speaker")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: SpeakerID, Options: testOptions("Speaker"), Declarations: testWith(t, "Speaker")}); err != nil {
 			t.Errorf("Speaker: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Speaker", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: SpeakerID, Options: testOptions("Speaker"), Declarations: testWith(t, "Speaker")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: SpeakerID, Options: testOptions("Speaker"), Declarations: testWith(t, "Speaker")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Speaker: FromSpec refuses with %v, NewSpeaker with %v", serr, err)
 	} else if !refusesFixture("Speaker") {
 		t.Errorf("Speaker: %v", err)
 	}
-	if _, err := NewTemperatureControlledCabinet(Options{}); err == nil {
+	if _, err := NewTemperatureControlledCabinet(t.Context(), Options{}); err == nil {
 		t.Error("TemperatureControlledCabinet: constructed without a StableKey")
 	}
-	if d, err := NewTemperatureControlledCabinet(testOptions("TemperatureControlledCabinet"), testWith(t, "TemperatureControlledCabinet")...); err == nil {
+	if d, err := NewTemperatureControlledCabinet(t.Context(), testOptions("TemperatureControlledCabinet"), testWith(t, "TemperatureControlledCabinet")...); err == nil {
 		if d.Type().ID != TemperatureControlledCabinetType().ID {
 			t.Errorf("TemperatureControlledCabinet: type %v", d.Type().Name)
 		}
@@ -2071,20 +2071,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.TemperatureAlarm(), d.Server(0x0064); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("TemperatureControlledCabinet: optional TemperatureAlarm is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: TemperatureControlledCabinetID, Options: testOptions("TemperatureControlledCabinet"), Declarations: testWith(t, "TemperatureControlledCabinet")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: TemperatureControlledCabinetID, Options: testOptions("TemperatureControlledCabinet"), Declarations: testWith(t, "TemperatureControlledCabinet")}); err != nil {
 			t.Errorf("TemperatureControlledCabinet: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "TemperatureControlledCabinet", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: TemperatureControlledCabinetID, Options: testOptions("TemperatureControlledCabinet"), Declarations: testWith(t, "TemperatureControlledCabinet")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: TemperatureControlledCabinetID, Options: testOptions("TemperatureControlledCabinet"), Declarations: testWith(t, "TemperatureControlledCabinet")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("TemperatureControlledCabinet: FromSpec refuses with %v, NewTemperatureControlledCabinet with %v", serr, err)
 	} else if !refusesFixture("TemperatureControlledCabinet") {
 		t.Errorf("TemperatureControlledCabinet: %v", err)
 	}
-	if _, err := NewTemperatureSensor(Options{}); err == nil {
+	if _, err := NewTemperatureSensor(t.Context(), Options{}); err == nil {
 		t.Error("TemperatureSensor: constructed without a StableKey")
 	}
-	if d, err := NewTemperatureSensor(testOptions("TemperatureSensor"), testWith(t, "TemperatureSensor")...); err == nil {
+	if d, err := NewTemperatureSensor(t.Context(), testOptions("TemperatureSensor"), testWith(t, "TemperatureSensor")...); err == nil {
 		if d.Type().ID != TemperatureSensorType().ID {
 			t.Errorf("TemperatureSensor: type %v", d.Type().Name)
 		}
@@ -2094,20 +2094,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.ThermostatUserInterfaceConfiguration(), d.Server(0x0204); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("TemperatureSensor: optional ThermostatUserInterfaceConfiguration is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: TemperatureSensorID, Options: testOptions("TemperatureSensor"), Declarations: testWith(t, "TemperatureSensor")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: TemperatureSensorID, Options: testOptions("TemperatureSensor"), Declarations: testWith(t, "TemperatureSensor")}); err != nil {
 			t.Errorf("TemperatureSensor: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "TemperatureSensor", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: TemperatureSensorID, Options: testOptions("TemperatureSensor"), Declarations: testWith(t, "TemperatureSensor")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: TemperatureSensorID, Options: testOptions("TemperatureSensor"), Declarations: testWith(t, "TemperatureSensor")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("TemperatureSensor: FromSpec refuses with %v, NewTemperatureSensor with %v", serr, err)
 	} else if !refusesFixture("TemperatureSensor") {
 		t.Errorf("TemperatureSensor: %v", err)
 	}
-	if _, err := NewThermostat(Options{}); err == nil {
+	if _, err := NewThermostat(t.Context(), Options{}); err == nil {
 		t.Error("Thermostat: constructed without a StableKey")
 	}
-	if d, err := NewThermostat(testOptions("Thermostat"), testWith(t, "Thermostat")...); err == nil {
+	if d, err := NewThermostat(t.Context(), testOptions("Thermostat"), testWith(t, "Thermostat")...); err == nil {
 		if d.Type().ID != ThermostatType().ID {
 			t.Errorf("Thermostat: type %v", d.Type().Name)
 		}
@@ -2120,40 +2120,40 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.ThermostatUserInterfaceConfiguration(), d.Server(0x0204); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("Thermostat: optional ThermostatUserInterfaceConfiguration is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: ThermostatID, Options: testOptions("Thermostat"), Declarations: testWith(t, "Thermostat")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ThermostatID, Options: testOptions("Thermostat"), Declarations: testWith(t, "Thermostat")}); err != nil {
 			t.Errorf("Thermostat: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "Thermostat", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ThermostatID, Options: testOptions("Thermostat"), Declarations: testWith(t, "Thermostat")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ThermostatID, Options: testOptions("Thermostat"), Declarations: testWith(t, "Thermostat")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("Thermostat: FromSpec refuses with %v, NewThermostat with %v", serr, err)
 	} else if !refusesFixture("Thermostat") {
 		t.Errorf("Thermostat: %v", err)
 	}
-	if _, err := NewThermostatController(Options{}); err == nil {
+	if _, err := NewThermostatController(t.Context(), Options{}); err == nil {
 		t.Error("ThermostatController: constructed without a StableKey")
 	}
-	if d, err := NewThermostatController(testOptions("ThermostatController"), testWith(t, "ThermostatController")...); err == nil {
+	if d, err := NewThermostatController(t.Context(), testOptions("ThermostatController"), testWith(t, "ThermostatController")...); err == nil {
 		if d.Type().ID != ThermostatControllerType().ID {
 			t.Errorf("ThermostatController: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("ThermostatController: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: ThermostatControllerID, Options: testOptions("ThermostatController"), Declarations: testWith(t, "ThermostatController")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ThermostatControllerID, Options: testOptions("ThermostatController"), Declarations: testWith(t, "ThermostatController")}); err != nil {
 			t.Errorf("ThermostatController: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ThermostatController", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ThermostatControllerID, Options: testOptions("ThermostatController"), Declarations: testWith(t, "ThermostatController")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ThermostatControllerID, Options: testOptions("ThermostatController"), Declarations: testWith(t, "ThermostatController")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ThermostatController: FromSpec refuses with %v, NewThermostatController with %v", serr, err)
 	} else if !refusesFixture("ThermostatController") {
 		t.Errorf("ThermostatController: %v", err)
 	}
-	if _, err := NewThreadBorderRouter(Options{}); err == nil {
+	if _, err := NewThreadBorderRouter(t.Context(), Options{}); err == nil {
 		t.Error("ThreadBorderRouter: constructed without a StableKey")
 	}
-	if d, err := NewThreadBorderRouter(testOptions("ThreadBorderRouter"), testWith(t, "ThreadBorderRouter")...); err == nil {
+	if d, err := NewThreadBorderRouter(t.Context(), testOptions("ThreadBorderRouter"), testWith(t, "ThreadBorderRouter")...); err == nil {
 		if d.Type().ID != ThreadBorderRouterType().ID {
 			t.Errorf("ThreadBorderRouter: type %v", d.Type().Name)
 		}
@@ -2166,32 +2166,32 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.ThreadNetworkDirectory(), d.Server(0x0453); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("ThreadBorderRouter: optional ThreadNetworkDirectory is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: ThreadBorderRouterID, Options: testOptions("ThreadBorderRouter"), Declarations: testWith(t, "ThreadBorderRouter")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: ThreadBorderRouterID, Options: testOptions("ThreadBorderRouter"), Declarations: testWith(t, "ThreadBorderRouter")}); err != nil {
 			t.Errorf("ThreadBorderRouter: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "ThreadBorderRouter", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: ThreadBorderRouterID, Options: testOptions("ThreadBorderRouter"), Declarations: testWith(t, "ThreadBorderRouter")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: ThreadBorderRouterID, Options: testOptions("ThreadBorderRouter"), Declarations: testWith(t, "ThreadBorderRouter")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("ThreadBorderRouter: FromSpec refuses with %v, NewThreadBorderRouter with %v", serr, err)
 	} else if !refusesFixture("ThreadBorderRouter") {
 		t.Errorf("ThreadBorderRouter: %v", err)
 	}
-	if _, err := NewVideoDoorbell(testOptions("VideoDoorbell"), nil, nil); err == nil {
+	if _, err := NewVideoDoorbell(t.Context(), testOptions("VideoDoorbell"), nil, nil); err == nil {
 		t.Error("VideoDoorbell: constructed without its components")
 	}
 	{
-		camera, err := NewCamera(testOptions("VideoDoorbell/Camera"), testWith(t, "Camera")...)
+		camera, err := NewCamera(t.Context(), testOptions("VideoDoorbell/Camera"), testWith(t, "Camera")...)
 		if err != nil {
 			t.Fatalf("VideoDoorbell: component Camera: %v", err)
 		}
-		doorbell, err := NewDoorbell(testOptions("VideoDoorbell/Doorbell"), testWith(t, "Doorbell")...)
+		doorbell, err := NewDoorbell(t.Context(), testOptions("VideoDoorbell/Doorbell"), testWith(t, "Doorbell")...)
 		if err != nil {
 			t.Fatalf("VideoDoorbell: component Doorbell: %v", err)
 		}
-		if _, err := NewVideoDoorbell(Options{}, camera, doorbell); err == nil {
+		if _, err := NewVideoDoorbell(t.Context(), Options{}, camera, doorbell); err == nil {
 			t.Error("VideoDoorbell: constructed without a StableKey")
 		}
-		d, err := NewVideoDoorbell(testOptions("VideoDoorbell"), camera, doorbell, testWith(t, "VideoDoorbell")...)
+		d, err := NewVideoDoorbell(t.Context(), testOptions("VideoDoorbell"), camera, doorbell, testWith(t, "VideoDoorbell")...)
 		if err != nil {
 			t.Fatalf("VideoDoorbell: %v", err)
 		}
@@ -2208,30 +2208,30 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 			t.Error("VideoDoorbell: Doorbell accessor")
 		}
 	}
-	if _, err := NewVideoRemoteControl(Options{}); err == nil {
+	if _, err := NewVideoRemoteControl(t.Context(), Options{}); err == nil {
 		t.Error("VideoRemoteControl: constructed without a StableKey")
 	}
-	if d, err := NewVideoRemoteControl(testOptions("VideoRemoteControl"), testWith(t, "VideoRemoteControl")...); err == nil {
+	if d, err := NewVideoRemoteControl(t.Context(), testOptions("VideoRemoteControl"), testWith(t, "VideoRemoteControl")...); err == nil {
 		if d.Type().ID != VideoRemoteControlType().ID {
 			t.Errorf("VideoRemoteControl: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("VideoRemoteControl: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: VideoRemoteControlID, Options: testOptions("VideoRemoteControl"), Declarations: testWith(t, "VideoRemoteControl")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: VideoRemoteControlID, Options: testOptions("VideoRemoteControl"), Declarations: testWith(t, "VideoRemoteControl")}); err != nil {
 			t.Errorf("VideoRemoteControl: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "VideoRemoteControl", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: VideoRemoteControlID, Options: testOptions("VideoRemoteControl"), Declarations: testWith(t, "VideoRemoteControl")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: VideoRemoteControlID, Options: testOptions("VideoRemoteControl"), Declarations: testWith(t, "VideoRemoteControl")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("VideoRemoteControl: FromSpec refuses with %v, NewVideoRemoteControl with %v", serr, err)
 	} else if !refusesFixture("VideoRemoteControl") {
 		t.Errorf("VideoRemoteControl: %v", err)
 	}
-	if _, err := NewWaterFreezeDetector(Options{}); err == nil {
+	if _, err := NewWaterFreezeDetector(t.Context(), Options{}); err == nil {
 		t.Error("WaterFreezeDetector: constructed without a StableKey")
 	}
-	if d, err := NewWaterFreezeDetector(testOptions("WaterFreezeDetector"), testWith(t, "WaterFreezeDetector")...); err == nil {
+	if d, err := NewWaterFreezeDetector(t.Context(), testOptions("WaterFreezeDetector"), testWith(t, "WaterFreezeDetector")...); err == nil {
 		if d.Type().ID != WaterFreezeDetectorType().ID {
 			t.Errorf("WaterFreezeDetector: type %v", d.Type().Name)
 		}
@@ -2241,20 +2241,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.BooleanStateConfiguration(), d.Server(0x0080); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("WaterFreezeDetector: optional BooleanStateConfiguration is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: WaterFreezeDetectorID, Options: testOptions("WaterFreezeDetector"), Declarations: testWith(t, "WaterFreezeDetector")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: WaterFreezeDetectorID, Options: testOptions("WaterFreezeDetector"), Declarations: testWith(t, "WaterFreezeDetector")}); err != nil {
 			t.Errorf("WaterFreezeDetector: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "WaterFreezeDetector", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: WaterFreezeDetectorID, Options: testOptions("WaterFreezeDetector"), Declarations: testWith(t, "WaterFreezeDetector")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: WaterFreezeDetectorID, Options: testOptions("WaterFreezeDetector"), Declarations: testWith(t, "WaterFreezeDetector")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("WaterFreezeDetector: FromSpec refuses with %v, NewWaterFreezeDetector with %v", serr, err)
 	} else if !refusesFixture("WaterFreezeDetector") {
 		t.Errorf("WaterFreezeDetector: %v", err)
 	}
-	if _, err := NewWaterHeater(Options{}); err == nil {
+	if _, err := NewWaterHeater(t.Context(), Options{}); err == nil {
 		t.Error("WaterHeater: constructed without a StableKey")
 	}
-	if d, err := NewWaterHeater(testOptions("WaterHeater"), testWith(t, "WaterHeater")...); err == nil {
+	if d, err := NewWaterHeater(t.Context(), testOptions("WaterHeater"), testWith(t, "WaterHeater")...); err == nil {
 		if d.Type().ID != WaterHeaterType().ID {
 			t.Errorf("WaterHeater: type %v", d.Type().Name)
 		}
@@ -2267,20 +2267,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s := d.Thermostat(); s == nil || s.Underlying() != d.Server(0x0201) {
 			t.Error("WaterHeater: mandatory Thermostat not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: WaterHeaterID, Options: testOptions("WaterHeater"), Declarations: testWith(t, "WaterHeater")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: WaterHeaterID, Options: testOptions("WaterHeater"), Declarations: testWith(t, "WaterHeater")}); err != nil {
 			t.Errorf("WaterHeater: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "WaterHeater", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: WaterHeaterID, Options: testOptions("WaterHeater"), Declarations: testWith(t, "WaterHeater")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: WaterHeaterID, Options: testOptions("WaterHeater"), Declarations: testWith(t, "WaterHeater")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("WaterHeater: FromSpec refuses with %v, NewWaterHeater with %v", serr, err)
 	} else if !refusesFixture("WaterHeater") {
 		t.Errorf("WaterHeater: %v", err)
 	}
-	if _, err := NewWaterLeakDetector(Options{}); err == nil {
+	if _, err := NewWaterLeakDetector(t.Context(), Options{}); err == nil {
 		t.Error("WaterLeakDetector: constructed without a StableKey")
 	}
-	if d, err := NewWaterLeakDetector(testOptions("WaterLeakDetector"), testWith(t, "WaterLeakDetector")...); err == nil {
+	if d, err := NewWaterLeakDetector(t.Context(), testOptions("WaterLeakDetector"), testWith(t, "WaterLeakDetector")...); err == nil {
 		if d.Type().ID != WaterLeakDetectorType().ID {
 			t.Errorf("WaterLeakDetector: type %v", d.Type().Name)
 		}
@@ -2290,20 +2290,20 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.BooleanStateConfiguration(), d.Server(0x0080); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("WaterLeakDetector: optional BooleanStateConfiguration is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: WaterLeakDetectorID, Options: testOptions("WaterLeakDetector"), Declarations: testWith(t, "WaterLeakDetector")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: WaterLeakDetectorID, Options: testOptions("WaterLeakDetector"), Declarations: testWith(t, "WaterLeakDetector")}); err != nil {
 			t.Errorf("WaterLeakDetector: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "WaterLeakDetector", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: WaterLeakDetectorID, Options: testOptions("WaterLeakDetector"), Declarations: testWith(t, "WaterLeakDetector")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: WaterLeakDetectorID, Options: testOptions("WaterLeakDetector"), Declarations: testWith(t, "WaterLeakDetector")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("WaterLeakDetector: FromSpec refuses with %v, NewWaterLeakDetector with %v", serr, err)
 	} else if !refusesFixture("WaterLeakDetector") {
 		t.Errorf("WaterLeakDetector: %v", err)
 	}
-	if _, err := NewWaterValve(Options{}); err == nil {
+	if _, err := NewWaterValve(t.Context(), Options{}); err == nil {
 		t.Error("WaterValve: constructed without a StableKey")
 	}
-	if d, err := NewWaterValve(testOptions("WaterValve"), testWith(t, "WaterValve")...); err == nil {
+	if d, err := NewWaterValve(t.Context(), testOptions("WaterValve"), testWith(t, "WaterValve")...); err == nil {
 		if d.Type().ID != WaterValveType().ID {
 			t.Errorf("WaterValve: type %v", d.Type().Name)
 		}
@@ -2313,52 +2313,52 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if s, srv := d.FlowMeasurement(), d.Server(0x0404); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
 			t.Error("WaterValve: optional FlowMeasurement is not the device's server")
 		}
-		if s, err := FromSpec(Spec{Type: WaterValveID, Options: testOptions("WaterValve"), Declarations: testWith(t, "WaterValve")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: WaterValveID, Options: testOptions("WaterValve"), Declarations: testWith(t, "WaterValve")}); err != nil {
 			t.Errorf("WaterValve: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "WaterValve", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: WaterValveID, Options: testOptions("WaterValve"), Declarations: testWith(t, "WaterValve")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: WaterValveID, Options: testOptions("WaterValve"), Declarations: testWith(t, "WaterValve")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("WaterValve: FromSpec refuses with %v, NewWaterValve with %v", serr, err)
 	} else if !refusesFixture("WaterValve") {
 		t.Errorf("WaterValve: %v", err)
 	}
-	if _, err := NewWindowCovering(Options{}); err == nil {
+	if _, err := NewWindowCovering(t.Context(), Options{}); err == nil {
 		t.Error("WindowCovering: constructed without a StableKey")
 	}
-	if d, err := NewWindowCovering(testOptions("WindowCovering"), testWith(t, "WindowCovering")...); err == nil {
+	if d, err := NewWindowCovering(t.Context(), testOptions("WindowCovering"), testWith(t, "WindowCovering")...); err == nil {
 		if d.Type().ID != WindowCoveringType().ID {
 			t.Errorf("WindowCovering: type %v", d.Type().Name)
 		}
 		if s := d.WindowCovering(); s == nil || s.Underlying() != d.Server(0x0102) {
 			t.Error("WindowCovering: mandatory WindowCovering not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: WindowCoveringID, Options: testOptions("WindowCovering"), Declarations: testWith(t, "WindowCovering")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: WindowCoveringID, Options: testOptions("WindowCovering"), Declarations: testWith(t, "WindowCovering")}); err != nil {
 			t.Errorf("WindowCovering: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "WindowCovering", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: WindowCoveringID, Options: testOptions("WindowCovering"), Declarations: testWith(t, "WindowCovering")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: WindowCoveringID, Options: testOptions("WindowCovering"), Declarations: testWith(t, "WindowCovering")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("WindowCovering: FromSpec refuses with %v, NewWindowCovering with %v", serr, err)
 	} else if !refusesFixture("WindowCovering") {
 		t.Errorf("WindowCovering: %v", err)
 	}
-	if _, err := NewWindowCoveringController(Options{}); err == nil {
+	if _, err := NewWindowCoveringController(t.Context(), Options{}); err == nil {
 		t.Error("WindowCoveringController: constructed without a StableKey")
 	}
-	if d, err := NewWindowCoveringController(testOptions("WindowCoveringController"), testWith(t, "WindowCoveringController")...); err == nil {
+	if d, err := NewWindowCoveringController(t.Context(), testOptions("WindowCoveringController"), testWith(t, "WindowCoveringController")...); err == nil {
 		if d.Type().ID != WindowCoveringControllerType().ID {
 			t.Errorf("WindowCoveringController: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
 			t.Error("WindowCoveringController: mandatory Binding not mounted")
 		}
-		if s, err := FromSpec(Spec{Type: WindowCoveringControllerID, Options: testOptions("WindowCoveringController"), Declarations: testWith(t, "WindowCoveringController")}); err != nil {
+		if s, err := FromSpec(t.Context(), Spec{Type: WindowCoveringControllerID, Options: testOptions("WindowCoveringController"), Declarations: testWith(t, "WindowCoveringController")}); err != nil {
 			t.Errorf("WindowCoveringController: FromSpec: %v", err)
 		} else {
 			sameDevice(t, "WindowCoveringController", s, d.Device)
 		}
-	} else if _, serr := FromSpec(Spec{Type: WindowCoveringControllerID, Options: testOptions("WindowCoveringController"), Declarations: testWith(t, "WindowCoveringController")}); serr == nil || serr.Error() != err.Error() {
+	} else if _, serr := FromSpec(t.Context(), Spec{Type: WindowCoveringControllerID, Options: testOptions("WindowCoveringController"), Declarations: testWith(t, "WindowCoveringController")}); serr == nil || serr.Error() != err.Error() {
 		t.Errorf("WindowCoveringController: FromSpec refuses with %v, NewWindowCoveringController with %v", serr, err)
 	} else if !refusesFixture("WindowCoveringController") {
 		t.Errorf("WindowCoveringController: %v", err)

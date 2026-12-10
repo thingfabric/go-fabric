@@ -29,7 +29,7 @@ func TestInvokeBatch(t *testing.T) {
 			lights := make([]*device.OnOffLight, 2)
 			eps := make([]node.Endpoint, 2)
 			for i := range lights {
-				l, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light" + string(rune('a'+i))), Name: "light"})
+				l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light" + string(rune('a'+i))), Name: "light"})
 				if err != nil {
 					t.Fatal(err)
 				}

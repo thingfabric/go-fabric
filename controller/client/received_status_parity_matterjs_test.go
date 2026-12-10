@@ -16,8 +16,9 @@ import (
 	"context"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -38,7 +39,7 @@ func TestReceivedStatusParity(t *testing.T) {
 		var rep *interaction.Report
 		cp.run(t, func(ctx context.Context) error {
 			var err error
-			rep, err = cp.node.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{cp.lightPath(onoff.ClusterID, onoff.AttrOnOff)}}})
+			rep, err = cp.node.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnOff)}}})
 			return err
 		})
 		if len(rep.Statuses) == 0 {

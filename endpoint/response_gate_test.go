@@ -7,13 +7,15 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // answeringServer is a server of cluster id whose every command answers
@@ -24,7 +26,9 @@ type answeringServer struct {
 	resp any
 }
 
-func (s answeringServer) MatterInvoke(context.Context, uint32, any) (any, error) { return s.resp, nil }
+func (s answeringServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return s.resp, nil
+}
 
 // TestResponseCheckReachesEveryServer (decision 339, H-2 of the P2-H
 // post-read): the response check runs in the dispatcher with the request
@@ -38,8 +42,8 @@ func (s answeringServer) MatterInvoke(context.Context, uint32, any) (any, error)
 func TestResponseCheckReachesEveryServer(t *testing.T) {
 	for _, c := range []struct {
 		name    string
-		cluster uint32
-		cmd     uint32
+		cluster datatype.ClusterID
+		cmd     datatype.CommandID
 		resp    any
 		status  im.StatusCode
 	}{
@@ -53,15 +57,15 @@ func TestResponseCheckReachesEveryServer(t *testing.T) {
 		{"GeneralCommissioning CommissioningComplete, no response", gencommdef.ClusterID, gencommdef.CmdCommissioningComplete, nil, im.StatusFailure},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			srv := answeringServer{handFormServer{c.cluster}, c.resp}
-			d := gateDispatcher(t, store.PrivilegeAdminister, srv)
+			srv := answeringServer{handFormServer{uint32(c.cluster)}, c.resp}
+			d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
 			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: c.cmd}
 			// A request the gate passes on to the server.
-			req := specserver.HandForm{Generated: opcredsdef.CertificateChainRequestRequest{CertificateType: 1}, Hand: mattercore.CertificateChainRequest{CertificateType: 1}}
-			if res := d.Invoke(caseCtx(false), path, req); res.Status != c.status {
+			req := opcredsdef.CertificateChainRequestRequest{CertificateType: 1}
+			if res := d.Invoke(caseCtx(false), contract.SubjectOf(caseCtx(false)), path, req); res.Status != c.status {
 				t.Errorf("Invoke: %v, want %v", res.Status, c.status)
 			}
-			if res := d.InvokeAuthorized(caseCtx(false), im.ConcreteCommandPath{Cluster: c.cluster, Command: c.cmd}, req, nil); len(res) != 1 || res[0].Status != c.status {
+			if res := d.InvokeAuthorized(caseCtx(false), contract.SubjectOf(caseCtx(false)), im.ConcreteCommandPath{Cluster: c.cluster, Command: c.cmd}, req, nil); len(res) != 1 || res[0].Status != c.status {
 				t.Errorf("InvokeAuthorized (wildcard, group): %+v, want one %v", res, c.status)
 			}
 			if err := responseHeld(context.Background(), srv, c.cmd, nil, c.resp, nil); specserver.StatusOf(err) != c.status {

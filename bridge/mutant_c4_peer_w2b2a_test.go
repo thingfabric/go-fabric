@@ -9,7 +9,8 @@ import (
 	"net"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/camera"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -41,7 +42,7 @@ func TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a(t *testing.T)
 					t.Fatalf("closePASESessionsOnCommissioningComplete panicked: %v", p)
 				}
 			}()
-			b.closePASESessionsOnCommissioningComplete(context.Background(), commissioningCompleteAnswer(core.CommissioningErrorOK))
+			b.closePASESessionsOnCommissioningComplete()
 		})
 	}
 }
@@ -50,7 +51,7 @@ func TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a(t *testing.T)
 // table wired: an exchange opens, and a send finds no listener.
 func peerSessionW2B2a(t *testing.T) *PeerSession {
 	t.Helper()
-	const sid = uint16(0x0E21)
+	const sid = datatype.SessionID(0x0E21)
 	key := make([]byte, 16)
 	sess, err := channel.New(channel.Config{EncryptKey: key, DecryptKey: key, PeerNodeID: 0x1234, InitialCounter: 1})
 	if err != nil {
@@ -89,7 +90,7 @@ func invokeRequestLenW2B2a(t *testing.T, fields octetsW2B2a) int {
 
 // TestInvokeRefusesARequestLargerThanOneMessageW2B2a (C4,
 // ota_provider_link.go PeerSession.Invoke): a request larger than one
-// message of the session is [ErrPayloadTooLarge] and not sent; one of
+// message of the session is [camera.ErrPayloadTooLarge] and not sent; one of
 // exactly the session's payload size is sent.
 func TestInvokeRefusesARequestLargerThanOneMessageW2B2a(t *testing.T) {
 	t.Parallel()
@@ -107,7 +108,7 @@ func TestInvokeRefusesARequestLargerThanOneMessageW2B2a(t *testing.T) {
 			t.Fatalf("test setup: the session carries %d, want %d", got, limit)
 		}
 		_, err := s.Invoke(context.Background(), 1, 0x0029, 0x00, exact+1)
-		if !errors.Is(err, ErrPayloadTooLarge) {
+		if !errors.Is(err, camera.ErrPayloadTooLarge) {
 			t.Fatalf("Invoke = %v, want ErrPayloadTooLarge", err)
 		}
 	})

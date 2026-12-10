@@ -11,8 +11,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -31,7 +33,7 @@ type auxSourceW2B4 struct {
 	release chan struct{}
 }
 
-func (s *auxSourceW2B4) AuxiliaryACL(context.Context, uint8) ([]store.ACLEntry, error) {
+func (s *auxSourceW2B4) AuxiliaryACL(context.Context, datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	s.reads.Add(1)
 	s.mu.Lock()
 	hold := s.hold
@@ -47,9 +49,9 @@ func (s *auxSourceW2B4) AuxiliaryACL(context.Context, uint8) ([]store.ACLEntry, 
 	return nil, nil
 }
 
-func (s *auxSourceW2B4) Fabrics(context.Context) ([]uint8, error) { return nil, nil }
+func (s *auxSourceW2B4) Fabrics(context.Context) ([]datatype.FabricIndex, error) { return nil, nil }
 
-func (s *auxSourceW2B4) OnGroupcastChanged(func(context.Context, uint8)) {}
+func (s *auxSourceW2B4) OnGroupcastChanged(func(context.Context, datatype.FabricIndex)) {}
 
 func (s *auxSourceW2B4) armHold() {
 	s.mu.Lock()
@@ -95,12 +97,12 @@ func (h *levelCountW2B4) count(l slog.Level) int {
 func newAuxACLW2B4(t *testing.T, st ACLStoreFacade) (*AccessControl, *auxSourceW2B4, *levelCountW2B4) {
 	t.Helper()
 	ctx := context.Background()
-	a, err := NewAccessControlWith(ctx, AccessControlConfig{Store: st})
+	a, err := NewAccessControl(ctx, AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := &levelCountW2B4{msg: "matter.access_control.auxiliary_sync"}
-	a.SetLogger(slog.New(h))
+	a.log.Store(slog.New(h))
 	src := &auxSourceW2B4{}
 	a.registerAuxiliaryProvider(ctx, src)
 	src.reads.Store(0)
@@ -118,14 +120,14 @@ func TestAccessControlFailedSyncKeepsNoDroppedFabricContextW2B4(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	const f, other uint8 = 3, 1
-	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{f: {dropAdmin(f)}}, fabrics: []uint8{f}}
+	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{f: {dropAdmin(f)}}, fabrics: []datatype.FabricIndex{datatype.FabricIndex(f)}}
 	a, src, _ := newAuxACLW2B4(t, st)
 
 	a.mu.Lock()
 	a.auxOwed, a.auxOwedEmit = true, true
-	a.auxOwedCtx = map[uint8]context.Context{
-		f:     im.WithFabricFilter(ctx, true, f),
-		other: im.WithFabricFilter(ctx, true, other),
+	a.auxOwedCtx = map[datatype.FabricIndex]context.Context{
+		datatype.FabricIndex(f):     contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: true}),
+		datatype.FabricIndex(other): contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(other), FabricFiltered: true}),
 	}
 	a.mu.Unlock()
 
@@ -134,11 +136,11 @@ func TestAccessControlFailedSyncKeepsNoDroppedFabricContextW2B4(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		a.MatterRead(cluster.AttrGlobalClusterRevision) // settles: takes the owed contexts
+		a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision) // settles: takes the owed contexts
 	}()
 	<-src.entered
 	st.removeFabric(f)
-	if err := a.MatterDropFabric(ctx, f); err != nil {
+	if err := a.MatterDropFabric(ctx, datatype.FabricIndex(f)); err != nil {
 		t.Fatal(err)
 	}
 	close(src.release)
@@ -149,10 +151,10 @@ func TestAccessControlFailedSyncKeepsNoDroppedFabricContextW2B4(t *testing.T) {
 	if !a.auxOwed {
 		t.Fatal("the failed synchronisation owes nothing")
 	}
-	if _, ok := a.auxOwedCtx[f]; ok {
+	if _, ok := a.auxOwedCtx[datatype.FabricIndex(f)]; ok {
 		t.Error("the failed synchronisation put the dropped fabric's owed context back")
 	}
-	if _, ok := a.auxOwedCtx[other]; !ok {
+	if _, ok := a.auxOwedCtx[datatype.FabricIndex(other)]; !ok {
 		t.Error("the failed synchronisation lost fabric 1's owed context")
 	}
 }
@@ -165,15 +167,15 @@ func TestAccessControlFailedSyncKeepsNoDroppedFabricContextW2B4(t *testing.T) {
 func TestAccessControlDropClearsTheBatchDeferredContextW2B4(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	const f uint8 = 3
-	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{f: {dropAdmin(f)}}, fabrics: []uint8{f}}
+	const f datatype.FabricIndex = 3
+	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}, fabrics: []datatype.FabricIndex{f}}
 	a, src, _ := newAuxACLW2B4(t, st)
 
 	a.beginAuxiliaryBatch(ctx)
 	a.mu.Lock()
-	a.auxDeferred = map[uint8]context.Context{f: im.WithFabricFilter(ctx, true, f)}
+	a.auxDeferred = map[datatype.FabricIndex]context.Context{f: contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})}
 	a.mu.Unlock()
-	st.removeFabric(f)
+	st.removeFabric(uint8(f))
 	if err := a.MatterDropFabric(ctx, f); err != nil {
 		t.Fatal(err)
 	}
@@ -197,13 +199,13 @@ func TestAccessControlDropClearsTheBatchDeferredContextW2B4(t *testing.T) {
 // WaitParkedOnMutexA1 reads every goroutine's stack.
 func TestAccessControlDropBeforeTheSyncsTakeIsSeenW2B4(t *testing.T) {
 	ctx := context.Background()
-	const f uint8 = 3
-	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{f: {dropAdmin(f)}}, fabrics: []uint8{f}}
+	const f datatype.FabricIndex = 3
+	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}, fabrics: []datatype.FabricIndex{f}}
 	a, src, _ := newAuxACLW2B4(t, st)
 
 	a.beginAuxiliaryBatch(ctx)
 	a.mu.Lock()
-	a.auxDeferred = map[uint8]context.Context{f: im.WithFabricFilter(ctx, true, f)}
+	a.auxDeferred = map[datatype.FabricIndex]context.Context{f: contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})}
 	a.mu.Unlock()
 	src.failing.Store(true)
 
@@ -217,7 +219,7 @@ func TestAccessControlDropBeforeTheSyncsTakeIsSeenW2B4(t *testing.T) {
 		a.auxSyncMu.Unlock()
 		t.Fatal("the batch's close did not wait for auxSyncMu")
 	}
-	st.removeFabric(f)
+	st.removeFabric(uint8(f))
 	if err := a.MatterDropFabric(ctx, f); err != nil {
 		t.Fatal(err)
 	}
@@ -243,16 +245,16 @@ func TestAccessControlDropBeforeTheSyncsTakeIsSeenW2B4(t *testing.T) {
 func TestAccessControlBatchClosedByTheDroppedFabricW2B4(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	const f uint8 = 3
-	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{f: {dropAdmin(f)}}, fabrics: []uint8{f}}
+	const f datatype.FabricIndex = 3
+	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}, fabrics: []datatype.FabricIndex{f}}
 	a, src, _ := newAuxACLW2B4(t, st)
-	req := im.WithFabricFilter(ctx, true, f)
+	req := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})
 
 	a.beginAuxiliaryBatch(req)
 	a.mu.Lock()
-	a.auxDeferred = map[uint8]context.Context{f: req}
+	a.auxDeferred = map[datatype.FabricIndex]context.Context{f: req}
 	a.mu.Unlock()
-	st.removeFabric(f)
+	st.removeFabric(uint8(f))
 	if err := a.MatterDropFabric(ctx, f); err != nil {
 		t.Fatal(err)
 	}

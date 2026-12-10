@@ -10,11 +10,16 @@ import (
 	"testing"
 	"time"
 
+	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -27,11 +32,25 @@ func (g10Flow) MatterFloatValue() (float64, bool)                 { return 1, tr
 // misplaced RootNode singleton, which refuses the assembly in every mode.
 type g10Singleton struct{}
 
-func (g10Singleton) MatterClusterID() uint32                                { return 0x0028 }
-func (g10Singleton) MatterRead(uint32) (any, bool)                          { return nil, false }
-func (g10Singleton) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (g10Singleton) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (g10Singleton) MatterReportable() []uint32                             { return nil }
+func (g10Singleton) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
+
+func (g10Singleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (g10Singleton) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (g g10Singleton) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x0028,
+		Reportable: nil,
+	}
+}
 
 func g10EndpointA(t *testing.T, topo *endpoint.Topology) *endpoint.Endpoint {
 	t.Helper()
@@ -52,7 +71,7 @@ func g10EndpointA(t *testing.T, topo *endpoint.Topology) *endpoint.Endpoint {
 // serves the same DataVersion — not a fresh state.
 func TestRefusedReassemblyKeepsTheRegistry(t *testing.T) {
 	t.Parallel()
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,6 +88,9 @@ func TestRefusedReassemblyKeepsTheRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := bridgetest.AttachRequiredPortsUnenforcedACL(b); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -80,7 +102,7 @@ func TestRefusedReassemblyKeepsTheRegistry(t *testing.T) {
 	const flowCluster = 0x0404
 	before := g10EndpointA(t, b.Topology()).ClusterDataVersion(flowCluster)
 
-	descriptor, err := mattercore.NewDescriptor([]mattercore.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, nil, nil, nil)
+	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}})
 	if err != nil {
 		t.Fatal(err)
 	}

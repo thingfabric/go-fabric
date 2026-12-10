@@ -40,14 +40,14 @@ func NewThermostatSuggestionStore(s Settings, endpointKey string) *ThermostatSug
 // of the ThermostatSuggestions list and the overridden entry's UniqueID
 // (nil for none). ok is false when nothing was stored.
 func (p *ThermostatSuggestionStore) LoadSuggestions(ctx context.Context) (suggestions []byte, overridden *uint8, ok bool, err error) {
-	list, ok, err := p.s.GetSetting(ctx, thermostatSuggestionsKeyRoot+p.key)
+	list, ok, err := p.s.GetSetting(ctx, Setting(thermostatSuggestionsKeyRoot+p.key))
 	if err != nil || !ok {
 		return nil, nil, false, err
 	}
 	if suggestions, err = hex.DecodeString(list); err != nil {
 		return nil, nil, false, fmt.Errorf("store: load thermostat suggestions: %w", err)
 	}
-	id, _, err := p.s.GetSetting(ctx, thermostatOverrideKeyRoot+p.key)
+	id, _, err := p.s.GetSetting(ctx, Setting(thermostatOverrideKeyRoot+p.key))
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -70,8 +70,8 @@ func (p *ThermostatSuggestionStore) SaveSuggestions(ctx context.Context, suggest
 	if overridden != nil {
 		id = strconv.Itoa(int(*overridden))
 	}
-	return p.s.SetSettings(ctx, map[string]string{
-		thermostatSuggestionsKeyRoot + p.key: hex.EncodeToString(suggestions),
-		thermostatOverrideKeyRoot + p.key:    id,
+	return p.s.SetSettings(ctx, map[SettingKey]string{
+		Setting(thermostatSuggestionsKeyRoot + p.key): hex.EncodeToString(suggestions),
+		Setting(thermostatOverrideKeyRoot + p.key):    id,
 	})
 }

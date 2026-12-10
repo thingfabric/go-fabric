@@ -31,7 +31,7 @@ follow connectedhomeip. ThreadBorderRouterManagement is an entry of the
 | [`thread/otbr/otbrtest`](https://github.com/thingfabric/go-fabric/tree/main/thread/otbr/otbrtest) | support | an in-process fake border router for tests |
 | [`cluster/threadbr`](https://github.com/thingfabric/go-fabric/tree/main/cluster/threadbr) | servers | the management and diagnostics servers and the `BorderRouter` port |
 
-The port is `threadbr.BorderRouter`, generated as
+The port is the generated
 `threadborderroutermanagementdef.BorderRouter`. It is chip's
 `ThreadBorderRouterManagementDelegate` in Go. A host with its own border
 router (another REST API, an in-process stack) implements it directly.
@@ -44,7 +44,7 @@ br, err := otbr.NewBorderRouter(c, otbr.BorderRouterConfig{
 	Name:          "Living room border router", // BorderRouterName, 1 to 63 bytes
 	ThreadVersion: 5,                           // Thread 1.4, when the border router reports none
 })
-d, err := device.NewThreadBorderRouter(device.Options{StableKey: device.StringKey("otbr"), Name: "Thread Border Router"},
+d, err := device.NewThreadBorderRouter(ctx, device.Options{StableKey: device.StringKey("otbr"), Name: "Thread Border Router"},
 	threadborderroutermanagementdef.Declare{BorderRouter: br, Features: threadborderroutermanagementdef.FeaturePanChange},
 	threadnetworkdiagnosticsdef.Declare{Features: threadbr.DiagnosticsFeatures},
 )

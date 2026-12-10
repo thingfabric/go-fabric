@@ -9,8 +9,12 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // trackerLog records the attempt tracker's calls and the closer's, in order.
@@ -34,20 +38,21 @@ func (l *trackerLog) get() []string {
 func newTrackedGC(t *testing.T) (*core.GeneralCommissioning, *trackerLog) {
 	t.Helper()
 	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 900,
+		FailSafeContext:    core.NewTestFailSafe(),
+		LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 900,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := &trackerLog{}
-	gc.SetFailSafeAttemptTracker(func(_ context.Context, started bool) {
+	gc.SetFailSafeAttemptTrackerForTest(func(_ context.Context, started bool) {
 		if started {
 			log.add("start")
 		} else {
 			log.add("closed")
 		}
 	})
-	gc.SetFailSafeSessionCloser(func(context.Context) []uint16 {
+	gc.SetFailSafeSessionCloserForTest(func(context.Context) []datatype.SessionID {
 		log.add("end")
 		return nil
 	})
@@ -56,7 +61,7 @@ func newTrackedGC(t *testing.T) (*core.GeneralCommissioning, *trackerLog) {
 
 func armOver(ctx context.Context, t *testing.T, gc *core.GeneralCommissioning, expiry uint16) {
 	t.Helper()
-	resp, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: expiry})
+	resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: expiry})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +77,7 @@ func armOver(ctx context.Context, t *testing.T, gc *core.GeneralCommissioning, e
 // reaches the session closer, and the server's Close.
 func TestGeneralCommissioning_FailSafeAttemptTracker(t *testing.T) {
 	t.Parallel()
-	pase := im.WithAuthModePASE(context.Background())
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
@@ -90,17 +95,17 @@ func TestGeneralCommissioning_FailSafeAttemptTracker(t *testing.T) {
 	t.Run("the internal arms start a context once", func(t *testing.T) {
 		t.Parallel()
 		gc, log := newTrackedGC(t)
-		if err := gc.ArmOnPaseSession(ctx, 7); err != nil {
+		if err := gc.Ctl().ArmOnPaseSession(ctx, 7); err != nil {
 			t.Fatal(err)
 		}
-		if err := gc.ArmOnPaseSession(ctx, 7); err != nil { // extend
+		if err := gc.Ctl().ArmOnPaseSession(ctx, 7); err != nil { // extend
 			t.Fatal(err)
 		}
-		gc.ExpireFailSafe(ctx)
-		if err := gc.ArmFailSafeFor(ctx, 60, 0); err != nil {
+		gc.Ctl().ExpireFailSafe(ctx)
+		if err := gc.Ctl().ArmFailSafeFor(ctx, 60, 0); err != nil {
 			t.Fatal(err)
 		}
-		gc.ExpireFailSafe(ctx)
+		gc.Ctl().ExpireFailSafe(ctx)
 		if got, want := log.get(), []string{"start", "end", "start", "end"}; !slices.Equal(got, want) {
 			t.Fatalf("events = %v, want %v", got, want)
 		}
@@ -113,7 +118,7 @@ func TestGeneralCommissioning_FailSafeAttemptTracker(t *testing.T) {
 		if err := gc.Close(ctx); err != nil {
 			t.Fatal(err)
 		}
-		gc.ExpireFailSafe(ctx)
+		gc.Ctl().ExpireFailSafe(ctx)
 		if got, want := log.get(), []string{"start", "closed", "end"}; !slices.Equal(got, want) {
 			t.Fatalf("events = %v, want %v", got, want)
 		}
@@ -122,8 +127,8 @@ func TestGeneralCommissioning_FailSafeAttemptTracker(t *testing.T) {
 	t.Run("an arm refused over CASE with a window open starts nothing", func(t *testing.T) {
 		t.Parallel()
 		gc, log := newTrackedGC(t)
-		gc.SetIsCommissioningWindowOpen(func() bool { return true })
-		resp, err := gc.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+		gc.SetIsCommissioningWindowOpenForTest(func() bool { return true })
+		resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -16,10 +16,15 @@ import (
 	"sync"
 	"testing"
 
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -35,9 +40,7 @@ type recordingOnOff struct {
 	invoked chan uint32
 }
 
-func (s *recordingOnOff) MatterClusterID() uint32 { return 0x0006 }
-
-func (s *recordingOnOff) MatterRead(attrID uint32) (any, bool) {
+func (s *recordingOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if attrID == 0x0000 {
@@ -46,11 +49,11 @@ func (s *recordingOnOff) MatterRead(attrID uint32) (any, bool) {
 	return nil, false
 }
 
-func (s *recordingOnOff) MatterWrite(context.Context, uint32, any) error {
-	return errors.New("read-only")
+func (s *recordingOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, errors.New("read-only")
 }
 
-func (s *recordingOnOff) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (s *recordingOnOff) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch cmdID {
@@ -63,20 +66,22 @@ func (s *recordingOnOff) MatterInvoke(_ context.Context, cmdID uint32, _ any) (a
 	default:
 		return nil, fmt.Errorf("unknown command 0x%02X", cmdID)
 	}
-	s.commands = append(s.commands, cmdID)
+	s.commands = append(s.commands, uint32(cmdID))
 	if s.invoked != nil {
 		select {
-		case s.invoked <- cmdID:
+		case s.invoked <- uint32(cmdID):
 		default:
 		}
 	}
 	return nil, nil
 }
 
-func (s *recordingOnOff) MatterReportable() []uint32       { return []uint32{0x0000} }
-func (s *recordingOnOff) MatterAcceptedCommands() []uint32 { return []uint32{0x00, 0x01, 0x02} }
-func (s *recordingOnOff) MatterGeneratedCommands() []uint32 {
-	return nil
+// MatterDescribe implements [contract.ClusterServer].
+func (s *recordingOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0x0000}...)
+	d.AcceptedCommands = []datatype.CommandID{0x00, 0x01, 0x02}
+	d.Reportable = []datatype.AttributeID{0x0000}
+	return d
 }
 
 func (s *recordingOnOff) received() []uint32 {
@@ -88,7 +93,7 @@ func (s *recordingOnOff) received() []uint32 {
 // lampSource is an OnOffLight source carrying one recordingOnOff.
 type lampSource struct{ onoff *recordingOnOff }
 
-func (lampSource) MatterDeviceType() uint16 { return 0x0100 }
+func (lampSource) MatterDeviceType() datatype.DeviceTypeID { return 0x0100 }
 func (l lampSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{l.onoff}
 }
@@ -130,7 +135,7 @@ func newGroupsHarnessWith(t *testing.T, n int, withGroupcast bool) *groupsHarnes
 	for i := range recorders {
 		recorders[i] = &recordingOnOff{}
 	}
-	h := newSecureHarnessWith(t, func(st *store.Store, _ uint8) (Snapshotter, []contract.ClusterServer) {
+	h := newSecureHarnessWith(t, func(st *store.Store, _ datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 		mgr, err := groups.NewManager(st, nil)
 		if err != nil {
 			t.Fatalf("groups.NewManager: %v", err)
@@ -138,7 +143,7 @@ func newGroupsHarnessWith(t *testing.T, n int, withGroupcast bool) *groupsHarnes
 		gh.groups = mgr
 		cfg := endpointtest.AssemblerConfig()
 		cfg.Groups = mgr
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), cfg, nil)
+		asm, err := endpoint.New(memstore.New(), cfg, nil)
 		if err != nil {
 			t.Fatalf("endpoint.New: %v", err)
 		}
@@ -152,14 +157,14 @@ func newGroupsHarnessWith(t *testing.T, n int, withGroupcast bool) *groupsHarnes
 		snap := func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "lamps", Endpoints: specs}})
 		}
-		gkm, err := mattercore.NewGroupKeyManagement(st, mattercore.GroupKeyMgmtConfig{Groups: mgr})
+		gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st, Groups: mgr})
 		if err != nil {
 			t.Fatalf("NewGroupKeyManagement: %v", err)
 		}
 		if !withGroupcast {
 			return snap, []contract.ClusterServer{gkm}
 		}
-		acl, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: st})
+		acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st})
 		if err != nil {
 			t.Fatalf("NewAccessControl: %v", err)
 		}
@@ -178,7 +183,7 @@ func newGroupsHarnessWith(t *testing.T, n int, withGroupcast bool) *groupsHarnes
 		if !ok {
 			t.Fatalf("endpoint %d is not a lamp", ep.ID)
 		}
-		gh.lamps[ep.ID] = src.onoff
+		gh.lamps[uint16(ep.ID)] = src.onoff
 	}
 	if len(gh.lamps) != n {
 		t.Fatalf("assembled %d lamps, want %d", len(gh.lamps), n)
@@ -187,10 +192,10 @@ func newGroupsHarnessWith(t *testing.T, n int, withGroupcast bool) *groupsHarnes
 }
 
 // lampIDs returns the lamp endpoint ids ascending.
-func (gh *groupsHarness) lampIDs() []uint16 {
-	ids := make([]uint16, 0, len(gh.lamps))
+func (gh *groupsHarness) lampIDs() []datatype.EndpointNumber {
+	ids := make([]datatype.EndpointNumber, 0, len(gh.lamps))
 	for id := range gh.lamps {
-		ids = append(ids, id)
+		ids = append(ids, datatype.EndpointNumber(id))
 	}
 	slices.Sort(ids)
 	return ids
@@ -198,7 +203,7 @@ func (gh *groupsHarness) lampIDs() []uint16 {
 
 // writeAttribute sends a WriteRequest for one concrete attribute and
 // returns the status the WriteResponse carries for it.
-func (h *secureHarness) writeAttribute(endpointID uint16, cluster, attribute uint32, value func(enc *tlv.Encoder, tag tlv.Tag)) uint64 {
+func (h *secureHarness) writeAttribute(endpointID datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID, value func(enc *tlv.Encoder, tag tlv.Tag)) uint64 {
 	h.t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -236,7 +241,7 @@ func (h *secureHarness) writeAttribute(endpointID uint16, cluster, attribute uin
 // provisionGroup does what a controller does to put lamps in a group:
 // KeySetWrite, a GroupKeyMap write binding the group to the key set, and
 // AddGroup on each lamp — all over the wire.
-func (gh *groupsHarness) provisionGroup(t *testing.T, keySetID uint16, epochKey []byte, groupID uint16, name string, lamps ...uint16) {
+func (gh *groupsHarness) provisionGroup(t *testing.T, keySetID uint16, epochKey []byte, groupID datatype.GroupID, name string, lamps ...datatype.EndpointNumber) {
 	t.Helper()
 	if _, _, status, _ := invokeResult(t, gh.invoke(0, gkmCluster, gkmCmdKeySetWrite, putKeySet(keySetID, epochKey, 1, 0))); status != 0 {
 		t.Fatalf("KeySetWrite: %v", status)
@@ -252,7 +257,7 @@ func (gh *groupsHarness) provisionGroup(t *testing.T, keySetID uint16, epochKey 
 		t.Fatalf("GroupKeyMap write: status 0x%02X", status)
 	}
 	for _, ep := range lamps {
-		cmd, fields, status, isStatus := invokeResult(t, gh.invoke(ep, mattercore.GroupsClusterID, 0x00, func(enc *tlv.Encoder) {
+		cmd, fields, status, isStatus := invokeResult(t, gh.invoke(ep, groupsdef.ClusterID, 0x00, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), uint64(groupID))
 			enc.PutUTF8(tlv.ContextTag(1), name)
 		}))

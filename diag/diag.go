@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // Package diag holds the diagnostic shapes both roles serve: the
-// session snapshot ([SessionDiagnostics]), the trace's event ([Event])
+// session snapshot ([SessionDiagnostics]), the trace's event ([thingfabric.dev/go-fabric/diagevent.Event])
 // and the trace's configuration ([Diagnostics]). A node
 // (node.Node.SessionDiagnostics, DiagnosticEvents) and a controller
 // (controller.Controller.SessionDiagnostics, DiagnosticEvents) return
@@ -14,17 +14,12 @@ package diag
 import (
 	"time"
 
-	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/datatype"
 )
-
-// Event is one entry of a diagnostic trace ([diagevent.Event]): the
-// moments that explain a failed pairing or a lost session, with an
-// operator sentence and the identifiers in Detail.
-type Event = diagevent.Event
 
 // Diagnostics configures a role's diagnostic trace: a bounded in-memory
 // ring of the moments that explain a failed pairing or a lost session
-// ([Event]). The ring is memory only; the logs are the durable record.
+// ([thingfabric.dev/go-fabric/diagevent.Event]). The ring is memory only; the logs are the durable record.
 type Diagnostics struct {
 	// Capacity is the number of events kept, the oldest dropped first; 0
 	// keeps [DefaultDiagnosticsCapacity].
@@ -67,12 +62,12 @@ type SessionDiagnostics struct {
 // SessionInfo is one open PASE or CASE session.
 type SessionInfo struct {
 	// ID is the local session id.
-	ID uint16
+	ID datatype.SessionID
 	// FabricIndex is the session's fabric; 0 for a PASE session before
 	// AddNOC.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// PeerNodeID and LocalNodeID are the session's two node ids.
-	PeerNodeID, LocalNodeID uint64
+	PeerNodeID, LocalNodeID datatype.NodeID
 	// PASE is true for a commissioning (PASE) session, false for CASE.
 	PASE bool
 	// Subscriptions counts the subscriptions riding on the session.
@@ -129,8 +124,8 @@ type Occupancy struct {
 // service and its client node know.
 type PeerInfo struct {
 	// FabricIndex and NodeID are the peer's address.
-	FabricIndex uint8
-	NodeID      uint64
+	FabricIndex datatype.FabricIndex
+	NodeID      datatype.NodeID
 	// Registered is true when a commissioned client node of the
 	// controller's registry has this address; a peer the host added
 	// itself (peer.Set.AddKnownPeer) has none.
@@ -168,5 +163,5 @@ type PeerInfo struct {
 	SubscriptionActive bool
 	// SessionIDs are the ids of the peer's sessions, each listed in
 	// [SessionDiagnostics].Sessions.
-	SessionIDs []uint16
+	SessionIDs []datatype.SessionID
 }

@@ -8,7 +8,9 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -29,19 +31,19 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	const (
-		f        uint8  = 2
-		keySet   uint16 = 0x42
-		groupID  uint16 = 0x0101
-		attrGKM         = groupKeyMgmtAttrGroupKeyMap
-		otherFab uint8  = 1
+		f        datatype.FabricIndex = 2
+		keySet   uint16               = 0x42
+		groupID  datatype.GroupID     = 0x0101
+		attrGKM                       = groupKeyMgmtAttrGroupKeyMap
+		otherFab uint8                = 1
 	)
 	rows := []GroupKeyMapStruct{{GroupID: groupID, GroupKeySetID: keySet, FabricIndex: f}}
-	wctx := im.WithFabricFilter(ctx, true, f)
+	wctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})
 	newStore := func(t *testing.T) *memstore.Store {
 		t.Helper()
 		st := memstore.New()
-		for _, fi := range []uint8{otherFab, f} {
-			if _, err := st.AddFabric(ctx, store.FabricRecord{FabricIndex: fi, FabricID: uint64(0x0FA0 + int(fi)), CompressedID: [8]byte{fi, 2, 3, 4, 5, 6, 7, 8}}); err != nil {
+		for _, fi := range []uint8{otherFab, uint8(f)} {
+			if _, err := st.AddFabric(ctx, store.FabricRecord{FabricIndex: datatype.FabricIndex(fi), FabricID: datatype.FabricID(0x0FA0 + int(fi)), CompressedID: [8]byte{fi, 2, 3, 4, 5, 6, 7, 8}}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -52,13 +54,13 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 	}
 	newServer := func(t *testing.T, s GroupStoreFacade) (*GroupKeyManagement, *heardAttrs) {
 		t.Helper()
-		g, err := NewGroupKeyManagement(s, GroupKeyMgmtConfig{MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
+		g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Store: s, MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return g, threadChangeListener(t, g)
 	}
-	dropReports := func(t *testing.T, g *GroupKeyManagement, heard *heardAttrs, want []uint32) {
+	dropReports := func(t *testing.T, g *GroupKeyManagement, heard *heardAttrs, want []datatype.AttributeID) {
 		t.Helper()
 		heard.take()
 		v0 := g.MatterDataVersion()
@@ -83,30 +85,30 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 		t.Parallel()
 		st := newStore(t)
 		g, heard := newServer(t, st)
-		if err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
+		if _, err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
 			t.Fatal(err)
 		}
 		remove(t, st)
-		dropReports(t, g, heard, []uint32{attrGKM})
+		dropReports(t, g, heard, []datatype.AttributeID{attrGKM})
 	})
 
 	t.Run("emptied, then written again", func(t *testing.T) {
 		t.Parallel()
 		st := newStore(t)
 		g, heard := newServer(t, st)
-		if err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
+		if _, err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
 			t.Fatal(err)
 		}
-		if err := g.MatterWrite(wctx, attrGKM, []GroupKeyMapStruct{}); err != nil {
+		if _, err := g.MatterWrite(wctx, attrGKM, []GroupKeyMapStruct{}); err != nil {
 			t.Fatal(err)
 		}
 		// The empty list cleared the mark: nothing shrinks at a drop.
 		dropReports(t, g, heard, nil)
-		if err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
+		if _, err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
 			t.Fatal(err)
 		}
 		remove(t, st)
-		dropReports(t, g, heard, []uint32{attrGKM})
+		dropReports(t, g, heard, []datatype.AttributeID{attrGKM})
 	})
 
 	t.Run("bound by setGroupKeyMapping", func(t *testing.T) {
@@ -117,7 +119,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 		remove(t, st)
-		dropReports(t, g, heard, []uint32{attrGKM})
+		dropReports(t, g, heard, []datatype.AttributeID{attrGKM})
 	})
 
 	t.Run("read only", func(t *testing.T) {
@@ -127,11 +129,11 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 		g, heard := newServer(t, gkmStoreNoLister{st})
-		if _, ok := g.MatterReadFiltered(wctx, attrGKM); !ok {
+		if _, ok := g.MatterRead(wctx, attrGKM); !ok {
 			t.Fatal("the GroupKeyMap read failed")
 		}
 		remove(t, st)
-		dropReports(t, g, heard, []uint32{attrGKM})
+		dropReports(t, g, heard, []datatype.AttributeID{attrGKM})
 	})
 
 	t.Run("read only, unread", func(t *testing.T) {

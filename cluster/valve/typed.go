@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The typed server's optional interfaces: Handle ([specserver.SelfHeld]), the
@@ -25,7 +26,8 @@ var (
 
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // StateSource's ([specserver.ErrNotHeld]).
-func (*Server) SetAttributes(values map[uint32]any) error {
+func (*Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for id := range values {
 		return fmt.Errorf("%w: valve: attribute 0x%04X is the StateSource's", specserver.ErrNotHeld, id)
 	}
@@ -33,19 +35,19 @@ func (*Server) SetAttributes(values map[uint32]any) error {
 }
 
 // Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]).
-func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
 // EmitEvent emits eventID on the endpoint the server is mounted on
 // ([specserver.Events.EmitEvent]) — the call the typed Record<Event> makes.
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
 // SetEndpoint implements contract.EndpointReceiver: the endpoint
 // [Server.EmitEvent] emits on.
-func (s *Server) SetEndpoint(endpoint uint16) { s.events.SetEndpoint(endpoint) }
+func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) { s.events.SetEndpoint(endpoint) }
 
 // SetMatterEventEmitter implements contract.EventReceiver: the emitter
 // [Server.Emit] emits through.
@@ -55,6 +57,6 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter]: the veto of a
 // controller's DefaultOpenDuration write, before the StateSource takes it.
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }

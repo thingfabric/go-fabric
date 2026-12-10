@@ -33,7 +33,7 @@ func TestThermostatHostActivatePreset(t *testing.T) { //nolint:tparallel // the 
 		Features: thermostatdef.FeatureHeating | thermostatdef.FeaturePresets,
 		Initial:  thermostatdef.Patch{NumberOfPresets: &count, PresetTypes: &types, Presets: &presets},
 	}
-	d, err := device.NewThermostat(device.Options{StableKey: device.StringKey("thermo-host-preset"), Name: "thermo"}, decl)
+	d, err := device.NewThermostat(context.Background(), device.Options{StableKey: device.StringKey("thermo-host-preset"), Name: "thermo"}, decl)
 	if err != nil {
 		t.Fatal(err)
 	}

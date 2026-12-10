@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -74,7 +75,7 @@ func thermostatFeatureMap(t *testing.T, rep surface.Report) uint32 {
 			continue
 		}
 		for _, c := range ep.Clusters {
-			if c.ID == thermostatdef.ClusterID {
+			if datatype.ClusterID(c.ID) == thermostatdef.ClusterID {
 				return c.FeatureMap
 			}
 		}
@@ -103,8 +104,7 @@ func dumpReport(t *testing.T, f flags) surface.Report {
 // TestDumpSurfaceWithThermostatSchedules: --thermostat-schedules is the
 // demo thermostat's own switch (owner decision 732) — it serves MSCH under
 // the zero-value policies, no decision names a register row and the report
-// lists no extension; the retired extension BD-chip-Thermostat-Schedules
-// in --extensions selects nothing (owner decisions 731, 740).
+// lists no extension (owner decision 731).
 func TestDumpSurfaceWithThermostatSchedules(t *testing.T) {
 	msch := uint32(thermostatdef.FeatureMatterScheduleConfiguration)
 	rep := dumpReport(t, flags{thermostatSchedules: true})
@@ -118,13 +118,6 @@ func TestDumpSurfaceWithThermostatSchedules(t *testing.T) {
 	}
 	if fm := thermostatFeatureMap(t, rep); fm&msch == 0 {
 		t.Errorf("FeatureMap 0x%X lacks MSCH with --thermostat-schedules", fm)
-	}
-	retired := dumpReport(t, flags{extensions: "BD-chip-Thermostat-Schedules"})
-	if retired.Policies != (surface.Policies{}).Digest() || retired.Extensions != nil {
-		t.Errorf("the retired extension reaches the report: %x, %v", retired.Policies, retired.Extensions)
-	}
-	if fm := thermostatFeatureMap(t, retired); fm&msch != 0 {
-		t.Errorf("FeatureMap 0x%X serves MSCH for the retired extension", fm)
 	}
 }
 
@@ -140,10 +133,11 @@ func TestSurfacePolicies(t *testing.T) {
 	if got := p.Extensions.IDs(); strings.Join(got, ",") != "BD-chip-Thermostat-Events,BD-chip-TimeSynchronization-Features" {
 		t.Errorf("extensions %v, want --thermostat-schedules to add none", got)
 	}
-	// The retired ID is accepted and selects nothing (owner decision 731).
-	p, err = surfacePolicies(flags{extensions: "BD-chip-Thermostat-Schedules"})
-	if err != nil || p.Digest() != (surface.Policies{}).Digest() {
-		t.Fatalf("the retired ID: %v, digest %x; want accepted, the zero value's", err, p.Digest())
+	// The closed row's ID is no extension the module declares any more:
+	// it fails like any unknown ID, named with the known ones.
+	_, err = surfacePolicies(flags{extensions: "BD-chip-Thermostat-Schedules"})
+	if err == nil || !strings.Contains(err.Error(), `"BD-chip-Thermostat-Schedules" is no extension this module declares`) {
+		t.Fatalf("the closed row's ID: %v, want the unknown-extension error", err)
 	}
 	_, err = surfacePolicies(flags{extensions: "BD-chip-Thermostat-Schedule"})
 	if err == nil || !strings.Contains(err.Error(), `"BD-chip-Thermostat-Schedule"`) || !strings.Contains(err.Error(), "BD-Thread-NetComm-ThreadVariant") {

@@ -23,6 +23,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The Matter attestation DN attributes: matter-oid-vid and matter-oid-pid
@@ -71,7 +73,7 @@ func (e *attributeError) Is(target error) bool { return target == ErrMalformedAt
 // A value that is not a string counts as malformed; a commonName that is
 // not a string is not read. crypto/x509 has decoded the values by their
 // string tags; [FromRawName] reads them as matter.js does.
-func FromName(name pkix.Name, acceptMalformed bool) (vid, pid *uint16, err error) {
+func FromName(name pkix.Name, acceptMalformed bool) (vid *datatype.VendorID, pid *uint16, err error) {
 	attrs := make([]attribute, 0, len(name.Names))
 	for _, n := range name.Names {
 		s, ok := n.Value.(string)
@@ -90,7 +92,7 @@ func FromName(name pkix.Name, acceptMalformed bool) (vid, pid *uint16, err error
 // whose first element is not an OBJECT IDENTIFIER is skipped too, a rule of
 // this module (matter.js looks its bytes up by hex without a tag test,
 // :322-323). Review II, R2-P6-par-2904.
-func FromRawName(raw []byte, acceptMalformed bool) (vid, pid *uint16, err error) {
+func FromRawName(raw []byte, acceptMalformed bool) (vid *datatype.VendorID, pid *uint16, err error) {
 	attrs, err := rawAttributes(raw)
 	if err != nil {
 		return nil, nil, err
@@ -160,8 +162,9 @@ func children(v asn1.RawValue) ([]asn1.RawValue, bool) {
 }
 
 // fromAttributes is the rule of [FromName] over attrs, in DN order.
-func fromAttributes(attrs []attribute, acceptMalformed bool) (vid, pid *uint16, err error) {
+func fromAttributes(attrs []attribute, acceptMalformed bool) (vid *datatype.VendorID, pid *uint16, err error) {
 	hasAttribute, vidUnusable, pidUnusable := false, false, false
+	var rawVID *uint16
 	var commonNames []string
 	for _, n := range attrs {
 		var field string
@@ -169,7 +172,7 @@ func fromAttributes(attrs []attribute, acceptMalformed bool) (vid, pid *uint16, 
 		var unusable *bool
 		switch {
 		case n.oid.Equal(OIDVendorID):
-			field, out, unusable = "vendorId", &vid, &vidUnusable
+			field, out, unusable = "vendorId", &rawVID, &vidUnusable
 		case n.oid.Equal(OIDProductID):
 			field, out, unusable = "productId", &pid, &pidUnusable
 		case n.oid.Equal(OIDCommonName):
@@ -199,13 +202,13 @@ func fromAttributes(attrs []attribute, acceptMalformed bool) (vid, pid *uint16, 
 		}
 	}
 	if hasAttribute {
-		if vidUnusable {
-			vid = nil
-		}
 		if pidUnusable {
 			pid = nil
 		}
-		return vid, pid, nil
+		if vidUnusable {
+			return nil, pid, nil
+		}
+		return vendorOf(rawVID), pid, nil
 	}
 	return fallbackIDs(commonNames)
 }
@@ -218,14 +221,16 @@ const maxFallbackCommonNameBytes = 64
 // db021da0): the first commonName whose first 64 bytes carry a VendorID
 // or ProductID supplies both, the VendorID read first (:367-368); a later
 // one is not read, an earlier one with a malformed prefix refuses the DN.
-func fallbackIDs(commonNames []string) (vid, pid *uint16, err error) {
+func fallbackIDs(commonNames []string) (vid *datatype.VendorID, pid *uint16, err error) {
 	for _, cn := range commonNames {
 		if len(cn) > maxFallbackCommonNameBytes {
 			cn = cn[:maxFallbackCommonNameBytes]
 		}
-		if vid, err = FallbackID(cn, "Mvid:"); err != nil {
+		raw, err := FallbackID(cn, "Mvid:")
+		if err != nil {
 			return nil, nil, err
 		}
+		vid = vendorOf(raw)
 		if pid, err = FallbackID(cn, "Mpid:"); err != nil {
 			return nil, nil, err
 		}
@@ -234,6 +239,16 @@ func fallbackIDs(commonNames []string) (vid, pid *uint16, err error) {
 		}
 	}
 	return nil, nil, nil
+}
+
+// vendorOf is the vendor id raw carries: the attribute and the fallback
+// parsers read a 16-bit id whatever it names (vendor or product).
+func vendorOf(raw *uint16) *datatype.VendorID {
+	if raw == nil {
+		return nil
+	}
+	v := datatype.VendorID(*raw)
+	return &v
 }
 
 // ParseHexID is parseMatterRdnHex(field, text, 2) (Certificate.ts:242-249

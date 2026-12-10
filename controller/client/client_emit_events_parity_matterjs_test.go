@@ -15,7 +15,7 @@ import (
 
 // TestHostReadDoesNotEmitEvents (W4-ctlim-01): a host's Node.Read with an
 // event path returns the events in its Report, but neither calls
-// Hooks.Event nor raises the persisted event cursor — only the default
+// OnEvent nor raises the persisted event cursor — only the default
 // subscription while current and the newly-commissioned read emit.
 // Mirrors matter.js ClientStructure.ts:412 (emitEvents defaults to false),
 // :1757-1770 (#emitOccurrence), ClientNodeInteraction.ts:97-98 (a read
@@ -52,7 +52,7 @@ func TestHostReadDoesNotEmitEvents(t *testing.T) {
 	hooked := len(sr.hooks.events)
 	sr.hooks.mu.Unlock()
 	if hooked != 0 {
-		t.Errorf("Hooks.Event called %d times for a host read", hooked)
+		t.Errorf("OnEvent called %d times for a host read", hooked)
 	}
 	if got := client.MaxEventNumber(n); got != 0 {
 		t.Errorf("event cursor %d after a host read, want 0", got)

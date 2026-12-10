@@ -19,9 +19,12 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // The registry harness: a controller with an exchange manager on a socket
@@ -52,7 +55,7 @@ type regHarness struct {
 	mdns chan mdns.QueryResponse
 }
 
-const regFabricID uint64 = 0x0F0D
+const regFabricID datatype.FabricID = 0x0F0D
 
 func newRegHarness(t *testing.T) *regHarness {
 	t.Helper()
@@ -68,20 +71,20 @@ func newRegHarness(t *testing.T) *regHarness {
 	// The CA issues on the harness's clock: a case in a synctest bubble
 	// reads 2000-01-01 UTC on the system clock, and a certificate
 	// backdated from there falls before the Matter epoch.
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}, Clock: h.clock})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}, Clock: h.clock})
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.fabric, err = commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: regFabricID, RootNodeID: 112233, VendorID: 0xFFF1, Label: "ours"})
+	h.fabric, err = commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: regFabricID, RootNodeID: 112233, VendorID: 0xFFF1, Label: "ours"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.set, err = peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: h.fabric.Lookup, Resumption: &peer.MemoryResumptionStore{}, Logger: slog.New(slog.DiscardHandler)})
+	h.set, err = peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: h.fabric.Lookup, Resumption: &handshake.MemoryResumptionStore{}, Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	h.subs = interaction.NewSubscriptions(interaction.SubscriptionsConfig{})
-	h.com, err = commissioner.New(commissioner.Context{Exchanges: mgr, Peers: h.set, Subscriptions: h.subs, Logger: slog.New(slog.DiscardHandler)})
+	h.com, err = commissioner.New(commissioner.Context{Exchanges: mgr, Peers: h.set, Attestation: attestation.Unchecked(), Subscriptions: h.subs, Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +92,7 @@ func newRegHarness(t *testing.T) *regHarness {
 		_ = h.subs.Close(context.Background())
 		h.com.Close()
 		h.set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		_ = names.Close()
 	})
 	return h
@@ -108,7 +111,7 @@ func (h *regHarness) registry(t *testing.T, mutate func(*RegistryConfig)) *Regis
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	r, err := NewRegistry(cfg)
+	r, err := NewRegistry(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,21 +126,21 @@ func (h *regHarness) seed(t *testing.T, id string, rec Record, s settings) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.Save(id, 0, recordCluster, values, nil); err != nil {
+	if err := h.store.SaveEntries(context.Background(), id, map[store.SettingKey]entryFields{entryRecord: values}); err != nil {
 		t.Fatal(err)
 	}
 	sv, err := s.encode()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.Save(id, 0, settingsCluster, sv, nil); err != nil {
+	if err := h.store.SaveEntries(context.Background(), id, map[store.SettingKey]entryFields{entrySettings: sv}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func commissionedRecord(nodeID uint64) Record {
+func commissionedRecord(nodeID datatype.NodeID) Record {
 	return Record{
-		PeerAddress:       &handshake.PeerAddress{FabricIndex: 1, NodeID: nodeID},
+		PeerAddress:       &exchange.PeerAddress{FabricIndex: 1, NodeID: nodeID},
 		Addresses:         []NetworkAddress{{IP: netip.MustParseAddr("fd00::10"), Port: 5540}},
 		DiscoveredAt:      time.UnixMilli(1_800_000_000_000),
 		CommissionedAt:    time.UnixMilli(1_800_000_001_000),
@@ -166,26 +169,26 @@ func TestRegistryConfig(t *testing.T) {
 	} {
 		cfg := h.config()
 		mutate(&cfg)
-		if _, err := NewRegistry(cfg); !errors.Is(err, ErrConfig) {
+		if _, err := NewRegistry(context.Background(), cfg); !errors.Is(err, ErrConfig) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 	// Defaults: a memory store, the system clock, a discarding logger.
-	r, err := NewRegistry(RegistryConfig{Commissioner: h.com, Peers: h.set, Exchanges: h.mgr, Fabrics: []*commissioner.Fabric{h.fabric}})
+	r, err := NewRegistry(context.Background(), RegistryConfig{Commissioner: h.com, Peers: h.set, Exchanges: h.mgr, Fabrics: []*commissioner.Fabric{h.fabric}})
 	if err != nil || r.Size() != 0 {
 		t.Fatalf("%v %d", err, r.Size())
 	}
 	_ = r.Close(t.Context())
 	failing := h.config()
 	failing.Store = &idsFailingStore{}
-	if _, err := NewRegistry(failing); err == nil {
+	if _, err := NewRegistry(context.Background(), failing); err == nil {
 		t.Fatal("a store that cannot list its nodes")
 	}
 }
 
 type idsFailingStore struct{ MemoryStore }
 
-func (*idsFailingStore) NodeIDs() ([]string, error) { return nil, errors.New("down") }
+func (*idsFailingStore) NodeIDs(context.Context) ([]string, error) { return nil, errors.New("down") }
 
 // TestRegistryRestore: Peers.initialize — every stored node is restored in
 // id order, a commissioned one bound to its protocol peer from its record
@@ -202,7 +205,7 @@ func TestRegistryRestore(t *testing.T) {
 	foreign := commissionedRecord(0x11)
 	foreign.PeerAddress.FabricIndex = 9
 	h.seed(t, "foreign", foreign, settings{})
-	_ = h.store.Save("broken", 0, recordCluster, map[uint32][]byte{recHostname: {0xFF}}, nil)
+	_ = h.store.SaveEntries(context.Background(), "broken", map[store.SettingKey]entryFields{entryRecord: {recHostname: {0xFF}}})
 
 	r := h.registry(t, nil)
 	if got := ids(r.Nodes()); !slices.Equal(got, []string{"broken", "foreign", "kitchen", "peer1", "peer12x", "peer3"}) {
@@ -216,10 +219,10 @@ func TestRegistryRestore(t *testing.T) {
 	if !h.logs.has("matter.controller.client.registry.load_failed") {
 		t.Fatal("no load_failed")
 	}
-	addr := handshake.PeerAddress{FabricIndex: 1, NodeID: 0x10}
+	addr := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x10}
 	p := h.set.Get(addr)
 	n := r.Get("peer1")
-	if p == nil || n.peer() != p || r.GetByAddress(addr) != n || r.GetByAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 1}) != nil {
+	if p == nil || n.peer() != p || r.GetByAddress(addr) != n || r.GetByAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 1}) != nil {
 		t.Fatal("peer1 is not bound to its peer")
 	}
 	d := p.Descriptor()
@@ -236,20 +239,20 @@ func TestRegistryRestore(t *testing.T) {
 		t.Fatalf("an unbound node read: %v", err)
 	}
 	// ForAddress allocates past peer12.
-	n13, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x20}, "")
+	n13, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, "")
 	if err != nil || n13.ID() != "peer13" || !n13.IsCommissioned() || n13.peer() == nil || n13.Record().DiscoveredAt.IsZero() {
 		t.Fatalf("ForAddress %v %v", n13, err)
 	}
-	if again, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x20}, ""); err != nil || again != n13 {
+	if again, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, ""); err != nil || again != n13 {
 		t.Fatal("ForAddress created a second node")
 	}
-	if _, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 4, NodeID: 0x20}, ""); !errors.Is(err, ErrForeignFabric) {
+	if _, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 4, NodeID: 0x20}, ""); !errors.Is(err, ErrForeignFabric) {
 		t.Fatalf("a foreign fabric: %v", err)
 	}
-	if _, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x21}, "kitchen"); !errors.Is(err, ErrConfig) {
+	if _, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x21}, "kitchen"); !errors.Is(err, ErrConfig) {
 		t.Fatalf("a taken id: %v", err)
 	}
-	if own, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x22}, "hall"); err != nil || own.ID() != "hall" {
+	if own, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x22}, "hall"); err != nil || own.ID() != "hall" {
 		t.Fatalf("an own id: %v", err)
 	}
 	// A restored record keeps its discovery time; a new node takes now.
@@ -303,11 +306,11 @@ func TestRegistryAutoStart(t *testing.T) {
 	if err := r.Start(t.Context()); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Start after Close: %v", err)
 	}
-	if _, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x30}, ""); !errors.Is(err, ErrClosed) {
+	if _, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x30}, ""); !errors.Is(err, ErrClosed) {
 		t.Fatalf("ForAddress after Close: %v", err)
 	}
 	// The store keeps the nodes across Close.
-	if ids, _ := h.store.NodeIDs(); len(ids) != 3 {
+	if ids, _ := h.store.NodeIDs(context.Background()); len(ids) != 3 {
 		t.Fatalf("stored %v", ids)
 	}
 }
@@ -321,10 +324,10 @@ func TestRegistryErase(t *testing.T) {
 	h.seed(t, "peer2", Record{}, settings{})
 	r := h.registry(t, nil)
 	r.Erase(t.Context())
-	if r.Size() != 0 || h.set.Get(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x10}) != nil {
+	if r.Size() != 0 || h.set.Get(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x10}) != nil {
 		t.Fatal("Erase left nodes")
 	}
-	if ids, _ := h.store.NodeIDs(); len(ids) != 0 {
+	if ids, _ := h.store.NodeIDs(context.Background()); len(ids) != 0 {
 		t.Fatalf("stored %v", ids)
 	}
 }

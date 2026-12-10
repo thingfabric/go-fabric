@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // litImage is a node whose root serves BasicInformation at version and,
@@ -25,14 +26,14 @@ func litImage(t *testing.T, version uint64, icd bool, features icddef.Feature) *
 	t.Helper()
 	n, _, _ := testNode(t, &MemoryStore{})
 	b := &report{}
-	servers := []uint32{descriptor.ClusterID, basicinformation.ClusterID}
+	servers := []uint32{uint32(descriptor.ClusterID), uint32(basicinformation.ClusterID)}
 	if icd {
-		servers = append(servers, icddef.ClusterID)
+		servers = append(servers, uint32(icddef.ClusterID))
 	}
 	b.endpoint(0, []uint64{dtRootNode}, servers)
-	b.cluster(0, basicinformation.ClusterID, 0, map[uint32]spec.Node{basicinformation.AttrSpecificationVersion: uintNode(version)})
+	b.cluster(0, basicinformation.ClusterID, 0, map[datatype.AttributeID]spec.Node{basicinformation.AttrSpecificationVersion: uintNode(version)})
 	if icd {
-		b.cluster(0, icddef.ClusterID, uint64(features), map[uint32]spec.Node{icddef.AttrIdleModeDuration: uintNode(3600)})
+		b.cluster(0, icddef.ClusterID, uint64(features), map[datatype.AttributeID]spec.Node{icddef.AttrIdleModeDuration: uintNode(3600)})
 	}
 	n.apply(wildcard, &b.r, true)
 	return n

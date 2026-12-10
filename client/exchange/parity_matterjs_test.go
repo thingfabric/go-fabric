@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -30,13 +32,13 @@ func TestParityMRPConstants(t *testing.T) {
 		{"BACKOFF_BASE (MRP.ts:36)", mrp.MRPBackoffThreshold, 1.6},
 		{"BACKOFF_JITTER (MRP.ts:39)", mrp.MRPBackoffJitterFactor, 0.25},
 		{"BACKOFF_MARGIN (MRP.ts:42)", mrp.MRPBackoffMargin, 1.1},
-		{"STANDALONE_ACK_TIMEOUT (MRP.ts:48)", StandaloneAckTimeout, 200 * time.Millisecond},
+		{"STANDALONE_ACK_TIMEOUT (MRP.ts:48)", mrp.DefaultStandaloneAckDelay, 200 * time.Millisecond},
 		{"DEFAULT_EXPECTED_PROCESSING_TIME (MRP.ts:55)", DefaultExpectedProcessingTime, 2 * time.Second},
 		{"PEER_RESPONSE_TIME_BUFFER (MRP.ts:61)", peerResponseTimeBuffer, 5 * time.Second},
 		{"MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION (ExchangeManager.ts:54)", MaxConcurrentExchangesPerSession, 30},
 		{"exchange index flag (ExchangeManager.ts:147)", initiatedExchangeFlag, uint32(0x10000)},
-		{"ID_SPACE_UPPER_BOUND (SessionManager.ts:183)", sessionIDUpperBound, uint16(0xFFFF)},
-		{"UNICAST_UNSECURE_SESSION_ID (UnsecuredSession.ts:18)", UnsecuredSessionID, uint16(0)},
+		{"ID_SPACE_UPPER_BOUND (SessionManager.ts:183)", sessionIDUpperBound, datatype.SessionID(0xFFFF)},
+		{"UNICAST_UNSECURE_SESSION_ID (UnsecuredSession.ts:18)", datatype.UnsecuredSessionID, datatype.SessionID(0)},
 	}
 	for _, c := range checks {
 		if c.got != c.want {
@@ -143,27 +145,27 @@ func TestParitySessionParameterFallbacks(t *testing.T) {
 // SecureChannelMessenger.ts:234-259.
 func TestParityStatusReport(t *testing.T) {
 	t.Parallel()
-	body := StatusReport{GeneralCode: 1, ProtocolID: 0, ProtocolCode: 2, ProtocolData: []byte{0xAA}}.Encode()
+	body := mrp.StatusReport{General: 1, ProtocolID: 0, Protocol: 2, Data: []byte{0xAA}}.Encode()
 	if string(body) != "\x01\x00\x00\x00\x00\x00\x02\x00\xAA" {
 		t.Fatalf("Encode = %x", body)
 	}
-	r, ok := DecodeStatusReport(body)
-	if !ok || r.GeneralCode != 1 || r.ProtocolCode != 2 || string(r.ProtocolData) != "\xAA" {
+	r, ok := mrp.DecodeStatusReport(body)
+	if !ok || r.General != 1 || r.Protocol != 2 || string(r.Data) != "\xAA" {
 		t.Fatalf("Decode = %+v", r)
 	}
-	if _, ok := DecodeStatusReport(body[:7]); ok {
+	if _, ok := mrp.DecodeStatusReport(body[:7]); ok {
 		t.Fatal("a 7-byte body decoded")
 	}
-	if err := CheckStatusReport(StatusReport{}.Encode()); err != nil {
+	if err := CheckStatusReport(mrp.StatusReport{}.Encode()); err != nil {
 		t.Fatalf("Success: %v", err)
 	}
 	err := CheckStatusReport(body)
 	var se *StatusReportError
-	if !errors.As(err, &se) || se.Report.ProtocolCode != 2 || !errors.Is(err, ErrTransient) || se.Error() == "" {
+	if !errors.As(err, &se) || se.Report.Protocol != 2 || !errors.Is(err, ErrTransient) || se.Error() == "" {
 		t.Fatalf("failure = %v", err)
 	}
 	// General success with a protocol code other than Success fails too.
-	if CheckStatusReport(StatusReport{ProtocolCode: 3}.Encode()) == nil {
+	if CheckStatusReport(mrp.StatusReport{Protocol: 3}.Encode()) == nil {
 		t.Fatal("CloseSession accepted as success")
 	}
 	if CheckStatusReport(nil) == nil {
@@ -208,21 +210,21 @@ func TestParityPeerOpenedExchangeDispatch(t *testing.T) {
 		opcode   uint8
 		want     string
 	}{
-		{"Sigma1 unsecured (SecureChannelProtocol.ts:146-148)", unsecured, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, "installed"},
-		{"PBKDFParamRequest unsecured (:129-137)", unsecured, mrp.SecureChannelProtocolID, mrp.SCOpcodePBKDFParamRequest, "refusal"},
-		{"StatusReport unsecured (:152-153, no answer but the ack)", unsecured, mrp.SecureChannelProtocolID, mrp.SCOpcodeStatusReport, "none"},
-		{"Sigma1 secure (built-in StatusReport-only handler)", secure, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, "none"},
+		{"Sigma1 unsecured (SecureChannelProtocol.ts:146-148)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "installed"},
+		{"PBKDFParamRequest unsecured (:129-137)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), "refusal"},
+		{"StatusReport unsecured (:152-153, no answer but the ack)", unsecured, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), "none"},
+		{"Sigma1 secure (built-in StatusReport-only handler)", secure, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "none"},
 		{"ReportData secure (ClientSubscriptionHandler.ts:25)", secure, im.InteractionModelProtocolID, im.OpcodeReportData, "installed"},
 		{"ReportData unsecured (requiresSecureSession mismatch, ExchangeManager.ts:393-405)", unsecured, im.InteractionModelProtocolID, im.OpcodeReportData, "none"},
-		{"Sigma1 on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, mrp.SCOpcodeSigma1, "none"},
-		{"PBKDFParamRequest on a session this node opened (ahead, R2-P6-bound-1802)", initiated, mrp.SecureChannelProtocolID, mrp.SCOpcodePBKDFParamRequest, "none"},
-		{"Check-In on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, mrp.SCOpcodeIcdCheckIn, "none"},
+		{"Sigma1 on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeSigma1), "none"},
+		{"PBKDFParamRequest on a session this node opened (ahead, R2-P6-bound-1802)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodePBKDFParamRequest), "none"},
+		{"Check-In on a session this node opened (ahead, R2-P6-sec-1801)", initiated, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeIcdCheckIn), "none"},
 	} {
 		h := m.handlerFor(c.s, &Message{ProtocolID: c.protocol, Opcode: c.opcode})
 		got := "none"
 		switch {
 		case h == nil:
-		case c.protocol == mrp.SecureChannelProtocolID && c.opcode == mrp.SCOpcodePBKDFParamRequest:
+		case c.protocol == mrp.SecureChannelProtocolID && mrp.SCOpcode(c.opcode) == mrp.SCOpcodePBKDFParamRequest:
 			got = "refusal"
 		default:
 			got = "installed"

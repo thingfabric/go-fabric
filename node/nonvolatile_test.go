@@ -10,10 +10,14 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/store"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -27,18 +31,18 @@ import (
 type nvCase struct {
 	key     string
 	build   func(t *testing.T, key string) node.Endpoint
-	cluster uint32
-	attr    uint32
+	cluster datatype.ClusterID
+	attr    datatype.AttributeID
 	write   any // the value as the bridge decodes it from the wire
 	want    string
 	// edit, when set, adjusts the node's configuration.
 	edit func(*node.Config)
 }
 
-func nvDevice[D node.Endpoint](build func(device.Options, ...device.Declaration) (D, error), decls ...device.Declaration) func(*testing.T, string) node.Endpoint {
+func nvDevice[D node.Endpoint](build func(context.Context, device.Options, ...device.Declaration) (D, error), decls ...device.Declaration) func(*testing.T, string) node.Endpoint {
 	return func(t *testing.T, key string) node.Endpoint {
 		t.Helper()
-		d, err := build(device.Options{StableKey: endpoint.StringKey(key), Name: key}, decls...)
+		d, err := build(t.Context(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, decls...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,7 +70,7 @@ var nvCases = map[string]nvCase{
 }
 
 // nvRun is a node over st and eps with the case's device added, started.
-func nvRun(t *testing.T, cfg node.Config, tc nvCase) (n *node.Node, ep uint16) {
+func nvRun(t *testing.T, cfg node.Config, tc nvCase) (n *node.Node, ep datatype.EndpointNumber) {
 	t.Helper()
 	ctx := t.Context()
 	if tc.edit != nil {
@@ -94,7 +98,7 @@ func nvRun(t *testing.T, cfg node.Config, tc nvCase) (n *node.Node, ep uint16) {
 // dispatchWrite writes v over the dispatcher a controller's write reaches.
 func dispatchWrite(t *testing.T, n *node.Node, path im.ConcreteAttributePath, v any) im.StatusCode {
 	t.Helper()
-	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(t.Context(), path, im.AttributeValue{Value: v})
+	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(t.Context(), contract.InternalSubject(), path, im.AttributeValue{Value: v})
 	if len(res) != 1 {
 		t.Fatalf("write %v: %d results", path, len(res))
 	}
@@ -104,7 +108,7 @@ func dispatchWrite(t *testing.T, n *node.Node, path im.ConcreteAttributePath, v 
 // dispatchRead reads the attribute as a controller does, formatted.
 func dispatchRead(t *testing.T, n *node.Node, path im.ConcreteAttributePath) string {
 	t.Helper()
-	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Read(t.Context(), path)
+	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Read(t.Context(), contract.InternalSubject(), path)
 	if len(res) != 1 || res[0].Status != im.StatusSuccess {
 		t.Fatalf("read %v: %+v", path, res)
 	}
@@ -121,7 +125,7 @@ func TestNonVolatileWriteSurvivesARestart(t *testing.T) {
 			t.Parallel()
 			cfg := minimalConfig(nil)
 			cfg.Locales = []string{"en-US", "de-DE"}
-			cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 			n, ep := nvRun(t, cfg, tc)
 			path := attrPath(ep, tc.cluster, tc.attr)
 			before := dispatchRead(t, n, path)
@@ -152,7 +156,7 @@ func TestNonVolatileWriteRefusedByTheStore(t *testing.T) {
 			st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
 			cfg := minimalConfig(nil)
 			cfg.Locales = []string{"en-US", "de-DE"}
-			cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 			n, ep := nvRun(t, cfg, tc)
 			path := attrPath(ep, tc.cluster, tc.attr)
 			before := dispatchRead(t, n, path)
@@ -173,7 +177,7 @@ func TestNonVolatileWriteRefusedByTheServer(t *testing.T) {
 	t.Parallel()
 	tc := nvCases["LevelControl.StartUpCurrentLevel"]
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, tc)
 	path := attrPath(ep, tc.cluster, tc.attr)
 	if st := dispatchWrite(t, n, path, tc.write); st != im.StatusSuccess {
@@ -199,10 +203,10 @@ func TestBridgedUserLabelStoredBeforeTheWriteAnswers(t *testing.T) {
 	ctx := t.Context()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"bridged_user_label."}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	tc := nvCase{key: "light", build: func(t *testing.T, key string) node.Endpoint {
 		t.Helper()
-		d, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
+		d, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -222,7 +226,7 @@ func TestBridgedUserLabelStoredBeforeTheWriteAnswers(t *testing.T) {
 	if got := dispatchWrite(t, n, path, list); got != im.StatusSuccess {
 		t.Fatalf("UserLabel write: %v", got)
 	}
-	if v, ok, err := st.GetSetting(ctx, "bridged_user_label.light"); err != nil || !ok || v != `[{"Label":"room","Value":"kitchen"}]` {
+	if v, ok, err := st.GetSetting(ctx, store.Setting("bridged_user_label.light")); err != nil || !ok || v != `[{"Label":"room","Value":"kitchen"}]` {
 		t.Errorf("stored list %q (found %v, %v) after the write answered", v, ok, err)
 	}
 }
@@ -235,7 +239,7 @@ func TestNonVolatileStoresTheCommittedValue(t *testing.T) {
 	t.Parallel()
 	tc := nvCases["WindowCovering.Mode"]
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, tc)
 	path := attrPath(ep, tc.cluster, tc.attr)
 	if st := dispatchWrite(t, n, path, uint64(6)); st != im.StatusSuccess {
@@ -259,12 +263,12 @@ func TestBridgedUserLabelRollbackOwedUntilTheStop(t *testing.T) {
 	t.Parallel()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"bridged_user_label."}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	var veto atomic.Bool
 	tc := nvCase{key: "light", build: func(t *testing.T, key string) node.Endpoint {
 		t.Helper()
-		d, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{
-			OnWrite: func(context.Context, userlabeldef.State, uint32) error {
+		d, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{
+			OnWrite: func(context.Context, userlabeldef.State, datatype.AttributeID) error {
 				if !veto.Load() {
 					return nil
 				}

@@ -4,9 +4,11 @@
 package device
 
 import (
+	"context"
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -14,7 +16,8 @@ import (
 // line by line.
 type lightParity struct {
 	ty             *Type
-	id, revision   uint16
+	id             datatype.DeviceTypeID
+	revision       uint16
 	mandatory      []string // server.mandatory, in order
 	optional       []string // server.optional, in order
 	clientOptional []string // client.optional
@@ -71,7 +74,7 @@ func TestDeviceRequirementsParityMatterJS(t *testing.T) {
 		},
 	} {
 		ty := want.ty
-		if uint16(ty.ID) != want.id || ty.Revision != want.revision {
+		if ty.ID != want.id || ty.Revision != want.revision {
 			t.Errorf("%s: 0x%04X rev %d, want 0x%04X rev %d", ty.Name, ty.ID, ty.Revision, want.id, want.revision)
 		}
 		var mand, opt []string
@@ -123,13 +126,13 @@ func TestDeviceRequirementsParityMatterJS(t *testing.T) {
 		}
 		// The default behaviors: what a device of the type mounts, the
 		// assembler's Identify, Groups and ScenesManagement included.
-		d, err := New(ty, testOptions(ty.Name))
+		d, err := New(context.Background(), ty, testOptions(ty.Name))
 		if err != nil {
 			t.Fatal(err)
 		}
 		mounted := map[string]bool{}
 		for _, srv := range d.Servers() {
-			r, _ := ty.Server(srv.MatterClusterID())
+			r, _ := ty.Server(srv.MatterDescribe().ID)
 			mounted[r.Name] = true
 		}
 		for _, name := range want.defaults {
@@ -147,7 +150,7 @@ func TestDeviceRequirementsParityMatterJS(t *testing.T) {
 
 // assemblerMountedByName reports whether the assembler mounts the cluster
 // named name.
-func assemblerMountedByName(name string) (uint32, bool) {
+func assemblerMountedByName(name string) (datatype.ClusterID, bool) {
 	for id, n := range assemblerMounted {
 		if n == name {
 			return id, true

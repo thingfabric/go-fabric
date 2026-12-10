@@ -17,7 +17,10 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -36,10 +39,10 @@ func loopbackManager(t *testing.T) (*exchange.Manager, *net.UDPAddr) {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(ctx, mgr.HandleDatagram)
+		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	t.Cleanup(func() {
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		cancel()
 		<-served
 	})
@@ -53,24 +56,29 @@ func loopbackManager(t *testing.T) (*exchange.Manager, *net.UDPAddr) {
 func TestContextWiring(t *testing.T) {
 	t.Parallel()
 	mgr, addr := loopbackManager(t)
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := NewFabric(authority, FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, VendorID: 0xFFF1})
+	fabric, err := NewFabric(context.Background(), authority, FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, VendorID: 0xFFF1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	names := discovery.NewNames(newFakeMDNS(), discard())
 	t.Cleanup(func() { _ = names.Close() })
-	resumption := &peer.MemoryResumptionStore{}
+	resumption := &handshake.MemoryResumptionStore{}
 	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: resumption})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { set.Close(context.Background()) })
 	reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{})
-	com, err := New(Context{Exchanges: mgr, Peers: set, Subscriptions: reg, Fabrics: []*Fabric{fabric}, Resumption: resumption})
+	// A Context without a trust store is refused (K10): checking no chain
+	// is attestation.Unchecked(), named, never a field left unset.
+	if _, err := New(Context{Exchanges: mgr, Peers: set, Subscriptions: reg}); err == nil {
+		t.Fatal("New accepted a Context without Attestation")
+	}
+	com, err := New(Context{Exchanges: mgr, Peers: set, Attestation: attestation.Unchecked(), Subscriptions: reg, Fabrics: []*Fabric{fabric}, Resumption: resumption})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,22 +89,22 @@ func TestContextWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	pub, _ := key.PublicKey.Bytes()
-	noc, err := authority.GenerateNOC(pub, testFabricID, commissionedNode, nil)
+	noc, err := authority.GenerateNOC(context.Background(), pub, testFabricID, datatype.NodeID(commissionedNode), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	id := *fabric.Identity
-	id.NOC, id.PrivateKey, id.NodeID, id.FabricIndex = noc, key, commissionedNode, 2
+	id.NOC, id.Signer, id.NodeID, id.FabricIndex = noc, key, datatype.NodeID(commissionedNode), 2
 	nodeFabric := handshake.Fabric{Identity: &id, RootPublicKey: fabric.RootPublicKey, Verifier: fabric.Verifier}
 	nodeMgr, _ := loopbackManager(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if _, _, err := handshake.CASE(ctx, nodeMgr, addr, nodeFabric, controllerNodeID, handshake.CASEOptions{}); err != nil {
+	if _, _, err := handshake.CASE(ctx, nodeMgr, route.FromUDPAddr(addr), nodeFabric, controllerNodeID, handshake.CASEOptions{}); err != nil {
 		t.Fatalf("CASE to the commissioner: %v", err)
 	}
 	var p *peer.Peer
 	eventually(t, "the inbound session in the peer set", func() bool {
-		p = set.Get(fabric.AddressOf(commissionedNode))
+		p = set.Get(fabric.AddressOf(datatype.NodeID(commissionedNode)))
 		return p != nil && p.HasSession()
 	})
 	if addr, ok := com.Interaction(p).Provider().PeerAddress(); !ok || addr != p.Address() {
@@ -106,13 +114,13 @@ func TestContextWiring(t *testing.T) {
 	// transmission and saves the record after (decision 335, as matter.js
 	// CaseServer.ts:331, :357 at b25ed960), so the record follows.
 	eventually(t, "a resumption record of the inbound session", func() bool {
-		_, ok := resumption.FindResumptionRecord(fabric.AddressOf(commissionedNode))
+		_, ok := resumption.FindResumptionRecord(fabric.AddressOf(datatype.NodeID(commissionedNode)))
 		return ok
 	})
 	com.Close()
 	short, cancelShort := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancelShort()
-	if _, _, err := handshake.CASE(short, nodeMgr, addr, nodeFabric, controllerNodeID, handshake.CASEOptions{}); err == nil {
+	if _, _, err := handshake.CASE(short, nodeMgr, route.FromUDPAddr(addr), nodeFabric, controllerNodeID, handshake.CASEOptions{}); err == nil {
 		t.Fatal("CASE succeeded after Close")
 	}
 }

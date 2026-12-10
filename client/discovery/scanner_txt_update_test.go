@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 // newWindowTXT is the TXT record a node that keeps its instance name
@@ -50,7 +52,7 @@ func TestScanner_CachedInstanceFollowsChangedTXT(t *testing.T) {
 		d, _ := s.FindCommissionable(longCtx, ByLongDiscriminator(3841), long.add)
 		longDone <- d
 	}()
-	waitFor(t, func() bool { return asked(t, conn, "_L3841._sub._matterc._udp.local", TypePTR) })
+	waitFor(t, func() bool { return asked(t, conn, "_L3841._sub._matterc._udp.local", mdns.DNSTypePTR) })
 	if long.len() != 0 {
 		t.Fatal("the old record must not match the new discriminator")
 	}

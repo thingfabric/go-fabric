@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 const (
@@ -53,7 +54,7 @@ func newReaperManager(t *testing.T) (*Manager, *clocktest.Fake, *closeRecorder) 
 // openReaperSession opens a PASE session on m for localID.
 func openReaperSession(t *testing.T, m *Manager, localID uint64) *Entry {
 	t.Helper()
-	e, err := m.OpenFromPase(localID, 0xA11, 0x2222, []byte("shared-secret"))
+	e, err := m.OpenFromPase(datatype.NodeID(localID), 0xA11, 0x2222, []byte("shared-secret"))
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
@@ -62,7 +63,7 @@ func openReaperSession(t *testing.T, m *Manager, localID uint64) *Entry {
 
 // advanceUntilClosed moves the clock poll by poll — running each before
 // a step — until the close hook fired for id.
-func advanceUntilClosed(t *testing.T, clk *clocktest.Fake, rec *closeRecorder, id uint16, each func()) {
+func advanceUntilClosed(t *testing.T, clk *clocktest.Fake, rec *closeRecorder, id datatype.SessionID, each func()) {
 	t.Helper()
 	for range reaperTestSteps {
 		if _, closed, _, _ := rec.snapshot(); slices.Contains(closed, id) {
@@ -221,8 +222,8 @@ func TestReapIdleAsksTheExemptionOutsideTheLock(t *testing.T) {
 	rec.wire(m)
 	spared := openReaperSession(t, m, 0xB0B)
 	reaped := openReaperSession(t, m, 0xB0C)
-	var asked []uint16
-	m.SetReapExemption(func(id uint16) bool {
+	var asked []datatype.SessionID
+	m.SetReapExemption(func(id datatype.SessionID) bool {
 		asked = append(asked, id)
 		if _, err := m.Get(id); err != nil { // re-enters the manager
 			t.Errorf("Get(%d) inside the exemption: %v", id, err)
@@ -242,7 +243,7 @@ func TestReapIdleAsksTheExemptionOutsideTheLock(t *testing.T) {
 		t.Fatal("the idle session the exemption did not spare survived")
 	}
 	_, closed, _, _ := rec.snapshot()
-	if !slices.Equal(closed, []uint16{reaped.SessionID}) {
+	if !slices.Equal(closed, []datatype.SessionID{reaped.SessionID}) {
 		t.Fatalf("close hook fired for %v, want [%d]", closed, reaped.SessionID)
 	}
 

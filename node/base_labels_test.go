@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -29,7 +30,7 @@ func TestBaseLabelsByDeclaration(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	fixed := []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "Lamp"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Lamp"},
 		fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &fixed}},
 		userlabeldef.Declare{})
 	if err != nil {
@@ -86,7 +87,7 @@ func TestBridgedUserLabelPersisted(t *testing.T) {
 	boot := func() (*node.Node, *device.OnOffLight) {
 		t.Helper()
 		n := newNode(t, minimalConfig(db))
-		light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "Lamp"}, userlabeldef.Declare{})
+		light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Lamp"}, userlabeldef.Declare{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +101,7 @@ func TestBridgedUserLabelPersisted(t *testing.T) {
 	}
 	n, light := boot()
 	want := spec.List[userlabeldef.LabelStruct]{{Label: "owner", Value: "me"}}
-	if err := light.UserLabel().Underlying().MatterWrite(ctx, userlabeldef.AttrLabelList, want); err != nil {
+	if _, err := light.UserLabel().Underlying().MatterWrite(ctx, userlabeldef.AttrLabelList, want); err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Stop(ctx); err != nil {

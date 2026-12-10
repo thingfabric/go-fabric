@@ -6,6 +6,7 @@ package subscription
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,7 +21,7 @@ func TestSnapshot(t *testing.T) {
 	subs := make([]*Subscription, 0, 3)
 	for i := range 3 {
 		sub, err := m.Subscribe(SubscribeArgs{
-			FabricIndex: 1, PeerNodeID: 7, SessionID: uint16(10 + i),
+			FabricIndex: 1, PeerNodeID: 7, SessionID: datatype.SessionID(10 + i),
 			MinIntervalFloor: 1, MaxIntervalCeiling: 60, KeepSubscriptions: i == 0,
 			AttributePaths: []im.ConcreteAttributePath{path}, EventPaths: []im.ConcreteEventPath{event},
 		})

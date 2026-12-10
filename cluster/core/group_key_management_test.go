@@ -13,16 +13,20 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
 func newGKM(t *testing.T) *core.GroupKeyManagement {
 	t.Helper()
-	gkm, err := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -32,15 +36,15 @@ func newGKM(t *testing.T) *core.GroupKeyManagement {
 func TestGKM_ClusterID(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	if got := gkm.MatterClusterID(); got != 0x003F {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x003F", got)
+	if got := gkm.MatterDescribe().ID; got != 0x003F {
+		t.Fatalf("description ID = 0x%04X, want 0x003F", got)
 	}
 }
 
 func TestGKM_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	v, ok := gkm.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -51,7 +55,7 @@ func TestGKM_ClusterRevision(t *testing.T) {
 
 func TestGKM_NewGroupKeyManagement_NilStore(t *testing.T) {
 	t.Parallel()
-	_, err := core.NewGroupKeyManagement(nil, core.GroupKeyMgmtConfig{})
+	_, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: nil})
 	if err == nil {
 		t.Fatal("expected error for nil store, got nil")
 	}
@@ -61,11 +65,11 @@ func TestGKM_MaxGroupsPerFabric_Default(t *testing.T) {
 	t.Parallel()
 	// cfg value 0 → matter.js default 22
 	// (GroupKeyManagementServer.ts:614 at db91886c, override maxGroupsPerFabric = 22).
-	gkm, err := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{MaxGroupsPerFabric: 0})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupsPerFabric: 0})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
-	v, ok := gkm.MatterRead(0x0002)
+	v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if !ok {
 		t.Fatal("MaxGroupsPerFabric: ok=false")
 	}
@@ -78,11 +82,11 @@ func TestGKM_MaxGroupKeysPerFabric_Default(t *testing.T) {
 	t.Parallel()
 	// cfg value 0 → matter.js default 20
 	// (GroupKeyManagementServer.ts:531).
-	gkm, err := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{MaxGroupKeysPerFabric: 0})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: 0})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
-	v, ok := gkm.MatterRead(0x0003)
+	v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("MaxGroupKeysPerFabric: ok=false")
 	}
@@ -93,8 +97,8 @@ func TestGKM_MaxGroupKeysPerFabric_Default(t *testing.T) {
 
 func TestGKM_ReadMaxGroupsPerFabric(t *testing.T) {
 	t.Parallel()
-	gkm, _ := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{MaxGroupsPerFabric: 32})
-	v, ok := gkm.MatterRead(0x0002)
+	gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupsPerFabric: 32})
+	v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if !ok {
 		t.Fatal("MaxGroupsPerFabric: ok=false")
 	}
@@ -105,8 +109,8 @@ func TestGKM_ReadMaxGroupsPerFabric(t *testing.T) {
 
 func TestGKM_ReadMaxGroupKeysPerFabric(t *testing.T) {
 	t.Parallel()
-	gkm, _ := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{MaxGroupKeysPerFabric: 8})
-	v, ok := gkm.MatterRead(0x0003)
+	gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: 8})
+	v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("MaxGroupKeysPerFabric: ok=false")
 	}
@@ -118,7 +122,7 @@ func TestGKM_ReadMaxGroupKeysPerFabric(t *testing.T) {
 func TestGKM_ReadGroupKeyMapInitiallyEmpty(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	v, ok := gkm.MatterRead(0x0000) // groupKeyMgmtAttrGroupKeyMap
+	v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000) // groupKeyMgmtAttrGroupKeyMap
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false")
 	}
@@ -131,7 +135,7 @@ func TestGKM_ReadGroupKeyMapInitiallyEmpty(t *testing.T) {
 func TestGKM_ReadGroupTableInitiallyEmpty(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	v, ok := gkm.MatterRead(0x0001) // groupKeyMgmtAttrGroupTable
+	v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // groupKeyMgmtAttrGroupTable
 	if !ok {
 		t.Fatal("GroupTable: ok=false")
 	}
@@ -159,7 +163,7 @@ func TestGKM_InvokeWithoutFabric_Fails(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 	// fabric == 0 (initial) → error.
-	_, err := gkm.MatterInvoke(context.Background(), 0x04, nil)
+	_, err := gkm.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x04, nil)
 	if specserver.StatusOf(err) != im.StatusUnsupportedAccess {
 		t.Fatalf("invoke without active fabric: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
@@ -170,20 +174,18 @@ func TestGKM_KeySetWriteAndRead_RoundTrip(t *testing.T) {
 	gkm := newGKM(t)
 	ctx := context.Background()
 
-	req := core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          42,
-			GroupKeySecurityPolicy: 0,
-			EpochKey0:              make([]byte, 16), // 16-byte AES-128 key per spec
-			EpochStartTime0:        100,
-		},
-	}
-	_, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00 /*KeySetWrite*/, req)
+	req := keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          42,
+		GroupKeySecurityPolicy: 0,
+		EpochKey0:              make([]byte, 16), // 16-byte AES-128 key per spec
+		EpochStartTime0:        100,
+	})
+	_, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00 /*KeySetWrite*/, req)
 	if err != nil {
 		t.Fatalf("KeySetWrite: %v", err)
 	}
 
-	resp, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x01 /*KeySetRead*/, core.KeySetReadRequest{GroupKeySetID: 42})
+	resp, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x01 /*KeySetRead*/, gkmdef.KeySetReadRequest{GroupKeySetId: 42})
 	if err != nil {
 		t.Fatalf("KeySetRead: %v", err)
 	}
@@ -210,7 +212,7 @@ func TestGKM_KeySetWriteAndRead_RoundTrip(t *testing.T) {
 func TestGKM_KeySetRead_Miss(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01, core.KeySetReadRequest{GroupKeySetID: 9999})
+	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 9999})
 	// matter.js GroupKeyManagementServer.ts:388-398 (db91886c): NotFound
 	// (review II, W6-test-17).
 	if got := statusOf(err); got != im.StatusNotFound {
@@ -224,18 +226,16 @@ func TestGKM_KeySetRemove(t *testing.T) {
 	ctx := context.Background()
 
 	// Write first.
-	_, _ = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStartTime0: 1},
-	})
+	_, _ = gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStartTime0: 1}))
 
 	// Remove.
-	_, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x03, core.KeySetRemoveRequest{GroupKeySetID: 7})
+	_, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7})
 	if err != nil {
 		t.Fatalf("KeySetRemove: %v", err)
 	}
 
 	// Read after remove must miss.
-	_, err = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x01, core.KeySetReadRequest{GroupKeySetID: 7})
+	_, err = gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
 	if got := statusOf(err); got != im.StatusNotFound {
 		t.Fatalf("KeySetRead after remove: %v (status 0x%02X), want NOT_FOUND", err, got)
 	}
@@ -250,7 +250,7 @@ func TestGKM_KeySetRead_NotFoundStatusCode(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 
-	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01 /*KeySetRead*/, core.KeySetReadRequest{GroupKeySetID: 9999})
+	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01 /*KeySetRead*/, gkmdef.KeySetReadRequest{GroupKeySetId: 9999})
 	if err == nil {
 		t.Fatal("KeySetRead of never-written id: expected error, got nil")
 	}
@@ -273,7 +273,7 @@ func TestGKM_KeySetRemove_NotFoundStatusCode(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 
-	_, err := gkm.MatterInvoke(fabricCtx(1), 0x03 /*KeySetRemove*/, core.KeySetRemoveRequest{GroupKeySetID: 55})
+	_, err := gkm.MatterInvoke(fabricCtx(1), 0x03 /*KeySetRemove*/, gkmdef.KeySetRemoveRequest{GroupKeySetId: 55})
 	if err == nil {
 		t.Fatal("KeySetRemove of never-written id: expected error, got nil")
 	}
@@ -293,12 +293,10 @@ func TestGKM_KeySetReadAllIndices(t *testing.T) {
 	ctx := context.Background()
 
 	for _, id := range []uint16{10, 20, 30} {
-		_, _ = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, core.KeySetWriteRequest{
-			GroupKeySet: core.GroupKeySetStruct{GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1},
-		})
+		_, _ = gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1}))
 	}
 
-	resp, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x04, nil)
+	resp, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x04, nil)
 	if err != nil {
 		t.Fatalf("KeySetReadAllIndices: %v", err)
 	}
@@ -319,17 +317,17 @@ func TestGKM_KeySetReadAllIndices(t *testing.T) {
 func TestGKM_WriteGroupKeyMap(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	ctx := im.WithFabricFilter(context.Background(), false, 2)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 
 	mappings := []core.GroupKeyMapStruct{
 		{GroupID: 100, GroupKeySetID: 1, FabricIndex: 2},
 		{GroupID: 200, GroupKeySetID: 2, FabricIndex: 2},
 	}
-	if err := gkm.MatterWrite(ctx, 0x0000, mappings); err != nil {
+	if _, err := gkm.MatterWrite(ctx, 0x0000, mappings); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap: %v", err)
 	}
 
-	v, ok := gkm.MatterReadFiltered(im.WithFabricFilter(ctx, true, 2), 0x0000)
+	v, ok := gkm.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0000)
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false after write")
 	}
@@ -357,17 +355,17 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 func TestGKM_WriteGroupKeyMap_StampsTheAccessingFabric(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 
 	mappings := []core.GroupKeyMapStruct{
 		{GroupID: 100, GroupKeySetID: 1, FabricIndex: 2}, // foreign index on the wire
 		{GroupID: 200, GroupKeySetID: 1, FabricIndex: 0}, // field omitted on the wire
 	}
-	if err := gkm.MatterWrite(ctx, 0x0000, mappings); err != nil {
+	if _, err := gkm.MatterWrite(ctx, 0x0000, mappings); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap with client-supplied FabricIndex: %v", err)
 	}
 
-	v, ok := gkm.MatterReadFiltered(im.WithFabricFilter(ctx, true, 1), 0x0000)
+	v, ok := gkm.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0000)
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false after write")
 	}
@@ -385,7 +383,7 @@ func TestGKM_WriteGroupKeyMap_StampsTheAccessingFabric(t *testing.T) {
 func TestGKM_Write_ReadOnly(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	err := gkm.MatterWrite(context.Background(), 0x0001 /*GroupTable — read-only*/, nil)
+	_, err := gkm.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001 /*GroupTable — read-only*/, nil)
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("write to read-only GroupTable: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -575,7 +573,7 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 			_, err := gkm.MatterInvoke(
 				fabricCtx(1),
 				0x00, // KeySetWrite
-				core.KeySetWriteRequest{GroupKeySet: tc.gks},
+				keySetWrite(tc.gks),
 			)
 			if tc.wantError {
 				if specserver.StatusOf(err) != im.StatusInvalidCommand {
@@ -595,15 +593,13 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 // budget tests — only GroupKeySetID varies; EpochKey0/EpochStartTime0
 // satisfy the mandatory-field validation so the request reaches
 // enforceKeySetBudget.
-func keySetWriteFields(id uint16) core.KeySetWriteRequest {
-	return core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          id,
-			GroupKeySecurityPolicy: 0, // TrustFirst
-			EpochKey0:              make([]byte, 16),
-			EpochStartTime0:        1,
-		},
-	}
+func keySetWriteFields(id uint16) gkmdef.KeySetWriteRequest {
+	return keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          id,
+		GroupKeySecurityPolicy: 0, // TrustFirst
+		EpochKey0:              make([]byte, 16),
+		EpochStartTime0:        1,
+	})
 }
 
 // mustBeResourceExhausted fails the test unless err is a typed
@@ -636,7 +632,7 @@ func mustBeResourceExhausted(t *testing.T, err error) {
 func TestGKM_KeySetWriteBudget_CapReached(t *testing.T) {
 	t.Parallel()
 	const budgetCap = 3
-	gkm, err := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{MaxGroupKeysPerFabric: budgetCap})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: budgetCap})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -646,14 +642,14 @@ func TestGKM_KeySetWriteBudget_CapReached(t *testing.T) {
 	// occupies one slot of the cap, so a cap of three leaves room for two
 	// written key sets.
 	for _, id := range []uint16{1, 2} {
-		if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00 /*KeySetWrite*/, keySetWriteFields(id)); err != nil {
+		if _, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00 /*KeySetWrite*/, keySetWriteFields(id)); err != nil {
 			t.Fatalf("KeySetWrite id=%d: unexpected error: %v", id, err)
 		}
 	}
 
 	// The next ADD (a new, third written id) must be rejected: written
 	// key sets + the IPK == cap already.
-	_, err = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, keySetWriteFields(3))
+	_, err = gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, keySetWriteFields(3))
 	mustBeResourceExhausted(t, err)
 }
 
@@ -666,26 +662,26 @@ func TestGKM_KeySetWriteBudget_CapReached(t *testing.T) {
 func TestGKM_KeySetWriteBudget_UpdateAtCapSucceeds(t *testing.T) {
 	t.Parallel()
 	const budgetCap = 3
-	gkm, err := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{MaxGroupKeysPerFabric: budgetCap})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: budgetCap})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
 	ctx := context.Background()
 
 	for _, id := range []uint16{1, 2} {
-		if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, keySetWriteFields(id)); err != nil {
+		if _, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, keySetWriteFields(id)); err != nil {
 			t.Fatalf("KeySetWrite id=%d: unexpected error: %v", id, err)
 		}
 	}
 
 	// Re-writing an existing id (an UPDATE, not an ADD) at the cap must
 	// still succeed.
-	if _, err := gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, keySetWriteFields(2)); err != nil {
+	if _, err := gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, keySetWriteFields(2)); err != nil {
 		t.Fatalf("KeySetWrite update of existing id=2 at cap: unexpected error: %v", err)
 	}
 
 	// A genuinely new id at the cap must still be rejected.
-	_, err = gkm.MatterInvoke(im.WithFabricFilter(ctx, false, 1), 0x00, keySetWriteFields(9))
+	_, err = gkm.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x00, keySetWriteFields(9))
 	mustBeResourceExhausted(t, err)
 }
 
@@ -698,12 +694,12 @@ func TestGKM_KeySetWriteBudget_UpdateAtCapSucceeds(t *testing.T) {
 func TestGKM_KeySetWriteBudget_CrossFabricIsolation(t *testing.T) {
 	t.Parallel()
 	const budgetCap = 3
-	gkm, err := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{MaxGroupKeysPerFabric: budgetCap})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: budgetCap})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
-	ctxA := im.WithFabricFilter(context.Background(), true, 1)
-	ctxB := im.WithFabricFilter(context.Background(), true, 2)
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctxB := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 
 	// Fill fabric A to its cap (two written key sets + the implicit IPK).
 	for _, id := range []uint16{1, 2} {
@@ -748,52 +744,48 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	t.Parallel()
 
 	fs := newFakeStore()
-	gkm, err := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
 
 	// Pre-populate a KeySet and a mapping for fabric 2.
-	ksBuf := core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          1,
-			GroupKeySecurityPolicy: 0, // TrustFirst
-			EpochKey0:              make([]byte, 16),
-			EpochStartTime0:        1000,
-		},
-	}
-	ctx2 := im.WithFabricFilter(context.Background(), true, 2)
+	ksBuf := keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          1,
+		GroupKeySecurityPolicy: 0, // TrustFirst
+		EpochKey0:              make([]byte, 16),
+		EpochStartTime0:        1000,
+	})
+	ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 	if _, err := gkm.MatterInvoke(ctx2, 0x00 /* KeySetWrite */, ksBuf); err != nil {
 		t.Fatalf("KeySetWrite fabric 2: %v", err)
 	}
 	// Write GroupKeyMap for fabric 2 using MatterWrite.
-	if err := gkm.MatterWrite(ctx2, 0x0000, []core.GroupKeyMapStruct{
+	if _, err := gkm.MatterWrite(ctx2, 0x0000, []core.GroupKeyMapStruct{
 		{GroupID: 10, GroupKeySetID: 1, FabricIndex: 2},
 	}); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap fabric 2: %v", err)
 	}
 
 	// Also write a mapping for fabric 3.
-	ksBuf3 := core.KeySetWriteRequest{
-		GroupKeySet: core.GroupKeySetStruct{
-			GroupKeySetID:          2,
-			GroupKeySecurityPolicy: 0,
-			EpochKey0:              make([]byte, 16),
-			EpochStartTime0:        2000,
-		},
-	}
-	ctx3 := im.WithFabricFilter(context.Background(), true, 3)
+	ksBuf3 := keySetWrite(core.GroupKeySetStruct{
+		GroupKeySetID:          2,
+		GroupKeySecurityPolicy: 0,
+		EpochKey0:              make([]byte, 16),
+		EpochStartTime0:        2000,
+	})
+	ctx3 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true})
 	if _, err := gkm.MatterInvoke(ctx3, 0x00, ksBuf3); err != nil {
 		t.Fatalf("KeySetWrite fabric 3: %v", err)
 	}
-	if err := gkm.MatterWrite(ctx3, 0x0000, []core.GroupKeyMapStruct{
+	if _, err := gkm.MatterWrite(ctx3, 0x0000, []core.GroupKeyMapStruct{
 		{GroupID: 20, GroupKeySetID: 2, FabricIndex: 3},
 	}); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap fabric 3: %v", err)
 	}
 
 	// MatterReadFiltered for fabric 2 must return only fabric-2 entries.
-	v2, ok := gkm.MatterReadFiltered(ctx2, 0x0000)
+	v2, ok := gkm.MatterRead(ctx2, 0x0000)
 	if !ok {
 		t.Fatal("MatterReadFiltered fabric 2 GroupKeyMap: ok=false")
 	}
@@ -806,7 +798,7 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	}
 
 	// MatterReadFiltered for fabric 3 must return only fabric-3 entries.
-	v3, ok := gkm.MatterReadFiltered(ctx3, 0x0000)
+	v3, ok := gkm.MatterRead(ctx3, 0x0000)
 	if !ok {
 		t.Fatal("MatterReadFiltered fabric 3 GroupKeyMap: ok=false")
 	}
@@ -822,7 +814,7 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 func TestGKM_MatterRead_GroupKeyMap_FabricZeroFallback(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	v, ok := gkm.MatterRead(0x0000)
+	v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead GroupKeyMap: ok=false")
 	}
@@ -844,28 +836,28 @@ func TestGroupKeyMgmt_MatterDataVersion(t *testing.T) {
 func TestGroupKeyMgmt_MatterReportable(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	list := gkm.MatterReportable()
-	if !slices.Contains(list, uint32(0x0001)) {
-		t.Errorf("MatterReportable() = %v, missing GroupTable (0x0001)", list)
+	list := gkm.MatterDescribe().Reportable
+	if !slices.Contains(list, datatype.AttributeID(0x0001)) {
+		t.Errorf("description Reportable = %v, missing GroupTable (0x0001)", list)
 	}
 	// GroupKeyMap carries quality "N C" since cluster revision 4 (Matter
 	// 1.6.1): changesOmitted, so matter.js never reports its changes.
-	if slices.Contains(list, uint32(0x0000)) {
-		t.Errorf("MatterReportable() = %v, lists GroupKeyMap (0x0000), a changesOmitted attribute", list)
+	if slices.Contains(list, datatype.AttributeID(0x0000)) {
+		t.Errorf("description Reportable = %v, lists GroupKeyMap (0x0000), a changesOmitted attribute", list)
 	}
 }
 
 func TestGroupKeyMgmt_MatterAttributes(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	list := gkm.MatterAttributes()
+	list := gkm.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X", want)
+			t.Errorf("description Attributes missing attr 0x%04X", want)
 		}
 	}
 }
@@ -873,18 +865,18 @@ func TestGroupKeyMgmt_MatterAttributes(t *testing.T) {
 func TestGroupKeyMgmt_MatterAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	list := gkm.MatterAcceptedCommands()
+	list := gkm.MatterDescribe().AcceptedCommands
 	if len(list) == 0 {
-		t.Fatal("MatterAcceptedCommands() is empty")
+		t.Fatal("description AcceptedCommands is empty")
 	}
 }
 
 func TestGroupKeyMgmt_MatterGeneratedCommands(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	list := gkm.MatterGeneratedCommands()
+	list := gkm.MatterDescribe().GeneratedCommands
 	if len(list) == 0 {
-		t.Fatal("MatterGeneratedCommands() is empty")
+		t.Fatal("description GeneratedCommands is empty")
 	}
 }
 
@@ -897,23 +889,23 @@ func TestGroupKeyMgmt_MatterGeneratedCommands(t *testing.T) {
 func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	ctx := im.WithFabricFilter(context.Background(), false, 2)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 
 	initial := []core.GroupKeyMapStruct{
 		{GroupID: 100, GroupKeySetID: 1, FabricIndex: 2},
 		{GroupID: 200, GroupKeySetID: 2, FabricIndex: 2},
 	}
-	if err := gkm.MatterWrite(ctx, 0x0000, initial); err != nil {
+	if _, err := gkm.MatterWrite(ctx, 0x0000, initial); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap (initial): %v", err)
 	}
 
 	// Controller unbinds group 100 by writing a shortened list.
 	shortened := []core.GroupKeyMapStruct{{GroupID: 200, GroupKeySetID: 2, FabricIndex: 2}}
-	if err := gkm.MatterWrite(ctx, 0x0000, shortened); err != nil {
+	if _, err := gkm.MatterWrite(ctx, 0x0000, shortened); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap (shortened): %v", err)
 	}
 
-	v, ok := gkm.MatterReadFiltered(im.WithFabricFilter(ctx, true, 2), 0x0000)
+	v, ok := gkm.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0000)
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false after write")
 	}
@@ -923,10 +915,10 @@ func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 	}
 
 	// An empty write clears the whole fabric-scoped list.
-	if err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{}); err != nil {
+	if _, err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{}); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap (empty): %v", err)
 	}
-	v, _ = gkm.MatterReadFiltered(im.WithFabricFilter(ctx, true, 2), 0x0000)
+	v, _ = gkm.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0000)
 	if got := v.([]core.GroupKeyMapStruct); len(got) != 0 {
 		t.Fatalf("GroupKeyMap after empty write = %+v, want empty", got)
 	}
@@ -957,12 +949,12 @@ func TestGKM_StoredMappingToKeySet0_DroppedAtConstruction(t *testing.T) {
 		}
 	}
 	var logs bytes.Buffer
-	gkm, err := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{Logger: slog.New(slog.NewTextHandler(&logs, nil))})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Logger: slog.New(slog.NewTextHandler(&logs, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fctx := im.WithFabricFilter(ctx, true, fabric)
-	v, _ := gkm.MatterReadFiltered(fctx, 0x0000)
+	fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
+	v, _ := gkm.MatterRead(fctx, 0x0000)
 	if got, want := v.([]core.GroupKeyMapStruct), []core.GroupKeyMapStruct{{GroupID: 0x0103, GroupKeySetID: 5, FabricIndex: fabric}}; !slices.Equal(got, want) {
 		t.Errorf("GroupKeyMap %+v, want %+v (the mapping to key set 0 is not served)", got, want)
 	}
@@ -972,7 +964,7 @@ func TestGKM_StoredMappingToKeySet0_DroppedAtConstruction(t *testing.T) {
 	// An append: the dispatcher writes the fabric's entries as read plus
 	// the new one.
 	appended := append(v.([]core.GroupKeyMapStruct), core.GroupKeyMapStruct{GroupID: 0x0104, GroupKeySetID: 5})
-	if err := gkm.MatterWrite(fctx, 0x0000, appended); err != nil {
+	if _, err := gkm.MatterWrite(fctx, 0x0000, appended); err != nil {
 		t.Fatalf("append after the restart: %v", err)
 	}
 	stored, _ := fs.ListGroupKeyMappings(ctx, fabric)

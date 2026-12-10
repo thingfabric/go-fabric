@@ -15,33 +15,34 @@ package groupkeymanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x003F
-	Name             = "GroupKeyManagement"
-	Revision  uint16 = 4
+	ClusterID datatype.ClusterID = 0x003F
+	Name                         = "GroupKeyManagement"
+	Revision  uint16             = 4
 )
 
 // Attribute ids.
 const (
-	AttrGroupKeyMap           uint32 = 0x0000 // list[GroupKeyMapStruct], M, RW F VM, N C
-	AttrGroupTable            uint32 = 0x0001 // list[GroupInfoMapStruct], M, R F V
-	AttrMaxGroupsPerFabric    uint32 = 0x0002 // uint16, M, R V, F
-	AttrMaxGroupKeysPerFabric uint32 = 0x0003 // uint16, M, R V, F
-	AttrGroupcastAdoption     uint32 = 0x0004 // list[GroupcastAdoptionStruct], P, GCAST, RW F A, N
+	AttrGroupKeyMap           datatype.AttributeID = 0x0000 // list[GroupKeyMapStruct], M, RW F VM, N C
+	AttrGroupTable            datatype.AttributeID = 0x0001 // list[GroupInfoMapStruct], M, R F V
+	AttrMaxGroupsPerFabric    datatype.AttributeID = 0x0002 // uint16, M, R V, F
+	AttrMaxGroupKeysPerFabric datatype.AttributeID = 0x0003 // uint16, M, R V, F
+	AttrGroupcastAdoption     datatype.AttributeID = 0x0004 // list[GroupcastAdoptionStruct], P, GCAST, RW F A, N
 )
 
 // Command ids.
 const (
-	CmdKeySetWrite                  uint32 = 0x00 // request → status, M
-	CmdKeySetRead                   uint32 = 0x01 // request → KeySetReadResponse, M
-	CmdKeySetReadResponse           uint32 = 0x02 // response, M
-	CmdKeySetRemove                 uint32 = 0x03 // request → status, M
-	CmdKeySetReadAllIndices         uint32 = 0x04 // request → KeySetReadAllIndicesResponse, M
-	CmdKeySetReadAllIndicesResponse uint32 = 0x05 // response, M
+	CmdKeySetWrite                  datatype.CommandID = 0x00 // request → status, M
+	CmdKeySetRead                   datatype.CommandID = 0x01 // request → KeySetReadResponse, M
+	CmdKeySetReadResponse           datatype.CommandID = 0x02 // response, M
+	CmdKeySetRemove                 datatype.CommandID = 0x03 // request → status, M
+	CmdKeySetReadAllIndices         datatype.CommandID = 0x04 // request → KeySetReadAllIndicesResponse, M
+	CmdKeySetReadAllIndicesResponse datatype.CommandID = 0x05 // response, M
 )
 
 // Feature is a GroupKeyManagement FeatureMap bit.
@@ -55,15 +56,15 @@ const (
 
 // GroupcastAdoptionStruct is the GroupcastAdoptionStruct struct.
 type GroupcastAdoptionStruct struct {
-	GroupcastAdopted bool  // 0: bool, M
-	FabricIndex      uint8 // 254: FabricIndex, M, 1 to 254
+	GroupcastAdopted bool                 // 0: bool, M
+	FabricIndex      datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v GroupcastAdoptionStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutBool(enc, tlv.ContextTag(0), v.GroupcastAdopted)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -71,7 +72,7 @@ func (v GroupcastAdoptionStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *GroupcastAdoptionStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GroupcastAdoptionStruct",
 		spec.Bind(0, "GroupcastAdopted", true, &v.GroupcastAdopted, spec.DecodeBool),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -83,29 +84,29 @@ var GroupcastAdoptionStructDef = &spec.Struct{Name: "GroupcastAdoptionStruct", F
 
 // GroupInfoMapStruct is the GroupInfoMapStruct struct.
 type GroupInfoMapStruct struct {
-	GroupId     uint16   // 1: group-id, M
-	Endpoints   []uint16 // 2: list[endpoint-no], M, min 1
-	GroupName   *string  // 3: string, O, max 16
-	FabricIndex uint8    // 254: FabricIndex, M, 1 to 254
+	GroupId     datatype.GroupID          // 1: group-id, M
+	Endpoints   []datatype.EndpointNumber // 2: list[endpoint-no], M, min 1
+	GroupName   *string                   // 3: string, O, max 16
+	FabricIndex datatype.FabricIndex      // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v GroupInfoMapStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupId)
-	spec.PutList(spec.PutUint[uint16])(enc, tlv.ContextTag(2), v.Endpoints)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
+	spec.PutList(spec.PutUint[datatype.EndpointNumber])(enc, tlv.ContextTag(2), v.Endpoints)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.GroupName, spec.PutString)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *GroupInfoMapStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GroupInfoMapStruct",
-		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
-		spec.Bind(2, "Endpoints", true, &v.Endpoints, spec.DecodeListIn(spec.DecodeUint[uint16](16), 1, 2147483647)),
+		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
+		spec.Bind(2, "Endpoints", true, &v.Endpoints, spec.DecodeListIn(spec.DecodeUint[datatype.EndpointNumber](16), 1, 2147483647)),
 		spec.Bind(3, "GroupName", false, &v.GroupName, spec.DecodeOptional(spec.DecodeStringIn(0, 16))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -114,11 +115,11 @@ func (v *GroupInfoMapStruct) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v GroupInfoMapStruct) Clone() GroupInfoMapStruct {
 	c := v
-	c.Endpoints = func(s []uint16) []uint16 {
+	c.Endpoints = func(s []datatype.EndpointNumber) []datatype.EndpointNumber {
 		if s == nil {
 			return nil
 		}
-		out := make([]uint16, len(s))
+		out := make([]datatype.EndpointNumber, len(s))
 		copy(out, s)
 		return out
 	}(v.Endpoints)
@@ -142,26 +143,26 @@ var GroupInfoMapStructDef = &spec.Struct{Name: "GroupInfoMapStruct", Fields: []s
 
 // GroupKeyMapStruct is the GroupKeyMapStruct struct.
 type GroupKeyMapStruct struct {
-	GroupId       uint16 // 1: group-id, M
-	GroupKeySetId uint16 // 2: uint16, M, 1 to 65535
-	FabricIndex   uint8  // 254: FabricIndex, M, 1 to 254
+	GroupId       datatype.GroupID     // 1: group-id, M
+	GroupKeySetId uint16               // 2: uint16, M, 1 to 65535
+	FabricIndex   datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v GroupKeyMapStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(1), v.GroupId)
 	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.GroupKeySetId)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *GroupKeyMapStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "GroupKeyMapStruct",
-		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(2, "GroupKeySetId", true, &v.GroupKeySetId, spec.DecodeUintIn[uint16](16, 1, 65535)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -213,7 +214,7 @@ type GroupKeySetStruct struct {
 	EpochKey2               spec.Nullable[[]byte]        // 6: octstr, M, 16, X
 	EpochStartTime2         spec.Nullable[uint64]        // 7: epoch-us, M, X
 	GroupKeyMulticastPolicy *GroupKeyMulticastPolicyEnum // 8: GroupKeyMulticastPolicyEnum, O
-	FabricIndex             *uint8                       // 254: FabricIndex, O, 1 to 254
+	FabricIndex             *datatype.FabricIndex        // 254: FabricIndex, O, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -228,7 +229,7 @@ func (v GroupKeySetStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutNullable(spec.PutBytes)(enc, tlv.ContextTag(6), v.EpochKey2)
 	spec.PutNullable(spec.PutUint[uint64])(enc, tlv.ContextTag(7), v.EpochStartTime2)
 	spec.PutOptional(enc, tlv.ContextTag(8), v.GroupKeyMulticastPolicy, spec.PutUint[GroupKeyMulticastPolicyEnum])
-	spec.PutOptional(enc, tlv.ContextTag(254), v.FabricIndex, spec.PutUint[uint8])
+	spec.PutOptional(enc, tlv.ContextTag(254), v.FabricIndex, spec.PutUint[datatype.FabricIndex])
 	_ = enc.EndContainer()
 }
 
@@ -244,7 +245,7 @@ func (v *GroupKeySetStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(6, "EpochKey2", true, &v.EpochKey2, spec.DecodeNullable(spec.DecodeBytesIn(16, 16))),
 		spec.Bind(7, "EpochStartTime2", true, &v.EpochStartTime2, spec.DecodeNullable(spec.DecodeUint[uint64](64))),
 		spec.Bind(8, "GroupKeyMulticastPolicy", false, &v.GroupKeyMulticastPolicy, spec.DecodeOptional(spec.DecodeUint[GroupKeyMulticastPolicyEnum](8))),
-		spec.Bind(254, "FabricIndex", false, &v.FabricIndex, spec.DecodeOptional(spec.DecodeUintIn[uint8](8, 1, 254))),
+		spec.Bind(254, "FabricIndex", false, &v.FabricIndex, spec.DecodeOptional(spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254))),
 	)
 }
 
@@ -284,7 +285,7 @@ func (v GroupKeySetStruct) Clone() GroupKeySetStruct {
 		x := *p
 		return &x
 	}(v.GroupKeyMulticastPolicy)
-	c.FabricIndex = func(p *uint8) *uint8 {
+	c.FabricIndex = func(p *datatype.FabricIndex) *datatype.FabricIndex {
 		if p == nil {
 			return nil
 		}
@@ -384,7 +385,7 @@ func (v KeySetReadResponse) Clone() KeySetReadResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (KeySetReadResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (KeySetReadResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdKeySetReadResponse
 }
 
@@ -457,7 +458,7 @@ func (v KeySetReadAllIndicesResponse) Clone() KeySetReadAllIndicesResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (KeySetReadAllIndicesResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (KeySetReadAllIndicesResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdKeySetReadAllIndicesResponse
 }
 

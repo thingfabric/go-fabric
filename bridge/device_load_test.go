@@ -7,9 +7,12 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/tlv"
@@ -25,10 +28,10 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newReachabilityBridge(t, nil)
-		gd := mattercore.NewGeneralDiagnostics(mattercore.BootReasonPowerOnReboot)
-		b.AttachRootClusters([]contract.ClusterServer{gd})
+		gd := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot}))
+		mustAttachRoot(t, b, []contract.ClusterServer{gd})
 
-		if attrs := gd.MatterAttributes(); !contains(attrs, 0x000A) {
+		if attrs := gd.MatterDescribe().Attributes; !contains(attrs, 0x000A) {
 			t.Fatalf("AttributeList %v lacks DeviceLoadStatus", attrs)
 		}
 		b.load.imReceived.Add(5)
@@ -43,12 +46,12 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		}
 		attachSpied(b, mgr)
 
-		v, ok := gd.MatterReadFiltered(im.WithFabricFilter(context.Background(), false, 3), 0x000A)
+		v, ok := gd.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3}), 0x000A)
 		if !ok {
 			t.Fatal("DeviceLoadStatus not served")
 		}
-		got := v.(mattercore.DeviceLoadStruct)
-		want := mattercore.DeviceLoadStruct{
+		got := v.(gendiagdef.DeviceLoadStruct)
+		want := gendiagdef.DeviceLoadStruct{
 			CurrentSubscriptions: 1, TotalSubscriptionsEstablished: 2,
 			TotalInteractionModelMessagesSent: 3, TotalInteractionModelMessagesReceived: 5,
 		}
@@ -73,13 +76,13 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		if m[0] != uint64(1) || m[2] != uint64(2) || m[3] != uint64(3) || m[4] != uint64(5) {
 			t.Errorf("wire struct %v", m)
 		}
-		if fm, _ := gd.MatterRead(cluster.AttrGlobalFeatureMap); fm == nil {
+		if fm, _ := gd.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm == nil {
 			t.Error("FeatureMap missing")
 		}
 	})
 }
 
-func contains(ids []uint32, id uint32) bool {
+func contains[T ~uint32](ids []T, id T) bool {
 	for _, x := range ids {
 		if x == id {
 			return true
@@ -99,11 +102,11 @@ func TestDeviceLoadCountsPerFabric(t *testing.T) {
 	mgr := newSpiedManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {}, nil)
 	for _, s := range []struct {
 		session uint16
-		fabric  uint8
+		fabric  datatype.FabricIndex
 		peer    uint64
 	}{{7, 1, 0x1111}, {7, 1, 0x1111}, {8, 2, 0x2222}} {
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-			FabricIndex: s.fabric, PeerNodeID: s.peer, SessionID: s.session, MaxIntervalCeiling: 60,
+			FabricIndex: s.fabric, PeerNodeID: datatype.NodeID(s.peer), SessionID: datatype.SessionID(s.session), MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: 0x28, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}},
 		}); err != nil {
 			t.Fatal(err)
@@ -111,7 +114,7 @@ func TestDeviceLoadCountsPerFabric(t *testing.T) {
 	}
 	b.subManager = mgr
 	for _, c := range []struct {
-		fabric    uint8
+		fabric    datatype.FabricIndex
 		forFabric uint16
 	}{{1, 2}, {2, 1}, {3, 0}, {0, 0}} {
 		got := b.DeviceLoad(c.fabric)
@@ -135,10 +138,10 @@ func TestDeviceLoadClamps(t *testing.T) {
 		}
 	}
 	for _, c := range []struct {
-		n    uint64
+		n    datatype.NodeID
 		want uint32
 	}{{0, 0}, {0xFFFF_FFFE, 0xFFFF_FFFE}, {0xFFFF_FFFF, 0xFFFF_FFFF}, {1 << 32, 0xFFFF_FFFF}, {1<<32 + 1, 0xFFFF_FFFF}} {
-		if got := clampUint32(c.n); got != c.want {
+		if got := clampUint32(uint64(c.n)); got != c.want {
 			t.Errorf("clampUint32(%#x) = %#x, want %#x", c.n, got, c.want)
 		}
 	}

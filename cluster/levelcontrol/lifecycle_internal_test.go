@@ -16,7 +16,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -54,7 +56,7 @@ func (o *lcOnOff) SetOnOff(_ context.Context, on bool) error {
 
 // TestNativeSourceQuiesceDropsTheOwedSwitchOff holds R2-P6-fsm-1406: on
 // the hand-off path, a "with On/Off" ramp to the minimum arms a deadline
-// that switches the device off; MatterQuiesce drops it, so no timer of the
+// that switches the device off; MatterClose drops it, so no timer of the
 // server outlives it, and releases the device's notifier the source
 // subscribed to. A later ramp subscribes again: the server stays usable.
 func TestNativeSourceQuiesceDropsTheOwedSwitchOff(t *testing.T) {
@@ -62,10 +64,10 @@ func TestNativeSourceQuiesceDropsTheOwedSwitchOff(t *testing.T) {
 	dev, oo := &lcRamp{}, &lcOnOff{}
 	oo.on.Store(true)
 	src := NewNativeSource(dev, oo, NativeConfig{Clock: fc})
-	srv := NewServer(Config{Source: src})
+	srv := mustServer(New(PortConfig{Source: src}))
 	ramp := func() {
 		t.Helper()
-		if _, err := srv.MatterInvoke(context.Background(), lvldef.CmdMoveToLevelWithOnOff,
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.CmdMoveToLevelWithOnOff,
 			lvldef.MoveToLevelWithOnOffRequest{Level: 0, TransitionTime: spec.ValueOf(uint16(10))}); err != nil {
 			t.Fatal(err)
 		}
@@ -74,16 +76,16 @@ func TestNativeSourceQuiesceDropsTheOwedSwitchOff(t *testing.T) {
 	if fc.Pending() == 0 {
 		t.Fatal("no switch-off deadline armed; the test proves nothing")
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 	fc.Advance(2 * time.Second)
 	if n := oo.offs.Load(); n != 0 {
-		t.Errorf("the owed switch-off ran %d time(s) after MatterQuiesce, want 0", n)
+		t.Errorf("the owed switch-off ran %d time(s) after MatterClose, want 0", n)
 	}
 	if n := fc.Pending(); n != 0 {
-		t.Errorf("%d timer(s) armed after MatterQuiesce, want 0", n)
+		t.Errorf("%d timer(s) armed after MatterClose, want 0", n)
 	}
 	if s, u := dev.subs.Load(), dev.unsubs.Load(); s != u {
-		t.Errorf("after MatterQuiesce %d subscription(s), %d released; the source keeps the device's notifier", s, u)
+		t.Errorf("after MatterClose %d subscription(s), %d released; the source keeps the device's notifier", s, u)
 	}
 	ramp()
 	fc.Advance(2 * time.Second)
@@ -122,7 +124,7 @@ func (l *lcLevel) CurrentLevel() (uint8, bool) {
 func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 	src := &lcLevel{entered: make(chan struct{}), release: make(chan struct{})}
 	src.level.Store(10)
-	s := newServer(sourceOf(src), featureMap)
+	s := newServer(sourceOf(src), lvldef.FeatureOnOff)
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() { defer wg.Done(); s.observeLevel(nil, contract.OriginHostSet) }()
@@ -152,7 +154,7 @@ func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 func TestSupersededTransitionKeepsTheNewCoupling(t *testing.T) {
 	oo := &lcOnOff{}
 	oo.on.Store(true)
-	s := newServer(sourceOf(&lcLevel{entered: make(chan struct{}), release: make(chan struct{})}), featureMap)
+	s := newServer(sourceOf(&lcLevel{entered: make(chan struct{}), release: make(chan struct{})}), lvldef.FeatureOnOff)
 	s.onOff = oo
 	old := s.nextCoupling()
 	if _, err := s.couple(context.Background(), old, true, 0, 0); err != nil {
@@ -195,10 +197,10 @@ func (p *lcPort) SetOptions(_ context.Context, o lvldef.OptionsBitmap) error {
 // nothing, as its documentation says.
 func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	port := &lcPort{}
-	s := NewServer(Config{Source: port})
+	s := mustServer(New(PortConfig{Source: port}))
 	var reports atomic.Int32
 	s.OnAttributeChange(func(contract.Change) { reports.Add(1) })
-	err := s.SetAttributes(map[uint32]any{AttrOptions: OptionExecuteIfOff, AttrOnLevel: uint8(5)})
+	err := s.SetAttributes(specbase.Values{lvldef.AttrOptions: OptionExecuteIfOff, lvldef.AttrOnLevel: uint8(5)})
 	if err == nil {
 		t.Fatal("the refused set succeeded")
 	}
@@ -210,9 +212,10 @@ func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	}
 }
 
-// TestRawPayloadKeepsTheDecoderStatus holds R2-P6-wire-1416 over the four
-// raw-payload decoders: a field the decoder refuses with a status of its
-// own answers that status (CONSTRAINT_ERROR for a value above the field's
+// TestRawPayloadKeepsTheDecoderStatus holds R2-P6-wire-1416 over the
+// definition's decoders of the four payloads, which replaced the
+// hand-written raw-payload ones: a field refused with a status of its own
+// answers that status (CONSTRAINT_ERROR for a value above the field's
 // width), never INVALID_COMMAND in its place.
 func TestRawPayloadKeepsTheDecoderStatus(t *testing.T) {
 	e := tlv.NewEncoder()
@@ -225,15 +228,21 @@ func TestRawPayloadKeepsTheDecoderStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoders := map[string]func() error{
-		"MoveToLevel": func() error { _, err := moveToLevelRequestFrom("MoveToLevel", payload); return err },
-		"Move":        func() error { _, err := moveRequestFrom("Move", payload); return err },
-		"Step":        func() error { _, err := stepRequestFrom("Step", payload); return err },
-		"Stop":        func() error { _, err := stopRequestFrom("Stop", payload); return err },
-	}
-	for name, decode := range decoders {
+	for name, id := range map[string]datatype.CommandID{
+		"MoveToLevel": lvldef.CmdMoveToLevel, "Move": lvldef.CmdMove, "Step": lvldef.CmdStep, "Stop": lvldef.CmdStop,
+	} {
+		dec := tlv.NewDecoder(payload)
+		el, err := dec.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := spec.ReadContainer(dec, el)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = lvldef.Definition.Command(id, spec.Request).DecodeRequest(n)
 		var st im.StatusCodeError
-		if err := decode(); !errors.As(err, &st) || st.MatterStatusCode() != im.StatusConstraintError {
+		if !errors.As(err, &st) || st.MatterStatusCode() != im.StatusConstraintError {
 			t.Errorf("%s with field 0 = 1000: %v, want CONSTRAINT_ERROR", name, err)
 		}
 	}

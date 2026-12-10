@@ -11,6 +11,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -39,7 +41,7 @@ const i507Host = "node1234.local"
 type sigma1Sent struct {
 	at      time.Duration
 	to      string
-	counter uint32
+	counter datatype.MessageCounter
 	first   bool // the first transmission of its message counter
 }
 
@@ -102,13 +104,13 @@ func (r *rig507) collect() {
 		select {
 		case d := <-r.udp.ch:
 			u := decodeUnsecured(r.t, d.bytes)
-			if u.proto.Opcode != mrp.SCOpcodeSigma1 {
+			if mrp.SCOpcode(u.proto.Opcode) != mrp.SCOpcodeSigma1 {
 				continue
 			}
 			c := u.hdr.MessageCounter
-			first := !r.seen[c]
+			first := !r.seen[uint32(c)]
 			r.sent = append(r.sent, sigma1Sent{at: r.now(), to: d.to.String(), counter: c, first: first})
-			r.seen[c] = true
+			r.seen[uint32(c)] = true
 			if first && r.respond != nil {
 				r.respond(u, d.to.String())
 				synctest.Wait()
@@ -449,7 +451,7 @@ func TestIssue507_BusyNodeAcrossFlips(t *testing.T) {
 		r := newRig507(t)
 		r.respond = func(u unsecured, to string) {
 			if to == addr1 {
-				r.status(u, addr1, generalStatusBusy, secureChannelStatusBusy, busyData(65535))
+				r.status(u, addr1, mrp.GeneralStatusBusy, mrp.SecureChannelStatusBusy, busyData(65535))
 			}
 		}
 		p := r.peer(i507Host)
@@ -499,9 +501,9 @@ func TestIssue507_LinkLocalAttemptOutlivesTwoMinutes(t *testing.T) {
 		var first uint32
 		for _, s := range r.sent {
 			if s.to == routerLL && s.first && first == 0 {
-				first = s.counter
+				first = uint32(s.counter)
 			}
-			if s.to == routerLL && s.counter == first {
+			if s.to == routerLL && s.counter == datatype.MessageCounter(first) {
 				all = append(all, s.at-fresh[0])
 			}
 		}

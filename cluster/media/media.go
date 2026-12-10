@@ -27,13 +27,14 @@
 // the change (checked against the definition, a data-version bump and a
 // change report for what moved); one that fails leaves the state as it
 // was, as a matter.js transaction rolls back when its command throws. A
-// change the device makes on its own goes through the server's SetState or
-// its SetAttributes — the typed Set of the cluster's generated server — and
+// change the device makes on its own goes through the server's
+// SetAttributes with the cluster's generated Patch, and
 // is the state the next command is handed. A command's changes report
 // [contract.OriginCommand], the host's [contract.OriginHostSet].
 //
-// A command answers the port's error as its status: a [StatusError] with
-// its IM status, any other error FAILURE. A command the cluster's
+// A command answers the port's error as its status: a
+// [contract.StatusError] (or any error that carries an IM status,
+// [specserver.CarriesStatus]) with its status, any other error FAILURE. A command the cluster's
 // conformance makes optional is accepted only when the port implements it
 // — matter.js leaves an unimplemented command out of AcceptedCommandList
 // and answers it UNSUPPORTED_COMMAND (packages/node/src/node/integration/
@@ -57,7 +58,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // Construction errors; each error a constructor returns wraps one of these
@@ -73,43 +76,16 @@ var (
 	ErrNotImplemented = errors.New("media: the port does not implement a required command")
 )
 
-// StatusError is a port's answer to a command with an IM status other than
-// FAILURE: a command handler returns it, and the invoke answers Status. A
-// cluster-specific status a response command carries (its StatusEnum) is
-// the response's field, not this error.
-type StatusError struct {
-	// Status is the IM status the invoke answers.
-	Status im.StatusCode
-	// Err optionally says why; it is not sent.
-	Err error
-}
-
-// Error implements error.
-func (e StatusError) Error() string {
-	if e.Err != nil {
-		return fmt.Sprintf("media: command answered %s: %v", e.Status, e.Err)
-	}
-	return fmt.Sprintf("media: command answered %s", e.Status)
-}
-
-// Unwrap returns the cause.
-func (e StatusError) Unwrap() error { return e.Err }
-
-// MatterStatusCode implements [im.StatusCodeError].
-func (e StatusError) MatterStatusCode() im.StatusCode { return e.Status }
-
-// commandStatus maps a port's error to the invoke's: a [StatusError] or any
-// other [im.StatusCodeError] keeps its status, every other error is
-// FAILURE.
+// commandStatus maps a port's error to the invoke's: an error that
+// carries a status — a host's [contract.StatusError], a cluster/spec
+// status error ([specserver.CarriesStatus]) — keeps it, every other error
+// is FAILURE. A cluster-specific status a response command carries (its
+// StatusEnum) is the response's field, not the error.
 func commandStatus(err error) error {
-	if err == nil {
-		return nil
-	}
-	var sce im.StatusCodeError
-	if errors.As(err, &sce) {
+	if err == nil || specserver.CarriesStatus(err) {
 		return err
 	}
-	return StatusError{Status: im.StatusFailure, Err: err}
+	return spec.Errorf(im.StatusFailure, "media: command answered %s: %w", im.StatusFailure, err)
 }
 
 // request converts a command's decoded fields to the generated request
@@ -131,7 +107,7 @@ func request[Req any](fields any) (Req, error) {
 			return zero, nil
 		}
 	}
-	return zero, StatusError{Status: im.StatusInvalidCommand, Err: fmt.Errorf("media: fields %T, want %T", fields, zero)}
+	return zero, spec.Errorf(im.StatusInvalidCommand, "media: command answered %s: media: fields %T, want %T", im.StatusInvalidCommand, fields, zero)
 }
 
 // emptyStruct reports whether t is a struct without fields.
@@ -141,7 +117,7 @@ func emptyStruct(t reflect.Type) bool {
 
 // handlers collects a server's command handlers before construction:
 // [specserver.New] refuses a mandatory command without one.
-type handlers map[uint32]specserver.CommandHandler
+type handlers map[datatype.CommandID]specserver.CommandHandler
 
 // newServer is [specserver.New]; a mandatory command left without a
 // handler — the port does not implement it — is [ErrNotImplemented]
@@ -157,7 +133,7 @@ func newServer(def *spec.Cluster, opts specserver.Selection, cfg specserver.Conf
 // handle registers fn for cmdID in h: the request is decoded into Req,
 // fn's error becomes the invoke's status (commandStatus) and its result
 // the response payload.
-func handle[Req any](h handlers, cmdID uint32, fn func(ctx context.Context, req Req) (any, error)) {
+func handle[Req any](h handlers, cmdID datatype.CommandID, fn func(ctx context.Context, req Req) (any, error)) {
 	h[cmdID] = func(ctx context.Context, fields any) (any, error) {
 		req, err := request[Req](fields)
 		if err != nil {
@@ -173,7 +149,7 @@ func handle[Req any](h handlers, cmdID uint32, fn func(ctx context.Context, req 
 
 // handleState registers fn for cmdID in h as a command of the state s:
 // fn changes a copy of the state, committed when it succeeds.
-func handleState[Req, S any](h handlers, s *stateful[S], cmdID uint32, fn func(ctx context.Context, st *S, req Req) (any, error)) {
+func handleState[Req, S any](h handlers, s *stateful[S], cmdID datatype.CommandID, fn func(ctx context.Context, st *S, req Req) (any, error)) {
 	handle(h, cmdID, func(ctx context.Context, req Req) (any, error) {
 		return s.transact(func(st *S) (any, error) { return fn(ctx, st, req) })
 	})
@@ -184,8 +160,9 @@ func statusOnly[Req, S any](fn func(ctx context.Context, st *S, req Req) error) 
 	return func(ctx context.Context, st *S, req Req) (any, error) { return nil, fn(ctx, st, req) }
 }
 
-// uint16sOr is l, or absent when l is nil.
-func uint16sOr(l []uint16) any {
+// uintsOr is l, or absent when l is nil: a list of 16-bit ids or
+// numbers (CatalogList, AllowedVendorList) as the server serves it.
+func uintsOr[T ~uint16](l []T) any {
 	if l == nil {
 		return absent
 	}
@@ -195,15 +172,15 @@ func uint16sOr(l []uint16) any {
 // command is one request command of a cluster: its id and whether the
 // port implements it.
 type command struct {
-	id          uint32
+	id          datatype.CommandID
 	implemented bool
 }
 
 // optionalCommands lists the commands among cmds the port implements, for
 // specserver.Selection.Commands: a conformance-optional command is accepted only
 // then.
-func optionalCommands(cmds []command) []uint32 {
-	var out []uint32
+func optionalCommands(cmds []command) []datatype.CommandID {
+	var out []datatype.CommandID
 	for _, c := range cmds {
 		if c.implemented {
 			out = append(out, c.id)
@@ -248,8 +225,8 @@ func checkState(srv *specserver.Server) error {
 // served keeps the values of the attributes srv serves. An attribute the
 // state leaves unset (absent) that srv serves is refused
 // ([ErrMissingState]): it would read as nothing.
-func served(srv *specserver.Server, values map[uint32]any) (map[uint32]any, error) {
-	out := make(map[uint32]any, len(values))
+func served(srv *specserver.Server, values map[datatype.AttributeID]any) (map[datatype.AttributeID]any, error) {
+	out := make(map[datatype.AttributeID]any, len(values))
 	for id, v := range values {
 		if !srv.Serves(id) {
 			continue
@@ -311,12 +288,12 @@ func nullOr[T any](p *T) any {
 }
 
 // stateful is the command transaction of a server with state S: one
-// command or SetState at a time, the port changing a copy that is committed
+// command or host change at a time, the port changing a copy that is committed
 // only when the command succeeds.
 type stateful[S any] struct {
 	srv *specserver.Server
 	// values maps a state to the attribute values it reports.
-	values func(S) map[uint32]any
+	values func(S) map[datatype.AttributeID]any
 	// clone copies a state so a port changing it touches no committed
 	// value.
 	clone func(S) S
@@ -327,7 +304,7 @@ type stateful[S any] struct {
 	// op is the command queue: a command holds it from its copy of the
 	// state through its commit, across the port call, so commands run one
 	// at a time; the host never takes it. mu guards state and is released
-	// while the port runs, so the port may call SetState (ADR 0026 P6,
+	// while the port runs, so the port may call SetAttributes (ADR 0026 P6,
 	// by_design BD-Matter-HostPort-OutsideTheSetterLock).
 	op sync.Mutex
 	// mu guards clone, read, srv, state and values.
@@ -336,13 +313,13 @@ type stateful[S any] struct {
 }
 
 // init commits the initial state; the server's checks apply.
-func (s *stateful[S]) init(srv *specserver.Server, st S, values func(S) map[uint32]any, clone func(S) S, read func(*specserver.Server) S) error {
+func (s *stateful[S]) init(srv *specserver.Server, st S, values func(S) map[datatype.AttributeID]any, clone func(S) S, read func(*specserver.Server) S) error {
 	s.srv, s.values, s.clone, s.read = srv, values, clone, read
 	vals, err := served(srv, values(st))
 	if err != nil {
 		return err
 	}
-	if err := srv.SetAttributes(vals); err != nil {
+	if err := srv.SetAttributes(specbase.Values(vals)); err != nil {
 		return err
 	}
 	s.state = clone(st)
@@ -365,23 +342,14 @@ func (s *stateful[S]) State() S {
 	return s.clone(s.state)
 }
 
-// SetState commits st, a change the device made: every value is checked
-// against the definition (an error changes nothing), and what moved is
-// reported with one data-version bump.
-func (s *stateful[S]) SetState(st S) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.commitLocked(contract.OriginHostSet, st)
-}
-
 // setAttributes is the server's [specserver.AttributeSetter]: the host's own
 // change, checked and stored all or nothing by the store and reported as
 // [contract.OriginHostSet]; the state then holds what the store holds, so
 // the next command is handed it.
-func (s *stateful[S]) setAttributes(values map[uint32]any) error {
+func (s *stateful[S]) setAttributes(values map[datatype.AttributeID]any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.srv.SetAttributes(values); err != nil {
+	if err := s.srv.SetAttributes(specbase.Values(values)); err != nil {
 		return err
 	}
 	s.state = s.clone(s.read(s.srv))
@@ -394,7 +362,7 @@ func (s *stateful[S]) commitLocked(origin contract.Origin, st S) error {
 	if err != nil {
 		return err
 	}
-	if err := s.srv.SetAttributesFrom(origin, vals); err != nil {
+	if err := s.srv.SetAttributesFrom(origin, specbase.Values(vals)); err != nil {
 		return err
 	}
 	s.state = s.clone(st)
@@ -403,7 +371,7 @@ func (s *stateful[S]) commitLocked(origin contract.Origin, st S) error {
 
 // transact runs fn on a copy of the state and commits the copy when fn
 // succeeds; a state the definition refuses fails the command with
-// FAILURE. fn — the host port — runs without mu: a SetState it makes
+// FAILURE. fn — the host port — runs without mu: a SetAttributes it makes
 // meanwhile is overwritten by the command's commit (the command wins the
 // overlap).
 func (s *stateful[S]) transact(fn func(st *S) (any, error)) (any, error) {
@@ -419,7 +387,7 @@ func (s *stateful[S]) transact(fn func(st *S) (any, error)) (any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.commitLocked(contract.OriginCommand, next); err != nil {
-		return nil, StatusError{Status: im.StatusFailure, Err: err}
+		return nil, spec.Errorf(im.StatusFailure, "media: command answered %s: %w", im.StatusFailure, err)
 	}
 	return resp, nil
 }

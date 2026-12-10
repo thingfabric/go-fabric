@@ -30,7 +30,7 @@ func surfaceNode(t *testing.T, p surface.Policies) *node.Node {
 
 func light(t *testing.T, key string, p *surface.Policies) *device.OnOffLight {
 	t.Helper()
-	d, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{})})
+	d, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestAddRefusesOtherSurfacePolicies(t *testing.T) {
 		t.Fatalf("Replace with a device under other policies: %v", err)
 	}
 	// A part is checked like its owner.
-	owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestNodeSurface(t *testing.T) {
 	ctx := context.Background()
 	n := surfaceNode(t, surface.Policies{})
 	agg := n.Aggregator()
-	owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}

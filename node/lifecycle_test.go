@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -19,7 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-func lifecycleAttr(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+func lifecycleAttr(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -31,7 +32,7 @@ func TestDeviceReachableAndRename(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	lamp, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,11 +88,11 @@ func TestAggregatorReplaceAndTopology(t *testing.T) {
 	opts := func(key string) device.Options {
 		return device.Options{StableKey: endpoint.StringKey(key), Name: key}
 	}
-	lamp, err := device.NewOnOffLight(opts("lamp"))
+	lamp, err := device.NewOnOffLight(context.Background(), opts("lamp"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	plug, err := device.NewOnOffPlugInUnit(opts("plug"))
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), opts("plug"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +136,7 @@ func TestAggregatorReplaceAndTopology(t *testing.T) {
 		t.Fatalf("the priming report carried the DeviceTypeList %d times, want once", primed)
 	}
 
-	dimmer, err := device.NewDimmableLight(opts("lamp"))
+	dimmer, err := device.NewDimmableLight(context.Background(), opts("lamp"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +189,7 @@ func TestAggregatorReplaceAndTopology(t *testing.T) {
 	if got := keys(); !slices.Equal(got, []string{"lamp"}) {
 		t.Errorf("Topology after Remove: %v, want [lamp]", got)
 	}
-	if d := n.Topology().Devices[0]; d.Added != node.Endpoint(dimmer) || d.DeviceType != uint16(device.DimmableLightID) {
+	if d := n.Topology().Devices[0]; d.Added != node.Endpoint(dimmer) || d.DeviceType != device.DimmableLightID {
 		t.Errorf("Topology's device %+v, want the replacement", d)
 	}
 }
@@ -202,7 +203,7 @@ func TestDeviceReachableReachesSubscription(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	lamp, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}

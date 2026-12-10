@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -106,7 +107,7 @@ func TestDeviceTypeOutsideNodeScope(t *testing.T) {
 	top := f.add("top", nil, dtAggregator)
 	lamp := light(f, top, "lamp")
 	wantKinds(t, f.check(l, lamp))
-	if newDTPass(f, l).treeRootOf(lamp.id) != top.id {
+	if newDTPass(f, l).treeRootOf(datatype.EndpointNumber(lamp.id)) != datatype.EndpointNumber(top.id) {
 		t.Error("tree root wrong")
 	}
 
@@ -114,10 +115,10 @@ func TestDeviceTypeOutsideNodeScope(t *testing.T) {
 	inner := g.add("inner", root, dtRootNode)
 	deep := light(g, inner, "deep")
 	p := newDTPass(g, l)
-	if p.isInScope(deep.id, root.id) || !p.isInScope(deep.id, inner.id) {
+	if p.isInScope(datatype.EndpointNumber(deep.id), datatype.EndpointNumber(root.id)) || !p.isInScope(datatype.EndpointNumber(deep.id), datatype.EndpointNumber(inner.id)) {
 		t.Error("node scope boundaries wrong")
 	}
-	if slices.Contains(p.nodeScopeOf(root.id), deep.id) || slices.Contains(p.of(root.id).compositionScope(), inner.id) {
+	if slices.Contains(p.nodeScopeOf(datatype.EndpointNumber(root.id)), datatype.EndpointNumber(deep.id)) || slices.Contains(p.of(datatype.EndpointNumber(root.id)).compositionScope(), datatype.EndpointNumber(inner.id)) {
 		t.Error("the outer node scope or composition enters the inner node")
 	}
 	if got := ValidateDeviceTypes(&Topology{Endpoints: []*Endpoint{nil}}); got != nil {

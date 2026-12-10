@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestBridgedBasicInformationDeclaration (review II, R2-P5-apidev-02,
@@ -20,7 +21,7 @@ import (
 func TestBridgedBasicInformationDeclaration(t *testing.T) {
 	t.Parallel()
 	serial, label := "SN-1", "Desk"
-	d, err := New(OnOffLightType(), testOptions("lamp-sn"), bdbidef.Declare{Initial: bdbidef.Patch{SerialNumber: &serial}})
+	d, err := New(context.Background(), OnOffLightType(), testOptions("lamp-sn"), bdbidef.Declare{Initial: bdbidef.Patch{SerialNumber: &serial}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func TestBridgedBasicInformationDeclaration(t *testing.T) {
 	}
 	opts := testOptions("lamp-label")
 	opts.Name = ""
-	d, err = New(OnOffLightType(), opts, &bdbidef.Declare{Initial: bdbidef.Patch{NodeLabel: &label}})
+	d, err = New(context.Background(), OnOffLightType(), opts, &bdbidef.Declare{Initial: bdbidef.Patch{NodeLabel: &label}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,11 +47,11 @@ func TestBridgedBasicInformationDeclaration(t *testing.T) {
 		want string
 	}{
 		"Features":     {testOptions("a"), bdbidef.Declare{Features: 1}, "Initial only"},
-		"OnWrite":      {testOptions("b"), bdbidef.Declare{OnWrite: func(context.Context, bdbidef.State, uint32) error { return nil }}, "Initial only"},
+		"OnWrite":      {testOptions("b"), bdbidef.Declare{OnWrite: func(context.Context, bdbidef.State, datatype.AttributeID) error { return nil }}, "Initial only"},
 		"Reachable":    {testOptions("c"), bdbidef.Declare{Initial: bdbidef.Patch{Reachable: &reach}}, "not the declaration's"},
 		"stated twice": {named, bdbidef.Declare{Initial: bdbidef.Patch{NodeLabel: &label}}, "one fact twice"},
 	} {
-		_, err := New(OnOffLightType(), tc.opts, tc.decl)
+		_, err := New(context.Background(), OnOffLightType(), tc.opts, tc.decl)
 		if !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v, want ErrConfiguration naming %q", name, err, tc.want)
 		}

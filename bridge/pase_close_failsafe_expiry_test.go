@@ -9,6 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -27,16 +31,17 @@ import (
 type failSafeRig struct {
 	b   *Bridge
 	gc  *core.GeneralCommissioning
+	fs  *core.FailSafeControl
 	clk *clocktest.Fake
 	reg *sessionListingRegistry
 	// send dispatches an ArmFailSafe on the CASE session and reads its
 	// response.
-	send func(exchangeID, expirySeconds uint16)
+	send func(exchangeID datatype.ExchangeID, expirySeconds uint16)
 }
 
 const (
-	failSafeRigCASE uint16 = 91
-	failSafeRigPASE uint16 = 77
+	failSafeRigCASE uint16             = 91
+	failSafeRigPASE datatype.SessionID = 77
 )
 
 // encodeArmFailSafe is an InvokeRequest of GeneralCommissioning.ArmFailSafe
@@ -70,27 +75,25 @@ func newFailSafeRig(t *testing.T) *failSafeRig {
 	var nw *memnet.Network
 	r.b, nw = newStartedBridgeNet(t)
 	r.b.AttachACLLister(endpoint.UnenforcedACL{})
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600, Clock: r.clk,
+	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+		LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600, Clock: r.clk,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	r.gc = gc
-	r.b.AttachRootClusters([]contract.ClusterServer{gc})
+	r.fs = gcRole.Control()
+	mustAttachRoot(t, r.b, []contract.ClusterServer{gc})
 	r.reg = newSessionListingRegistry(
 		operational.SessionInfo{SessionID: failSafeRigPASE, FabricIndex: 1, IsPASE: true},
-		operational.SessionInfo{SessionID: failSafeRigCASE, FabricIndex: 1},
+		operational.SessionInfo{SessionID: datatype.SessionID(failSafeRigCASE), FabricIndex: 1},
 	)
 	r.b.AttachSessionRegistry(r.reg)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, r.b, nw, failSafeRigCASE)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, r.b, nw, datatype.SessionID(failSafeRigCASE))
 	r.b.mu.RLock()
 	inner := r.b.sessions
 	r.b.mu.RUnlock()
 	r.b.AttachSessionLookup(caseOnFabricLookup{SessionLookup: inner, id: failSafeRigCASE, fabric: 1})
-	r.send = func(exchangeID, expirySeconds uint16) {
+	r.send = func(exchangeID datatype.ExchangeID, expirySeconds uint16) {
 		t.Helper()
-		request := encryptIMFromPeer(t, peerSess, failSafeRigCASE, message.ProtocolHeader{
+		request := encryptIMFromPeer(t, peerSess, datatype.SessionID(failSafeRigCASE), message.ProtocolHeader{
 			Opcode: im.OpcodeInvokeRequest, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
 		}, encodeArmFailSafe(t, expirySeconds))
 		if err := r.b.dispatch(context.Background(), request, peerAddr); err != nil {
@@ -106,7 +109,7 @@ func newFailSafeRig(t *testing.T) *failSafeRig {
 
 // waitClosed waits until the registry closed a session and returns the
 // distinct ids it closed.
-func (r *failSafeRig) waitClosed(t *testing.T) []uint16 {
+func (r *failSafeRig) waitClosed(t *testing.T) []datatype.SessionID {
 	t.Helper()
 	r.reg.awaitClose(t)
 	ids := r.reg.closedIDs()
@@ -117,8 +120,8 @@ func (r *failSafeRig) waitClosed(t *testing.T) []uint16 {
 // TestFailSafeExpiryThroughTheBridgeClosesThePASESessions: the bridge
 // clears the PASE sessions when the fail-safe of the root's
 // GeneralCommissioning expires without a CommissioningComplete, for a host
-// that wired nothing for it — no node facade, no fail-safe-expiry hook, no
-// call of Bridge.FailSafeExpired. Mirrors matter.js
+// that wired nothing for it — no node facade, no fail-safe-expiry hook.
+// Mirrors matter.js
 // packages/protocol/src/common/FailsafeContext.ts:281-283 at db91886c
 // (rollback: "1. Terminate any open PASE secure session by clearing any
 // associated Secure Session Context at the Server" → closePaseSession,
@@ -143,7 +146,7 @@ func TestFailSafeExpiryThroughTheBridgeClosesThePASESessions(t *testing.T) {
 				t.Fatalf("sessions closed while the fail-safe is armed = %v, want none", got)
 			}
 			r.clk.Advance(6 * time.Second)
-			if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
+			if got := r.waitClosed(t); !slices.Equal(got, []datatype.SessionID{failSafeRigPASE}) {
 				t.Fatalf("sessions closed after the fail-safe's timer = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
 			}
 		})
@@ -157,7 +160,7 @@ func TestFailSafeExpiryThroughTheBridgeClosesThePASESessions(t *testing.T) {
 			if r.gc.FailSafeArmed() {
 				t.Fatal("ArmFailSafe(0) did not disarm the fail-safe: the test checks nothing")
 			}
-			if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
+			if got := r.waitClosed(t); !slices.Equal(got, []datatype.SessionID{failSafeRigPASE}) {
 				t.Fatalf("sessions closed after ArmFailSafe(0) = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
 			}
 		})
@@ -167,43 +170,16 @@ func TestFailSafeExpiryThroughTheBridgeClosesThePASESessions(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newFailSafeRig(t)
 			r.send(0x3004, 60)
-			r.gc.ExpireFailSafe(context.Background())
-			if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
+			r.fs.ExpireFailSafe(context.Background())
+			if got := r.waitClosed(t); !slices.Equal(got, []datatype.SessionID{failSafeRigPASE}) {
 				t.Fatalf("sessions closed after ExpireFailSafe = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
-			}
-		})
-	})
-	t.Run("a host hook that calls FailSafeExpired as well", func(t *testing.T) {
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			// The wiring the second wave documented: the host's own hook
-			// calls Bridge.FailSafeExpired. It keeps working beside the
-			// bridge's hook, on the timer too — whose context is the one of
-			// the ArmFailSafe that armed it, an interaction long answered.
-			r := newFailSafeRig(t)
-			hostRan := make(chan struct{}, 1)
-			r.gc.SetOnFailSafeExpiry(func(ctx context.Context, _ core.FailSafeExpiry) {
-				r.b.FailSafeExpired(ctx)
-				hostRan <- struct{}{}
-			})
-			r.send(0x3005, 10)
-			r.clk.Advance(11 * time.Second)
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-			defer cancel()
-			select {
-			case <-hostRan:
-			case <-ctx.Done():
-				t.Fatal("the host's fail-safe-expiry hook did not run")
-			}
-			if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
-				t.Fatalf("sessions closed after the fail-safe's timer = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
 			}
 		})
 	})
 }
 
-// TestFailSafeExpiredAfterItsInteractionClosesAtOnce holds the host's call
-// on its own: Bridge.FailSafeExpired with the context of an interaction
+// TestFailSafeExpiredAfterItsInteractionClosesAtOnce holds the bridge's
+// session closer on its own: called with the context of an interaction
 // whose response is out — what a fail-safe's timer hands its hooks, the
 // context of the ArmFailSafe that armed it — closes the sessions at once.
 // Before, the close was registered with that interaction's spent
@@ -214,13 +190,13 @@ func TestFailSafeExpiredAfterItsInteractionClosesAtOnce(t *testing.T) {
 	after := &im.AfterResponse{}
 	ctx := im.WithAfterResponse(context.Background(), after)
 	after.Run() // the interaction's response is out
-	b.FailSafeExpired(ctx)
+	b.failSafeSessionsClosed(ctx)
 	if got := openPASESessions(mgr); got != 0 {
 		t.Errorf("PASE sessions after the fail-safe expired = %d, want 0", got)
 	}
 	// A second call finds nothing and does nothing.
-	b.FailSafeExpired(ctx)
-	b.FailSafeExpired(context.Background())
+	b.failSafeSessionsClosed(ctx)
+	b.failSafeSessionsClosed(context.Background())
 	if got := openPASESessions(mgr); got != 0 {
 		t.Errorf("PASE sessions after a repeated call = %d, want 0", got)
 	}
@@ -237,7 +213,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Run("no closer wired", func(t *testing.T) {
 		t.Parallel()
 		b, mgr, _ := paseCloseBridge(t)
-		w := NewCommissioningWindow()
+		w := NewDisarmedWindowForTest()
 		b.AttachCommissioningWindow(w)
 		if err := w.RevokeWindow(context.Background()); err != nil {
 			t.Fatalf("RevokeWindow: %v", err)
@@ -251,10 +227,10 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 		// The close waits for the command's response
 		// (TC-CADMIN-1.10 step 9).
 		b, mgr, _ := paseCloseBridge(t)
-		w := NewCommissioningWindow()
+		w := NewDisarmedWindowForTest()
 		b.AttachCommissioningWindow(w)
 		after := &im.AfterResponse{}
-		ctx := im.WithAfterResponse(im.WithAuthModePASE(context.Background()), after)
+		ctx := im.WithAfterResponse(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), after)
 		if err := w.RevokeWindow(ctx); err != nil {
 			t.Fatalf("RevokeWindow: %v", err)
 		}
@@ -269,7 +245,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Run("the host's closer still runs", func(t *testing.T) {
 		t.Parallel()
 		b, mgr, _ := paseCloseBridge(t)
-		w := NewCommissioningWindow()
+		w := NewDisarmedWindowForTest()
 		host := &countingPaseCloser{}
 		w.SetPaseSessionCloser(host)
 		b.AttachCommissioningWindow(w)
@@ -287,7 +263,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 		t.Parallel()
 		// Without a bridge there are no sessions to own: the revoke is
 		// what it was.
-		w := NewCommissioningWindow()
+		w := NewDisarmedWindowForTest()
 		if err := w.RevokeWindow(context.Background()); err != nil {
 			t.Fatalf("RevokeWindow: %v", err)
 		}

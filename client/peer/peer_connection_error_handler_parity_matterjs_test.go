@@ -34,7 +34,7 @@ func handlerReturning(d time.Duration) ErrorHandler {
 // that the next Sigma1 follows exactly d later.
 func refusedThenPause(t *testing.T, h *harness, d time.Duration) {
 	t.Helper()
-	h.status(h.sigma1(t, addr1), addr1, mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolInvalidParameter, nil)
+	h.status(h.sigma1(t, addr1), addr1, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam, nil)
 	h.clock.waitTimer(t, d)
 	h.clock.Advance(d - time.Millisecond)
 	if !h.clock.hasTimer(time.Millisecond) {
@@ -85,7 +85,7 @@ func TestPeerConnectionErrorHandlerDelayContract(t *testing.T) {
 		t.Parallel()
 		fatal := errors.New("fatal")
 		h, res := startRefused(t, nil, func(error) (time.Duration, bool, error) { return 0, false, fatal })
-		h.status(h.sigma1(t, addr1), addr1, mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolInvalidParameter, nil)
+		h.status(h.sigma1(t, addr1), addr1, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam, nil)
 		if r := waitResult(t, res); !errors.Is(r.err, fatal) {
 			t.Fatalf("Connect = %v, want the handler's error", r.err)
 		}

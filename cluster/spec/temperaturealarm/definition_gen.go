@@ -15,40 +15,41 @@ package temperaturealarm
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0064
-	Name             = "TemperatureAlarm"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0064
+	Name                         = "TemperatureAlarm"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrMask                              uint32 = 0x0000 // AlarmBitmap, M, R V
-	AttrLatch                             uint32 = 0x0001 // AlarmBitmap, RESET, R V, F
-	AttrState                             uint32 = 0x0002 // AlarmBitmap, M, R V
-	AttrSupported                         uint32 = 0x0003 // AlarmBitmap, M, R V, F
-	AttrCriticalOverTemperatureThreshold  uint32 = 0x0080 // temperature, OVER, R V
-	AttrMajorOverTemperatureThreshold     uint32 = 0x0081 // temperature, OVER & MAJOR, R V
-	AttrMinorOverTemperatureThreshold     uint32 = 0x0082 // temperature, OVER & MINOR, R V
-	AttrMinorUnderTemperatureThreshold    uint32 = 0x0083 // temperature, UNDER & MINOR, R V
-	AttrMajorUnderTemperatureThreshold    uint32 = 0x0084 // temperature, UNDER & MAJOR, R V
-	AttrCriticalUnderTemperatureThreshold uint32 = 0x0085 // temperature, UNDER, R V
+	AttrMask                              datatype.AttributeID = 0x0000 // AlarmBitmap, M, R V
+	AttrLatch                             datatype.AttributeID = 0x0001 // AlarmBitmap, RESET, R V, F
+	AttrState                             datatype.AttributeID = 0x0002 // AlarmBitmap, M, R V
+	AttrSupported                         datatype.AttributeID = 0x0003 // AlarmBitmap, M, R V, F
+	AttrCriticalOverTemperatureThreshold  datatype.AttributeID = 0x0080 // temperature, OVER, R V
+	AttrMajorOverTemperatureThreshold     datatype.AttributeID = 0x0081 // temperature, OVER & MAJOR, R V
+	AttrMinorOverTemperatureThreshold     datatype.AttributeID = 0x0082 // temperature, OVER & MINOR, R V
+	AttrMinorUnderTemperatureThreshold    datatype.AttributeID = 0x0083 // temperature, UNDER & MINOR, R V
+	AttrMajorUnderTemperatureThreshold    datatype.AttributeID = 0x0084 // temperature, UNDER & MAJOR, R V
+	AttrCriticalUnderTemperatureThreshold datatype.AttributeID = 0x0085 // temperature, UNDER, R V
 )
 
 // Command ids.
 const (
-	CmdReset                         uint32 = 0x00 // request → status, RESET
-	CmdModifyEnabledAlarms           uint32 = 0x01 // request → status, O
-	CmdSetTemperatureAlarmThresholds uint32 = 0x80 // request → status, OCRIADJ | OMAJADJ | OMINADJ | UMINADJ | UMAJADJ | UCRIADJ
+	CmdReset                         datatype.CommandID = 0x00 // request → status, RESET
+	CmdModifyEnabledAlarms           datatype.CommandID = 0x01 // request → status, O
+	CmdSetTemperatureAlarmThresholds datatype.CommandID = 0x80 // request → status, OCRIADJ | OMAJADJ | OMINADJ | UMINADJ | UMAJADJ | UCRIADJ
 )
 
 // Event ids.
 const (
-	EventNotify uint32 = 0x00 // info, M
+	EventNotify datatype.EventID = 0x00 // info, M
 )
 
 // Feature is a TemperatureAlarm FeatureMap bit.

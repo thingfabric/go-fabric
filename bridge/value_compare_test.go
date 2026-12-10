@@ -9,11 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/spec"
+	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // freshStructServer answers attribute 0 with a struct allocated per read,
@@ -24,21 +27,21 @@ type freshStructServer struct {
 	latch bool
 }
 
-func (s *freshStructServer) MatterClusterID() uint32 { return 0x0104 }
-
-func (s *freshStructServer) MatterRead(attrID uint32) (any, bool) {
+func (s *freshStructServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	latch, secure := s.latch, false
-	return &wire.ClosureOverallCurrentState{Latch: &latch, SecureState: &secure, HasLatch: true}, true
+	return &closuredef.OverallCurrentStateStruct{Latch: &spec.Nullable[bool]{Value: latch}, SecureState: spec.ValueOf(secure)}, true
 }
 
-func (s *freshStructServer) MatterWrite(context.Context, uint32, any) error { return nil }
+func (s *freshStructServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
-func (s *freshStructServer) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (s *freshStructServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	if cmdID == 1 {
 		s.mu.Lock()
 		s.latch = !s.latch
@@ -47,27 +50,35 @@ func (s *freshStructServer) MatterInvoke(_ context.Context, cmdID uint32, _ any)
 	return nil, nil
 }
 
-func (s *freshStructServer) MatterReportable() []uint32 { return []uint32{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *freshStructServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0104, []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
 var _ contract.ClusterServer = (*freshStructServer)(nil)
 
 // freshStructDispatcher reads attribute 0 of the server it wraps and
 // invokes it, the dispatcher's path for a bridged cluster.
-type freshStructDispatcher struct{ srv *freshStructServer }
+type freshStructDispatcher struct {
+	paritytest.DispatcherCapabilities
+	srv *freshStructServer
+}
 
-func (d freshStructDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
-	v, _ := d.srv.MatterRead(0)
+func (d freshStructDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
+	v, _ := d.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0)
 	return []im.ReadResult{{Path: im.ConcreteAttributePath{
 		Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: 0,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}, Value: im.AttributeValue{Value: v}, Status: im.StatusSuccess}}
 }
 
-func (d freshStructDispatcher) Write(context.Context, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
+func (d freshStructDispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
 	return nil
 }
 
-func (d freshStructDispatcher) Invoke(ctx context.Context, p im.ConcreteCommandPath, f any) im.InvokeResult {
+func (d freshStructDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
 	_, _ = d.srv.MatterInvoke(ctx, p.Command, f)
 	return im.InvokeResult{Path: p, Status: im.StatusSuccess}
 }
@@ -81,7 +92,7 @@ func (d freshStructDispatcher) Invoke(ctx context.Context, p im.ConcreteCommandP
 func TestInvokeChangesCompareByValue(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x0230, SourceKey: endpointpkg.StringKey("c"), Scope: "s", DeviceAddress: "d"}
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x0230, SourceKey: endpointpkg.StringKey("c"), Scope: "s"}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
 		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
@@ -95,15 +106,15 @@ func TestInvokeChangesCompareByValue(t *testing.T) {
 		attachSpied(b, mgr)
 		d := freshStructDispatcher{srv: &freshStructServer{}}
 
-		invoke := func(cmd uint32) int {
+		invoke := func(cmd datatype.CommandID) int {
 			t.Helper()
-			ctx, cancel := context.WithTimeout(im.WithAuthModePASE(t.Context()), 5*time.Second)
+			ctx, cancel := context.WithTimeout(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE, Timed: true}), 5*time.Second) // ClosureControl.MoveTo is timed
 			defer cancel()
 			req := im.InvokeRequest{Invokes: []im.CommandInvocation{{
 				Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0104, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true},
 			}}}
 			before := b.snapshotInvokedClusters(ctx, d, req)
-			_ = im.HandleInvokeRequest(ctx, d, req)
+			_ = im.HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), req)
 			b.reportInvokeChanges(ctx, d, before)
 			mgr.Tick(ctx, time.Now().Add(2*time.Second))
 			spy.mu.Lock()
@@ -134,7 +145,7 @@ func TestPathValuesCompareByValue(t *testing.T) {
 	if got := v.changed(); len(got) != 0 {
 		t.Fatalf("nothing moved: %v reported", got)
 	}
-	_, _ = srv.MatterInvoke(t.Context(), 1, nil)
+	_, _ = srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), 1, nil)
 	if got := v.changed(); len(got) != 1 || got[0] != state {
 		t.Fatalf("the nested Latch moved: %v, want it reported", got)
 	}

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
@@ -15,6 +17,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,12 +29,25 @@ type colourServer struct {
 	cluster.AttributeChanges
 }
 
-func (*colourServer) MatterClusterID() uint32 { return ccdef.ClusterID }
+func (*colourServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return uint8(0), true
+}
 
-func (*colourServer) MatterRead(uint32) (any, bool)                          { return uint8(0), true }
-func (*colourServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*colourServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*colourServer) MatterReportable() []uint32                             { return nil }
+func (*colourServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (*colourServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (c *colourServer) MatterDescribe() contract.ClusterDescription {
+	d := contract.ClusterDescription{}
+	d.ID = ccdef.ClusterID
+	d.Reportable = nil
+	return d
+}
 
 // TestQuieterServerAttributeAdvancesAtTheChange: on a bridged endpoint the
 // DataVersion of a cluster whose server throttles a quieter attribute's
@@ -58,21 +74,21 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			clk := clocktest.New(time.Unix(5000, 0))
-			srv, err := opstate.NewServer(opstate.Config{
-				States:        []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}},
-				CountdownTime: true, Clock: clk,
+			srv, err := opstate.NewOperationalState(opstate.Config{
+				States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}},
+				Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}, Clock: clk,
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
 			h := newAppHarness(t, appDevice{deviceType: 0x0073, servers: []contract.ClusterServer{srv}})
 			h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
-			ep := h.bridge.Topology().FindByID(h.endpoints[0x0073])
-			v0 := ep.ClusterDataVersion(srv.MatterClusterID())
+			ep := h.bridge.Topology().FindByID(datatype.EndpointNumber(h.endpoints[0x0073]))
+			v0 := ep.ClusterDataVersion(srv.MatterDescribe().ID)
 			step := func(when string, advance uint32) {
 				t.Helper()
-				if got := ep.ClusterDataVersion(srv.MatterClusterID()); got != v0+advance {
-					t.Fatalf("%s: DataVersion %d, want %d", when, got, v0+advance)
+				if got := ep.ClusterDataVersion(srv.MatterDescribe().ID); got != v0+datatype.DataVersion(advance) {
+					t.Fatalf("%s: DataVersion %d, want %d", when, got, v0+datatype.DataVersion(advance))
 				}
 			}
 			u := func(v uint32) *uint32 { return &v }
@@ -96,12 +112,12 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 			h := newAppHarness(t, appDevice{deviceType: 0x0073, servers: []contract.ClusterServer{srv}})
 			mgr := subscription.NewManager(subscription.Config{}, nil)
 			h.bridge.AttachSubscriptionManager(mgr)
-			ep := h.bridge.Topology().FindByID(h.endpoints[0x0073])
+			ep := h.bridge.Topology().FindByID(datatype.EndpointNumber(h.endpoints[0x0073]))
 			v0 := ep.ClusterDataVersion(ccdef.ClusterID)
 			step := func(when string, advance uint32) {
 				t.Helper()
-				if got := ep.ClusterDataVersion(ccdef.ClusterID); got != v0+advance {
-					t.Fatalf("%s: DataVersion %d, want %d", when, got, v0+advance)
+				if got := ep.ClusterDataVersion(ccdef.ClusterID); got != v0+datatype.DataVersion(advance) {
+					t.Fatalf("%s: DataVersion %d, want %d", when, got, v0+datatype.DataVersion(advance))
 				}
 			}
 			host := contract.OriginHostSet
@@ -166,21 +182,21 @@ func TestQuieterChangeDuringACommandAdvancesAtTheCommand(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		clk := clocktest.New(time.Unix(5000, 0))
 		port := &engineLevelPort{level: 10}
-		srv := levelcontrol.NewServer(levelcontrol.Config{Source: port, Transitions: &levelcontrol.Transitions{Clock: clk}})
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: port, Transitions: &levelcontrol.Transitions{Clock: clk}}))
 		h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 		h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
 		epID := h.endpoints[0x0101]
-		ep := h.bridge.Topology().FindByID(epID)
+		ep := h.bridge.Topology().FindByID(datatype.EndpointNumber(epID))
 		v0 := ep.ClusterDataVersion(lvldef.ClusterID)
 		step := func(when string, advance uint32) {
 			t.Helper()
-			if got := ep.ClusterDataVersion(lvldef.ClusterID); got != v0+advance {
-				t.Fatalf("%s: DataVersion %d, want %d", when, got, v0+advance)
+			if got := ep.ClusterDataVersion(lvldef.ClusterID); got != v0+datatype.DataVersion(advance) {
+				t.Fatalf("%s: DataVersion %d, want %d", when, got, v0+datatype.DataVersion(advance))
 			}
 		}
 		moveTo := func(level uint64) {
 			t.Helper()
-			reply := h.invoke(epID, lvldef.ClusterID, lvldef.CmdMoveToLevel, func(enc *tlv.Encoder) {
+			reply := h.invoke(datatype.EndpointNumber(epID), lvldef.ClusterID, lvldef.CmdMoveToLevel, func(enc *tlv.Encoder) {
 				enc.PutUint(tlv.ContextTag(0), level)
 				enc.PutUint(tlv.ContextTag(1), 0)
 				enc.PutUint(tlv.ContextTag(2), 0)

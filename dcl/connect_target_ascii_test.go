@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/dclguard"
 )
 
 // TestConnectTargetRefusesAnUnmappedHost: a host net/http could not map
@@ -22,8 +24,8 @@ func TestConnectTargetRefusesAnUnmappedHost(t *testing.T) {
 		"\uff4c\uff4f\uff43\uff41\uff4c\uff48\uff4f\uff53\uff54\u200d:443",
 		"169.254.169.254\u200d:443",
 	} {
-		if _, err := g.connectTarget(context.Background(), nil, target); !errors.Is(err, errDestination) {
-			t.Errorf("connectTarget(%q) = %v, want errDestination", target, err)
+		if _, err := g.connectTarget(context.Background(), nil, target); !errors.Is(err, dclguard.ErrDestinationRefused) {
+			t.Errorf("connectTarget(%q) = %v, want dclguard.ErrDestinationRefused", target, err)
 		}
 	}
 	if _, err := g.connectTarget(context.Background(), nil, "xn--bcher-kva.example:443"); err != nil {

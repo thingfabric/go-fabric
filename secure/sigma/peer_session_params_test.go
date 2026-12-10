@@ -3,7 +3,11 @@
 
 package sigma
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/secure/sessionparams"
+)
 
 // TestPeerSessionParametersFollowSigma1 pins the accessor session-open
 // callers copy onto the operational entry: the initiator's MRP hints
@@ -30,7 +34,7 @@ func TestPeerSessionParametersFollowSigma1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sigma1.InitiatorSessionParams = &SessionParameters{
+	sigma1.InitiatorSessionParams = &sessionparams.Parameters{
 		SessionIdleInterval:      100000,
 		SessionActiveInterval:    70000,
 		SessionActiveThreshold:   4000,

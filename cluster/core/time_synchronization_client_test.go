@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -36,8 +37,8 @@ func noPlatformTime() (tsdef.TimeSourceEnum, tsdef.GranularityEnum) {
 
 // peerRead is one ReadPeerAttributes call.
 type peerRead struct {
-	fabricIndex uint8
-	nodeID      uint64
+	fabricIndex datatype.FabricIndex
+	nodeID      datatype.NodeID
 	paths       []im.ConcreteAttributePath
 }
 
@@ -51,7 +52,7 @@ type fakePeer struct {
 	reads []peerRead
 }
 
-func (f *fakePeer) ReadPeerAttributes(_ context.Context, fabricIndex uint8, nodeID uint64, paths []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error) {
+func (f *fakePeer) ReadPeerAttributes(_ context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, paths []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reads = append(f.reads, peerRead{fabricIndex, nodeID, slices.Clone(paths)})
@@ -102,12 +103,12 @@ func (f *fakeNTP) QueryTime(_ context.Context, server string) (time.Time, error)
 // tsSignal records the events and the attribute changes, signalling each.
 type tsSignal struct {
 	mu      sync.Mutex
-	events  []uint32
-	changes []uint32
+	events  []datatype.EventID
+	changes []datatype.AttributeID
 	ch      chan struct{}
 }
 
-func (s *tsSignal) MatterEmitEvent(_ uint16, _, event uint32, _ any, _ contract.EventPriority) {
+func (s *tsSignal) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	s.mu.Lock()
 	s.events = append(s.events, event)
 	s.mu.Unlock()
@@ -123,7 +124,7 @@ func (s *tsSignal) changed(c contract.Change) {
 	}
 }
 
-func (s *tsSignal) seen() (events, changes []uint32) {
+func (s *tsSignal) seen() (events []datatype.EventID, changes []datatype.AttributeID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.events), slices.Clone(s.changes)
@@ -148,12 +149,12 @@ func tsClient(t *testing.T, cfg core.TimeSynchronizationConfig, ntp string) (*co
 	if ntp != "" {
 		cfg.Store = &tsSettings{m: map[string]string{"timesync.default_ntp": `"` + ntp + `"`}}
 	}
-	srv, err := core.NewTimeSynchronizationWith(cfg)
+	clk := clocktest.New(tsNow)
+	cfg.Clock = clk
+	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	clk := clocktest.New(tsNow)
-	srv.SetClock(clk)
 	sig := &tsSignal{ch: make(chan struct{}, 16)}
 	srv.SetMatterEventEmitter(sig)
 	srv.OnAttributeChange(sig.changed)
@@ -162,9 +163,9 @@ func tsClient(t *testing.T, cfg core.TimeSynchronizationConfig, ntp string) (*co
 }
 
 // setTrusted sets the trusted time source on fabric 1.
-func setTrusted(t *testing.T, srv *core.TimeSynchronization, nodeID uint64) {
+func setTrusted(t *testing.T, srv *core.TimeSynchronization, nodeID datatype.NodeID) {
 	t.Helper()
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	req := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: nodeID, Endpoint: 7})}
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, req); err != nil {
 		t.Fatal(err)
@@ -172,8 +173,8 @@ func setTrusted(t *testing.T, srv *core.TimeSynchronization, nodeID uint64) {
 }
 
 func readQuality(srv *core.TimeSynchronization) (gran, src any) {
-	gran, _ = srv.MatterRead(tsdef.AttrGranularity)
-	src, _ = srv.MatterRead(tsdef.AttrTimeSource)
+	gran, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrGranularity)
+	src, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeSource)
 	return gran, src
 }
 
@@ -202,7 +203,7 @@ func TestTimeSyncPlatformSourceIsTheHostClock(t *testing.T) {
 		t.Errorf("events %v, want none", ev)
 	}
 	clk.Set(time.Date(1999, 12, 31, 0, 0, 0, 0, time.UTC))
-	if v, _ := srv.MatterRead(tsdef.AttrUtcTime); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrUtcTime); v != nil {
 		t.Errorf("UTCTime %v before the Matter epoch, want null", v)
 	}
 	if gran, src := readQuality(srv); gran != uint8(tsdef.GranularityNoTimeGranularity) || src != uint8(tsdef.TimeSourceNone) {
@@ -230,7 +231,7 @@ func TestTimeSyncAdoptsTheTrustedNodesTime(t *testing.T) {
 			Features: tsdef.FeatureTimeSyncClient, PlatformTime: noPlatformTime, PeerReader: peer,
 		}, "")
 		setTrusted(t, srv, 0x42)
-		if v, _ := srv.MatterRead(tsdef.AttrUtcTime); v != nil {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrUtcTime); v != nil {
 			t.Fatalf("UTCTime %v without a time, want null", v)
 		}
 		srv.Start(context.Background())
@@ -297,10 +298,10 @@ func TestTimeSyncFallbackAndTimeFailure(t *testing.T) {
 		ev, _ := sig.seen()
 		gran, src := readQuality(srv)
 		if !tc.adopted {
-			if !slices.Equal(ev, []uint32{tsdef.EventTimeFailure}) {
+			if !slices.Equal(ev, []datatype.EventID{tsdef.EventTimeFailure}) {
 				t.Errorf("%s: events %v, want TimeFailure", label, ev)
 			}
-			if v, _ := srv.MatterRead(tsdef.AttrUtcTime); v != nil || gran != uint8(0) || src != uint8(tsdef.TimeSourceNone) {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrUtcTime); v != nil || gran != uint8(0) || src != uint8(tsdef.TimeSourceNone) {
 				t.Errorf("%s: UTCTime %v Granularity %v TimeSource %v, want no time", label, v, gran, src)
 			}
 			continue
@@ -338,14 +339,14 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 		t.Fatalf("reads %v before Start, want none", r)
 	}
 	// Started without a source: TimeFailure (:535, :384-388).
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.NullOf[tsdef.FabricScopedTrustedTimeSourceStruct]()}); err != nil {
 		t.Fatal(err)
 	}
 	sig.wait(t, "MissingTrustedTimeSource")
 	srv.Start(context.Background())
 	sig.wait(t, "TimeFailure")
-	if ev, _ := sig.seen(); !slices.Equal(ev, []uint32{tsdef.EventMissingTrustedTimeSource, tsdef.EventTimeFailure}) {
+	if ev, _ := sig.seen(); !slices.Equal(ev, []datatype.EventID{tsdef.EventMissingTrustedTimeSource, tsdef.EventTimeFailure}) {
 		t.Fatalf("events %v, want MissingTrustedTimeSource, TimeFailure", ev)
 	}
 	setTrusted(t, srv, 0x42)
@@ -371,10 +372,9 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	t.Parallel()
 	srv, _, clk := tsClient(t, core.TimeSynchronizationConfig{PlatformTime: noPlatformTime}, "")
-	gd := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
-	gd.SetUTCClock(srv.UTC)
+	gd := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, UTCClock: srv.UTC}))
 	set := func(at time.Time, gran tsdef.GranularityEnum) error {
-		_, err := srv.MatterInvoke(context.Background(), tsdef.CmdSetUtcTime,
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime,
 			tsdef.SetUtcTimeRequest{UtcTime: uint64(at.UnixMicro() - 946684800_000_000), Granularity: gran}) //nolint:gosec // after the epoch
 		return err
 	}
@@ -386,7 +386,7 @@ func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	if utc, ok := srv.UTC(); !ok || !utc.Equal(day.Add(time.Second)) {
 		t.Errorf("UTC %v %v, want the set time moving with the clock", utc, ok)
 	}
-	snap, err := gd.MatterInvoke(context.Background(), 0x01, nil)
+	snap, err := gd.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x01, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,10 +399,10 @@ func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	if got := tsStatus(set(tsNow, tsdef.GranularityMillisecondsGranularity)); got != im.StatusFailure {
 		t.Errorf("milliseconds after microseconds: %v, want TimeNotAccepted", got)
 	}
-	_, err = srv.MatterInvoke(context.Background(), tsdef.CmdSetUtcTime,
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime,
 		tsdef.SetUtcTimeRequest{UtcTime: (1 << 32) * 1_000_000, Granularity: tsdef.GranularityMicrosecondsGranularity})
-	var cs interface{ MatterClusterStatus() uint8 }
-	if !errors.As(err, &cs) || cs.MatterClusterStatus() != uint8(tsdef.StatusCodeTimeNotAccepted) {
+	var cs im.MatterClusterStatusError
+	if !errors.As(err, &cs) || !clusterStatusIs(cs, uint8(tsdef.StatusCodeTimeNotAccepted)) {
 		t.Errorf("a time past epoch-s: %v, want TimeNotAccepted", err)
 	}
 	if utc, _ := srv.UTC(); !utc.Equal(day) {
@@ -414,7 +414,7 @@ func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 // ends only with its context; entered is signalled on each call.
 type hangingPeer struct{ entered chan struct{} }
 
-func (h *hangingPeer) ReadPeerAttributes(ctx context.Context, _ uint8, _ uint64, _ []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error) {
+func (h *hangingPeer) ReadPeerAttributes(ctx context.Context, _ datatype.FabricIndex, _ datatype.NodeID, _ []im.ConcreteAttributePath) (map[im.ConcreteAttributePath]spec.Node, error) {
 	h.entered <- struct{}{}
 	<-ctx.Done()
 	return nil, ctx.Err()
@@ -479,8 +479,15 @@ func TestTimeSyncBoundsEachCallOfAnAttempt(t *testing.T) {
 		waitEntered(t, ntp.entered, "NTP query")
 		clk.Advance(core.TimeSyncAttemptTimeout)
 		sig.wait(t, "TimeFailure")
-		if ev, _ := sig.seen(); !slices.Equal(ev, []uint32{tsdef.EventTimeFailure}) {
+		if ev, _ := sig.seen(); !slices.Equal(ev, []datatype.EventID{tsdef.EventTimeFailure}) {
 			t.Errorf("events %v, want TimeFailure", ev)
 		}
 	})
+}
+
+// clusterStatusIs reports whether cs carries the cluster-specific status
+// want.
+func clusterStatusIs(cs im.MatterClusterStatusError, want uint8) bool {
+	got, ok := cs.MatterClusterStatus()
+	return ok && got == want
 }

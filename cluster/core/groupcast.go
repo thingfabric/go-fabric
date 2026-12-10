@@ -12,10 +12,14 @@ import (
 	"sync"
 	"time"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+	"thingfabric.dev/go-fabric/cluster/specserver"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -24,22 +28,22 @@ import (
 // Groupcast cluster (0x0065) identifiers, groupcast.element.ts.
 const (
 	// GroupcastClusterID is the Groupcast cluster id.
-	GroupcastClusterID uint32 = 0x0065
+	GroupcastClusterID datatype.ClusterID = 0x0065
 
-	groupcastAttrMembership         uint32 = 0x0000
-	groupcastAttrMaxMembershipCount uint32 = 0x0001
-	groupcastAttrMaxMcastAddrCount  uint32 = 0x0002
-	groupcastAttrUsedMcastAddrCount uint32 = 0x0003
-	groupcastAttrFabricUnderTest    uint32 = 0x0004
+	groupcastAttrMembership         datatype.AttributeID = 0x0000
+	groupcastAttrMaxMembershipCount datatype.AttributeID = 0x0001
+	groupcastAttrMaxMcastAddrCount  datatype.AttributeID = 0x0002
+	groupcastAttrUsedMcastAddrCount datatype.AttributeID = 0x0003
+	groupcastAttrFabricUnderTest    datatype.AttributeID = 0x0004
 
-	groupcastCmdJoinGroup             uint32 = 0x00
-	groupcastCmdLeaveGroup            uint32 = 0x01
-	groupcastCmdLeaveGroupResponse    uint32 = 0x02
-	groupcastCmdUpdateGroupKey        uint32 = 0x03
-	groupcastCmdConfigureAuxiliaryACL uint32 = 0x04
-	groupcastCmdGroupcastTesting      uint32 = 0x05
+	groupcastCmdJoinGroup             datatype.CommandID = 0x00
+	groupcastCmdLeaveGroup            datatype.CommandID = 0x01
+	groupcastCmdLeaveGroupResponse    datatype.CommandID = 0x02
+	groupcastCmdUpdateGroupKey        datatype.CommandID = 0x03
+	groupcastCmdConfigureAuxiliaryACL datatype.CommandID = 0x04
+	groupcastCmdGroupcastTesting      datatype.CommandID = 0x05
 
-	groupcastEventGroupcastTesting uint32 = 0x00
+	groupcastEventGroupcastTesting datatype.EventID = 0x00
 
 	// Feature bits: Listener (LN) 0, Sender (SD) 1, PerGroup (PGA) 2.
 	groupcastFeatureListener uint32 = 1 << 0
@@ -53,7 +57,7 @@ const (
 	groupcastMaxMcastAddrCount  uint16 = 44
 
 	// groupcastMaxGroupID is the highest group id JoinGroup accepts.
-	groupcastMaxGroupID uint16 = 0xFFF7
+	groupcastMaxGroupID datatype.GroupID = 0xFFF7
 	// groupcastKeyLength is the "16" constraint of the Key fields.
 	groupcastKeyLength = 16
 	// groupcastLeaveMaxEndpoints is LeaveGroup.Endpoints' "1 to 20".
@@ -77,11 +81,11 @@ const (
 	groupcastTestingMaxSeconds     uint16 = 1200
 )
 
-// JoinGroupRequest is Groupcast JoinGroup (core§11.27.7.1). A nil pointer
+// joinGroupRequest is the server's reading of Groupcast JoinGroup (core§11.27.7.1). A nil pointer
 // or Key is a field the request left out.
-type JoinGroupRequest struct {
-	GroupID          uint16
-	Endpoints        []uint16
+type joinGroupRequest struct {
+	GroupID          datatype.GroupID
+	Endpoints        []datatype.EndpointNumber
 	KeySetID         uint16
 	Key              []byte
 	UseAuxiliaryACL  *bool
@@ -89,36 +93,36 @@ type JoinGroupRequest struct {
 	McastAddrPolicy  *uint8
 }
 
-// LeaveGroupRequest is Groupcast LeaveGroup (core§11.27.7.2). HasEndpoints
+// leaveGroupRequest is the server's reading of Groupcast LeaveGroup (core§11.27.7.2). HasEndpoints
 // tells an Endpoints list the request carried from one it left out.
-type LeaveGroupRequest struct {
-	GroupID      uint16
-	Endpoints    []uint16
+type leaveGroupRequest struct {
+	GroupID      datatype.GroupID
+	Endpoints    []datatype.EndpointNumber
 	HasEndpoints bool
 }
 
 // LeaveGroupResponse is Groupcast LeaveGroupResponse (core§11.27.7.3).
 type LeaveGroupResponse struct {
-	GroupID   uint16
-	Endpoints []uint16
+	GroupID   datatype.GroupID
+	Endpoints []datatype.EndpointNumber
 }
 
-// UpdateGroupKeyRequest is Groupcast UpdateGroupKey (core§11.27.7.4).
-type UpdateGroupKeyRequest struct {
-	GroupID  uint16
+// updateGroupKeyRequest is the server's reading of Groupcast UpdateGroupKey (core§11.27.7.4).
+type updateGroupKeyRequest struct {
+	GroupID  datatype.GroupID
 	KeySetID uint16
 	Key      []byte
 }
 
-// ConfigureAuxiliaryACLRequest is Groupcast ConfigureAuxiliaryAcl
+// configureAuxiliaryACLRequest is the server's reading of Groupcast ConfigureAuxiliaryAcl
 // (core§11.27.7.5).
-type ConfigureAuxiliaryACLRequest struct {
-	GroupID         uint16
+type configureAuxiliaryACLRequest struct {
+	GroupID         datatype.GroupID
 	UseAuxiliaryACL bool
 }
 
-// GroupcastTestingRequest is Groupcast GroupcastTesting (core§11.27.7.6).
-type GroupcastTestingRequest struct {
+// groupcastTestingRequest is the server's reading of Groupcast GroupcastTesting (core§11.27.7.6).
+type groupcastTestingRequest struct {
 	TestOperation   uint8
 	DurationSeconds *uint16
 }
@@ -128,12 +132,12 @@ type GroupcastTestingRequest struct {
 // fabric-sensitive field — from a request of another fabric. A nil
 // KeySetID is left out by the bridge's writer.
 type GroupcastMembershipStruct struct {
-	GroupID         uint16
-	Endpoints       []uint16
+	GroupID         datatype.GroupID
+	Endpoints       []datatype.EndpointNumber
 	KeySetID        *uint16
 	HasAuxiliaryACL bool
 	McastAddrPolicy uint8
-	FabricIndex     uint8
+	FabricIndex     datatype.FabricIndex
 }
 
 // GroupcastTestingEvent is the GroupcastTesting event (access "S A"). Every
@@ -142,31 +146,20 @@ type GroupcastMembershipStruct struct {
 type GroupcastTestingEvent struct {
 	SourceIPAddress      []byte
 	DestinationIPAddress []byte
-	GroupID              *uint16
-	EndpointID           *uint16
-	ClusterID            *uint32
-	ElementID            *uint32
+	GroupID              *datatype.GroupID
+	EndpointID           *datatype.EndpointNumber
+	ClusterID            *datatype.ClusterID
+	ElementID            *datatype.CommandID
 	AccessAllowed        *bool
 	GroupcastTestResult  uint8
-	FabricIndex          uint8
+	FabricIndex          datatype.FabricIndex
 }
 
-// groupcastStatusError carries the status a Groupcast command answers with
-// (a StatusResponseError in matter.js).
-type groupcastStatusError struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e groupcastStatusError) Error() string { return "core: Groupcast: " + e.msg }
-
-// MatterStatusCode implements [im.StatusCodeError].
-func (e groupcastStatusError) MatterStatusCode() im.StatusCode { return e.code }
-
-var _ im.StatusCodeError = groupcastStatusError{}
+// A Groupcast command answers with a status (a StatusResponseError in
+// matter.js).
 
 func groupcastErr(code im.StatusCode, format string, args ...any) error {
-	return groupcastStatusError{code: code, msg: fmt.Sprintf(format, args...)}
+	return spec.Errorf(code, "core: Groupcast: %s", fmt.Sprintf(format, args...))
 }
 
 // GroupcastConfig drives [NewGroupcast].
@@ -228,29 +221,24 @@ type Groupcast struct {
 	// GroupcastTesting; the notifiers, the emitter and unlisten run after
 	// it is released.
 	mu              sync.RWMutex
-	endpoint        uint16
+	endpoint        datatype.EndpointNumber
 	emitter         contract.EventEmitter
-	fabricUnderTest uint8
+	fabricUnderTest datatype.FabricIndex
 	testingGen      uint64
 	stopTesting     func()
 	unlisten        func()
 	notifiers       map[uint64]func()
 	nextNotifier    uint64
 
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*Groupcast)(nil)
-	_ contract.FabricScopedReader            = (*Groupcast)(nil)
-	_ contract.ClusterAttributeLister        = (*Groupcast)(nil)
-	_ contract.ClusterCommandLister          = (*Groupcast)(nil)
-	_ contract.ClusterEventLister            = (*Groupcast)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*Groupcast)(nil)
-	_ contract.ClusterDataVersion            = (*Groupcast)(nil)
-	_ contract.EventReceiver                 = (*Groupcast)(nil)
-	_ contract.ChangeNotifier                = (*Groupcast)(nil)
+	_ contract.ClusterServer      = (*Groupcast)(nil)
+	_ contract.ClusterDataVersion = (*Groupcast)(nil)
+	_ contract.EventReceiver      = (*Groupcast)(nil)
+	_ contract.ChangeNotifier     = (*Groupcast)(nil)
 )
 
 // NewGroupcast returns the Groupcast server and registers the group state as
@@ -285,7 +273,7 @@ func NewGroupcast(cfg GroupcastConfig) (*Groupcast, error) {
 	}
 	g.dataVersion.Bump()
 	g.acl.registerAuxiliaryProvider(context.Background(), cfg.Groups)
-	cfg.Groups.OnGroupcastChanged(func(context.Context, uint8) { g.changed() })
+	cfg.Groups.OnGroupcastChanged(func(context.Context, datatype.FabricIndex) { g.changed() })
 	return g, nil
 }
 
@@ -325,11 +313,8 @@ func (g *Groupcast) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 	}
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (g *Groupcast) MatterClusterID() uint32 { return GroupcastClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (g *Groupcast) MatterDataVersion() uint32 { return g.dataVersion.Current() }
+func (g *Groupcast) MatterDataVersion() datatype.DataVersion { return g.dataVersion.Current() }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (g *Groupcast) SetMatterEventEmitter(emitter contract.EventEmitter) {
@@ -339,7 +324,7 @@ func (g *Groupcast) SetMatterEventEmitter(emitter contract.EventEmitter) {
 }
 
 // SetEndpoint stamps the endpoint the server is mounted on (the root).
-func (g *Groupcast) SetEndpoint(endpoint uint16) {
+func (g *Groupcast) SetEndpoint(endpoint datatype.EndpointNumber) {
 	g.mu.Lock()
 	g.endpoint = endpoint
 	g.mu.Unlock()
@@ -352,22 +337,39 @@ func (*Groupcast) featureMap() uint32 {
 	return groupcastFeatureListener | groupcastFeatureSender | groupcastFeaturePerGroup
 }
 
-// MatterRead implements [contract.ClusterServer]. A read without an IM
-// request behind it is a local one and sees Membership whole.
-func (g *Groupcast) MatterRead(attrID uint32) (any, bool) {
+// readPlain is MatterRead's read with no request behind it, a local one,
+// which sees Membership whole.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
+func (g *Groupcast) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return g.read(context.Background(), attrID, false, 0, true)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader] for the
+// readScoped is MatterRead's read by its reader for the
 // fabric-scoped Membership: a fabric-filtered read sees the accessing
 // fabric's entries, an unfiltered one every fabric's, whole — the
 // dispatcher withholds KeySetId (access "S") from the others'.
-func (g *Groupcast) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
-	filtered, fabric := im.FabricFilterFromContext(ctx)
+func (g *Groupcast) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	subject := contract.SubjectOf(ctx)
+	fabric, filtered, _ := subject.FabricView()
 	return g.read(ctx, attrID, filtered, fabric, false)
 }
 
-func (g *Groupcast) read(ctx context.Context, attrID uint32, filtered bool, fabric uint8, local bool) (any, bool) {
+// MatterRead implements [contract.ClusterServer]: the read of
+// [Groupcast.readScoped] for a reader its value depends on, and
+// [Groupcast.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (g *Groupcast) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := g.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return g.readPlain(attrID)
+}
+
+func (g *Groupcast) read(ctx context.Context, attrID datatype.AttributeID, filtered bool, fabric datatype.FabricIndex, local bool) (any, bool) {
 	switch attrID {
 	case groupcastAttrMembership:
 		ms, err := g.groups.GroupcastMemberships(ctx)
@@ -402,9 +404,9 @@ func (g *Groupcast) read(ctx context.Context, attrID uint32, filtered bool, fabr
 		g.mu.RLock()
 		defer g.mu.RUnlock()
 		return g.fabricUnderTest, true
-	case cluster.AttrGlobalFeatureMap:
+	case spec.AttrFeatureMap:
 		return g.featureMap(), true
-	case cluster.AttrGlobalClusterRevision:
+	case spec.AttrClusterRevision:
 		rev, _ := schema.ClusterRevision(GroupcastClusterID)
 		return rev, true
 	}
@@ -433,60 +435,50 @@ func usedMcastAddrCount(ms []groups.GroupcastMembership) uint16 {
 
 // MatterWrite implements [contract.ClusterServer]: Groupcast has no
 // writable attribute.
-func (g *Groupcast) MatterWrite(_ context.Context, attrID uint32, _ any) error {
-	return spec.Errorf(im.StatusUnsupportedWrite, "core: Groupcast attribute 0x%04X is read-only", attrID)
+func (g *Groupcast) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: Groupcast attribute 0x%04X is read-only", attrID)
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (g *Groupcast) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return false, g.MatterWrite(ctx, attrID, value)
-}
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's AcceptedCommands ([contract.ClusterDescription]):
+// ConfigureAuxiliaryAcl has conformance LN.
+//
+// InvokePrivilege: JoinGroup, LeaveGroup and UpdateGroupKey need Manage ("F M"),
+// ConfigureAuxiliaryAcl and GroupcastTesting Administer ("F A").
+func (*Groupcast) MatterDescribe() contract.ClusterDescription { return groupcastDescription }
 
-// MatterReportable implements [contract.ClusterServer].
-func (g *Groupcast) MatterReportable() []uint32 {
-	return []uint32{
+// groupcastDescription is [Groupcast.MatterDescribe]'s value, built once: the cluster serves the same elements on every node.
+var groupcastDescription = contract.ClusterDescription{
+	ID:           GroupcastClusterID,
+	FilteredRead: true,
+	Attributes: []datatype.AttributeID{
 		groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
 		groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
-	}
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (g *Groupcast) MatterAttributes() []uint32 { return g.MatterReportable() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// ConfigureAuxiliaryAcl has conformance LN.
-func (g *Groupcast) MatterAcceptedCommands() []uint32 {
-	return []uint32{
+	},
+	AcceptedCommands: []datatype.CommandID{
 		groupcastCmdJoinGroup, groupcastCmdLeaveGroup, groupcastCmdUpdateGroupKey,
 		groupcastCmdConfigureAuxiliaryACL, groupcastCmdGroupcastTesting,
-	}
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (g *Groupcast) MatterGeneratedCommands() []uint32 {
-	return []uint32{groupcastCmdLeaveGroupResponse}
-}
-
-// MatterEvents implements [contract.ClusterEventLister].
-func (g *Groupcast) MatterEvents() []uint32 { return []uint32{groupcastEventGroupcastTesting} }
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// JoinGroup, LeaveGroup and UpdateGroupKey need Manage ("F M"),
-// ConfigureAuxiliaryAcl and GroupcastTesting Administer ("F A").
-func (g *Groupcast) MinInvokePrivilege(cmdID uint32) uint8 {
-	switch cmdID {
-	case groupcastCmdConfigureAuxiliaryACL, groupcastCmdGroupcastTesting:
-		return 5
-	default:
-		return 4
-	}
+	},
+	GeneratedCommands: []datatype.CommandID{groupcastCmdLeaveGroupResponse},
+	Events:            []datatype.EventID{groupcastEventGroupcastTesting},
+	Reportable: []datatype.AttributeID{
+		groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
+		groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
+	},
+	InvokePrivilege: map[datatype.CommandID]contract.Privilege{
+		groupcastCmdJoinGroup:             contract.PrivilegeManage,
+		groupcastCmdLeaveGroup:            contract.PrivilegeManage,
+		groupcastCmdUpdateGroupKey:        contract.PrivilegeManage,
+		groupcastCmdConfigureAuxiliaryACL: contract.PrivilegeAdminister,
+		groupcastCmdGroupcastTesting:      contract.PrivilegeAdminister,
+	},
 }
 
 // MatterInvoke implements [contract.ClusterServer]. Every command is
 // fabric-scoped; without an accessing fabric it answers UnsupportedAccess.
-func (g *Groupcast) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	_, fabric := im.FabricFilterFromContext(ctx)
+func (g *Groupcast) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
 		return nil, groupcastErr(im.StatusUnsupportedAccess, "command requires an accessing fabric")
 	}
@@ -496,31 +488,31 @@ func (g *Groupcast) MatterInvoke(ctx context.Context, cmdID uint32, fields any) 
 	defer g.acl.endAuxiliaryBatch(ctx)
 	switch cmdID {
 	case groupcastCmdJoinGroup:
-		req, ok := fields.(JoinGroupRequest)
+		req, ok := joinGroupRequestFrom(fields)
 		if !ok {
 			return nil, groupcastErr(im.StatusInvalidCommand, "JoinGroupRequest expected, got %T", fields)
 		}
 		return nil, g.joinGroup(ctx, fabric, req)
 	case groupcastCmdLeaveGroup:
-		req, ok := fields.(LeaveGroupRequest)
+		req, ok := leaveGroupRequestFrom(fields)
 		if !ok {
 			return nil, groupcastErr(im.StatusInvalidCommand, "LeaveGroupRequest expected, got %T", fields)
 		}
 		return g.leaveGroup(ctx, fabric, req)
 	case groupcastCmdUpdateGroupKey:
-		req, ok := fields.(UpdateGroupKeyRequest)
+		req, ok := updateGroupKeyRequestFrom(fields)
 		if !ok {
 			return nil, groupcastErr(im.StatusInvalidCommand, "UpdateGroupKeyRequest expected, got %T", fields)
 		}
 		return nil, g.updateGroupKey(ctx, fabric, req)
 	case groupcastCmdConfigureAuxiliaryACL:
-		req, ok := fields.(ConfigureAuxiliaryACLRequest)
+		req, ok := configureAuxiliaryACLRequestFrom(fields)
 		if !ok {
 			return nil, groupcastErr(im.StatusInvalidCommand, "ConfigureAuxiliaryAclRequest expected, got %T", fields)
 		}
 		return nil, g.configureAuxiliaryACL(ctx, fabric, req)
 	case groupcastCmdGroupcastTesting:
-		req, ok := fields.(GroupcastTestingRequest)
+		req, ok := groupcastTestingRequestFrom(fields)
 		if !ok {
 			return nil, groupcastErr(im.StatusInvalidCommand, "GroupcastTestingRequest expected, got %T", fields)
 		}
@@ -543,7 +535,7 @@ func (g *Groupcast) requireAdmin(ctx context.Context) error {
 }
 
 // memberOf returns the fabric's Membership entry of groupID.
-func memberOf(ms []groups.GroupcastMembership, fabric uint8, groupID uint16) (groups.GroupcastMembership, bool) {
+func memberOf(ms []groups.GroupcastMembership, fabric datatype.FabricIndex, groupID datatype.GroupID) (groups.GroupcastMembership, bool) {
 	for _, m := range ms {
 		if m.FabricIndex == fabric && m.GroupID == groupID {
 			return m, true
@@ -559,7 +551,7 @@ func memberOf(ms []groups.GroupcastMembership, fabric uint8, groupID uint16) (gr
 // lands, so a refused join leaves nothing behind but — as in matter.js,
 // whose key store a failed transaction does not roll back — a key set it
 // already created.
-func (g *Groupcast) joinGroup(ctx context.Context, fabric uint8, req JoinGroupRequest) error {
+func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, req joinGroupRequest) error {
 	if err := g.validateJoin(ctx, req); err != nil {
 		return err
 	}
@@ -629,7 +621,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric uint8, req JoinGroupRe
 // for a key or UseAuxiliaryAcl and the endpoint ids. An empty endpoint
 // list is legal: with the Sender feature it joins the group sender-only
 // (GroupcastServer.ts:206-209 refuses it only without Sender).
-func (g *Groupcast) validateJoin(ctx context.Context, req JoinGroupRequest) error {
+func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) error {
 	if req.GroupID < 1 || req.KeySetID < 1 || (req.Key != nil && len(req.Key) != groupcastKeyLength) {
 		return groupcastErr(im.StatusConstraintError, "JoinGroup: GroupId and KeySetId must be at least 1, Key 16 bytes")
 	}
@@ -658,7 +650,7 @@ func (g *Groupcast) validateJoin(ctx context.Context, req JoinGroupRequest) erro
 // joinTarget is the endpoint set a JoinGroup leaves the group with: the
 // request's endpoints with ReplaceEndpoints, else the current ones merged
 // with them. Mirrors GroupcastServer.ts:268.
-func joinTarget(req JoinGroupRequest, current []uint16) []uint16 {
+func joinTarget(req joinGroupRequest, current []datatype.EndpointNumber) []datatype.EndpointNumber {
 	if req.ReplaceEndpoints != nil && *req.ReplaceEndpoints {
 		return req.Endpoints
 	}
@@ -674,7 +666,7 @@ func joinTarget(req JoinGroupRequest, current []uint16) []uint16 {
 // checkJoinCapacity applies the membership limits — per fabric
 // floor(MaxMembershipCount/2), in total MaxMembershipCount, for a new group
 // only — and MaxMcastAddrCount for the address the join would use.
-func checkJoinCapacity(ms []groups.GroupcastMembership, fabric uint8, groupID uint16, isMember bool, policy uint8, maxMcastAddr uint16) error {
+func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIndex, groupID datatype.GroupID, isMember bool, policy uint8, maxMcastAddr uint16) error {
 	if !isMember {
 		perFabric := 0
 		for _, m := range ms {
@@ -707,7 +699,7 @@ func checkJoinCapacity(ms []groups.GroupcastMembership, fabric uint8, groupID ui
 // empty list does empty it, and keeps it sender-only: matter.js marks it
 // retainedSenderOnly (GroupcastServer.ts:269, :290-292) so the
 // groupTable$Changed prune spares its properties.
-func (g *Groupcast) mirrorEndpoints(ctx context.Context, fabric uint8, req JoinGroupRequest, current []uint16, name string) error {
+func (g *Groupcast) mirrorEndpoints(ctx context.Context, fabric datatype.FabricIndex, req joinGroupRequest, current []datatype.EndpointNumber, name string) error {
 	for _, ep := range req.Endpoints {
 		if err := g.groups.AddEndpointForGroup(ctx, fabric, req.GroupID, ep, name); err != nil {
 			return g.groupStateErr("JoinGroup", err)
@@ -745,7 +737,7 @@ func (g *Groupcast) groupStateErr(cmd string, err error) error {
 // applyKeySet validates or creates the key set a command names: with a key
 // the set must not exist yet and is created, without one it must exist.
 // Mirrors matter.js GroupcastServer #applyKeySet.
-func (g *Groupcast) applyKeySet(ctx context.Context, fabric uint8, keySetID uint16, key []byte) error {
+func (g *Groupcast) applyKeySet(ctx context.Context, fabric datatype.FabricIndex, keySetID uint16, key []byte) error {
 	exists, err := g.gkm.validateKeySetID(ctx, fabric, keySetID)
 	if err != nil {
 		return err
@@ -766,7 +758,7 @@ func (g *Groupcast) applyKeySet(ctx context.Context, fabric uint8, keySetID uint
 // GroupID 0 applies the request — its Endpoints included — to every group
 // of the fabric (NotFound when it has none); the response names the
 // removed endpoints of a single group and none for the wildcard.
-func (g *Groupcast) leaveGroup(ctx context.Context, fabric uint8, req LeaveGroupRequest) (any, error) {
+func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex, req leaveGroupRequest) (any, error) {
 	if req.HasEndpoints && (len(req.Endpoints) == 0 || len(req.Endpoints) > groupcastLeaveMaxEndpoints) {
 		return nil, groupcastErr(im.StatusConstraintError, "LeaveGroup: Endpoints must list 1 to %d endpoints", groupcastLeaveMaxEndpoints)
 	}
@@ -774,7 +766,7 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric uint8, req LeaveGroup
 	if err != nil {
 		return nil, fmt.Errorf("core: Groupcast.LeaveGroup: %w", err)
 	}
-	var ids []uint16
+	var ids []datatype.GroupID
 	if req.GroupID == 0 {
 		for _, m := range ms {
 			if m.FabricIndex == fabric {
@@ -785,9 +777,9 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric uint8, req LeaveGroup
 			return nil, groupcastErr(im.StatusNotFound, "No groups to leave")
 		}
 	} else {
-		ids = []uint16{req.GroupID}
+		ids = []datatype.GroupID{req.GroupID}
 	}
-	var removed []uint16
+	var removed []datatype.EndpointNumber
 	for _, id := range ids {
 		entry, ok := memberOf(ms, fabric, id)
 		if !ok {
@@ -800,10 +792,10 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric uint8, req LeaveGroup
 		removed = r
 	}
 	if req.GroupID == 0 {
-		return LeaveGroupResponse{GroupID: 0, Endpoints: []uint16{}}, nil
+		return LeaveGroupResponse{GroupID: 0, Endpoints: []datatype.EndpointNumber{}}, nil
 	}
 	if removed == nil {
-		removed = []uint16{}
+		removed = []datatype.EndpointNumber{}
 	}
 	return LeaveGroupResponse{GroupID: req.GroupID, Endpoints: removed}, nil
 }
@@ -817,9 +809,9 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric uint8, req LeaveGroup
 // sender-only when none remains and one was removed; :354-358 its
 // properties written first, with the entry's policy, so a group the Groups
 // cluster created stays a member; :359-366 the removals.
-func (g *Groupcast) leave(ctx context.Context, fabric uint8, entry groups.GroupcastMembership, req LeaveGroupRequest) ([]uint16, error) {
+func (g *Groupcast) leave(ctx context.Context, fabric datatype.FabricIndex, entry groups.GroupcastMembership, req leaveGroupRequest) ([]datatype.EndpointNumber, error) {
 	var (
-		removed         []uint16
+		removed         []datatype.EndpointNumber
 		entryRemoved    bool
 		keepsSenderOnly bool
 	)
@@ -832,7 +824,7 @@ func (g *Groupcast) leave(ctx context.Context, fabric uint8, entry groups.Groupc
 				removed = append(removed, ep)
 			}
 		}
-		remaining := slices.DeleteFunc(slices.Clone(entry.Endpoints), func(ep uint16) bool { return slices.Contains(req.Endpoints, ep) })
+		remaining := slices.DeleteFunc(slices.Clone(entry.Endpoints), func(ep datatype.EndpointNumber) bool { return slices.Contains(req.Endpoints, ep) })
 		keepsSenderOnly = len(remaining) == 0 && len(removed) > 0
 	}
 	if keepsSenderOnly {
@@ -864,7 +856,7 @@ func (g *Groupcast) leave(ctx context.Context, fabric uint8, entry groups.Groupc
 }
 
 // updateGroupKey mirrors matter.js GroupcastServer.updateGroupKey.
-func (g *Groupcast) updateGroupKey(ctx context.Context, fabric uint8, req UpdateGroupKeyRequest) error {
+func (g *Groupcast) updateGroupKey(ctx context.Context, fabric datatype.FabricIndex, req updateGroupKeyRequest) error {
 	if req.GroupID < 1 || req.KeySetID < 1 || (req.Key != nil && len(req.Key) != groupcastKeyLength) {
 		return groupcastErr(im.StatusConstraintError, "UpdateGroupKey: GroupId and KeySetId must be at least 1, Key 16 bytes")
 	}
@@ -888,7 +880,7 @@ func (g *Groupcast) updateGroupKey(ctx context.Context, fabric uint8, req Update
 
 // configureAuxiliaryACL mirrors matter.js GroupcastServer
 // .configureAuxiliaryAcl.
-func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric uint8, req ConfigureAuxiliaryACLRequest) error {
+func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.FabricIndex, req configureAuxiliaryACLRequest) error {
 	ms, err := g.groups.GroupcastMemberships(ctx)
 	if err != nil {
 		return fmt.Errorf("core: Groupcast.ConfigureAuxiliaryAcl: %w", err)
@@ -913,7 +905,7 @@ func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric uint8, req
 // command replaces or clears it, and removing the fabric under test does
 // not end the test before its timer, as matter.js (:404-430, :522-525)
 // (review II, R2-P6-fsm-1018).
-func (g *Groupcast) groupcastTesting(fabric uint8, req GroupcastTestingRequest) error {
+func (g *Groupcast) groupcastTesting(fabric datatype.FabricIndex, req groupcastTestingRequest) error {
 	switch req.TestOperation {
 	case groupcastTestingDisable, groupcastTestingEnableListener, groupcastTestingEnableSender:
 	default:
@@ -948,7 +940,7 @@ func (g *Groupcast) groupcastTesting(fabric uint8, req GroupcastTestingRequest) 
 // GroupcastTesting superseded generation gen, and follows the group
 // message reports while a fabric is under test. Mirrors matter.js
 // #handleFabricUnderTestChanged / #attachGroupMessageListener.
-func (g *Groupcast) setFabricUnderTest(fabric uint8, gen uint64) {
+func (g *Groupcast) setFabricUnderTest(fabric datatype.FabricIndex, gen uint64) {
 	g.mu.Lock()
 	if gen != g.testingGen {
 		g.mu.Unlock()
@@ -1083,4 +1075,62 @@ func (g *Groupcast) Close() {
 	if unlisten != nil {
 		unlisten()
 	}
+}
+
+// The Groupcast server takes its requests as the generated groupcast types,
+// by value or by pointer (specserver.RequestOf), and nothing else (O6,
+// notes/review/read-core-readers-inventory.md). Each converter below reads
+// one into the struct the handler is written against, field for field as
+// the bridge's hand reader did: an optional field left out is nil, a
+// present Key a non-nil copy, a present endpoint list a non-nil one.
+
+func endpointsOf(in []datatype.EndpointNumber) []datatype.EndpointNumber {
+	return append([]datatype.EndpointNumber{}, in...)
+}
+
+func joinGroupRequestFrom(fields any) (joinGroupRequest, bool) {
+	r, ok := specserver.RequestOf[groupcastdef.JoinGroupRequest](fields)
+	out := joinGroupRequest{
+		GroupID:          r.GroupId,
+		Endpoints:        endpointsOf(r.Endpoints),
+		KeySetID:         r.KeySetId,
+		UseAuxiliaryACL:  r.UseAuxiliaryAcl,
+		ReplaceEndpoints: r.ReplaceEndpoints,
+	}
+	if r.Key != nil {
+		out.Key = append([]byte{}, *r.Key...)
+	}
+	if r.McastAddrPolicy != nil {
+		policy := uint8(*r.McastAddrPolicy)
+		out.McastAddrPolicy = &policy
+	}
+	return out, ok
+}
+
+func leaveGroupRequestFrom(fields any) (leaveGroupRequest, bool) {
+	r, ok := specserver.RequestOf[groupcastdef.LeaveGroupRequest](fields)
+	out := leaveGroupRequest{GroupID: r.GroupId}
+	if r.Endpoints != nil {
+		out.Endpoints, out.HasEndpoints = endpointsOf(*r.Endpoints), true
+	}
+	return out, ok
+}
+
+func updateGroupKeyRequestFrom(fields any) (updateGroupKeyRequest, bool) {
+	r, ok := specserver.RequestOf[groupcastdef.UpdateGroupKeyRequest](fields)
+	out := updateGroupKeyRequest{GroupID: r.GroupId, KeySetID: r.KeySetId}
+	if r.Key != nil {
+		out.Key = append([]byte{}, *r.Key...)
+	}
+	return out, ok
+}
+
+func configureAuxiliaryACLRequestFrom(fields any) (configureAuxiliaryACLRequest, bool) {
+	r, ok := specserver.RequestOf[groupcastdef.ConfigureAuxiliaryAclRequest](fields)
+	return configureAuxiliaryACLRequest{GroupID: r.GroupId, UseAuxiliaryACL: r.UseAuxiliaryAcl}, ok
+}
+
+func groupcastTestingRequestFrom(fields any) (groupcastTestingRequest, bool) {
+	r, ok := specserver.RequestOf[groupcastdef.GroupcastTestingRequest](fields)
+	return groupcastTestingRequest{TestOperation: uint8(r.TestOperation), DurationSeconds: r.DurationSeconds}, ok
 }

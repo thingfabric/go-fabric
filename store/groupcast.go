@@ -6,6 +6,8 @@ package store
 import (
 	"context"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // GroupcastGroup is one row of matter_groupcast_groups: the Groupcast
@@ -13,8 +15,8 @@ import (
 // GroupcastServer GroupPropertiesStruct (GroupId, McastAddrPolicy,
 // HasAuxiliaryAcl, FabricIndex).
 type GroupcastGroup struct {
-	FabricIndex uint8
-	GroupID     uint16
+	FabricIndex datatype.FabricIndex
+	GroupID     datatype.GroupID
 	// McastAddrPolicy is MulticastAddrPolicyEnum: 0 IanaAddr, 1 PerGroup.
 	McastAddrPolicy uint8
 	// HasAuxiliaryACL reports whether the group's listener endpoints carry
@@ -43,7 +45,7 @@ ON CONFLICT(fabric_index, group_id) DO UPDATE SET
 
 // RemoveGroupcastGroup deletes the row of (fabricIndex, groupID). A
 // missing row is not an error.
-func (s *Store) RemoveGroupcastGroup(ctx context.Context, fabricIndex uint8, groupID uint16) error {
+func (s *Store) RemoveGroupcastGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
 	if _, err := s.db.ExecContext(ctx, `
 DELETE FROM matter_groupcast_groups WHERE fabric_index = ? AND group_id = ?`,
 		fabricIndex, groupID); err != nil {
@@ -53,7 +55,7 @@ DELETE FROM matter_groupcast_groups WHERE fabric_index = ? AND group_id = ?`,
 }
 
 // ListGroupcastGroups returns every row of fabricIndex ordered by group id.
-func (s *Store) ListGroupcastGroups(ctx context.Context, fabricIndex uint8) ([]GroupcastGroup, error) {
+func (s *Store) ListGroupcastGroups(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupcastGroup, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT fabric_index, group_id, mcast_addr_policy, has_auxiliary_acl
 FROM matter_groupcast_groups WHERE fabric_index = ?

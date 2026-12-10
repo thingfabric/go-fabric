@@ -4,49 +4,28 @@
 package node
 
 import (
-	"thingfabric.dev/go-fabric/client/discovery"
+	"context"
+
+	"thingfabric.dev/go-fabric/internal/coreseam"
+	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/internal/nodeseam"
-	"thingfabric.dev/go-fabric/transport/udp"
+)
+
+// setSpecificationVersion is cluster/core's hook (internal/coreseam, form
+// V), asserted once here: node imports cluster/core, so its init has run.
+//
+//nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
+var setSpecificationVersion = coreseam.SetSpecificationVersion.(func(*BasicInformationServer, uint32))
+
+// The facade's setters of cluster/core and bridge (internal/facadeseam,
+// form V), asserted once here: node imports both, so their inits have run.
+//
+//nolint:errcheck,forcetypeassert // a setter of the wrong type is a build defect: it panics at initialisation, by design
+var (
+	setOwedFabricEvent = facadeseam.SetOwedFabricEvent.(func(*OperationalCredentialsServer, func(ctx context.Context, hooks, ack func(context.Context))))
+	ownFabricState     = facadeseam.OwnFabricState.(func(*Bridge))
 )
 
 func init() {
-	nodeseam.UseClientListener = func(cfg any, open func() (*udp.Listener, error)) bool {
-		c, ok := cfg.(*Config)
-		if !ok || c == nil || open == nil {
-			return false
-		}
-		if c.Client == nil {
-			c.Client = &ClientConfig{}
-		}
-		c.Client.open = open
-		return true
-	}
-	nodeseam.UsePeerClient = func(n any, names *discovery.Names, listen string, open func() (*udp.Listener, error)) bool {
-		node, ok := n.(*Node)
-		if !ok || node == nil {
-			return false
-		}
-		node.peerClient.mu.Lock()
-		node.peerClient.template = ClientConfig{Names: names, Listen: listen, open: open}
-		node.peerClient.mu.Unlock()
-		return true
-	}
-	nodeseam.UseOTAHarness = func(cfg any) bool {
-		c, ok := cfg.(*Config)
-		if !ok || c == nil || c.OTA == nil {
-			return false
-		}
-		ota := *c.OTA
-		ota.harness = true
-		c.OTA = &ota
-		return true
-	}
-	nodeseam.UseSpecificationVersion = func(cfg any, version uint32) bool {
-		c, ok := cfg.(*Config)
-		if !ok || c == nil {
-			return false
-		}
-		c.specificationVersion = version
-		return true
-	}
+	nodeseam.UseSpecificationVersion = func(c *Config, version uint32) { c.specificationVersion = version }
 }

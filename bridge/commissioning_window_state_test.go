@@ -8,7 +8,7 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 )
 
 // blockingFailSafe stands in for a SetBlocked on another goroutine after
@@ -29,7 +29,7 @@ func TestWindowDoesNotOpenWhileBlocked(t *testing.T) {
 	t.Parallel()
 	t.Run("own window", func(t *testing.T) {
 		t.Parallel()
-		w := NewCommissioningWindow()
+		w := NewDisarmedWindowForTest()
 		w.SetFabricCounter(func(ctx context.Context) (int, error) {
 			w.SetBlocked(ctx, errors.New("attestation unavailable"))
 			return 0, nil
@@ -40,9 +40,9 @@ func TestWindowDoesNotOpenWhileBlocked(t *testing.T) {
 	})
 	t.Run("administrator's window", func(t *testing.T) {
 		t.Parallel()
-		w := NewCommissioningWindow()
-		w.SetFailSafeChecker(blockingFailSafe{w})
-		if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600}); !errors.Is(err, ErrCommissioningBlocked) || w.IsOpen() {
+		w := NewDisarmedWindowForTest()
+		w.SetFailSafeCheckerForTest(blockingFailSafe{w})
+		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); !errors.Is(err, ErrCommissioningBlocked) || w.IsOpen() {
 			t.Fatalf("OpenWindow: err=%v open=%v, want ErrCommissioningBlocked and closed", err, w.IsOpen())
 		}
 	})
@@ -71,7 +71,7 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 	check := func(t *testing.T, w *CommissioningWindow, open func() error) {
 		t.Helper()
 		hooks := 0
-		w.SetTransitionHook(func() { hooks++ })
+		w.OnTransition(func() { hooks++ })
 		if err := open(); !errors.Is(err, ErrStopped) || errors.Is(err, ErrCommissioningBlocked) {
 			t.Fatalf("open = %v, want ErrStopped alone", err)
 		}
@@ -81,7 +81,7 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 	}
 	t.Run("own window", func(t *testing.T) {
 		t.Parallel()
-		w := NewCommissioningWindow()
+		w := NewDisarmedWindowForTest()
 		w.SetFabricCounter(func(context.Context) (int, error) {
 			w.stopTimer()
 			return 0, nil
@@ -90,10 +90,10 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 	})
 	t.Run("administrator's window", func(t *testing.T) {
 		t.Parallel()
-		w := NewCommissioningWindow()
-		w.SetFailSafeChecker(stoppingFailSafe{w})
+		w := NewDisarmedWindowForTest()
+		w.SetFailSafeCheckerForTest(stoppingFailSafe{w})
 		check(t, w, func() error {
-			return w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600})
+			return w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600})
 		})
 	})
 }
@@ -104,8 +104,8 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 // R2-P6-api-0309).
 func TestDiscriminatorIsZeroUnlessAnAdministratorsWindowIsOpen(t *testing.T) {
 	t.Parallel()
-	w := NewCommissioningWindow()
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600, Discriminator: 0x0ABC}); err != nil {
+	w := NewDisarmedWindowForTest()
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600, Discriminator: 0x0ABC}); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.Discriminator(); got != 0x0ABC {
@@ -130,12 +130,12 @@ func TestDiscriminatorIsZeroUnlessAnAdministratorsWindowIsOpen(t *testing.T) {
 // stopping, there is nothing to announce (review II, N-life-3).
 func TestStoppedWindowReadsClosed(t *testing.T) {
 	t.Parallel()
-	w := NewCommissioningWindow()
+	w := NewDisarmedWindowForTest()
 	if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
 		t.Fatal(err)
 	}
 	hooks := 0
-	w.SetTransitionHook(func() { hooks++ })
+	w.OnTransition(func() { hooks++ })
 	w.stopTimer()
 	if w.IsOpen() || w.IsOwnWindow() {
 		t.Fatalf("after the stop: open=%v own=%v, want closed", w.IsOpen(), w.IsOwnWindow())

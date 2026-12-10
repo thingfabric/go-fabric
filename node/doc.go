@@ -16,7 +16,7 @@
 // (examples/reference-bridge/main.go:84-497 at b4ea1f96^), in the order
 // bridge/bridge.go's package doc lists the ports, with every port wired:
 //
-//   - New: the stores (schemas applied on Config.Store.DB), the group
+//   - New: the stores (schemas applied on the StorePath or StoreDB database), the group
 //     state, the endpoint assembler, bridge.New, the device-type
 //     validation mode, AttachACLLister, AttachGroupMessaging,
 //     AttachAuxiliaryACL, AttachDiagnosticEvents, the root servers
@@ -24,8 +24,7 @@
 //     AttachAggregatorClusters, then the security wiring —
 //     AttachSessionLookup, AttachAckTracker, AttachSubscriptionManager,
 //     AttachSessionRegistry, AttachCaseHandlerProvider,
-//     AttachSubscriptionStore, AttachOperationalResolver,
-//     AttachCaseInitiatorProvider — the commissioning window
+//     AttachSubscriptionStore, AttachCaseInitiatorProvider — the commissioning window
 //     (AttachCommissioningWindow, with the PASE provider attached while a
 //     window is open), the fabric hooks and the event-number persistence;
 //     with Config.OTAProvider the OTA provider and AttachBDXResponder;
@@ -33,7 +32,9 @@
 //     the Aggregator.
 //   - Start: bridge.Start, the DiagnosticLogs provider, StartUp and
 //     BootReason, the operational-time keeper, both PartsList providers,
-//     the stored fabrics' CASE identities, ReestablishFormerSubscriptions,
+//     the stored fabrics' CASE identities, AttachOperationalResolver (a
+//     DNS-SD cache, unless the host attached a resolver before Start),
+//     ReestablishFormerSubscriptions,
 //     the OTA requestor, AnnounceFabric for each fabric, and the node's
 //     own commissioning window when no fabric exists; the OTA provider's
 //     ACL entry once a fabric exists (and after each CommissioningComplete).
@@ -51,8 +52,8 @@
 // it) and removes a fabric without a commissioner through
 // [Node.RemoveFabric] (issue #87).
 //
-// Left to the configuration on purpose: a nil Config.Advertiser is the
-// node's own Zeroconf with the subtype responder (Network.MDNS.Off
+// Left to the configuration on purpose: a nil Network.MDNS is the
+// node's own Zeroconf with the subtype responder (MDNSOff
 // publishes nothing), a nil Config.OTA mounts no OTA requestor, a nil
 // Config.OTAProvider no OTA provider, a nil Config.CommissionerControl no
 // CommissionerControl server. Left to the host:
@@ -61,12 +62,12 @@
 // SetOnReassembled — reachable through [Node.Root] and [Node.Bridge]; a
 // fabric's installation reaches the host through Observers.OnFabricAdded. The fabric, commissioning-complete and window events reach
 // the host through [Config].Observers, chained after the facade's own
-// handlers. The cluster hooks the facade wires (OperationalCredentials
-// SetOnFabricRemoved / SetOnFabricUpdated, GeneralCommissioning
-// SetOnCommissioningComplete, the window's SetTransitionHook, reached
-// through [Node.Root] and [Node.Bridge]) keep the facade's handler in a
-// slot of its own: a host that sets one adds its handler, which runs after
-// the facade's. The window itself is the facade's: [Node.OpenOwnWindow]
+// handlers. The events the facade itself observes (OperationalCredentials
+// OnFabricRemoved / OnFabricUpdated, GeneralCommissioning
+// OnCommissioningComplete, the window's OnTransition, reached through
+// [Node.Root] and [Node.Bridge]) take any number of callbacks; the
+// facade registers its own at construction, so a host's runs after it and
+// cannot remove or replace it. The window itself is the facade's: [Node.OpenOwnWindow]
 // opens the node's own window with the configured credentials,
 // [Node.OpenBasicWindow] one with other credentials, [Node.CloseWindow]
 // closes the open window whoever opened it, [Node.Window] reads it and

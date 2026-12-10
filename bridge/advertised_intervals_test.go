@@ -6,6 +6,8 @@ package bridge
 import (
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
 // The operational record carries the node's session intervals
@@ -14,7 +16,7 @@ import (
 // SessionIntervals.forAdvertisement (SessionIntervals.ts:69-92) at
 // db021da0; an ICD's provider replaces them.
 func TestOperationalRecordCarriesSessionIntervals(t *testing.T) {
-	newBridge := func(t *testing.T, iv SessionIntervals) (*Bridge, *deviceAdvertiserRecorder) {
+	newBridge := func(t *testing.T, iv sessionparams.Intervals) (*Bridge, *deviceAdvertiserRecorder) {
 		t.Helper()
 		rec := &deviceAdvertiserRecorder{fakeAdvertiser: newFakeAdvertiser()}
 		b, err := New(wbEmptySnapshotter, rec, Config{Listen: "127.0.0.1:0", SessionIntervals: iv}, nil)
@@ -40,19 +42,19 @@ func TestOperationalRecordCarriesSessionIntervals(t *testing.T) {
 		}
 	}
 	t.Run("zero is the defaults", func(t *testing.T) {
-		b, rec := newBridge(t, SessionIntervals{})
+		b, rec := newBridge(t, sessionparams.Intervals{})
 		want(t, b, rec, map[string]string{"SII": "500", "SAI": "300", "SAT": "4000"})
 	})
 	t.Run("configured intervals", func(t *testing.T) {
-		b, rec := newBridge(t, SessionIntervals{Idle: 5 * time.Second, Active: time.Second, ActiveThreshold: 2 * time.Second})
+		b, rec := newBridge(t, sessionparams.Intervals{Idle: 5 * time.Second, Active: time.Second, ActiveThreshold: 2 * time.Second})
 		want(t, b, rec, map[string]string{"SII": "5000", "SAI": "1000", "SAT": "2000"})
 	})
 	t.Run("capped at the advertisement's maximum", func(t *testing.T) {
-		b, rec := newBridge(t, SessionIntervals{Idle: 2 * time.Hour, Active: time.Second})
+		b, rec := newBridge(t, sessionparams.Intervals{Idle: 2 * time.Hour, Active: time.Second})
 		want(t, b, rec, map[string]string{"SII": "3600000", "SAI": "1000"})
 	})
 	t.Run("an ICD replaces the threshold and omits SII while LIT", func(t *testing.T) {
-		b, rec := newBridge(t, SessionIntervals{Idle: 5 * time.Second, Active: time.Second, ActiveThreshold: 2 * time.Second})
+		b, rec := newBridge(t, sessionparams.Intervals{Idle: 5 * time.Second, Active: time.Second, ActiveThreshold: 2 * time.Second})
 		b.SetICDAdvertisement(func() ICDAdvertisement {
 			return ICDAdvertisement{Mode: 1, ActiveThreshold: 300 * time.Millisecond, OmitIdleInterval: true}
 		})

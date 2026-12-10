@@ -25,14 +25,28 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	airquality "thingfabric.dev/go-fabric/cluster/spec/airquality"
+	booleanstate "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+	carbondioxideconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
+	carbonmonoxideconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/carbonmonoxideconcentrationmeasurement"
+	formaldehydeconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/formaldehydeconcentrationmeasurement"
+	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	modeselectdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	nitrogendioxideconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/nitrogendioxideconcentrationmeasurement"
+	ozoneconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/ozoneconcentrationmeasurement"
+	pm10concentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/pm10concentrationmeasurement"
+	pm1concentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/pm1concentrationmeasurement"
+	pm25concentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/pm25concentrationmeasurement"
+	radonconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/radonconcentrationmeasurement"
+	totalvolatileorganiccompoundsconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
+	valveconfigurationandcontrol "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+
 	matterbridge "thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/measurement"
-	"thingfabric.dev/go-fabric/cluster/modeselect"
 	bcdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
-	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -48,15 +62,24 @@ import (
 // subscribes to; the dirty path alone would pass on a notifier that fires
 // without the device having moved.
 func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.T) {
-	f, br := startFleetBridge(t)
+	// The test's subscription manager is attached before Start: from
+	// Start on the bridge's required ports are fixed
+	// (bridge.ErrRequiredPortFixed).
+	mgr := subscription.NewManager(subscription.Config{}, nil)
+	f, n := startFleetNodeWith(t, func(n *node.Node) {
+		if err := n.Bridge().AttachSubscriptionManager(mgr); err != nil {
+			t.Fatalf("AttachSubscriptionManager: %v", err)
+		}
+	})
+	br := n.Bridge()
 
 	cases := []struct {
 		name string
 		// deviceAddress is how the endpoint is found in the assembled
 		// topology, so the test never assumes an endpoint number.
 		deviceAddress string
-		clusterID     uint32
-		attributeID   uint32
+		clusterID     datatype.ClusterID
+		attributeID   datatype.AttributeID
 		before        any
 		after         any
 		// change happens at the device, not through a Matter command.
@@ -64,18 +87,18 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 	}{
 		{
 			name:          "valve reports the head it moved by itself",
-			deviceAddress: "demo-valve-1",
-			clusterID:     valve.ClusterID,
-			attributeID:   valve.AttrCurrentState,
-			before:        uint8(valve.StateClosed),
-			after:         uint8(valve.StateOpen),
-			change:        func(*testing.T) { f.valve.reportFromDevice(valve.StateOpen) },
+			deviceAddress: "demo:valve:1",
+			clusterID:     valveconfigurationandcontrol.ClusterID,
+			attributeID:   valveconfigurationandcontrol.AttrCurrentState,
+			before:        uint8(valveconfigurationandcontrol.ValveStateClosed),
+			after:         uint8(valveconfigurationandcontrol.ValveStateOpen),
+			change:        func(*testing.T) { f.valve.reportFromDevice(valveconfigurationandcontrol.ValveStateOpen) },
 		},
 		{
 			name:          "selector reports the knob a person turned",
-			deviceAddress: "demo-selector-1",
-			clusterID:     modeselect.ClusterID,
-			attributeID:   modeselect.AttrCurrentMode,
+			deviceAddress: "demo:selector:1",
+			clusterID:     modeselectdef.ClusterID,
+			attributeID:   modeselectdef.AttrCurrentMode,
 			before:        brewNormal,
 			after:         brewStrong,
 			change: func(t *testing.T) {
@@ -87,17 +110,17 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 		},
 		{
 			name:          "speaker reports its own front-panel dial",
-			deviceAddress: "demo-speaker-1",
-			clusterID:     levelcontrol.ClusterID,
-			attributeID:   levelcontrol.AttrCurrentLevel,
+			deviceAddress: "demo:speaker:1",
+			clusterID:     levelcontroldef.ClusterID,
+			attributeID:   levelcontroldef.AttrCurrentLevel,
 			before:        uint8(120),
 			after:         uint8(200),
 			change:        func(*testing.T) { f.speaker.reportFromDevice(200) },
 		},
 		{
 			name:          "contact sensor reports the window it saw open",
-			deviceAddress: "demo-contact-1",
-			clusterID:     measurement.ClusterBooleanState,
+			deviceAddress: "demo:contact:1",
+			clusterID:     booleanstate.ClusterID,
 			attributeID:   0x0000, // StateValue
 			before:        true,
 			after:         false,
@@ -108,7 +131,7 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 			// assembler materialises its cluster from the reading, and the
 			// bridge hears the reading's own notifier.
 			name:          "humidity sensor reports its new reading",
-			deviceAddress: "demo-humidity-1",
+			deviceAddress: "demo:humidity:1",
 			clusterID:     0x0405, // RelativeHumidityMeasurement
 			attributeID:   0x0000, // MeasuredValue
 			before:        uint16(4800),
@@ -117,14 +140,14 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 		},
 		{
 			name:          "contact sensor raises its visual alarm",
-			deviceAddress: "demo-contact-1",
-			clusterID:     boolcfg.ClusterID,
+			deviceAddress: "demo:contact:1",
+			clusterID:     bcdef.ClusterID,
 			attributeID:   0x0003, // AlarmsActive
 			before:        uint8(0),
-			after:         uint8(boolcfg.AlarmVisual),
+			after:         uint8(bcdef.AlarmModeVisual),
 			change: func(t *testing.T) {
 				t.Helper()
-				visual := boolcfg.AlarmVisual
+				visual := bcdef.AlarmModeVisual
 				if err := f.contact.config.Set(bcdef.Patch{AlarmsActive: &visual}); err != nil {
 					t.Fatalf("SetAlarmsActive: %v", err)
 				}
@@ -133,9 +156,9 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 	}
 
 	for _, tc := range cases {
-		// Deliberately not parallel: each subtest attaches its own
-		// subscription manager, and attaching one re-wires the bridge's
-		// notifier listeners for every endpoint.
+		// Deliberately not parallel: each subtest installs its own report
+		// sender on the one manager and ends its subscription after it.
+		const sessionID = 1
 		t.Run(tc.name, func(t *testing.T) {
 			ep := mountedEndpoint(t, br, tc.deviceAddress)
 			path := im.ConcreteAttributePath{
@@ -153,20 +176,18 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 			}
 
 			spy := &reporterSpy{}
-			mgr := subscription.NewManager(subscription.Config{}, nil)
-			mgr.SetReportSender(pathsSender(spy.report))
+			mgr.SetReportSender(pathsSender(spy.report)) // in place of the bridge's sender
+			t.Cleanup(func() { mgr.CloseSession(sessionID) })
 			if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 				FabricIndex:        0,
 				PeerNodeID:         1,
-				SessionID:          1,
+				SessionID:          sessionID,
 				MinIntervalFloor:   0,
 				MaxIntervalCeiling: 60,
 				AttributePaths:     []im.ConcreteAttributePath{path},
 			}); err != nil {
 				t.Fatalf("Subscribe: %v", err)
 			}
-			br.AttachSubscriptionManager(mgr)
-			mgr.SetReportSender(pathsSender(spy.report))
 
 			tc.change(t)
 
@@ -208,8 +229,18 @@ func startFleetBridge(t *testing.T) (*fleet, *matterbridge.Bridge) {
 // startFleetNode is [startFleetBridge] returning the node.
 func startFleetNode(t *testing.T) (*fleet, *node.Node) {
 	t.Helper()
+	return startFleetNodeWith(t, nil)
+}
+
+// startFleetNodeWith is [startFleetNode] with beforeStart run on the
+// built node before it starts — where a test attaches a port of its own.
+func startFleetNodeWith(t *testing.T, beforeStart func(*node.Node)) (*fleet, *node.Node) {
+	t.Helper()
 	f := newFleet()
 	n := testNode(t, f, filepath.Join(t.TempDir(), "fleet.db"))
+	if beforeStart != nil {
+		beforeStart(n)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	if err := n.Start(ctx); err != nil {
@@ -263,30 +294,30 @@ func testNodeWith(t *testing.T, f *fleet, path string, edit func(*node.Config)) 
 // mountedEndpoint finds the bridged endpoint the assembler gave the named
 // device. The endpoint number is discovered rather than assumed: it is the
 // store's to assign.
-func mountedEndpoint(t *testing.T, br *matterbridge.Bridge, deviceAddress string) *endpoint.Endpoint {
+func mountedEndpoint(t *testing.T, br *matterbridge.Bridge, key string) *endpoint.Endpoint {
 	t.Helper()
 	topology := br.Topology()
 	if topology == nil {
 		t.Fatal("bridge has no topology after Start")
 	}
 	for _, ep := range topology.Endpoints {
-		if ep != nil && ep.DeviceAddress == deviceAddress {
+		if ep != nil && ep.SourceKey != nil && ep.SourceKey.String() == key {
 			return ep
 		}
 	}
-	t.Fatalf("no endpoint in the assembled topology carries device address %q", deviceAddress)
+	t.Fatalf("no endpoint in the assembled topology carries the key %q", key)
 	return nil
 }
 
 // readMounted reads one attribute off the cluster server the assembler
 // mounted on ep — not off a server the test constructed.
-func readMounted(t *testing.T, ep *endpoint.Endpoint, clusterID, attrID uint32) any {
+func readMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.ClusterID, attrID datatype.AttributeID) any {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != clusterID {
+		if srv == nil || srv.MatterDescribe().ID != clusterID {
 			continue
 		}
-		value, ok := srv.MatterRead(attrID)
+		value, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 		if !ok {
 			t.Fatalf("endpoint %d cluster 0x%04X does not serve attribute 0x%04X", ep.ID, clusterID, attrID)
 		}
@@ -316,18 +347,24 @@ func (s *reporterSpy) reported() [][]im.ConcreteAttributePath {
 	return append([][]im.ConcreteAttributePath(nil), s.calls...)
 }
 
-// TestBridgedDevicesServeTheNodesVendorName: the demo devices have no
-// manufacturer of their own, so every bridged endpoint serves the node's
-// VendorName — non-empty, as Apple Home needs the four vendor fields.
-func TestBridgedDevicesServeTheNodesVendorName(t *testing.T) {
+// TestBridgedDevicesServeNoVendorNameOfTheNode (review E17, finding 128,
+// W2-D5a): the demo devices state no manufacturer of their own, so no
+// bridged endpoint serves a VendorName — the node's own is the root's
+// BasicInformation and is not handed down.
+func TestBridgedDevicesServeNoVendorNameOfTheNode(t *testing.T) {
 	_, br := startFleetBridge(t)
 	topo := br.Topology()
 	if topo == nil || len(topo.Bridged()) == 0 {
 		t.Fatal("the fleet mounted no bridged endpoint")
 	}
 	for _, ep := range topo.Bridged() {
-		if got := readMounted(t, ep, 0x0039, 0x0001); got != exampleVendorName {
-			t.Errorf("endpoint %d VendorName = %v, want %q", ep.ID, got, exampleVendorName)
+		for _, srv := range endpoint.ClusterServers(ep) {
+			if srv.MatterDescribe().ID != 0x0039 {
+				continue
+			}
+			if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); ok {
+				t.Errorf("endpoint %d serves VendorName %v, want none", ep.ID, v)
+			}
 		}
 	}
 }
@@ -348,7 +385,7 @@ func TestSmokeAlarmHasItsPowerSourcePart(t *testing.T) {
 	if alarm == nil || len(alarm.PartIDs) != 1 {
 		t.Fatalf("smoke alarm %+v: want one part", alarm)
 	}
-	if part := topo.FindByID(alarm.PartIDs[0]); part == nil || part.DeviceType != deviceTypePowerSource {
+	if part := topo.FindByID(alarm.PartIDs[0]); part == nil || part.DeviceType != datatype.DeviceTypeID(deviceTypePowerSource) {
 		t.Fatalf("the alarm's part is %+v, want a PowerSource endpoint", part)
 	}
 	for _, v := range endpoint.ValidateDeviceTypes(topo) {
@@ -363,18 +400,18 @@ func TestSmokeAlarmHasItsPowerSourcePart(t *testing.T) {
 // concentration clusters it lists as optional, each exactly once.
 func TestAirQualitySensorMountsEveryConcentrationCluster(t *testing.T) {
 	_, br := startFleetBridge(t)
-	ep := mountedEndpoint(t, br, "demo-airquality-1")
+	ep := mountedEndpoint(t, br, "demo:airquality:1")
 	want := []uint32{
-		measurement.ClusterAirQuality,
-		measurement.ClusterCO2Concentration, measurement.ClusterCOConcentration,
-		measurement.ClusterNO2Concentration, measurement.ClusterOzoneConcentration,
-		measurement.ClusterPM25Concentration, measurement.ClusterFormaldehydeConcentration,
-		measurement.ClusterPM1Concentration, measurement.ClusterPM10Concentration,
-		measurement.ClusterTVOCConcentration, measurement.ClusterRadonConcentration,
+		uint32(airquality.ClusterID),
+		uint32(carbondioxideconcentrationmeasurement.ClusterID), uint32(carbonmonoxideconcentrationmeasurement.ClusterID),
+		uint32(nitrogendioxideconcentrationmeasurement.ClusterID), uint32(ozoneconcentrationmeasurement.ClusterID),
+		uint32(pm25concentrationmeasurement.ClusterID), uint32(formaldehydeconcentrationmeasurement.ClusterID),
+		uint32(pm1concentrationmeasurement.ClusterID), uint32(pm10concentrationmeasurement.ClusterID),
+		uint32(totalvolatileorganiccompoundsconcentrationmeasurement.ClusterID), uint32(radonconcentrationmeasurement.ClusterID),
 	}
 	seen := map[uint32]int{}
 	for _, srv := range endpoint.ClusterServers(ep) {
-		seen[srv.MatterClusterID()]++
+		seen[uint32(srv.MatterDescribe().ID)]++
 	}
 	for _, id := range want {
 		if seen[id] != 1 {
@@ -391,7 +428,7 @@ func TestAirQualitySensorMountsEveryConcentrationCluster(t *testing.T) {
 // kit's Switch server through its typed interface.
 func TestButtonPressWiringThroughTheDeviceLayer(t *testing.T) {
 	f, br := startFleetBridge(t)
-	mountedEndpoint(t, br, "demo-button-1")
+	mountedEndpoint(t, br, "demo:button:1")
 	if err := f.button.simulateMultiPress(1, 1, 0, 0); err != nil {
 		t.Fatalf("the button has no Switch position input wired: a press reaches no controller (%v)", err)
 	}

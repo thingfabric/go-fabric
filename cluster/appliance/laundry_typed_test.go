@@ -13,6 +13,7 @@ import (
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func ptrTo[T any](v T) *T { return &v }
@@ -24,8 +25,8 @@ func ptrTo[T any](v T) *T { return &v }
 func TestTypedLaundryWasherControls(t *testing.T) {
 	t.Parallel()
 	srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-		Features:   uint32(lwc.FeatureSpin | lwc.FeatureRinse),
-		SpinSpeeds: []string{"400", "800", "1200"}, SupportedRinses: []appliance.NumberOfRinses{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
+		Features:   lwc.FeatureSpin | lwc.FeatureRinse,
+		SpinSpeeds: []string{"400", "800", "1200"}, SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
 		NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
 	if err != nil {
@@ -53,10 +54,10 @@ func TestTypedLaundryWasherControls(t *testing.T) {
 		t.Errorf("an event the cluster does not define: %v", err)
 	}
 	refusal := errors.New("not now")
-	if err := s.OnWrite(func(context.Context, lwc.State, uint32) error { return refusal }); err != nil {
+	if err := s.OnWrite(func(context.Context, lwc.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), lwc.AttrSpinSpeedCurrent, uint64(0)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lwc.AttrSpinSpeedCurrent, uint64(0)); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
 }
@@ -65,7 +66,7 @@ func TestTypedLaundryWasherControls(t *testing.T) {
 // supported ones; the supported list is fixed.
 func TestTypedLaundryDryerControls(t *testing.T) {
 	t.Parallel()
-	srv, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []appliance.DrynessLevel{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
+	srv, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
 	if err != nil {
 		t.Fatal(err)
 	}

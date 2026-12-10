@@ -10,12 +10,15 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bscdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	locdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -47,13 +50,13 @@ func TestVerifyFieldMapsNamesAMissingField(t *testing.T) {
 // define and a raw Node are not judged.
 func TestCheckWrittenHoldsTheValueToTheDefinition(t *testing.T) {
 	t.Parallel()
-	peers := specserver.Siblings(func(attrID uint32) (any, bool) {
+	peers := specserver.Siblings(func(attrID datatype.AttributeID) (any, bool) {
 		if attrID == bscdef.AttrSupportedSensitivityLevels {
 			return uint8(3), true
 		}
 		return nil, false
 	})
-	locales := specserver.Siblings(func(attrID uint32) (any, bool) {
+	locales := specserver.Siblings(func(attrID datatype.AttributeID) (any, bool) {
 		if attrID == locdef.AttrSupportedLocales {
 			return []string{"en-US", "de-DE"}, true
 		}
@@ -62,7 +65,7 @@ func TestCheckWrittenHoldsTheValueToTheDefinition(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		def    *spec.Cluster
-		attrID uint32
+		attrID datatype.AttributeID
 		value  any
 		peers  specserver.Siblings
 		refuse bool
@@ -111,7 +114,7 @@ func conformedCluster() *spec.Cluster {
 
 // TestServerWriteHoldsAStructToItsFieldConformance: a written struct that
 // leaves out a field its conformance makes mandatory is refused by
-// Server.MatterWriteChanged with CONSTRAINT_ERROR (ErrConformance),
+// Server.MatterWrite with CONSTRAINT_ERROR (ErrConformance),
 // unchanged, nothing stored and no version advanced — as MatterWrite
 // refuses it; the struct with the field is stored and answers changed,
 // and the same struct again answers unchanged.
@@ -121,27 +124,28 @@ func TestServerWriteHoldsAStructToItsFieldConformance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	one := any(uint64(1))
 	v0 := srv.MatterDataVersion()
-	changed, err := srv.MatterWriteChanged(ctx, 0, conformedRecord{B: &one})
+	changedIDs, err := srv.MatterWrite(ctx, 0, conformedRecord{B: &one})
+	changed := len(changedIDs) > 0
 	if changed || !errors.Is(err, specserver.ErrConformance) || specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Errorf("a Record without A: changed %v, %v; want unchanged and CONSTRAINT_ERROR (ErrConformance)", changed, err)
 	}
-	if werr := srv.MatterWrite(ctx, 0, conformedRecord{B: &one}); !errors.Is(werr, specserver.ErrConformance) {
+	if _, werr := srv.MatterWrite(ctx, 0, conformedRecord{B: &one}); !errors.Is(werr, specserver.ErrConformance) {
 		t.Errorf("MatterWrite of a Record without A: %v, want ErrConformance", werr)
 	}
 	if v, ok := srv.Value(0); ok || srv.MatterDataVersion() != v0 {
 		t.Errorf("after the refused writes: stored %v (%v), version moved %v; want nothing stored", v, ok, srv.MatterDataVersion() != v0)
 	}
-	if changed, err := srv.MatterWriteChanged(ctx, 0, conformedRecord{A: &one}); !changed || err != nil {
-		t.Errorf("a Record with A: changed %v, %v; want changed", changed, err)
+	if changedIDs, err := srv.MatterWrite(ctx, 0, conformedRecord{A: &one}); len(changedIDs) == 0 || err != nil {
+		t.Errorf("a Record with A: changed %v, %v; want changed", (len(changedIDs) > 0), err)
 	}
 	if v, ok := srv.Value(0); !ok || !reflect.DeepEqual(v, conformedRecord{A: &one}) {
 		t.Errorf("stored %#v, want the written Record", v)
 	}
 	again := any(uint64(1))
-	if changed, err := srv.MatterWriteChanged(ctx, 0, conformedRecord{A: &again}); changed || err != nil {
-		t.Errorf("the same Record again: changed %v, %v; want unchanged", changed, err)
+	if changedIDs, err := srv.MatterWrite(ctx, 0, conformedRecord{A: &again}); (len(changedIDs) > 0) || err != nil {
+		t.Errorf("the same Record again: changed %v, %v; want unchanged", (len(changedIDs) > 0), err)
 	}
 }

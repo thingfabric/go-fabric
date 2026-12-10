@@ -10,9 +10,11 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -47,24 +49,23 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 	t.Parallel()
 	checked, built := 0, 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(ty, device.Options{StableKey: device.StringKey("veto:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
+		dev, err := device.New(context.Background(), ty, device.Options{StableKey: device.StringKey("veto:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
 		if err != nil {
 			continue // a type whose defaults need a feature selection or a port
 		}
 		built++
 		for _, srv := range dev.Servers() {
 			setter, ok := srv.(specserver.BeforeWriteSetter)
-			def := spec.Lookup(srv.MatterClusterID())
-			lister, lists := srv.(contract.ClusterAttributeLister)
-			if !ok || def == nil || !lists {
+			def := spec.Lookup(srv.MatterDescribe().ID)
+			if !ok || def == nil {
 				continue
 			}
-			for _, id := range lister.MatterAttributes() {
+			for _, id := range srv.MatterDescribe().Attributes {
 				a := def.Attribute(id)
 				if a == nil || !a.Writable() || a.Access.Fabric == "F" {
 					continue
 				}
-				cur, ok := srv.MatterRead(id)
+				cur, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 				if !ok {
 					continue
 				}
@@ -73,8 +74,8 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 					continue
 				}
 				calls := 0
-				setter.SetBeforeWrite(func(context.Context, uint32, any) error { calls++; return errors.New("veto") })
-				_ = srv.MatterWrite(context.Background(), id, w)
+				setter.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return errors.New("veto") })
+				_, _ = srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), id, w)
 				setter.SetBeforeWrite(nil)
 				checked++
 				if calls != 0 {

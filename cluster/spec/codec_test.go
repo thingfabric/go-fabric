@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -225,7 +226,10 @@ func TestDecodeRequest(t *testing.T) {
 	} else {
 		wantStatus(t, "NewMode overflow", err, im.StatusConstraintError)
 	}
-	for _, c := range []struct{ cluster, cmd uint32 }{{0xFFFFFF, 0}, {rvcrunmode.ClusterID, rvcrunmode.CmdChangeToModeResponse}, {rvcrunmode.ClusterID, 9}} {
+	for _, c := range []struct {
+		cluster datatype.ClusterID
+		cmd     datatype.CommandID
+	}{{0xFFFFFF, 0}, {rvcrunmode.ClusterID, rvcrunmode.CmdChangeToModeResponse}, {rvcrunmode.ClusterID, 9}} {
 		dec, open = payload(func(*tlv.Encoder) {})
 		if _, ok, err := spec.DecodeRequest(c.cluster, c.cmd, dec, open); ok || err != nil {
 			t.Errorf("0x%04X/0x%02X decoded: %v", c.cluster, c.cmd, err)

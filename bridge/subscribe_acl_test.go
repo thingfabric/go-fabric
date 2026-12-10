@@ -21,8 +21,11 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	core "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -37,7 +40,7 @@ type aclStoreFake struct {
 	entries []store.ACLEntry
 }
 
-func (f *aclStoreFake) ListACL(_ context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (f *aclStoreFake) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
 	var out []store.ACLEntry
 	for _, e := range f.entries {
 		if e.FabricIndex == fabricIndex {
@@ -49,7 +52,7 @@ func (f *aclStoreFake) ListACL(_ context.Context, fabricIndex uint8) ([]store.AC
 
 // ReplaceACL satisfies core.ACLStoreFacade; readAuthorizedResults only
 // ever reads, so this is never invoked by the tests below.
-func (f *aclStoreFake) ReplaceACL(_ context.Context, _ uint8, _ []store.ACLEntry) error {
+func (f *aclStoreFake) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []store.ACLEntry) error {
 	return nil
 }
 
@@ -79,12 +82,12 @@ func newACLTestBridge(t *testing.T, fake *aclStoreFake) *Bridge {
 func newACLTestBridgeNet(t *testing.T, fake *aclStoreFake) (*Bridge, *memnet.Network) {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: fake})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: fake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	b.AttachRootClusters([]contract.ClusterServer{ac})
-	b.AttachACLLister(fake)
+	mustAttachRoot(t, b, []contract.ClusterServer{ac})
+	b.AttachACLLister(core.StoredACL{Store: fake})
 	if err := b.Reassemble(context.Background()); err != nil {
 		t.Fatalf("Reassemble: %v", err)
 	}
@@ -102,8 +105,7 @@ func TestReadAuthorizedResults_UnauthorizedAttributeDropped(t *testing.T) {
 		}}
 		b := newACLTestBridge(t, fake)
 
-		ctx := im.WithFabricFilter(context.Background(), true, 1)
-		ctx = im.WithSubject(ctx, 0x0000000000001111, nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x0000000000001111, FabricFiltered: true})
 
 		got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
 		if len(got) != 0 {
@@ -123,8 +125,7 @@ func TestReadAuthorizedResults_AuthorizedAttributeKept(t *testing.T) {
 		}}
 		b := newACLTestBridge(t, fake)
 
-		ctx := im.WithFabricFilter(context.Background(), true, 1)
-		ctx = im.WithSubject(ctx, 0x0000000000001111, nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x0000000000001111, FabricFiltered: true})
 
 		got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
 		if len(got) != 1 {
@@ -154,12 +155,11 @@ func TestReadAuthorizedResults_PASEBypassesACL(t *testing.T) {
 		fake := &aclStoreFake{}
 		b := newACLTestBridge(t, fake)
 
-		ctx := im.WithFabricFilter(context.Background(), false, 0)
-		ctx = im.WithSubject(ctx, 0, nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
 		if got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath()); len(got) != 0 {
 			t.Fatalf("readAuthorizedResults: fabric 0 without PASE read %d results, want none", len(got))
 		}
-		ctx = im.WithAuthModePASE(ctx)
+		ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }())
 
 		got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
 		if len(got) != 1 {
@@ -178,18 +178,20 @@ func TestReadAuthorizedResults_PASEBypassesACL(t *testing.T) {
 // implements im.ACLChecker, so this case cannot be reached with the real
 // type — a minimal fake stands in.
 type fakeReadOnlyDispatcher struct {
+	paritytest.DispatcherCapabilities
+
 	results []im.ReadResult
 }
 
-func (f *fakeReadOnlyDispatcher) Read(_ context.Context, _ im.ConcreteAttributePath) []im.ReadResult {
+func (f *fakeReadOnlyDispatcher) Read(_ context.Context, subject contract.Subject, _ im.ConcreteAttributePath) []im.ReadResult {
 	return f.results
 }
 
-func (f *fakeReadOnlyDispatcher) Write(_ context.Context, _ im.ConcreteAttributePath, _ im.AttributeValue) []im.WriteResult {
+func (f *fakeReadOnlyDispatcher) Write(_ context.Context, subject contract.Subject, _ im.ConcreteAttributePath, _ im.AttributeValue) []im.WriteResult {
 	return nil
 }
 
-func (f *fakeReadOnlyDispatcher) Invoke(_ context.Context, _ im.ConcreteCommandPath, _ any) im.InvokeResult {
+func (f *fakeReadOnlyDispatcher) Invoke(_ context.Context, subject contract.Subject, _ im.ConcreteCommandPath, _ any) im.InvokeResult {
 	return im.InvokeResult{}
 }
 
@@ -205,8 +207,7 @@ func TestReadAuthorizedResults_NoACLChecker_Denies(t *testing.T) {
 	path := accessControlACLPath()
 	fd := &fakeReadOnlyDispatcher{results: []im.ReadResult{{Path: path, Status: im.StatusSuccess}}}
 
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	ctx = im.WithSubject(ctx, 0x0000000000001111, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x0000000000001111, FabricFiltered: true})
 
 	b := &Bridge{}
 	if got := b.readAuthorizedResults(ctx, fd, path); len(got) != 0 {
@@ -215,10 +216,10 @@ func TestReadAuthorizedResults_NoACLChecker_Denies(t *testing.T) {
 	if fn, ok := im.LookupAuthority(withReadAuthority(ctx, fd)); !ok || fn(0, 0x001F, 1).IsSuccess() {
 		t.Errorf("withReadAuthority: stamped %v, want a check that refuses", ok)
 	}
-	if b.eventReadAuthorizer(fd, 1, false, 0x1111, nil).Allows(ctx, 0, 0x001F) {
+	if b.eventReadAuthorizer(fd, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111}).Allows(ctx, 0, 0x001F) {
 		t.Error("eventReadAuthorizer: allowed without an ACLChecker, want denied")
 	}
-	pase := im.WithAuthModePASE(ctx)
+	pase := contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }())
 	if got := b.readAuthorizedResults(pase, fd, path); len(got) != 1 {
 		t.Errorf("PASE readAuthorizedResults: want the result, got %+v", got)
 	}
@@ -236,8 +237,9 @@ type grantingDispatcher struct {
 	asked []uint8
 }
 
-func (d *grantingDispatcher) CheckACL(_ context.Context, fabricIndex uint8, _ uint64, _ []uint32, _ uint16, _ uint32, _ uint8) im.StatusCode {
-	d.asked = append(d.asked, fabricIndex)
+func (d *grantingDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) im.StatusCode {
+	fabricIndex := subject.Fabric
+	d.asked = append(d.asked, uint8(fabricIndex))
 	return im.StatusSuccess
 }
 
@@ -255,7 +257,7 @@ func TestReadAuthorizedResults_UnresolvableFabricIsNoAccessingFabric(t *testing.
 	t.Parallel()
 	path := accessControlACLPath()
 	for _, tc := range []struct {
-		fabricIndex uint8
+		fabricIndex datatype.FabricIndex
 		want        int
 		wantAsked   bool
 	}{
@@ -265,8 +267,7 @@ func TestReadAuthorizedResults_UnresolvableFabricIsNoAccessingFabric(t *testing.
 		{fabricIndex: 254, want: 1, wantAsked: true},
 	} {
 		d := &grantingDispatcher{fakeReadOnlyDispatcher: fakeReadOnlyDispatcher{results: []im.ReadResult{{Path: path, Status: im.StatusSuccess}}}}
-		ctx := im.WithFabricFilter(context.Background(), true, tc.fabricIndex)
-		ctx = im.WithSubject(ctx, 0x0000000000001111, nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: tc.fabricIndex, NodeID: 0x0000000000001111, FabricFiltered: true})
 		got := (&Bridge{}).readAuthorizedResults(ctx, d, path)
 		if len(got) != tc.want {
 			t.Errorf("fabric index %d: %d results, want %d", tc.fabricIndex, len(got), tc.want)

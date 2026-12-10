@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -27,11 +28,11 @@ func TestFabricUpdateAbortsPendingHandshake(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			clk := clocktest.New(time.Unix(1_700_000_000, 0))
 			c := beginCASE(t, newUnsecuredRigOn(t, clk), clk)
-			c.r.b.CloseFabricSessionsAfterUpdate(context.Background(), completedCaseFabricIndex)
+			c.r.b.CloseFabricSessionsAfterUpdate(context.Background(), datatype.FabricIndex(completedCaseFabricIndex))
 			if c.recordHeld() {
 				t.Fatal("the aborted handshake's record is held")
 			}
-			if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
 			if n := c.sessions.Load(); n != 0 {
@@ -44,11 +45,11 @@ func TestFabricUpdateAbortsPendingHandshake(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			clk := clocktest.New(time.Unix(1_700_000_000, 0))
 			c := beginCASE(t, newUnsecuredRigOn(t, clk), clk)
-			c.r.b.CloseFabricSessionsAfterUpdate(context.Background(), completedCaseFabricIndex+1)
-			if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+			c.r.b.CloseFabricSessionsAfterUpdate(context.Background(), datatype.FabricIndex(completedCaseFabricIndex+1))
+			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
-			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
+			c.expectReport(t, c.controller, mrp.GeneralStatusSuccess, "the report on Sigma3")
 			if n := c.sessions.Load(); n != 1 {
 				t.Fatalf("the handshake on another fabric installed %d sessions, want 1", n)
 			}

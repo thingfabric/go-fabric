@@ -209,19 +209,19 @@ func TestConnectionErrorDelays(t *testing.T) {
 	}{
 		{"busy", func(t *testing.T, h *harness, s unsecured) {
 			t.Helper()
-			h.status(s, addr1, generalStatusBusy, secureChannelStatusBusy, busyData(500))
+			h.status(s, addr1, mrp.GeneralStatusBusy, mrp.SecureChannelStatusBusy, busyData(500))
 		}, 500*time.Millisecond + 7500*time.Millisecond},
 		{"busy without delay", func(t *testing.T, h *harness, s unsecured) {
 			t.Helper()
-			h.status(s, addr1, generalStatusBusy, secureChannelStatusBusy, nil)
+			h.status(s, addr1, mrp.GeneralStatusBusy, mrp.SecureChannelStatusBusy, nil)
 		}, 5 * time.Minute},
 		{"invalid param", func(t *testing.T, h *harness, s unsecured) {
 			t.Helper()
-			h.status(s, addr1, mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolInvalidParameter, nil)
+			h.status(s, addr1, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam, nil)
 		}, 5 * time.Minute},
 		{"no shared trust roots without a record", func(t *testing.T, h *harness, s unsecured) {
 			t.Helper()
-			h.status(s, addr1, mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolNoSharedTrustRoots, nil)
+			h.status(s, addr1, mrp.GeneralStatusFailure, mrp.SecureChannelStatusNoSharedTrustRoots, nil)
 		}, 5 * time.Minute},
 		{"message missing", func(t *testing.T, h *harness, s unsecured) {
 			t.Helper()
@@ -263,7 +263,7 @@ func TestNoSharedTrustRootsDeletesTheRecordAndRetries(t *testing.T) {
 		_ = h.resume.SaveResumptionRecord(resumptionRecordFor(t, h))
 		p, _ := h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr(addr1)})
 		connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
-		h.status(h.sigma1(t, addr1), addr1, mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolNoSharedTrustRoots, nil)
+		h.status(h.sigma1(t, addr1), addr1, mrp.GeneralStatusFailure, mrp.SecureChannelStatusNoSharedTrustRoots, nil)
 		h.sigma1(t, addr1)
 		if _, ok := h.resume.FindResumptionRecord(testAddr); ok {
 			t.Fatal("the resumption record survived")
@@ -293,13 +293,13 @@ func TestHandleErrorOverrideAndFatal(t *testing.T) {
 		})
 		p, _ := h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr(addr1)})
 		res := connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
-		h.status(h.sigma1(t, addr1), addr1, mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolInvalidParameter, nil)
+		h.status(h.sigma1(t, addr1), addr1, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam, nil)
 		h.clock.waitTimer(t, time.Second)
 		h.clock.Advance(time.Second)
-		h.status(h.sigma1(t, addr1), addr1, mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolInvalidParameter, nil)
+		h.status(h.sigma1(t, addr1), addr1, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam, nil)
 		h.clock.waitTimer(t, 5*time.Minute)
 		h.clock.Advance(5 * time.Minute)
-		h.status(h.sigma1(t, addr1), addr1, mrp.SCStatusGeneralFailure, mrp.SCStatusProtocolInvalidParameter, nil)
+		h.status(h.sigma1(t, addr1), addr1, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam, nil)
 		if r := waitResult(t, res); !errors.Is(r.err, fatal) {
 			t.Fatalf("Connect = %v, want the fatal error", r.err)
 		}
@@ -465,8 +465,9 @@ func TestEstablishmentUnresponsive(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var fired atomic.Int32
-		h := newHarness(t, func(c *Context) { c.EstablishmentUnresponsive = func(*Peer) { fired.Add(1) } })
+		h := newHarness(t, nil)
 		p, _ := h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr(addr1)})
+		p.OnEstablishmentUnresponsive(func() { fired.Add(1) })
 		connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
 		h.sigma1(t, addr1)
 		if !p.Service().Reachable() {

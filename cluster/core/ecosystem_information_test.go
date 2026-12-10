@@ -12,7 +12,7 @@ import (
 	ecodef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 type ecoDir struct {
@@ -28,18 +28,18 @@ func (d *ecoDir) EcosystemLocations(context.Context) []ecodef.EcosystemLocationS
 
 func ecoPtr[T any](v T) *T { return &v }
 
-func ecoDevice(name string, fabric uint8) ecodef.EcosystemDeviceStruct {
+func ecoDevice(name string, fabric datatype.FabricIndex) ecodef.EcosystemDeviceStruct {
 	return ecodef.EcosystemDeviceStruct{
 		DeviceName:        ecoPtr(name),
-		OriginalEndpoint:  ecoPtr(uint16(3)),
-		BridgedEndpoint:   ecoPtr(uint16(5)),
+		OriginalEndpoint:  new(datatype.EndpointNumber(3)),
+		BridgedEndpoint:   new(datatype.EndpointNumber(5)),
 		DeviceTypes:       []ecodef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}},
 		UniqueLocationIds: []string{"kitchen"},
 		FabricIndex:       fabric,
 	}
 }
 
-func ecoLocation(id, name string, fabric uint8) ecodef.EcosystemLocationStruct {
+func ecoLocation(id, name string, fabric datatype.FabricIndex) ecodef.EcosystemLocationStruct {
 	return ecodef.EcosystemLocationStruct{
 		UniqueLocationId: id,
 		LocationDescriptor: ecodef.Locationdesc{
@@ -53,16 +53,16 @@ func ecoLocation(id, name string, fabric uint8) ecodef.EcosystemLocationStruct {
 
 // ecoRead reads attrID through MatterReadFiltered, or MatterRead for a
 // nil ctx.
-func ecoRead(t *testing.T, e *EcosystemInformation, ctx context.Context, attrID uint32) spec.List[spec.Encodable] { //nolint:revive // t first
+func ecoRead(t *testing.T, e *EcosystemInformation, ctx context.Context, attrID datatype.AttributeID) spec.List[spec.Encodable] { //nolint:revive // t first
 	t.Helper()
 	var (
 		v  any
 		ok bool
 	)
 	if ctx == nil {
-		v, ok = e.MatterRead(attrID)
+		v, ok = e.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	} else {
-		v, ok = e.MatterReadFiltered(ctx, attrID)
+		v, ok = e.MatterRead(ctx, attrID)
 	}
 	l, isList := v.(spec.List[spec.Encodable])
 	if !ok || !isList {
@@ -81,9 +81,9 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 		devices:   []ecodef.EcosystemDeviceStruct{ecoDevice("Lamp", 1), ecoDevice("Plug", 2)},
 		locations: []ecodef.EcosystemLocationStruct{ecoLocation("kitchen", "Kitchen", 2), ecoLocation("hall", "Hall", 1)},
 	}
-	e := NewEcosystemInformation(dir)
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: dir}))
 
-	filtered := im.WithFabricFilter(context.Background(), true, 1)
+	filtered := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	devs := ecoRead(t, e, filtered, ecodef.AttrDeviceDirectory)
 	if len(devs) != 1 || *devs[0].(ecodef.EcosystemDeviceStruct).DeviceName != "Lamp" {
 		t.Errorf("filtered DeviceDirectory = %#v", devs)
@@ -93,7 +93,7 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 		t.Errorf("filtered LocationDirectory = %#v", locs)
 	}
 
-	unfiltered := im.WithFabricFilter(context.Background(), false, 1)
+	unfiltered := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	devs = ecoRead(t, e, unfiltered, ecodef.AttrDeviceDirectory)
 	if len(devs) != 2 {
 		t.Fatalf("unfiltered DeviceDirectory = %#v", devs)
@@ -107,12 +107,12 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 	}
 
 	// A session without a fabric reads nothing filtered.
-	pase := im.WithFabricFilter(context.Background(), true, 0)
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, FabricFiltered: true})
 	if devs := ecoRead(t, e, pase, ecodef.AttrDeviceDirectory); len(devs) != 0 {
 		t.Errorf("fabric-0 filtered read = %#v", devs)
 	}
 
-	local := ecoRead(t, e, context.Background(), ecodef.AttrLocationDirectory)
+	local := ecoRead(t, e, contract.WithSubject(context.Background(), contract.InternalSubject()), ecodef.AttrLocationDirectory)
 	if len(local) != 2 || local[0].(ecodef.EcosystemLocationStruct).UniqueLocationId != "hall" {
 		t.Errorf("local LocationDirectory = %#v, want both, ordered by UniqueLocationId", local)
 	}
@@ -126,7 +126,7 @@ func TestEcosystemInformationAppliesChipBuilderRules(t *testing.T) {
 	noOrig := ecoDevice("a", 1)
 	noOrig.OriginalEndpoint = nil
 	invalidOrig := ecoDevice("a", 1)
-	invalidOrig.OriginalEndpoint = ecoPtr(uint16(0xFFFF))
+	invalidOrig.OriginalEndpoint = new(datatype.EndpointNumber(0xFFFF))
 	noTypes := ecoDevice("a", 1)
 	noTypes.DeviceTypes = nil
 	longName := ecoDevice(long, 1)
@@ -152,7 +152,7 @@ func TestEcosystemInformationAppliesChipBuilderRules(t *testing.T) {
 			ecoLocation("d", "Other fabric", 2),
 		},
 	}
-	e := NewEcosystemInformation(dir)
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: dir}))
 	devs := ecoRead(t, e, nil, ecodef.AttrDeviceDirectory)
 	if len(devs) != 2 {
 		t.Fatalf("DeviceDirectory = %#v, want the two valid entries", devs)
@@ -179,8 +179,8 @@ func TestEcosystemInformationAppliesChipBuilderRules(t *testing.T) {
 
 func TestEcosystemInformationDirectoryChanged(t *testing.T) {
 	t.Parallel()
-	e := NewEcosystemInformation(&ecoDir{})
-	var got []uint32
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: &ecoDir{}}))
+	var got []datatype.AttributeID
 	e.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; got = append(got, ids...) })
 	before := e.MatterDataVersion()
 	e.DirectoryChanged()
@@ -190,7 +190,7 @@ func TestEcosystemInformationDirectoryChanged(t *testing.T) {
 	if len(got) != 2 {
 		t.Errorf("changed attributes = %v", got)
 	}
-	if err := e.MatterWrite(context.Background(), ecodef.AttrDeviceDirectory, nil); err == nil {
+	if _, err := e.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ecodef.AttrDeviceDirectory, nil); err == nil {
 		t.Error("write accepted")
 	}
 }

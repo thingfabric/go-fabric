@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -148,7 +149,7 @@ func TestRequestGateParityMatterJS(t *testing.T) {
 	valid := gateRequest{Flags: 1, Mode: 1, Gated: 0, Free: 0}
 	for _, c := range []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		req    any
 		status im.StatusCode
 	}{
@@ -167,7 +168,7 @@ func TestRequestGateParityMatterJS(t *testing.T) {
 			t.Parallel()
 			ran := false
 			handler := func(context.Context, any) (any, error) { ran = true; return nil, nil }
-			srv, err := specserver.New(gateCluster(), specserver.Selection{}, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{0: handler, 1: handler}})
+			srv, err := specserver.New(gateCluster(), specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{0: handler, 1: handler}})
 			if err != nil {
 				t.Fatal(err)
 			}

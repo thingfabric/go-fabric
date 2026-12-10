@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -25,7 +26,7 @@ func TestOutboundTrackerMarginJoinsTheBaseInterval(t *testing.T) {
 	for name, margin := range map[string]time.Duration{"without": 0, "with": 2 * time.Second} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			tr := newOutboundReliableTracker(func(uint16, time.Time) time.Duration { return base }, nil)
+			tr := newOutboundReliableTracker(func(datatype.SessionID, time.Time) time.Duration { return base }, nil)
 			tr.TrackWithMargin(7, 1, 9, []byte{1}, dest, now, margin)
 			p := tr.pending[outboundKey{1, 7}]
 			lo := time.Duration(float64(base+margin) * mrp.MRPBackoffMargin)
@@ -59,7 +60,7 @@ func TestOutboundTrackerFailedSendFollowsTheBackoffSchedule(t *testing.T) {
 	const base = 300 * time.Millisecond
 	dest := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
 	now := time.Unix(1_000_000, 0)
-	tr := newOutboundReliableTracker(func(uint16, time.Time) time.Duration { return base }, nil)
+	tr := newOutboundReliableTracker(func(datatype.SessionID, time.Time) time.Duration { return base }, nil)
 	tr.Track(7, 1, 9, []byte{1}, dest, now)
 	p := tr.pending[outboundKey{1, 7}]
 	fail := func(net.Addr, []byte) error { return errors.New("network is unreachable") }

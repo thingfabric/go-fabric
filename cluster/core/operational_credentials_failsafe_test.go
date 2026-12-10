@@ -9,8 +9,13 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -29,13 +34,13 @@ func TestOpcreds_OnFailSafeExpiry_ClearsPendingTrustRoot(t *testing.T) {
 
 	oc, _ := opcredsWithFakeStore(t)
 	// Allow AddTrustedRootCertificate without a real FailSafe gate.
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 	// Install the trusted root.
 	_, err := oc.MatterInvoke(
-		context.Background(),
+		overPASE(context.Background()),
 		0x0B, // AddTrustedRootCertificate
-		core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw},
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw},
 	)
 	if err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
@@ -43,7 +48,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsPendingTrustRoot(t *testing.T) {
 
 	// Verify the root is pending (TrustedRootCertificates attribute must
 	// include it before AddNOC commits it).
-	raw, ok := oc.MatterRead(0x0004) // TrustedRootCertificates
+	raw, ok := oc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004) // TrustedRootCertificates
 	if !ok {
 		t.Fatal("TrustedRootCertificates: ok=false")
 	}
@@ -56,7 +61,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsPendingTrustRoot(t *testing.T) {
 	oc.OnFailSafeExpiry(context.Background(), 0)
 
 	// After expiry the pending root must be gone from the in-memory view.
-	raw, ok = oc.MatterRead(0x0004)
+	raw, ok = oc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if !ok {
 		t.Fatal("TrustedRootCertificates after expiry: ok=false")
 	}
@@ -75,24 +80,23 @@ func TestOpcreds_OnFailSafeExpiry_ClearsAllPendingFields(t *testing.T) {
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	oc, _ := opcredsWithFakeStore(t)
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	// CSRRequest populates pendingPrivKey + pendingCSRNonce + pendingCSRSessionID.
 	csrNonce := make([]byte, 32)
 	for i := range csrNonce {
 		csrNonce[i] = byte(i + 1)
 	}
 	_, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04, // CSRRequest
-		core.CSRRequest{CSRNonce: csrNonce, IsForUpdateNOC: false})
+		opcredsdef.CsrRequestRequest{CsrNonce: csrNonce, IsForUpdateNoc: new(false)})
 	if err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 
 	// AddTrustedRootCertificate populates pendingTrustRoot + pendingTrustRootDER.
 	_, err = oc.MatterInvoke(ctx, 0x0B,
-		core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw})
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw})
 	if err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
@@ -100,7 +104,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsAllPendingFields(t *testing.T) {
 	// Sanity: CSR was issued, so a second AddTrustedRootCertificate should
 	// hit the duplicate-root guard (pendingTrustRoot != nil).
 	_, err = oc.MatterInvoke(ctx, 0x0B,
-		core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw})
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw})
 	if specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Fatalf("duplicate AddTrustedRootCertificate: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
@@ -109,7 +113,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsAllPendingFields(t *testing.T) {
 	oc.OnFailSafeExpiry(ctx, 0)
 
 	// After expiry the root is gone from the attribute.
-	raw, ok := oc.MatterRead(0x0004)
+	raw, ok := oc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if !ok {
 		t.Fatal("TrustedRootCertificates: ok=false")
 	}
@@ -120,7 +124,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsAllPendingFields(t *testing.T) {
 	// After expiry a fresh AddTrustedRootCertificate must succeed (pending
 	// state cleared — no duplicate-root guard hit).
 	_, err = oc.MatterInvoke(ctx, 0x0B,
-		core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw})
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw})
 	if err != nil {
 		t.Fatalf("AddTrustedRootCertificate after expiry: %v", err)
 	}
@@ -144,39 +148,39 @@ func TestOpcreds_OnFailSafeExpiry_WiredViaGeneralCommissioning(t *testing.T) {
 		rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 		oc, _ := opcredsWithFakeStore(t)
-		oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+		oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoorOutdoor,
-			FailSafeMaxSeconds: 600,
+			FailSafeContext:             core.NewTestFailSafe(),
+			LocationCapability:          core.RegulatoryIndoorOutdoor,
+			FailSafeExpiryLengthSeconds: 600,
 		})
 		if err != nil {
 			t.Fatalf("NewGeneralCommissioning: %v", err)
 		}
 
 		// Wire expiry → OpCreds cleanup.
-		gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, fabricIndex uint8) {
+		gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, fabricIndex datatype.FabricIndex) {
 			oc.OnFailSafeExpiry(ctx, fabricIndex)
 		})
 
-		ctx := context.Background()
-
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 		// Arm with a 1-second window.
 		_, armErr := gc.MatterInvoke(ctx, 0x00,
-			core.ArmFailSafeRequest{ExpiryLengthSeconds: 1})
+			gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1})
 		if armErr != nil {
 			t.Fatalf("ArmFailSafe: %v", armErr)
 		}
 
 		// Install a trusted root while the window is armed.
 		_, err = oc.MatterInvoke(ctx, 0x0B,
-			core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw})
+			opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw})
 		if err != nil {
 			t.Fatalf("AddTrustedRootCertificate: %v", err)
 		}
 
 		pendingRoots := func() int {
-			raw, _ := oc.MatterRead(0x0004)
+			raw, _ := oc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 			return len(raw.([][]byte))
 		}
 		if pendingRoots() == 0 {
@@ -208,8 +212,8 @@ func TestOpcreds_OnFailSafeExpiry_AllowsNocCycleAfterExpiry(t *testing.T) {
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	oc, _ := opcredsWithFakeStore(t)
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
-	ctx := core.WithInvokeSessionID(context.Background(), 0) // PASE / session-0 path
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
+	ctx := core.WithInvokeSessionID(overPASE(context.Background()), 0) // PASE / session-0 path
 
 	csrNonce := make([]byte, 32)
 	for i := range csrNonce {
@@ -218,11 +222,11 @@ func TestOpcreds_OnFailSafeExpiry_AllowsNocCycleAfterExpiry(t *testing.T) {
 
 	// First cycle: CSR + root → partial commissioning.
 	if _, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04,
-		core.CSRRequest{CSRNonce: csrNonce}); err != nil {
+		opcredsdef.CsrRequestRequest{CsrNonce: csrNonce}); err != nil {
 		t.Fatalf("cycle1 CSRRequest: %v", err)
 	}
 	if _, err := oc.MatterInvoke(ctx, 0x0B,
-		core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw}); err != nil {
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("cycle1 AddTrustedRootCertificate: %v", err)
 	}
 
@@ -231,11 +235,11 @@ func TestOpcreds_OnFailSafeExpiry_AllowsNocCycleAfterExpiry(t *testing.T) {
 
 	// Second cycle: must succeed without duplicate-root or missing-CSR errors.
 	if _, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04,
-		core.CSRRequest{CSRNonce: csrNonce}); err != nil {
+		opcredsdef.CsrRequestRequest{CsrNonce: csrNonce}); err != nil {
 		t.Fatalf("cycle2 CSRRequest: %v", err)
 	}
 	if _, err := oc.MatterInvoke(ctx, 0x0B,
-		core.AddTrustedRootCertificateRequest{RootCACertificate: rootRaw}); err != nil {
+		opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("cycle2 AddTrustedRootCertificate after expiry: %v", err)
 	}
 }

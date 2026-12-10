@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"runtime"
 	"slices"
@@ -25,6 +24,7 @@ import (
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -36,14 +36,15 @@ import (
 
 // simEvent is an event a camera server emitted.
 type simEvent struct {
-	cluster, event uint32
-	data           any
+	cluster datatype.ClusterID
+	event   datatype.EventID
+	data    any
 }
 
 // simEvents records the events of the servers it is the emitter of.
 type simEvents struct{ ch chan simEvent }
 
-func (r *simEvents) MatterEmitEvent(_ uint16, cluster, event uint32, data any, _ contract.EventPriority) {
+func (r *simEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	r.ch <- simEvent{cluster, event, data}
 }
 
@@ -99,12 +100,12 @@ func simCamera(t *testing.T, opts cameraOptions, edit ...func(*demoCamera)) (*de
 
 // simPeer is an invoke from node 0x55 on fabric 1.
 func simPeer() context.Context {
-	return im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x55, nil)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x55})
 }
 
 // simInvoke invokes a command on a camera server and returns its response
 // and status.
-func simInvoke(srv contract.ClusterServer, cmdID uint32, req any) (any, im.StatusCode) {
+func simInvoke(srv contract.ClusterServer, cmdID datatype.CommandID, req any) (any, im.StatusCode) {
 	resp, err := srv.MatterInvoke(simPeer(), cmdID, req)
 	return resp, specserver.StatusOf(err)
 }
@@ -255,8 +256,9 @@ func TestCameraSimAudioAndSnapshotStreams(t *testing.T) {
 	wantStatus(t, "a second SnapshotStreamDeallocate", camSnapshotPort{c}.SnapshotStreamDeallocate(ctx, 1), im.StatusNotFound)
 }
 
-// TestCameraSimRestoresItsAllocations: a kept allocation is the available
-// stream's again after a restart (camera.go build).
+// TestCameraSimRestoresItsAllocations: a kept allocation the node's
+// persister restores is the available stream's again (camera.go
+// adoptAllocations).
 func TestCameraSimRestoresItsAllocations(t *testing.T) {
 	t.Parallel()
 	off := false
@@ -269,11 +271,8 @@ func TestCameraSimRestoresItsAllocations(t *testing.T) {
 			WatermarkEnabled: &off, OsdEnabled: &off, // "WMARK", "OSD" (review II, R2-P6-par-1304)
 		}},
 	}
-	raw, err := json.Marshal(kept)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, _, _ := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.AvStream = raw })
+	c, _, _ := simCamera(t, cameraOptions{})
+	simRestore(t, c.camera.CameraAvStreamManagement().Underlying(), kept)
 	if !c.videos[1].allocated || c.videos[0].allocated || !c.audios[2].allocated || !c.snapshots[4] {
 		t.Fatalf("restored allocations: videos %v %v, audio 3 %v, snapshot 4 %v", c.videos[0].allocated, c.videos[1].allocated, c.audios[2].allocated, c.snapshots[4])
 	}
@@ -337,11 +336,11 @@ type simEnds struct {
 	ends []wrdef.EndRequest
 }
 
-func (e *simEnds) ConnectPeer(context.Context, uint8, uint64) (camera.PeerSession, error) {
+func (e *simEnds) ConnectPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (camera.PeerSession, error) {
 	return e, nil
 }
 
-func (e *simEnds) Invoke(_ context.Context, _ uint16, _, command uint32, fields spec.Encodable) (*spec.Node, error) {
+func (e *simEnds) Invoke(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	if req, ok := fields.(wrdef.EndRequest); ok && command == wrdef.CmdEnd {
 		e.mu.Lock()
 		e.ends = append(e.ends, req)
@@ -377,7 +376,7 @@ func TestCameraSimWebRTCSessionBound(t *testing.T) {
 		t.Fatalf("VideoStreamAllocate: %v", status)
 	}
 	video := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
-	usage, origin := wpdef.StreamUsageLiveView, uint16(2)
+	usage, origin := wpdef.StreamUsageLiveView, datatype.EndpointNumber(2)
 	offer := wpdef.ProvideOfferRequest{
 		WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: &usage, OriginatingEndpointId: &origin, VideoStreams: &[]uint16{video},
 	}
@@ -435,7 +434,7 @@ func TestCameraSimWebRTCReOffer(t *testing.T) {
 	audio := resp.(csdef.AudioStreamAllocateResponse).AudioStreamId
 
 	usage := wpdef.StreamUsageLiveView
-	origin := uint16(2)
+	origin := datatype.EndpointNumber(2)
 	offer := func(id spec.Nullable[uint16]) wpdef.ProvideOfferRequest {
 		return wpdef.ProvideOfferRequest{
 			WebRtcSessionId: id, Sdp: "v=0", StreamUsage: &usage, OriginatingEndpointId: &origin,
@@ -489,15 +488,30 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
+// simRestore gives srv the values a store kept, as the node's persister
+// does before it serves the camera.
+func simRestore(t *testing.T, srv contract.ClusterServer, kept specserver.Patch) {
+	t.Helper()
+	if err := srv.(specserver.Restorer).RestoreAttributes(kept); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// simRestorePush restores conns as the push transports the camera kept.
+func simRestorePush(t *testing.T, c *demoCamera, conns []padef.TransportConfigurationStruct) {
+	t.Helper()
+	simRestore(t, c.camera.PushAvStreamTransport().Underlying(), padef.Patch{CurrentConnections: &conns})
+}
+
 // simConnections are three kept push transports of fabric 1: 1 continuous,
 // 2 motion-triggered, 3 command-triggered, all CMAF and Inactive.
-func simConnections() json.RawMessage {
+func simConnections() []padef.TransportConfigurationStruct {
 	return simConnectionsWith(padef.TransportMotionTriggerTimeControlStruct{InitialDuration: 4, AugmentationDuration: 4, MaxDuration: 7, BlindDuration: 3})
 }
 
 // simConnectionsWith is simConnections with the motion transport's time
 // control tc.
-func simConnectionsWith(tc padef.TransportMotionTriggerTimeControlStruct) json.RawMessage {
+func simConnectionsWith(tc padef.TransportMotionTriggerTimeControlStruct) []padef.TransportConfigurationStruct {
 	noPreRoll := uint16(0) // MaxPreRollLen is "TriggerType == Command | TriggerType == Motion" (R2-P6-par-1304)
 	conn := func(id uint16, trigger padef.TransportTriggerOptionsStruct) padef.TransportConfigurationStruct {
 		return padef.TransportConfigurationStruct{
@@ -515,17 +529,16 @@ func simConnectionsWith(tc padef.TransportMotionTriggerTimeControlStruct) json.R
 		MotionTimeControl: &tc,
 		MaxPreRollLen:     &noPreRoll,
 	}
-	raw, _ := json.Marshal(padef.Patch{CurrentConnections: &[]padef.TransportConfigurationStruct{
+	return []padef.TransportConfigurationStruct{
 		conn(1, padef.TransportTriggerOptionsStruct{TriggerType: padef.TransportTriggerTypeContinuous}),
 		conn(2, motion),
 		conn(3, padef.TransportTriggerOptionsStruct{TriggerType: padef.TransportTriggerTypeCommand, MaxPreRollLen: &noPreRoll}),
-	}})
-	return raw
+	}
 }
 
 // wantPush asserts the next event is the push transport's begin (with its
 // CMAF session) or end of connection id.
-func wantPush(t *testing.T, rec *simEvents, event uint32, id uint16, session uint64) simEvent {
+func wantPush(t *testing.T, rec *simEvents, event datatype.EventID, id uint16, session uint64) simEvent {
 	t.Helper()
 	e := rec.next(t)
 	if e.cluster != padef.ClusterID || e.event != event {
@@ -550,7 +563,8 @@ func wantPush(t *testing.T, rec *simEvents, event uint32, id uint16, session uin
 // while a privacy mode is on.
 func TestCameraSimPushTransportLifecycle(t *testing.T) {
 	t.Parallel()
-	c, fake, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.Push = simConnections() })
+	c, fake, rec := simCamera(t, cameraOptions{})
+	simRestorePush(t, c, simConnections())
 	port := camPushPort{c}
 	ctx := context.Background()
 
@@ -656,7 +670,8 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 // MaxDuration, then a blind period.
 func TestCameraSimMotionTransport(t *testing.T) {
 	t.Parallel()
-	c, fake, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.Push = simConnections() })
+	c, fake, rec := simCamera(t, cameraOptions{})
+	simRestorePush(t, c, simConnections())
 	port := camPushPort{c}
 	ctx := context.Background()
 	f := &fleet{camera: c}
@@ -720,7 +735,8 @@ func TestCameraSimMotionTransport(t *testing.T) {
 func TestCameraSimMotionTransportAugmentation(t *testing.T) {
 	t.Parallel()
 	tc := padef.TransportMotionTriggerTimeControlStruct{InitialDuration: 4, AugmentationDuration: 2, MaxDuration: 20, BlindDuration: 3}
-	c, fake, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.Push = simConnectionsWith(tc) })
+	c, fake, rec := simCamera(t, cameraOptions{})
+	simRestorePush(t, c, simConnectionsWith(tc))
 	port := camPushPort{c}
 	if err := port.SetTransportStatus(context.Background(), []uint16{2}, padef.TransportStatusActive); err != nil {
 		t.Fatal(err)
@@ -905,7 +921,7 @@ func simZone(t *testing.T, c *demoCamera, offset uint16) uint16 {
 
 // wantZone asserts the next event is the zone management's event for
 // zone with reason.
-func wantZone(t *testing.T, rec *simEvents, event uint32, zone uint16, reason uint8) {
+func wantZone(t *testing.T, rec *simEvents, event datatype.EventID, zone uint16, reason uint8) {
 	t.Helper()
 	e := rec.next(t)
 	if e.cluster != zmdef.ClusterID || e.event != event {
@@ -1105,7 +1121,8 @@ func TestCameraSimAppPipeRefusals(t *testing.T) {
 // nothing; the re-armed end does.
 func TestCameraSimStaleRecordingEndLeavesTheNewRecording(t *testing.T) {
 	t.Parallel()
-	c, _, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.Push = simConnections() })
+	c, _, rec := simCamera(t, cameraOptions{})
+	simRestorePush(t, c, simConnections())
 	port := camPushPort{c}
 	ctx := context.Background()
 	if err := port.SetTransportStatus(ctx, []uint16{3}, padef.TransportStatusActive); err != nil {
@@ -1135,7 +1152,8 @@ func TestCameraSimStaleRecordingEndLeavesTheNewRecording(t *testing.T) {
 // what this asserts.)
 func TestCameraSimPushEventsKeepTheirOrder(t *testing.T) {
 	t.Parallel()
-	c, _, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.Push = simConnections() })
+	c, _, rec := simCamera(t, cameraOptions{})
+	simRestorePush(t, c, simConnections())
 	port := camPushPort{c}
 	ctx := context.Background()
 	const rounds = 24 // the recorder buffers 64 events

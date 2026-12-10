@@ -22,7 +22,7 @@ import (
 // change, so a Grant below Administer is not undone over the wire; a test
 // that needs the administrator back calls Grant with
 // store.PrivilegeAdminister.
-func (p *Pair) Grant(ctx context.Context, privilege Privilege) error {
+func (p *Pair) Grant(ctx context.Context, privilege store.Privilege) error {
 	if !p.Commissioned() {
 		return ErrNotCommissioned
 	}
@@ -42,7 +42,7 @@ func (p *Pair) Grant(ctx context.Context, privilege Privilege) error {
 		}
 		return p.Device.Node().Store().ReplaceACL(ctx, f.FabricIndex, []store.ACLEntry{{
 			FabricIndex: f.FabricIndex, Privilege: privilege, AuthMode: store.AuthModeCASE,
-			Subjects: []uint64{p.Controller.opts.NodeID},
+			Subjects: []uint64{uint64(p.Controller.opts.NodeID)},
 		}})
 	}
 	return errors.New("fabrictest: the device holds no fabric of the pair")

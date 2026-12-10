@@ -190,7 +190,16 @@ import (
 // Issue 682 removes the deprecated surface and the citations on it: 411;
 // its follow-up re-cuts secure/operational's peer-loss parity comments to
 // db91886c: 408.
-const citecheckDriftRatchet = 406
+// The E18 integration (PR A part 2: device side, client stack, typed
+// Secure Channel opcodes) leaves two GeneralStatusCode citations of
+// client/exchange/manager.go and client/peer/connection.go out of the
+// drift rows: 404 (measured by make cite-report).
+// E8 (PR A part 2, B2) removes cluster/wire/modebase.go's
+// mode-base.element.ts:44-56 and cluster/thermo/thermostat_server.go's
+// thermostat-cluster.element.ts:322-323 drift rows: 402.
+// The D9 fix round drops opcreds' free-standing ConstraintError paragraph,
+// and with it its OperationalCredentialsServer.ts:247-252 drift row: 398.
+const citecheckDriftRatchet = 398
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -284,7 +293,39 @@ const citecheckDriftRatchet = 406
 // citation moves to the pin: 3291. Issue 668: node/reserve.go's Endpoint.ts
 // citations move from b25ed960 to the pin: 3289.
 // Issue 682 removes the deprecated surface and the citations on it: 3275.
-const citecheckOffPinRatchet = 3226
+// 3219 after the E18 integration (PR A part 2), measured by make
+// cite-report. 3216 after E8 (B2) and the follow-up that cites
+// client/discovery's Service.Resolve at the pin (measured by make
+// cite-report).
+// 3215 after O6 (ec46578fb). 3218 after #131 (ef249d06f): the bridge
+// comment on the CommissioningComplete close carried its
+// NodeSession.ts/Session.ts lines with their `at b25ed960` in one sentence,
+// checked at that commit instead of as bare line parts; no citation was
+// new. 3208 after the review of PR A: the Fable reads moved the citations
+// whose lines hold at db91886c onto the pin (FailsafeContext.ts,
+// Session.ts, GroupKeyManagementServer.ts, MessageCodec.ts,
+// NodeSession.ts, ExchangeManager.ts, MessageChannel.ts, MessageExchange).
+// 3184 after B7 (IM-Subject): the context-stamp helpers of im/fabric_context.go
+// and their comments were removed, with the db021da0 lines they carried; no
+// citation moved off the pin.
+// 3173 after W10: the two Observable.ts :55/:70 citations in node/node.go and
+// node/observers.go lifted to db91886c (fact-w2-b5).
+// 3171 after the Fable read of W10: contract/description.go's
+// CommandInvokeResponse.ts and node/observers.go's FabricManager.ts
+// citations lifted to db91886c (fact-w10 marke 6, P14).
+// 3150 after PR D fix 1: the AdministratorCommissioning, DeviceAttestationValidator
+// and GeneralCommissioning citations that still named db021da0 lifted to the pin
+// (fact-pr-d-w1, corrections a-h). 3144 after PR D wave 2: D5 and D6 lifted the
+// BridgedDeviceBasicInformation and FailsafeContext citations they touched to the pin.
+// 3138 after the PR D wave 3 last fix round: GeneralDiagnosticsServer.ts in
+// cluster/core/general_diagnostics.go and Datasource.ts in node/nonvolatile.go lifted
+// to the pin (fact-pr-d-w3-read, Gegenlese Fix-Runde (a) and the margin notes).
+// 3126 after PR D wave 5 (D10b): the FailsafeContext.ts, OperationalCredentialsServer.ts,
+// SessionManager.ts, Fabric.ts, AdministratorCommissioningServer.ts and
+// administrator-commissioning.element.ts citations of cluster/core's
+// operational_credentials*.go and administrator_commissioning.go lifted to the pin
+// (fact-pr-d-w5 §9).
+const citecheckOffPinRatchet = 3126
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

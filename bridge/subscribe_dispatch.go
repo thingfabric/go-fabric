@@ -11,6 +11,9 @@ import (
 	"net"
 	"slices"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -135,7 +138,7 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 		b: b,
 		// A wildcard path's WildcardPathFlags skip their paths as in a
 		// read (AttributeReadResponse.ts:149-197).
-		exp:     im.NewAttributeExpansion(im.WithElementQualities(subCtx, specElementQualities{}), dispatcher, req.AttributeRequests).Ascending(),
+		exp:     im.NewAttributeExpansion(im.WithElementQualities(subCtx, specElementQualities{}), dispatcher, contract.SubjectOf(subCtx), req.AttributeRequests).Ascending(),
 		allow:   allow,
 		denial:  func(rr im.ReadResult) im.StatusCode { return readDenialStatus(subCtx, dispatcher, rr) },
 		filters: primingDataVersionFilters(subCtx, req.DataVersionFilters),
@@ -153,31 +156,24 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 // :272-274, :462-484 at db021da0), as [im.ReadReports] answers it on a
 // Read (review II, R2-P4-nv-02).
 func readDenialStatus(ctx context.Context, dispatcher im.Dispatcher, rr im.ReadResult) im.StatusCode {
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
-	aclChecker, ok := dispatcher.(im.ACLChecker)
-	if !ok || !im.HasAccessingFabric(fabricIndex) {
+	subject := contract.SubjectOf(ctx)
+	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		return im.StatusUnsupportedAccess
 	}
-	var priv uint8 = 1 // View default, as readResultAuthorizer
-	if pp, ok := dispatcher.(im.AttributeReadPrivilegeProvider); ok {
-		priv = pp.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
-	}
-	subjectNodeID, subjectCATs := im.SubjectFromContext(ctx)
-	if status := aclChecker.CheckACL(ctx, fabricIndex, subjectNodeID, subjectCATs, rr.Path.Endpoint, rr.Path.Cluster, priv); !status.IsSuccess() {
+	priv := dispatcher.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
+	if status := dispatcher.CheckACL(ctx, subject, rr.Path.Endpoint, rr.Path.Cluster, priv); !status.IsSuccess() {
 		return status
 	}
 	return im.StatusUnsupportedAccess
 }
 
 // primingDataVersionFilters returns the DataVersionFilters that apply to
-// this node: a filter addressed to another node is ignored
+// this node — its id on the fabric of the subject subCtx carries: a filter
+// addressed to another node is ignored
 // ([im.DataVersionFiltersFor]; matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts:73-77).
 func primingDataVersionFilters(subCtx context.Context, filters []im.DataVersionFilter) []im.DataVersionFilter {
-	if localNodeID, ok := im.LocalNodeIDFromContext(subCtx); ok {
-		return im.DataVersionFiltersFor(filters, localNodeID)
-	}
-	return filters
+	return im.DataVersionFiltersFor(filters, contract.SubjectOf(subCtx).LocalNodeID)
 }
 
 // result returns the next result the subject may read, or the denial
@@ -290,9 +286,7 @@ func (p *primingSource) log(r im.AttributeReport) {
 // primingEventAuthorizer authorizes the priming events for the subject
 // subCtx carries.
 func (b *Bridge) primingEventAuthorizer(subCtx context.Context, dispatcher im.Dispatcher) im.EventReadAuthorizer {
-	_, subFabricIndex := im.FabricFilterFromContext(subCtx)
-	subSubjectNodeID, subSubjectCATs := im.SubjectFromContext(subCtx)
-	return b.eventReadAuthorizer(dispatcher, subFabricIndex, im.IsPASEFromContext(subCtx), subSubjectNodeID, subSubjectCATs)
+	return b.eventReadAuthorizer(dispatcher, contract.SubjectOf(subCtx))
 }
 
 // primingEventPaths counts req's event paths that establish a
@@ -310,17 +304,14 @@ func (b *Bridge) primingEventPaths(subCtx context.Context, dispatcher im.Dispatc
 	return b.allowedEventPaths(subCtx, dispatcher, b.primingEventAuthorizer(subCtx, dispatcher), eventPathsForThisNode(subCtx, req.EventRequests))
 }
 
-// eventPathsForThisNode is [im.EventPathsForNode] for the node id ctx
-// carries ([im.WithLocalNodeID]); without one the paths' node is not
-// looked at. matter.js registers no path naming another node
+// eventPathsForThisNode is [im.EventPathsForNode] for this node's id on the
+// fabric of the subject ctx carries ([contract.Subject.LocalNodeID]).
+// matter.js registers no path naming another node
 // (packages/protocol/src/action/server/EventReadResponse.ts:138-140,
 // :159-162 at db021da0), so it selects no event and counts as no existent
 // path (:104-110; review II, R2-P4-imread-07).
 func eventPathsForThisNode(ctx context.Context, paths []im.ConcreteEventPath) []im.ConcreteEventPath {
-	if localNodeID, ok := im.LocalNodeIDFromContext(ctx); ok {
-		return im.EventPathsForNode(paths, localNodeID)
-	}
-	return paths
+	return im.EventPathsForNode(paths, contract.SubjectOf(ctx).LocalNodeID)
 }
 
 // primingEvents returns the EventReports of a priming report.
@@ -417,9 +408,10 @@ func (b *Bridge) registerSubscriptionAt(
 	// drives delivery through the per-subscription subTarget.
 	var subID uint32
 	if m := b.subscriptionManagerLocked(); m != nil {
-		fabricIndex := b.resolveSessionFabric(requestHdr.SessionID)
-		subjectNodeID, _ := b.resolveSessionSubject(requestHdr.SessionID)
-		peerNodeID := subscriptionPeerNodeID(requestHdr, subjectNodeID)
+		d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID)
+		fabricIndex := d.Fabric
+		peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
+		localNodeID := d.localNodeID()
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex:        fabricIndex,
 			PeerNodeID:         peerNodeID,
@@ -433,7 +425,7 @@ func (b *Bridge) registerSubscriptionAt(
 			// did (review II, R2-P2-alloc-07). A path naming another
 			// node is left out: it selects nothing in the priming
 			// report and matches no change (R2-P2-dr-req-06).
-			AttributePaths: pathsForThisNode(req.AttributeRequests, b.localNodeIDFor(requestHdr.SessionID, fabricIndex)),
+			AttributePaths: pathsForThisNode(req.AttributeRequests, localNodeID),
 			// EventPaths wiring was missing — without this every
 			// cluster-emitted event (GenericSwitch press, BDBI
 			// ReachableChanged, OperationalCredentials NOCsChanged,
@@ -445,7 +437,7 @@ func (b *Bridge) registerSubscriptionAt(
 			// node is left out and the node of one naming this node
 			// cleared, as for the attribute paths (review II,
 			// R2-P4-imread-07).
-			EventPaths: im.EventPathsForNode(req.EventRequests, b.localNodeIDFor(requestHdr.SessionID, fabricIndex)),
+			EventPaths: im.EventPathsForNode(req.EventRequests, localNodeID),
 			// Nothing is reported on it until the priming report and the
 			// SubscribeResponse have gone out (EndPriming below).
 			Priming: true,
@@ -529,9 +521,9 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 	if m == nil || req.KeepSubscriptions {
 		return
 	}
-	fabricIndex := b.resolveSessionFabric(requestHdr.SessionID)
-	subjectNodeID, _ := b.resolveSessionSubject(requestHdr.SessionID)
-	peerNodeID := subscriptionPeerNodeID(requestHdr, subjectNodeID)
+	d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID)
+	fabricIndex := d.Fabric
+	peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
 	// KeepSubscriptions=false teardown — Matter §10.6.5: when the
 	// commissioner clears `KeepSubscriptions`, the bridge cancels
 	// every existing subscription owned by the same peer before
@@ -553,7 +545,7 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 		b.logger.Info("matter.rx.im.subscribe.peer_teardown",
 			slog.String("src", srcString(src)),
 			slog.Int("fabric_index", int(fabricIndex)),
-			slog.Uint64("node_id", peerNodeID),
+			slog.Uint64("node_id", uint64(peerNodeID)),
 			slog.Int("cleared", cleared))
 	}
 }
@@ -565,7 +557,7 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 // context carries localNodeID): a change notification names no node, so
 // a kept path naming node 0 would match every change (review II,
 // R2-P2-dr-req-06). Returns paths when none names a node.
-func pathsForThisNode(paths []im.ConcreteAttributePath, localNodeID uint64) []im.ConcreteAttributePath {
+func pathsForThisNode(paths []im.ConcreteAttributePath, localNodeID datatype.NodeID) []im.ConcreteAttributePath {
 	if !slices.ContainsFunc(paths, func(p im.ConcreteAttributePath) bool { return p.HasNode }) {
 		return paths
 	}
@@ -584,8 +576,8 @@ func pathsForThisNode(paths []im.ConcreteAttributePath, localNodeID uint64) []im
 
 // latestEventNumber is the highest number of the events reports carries
 // with their data; false when it carries none.
-func latestEventNumber(reports []im.EventReport) (uint64, bool) {
-	var latest uint64
+func latestEventNumber(reports []im.EventReport) (datatype.EventNumber, bool) {
+	var latest datatype.EventNumber
 	found := false
 	for _, r := range reports {
 		if !r.IsStatus && (!found || r.Number > latest) {
@@ -604,9 +596,9 @@ func latestEventNumber(reports []im.EventReport) (uint64, bool) {
 // takes the session's identity, never the header: InteractionServer.ts:647,
 // :651 (PeerAddress.is(sess.peerAddress, session.peerAddress)) and :723 at
 // db021da0. Review II, R2-P1-req2-02.
-func subscriptionPeerNodeID(requestHdr *message.Header, subjectNodeID uint64) uint64 {
+func subscriptionPeerNodeID(requestHdr *message.Header, subjectNodeID datatype.NodeID) datatype.NodeID {
 	if requestHdr.SessionID == 0 && requestHdr.HasSourceNodeID {
-		return requestHdr.SourceNodeID
+		return datatype.NodeID(requestHdr.SourceNodeID)
 	}
 	return subjectNodeID
 }
@@ -944,7 +936,7 @@ func eventPathAllowed(ctx context.Context, dispatcher im.Dispatcher, auth im.Eve
 		Cluster: p.Cluster, HasCluster: p.HasCluster,
 		Attribute: clusterRevisionAttributeID, HasAttribute: true,
 	}
-	for _, rr := range dispatcher.Read(ctx, probe) {
+	for _, rr := range dispatcher.Read(ctx, contract.SubjectOf(ctx), probe) {
 		if rr.Status != im.StatusSuccess || !auth.Allows(ctx, rr.Path.Endpoint, rr.Path.Cluster) {
 			continue
 		}

@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 )
 
 func p10fSnapshot(label string, version uint32) []endpoint.Snapshot {
@@ -20,7 +21,7 @@ func p10fSnapshot(label string, version uint32) []endpoint.Snapshot {
 
 func p10fAssembler(t *testing.T) *endpoint.Assembler {
 	t.Helper()
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestFirstStateServesItsRestoreBeforeCommit(t *testing.T) {
 	if l, v := ep.NodeLabel(), ep.ConfigurationVersion(); l != "Stored" || v != 7 {
 		t.Fatalf("before Commit: NodeLabel=%q ConfigurationVersion=%d, want \"Stored\" / 7", l, v)
 	}
-	if got := ep.IncreaseConfigurationVersion(); got != 8 {
+	if got, err := ep.IncreaseConfigurationVersion(); err != nil || got != 8 {
 		t.Fatalf("a raise before Commit returned %d, want 8", got)
 	}
 	topo.Commit()

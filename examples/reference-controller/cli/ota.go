@@ -94,17 +94,19 @@ func cmdOTAServe(e *env, args []string) error {
 			return err
 		}
 		done := make(chan struct{}, 1)
-		s.statusMu.Lock()
-		s.onStatus = func(p softwareupdate.Peer, st softwareupdate.Status, v uint32) {
-			e.printf("node %d: %s (version %d)\n", p.NodeID, statusName(st), v)
-			if st == mattercore.OTAUpdateDone {
+		stop := mgr.Observe(func(ev softwareupdate.UpdateEvent) {
+			if ev.Kind != softwareupdate.UpdateStatus {
+				return
+			}
+			e.printf("node %d: %s (version %d)\n", ev.Peer.NodeID, statusName(ev.Status), ev.Version)
+			if ev.Status == mattercore.OTAUpdateDone {
 				select {
 				case done <- struct{}{}:
 				default:
 				}
 			}
-		}
-		s.statusMu.Unlock()
+		})
+		defer stop()
 		e.printf("serving version %d for %04X:%04X from node %d endpoint %d\n", h.SoftwareVersion, h.VendorID, h.ProductID, s.ctl.Fabric().RootNodeID, controller.OTAProviderEndpoint)
 		target := softwareupdate.Target{VendorID: h.VendorID, ProductID: h.ProductID, TargetSoftwareVersion: h.SoftwareVersion}
 		if announce != "" {
@@ -131,7 +133,7 @@ func cmdOTAServe(e *env, args []string) error {
 // a node on current data only (OtaAnnouncements.ts:221-253 at db021da0) —
 // asks the console unless yes, and hands the consent to the manager, which
 // announces the provider (SoftwareUpdateManager.addUpdateConsent, :1153-1196).
-func pushTo(ctx context.Context, e *env, s *stack, mgr *softwareupdate.Manager, arg string, t softwareupdate.Target, versionString string, yes bool) error {
+func pushTo(ctx context.Context, e *env, s *stack, mgr *controller.SoftwareUpdates, arg string, t softwareupdate.Target, versionString string, yes bool) error {
 	n, id, err := s.node(arg)
 	if err != nil {
 		return err
@@ -169,7 +171,7 @@ func pushTo(ctx context.Context, e *env, s *stack, mgr *softwareupdate.Manager, 
 // and product, after one question unless yes: a node that queries on its
 // own then gets the image (SoftwareUpdateManager.updateExistsFor,
 // :385-468, a consent held for the version).
-func offerAll(ctx context.Context, e *env, s *stack, mgr *softwareupdate.Manager, t softwareupdate.Target, versionString string, yes bool) error {
+func offerAll(ctx context.Context, e *env, s *stack, mgr *controller.SoftwareUpdates, t softwareupdate.Target, versionString string, yes bool) error {
 	nodes := s.reg.Commissioned()
 	if len(nodes) == 0 {
 		return nil

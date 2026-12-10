@@ -9,9 +9,12 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	ethdiagdef "thingfabric.dev/go-fabric/cluster/spec/ethernetnetworkdiagnostics"
 	swdiagdef "thingfabric.dev/go-fabric/cluster/spec/softwarediagnostics"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -37,14 +40,14 @@ func (h *heap) ResetWatermarks(context.Context) error {
 // (SoftwareDiagnosticsCluster.h:82-90).
 func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	bare, err := NewSoftwareDiagnostics(SoftwareDiagnosticsConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, bare, swdiagdef.Definition, 0)
-	if len(bare.MatterAttributes()) != 0 || len(bare.MatterAcceptedCommands()) != 0 {
-		t.Errorf("bare server lists %v / %v", bare.MatterAttributes(), bare.MatterAcceptedCommands())
+	if len(bare.MatterDescribe().Attributes) != 0 || len(bare.MatterDescribe().AcceptedCommands) != 0 {
+		t.Errorf("bare server lists %v / %v", bare.MatterDescribe().Attributes, bare.MatterDescribe().AcceptedCommands)
 	}
 
 	h := &heap{free: 100, used: 200, mark: 300, known: true}
@@ -53,22 +56,22 @@ func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, swdiagdef.Definition, uint32(swdiagdef.FeatureWatermarks))
-	for id, want := range map[uint32]uint64{
+	for id, want := range map[datatype.AttributeID]uint64{
 		swdiagdef.AttrCurrentHeapFree: 100, swdiagdef.AttrCurrentHeapUsed: 200, swdiagdef.AttrCurrentHeapHighWatermark: 300,
 	} {
-		if v, ok := srv.MatterRead(id); !ok || v != want {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %d", id, v, ok, want)
 		}
 	}
 	h.known = false
-	if v, _ := srv.MatterRead(swdiagdef.AttrCurrentHeapUsed); v != uint64(0) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), swdiagdef.AttrCurrentHeapUsed); v != uint64(0) {
 		t.Errorf("unknown heap reads %v, want 0", v)
 	}
-	if _, ok := srv.MatterRead(swdiagdef.AttrThreadMetrics); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), swdiagdef.AttrThreadMetrics); ok {
 		t.Error("ThreadMetrics served")
 	}
-	if !slices.Equal(srv.MatterAcceptedCommands(), []uint32{swdiagdef.CmdResetWatermarks}) {
-		t.Errorf("accepted %v", srv.MatterAcceptedCommands())
+	if !slices.Equal(srv.MatterDescribe().AcceptedCommands, []datatype.CommandID{swdiagdef.CmdResetWatermarks}) {
+		t.Errorf("accepted %v", srv.MatterDescribe().AcceptedCommands)
 	}
 	if _, err := srv.MatterInvoke(ctx, swdiagdef.CmdResetWatermarks, nil); err != nil || h.resets != 1 {
 		t.Errorf("ResetWatermarks: %v, %d resets", err, h.resets)
@@ -96,20 +99,20 @@ func (e ether) TimeSinceReset() (uint64, bool)          { return 42, e.known }
 // EthernetDiagnosticsCluster.cpp:69-121).
 func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 	t.Parallel()
-	optional := []uint32{ethdiagdef.AttrPhyRate, ethdiagdef.AttrFullDuplex, ethdiagdef.AttrCarrierDetect, ethdiagdef.AttrTimeSinceReset}
+	optional := []datatype.AttributeID{ethdiagdef.AttrPhyRate, ethdiagdef.AttrFullDuplex, ethdiagdef.AttrCarrierDetect, ethdiagdef.AttrTimeSinceReset}
 	srv, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{known: true}, Attributes: optional})
 	if err != nil {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, ethdiagdef.Definition, 0)
-	if len(srv.MatterAcceptedCommands()) != 0 {
-		t.Errorf("accepted %v", srv.MatterAcceptedCommands())
+	if len(srv.MatterDescribe().AcceptedCommands) != 0 {
+		t.Errorf("accepted %v", srv.MatterDescribe().AcceptedCommands)
 	}
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		ethdiagdef.AttrPhyRate: uint8(ethdiagdef.PHYRateRate1G), ethdiagdef.AttrFullDuplex: true,
 		ethdiagdef.AttrCarrierDetect: true, ethdiagdef.AttrTimeSinceReset: uint64(42),
 	} {
-		if v, ok := srv.MatterRead(id); !ok || v != want {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
 	}
@@ -117,20 +120,20 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		ethdiagdef.AttrPhyRate: nil, ethdiagdef.AttrFullDuplex: nil, ethdiagdef.AttrCarrierDetect: nil, ethdiagdef.AttrTimeSinceReset: uint64(0),
 	} {
-		if v, ok := unknown.MatterRead(id); !ok || v != want {
+		if v, ok := unknown.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("unknown attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
 	}
-	if _, ok := unknown.MatterRead(ethdiagdef.AttrPacketRxCount); ok {
+	if _, ok := unknown.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ethdiagdef.AttrPacketRxCount); ok {
 		t.Error("PacketRxCount served without PKTCNT")
 	}
 	if _, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{}); !errors.Is(err, ErrNilReporter) {
 		t.Errorf("no reporter: %v", err)
 	}
-	if _, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{}, Attributes: []uint32{ethdiagdef.AttrPacketRxCount}}); err == nil {
+	if _, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{}, Attributes: []datatype.AttributeID{ethdiagdef.AttrPacketRxCount}}); err == nil {
 		t.Error("PacketRxCount accepted without PKTCNT")
 	}
 }

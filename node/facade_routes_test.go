@@ -75,7 +75,7 @@ func TestFacadeAESGCMSealerIsTheStores(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "sealed.db"))
 	open := func(sealer store.Sealer) error {
 		cfg := minimalConfig(db)
-		cfg.Store.Sealer = sealer
+		cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Sealer = sealer })
 		n, err := node.New(ctx, cfg)
 		if err != nil {
 			return err

@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	accountlogindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	applicationlauncherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
 	audiooutputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"
@@ -20,13 +21,14 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	targetnavigatordef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	wakeonlandef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // CastingVideoPlayer device type identity: 0x0023, revision 2.
 const (
-	CastingVideoPlayerID       schema.DeviceTypeID = 0x0023
-	CastingVideoPlayerRevision uint16              = 2
+	CastingVideoPlayerID       datatype.DeviceTypeID = 0x0023
+	CastingVideoPlayerRevision uint16                = 2
 )
 
 // CastingVideoPlayerType returns the CastingVideoPlayer device type, matter.js's packages/node/src/devices/casting-video-player.ts;
@@ -110,8 +112,8 @@ type CastingVideoPlayer struct{ *Device }
 // NewCastingVideoPlayer returns a CastingVideoPlayer device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type CastingVideoPlayerID (see [New]).
-func NewCastingVideoPlayer(opts Options, decls ...Declaration) (*CastingVideoPlayer, error) {
-	d, err := FromSpec(Spec{Type: CastingVideoPlayerID, Options: opts, Declarations: decls})
+func NewCastingVideoPlayer(ctx context.Context, opts Options, decls ...Declaration) (*CastingVideoPlayer, error) {
+	d, err := FromSpec(ctx, Spec{Type: CastingVideoPlayerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

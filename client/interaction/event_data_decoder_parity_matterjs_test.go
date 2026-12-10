@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -20,8 +21,8 @@ import (
 // edEvent is one EventDataIB of the test: data is the startUp payload
 // {softwareVersion} (field 0), or no data for TlvVoid.
 type edEvent struct {
-	cluster  uint32
-	event    uint32
+	cluster  datatype.ClusterID
+	event    datatype.EventID
 	number   uint64
 	software uint64
 	void     bool
@@ -33,7 +34,7 @@ func edAssemble(t *testing.T, events ...edEvent) *Report {
 	for _, e := range events {
 		rep := im.EventReport{
 			Path:     im.ConcreteEventPath{Endpoint: 0, HasEndpoint: true, Cluster: e.cluster, HasCluster: true, Event: e.event, HasEvent: true},
-			Number:   e.number,
+			Number:   datatype.EventNumber(e.number),
 			Priority: im.EventPriorityInfo,
 		}
 		if !e.void {
@@ -42,10 +43,11 @@ func edAssemble(t *testing.T, events ...edEvent) *Report {
 		rd.EventReports = append(rd.EventReports, rep)
 	}
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
+	rd.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 		enc.StartStruct(tag)
 		enc.PutUint(tlv.ContextTag(0), v.Value.(uint64))
 		_ = enc.EndContainer()
+		return nil
 	})
 	b, err := enc.Bytes()
 	if err != nil {
@@ -66,7 +68,7 @@ func edExpect(t *testing.T, r *Report, want ...edEvent) {
 		if e.Path.Endpoint != 0 || e.Path.Cluster != w.cluster || e.Path.Event != w.event || e.Path.HasNode {
 			t.Fatalf("[%d] path = %+v", i, e.Path)
 		}
-		if e.Number != w.number || e.Priority != im.EventPriorityInfo {
+		if e.Number != datatype.EventNumber(w.number) || e.Priority != im.EventPriorityInfo {
 			t.Fatalf("[%d] number=%d priority=%d", i, e.Number, e.Priority)
 		}
 		if e.EpochTimestamp == nil || *e.EpochTimestamp != 0 || e.SystemTimestamp != nil || e.DeltaEpochTimestamp != nil || e.DeltaSystemTimestamp != nil {

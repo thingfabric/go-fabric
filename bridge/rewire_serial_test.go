@@ -9,10 +9,12 @@ import (
 	"testing"
 	"time"
 
+	electricalpowermeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -68,14 +70,14 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 			src:      g.fakeMeter,
 			reported: make(chan []im.ConcreteAttributePath, 16),
 		}
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		r.snap = func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("meter"), DeviceAddress: "M", DeviceType: 0x0510,
-				FriendlyName: "Meter", ChannelAddress: "M:1", Measurement: g,
+				StableKey: endpoint.StringKey("meter"), DeviceType: 0x0510,
+				FriendlyName: "Meter", Measurement: g,
 			}}}})
 		}
 		r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
@@ -84,7 +86,7 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 		}, nil)
 		attachSpied(r.b, r.mgr)
 		r.path = im.ConcreteAttributePath{
-			Endpoint: r.ep().ID, Cluster: measurement.ClusterElectricalPower, Attribute: epmActivePower,
+			Endpoint: r.ep().ID, Cluster: electricalpowermeasurement.ClusterID, Attribute: epmActivePower,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		}
 		sub, err := r.mgr.Subscribe(subscription.SubscribeArgs{
@@ -99,10 +101,10 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 
 		v0 := r.version()
 		r.src.setPower(10)
-		r.step(t, "a change from null", v0, 1, true)
+		r.step(t, "a change from null", uint32(v0), 1, true)
 		r.clk.Advance(100 * time.Millisecond)
 		r.src.setPower(20) // held by the throttle
-		r.step(t, "a change within the second", v0, 2, false)
+		r.step(t, "a change within the second", uint32(v0), 2, false)
 
 		// The second re-wiring starts inside the first one's registration;
 		// the first goes on once the second finished or waits for it.
@@ -128,6 +130,6 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 			t.Errorf("the meter holds %d registrations after two re-wirings, want one wiring's %d", got, oneWiring)
 		}
 		r.clk.Advance(900 * time.Millisecond)
-		r.step(t, "after the second, the held change", v0, 2, true)
+		r.step(t, "after the second, the held change", uint32(v0), 2, true)
 	})
 }

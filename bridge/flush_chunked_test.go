@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -42,7 +43,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				const sessionID uint16 = 91
+				const sessionID datatype.SessionID = 91
 				fake := clocktest.New(time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC))
 				b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: fake}, nil)
 				if err != nil {
@@ -52,6 +53,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 				defer cancel()
 				nw := newTestNet()
 				serveOn(t, b, nw)
+				skipRequiredPortCheck(b)
 				if err := b.Start(ctx); err != nil {
 					t.Fatalf("Start: %v", err)
 				}
@@ -65,7 +67,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 				}
 				for i := range attributes {
 					report.Reports = append(report.Reports, im.AttributeReport{
-						Path:        im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0028, Attribute: uint32(i)},
+						Path:        im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0028, Attribute: datatype.AttributeID(i)},
 						DataVersion: 1,
 						Value:       im.AttributeValue{Value: "a string long enough to need a second chunk"},
 					})
@@ -150,7 +152,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 // readFlushChunk reads one ReportData chunk the bridge sent to peerConn
 // and returns its exchange, its MoreChunkedMessages flag and its number
 // of event reports.
-func readFlushChunk(t *testing.T, peerConn deadlineConn, peerSess *channel.Session) (exchangeID uint16, more bool, events int) {
+func readFlushChunk(t *testing.T, peerConn deadlineConn, peerSess *channel.Session) (exchangeID datatype.ExchangeID, more bool, events int) {
 	t.Helper()
 	buf := make([]byte, udp.MaxDatagramSize)
 	for {

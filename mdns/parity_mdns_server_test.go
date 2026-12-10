@@ -20,6 +20,7 @@ import (
 	"net"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -274,7 +275,7 @@ func buildMdnsParityTestService(t *testing.T, seed byte) mdns.Service {
 	cfabric[0] = seed
 	return mdns.BuildOperationalService(mdns.OperationalServiceConfig{
 		CompressedFabricID:    cfabric,
-		NodeID:                uint64(seed)*0x1000 + 1,
+		NodeID:                datatype.NodeID(uint64(seed)*0x1000 + 1),
 		Port:                  5540,
 		HostName:              "testbridge",
 		Addresses:             []net.IP{net.ParseIP("192.0.2.1")},

@@ -8,6 +8,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -20,7 +21,7 @@ import (
 func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
-	svc := n.Service(opCFID, opNode)
+	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	defer svc.Close()
 	st := svc.Status()
 	pending := make(chan bool)
@@ -28,7 +29,7 @@ func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 	if !st.IsResolving() {
 		t.Fatal("an attempt on an unreachable service does not resolve")
 	}
-	eventually(t, "the SRV query", func() bool { return asked(t, conn, opQ, TypeSRV) })
+	eventually(t, "the SRV query", func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true)})
 	m := new(dns.Msg)
 	m.Response = true

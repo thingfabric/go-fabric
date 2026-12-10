@@ -8,9 +8,10 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // ArmFailSafe with ExpiryLengthSeconds 0 on a fail-safe that is not armed
@@ -19,10 +20,10 @@ import (
 // R2-P6-par-1020).
 func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	v0 := gc.MatterDataVersion()
-	resp, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 4})
+	resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,11 +33,11 @@ func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 	if v := gc.MatterDataVersion(); v != v0 {
 		t.Errorf("DataVersion %d -> %d on a disarm of a fail-safe that was not armed", v0, v)
 	}
-	if _, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 4}); err != nil {
+	if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 4}); err != nil {
 		t.Fatal(err)
 	}
 	armed := gc.MatterDataVersion()
-	if _, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 0}); err != nil {
+	if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0}); err != nil {
 		t.Fatal(err)
 	}
 	if v := gc.MatterDataVersion(); v == armed {
@@ -48,18 +49,18 @@ func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 // as it is (review II, R2-P6-fsm-1017).
 func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
-	if _, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
+	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
 		t.Fatal(err)
 	}
-	if err := gc.ArmFailSafeFor(context.Background(), 60, 2); err == nil {
+	if err := gc.Ctl().ArmFailSafeFor(context.Background(), 60, 2); err == nil {
 		t.Error("ArmFailSafeFor for fabric 2 over fabric 1's fail-safe succeeded")
 	}
 	if fabric, armed := gc.FailSafeFabric(); !armed || fabric != 1 {
 		t.Errorf("fail-safe after the refused arm = fabric %d, armed %v; want fabric 1, armed", fabric, armed)
 	}
-	if err := gc.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
+	if err := gc.Ctl().ArmFailSafeFor(context.Background(), 60, 1); err != nil {
 		t.Errorf("ArmFailSafeFor for the armed fabric: %v", err)
 	}
 }
@@ -69,14 +70,14 @@ func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 // N-findev-4).
 func TestArmFailSafeForKeepsTheBreadcrumb(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
-	if err := gc.MatterWrite(context.Background(), 0x0000, uint64(5)); err != nil {
+	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
+	if _, err := gc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
-	if err := gc.ArmFailSafeFor(context.Background(), 60, 0); err != nil {
+	if err := gc.Ctl().ArmFailSafeFor(context.Background(), 60, 0); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := gc.MatterRead(0x0000); v != uint64(5) {
+	if v, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint64(5) {
 		t.Errorf("Breadcrumb after ArmFailSafeFor's fresh arm = %v, want the written 5", v)
 	}
 }
@@ -87,16 +88,16 @@ func TestArmFailSafeForKeepsTheBreadcrumb(t *testing.T) {
 func TestSetCurrentFabricWhileDisarmedStampsNothing(t *testing.T) {
 	t.Parallel()
 	var got core.FailSafeExpiry
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
-	gc.SetOnFailSafeExpiry(func(_ context.Context, e core.FailSafeExpiry) { got = e })
-	gc.SetCurrentFabric(3)
+	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
+	gc.SetOnFailSafeExpiryForTest(func(_ context.Context, e core.FailSafeExpiry) { got = e })
+	gc.Ctl().SetCurrentFabric(3)
 	if fabric, armed := gc.FailSafeFabric(); armed || fabric != 0 {
 		t.Errorf("FailSafeFabric after a re-stamp while disarmed = %d, %v; want 0, false", fabric, armed)
 	}
-	if err := gc.ArmFailSafeFor(context.Background(), 60, 0); err != nil {
+	if err := gc.Ctl().ArmFailSafeFor(context.Background(), 60, 0); err != nil {
 		t.Fatal(err)
 	}
-	gc.ExpireFailSafe(context.Background())
+	gc.Ctl().ExpireFailSafe(context.Background())
 	if got.AddedFabric != 0 {
 		t.Errorf("expiry reports AddedFabric %d for a window no AddNOC re-stamped", got.AddedFabric)
 	}
@@ -116,7 +117,7 @@ func TestLastFabricRemovedKeepsTheAcceptanceWhenTheDeleteFails(t *testing.T) {
 	st.mu.Lock()
 	st.fail = errors.New("disk")
 	st.mu.Unlock()
-	if err := gc.LastFabricRemoved(ctx); err == nil {
+	if err := gc.Ctl().LastFabricRemoved(ctx); err == nil {
 		t.Fatal("LastFabricRemoved over a failing store returned nil")
 	}
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 1 {

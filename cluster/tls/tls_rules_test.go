@@ -17,8 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // mapStore is a Store in memory.
@@ -28,14 +31,14 @@ type mapStore struct {
 	failSet bool
 }
 
-func (s *mapStore) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+func (s *mapStore) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	value, ok = s.m[key]
+	value, ok = s.m[key.Name()]
 	return value, ok, nil
 }
 
-func (s *mapStore) SetSetting(_ context.Context, key, value string) error {
+func (s *mapStore) SetSetting(_ context.Context, key store.SettingKey, value string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.failSet {
@@ -44,7 +47,7 @@ func (s *mapStore) SetSetting(_ context.Context, key, value string) error {
 	if s.m == nil {
 		s.m = map[string]string{}
 	}
-	s.m[key] = value
+	s.m[key.Name()] = value
 	return nil
 }
 
@@ -70,7 +73,7 @@ func TestConfigRefusals(t *testing.T) {
 
 func TestProvisionRootRules(t *testing.T) {
 	c, keys := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.MaxRootCertificates = 5 })
-	ctx := peer(testFabric)
+	ctx := peer(datatype.FabricIndex(testFabric))
 	req := func(cert []byte, caid spec.Nullable[uint16]) tcmdef.ProvisionRootCertificateRequest {
 		return tcmdef.ProvisionRootCertificateRequest{Certificate: cert, Caid: caid}
 	}
@@ -92,7 +95,7 @@ func TestProvisionRootRules(t *testing.T) {
 	next := testCertificate(t, 4)
 	resp, err := invoke[tcmdef.ProvisionRootCertificateResponse](ctx, t, c, tcmdef.CmdProvisionRootCertificate, req(next, spec.ValueOf(caid)))
 	wantStatus(t, "update", err, im.StatusSuccess)
-	if got, _ := c.RootCertificate(testFabric, caid); resp.Caid != caid || !bytes.Equal(*got.Certificate, next) {
+	if got, _ := c.RootCertificate(datatype.FabricIndex(testFabric), caid); resp.Caid != caid || !bytes.Equal(*got.Certificate, next) {
 		t.Fatalf("update: CAID %d", resp.Caid)
 	}
 	for i := int64(10); i < 14; i++ {
@@ -101,7 +104,7 @@ func TestProvisionRootRules(t *testing.T) {
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, req(testCertificate(t, 20), spec.NullOf[uint16]())) // :251
 	wantStatus(t, "capacity", err, im.StatusResourceExhausted)
 	// The capacity is per fabric; the ids are the node's.
-	resp, err = invoke[tcmdef.ProvisionRootCertificateResponse](peer(otherFabric), t, c, tcmdef.CmdProvisionRootCertificate, req(cert, spec.NullOf[uint16]()))
+	resp, err = invoke[tcmdef.ProvisionRootCertificateResponse](peer(datatype.FabricIndex(otherFabric)), t, c, tcmdef.CmdProvisionRootCertificate, req(cert, spec.NullOf[uint16]()))
 	wantStatus(t, "other fabric", err, im.StatusSuccess)
 	if resp.Caid != 5 {
 		t.Fatalf("other fabric's CAID %d, want 5", resp.Caid)
@@ -110,7 +113,7 @@ func TestProvisionRootRules(t *testing.T) {
 
 func TestLookupAndFindRules(t *testing.T) {
 	c, _ := newCerts(t)
-	ctx := peer(testFabric)
+	ctx := peer(datatype.FabricIndex(testFabric))
 	cert := testCertificate(t, 1)
 	caid := provisionRoot(t, c, cert)
 	sum := sha256.Sum256(cert)
@@ -123,14 +126,14 @@ func TestLookupAndFindRules(t *testing.T) {
 	wantStatus(t, "long fingerprint", err, im.StatusConstraintError)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: make([]byte, 32)}) // :350
 	wantStatus(t, "unknown fingerprint", err, im.StatusNotFound)
-	_, err = c.MatterInvoke(peer(otherFabric), tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: sum[:]})
+	_, err = c.MatterInvoke(peer(datatype.FabricIndex(otherFabric)), tcmdef.CmdLookupRootCertificate, tcmdef.LookupRootCertificateRequest{Fingerprint: sum[:]})
 	wantStatus(t, "other fabric's lookup", err, im.StatusNotFound)
 	all, err := invoke[tcmdef.FindRootCertificateResponse](ctx, t, c, tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.NullOf[uint16]()})
 	wantStatus(t, "find all", err, im.StatusSuccess)
 	if len(all.CertificateDetails) != 1 {
 		t.Fatalf("find all %+v", all)
 	}
-	_, err = c.MatterInvoke(peer(otherFabric), tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.NullOf[uint16]()}) // :291-294
+	_, err = c.MatterInvoke(peer(datatype.FabricIndex(otherFabric)), tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.NullOf[uint16]()}) // :291-294
 	wantStatus(t, "find none", err, im.StatusNotFound)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdFindRootCertificate, tcmdef.FindRootCertificateRequest{Caid: spec.ValueOf[uint16](65535)}) // :308
 	wantStatus(t, "find CAID 65535", err, im.StatusConstraintError)
@@ -146,7 +149,7 @@ func TestLookupAndFindRules(t *testing.T) {
 
 func TestClientCSRRules(t *testing.T) {
 	c, keys := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.MaxClientCertificates = 5 })
-	ctx := peer(testFabric)
+	ctx := peer(datatype.FabricIndex(testFabric))
 	_, err := c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 31), Ccdid: spec.NullOf[uint16]()}) // :383
 	wantStatus(t, "short nonce", err, im.StatusConstraintError)
 	_, err = c.MatterInvoke(ctx, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 32), Ccdid: spec.ValueOf[uint16](9)}) // CertificateTableImpl.cpp:475
@@ -155,7 +158,7 @@ func TestClientCSRRules(t *testing.T) {
 	// A CSR of an existing CCDID adds no entry.
 	resp, err := invoke[tcmdef.ClientCsrResponse](ctx, t, c, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 32), Ccdid: spec.ValueOf(first)})
 	wantStatus(t, "renew", err, im.StatusSuccess)
-	if resp.Ccdid != first || len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, c.MatterRead, tcmdef.AttrProvisionedClientCertificates)) != 1 {
+	if resp.Ccdid != first || len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedClientCertificates)) != 1 {
 		t.Fatalf("renew %+v", resp)
 	}
 	keys.csrErr = spec.Errorf(im.StatusBusy, "busy")
@@ -177,11 +180,13 @@ func TestClientCSRRules(t *testing.T) {
 
 type mismatchedKeys struct{ *mockKeys }
 
-func (mismatchedKeys) ClientKeyMatches(context.Context, uint8, uint16, []byte) bool { return false }
+func (mismatchedKeys) ClientKeyMatches(context.Context, datatype.FabricIndex, uint16, []byte) bool {
+	return false
+}
 
 func TestProvisionClientRules(t *testing.T) {
 	c, keys := newCerts(t)
-	ctx := peer(testFabric)
+	ctx := peer(datatype.FabricIndex(testFabric))
 	ccdid := clientCSR(t, c).Ccdid
 	req := func(cert []byte, inter [][]byte) tcmdef.ProvisionClientCertificateRequest {
 		return tcmdef.ProvisionClientCertificateRequest{Ccdid: ccdid, ClientCertificate: cert, IntermediateCertificates: inter}
@@ -229,7 +234,7 @@ func TestProvisionClientRules(t *testing.T) {
 
 func TestDependencyAndFabricRemoval(t *testing.T) {
 	m, certs, roots := newClient(t)
-	ctx := peer(testFabric)
+	ctx := peer(datatype.FabricIndex(testFabric))
 	ccdid := clientCSR(t, certs).Ccdid
 	req := provisionRequest(roots[0])
 	req.Ccdid = spec.ValueOf(ccdid)
@@ -241,34 +246,34 @@ func TestDependencyAndFabricRemoval(t *testing.T) {
 	_, err = certs.MatterInvoke(ctx, tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: roots[1]})
 	wantStatus(t, "root unused", err, im.StatusSuccess)
 	// Fabric isolation of the reads.
-	if v, _ := m.MatterReadFiltered(peer(otherFabric), tcldef.AttrProvisionedEndpoints); len(v.(spec.List[tcldef.TLSEndpointStruct])) != 0 {
+	if v, _ := m.MatterRead(peer(datatype.FabricIndex(otherFabric)), tcldef.AttrProvisionedEndpoints); len(v.(spec.List[tcldef.TLSEndpointStruct])) != 0 {
 		t.Fatal("another fabric reads the endpoint")
 	}
-	if v, _ := certs.MatterReadFiltered(peer(testFabric), tcmdef.AttrProvisionedRootCertificates); len(v.(spec.List[tcmdef.TLSCertStruct])) != 1 {
+	if v, _ := certs.MatterRead(peer(datatype.FabricIndex(testFabric)), tcmdef.AttrProvisionedRootCertificates); len(v.(spec.List[tcmdef.TLSCertStruct])) != 1 {
 		t.Fatal("the fabric's own read")
 	}
 	// The removal contract names the fabric each server holds state for.
-	if got := m.MatterHeldFabrics(); len(got) != 1 || got[0] != testFabric {
+	if got := m.MatterHeldFabrics(); len(got) != 1 || got[0] != datatype.FabricIndex(testFabric) {
 		t.Fatalf("client held %v, want [%d]", got, testFabric)
 	}
-	if got := certs.MatterHeldFabrics(); len(got) != 1 || got[0] != testFabric {
+	if got := certs.MatterHeldFabrics(); len(got) != 1 || got[0] != datatype.FabricIndex(testFabric) {
 		t.Fatalf("certificates held %v, want [%d]", got, testFabric)
 	}
-	m.MatterFabricRemoved(testFabric)     // TLSClientManagementCluster.cpp:272-275
-	certs.MatterFabricRemoved(testFabric) // TLSCertificateManagementCluster.cpp:571-575
+	m.MatterFabricRemoved(datatype.FabricIndex(testFabric))     // TLSClientManagementCluster.cpp:272-275
+	certs.MatterFabricRemoved(datatype.FabricIndex(testFabric)) // TLSCertificateManagementCluster.cpp:571-575
 	if len(m.MatterHeldFabrics()) != 0 || len(certs.MatterHeldFabrics()) != 0 {
 		t.Fatal("a server still holds the removed fabric")
 	}
-	if len(readAs[[]tcldef.TLSEndpointStruct](t, m.MatterRead, tcldef.AttrProvisionedEndpoints)) != 0 ||
-		len(readAs[[]tcmdef.TLSCertStruct](t, certs.MatterRead, tcmdef.AttrProvisionedRootCertificates)) != 0 ||
-		len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, certs.MatterRead, tcmdef.AttrProvisionedClientCertificates)) != 0 {
+	if len(readAs[[]tcldef.TLSEndpointStruct](t, specserver.LocalRead(m), tcldef.AttrProvisionedEndpoints)) != 0 ||
+		len(readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(certs), tcmdef.AttrProvisionedRootCertificates)) != 0 ||
+		len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, specserver.LocalRead(certs), tcmdef.AttrProvisionedClientCertificates)) != 0 {
 		t.Fatal("the fabric's entries survived its removal")
 	}
 }
 
 func TestProvisionEndpointRules(t *testing.T) {
 	m, _, roots := newClient(t)
-	ctx := peer(testFabric)
+	ctx := peer(datatype.FabricIndex(testFabric))
 	id := provisionEndpoint(t, m, provisionRequest(roots[0]))
 	_, err := m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, provisionRequest(roots[1])) // instance :280-288
 	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeEndpointAlreadyInstalled) {
@@ -286,7 +291,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 	upd.EndpointId = spec.ValueOf[uint16](42)
 	_, err = m.MatterInvoke(ctx, tcldef.CmdProvisionEndpoint, upd) // instance :309-311
 	wantStatus(t, "unknown endpoint", err, im.StatusNotFound)
-	if err := m.MutateEndpointReferenceCount(testFabric, id, 2); err != nil {
+	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), id, 2); err != nil {
 		t.Fatal(err)
 	}
 	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id}) // instance :352, owner decision: EndpointInUse
@@ -297,22 +302,22 @@ func TestProvisionEndpointRules(t *testing.T) {
 	upd.EndpointId = spec.ValueOf(id)
 	resp, err := invoke[tcldef.ProvisionEndpointResponse](ctx, t, m, tcldef.CmdProvisionEndpoint, upd)
 	wantStatus(t, "update", err, im.StatusSuccess)
-	if e, _ := m.ProvisionedEndpoint(testFabric, id); resp.EndpointId != id || e.ReferenceCount != 0 || e.Port != 8443 {
+	if e, _ := m.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); resp.EndpointId != id || e.ReferenceCount != 0 || e.Port != 8443 {
 		t.Fatalf("update %+v", e)
 	}
-	if err := m.MutateEndpointReferenceCount(testFabric, id, -5); err != nil { // instance :426
+	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), id, -5); err != nil { // instance :426
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(testFabric, id, 127); err != nil {
+	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), id, 127); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(testFabric, id, 127); err != nil {
+	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), id, 127); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(testFabric, id, 2); !errors.Is(err, tls.ErrReferenceCount) { // instance :420-421
+	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), id, 2); !errors.Is(err, tls.ErrReferenceCount) { // instance :420-421
 		t.Fatal(err)
 	}
-	if err := m.MutateEndpointReferenceCount(testFabric, 99, 1); !errors.Is(err, tls.ErrNoEndpoint) {
+	if err := m.MutateEndpointReferenceCount(datatype.FabricIndex(testFabric), 99, 1); !errors.Is(err, tls.ErrNoEndpoint) {
 		t.Fatal(err)
 	}
 	for i := range 9 {
@@ -331,7 +336,7 @@ func TestNoCertificatesLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = m.MatterInvoke(peer(testFabric), tcldef.CmdProvisionEndpoint, provisionRequest(0))
+	_, err = m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, provisionRequest(0))
 	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeRootCertificateNotFound) {
 		t.Fatalf("without certificates: %v", err)
 	}
@@ -355,7 +360,7 @@ func TestPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := c2.RootCertificate(testFabric, caid); !ok {
+	if _, ok := c2.RootCertificate(datatype.FabricIndex(testFabric), caid); !ok {
 		t.Fatal("the root certificate was not restored")
 	}
 	if next := provisionRoot(t, c2, testCertificate(t, 2)); next != caid+1 {
@@ -365,15 +370,15 @@ func TestPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := m2.ProvisionedEndpoint(testFabric, id); !ok {
+	if _, ok := m2.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); !ok {
 		t.Fatal("the endpoint was not restored")
 	}
 	// A failed save keeps the table as it was and answers FAILURE.
 	st.failSet = true
-	_, err = c2.MatterInvoke(peer(testFabric), tcmdef.CmdProvisionRootCertificate,
+	_, err = c2.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionRootCertificate,
 		tcmdef.ProvisionRootCertificateRequest{Certificate: testCertificate(t, 3), Caid: spec.NullOf[uint16]()})
 	wantStatus(t, "failed save", err, im.StatusFailure)
-	if n := len(readAs[[]tcmdef.TLSCertStruct](t, c2.MatterRead, tcmdef.AttrProvisionedRootCertificates)); n != 2 {
+	if n := len(readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c2), tcmdef.AttrProvisionedRootCertificates)); n != 2 {
 		t.Fatalf("%d root certificates after a failed save", n)
 	}
 	st.m["tls.certificates:broken"] = "{"
@@ -387,7 +392,7 @@ func TestHostInterfaces(t *testing.T) {
 	var _ tcmdef.Host = certs
 	var _ tcldef.Host = m
 	certs.SetDependencyChecker(nil)
-	if _, ok := certs.ClientCertificate(testFabric, 3); ok {
+	if _, ok := certs.ClientCertificate(datatype.FabricIndex(testFabric), 3); ok {
 		t.Fatal("unknown client certificate found")
 	}
 }

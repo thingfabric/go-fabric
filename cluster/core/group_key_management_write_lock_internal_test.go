@@ -8,7 +8,9 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -38,12 +40,12 @@ func (p *gkmWriteLockProbe) SetGroupKeyMapping(ctx context.Context, m store.Grou
 	return p.Store.SetGroupKeyMapping(ctx, m)
 }
 
-func (p *gkmWriteLockProbe) RemoveGroupKeyMapping(ctx context.Context, fabric uint8, groupID uint16) error {
+func (p *gkmWriteLockProbe) RemoveGroupKeyMapping(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) error {
 	p.note("RemoveGroupKeyMapping")
 	return p.Store.RemoveGroupKeyMapping(ctx, fabric, groupID)
 }
 
-func (p *gkmWriteLockProbe) ReplaceGroupKeyMappings(ctx context.Context, fabric uint8, m []store.GroupKeyMapping) error {
+func (p *gkmWriteLockProbe) ReplaceGroupKeyMappings(ctx context.Context, fabric datatype.FabricIndex, m []store.GroupKeyMapping) error {
 	p.note("ReplaceGroupKeyMappings")
 	return p.Store.ReplaceGroupKeyMappings(ctx, fabric, m)
 }
@@ -62,7 +64,7 @@ func TestGroupKeyMapEveryWriterHoldsWriteMu(t *testing.T) {
 		t.Fatal(err)
 	}
 	probe := &gkmWriteLockProbe{Store: mem}
-	g, err := NewGroupKeyManagement(probe, GroupKeyMgmtConfig{})
+	g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Store: probe})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +77,7 @@ func TestGroupKeyMapEveryWriterHoldsWriteMu(t *testing.T) {
 		{"Groupcast binds", func() error { return g.setGroupKeyMapping(ctx, fabric, 0x0101, 7) }},
 		{"Groupcast unbinds", func() error { return g.removeGroupKeyMapping(ctx, fabric, 0x0101) }},
 		{"controller writes the attribute", func() error {
-			_, err := g.MatterWriteChanged(im.WithFabricFilter(ctx, true, fabric), 0x0000,
+			_, err := g.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0000,
 				[]GroupKeyMapStruct{{GroupID: 0x0102, GroupKeySetID: 7, FabricIndex: fabric}})
 			return err
 		}},

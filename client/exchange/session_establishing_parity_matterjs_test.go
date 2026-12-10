@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -39,11 +40,11 @@ var responderPeer = PeerAddress{FabricIndex: 1, NodeID: 0x2222}
 func newResponderSession(t *testing.T, m *Manager, id uint16, establishing bool) (*Session, *securePeer) {
 	t.Helper()
 	s, err := m.newSecureSession(SecureSessionConfig{
-		ID:   id,
-		Addr: peerAddr,
+		ID:    datatype.SessionID(id),
+		Route: peerAddr,
 		Channel: channel.Config{
 			EncryptKey: keyI2R, DecryptKey: keyR2I,
-			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7000 + id,
+			LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: datatype.SessionID(0x7000 + id),
 		},
 		PeerParameters: PeerParameters(nil),
 		FabricIndex:    1,
@@ -52,7 +53,7 @@ func newResponderSession(t *testing.T, m *Manager, id uint16, establishing bool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ch, err := channel.New(channel.Config{EncryptKey: keyR2I, DecryptKey: keyI2R, LocalNodeID: 0x2222, PeerNodeID: 0x1111, PeerSessionID: id})
+	ch, err := channel.New(channel.Config{EncryptKey: keyR2I, DecryptKey: keyI2R, LocalNodeID: 0x2222, PeerNodeID: 0x1111, PeerSessionID: datatype.SessionID(id)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +321,7 @@ func TestSessionViews(t *testing.T) {
 		// The establishing session's messages are processed, not held
 		// (NodeSession.ts:223-225 at db91886c).
 		served := make(chan uint16, 1)
-		m.SetProtocolHandler(im.InteractionModelProtocolID, func(_ *Exchange, first *Message) { served <- first.ExchangeID })
+		m.SetProtocolHandler(im.InteractionModelProtocolID, func(_ *Exchange, first *Message) { served <- uint16(first.ExchangeID) })
 		p.send(t, establishing.ID(), message.ProtocolHeader{Initiator: true, ExchangeID: 0x0333, ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse}, []byte{0x15, 0x18})
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
@@ -339,7 +340,7 @@ func TestSessionViews(t *testing.T) {
 	t.Run("SessionManager.closeAllSessions() sees both sessions", func(t *testing.T) {
 		t.Parallel()
 		m, _, established, establishing, _ := sessionViews(t)
-		m.Close()
+		_ = m.Close(context.Background())
 		if got := closedOf(establishing, established); len(got) != 2 {
 			t.Fatalf("closed %v, want both sessions", got)
 		}
@@ -371,7 +372,7 @@ func TestSessionViews(t *testing.T) {
 		for _, s := range []*Session{establishing, established} {
 			m.CloseSession(context.Background(), s)
 			d := p.decode(t, conn.next(t).bytes)
-			if d.hdr.SessionID != s.PeerSessionID() || d.proto.Opcode != mrp.SCOpcodeStatusReport {
+			if d.hdr.SessionID != s.PeerSessionID() || mrp.SCOpcode(d.proto.Opcode) != mrp.SCOpcodeStatusReport {
 				t.Fatalf("session %#x: sent opcode %#x on session %#x, want a CloseSession on it", s.ID(), d.proto.Opcode, d.hdr.SessionID)
 			}
 		}

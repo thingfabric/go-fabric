@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -26,7 +27,7 @@ var errDroppedOnController = errors.New("test: dropped on the controller")
 // dropSessionsOnController closes the controller's sessions with the
 // device without a CloseSession on the wire: the device keeps them.
 func dropSessionsOnController(p *fabrictest.Pair) {
-	for _, s := range fabrictestseam.Peer(p).Sessions() {
+	for _, s := range fabrictestseam.PairOf(p).Peer().Sessions() {
 		s.HandlePeerLoss(errDroppedOnController)
 	}
 }
@@ -40,7 +41,7 @@ func deviceSessions(t *testing.T, p *fabrictest.Pair) map[uint16][]uint32 {
 		sessions := n.SessionDiagnostics().Sessions
 		for i := range sessions {
 			if !sessions[i].PASE {
-				out[sessions[i].ID] = slices.Clone(sessions[i].SubscriptionIDs)
+				out[uint16(sessions[i].ID)] = slices.Clone(sessions[i].SubscriptionIDs)
 			}
 		}
 		return nil
@@ -79,12 +80,12 @@ func awaitDeviceSessionState(ctx context.Context, t *testing.T, site *fabrictest
 // once the device lists it.
 func newestListed(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair) uint16 {
 	t.Helper()
-	newest := fabrictestseam.Peer(p).NewestSession().PeerSessionID()
+	newest := fabrictestseam.PairOf(p).Peer().NewestSession().PeerSessionID()
 	awaitDeviceSessionState(ctx, t, site, p, "the newest session on the device", func(m map[uint16][]uint32) bool {
-		_, ok := m[newest]
+		_, ok := m[uint16(newest)]
 		return ok
 	})
-	return newest
+	return uint16(newest)
 }
 
 // TestServerSubscriptionSessionSupersessionOverTheWire ports by meaning, over
@@ -188,7 +189,7 @@ func TestServerSubscriptionSessionSupersessionOverTheWire(t *testing.T) {
 			holders = append(holders, now)
 		}
 		for _, sid := range holders[:2] {
-			if err := p.Device.Act(func(n *node.Node) error { return n.Sessions().Close(sid) }); err != nil {
+			if err := p.Device.Act(func(n *node.Node) error { return n.Sessions().Close(datatype.SessionID(sid)) }); err != nil {
 				t.Fatalf("close session %d: %v", sid, err)
 			}
 		}

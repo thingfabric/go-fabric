@@ -96,6 +96,7 @@ func TestNew_NilAdvertiserOK(t *testing.T) {
 		defer cancel()
 
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start with nil advertiser: unexpected error: %v", err)
 		}
@@ -128,6 +129,7 @@ func TestStart_AssemblesTopology(t *testing.T) {
 		defer cancel()
 
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: unexpected error: %v", err)
 		}
@@ -163,6 +165,7 @@ func TestStart_BindsEphemeralPort(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	bridge.SkipRequiredPortCheck(b)
 	if err := b.Start(ctx); err != nil {
 		t.Fatalf("Start: unexpected error: %v", err)
 	}
@@ -188,6 +191,7 @@ func TestStart_TwiceReturnsAlreadyStarted(t *testing.T) {
 		defer cancel()
 
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("first Start: unexpected error: %v", err)
 		}
@@ -197,6 +201,7 @@ func TestStart_TwiceReturnsAlreadyStarted(t *testing.T) {
 			_ = b.Stop(stopCtx)
 		})
 
+		bridge.SkipRequiredPortCheck(b)
 		err := b.Start(ctx)
 		if !errors.Is(err, bridge.ErrAlreadyStarted) {
 			t.Errorf("second Start: want ErrAlreadyStarted, got %v", err)
@@ -226,6 +231,7 @@ func TestStart_DefersOperationalRecord(t *testing.T) {
 		defer cancel()
 
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: unexpected error: %v", err)
 		}
@@ -274,6 +280,7 @@ func TestReassemble_InvokesSnapshotterAgain(t *testing.T) {
 		defer cancel()
 
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: unexpected error: %v", err)
 		}
@@ -323,6 +330,7 @@ func TestStop_IsIdempotent(t *testing.T) {
 		defer cancel()
 
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: unexpected error: %v", err)
 		}

@@ -15,19 +15,20 @@ package fixedlabel
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0040
-	Name             = "FixedLabel"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0040
+	Name                         = "FixedLabel"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrLabelList uint32 = 0x0000 // list[LabelStruct], M, R V, N
+	AttrLabelList datatype.AttributeID = 0x0000 // list[LabelStruct], M, R V, N
 )
 
 // LabelStruct is the LabelStruct struct.

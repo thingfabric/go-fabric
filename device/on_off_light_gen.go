@@ -6,18 +6,20 @@
 package device
 
 import (
+	"context"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // OnOffLight device type identity: 0x0100, revision 4.
 const (
-	OnOffLightID       schema.DeviceTypeID = 0x0100
-	OnOffLightRevision uint16              = 4
+	OnOffLightID       datatype.DeviceTypeID = 0x0100
+	OnOffLightRevision uint16                = 4
 )
 
 // OnOffLightType returns the OnOffLight device type, matter.js's packages/node/src/devices/on-off-light.ts;
@@ -81,8 +83,8 @@ type OnOffLight struct{ *Device }
 // NewOnOffLight returns a OnOffLight device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type OnOffLightID (see [New]).
-func NewOnOffLight(opts Options, decls ...Declaration) (*OnOffLight, error) {
-	d, err := FromSpec(Spec{Type: OnOffLightID, Options: opts, Declarations: decls})
+func NewOnOffLight(ctx context.Context, opts Options, decls ...Declaration) (*OnOffLight, error) {
+	d, err := FromSpec(ctx, Spec{Type: OnOffLightID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

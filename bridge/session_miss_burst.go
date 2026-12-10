@@ -6,6 +6,8 @@ package bridge
 import (
 	"sync"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // sessionMissBurst tracks repeated session-id lookup misses so the
@@ -25,7 +27,7 @@ import (
 type sessionMissBurst struct {
 	// mu guards entries and lastSweepAt.
 	mu      sync.Mutex
-	entries map[uint16]*sessionMissEntry
+	entries map[datatype.SessionID]*sessionMissEntry
 	// lastSweepAt gates [sessionMissBurst.maybeSweepLocked] to at most
 	// one full map walk per [sessionMissBurstSweepInterval], the same
 	// amortisation [exchangeRouting.maybeSweepExpiredTimedDeadlines]
@@ -81,11 +83,11 @@ const (
 // this miss crossed the burst threshold and should fire an INFO. The
 // caller (decryptIfNeeded) emits the burst log when this returns true;
 // every other call stays silent.
-func (t *sessionMissBurst) record(sessionID uint16, at time.Time) (emit bool) {
+func (t *sessionMissBurst) record(sessionID datatype.SessionID, at time.Time) (emit bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.entries == nil {
-		t.entries = make(map[uint16]*sessionMissEntry)
+		t.entries = make(map[datatype.SessionID]*sessionMissEntry)
 	}
 	t.maybeSweepLocked(at)
 

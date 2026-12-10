@@ -29,8 +29,11 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -44,21 +47,21 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 	deadband := int8(25)
 	cool, heat := int16(2600), int16(2000)
 	cfg := ThermostatConfig{
-		Features:                ThermostatFeatureHEAT | ThermostatFeatureCOOL | ThermostatFeatureAUTO | ThermostatFeaturePRES | ThermostatFeatureMSCH,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode | tdef.FeaturePresets | tdef.FeatureMatterScheduleConfiguration,
 		AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000,
 		AbsMinCoolSetpointLimit: 1600, AbsMaxCoolSetpointLimit: 3200,
 		InitialHeatingSetpoint: 2000, InitialCoolingSetpoint: 2600,
 		MinSetpointDeadBand: &deadband,
 		NumberOfPresets:     5,
-		PresetTypes: []PresetType{
+		PresetTypes: []tdef.PresetTypeStruct{
 			{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 5},
 			{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 1},
 		},
-		Presets: []Preset{{
+		Presets: []tdef.PresetStruct{{
 			PresetHandle: spec.ValueOf([]byte{0x01}), PresetScenario: tdef.PresetScenarioOccupied,
 			CoolingSetpoint: &cool, HeatingSetpoint: &heat, BuiltIn: spec.ValueOf(true),
 		}},
-		ScheduleTypes: []ScheduleType{{
+		ScheduleTypes: []tdef.ScheduleTypeStruct{{
 			SystemMode: tdef.SystemModeHeat, NumberOfSchedules: 2, ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsSetpoints,
 		}},
 		NumberOfSchedules: 2, NumberOfScheduleTransitions: 2,
@@ -66,7 +69,7 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 	for _, e := range extra {
 		e(&cfg)
 	}
-	s, err := New(cfg)
+	s, err := NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,13 +79,12 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 // peerContext is the request context of node 1 on fabric 1 with every
 // privilege, invoking on endpoint 1 — matter.js invokeAs (:126-140).
 func peerContext() context.Context {
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	ctx = im.WithSubject(ctx, 1, nil)
-	ctx = im.WithAuthority(ctx, func(uint16, uint32, uint8) im.StatusCode { return im.StatusSuccess })
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 1, FabricFiltered: true})
+	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
 }
 
-func atomicAs(t *testing.T, s *ThermostatServer, requestType uint8, attrs []uint32) tdef.AtomicResponse {
+func atomicAs(t *testing.T, s *ThermostatServer, requestType uint8, attrs []datatype.AttributeID) tdef.AtomicResponse {
 	t.Helper()
 	req := tdef.AtomicRequestRequest{RequestType: requestType, AttributeRequests: attrs}
 	if requestType == atomicBeginWrite {
@@ -97,42 +99,42 @@ func atomicAs(t *testing.T, s *ThermostatServer, requestType uint8, attrs []uint
 }
 
 // scheduleAt is matter.js's schedule(transitionTime) (:103-110).
-func scheduleAt(minute uint16) Schedule {
+func scheduleAt(minute uint16) tdef.ScheduleStruct {
 	heat := int16(2000)
-	return Schedule{
+	return tdef.ScheduleStruct{
 		ScheduleHandle: spec.NullOf[[]byte](), SystemMode: tdef.SystemModeHeat, BuiltIn: spec.NullOf[bool](),
-		Transitions: []ScheduleTransition{{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: minute, HeatingSetpoint: &heat}},
+		Transitions: []tdef.ScheduleTransitionStruct{{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: minute, HeatingSetpoint: &heat}},
 	}
 }
 
 // usesPreset2 is schedule 01, Heat, switching to preset 02 on Monday at
 // 06:00.
-func usesPreset2() Schedule {
-	return Schedule{
+func usesPreset2() tdef.ScheduleStruct {
+	return tdef.ScheduleStruct{
 		ScheduleHandle: spec.ValueOf([]byte{0x01}), SystemMode: tdef.SystemModeHeat, BuiltIn: spec.ValueOf(false),
-		Transitions: []ScheduleTransition{{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: 360, PresetHandle: &[]byte{0x02}}},
+		Transitions: []tdef.ScheduleTransitionStruct{{DayOfWeek: tdef.ScheduleDayOfWeekMonday, TransitionTime: 360, PresetHandle: &[]byte{0x02}}},
 	}
 }
 
 // scheduleWithHandle1 is scheduleAt(minute) as schedule 01.
-func scheduleWithHandle1(minute uint16) Schedule {
+func scheduleWithHandle1(minute uint16) tdef.ScheduleStruct {
 	sc := scheduleAt(minute)
 	sc.ScheduleHandle = spec.ValueOf([]byte{0x01})
 	return sc
 }
 
 // newUnoccupiedPreset is newPreset({presetScenario: Unoccupied}).
-func newUnoccupiedPreset() Preset {
+func newUnoccupiedPreset() tdef.PresetStruct {
 	cool, heat := int16(2600), int16(2000)
-	return Preset{
+	return tdef.PresetStruct{
 		PresetHandle: spec.NullOf[[]byte](), PresetScenario: tdef.PresetScenarioUnoccupied,
 		CoolingSetpoint: &cool, HeatingSetpoint: &heat, BuiltIn: spec.ValueOf(false),
 	}
 }
 
-func stage(t *testing.T, s *ThermostatServer, attr uint32, v any) {
+func stage(t *testing.T, s *ThermostatServer, attr datatype.AttributeID, v any) {
 	t.Helper()
-	if err := s.MatterWrite(peerContext(), attr, v); err != nil {
+	if _, err := s.MatterWrite(peerContext(), attr, v); err != nil {
 		t.Fatalf("staging 0x%04X: %v", attr, err)
 	}
 }
@@ -152,8 +154,8 @@ func wantStatuses(t *testing.T, got tdef.AtomicResponse, command tdef.Status, en
 
 func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 	presetsAttr, schedulesAttr := tdef.AttrPresets, tdef.AttrSchedules
-	both := []uint32{presetsAttr, schedulesAttr}
-	ok := func(attr uint32) tdef.AtomicResponseAttributeStatusEntry {
+	both := []datatype.AttributeID{presetsAttr, schedulesAttr}
+	ok := func(attr datatype.AttributeID) tdef.AtomicResponseAttributeStatusEntry {
 		return tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: tdef.StatusSuccess}
 	}
 
@@ -161,7 +163,7 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
 		atomicAs(t, s, atomicBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
-		stage(t, s, schedulesAttr, []Schedule{scheduleAt(360)})
+		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
 		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
 		presets := s.Presets()
 		if len(presets) != 2 || len(presets[1].PresetHandle.Value) != 16 || presets[1].BuiltIn.Value {
@@ -175,8 +177,8 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 	t.Run("reports an attribute the peer did not write as SUCCESS, in the CommitWrite request's order", func(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
 		atomicAs(t, s, atomicBeginWrite, both)
-		stage(t, s, schedulesAttr, []Schedule{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, []uint32{schedulesAttr, presetsAttr}), tdef.StatusSuccess, ok(schedulesAttr), ok(presetsAttr))
+		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
+		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, []datatype.AttributeID{schedulesAttr, presetsAttr}), tdef.StatusSuccess, ok(schedulesAttr), ok(presetsAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 1 {
 			t.Errorf("presets %d schedules %d, want 1 and 1", len(s.Presets()), len(s.Schedules()))
 		}
@@ -185,20 +187,20 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 	t.Run("validates an attribute once the other pending attributes are staged", func(t *testing.T) {
 		withPresetSchedules := func(cfg *ThermostatConfig) {
 			cool, heat := int16(2600), int16(2000)
-			cfg.Presets = append(cfg.Presets, Preset{
+			cfg.Presets = append(cfg.Presets, tdef.PresetStruct{
 				PresetHandle: spec.ValueOf([]byte{0x02}), PresetScenario: tdef.PresetScenarioUnoccupied,
 				CoolingSetpoint: &cool, HeatingSetpoint: &heat, BuiltIn: spec.ValueOf(false),
 			})
 			cfg.ScheduleTypes[0].ScheduleTypeFeatures |= tdef.ScheduleTypeFeaturesSupportsPresets
-			cfg.Schedules = []Schedule{usesPreset2()}
+			cfg.Schedules = []tdef.ScheduleStruct{usesPreset2()}
 		}
-		withoutPreset2 := func(s *ThermostatServer) []Preset { return s.Presets()[:1] }
+		withoutPreset2 := func(s *ThermostatServer) []tdef.PresetStruct { return s.Presets()[:1] }
 
 		// The staged Schedules no longer name preset 02: it goes.
 		s := presetsAndSchedulesServer(t, withPresetSchedules)
 		atomicAs(t, s, atomicBeginWrite, both)
 		stage(t, s, presetsAttr, withoutPreset2(s))
-		stage(t, s, schedulesAttr, []Schedule{scheduleWithHandle1(360)})
+		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleWithHandle1(360)})
 		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusSuccess, ok(presetsAttr), ok(schedulesAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 1 || s.Schedules()[0].Transitions[0].PresetHandle != nil {
 			t.Errorf("presets %+v schedules %+v, want preset 02 gone with its reference", s.Presets(), s.Schedules())
@@ -207,7 +209,7 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		// The staged Schedules still name it: both refused.
 		s = presetsAndSchedulesServer(t, withPresetSchedules)
 		atomicAs(t, s, atomicBeginWrite, both)
-		stage(t, s, schedulesAttr, []Schedule{usesPreset2()})
+		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{usesPreset2()})
 		stage(t, s, presetsAttr, withoutPreset2(s))
 		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusFailure,
 			tdef.AtomicResponseAttributeStatusEntry{AttributeId: presetsAttr, StatusCode: tdef.StatusInvalidInState},
@@ -221,8 +223,8 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
 		atomicAs(t, s, atomicBeginWrite, both)
 		// Removing the built-in preset is refused on CommitWrite, not when staged.
-		stage(t, s, presetsAttr, []Preset{})
-		stage(t, s, schedulesAttr, []Schedule{scheduleAt(360)})
+		stage(t, s, presetsAttr, []tdef.PresetStruct{})
+		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
 		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusFailure,
 			tdef.AtomicResponseAttributeStatusEntry{AttributeId: presetsAttr, StatusCode: tdef.StatusConstraintError}, ok(schedulesAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 0 {
@@ -238,7 +240,7 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		// write refuses it, so it is staged on the state as matter.js's
 		// stageAs does.
 		st := s.atomic.forPeer(s.clk.Now(), atomicPeer{fabricIndex: 1, nodeID: 1})
-		st.stage(schedulesAttr, []Schedule{scheduleAt(1440)})
+		st.stage(schedulesAttr, []tdef.ScheduleStruct{scheduleAt(1440)})
 		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), tdef.StatusFailure,
 			ok(presetsAttr), tdef.AtomicResponseAttributeStatusEntry{AttributeId: schedulesAttr, StatusCode: tdef.StatusConstraintError})
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 0 {

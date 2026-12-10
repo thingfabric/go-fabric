@@ -8,6 +8,9 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -20,13 +23,13 @@ type timedWildcardDispatcher struct {
 	timedCmd *ConcreteCommandPath
 }
 
-func (d *timedWildcardDispatcher) IsTimedCommand(_ uint16, cluster, cmd uint32) bool {
+func (d *timedWildcardDispatcher) IsTimedCommand(_ datatype.EndpointNumber, cluster datatype.ClusterID, cmd datatype.CommandID) bool {
 	return d.timedCmd != nil && d.timedCmd.Cluster == cluster && d.timedCmd.Command == cmd
 }
 
-func (d *timedWildcardDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []uint16 {
-	var out []uint16
-	for _, ep := range []uint16{2, 3} {
+func (d *timedWildcardDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
+	var out []datatype.EndpointNumber
+	for _, ep := range []datatype.EndpointNumber{2, 3} {
 		if authorize(ep, p.Cluster, p.Command).IsSuccess() {
 			out = append(out, ep)
 		}
@@ -36,11 +39,13 @@ func (d *timedWildcardDispatcher) CommandTargets(p ConcreteCommandPath, authoriz
 
 // plainWildcardDispatcher is timedWildcardDispatcher without the
 // TimedCommandProvider: the timed quality then comes from the schema.
-type plainWildcardDispatcher struct{ grantingDispatcher }
+type plainWildcardDispatcher struct {
+	grantingDispatcher
+}
 
-func (d *plainWildcardDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []uint16 {
-	var out []uint16
-	for _, ep := range []uint16{2, 3} {
+func (d *plainWildcardDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
+	var out []datatype.EndpointNumber
+	for _, ep := range []datatype.EndpointNumber{2, 3} {
 		if authorize(ep, p.Cluster, p.Command).IsSuccess() {
 			out = append(out, ep)
 		}
@@ -67,7 +72,7 @@ func TestWildcardInvokeSkipsTimedCommandWithoutTimedRequest(t *testing.T) {
 		onOff                   uint32 = 0x0006
 		toggle                  uint32 = 0x02
 	)
-	if !schema.IsTimedInvoke(adminCommissioning, openCommissioningWindow) {
+	if !schema.IsTimedInvoke(datatype.ClusterID(adminCommissioning), datatype.CommandID(openCommissioningWindow)) {
 		t.Fatal("precondition: AdministratorCommissioning.OpenCommissioningWindow is not timed in the schema")
 	}
 	type dispatcher interface {
@@ -81,40 +86,40 @@ func TestWildcardInvokeSkipsTimedCommandWithoutTimedRequest(t *testing.T) {
 		cmd  CommandInvocation
 		d    func() dispatcher
 	}{
-		{"timed in the schema", wildcardInvoke(adminCommissioning, openCommissioningWindow), func() dispatcher { return &plainWildcardDispatcher{} }},
-		{"timed in the server's model", wildcardInvoke(onOff, toggle), func() dispatcher {
-			return &timedWildcardDispatcher{timedCmd: &ConcreteCommandPath{Cluster: onOff, Command: toggle}}
+		{"timed in the schema", wildcardInvoke(datatype.ClusterID(adminCommissioning), datatype.CommandID(openCommissioningWindow)), func() dispatcher { return &plainWildcardDispatcher{} }},
+		{"timed in the server's model", wildcardInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle)), func() dispatcher {
+			return &timedWildcardDispatcher{timedCmd: &ConcreteCommandPath{Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(toggle)}}
 		}},
 	}
-	session := WithSubject(WithFabricFilter(context.Background(), false, 1), 0x77, nil)
+	session := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	for _, tc := range cases {
 		t.Run(tc.name+"/untimed", func(t *testing.T) {
 			t.Parallel()
-			ctx := WithTimedInteraction(session, false)
+			ctx := contract.WithSubject(session, func() contract.Subject { s := contract.SubjectOf(session); s.Timed = false; return s }())
 			d := tc.d()
 			req := InvokeRequest{Invokes: []CommandInvocation{tc.cmd}}
-			if got := DispatchEndpoints(ctx, d, req); len(got) != 0 {
+			if got := DispatchEndpoints(ctx, d, contract.SubjectOf(ctx), req); len(got) != 0 {
 				t.Errorf("DispatchEndpoints = %v, want none outside a timed interaction", got)
 			}
-			resp := HandleInvokeRequest(ctx, d, req)
+			resp := HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), req)
 			if len(resp.Responses) != 0 || len(d.ran()) != 0 {
 				t.Errorf("answered %+v and ran on %v, want no entry and no endpoint", resp.Responses, d.ran())
 			}
 		})
 		t.Run(tc.name+"/timed", func(t *testing.T) {
 			t.Parallel()
-			ctx := WithTimedInteraction(session, true)
+			ctx := contract.WithSubject(session, func() contract.Subject { s := contract.SubjectOf(session); s.Timed = true; return s }())
 			d := tc.d()
 			req := InvokeRequest{Invokes: []CommandInvocation{tc.cmd}}
-			if got := DispatchEndpoints(ctx, d, req); len(got) != 2 || !got[2] || !got[3] {
+			if got := DispatchEndpoints(ctx, d, contract.SubjectOf(ctx), req); len(got) != 2 || !got[2] || !got[3] {
 				t.Errorf("DispatchEndpoints = %v, want {2, 3}", got)
 			}
-			HandleInvokeRequest(ctx, d, req)
-			var eps []uint16
+			HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), req)
+			var eps []datatype.EndpointNumber
 			for _, p := range d.ran() {
 				eps = append(eps, p.Endpoint)
 			}
-			if !slices.Equal(eps, []uint16{2, 3}) {
+			if !slices.Equal(eps, []datatype.EndpointNumber{2, 3}) {
 				t.Errorf("ran on %v, want [2 3]", eps)
 			}
 		})

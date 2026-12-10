@@ -13,12 +13,13 @@ package device
 // DescriptorServer.ts:91-110); the TagList feature is on only with tags.
 
 import (
+	"context"
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -31,7 +32,7 @@ func descriptorOf(t *testing.T, topo *endpoint.Topology, d *Device) contract.Clu
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterClusterID() == descriptordef.ClusterID {
+			if srv.MatterDescribe().ID == descriptordef.ClusterID {
 				return srv
 			}
 		}
@@ -40,17 +41,17 @@ func descriptorOf(t *testing.T, topo *endpoint.Topology, d *Device) contract.Clu
 	return nil
 }
 
-func deviceTypeList(t *testing.T, desc contract.ClusterServer) []mattercore.DeviceTypeStruct {
+func deviceTypeList(t *testing.T, desc contract.ClusterServer) []descriptordef.DeviceTypeStruct {
 	t.Helper()
-	v, _ := desc.MatterRead(descriptordef.AttrDeviceTypeList)
-	l, ok := v.([]mattercore.DeviceTypeStruct)
+	v, _ := desc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptordef.AttrDeviceTypeList)
+	l, ok := v.([]descriptordef.DeviceTypeStruct)
 	if !ok {
 		t.Fatalf("DeviceTypeList is %T", v)
 	}
 	return l
 }
 
-func revisionOf(t *testing.T, id schema.DeviceTypeID) uint16 {
+func revisionOf(t *testing.T, id datatype.DeviceTypeID) uint16 {
 	t.Helper()
 	r, ok := schema.DeviceTypeRevision(id)
 	if !ok {
@@ -60,7 +61,7 @@ func revisionOf(t *testing.T, id schema.DeviceTypeID) uint16 {
 }
 
 func numberTag(n uint8, label string) SemanticTag {
-	return SemanticTag{MfgCode: spec.Nullable[uint16]{Null: true}, NamespaceId: descriptordef.NamespaceCommonNumber, Tag: n, Label: &spec.Nullable[string]{Value: label}}
+	return SemanticTag{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: descriptordef.NamespaceCommonNumber, Tag: n, Label: &spec.Nullable[string]{Value: label}}
 }
 
 func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
@@ -71,15 +72,15 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 	t.Run("further device types after the own, deduplicated, with the schema's revision", func(t *testing.T) {
 		t.Parallel()
 		opts := testOptions("composed")
-		opts.DeviceTypes = []schema.DeviceTypeID{PowerSourceID, PowerSourceID, BridgedNodeID}
-		composed, err := NewBridgedNode(opts)
+		opts.DeviceTypes = []datatype.DeviceTypeID{PowerSourceID, PowerSourceID, BridgedNodeID}
+		composed, err := NewBridgedNode(context.Background(), opts)
 		if err != nil {
 			t.Fatal(err)
 		}
 		got := deviceTypeList(t, descriptorOf(t, assemble(t, composed.Device), composed.Device))
-		want := []mattercore.DeviceTypeStruct{
-			{DeviceType: uint32(BridgedNodeID), Revision: revisionOf(t, BridgedNodeID)},
-			{DeviceType: uint32(PowerSourceID), Revision: revisionOf(t, PowerSourceID)},
+		want := []descriptordef.DeviceTypeStruct{
+			{DeviceType: BridgedNodeID, Revision: revisionOf(t, BridgedNodeID)},
+			{DeviceType: PowerSourceID, Revision: revisionOf(t, PowerSourceID)},
 		}
 		if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 			t.Fatalf("DeviceTypeList = %+v, want %+v", got, want)
@@ -95,19 +96,19 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 	t.Run("between the own type and Bridged Node; the listed type's clusters are required", func(t *testing.T) {
 		t.Parallel()
 		opts := testOptions("sensor")
-		opts.DeviceTypes = []schema.DeviceTypeID{PowerSourceID}
-		sensor, err := NewTemperatureSensor(opts)
+		opts.DeviceTypes = []datatype.DeviceTypeID{PowerSourceID}
+		sensor, err := NewTemperatureSensor(context.Background(), opts)
 		if err != nil {
 			t.Fatal(err)
 		}
 		topo := assemble(t, sensor.Device)
 		got := deviceTypeList(t, descriptorOf(t, topo, sensor.Device))
-		if len(got) != 3 || got[0].DeviceType != uint32(TemperatureSensorID) || got[1].DeviceType != uint32(PowerSourceID) || got[2].DeviceType != uint32(BridgedNodeID) {
+		if len(got) != 3 || got[0].DeviceType != TemperatureSensorID || got[1].DeviceType != PowerSourceID || got[2].DeviceType != BridgedNodeID {
 			t.Fatalf("DeviceTypeList = %+v, want TemperatureSensor, PowerSource, BridgedNode", got)
 		}
 		found := false
 		for _, v := range violationsOf(topo) {
-			if v.DeviceTypeID == uint32(PowerSourceID) && v.Requirement == "PowerSource" {
+			if v.DeviceTypeID == PowerSourceID && v.Requirement == "PowerSource" {
 				found = true
 			}
 		}
@@ -119,8 +120,8 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 	t.Run("an unknown device type is refused", func(t *testing.T) {
 		t.Parallel()
 		opts := testOptions("unknown")
-		opts.DeviceTypes = []schema.DeviceTypeID{0xFFF1}
-		if _, err := NewTemperatureSensor(opts); err == nil {
+		opts.DeviceTypes = []datatype.DeviceTypeID{0xFFF1}
+		if _, err := NewTemperatureSensor(context.Background(), opts); err == nil {
 			t.Fatal("device type 0xFFF1 accepted")
 		}
 	})
@@ -131,29 +132,29 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 		t.Parallel()
 		tagged := testOptions("tagged")
 		tagged.Tags = []SemanticTag{numberTag(1, "One")}
-		one, err := NewTemperatureSensor(tagged)
+		one, err := NewTemperatureSensor(context.Background(), tagged)
 		if err != nil {
 			t.Fatal(err)
 		}
-		plain, err := NewTemperatureSensor(testOptions("plain"))
+		plain, err := NewTemperatureSensor(context.Background(), testOptions("plain"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		topo := assemble(t, one.Device, plain.Device)
 		desc := descriptorOf(t, topo, one.Device)
-		if fm, _ := desc.MatterRead(0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) == 0 {
+		if fm, _ := desc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) == 0 {
 			t.Errorf("tagged FeatureMap %v without TAGLIST", fm)
 		}
-		v, ok := desc.MatterRead(descriptordef.AttrTagList)
-		tags, _ := v.([]mattercore.SemanticTag)
+		v, ok := desc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptordef.AttrTagList)
+		tags, _ := v.([]descriptordef.Semtag)
 		if !ok || len(tags) != 1 || tags[0].Tag != 1 || tags[0].Label == nil || tags[0].Label.Value != "One" {
 			t.Errorf("TagList = %+v, want CommonNumberTag One", v)
 		}
 		bare := descriptorOf(t, topo, plain.Device)
-		if fm, _ := bare.MatterRead(0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) != 0 {
+		if fm, _ := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) != 0 {
 			t.Errorf("untagged FeatureMap %v with TAGLIST", fm)
 		}
-		if _, ok := bare.MatterRead(descriptordef.AttrTagList); ok {
+		if _, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptordef.AttrTagList); ok {
 			t.Error("untagged Descriptor serves TagList")
 		}
 	})

@@ -15,38 +15,39 @@ package booleanstateconfiguration
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0080
-	Name             = "BooleanStateConfiguration"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0080
+	Name                         = "BooleanStateConfiguration"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrCurrentSensitivityLevel    uint32 = 0x0000 // uint8, SENSLVL, RW VO, N
-	AttrSupportedSensitivityLevels uint32 = 0x0001 // uint8, SENSLVL, R V, F
-	AttrDefaultSensitivityLevel    uint32 = 0x0002 // uint8, [SENSLVL], R V, F
-	AttrAlarmsActive               uint32 = 0x0003 // AlarmModeBitmap, VIS | AUD, R V
-	AttrAlarmsSuppressed           uint32 = 0x0004 // AlarmModeBitmap, SPRS, R V
-	AttrAlarmsEnabled              uint32 = 0x0005 // AlarmModeBitmap, [VIS | AUD], R V, N
-	AttrAlarmsSupported            uint32 = 0x0006 // AlarmModeBitmap, VIS | AUD, R V, F
-	AttrSensorFault                uint32 = 0x0007 // SensorFaultBitmap, O, R V
+	AttrCurrentSensitivityLevel    datatype.AttributeID = 0x0000 // uint8, SENSLVL, RW VO, N
+	AttrSupportedSensitivityLevels datatype.AttributeID = 0x0001 // uint8, SENSLVL, R V, F
+	AttrDefaultSensitivityLevel    datatype.AttributeID = 0x0002 // uint8, [SENSLVL], R V, F
+	AttrAlarmsActive               datatype.AttributeID = 0x0003 // AlarmModeBitmap, VIS | AUD, R V
+	AttrAlarmsSuppressed           datatype.AttributeID = 0x0004 // AlarmModeBitmap, SPRS, R V
+	AttrAlarmsEnabled              datatype.AttributeID = 0x0005 // AlarmModeBitmap, [VIS | AUD], R V, N
+	AttrAlarmsSupported            datatype.AttributeID = 0x0006 // AlarmModeBitmap, VIS | AUD, R V, F
+	AttrSensorFault                datatype.AttributeID = 0x0007 // SensorFaultBitmap, O, R V
 )
 
 // Command ids.
 const (
-	CmdSuppressAlarm      uint32 = 0x00 // request → status, SPRS
-	CmdEnableDisableAlarm uint32 = 0x01 // request → status, VIS | AUD
+	CmdSuppressAlarm      datatype.CommandID = 0x00 // request → status, SPRS
+	CmdEnableDisableAlarm datatype.CommandID = 0x01 // request → status, VIS | AUD
 )
 
 // Event ids.
 const (
-	EventAlarmsStateChanged uint32 = 0x00 // info, VIS | AUD
-	EventSensorFault        uint32 = 0x01 // info, FAULTEV, O
+	EventAlarmsStateChanged datatype.EventID = 0x00 // info, VIS | AUD
+	EventSensorFault        datatype.EventID = 0x01 // info, FAULTEV, O
 )
 
 // Feature is a BooleanStateConfiguration FeatureMap bit.

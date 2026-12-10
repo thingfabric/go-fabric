@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	clientpeer "thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -125,7 +126,7 @@ func newICDRig(t *testing.T, fail func(n int) error) *icdRig {
 	return r
 }
 
-func (r *icdRig) start(w func() *icd.PeerWakefulness, fed func(func(uint64)) func()) *Subscription {
+func (r *icdRig) start(w func() *icd.PeerWakefulness, fed func(func(datatype.NodeID)) func()) *Subscription {
 	r.t.Helper()
 	sub, err := r.c.Subscribe(context.Background(), SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{{}}, Sustain: true, Wakefulness: w, PeerFed: fed,
@@ -240,15 +241,15 @@ func fixed(w *icd.PeerWakefulness) func() *icd.PeerWakefulness {
 // feed is an Observable<[NodeId]> for the peerFed provider.
 type feed struct {
 	mu  sync.Mutex
-	fns map[int]func(uint64)
+	fns map[int]func(datatype.NodeID)
 	n   int
 }
 
-func (f *feed) on(fn func(uint64)) func() {
+func (f *feed) on(fn func(datatype.NodeID)) func() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fns == nil {
-		f.fns = map[int]func(uint64){}
+		f.fns = map[int]func(datatype.NodeID){}
 	}
 	id := f.n
 	f.n++
@@ -258,13 +259,13 @@ func (f *feed) on(fn func(uint64)) func() {
 
 func (f *feed) emit(id uint64) {
 	f.mu.Lock()
-	fns := make([]func(uint64), 0, len(f.fns))
+	fns := make([]func(datatype.NodeID), 0, len(f.fns))
 	for _, fn := range f.fns {
 		fns = append(fns, fn)
 	}
 	f.mu.Unlock()
 	for _, fn := range fns {
-		fn(id)
+		fn(datatype.NodeID(id))
 	}
 }
 

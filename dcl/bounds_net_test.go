@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/dclguard"
 )
 
 // TestOTADownloadRefusesARedirectFromHTTPSToHTTP: an image named by an
@@ -125,7 +127,7 @@ func TestOTADownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 	// without an HTTPClient.
 	for _, o := range []*OTAVersions{{}, {Client: &Client{}}} {
 		var buf bytes.Buffer
-		if err := o.Download(ctx, record, &buf); !errors.Is(err, errDestination) || buf.Len() != 0 {
+		if err := o.Download(ctx, record, &buf); !errors.Is(err, dclguard.ErrDestinationRefused) || buf.Len() != 0 {
 			t.Fatalf("download of %s: %d bytes, err %v; want the destination refused", record.OTAURL, buf.Len(), err)
 		}
 	}
@@ -141,9 +143,9 @@ func TestOTADownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 		"loopback.example":  {netip.MustParseAddr("127.0.0.1"), netip.MustParseAddr("::1")},
 		"mapped.example":    {netip.MustParseAddr("::ffff:192.168.0.1")},
 	})
-	named := &OTAVersions{Client: &Client{guard: newGuardedClient(guardConfig{resolver: resolver})}}
+	named := &OTAVersions{Client: &Client{guard: newGuardedClient(dclguard.GuardConfig{Resolver: resolver})}}
 	for _, name := range []string{"private.example", "linklocal.example", "loopback.example", "mapped.example"} {
-		if err := named.Download(ctx, SoftwareVersion{OTAURL: "https://" + name + "/image.ota"}, io.Discard); !errors.Is(err, errDestination) {
+		if err := named.Download(ctx, SoftwareVersion{OTAURL: "https://" + name + "/image.ota"}, io.Discard); !errors.Is(err, dclguard.ErrDestinationRefused) {
 			t.Fatalf("download from %s: err %v; want the destination refused", name, err)
 		}
 	}
@@ -172,9 +174,9 @@ func TestOTADownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 	admitFirst := func(ap netip.AddrPort) bool {
 		return ap.Port() == first.Port() && ap.Addr().Unmap() == first.Addr().Unmap()
 	}
-	redirected := &OTAVersions{Client: &Client{guard: newGuardedClient(guardConfig{resolver: resolver, admit: admitFirst, tls: trusting(redirecting)})}}
+	redirected := &OTAVersions{Client: &Client{guard: newGuardedClient(dclguard.GuardConfig{Resolver: resolver, Admit: admitFirst, TLS: trusting(redirecting)})}}
 	for _, path := range []string{"/private", "/linklocal", "/loopback"} {
-		if err := redirected.Download(ctx, SoftwareVersion{OTAURL: self + path}, io.Discard); !errors.Is(err, errDestination) {
+		if err := redirected.Download(ctx, SoftwareVersion{OTAURL: self + path}, io.Discard); !errors.Is(err, dclguard.ErrDestinationRefused) {
 			t.Fatalf("download redirected by %s to %s: err %v; want the hop refused", path, hop[path], err)
 		}
 	}
@@ -192,7 +194,7 @@ func TestOTADownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 	// server is dialled (its certificate is not trusted by
 	// http.DefaultClient, so the TLS handshake fails after the connection).
 	open := &OTAVersions{Client: &Client{AllowPrivateDestinations: true}}
-	if err := open.Download(ctx, record, io.Discard); errors.Is(err, errDestination) || conns.Load() == 0 {
+	if err := open.Download(ctx, record, io.Discard); errors.Is(err, dclguard.ErrDestinationRefused) || conns.Load() == 0 {
 		t.Fatalf("with AllowPrivateDestinations: err %v, %d connection(s); want the server dialled", err, conns.Load())
 	}
 

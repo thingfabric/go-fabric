@@ -8,8 +8,11 @@
 package sensing_test
 
 import (
+	"context"
 	"slices"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
@@ -30,10 +33,10 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// :25-31: without HoldTime its dependents are not served.
 	t.Run("chooses correct defaults", func(t *testing.T) {
 		o, _ := newOcc(t, sensing.OccupancyConfig{Features: occdef.FeatureRadar, Clock: newFake()})
-		if slices.Contains(o.MatterAttributes(), occdef.AttrPirUnoccupiedToOccupiedThreshold) {
+		if slices.Contains(o.MatterDescribe().Attributes, occdef.AttrPirUnoccupiedToOccupiedThreshold) {
 			t.Error("AttributeList holds PirUnoccupiedToOccupiedThreshold without HoldTime")
 		}
-		if v, ok := o.MatterRead(occdef.AttrPirUnoccupiedToOccupiedThreshold); ok && v != nil {
+		if v, ok := o.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occdef.AttrPirUnoccupiedToOccupiedThreshold); ok && v != nil {
 			t.Errorf("PirUnoccupiedToOccupiedThreshold reads %v, want undefined", v)
 		}
 	})
@@ -42,8 +45,8 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// emits one OccupancyChanged carrying the new bitmap.
 	t.Run("emits OccupancyChanged when occupancy changes and the OccupancyEvent feature is enabled", func(t *testing.T) {
 		o, em := newOcc(t, sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent, Clock: newFake()})
-		if !slices.Contains(o.MatterEvents(), occdef.EventOccupancyChanged) {
-			t.Fatalf("EventList %v lacks OccupancyChanged", o.MatterEvents())
+		if !slices.Contains(o.MatterDescribe().Events, occdef.EventOccupancyChanged) {
+			t.Fatalf("EventList %v lacks OccupancyChanged", o.MatterDescribe().Events)
 		}
 		setOccupied(t, o, true)
 		if got := occupancyEvents(em); !slices.Equal(got, []occdef.OccupancyBitmap{occdef.OccupancyOccupied}) {

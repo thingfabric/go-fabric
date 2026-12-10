@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -26,11 +27,11 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 		a := NewCaseAdapter(sigma.NewResponder(respID, caseTestVerifier{}, 0x2001))
 		a.SetOnEstablished(func(sigma.Established) error { return errors.New("table refused") })
-		a.SetOnUnfinished(func(id uint16) { released = append(released, id) })
+		a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 		return a
 	})
 	var evicted []HandshakeKey
-	p.SetOnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
+	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	k := HandshakeKey{InitiatorNodeID: 0xAAAA, ExchangeID: 1}
 	a, ok := p.Resolve(k).(*CaseAdapter)
 	if !ok {
@@ -40,7 +41,7 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, s2, err := a.ProcessSigma1(s1)
+	_, s2, err := replyParts(a.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,7 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := a.ProcessSigma3(s3); err == nil {
+	if _, err := a.ProcessSigma3(s3); err == nil {
 		t.Fatal("the Sigma3 pickup error did not come back")
 	}
 	if _, est := a.establishedSession(); est {
@@ -76,7 +77,7 @@ func TestCaseSetOnEstablishedBesideSigma3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, s2, err := a.ProcessSigma1(s1)
+	_, s2, err := replyParts(a.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,6 +91,6 @@ func TestCaseSetOnEstablishedBesideSigma3(t *testing.T) {
 			a.SetOnEstablished(func(sigma.Established) error { return nil })
 		}
 	})
-	_, _, _, _, _ = a.processSigma3(s3)
+	_, _, _, _ = a.processSigma3(s3)
 	wg.Wait()
 }

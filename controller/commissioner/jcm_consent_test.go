@@ -18,14 +18,14 @@ import (
 // consentFlow is a flow over a device that answers ArmFailSafe, armed once
 // (60 s, cumulative 900 s), and a trust verification whose Consent is the
 // given one, wired as the JCM step wires it.
-func consentFlow(t *testing.T, consent func(context.Context, TrustInfo) (bool, error)) (*flow, *fakeClock, *failsafeDevice, *jcmTrust) {
+func consentFlow(t *testing.T, consent func(context.Context, jcm.Info) (bool, error)) (*flow, *fakeClock, *failsafeDevice, *jcmTrust) {
 	t.Helper()
 	return consentFlowWith(t, gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}, false, consent)
 }
 
 // consentFlowWith is consentFlow over a device stating info, on BLE when
 // ble is set.
-func consentFlowWith(t *testing.T, info gencomm.BasicCommissioningInfo, ble bool, consent func(context.Context, TrustInfo) (bool, error)) (*flow, *fakeClock, *failsafeDevice, *jcmTrust) {
+func consentFlowWith(t *testing.T, info gencomm.BasicCommissioningInfo, ble bool, consent func(context.Context, jcm.Info) (bool, error)) (*flow, *fakeClock, *failsafeDevice, *jcmTrust) {
 	t.Helper()
 	dev := &failsafeDevice{info: info}
 	f, clock := newTestFlow(t, dev.handle)
@@ -39,8 +39,8 @@ func consentFlowWith(t *testing.T, info gencomm.BasicCommissioningInfo, ble bool
 }
 
 // waitingConsent answers what answer gets, or the context's error.
-func waitingConsent(answer <-chan bool) func(context.Context, TrustInfo) (bool, error) {
-	return func(ctx context.Context, _ TrustInfo) (bool, error) {
+func waitingConsent(answer <-chan bool) func(context.Context, jcm.Info) (bool, error) {
+	return func(ctx context.Context, _ jcm.Info) (bool, error) {
 		select {
 		case ok := <-answer:
 			return ok, nil
@@ -72,7 +72,7 @@ func answerConsent(t *testing.T, tr *jcmTrust, answer chan<- bool, ok bool, resu
 func TestConsentOutlivesTheFailSafe(t *testing.T) {
 	t.Parallel()
 	answer := make(chan bool)
-	f, clock, dev, tr := consentFlow(t, func(ctx context.Context, _ TrustInfo) (bool, error) {
+	f, clock, dev, tr := consentFlow(t, func(ctx context.Context, _ jcm.Info) (bool, error) {
 		select {
 		case ok := <-answer:
 			return ok, nil
@@ -106,7 +106,7 @@ func TestConsentEndsWithTheContext(t *testing.T) {
 	t.Parallel()
 	release := make(chan struct{})
 	defer close(release)
-	f, _, _, tr := consentFlow(t, func(context.Context, TrustInfo) (bool, error) {
+	f, _, _, tr := consentFlow(t, func(context.Context, jcm.Info) (bool, error) {
 		<-release // ignores ctx
 		return true, nil
 	})
@@ -128,7 +128,7 @@ func TestConsentEndsWithTheContext(t *testing.T) {
 func TestConsentErrorFailsTheStage(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("prompt failed")
-	_, _, _, tr := consentFlow(t, func(context.Context, TrustInfo) (bool, error) { return false, boom })
+	_, _, _, tr := consentFlow(t, func(context.Context, jcm.Info) (bool, error) { return false, boom })
 	if r := tr.askUserForConsent(t.Context()); r != jcm.InternalError || !errors.Is(tr.cause, boom) {
 		t.Fatalf("consent %s, cause %v", r, tr.cause)
 	}
@@ -247,7 +247,7 @@ func TestConsentOnBLE(t *testing.T) {
 	asked := make(chan struct{})
 	wait := waitingConsent(answer)
 	f, clock, dev, tr := consentFlowWith(t, gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}, true,
-		func(ctx context.Context, info TrustInfo) (bool, error) {
+		func(ctx context.Context, info jcm.Info) (bool, error) {
 			close(asked)
 			return wait(ctx, info)
 		})

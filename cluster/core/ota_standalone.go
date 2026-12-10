@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // OTAUpdateManager is what the [OTAProvider] asks of the update manager
@@ -43,7 +44,7 @@ type OTAUpdateManager interface {
 	// sessionID, from a requestor that reports reportedVersion, may get an
 	// offer while the requestor has an attempt with one; false answers
 	// Busy (:1802-1881).
-	AdmitQuery(ctx context.Context, peer OTAPeer, sessionID uint16, reportedVersion uint32) bool
+	AdmitQuery(ctx context.Context, peer OTAPeer, sessionID datatype.SessionID, reportedVersion uint32) bool
 	// MayDelegateConsentTo reports whether the requestor may obtain the
 	// user's consent itself (:631-647).
 	MayDelegateConsentTo(peer OTAPeer, req provdef.QueryImageRequest) bool
@@ -86,13 +87,13 @@ type otaStandaloneManager struct {
 	bdx      *bdx.Responder
 	maxBlock uint16
 	delegate bool
-	activity func(uint16) (time.Time, bool)
+	activity func(datatype.SessionID) (time.Time, bool)
 	clock    clock.Clock
 	logger   *slog.Logger
 
 	// restartedForTests, nil in production, learns the session of each
 	// query admitted for the requestor's restart.
-	restartedForTests func(sessionID uint16)
+	restartedForTests func(sessionID datatype.SessionID)
 }
 
 var (
@@ -119,7 +120,7 @@ func NewOTAStandaloneManager(cfg OTAStandaloneManagerConfig) OTAUpdateManager {
 	}
 	clk := clock.Or(cfg.Clock)
 	return &otaStandaloneManager{
-		set: NewOTAUpdateAttempts(clk), bdx: cfg.BDX, maxBlock: cfg.BDXMaxBlockSize,
+		set: &OTAUpdateAttempts{clock: clk}, bdx: cfg.BDX, maxBlock: cfg.BDXMaxBlockSize,
 		delegate: cfg.DelegateConsentToRequestor, activity: cfg.SessionActivity, clock: clk, logger: logger,
 	}
 }
@@ -152,7 +153,7 @@ type OTAStandaloneManagerConfig struct {
 	// their activeTimestamp); without it, or when it knows either session
 	// not, the transfer's last block stands in for its session's activity
 	// and the query's session is active now.
-	SessionActivity func(sessionID uint16) (time.Time, bool)
+	SessionActivity func(sessionID datatype.SessionID) (time.Time, bool)
 	// Clock is the manager's clock. Nil is [clock.System].
 	Clock clock.Clock
 	// Logger is the manager's logger; nil is slog.Default().
@@ -165,7 +166,7 @@ func (m *otaStandaloneManager) unlock(reports []otaStatusReport) {
 	m.set.TakeEnded()
 	m.mu.Unlock()
 	for _, r := range reports {
-		m.logger.Info("ota.provider.status", slog.Uint64("node_id", r.peer.NodeID), slog.String("state", r.status.String()),
+		m.logger.Info("ota.provider.status", slog.Uint64("node_id", uint64(r.peer.NodeID)), slog.String("state", r.status.String()),
 			slog.String("previous", r.previous.String()))
 	}
 }
@@ -213,11 +214,11 @@ func (m *otaStandaloneManager) EndQuery(a *OTAUpdateAttempt) {
 // nil: the transfer's last block stands in for its session's activity and
 // the query's session is active now). A query admitted for the
 // requestor's restart cancels its running transfer.
-func (m *otaStandaloneManager) AdmitQuery(_ context.Context, peer OTAPeer, sessionID uint16, _ uint32) bool {
+func (m *otaStandaloneManager) AdmitQuery(_ context.Context, peer OTAPeer, sessionID datatype.SessionID, _ uint32) bool {
 	m.mu.Lock()
 	admitted, running, restart := m.set.AdmitQuery(peer, sessionID, transferOf(m.bdx, peer), m.activity, m.clock.Now())
 	if running != nil && !restart && !admitted {
-		m.logger.Info("ota.provider.busy", slog.Uint64("node_id", peer.NodeID), slog.String("attempt", running.String()))
+		m.logger.Info("ota.provider.busy", slog.Uint64("node_id", uint64(peer.NodeID)), slog.String("attempt", running.String()))
 	}
 	m.unlock(nil)
 	if !restart {
@@ -311,7 +312,7 @@ func (m *otaStandaloneManager) ApplyUpdate(_ context.Context, peer OTAPeer, toke
 	case a != nil:
 		reports = append(reports, m.setStatus(a, OTAUpdateCancelled, 0))
 	default:
-		m.logger.Info("ota.provider.apply_version_zero_unknown_token", slog.Uint64("node_id", peer.NodeID))
+		m.logger.Info("ota.provider.apply_version_zero_unknown_token", slog.Uint64("node_id", uint64(peer.NodeID)))
 	}
 	m.unlock(reports)
 	return allowed
@@ -339,7 +340,7 @@ func (m *otaStandaloneManager) BDXTransferOptionsFor(peer OTAPeer) bdx.ScopeConf
 // attempts end (their transfer listeners with them) and each of its
 // requestors loses the BDX scope its query enabled — a transfer of it that
 // still runs is closed (owner decision 167).
-func (m *otaStandaloneManager) MatterDropFabric(_ context.Context, fabricIndex uint8) error {
+func (m *otaStandaloneManager) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	m.mu.Lock()
 	peers := m.set.DropFabric(fabricIndex)
 	m.unlock(nil)
@@ -355,7 +356,7 @@ func (m *otaStandaloneManager) MatterDropFabric(_ context.Context, fabricIndex u
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // of the running attempts.
-func (m *otaStandaloneManager) MatterHeldFabrics() []uint8 {
+func (m *otaStandaloneManager) MatterHeldFabrics() []datatype.FabricIndex {
 	m.mu.Lock()
 	defer m.unlock(nil)
 	return m.set.Fabrics()

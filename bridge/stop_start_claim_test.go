@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -42,10 +43,10 @@ type heldPaseHandler struct {
 	entered, release chan struct{}
 }
 
-func (h heldPaseHandler) ProcessPBKDFParamRequest([]byte) (opcode uint8, payload []byte, err error) {
+func (h heldPaseHandler) ProcessPBKDFParamRequest([]byte) (mrp.HandshakeReply, error) {
 	close(h.entered)
 	<-h.release
-	return 0, nil, ErrPaseHandlerMissing
+	return mrp.HandshakeReply{}, ErrPaseHandlerMissing
 }
 
 // TestStartDuringStopIsRefused: a Stop that is still waiting for the
@@ -61,14 +62,14 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		src := &countingContact{}
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		b, nw := newStartedBridgeWithSnapshotterNet(t, func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
-				FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
+				StableKey: endpoint.StringKey("contact"), DeviceType: 0x0015,
+				FriendlyName: "Contact", Measurement: src,
 			}}}})
 		})
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
@@ -81,8 +82,8 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 		b.attachSharedPaseHandler(held)
 		peer := memPeer(t, nw)
 		hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: 7, ProtocolID: mrp.SecureChannelProtocolID}
-		if _, err := peer.WriteToUDP(append(hdr.Marshal(), proto.Marshal()...), bridgeUDPAddr(t, b)); err != nil {
+		proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodePBKDFParamRequest), ExchangeID: 7, ProtocolID: mrp.SecureChannelProtocolID}
+		if _, err := peer.WriteToUDP(append(headerBytes(hdr), headerBytes(proto)...), bridgeUDPAddr(t, b)); err != nil {
 			t.Fatalf("send: %v", err)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -104,6 +105,7 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 			t.Fatal("Stop never cancelled the serve context")
 		}
 
+		skipRequiredPortCheck(b)
 		startErr := b.Start(ctx)
 		close(held.release)
 		if err := <-stopped; err != nil {

@@ -7,10 +7,12 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // attributeOrder ranks every cluster's attribute ids in the order
 // matter.js serves them in a wildcard read: rank 0 first. Generated from
 // each cluster's attributeOrder in parity/schema.json.
-var attributeOrder = map[uint32]map[uint32]int{
+var attributeOrder = map[datatype.ClusterID]map[datatype.AttributeID]int{
 	0x0003: { // Identify
 		0xFFFD: 0,
 		0x0000: 1,
@@ -2212,7 +2214,7 @@ var attributeOrder = map[uint32]map[uint32]int{
 // globalAttributeOrder ranks the global attributes in the order matter.js
 // gives a cluster model that defines no attribute of its own. Generated
 // from globalAttributeOrder in parity/schema.json.
-var globalAttributeOrder = map[uint32]int{
+var globalAttributeOrder = map[datatype.AttributeID]int{
 	0xFFFD: 0,
 	0xFFFC: 1,
 	0xFFFB: 2,

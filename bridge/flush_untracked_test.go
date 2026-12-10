@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -37,11 +39,11 @@ func TestFlushedReportSentOnceUntracked(t *testing.T) {
 		listener := memListener(t, nw)
 		peerConn := memPeer(t, nw)
 
-		const sessionID uint16 = 1
+		const sessionID datatype.SessionID = 1
 		b := &Bridge{}
 		b.listener = listener
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-			return bridgeSess, id == sessionID
+			return bridgeSess, datatype.SessionID(id) == sessionID
 		})
 		b.outboundReliable = newOutboundReliableTracker(nil, nil)
 

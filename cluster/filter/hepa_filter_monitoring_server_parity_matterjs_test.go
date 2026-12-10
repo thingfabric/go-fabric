@@ -14,8 +14,11 @@
 package filter_test
 
 import (
+	"context"
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/filter"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -23,9 +26,9 @@ import (
 
 func conditionConfig(condition uint8) filter.Config {
 	return filter.Config{
-		Features:             filter.FeatureCondition,
+		Features:             hepa.FeatureCondition,
 		DegradationDirection: hepa.DegradationDirectionDown,
-		Initial:              filter.State{Condition: condition, ChangeIndication: filter.ChangeIndicationOk},
+		Initial:              filter.State{Condition: condition, ChangeIndication: hepa.ChangeIndicationOk},
 	}
 }
 
@@ -50,7 +53,7 @@ func TestHepaFilterMonitoringServerParityMatterJS(t *testing.T) {
 		if got := srv.State().Condition; got != 50 {
 			t.Errorf("condition %d, want 50", got)
 		}
-		if v, _ := srv.MatterRead(hepa.AttrCondition); v != uint8(50) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition); v != uint8(50) {
 			t.Errorf("Condition reads %v, want 50", v)
 		}
 	})

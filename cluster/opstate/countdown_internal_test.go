@@ -4,12 +4,16 @@
 package opstate
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
 
+	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestCountdownTimeIsReportedAsAQuieterAttribute: the value is read back
@@ -24,13 +28,13 @@ import (
 // Datasource.ts:679-688), which OperationalStateServer declares none of.
 func TestCountdownTimeIsReportedAsAQuieterAttribute(t *testing.T) {
 	t.Parallel()
-	srv, err := NewServer(Config{States: []StateEntry{{ID: StateStopped}, {ID: StateError}}, CountdownTime: true})
+	srv, err := NewOperationalState(Config{States: []StateEntry{{ID: StateStopped}, {ID: StateError}}, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	clk := clocktest.New(time.Unix(5000, 0))
 	srv.quiet.Clock = clk
-	var reports [][]uint32
+	var reports [][]datatype.AttributeID
 	srv.OnAttributeReport(func(change contract.Change) { ids := change.Attributes; reports = append(reports, ids) })
 	set := func(v *uint32) {
 		t.Helper()
@@ -41,13 +45,13 @@ func TestCountdownTimeIsReportedAsAQuieterAttribute(t *testing.T) {
 	u := func(v uint32) *uint32 { return &v }
 
 	set(u(600)) // null → 600: at once
-	if len(reports) != 1 || !slices.Equal(reports[0], []uint32{AttrCountdownTime}) {
+	if len(reports) != 1 || !slices.Equal(reports[0], []datatype.AttributeID{opdef.AttrCountdownTime}) {
 		t.Fatalf("reports %v, want CountdownTime once", reports)
 	}
 	version := srv.MatterDataVersion()
 	set(u(599)) // within the second: held
 	set(u(599)) // unchanged: nothing
-	if v, _ := srv.MatterRead(AttrCountdownTime); v != uint32(599) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime); v != uint32(599) {
 		t.Errorf("CountdownTime read %v, want 599 at once", v)
 	}
 	if got := srv.MatterDataVersion(); got != version+1 {

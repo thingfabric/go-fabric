@@ -9,22 +9,25 @@ import (
 	"reflect"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// fakeSource is a [modeselect.ModeSource] whose every answer is set by
+// fakeSource is a [msdef.ModeSource] whose every answer is set by
 // the test, so a read that does not come from the port is visible.
 type fakeSource struct {
 	description  string
 	namespace    uint8
 	hasNamespace bool
-	modes        []modeselect.ModeOptionStruct
+	modes        []msdef.ModeOptionStruct
 	current      uint8
 
 	changed   []uint8
@@ -35,7 +38,7 @@ func (f *fakeSource) ModeDescription() string { return f.description }
 
 func (f *fakeSource) ModeNamespace() (uint8, bool) { return f.namespace, f.hasNamespace }
 
-func (f *fakeSource) SupportedModes() []modeselect.ModeOptionStruct { return f.modes }
+func (f *fakeSource) SupportedModes() []msdef.ModeOptionStruct { return f.modes }
 
 func (f *fakeSource) CurrentMode() uint8 { return f.current }
 
@@ -57,9 +60,9 @@ func coffeeSource() *fakeSource {
 		namespace:    7,
 		hasNamespace: true,
 		current:      2,
-		modes: []modeselect.ModeOptionStruct{
+		modes: []msdef.ModeOptionStruct{
 			{Label: "None", Mode: 0},
-			{Label: "Some", Mode: 1, SemanticTags: []modeselect.SemanticTagStruct{{MfgCode: 0x1234, Value: 9}}},
+			{Label: "Some", Mode: 1, SemanticTags: []msdef.SemanticTagStruct{{MfgCode: 0x1234, Value: 9}}},
 			{Label: "Lots", Mode: 2},
 		},
 	}
@@ -72,49 +75,49 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 	t.Parallel()
 
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 
 	tests := []struct {
 		name   string
-		attrID uint32
+		attrID datatype.AttributeID
 		want   any
 	}{
 		{
 			name:   "Description carries the spec's max-64 bound",
-			attrID: modeselect.AttrDescription,
-			want:   tlv.BoundedString{Value: "Milk", MaxBytes: modeselect.DescriptionMaxBytes},
+			attrID: msdef.AttrDescription,
+			want:   tlv.BoundedString{Value: "Milk", MaxBytes: int(msdef.Definition.Attribute(msdef.AttrDescription).Constraint.Max.Int)},
 		},
 		{
 			name:   "StandardNamespace is the port's enum8",
-			attrID: modeselect.AttrStandardNamespace,
+			attrID: msdef.AttrStandardNamespace,
 			want:   uint8(7),
 		},
 		{
 			name:   "SupportedModes is the port's list",
-			attrID: modeselect.AttrSupportedModes,
-			want:   spec.List[modeselect.ModeOptionStruct](src.modes),
+			attrID: msdef.AttrSupportedModes,
+			want:   spec.List[msdef.ModeOptionStruct](src.modes),
 		},
 		{
 			name:   "CurrentMode is the port's mode",
-			attrID: modeselect.AttrCurrentMode,
+			attrID: msdef.AttrCurrentMode,
 			want:   uint8(2),
 		},
 		{
 			name:   "FeatureMap advertises nothing, so OnMode stays absent",
-			attrID: cluster.AttrGlobalFeatureMap,
+			attrID: spec.AttrFeatureMap,
 			want:   uint32(0),
 		},
 		{
 			name:   "ClusterRevision comes from the generated snapshot",
-			attrID: cluster.AttrGlobalClusterRevision,
-			want:   schema.ClusterRevisions[modeselect.ClusterID],
+			attrID: spec.AttrClusterRevision,
+			want:   schema.ClusterRevisions[msdef.ClusterID],
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, ok := srv.MatterRead(tc.attrID)
+			got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attrID)
 			if !ok {
 				t.Fatalf("MatterRead(0x%04X) returned ok=false", tc.attrID)
 			}
@@ -131,8 +134,8 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 func TestStandardNamespaceAbsentReadsAsNull(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: &fakeSource{}})
-	got, ok := srv.MatterRead(modeselect.AttrStandardNamespace)
+	srv := mustServer(modeselect.New(modeselect.Config{Source: &fakeSource{}}))
+	got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrStandardNamespace)
 	if !ok {
 		t.Fatal("MatterRead(StandardNamespace) returned ok=false")
 	}
@@ -147,9 +150,9 @@ func TestSupportedModesReadIsACopy(t *testing.T) {
 	t.Parallel()
 
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	got, _ := srv.MatterRead(modeselect.AttrSupportedModes)
-	modes, ok := got.(spec.List[modeselect.ModeOptionStruct])
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrSupportedModes)
+	modes, ok := got.(spec.List[msdef.ModeOptionStruct])
 	if !ok {
 		t.Fatalf("SupportedModes = %T, want spec.List[ModeOptionStruct]", got)
 	}
@@ -164,10 +167,8 @@ func TestSupportedModesReadIsACopy(t *testing.T) {
 	}
 }
 
-// TestChangeToModeReachesThePort pins the command path for the two
-// payload shapes the server accepts: the typed request, and the tag map
-// the bridge's generic fields reader produces for a cluster with no
-// typed decoder.
+// TestChangeToModeReachesThePort pins the command path for the payload
+// the server accepts: the generated request, by value and by pointer.
 func TestChangeToModeReachesThePort(t *testing.T) {
 	t.Parallel()
 
@@ -175,21 +176,20 @@ func TestChangeToModeReachesThePort(t *testing.T) {
 		name   string
 		fields any
 	}{
-		{name: "typed request", fields: modeselect.ChangeToModeRequest{NewMode: 1}},
-		{name: "pointer to typed request", fields: &modeselect.ChangeToModeRequest{NewMode: 1}},
-		{name: "generic tag map from the bridge", fields: map[uint8]any{modeselect.ChangeToModeFieldNewMode: uint64(1)}},
+		{name: "typed request", fields: msdef.ChangeToModeRequest{NewMode: 1}},
+		{name: "pointer to typed request", fields: &msdef.ChangeToModeRequest{NewMode: 1}},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			src := coffeeSource()
-			srv := modeselect.NewServer(modeselect.Config{Source: src})
+			srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 			if got := currentMode(srv); got != uint8(2) {
 				t.Fatalf("CurrentMode %v before the command, want 2", got)
 			}
 
-			resp, err := srv.MatterInvoke(context.Background(), modeselect.CmdChangeToMode, tc.fields)
+			resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode, tc.fields)
 			if err != nil {
 				t.Fatalf("MatterInvoke: %v", err)
 			}
@@ -214,10 +214,10 @@ func TestChangeToModeUnsupportedModeIsInvalidCommand(t *testing.T) {
 	t.Parallel()
 
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 
-	_, err := srv.MatterInvoke(context.Background(), modeselect.CmdChangeToMode,
-		modeselect.ChangeToModeRequest{NewMode: 42})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode,
+		msdef.ChangeToModeRequest{NewMode: 42})
 	if err == nil {
 		t.Fatal("MatterInvoke accepted mode 42, which is not in SupportedModes")
 	}
@@ -238,8 +238,8 @@ func TestChangeToModeUnsupportedModeIsInvalidCommand(t *testing.T) {
 func TestUnknownCommandIsUnsupportedCommand(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
-	_, err := srv.MatterInvoke(context.Background(), 0x07, nil)
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x07, nil)
 	if !errors.Is(err, im.ErrUnsupportedCommand) {
 		t.Fatalf("err = %v, want an UnsupportedCommand-typed error", err)
 	}
@@ -248,30 +248,30 @@ func TestUnknownCommandIsUnsupportedCommand(t *testing.T) {
 // TestMatterWriteRefusesEveryAttribute pins the access column: the four
 // implemented attributes are "R V" and report UnsupportedWrite, while
 // the two writable ones this server does not implement report
-// UnsupportedAttribute — absent, not read-only. MatterWriteChanged answers
+// UnsupportedAttribute — absent, not read-only. MatterWrite answers
 // each with the same status, unchanged: the server stores no written value.
 func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
 
 	tests := []struct {
 		name   string
-		attrID uint32
+		attrID datatype.AttributeID
 		want   im.StatusCode
 	}{
-		{name: "Description is R V", attrID: modeselect.AttrDescription, want: im.StatusUnsupportedWrite},
-		{name: "StandardNamespace is R V", attrID: modeselect.AttrStandardNamespace, want: im.StatusUnsupportedWrite},
-		{name: "SupportedModes is R V", attrID: modeselect.AttrSupportedModes, want: im.StatusUnsupportedWrite},
-		{name: "CurrentMode is R V", attrID: modeselect.AttrCurrentMode, want: im.StatusUnsupportedWrite},
-		{name: "StartUpMode is not implemented", attrID: modeselect.AttrStartUpMode, want: im.StatusUnsupportedAttribute},
-		{name: "OnMode needs DEPONOFF", attrID: modeselect.AttrOnMode, want: im.StatusUnsupportedAttribute},
+		{name: "Description is R V", attrID: msdef.AttrDescription, want: im.StatusUnsupportedWrite},
+		{name: "StandardNamespace is R V", attrID: msdef.AttrStandardNamespace, want: im.StatusUnsupportedWrite},
+		{name: "SupportedModes is R V", attrID: msdef.AttrSupportedModes, want: im.StatusUnsupportedWrite},
+		{name: "CurrentMode is R V", attrID: msdef.AttrCurrentMode, want: im.StatusUnsupportedWrite},
+		{name: "StartUpMode is not implemented", attrID: msdef.AttrStartUpMode, want: im.StatusUnsupportedAttribute},
+		{name: "OnMode needs DEPONOFF", attrID: msdef.AttrOnMode, want: im.StatusUnsupportedAttribute},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			err := srv.MatterWrite(context.Background(), tc.attrID, uint8(1))
+			_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attrID, uint8(1))
 			var sc im.StatusCodeError
 			if !errors.As(err, &sc) {
 				t.Fatalf("err %v does not carry a Matter status code", err)
@@ -279,9 +279,10 @@ func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 			if got := sc.MatterStatusCode(); got != tc.want {
 				t.Errorf("MatterStatusCode() = %v, want %v", got, tc.want)
 			}
-			changed, err := srv.MatterWriteChanged(context.Background(), tc.attrID, uint8(1))
+			changedIDs, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attrID, uint8(1))
+			changed := len(changedIDs) > 0
 			if !errors.As(err, &sc) || sc.MatterStatusCode() != tc.want || changed {
-				t.Errorf("MatterWriteChanged = %v, %v; want unchanged and %v", changed, err, tc.want)
+				t.Errorf("MatterWrite = %v, %v; want unchanged and %v", changed, err, tc.want)
 			}
 		})
 	}
@@ -292,28 +293,28 @@ func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 func TestAdvertisedSurface(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
-	if got := srv.MatterClusterID(); got != 0x0050 {
-		t.Errorf("MatterClusterID() = %#04x, want 0x0050", got)
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
+	if got := srv.MatterDescribe().ID; got != 0x0050 {
+		t.Errorf("description ID = %#04x, want 0x0050", got)
 	}
-	wantAttrs := []uint32{0x0000, 0x0001, 0x0002, 0x0003}
-	if got := srv.MatterAttributes(); !reflect.DeepEqual(got, wantAttrs) {
-		t.Errorf("MatterAttributes() = %#v, want %#v", got, wantAttrs)
+	wantAttrs := []datatype.AttributeID{0x0000, 0x0001, 0x0002, 0x0003}
+	if got := srv.MatterDescribe().Attributes; !reflect.DeepEqual(got, wantAttrs) {
+		t.Errorf("description Attributes = %#v, want %#v", got, wantAttrs)
 	}
-	if got := srv.MatterAcceptedCommands(); !reflect.DeepEqual(got, []uint32{0x00}) {
-		t.Errorf("MatterAcceptedCommands() = %#v, want [0x00]", got)
+	if got := srv.MatterDescribe().AcceptedCommands; !reflect.DeepEqual(got, []datatype.CommandID{0x00}) {
+		t.Errorf("description AcceptedCommands = %#v, want [0x00]", got)
 	}
-	if got := srv.MatterGeneratedCommands(); got != nil {
-		t.Errorf("MatterGeneratedCommands() = %#v, want nil — ChangeToMode responds with a status", got)
+	if got := srv.MatterDescribe().GeneratedCommands; got != nil {
+		t.Errorf("description GeneratedCommands = %#v, want nil — ChangeToMode responds with a status", got)
 	}
 	// Only CurrentMode carries quality N; the other three are quality F
 	// and never report.
-	if got := srv.MatterReportable(); !reflect.DeepEqual(got, []uint32{modeselect.AttrCurrentMode}) {
-		t.Errorf("MatterReportable() = %#v, want [CurrentMode]", got)
+	if got := srv.MatterDescribe().Reportable; !reflect.DeepEqual(got, []datatype.AttributeID{msdef.AttrCurrentMode}) {
+		t.Errorf("description Reportable = %#v, want [CurrentMode]", got)
 	}
 }
 
-// notifyingSource is a [modeselect.ModeSource] that also implements
+// notifyingSource is a [msdef.ModeSource] that also implements
 // [contract.ChangeNotifier], the way a host whose device pushes mode
 // changes does.
 type notifyingSource struct {
@@ -338,15 +339,15 @@ func (n *notifyingSource) OnMatterValueChanged(cb func()) func() {
 func TestChangeToModeOfTheCurrentModeChangesNothing(t *testing.T) {
 	t.Parallel()
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 	before := currentMode(srv)
-	if _, err := srv.MatterInvoke(t.Context(), modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: src.current}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: src.current}); err != nil {
 		t.Fatal(err)
 	}
 	if got := currentMode(srv); got != before {
 		t.Errorf("ChangeToMode to the current mode moved CurrentMode %v -> %v", before, got)
 	}
-	if _, err := srv.MatterInvoke(t.Context(), modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: 1}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if got := currentMode(srv); got != uint8(1) {
@@ -379,7 +380,7 @@ func TestChangeToModeServesTheNewModeWithTheHostsNotification(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name      string
-		src       modeselect.ModeSource
+		src       msdef.ModeSource
 		wantFired int
 	}{
 		{"the notifier fires inside the command", notifyingInCommand{&notifyingSource{fakeSource: coffeeSource()}}, 1},
@@ -387,13 +388,13 @@ func TestChangeToModeServesTheNewModeWithTheHostsNotification(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := modeselect.NewServer(modeselect.Config{Source: tc.src})
+			srv := mustServer(modeselect.New(modeselect.Config{Source: tc.src}))
 			fired := 0
 			defer srv.OnMatterValueChanged(func() { fired++ })()
 			if got := currentMode(srv); got != uint8(2) {
 				t.Fatalf("CurrentMode %v before the command, want 2", got)
 			}
-			if _, err := srv.MatterInvoke(t.Context(), modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: 1}); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 				t.Fatal(err)
 			}
 			if got := currentMode(srv); got != uint8(1) {
@@ -427,21 +428,21 @@ func TestChangeToModeServesEveryModeOnItsOwn(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name     string
-		src      func(*notifyingSource) modeselect.ModeSource
+		src      func(*notifyingSource) msdef.ModeSource
 		reported []any // CurrentMode as served at each notification
 	}{
-		{"the notifier reports the change", func(n *notifyingSource) modeselect.ModeSource { return notifyingInCommand{n} }, []any{uint8(1)}},
-		{"the notifier fires before the change", func(n *notifyingSource) modeselect.ModeSource { return earlyNotifying{n} }, []any{uint8(2)}},
+		{"the notifier reports the change", func(n *notifyingSource) msdef.ModeSource { return notifyingInCommand{n} }, []any{uint8(1)}},
+		{"the notifier fires before the change", func(n *notifyingSource) msdef.ModeSource { return earlyNotifying{n} }, []any{uint8(2)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := modeselect.NewServer(modeselect.Config{Source: tc.src(&notifyingSource{fakeSource: coffeeSource()})})
+			srv := mustServer(modeselect.New(modeselect.Config{Source: tc.src(&notifyingSource{fakeSource: coffeeSource()})}))
 			if got := currentMode(srv); got != uint8(2) {
 				t.Fatalf("CurrentMode %v before the command, want 2", got)
 			}
 			var reported []any
 			defer srv.OnMatterValueChanged(func() { reported = append(reported, currentMode(srv)) })()
-			if _, err := srv.MatterInvoke(t.Context(), modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: 1}); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 				t.Fatal(err)
 			}
 			if got := currentMode(srv); got != uint8(1) {
@@ -456,7 +457,7 @@ func TestChangeToModeServesEveryModeOnItsOwn(t *testing.T) {
 
 // currentMode is CurrentMode as srv serves it.
 func currentMode(srv *modeselect.Server) any {
-	v, _ := srv.MatterRead(modeselect.AttrCurrentMode)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrCurrentMode)
 	return v
 }
 
@@ -469,7 +470,7 @@ func TestDeviceSideChangeReachesSubscribers(t *testing.T) {
 	t.Parallel()
 
 	src := &notifyingSource{fakeSource: coffeeSource()}
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 	if got := currentMode(srv); got != uint8(2) {
 		t.Fatalf("CurrentMode %v before the change, want 2", got)
 	}
@@ -502,14 +503,14 @@ func TestChangeNotifierIsANoOpWithoutAPortThatPushes(t *testing.T) {
 
 	for _, tc := range []struct {
 		name string
-		src  modeselect.ModeSource
+		src  msdef.ModeSource
 	}{
 		{name: "port without a notifier", src: coffeeSource()},
 		{name: "no port at all", src: nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := modeselect.NewServer(modeselect.Config{Source: tc.src})
+			srv := mustServer(modeselect.New(modeselect.Config{Source: tc.src}))
 			unsub := srv.OnMatterValueChanged(func() { t.Error("callback fired without a notifying port") })
 			if unsub == nil {
 				t.Fatal("OnMatterValueChanged returned a nil unsubscribe")
@@ -526,9 +527,9 @@ func TestChangeNotifierIsANoOpWithoutAPortThatPushes(t *testing.T) {
 func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{})
-	for _, attrID := range srv.MatterAttributes() {
-		got, ok := srv.MatterRead(attrID)
+	srv := mustServer(modeselect.New(modeselect.Config{}))
+	for _, attrID := range srv.MatterDescribe().Attributes {
+		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=false, want a null value", attrID)
 		}
@@ -536,8 +537,8 @@ func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 			t.Errorf("MatterRead(0x%04X) = %#v, want nil (TLV null) without a port", attrID, got)
 		}
 	}
-	if _, err := srv.MatterInvoke(context.Background(), modeselect.CmdChangeToMode,
-		modeselect.ChangeToModeRequest{NewMode: 1}); specserver.StatusOf(err) != im.StatusFailure {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode,
+		msdef.ChangeToModeRequest{NewMode: 1}); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("ChangeToMode without a host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
 }
@@ -548,9 +549,9 @@ func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 func TestRevisionComesFromTheGeneratedSnapshot(t *testing.T) {
 	t.Parallel()
 
-	want, ok := schema.ClusterRevisions[modeselect.ClusterID]
+	want, ok := schema.ClusterRevisions[msdef.ClusterID]
 	if !ok {
-		t.Fatalf("cluster %#04x missing from the generated schema", modeselect.ClusterID)
+		t.Fatalf("cluster %#04x missing from the generated schema", msdef.ClusterID)
 	}
 	if got := modeselect.Revision(); got != want {
 		t.Errorf("Revision() = %d, want %d from the snapshot", got, want)

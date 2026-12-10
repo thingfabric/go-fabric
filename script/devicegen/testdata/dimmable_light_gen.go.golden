@@ -6,18 +6,20 @@
 package device
 
 import (
+	"context"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // DimmableLight device type identity: 0x0101, revision 4.
 const (
-	DimmableLightID       schema.DeviceTypeID = 0x0101
-	DimmableLightRevision uint16              = 4
+	DimmableLightID       datatype.DeviceTypeID = 0x0101
+	DimmableLightRevision uint16                = 4
 )
 
 // DimmableLightType returns the DimmableLight device type, matter.js's packages/node/src/devices/dimmable-light.ts;
@@ -83,8 +85,8 @@ type DimmableLight struct{ *Device }
 // NewDimmableLight returns a DimmableLight device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type DimmableLightID (see [New]).
-func NewDimmableLight(opts Options, decls ...Declaration) (*DimmableLight, error) {
-	d, err := FromSpec(Spec{Type: DimmableLightID, Options: opts, Declarations: decls})
+func NewDimmableLight(ctx context.Context, opts Options, decls ...Declaration) (*DimmableLight, error) {
+	d, err := FromSpec(ctx, Spec{Type: DimmableLightID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

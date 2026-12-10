@@ -21,7 +21,7 @@ import (
 const sealKeySize = 32
 
 // openSealKey is --seal-key: nil without it (the database is protected by
-// its file alone), else the sealer node.Store.Sealer seals the node's
+// its file alone), else the sealer node.StorePath.Sealer seals the node's
 // store with — the wiring docs/security.md ("Sealing at rest")
 // recommends (R2-P6-sec-2604). "file:<path>" names a file holding the
 // 32-byte key as 64 hex digits; a missing file is created with a new
@@ -62,7 +62,16 @@ func applySealKey(cfg *node.Config, f flags, dump *dumpEnv) error {
 	if err != nil {
 		return err
 	}
-	cfg.Store.Sealer = s
+	switch st := cfg.Store.(type) {
+	case node.StorePath:
+		st.Sealer = s
+		cfg.Store = st
+	case node.StoreDB:
+		st.Sealer = s
+		cfg.Store = st
+	default:
+		return fmt.Errorf("--seal-key seals the store on --db; the store is %T", cfg.Store)
+	}
 	return nil
 }
 

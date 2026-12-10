@@ -22,8 +22,8 @@ func TestSealKeySealsTheNodeStore(t *testing.T) {
 	dir := t.TempDir()
 	keyPath := filepath.Join(dir, "seal.key")
 	var dumpCfg node.Config
-	if err := applySealKey(&dumpCfg, flags{sealKey: "file:" + keyPath}, &dumpEnv{}); err != nil || dumpCfg.Store.Sealer != nil {
-		t.Fatalf("dump: sealer %v err %v", dumpCfg.Store.Sealer, err)
+	if err := applySealKey(&dumpCfg, flags{sealKey: "file:" + keyPath}, &dumpEnv{}); err != nil || dumpCfg.Store != nil {
+		t.Fatalf("dump: store %v err %v", dumpCfg.Store, err)
 	}
 	if _, err := os.Stat(keyPath); !os.IsNotExist(err) {
 		t.Fatalf("the dump created the key file: %v", err)
@@ -34,7 +34,7 @@ func TestSealKeySealsTheNodeStore(t *testing.T) {
 		if err := applySealKey(cfg, flags{sealKey: "file:" + keyPath}, nil); err != nil {
 			t.Fatal(err)
 		}
-		sealer = cfg.Store.Sealer
+		sealer = cfg.Store.(node.StorePath).Sealer
 	})
 	if sealer == nil {
 		t.Fatal("no sealer")

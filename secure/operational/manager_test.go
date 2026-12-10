@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -32,8 +33,8 @@ func newFakeResumptionStore() *fakeResumptionStore {
 }
 
 func ridKey(rid []byte) string { return string(rid) }
-func peerKey(fabricIndex uint8, peerNodeID uint64) [2]uint64 {
-	return [2]uint64{uint64(fabricIndex), peerNodeID}
+func peerKey(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) [2]uint64 {
+	return [2]uint64{uint64(fabricIndex), uint64(peerNodeID)}
 }
 
 func (f *fakeResumptionStore) UpsertResumption(_ context.Context, rec mstore.ResumptionRecord) error {
@@ -60,7 +61,7 @@ func (f *fakeResumptionStore) GetResumptionByID(_ context.Context, resumptionID 
 	return r, nil
 }
 
-func (f *fakeResumptionStore) GetResumptionByPeer(_ context.Context, fabricIndex uint8, peerNodeID uint64) (mstore.ResumptionRecord, error) {
+func (f *fakeResumptionStore) GetResumptionByPeer(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (mstore.ResumptionRecord, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	r, ok := f.byPeer[peerKey(fabricIndex, peerNodeID)]
@@ -70,7 +71,7 @@ func (f *fakeResumptionStore) GetResumptionByPeer(_ context.Context, fabricIndex
 	return r, nil
 }
 
-func (f *fakeResumptionStore) RemoveResumption(_ context.Context, fabricIndex uint8, peerNodeID uint64) error {
+func (f *fakeResumptionStore) RemoveResumption(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	k := peerKey(fabricIndex, peerNodeID)
@@ -117,14 +118,14 @@ func TestManager_OpenFromSigma_UniqueIDs(t *testing.T) {
 
 	seen := make(map[uint16]bool)
 	for i := range 5 {
-		e, err := m.OpenFromSigma(1, uint64(i), uint64(i+100), keys)
+		e, err := m.OpenFromSigma(1, datatype.NodeID(i), datatype.NodeID(i+100), keys)
 		if err != nil {
 			t.Fatalf("OpenFromSigma #%d: %v", i, err)
 		}
-		if seen[e.SessionID] {
+		if seen[uint16(e.SessionID)] {
 			t.Fatalf("Duplicate session ID %d", e.SessionID)
 		}
-		seen[e.SessionID] = true
+		seen[uint16(e.SessionID)] = true
 		if e.SessionID == 0 {
 			t.Fatal("Session ID 0 is reserved, should not be allocated")
 		}
@@ -718,7 +719,7 @@ func TestManager_OpenFromPase_MultipleSessionsActive(t *testing.T) {
 
 	for i := range 5 {
 		secret[0] = byte(i + 1)
-		e, err := m.OpenFromPase(uint64(i), uint64(i+100), 0, secret)
+		e, err := m.OpenFromPase(datatype.NodeID(i), datatype.NodeID(i+100), 0, secret)
 		if err != nil {
 			t.Fatalf("OpenFromPase #%d: %v", i, err)
 		}
@@ -835,7 +836,7 @@ func TestManager_OpenFromSigmaWithID_HonoursPeerCap(t *testing.T) {
 }
 
 // TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath verifies that the
-// hook registered via SetOnSessionClose fires exactly once per evicted session
+// observer registered via OnSessionClose fires exactly once per evicted session
 // for all five eviction paths: Close, ClosePeerLostBefore, CloseFabric,
 // OpenFromSigma (per-peer cap), and OpenFromSigmaWithStake (per-peer cap).
 // The hook is dispatched outside the manager lock, so the collector uses a
@@ -847,19 +848,19 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 	// hookCollector accumulates every sessionID the hook is called with.
 	type hookCollector struct {
 		mu  sync.Mutex
-		ids []uint16
+		ids []datatype.SessionID
 	}
-	collect := func(c *hookCollector) func(uint16) {
-		return func(sid uint16) {
+	collect := func(c *hookCollector) func(datatype.SessionID) {
+		return func(sid datatype.SessionID) {
 			c.mu.Lock()
 			c.ids = append(c.ids, sid)
 			c.mu.Unlock()
 		}
 	}
-	seen := func(c *hookCollector) []uint16 {
+	seen := func(c *hookCollector) []datatype.SessionID {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		out := make([]uint16, len(c.ids))
+		out := make([]datatype.SessionID, len(c.ids))
 		copy(out, c.ids)
 		return out
 	}
@@ -869,7 +870,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
+		m.OnSessionClose(collect(c))
 
 		e, err := m.OpenFromSigma(1, 0x10, 0x20, keys)
 		if err != nil {
@@ -897,7 +898,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
+		m.OnSessionClose(collect(c))
 
 		// One session per target peer; one bystander on a different peer.
 		target, _ := m.OpenFromSigma(1, 0x10, 0xDEAD, keys)
@@ -923,7 +924,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
+		m.OnSessionClose(collect(c))
 
 		// Two sessions on fabric 1, one on fabric 2.
 		f1a, _ := m.OpenFromSigma(1, 0x10, 0xAAAA, keys)
@@ -936,8 +937,8 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		if len(ids) != 2 {
 			t.Fatalf("hook fires = %d, want 2; ids=%v", len(ids), ids)
 		}
-		got := map[uint16]bool{ids[0]: true, ids[1]: true}
-		if !got[f1a.SessionID] || !got[f1b.SessionID] {
+		got := map[uint16]bool{uint16(ids[0]): true, uint16(ids[1]): true}
+		if !got[uint16(f1a.SessionID)] || !got[uint16(f1b.SessionID)] {
 			t.Fatalf("hook ids = %v, want %d and %d", ids, f1a.SessionID, f1b.SessionID)
 		}
 		// Fabric-2 session must still be reachable.
@@ -954,7 +955,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
+		m.OnSessionClose(collect(c))
 
 		first, err := m.OpenFromSigma(1, 0x10, 0xCAFE, keys)
 		if err != nil {
@@ -992,7 +993,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
+		m.OnSessionClose(collect(c))
 
 		first, err := m.OpenFromSigma(1, 0x10, 0xFACE, keys)
 		if err != nil {
@@ -1028,7 +1029,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 	t.Run("NilHook_NoOp", func(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
-		// No SetOnSessionClose — hook is nil by default.
+		// No OnSessionClose observer — none by default.
 
 		e, _ := m.OpenFromSigma(1, 0x10, 0x20, keys)
 		// Must not panic.
@@ -1038,8 +1039,9 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 
 		// Register then clear.
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
-		m.SetOnSessionClose(nil)
+		stop := m.OnSessionClose(collect(c))
+		stop()
+		m.OnSessionClose(nil)
 
 		e2, _ := m.OpenFromSigma(2, 0x10, 0x30, keys)
 		_ = m.Close(e2.SessionID)
@@ -1154,7 +1156,7 @@ func TestManager_ConcurrentOpenCloseGet(t *testing.T) {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			e, err := m.OpenFromSigma(uint8(idx%5+1), uint64(idx), uint64(idx+100), keys)
+			e, err := m.OpenFromSigma(datatype.FabricIndex(idx%5+1), datatype.NodeID(idx), datatype.NodeID(idx+100), keys)
 			if err != nil {
 				// 20 sessions are far below the table's capacity: an open
 				// that fails here leaves the race below nothing to race
@@ -1217,7 +1219,7 @@ func TestEntry_FabricIndex_RaceAgainstAdopt(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for i := range 500 {
-			_ = m.AdoptFabricIndex(e.SessionID, uint8(i%8+1))
+			_ = m.AdoptFabricIndex(e.SessionID, datatype.FabricIndex(i%8+1))
 		}
 	}()
 	wg.Wait()
@@ -1303,7 +1305,7 @@ func TestOpenFromPaseWithID_UsesPreallocatedSlot(t *testing.T) {
 	}
 	peerSessionID := uint16(0xBEEF)
 
-	entry, err := m.OpenFromPaseWithStake(preStake, 0, 0, peerSessionID, secret)
+	entry, err := m.OpenFromPaseWithStake(preStake, 0, 0, datatype.SessionID(peerSessionID), secret)
 	if err != nil {
 		t.Fatalf("OpenFromPaseWithStake: %v", err)
 	}

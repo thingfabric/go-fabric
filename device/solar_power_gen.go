@@ -6,14 +6,16 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // SolarPower device type identity: 0x0017, revision 1.
 const (
-	SolarPowerID       schema.DeviceTypeID = 0x0017
-	SolarPowerRevision uint16              = 1
+	SolarPowerID       datatype.DeviceTypeID = 0x0017
+	SolarPowerRevision uint16                = 1
 )
 
 // SolarPowerType returns the SolarPower device type, matter.js's packages/node/src/devices/solar-power.ts;
@@ -39,8 +41,8 @@ type SolarPower struct{ *Device }
 // NewSolarPower returns a SolarPower device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type SolarPowerID (see [New]).
-func NewSolarPower(opts Options, decls ...Declaration) (*SolarPower, error) {
-	d, err := FromSpec(Spec{Type: SolarPowerID, Options: opts, Declarations: decls})
+func NewSolarPower(ctx context.Context, opts Options, decls ...Declaration) (*SolarPower, error) {
+	d, err := FromSpec(ctx, Spec{Type: SolarPowerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

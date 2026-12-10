@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	store "thingfabric.dev/go-fabric/store"
 )
 
@@ -397,7 +398,7 @@ func TestGroupKeyMapping_ListInWrittenOrder(t *testing.T) {
 	// Insert in reverse order.
 	for _, gid := range []uint16{9, 3, 7, 1, 5} {
 		if err := s.SetGroupKeyMapping(ctx, store.GroupKeyMapping{
-			FabricIndex: 1, GroupID: gid, GroupKeySetID: 0,
+			FabricIndex: 1, GroupID: datatype.GroupID(gid), GroupKeySetID: 0,
 		}); err != nil {
 			t.Fatalf("SetGroupKeyMapping gid=%d: %v", gid, err)
 		}
@@ -409,7 +410,7 @@ func TestGroupKeyMapping_ListInWrittenOrder(t *testing.T) {
 	}
 	expected := []uint16{9, 3, 7, 1, 5} // the written order (decision 148)
 	for i, m := range list {
-		if m.GroupID != expected[i] {
+		if m.GroupID != datatype.GroupID(expected[i]) {
 			t.Errorf("list[%d].GroupID=%d want %d", i, m.GroupID, expected[i])
 		}
 	}

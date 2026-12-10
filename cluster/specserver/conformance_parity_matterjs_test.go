@@ -37,6 +37,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/chipdm"
 )
 
@@ -329,7 +330,7 @@ func TestConformanceParityMatterJS(t *testing.T) {
 			def.Attributes = append(def.Attributes, spec.Attribute{ID: 1, Name: "ExtValue", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: spec.ConfOptional}})
 		})
 		extValue := func(v any, ok bool) specserver.Siblings {
-			return func(attrID uint32) (any, bool) {
+			return func(attrID datatype.AttributeID) (any, bool) {
 				if attrID == 1 {
 					return v, ok
 				}

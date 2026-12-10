@@ -52,8 +52,9 @@ func TestAttributeReport_DataVersionPresent(t *testing.T) {
 	// Encode via ReportData.MarshalTLV using a trivial valueWriter.
 	rd := ReportData{Reports: []AttributeReport{rep}}
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v AttributeValue) {
-		e.PutBool(tag, true) // value does not matter for this test
+	rd.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v AttributeValue) error {
+		e.PutBool(tag, true)
+		return nil // value does not matter for this test
 	})
 	wire, err := enc.Bytes()
 	if err != nil {

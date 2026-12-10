@@ -14,6 +14,8 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
@@ -92,7 +94,9 @@ type bleRuntime struct {
 // bleAdvert is what the BLE advertisement carries of a
 // [CommissioningAdvertisement].
 type bleAdvert struct {
-	discriminator, vendorID, productID uint16
+	discriminator uint16
+	vendorID      datatype.VendorID
+	productID     uint16
 }
 
 // setBLERunning marks the bridge started (true) or stopping (false) for
@@ -328,7 +332,7 @@ func (b *Bridge) WithdrawBLE(ctx context.Context) error {
 	if central != nil && !b.connHasSecureSession(conn) {
 		b.logger.Info("matter.ble.central_dropped", slog.String("peer", central.Remote()),
 			slog.String("reason", "the commissioning window ended before PASE completed"))
-		_ = central.Disconnect()
+		_ = central.Disconnect(ctx)
 	}
 	return waitBLE(ctx, done)
 }
@@ -365,7 +369,7 @@ func (b *Bridge) watchBLEPASE(c contract.BLEConnection, conn *btp.Conn) {
 		}
 		b.logger.Info("matter.ble.central_dropped", slog.String("peer", c.Remote()),
 			slog.String("reason", "no PASE within the handshake bound"))
-		_ = c.Disconnect()
+		_ = c.Disconnect(context.Background())
 	}
 	mu.Lock()
 	timer = clk.AfterFunc(btp.ConnRspTimeout, check)
@@ -487,7 +491,7 @@ func (b *Bridge) advertiseBLE(ctx context.Context, p contract.GATTPeripheral, ad
 	}
 	timeout := bleAdvertisementTimeout
 	extended := false
-	data := btp.EncodeAdvertisementData(adv.discriminator, adv.vendorID, adv.productID, false, false)
+	data := btp.EncodeAdvertisementData(adv.discriminator, uint16(adv.vendorID), adv.productID, false, false)
 	for _, step := range steps {
 		// The extended announcement re-encodes the payload: no vendor and
 		// product id, the extended flag (BleAdvertisement.ts:51-56, :74-85).
@@ -556,8 +560,8 @@ func (b *Bridge) untrackBLEReceiver(r *connReceiver) {
 // its handlers in flight are waited for, so none of them writes into a
 // store the host closes or erases after Stop. Stop calls it after the
 // handler context was cancelled, so a handler that honours it ends
-// promptly.
-func (b *Bridge) waitBLEHandlers(ctx context.Context) {
+// promptly. It returns an error when ctx ended first.
+func (b *Bridge) waitBLEHandlers(ctx context.Context) error {
 	b.ble.mu.Lock()
 	rs := make([]*connReceiver, 0, len(b.ble.receivers))
 	for r := range b.ble.receivers {
@@ -565,7 +569,7 @@ func (b *Bridge) waitBLEHandlers(ctx context.Context) {
 	}
 	b.ble.mu.Unlock()
 	if len(rs) == 0 {
-		return
+		return nil
 	}
 	done := make(chan struct{})
 	go func() {
@@ -575,11 +579,11 @@ func (b *Bridge) waitBLEHandlers(ctx context.Context) {
 			r.wait()
 		}
 	}()
-	select {
-	case <-done:
-	case <-ctx.Done():
-		b.logger.Warn("matter.bridge.stop.ble_handlers_timeout", slog.Any("err", ctx.Err()))
+	if closedBefore(ctx, done) {
+		return nil
 	}
+	b.logger.Warn("matter.bridge.stop.ble_handlers_timeout", slog.Any("err", ctx.Err()))
+	return fmt.Errorf("bridge: BLE handlers: %w", ctx.Err())
 }
 
 // acceptBLE is the GATT service's accept: one central at a time, its BTP
@@ -589,7 +593,7 @@ func (b *Bridge) acceptBLE(c contract.BLEConnection) {
 	if b.ble.central != nil {
 		b.ble.mu.Unlock()
 		b.logger.Info("matter.ble.central_refused", slog.String("peer", c.Remote()))
-		_ = c.Disconnect()
+		_ = c.Disconnect(context.Background())
 		return
 	}
 	b.ble.central = c
@@ -626,7 +630,7 @@ func (b *Bridge) acceptBLE(c contract.BLEConnection) {
 	}, btp.Options{TimeSource: b.clk(), Logger: b.logger})
 	if err != nil {
 		b.logger.Warn("matter.ble.accept", slog.Any("err", err))
-		_ = c.Disconnect()
+		_ = c.Disconnect(context.Background())
 	}
 }
 
@@ -716,7 +720,7 @@ func (r *connReceiver) deliver(msg []byte) {
 		}
 		// As handleTCPMessage: the dispatch context carries the release of
 		// the connection's turn.
-		ctx := context.WithValue(r.b.handlerContext(), sessionTurnKey{}, release)
+		ctx := sessionturn.With(r.b.handlerContext(), release)
 		_ = r.b.receive(ctx, msg, r.conn)
 	}()
 }

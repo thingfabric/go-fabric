@@ -10,11 +10,14 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -61,7 +64,7 @@ func newDiagnostics(t *testing.T, br *fakeBorderRouter, features tnd.Feature) *t
 
 func read(t *testing.T, s *threadbr.DiagnosticsServer, id uint32) any {
 	t.Helper()
-	v, ok := s.MatterRead(id)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", id)
 	}
@@ -74,7 +77,7 @@ func TestDiagnosticsReadsTheBorderRouter(t *testing.T) {
 	br := newFake()
 	br.active, br.diag = chipDataset, meshDiagnostics()
 	s := newDiagnostics(t, br, 0)
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		tnd.AttrChannel:           uint16(11),
 		tnd.AttrRoutingRole:       uint8(tnd.RoutingRoleRouter),
 		tnd.AttrNetworkName:       "OpenThread",
@@ -88,7 +91,7 @@ func TestDiagnosticsReadsTheBorderRouter(t *testing.T) {
 		tnd.AttrExtAddress:        uint64(0x0011223344556602),
 		tnd.AttrRloc16:            uint16(0x4800),
 	} {
-		got := read(t, s, id)
+		got := read(t, s, uint32(id))
 		if r, ok := got.(tnd.RoutingRoleEnum); ok {
 			got = uint8(r)
 		}
@@ -96,20 +99,20 @@ func TestDiagnosticsReadsTheBorderRouter(t *testing.T) {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", id, got, got, want)
 		}
 	}
-	if mlp := read(t, s, tnd.AttrMeshLocalPrefix).([]byte); !bytes.Equal(mlp, []byte{64, 0xfd, 0xde, 0xad, 0x00, 0xbe, 0xef, 0x00, 0x00}) {
+	if mlp := read(t, s, uint32(tnd.AttrMeshLocalPrefix)).([]byte); !bytes.Equal(mlp, []byte{64, 0xfd, 0xde, 0xad, 0x00, 0xbe, 0xef, 0x00, 0x00}) {
 		t.Errorf("MeshLocalPrefix = %x", mlp)
 	}
-	if sp := read(t, s, tnd.AttrSecurityPolicy).(tnd.SecurityPolicy); sp.RotationTime != 0x02a0 || sp.Flags != 0xf7f8 {
+	if sp := read(t, s, uint32(tnd.AttrSecurityPolicy)).(tnd.SecurityPolicy); sp.RotationTime != 0x02a0 || sp.Flags != 0xf7f8 {
 		t.Errorf("SecurityPolicy = %+v", sp)
 	}
-	if m := read(t, s, tnd.AttrChannelPage0Mask).([]byte); !bytes.Equal(m, []byte{0x00, 0x1f, 0xff, 0xe0}) {
+	if m := read(t, s, uint32(tnd.AttrChannelPage0Mask)).([]byte); !bytes.Equal(m, []byte{0x00, 0x1f, 0xff, 0xe0}) {
 		t.Errorf("ChannelPage0Mask = %x", m)
 	}
-	c := read(t, s, tnd.AttrOperationalDatasetComponents).(tnd.OperationalDatasetComponents)
+	c := read(t, s, uint32(tnd.AttrOperationalDatasetComponents)).(tnd.OperationalDatasetComponents)
 	if !c.ActiveTimestampPresent || c.PendingTimestampPresent || !c.MasterKeyPresent || !c.ChannelMaskPresent || c.DelayPresent || !c.PskcPresent {
 		t.Errorf("OperationalDatasetComponents = %+v", c)
 	}
-	if faults, ok := read(t, s, tnd.AttrActiveNetworkFaultsList).([]any); !ok || len(faults) != 0 {
+	if faults, ok := read(t, s, uint32(tnd.AttrActiveNetworkFaultsList)).([]any); !ok || len(faults) != 0 {
 		t.Errorf("ActiveNetworkFaultsList = %v", faults)
 	}
 }
@@ -120,7 +123,7 @@ func TestDiagnosticsTables(t *testing.T) {
 	br := newFake()
 	br.active, br.diag = chipDataset, meshDiagnostics()
 	s := newDiagnostics(t, br, 0)
-	routes := read(t, s, tnd.AttrRouteTable).(spec.List[tnd.RouteTableStruct])
+	routes := read(t, s, uint32(tnd.AttrRouteTable)).(spec.List[tnd.RouteTableStruct])
 	if len(routes) != 3 {
 		t.Fatalf("RouteTable = %+v", routes)
 	}
@@ -134,7 +137,7 @@ func TestDiagnosticsTables(t *testing.T) {
 	if r := routes[2]; r.ExtAddress != 0 {
 		t.Errorf("route to an unknown router = %+v", r)
 	}
-	neighbors := read(t, s, tnd.AttrNeighborTable).(spec.List[tnd.NeighborTableStruct])
+	neighbors := read(t, s, uint32(tnd.AttrNeighborTable)).(spec.List[tnd.NeighborTableStruct])
 	if len(neighbors) != 3 {
 		t.Fatalf("NeighborTable = %+v", neighbors)
 	}
@@ -168,7 +171,7 @@ func TestDiagnosticsRoutingRole(t *testing.T) {
 		br.notFound = true
 		br.diag = thread.NodeDiagnostics{Role: c.role, Self: &thread.DiagnosticResponse{Mode: c.mode}}
 		s := newDiagnostics(t, br, 0)
-		if got := read(t, s, tnd.AttrRoutingRole); got != uint8(c.want) {
+		if got := read(t, s, uint32(tnd.AttrRoutingRole)); got != uint8(c.want) {
 			t.Errorf("%s %+v: RoutingRole = %v, want %v", c.role, c.mode, got, c.want)
 		}
 	}
@@ -183,32 +186,32 @@ func TestDiagnosticsUnconfigured(t *testing.T) {
 	br.notFound = true
 	br.diag = meshDiagnostics()
 	s := newDiagnostics(t, br, 0)
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		tnd.AttrChannel, tnd.AttrNetworkName, tnd.AttrPanId, tnd.AttrExtendedPanId, tnd.AttrMeshLocalPrefix,
 		tnd.AttrPartitionId, tnd.AttrSecurityPolicy, tnd.AttrChannelPage0Mask, tnd.AttrOperationalDatasetComponents, tnd.AttrExtAddress, tnd.AttrRloc16,
 	} {
-		if v := read(t, s, id); v != nil {
+		if v := read(t, s, uint32(id)); v != nil {
 			t.Errorf("attribute 0x%04X = %v, want null", id, v)
 		}
 	}
-	if v := read(t, s, tnd.AttrRoutingRole); v != uint8(tnd.RoutingRoleRouter) {
+	if v := read(t, s, uint32(tnd.AttrRoutingRole)); v != uint8(tnd.RoutingRoleRouter) {
 		t.Errorf("RoutingRole = %v: thread provides it unconfigured too (:70-71)", v)
 	}
 	br.set(func(f *fakeBorderRouter) { f.diagErr, f.datasetErr = errors.New("down"), errors.New("down") })
 	if err := s.Refresh(context.Background()); err == nil {
 		t.Error("Refresh of a silent border router reported no error")
 	}
-	if v := read(t, s, tnd.AttrRoutingRole); v != uint8(tnd.RoutingRoleUnspecified) {
+	if v := read(t, s, uint32(tnd.AttrRoutingRole)); v != uint8(tnd.RoutingRoleUnspecified) {
 		t.Errorf("RoutingRole of a silent border router = %v", v)
 	}
-	if l := read(t, s, tnd.AttrRouteTable).(spec.List[tnd.RouteTableStruct]); len(l) != 0 {
+	if l := read(t, s, uint32(tnd.AttrRouteTable)).(spec.List[tnd.RouteTableStruct]); len(l) != 0 {
 		t.Errorf("RouteTable = %v", l)
 	}
 	// A dataset that frames but carries none of the network's sub-TLVs
 	// is not commissioned (IsCommissioned).
 	br.set(func(f *fakeBorderRouter) { f.diagErr, f.datasetErr, f.active = nil, nil, timestamped(1) })
 	mustT(t, s.Refresh(context.Background()))
-	if v := read(t, s, tnd.AttrChannel); v != nil {
+	if v := read(t, s, uint32(tnd.AttrChannel)); v != nil {
 		t.Errorf("Channel of an uncommissioned dataset = %v", v)
 	}
 }
@@ -222,49 +225,49 @@ func TestDiagnosticsCounters(t *testing.T) {
 	br := newFake()
 	br.active, br.diag = chipDataset, meshDiagnostics()
 	s := newDiagnostics(t, br, threadbr.DiagnosticsFeatures)
-	if fm := read(t, s, cluster.AttrGlobalFeatureMap); fm != uint32(threadbr.DiagnosticsFeatures) {
+	if fm := read(t, s, uint32(spec.AttrFeatureMap)); fm != uint32(threadbr.DiagnosticsFeatures) {
 		t.Errorf("FeatureMap = %v", fm)
 	}
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		tnd.AttrDetachedRoleCount: uint16(1), tnd.AttrChildRoleCount: uint16(2), tnd.AttrRouterRoleCount: uint16(3),
 		tnd.AttrLeaderRoleCount: uint16(4), tnd.AttrAttachAttemptCount: uint16(5), tnd.AttrPartitionIdChangeCount: uint16(6),
 		tnd.AttrBetterPartitionAttachAttemptCount: uint16(7), tnd.AttrParentChangeCount: uint16(8),
 		tnd.AttrTxUnicastCount: uint32(12232), tnd.AttrTxBroadcastCount: uint32(8189),
 		tnd.AttrRxUnicastCount: uint32(13666), tnd.AttrRxBroadcastCount: uint32(25593),
 	} {
-		if got := read(t, s, id); got != want {
+		if got := read(t, s, uint32(id)); got != want {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", id, got, got, want)
 		}
 	}
-	if slices.Contains(s.MatterAttributes(), tnd.AttrTxTotalCount) {
+	if slices.Contains(s.MatterDescribe().Attributes, tnd.AttrTxTotalCount) {
 		t.Error("TxTotalCount, which the record does not carry, is served")
 	}
 	// A record without counters reads 0, as chip's fallback (:733-736).
 	br.set(func(f *fakeBorderRouter) { f.diag.Self = nil })
 	mustT(t, s.Refresh(context.Background()))
-	if got := read(t, s, tnd.AttrRxUnicastCount); got != uint32(0) {
+	if got := read(t, s, uint32(tnd.AttrRxUnicastCount)); got != uint32(0) {
 		t.Errorf("RxUnicastCount without a record = %v", got)
 	}
-	if got := read(t, s, tnd.AttrOverrunCount); got != uint64(0) {
+	if got := read(t, s, uint32(tnd.AttrOverrunCount)); got != uint64(0) {
 		t.Errorf("OverrunCount = %v (%T), want chip's constant 0", got, got)
 	}
-	if _, err := s.MatterInvoke(context.Background(), tnd.CmdResetCounts, nil); err != nil {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tnd.CmdResetCounts, nil); err != nil {
 		t.Errorf("ResetCounts = %v", err)
 	}
-	if got := read(t, s, tnd.AttrOverrunCount); got != uint64(0) {
+	if got := read(t, s, uint32(tnd.AttrOverrunCount)); got != uint64(0) {
 		t.Errorf("OverrunCount after ResetCounts = %v", got)
 	}
 	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{BorderRouter: br, Features: tnd.Feature(1 << 4)}); !errors.Is(err, threadbr.ErrDiagnosticsFeature) {
 		t.Errorf("an unknown feature = %v, want ErrDiagnosticsFeature", err)
 	}
 	mle := newDiagnostics(t, br, tnd.FeatureMleCounts)
-	if _, err := mle.MatterInvoke(context.Background(), tnd.CmdResetCounts, nil); err == nil {
+	if _, err := mle.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tnd.CmdResetCounts, nil); err == nil {
 		t.Error("ResetCounts without ErrorCounts succeeded")
 	}
 	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{}); !errors.Is(err, threadbr.ErrNoBorderRouter) {
 		t.Errorf("no border router = %v", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{tnd.AttrRxUnicastCount: uint32(5)}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(specbase.Values{tnd.AttrRxUnicastCount: uint32(5)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set = %v, want ErrNotHeld", err)
 	}
 }
@@ -276,19 +279,19 @@ func TestDiagnosticsStartsUnconfiguredAndReports(t *testing.T) {
 	br := newFake()
 	br.diagErr = errors.New("down")
 	s := newDiagnostics(t, br, 0)
-	if v := read(t, s, tnd.AttrChannel); v != nil {
+	if v := read(t, s, uint32(tnd.AttrChannel)); v != nil {
 		t.Errorf("Channel = %v", v)
 	}
 	dirty := watch(s)
 	br.set(func(f *fakeBorderRouter) { f.diagErr, f.active, f.diag = nil, chipDataset, meshDiagnostics() })
 	mustT(t, s.Refresh(context.Background()))
-	if !dirty.has(tnd.AttrChannel) || !dirty.has(tnd.AttrRouteTable) {
+	if !dirty.has(uint32(tnd.AttrChannel)) || !dirty.has(uint32(tnd.AttrRouteTable)) {
 		t.Error("the refresh's changes were not reported")
 	}
 	if _, err := s.MatterInvoke(caseCtx(), tnd.CmdResetCounts, tnd.ResetCountsRequest{}); err == nil {
 		t.Error("ResetCounts, ErrorCounts' command, was accepted")
 	}
-	if err := s.MatterWrite(context.Background(), tnd.AttrChannel, uint16(1)); err == nil {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tnd.AttrChannel, uint16(1)); err == nil {
 		t.Error("a write was accepted")
 	}
 	if s.MatterDataVersion() == 0 {
@@ -313,7 +316,7 @@ func TestDiagnosticsChannelPage0Mask(t *testing.T) {
 		br := newFake()
 		br.active, br.diag = ds, meshDiagnostics()
 		s := newDiagnostics(t, br, 0)
-		if got := read(t, s, tnd.AttrChannelPage0Mask).([]byte); !bytes.Equal(got, c.want) {
+		if got := read(t, s, uint32(tnd.AttrChannelPage0Mask)).([]byte); !bytes.Equal(got, c.want) {
 			t.Errorf("mask %x: ChannelPage0Mask = %x, want %x", c.mask, got, c.want)
 		}
 	}

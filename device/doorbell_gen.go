@@ -6,16 +6,18 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	switchclusterdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Doorbell device type identity: 0x0148, revision 2.
 const (
-	DoorbellID       schema.DeviceTypeID = 0x0148
-	DoorbellRevision uint16              = 2
+	DoorbellID       datatype.DeviceTypeID = 0x0148
+	DoorbellRevision uint16                = 2
 )
 
 // DoorbellType returns the Doorbell device type, matter.js's packages/node/src/devices/doorbell.ts;
@@ -60,8 +62,8 @@ type Doorbell struct{ *Device }
 // NewDoorbell returns a Doorbell device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type DoorbellID (see [New]).
-func NewDoorbell(opts Options, decls ...Declaration) (*Doorbell, error) {
-	d, err := FromSpec(Spec{Type: DoorbellID, Options: opts, Declarations: decls})
+func NewDoorbell(ctx context.Context, opts Options, decls ...Declaration) (*Doorbell, error) {
+	d, err := FromSpec(ctx, Spec{Type: DoorbellID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

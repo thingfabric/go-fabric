@@ -16,6 +16,12 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
+	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
@@ -47,7 +53,6 @@ import (
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
-	tsuicdef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
@@ -55,6 +60,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -67,7 +73,7 @@ type verdictCase struct {
 	typ   string
 	root  bool // on the root endpoint, where the server keeps its own version
 	build func(t *testing.T) contract.ClusterServer
-	attr  uint32
+	attr  datatype.AttributeID
 	value any
 }
 
@@ -85,17 +91,17 @@ func verdictCases() []verdictCase {
 	return []verdictCase{
 		{"core.AccessControl", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
+			s, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
 			return must(t, s, err)
 		}, acldef.AttrAcl, []mattercore.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x112233}}}},
 		{"core.AccessControl", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
+			s, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
 			return must(t, s, err)
 		}, acldef.AttrExtension, []mattercore.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}},
 		{"core.GroupKeyManagement", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewGroupKeyManagement(&memGroupKeys{}, mattercore.GroupKeyMgmtConfig{})
+			s, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: &memGroupKeys{}})
 			return must(t, s, err)
 		}, gkmdef.AttrGroupKeyMap, []mattercore.GroupKeyMapStruct{{GroupID: 0x0100, GroupKeySetID: 1}}},
 		{"core.OTASoftwareUpdateRequestor", true, func(t *testing.T) contract.ClusterServer {
@@ -112,23 +118,25 @@ func verdictCases() []verdictCase {
 		}, otadef.AttrDefaultOtaProviders, spec.List[otadef.ProviderLocation]{{ProviderNodeId: 0xAA}}},
 		{"core.BasicInformation", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "bridge"})
+			s, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "bridge"})
 			return must(t, s, err)
 		}, basicdef.AttrNodeLabel, "lamp"},
 		{"core.GeneralCommissioning", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{})
+			s, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{FailSafeContext: &failsafetest.Role{}})
 			return must(t, s, err)
 		}, gcdef.AttrBreadcrumb, uint64(7)},
 		{"core.NetworkCommissioning", true, func(*testing.T) contract.ClusterServer {
-			return mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{})
+			return mustNew(mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{}))
 		}, ncdef.AttrInterfaceEnabled, false},
 		{"core.WiFiNetworkCommissioning", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewWiFiNetworkCommissioning(mattercore.WiFiNetworkCommissioningConfig{Driver: switchingWiFi{}})
 			return must(t, s, err)
 		}, ncdef.AttrInterfaceEnabled, false},
-		{"core.Identify", false, func(*testing.T) contract.ClusterServer { return mattercore.NewIdentify() }, identifydef.AttrIdentifyTime, uint16(600)},
+		{"core.Identify", false, func(*testing.T) contract.ClusterServer {
+			return mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{}))
+		}, identifydef.AttrIdentifyTime, uint16(600)},
 		{"core.BridgedDeviceBasicInformation", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewBridgedDeviceBasicInformation(mattercore.BridgedConfig{UniqueID: "u-1", NodeLabel: "lamp"})
@@ -137,61 +145,56 @@ func verdictCases() []verdictCase {
 		{
 			"core.Binding", false, func(*testing.T) contract.ClusterServer { return sourcedBinding() },
 			bindingdef.AttrBinding,
-			spec.List[bindingdef.TargetStruct]{{Node: ptr(uint64(0x1234)), Endpoint: ptr(uint16(1)), Cluster: ptr(uint32(6))}},
+			spec.List[bindingdef.TargetStruct]{{Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6))}},
 		},
 		// boolcfg.Server re-publishes the field after an accepted
 		// CurrentSensitivityLevel write (R3-conc-3203): its own verdict.
 		{"boolcfg.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := boolcfg.New(boolcfg.Config{Features: boolcfg.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
+			s, err := boolcfg.New(boolcfg.Config{Features: boolcfgdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
 			return must(t, s, err)
 		}, boolcfgdef.AttrCurrentSensitivityLevel, uint8(2)},
 		{"cover.WindowCoveringServer", false, func(*testing.T) contract.ClusterServer {
-			return cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0b101})
+			return mustServer(cover.New(cover.Config{Features: 0b101}))
 		}, wcdef.AttrMode, uint8(1)},
 		{"light.ColorControlServer", false, func(*testing.T) contract.ClusterServer {
-			return lightpkg.NewColorControlServer(lightpkg.ColorControlServerConfig{})
+			return mustServer(lightpkg.New(lightpkg.Config{}))
 		}, ccdef.AttrOptions, uint8(1)},
 		{"levelcontrol.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureOnOff})
+			s, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontroldef.FeatureOnOff})
 			return must(t, s, err)
-		}, levelcontrol.AttrOptions, uint8(1)},
+		}, levelcontroldef.AttrOptions, uint8(1)},
 		{"thermo.ThermostatServer", false, func(*testing.T) contract.ClusterServer {
-			return thermo.NewThermostatServer(thermo.ThermostatConfig{
-				Features: thermo.ThermostatFeatureHEAT, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000,
-			})
+			return mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
+				Features: tdef.FeatureHeating, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000,
+			}))
 		}, tdef.AttrOccupiedHeatingSetpoint, int16(2100)},
-		{"thermo.ThermostatUIServer", false, func(t *testing.T) contract.ClusterServer {
-			t.Helper()
-			s, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{})
-			return must(t, s, err)
-		}, tsuicdef.AttrKeypadLockout, uint8(1)},
 		{"valve.Server", false, func(*testing.T) contract.ClusterServer {
-			return valve.NewServer(valve.Config{Source: &heldValve{}})
+			return mustServer(valve.New(valve.Config{Source: &heldValve{}}))
 		}, valvedef.AttrDefaultOpenDuration, uint32(30)},
 		{"fan.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := fan.NewServer(fan.Config{Source: &heldFan{}, Sequence: fan.SequenceOffLowMedHigh, SpeedMax: 3})
+			s, err := fan.New(fan.Config{Source: &heldFan{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, SpeedMax: 3})
 			return must(t, s, err)
-		}, fan.AttrFanMode, uint8(fan.FanModeHigh)},
+		}, fandef.AttrFanMode, uint8(fandef.FanModeHigh)},
 		{"sensing.Occupancy", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared, Attributes: []uint32{occdef.AttrHoldTime}})
+			s, err := sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared, Attributes: []datatype.AttributeID{occdef.AttrHoldTime}})
 			return must(t, s, err)
 		}, occdef.AttrHoldTime, uint16(5)},
 		{"appliance.WasherServer", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-				Features:        uint32(lwc.FeatureRinse),
-				SupportedRinses: []appliance.NumberOfRinses{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
+				Features:        lwc.FeatureRinse,
+				SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
 				NumberOfRinses:  lwc.NumberOfRinsesNormal,
 			})
 			return must(t, s, err)
 		}, lwc.AttrNumberOfRinses, uint8(lwc.NumberOfRinsesExtra)},
 		{"appliance.DryerServer", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []appliance.DrynessLevel{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
+			s, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
 			return must(t, s, err)
 		}, ldc.AttrSelectedDrynessLevel, uint8(ldc.DrynessLevelExtra)},
 		{"netinfra.ThreadDirectoryServer", false, func(t *testing.T) contract.ClusterServer {
@@ -207,23 +210,23 @@ func verdictCases() []verdictCase {
 			t.Helper()
 			p := func(v int16) *int16 { return &v }
 			u := func(v uint16) *uint16 { return &v }
-			s, err := pump.NewServer(pump.Config{
+			s, err := pump.New(pump.Config{
 				Source:   &heldPump{},
-				Features: pump.FeatureConstantSpeed,
+				Features: pumpdef.FeatureConstantSpeed,
 				Limits:   pump.Limits{MaxPressure: p(1000), MaxSpeed: u(3000), MinConstSpeed: u(500), MaxConstSpeed: u(2500)},
 			})
 			return must(t, s, err)
-		}, pump.AttrOperationMode, uint8(pump.OperationMaximum)},
+		}, pumpdef.AttrOperationMode, uint8(pumpdef.OperationModeMaximum)},
 		{"alarm.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := alarm.NewServer(alarm.Config{Source: &heldAlarm{}, Features: alarm.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel})
+			s, err := alarm.New(alarm.Config{Source: &heldAlarm{}, Features: smokedef.FeatureSmokeAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel}})
 			return must(t, s, err)
-		}, alarm.AttrSmokeSensitivityLevel, uint8(alarm.SensitivityLow)},
+		}, smokedef.AttrSmokeSensitivityLevel, uint8(smokedef.SensitivityLow)},
 		{"onoff.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+			s, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
 			return must(t, s, err)
-		}, onoff.AttrOnTime, uint16(7)},
+		}, onoffdef.AttrOnTime, uint16(7)},
 		{"specserver.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewUserLabel(mattercore.UserLabelConfig{})
@@ -261,21 +264,21 @@ func TestKitWriteVerdictParity(t *testing.T) {
 				eps = []*Endpoint{root}
 			}
 			d := NewTopologyDispatcher(&Topology{Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000})
-			d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}})
-			path := concreteAttrPath(ep, srv.MatterClusterID(), c.attr)
+			d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, contract.PrivilegeAdminister, nil)}})
+			path := concreteAttrPath(datatype.EndpointNumber(ep), srv.MatterDescribe().ID, c.attr)
 			for i, want := range []bool{true, false} {
-				before, ok := d.CurrentDataVersion(context.Background(), ep, path.Cluster)
+				before, ok := d.CurrentDataVersion(context.Background(), datatype.EndpointNumber(ep), path.Cluster)
 				if !ok {
 					t.Fatalf("no DataVersion for 0x%04X on endpoint %d", path.Cluster, ep)
 				}
-				out := im.HandleWrite(caseCtx(false), d, im.WriteRequest{Writes: []im.AttributeWrite{writeOf(path, c.value)}})
+				out := im.HandleWrite(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: []im.AttributeWrite{writeOf(path, c.value)}})
 				if len(out.Results) != 1 || out.Results[0].Status != im.StatusSuccess || out.Results[0].Commit == nil {
 					t.Fatalf("write %d of %v: %+v", i+1, c.value, out.Results)
 				}
 				changed := len(out.Results[0].Commit.Changed) > 0
-				after, _ := d.CurrentDataVersion(context.Background(), ep, path.Cluster)
+				after, _ := d.CurrentDataVersion(context.Background(), datatype.EndpointNumber(ep), path.Cluster)
 				advances := after - before
-				if wantAdv := map[bool]uint32{true: 1, false: 0}[want]; advances != wantAdv || changed != want {
+				if wantAdv := map[bool]uint32{true: 1, false: 0}[want]; advances != datatype.DataVersion(wantAdv) || changed != want {
 					t.Errorf("write %d of %v: DataVersion %d → %d, Commit names %v; want changed %v (%d advance)",
 						i+1, c.value, before, after, out.Results[0].Commit.Changed, want, wantAdv)
 				}
@@ -284,22 +287,23 @@ func TestKitWriteVerdictParity(t *testing.T) {
 	}
 }
 
-// The two reasons a type that declares MatterWriteChanged needs no verdict
+// The two reasons a type that declares MatterWrite needs no verdict
 // case. The guard below holds each exempt type's method body to its
 // reason.
 const (
-	// exemptDelegates: the body is `return <recv>.srv.MatterWriteChanged(…)`
+	// exemptDelegates: the body is `return <recv>.srv.MatterWrite(…)`
 	// — the verdict of the generated specserver.Server it wraps, which the table
 	// holds.
 	exemptDelegates = "delegates to its generated specserver.Server"
-	// exemptRefuses: the body is `return false, <recv>.MatterWrite(…)` —
-	// the server stores no write (its MatterWrite refuses every attribute,
-	// or accepts only the value it holds; review II fr-ver coverage (e)).
+	// exemptRefuses: every return of the body names no changed attribute
+	// (`return nil, …`) — the server stores no write (it refuses every
+	// attribute, or accepts only the value it holds; review II fr-ver
+	// coverage (e)).
 	exemptRefuses = "stores no write"
 )
 
 // verdictExempt are the types under cluster/ that declare
-// MatterWriteChanged and are in no verdict case, each with its reason.
+// MatterWrite and are in no verdict case, each with its reason.
 var verdictExempt = map[string]string{
 	"alarmbase.Server":                    exemptDelegates,
 	"appliance.MicrowaveServer":           exemptDelegates,
@@ -358,14 +362,16 @@ var verdictExempt = map[string]string{
 	"threadbr.ManagementServer":           exemptDelegates,
 	"tls.CertificateManagement":           exemptDelegates,
 	"tls.ClientManagement":                exemptDelegates,
-	"wire.AdministratorCommissioning":     exemptRefuses,
+	"core.AdministratorCommissioning":     exemptRefuses,
+	"core.OperationalCredentials":         exemptRefuses,
 }
 
 // TestEveryWriteVerdictIsInTheTable: every type under cluster/ that
-// declares MatterWriteChanged is a verdict case or is exempt with its
-// reason, and every exempt type still declares it — so a server whose
-// verdict no test checks cannot be added unnoticed. Types are keyed by
-// their directory, as cluster/write_changed_guard_test.go keys them.
+// declares MatterWrite is a verdict case or is exempt with its reason, and
+// every exempt type still declares it — so a server whose verdict no test
+// checks cannot be added unnoticed. Types are keyed by their directory: a
+// hand-written package and its generated definition under spec/ share a
+// name and must not stand in for each other.
 func TestEveryWriteVerdictIsInTheTable(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "cluster")
@@ -388,7 +394,7 @@ func TestEveryWriteVerdictIsInTheTable(t *testing.T) {
 		}
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Recv == nil || len(fn.Recv.List) != 1 || fn.Name.Name != "MatterWriteChanged" {
+			if !ok || fn.Recv == nil || len(fn.Recv.List) != 1 || fn.Name.Name != "MatterWrite" {
 				continue
 			}
 			typ := fn.Recv.List[0].Type
@@ -414,60 +420,64 @@ func TestEveryWriteVerdictIsInTheTable(t *testing.T) {
 		case cased[typ] && exempt:
 			t.Errorf("%s is a verdict case and exempt: remove it from verdictExempt", typ)
 		case !cased[typ] && !exempt:
-			t.Errorf("%s declares MatterWriteChanged and is in no verdict case and not exempt", typ)
+			t.Errorf("%s declares MatterWrite and is in no verdict case and not exempt", typ)
 		case exempt && shape != reason:
-			t.Errorf("%s is exempt because it %s, and its MatterWriteChanged does not read so (%q): give it a verdict case", typ, reason, shape)
+			t.Errorf("%s is exempt because it %s, and its MatterWrite does not read so (%q): give it a verdict case", typ, reason, shape)
 		}
 	}
 	for typ := range verdictExempt {
 		if _, ok := declared[typ]; !ok {
-			t.Errorf("%s is exempt and declares no MatterWriteChanged: remove the entry", typ)
+			t.Errorf("%s is exempt and declares no MatterWrite: remove the entry", typ)
 		}
 	}
 	for typ := range cased {
 		if _, ok := declared[typ]; !ok {
-			t.Errorf("%s is a verdict case and declares no MatterWriteChanged", typ)
+			t.Errorf("%s is a verdict case and declares no MatterWrite", typ)
 		}
 	}
 	if len(declared) < 80 {
-		t.Fatalf("found %d types declaring MatterWriteChanged under cluster/, expected the kit's servers", len(declared))
+		t.Fatalf("found %d types declaring MatterWrite under cluster/, expected the kit's servers", len(declared))
 	}
 }
 
-func ptr[T any](v T) *T { return &v }
-
-// bodyShape names a MatterWriteChanged body that is one of the two exempt
+// bodyShape names a MatterWrite body that is one of the two exempt
 // shapes, and "its own verdict" for any other.
 func bodyShape(body *ast.BlockStmt) string {
-	if body == nil || len(body.List) != 1 {
+	if body == nil {
 		return "its own verdict"
 	}
-	ret, ok := body.List[0].(*ast.ReturnStmt)
-	if !ok {
-		return "its own verdict"
+	if len(body.List) == 1 {
+		if ret, ok := body.List[0].(*ast.ReturnStmt); ok && len(ret.Results) == 1 {
+			if call, ok := ret.Results[0].(*ast.CallExpr); ok {
+				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "MatterWrite" {
+					if recv, ok := sel.X.(*ast.SelectorExpr); ok && recv.Sel.Name == "srv" {
+						return exemptDelegates
+					}
+				}
+			}
+		}
 	}
-	method := func(e ast.Expr) (recv ast.Expr, name string) {
-		call, ok := e.(*ast.CallExpr)
+	refuses, returns := true, 0
+	ast.Inspect(body, func(n ast.Node) bool {
+		if _, ok := n.(*ast.FuncLit); ok {
+			return false
+		}
+		ret, ok := n.(*ast.ReturnStmt)
 		if !ok {
-			return nil, ""
+			return true
 		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return nil, ""
+		returns++
+		if len(ret.Results) != 2 {
+			refuses = false
+			return false
 		}
-		return sel.X, sel.Sel.Name
-	}
-	switch len(ret.Results) {
-	case 1:
-		recv, name := method(ret.Results[0])
-		if sel, ok := recv.(*ast.SelectorExpr); ok && sel.Sel.Name == "srv" && name == "MatterWriteChanged" {
-			return exemptDelegates
+		if id, ok := ret.Results[0].(*ast.Ident); !ok || id.Name != "nil" {
+			refuses = false
 		}
-	case 2:
-		lit, ok := ret.Results[0].(*ast.Ident)
-		if _, name := method(ret.Results[1]); ok && lit.Name == "false" && name == "MatterWrite" {
-			return exemptRefuses
-		}
+		return false
+	})
+	if refuses && returns > 0 {
+		return exemptRefuses
 	}
 	return "its own verdict"
 }
@@ -487,19 +497,19 @@ type memACL struct {
 	acls map[uint8][]store.ACLEntry
 }
 
-func (m *memACL) ListACL(_ context.Context, f uint8) ([]store.ACLEntry, error) {
+func (m *memACL) ListACL(_ context.Context, f datatype.FabricIndex) ([]store.ACLEntry, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return append([]store.ACLEntry(nil), m.acls[f]...), nil
+	return append([]store.ACLEntry(nil), m.acls[uint8(f)]...), nil
 }
 
-func (m *memACL) ReplaceACL(_ context.Context, f uint8, e []store.ACLEntry) error {
+func (m *memACL) ReplaceACL(_ context.Context, f datatype.FabricIndex, e []store.ACLEntry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.acls == nil {
 		m.acls = map[uint8][]store.ACLEntry{}
 	}
-	m.acls[f] = append([]store.ACLEntry(nil), e...)
+	m.acls[uint8(f)] = append([]store.ACLEntry(nil), e...)
 	return nil
 }
 
@@ -510,14 +520,18 @@ type memGroupKeys struct {
 }
 
 func (m *memGroupKeys) UpsertGroupKeySet(context.Context, store.GroupKeySet) error { return nil }
-func (m *memGroupKeys) GetGroupKeySet(context.Context, uint8, uint16) (store.GroupKeySet, error) {
+func (m *memGroupKeys) GetGroupKeySet(context.Context, datatype.FabricIndex, uint16) (store.GroupKeySet, error) {
 	return store.GroupKeySet{}, store.ErrGroupKeySetNotFound
 }
 
-func (m *memGroupKeys) ListGroupKeySets(context.Context, uint8) ([]store.GroupKeySet, error) {
+func (m *memGroupKeys) ListGroupKeySets(context.Context, datatype.FabricIndex) ([]store.GroupKeySet, error) {
 	return nil, nil
 }
-func (m *memGroupKeys) RemoveGroupKeySet(context.Context, uint8, uint16) error { return nil }
+
+func (m *memGroupKeys) RemoveGroupKeySet(context.Context, datatype.FabricIndex, uint16) error {
+	return nil
+}
+
 func (m *memGroupKeys) SetGroupKeyMapping(_ context.Context, g store.GroupKeyMapping) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -531,7 +545,7 @@ func (m *memGroupKeys) SetGroupKeyMapping(_ context.Context, g store.GroupKeyMap
 	return nil
 }
 
-func (m *memGroupKeys) RemoveGroupKeyMapping(_ context.Context, f uint8, group uint16) error {
+func (m *memGroupKeys) RemoveGroupKeyMapping(_ context.Context, f datatype.FabricIndex, group datatype.GroupID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i, h := range m.maps {
@@ -543,7 +557,7 @@ func (m *memGroupKeys) RemoveGroupKeyMapping(_ context.Context, f uint8, group u
 	return nil
 }
 
-func (m *memGroupKeys) ReplaceGroupKeyMappings(_ context.Context, f uint8, mappings []store.GroupKeyMapping) error {
+func (m *memGroupKeys) ReplaceGroupKeyMappings(_ context.Context, f datatype.FabricIndex, mappings []store.GroupKeyMapping) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	kept := m.maps[:0]
@@ -560,7 +574,7 @@ func (m *memGroupKeys) ReplaceGroupKeyMappings(_ context.Context, f uint8, mappi
 	return nil
 }
 
-func (m *memGroupKeys) ListGroupKeyMappings(_ context.Context, f uint8) ([]store.GroupKeyMapping, error) {
+func (m *memGroupKeys) ListGroupKeyMappings(_ context.Context, f datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []store.GroupKeyMapping
@@ -666,12 +680,12 @@ func (a *heldAlarm) SmokeCOState() smokedef.State {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.set {
-		a.st.SmokeSensitivityLevel, a.set = alarm.SensitivityStandard, true
+		a.st.SmokeSensitivityLevel, a.set = smokedef.SensitivityStandard, true
 	}
 	return a.st
 }
 
-func (a *heldAlarm) SetSmokeSensitivityLevel(_ context.Context, level alarm.Sensitivity) error {
+func (a *heldAlarm) SetSmokeSensitivityLevel(_ context.Context, level smokedef.SensitivityEnum) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.st.SmokeSensitivityLevel, a.set = level, true

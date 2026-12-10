@@ -16,7 +16,6 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	threaddiagdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
-	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 )
@@ -59,7 +58,7 @@ func newHarness(t *testing.T, cfg Config, imgs ...Image) *harness {
 	if cfg.Periodic == 0 {
 		cfg.Periodic = 10 * time.Minute // far out, as the harness's 600 s
 	}
-	h.svc = newService(h.list, cfg)
+	h.svc = newService(h.list, nil, cfg)
 	h.svc.OnChanged(func(t Topology) {
 		h.mu.Lock()
 		defer h.mu.Unlock()
@@ -230,7 +229,7 @@ func TestServiceRefreshFanOut(t *testing.T) {
 		m.onRead = func(_ context.Context, paths []client.AttributePath) {
 			mu.Lock()
 			defer mu.Unlock()
-			reads[m.img.NodeID] = paths
+			reads[uint64(m.img.NodeID)] = paths
 		}
 		return m
 	}
@@ -273,7 +272,9 @@ func newBlocking() *blocking {
 }
 
 func (b *blocking) member(img Image) *fakeMember {
-	return &fakeMember{img: img, onRead: func(context.Context, []client.AttributePath) {
+	// The read ends on release or on its context, as client.Node.Read ends
+	// on the service's life, which Close cancels.
+	return &fakeMember{img: img, onRead: func(ctx context.Context, _ []client.AttributePath) {
 		n := b.active.Add(1)
 		for {
 			m := b.max.Load()
@@ -281,8 +282,11 @@ func (b *blocking) member(img Image) *fakeMember {
 				break
 			}
 		}
-		b.started <- img.NodeID
-		<-b.release
+		b.started <- uint64(img.NodeID)
+		select {
+		case <-b.release:
+		case <-ctx.Done():
+		}
 		b.active.Add(-1)
 	}}
 }
@@ -345,6 +349,26 @@ func TestServiceRefreshDeadline(t *testing.T) {
 	case n := <-b.started:
 		t.Errorf("node %d read after the deadline", n)
 	default:
+	}
+}
+
+// TestServiceCloseWaitsForAReadPastTheDeadline: a read the refresh's
+// deadline left running is cancelled by Close and has returned when Close
+// does (ADR 0026 principle 5).
+func TestServiceCloseWaitsForAReadPastTheDeadline(t *testing.T) {
+	h := newHarness(t, Config{RefreshConcurrency: 1, RefreshTimeout: 20 * time.Millisecond})
+	b := newBlocking()
+	h.setMembers(b.member(router(1, 1024)))
+	done := make(chan error, 1)
+	go func() { _, err := h.svc.Refresh(context.Background()); done <- err }()
+	recv(t, b.started)
+	h.settle("the refresh past its deadline", func() error { return <-done })
+	if n := b.active.Load(); n != 1 {
+		t.Fatalf("%d reads running after the deadline, want the one left behind", n)
+	}
+	h.svc.Close()
+	if n := b.active.Load(); n != 0 {
+		t.Errorf("%d reads running after Close", n)
 	}
 }
 
@@ -475,80 +499,39 @@ func TestServiceObservers(t *testing.T) {
 	h.want(2, "two graphs")
 }
 
-// TestChangesInstall: Install wraps HooksFor — else the template
-// Node.Hooks — so a node's change, connection-state change, commission and
-// decommission each schedule a rebuild of the attached service after the
-// host's own hook ran; a closed service is detached.
-func TestChangesInstall(t *testing.T) {
-	var host []string
-	note := func(s string) func() { return func() { host = append(host, s) } }
-	var changes Changes
-	cfg := controller.Config{}
-	cfg.Node.Hooks = client.Hooks{Changed: note("template")}
-	changes.Install(&cfg)
-	if hooks := cfg.HooksFor("peer1"); hooks.Changed == nil {
-		t.Fatal("no Changed hook")
-	} else {
-		hooks.Changed()
+// TestWatchNodes: the service hands its rebuild to the node watch it is
+// built with — New's watch is the registry's node events (observeNodes)
+// — so each change it reports schedules a rebuild after the debounce; a
+// closed service stops the watch.
+func TestWatchNodes(t *testing.T) {
+	var notify func()
+	stopped := 0
+	watch := func(changed func()) func() {
+		notify = changed
+		return func() { stopped++ }
 	}
-	if !slices.Equal(host, []string{"template"}) {
-		t.Fatalf("template hook: %v", host)
+	h := &harness{t: t, fake: clocktest.New(time.Unix(1735689600, 0))}
+	h.set(router(1, 1024))
+	h.svc = newService(h.list, watch, Config{Clock: h.fake, Debounce: 5 * time.Millisecond, Periodic: 10 * time.Minute})
+	h.svc.OnChanged(func(t Topology) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.emitted = append(h.emitted, t)
+	})
+	if notify == nil {
+		t.Fatal("the service did not start its node watch")
 	}
-	cfg = controller.Config{HooksFor: func(id string) client.Hooks {
-		return client.Hooks{
-			Changed: note("changed " + id), ConnectionStateChanged: func(client.ConnectionState) { host = append(host, "state") },
-			Commissioned: note("commissioned"), Decommissioned: note("decommissioned"),
-		}
-	}}
-	changes.Install(&cfg)
-	h := newHarness(t, Config{Changes: &changes}, router(1, 1024))
-	hooks := cfg.HooksFor("peer2")
-	for i, fire := range []func(){hooks.Changed, func() { hooks.ConnectionStateChanged(client.Connected) }, hooks.Commissioned, hooks.Decommissioned} {
+	for i := range 3 {
 		h.set(router(1, uint16(2000+i)))
-		fire()
+		notify()
 		h.fake.Advance(5 * time.Millisecond)
-		h.want(i+1, "hook "+[]string{"Changed", "ConnectionStateChanged", "Commissioned", "Decommissioned"}[i])
-	}
-	if !slices.Equal(host[1:], []string{"changed peer2", "state", "commissioned", "decommissioned"}) {
-		t.Errorf("host hooks: %v", host)
+		h.want(i+1, "node change")
 	}
 	h.svc.Close()
-	if len(changes.subs) != 0 {
-		t.Errorf("a closed service stays attached: %d", len(changes.subs))
-	}
-	bare := changes.wrap(client.Hooks{})
-	bare.Changed()
-	bare.ConnectionStateChanged(client.Connected)
-	bare.Commissioned()
-	bare.Decommissioned()
-}
-
-// TestChangesInstallDeleted (review II, rework of R2-P2-fabric-08): a
-// node leaving the registry (Hooks.Deleted — a Forget, an Erase, the cull
-// of an expired node) schedules a rebuild as a decommission does, after
-// the host's own Deleted ran. Before, only Decommissioned rebuilt, so a
-// forgotten node stayed in the graph until the next change.
-func TestChangesInstallDeleted(t *testing.T) {
-	var host []string
-	var changes Changes
-	cfg := controller.Config{HooksFor: func(string) client.Hooks {
-		return client.Hooks{Deleted: func() { host = append(host, "deleted") }}
-	}}
-	changes.Install(&cfg)
-	h := newHarness(t, Config{Changes: &changes}, router(1, 1024))
-	hooks := cfg.HooksFor("peer1")
-	if hooks.Deleted == nil {
-		t.Fatal("no Deleted hook")
-	}
-	h.set(router(1, 2000))
-	hooks.Deleted()
-	h.fake.Advance(5 * time.Millisecond)
-	h.want(1, "hook Deleted")
-	if !slices.Equal(host, []string{"deleted"}) {
-		t.Errorf("host hooks: %v", host)
-	}
 	h.svc.Close()
-	changes.wrap(client.Hooks{}).Deleted()
+	if stopped != 1 {
+		t.Errorf("the node watch stopped %d times, want once", stopped)
+	}
 }
 
 // fakeSource is a Source whose images the test swaps.
@@ -630,7 +613,7 @@ func TestServiceSourceNotRead(t *testing.T) {
 	m.onRead = func(context.Context, []client.AttributePath) {
 		mu.Lock()
 		defer mu.Unlock()
-		reads = append(reads, m.img.NodeID)
+		reads = append(reads, uint64(m.img.NodeID))
 	}
 	h.setMembers(m)
 	src := &fakeSource{imgs: []Image{router(2, 1025)}}

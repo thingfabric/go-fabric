@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/cluster/core"
 )
 
 // armedFailSafeW2B2a reports a fail-safe armed.
@@ -23,7 +23,7 @@ func (armedFailSafeW2B2a) FailSafeArmed() bool { return true }
 // [ErrCommissioningBlocked] before the host's fabric counter is consulted.
 func TestBlockedOwnWindowConsultsNoFabricCounterW2B2a(t *testing.T) {
 	t.Parallel()
-	w := NewCommissioningWindow()
+	w := NewDisarmedWindowForTest()
 	var counted atomic.Int32
 	w.SetFabricCounter(func(context.Context) (int, error) {
 		counted.Add(1)
@@ -45,11 +45,11 @@ func TestBlockedOwnWindowConsultsNoFabricCounterW2B2a(t *testing.T) {
 // window that cannot open for a commissioning in progress.
 func TestBlockedWindowWithArmedFailSafeIsNotBusyW2B2a(t *testing.T) {
 	t.Parallel()
-	w := NewCommissioningWindow()
+	w := NewDisarmedWindowForTest()
 	w.SetBlocked(context.Background(), errors.New("attestation unavailable"))
-	w.SetFailSafeChecker(armedFailSafeW2B2a{})
-	err := w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600})
-	if !errors.Is(err, ErrCommissioningBlocked) || errors.Is(err, wire.ErrAdmCommBusy) || w.IsOpen() {
+	w.SetFailSafeCheckerForTest(armedFailSafeW2B2a{})
+	err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600})
+	if !errors.Is(err, ErrCommissioningBlocked) || errors.Is(err, core.ErrAdmCommBusy) || w.IsOpen() {
 		t.Fatalf("OpenWindow = %v (open %v), want ErrCommissioningBlocked, not Busy, and closed", err, w.IsOpen())
 	}
 }
@@ -62,7 +62,7 @@ func TestWindowRefusalPrecedenceW2B2a(t *testing.T) {
 	t.Parallel()
 	blockedErr := errors.New("attestation unavailable")
 	adminOpen := func(w *CommissioningWindow) error {
-		return w.OpenWindow(context.Background(), wire.OpenWindowParams{CommissioningTimeoutSeconds: 600})
+		return w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600})
 	}
 	ownOpen := func(w *CommissioningWindow) error { return w.OpenOwnWindow(context.Background(), 0) }
 	for _, tc := range []struct {
@@ -81,9 +81,9 @@ func TestWindowRefusalPrecedenceW2B2a(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			w := NewCommissioningWindow()
+			w := NewDisarmedWindowForTest()
 			if tc.armed {
-				w.SetFailSafeChecker(armedFailSafeW2B2a{})
+				w.SetFailSafeCheckerForTest(armedFailSafeW2B2a{})
 			}
 			if tc.blocked {
 				w.SetBlocked(context.Background(), blockedErr)

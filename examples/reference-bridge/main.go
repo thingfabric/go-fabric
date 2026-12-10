@@ -2,8 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // Command reference-bridge is a runnable Matter bridge assembled from
-// go-fabric's public API — with one TESTING-ONLY exception, --ota-harness,
-// which reaches internal/nodeseam (applyOTAHarness).
+// go-fabric's public API.
 //
 // It bridges a hard-coded fleet of simulated devices — one per surface the
 // module serves: lights, a speaker, a fan, a smoke alarm, a pump, a washer,
@@ -22,9 +21,9 @@
 // stays here is the host's own: its device models and the servers whose
 // rules need a host port (fleet*.go), the out-of-band test controls
 // (control.go), the OTA applier (ota.go) and the operator's banner. The
-// node opens its SQLite file (node.Store.Path), builds its DNS-SD
-// advertiser (a nil node.Config.Advertiser, shaped by Network.MDNS),
-// loads a vendor attestation chain (node.Attestation.Files) and runs the
+// node opens its SQLite file (node.StorePath), builds its DNS-SD
+// advertiser (the module's responder, or none with node.MDNSOff),
+// loads a vendor attestation chain (node.AttestationFromFiles) and runs the
 // health probe (node.Config.Health); it names none of mdns, secure/* or
 // bridge for them, and it lists its endpoints through the facade too
 // (Node.Topology for the banner's count of bridged devices, Node.Endpoints
@@ -32,9 +31,7 @@
 // 2026-11 W5-ex-10, R2-P6-doc-2605): the thermostat's preset store
 // (store.NewThermostatPresetStore over Node.Store), the charger's
 // EnergyEvse with its host port (cluster/energy.NewEnergyEvse as the
-// Declare's HostServer), and, TESTING ONLY, --ota-harness's
-// internal/nodeseam.UseOTAHarness, which no host outside this module can
-// import.
+// Declare's HostServer).
 //
 // It is not a product. The identity it advertises is the CSA *test*
 // vendor/product pair and the attestation chain is the CSA *test* chain; see
@@ -54,15 +51,15 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
-	"thingfabric.dev/go-fabric/internal/nodeseam"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
-	"thingfabric.dev/go-fabric/surface"
 )
 
 // CSA test identity. 0xFFF1 is the Connectivity Standards Alliance's test
@@ -70,19 +67,18 @@ import (
 // lets this example pair with no vendor-supplied attestation material. It is
 // also why nothing built on it may ship — see the README.
 const (
-	testVendorID  uint16 = 0xFFF1
-	testProductID uint16 = 0x8001
+	testVendorID  datatype.VendorID = 0xFFF1
+	testProductID uint16            = 0x8001
 )
 
 // serialNumber only has to be stable across restarts; it seeds the rotating
 // device identifier and the derived UniqueID.
 const serialNumber = "GOFABRIC-REF-0001"
 
-// exampleVendorName is the node's BasicInformation VendorName. The
-// assembler serves it as the BridgedDeviceBasicInformation VendorName of
-// every bridged device (endpoint.Config.VendorName): the demo devices have
-// no manufacturer of their own, which a host with real devices would set
-// per device through device.Options.Vendor.
+// exampleVendorName is the node's BasicInformation VendorName. A bridged
+// device serves a VendorName only when the host states one
+// (device.Options.Vendor): the demo devices have no manufacturer of their
+// own, so theirs is not served.
 const exampleVendorName = "go-fabric example"
 
 func main() {
@@ -121,7 +117,7 @@ type flags struct {
 func parseFlags() flags {
 	var f flags
 	flag.StringVar(&f.dbPath, "db", "reference-bridge.db", "SQLite file holding fabrics, credentials and endpoint numbers")
-	flag.StringVar(&f.sealKey, "seal-key", "", "seal the secrets of --db under a key outside it (node.Store.Sealer, AES-256-GCM): file:<path> holding 64 hex digits, created with a new random key when missing; every later start needs it; see sealkey.go")
+	flag.StringVar(&f.sealKey, "seal-key", "", "seal the secrets of --db under a key outside it (node.StorePath.Sealer, AES-256-GCM): file:<path> holding 64 hex digits, created with a new random key when missing; every later start needs it; see sealkey.go")
 	flag.StringVar(&f.listen, "listen", ":5540", "UDP listen address for Matter traffic")
 	flag.StringVar(&f.tcp, "tcp", "true", "Matter TCP: true (accept and open connections), false, or incoming / outgoing comma-separated; incoming listens on the UDP port, both are advertised in the operational T key")
 	flag.StringVar(&f.label, "label", "go-fabric reference bridge", "operator-visible bridge name (BasicInformation.NodeLabel)")
@@ -252,17 +248,6 @@ func run() error { //nolint:funlen // the composition root: one sequential pass,
 		}
 	}()
 
-	// TestEventTrigger, armed by the test enable key (control.go).
-	if f.enableKey != "" {
-		key, err := enableKeyBytes(f.enableKey)
-		if err != nil {
-			return err
-		}
-		if err := n.Root().GeneralDiagnostics.EnableTestEventTriggers(key, devices.testEventTrigger); err != nil {
-			return fmt.Errorf("--enable-key: %w", err)
-		}
-	}
-
 	if err := serveMetrics(ctx, f.metricsExpvar, f.metricsAnyAddress, logger); err != nil {
 		return fmt.Errorf("--metrics-expvar: %w", err)
 	}
@@ -306,7 +291,7 @@ type dumpEnv struct {
 // one composition run() starts and --dump-surface reports. dump, when set,
 // replaces the store and the OTA directory and disables mDNS.
 func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32, discriminator uint16, tcpConfig node.TCPConfig, dump *dumpEnv) (*node.Node, *fleet, error) { //nolint:funlen // the composition root: one sequential pass, readable top to bottom
-	// The node opens --db itself (node.Store.Path) and builds its
+	// The node opens --db itself (node.StorePath) and builds its
 	// advertiser: the module's mDNS responder (mdns.NewResponder), which
 	// publishes and answers the subtype records too — the
 	// `_L<discriminator>._sub` browse every commissioner filtering by
@@ -315,12 +300,6 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	policies, err := surfacePolicies(f)
 	if err != nil {
 		return nil, nil, err
-	}
-	for _, id := range policies.Extensions.IDs() {
-		if surface.ExtensionRetired(id) {
-			logger.Warn("surface.extension_retired", slog.String("extension", id),
-				slog.String("note", "a retired extension selects nothing; see the CHANGELOG"))
-		}
 	}
 	devices := newFleet()
 	devices.surface = policies
@@ -345,9 +324,6 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		return nil, nil, fmt.Errorf("aggregator actions: %w", err)
 	}
 	cfg := nodeConfig(f, passcode, discriminator, tcpConfig, applier, actions, logger)
-	if err := applyOTAHarness(&cfg, applier); err != nil {
-		return nil, nil, err
-	}
 	cfg.Attestation = attestationConfig(f.attestationDir)
 	cfg.Surface = policies
 	// The listener's verdict every probe interval (node.Config.Health),
@@ -364,8 +340,8 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		// assembles before it opens its listener, and no other public
 		// path installs a topology), on a loopback port the system
 		// assigns.
-		cfg.Store = node.Store{DB: dump.db}
-		cfg.Network.MDNS = node.MDNS{Off: true}
+		cfg.Store = node.StoreDB{DB: dump.db}
+		cfg.Network.MDNS = node.MDNSOff{}
 		cfg.Network.Listen, cfg.Network.PreferIPv4 = "127.0.0.1:0", true
 	}
 	if f.otaProvider {
@@ -396,7 +372,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	}
 	if f.media {
 		// The video player and content app (media.go), TESTING ONLY.
-		if devices.media, err = newDemoMedia(policies, logger, f.mediaMessages); err != nil {
+		if devices.media, err = newDemoMedia(ctx, policies, logger, f.mediaMessages); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -409,14 +385,14 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	if f.lightSwitch {
 		// The light switch and its client stack (light_switch.go), TESTING
 		// ONLY.
-		if devices.lightSwitch, err = newDemoLightSwitch(devices, logger); err != nil {
+		if devices.lightSwitch, err = newDemoLightSwitch(ctx, devices, logger); err != nil {
 			return nil, nil, err
 		}
 		cfg.Client = &node.ClientConfig{}
 	}
 	if f.bridgeSim {
 		// The simulated bridge (bridge_sim.go), TESTING ONLY.
-		if devices.bridgeSim, err = newDemoBridgeSim(devices); err != nil {
+		if devices.bridgeSim, err = newDemoBridgeSim(ctx, devices); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -437,7 +413,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	}
 	if f.otbr != "" {
 		// The ThreadBorderRouter endpoint (otbr.go), off by default.
-		if devices.otbr, err = newDemoBorderRouter(f.otbr, policies, logger); err != nil {
+		if devices.otbr, err = newDemoBorderRouter(ctx, f.otbr, policies, logger); err != nil {
 			return nil, nil, err
 		}
 		if dump == nil {
@@ -453,11 +429,29 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		}
 		cfg.AggregatorServers = append(cfg.AggregatorServers, ut)
 	}
+	// TestEventTrigger, armed by the test enable key (control.go).
+	if cfg.TestEventTriggers, err = testEventTriggers(f, devices); err != nil {
+		return nil, nil, err
+	}
 	n, err := assemble(ctx, devices, cfg, applier)
 	if err != nil {
 		return nil, nil, err
 	}
 	return n, devices, nil
+}
+
+// testEventTriggers is the --enable-key arming: the key and the fleet as
+// the host handler of the triggers its simulated devices carry out; the
+// zero value without the flag.
+func testEventTriggers(f flags, devices *fleet) (node.TestEventTriggers, error) {
+	if f.enableKey == "" {
+		return node.TestEventTriggers{}, nil
+	}
+	key, err := enableKeyBytes(f.enableKey)
+	if err != nil {
+		return node.TestEventTriggers{}, err
+	}
+	return node.TestEventTriggers{EnableKey: key, Handlers: []contract.TestEventTriggerHandler{devices}}, nil
 }
 
 // assemble builds the node for the fleet, unstarted: node.New, the OTA
@@ -496,14 +490,14 @@ func assemble(ctx context.Context, devices *fleet, cfg node.Config, applier *ota
 		devices.tlsKeys.attach(ctx, n.Store())
 	}
 	if devices.camera != nil {
-		devices.camera.attach(ctx, n.Store())
+		devices.camera.attach(ctx)
 	}
 	if devices.jointFabric != nil {
 		devices.jointFabric.attach(n.Store())
 	}
 	devices.thermostat.attachStore(store.NewThermostatPresetStore(n.Store(), thermostatStoreKey), n.Store())
 
-	eps, err := devices.endpoints() //nolint:contextcheck // thermo.New takes no context; its PresetStore load runs once, at construction
+	eps, err := devices.endpoints() //nolint:contextcheck // thermo.NewThermostat takes no context; its PresetStore load runs once, at construction
 	if err != nil {
 		return nil, err
 	}
@@ -570,10 +564,10 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 		},
 		// The node opens the SQLite file and applies both schemas
 		// (persist.go has the daemon's own settings).
-		Store: node.Store{Path: f.dbPath},
+		Store: node.StorePath{Path: f.dbPath},
 		// The OTA Software Update Requestor (ADR 0019) on the root, with
-		// the daemon's applier (ota.go).
-		OTA: &node.OTAConfig{Dir: applier.dir, Applier: applier},
+		// the daemon's applier (ota.go) and --ota-harness's settings.
+		OTA: otaConfig(applier),
 		FixedLabels: []fixedlabeldef.LabelStruct{
 			{Label: "role", Value: "bridge"},
 			{Label: "example", Value: "reference"},
@@ -587,19 +581,21 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 	return cfg
 }
 
-// applyOTAHarness is --ota-harness (TESTING ONLY): the requestor applies
-// an image in place (ota.go), through internal/nodeseam — the daemon's
-// one reach below the public API (README). The seam refuses a
-// configuration without an OTA requestor; the flag then fails rather than
-// leaving harness mode silently off (R2-P6-doc-2605).
-func applyOTAHarness(cfg *node.Config, applier *otaApplier) error {
-	if !applier.harness {
-		return nil
+// otaConfig is the daemon's OTA requestor: the download directory and the
+// daemon's applier. Under --ota-harness (TESTING ONLY) the applier
+// consents and applies an image in place (ota.go), so the requestor
+// declares CanConsent, and it waits 250 ms after an announcement instead
+// of matter.js's random 1-600 s — the matter.js cert requestor's wait
+// (OtaRequestorTestInstance.ts:65, :327-335) and its canConsent: true
+// (:337-340).
+func otaConfig(applier *otaApplier) *node.OTAConfig {
+	ota := &node.OTAConfig{Dir: applier.dir, Applier: applier}
+	if applier.harness {
+		quick := 250 * time.Millisecond
+		ota.CanConsent = true
+		ota.AnnouncedUpdateQueryDelay = &quick
 	}
-	if !nodeseam.UseOTAHarness(cfg) {
-		return errors.New("--ota-harness: the node configuration has no OTA requestor to put in harness mode")
-	}
-	return nil
+	return ota
 }
 
 // commissioningFlow is the --custom-flow value as the node's field;
@@ -624,7 +620,10 @@ func commissioningFlow(v uint) node.CommissioningFlow {
 // --advertise=false, the OS host name as SRV target under
 // --mdns-os-hostname.
 func mdnsConfig(f flags) node.MDNS {
-	m := node.MDNS{Off: !f.advertise}
+	if !f.advertise {
+		return node.MDNSOff{}
+	}
+	var m node.MDNSResponder
 	if f.osHostName {
 		if h, err := os.Hostname(); err == nil && h != "" {
 			m.HostName = strings.TrimSuffix(h, ".local")
@@ -698,7 +697,7 @@ func topologyBlock(endpoints []node.EndpointInfo) string {
 	b.WriteString("  topology\n")
 	for i := range endpoints {
 		ep := &endpoints[i]
-		var deviceType uint32
+		var deviceType datatype.DeviceTypeID
 		if len(ep.DeviceTypes) > 0 {
 			deviceType = ep.DeviceTypes[0].ID
 		}
@@ -712,11 +711,9 @@ func topologyBlock(endpoints []node.EndpointInfo) string {
 // matter.js snapshot instead of restating it, so a schema regeneration
 // propagates here without an edit. A device type absent from the snapshot is
 // a programming error in this file, not a runtime condition.
-func deviceTypeRevision(id uint32) uint16 {
-	if dt, ok := schema.DeviceTypeIDOf(id); ok {
-		if rev, ok := schema.DeviceTypeRevision(dt); ok {
-			return rev
-		}
+func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
+	if rev, ok := schema.DeviceTypeRevision(id); ok {
+		return rev
 	}
 	panic(fmt.Sprintf("device type %#06x is not in the matter.js schema snapshot", id))
 }

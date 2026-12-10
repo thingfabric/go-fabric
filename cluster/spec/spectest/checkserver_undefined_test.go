@@ -18,12 +18,12 @@ import (
 // lists event 0x55, neither of which OnOff defines.
 type extraElements struct{ *specserver.Server }
 
-func (e extraElements) MatterAcceptedCommands() []uint32 {
-	return append(slices.Clone(e.Server.MatterAcceptedCommands()), 0x77)
-}
-
-func (e extraElements) MatterEvents() []uint32 {
-	return append(slices.Clone(e.Server.MatterEvents()), 0x55)
+// MatterDescribe implements [contract.ClusterServer].
+func (e extraElements) MatterDescribe() contract.ClusterDescription {
+	d := e.Server.MatterDescribe()
+	d.AcceptedCommands = append(slices.Clone(e.Server.MatterDescribe().AcceptedCommands), 0x77)
+	d.Events = append(slices.Clone(e.Server.MatterDescribe().Events), 0x55)
+	return d
 }
 
 // recordingTB records the errors a check reports instead of failing.

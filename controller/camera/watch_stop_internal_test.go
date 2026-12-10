@@ -3,7 +3,11 @@
 
 package camera
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // TestSweepAfterTheWatchStopped (review II, R2-P1-cam-b-05): a sweep asked
 // for after the watch stopped — a report hook already running when the
@@ -14,7 +18,7 @@ func TestSweepAfterTheWatchStopped(t *testing.T) {
 	t.Parallel()
 	f, w, _, _ := newWatchFixture()
 	w.stop()
-	w.sweep(wCamera, wEndpoint, map[uint16]bool{5: true})
+	w.sweep(datatype.NodeID(wCamera), datatype.EndpointNumber(wEndpoint), map[uint16]bool{5: true})
 	w.work.Wait() // whatever the sweep started has run
 	if _, _, attempts := f.snapshot(); attempts != 0 {
 		t.Fatalf("%d EndSession after the watch stopped, want none", attempts)

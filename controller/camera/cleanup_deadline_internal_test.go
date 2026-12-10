@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestSettleBoundsItsGiveBacks (review II, R2-P6-conc-2210, decision 207,
@@ -70,7 +71,7 @@ type cutWatchIO struct {
 	hadDeadline atomic.Bool
 }
 
-func (c *cutWatchIO) endSession(ctx context.Context, _ uint64, _, _ uint16) error {
+func (c *cutWatchIO) endSession(ctx context.Context, _ datatype.NodeID, _ datatype.EndpointNumber, _ uint16) error {
 	_, ok := ctx.Deadline()
 	c.hadDeadline.Store(ok)
 	<-ctx.Done()
@@ -88,7 +89,7 @@ func TestSweepEndSessionHasTheBudget(t *testing.T) {
 		io := &cutWatchIO{watchIO: serviceWatch{f.svc}}
 		w := newSessionWatch(context.Background(), io, clock.System{}, slog.New(slog.DiscardHandler))
 		start := time.Now()
-		if err := w.endLeftover(psCamera, psEndpoint, 9); err == nil {
+		if err := w.endLeftover(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 9); err == nil {
 			t.Error("an unanswered EndSession succeeded")
 		}
 		if took := time.Since(start); took != deviceCleanupBudget {

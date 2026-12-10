@@ -15,29 +15,30 @@ package activatedcarbonfiltermonitoring
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0072
-	Name             = "ActivatedCarbonFilterMonitoring"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0072
+	Name                         = "ActivatedCarbonFilterMonitoring"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrCondition              uint32 = 0x0000 // percent, CON, R V
-	AttrDegradationDirection   uint32 = 0x0001 // DegradationDirectionEnum, CON, R V, F
-	AttrChangeIndication       uint32 = 0x0002 // ChangeIndicationEnum, M, R V
-	AttrInPlaceIndicator       uint32 = 0x0003 // bool, O, R V
-	AttrLastChangedTime        uint32 = 0x0004 // epoch-s, O, RW VO, X N
-	AttrReplacementProductList uint32 = 0x0005 // list[ReplacementProductStruct], REP, R V, F
+	AttrCondition              datatype.AttributeID = 0x0000 // percent, CON, R V
+	AttrDegradationDirection   datatype.AttributeID = 0x0001 // DegradationDirectionEnum, CON, R V, F
+	AttrChangeIndication       datatype.AttributeID = 0x0002 // ChangeIndicationEnum, M, R V
+	AttrInPlaceIndicator       datatype.AttributeID = 0x0003 // bool, O, R V
+	AttrLastChangedTime        datatype.AttributeID = 0x0004 // epoch-s, O, RW VO, X N
+	AttrReplacementProductList datatype.AttributeID = 0x0005 // list[ReplacementProductStruct], REP, R V, F
 )
 
 // Command ids.
 const (
-	CmdResetCondition uint32 = 0x00 // request → status, O
+	CmdResetCondition datatype.CommandID = 0x00 // request → status, O
 )
 
 // Feature is a ActivatedCarbonFilterMonitoring FeatureMap bit.

@@ -6,9 +6,12 @@ package jointfabric
 import (
 	"context"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -35,18 +38,20 @@ func handler[T any](name string, run func(ctx context.Context, req T) error) spe
 // fabric, or of any fabric while none is recorded, UNSUPPORTED_ACCESS
 // before the command runs (owner decision 129, R2-P6-sec-1103; ahead of
 // connectedhomeip, whose joint-fabric-datastore-server.cpp asks no
-// accessing fabric). A call with no request behind it — the host's — is
-// not fenced.
+// accessing fabric). The node's own call — the host's, under
+// [contract.InternalSubject] — is not fenced; a call whose subject was
+// never stated is.
 func (d *Datastore) anchorOnly(h specserver.CommandHandler) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
-		if _, fabric, request := im.LookupFabricFilter(ctx); request && !d.admits(ctx, fabric) {
+		s := contract.SubjectOf(ctx)
+		if fabric, _ := s.AccessingFabric(); !s.IsInternal() && !d.admits(ctx, fabric) {
 			return nil, spec.Errorf(im.StatusUnsupportedAccess, "JointFabricDatastore: fabric %d is not the anchor fabric", fabric)
 		}
 		return h(ctx, fields)
 	}
 }
 
-func (d *Datastore) commands() map[uint32]specserver.CommandHandler {
+func (d *Datastore) commands() map[datatype.CommandID]specserver.CommandHandler {
 	cmds := d.commandTable()
 	for id, h := range cmds {
 		cmds[id] = d.anchorOnly(h)
@@ -54,8 +59,8 @@ func (d *Datastore) commands() map[uint32]specserver.CommandHandler {
 	return cmds
 }
 
-func (d *Datastore) commandTable() map[uint32]specserver.CommandHandler {
-	return map[uint32]specserver.CommandHandler{
+func (d *Datastore) commandTable() map[datatype.CommandID]specserver.CommandHandler {
+	return map[datatype.CommandID]specserver.CommandHandler{
 		dsdef.CmdAddKeySet: handler("AddKeySet", func(ctx context.Context, r dsdef.AddKeySetRequest) error { // :293-314
 			return d.AddGroupKeySetEntry(ctx, r.GroupKeySet)
 		}),
@@ -81,7 +86,7 @@ func (d *Datastore) commandTable() map[uint32]specserver.CommandHandler {
 			return d.RemoveGroup(ctx, r.GroupId)
 		}),
 		dsdef.CmdAddAdmin: handler("AddAdmin", func(ctx context.Context, r dsdef.AddAdminRequest) error { // :435-465
-			return d.AddAdmin(ctx, AdminEntry(r))
+			return d.AddAdmin(ctx, dsdef.DatastoreAdministratorInformationEntryStruct(r))
 		}),
 		dsdef.CmdUpdateAdmin: handler("UpdateAdmin", func(ctx context.Context, r dsdef.UpdateAdminRequest) error { // :467-489
 			return d.UpdateAdmin(ctx, r.NodeId, r.FriendlyName, r.Icac)
@@ -97,12 +102,17 @@ func (d *Datastore) commandTable() map[uint32]specserver.CommandHandler {
 			if err != nil {
 				return err
 			}
-			bg := context.WithoutCancel(rctx)
-			d.pushes.Add(1)
-			go func() {
-				defer d.pushes.Done()
+			bg, cancel := d.life.Detach(rctx)
+			if err := d.life.Go(func() {
+				defer cancel()
 				_ = d.runRefresh(bg, r.NodeId)
-			}()
+			}); err != nil {
+				// A server closed meanwhile (MatterClose) runs no refresh:
+				// it ends here, as Close would have ended it.
+				cancel()
+				d.endRefresh()
+				return err
+			}
 			return nil
 		}),
 		dsdef.CmdUpdateNode: handler("UpdateNode", func(ctx context.Context, r dsdef.UpdateNodeRequest) error { // :564-584

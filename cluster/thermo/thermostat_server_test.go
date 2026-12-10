@@ -7,39 +7,42 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func newHeatCool() *thermo.ThermostatServer {
-	return thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
+	return mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
 }
 
 func newHeatOnly() *thermo.ThermostatServer {
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT,
+		Features:                tdef.FeatureHeating,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		InitialHeatingSetpoint:  2000,
 	}
-	return thermo.NewThermostatServer(cfg)
+	return mustServer(thermo.NewThermostat(cfg))
 }
 
 func newCoolOnly() *thermo.ThermostatServer {
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureCOOL,
+		Features:                tdef.FeatureCooling,
 		AbsMinCoolSetpointLimit: 1600,
 		AbsMaxCoolSetpointLimit: 3200,
 		InitialCoolingSetpoint:  2600,
 	}
-	return thermo.NewThermostatServer(cfg)
+	return mustServer(thermo.NewThermostat(cfg))
 }
 
 func TestThermostatServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	srv := newHeatCool()
-	if got := srv.MatterClusterID(); got != 0x0201 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0201", got)
+	if got := srv.MatterDescribe().ID; got != 0x0201 {
+		t.Fatalf("description ID = 0x%04X, want 0x0201", got)
 	}
 }
 
@@ -49,18 +52,18 @@ func TestThermostatServer_AUTO_ClearedWithoutHeatCool(t *testing.T) {
 	t.Parallel()
 	// Try to create AUTO with HEAT-only — AUTO must be stripped.
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureAUTO,
+		Features:                tdef.FeatureHeating | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		InitialHeatingSetpoint:  2000,
 	}
-	srv := thermo.NewThermostatServer(cfg)
-	raw, ok := srv.MatterRead(0xFFFC) // FeatureMap
+	srv := mustServer(thermo.NewThermostat(cfg))
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC) // FeatureMap
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
-	fm := raw.(uint32)
-	if fm&thermo.ThermostatFeatureAUTO != 0 {
+	fm := tdef.Feature(raw.(uint32))
+	if fm&tdef.FeatureAutoMode != 0 {
 		t.Errorf("FeatureMap has AUTO bit set (0x%08X) but COOL is absent — AUTO requires HEAT+COOL", fm)
 	}
 }
@@ -72,8 +75,8 @@ func TestThermostatServer_COOL_AttributesGatedByCOOLFeature(t *testing.T) {
 	srv := newHeatOnly()
 
 	attrList := make(map[uint32]bool)
-	for _, id := range srv.MatterAttributes() {
-		attrList[id] = true
+	for _, id := range srv.MatterDescribe().Attributes {
+		attrList[uint32(id)] = true
 	}
 	coolAttrs := []uint32{
 		0x0011, // OccupiedCoolingSetpoint
@@ -84,9 +87,9 @@ func TestThermostatServer_COOL_AttributesGatedByCOOLFeature(t *testing.T) {
 	}
 	for _, id := range coolAttrs {
 		if attrList[id] {
-			t.Errorf("MatterAttributes() contains COOL attr 0x%04X in HEAT-only mode", id)
+			t.Errorf("description Attributes contains COOL attr 0x%04X in HEAT-only mode", id)
 		}
-		_, ok := srv.MatterRead(id)
+		_, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		if ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=true in HEAT-only mode", id)
 		}
@@ -100,8 +103,8 @@ func TestThermostatServer_HEAT_AttributesGatedByHEATFeature(t *testing.T) {
 	srv := newCoolOnly()
 
 	attrList := make(map[uint32]bool)
-	for _, id := range srv.MatterAttributes() {
-		attrList[id] = true
+	for _, id := range srv.MatterDescribe().Attributes {
+		attrList[uint32(id)] = true
 	}
 	heatAttrs := []uint32{
 		0x0012, // OccupiedHeatingSetpoint
@@ -112,9 +115,9 @@ func TestThermostatServer_HEAT_AttributesGatedByHEATFeature(t *testing.T) {
 	}
 	for _, id := range heatAttrs {
 		if attrList[id] {
-			t.Errorf("MatterAttributes() contains HEAT attr 0x%04X in COOL-only mode", id)
+			t.Errorf("description Attributes contains HEAT attr 0x%04X in COOL-only mode", id)
 		}
-		_, ok := srv.MatterRead(id)
+		_, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		if ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=true in COOL-only mode", id)
 		}
@@ -126,13 +129,13 @@ func TestThermostatServer_HEAT_AttributesGatedByHEATFeature(t *testing.T) {
 func TestThermostatServer_MinSetpointDeadBand_RequiresAUTO(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()
-	_, ok := srv.MatterRead(0x0019)
+	_, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0019)
 	if ok {
 		t.Error("MatterRead(MinSetpointDeadBand 0x0019) returned ok=true in HEAT-only (no AUTO feature)")
 	}
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		if id == 0x0019 {
-			t.Error("MatterAttributes() contains MinSetpointDeadBand (0x0019) without AUTO feature")
+			t.Error("description Attributes contains MinSetpointDeadBand (0x0019) without AUTO feature")
 		}
 	}
 }
@@ -142,13 +145,13 @@ func TestThermostatServer_MinSetpointDeadBand_RequiresAUTO(t *testing.T) {
 func TestThermostatServer_LTNE_HidesLocalTemperatureCalibration(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureLTNE,
+		Features:                tdef.FeatureHeating | tdef.FeatureLocalTemperatureNotExposed,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		InitialHeatingSetpoint:  2000,
 	}
-	srv := thermo.NewThermostatServer(cfg)
-	_, ok := srv.MatterRead(0x0010) // LocalTemperatureCalibration
+	srv := mustServer(thermo.NewThermostat(cfg))
+	_, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0010) // LocalTemperatureCalibration
 	if ok {
 		t.Error("MatterRead(LocalTemperatureCalibration 0x0010) returned ok=true when LTNE feature is set")
 	}
@@ -170,9 +173,9 @@ func invokeSetpointRaiseLower(t *testing.T, srv *thermo.ThermostatServer, mode t
 
 // readSetpoint reads an int16 attribute (e.g. occupHeat 0x0012 or
 // occupCool 0x0011) and fails the test if absent.
-func readSetpoint(t *testing.T, srv *thermo.ThermostatServer, attrID uint32, name string) int16 {
+func readSetpoint(t *testing.T, srv *thermo.ThermostatServer, attrID datatype.AttributeID, name string) int16 {
 	t.Helper()
-	raw, ok := srv.MatterRead(attrID)
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("MatterRead(0x%04X %s): ok=false", attrID, name)
 	}
@@ -227,7 +230,7 @@ func TestSetpointRaiseLower_Both_NoClamp(t *testing.T) {
 func TestSetpointRaiseLower_Both_HeatingLimited(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 2100, // tight ceiling so heat overshoots
 		AbsMinCoolSetpointLimit: 1600,
@@ -235,7 +238,7 @@ func TestSetpointRaiseLower_Both_HeatingLimited(t *testing.T) {
 		InitialHeatingSetpoint:  2000,
 		InitialCoolingSetpoint:  2600,
 	}
-	srv := thermo.NewThermostatServer(cfg)
+	srv := mustServer(thermo.NewThermostat(cfg))
 
 	// amount=+12 → delta=+120; heating overshoots by 20, cooling has room
 	invokeSetpointRaiseLower(t, srv, tdef.SetpointRaiseLowerModeBoth, 12)
@@ -277,7 +280,7 @@ func TestSetpointRaiseLower_Both_HeatingLimited(t *testing.T) {
 func TestSetpointRaiseLower_Both_CoolingLimited(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		AbsMinCoolSetpointLimit: 1600,
@@ -285,7 +288,7 @@ func TestSetpointRaiseLower_Both_CoolingLimited(t *testing.T) {
 		InitialHeatingSetpoint:  2000,
 		InitialCoolingSetpoint:  2600,
 	}
-	srv := thermo.NewThermostatServer(cfg)
+	srv := mustServer(thermo.NewThermostat(cfg))
 
 	// amount=+12 → delta=+120; cooling overshoots by 20, heating has room
 	invokeSetpointRaiseLower(t, srv, tdef.SetpointRaiseLowerModeBoth, 12)
@@ -309,10 +312,10 @@ func TestSetpointRaiseLower_Both_CoolingLimited(t *testing.T) {
 func TestThermostatServer_Write_OccupiedHeatingSetpoint(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()
-	if err := srv.MatterWrite(context.Background(), 0x0012, int16(2200)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012, int16(2200)); err != nil {
 		t.Fatalf("MatterWrite OccupiedHeatingSetpoint: %v", err)
 	}
-	raw, ok := srv.MatterRead(0x0012)
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 	if !ok {
 		t.Fatal("MatterRead OccupiedHeatingSetpoint after write: ok=false")
 	}
@@ -329,8 +332,7 @@ func TestThermostatServer_Write_OccupiedHeatingSetpoint(t *testing.T) {
 // failed the whole Write.
 func TestMatterWriteAcceptsDecoderWidths(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	const (
 		attrSystemMode              = 0x001C
 		attrOccupiedHeatingSetpoint = 0x0012
@@ -338,12 +340,12 @@ func TestMatterWriteAcceptsDecoderWidths(t *testing.T) {
 
 	// SystemMode (enum8) arrives as uint64 from the decoder.
 	srv := newHeatCool()
-	if err := srv.MatterWrite(ctx, attrSystemMode, uint64(4)); err != nil {
+	if _, err := srv.MatterWrite(ctx, attrSystemMode, uint64(4)); err != nil {
 		t.Fatalf("SystemMode write with uint64(4) must succeed, got: %v", err)
 	}
 
 	// Heating setpoint (int16) arrives as int64 from the decoder.
-	if err := srv.MatterWrite(ctx, attrOccupiedHeatingSetpoint, int64(2100)); err != nil {
+	if _, err := srv.MatterWrite(ctx, attrOccupiedHeatingSetpoint, int64(2100)); err != nil {
 		t.Fatalf("OccupiedHeatingSetpoint write with int64(2100) must succeed, got: %v", err)
 	}
 }

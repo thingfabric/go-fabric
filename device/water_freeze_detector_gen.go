@@ -6,16 +6,18 @@
 package device
 
 import (
+	"context"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // WaterFreezeDetector device type identity: 0x0041, revision 2.
 const (
-	WaterFreezeDetectorID       schema.DeviceTypeID = 0x0041
-	WaterFreezeDetectorRevision uint16              = 2
+	WaterFreezeDetectorID       datatype.DeviceTypeID = 0x0041
+	WaterFreezeDetectorRevision uint16                = 2
 )
 
 // WaterFreezeDetectorType returns the WaterFreezeDetector device type, matter.js's packages/node/src/devices/water-freeze-detector.ts;
@@ -55,8 +57,8 @@ type WaterFreezeDetector struct{ *Device }
 // NewWaterFreezeDetector returns a WaterFreezeDetector device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type WaterFreezeDetectorID (see [New]).
-func NewWaterFreezeDetector(opts Options, decls ...Declaration) (*WaterFreezeDetector, error) {
-	d, err := FromSpec(Spec{Type: WaterFreezeDetectorID, Options: opts, Declarations: decls})
+func NewWaterFreezeDetector(ctx context.Context, opts Options, decls ...Declaration) (*WaterFreezeDetector, error) {
+	d, err := FromSpec(ctx, Spec{Type: WaterFreezeDetectorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

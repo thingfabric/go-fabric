@@ -6,15 +6,17 @@
 package device
 
 import (
+	"context"
 	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // DoorLock device type identity: 0x000A, revision 4.
 const (
-	DoorLockID       schema.DeviceTypeID = 0x000A
-	DoorLockRevision uint16              = 4
+	DoorLockID       datatype.DeviceTypeID = 0x000A
+	DoorLockRevision uint16                = 4
 )
 
 // DoorLockType returns the DoorLock device type, matter.js's packages/node/src/devices/door-lock.ts;
@@ -46,8 +48,8 @@ type DoorLock struct{ *Device }
 // NewDoorLock returns a DoorLock device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type DoorLockID (see [New]).
-func NewDoorLock(opts Options, decls ...Declaration) (*DoorLock, error) {
-	d, err := FromSpec(Spec{Type: DoorLockID, Options: opts, Declarations: decls})
+func NewDoorLock(ctx context.Context, opts Options, decls ...Declaration) (*DoorLock, error) {
+	d, err := FromSpec(ctx, Spec{Type: DoorLockID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

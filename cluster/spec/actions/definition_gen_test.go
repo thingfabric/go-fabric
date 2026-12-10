@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -41,7 +42,7 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
 	spectest.RoundTrip(t, ActionStruct{ActionId: uint16(1), Name: "x", Type: ActionTypeEnum(0), EndpointListId: uint16(1), SupportedCommands: CommandBits(1 << 0), State: ActionStateEnum(0)}, spec.DecodeStruct[ActionStruct])
-	spectest.RoundTrip(t, EndpointListStruct{EndpointListId: uint16(1), Name: "x", Type: EndpointListTypeEnum(0), Endpoints: []uint16{uint16(1)}}, spec.DecodeStruct[EndpointListStruct])
+	spectest.RoundTrip(t, EndpointListStruct{EndpointListId: uint16(1), Name: "x", Type: EndpointListTypeEnum(0), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}}, spec.DecodeStruct[EndpointListStruct])
 	spectest.RoundTripCommand(t, Definition, CmdInstantAction, spec.Request, InstantActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
 	spectest.RoundTripCommand(t, Definition, CmdInstantActionWithTransition, spec.Request, InstantActionWithTransitionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1)), TransitionTime: uint16(1)})
 	spectest.RoundTripCommand(t, Definition, CmdStartAction, spec.Request, StartActionRequest{ActionId: uint16(1), InvokeId: spectest.Ptr(uint32(1))})
@@ -57,7 +58,7 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTripEvent(t, Definition, EventStateChanged, StateChangedEvent{ActionId: uint16(1), InvokeId: uint32(1), NewState: ActionStateEnum(0)})
 	spectest.RoundTripEvent(t, Definition, EventActionFailed, ActionFailedEvent{ActionId: uint16(1), InvokeId: uint32(1), NewState: ActionStateEnum(0), Error: ActionErrorEnum(0)})
 	spectest.RoundTripAttribute(t, Definition, AttrActionList, spec.List[ActionStruct]([]ActionStruct{ActionStruct{ActionId: uint16(1), Name: "x", Type: ActionTypeEnum(0), EndpointListId: uint16(1), SupportedCommands: CommandBits(1 << 0), State: ActionStateEnum(0)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrEndpointLists, spec.List[EndpointListStruct]([]EndpointListStruct{EndpointListStruct{EndpointListId: uint16(1), Name: "x", Type: EndpointListTypeEnum(0), Endpoints: []uint16{uint16(1)}}}))
+	spectest.RoundTripAttribute(t, Definition, AttrEndpointLists, spec.List[EndpointListStruct]([]EndpointListStruct{EndpointListStruct{EndpointListId: uint16(1), Name: "x", Type: EndpointListTypeEnum(0), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -111,18 +112,18 @@ func TestTypedServer(t *testing.T) {
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
 		ActionList:    spectest.Ptr([]ActionStruct{ActionStruct{ActionId: uint16(1), Name: "x", Type: ActionTypeEnum(0), EndpointListId: uint16(1), SupportedCommands: CommandBits(1 << 0), State: ActionStateEnum(0)}}),
-		EndpointLists: spectest.Ptr([]EndpointListStruct{EndpointListStruct{EndpointListId: uint16(1), Name: "x", Type: EndpointListTypeEnum(0), Endpoints: []uint16{uint16(1)}}}),
+		EndpointLists: spectest.Ptr([]EndpointListStruct{EndpointListStruct{EndpointListId: uint16(1), Name: "x", Type: EndpointListTypeEnum(0), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}}}),
 		SetupUrl:      spectest.Ptr("x"),
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -149,7 +150,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleInstantAction(func(context.Context, InstantActionRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
@@ -198,7 +199,7 @@ func TestTypedServer(t *testing.T) {
 		t.Errorf("RecordActionFailed on a server without EmitEvent: %v", err)
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -224,10 +225,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 12 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdInstantAction}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdInstantAction}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []uint32{EventStateChanged}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: []datatype.EventID{EventStateChanged}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

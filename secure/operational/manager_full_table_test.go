@@ -6,6 +6,8 @@ package operational
 import (
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestAllocateIDAtAFullTableTakesTheOldestPlaceholderWithoutAWalk: at a full
@@ -26,11 +28,11 @@ func TestAllocateIDAtAFullTableTakesTheOldestPlaceholderWithoutAWalk(t *testing.
 		if i == 0 {
 			first = stake
 		}
-		order = append(order, stake.ID)
+		order = append(order, uint16(stake.ID))
 	}
 	// A released placeholder leaves the queue as it leaves the table.
 	m.ReleaseStake(first)
-	if stake, err := m.AllocateStake(); err != nil || stake.ID != order[0] {
+	if stake, err := m.AllocateStake(); err != nil || stake.ID != datatype.SessionID(order[0]) {
 		t.Fatalf("AllocateStake with one free id = (%d, %v), want (%d, nil)", stake.ID, err, order[0])
 	}
 	order = append(order[1:], order[0])
@@ -41,7 +43,7 @@ func TestAllocateIDAtAFullTableTakesTheOldestPlaceholderWithoutAWalk(t *testing.
 		if err != nil {
 			t.Fatalf("AllocateStake at a full table: %v", err)
 		}
-		if stake.ID != want {
+		if stake.ID != datatype.SessionID(want) {
 			t.Fatalf("allocation %d at a full table took id %d, want the oldest placeholder %d", i, stake.ID, want)
 		}
 	}

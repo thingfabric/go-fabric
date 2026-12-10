@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
@@ -31,10 +32,6 @@ import (
 // (ControllerCommissioningFlow.ts:536-656 at db021da0). The trust
 // verification's stage machine and the Vendor ID Verification are
 // client/jcm's.
-
-// TrustInfo is what the trust verification found about the device's
-// administrator (connectedhomeip TrustVerificationInfo).
-type TrustInfo = jcm.Info
 
 // JointFabricOptions turns on Joint Commissioning ([Options].JointFabric).
 type JointFabricOptions struct {
@@ -55,7 +52,7 @@ type JointFabricOptions struct {
 	// returned; a Consent that ignores ctx runs on until it returns and
 	// its answer is dropped (review II, R2-P6-fsm-1860, owner decision
 	// 215).
-	Consent func(ctx context.Context, info TrustInfo) (bool, error)
+	Consent func(ctx context.Context, info jcm.Info) (bool, error)
 	// TrustAnchors finds the globally trusted root of the administrator's
 	// vendor (the DCL's Operational Trust Anchors). nil fails the Vendor ID
 	// Verification (VENDOR_ID_VERIFICATION_FAILED, cause
@@ -178,7 +175,7 @@ func (t *jcmTrust) parseAdminFabricIndexAndEndpointID(r *interaction.Report) err
 		if a.Path.Cluster != jfadef.ClusterID || a.Path.Attribute != jfadef.AttrAdministratorFabricIndex {
 			continue
 		}
-		idx, isNull, ok := reportedUint[uint8](t.logger(), "AdministratorFabricIndex", 8, a.Value)
+		idx, isNull, ok := reportedUint[datatype.FabricIndex](t.logger(), "AdministratorFabricIndex", 8, a.Value)
 		if !ok {
 			continue
 		}
@@ -211,14 +208,14 @@ func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 			if vvs, has := field(fabricDef, fd, "VidVerificationStatement"); has && vvs != nil { // :158-164
 				return fmt.Errorf("%w: a VID Verification Statement is not supported, Joint Fabric requires an ICA", errJCMParse)
 			}
-			if idx, has := fieldUint[uint8](fabricDef, fd, "FabricIndex"); has && idx == t.info.AdminFabricIndex { // :166-181
+			if idx, has := fieldUint[datatype.FabricIndex](fabricDef, fd, "FabricIndex"); has && idx == t.info.AdminFabricIndex { // :166-181
 				rootKey, _ := fieldBytes(fabricDef, fd, "RootPublicKey")
 				if len(rootKey) != 65 {
 					return fmt.Errorf("%w: root public key of %d bytes", errJCMParse, len(rootKey))
 				}
 				t.info.RootPublicKey = slices.Clone(rootKey)
-				t.info.AdminVendorID, _ = fieldUint[uint16](fabricDef, fd, "VendorId")
-				t.info.AdminFabricID, _ = fieldUint[uint64](fabricDef, fd, "FabricId")
+				t.info.AdminVendorID, _ = fieldUint[datatype.VendorID](fabricDef, fd, "VendorId")
+				t.info.AdminFabricID, _ = fieldUint[datatype.FabricID](fabricDef, fd, "FabricId")
 				found = true
 				break
 			}
@@ -235,7 +232,7 @@ func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 	}
 	if ok {
 		for _, n := range nocs { // :195-217
-			if idx, has := fieldUint[uint8](nocDef, n, "FabricIndex"); !has || idx != t.info.AdminFabricIndex {
+			if idx, has := fieldUint[datatype.FabricIndex](nocDef, n, "FabricIndex"); !has || idx != t.info.AdminFabricIndex {
 				continue
 			}
 			noc, _ := fieldBytes(nocDef, n, "Noc")
@@ -449,7 +446,7 @@ func (t *jcmTrust) askUserForConsent(ctx context.Context) jcm.Result {
 type flowSigner struct{ f *flow }
 
 // SignVIDVerification implements [jcm.Signer].
-func (s flowSigner) SignVIDVerification(ctx context.Context, fabricIndex uint8, challenge []byte) (opcredsdef.SignVidVerificationResponse, []byte, error) {
+func (s flowSigner) SignVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, challenge []byte) (opcredsdef.SignVidVerificationResponse, []byte, error) {
 	res, err := s.f.invoke(ctx, opCredsCluster, opcredsdef.CmdSignVidVerificationRequest, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: challenge}, false)
 	if err != nil {
 		return opcredsdef.SignVidVerificationResponse{}, nil, err

@@ -9,9 +9,12 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -20,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/transport/btp"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // echo is a peripheral that answers every unsecured Matter message with
@@ -29,7 +33,7 @@ func echo(t *testing.T, got chan<- message.ProtocolHeader) *bletest.Peripheral {
 	return &bletest.Peripheral{
 		Address: "11:22:33:44:55:66", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001, ATTMTU: 100,
 		Serve: func(conn *btp.Conn) (func([]byte), func()) {
-			var counter uint32 = 7
+			var counter datatype.MessageCounter = 7
 			return func(msg []byte) {
 				hdr, hl, err := message.UnmarshalHeader(msg)
 				if err != nil {
@@ -44,8 +48,8 @@ func echo(t *testing.T, got chan<- message.ProtocolHeader) *bletest.Peripheral {
 				got <- proto
 				counter++
 				rh := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
-				rp := message.ProtocolHeader{NeedsAck: true, Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
-				out := append(rh.Marshal(), rp.Marshal()...)
+				rp := message.ProtocolHeader{NeedsAck: true, Opcode: uint8(mrp.SCOpcodePBKDFParamResponse), ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
+				out := append(headerBytes(rh), headerBytes(rp)...)
 				_ = conn.Send(append(out, msg[hl+pl:]...))
 			}, nil
 		},
@@ -62,10 +66,10 @@ func TestDialRunsExchangesWithoutMRP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ch.Peripheral().Address != p.Address || ch.Conn().Session().FragmentSize() != 97 || ch.PeerAddress() == nil {
-		t.Fatalf("channel %v %d %v", ch.Peripheral(), ch.Conn().Session().FragmentSize(), ch.PeerAddress())
+	if ch.Peripheral().Address != p.Address || ch.Conn().Session().FragmentSize() != 97 || ch.Route() != route.BLE(p.Address) {
+		t.Fatalf("channel %v %d %v", ch.Peripheral(), ch.Conn().Session().FragmentSize(), ch.Route())
 	}
-	s, err := ch.Exchanges().NewUnsecuredSession(ch.PeerAddress(), nil)
+	s, err := ch.Exchanges().NewUnsecuredSession(ch.Route(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +79,7 @@ func TestDialRunsExchangesWithoutMRP(t *testing.T) {
 	}
 	payload := make([]byte, 300) // several BTP segments
 	payload[299] = 0x5a
-	if err := x.Send(ctx, mrp.SCOpcodePBKDFParamRequest, payload, exchange.SendOptions{}); err != nil {
+	if err := x.Send(ctx, uint8(mrp.SCOpcodePBKDFParamRequest), payload, exchange.SendOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if proto := <-got; proto.NeedsAck || proto.HasAck {
@@ -85,10 +89,10 @@ func TestDialRunsExchangesWithoutMRP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if msg.Opcode != mrp.SCOpcodePBKDFParamResponse || len(msg.Payload) != 300 || msg.Payload[299] != 0x5a || msg.RequiresAck {
+	if mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse || len(msg.Payload) != 300 || msg.Payload[299] != 0x5a || msg.RequiresAck {
 		t.Fatalf("response %+v", msg)
 	}
-	if err := ch.Close(); err != nil {
+	if err := ch.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -276,6 +280,30 @@ func (c *answeringConnCentral) Connect(context.Context, ble.Peripheral) (ble.Con
 	return c.conn, nil
 }
 
+// TestCloseWaitsForTheRenegotiation: a renegotiation in flight — its
+// handshake write hanging — has ended when Close returns (ADR 0026
+// principle 5): Close ends the channel's life, which the handshake runs
+// under, and waits for the renegotiation's goroutine.
+func TestCloseWaitsForTheRenegotiation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		clock := clocktest.New(time.Unix(0, 0))
+		peer := newStallPeer(btp.MinimumATTMTU)
+		peer.p.Faults.HangHandshakeWriteFrom = 2
+		rec := &recorder{}
+		ch, err := ble.Dial(t.Context(), bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address},
+			ble.DialOptions{Clock: clock, Logger: slog.New(rec)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stall(t, clock, ch, peer, []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99})
+		synctest.Wait()
+		_ = ch.Close(context.Background())
+		if !slices.Contains(rec.seen(), "matter.ble.renegotiation_ended_by_close") {
+			t.Errorf("Close returned before the renegotiation ended (log %q)", rec.seen())
+		}
+	})
+}
+
 // TestCloseDetachesTheC2Handler: data on C2 after Close reaches no
 // session — matter.js's close detaches the handler
 // (packages/nodejs-ble/src/NobleBleChannel.ts:1010 at b25ed960).
@@ -287,7 +315,7 @@ func TestCloseDetachesTheC2Handler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ch.Close(); err != nil {
+	if err := ch.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	conn.indicate([]byte{0x05, 0x00, 0x00, 0x00})
@@ -349,8 +377,8 @@ func sized(t *testing.T, total int) *bletest.Peripheral {
 					return
 				}
 				rh := message.Header{MessageCounter: 9, DestSize: message.DestNodeID, DestNodeID: hdr.SourceNodeID}
-				rp := message.ProtocolHeader{Opcode: mrp.SCOpcodePBKDFParamResponse, ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
-				out := append(rh.Marshal(), rp.Marshal()...)
+				rp := message.ProtocolHeader{Opcode: uint8(mrp.SCOpcodePBKDFParamResponse), ExchangeID: proto.ExchangeID, ProtocolID: proto.ProtocolID}
+				out := append(headerBytes(rh), headerBytes(rp)...)
 				// Past Conn.Send's 1232-byte cap: the session takes up to
 				// the 16-bit declared length, as a hostile peer sends.
 				if err := conn.Session().Send(append(out, make([]byte, total-len(out))...)); err != nil {
@@ -379,7 +407,7 @@ func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 			cancel()
 			t.Fatal(err)
 		}
-		s, err := ch.Exchanges().NewUnsecuredSession(ch.PeerAddress(), nil)
+		s, err := ch.Exchanges().NewUnsecuredSession(ch.Route(), nil)
 		if err != nil {
 			cancel()
 			t.Fatal(err)
@@ -389,16 +417,16 @@ func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 			cancel()
 			t.Fatal(err)
 		}
-		if err := x.Send(ctx, mrp.SCOpcodePBKDFParamRequest, []byte{1}, exchange.SendOptions{}); err != nil {
+		if err := x.Send(ctx, uint8(mrp.SCOpcodePBKDFParamRequest), []byte{1}, exchange.SendOptions{}); err != nil {
 			cancel()
 			t.Fatal(err)
 		}
 		if tc.delivered {
 			msg, err := x.Next(ctx, exchange.ReceiveOptions{})
-			if err != nil || msg.Opcode != mrp.SCOpcodePBKDFParamResponse {
+			if err != nil || mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse {
 				t.Fatalf("%d bytes: response %+v, %v", tc.total, msg, err)
 			}
-			_ = ch.Close()
+			_ = ch.Close(context.Background())
 		} else {
 			select {
 			case <-ch.Closed():
@@ -414,4 +442,126 @@ func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 		}
 		cancel()
 	}
+}
+
+// TestCloseWithAnExpiredContextReleases (#739, ADR 0026 P5): a Close
+// whose ctx is already done releases the channel all the same — its life
+// ended, the manager, the BTP session and the GATT connection closed, as
+// the peripheral's C2 unsubscribe and the central's disconnect show —
+// and returns without waiting: nil when nothing was left to wait for,
+// else an error wrapping ctx's. The renegotiation in flight ends on the
+// life Close ended, and synctest.Test fails on a goroutine left behind.
+func TestCloseWithAnExpiredContextReleases(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		clock := clocktest.New(time.Unix(0, 0))
+		peer := newStallPeer(btp.MinimumATTMTU)
+		peer.p.Faults.HangHandshakeWriteFrom = 2
+		rec := &recorder{}
+		central := &disconnectCentral{Central: bletest.NewCentral(peer.p)}
+		ch, err := ble.Dial(t.Context(), central, ble.Peripheral{Address: peer.p.Address},
+			ble.DialOptions{Clock: clock, Logger: slog.New(rec)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stall(t, clock, ch, peer, []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99})
+		synctest.Wait()
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if err := ch.Close(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("Close with an expired ctx = %v, want nil or context.Canceled", err)
+		}
+		select {
+		case <-ch.Closed():
+		default:
+			t.Fatal("Close with an expired ctx left the channel open")
+		}
+		if got := peer.p.Observed().Unsubscribes; got != 1 {
+			t.Errorf("the peripheral saw %d C2 unsubscribes, want 1", got)
+		}
+		if !central.disconnected.Load() {
+			t.Error("Close with an expired ctx left the GATT connection up")
+		}
+		synctest.Wait()
+		if !slices.Contains(rec.seen(), "matter.ble.renegotiation_ended_by_close") {
+			t.Errorf("the renegotiation did not end on the closed life (log %q)", rec.seen())
+		}
+	})
+}
+
+// disconnectCentral is a central whose connections record their
+// Disconnect: what the peripheral side of bletest does not observe.
+type disconnectCentral struct {
+	ble.Central
+	disconnected atomic.Bool
+}
+
+func (c *disconnectCentral) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection, error) {
+	conn, err := c.Central.Connect(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return &disconnectRecorder{Connection: conn, c: c}, nil
+}
+
+// disconnectRecorder is a connection of disconnectCentral.
+type disconnectRecorder struct {
+	ble.Connection
+	c *disconnectCentral
+}
+
+func (r *disconnectRecorder) Disconnect() error {
+	r.c.disconnected.Store(true)
+	return r.Connection.Disconnect()
+}
+
+// TestCloseReleasesBeforeItWaitsForAHandler (#739, ADR 0026 P5): Close
+// with a live ctx releases the channel — the BTP session closed, which
+// unsubscribes C2, the GATT connection dropped, Closed fired — before it
+// waits for a handler of the exchange manager that blocks in host code;
+// only Close's return waits for that handler. A Close that waited first
+// would hold the link for as long as the host code blocks.
+func TestCloseReleasesBeforeItWaitsForAHandler(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		clock := clocktest.New(time.Unix(0, 0))
+		peer := newStallPeer(btp.MinimumATTMTU)
+		central := &disconnectCentral{Central: bletest.NewCentral(peer.p)}
+		ch, err := ble.Dial(t.Context(), central, ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Clock: clock})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entered, unblock := make(chan struct{}), make(chan struct{})
+		ch.Exchanges().SetCheckInReceiver(func([]byte) bool {
+			close(entered)
+			<-unblock // host code that blocks
+			return false
+		})
+		// An ICD Check-In the peer opens: its handler runs on a goroutine
+		// of the manager, which the manager's Close waits for.
+		hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xBBBB}
+		proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodeIcdCheckIn), ExchangeID: 0x5001, ProtocolID: mrp.SecureChannelProtocolID}
+		ch.Exchanges().HandleMessage(append(append(headerBytes(hdr), headerBytes(proto)...), 0x01), ch.Route())
+		<-entered
+
+		closed := make(chan error, 1)
+		go func() { closed <- ch.Close(context.Background()) }()
+		synctest.Wait()
+		if !isClosed(ch.Closed()) {
+			t.Error("Closed has not fired while the handler blocks")
+		}
+		if got := peer.p.Observed().Unsubscribes; got != 1 {
+			t.Errorf("the peripheral saw %d C2 unsubscribes while the handler blocks, want 1", got)
+		}
+		if !central.disconnected.Load() {
+			t.Error("the GATT connection is still up while the handler blocks")
+		}
+		select {
+		case err := <-closed:
+			t.Fatalf("Close returned %v before the handler did", err)
+		default:
+		}
+		close(unblock)
+		if err := <-closed; err != nil {
+			t.Fatalf("Close = %v", err)
+		}
+	})
 }

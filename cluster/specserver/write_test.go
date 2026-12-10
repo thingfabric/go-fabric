@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -33,7 +34,7 @@ func op(o spec.ConformanceOp, args ...spec.Conformance) spec.Conformance {
 	return spec.Conformance{Op: o, Args: args}
 }
 
-func rw(id uint32, n string, t spec.Type, q spec.Quality, c spec.Constraint) spec.Attribute {
+func rw(id datatype.AttributeID, n string, t spec.Type, q spec.Quality, c spec.Constraint) spec.Attribute {
 	return spec.Attribute{
 		ID: id, Name: n, Type: t, Conformance: op(spec.ConfMandatory),
 		Access: spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate}, Quality: q, Constraint: c,
@@ -82,7 +83,7 @@ func TestValidateWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	peers := func(id uint32) (any, bool) {
+	peers := func(id datatype.AttributeID) (any, bool) {
 		switch id {
 		case 12:
 			return float32(0.5), true
@@ -92,7 +93,7 @@ func TestValidateWrite(t *testing.T) {
 		return nil, false
 	}
 	ok := []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value any
 		want  any
 	}{
@@ -130,7 +131,7 @@ func TestValidateWrite(t *testing.T) {
 		}
 	}
 	bad := []struct {
-		attr   uint32
+		attr   datatype.AttributeID
 		value  any
 		status im.StatusCode
 	}{
@@ -180,5 +181,38 @@ func TestValidateWrite(t *testing.T) {
 	}
 	if e := (&spec.StatusError{Status: im.StatusFailure, Msg: "m"}); e.Error() != "m" || e.MatterStatusCode() != im.StatusFailure {
 		t.Error("StatusError")
+	}
+}
+
+// TestValidateWriteGlobalIsUnsupportedWrite holds the direct write on a
+// global attribute to UNSUPPORTED_WRITE, the status the dispatcher answers
+// on the wire (endpoint/dispatcher.go, WriteAuthorized) — the generated
+// definitions do not list the globals, so without the early answer a
+// direct MatterWrite reported UNSUPPORTED_ATTRIBUTE (fact-w6-c4 P1). The
+// IDs either side of the range stay UNSUPPORTED_ATTRIBUTE.
+func TestValidateWriteGlobalIsUnsupportedWrite(t *testing.T) {
+	t.Parallel()
+	inst, err := specserver.NewElements(writeCluster, specserver.Selection{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		attr   datatype.AttributeID
+		value  any
+		status im.StatusCode
+	}{
+		{"GeneratedCommandList", spec.AttrGeneratedCommandList, []any{}, im.StatusUnsupportedWrite},
+		{"AcceptedCommandList", spec.AttrAcceptedCommandList, []any{}, im.StatusUnsupportedWrite},
+		{"EventList", spec.AttrEventList, []any{}, im.StatusUnsupportedWrite},
+		{"AttributeList", spec.AttrAttributeList, []any{}, im.StatusUnsupportedWrite},
+		{"FeatureMap", spec.AttrFeatureMap, uint32(1), im.StatusUnsupportedWrite},
+		{"ClusterRevision", spec.AttrClusterRevision, uint16(1), im.StatusUnsupportedWrite},
+		{"below the range", 0xFFF7, uint8(1), im.StatusUnsupportedAttribute},
+		{"above the range", 0xFFFE, uint8(1), im.StatusUnsupportedAttribute},
+	} {
+		if _, err := inst.ValidateWrite(tc.attr, tc.value, nil); statusOf(err) != tc.status {
+			t.Errorf("%s (0x%04X): %v, want status 0x%02X", tc.name, uint32(tc.attr), err, uint8(tc.status))
+		}
 	}
 }

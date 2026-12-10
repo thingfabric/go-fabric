@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
-	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 )
@@ -19,7 +19,7 @@ import (
 // opPort is an OperationalState host port: every command succeeds.
 type opPort struct{}
 
-func (opPort) HandleOperationalCommand(context.Context, uint32) (opdef.ErrorStateStruct, error) {
+func (opPort) HandleOperationalCommand(context.Context, datatype.CommandID) (opdef.ErrorStateStruct, error) {
 	return opdef.ErrorStateStruct{}, nil
 }
 
@@ -37,23 +37,19 @@ func TestDeclaredCommandNeedsAHandler(t *testing.T) {
 	stopped := opdef.OperationalStateStopped
 	build := func(d opdef.Declare) (*device.Device, error) {
 		d.Initial.OperationalState = &stopped
-		return device.New(device.LaundryWasherType(), device.Options{StableKey: endpoint.StringKey("washer"), Name: "washer"}, d)
+		return device.New(context.Background(), device.LaundryWasherType(), device.Options{StableKey: endpoint.StringKey("washer"), Name: "washer"}, d)
 	}
-	accepted := func(t *testing.T, d *device.Device) []uint32 {
+	accepted := func(t *testing.T, d *device.Device) []datatype.CommandID {
 		t.Helper()
-		lister, ok := d.Server(opdef.ClusterID).(contract.ClusterCommandLister)
-		if !ok {
-			t.Fatalf("OperationalState server %T lists no commands", d.Server(opdef.ClusterID))
-		}
-		return lister.MatterAcceptedCommands()
+		return d.Server(opdef.ClusterID).MatterDescribe().AcceptedCommands
 	}
 
-	_, err := build(opdef.Declare{Commands: []uint32{opdef.CmdPause}})
+	_, err := build(opdef.Declare{Commands: []datatype.CommandID{opdef.CmdPause}})
 	if !errors.Is(err, device.ErrConfiguration) || !strings.Contains(err.Error(), "Pause (0x00)") {
 		t.Errorf("Pause declared without a handler = %v, want ErrConfiguration naming Pause (0x00)", err)
 	}
 
-	d, err := build(opdef.Declare{Commands: []uint32{opdef.CmdPause}, HandlePause: func(context.Context, opdef.PauseRequest) (opdef.OperationalCommandResponse, error) {
+	d, err := build(opdef.Declare{Commands: []datatype.CommandID{opdef.CmdPause}, HandlePause: func(context.Context, opdef.PauseRequest) (opdef.OperationalCommandResponse, error) {
 		return opdef.OperationalCommandResponse{}, nil
 	}})
 	if err != nil {
@@ -70,7 +66,7 @@ func TestDeclaredCommandNeedsAHandler(t *testing.T) {
 		states = append(states, opdef.OperationalStateStruct{OperationalStateId: id})
 	}
 	d, err = build(opdef.Declare{
-		Commands: []uint32{opdef.CmdPause, opdef.CmdResume}, CommandHandler: opPort{},
+		Commands: []datatype.CommandID{opdef.CmdPause, opdef.CmdResume}, CommandHandler: opPort{},
 		Initial: opdef.Patch{OperationalStateList: &states},
 	})
 	if err != nil {

@@ -11,6 +11,8 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/im"
 )
@@ -124,7 +126,7 @@ func mappedType(t reflect.Type) (FieldMap, bool) {
 // attribute def does not define, or a value the definition did not decode
 // (a raw [spec.Node]), is not judged. A refusal is a [spec.StatusError] with
 // CONSTRAINT_ERROR.
-func CheckWrite(def *spec.Cluster, features, attrID uint32, value any, peers Siblings) error {
+func CheckWrite(def *spec.Cluster, features uint32, attrID datatype.AttributeID, value any, peers Siblings) error {
 	a := def.Attribute(attrID)
 	if a == nil {
 		return nil
@@ -134,7 +136,7 @@ func CheckWrite(def *spec.Cluster, features, attrID uint32, value any, peers Sib
 	}
 	i := &Elements{def: def, features: features}
 	t, c := held(a.Type, a.Constraint, a.Relaxed)
-	v := underlying(value)
+	v := specbase.Underlying(value)
 	if _, err := i.checkValueIn(a.Name, t, a.Quality.Nullable, c, v, peers, nameScope{peers: peers, written: true}); err != nil {
 		return err
 	}

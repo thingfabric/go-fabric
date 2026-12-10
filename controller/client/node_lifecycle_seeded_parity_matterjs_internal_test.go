@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 const (
@@ -39,13 +40,13 @@ const (
 // PartsList parts (nil: not reported); the root's ServerList names
 // BasicInformation unless !withBasicInformation, and then the report
 // carries its cluster.
-func descriptorReports(ep uint16, dts []uint64, parts []uint16, withBasicInformation bool) *report {
+func descriptorReports(ep datatype.EndpointNumber, dts []uint64, parts []uint16, withBasicInformation bool) *report {
 	b := &report{}
 	servers := []uint64{uint64(descriptor.ClusterID)}
 	if ep == 0 && withBasicInformation {
 		servers = append(servers, clBasicInfo)
 	}
-	values := map[uint32]spec.Node{
+	values := map[datatype.AttributeID]spec.Node{
 		descriptor.AttrServerList: listNode(servers...),
 		descriptor.AttrClientList: listNode(),
 	}
@@ -57,7 +58,7 @@ func descriptorReports(ep uint16, dts []uint64, parts []uint16, withBasicInforma
 	}
 	b.cluster(ep, descriptor.ClusterID, 0, values)
 	if ep == 0 && withBasicInformation {
-		b.cluster(0, clBasicInfo, 0, map[uint32]spec.Node{0: uintNode(17)})
+		b.cluster(0, clBasicInfo, 0, map[datatype.AttributeID]spec.Node{0: uintNode(17)})
 	}
 	return b
 }
@@ -73,11 +74,13 @@ type seededNode struct {
 func newSeededNode(t *testing.T, st Store) *seededNode {
 	t.Helper()
 	s := &seededNode{logs: &logRecorder{}}
-	n, err := New(Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Hooks: Hooks{Seeded: func() {
-		s.mu.Lock()
-		s.hits++
-		s.mu.Unlock()
-	}}, Logger: slog.New(s.logs)})
+	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), observe: func(n *Node) {
+		n.OnSeeded(func() {
+			s.mu.Lock()
+			s.hits++
+			s.mu.Unlock()
+		})
+	}, Logger: slog.New(s.logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,10 +123,10 @@ func (s *seededNode) logged(msg string) int {
 }
 
 // ownerIs fails unless endpoint ep is installed below owner.
-func ownerIs(t *testing.T, n *Node, ep, owner uint16) {
+func ownerIs(t *testing.T, n *Node, ep datatype.EndpointNumber, owner uint16) {
 	t.Helper()
 	e := n.Endpoint(ep)
-	if e == nil || e.Owner() == nil || e.Owner().Number() != owner {
+	if e == nil || e.Owner() == nil || e.Owner().Number() != datatype.EndpointNumber(owner) {
 		t.Fatalf("endpoint %d: not below endpoint %d (%s)", ep, owner, tree(n))
 	}
 }
@@ -135,7 +138,7 @@ func TestNodeLifecycleSeededParity(t *testing.T) {
 		t.Parallel()
 		s := newSeededNode(t, &MemoryStore{})
 		b := &report{}
-		b.cluster(0, clBasicInfo, 0, map[uint32]spec.Node{0: uintNode(17)})
+		b.cluster(0, clBasicInfo, 0, map[datatype.AttributeID]spec.Node{0: uintNode(17)})
 		b.r.Attributes = append(b.r.Attributes, descriptorReports(1, []uint64{dtOnOffLight}, []uint16{}, false).r.Attributes...)
 		s.apply(b)
 		if s.n.Seeded() || s.count() != 0 {
@@ -167,7 +170,7 @@ func TestNodeLifecycleSeededParity(t *testing.T) {
 		t.Parallel()
 		s := newSeededNode(t, &MemoryStore{})
 		b := &report{}
-		b.cluster(0, clBasicInfo, 0, map[uint32]spec.Node{0: uintNode(17)})
+		b.cluster(0, clBasicInfo, 0, map[datatype.AttributeID]spec.Node{0: uintNode(17)})
 		s.apply(b)
 		s.apply(descriptorReports(0, []uint64{dtRootNode}, []uint16{}, true))
 		if !s.n.Seeded() || s.count() != 1 || s.warnings() != 1 {
@@ -189,23 +192,21 @@ func TestNodeLifecycleSeededParity(t *testing.T) {
 		s := newSeededNode(t, &MemoryStore{})
 		var mu sync.Mutex
 		var order []string
-		s.n.cfg.Hooks.ClusterInstalled = func(ep *Endpoint, c *Cluster) {
+		s.n.OnClusterInstalled(func(ep *Endpoint, c *Cluster) {
 			mu.Lock()
 			order = append(order, "installed")
 			mu.Unlock()
-		}
-		s.n.cfg.Hooks.EndpointInstalled = func(ep *Endpoint) {
+		})
+		s.n.OnEndpointInstalled(func(ep *Endpoint) {
 			mu.Lock()
 			order = append(order, "endpoint")
 			mu.Unlock()
-		}
-		seeded := s.n.cfg.Hooks.Seeded
-		s.n.cfg.Hooks.Seeded = func() {
+		})
+		s.n.OnSeeded(func() {
 			mu.Lock()
 			order = append(order, "seeded")
 			mu.Unlock()
-			seeded()
-		}
+		})
 		s.apply(descriptorReports(0, []uint64{dtRootNode}, []uint16{1}, true))
 		if len(s.n.Endpoints()) != 1 || s.n.Seeded() || s.count() != 0 {
 			t.Fatalf("after the root: endpoints %d, seeded %v", len(s.n.Endpoints()), s.n.Seeded())

@@ -13,15 +13,18 @@ import (
 	"strings"
 	"sync"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
 // peerKey is matter.js's PeerAddress: (fabric index, node id).
 type peerKey struct {
-	fabricIndex uint8
-	nodeID      uint64
+	fabricIndex datatype.FabricIndex
+	nodeID      datatype.NodeID
 }
 
 // peerBlockList is matter.js reestablishFormerSubscriptions' `peerStopList`:
@@ -51,7 +54,7 @@ func (l *peerBlockList) has(k peerKey) bool {
 // InteractionServer.subscriptionEstablishmentStarted: a normal subscribe
 // from the peer has begun, so a re-establishment still running leaves the
 // peer alone.
-func (b *Bridge) noteSubscriptionEstablishmentStarted(fabricIndex uint8, nodeID uint64) {
+func (b *Bridge) noteSubscriptionEstablishmentStarted(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) {
 	b.resumption.mu.Lock()
 	block := b.resumption.block
 	b.resumption.mu.Unlock()
@@ -163,7 +166,7 @@ func (b *Bridge) ReestablishFormerSubscriptions(ctx context.Context) Reestablish
 func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscription.PeerSubscription, block *peerBlockList) []uint32 {
 	if block.has(k) {
 		b.logger.Debug("matter.subscription.reestablish.skip_peer",
-			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", k.nodeID))
+			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", uint64(k.nodeID)))
 		return nil
 	}
 	connCtx, cancel := clock.WithTimeout(ctx, b.clk(), subscription.ReestablishTimeout)
@@ -172,7 +175,7 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 	if err != nil {
 		block.add(k)
 		b.logger.Debug("matter.subscription.reestablish.connect_failed",
-			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", k.nodeID),
+			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", uint64(k.nodeID)),
 			slog.Any("err", err))
 		return nil
 	}
@@ -202,7 +205,7 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 		}
 		b.logger.Debug("matter.subscription.reestablish.failed",
 			slog.Int("subscription_id", int(rec.SubscriptionID)),
-			slog.Uint64("node_id", k.nodeID),
+			slog.Uint64("node_id", uint64(k.nodeID)),
 			slog.Any("err", err))
 		var rejected *chunkStatusError
 		switch {
@@ -241,15 +244,24 @@ func (e *chunkStatusError) Error() string {
 // records it again.
 func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscription.PeerSubscription, link peerLink) error {
 	m := b.subscriptionManagerLocked()
-	dispatcher := b.Dispatcher()
+	// The re-established subscription's priming report is one request
+	// (review E17, finding 138).
+	dispatcher := b.requestDispatcher()
 	if m == nil || dispatcher == nil {
 		return errors.New("bridge: no subscription manager or dispatcher")
 	}
-	subjectNodeID, subjectCATs := b.resolveSessionSubject(link.sessionID)
+	d, ok := b.describeSession(link.sessionID)
+	if !ok {
+		// The lookup does not describe the session the subscription would
+		// move onto: it has no subject, so nothing is established on it
+		// (as [Bridge.supersedingSubjectMatches] refuses it).
+		return errors.New("bridge: re-establishment session not described")
+	}
+	subjectNodeID, subjectCATs := d.PeerNodeID, d.PeerCATs
 	if subjectNodeID == 0 {
 		subjectNodeID = rec.PeerNodeID
 	}
-	fabricIndex := b.resolveSessionFabric(link.sessionID)
+	fabricIndex := d.Fabric
 	if fabricIndex == 0 {
 		fabricIndex = rec.FabricIndex
 	}
@@ -260,7 +272,8 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	// II, R2-P6-store-0506, N4-im2-2; as handleSubscribeRequest,
 	// R2-P2-alloc-07, R2-P4-imread-07). The priming report reads the
 	// same paths.
-	localNodeID := b.localNodeIDFor(link.sessionID, fabricIndex)
+	d.Fabric = fabricIndex
+	localNodeID := d.localNodeID()
 	rec.AttributeRequests = pathsForThisNode(rec.AttributeRequests, localNodeID)
 	rec.EventRequests = im.EventPathsForNode(rec.EventRequests, localNodeID)
 	sub, err := m.Restore(rec, link.sessionID)
@@ -269,14 +282,20 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	}
 	b.recordSubscriptionsActive(m)
 	target := subTarget{
-		src:            link.addr,
-		sessionID:      link.sessionID,
-		exchangeID:     b.nextOutboundExchangeID(),
-		peerInitiator:  false, // this node opens the exchange
-		fabricIndex:    fabricIndex,
-		subjectNodeID:  subjectNodeID,
-		subjectCATs:    subjectCATs,
-		fabricFiltered: rec.IsFabricFiltered,
+		src:           link.addr,
+		sessionID:     link.sessionID,
+		exchangeID:    b.nextOutboundExchangeID(),
+		peerInitiator: false, // this node opens the exchange
+		// A persisted subscription is a CASE peer's
+		// ([Bridge.persistSubscription] keeps no PASE one).
+		subject: contract.Subject{
+			AuthMode:       contract.AuthModeCASE,
+			Fabric:         fabricIndex,
+			NodeID:         subjectNodeID,
+			CATs:           subjectCATs,
+			LocalNodeID:    localNodeID,
+			FabricFiltered: rec.IsFabricFiltered,
+		},
 	}
 	b.routing.subTargets.Store(sub.ID, target)
 	// A newer session that superseded link's while the route was stored
@@ -286,10 +305,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		return fmt.Errorf("bridge: former subscription %d closed while it was re-established", sub.ID)
 	}
 
-	readCtx := im.WithFabricFilter(ctx, rec.IsFabricFiltered, fabricIndex)
-	readCtx = im.WithSubject(readCtx, subjectNodeID, subjectCATs)
-	readCtx = im.WithLocalNodeID(readCtx, localNodeID)
-	readCtx = withReadAuthority(readCtx, dispatcher)
+	readCtx := withReadAuthority(contract.WithSubject(ctx, target.subject), dispatcher)
 	primingReq := im.SubscribeRequest{
 		MinIntervalFloor:   rec.MinIntervalFloor,
 		MaxIntervalCeiling: rec.MaxIntervalCeiling,
@@ -356,7 +372,7 @@ func (b *Bridge) sendPrimingReport(target subTarget, chunker *reportChunker) err
 	leg := chunkLeg{
 		op: "subscribe.reestablish", src: target.src,
 		sessionID: target.sessionID, exchangeID: target.exchangeID, role: true,
-		send: func(_ int, body []byte) (uint32, error) {
+		send: func(_ int, body []byte) (datatype.MessageCounter, error) {
 			chunkTarget := target
 			if counter, ok := b.takeOwedAck(target.sessionID, target.exchangeID, true); ok {
 				chunkTarget.hasAck, chunkTarget.ackCounter = true, counter

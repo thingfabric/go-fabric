@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/setup"
@@ -41,7 +42,7 @@ func TestDeviceBLE(t *testing.T) {
 		cfg.Network.WiFi = &node.WiFi{Driver: joinAll{}}
 	}})
 	p := dev.BLE()
-	if p.Address != fmt.Sprintf("C0:FF:EE:00:00:%02X", dev.Index()) || p.Discriminator != dev.Discriminator() || p.VendorID != 0xFFF1 || p.ProductID != 0x8001 {
+	if p.Address != fmt.Sprintf("C0:FF:EE:00:00:%02X", dev.Index()) || datatype.VendorID(p.Discriminator) != datatype.VendorID(dev.Discriminator()) || p.VendorID != 0xFFF1 || p.ProductID != 0x8001 {
 		t.Fatalf("peripheral = %+v", p)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)

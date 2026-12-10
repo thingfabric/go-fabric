@@ -11,6 +11,7 @@ import (
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	rvcdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestServerMatchesTheGeneratedDefinition holds both derivations, bare
@@ -26,11 +27,11 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	for _, cfg := range []opstate.Config{
 		{States: all[3:], State: opstate.StateError},
 		{
-			Handler: &device{}, Commands: opstate.CommandPause | opstate.CommandResume | opstate.CommandStop | opstate.CommandStart,
-			States: all, State: opstate.StateStopped, CountdownTime: true, OperationCompletion: true,
+			Handler: &device{}, Commands: []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, opdef.CmdStop, opdef.CmdStart},
+			States: all, State: opstate.StateStopped, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}, Events: []datatype.EventID{opdef.EventOperationCompletion},
 		},
 	} {
-		srv, err := opstate.NewServer(cfg)
+		srv, err := opstate.NewOperationalState(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,11 +40,11 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	for _, cfg := range []opstate.Config{
 		{States: all[3:], State: opstate.StateError},
 		{
-			Handler: &device{}, Commands: opstate.CommandPause | opstate.CommandResume | opstate.CommandGoHome,
-			States: rvcAll, State: opstate.StateStopped, CountdownTime: true, OperationCompletion: true,
+			Handler: &device{}, Commands: []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, rvcdef.CmdGoHome},
+			States: rvcAll, State: opstate.StateStopped, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}, Events: []datatype.EventID{opdef.EventOperationCompletion},
 		},
 	} {
-		srv, err := opstate.NewRvcServer(cfg)
+		srv, err := opstate.NewRvcOperationalState(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -55,8 +56,8 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // element's constraints.
 func TestLimitsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	phases := opdef.Definition.Attribute(opstate.AttrPhaseList).Constraint
-	countdown := opdef.Definition.Attribute(opstate.AttrCountdownTime).Constraint
+	phases := opdef.Definition.Attribute(opdef.AttrPhaseList).Constraint
+	countdown := opdef.Definition.Attribute(opdef.AttrCountdownTime).Constraint
 	label := opdef.ErrorStateStructDef.Fields[1].Constraint
 	for _, c := range []struct {
 		name string

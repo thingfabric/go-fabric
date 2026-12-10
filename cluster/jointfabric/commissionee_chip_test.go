@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/jcm"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // progression is ProgressionJCMCommissionee (:102-134).
@@ -26,7 +27,7 @@ type progression struct {
 	stages []jcm.Stage
 }
 
-func newProgression(t *testing.T, endpoint uint16) *progression {
+func newProgression(t *testing.T, endpoint datatype.EndpointNumber) *progression {
 	t.Helper()
 	fx := newAdminFixture(t, AdministratorConfig{})
 	p := &progression{c: fx.a.newCommissionee(3, endpoint)}
@@ -35,7 +36,7 @@ func newProgression(t *testing.T, endpoint uint16) *progression {
 }
 
 // singleStage is SingleStageJCMCommissionee (:139-167): it runs one stage.
-func singleStage(fx *adminFixture, endpoint uint16, stage jcm.Stage) *commissionee {
+func singleStage(fx *adminFixture, endpoint datatype.EndpointNumber, stage jcm.Stage) *commissionee {
 	c := fx.a.newCommissionee(3, endpoint)
 	c.next = func(s jcm.Stage) jcm.Stage {
 		if s == stage {

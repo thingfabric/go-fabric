@@ -10,8 +10,13 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestGencomm_ReArmKeepsOneExpiryWatcher pins the fail-safe's expiry
@@ -33,16 +38,16 @@ func TestGencomm_ReArmKeepsOneExpiryWatcher(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor,
-			FailSafeMaxSeconds: 900,
-			Clock:              clk,
+			LocationCapability:          core.RegulatoryIndoor,
+			FailSafeExpiryLengthSeconds: 900,
+			Clock:                       clk,
 		})
 		var fired atomic.Int32
-		gc.SetOnFailSafeExpiredForTest(func(context.Context, uint8) { fired.Add(1) })
+		gc.SetOnFailSafeExpiredForTest(func(context.Context, datatype.FabricIndex) { fired.Add(1) })
 
 		arm := func(seconds uint16) {
 			t.Helper()
-			resp, err := gc.MatterInvoke(context.Background(), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+			resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 			if err != nil {
 				t.Fatalf("ArmFailSafe: %v", err)
 			}

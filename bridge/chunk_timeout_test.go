@@ -8,8 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -27,15 +29,15 @@ func TestChunkStatusResponseTimeoutSumsBothDirections(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name  string
-		local SessionIntervals
+		local sessionparams.Intervals
 		want  time.Duration
 	}{
 		// peer 687.5 ms × (1+1+1.6+2.56+4.096) = 7051.0 ms; local active
 		// 300 ms throughout = 4230.6 ms; + 2 s + 5 s.
-		{"local active throughout", SessionIntervals{Idle: 500 * time.Millisecond, Active: 300 * time.Millisecond, ActiveThreshold: 4 * time.Second}, 18281600 * time.Microsecond},
+		{"local active throughout", sessionparams.Intervals{Idle: 500 * time.Millisecond, Active: 300 * time.Millisecond, ActiveThreshold: 4 * time.Second}, 18281600 * time.Microsecond},
 		// local: 412.5 + 412.5 + 660 active, then past 1 s idle: 1760 + 2816
 		// = 6061 ms.
-		{"local idle past its threshold", SessionIntervals{Idle: 500 * time.Millisecond, Active: 300 * time.Millisecond, ActiveThreshold: time.Second}, 20112 * time.Millisecond},
+		{"local idle past its threshold", sessionparams.Intervals{Idle: 500 * time.Millisecond, Active: 300 * time.Millisecond, ActiveThreshold: time.Second}, 20112 * time.Millisecond},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -76,24 +78,24 @@ func TestChunkStatusResponseTimeoutOverAConnection(t *testing.T) {
 // the bound equals the one with the defaults stated (R2-P6-bound-0813).
 func TestChunkStatusResponseTimeoutDefaultsZeroIntervals(t *testing.T) {
 	t.Parallel()
-	bound := func(si SessionIntervals) time.Duration {
+	bound := func(si sessionparams.Intervals) time.Duration {
 		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", SessionIntervals: si}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return b.chunkStatusResponseTimeout(nil, 0)
 	}
-	defaults := SessionIntervals{Idle: mrp.SessionIdleIntervalDefault, Active: mrp.SessionActiveIntervalDefault, ActiveThreshold: mrp.SessionActiveThresholdDefault}
+	defaults := sessionparams.Intervals{Idle: mrp.SessionIdleIntervalDefault, Active: mrp.SessionActiveIntervalDefault, ActiveThreshold: mrp.SessionActiveThresholdDefault}
 	// A threshold short enough that the schedule reaches the idle interval.
 	short := defaults
 	short.ActiveThreshold = time.Second
 	for _, c := range []struct {
 		name       string
-		si, stated SessionIntervals
+		si, stated sessionparams.Intervals
 	}{
-		{"idle 0", SessionIntervals{Active: short.Active, ActiveThreshold: short.ActiveThreshold}, short},
-		{"active 0", SessionIntervals{Idle: short.Idle, ActiveThreshold: short.ActiveThreshold}, short},
-		{"threshold 0", SessionIntervals{Idle: defaults.Idle, Active: defaults.Active}, defaults},
+		{"idle 0", sessionparams.Intervals{Active: short.Active, ActiveThreshold: short.ActiveThreshold}, short},
+		{"active 0", sessionparams.Intervals{Idle: short.Idle, ActiveThreshold: short.ActiveThreshold}, short},
+		{"threshold 0", sessionparams.Intervals{Idle: defaults.Idle, Active: defaults.Active}, defaults},
 	} {
 		if got, want := bound(c.si), bound(c.stated); got != want {
 			t.Errorf("%s: bound %v, want %v (the defaults')", c.name, got, want)
@@ -135,10 +137,10 @@ func TestChunkStatusResponseTimeoutSumsThePeersSchedule(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lookup := NewOperationalSessionLookup(func(uint16) (*channel.Session, bool) { return nil, false }).
-			WithRetransmitIntervalResolver(func(uint16, time.Time) (time.Duration, bool) { return active, true })
+		lookup := NewOperationalSessionLookup(func(datatype.SessionID) (*channel.Session, bool) { return nil, false }).
+			WithRetransmitIntervalResolver(func(datatype.SessionID, time.Time) (time.Duration, bool) { return active, true })
 		if withSchedule {
-			lookup = lookup.WithPeerScheduleResolver(func(uint16) (time.Duration, time.Duration, time.Duration, bool, bool) {
+			lookup = lookup.WithPeerScheduleResolver(func(datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
 				return idle, active, threshold, true, true
 			})
 		}

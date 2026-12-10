@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
@@ -37,18 +39,18 @@ func TestMessagesRefusesAnotherFabricsID(t *testing.T) {
 	if len(d.shown) != shown || len(ev.ids) != events {
 		t.Errorf("refused present reached the presenter (%d) or emitted %v", len(d.shown)-shown, ev.ids[events:])
 	}
-	v, _ := m.MatterRead(messagesdef.AttrMessages)
+	v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages)
 	if l := v.(spec.List[messagesdef.MessageStruct]); len(l) != 1 || l[0].FabricIndex != 1 || l[0].MessageText != "from fabric 1" {
 		t.Errorf("Messages %+v", l)
 	}
-	if a, _ := m.MatterRead(messagesdef.AttrActiveMessageIds); len(a.([][]byte)) != 1 {
+	if a, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrActiveMessageIds); len(a.([][]byte)) != 1 {
 		t.Errorf("ActiveMessageIds %v", a)
 	}
 	// The owner's own replace is unchanged.
 	if err := decodeAndInvoke(t, m, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "again")); err != nil {
 		t.Fatal(err)
 	}
-	v, _ = m.MatterRead(messagesdef.AttrMessages)
+	v, _ = m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages)
 	if l := v.(spec.List[messagesdef.MessageStruct]); len(l) != 1 || l[0].MessageText != "again" {
 		t.Errorf("Messages %+v after the owner's replace", l)
 	}
@@ -110,7 +112,7 @@ func TestMessagesRefusesAnIDAnotherFabricIsPresenting(t *testing.T) {
 	if len(b.shown) != 1 || !bytes.Equal(b.shown[0], id) {
 		t.Errorf("shown %v", b.shown)
 	}
-	v, _ := m.MatterRead(messagesdef.AttrMessages)
+	v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages)
 	if l := v.(spec.List[messagesdef.MessageStruct]); len(l) != 1 || l[0].FabricIndex != 1 || !slices.Equal(l[0].MessageId, id) {
 		t.Errorf("Messages %+v", l)
 	}
@@ -170,7 +172,7 @@ func TestMessagesPresentOfARemovedFabricIsNotQueued(t *testing.T) {
 	m.RemoveFabric(1)
 	close(g.release)
 	wantCoreStatus(t, <-done, im.StatusUnsupportedAccess)
-	if v, _ := m.MatterRead(messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 0 {
+	if v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 0 {
 		t.Errorf("Messages %+v queued under a removed fabric", v)
 	}
 	g.mu.Lock()

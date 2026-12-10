@@ -6,15 +6,17 @@
 package device
 
 import (
+	"context"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Speaker device type identity: 0x0022, revision 1.
 const (
-	SpeakerID       schema.DeviceTypeID = 0x0022
-	SpeakerRevision uint16              = 1
+	SpeakerID       datatype.DeviceTypeID = 0x0022
+	SpeakerRevision uint16                = 1
 )
 
 // SpeakerType returns the Speaker device type, matter.js's packages/node/src/devices/speaker.ts;
@@ -46,8 +48,8 @@ type Speaker struct{ *Device }
 // NewSpeaker returns a Speaker device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type SpeakerID (see [New]).
-func NewSpeaker(opts Options, decls ...Declaration) (*Speaker, error) {
-	d, err := FromSpec(Spec{Type: SpeakerID, Options: opts, Declarations: decls})
+func NewSpeaker(ctx context.Context, opts Options, decls ...Declaration) (*Speaker, error) {
+	d, err := FromSpec(ctx, Spec{Type: SpeakerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

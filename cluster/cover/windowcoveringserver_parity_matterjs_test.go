@@ -29,9 +29,12 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // operationalStatus is the OperationalStatus bitmap of a { global, lift,
@@ -45,8 +48,8 @@ func operationalStatus(global, lift, tilt uint8) uint8 { return global | lift<<2
 func createTiltBlindLift(t *testing.T) *cover.WindowCoveringServer {
 	t.Helper()
 	srv, err := cover.New(cover.Config{
-		FeatureMap: cover.ServedLiftTiltFeatureMap,
-		Type:       uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
+		Features: cover.ServedLiftTiltFeatures,
+		Type:     uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
 		InitialPositionPercent100ths: 5000, InitialTiltPositionPercent100ths: 5000,
 		MoveStep: time.Second, Clock: clocktest.New(time.Unix(0, 0)),
 	})
@@ -64,7 +67,7 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 			t.Parallel()
 			srv := createTiltBlindLift(t)
 			read := func() uint8 {
-				v, _ := srv.MatterRead(wcdef.AttrOperationalStatus)
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrOperationalStatus)
 				u, _ := v.(uint8)
 				return u
 			}
@@ -72,7 +75,7 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 			// (WindowCoveringServerTest.ts:64-68, :79-83, :94-98).
 			for _, step := range []struct {
 				name     string
-				cmd      uint32
+				cmd      datatype.CommandID
 				old, new uint8
 			}{
 				{"downOrClose", wcdef.CmdDownOrClose, operationalStatus(0, 0, 0), operationalStatus(2, 2, 2)},
@@ -82,7 +85,7 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 				if got := read(); got != step.old {
 					t.Fatalf("%s: OperationalStatus before 0x%02X, want 0x%02X", step.name, got, step.old)
 				}
-				if _, err := srv.MatterInvoke(context.Background(), step.cmd, nil); err != nil {
+				if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), step.cmd, nil); err != nil {
 					t.Fatalf("%s: %v", step.name, err)
 				}
 				if got := read(); got != step.new {
@@ -96,8 +99,8 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 		t.Parallel()
 		// shutter, WindowCoveringServerTest.ts:113-116.
 		shutter := cover.Config{Type: uint8(wcdef.TypeShutter), EndProductType: uint8(wcdef.EndProductTypeSwingingShutter)}
-		with := func(c cover.Config, features uint32) cover.Config {
-			c.FeatureMap = features
+		with := func(c cover.Config, features wcdef.Feature) cover.Config {
+			c.Features = features
 			return c
 		}
 		for _, c := range []struct {
@@ -105,15 +108,15 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 			cfg  cover.Config
 			ok   bool
 		}{
-			{"accepts a shutter that lifts", with(shutter, uint32(wcdef.FeatureLift)), true},
-			{"accepts a shutter that tilts", with(shutter, uint32(wcdef.FeatureTilt)), true},
+			{"accepts a shutter that lifts", with(shutter, wcdef.FeatureLift), true},
+			{"accepts a shutter that tilts", with(shutter, wcdef.FeatureTilt), true},
 			{"rejects a shutter that lifts and tilts", cover.Config{
-				FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeatureTilt),
-				Type:       uint8(wcdef.TypeShutter), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
+				Features: wcdef.FeatureLift | wcdef.FeatureTilt,
+				Type:     uint8(wcdef.TypeShutter), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
 			}, false},
 			{"rejects an end product that only lifts on a covering that lifts and tilts", cover.Config{
-				FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeatureTilt),
-				Type:       uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeRollerShade),
+				Features: wcdef.FeatureLift | wcdef.FeatureTilt,
+				Type:     uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeRollerShade),
 			}, false},
 		} {
 			t.Run(c.name, func(t *testing.T) {

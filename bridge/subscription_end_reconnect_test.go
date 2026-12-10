@@ -7,13 +7,16 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
 // subscribeOn opens a subscription of fabricIndex on sessionID in m.
-func subscribeOn(t *testing.T, m *subscription.Manager, fabricIndex uint8, peerNodeID uint64, sessionID uint16) *subscription.Subscription {
+func subscribeOn(t *testing.T, m *subscription.Manager, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, sessionID datatype.SessionID) *subscription.Subscription {
 	t.Helper()
 	sub, err := m.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: fabricIndex, PeerNodeID: peerNodeID, SessionID: sessionID,
@@ -64,7 +67,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 			m := subscription.NewManager(subscription.Config{}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
-			b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, fabricIndex: 1})
+			b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}})
 			b.subSendErrorCount.Store(sub.ID, sendErrorRetryLimit)
 			b.reportCounterOwner.Store(reportCounterKey(0x10, 77), &owedReport{subID: sub.ID})
 			b.noteReportUndelivered(0x10, 77)

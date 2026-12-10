@@ -4,11 +4,13 @@
 package device_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -20,7 +22,7 @@ type localTempEvents struct {
 	n  int
 }
 
-func (e *localTempEvents) MatterEmitEvent(_ uint16, _, eventID uint32, _ any, _ contract.EventPriority) {
+func (e *localTempEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, eventID datatype.EventID, _ any, _ contract.EventPriority) {
 	if eventID != thermostatdef.EventLocalTemperatureChange {
 		return
 	}
@@ -42,7 +44,7 @@ func newThermostatHost(t *testing.T, key string, features thermostatdef.Feature,
 	t.Helper()
 	// TEVT is the ahead-of-matter.js row BD-chip-Thermostat-Events.
 	opts := device.Options{StableKey: device.StringKey(key), Name: "thermo", Surface: surface.Policies{Extensions: surface.NewExtensions("BD-chip-Thermostat-Events")}}
-	d, err := device.NewThermostat(opts, thermostatdef.Declare{Features: features})
+	d, err := device.NewThermostat(context.Background(), opts, thermostatdef.Declare{Features: features})
 	if err != nil {
 		t.Fatal(err)
 	}

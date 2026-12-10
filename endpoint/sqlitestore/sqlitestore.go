@@ -39,6 +39,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -58,9 +59,9 @@ var schemaDDL string
 // read. Both rise to 2 with the next migration that is needed anyway
 // (R2-P6-store-0448, the note beside the CHECK in schema.sql).
 const (
-	endpointIDMin uint16 = 1
-	allocMin      uint16 = 2
-	endpointIDMax uint16 = 65534
+	endpointIDMin datatype.EndpointNumber = 1
+	allocMin      uint16                  = 2
+	endpointIDMax datatype.EndpointNumber = 65534
 )
 
 // ErrEndpointsExhausted is returned when every number from 2 to 65534 is
@@ -74,12 +75,30 @@ var ErrEndpointsExhausted = errors.New("sqlitestore: no endpoint numbers left be
 func Schema() string { return schemaDDL }
 
 // Apply executes [Schema] against db. Every statement is idempotent, so
-// calling it on every boot is the intended use.
+// calling it on every boot is the intended use. The script runs in one
+// transaction: a statement that fails, or a ctx that ends, leaves none of
+// it applied, and it costs one commit rather than one per statement
+// (issue #749).
 func Apply(ctx context.Context, db *sql.DB) error {
-	if _, err := db.ExecContext(ctx, schemaDDL); err != nil {
+	if err := applyScript(ctx, db, schemaDDL); err != nil {
 		return fmt.Errorf("sqlitestore: apply schema: %w", err)
 	}
 	return nil
+}
+
+// applyScript runs script, a script of one or more statements, in one
+// transaction: all of it or none. The script holds no statement SQLite
+// refuses inside a transaction (PRAGMA journal_mode, VACUUM).
+func applyScript(ctx context.Context, db *sql.DB, script string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, script); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 // Store is a SQLite-backed [endpoint.Store].
@@ -169,7 +188,7 @@ func (s *Store) GetEndpoint(ctx context.Context, key endpoint.SourceKey) (endpoi
 // write lock up front makes the loser wait out the host's busy_timeout
 // instead — so a host's DSN should carry one (`_pragma=busy_timeout(...)`
 // for modernc.org/sqlite).
-func (s *Store) UpsertEndpointAssigning(ctx context.Context, rec endpoint.Record) (uint16, error) {
+func (s *Store) UpsertEndpointAssigning(ctx context.Context, rec endpoint.Record) (datatype.EndpointNumber, error) {
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("sqlitestore: acquire connection: %w", err)
@@ -222,13 +241,13 @@ type txConn interface {
 // and the stored number is the one a controller has cached. Only when the
 // source is new does a caller-supplied number, or a fresh allocation, take
 // effect.
-func resolveID(ctx context.Context, tx txConn, rec endpoint.Record) (uint16, error) {
+func resolveID(ctx context.Context, tx txConn, rec endpoint.Record) (datatype.EndpointNumber, error) {
 	var stored int64
 	err := tx.QueryRowContext(ctx,
 		`SELECT endpoint_id FROM matter_endpoints WHERE source_key = ?`, rec.Key.String()).Scan(&stored)
 	switch {
 	case err == nil:
-		return asUint16(stored, "endpoint_id")
+		return endpointNumber(asUint16(stored, "endpoint_id"))
 	case !errors.Is(err, sql.ErrNoRows):
 		return 0, fmt.Errorf("sqlitestore: look up existing endpoint %q: %w", rec.Key.String(), err)
 	}
@@ -247,7 +266,7 @@ func resolveID(ctx context.Context, tx txConn, rec endpoint.Record) (uint16, err
 		}
 		return rec.EndpointID, nil
 	}
-	return allocate(ctx, tx)
+	return endpointNumber(allocate(ctx, tx))
 }
 
 // allocate hands out the next free number and advances the counter past
@@ -448,7 +467,12 @@ func recordFrom(key endpoint.SourceKey, scope string, endpointID, deviceType int
 	if err != nil {
 		return endpoint.Record{}, err
 	}
-	return endpoint.Record{Key: key, Scope: scope, EndpointID: id, DeviceType: dt}, nil
+	return endpoint.Record{Key: key, Scope: scope, EndpointID: datatype.EndpointNumber(id), DeviceType: datatype.DeviceTypeID(dt)}, nil
+}
+
+// endpointNumber is an endpoint number read as a plain uint16.
+func endpointNumber(v uint16, err error) (datatype.EndpointNumber, error) {
+	return datatype.EndpointNumber(v), err
 }
 
 // asUint16 narrows a column value, refusing anything the column's CHECK

@@ -6,6 +6,8 @@ package store
 import (
 	"context"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The server-subscription methods below give the bridge somewhere durable
@@ -20,7 +22,7 @@ import (
 // makes it the most recent: save_seq one past the table's largest, in the
 // same statement, so the order is exact where updated_at's whole seconds
 // tie.
-func (s *Store) SaveServerSubscription(ctx context.Context, subscriptionID uint32, fabricIndex uint8, peerNodeID uint64, payload []byte) error {
+func (s *Store) SaveServerSubscription(ctx context.Context, subscriptionID uint32, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, payload []byte) error {
 	_, err := s.db.ExecContext(ctx, `
 INSERT INTO matter_server_subscriptions (subscription_id, fabric_index, peer_node_id, payload, updated_at, save_seq)
 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, (SELECT COALESCE(MAX(save_seq), 0) + 1 FROM matter_server_subscriptions))
@@ -30,7 +32,7 @@ ON CONFLICT(subscription_id) DO UPDATE SET
     payload      = excluded.payload,
     updated_at   = CURRENT_TIMESTAMP,
     save_seq     = excluded.save_seq`,
-		int64(subscriptionID), fabricIndex, uint64ToBE(peerNodeID), payload)
+		int64(subscriptionID), fabricIndex, uint64ToBE(uint64(peerNodeID)), payload)
 	if err != nil {
 		return fmt.Errorf("store: save server subscription: %w", err)
 	}
@@ -47,7 +49,7 @@ func (s *Store) DeleteServerSubscription(ctx context.Context, subscriptionID uin
 
 // DeleteServerSubscriptionsByFabric removes every row of fabricIndex.
 // Called when the fabric is removed.
-func (s *Store) DeleteServerSubscriptionsByFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *Store) DeleteServerSubscriptionsByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM matter_server_subscriptions WHERE fabric_index = ?`, fabricIndex); err != nil {
 		return fmt.Errorf("store: delete server subscriptions by fabric: %w", err)
 	}

@@ -6,18 +6,20 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	rvccleanmodedef "thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	rvcoperationalstatedef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	rvcrunmodedef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	serviceareadef "thingfabric.dev/go-fabric/cluster/spec/servicearea"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // RoboticVacuumCleaner device type identity: 0x0074, revision 4.
 const (
-	RoboticVacuumCleanerID       schema.DeviceTypeID = 0x0074
-	RoboticVacuumCleanerRevision uint16              = 4
+	RoboticVacuumCleanerID       datatype.DeviceTypeID = 0x0074
+	RoboticVacuumCleanerRevision uint16                = 4
 )
 
 // RoboticVacuumCleanerType returns the RoboticVacuumCleaner device type, matter.js's packages/node/src/devices/robotic-vacuum-cleaner.ts;
@@ -65,8 +67,8 @@ type RoboticVacuumCleaner struct{ *Device }
 // NewRoboticVacuumCleaner returns a RoboticVacuumCleaner device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type RoboticVacuumCleanerID (see [New]).
-func NewRoboticVacuumCleaner(opts Options, decls ...Declaration) (*RoboticVacuumCleaner, error) {
-	d, err := FromSpec(Spec{Type: RoboticVacuumCleanerID, Options: opts, Declarations: decls})
+func NewRoboticVacuumCleaner(ctx context.Context, opts Options, decls ...Declaration) (*RoboticVacuumCleaner, error) {
+	d, err := FromSpec(ctx, Spec{Type: RoboticVacuumCleanerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/valve"
@@ -23,9 +25,9 @@ import (
 // the read-only attributes refuse a write.
 func TestValveOrigins(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	host := fullyObservedHost()
-	srv := valve.NewServer(valve.Config{Source: host})
+	srv := mustServer(valve.New(valve.Config{Source: host}))
 
 	seconds := uint32(60)
 	if err := valvedef.Wrap(srv).Set(valvedef.Patch{DefaultOpenDuration: &seconds}); !errors.Is(err, specserver.ErrNotHeld) {
@@ -34,10 +36,10 @@ func TestValveOrigins(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{}); err != nil || len(host.openCalls) != 1 {
 		t.Errorf("command: %v, the source saw %d Open calls, want one", err, len(host.openCalls))
 	}
-	if err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(900)); err != nil || len(host.defaultSets) != 1 {
+	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(900)); err != nil || len(host.defaultSets) != 1 {
 		t.Errorf("controller write: %v, the source saw %d DefaultOpenDuration sets, want one", err, len(host.defaultSets))
 	}
-	if err := srv.MatterWrite(ctx, valvedef.AttrCurrentState, uint8(1)); err == nil {
+	if _, err := srv.MatterWrite(ctx, valvedef.AttrCurrentState, uint8(1)); err == nil {
 		t.Error("a write of the read-only CurrentState succeeded")
 	}
 }

@@ -22,18 +22,24 @@ package contract
 // Mirrors matter.js packages/node/src/behaviors/switch/SwitchServer.ts,
 // which derives the same sequence from one currentPosition stream per
 // switch.
+//
+// Each method returns an error when the server did not record the event —
+// an event its features do not serve (not in its EventList) — so a host
+// that narrates a gesture the server's selection cannot carry learns it
+// instead of the press vanishing; the position change that goes with the
+// gesture is applied either way.
 type SwitchEventEmitter interface {
 	// FireInitialPress reports the switch leaving its idle position.
-	FireInitialPress(newPosition uint8)
+	FireInitialPress(newPosition uint8) error
 
 	// FireShortRelease closes a short-press gesture.
-	FireShortRelease(previousPosition uint8)
+	FireShortRelease(previousPosition uint8) error
 
 	// FireLongPress reports the hold threshold being crossed.
-	FireLongPress(newPosition uint8)
+	FireLongPress(newPosition uint8) error
 
 	// FireLongRelease closes a long-press gesture.
-	FireLongRelease(previousPosition uint8)
+	FireLongRelease(previousPosition uint8) error
 }
 
 // SwitchPositionSink is the position input of the Matter §1.13 Switch

@@ -15,33 +15,34 @@ package microwaveovencontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x005F
-	Name             = "MicrowaveOvenControl"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x005F
+	Name                         = "MicrowaveOvenControl"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrCookTime          uint32 = 0x0000 // elapsed-s, M, R V
-	AttrMaxCookTime       uint32 = 0x0001 // elapsed-s, M, R V, F
-	AttrPowerSetting      uint32 = 0x0002 // uint8, PWRNUM, R V
-	AttrMinPower          uint32 = 0x0003 // uint8, PWRLMTS, R V, F
-	AttrMaxPower          uint32 = 0x0004 // uint8, PWRLMTS, R V, F
-	AttrPowerStep         uint32 = 0x0005 // uint8, PWRLMTS, R V, F
-	AttrSupportedWatts    uint32 = 0x0006 // list[uint16], P, WATTS, R V, F
-	AttrSelectedWattIndex uint32 = 0x0007 // uint8, P, WATTS, R V
-	AttrWattRating        uint32 = 0x0008 // uint16, O, R V, F
+	AttrCookTime          datatype.AttributeID = 0x0000 // elapsed-s, M, R V
+	AttrMaxCookTime       datatype.AttributeID = 0x0001 // elapsed-s, M, R V, F
+	AttrPowerSetting      datatype.AttributeID = 0x0002 // uint8, PWRNUM, R V
+	AttrMinPower          datatype.AttributeID = 0x0003 // uint8, PWRLMTS, R V, F
+	AttrMaxPower          datatype.AttributeID = 0x0004 // uint8, PWRLMTS, R V, F
+	AttrPowerStep         datatype.AttributeID = 0x0005 // uint8, PWRLMTS, R V, F
+	AttrSupportedWatts    datatype.AttributeID = 0x0006 // list[uint16], P, WATTS, R V, F
+	AttrSelectedWattIndex datatype.AttributeID = 0x0007 // uint8, P, WATTS, R V
+	AttrWattRating        datatype.AttributeID = 0x0008 // uint16, O, R V, F
 )
 
 // Command ids.
 const (
-	CmdSetCookingParameters uint32 = 0x00 // request → status, M
-	CmdAddMoreTime          uint32 = 0x01 // request → status, O
+	CmdSetCookingParameters datatype.CommandID = 0x00 // request → status, M
+	CmdAddMoreTime          datatype.CommandID = 0x01 // request → status, O
 )
 
 // Feature is a MicrowaveOvenControl FeatureMap bit.

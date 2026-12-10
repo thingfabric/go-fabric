@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -38,7 +39,7 @@ const (
 // verbatim. unbindable are the clients the entry matches that are left
 // out as not bindable; cluster names come from the schema, as matter.js's
 // from its model.
-func ignoredEntryReason(sourceEndpoint uint16, filterCluster uint32, hasFilter bool, unbindable []uint32) string {
+func ignoredEntryReason(sourceEndpoint datatype.EndpointNumber, filterCluster datatype.ClusterID, hasFilter bool, unbindable []datatype.ClusterID) string {
 	if len(unbindable) == 1 {
 		return fmt.Sprintf("Ignoring binding entry for cluster %s: we never use this client through a binding", clusterName(unbindable[0]))
 	}
@@ -57,7 +58,7 @@ func ignoredEntryReason(sourceEndpoint uint16, filterCluster uint32, hasFilter b
 
 // clusterName is the cluster's model name, else its id as matter.js prints
 // it (`0x${id.toString(16)}`, BindingManager.ts:718).
-func clusterName(id uint32) string {
+func clusterName(id datatype.ClusterID) string {
 	if n, ok := schema.ClusterName(id); ok {
 		return n
 	}

@@ -16,10 +16,14 @@
 package core_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestBasicInformationValidatorsSkipsAbsentIdentity ports "skips the check
@@ -37,13 +41,13 @@ func TestBasicInformationValidatorsSkipsAbsentIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation without VendorID/ProductID: %v, want no error", err)
 	}
-	attrs := b.MatterAttributes()
+	attrs := b.MatterDescribe().Attributes
 	for _, id := range []uint32{0x0002, 0x0004} { // VendorID, ProductID
-		if slices.Contains(attrs, id) {
+		if slices.Contains(attrs, datatype.AttributeID(id)) {
 			t.Errorf("attribute 0x%04X served although absent", id)
 		}
 	}
-	if v, ok := b.MatterRead(0x000F); !ok || v != "def" { // SerialNumber
+	if v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F); !ok || v != "def" { // SerialNumber
 		t.Errorf("SerialNumber = %v, %v; want def", v, ok)
 	}
 }

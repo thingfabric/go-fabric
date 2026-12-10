@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -73,7 +74,7 @@ func TestGeneratedDeviceTypeDefinitionsMatchSnapshot(t *testing.T) {
 	t.Parallel()
 	dts, bases := loadGolden(t)
 	for _, want := range dts {
-		got, ok := schema.DeviceTypeDefinitionOf(schema.DeviceTypeID(want.ID))
+		got, ok := schema.DeviceTypeDefinitionOf(datatype.DeviceTypeID(want.ID))
 		if !ok {
 			t.Errorf("%s (0x%04X): no generated definition", want.Name, want.ID)
 			continue
@@ -93,7 +94,7 @@ func TestGeneratedDeviceTypeDefinitionsMatchSnapshot(t *testing.T) {
 
 func compareDT(t *testing.T, want goldenDT, got *schema.DeviceTypeDefinition) {
 	t.Helper()
-	if got.ID != want.ID || got.Name != want.Name || got.Classification != want.Classification ||
+	if got.ID != datatype.DeviceTypeID(want.ID) || got.Name != want.Name || got.Classification != want.Classification ||
 		got.Revision != want.Revision || string(got.Composition) != want.Effective.Composition ||
 		got.Base != want.Effective.Base || !slices.Equal(got.Conditions, want.Effective.Conditions) {
 		t.Errorf("%s: header differs: generated %+v", want.Name, *got)
@@ -283,7 +284,7 @@ func TestDeviceTypeElementRequirements(t *testing.T) {
 	}
 	// A command-field requirement is not an element requirement.
 	for id, dt := range map[uint32]string{0x0016: "RootNode"} {
-		for _, r := range schema.DeviceTypeElementRequirements(schema.DeviceTypeID(id), 0x0038) {
+		for _, r := range schema.DeviceTypeElementRequirements(datatype.DeviceTypeID(id), 0x0038) {
 			if r.Element == schema.RequirementCommandField {
 				t.Errorf("%s: command field listed", dt)
 			}

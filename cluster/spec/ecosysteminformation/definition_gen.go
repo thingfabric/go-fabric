@@ -15,32 +15,33 @@ package ecosysteminformation
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0750
-	Name             = "EcosystemInformation"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0750
+	Name                         = "EcosystemInformation"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrDeviceDirectory   uint32 = 0x0000 // list[EcosystemDeviceStruct], M, R F M, N
-	AttrLocationDirectory uint32 = 0x0001 // list[EcosystemLocationStruct], M, R F M, N
+	AttrDeviceDirectory   datatype.AttributeID = 0x0000 // list[EcosystemDeviceStruct], M, R F M, N
+	AttrLocationDirectory datatype.AttributeID = 0x0001 // list[EcosystemLocationStruct], M, R F M, N
 )
 
 // DeviceTypeStruct is the DeviceTypeStruct struct.
 type DeviceTypeStruct struct {
-	DeviceType uint32 // 0: devtype-id, M
-	Revision   uint16 // 1: uint16, M, min 1
+	DeviceType datatype.DeviceTypeID // 0: devtype-id, M
+	Revision   uint16                // 1: uint16, M, min 1
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v DeviceTypeStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint32](enc, tlv.ContextTag(0), v.DeviceType)
+	spec.PutUint[datatype.DeviceTypeID](enc, tlv.ContextTag(0), v.DeviceType)
 	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.Revision)
 	_ = enc.EndContainer()
 }
@@ -48,7 +49,7 @@ func (v DeviceTypeStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *DeviceTypeStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DeviceTypeStruct",
-		spec.Bind(0, "DeviceType", true, &v.DeviceType, spec.DecodeUint[uint32](32)),
+		spec.Bind(0, "DeviceType", true, &v.DeviceType, spec.DecodeUint[datatype.DeviceTypeID](32)),
 		spec.Bind(1, "Revision", true, &v.Revision, spec.DecodeUintIn[uint16](16, 1, 65535)),
 	)
 }
@@ -61,14 +62,14 @@ var DeviceTypeStructDef = &spec.Struct{Name: "DeviceTypeStruct", Fields: []spec.
 
 // EcosystemDeviceStruct is the EcosystemDeviceStruct struct.
 type EcosystemDeviceStruct struct {
-	DeviceName                *string            // 0: string, O, max 64
-	DeviceNameLastEdit        *uint64            // 1: epoch-us, DeviceName
-	BridgedEndpoint           *uint16            // 2: endpoint-no, desc, desc
-	OriginalEndpoint          *uint16            // 3: endpoint-no, desc, desc
-	DeviceTypes               []DeviceTypeStruct // 4: list[DeviceTypeStruct], M, desc
-	UniqueLocationIds         []string           // 5: list[string], M, max 64[max 64]
-	UniqueLocationIdsLastEdit uint64             // 6: epoch-us, M
-	FabricIndex               uint8              // 254: FabricIndex, M, 1 to 254
+	DeviceName                *string                  // 0: string, O, max 64
+	DeviceNameLastEdit        *uint64                  // 1: epoch-us, DeviceName
+	BridgedEndpoint           *datatype.EndpointNumber // 2: endpoint-no, desc, desc
+	OriginalEndpoint          *datatype.EndpointNumber // 3: endpoint-no, desc, desc
+	DeviceTypes               []DeviceTypeStruct       // 4: list[DeviceTypeStruct], M, desc
+	UniqueLocationIds         []string                 // 5: list[string], M, max 64[max 64]
+	UniqueLocationIdsLastEdit uint64                   // 6: epoch-us, M
+	FabricIndex               datatype.FabricIndex     // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -76,12 +77,12 @@ func (v EcosystemDeviceStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutOptional(enc, tlv.ContextTag(0), v.DeviceName, spec.PutString)
 	spec.PutOptional(enc, tlv.ContextTag(1), v.DeviceNameLastEdit, spec.PutUint[uint64])
-	spec.PutOptional(enc, tlv.ContextTag(2), v.BridgedEndpoint, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(3), v.OriginalEndpoint, spec.PutUint[uint16])
+	spec.PutOptional(enc, tlv.ContextTag(2), v.BridgedEndpoint, spec.PutUint[datatype.EndpointNumber])
+	spec.PutOptional(enc, tlv.ContextTag(3), v.OriginalEndpoint, spec.PutUint[datatype.EndpointNumber])
 	spec.PutList(spec.PutStruct[DeviceTypeStruct])(enc, tlv.ContextTag(4), v.DeviceTypes)
 	spec.PutList(spec.PutString)(enc, tlv.ContextTag(5), v.UniqueLocationIds)
 	spec.PutUint[uint64](enc, tlv.ContextTag(6), v.UniqueLocationIdsLastEdit)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -90,12 +91,12 @@ func (v *EcosystemDeviceStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "EcosystemDeviceStruct",
 		spec.Bind(0, "DeviceName", false, &v.DeviceName, spec.DecodeOptional(spec.DecodeStringIn(0, 64))),
 		spec.Bind(1, "DeviceNameLastEdit", false, &v.DeviceNameLastEdit, spec.DecodeOptional(spec.DecodeUint[uint64](64))),
-		spec.Bind(2, "BridgedEndpoint", false, &v.BridgedEndpoint, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
-		spec.Bind(3, "OriginalEndpoint", false, &v.OriginalEndpoint, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
+		spec.Bind(2, "BridgedEndpoint", false, &v.BridgedEndpoint, spec.DecodeOptional(spec.DecodeUint[datatype.EndpointNumber](16))),
+		spec.Bind(3, "OriginalEndpoint", false, &v.OriginalEndpoint, spec.DecodeOptional(spec.DecodeUint[datatype.EndpointNumber](16))),
 		spec.Bind(4, "DeviceTypes", true, &v.DeviceTypes, spec.DecodeList(spec.DecodeStruct[DeviceTypeStruct])),
 		spec.Bind(5, "UniqueLocationIds", true, &v.UniqueLocationIds, spec.DecodeListIn(spec.DecodeString, 0, 64)),
 		spec.Bind(6, "UniqueLocationIdsLastEdit", true, &v.UniqueLocationIdsLastEdit, spec.DecodeUint[uint64](64)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -118,14 +119,14 @@ func (v EcosystemDeviceStruct) Clone() EcosystemDeviceStruct {
 		x := *p
 		return &x
 	}(v.DeviceNameLastEdit)
-	c.BridgedEndpoint = func(p *uint16) *uint16 {
+	c.BridgedEndpoint = func(p *datatype.EndpointNumber) *datatype.EndpointNumber {
 		if p == nil {
 			return nil
 		}
 		x := *p
 		return &x
 	}(v.BridgedEndpoint)
-	c.OriginalEndpoint = func(p *uint16) *uint16 {
+	c.OriginalEndpoint = func(p *datatype.EndpointNumber) *datatype.EndpointNumber {
 		if p == nil {
 			return nil
 		}
@@ -165,10 +166,10 @@ var EcosystemDeviceStructDef = &spec.Struct{Name: "EcosystemDeviceStruct", Field
 
 // EcosystemLocationStruct is the EcosystemLocationStruct struct.
 type EcosystemLocationStruct struct {
-	UniqueLocationId           string       // 0: string, M, max 64
-	LocationDescriptor         Locationdesc // 1: locationdesc, M
-	LocationDescriptorLastEdit uint64       // 2: epoch-us, M
-	FabricIndex                uint8        // 254: FabricIndex, M, 1 to 254
+	UniqueLocationId           string               // 0: string, M, max 64
+	LocationDescriptor         Locationdesc         // 1: locationdesc, M
+	LocationDescriptorLastEdit uint64               // 2: epoch-us, M
+	FabricIndex                datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -177,7 +178,7 @@ func (v EcosystemLocationStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutString(enc, tlv.ContextTag(0), v.UniqueLocationId)
 	spec.PutStruct[Locationdesc](enc, tlv.ContextTag(1), v.LocationDescriptor)
 	spec.PutUint[uint64](enc, tlv.ContextTag(2), v.LocationDescriptorLastEdit)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -187,7 +188,7 @@ func (v *EcosystemLocationStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "UniqueLocationId", true, &v.UniqueLocationId, spec.DecodeStringIn(0, 64)),
 		spec.Bind(1, "LocationDescriptor", true, &v.LocationDescriptor, spec.DecodeStruct[Locationdesc]),
 		spec.Bind(2, "LocationDescriptorLastEdit", true, &v.LocationDescriptorLastEdit, spec.DecodeUint[uint64](64)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 

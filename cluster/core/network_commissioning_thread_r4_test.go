@@ -8,7 +8,10 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestThreadExpiryWithNoNetworkLeftClearsLast (R4-par-4002): the fail-safe's
@@ -20,8 +23,8 @@ import (
 // held a value; an expiry that finds them null reports none of them.
 func TestThreadExpiryWithNoNetworkLeftClearsLast(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	last := []uint32{netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	last := []datatype.AttributeID{netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
 
 	t.Run("scan only", func(t *testing.T) {
 		t.Parallel()
@@ -32,13 +35,13 @@ func TestThreadExpiryWithNoNetworkLeftClearsLast(t *testing.T) {
 		if _, err := n.MatterInvoke(ctx, netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{}); err != nil {
 			t.Fatal(err)
 		}
-		if st, _ := n.MatterRead(netcommAttrLastNetworkingStatus); st == nil {
+		if st, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkingStatus); st == nil {
 			t.Fatal("the scan set no LastNetworkingStatus: the case does not hold its premise")
 		}
 		heard.take()
 		n.OnFailSafeExpired(ctx)
 		for _, a := range last {
-			if v, _ := n.MatterRead(a); v != nil {
+			if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); v != nil {
 				t.Errorf("attribute 0x%04X = %v after the expiry with no network left, want null", a, v)
 			}
 		}
@@ -54,7 +57,7 @@ func TestThreadExpiryWithNoNetworkLeftClearsLast(t *testing.T) {
 		n := newThreadNC(t, br, &armed, &crumbs)
 		heard := threadChangeListener(t, n)
 		n.OnFailSafeExpired(ctx)
-		if got := heard.take(); slices.ContainsFunc(got, func(a uint32) bool { return slices.Contains(last, a) }) {
+		if got := heard.take(); slices.ContainsFunc(got, func(a datatype.AttributeID) bool { return slices.Contains(last, a) }) {
 			t.Errorf("an expiry over three null Last… attributes reported %v", got)
 		}
 	})

@@ -18,6 +18,7 @@ import (
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	evsemdef "thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -73,48 +74,48 @@ const (
 // EnergyEvseTestEventTriggerHandler.h:44-82); the handler clears the
 // endpoint bits first (:95), the mask the SmokeCoAlarm triggers use here.
 const (
-	triggerEvseBasicFunctionality      uint64 = 0x0099_0000_0000_0000
-	triggerEvseBasicFunctionalityClear uint64 = 0x0099_0000_0000_0001
-	triggerEvsePluggedIn               uint64 = 0x0099_0000_0000_0002
-	triggerEvsePluggedInClear          uint64 = 0x0099_0000_0000_0003
-	triggerEvseChargeDemand            uint64 = 0x0099_0000_0000_0004
-	triggerEvseChargeDemandClear       uint64 = 0x0099_0000_0000_0005
-	triggerEvseTimeOfUseMode           uint64 = 0x0099_0000_0000_0006
-	triggerEvseGroundFault             uint64 = 0x0099_0000_0000_0010
-	triggerEvseOverTemperatureFault    uint64 = 0x0099_0000_0000_0011
-	triggerEvseFaultClear              uint64 = 0x0099_0000_0000_0012
-	triggerEvseDiagnosticsComplete     uint64 = 0x0099_0000_0000_0020
-	triggerEvseTimeOfUseModeClear      uint64 = 0x0099_0000_0000_0021
-	triggerEvseSetSoCLow               uint64 = 0x0099_0000_0000_0030
-	triggerEvseSetSoCHigh              uint64 = 0x0099_0000_0000_0031
-	triggerEvseSetSoCClear             uint64 = 0x0099_0000_0000_0032
-	triggerEvseSetVehicleID            uint64 = 0x0099_0000_0000_0040
-	triggerEvseTriggerRFID             uint64 = 0x0099_0000_0000_0050
+	triggerEvseBasicFunctionality      = energy.TriggerEvseBasicFunctionality
+	triggerEvseBasicFunctionalityClear = energy.TriggerEvseBasicFunctionalityClear
+	triggerEvsePluggedIn               = energy.TriggerEvseEVPluggedIn
+	triggerEvsePluggedInClear          = energy.TriggerEvseEVPluggedInClear
+	triggerEvseChargeDemand            = energy.TriggerEvseEVChargeDemand
+	triggerEvseChargeDemandClear       = energy.TriggerEvseEVChargeDemandClear
+	triggerEvseTimeOfUseMode           = energy.TriggerEvseEVTimeOfUseMode
+	triggerEvseGroundFault             = energy.TriggerEvseGroundFault
+	triggerEvseOverTemperatureFault    = energy.TriggerEvseOverTemperatureFault
+	triggerEvseFaultClear              = energy.TriggerEvseFaultClear
+	triggerEvseDiagnosticsComplete     = energy.TriggerEvseDiagnosticsComplete
+	triggerEvseTimeOfUseModeClear      = energy.TriggerEvseEVTimeOfUseModeClear
+	triggerEvseSetSoCLow               = energy.TriggerEvseSetSoCLow
+	triggerEvseSetSoCHigh              = energy.TriggerEvseSetSoCHigh
+	triggerEvseSetSoCClear             = energy.TriggerEvseSetSoCClear
+	triggerEvseSetVehicleID            = energy.TriggerEvseSetVehicleID
+	triggerEvseTriggerRFID             = energy.TriggerEvseTriggerRFID
 )
 
 // The DeviceEnergyManagement test event triggers (src/app/clusters/
 // device-energy-management-server/
 // DeviceEnergyManagementTestEventTriggerHandler.h:43-83).
 const (
-	triggerDemPowerAdjustment                uint64 = 0x0098_0000_0000_0000
-	triggerDemPowerAdjustmentClear           uint64 = 0x0098_0000_0000_0001
-	triggerDemUserOptOutLocalOptimization    uint64 = 0x0098_0000_0000_0002
-	triggerDemUserOptOutGridOptimization     uint64 = 0x0098_0000_0000_0003
-	triggerDemUserOptOutClearAll             uint64 = 0x0098_0000_0000_0004
-	triggerDemStartTimeAdjustment            uint64 = 0x0098_0000_0000_0005
-	triggerDemStartTimeAdjustmentClear       uint64 = 0x0098_0000_0000_0006
-	triggerDemPausable                       uint64 = 0x0098_0000_0000_0007
-	triggerDemPausableNextSlot               uint64 = 0x0098_0000_0000_0008
-	triggerDemPausableClear                  uint64 = 0x0098_0000_0000_0009
-	triggerDemForecastAdjustment             uint64 = 0x0098_0000_0000_000A
-	triggerDemForecastAdjustmentNextSlot     uint64 = 0x0098_0000_0000_000B
-	triggerDemForecastAdjustmentClear        uint64 = 0x0098_0000_0000_000C
-	triggerDemConstraintBasedAdjustment      uint64 = 0x0098_0000_0000_000D
-	triggerDemConstraintBasedAdjustmentClear uint64 = 0x0098_0000_0000_000E
-	triggerDemForecast                       uint64 = 0x0098_0000_0000_000F
-	triggerDemForecastClear                  uint64 = 0x0098_0000_0000_0010
-	triggerDemPowerRangeAdjustment           uint64 = 0x0098_0000_0000_0011
-	triggerDemPowerRangeAdjustmentClear      uint64 = 0x0098_0000_0000_0012
+	triggerDemPowerAdjustment                = energy.TriggerDemPowerAdjustment
+	triggerDemPowerAdjustmentClear           = energy.TriggerDemPowerAdjustmentClear
+	triggerDemUserOptOutLocalOptimization    = energy.TriggerDemUserOptOutLocalOptimization
+	triggerDemUserOptOutGridOptimization     = energy.TriggerDemUserOptOutGridOptimization
+	triggerDemUserOptOutClearAll             = energy.TriggerDemUserOptOutClearAll
+	triggerDemStartTimeAdjustment            = energy.TriggerDemStartTimeAdjustment
+	triggerDemStartTimeAdjustmentClear       = energy.TriggerDemStartTimeAdjustmentClear
+	triggerDemPausable                       = energy.TriggerDemPausable
+	triggerDemPausableNextSlot               = energy.TriggerDemPausableNextSlot
+	triggerDemPausableClear                  = energy.TriggerDemPausableClear
+	triggerDemForecastAdjustment             = energy.TriggerDemForecastAdjustment
+	triggerDemForecastAdjustmentNextSlot     = energy.TriggerDemForecastAdjustmentNextSlot
+	triggerDemForecastAdjustmentClear        = energy.TriggerDemForecastAdjustmentClear
+	triggerDemConstraintBasedAdjustment      = energy.TriggerDemConstraintBasedAdjustment
+	triggerDemConstraintBasedAdjustmentClear = energy.TriggerDemConstraintBasedAdjustmentClear
+	triggerDemForecast                       = energy.TriggerDemForecast
+	triggerDemForecastClear                  = energy.TriggerDemForecastClear
+	triggerDemPowerRangeAdjustment           = energy.TriggerDemPowerRangeAdjustment
+	triggerDemPowerRangeAdjustmentClear      = energy.TriggerDemPowerRangeAdjustmentClear
 )
 
 // kMaxRequiredEnergy_mWh (EVSEManufacturerImpl.cpp:49): 1000 MWh.
@@ -124,7 +125,7 @@ const evseMaxRequiredEnergy int64 = 1000000000000
 // 29-39).
 type evseTriggerSave struct {
 	maxHwCharge, maxHwDischarge, circuit, userMax, cable int64
-	hwBasic, hwPluggedIn, hwDemand                       energy.EvseState
+	hwBasic, hwPluggedIn, hwDemand                       evse.StateEnum
 }
 
 // demoEvse is the charger. Its EnergyEvse is the module's state machine
@@ -157,8 +158,8 @@ func (e *demoEvse) build() {
 		// optional attributes and StartDiagnostics (EnergyEvseMain.cpp:
 		// 104-112).
 		srv, err := energy.NewEnergyEvse(energy.EvseConfig{
-			Features: energy.EvseFeatureChargingPreferences | energy.EvseFeatureRfid | energy.EvseFeatureSoCReporting |
-				energy.EvseFeaturePlugAndCharge | energy.EvseFeatureV2X,
+			Features: evse.FeatureChargingPreferences | evse.FeatureRfid | evse.FeatureSoCReporting |
+				evse.FeaturePlugAndCharge | evse.FeatureV2X,
 			UserMaximumChargeCurrent: true, RandomizationDelayWindow: true, ApproximateEvEfficiency: true,
 			StartDiagnostics: true,
 			Host:             e,
@@ -203,13 +204,13 @@ func (e *demoEvse) device(opts device.Options) (*device.EnergyEvse, error) {
 		mode("Auto-scheduled with Solar charging", evseModeTimeOfUseAndSolarCharging, evsemdef.ModeTagTimeOfUse, evsemdef.ModeTagSolarCharging),
 	}
 	current := evseModeManual
-	charger, err := device.NewEnergyEvse(opts,
+	charger, err := device.NewEnergyEvse(context.Background(), opts,
 		evse.Declare{HostServer: e.evse},
 		evsemdef.Declare{ModeChanger: e, Initial: evsemdef.Patch{SupportedModes: &modes, CurrentMode: &current}})
 	if err != nil {
 		return nil, err
 	}
-	power, err := device.NewPowerSource(partOf(opts, "demo:evse:power"), wiredPowerSource())
+	power, err := device.NewPowerSource(context.Background(), partOf(opts, "demo:evse:power"), wiredPowerSource())
 	if err != nil {
 		return nil, err
 	}
@@ -217,7 +218,7 @@ func (e *demoEvse) device(opts device.Options) (*device.EnergyEvse, error) {
 	if err != nil {
 		return nil, err
 	}
-	meter, err := device.NewElectricalSensor(partOf(opts, "demo:evse:meter"), electricalSensorDeclarations()...)
+	meter, err := device.NewElectricalSensor(context.Background(), partOf(opts, "demo:evse:meter"), electricalSensorDeclarations()...)
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +265,7 @@ func (e *demoEvse) computeChargingSchedule() {
 	minutesNow := uint16(local.Hour()*60 + local.Minute()) //nolint:gosec // < 1440; GetMinutesPastMidnight (:94-113)
 	nowEpoch := matterEpochAt(now)
 	var sched energy.ChargeSchedule
-	if e.evse.IsPluggedIn() && e.evse.SupplyState() == energy.SupplyChargingEnabled { // :375
+	if e.evse.IsPluggedIn() && e.evse.SupplyState() == evse.SupplyStateChargingEnabled { // :375
 		var (
 			minutes uint16
 			soc     *uint8
@@ -389,7 +390,7 @@ func (e *demoEvse) testEventTrigger(trigger uint64) bool { //nolint:funlen // a 
 		logged(s.SetMaxHardwareDischargeCurrent(32000))
 		logged(s.SetCircuitCapacity(32000))
 		logged(s.SetUserMaximumChargeCurrent(32000))
-		logged(s.SetHardwareState(energy.EvseNotPluggedIn))
+		logged(s.SetHardwareState(evse.StateNotPluggedIn))
 	case triggerEvseBasicFunctionalityClear: // :71-82
 		logged(s.SetMaxHardwareChargeCurrent(e.saved.maxHwCharge))
 		logged(s.SetMaxHardwareDischargeCurrent(e.saved.maxHwDischarge))
@@ -399,13 +400,13 @@ func (e *demoEvse) testEventTrigger(trigger uint64) bool { //nolint:funlen // a 
 	case triggerEvsePluggedIn: // :83-92
 		e.saved.cable, e.saved.hwPluggedIn = s.CableAssemblyLimit(), s.HardwareState()
 		logged(s.SetCableAssemblyLimit(63000))
-		logged(s.SetHardwareState(energy.EvsePluggedInNoDemand))
+		logged(s.SetHardwareState(evse.StatePluggedInNoDemand))
 	case triggerEvsePluggedInClear: // :93-98
 		logged(s.SetCableAssemblyLimit(e.saved.cable))
 		logged(s.SetHardwareState(e.saved.hwPluggedIn))
 	case triggerEvseChargeDemand: // :100-106
 		e.saved.hwDemand = s.HardwareState()
-		logged(s.SetHardwareState(energy.EvsePluggedInDemand))
+		logged(s.SetHardwareState(evse.StatePluggedInDemand))
 	case triggerEvseChargeDemandClear: // :107-112
 		logged(s.SetHardwareState(e.saved.hwDemand))
 	case triggerEvseTimeOfUseMode, triggerEvseTimeOfUseModeClear: // :113-120, a TODO in chip
@@ -414,7 +415,7 @@ func (e *demoEvse) testEventTrigger(trigger uint64) bool { //nolint:funlen // a 
 	case triggerEvseOverTemperatureFault: // :128-133
 		logged(s.SetFault(evse.FaultStateOverTemperature))
 	case triggerEvseFaultClear: // :135-140
-		logged(s.SetFault(energy.EvseFaultNone))
+		logged(s.SetFault(evse.FaultStateNoError))
 	case triggerEvseDiagnosticsComplete: // :142-147
 		logged(s.DiagnosticsComplete())
 	case triggerEvseSetSoCLow, triggerEvseSetSoCHigh: // :149-168: 20 % or 95 % of 70 kWh
@@ -494,7 +495,7 @@ func (d *demoDem) device(opts device.Options) (*device.DeviceEnergyManagement, e
 			demmdef.ModeTagLocalOptimization, demmdef.ModeTagDeviceOptimization, demmdef.ModeTagGridOptimization),
 	}
 	current := demModeNoOptimization
-	dev, err := device.NewDeviceEnergyManagement(opts,
+	dev, err := device.NewDeviceEnergyManagement(context.Background(), opts,
 		dem.Declare{Features: d.features, DemManager: d, Initial: dem.Patch{
 			EsaType: &esaType, EsaState: &state, AbsMinPower: &minPower, AbsMaxPower: &maxPower,
 		}},
@@ -799,6 +800,6 @@ func wiredPowerSource() device.Declaration {
 	current, voltage, maximum := psdef.WiredCurrentTypeAc, uint32(230000), uint32(32000)
 	return psdef.Declare{Features: psdef.FeatureWired, Initial: psdef.Patch{
 		Status: &status, Order: &order, Description: &description, WiredCurrentType: &current,
-		WiredNominalVoltage: &voltage, WiredMaximumCurrent: &maximum, EndpointList: &[]uint16{},
+		WiredNominalVoltage: &voltage, WiredMaximumCurrent: &maximum, EndpointList: &[]datatype.EndpointNumber{},
 	}}
 }

@@ -5,6 +5,7 @@ package device
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"math/bits"
@@ -19,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
@@ -38,7 +40,7 @@ var _ surface.Reporter = (*Device)(nil)
 func (d *Device) Surface() surface.Report {
 	r := d.report.Clone()
 	if n, ok := d.EndpointNumber(); ok && len(r.Effective.Endpoints) == 1 {
-		r.Effective.Endpoints[0].Number = n
+		r.Effective.Endpoints[0].Number = uint16(n)
 	}
 	return r
 }
@@ -62,7 +64,7 @@ func (d *Device) effective() surface.Surface {
 // once the hooks are installed. With the zero-value policies every
 // candidate is kept and the servers are the ones the device layer has
 // always built.
-func compose(t *Type, s *settings, opts Options) ([]contract.ClusterServer, surface.Report, error) {
+func compose(ctx context.Context, t *Type, s *settings, opts Options) ([]contract.ClusterServer, surface.Report, error) {
 	policies := opts.Surface
 	rep := policies.Report()
 	candidates := candidatesOf(t, s, endpoint.RenderSourceKey(opts.StableKey))
@@ -85,8 +87,8 @@ func compose(t *Type, s *settings, opts Options) ([]contract.ClusterServer, surf
 	for id := range s.cut.clusters {
 		delete(s.attach, id)
 	}
-	built := make(map[uint32]contract.ClusterServer, len(t.Servers))
-	sibling := func(id uint32) contract.ClusterServer { return built[id] }
+	built := make(map[datatype.ClusterID]contract.ClusterServer, len(t.Servers))
+	sibling := func(id datatype.ClusterID) contract.ClusterServer { return built[id] }
 	for _, i := range buildOrder(t.Servers) {
 		r := &t.Servers[i]
 		if !s.composes(r) || s.cut.clusters[r.ID] {
@@ -94,7 +96,7 @@ func compose(t *Type, s *settings, opts Options) ([]contract.ClusterServer, surf
 		}
 		srv, ok := s.servers[r.ID]
 		if !ok {
-			if srv, err = defaultServer(t, r, s, sibling); err != nil {
+			if srv, err = defaultServer(ctx, t, r, s, sibling); err != nil {
 				return nil, rep, err
 			}
 		}
@@ -148,7 +150,7 @@ func candidatesOf(t *Type, s *settings, key string) []surface.Element {
 			origin = surface.ProvenanceDeviceType
 		}
 		out = append(out, surface.Element{
-			Endpoint: key, Cluster: r.ID, Kind: surface.KindCluster, ID: r.ID,
+			Endpoint: key, Cluster: uint32(r.ID), Kind: surface.KindCluster, ID: uint32(r.ID),
 			Provenance: origin, Mandatory: r.Mandatory,
 		})
 		if _, host := s.servers[r.ID]; host || r.Definition == nil {
@@ -161,7 +163,7 @@ func candidatesOf(t *Type, s *settings, key string) []surface.Element {
 	for _, id := range s.serverOrder {
 		if _, listed := t.Server(id); !listed {
 			out = append(out, surface.Element{
-				Endpoint: key, Cluster: id, Kind: surface.KindCluster, ID: id,
+				Endpoint: key, Cluster: uint32(id), Kind: surface.KindCluster, ID: uint32(id),
 				Provenance: surface.ProvenanceHostDeclared,
 			})
 		}
@@ -173,7 +175,7 @@ func candidatesOf(t *Type, s *settings, key string) []surface.Element {
 // elements (surface.AheadSet), by cluster id: the device layer tags each
 // candidate a declaration names with its register row, which the
 // reference policy refuses unless surface.Policies.Extensions enables it.
-var aheadByCluster = map[uint32]surface.AheadSet{
+var aheadByCluster = map[datatype.ClusterID]surface.AheadSet{
 	thermostatdef.ClusterID: thermo.Ahead,
 	ccldef.ClusterID:        closure.Ahead,
 	valvedef.ClusterID:      valve.Ahead,
@@ -214,7 +216,7 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 	for x := features; x != 0; x &= x - 1 {
 		bit := uint32(1) << bits.TrailingZeros32(x)
 		el := surface.Element{
-			Endpoint: key, Cluster: r.ID, Kind: surface.KindFeature, ID: bit, Provenance: surface.ProvenanceHostDeclared,
+			Endpoint: key, Cluster: uint32(r.ID), Kind: surface.KindFeature, ID: bit, Provenance: surface.ProvenanceHostDeclared,
 			Reference: surface.Reference{Ahead: ahead.Row(surface.KindFeature, bit)},
 		}
 		switch {
@@ -241,7 +243,7 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 			continue
 		}
 		elements[elementID{kind, e.ID}] = surface.Element{
-			Endpoint: key, Cluster: r.ID, Kind: kind, ID: e.ID, Provenance: surface.ProvenanceDeviceType, Mandatory: true,
+			Endpoint: key, Cluster: uint32(r.ID), Kind: kind, ID: e.ID, Provenance: surface.ProvenanceDeviceType, Mandatory: true,
 		}
 	}
 	declared := func(kind surface.Kind, ids []uint32) {
@@ -249,7 +251,7 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 			if _, ok := elements[elementID{kind, id}]; ok {
 				continue
 			}
-			el := surface.Element{Endpoint: key, Cluster: r.ID, Kind: kind, ID: id, Provenance: surface.ProvenanceHostDeclared}
+			el := surface.Element{Endpoint: key, Cluster: uint32(r.ID), Kind: kind, ID: id, Provenance: surface.ProvenanceHostDeclared}
 			if c, ok := conformanceOf(def, kind, id); ok && c.Applicability(ctx) == spec.ApplicabilityMandatory {
 				el.Provenance, el.Mandatory = surface.ProvenanceClusterMandatory, true
 			}
@@ -257,9 +259,9 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 		}
 	}
 	for _, extra := range []specserver.Selection{s.elements[r.ID], s.implied[r.ID]} {
-		declared(surface.KindAttribute, extra.Attributes)
-		declared(surface.KindCommand, extra.Commands)
-		declared(surface.KindEvent, extra.Events)
+		declared(surface.KindAttribute, plainIDs(extra.Attributes))
+		declared(surface.KindCommand, plainIDs(extra.Commands))
+		declared(surface.KindEvent, plainIDs(extra.Events))
 	}
 	rest := make([]surface.Element, 0, len(elements))
 	for _, el := range elements {
@@ -284,15 +286,15 @@ var requirementKind = map[schema.RequirementElement]surface.Kind{
 func conformanceOf(def *spec.Cluster, kind surface.Kind, id uint32) (spec.Conformance, bool) {
 	switch kind {
 	case surface.KindAttribute:
-		if a := def.Attribute(id); a != nil {
+		if a := def.Attribute(datatype.AttributeID(id)); a != nil {
 			return a.Conformance, true
 		}
 	case surface.KindCommand:
-		if c := def.Command(id, spec.Request); c != nil {
+		if c := def.Command(datatype.CommandID(id), spec.Request); c != nil {
 			return c.Conformance, true
 		}
 	case surface.KindEvent:
-		if e := def.Event(id); e != nil {
+		if e := def.Event(datatype.EventID(id)); e != nil {
 			return e.Conformance, true
 		}
 	default:
@@ -304,9 +306,9 @@ func conformanceOf(def *spec.Cluster, kind surface.Kind, id uint32) (spec.Confor
 // clusters, FeatureMap bits, and attributes, commands and events. The zero
 // value removes nothing.
 type surfaceCut struct {
-	clusters map[uint32]bool
-	features map[uint32]uint32
-	elements map[uint32]map[surface.Kind]map[uint32]bool
+	clusters map[datatype.ClusterID]bool
+	features map[datatype.ClusterID]uint32
+	elements map[datatype.ClusterID]map[surface.Kind]map[uint32]bool
 }
 
 // cutOf is the cut of the candidates the chain did not keep.
@@ -323,25 +325,25 @@ func cutOf(candidates, kept []surface.Element) surfaceCut {
 		switch e.Kind {
 		case surface.KindCluster:
 			if c.clusters == nil {
-				c.clusters = map[uint32]bool{}
+				c.clusters = map[datatype.ClusterID]bool{}
 			}
-			c.clusters[e.ID] = true
+			c.clusters[datatype.ClusterID(e.ID)] = true
 		case surface.KindFeature:
 			if c.features == nil {
-				c.features = map[uint32]uint32{}
+				c.features = map[datatype.ClusterID]uint32{}
 			}
-			c.features[e.Cluster] |= e.ID
+			c.features[datatype.ClusterID(e.Cluster)] |= e.ID
 		case surface.KindAttribute, surface.KindCommand, surface.KindEvent:
 			if c.elements == nil {
-				c.elements = map[uint32]map[surface.Kind]map[uint32]bool{}
+				c.elements = map[datatype.ClusterID]map[surface.Kind]map[uint32]bool{}
 			}
-			if c.elements[e.Cluster] == nil {
-				c.elements[e.Cluster] = map[surface.Kind]map[uint32]bool{}
+			if c.elements[datatype.ClusterID(e.Cluster)] == nil {
+				c.elements[datatype.ClusterID(e.Cluster)] = map[surface.Kind]map[uint32]bool{}
 			}
-			if c.elements[e.Cluster][e.Kind] == nil {
-				c.elements[e.Cluster][e.Kind] = map[uint32]bool{}
+			if c.elements[datatype.ClusterID(e.Cluster)][e.Kind] == nil {
+				c.elements[datatype.ClusterID(e.Cluster)][e.Kind] = map[uint32]bool{}
 			}
-			c.elements[e.Cluster][e.Kind][e.ID] = true
+			c.elements[datatype.ClusterID(e.Cluster)][e.Kind][e.ID] = true
 		default:
 			// A device type is mandatory: the chain keeps it.
 		}
@@ -351,35 +353,44 @@ func cutOf(candidates, kept []surface.Element) surfaceCut {
 
 // trim returns opts without the attributes, commands and events the cut
 // removes from cluster.
-func (c surfaceCut) trim(cluster uint32, opts specserver.Selection) specserver.Selection {
-	opts.Attributes = c.keep(cluster, surface.KindAttribute, opts.Attributes)
-	opts.Commands = c.keep(cluster, surface.KindCommand, opts.Commands)
-	opts.Events = c.keep(cluster, surface.KindEvent, opts.Events)
+func (c surfaceCut) trim(cluster datatype.ClusterID, opts specserver.Selection) specserver.Selection {
+	opts.Attributes = keep(c, cluster, surface.KindAttribute, opts.Attributes)
+	opts.Commands = keep(c, cluster, surface.KindCommand, opts.Commands)
+	opts.Events = keep(c, cluster, surface.KindEvent, opts.Events)
 	return opts
 }
 
 // initial returns the initial values of cluster without the attributes
 // the cut removes; values itself when it removes none.
-func (c surfaceCut) initial(cluster uint32, values map[uint32]any) map[uint32]any {
+func (c surfaceCut) initial(cluster datatype.ClusterID, values map[datatype.AttributeID]any) map[datatype.AttributeID]any {
 	cut := c.elements[cluster][surface.KindAttribute]
 	if len(cut) == 0 {
 		return values
 	}
-	out := make(map[uint32]any, len(values))
+	out := make(map[datatype.AttributeID]any, len(values))
 	for id, v := range values {
-		if !cut[id] {
+		if !cut[uint32(id)] {
 			out[id] = v
 		}
 	}
 	return out
 }
 
+// plainIDs is ids as plain 32-bit element ids.
+func plainIDs[T ~uint32](ids []T) []uint32 {
+	out := make([]uint32, len(ids))
+	for i, id := range ids {
+		out[i] = uint32(id)
+	}
+	return out
+}
+
 // keep returns ids without the ones the cut removes from cluster; ids
 // itself when it removes none.
-func (c surfaceCut) keep(cluster uint32, kind surface.Kind, ids []uint32) []uint32 {
+func keep[T ~uint32](c surfaceCut, cluster datatype.ClusterID, kind surface.Kind, ids []T) []T {
 	cut := c.elements[cluster][kind]
 	if len(cut) == 0 {
 		return ids
 	}
-	return slices.DeleteFunc(slices.Clone(ids), func(id uint32) bool { return cut[id] })
+	return slices.DeleteFunc(slices.Clone(ids), func(id T) bool { return cut[uint32(id)] })
 }

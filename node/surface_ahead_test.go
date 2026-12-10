@@ -18,6 +18,7 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -39,7 +40,10 @@ const timeSyncFeatures = tsdef.FeatureTimeZone | tsdef.FeatureNtpClient | tsdef.
 func aheadNode(t *testing.T, ts *node.TimeSynchronizationConfig, p surface.Policies) (*node.Node, error) {
 	t.Helper()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "ahead.db")))
-	cfg.TimeSynchronization.Config, cfg.Surface = ts, p
+	cfg.Surface = p
+	if ts != nil {
+		cfg.TimeSynchronization = node.TimeSynchronizationFeatures(*ts)
+	}
 	n, err := node.New(context.Background(), cfg)
 	if err == nil {
 		t.Cleanup(func() { _ = n.Stop(context.Background()) })
@@ -58,18 +62,21 @@ func rootCluster(r surface.Report, id uint32) surface.Cluster {
 
 // TestNodeAheadRows: node.AheadRows is the one answer — the root
 // servers' rows and the device layer's (the Thermostat's), sorted, each
-// once (W5-api-14) — and, for their deprecation window, the retired IDs,
-// so a host validating against it keeps accepting one (owner decision
-// 740).
+// once (W5-api-14) — and the open rows only: BD-chip-Thermostat-Schedules,
+// whose row closed when matter.js released MatterScheduleConfiguration
+// (#5044), is not listed, so a host validating against it rejects the ID
+// as unknown.
 func TestNodeAheadRows(t *testing.T) {
 	want := append([]string{threadRow, timeSyncRow, termsRow}, thermo.Ahead.IDs()...)
 	want = append(want, closure.Ahead.IDs()...)
 	want = append(want, valve.Ahead.IDs()...)
-	want = append(want, surface.RetiredExtensions()...)
 	slices.Sort(want)
 	want = slices.Compact(want)
 	if got := node.AheadRows(); !slices.Equal(got, want) {
 		t.Errorf("AheadRows() = %v, want %v", got, want)
+	}
+	if slices.Contains(node.AheadRows(), "BD-chip-Thermostat-Schedules") {
+		t.Error("AheadRows() lists the closed row BD-chip-Thermostat-Schedules")
 	}
 	if got := mattercore.TimeSynchronizationAhead.Row(surface.KindFeature, uint32(tsdef.FeatureNtpServer)); got != timeSyncRow {
 		t.Errorf("NTPS is declared as %q", got)
@@ -121,7 +128,7 @@ func TestNodeAheadNotSelected(t *testing.T) {
 		if diff := surface.Diff(surface.Surface{Root: a.Effective.Root}, surface.Surface{Root: b.Effective.Root}); len(diff) != 0 {
 			t.Errorf("enabling rows the node does not select changes the root: %v", diff)
 		}
-		if fm := rootCluster(a, netcommdef.ClusterID).FeatureMap; fm != mattercore.NetworkCommFeatureEthernet {
+		if fm := rootCluster(a, uint32(netcommdef.ClusterID)).FeatureMap; fm != mattercore.NetworkCommFeatureEthernet {
 			t.Errorf("NetworkCommissioning FeatureMap 0x%X, want Ethernet", fm)
 		}
 	}
@@ -138,7 +145,7 @@ func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
 		t.Fatal(err)
 	}
 	rep := n.Surface()
-	c := rootCluster(rep, tsdef.ClusterID)
+	c := rootCluster(rep, uint32(tsdef.ClusterID))
 	if c.FeatureMap != uint32(timeSyncFeatures) {
 		t.Errorf("FeatureMap 0x%X, want 0x%X", c.FeatureMap, uint32(timeSyncFeatures))
 	}
@@ -146,12 +153,12 @@ func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
 		t.Fatalf("root decisions %+v, want one per feature", rep.Decisions)
 	}
 	for _, d := range featureDecisions(rep.Decisions) {
-		if d.Endpoint != "" || d.Cluster != tsdef.ClusterID || d.Kind != surface.KindFeature ||
+		if d.Endpoint != "" || datatype.ClusterID(d.Cluster) != tsdef.ClusterID || d.Kind != surface.KindFeature ||
 			d.Reference.Ahead != timeSyncRow || d.Verdict != surface.Keep || d.Mandatory || d.Provenance != surface.ProvenanceHostDeclared {
 			t.Errorf("decision %+v", d)
 		}
 	}
-	direct, err := mattercore.NewTimeSynchronizationWith(mattercore.TimeSynchronizationConfig{Features: timeSyncFeatures})
+	direct, err := mattercore.NewTimeSynchronization(mattercore.TimeSynchronizationConfig{Features: timeSyncFeatures})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +169,7 @@ func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reflect.DeepEqual(c, rootCluster(plain.Surface(), tsdef.ClusterID)) {
+	if reflect.DeepEqual(c, rootCluster(plain.Surface(), uint32(tsdef.ClusterID))) {
 		t.Error("the features change nothing on the root")
 	}
 }
@@ -172,14 +179,14 @@ func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
 func TestNodeAheadCustomRemove(t *testing.T) {
 	p := surface.Policies{
 		Extensions: surface.NewExtensions(timeSyncRow),
-		Custom:     []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: tsdef.ClusterID, ID: uint32(tsdef.FeatureNtpServer)})},
+		Custom:     []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: uint32(tsdef.ClusterID), ID: uint32(tsdef.FeatureNtpServer)})},
 	}
 	ts := &node.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone | tsdef.FeatureNtpServer}
 	n, err := aheadNode(t, ts, p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm := rootCluster(n.Surface(), tsdef.ClusterID).FeatureMap; fm != uint32(tsdef.FeatureTimeZone) {
+	if fm := rootCluster(n.Surface(), uint32(tsdef.ClusterID)).FeatureMap; fm != uint32(tsdef.FeatureTimeZone) {
 		t.Errorf("FeatureMap 0x%X, want TZ alone", fm)
 	}
 	if ts.Features != tsdef.FeatureTimeZone|tsdef.FeatureNtpServer {
@@ -194,7 +201,7 @@ func TestAddRefusesTheReservedKey(t *testing.T) {
 	if err := agg.Add(ctx, light(t, node.AggregatorSurfaceKey, nil)); !errors.Is(err, node.ErrReservedKey) {
 		t.Fatalf("Add with the reserved key: %v", err)
 	}
-	owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("owner")})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner")})
 	if err != nil {
 		t.Fatal(err)
 	}

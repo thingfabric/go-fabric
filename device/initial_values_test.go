@@ -4,6 +4,8 @@
 package device
 
 import (
+	"context"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	abdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
@@ -30,6 +32,7 @@ import (
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	whmodedef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The values a host states for the attributes New refuses a type without
@@ -42,15 +45,15 @@ import (
 // corpusCorpus helpers name the corpus's shared state.
 var (
 	// FAN_CONTROL_STATE (:59-64).
-	fanControlState = withInitial(fandef.ClusterID, map[uint32]any{fandef.AttrFanModeSequence: fandef.FanModeSequenceOffLowMedHigh})
+	fanControlState = withInitial(fandef.ClusterID, map[datatype.AttributeID]any{fandef.AttrFanModeSequence: fandef.FanModeSequenceOffLowMedHigh})
 	// THREAD_BORDER_ROUTER_STATE (:125-130).
-	threadBorderRouterState = withInitial(tbrmdef.ClusterID, map[uint32]any{
+	threadBorderRouterState = withInitial(tbrmdef.ClusterID, map[datatype.AttributeID]any{
 		tbrmdef.AttrBorderRouterName: "Test Border Router",
 		tbrmdef.AttrBorderAgentId:    []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10},
 	})
 	// CAMERA_MICROPHONE_CAPABILITIES (:132-137) in
 	// CAMERA_AV_STREAM_MANAGEMENT_AUDIO_STATE (:148-155).
-	cameraAudioState = withInitial(avdef.ClusterID, map[uint32]any{
+	cameraAudioState = withInitial(avdef.ClusterID, map[datatype.AttributeID]any{
 		avdef.AttrMicrophoneCapabilities: avdef.AudioCapabilitiesStruct{
 			MaxNumberOfChannels: 1, SupportedCodecs: []avdef.AudioCodecEnum{avdef.AudioCodecOpus},
 			SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},
@@ -58,17 +61,17 @@ var (
 	})
 	// CAMERA_AV_STREAM_MANAGEMENT_STATE (:157-169): the audio state, the
 	// video sensor (:139-143), the minimum viewport and the viewport.
-	cameraVideoState = withInitial(avdef.ClusterID, map[uint32]any{
+	cameraVideoState = withInitial(avdef.ClusterID, map[datatype.AttributeID]any{
 		avdef.AttrVideoSensorParams:     avdef.VideoSensorParamsStruct{SensorWidth: 1920, SensorHeight: 1080, MaxFps: 30},
 		avdef.AttrMinViewportResolution: avdef.VideoResolutionStruct{Width: 640, Height: 480},
 		avdef.AttrViewport:              avdef.ViewportStruct{X1: 0, Y1: 0, X2: 1920, Y2: 1080},
 	})
 	// OPERATIONAL_STATE_WITH_ERROR (:66-69): the state Stopped.
-	operationalStateStopped = withInitial(opstatedef.ClusterID, map[uint32]any{opstatedef.AttrOperationalState: opstatedef.OperationalStateStopped})
+	operationalStateStopped = withInitial(opstatedef.ClusterID, map[datatype.AttributeID]any{opstatedef.AttrOperationalState: opstatedef.OperationalStateStopped})
 	// The electrical power measurement's power mode and accuracy: test
 	// input, no reference value (matter.js's corpus builds no
 	// ElectricalPowerMeasurement, :366-384).
-	electricalPowerState = withInitial(epmdef.ClusterID, map[uint32]any{
+	electricalPowerState = withInitial(epmdef.ClusterID, map[datatype.AttributeID]any{
 		epmdef.AttrPowerMode: epmdef.PowerModeUnknown,
 		epmdef.AttrAccuracy: spec.List[epmdef.MeasurementAccuracyStruct]{{
 			MeasurementType: epmdef.MeasurementTypeVoltage, AccuracyRanges: []epmdef.MeasurementAccuracyRangeStruct{{PercentMax: ptrTo[uint16](0)}},
@@ -76,7 +79,7 @@ var (
 	})
 	// The electrical energy measurement's accuracy: test input, no
 	// reference value.
-	electricalEnergyState = withInitial(eemdef.ClusterID, map[uint32]any{
+	electricalEnergyState = withInitial(eemdef.ClusterID, map[datatype.AttributeID]any{
 		eemdef.AttrAccuracy: eemdef.MeasurementAccuracyStruct{
 			MeasurementType: eemdef.MeasurementTypeElectricalEnergy, AccuracyRanges: []eemdef.MeasurementAccuracyRangeStruct{{PercentMax: ptrTo[uint16](0)}},
 		},
@@ -87,20 +90,20 @@ func ptrTo[T any](v T) *T { return &v }
 
 // initialValues are the statements per type name.
 var initialValues = map[string][]Declaration{
-	"AirPurifier":        {fanControlState},                                                                                     // :175
-	"AirQualitySensor":   {withInitial(aqdef.ClusterID, map[uint32]any{aqdef.AttrAirQuality: aqdef.AirQualityGood})},            // :176
-	"AudioDoorbell":      {cameraAudioState},                                                                                    // :177
-	"BasicVideoPlayer":   {withInitial(mpdef.ClusterID, map[uint32]any{mpdef.AttrCurrentState: mpdef.PlaybackStateNotPlaying})}, // :178
-	"Camera":             {cameraAudioState, cameraVideoState},                                                                  // :179
-	"CastingVideoPlayer": {withInitial(mpdef.ClusterID, map[uint32]any{mpdef.AttrCurrentState: mpdef.PlaybackStateNotPlaying})}, // :180
-	"Chime": {withInitial(chimedef.ClusterID, map[uint32]any{ // :181
+	"AirPurifier":        {fanControlState},                                                                                                   // :175
+	"AirQualitySensor":   {withInitial(aqdef.ClusterID, map[datatype.AttributeID]any{aqdef.AttrAirQuality: aqdef.AirQualityGood})},            // :176
+	"AudioDoorbell":      {cameraAudioState},                                                                                                  // :177
+	"BasicVideoPlayer":   {withInitial(mpdef.ClusterID, map[datatype.AttributeID]any{mpdef.AttrCurrentState: mpdef.PlaybackStateNotPlaying})}, // :178
+	"Camera":             {cameraAudioState, cameraVideoState},                                                                                // :179
+	"CastingVideoPlayer": {withInitial(mpdef.ClusterID, map[datatype.AttributeID]any{mpdef.AttrCurrentState: mpdef.PlaybackStateNotPlaying})}, // :180
+	"Chime": {withInitial(chimedef.ClusterID, map[datatype.AttributeID]any{ // :181
 		chimedef.AttrInstalledChimeSounds: spec.List[chimedef.ChimeSoundStruct]{{ChimeId: 1, Name: "Default"}},
 	})},
 	// Test input, no reference value (the corpus states only a tag list
 	// for Closure and ClosurePanel, :182-183).
-	"Closure":      {withInitial(cccdef.ClusterID, map[uint32]any{cccdef.AttrMainState: cccdef.MainStateStopped})},
-	"ClosurePanel": {withInitial(cddef.ClusterID, map[uint32]any{cddef.AttrTranslationDirection: cddef.TranslationDirectionDownward})},
-	"ContentApp": {withInitial(abdef.ClusterID, map[uint32]any{ // :185-192
+	"Closure":      {withInitial(cccdef.ClusterID, map[datatype.AttributeID]any{cccdef.AttrMainState: cccdef.MainStateStopped})},
+	"ClosurePanel": {withInitial(cddef.ClusterID, map[datatype.AttributeID]any{cddef.AttrTranslationDirection: cddef.TranslationDirectionDownward})},
+	"ContentApp": {withInitial(abdef.ClusterID, map[datatype.AttributeID]any{ // :185-192
 		abdef.AttrApplicationName:    "Test App",
 		abdef.AttrApplication:        abdef.ApplicationStruct{CatalogVendorId: 0, ApplicationId: "test"},
 		abdef.AttrStatus:             abdef.ApplicationStatusStopped,
@@ -108,11 +111,11 @@ var initialValues = map[string][]Declaration{
 	})},
 	// Test input, no reference value (no DeviceEnergyManagement in the
 	// corpus, :366-384).
-	"DeviceEnergyManagement": {withInitial(demdef.ClusterID, map[uint32]any{demdef.AttrEsaType: demdef.ESATypeEvse, demdef.AttrEsaState: demdef.ESAStateOffline})},
+	"DeviceEnergyManagement": {withInitial(demdef.ClusterID, map[datatype.AttributeID]any{demdef.AttrEsaType: demdef.ESATypeEvse, demdef.AttrEsaState: demdef.ESAStateOffline})},
 	"Dishwasher":             {operationalStateStopped}, // :193
 	"ElectricalMeter":        {electricalPowerState, electricalEnergyState},
 	"ElectricalSensor":       {electricalPowerState, electricalEnergyState},
-	"EnergyEvse": {withInitial(evsemodedef.ClusterID, map[uint32]any{ // :196-199, ENERGY_EVSE_MODE_STATE :84-89
+	"EnergyEvse": {withInitial(evsemodedef.ClusterID, map[datatype.AttributeID]any{ // :196-199, ENERGY_EVSE_MODE_STATE :84-89
 		evsemodedef.AttrSupportedModes: spec.List[evsemodedef.ModeOptionStruct]{
 			{Label: "Manual", Mode: 0, ModeTags: []evsemodedef.ModeTagStruct{{Value: evsemodedef.ModeTagManual}}},
 			{Label: "Quick", Mode: 1, ModeTags: []evsemodedef.ModeTagStruct{{Value: evsemodedef.ModeTagTimeOfUse}}},
@@ -121,7 +124,7 @@ var initialValues = map[string][]Declaration{
 	"ExtractorHood": {fanControlState},  // :201
 	"Fan":           {fanControlState},  // :202
 	"Intercom":      {cameraAudioState}, // :203
-	"JointFabricAdministrator": {withInitial(jfddef.ClusterID, map[uint32]any{ // :204-247
+	"JointFabricAdministrator": {withInitial(jfddef.ClusterID, map[datatype.AttributeID]any{ // :204-247
 		jfddef.AttrAnchorRootCa: []byte{0x00},
 		jfddef.AttrFriendlyName: "Test Fabric",
 		jfddef.AttrGroupKeySetList: spec.List[jfddef.DatastoreGroupKeySetStruct]{{
@@ -142,35 +145,35 @@ var initialValues = map[string][]Declaration{
 	"LaundryWasher": {operationalStateStopped}, // :249
 	"MicrowaveOven": {
 		operationalStateStopped, // :250-253, MICROWAVE_OVEN_MODE_STATE :91-96
-		withInitial(mwomodedef.ClusterID, map[uint32]any{mwomodedef.AttrSupportedModes: spec.List[mwomodedef.ModeOptionStruct]{
+		withInitial(mwomodedef.ClusterID, map[datatype.AttributeID]any{mwomodedef.AttrSupportedModes: spec.List[mwomodedef.ModeOptionStruct]{
 			{Label: "Normal", Mode: 0, ModeTags: []mwomodedef.ModeTagStruct{{Value: mwomodedef.ModeTagNormal}}},
 			{Label: "Defrost", Mode: 1, ModeTags: []mwomodedef.ModeTagStruct{{Value: mwomodedef.ModeTagDefrost}}},
 		}}),
 		// Test input, no reference value (the corpus builds no
 		// MicrowaveOvenControl, :366-384): the constraints' minimum 1.
-		withInitial(mwocdef.ClusterID, map[uint32]any{mwocdef.AttrCookTime: uint32(1), mwocdef.AttrMaxCookTime: uint32(1)}),
+		withInitial(mwocdef.ClusterID, map[datatype.AttributeID]any{mwocdef.AttrCookTime: uint32(1), mwocdef.AttrMaxCookTime: uint32(1)}),
 	},
-	"ModeSelect":                   {withInitial(msdef.ClusterID, map[uint32]any{msdef.AttrDescription: "Test Mode"})}, // :254, MODE_SELECT_STATE :105-108
-	"NetworkInfrastructureManager": {threadBorderRouterState},                                                          // :255
+	"ModeSelect":                   {withInitial(msdef.ClusterID, map[datatype.AttributeID]any{msdef.AttrDescription: "Test Mode"})}, // :254, MODE_SELECT_STATE :105-108
+	"NetworkInfrastructureManager": {threadBorderRouterState},                                                                        // :255
 	// Test input, no reference value (no PumpConfigurationAndControl in
 	// the corpus, :366-384).
-	"Pump": {withInitial(pumpdef.ClusterID, map[uint32]any{
+	"Pump": {withInitial(pumpdef.ClusterID, map[datatype.AttributeID]any{
 		pumpdef.AttrEffectiveOperationMode: pumpdef.OperationModeNormal, pumpdef.AttrEffectiveControlMode: pumpdef.ControlModeConstantSpeed,
 	})},
 	"RoboticVacuumCleaner": { // :256-259
-		withInitial(rvcrundef.ClusterID, map[uint32]any{rvcrundef.AttrSupportedModes: spec.List[rvcrundef.ModeOptionStruct]{ // RVC_RUN_MODE_STATE :76-81
+		withInitial(rvcrundef.ClusterID, map[datatype.AttributeID]any{rvcrundef.AttrSupportedModes: spec.List[rvcrundef.ModeOptionStruct]{ // RVC_RUN_MODE_STATE :76-81
 			{Label: "Idle", Mode: 0, ModeTags: []rvcrundef.ModeTagStruct{{Value: rvcrundef.ModeTagIdle}}},
 			{Label: "Clean", Mode: 1, ModeTags: []rvcrundef.ModeTagStruct{{Value: rvcrundef.ModeTagCleaning}}},
 		}}),
-		withInitial(rvcopdef.ClusterID, map[uint32]any{ // RVC_OPERATIONAL_STATE_WITH_ERROR :71-74
+		withInitial(rvcopdef.ClusterID, map[datatype.AttributeID]any{ // RVC_OPERATIONAL_STATE_WITH_ERROR :71-74
 			rvcopdef.AttrOperationalState:     rvcopdef.OperationalStateError,
 			rvcopdef.AttrOperationalStateList: spec.List[rvcopdef.OperationalStateStruct]{{OperationalStateId: rvcopdef.OperationalStateError}},
 		}),
 	},
 	// Test input, no reference value (the corpus builds no
 	// NetworkCommissioning there, :366-384): the constraint's minimum 1.
-	"SecondaryNetworkInterface": {withInitial(ncdef.ClusterID, map[uint32]any{ncdef.AttrMaxNetworks: uint8(1)})},
-	"SoilSensor": {withInitial(soildef.ClusterID, map[uint32]any{ // :260, SOIL_MOISTURE_LIMITS :117-123
+	"SecondaryNetworkInterface": {withInitial(ncdef.ClusterID, map[datatype.AttributeID]any{ncdef.AttrMaxNetworks: uint8(1)})},
+	"SoilSensor": {withInitial(soildef.ClusterID, map[datatype.AttributeID]any{ // :260, SOIL_MOISTURE_LIMITS :117-123
 		soildef.AttrSoilMoistureMeasurementLimits: soildef.MeasurementAccuracyStruct{
 			MeasurementType: soildef.MeasurementTypeSoilMoisture, Measured: true, MinMeasuredValue: 20, MaxMeasuredValue: 80,
 			AccuracyRanges: []soildef.MeasurementAccuracyRangeStruct{{RangeMin: 20, RangeMax: 80, PercentMax: ptrTo[uint16](1000)}},
@@ -178,8 +181,8 @@ var initialValues = map[string][]Declaration{
 	})},
 	"ThreadBorderRouter": {threadBorderRouterState}, // :264
 	"WaterHeater": { // :265-272
-		withInitial(whmdef.ClusterID, map[uint32]any{whmdef.AttrBoostState: whmdef.BoostStateInactive}),
-		withInitial(whmodedef.ClusterID, map[uint32]any{whmodedef.AttrSupportedModes: spec.List[whmodedef.ModeOptionStruct]{ // WATER_HEATER_MODE_STATE :98-103
+		withInitial(whmdef.ClusterID, map[datatype.AttributeID]any{whmdef.AttrBoostState: whmdef.BoostStateInactive}),
+		withInitial(whmodedef.ClusterID, map[datatype.AttributeID]any{whmodedef.AttrSupportedModes: spec.List[whmodedef.ModeOptionStruct]{ // WATER_HEATER_MODE_STATE :98-103
 			{Label: "Off", Mode: 0, ModeTags: []whmodedef.ModeTagStruct{{Value: whmodedef.ModeTagOff}}},
 			{Label: "Manual", Mode: 1, ModeTags: []whmodedef.ModeTagStruct{{Value: whmodedef.ModeTagManual}}},
 		}}),
@@ -193,7 +196,7 @@ func initialFor(name string) []Declaration { return initialValues[name] }
 // newWith is New with the statements of the attributes New requires of
 // ty (initialFor), after decls.
 func newWith(ty *Type, opts Options, decls ...Declaration) (*Device, error) {
-	return New(ty, opts, append(decls, initialFor(ty.Name)...)...)
+	return New(context.Background(), ty, opts, append(decls, initialFor(ty.Name)...)...)
 }
 
 // req is decls with the statements of the attributes New requires of the

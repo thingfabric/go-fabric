@@ -12,8 +12,9 @@ import (
 	"sync"
 	"time"
 
+	threadborderroutermanagement "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
+
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -47,7 +48,7 @@ type BorderRouterConfig struct {
 var ErrNoThreadVersion = errors.New("otbr: the border router reports no Thread version")
 
 // BorderRouter is an OpenThread Border Router reached over REST as the
-// cluster servers' [threadbr.BorderRouter]: connectedhomeip's
+// cluster servers' [threadborderroutermanagement.BorderRouter]: connectedhomeip's
 // GenericOpenThreadBorderRouterDelegate
 // (src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp at
 // 6170af84) over the REST API instead of an in-process OpenThread
@@ -83,7 +84,7 @@ type BorderRouter struct {
 	pending     *activationSet
 }
 
-var _ threadbr.BorderRouter = (*BorderRouter)(nil)
+var _ threadborderroutermanagement.BorderRouter = (*BorderRouter)(nil)
 
 // NewBorderRouter returns c as a border router.
 func NewBorderRouter(c *Client, cfg BorderRouterConfig) (*BorderRouter, error) {
@@ -106,16 +107,16 @@ func NewBorderRouter(c *Client, cfg BorderRouterConfig) (*BorderRouter, error) {
 // Client is the border router's REST client.
 func (b *BorderRouter) Client() *Client { return b.c }
 
-// BorderRouterName implements [threadbr.BorderRouter].
+// BorderRouterName implements [threadborderroutermanagement.BorderRouter].
 func (b *BorderRouter) BorderRouterName() string { return b.cfg.Name }
 
-// BorderAgentID implements [threadbr.BorderRouter]: /node/ba-id
+// BorderAgentID implements [threadborderroutermanagement.BorderRouter]: /node/ba-id
 // (GetBorderAgentId, :66-86).
 func (b *BorderRouter) BorderAgentID(ctx context.Context) ([]byte, error) {
 	return b.c.BorderAgentID(ctx)
 }
 
-// ThreadVersion implements [threadbr.BorderRouter]: the Version of the
+// ThreadVersion implements [threadborderroutermanagement.BorderRouter]: the Version of the
 // border router's own diagnostics record, the configured one without
 // (GetThreadVersion, :88-91, reads otThreadGetVersion).
 func (b *BorderRouter) ThreadVersion(ctx context.Context) (uint16, error) {
@@ -128,7 +129,7 @@ func (b *BorderRouter) ThreadVersion(ctx context.Context) (uint16, error) {
 	return b.cfg.ThreadVersion, nil
 }
 
-// InterfaceEnabled implements [threadbr.BorderRouter]: the role is not
+// InterfaceEnabled implements [threadborderroutermanagement.BorderRouter]: the role is not
 // disabled (GetInterfaceEnabled, :93-99, reads otIp6IsEnabled).
 func (b *BorderRouter) InterfaceEnabled(ctx context.Context) (bool, error) {
 	role, err := b.c.State(ctx)
@@ -138,7 +139,7 @@ func (b *BorderRouter) InterfaceEnabled(ctx context.Context) (bool, error) {
 	return role != thread.RoleDisabled, nil
 }
 
-// Dataset implements [threadbr.BorderRouter]: /node/dataset/active or
+// Dataset implements [threadborderroutermanagement.BorderRouter]: /node/dataset/active or
 // /pending, nil for none (GetDataset, :101-125).
 func (b *BorderRouter) Dataset(ctx context.Context, pending bool) ([]byte, error) {
 	if pending {
@@ -147,7 +148,7 @@ func (b *BorderRouter) Dataset(ctx context.Context, pending bool) ([]byte, error
 	return b.c.ActiveDataset(ctx)
 }
 
-// SetActiveDataset implements [threadbr.BorderRouter]: chip's
+// SetActiveDataset implements [threadborderroutermanagement.BorderRouter]: chip's
 // SetActiveDataset (:127-143) attaches the border router to the dataset
 // and completes on kConnectivity_Established (:145-157). Over REST: an
 // activation onto a border router without an active dataset marks the
@@ -300,7 +301,7 @@ func (b *BorderRouter) clear(ctx context.Context) error {
 	return nil
 }
 
-// CommitActiveDataset implements [threadbr.BorderRouter]: an uncommitted
+// CommitActiveDataset implements [threadborderroutermanagement.BorderRouter]: an uncommitted
 // activation is committed when the border router is attached
 // (CommitActiveDataset, :186-189). A border router found not attached
 // leaves the flag as it is: only an activation of this delegate leaves
@@ -322,7 +323,7 @@ func (b *BorderRouter) CommitActiveDataset(ctx context.Context) error {
 	return nil
 }
 
-// RevertActiveDataset implements [threadbr.BorderRouter]: a dataset an
+// RevertActiveDataset implements [threadborderroutermanagement.BorderRouter]: a dataset an
 // activation of this delegate set onto a border router that had none, and
 // that no CommissioningComplete committed, is cleared (RevertActiveDataset,
 // :191-212); otherwise nothing changes. A clear that succeeded leaves
@@ -337,13 +338,13 @@ func (b *BorderRouter) RevertActiveDataset(ctx context.Context) error {
 	return b.clear(ctx)
 }
 
-// SetPendingDataset implements [threadbr.BorderRouter]: PUT
+// SetPendingDataset implements [threadborderroutermanagement.BorderRouter]: PUT
 // /node/dataset/pending (SetPendingDataset, :214-230).
 func (b *BorderRouter) SetPendingDataset(ctx context.Context, dataset []byte) error {
 	return b.c.setDataset(ctx, true, dataset)
 }
 
-// Diagnostics implements [threadbr.BorderRouter]: the node from /node,
+// Diagnostics implements [threadborderroutermanagement.BorderRouter]: the node from /node,
 // the mesh from /diagnostics (each entry translated, one that is not an
 // object skipped) and the border router's own record among them, found by
 // its extended address or its RLOC16. A border router that serves no

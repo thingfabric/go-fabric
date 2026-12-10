@@ -14,10 +14,11 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -37,22 +38,24 @@ import (
 // DiagnosticLogsProviderDelegate — or from a [LogProvider], which hands
 // the whole log over as one byte slice.
 type DiagnosticLogs struct {
-	// mu guards the fields below.
-	mu        sync.RWMutex
+	// collector, exchanges, bootEpoch, clock, utcClock and logger are
+	// [DiagnosticLogsConfig]'s, fixed at construction; utcClock nil
+	// stamps clock's time.
 	collector LogCollector
 	exchanges BDXExchangeOpener
 	bootEpoch time.Time
 	clock     clock.Clock
-	// utcClock is the node's UTC (SetUTCClock); nil stamps clock's time.
-	utcClock func() (time.Time, bool)
-	logger   *slog.Logger
+	utcClock  func() (time.Time, bool)
+	logger    *slog.Logger
+	// mu guards the fields below.
+	mu sync.RWMutex
 	// busy is set while a BDX transfer runs: chip has one
 	// BDXDiagnosticLogsProvider (DLC:62-64, :146-150).
 	busy bool
 	// stopTransfer cancels the running transfer's context, set in the
 	// hold that sets busy; idle, on mu, signals busy fell, which
-	// MatterQuiesce waits for. quiescing answers a request Busy while
-	// MatterQuiesce waits, so no new transfer starts behind its cancel
+	// MatterClose waits for. quiescing answers a request Busy while
+	// MatterClose waits, so no new transfer starts behind its cancel
 	// (review II, R4-conc-4155).
 	stopTransfer context.CancelFunc
 	idle         sync.Cond
@@ -114,7 +117,7 @@ type LogSession interface {
 // exchangeMgr->NewContext(sessionHandle) (BDLP:67-70). *bridge.Bridge
 // implements it.
 type BDXExchangeOpener interface {
-	OpenSessionExchange(ctx context.Context, sessionID uint16) (bdx.Exchange, error)
+	OpenSessionExchange(ctx context.Context, sessionID datatype.SessionID) (bdx.Exchange, error)
 }
 
 // ErrNoLogs is a [LogCollector]'s "no logs of this intent" (chip's
@@ -210,7 +213,7 @@ func (r RetrieveLogsResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // ResponseCommand implements spec.ResponsePayload: RetrieveLogsResponse
 // (0x01).
-func (RetrieveLogsResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (RetrieveLogsResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return diaglogsClusterID, diaglogsCmdRetrieveLogsResponse
 }
 
@@ -226,90 +229,68 @@ func matterEpochMicros(t time.Time) uint64 {
 	return uint64(micros)
 }
 
-// NewDiagnosticLogs returns a cluster server with the boot epoch
-// stamped to "now" — the TimeSinceBoot a [LogProvider]'s response carries
-// counts from this point. Operators that need a precise boot epoch can
-// override it via [DiagnosticLogs.SetBootEpoch].
-func NewDiagnosticLogs() *DiagnosticLogs {
-	return &DiagnosticLogs{bootEpoch: clock.System{}.Now(), clock: clock.System{}, logger: slog.Default()}
+// DiagnosticLogsConfig is a DiagnosticLogs server's configuration.
+type DiagnosticLogsConfig struct {
+	// Logger receives the server's diagnostics; nil is slog.Default().
+	Logger *slog.Logger
+	// Clock is the clock the log timestamps are read from; nil is
+	// [clock.System].
+	Clock clock.Clock
+	// BootEpoch is the instant a [LogProvider]'s TimeSinceBoot counts
+	// from; the zero time is the construction's, on Clock.
+	BootEpoch time.Time
+
+	// Provider is a byte-slice log source; one that is also a
+	// [LogCollector] is used as one. Collector is chip's delegate form of
+	// the source. At most one of the two is set; with neither the server
+	// answers NoLogs, as chip without a delegate (DLC:86, :127-131).
+	Provider  LogProvider
+	Collector LogCollector
+	// Exchanges opens the exchanges a BDX transfer runs on. nil supports no
+	// BDX: a BDX request is answered in the response, Exhausted, as chip
+	// does without BDX log transfer (DLC:141-144, :158-160).
+	Exchanges BDXExchangeOpener
+	// UTCClock couples the logs' UTCTimeStamp to the node's
+	// TimeSynchronization: it returns its UTC time, false while it is
+	// null, and a collected log then carries no UTCTimeStamp —
+	// TimeSinceBoot alone, which the specification allows. nil, a server
+	// outside a node, stamps Clock's time. It takes the UTC as a time, not
+	// the participants' clock.MatterTime: UTCTimeStamp is epoch-us, which
+	// Matter epoch seconds cannot carry. Pass [TimeSynchronization.UTC]
+	// when both are mounted, as the node does, so after SetUTCTime the
+	// stamp follows the node's UTCTime as connectedhomeip's single system
+	// clock does (TimeSynchronizationCluster.cpp:856-872 at 6170af84;
+	// issue 445).
+	UTCClock func() (time.Time, bool)
 }
 
-// AttachProvider wires a byte-slice log source; a provider that is also a
-// [LogCollector] is used as one. Pass nil to revert to the NoLogs default
-// (chip without a delegate, DLC:86, :127-131).
-func (d *DiagnosticLogs) AttachProvider(p LogProvider) {
-	var c LogCollector
-	switch v := p.(type) {
+// ErrDiagnosticLogsConfig reports a [DiagnosticLogsConfig] that sets both
+// a Provider and a Collector.
+var ErrDiagnosticLogsConfig = errors.New("core: DiagnosticLogs takes a Provider or a Collector, not both")
+
+// NewDiagnosticLogs returns a DiagnosticLogs server with cfg.
+func NewDiagnosticLogs(cfg DiagnosticLogsConfig) (*DiagnosticLogs, error) {
+	if cfg.Provider != nil && cfg.Collector != nil {
+		return nil, ErrDiagnosticLogsConfig
+	}
+	d := &DiagnosticLogs{
+		clock: clock.Or(cfg.Clock), logger: cfg.Logger, bootEpoch: cfg.BootEpoch,
+		collector: cfg.Collector, exchanges: cfg.Exchanges, utcClock: cfg.UTCClock,
+	}
+	if d.logger == nil {
+		d.logger = slog.Default()
+	}
+	if d.bootEpoch.IsZero() {
+		d.bootEpoch = d.clock.Now()
+	}
+	switch v := cfg.Provider.(type) {
 	case nil:
 	case LogCollector:
-		c = v
+		d.collector = v
 	default:
-		c = &sliceCollector{p: p, d: d}
+		d.collector = &sliceCollector{p: v, d: d}
 	}
-	d.AttachCollector(c)
-}
-
-// AttachCollector wires chip's delegate form of the log source; nil
-// reverts to NoLogs.
-func (d *DiagnosticLogs) AttachCollector(c LogCollector) {
-	d.mu.Lock()
-	d.collector = c
-	d.mu.Unlock()
-}
-
-// AttachExchangeOpener wires the exchanges a BDX transfer runs on. Without
-// one the node does not support BDX and answers a BDX request in the
-// response, Exhausted, as chip does without BDX log transfer (DLC:141-144,
-// :158-160).
-func (d *DiagnosticLogs) AttachExchangeOpener(o BDXExchangeOpener) {
-	d.mu.Lock()
-	d.exchanges = o
-	d.mu.Unlock()
-}
-
-// SetLogger sets the server's logger; nil is slog.Default().
-func (d *DiagnosticLogs) SetLogger(l *slog.Logger) {
-	if l == nil {
-		l = slog.Default()
-	}
-	d.mu.Lock()
-	d.logger = l
-	d.mu.Unlock()
-}
-
-// SetClock sets the clock the log timestamps are read from and restamps
-// the boot epoch to that clock's now; nil is [clock.System]. Call it
-// before [DiagnosticLogs.SetBootEpoch].
-func (d *DiagnosticLogs) SetClock(c clock.Clock) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.clock = clock.Or(c)
-	d.bootEpoch = d.clock.Now()
-}
-
-// SetUTCClock couples the logs' UTCTimeStamp to the node's
-// TimeSynchronization: utc returns its UTC time, false while it is null,
-// and a collected log then carries no UTCTimeStamp — TimeSinceBoot
-// alone, which the specification allows. A server outside a node stamps
-// its clock's time. It takes the UTC as a time, not the participants'
-// clock.MatterTime: UTCTimeStamp is epoch-us, which Matter epoch seconds
-// cannot carry. Pass [TimeSynchronization.UTC] when both are mounted, as
-// the node does, so after SetUTCTime the stamp follows the
-// node's UTCTime as connectedhomeip's single system clock does
-// (TimeSynchronizationCluster.cpp:856-872 at 6170af84; issue 445).
-func (d *DiagnosticLogs) SetUTCClock(utc func() (time.Time, bool)) {
-	d.mu.Lock()
-	d.utcClock = utc
-	d.mu.Unlock()
-}
-
-// SetBootEpoch overrides the timestamp a [LogProvider]'s TimeSinceBoot is
-// computed against. Most operators won't need this; default is the
-// cluster construction time.
-func (d *DiagnosticLogs) SetBootEpoch(t time.Time) {
-	d.mu.Lock()
-	d.bootEpoch = t
-	d.mu.Unlock()
+	return d, nil
 }
 
 // sliceCollector serves a [LogProvider] as a [LogCollector]: the slice is
@@ -378,61 +359,41 @@ func (s *sliceSession) EndLogCollection(error) {}
 // Compile-time assertions: DiagnosticLogs satisfies MatterClusterServer,
 // the attribute-lister capability, and the command-lister capability.
 var (
-	_ contract.ClusterServer          = (*DiagnosticLogs)(nil)
-	_ contract.ClusterAttributeLister = (*DiagnosticLogs)(nil)
-	_ contract.ClusterCommandLister   = (*DiagnosticLogs)(nil)
-	_ contract.ClusterQuiescer        = (*DiagnosticLogs)(nil)
+	_ contract.ClusterServer = (*DiagnosticLogs)(nil)
+	_ contract.Lifecycle     = (*DiagnosticLogs)(nil)
 )
-
-// MatterClusterID implements [contract.ClusterServer].
-func (d *DiagnosticLogs) MatterClusterID() uint32 { return diaglogsClusterID }
 
 // MatterRead implements [contract.ClusterServer]. The cluster
 // has no readable attributes other than the global ones (DLC:166-179).
-func (d *DiagnosticLogs) MatterRead(attrID uint32) (any, bool) {
+func (d *DiagnosticLogs) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return diaglogsInst.ReadGlobal(attrID)
 	}
 	return nil, false
 }
 
 // MatterWrite always rejects — DiagnosticLogs has no writable attributes.
-func (d *DiagnosticLogs) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (d *DiagnosticLogs) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := diaglogsInst.ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: DiagnosticLogs is read-only (got attr 0x%04X)", attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (d *DiagnosticLogs) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return false, d.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite(fmt.Errorf("core: DiagnosticLogs is read-only (got attr 0x%04X)", attrID), err)
 }
 
 // diaglogsInst is the definition bound to what the server serves: no
 // attribute but the globals, RetrieveLogsRequest and its response.
 var diaglogsInst = mustInstance(diaglogsdef.Definition, specserver.Selection{})
 
-// diagLogsError is an IM status answer to the command.
-type diagLogsError struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e diagLogsError) Error() string                   { return "core: DiagnosticLogs: " + e.msg }
-func (e diagLogsError) MatterStatusCode() im.StatusCode { return e.code }
-
 // MatterInvoke implements RetrieveLogsRequest (DLC:181-210): an intent or
 // protocol outside its enum is InvalidCommand (:194-197), the response
 // payload protocol answers in the response (:199-203), BDX starts a
 // transfer (:205).
-func (d *DiagnosticLogs) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (d *DiagnosticLogs) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if cmdID != diaglogsCmdRetrieveLogsRequest {
 		return nil, im.UnsupportedCommandf("core: DiagnosticLogs command 0x%02X not supported", cmdID)
 	}
 	req := decodeRetrieveLogsRequest(fields)
 	if req.Intent > diaglogsdef.IntentCrashLogs || req.RequestedProtocol > diaglogsdef.TransferProtocolBdx {
-		return nil, diagLogsError{im.StatusInvalidCommand, "intent or protocol outside its enum"}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "core: DiagnosticLogs: intent or protocol outside its enum")
 	}
 	intent := uint8(req.Intent)
 	if req.RequestedProtocol == diaglogsdef.TransferProtocolResponsePayload {
@@ -498,10 +459,10 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, des
 	// :121-125: no designator is InvalidCommand; one longer than 32 bytes
 	// ConstraintError (the generated decode already refuses it).
 	if designator == nil {
-		return nil, diagLogsError{im.StatusInvalidCommand, "BDX requested without a TransferFileDesignator"}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "core: DiagnosticLogs: BDX requested without a TransferFileDesignator")
 	}
 	if len(*designator) > MaxLogFileDesignatorLength {
-		return nil, diagLogsError{im.StatusConstraintError, "TransferFileDesignator longer than 32"}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: DiagnosticLogs: TransferFileDesignator longer than 32")
 	}
 	d.mu.RLock()
 	c, opener := d.collector, d.exchanges
@@ -530,7 +491,7 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, des
 	}
 	d.busy = true
 	// The transfer outlives the command; it is bounded by its own idle
-	// timeout (kBdxTimeout, :36-37) and ended early by MatterQuiesce
+	// timeout (kBdxTimeout, :36-37) and ended early by MatterClose
 	// (done cancels it). Its cancel is in place from the claim on, so a
 	// quiesce at any point after it reaches the collector's start
 	// (review II, R4-conc-4155).
@@ -557,15 +518,15 @@ func (d *DiagnosticLogs) done() {
 	d.mu.Unlock()
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: a BDX log transfer
+// MatterClose implements [contract.Lifecycle]: a BDX log transfer
 // still running is cancelled — its blocks go to a peer the node no longer
-// serves — and MatterQuiesce returns once the cancelled transfer has
+// serves — and MatterClose returns once the cancelled transfer has
 // returned, so no transfer goroutine or collector call outlives the
 // bridge's Stop. The wait has no bound of its own — the interface carries
 // no context — and is bounded by the transfer, whose context is cancelled
 // and whose collector the host keeps responsive to it. A later
 // RetrieveLogsRequest starts a new transfer.
-func (d *DiagnosticLogs) MatterQuiesce() {
+func (d *DiagnosticLogs) MatterClose(ctx context.Context) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.stopTransfer != nil {
@@ -579,7 +540,12 @@ func (d *DiagnosticLogs) MatterQuiesce() {
 		d.idle.Wait() // releases mu: the transfer's end takes it in done
 	}
 	d.quiescing = false
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: DiagnosticLogs arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*DiagnosticLogs) MatterStart(context.Context) error { return nil }
 
 // initializeTransfer is BDXDiagnosticLogsProvider::InitializeTransfer
 // (BDLP:41-100) through the SendAccept (:167-174): the log collection
@@ -589,7 +555,7 @@ func (d *DiagnosticLogs) MatterQuiesce() {
 // receiver accepted; the blocks follow once that answer is out. Any
 // failure before the SendAccept — the receiver's StatusReport, a timeout —
 // is reported false, answered Denied (:219-241). The collector's start and
-// the exchange run on tctx, the transfer's context, which MatterQuiesce
+// the exchange run on tctx, the transfer's context, which MatterClose
 // cancels.
 func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogCollector, opener BDXExchangeOpener, intent uint8, designator string, logger *slog.Logger) (RetrieveLogsResponse, bool) {
 	sessionID := InvokeSessionIDFromContext(ctx)
@@ -620,7 +586,7 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogColl
 		logger.Info("diaglogs.bdx.not_accepted", slog.Any("err", err))
 		return RetrieveLogsResponse{}, false
 	}
-	// The transfer's goroutine ends in done, which MatterQuiesce waits
+	// The transfer's goroutine ends in done, which MatterClose waits
 	// for (busy).
 	run := func() {
 		go func() {
@@ -694,27 +660,20 @@ func decodeRetrieveLogsRequest(fields any) diaglogsdef.RetrieveLogsRequestReques
 	return diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEndUserSupport}
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-// Lists the command IDs the server handles via MatterInvoke.
-// Mirrors matter.js packages/model/src/standard/elements/
-// diagnostic-logs.element.ts accepted commands.
-func (d *DiagnosticLogs) MatterAcceptedCommands() []uint32 {
-	return diaglogsInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
-// RetrieveLogsResponse.
-func (d *DiagnosticLogs) MatterGeneratedCommands() []uint32 {
-	return diaglogsInst.MatterGeneratedCommands()
-}
-
-// MatterReportable returns no attributes — nothing on this cluster
-// changes outside command flow.
-func (d *DiagnosticLogs) MatterReportable() []uint32 { return nil }
-
-// MatterAttributes lists every DiagnosticLogs (0x0032) attribute the
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Attributes lists every DiagnosticLogs (0x0032) attribute the
 // server implements via MatterRead. The cluster exposes no attributes
 // beyond the globals (FeatureMap + ClusterRevision); Apple Home's HAP
 // service rebuild is satisfied by an empty list here since globals are
 // always injected by the dispatcher.
-func (d *DiagnosticLogs) MatterAttributes() []uint32 { return nil }
+//
+// The description's Reportable returns no attributes — nothing on this cluster
+// changes outside command flow.
+func (d *DiagnosticLogs) MatterDescribe() contract.ClusterDescription {
+	desc := diaglogsInst.MatterDescribe()
+	desc.ID = diaglogsClusterID
+	desc.Attributes = nil
+	desc.Reportable = nil
+	return desc
+}

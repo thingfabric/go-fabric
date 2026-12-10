@@ -6,18 +6,20 @@
 package device
 
 import (
+	"context"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // OnOffPlugInUnit device type identity: 0x010A, revision 5.
 const (
-	OnOffPlugInUnitID       schema.DeviceTypeID = 0x010A
-	OnOffPlugInUnitRevision uint16              = 5
+	OnOffPlugInUnitID       datatype.DeviceTypeID = 0x010A
+	OnOffPlugInUnitRevision uint16                = 5
 )
 
 // OnOffPlugInUnitType returns the OnOffPlugInUnit device type, matter.js's packages/node/src/devices/on-off-plug-in-unit.ts;
@@ -81,8 +83,8 @@ type OnOffPlugInUnit struct{ *Device }
 // NewOnOffPlugInUnit returns a OnOffPlugInUnit device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type OnOffPlugInUnitID (see [New]).
-func NewOnOffPlugInUnit(opts Options, decls ...Declaration) (*OnOffPlugInUnit, error) {
-	d, err := FromSpec(Spec{Type: OnOffPlugInUnitID, Options: opts, Declarations: decls})
+func NewOnOffPlugInUnit(ctx context.Context, opts Options, decls ...Declaration) (*OnOffPlugInUnit, error) {
+	d, err := FromSpec(ctx, Spec{Type: OnOffPlugInUnitID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

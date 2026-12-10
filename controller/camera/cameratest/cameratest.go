@@ -26,6 +26,7 @@ package cameratest
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"sync"
 	"time"
@@ -87,7 +88,7 @@ func New(opts Options) (*Camera, error) {
 	encoders := uint8(4)
 	pixelRate := uint32(1920 * 1080 * 30 * 4)
 	bandwidth := uint32(20_000_000)
-	dev, err := device.NewCamera(device.Options{StableKey: device.StringKey(opts.Key), Name: opts.Name},
+	dev, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey(opts.Key), Name: opts.Name, Logger: slog.New(slog.DiscardHandler)},
 		csdef.Declare{
 			Features: csdef.FeatureVideo | csdef.FeatureAudio | csdef.FeatureSnapshot,
 			Initial: csdef.Patch{

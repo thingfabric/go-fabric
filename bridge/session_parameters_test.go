@@ -4,11 +4,16 @@
 package bridge
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -26,12 +31,12 @@ func TestNewCaseAdapterDefaultsSessionParameters(t *testing.T) {
 	if p == nil {
 		t.Fatal("NewCaseAdapter left the responder without session parameters")
 	}
-	bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	read := func(id uint32) uint64 {
-		v, _ := bi.MatterRead(id)
+		v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		switch x := v.(type) {
 		case uint16:
 			return uint64(x)
@@ -58,7 +63,7 @@ func TestNewCaseAdapterDefaultsSessionParameters(t *testing.T) {
 			p.SessionIdleInterval, p.SessionActiveInterval, p.SessionActiveThreshold)
 	}
 
-	own := &sigma.SessionParameters{MaxPathsPerInvoke: 3}
+	own := &sessionparams.Parameters{MaxPathsPerInvoke: 3}
 	r2 := sigma.NewResponder(nil, nil, 2)
 	r2.SetSessionParameters(own)
 	NewCaseAdapter(r2)

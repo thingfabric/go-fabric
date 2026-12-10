@@ -59,6 +59,57 @@
 // moving the code both sides need to a role-neutral package, as the ledger
 // client moved from controller/dcl to dcl.
 //
+// # Only rules
+//
+// A layer bounds a package from above; it cannot say that a package imports
+// next to nothing. The "only" list of layers.json can: each rule names an
+// exact package, the repository packages it may import ("may", empty for a
+// leaf) and a reason, and TestLayering fails on every other repository
+// import of it, "only: from -> to, but from may import only [...]". The
+// standard library is not judged. Two rules stand: datatype, the Matter
+// identifier types, is a leaf, and contract imports datatype and nothing
+// else from the repository, so a host that implements the port contracts
+// gains no other dependency.
+//
+// # Aliases and facade signatures
+//
+// ADR 0025 principle 3 — every type in a facade signature belongs to the
+// facade — is two tests over the "aliases" and "facade_signatures" entries
+// of layers.json (wave v0.36.0, C7). [TestAliasesOnlyInFacadePackages] reads
+// every non-test file of the repository, nested modules and every build tag
+// included, and fails on an exported type alias whose right-hand side names
+// another package's type outside the packages "allowed" lists (node,
+// controller, device, controller/client: owner decision C-O3), "alias
+// outside the facade: pkg.Name = target (file:line)". Such an alias is a
+// second name for a type; outside a role's facade a type has one, the
+// declaring package's. [TestFacadeSignaturesNameNoLowerType] type-checks the
+// "packages" (node, controller) and fails on every exported function,
+// method, field, variable or constant whose type names a type that is not
+// the package's own, the standard library's or of a "vocabulary" package,
+// "facade signature names a lower type: pkg.Where names lower.Type". The fix
+// is an alias in the facade package, documented with the type it names, and
+// the signature spelled with it; the alias is how the facade owns the type.
+// Fields and methods another package declares (an embedded interface's
+// methods, the fields of a lower struct a facade type is defined over) are
+// that package's signatures and are not judged, as an alias's target is
+// not. Both entries take an "except" list, each item exact and with a
+// reason, and report an exception that no longer matches as stale.
+//
+// # Value re-exports
+//
+// The same one-name rule for values is the "value_reexports" entry (#722).
+// [TestValueReexportsOnlyInFacadePackages] reads every non-test file under
+// every load configuration, nested modules included, and fails on an
+// exported constant or variable whose value is only another repository
+// package's exported name ("Name = pkg.Name") outside the packages
+// "allowed" lists (node, controller, controller/client, where ADR 0025
+// principle 7 lets a host compare a sentinel with errors.Is without
+// importing a lower package), "value re-export outside the facade:
+// pkg.Name = target (file:line)". The fix is the declaring package's name
+// at every caller. A value of the standard library (time.Second) is a
+// value, not a second name, and is not judged; the "except" list names
+// the re-exports that stay, each with its reason, and reports a stale one.
+//
 // # Changing the rules
 //
 // An exception needs a reason and is added only in the commit that explains

@@ -6,14 +6,16 @@
 package device
 
 import (
+	"context"
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // PowerSource device type identity: 0x0011, revision 1.
 const (
-	PowerSourceID       schema.DeviceTypeID = 0x0011
-	PowerSourceRevision uint16              = 1
+	PowerSourceID       datatype.DeviceTypeID = 0x0011
+	PowerSourceRevision uint16                = 1
 )
 
 // PowerSourceType returns the PowerSource device type, matter.js's packages/node/src/endpoints/power-source.ts;
@@ -40,8 +42,8 @@ type PowerSource struct{ *Device }
 // NewPowerSource returns a PowerSource device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type PowerSourceID (see [New]).
-func NewPowerSource(opts Options, decls ...Declaration) (*PowerSource, error) {
-	d, err := FromSpec(Spec{Type: PowerSourceID, Options: opts, Declarations: decls})
+func NewPowerSource(ctx context.Context, opts Options, decls ...Declaration) (*PowerSource, error) {
+	d, err := FromSpec(ctx, Spec{Type: PowerSourceID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

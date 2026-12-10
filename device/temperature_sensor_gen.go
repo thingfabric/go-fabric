@@ -6,16 +6,18 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	thermostatuserinterfaceconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // TemperatureSensor device type identity: 0x0302, revision 3.
 const (
-	TemperatureSensorID       schema.DeviceTypeID = 0x0302
-	TemperatureSensorRevision uint16              = 3
+	TemperatureSensorID       datatype.DeviceTypeID = 0x0302
+	TemperatureSensorRevision uint16                = 3
 )
 
 // TemperatureSensorType returns the TemperatureSensor device type, matter.js's packages/node/src/devices/temperature-sensor.ts;
@@ -54,8 +56,8 @@ type TemperatureSensor struct{ *Device }
 // NewTemperatureSensor returns a TemperatureSensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type TemperatureSensorID (see [New]).
-func NewTemperatureSensor(opts Options, decls ...Declaration) (*TemperatureSensor, error) {
-	d, err := FromSpec(Spec{Type: TemperatureSensorID, Options: opts, Declarations: decls})
+func NewTemperatureSensor(ctx context.Context, opts Options, decls ...Declaration) (*TemperatureSensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: TemperatureSensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -48,7 +48,7 @@ func reportedValue(log *slog.Logger, what string, t spec.Type, n spec.Node) (any
 // reportedUint is [reportedValue] for an unsigned integer of bits width
 // (an integer of the other signedness taken and bounds-checked); null is
 // isNull.
-func reportedUint[T uint8 | uint16 | uint32 | uint64](log *slog.Logger, what string, bits int, n spec.Node) (v T, isNull, ok bool) {
+func reportedUint[T ~uint8 | ~uint16 | ~uint32 | ~uint64](log *slog.Logger, what string, bits int, n spec.Node) (v T, isNull, ok bool) {
 	val, ok := reportedValue(log, what, spec.Type{Kind: spec.KindUint, Bits: bits}, n)
 	if !ok {
 		return 0, false, false
@@ -114,7 +114,7 @@ func field(def *spec.Struct, m map[uint32]any, name string) (any, bool) {
 
 // fieldUint is an unsigned field of a decoded struct; DecodeValue checked
 // it against the field's width, so the conversion keeps it.
-func fieldUint[T uint8 | uint16 | uint32 | uint64](def *spec.Struct, m map[uint32]any, name string) (T, bool) {
+func fieldUint[T ~uint8 | ~uint16 | ~uint32 | ~uint64](def *spec.Struct, m map[uint32]any, name string) (T, bool) {
 	v, _ := field(def, m, name)
 	u, ok := v.(uint64)
 	return T(u), ok

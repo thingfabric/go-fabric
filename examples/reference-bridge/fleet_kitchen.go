@@ -16,6 +16,7 @@ import (
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	ovenmdef "thingfabric.dev/go-fabric/cluster/spec/ovenmode"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -77,7 +78,7 @@ const (
 )
 
 // handle runs cmd and returns the ErrorStateEnum the response reports.
-func (c cycle) handle(cmd uint32) (uint8, error) {
+func (c cycle) handle(cmd datatype.CommandID) (uint8, error) {
 	state, errorID := c.state()
 	switch cmd {
 	case opdef.CmdStart:
@@ -107,7 +108,7 @@ func (c cycle) handle(cmd uint32) (uint8, error) {
 type opCycle struct{ cycle }
 
 // HandleOperationalCommand implements [opdef.CommandHandler].
-func (c opCycle) HandleOperationalCommand(_ context.Context, cmd uint32) (opdef.ErrorStateStruct, error) {
+func (c opCycle) HandleOperationalCommand(_ context.Context, cmd datatype.CommandID) (opdef.ErrorStateStruct, error) {
 	id, err := c.handle(cmd)
 	return opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateEnum(id)}, err
 }
@@ -156,14 +157,14 @@ func newDemoDishwasher(name string) *demoDishwasher { return &demoDishwasher{nam
 func (d *demoDishwasher) device(opts device.Options) (*device.Dishwasher, error) {
 	stopped := opdef.OperationalStateStopped
 	supported, latch, mask := dishwasherAlarms, dishwasherLatch, dishwasherAlarms
-	dev, err := device.NewDishwasher(opts,
+	dev, err := device.NewDishwasher(context.Background(), opts,
 		opdef.Declare{
 			CommandHandler: opCycleOn(d.name, &d.ops),
-			Commands:       []uint32{opdef.CmdStart, opdef.CmdStop},
+			Commands:       []datatype.CommandID{opdef.CmdStart, opdef.CmdStop},
 			Initial:        opdef.Patch{OperationalStateList: cycleStates(), OperationalState: &stopped},
 		},
 		dwadef.Declare{
-			Features: dwadef.FeatureReset, Delegate: d, Commands: []uint32{dwadef.CmdModifyEnabledAlarms},
+			Features: dwadef.FeatureReset, Delegate: d, Commands: []datatype.CommandID{dwadef.CmdModifyEnabledAlarms},
 			Initial: dwadef.Patch{Supported: &supported, Latch: &latch, Mask: &mask},
 		})
 	if err != nil {
@@ -219,11 +220,11 @@ func newDemoOven(name string) *demoOven {
 // cluster of its own — with its cavity as a part: a
 // TemperatureControlledCabinet stating the Heater condition.
 func (o *demoOven) device(opts device.Options) (*device.Oven, error) {
-	oven, err := device.NewOven(opts)
+	oven, err := device.NewOven(context.Background(), opts)
 	if err != nil {
 		return nil, err
 	}
-	cavity, err := device.NewTemperatureControlledCabinet(partOf(opts, "demo:oven:cavity", conditionHeater), o.cavity.declarations()...)
+	cavity, err := device.NewTemperatureControlledCabinet(context.Background(), partOf(opts, "demo:oven:cavity", conditionHeater), o.cavity.declarations()...)
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +277,7 @@ func (c *demoOvenCavity) declarations() []device.Declaration {
 		ovenmdef.Declare{ModeChanger: c, Initial: ovenmdef.Patch{SupportedModes: &modes, CurrentMode: &bake}},
 		ovendef.Declare{
 			CommandHandler: ovenCycle{c.cycle()},
-			Commands:       []uint32{ovendef.CmdStart, ovendef.CmdStop},
+			Commands:       []datatype.CommandID{ovendef.CmdStart, ovendef.CmdStop},
 			Initial: ovendef.Patch{
 				OperationalStateList: ovenCavityStates(), OperationalState: &stopped, PhaseList: &phases, CurrentPhase: &phase,
 			},
@@ -341,7 +342,7 @@ func (c *demoOvenCavity) setError(id ovendef.ErrorStateEnum) error {
 type ovenCycle struct{ cycle }
 
 // HandleOperationalCommand implements [ovendef.CommandHandler].
-func (c ovenCycle) HandleOperationalCommand(_ context.Context, cmd uint32) (ovendef.ErrorStateStruct, error) {
+func (c ovenCycle) HandleOperationalCommand(_ context.Context, cmd datatype.CommandID) (ovendef.ErrorStateStruct, error) {
 	id, err := c.handle(cmd)
 	return ovendef.ErrorStateStruct{ErrorStateId: ovendef.ErrorStateEnum(id)}, err
 }
@@ -408,15 +409,15 @@ func (m *demoMicrowave) device(opts device.Options) (*device.MicrowaveOven, erro
 	}
 	modes := []mwomdef.ModeOptionStruct{mode("Normal", microwaveNormal, mwomdef.ModeTagNormal), mode("Defrost", microwaveDefrost, mwomdef.ModeTagDefrost)}
 	normal, maxCook, power := microwaveNormal, microwaveMaxCookTime, microwaveMaxPower
-	d, err := device.NewMicrowaveOven(opts,
+	d, err := device.NewMicrowaveOven(context.Background(), opts,
 		opdef.Declare{
 			CommandHandler: m,
-			Commands:       []uint32{opdef.CmdPause, opdef.CmdResume, opdef.CmdStart, opdef.CmdStop},
+			Commands:       []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, opdef.CmdStart, opdef.CmdStop},
 			Initial:        opdef.Patch{OperationalStateList: &states, OperationalState: &stopped},
 		},
 		mwomdef.Declare{Initial: mwomdef.Patch{SupportedModes: &modes, CurrentMode: &normal}},
 		mwocdef.Declare{
-			Features: mwocdef.FeaturePowerAsNumber, Oven: m, Commands: []uint32{mwocdef.CmdAddMoreTime},
+			Features: mwocdef.FeaturePowerAsNumber, Oven: m, Commands: []datatype.CommandID{mwocdef.CmdAddMoreTime},
 			Initial: mwocdef.Patch{MaxCookTime: &maxCook, PowerSetting: &power},
 		})
 	if err != nil {
@@ -485,7 +486,7 @@ func (m *demoMicrowave) run(cookTime uint32) error {
 }
 
 // HandleOperationalCommand implements [opdef.CommandHandler].
-func (m *demoMicrowave) HandleOperationalCommand(_ context.Context, cmd uint32) (opdef.ErrorStateStruct, error) {
+func (m *demoMicrowave) HandleOperationalCommand(_ context.Context, cmd datatype.CommandID) (opdef.ErrorStateStruct, error) {
 	ops := m.oven().OperationalState()
 	set := func(st opdef.OperationalStateEnum) error { return ops.Set(opdef.Patch{OperationalState: &st}) }
 	var err error
@@ -499,7 +500,7 @@ func (m *demoMicrowave) HandleOperationalCommand(_ context.Context, cmd uint32) 
 	case opdef.CmdStop:
 		running := m.OperationalState() != uint8(opdef.OperationalStateStopped)
 		stopped := opdef.OperationalStateStopped
-		err = ops.Set(opdef.Patch{OperationalState: &stopped, Null: []uint32{opdef.AttrCountdownTime}})
+		err = ops.Set(opdef.Patch{OperationalState: &stopped, Null: []datatype.AttributeID{opdef.AttrCountdownTime}})
 		if err == nil && running {
 			err = mountedOnly(ops.RecordOperationCompletion(opdef.OperationCompletionEvent{CompletionErrorCode: uint8(opdef.ErrorStateNoError)}))
 		}
@@ -530,16 +531,16 @@ func (d *demoDryer) device(opts device.Options) (*device.LaundryDryer, error) {
 	stopped := opdef.OperationalStateStopped
 	levels := []ldcdef.DrynessLevelEnum{ldcdef.DrynessLevelLow, ldcdef.DrynessLevelNormal, ldcdef.DrynessLevelExtra}
 	normal := ldcdef.DrynessLevelNormal
-	dev, err := device.NewLaundryDryer(opts,
+	dev, err := device.NewLaundryDryer(context.Background(), opts,
 		opdef.Declare{
 			CommandHandler: opCycleOn(d.name, &d.ops),
-			Commands:       []uint32{opdef.CmdStart, opdef.CmdStop},
+			Commands:       []datatype.CommandID{opdef.CmdStart, opdef.CmdStop},
 			Initial:        opdef.Patch{OperationalStateList: cycleStates(), OperationalState: &stopped},
 		},
 		ldcdef.Declare{
 			Initial: ldcdef.Patch{SupportedDrynessLevels: &levels, SelectedDrynessLevel: &normal},
 			// The dryer takes every level the server lets through.
-			OnWrite: func(_ context.Context, next ldcdef.State, _ uint32) error {
+			OnWrite: func(_ context.Context, next ldcdef.State, _ datatype.AttributeID) error {
 				v := -1
 				if next.SelectedDrynessLevel != nil {
 					v = int(*next.SelectedDrynessLevel)

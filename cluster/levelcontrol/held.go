@@ -10,31 +10,32 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 
 	"thingfabric.dev/go-fabric/clock"
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// HeldConfig carries the construction parameters of [New]: a LevelControl
-// server that holds its level itself. It is the device layer's default for
+// HeldConfig carries the construction parameters of a LevelControl server
+// that holds its level itself ([New]). It is the device layer's default for
 // LevelControl. matter.js's server keeps its attributes in its behavior
 // state (packages/node/src/behaviors/level-control/LevelControlServer.ts:783-824
 // at db021da0, the State class with managedTransitionTimeHandling, :791).
 type HeldConfig struct {
-	// Features is the FeatureMap: [FeatureOnOff] and [FeatureLighting],
+	// Features is the FeatureMap: [lvldef.FeatureOnOff] and [lvldef.FeatureLighting],
 	// each optional (matter.js's LevelControlServer without features is a
 	// device type's LevelControl that couples to no OnOff, a speaker's
-	// volume); [FeatureFrequency] is not served ([ErrFeatures]).
-	Features uint32
+	// volume); [lvldef.FeatureFrequency] is not served ([ErrFeatures]).
+	Features lvldef.Feature
 	// CurrentLevel, OnLevel and Options are the values the server starts
 	// with; a nil level is null (matter.js's default for both).
 	CurrentLevel, OnLevel *uint8
 	Options               uint8
 	// StartUpCurrentLevel is the StartUpCurrentLevel the server starts
 	// with — the host's persisted value (quality N); nil is null. With
-	// [FeatureLighting] it is applied to CurrentLevel at start-up — 0 is
+	// [lvldef.FeatureLighting] it is applied to CurrentLevel at start-up — 0 is
 	// MinLevel, null keeps CurrentLevel, any other value is the level —
 	// unless the boot reason is SoftwareUpdateCompleted or the server is
 	// Bridged (matter.js LevelControlServer.ts:222-245).
@@ -58,7 +59,7 @@ type HeldConfig struct {
 	// [transition.DefaultStepInterval].
 	StepInterval time.Duration
 	// OnOff is the On/Off cluster on the same endpoint, as
-	// [Transitions.OnOff]; without [FeatureOnOff] the server couples to
+	// [Transitions.OnOff]; without [lvldef.FeatureOnOff] the server couples to
 	// none (matter.js `this.features.onOff`, LevelControlServer.ts:141,
 	// :558, :729-735). When it also reports its changes
 	// ([contract.AttributeChangeNotifier]), the server follows it: OnOff
@@ -73,14 +74,14 @@ type HeldConfig struct {
 	Clock clock.Clock
 }
 
-// New returns a server that holds its own level: the commands run on the
-// module's transition engine against the server's state. A host that owns
-// the level in its device builds the server over its port with
-// [NewServer] instead. matter.js sets the transitions up over its own state
-// in initialize (LevelControlServer.ts:113-147).
-func New(cfg HeldConfig) (*Server, error) {
-	if extra := cfg.Features &^ (FeatureOnOff | FeatureLighting); extra != 0 {
-		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, extra)
+// newHeldServer returns a server that holds its own level: the commands
+// run on the module's transition engine against the server's state. A host
+// that owns the level in its device builds the server over its port with a
+// [PortConfig] instead. matter.js sets the transitions up over its own
+// state in initialize (LevelControlServer.ts:113-147).
+func newHeldServer(cfg HeldConfig) (*Server, error) {
+	if extra := cfg.Features &^ servedFeatures; extra != 0 {
+		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, uint32(extra))
 	}
 	h := &heldLevel{options: cfg.Options}
 	h.level, h.levelKnown = levelOf(cfg.CurrentLevel)
@@ -94,11 +95,12 @@ func New(cfg HeldConfig) (*Server, error) {
 		// at db91886c (initializeLighting): not after a software update,
 		// not under an Aggregator (W3-clua2-02).
 		if !cfg.Bridged && cfg.BootReason != bootReasonSoftwareUpdateCompleted {
+			s.startUpRule = true
 			s.applyStartUpLevel()
 		}
 	}
 	onOff := cfg.OnOff
-	if cfg.Features&FeatureOnOff == 0 {
+	if cfg.Features&lvldef.FeatureOnOff == 0 {
 		onOff = nil
 	}
 	s.initEngine(Transitions{
@@ -115,15 +117,32 @@ func New(cfg HeldConfig) (*Server, error) {
 // BootReasonEnum.SoftwareUpdateCompleted.
 const bootReasonSoftwareUpdateCompleted = uint8(gddef.BootReasonSoftwareUpdateCompleted)
 
+// RestoreAttributes implements [specserver.Restorer]: the values a store
+// kept across a restart, set as [Server.SetAttributes] sets them, and then
+// StartUpCurrentLevel applied again where New applied it, so the server
+// starts as New would have started it with the kept values.
+func (s *Server) RestoreAttributes(patch specserver.Patch) error {
+	if err := s.SetAttributes(patch); err != nil {
+		return err
+	}
+	if s.startUpRule {
+		s.applyStartUpLevel()
+	}
+	return nil
+}
+
 // applyStartUpLevel is the switch of LevelControlServer.ts:229-244: a
 // StartUpCurrentLevel of 0 sets CurrentLevel to MinLevel, null keeps it,
 // any other value sets it. The held level is not reported: the server is
-// being built.
+// being built, or restored before it is served.
 func (s *Server) applyStartUpLevel() {
-	if s.startUp == nil {
+	s.mu.Lock()
+	startUp := clonePtr(s.startUp)
+	s.mu.Unlock()
+	if startUp == nil {
 		return
 	}
-	target := *s.startUp
+	target := *startUp
 	if target == 0 {
 		target = s.minLevel()
 	}
@@ -132,11 +151,16 @@ func (s *Server) applyStartUpLevel() {
 	s.held.mu.Unlock()
 }
 
-// ErrFeatures is the refusal of a [HeldConfig] feature selection the
-// server does not serve.
+// ErrFeatures is the refusal of a feature selection the server does not
+// serve: FQ, in either variant.
 var ErrFeatures = errors.New("levelcontrol: feature selection not served")
 
-// heldLevel is the [LevelSource] a held server keeps its state in: the
+// ErrConfig is [New]'s refusal of a Config that is neither a
+// [HeldConfig] nor a [PortConfig]: a nil Config, or a pointer to a
+// variant (its method set holds the variant's, so it compiles).
+var ErrConfig = errors.New("levelcontrol: Config is neither a HeldConfig nor a PortConfig")
+
+// heldLevel is the [lvldef.LevelSource] a held server keeps its state in: the
 // level the engine applies and the two writable attributes; the server
 // reports their changes.
 type heldLevel struct {
@@ -171,28 +195,28 @@ func (h *heldLevel) setLevel(p *uint8) {
 	h.mu.Unlock()
 }
 
-// CurrentLevel implements [LevelSource].
+// CurrentLevel implements [lvldef.LevelSource].
 func (h *heldLevel) CurrentLevel() (uint8, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.level, h.levelKnown
 }
 
-// Options implements [LevelSource].
+// Options implements [lvldef.LevelSource].
 func (h *heldLevel) Options() uint8 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.options
 }
 
-// OnLevel implements [LevelSource].
+// OnLevel implements [lvldef.LevelSource].
 func (h *heldLevel) OnLevel() (uint8, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return levelOf(h.onLevel)
 }
 
-// SetOptions implements [LevelSource].
+// SetOptions implements [lvldef.LevelSource].
 func (h *heldLevel) SetOptions(_ context.Context, options uint8) error {
 	h.mu.Lock()
 	h.options = options
@@ -200,7 +224,7 @@ func (h *heldLevel) SetOptions(_ context.Context, options uint8) error {
 	return nil
 }
 
-// SetOnLevel implements [LevelSource].
+// SetOnLevel implements [lvldef.LevelSource].
 func (h *heldLevel) SetOnLevel(_ context.Context, level *uint8) error {
 	h.mu.Lock()
 	h.onLevel = clonePtr(level)
@@ -208,25 +232,25 @@ func (h *heldLevel) SetOnLevel(_ context.Context, level *uint8) error {
 	return nil
 }
 
-// MoveToLevel implements [LevelSource]: under the engine, the level it
+// MoveToLevel implements [lvldef.LevelSource]: under the engine, the level it
 // applies — the only command method a held server calls.
-func (h *heldLevel) MoveToLevel(_ context.Context, req wire.MoveToLevelRequest) error {
+func (h *heldLevel) MoveToLevel(_ context.Context, req lvldef.MoveToLevelRequest) error {
 	h.setLevel(&req.Level)
 	return nil
 }
 
 // The other seven command methods are never called: the engine runs the
-// commands and applies each level through MoveToLevel ([LevelSource]).
+// commands and applies each level through MoveToLevel ([lvldef.LevelSource]).
 
-func (h *heldLevel) MoveToLevelWithOnOff(ctx context.Context, req wire.MoveToLevelRequest) error {
+func (h *heldLevel) MoveToLevelWithOnOff(ctx context.Context, req lvldef.MoveToLevelRequest) error {
 	return h.MoveToLevel(ctx, req)
 }
-func (*heldLevel) Move(context.Context, wire.MoveRequest) error          { return nil }
-func (*heldLevel) MoveWithOnOff(context.Context, wire.MoveRequest) error { return nil }
-func (*heldLevel) Step(context.Context, wire.StepRequest) error          { return nil }
-func (*heldLevel) StepWithOnOff(context.Context, wire.StepRequest) error { return nil }
-func (*heldLevel) Stop(context.Context, wire.StopRequest) error          { return nil }
-func (*heldLevel) StopWithOnOff(context.Context, wire.StopRequest) error { return nil }
+func (*heldLevel) Move(context.Context, lvldef.MoveRequest) error          { return nil }
+func (*heldLevel) MoveWithOnOff(context.Context, lvldef.MoveRequest) error { return nil }
+func (*heldLevel) Step(context.Context, lvldef.StepRequest) error          { return nil }
+func (*heldLevel) StepWithOnOff(context.Context, lvldef.StepRequest) error { return nil }
+func (*heldLevel) Stop(context.Context, lvldef.StopRequest) error          { return nil }
+func (*heldLevel) StopWithOnOff(context.Context, lvldef.StopRequest) error { return nil }
 
 var _ source = (*heldLevel)(nil)
 

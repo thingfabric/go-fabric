@@ -15,27 +15,28 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 const (
-	gkmCluster              uint32 = 0x003F
-	gkmCmdKeySetWrite       uint32 = 0x00
-	gkmCmdKeySetRead        uint32 = 0x01
-	gkmCmdKeySetReadResp    uint32 = 0x02
-	gkmCmdKeySetRemove      uint32 = 0x03
-	gkmCmdKeySetReadAll     uint32 = 0x04
-	gkmCmdKeySetReadAllResp uint32 = 0x05
+	gkmCluster              datatype.ClusterID = 0x003F
+	gkmCmdKeySetWrite       datatype.CommandID = 0x00
+	gkmCmdKeySetRead        datatype.CommandID = 0x01
+	gkmCmdKeySetReadResp    datatype.CommandID = 0x02
+	gkmCmdKeySetRemove      datatype.CommandID = 0x03
+	gkmCmdKeySetReadAll     datatype.CommandID = 0x04
+	gkmCmdKeySetReadAllResp datatype.CommandID = 0x05
 )
 
 // newGKMHarness starts a bridge whose root carries a real
 // GroupKeyManagement server, with a CASE Administer ACL in place.
 func newGKMHarness(t *testing.T) *secureHarness {
 	t.Helper()
-	h := newSecureHarness(t, nil, func(st *store.Store, _ uint8) []contract.ClusterServer {
-		gkm, err := mattercore.NewGroupKeyManagement(st, mattercore.GroupKeyMgmtConfig{})
+	h := newSecureHarness(t, nil, func(st *store.Store, _ datatype.FabricIndex) []contract.ClusterServer {
+		gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st})
 		if err != nil {
 			t.Fatalf("NewGroupKeyManagement: %v", err)
 		}
@@ -147,7 +148,7 @@ func TestGroupKeyManagementMalformedPayloadsOverTheWire(t *testing.T) {
 
 		cases := []struct {
 			name   string
-			cmd    uint32
+			cmd    datatype.CommandID
 			fields func(enc *tlv.Encoder)
 			want   im.StatusCode
 		}{

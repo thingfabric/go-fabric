@@ -14,7 +14,7 @@ import (
 
 // plain is write's bytes on a fresh encoder, the reference every Scratch
 // result is held to.
-func plain(t *testing.T, write func(*tlv.Encoder, tlv.Tag)) []byte {
+func plain(t *testing.T, write func(*tlv.Encoder, tlv.Tag) error) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	write(enc, tlv.AnonymousTag())
@@ -30,7 +30,7 @@ func plain(t *testing.T, write func(*tlv.Encoder, tlv.Tag)) []byte {
 // not changed by the values after it.
 func TestScratchReuse(t *testing.T) {
 	t.Parallel()
-	long := func(enc *tlv.Encoder, tag tlv.Tag) {
+	long := func(enc *tlv.Encoder, tag tlv.Tag) error {
 		enc.StartStruct(tag)
 		enc.PutUTF8(tlv.ContextTag(0), "a longer value that grows the buffer")
 		enc.StartArray(tlv.ContextTag(1))
@@ -39,8 +39,9 @@ func TestScratchReuse(t *testing.T) {
 		}
 		_ = enc.EndContainer()
 		_ = enc.EndContainer()
+		return nil
 	}
-	short := func(enc *tlv.Encoder, tag tlv.Tag) { enc.PutUint(tag, 3) }
+	short := func(enc *tlv.Encoder, tag tlv.Tag) error { enc.PutUint(tag, 3); return nil }
 
 	var s valueenc.Scratch
 	first, err := s.Encode(long)
@@ -70,28 +71,31 @@ func TestScratchReuse(t *testing.T) {
 func TestScratchAfterFailure(t *testing.T) {
 	t.Parallel()
 	valueenc.ExpectPanic("scratch host bug")
-	next := func(enc *tlv.Encoder, tag tlv.Tag) {
+	next := func(enc *tlv.Encoder, tag tlv.Tag) error {
 		enc.StartStruct(tag)
 		enc.PutUint(tlv.ContextTag(1), 9)
 		_ = enc.EndContainer()
+		return nil
 	}
 	for _, tc := range []struct {
 		name  string
-		write func(*tlv.Encoder, tlv.Tag)
+		write func(*tlv.Encoder, tlv.Tag) error
 		is    error
 	}{
-		{"panic mid-container", func(enc *tlv.Encoder, tag tlv.Tag) {
+		{"panic mid-container", func(enc *tlv.Encoder, tag tlv.Tag) error {
 			enc.StartArray(tag)
 			enc.PutUint(tlv.AnonymousTag(), 1)
 			panic("scratch host bug")
 		}, valueenc.ErrPanic},
-		{"open array", func(enc *tlv.Encoder, tag tlv.Tag) {
+		{"open array", func(enc *tlv.Encoder, tag tlv.Tag) error {
 			enc.StartStruct(tag)
 			enc.StartArray(tlv.ContextTag(0))
+			return nil
 		}, tlv.ErrUnbalancedContainer},
-		{"two elements", func(enc *tlv.Encoder, tag tlv.Tag) {
+		{"two elements", func(enc *tlv.Encoder, tag tlv.Tag) error {
 			enc.PutUint(tag, 1)
 			enc.PutUint(tag, 2)
+			return nil
 		}, valueenc.ErrNotOneElement},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -119,12 +123,17 @@ func TestScratchDropsEncoderAfterFailure(t *testing.T) {
 	t.Parallel()
 	var s valueenc.Scratch
 	var kept, afterOK, afterFail *tlv.Encoder
-	_, _ = s.Encode(func(enc *tlv.Encoder, tag tlv.Tag) { kept = enc; enc.PutUint(tag, 1) })
-	_, _ = s.Encode(func(enc *tlv.Encoder, tag tlv.Tag) { afterOK = enc; enc.PutUint(tag, 1); enc.PutUint(tag, 2) })
+	_, _ = s.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error { kept = enc; enc.PutUint(tag, 1); return nil })
+	_, _ = s.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error {
+		afterOK = enc
+		enc.PutUint(tag, 1)
+		enc.PutUint(tag, 2)
+		return nil
+	})
 	if afterOK != kept {
 		t.Fatal("a successful value did not keep the encoder for the next")
 	}
-	_, _ = s.Encode(func(enc *tlv.Encoder, tag tlv.Tag) { afterFail = enc; enc.PutUint(tag, 1) })
+	_, _ = s.Encode(func(enc *tlv.Encoder, tag tlv.Tag) error { afterFail = enc; enc.PutUint(tag, 1); return nil })
 	if afterFail == kept {
 		t.Fatal("the encoder of a failed value was reused")
 	}
@@ -136,7 +145,7 @@ func TestScratchTripwire(t *testing.T) {
 	type undeclaredScratch struct{ n int }
 	before, _ := valueenc.UnexpectedPanics()
 	var s valueenc.Scratch
-	_, _ = s.Encode(func(*tlv.Encoder, tlv.Tag) { panic(undeclaredScratch{1}) })
+	_, _ = s.Encode(func(*tlv.Encoder, tlv.Tag) error { panic(undeclaredScratch{1}) })
 	if n, _ := valueenc.UnexpectedPanics(); n != before+1 {
 		t.Fatalf("undeclared panic on a Scratch counted %d, want %d", n, before+1)
 	}

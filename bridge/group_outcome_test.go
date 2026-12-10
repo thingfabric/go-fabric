@@ -10,6 +10,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -29,7 +30,7 @@ func TestGroupMessageOutcomes(t *testing.T) {
 	}
 	// No endpoint ran it: with members AccessAllowed false,
 	// without members no access evaluation and the field absent.
-	evs := invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 5, HasValidMapping: true, Endpoints: []uint16{3}}, src,
+	evs := invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 5, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{3}}, src,
 		im.GroupInvokeReport{Processed: true, Requested: []im.ConcreteCommandPath{path}})
 	if len(evs) != 1 || evs[0].Result != groups.TestResultSuccess || evs[0].AccessAllowed == nil || *evs[0].AccessAllowed || evs[0].HasEndpoint {
 		t.Errorf("denied everywhere: %+v", evs)
@@ -44,9 +45,9 @@ func TestGroupMessageOutcomes(t *testing.T) {
 	// candidate fabrics and the group with its owner (matter.js
 	// SessionManager.ts:811-820 at db021da0).
 	ev, ok := decodeFailureEvent(src, &groups.DecodeError{
-		CandidateFabrics: []uint8{2}, GroupID: 0x0303, HasGroupID: true, GroupFabricIndex: 2,
+		CandidateFabrics: []datatype.FabricIndex{2}, GroupID: 0x0303, HasGroupID: true, GroupFabricIndex: 2,
 	})
-	if !ok || ev.FabricIndex != 0 || ev.HasGroupID || !slices.Equal(ev.CandidateFabrics, []uint8{2}) ||
+	if !ok || ev.FabricIndex != 0 || ev.HasGroupID || !slices.Equal(ev.CandidateFabrics, []datatype.FabricIndex{2}) ||
 		!ev.HasHeaderGroupID || ev.HeaderGroupID != 0x0303 || ev.HeaderGroupFabricIndex != 2 || !ev.SourceIP.Equal(src) ||
 		ev.ResultFor(2) != groups.TestResultFailedAuth || ev.ResultFor(1) != groups.TestResultNoAvailableKey {
 		t.Errorf("rejection: %+v", ev)

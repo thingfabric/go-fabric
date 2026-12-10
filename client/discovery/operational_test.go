@@ -11,6 +11,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -54,14 +55,14 @@ func TestOperational_ResolveFindsTheSRVTargetsAddress(t *testing.T) {
 	n, conn, _ := testNames(t)
 	respond(t, conn, func(q mdns.DNSMessage) []dns.RR {
 		switch {
-		case hasQuestion(q, opQ, TypeSRV) && hasQuestion(q, opQ, TypeTXT):
+		case hasQuestion(q, opQ, mdns.DNSTypeSRV) && hasQuestion(q, opQ, mdns.DNSTypeTXT):
 			return []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true), txtRR(opQ, 4500, true, "SII=800")}
-		case hasQuestion(q, "ctrl.local", TypeA) && hasQuestion(q, "ctrl.local", TypeAAAA):
+		case hasQuestion(q, "ctrl.local", mdns.DNSTypeA) && hasQuestion(q, "ctrl.local", mdns.DNSTypeAAAA):
 			return []dns.RR{aaaaRR("ctrl.local", "fd00::7", 120, true)}
 		}
 		return nil
 	})
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
 	if s.Name().QName() != opQ {
 		t.Fatalf("qname = %s", s.Name().QName())
@@ -87,7 +88,7 @@ func TestOperational_ResolveWaitsForANewAddress(t *testing.T) {
 	t.Parallel()
 	n, conn, clk := testNames(t)
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true)}, aRR("ctrl.local", "192.0.2.1", 120, true))
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
 	type res struct {
 		addrs []Address
@@ -98,8 +99,8 @@ func TestOperational_ResolveWaitsForANewAddress(t *testing.T) {
 		a, err := s.Resolve(t.Context())
 		done <- res{a, err}
 	}()
-	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
-	if asked(t, conn, "ctrl.local", TypeA) {
+	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
+	if asked(t, conn, "ctrl.local", mdns.DNSTypeA) {
 		t.Fatal("a target with an address is not resolved")
 	}
 	// The known address again does not end it; a new one does.
@@ -121,20 +122,20 @@ func TestOperational_ResolveFollowsSRVTargetChanges(t *testing.T) {
 	t.Parallel()
 	n, conn, clk := testNames(t)
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "old.local", 5540, 120, true)}, aRR("old.local", "192.0.2.1", 120, true))
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { _, err := s.Resolve(ctx); done <- err }()
-	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
+	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	// The node moves to a host without a known address. The hosts are
 	// re-read when the service notifies — here when the old SRV goes and
 	// takes its address along (IpServiceResolution.ts:88-117).
 	clk.advance(n, 2*time.Second)
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "new.local", 5540, 120, true)})
 	clk.advance(n, time.Second)
-	waitFor(t, func() bool { return asked(t, conn, "new.local", TypeAAAA) })
-	if asked(t, conn, "old.local", TypeA) {
+	waitFor(t, func() bool { return asked(t, conn, "new.local", mdns.DNSTypeAAAA) })
+	if asked(t, conn, "old.local", mdns.DNSTypeA) {
 		t.Fatal("the old host had an address and was never resolved")
 	}
 	onLoop(t, n, func() {
@@ -151,10 +152,10 @@ func TestOperational_ResolveFollowsSRVTargetChanges(t *testing.T) {
 func TestOperational_ResolveOnAClosedCache(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	done := make(chan error, 1)
 	go func() { _, err := s.Resolve(t.Context()); done <- err }()
-	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
+	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	_ = n.Close()
 	if err := <-done; !errors.Is(err, ErrClosed) {
 		t.Fatalf("err = %v", err)
@@ -178,12 +179,12 @@ func TestOperational_ResolveBoundsItsHostDiscoveries(t *testing.T) {
 		srvs = append(srvs, srvRR(opQ, tg, 5540, 120, false))
 	}
 	deliver(t, n, 0, srvs, aRR("known.local", "192.0.2.1", 120, true))
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { _, err := s.Resolve(ctx); done <- err }()
-	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
+	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	running := func(names ...string) (n0 int) {
 		onLoop(t, n, func() {
 			for _, nm := range names {
@@ -200,7 +201,7 @@ func TestOperational_ResolveBoundsItsHostDiscoveries(t *testing.T) {
 	if got := running("t4.local", "t5.local"); got != 0 {
 		t.Fatalf("%d of the last two targets resolving, want both waiting (targets start in SRV order)", got)
 	}
-	if asked(t, conn, "known.local", TypeA) {
+	if asked(t, conn, "known.local", mdns.DNSTypeA) {
 		t.Fatal("a target with an address took a place")
 	}
 	// The service now names two targets only — the known host's address

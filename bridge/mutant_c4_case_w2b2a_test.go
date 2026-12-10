@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -17,7 +18,7 @@ import (
 // twoAddrResolverW2B2a resolves every peer to two addresses.
 type twoAddrResolverW2B2a struct{}
 
-func (twoAddrResolverW2B2a) ResolveOperational(context.Context, [8]byte, uint64) ([]*net.UDPAddr, error) {
+func (twoAddrResolverW2B2a) ResolveOperational(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
 	return []*net.UDPAddr{
 		{IP: net.IPv6loopback, Port: 5541},
 		{IP: net.IPv6loopback, Port: 5542},
@@ -42,7 +43,7 @@ func TestCaseInitiatorStopsWhenTheNextInitiatorFailsW2B2a(t *testing.T) {
 		}
 		errNoInitiator := errors.New("bridge: test: no second initiator")
 		var calls atomic.Int32
-		provider := func(context.Context, uint8, uint64) (*CaseInitiation, error) {
+		provider := func(context.Context, datatype.FabricIndex, datatype.NodeID) (*CaseInitiation, error) {
 			if calls.Add(1) == 1 {
 				return &CaseInitiation{Initiator: used}, nil
 			}
@@ -99,19 +100,21 @@ func TestSigma3EstablisherIsNilForAStepThatEstablishedNothingW2B2a(t *testing.T)
 // established ([establishedSessionReporter]).
 type resumingHandlerW2B2a struct{ session uint16 }
 
-func (h resumingHandlerW2B2a) ProcessSigma1([]byte) (opcode uint8, reply []byte, err error) {
-	return mrp.SCOpcodeSigma2Resume, []byte{0x15, 0x18}, nil
+func (h resumingHandlerW2B2a) ProcessSigma1([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: []byte{0x15, 0x18}}, nil
 }
 
-func (h resumingHandlerW2B2a) ProcessSigma3([]byte) (opcode uint8, reply []byte, err error) {
-	return mrp.SCOpcodeSigma2Resume, []byte{0x15, 0x18}, nil
+func (h resumingHandlerW2B2a) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: []byte{0x15, 0x18}}, nil
 }
 
-func (h resumingHandlerW2B2a) ProcessSigma2Resume([]byte) (opcode uint8, reply []byte, err error) {
-	return 0, nil, errors.New("bridge: test: unused")
+func (h resumingHandlerW2B2a) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
+	return mrp.HandshakeReply{}, errors.New("bridge: test: unused")
 }
 
-func (h resumingHandlerW2B2a) establishedSession() (uint16, bool) { return h.session, true }
+func (h resumingHandlerW2B2a) establishedSession() (datatype.SessionID, bool) {
+	return datatype.SessionID(h.session), true
+}
 
 // TestForeignSigma1ResumeNamesItsSessionW2B2a (C4, securechannel.go
 // processSigma1With): a handler other than [CaseAdapter] that answers
@@ -122,7 +125,7 @@ func TestForeignSigma1ResumeNamesItsSessionW2B2a(t *testing.T) {
 	const sid = 0x4711
 	h := resumingHandlerW2B2a{session: sid}
 	step := &sigma1Step{handler: h}
-	if _, _, err := processSigma1With(h, []byte{0x15, 0x18}, step); err != nil {
+	if _, err := processSigma1With(h, []byte{0x15, 0x18}, step); err != nil {
 		t.Fatal(err)
 	}
 	if id, ok := step.establishedSession(); !ok || id != sid {
@@ -141,13 +144,13 @@ func TestForeignSigma3AnsweringResumeIsToleratedW2B2a(t *testing.T) {
 		r := newUnsecuredRig(t)
 		const x = uint16(0x3301)
 		step := &sigma3Step{handler: resumingHandlerW2B2a{session: 0x0A0A}}
-		hdr, proto := r.request(mrp.SCOpcodeSigma3, x)
+		hdr, proto := r.request(mrp.SCOpcodeSigma3, datatype.ExchangeID(x))
 		defer func() {
 			if p := recover(); p != nil {
 				t.Fatalf("handleCase panicked on a foreign Sigma3's Sigma2_Resume: %v", p)
 			}
 		}()
-		process := func(p []byte) (uint8, []byte, error) { return processSigma3With(step.handler, p, step) }
+		process := func(p []byte) (mrp.HandshakeReply, error) { return processSigma3With(step.handler, p, step) }
 		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma3", process, step); err != nil {
 			t.Fatalf("handleCase: %v", err)
 		}

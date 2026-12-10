@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // OriginCase is one row of a server's origin audit ([CheckOrigins]): Act
@@ -26,7 +27,7 @@ type OriginCase struct {
 	Name       string
 	Act        func(tb testing.TB, srv contract.ClusterServer)
 	Want       contract.Origin
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 }
 
 // Write is the controller-write row of an origin audit: Act writes value
@@ -34,13 +35,13 @@ type OriginCase struct {
 // [contract.OriginControllerWrite]) and fails tb when the write is
 // refused; the listeners must see attrID from the write. value is in the
 // form the dispatcher hands MatterWrite (a decoded TLV value).
-func Write(attrID uint32, value any) OriginCase {
+func Write(attrID datatype.AttributeID, value any) OriginCase {
 	return OriginCase{
-		Name: "controller write", Want: contract.OriginControllerWrite, Attributes: []uint32{attrID},
+		Name: "controller write", Want: contract.OriginControllerWrite, Attributes: []datatype.AttributeID{attrID},
 		Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			ctx := contract.WithOrigin(context.Background(), contract.OriginControllerWrite)
-			if err := srv.MatterWrite(ctx, attrID, value); err != nil {
+			if _, err := srv.MatterWrite(ctx, attrID, value); err != nil {
 				tb.Fatalf("write of 0x%04X = %v: %v", attrID, value, err)
 			}
 		},

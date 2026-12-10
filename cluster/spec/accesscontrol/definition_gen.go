@@ -15,40 +15,41 @@ package accesscontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x001F
-	Name             = "AccessControl"
-	Revision  uint16 = 3
+	ClusterID datatype.ClusterID = 0x001F
+	Name                         = "AccessControl"
+	Revision  uint16             = 3
 )
 
 // Attribute ids.
 const (
-	AttrAcl                           uint32 = 0x0000 // list[AccessControlEntryStruct], M, RW F A
-	AttrExtension                     uint32 = 0x0001 // list[AccessControlExtensionStruct], EXTS, RW F A
-	AttrSubjectsPerAccessControlEntry uint32 = 0x0002 // uint16, M, R V, F
-	AttrTargetsPerAccessControlEntry  uint32 = 0x0003 // uint16, M, R V, F
-	AttrAccessControlEntriesPerFabric uint32 = 0x0004 // uint16, M, R V, F
-	AttrCommissioningArl              uint32 = 0x0005 // list[CommissioningAccessRestrictionEntryStruct], MNGD, R V, F
-	AttrArl                           uint32 = 0x0006 // list[AccessRestrictionEntryStruct], MNGD, R F V
-	AttrAuxiliaryAcl                  uint32 = 0x0007 // list[AccessControlEntryStruct], AUX, R F A, C
+	AttrAcl                           datatype.AttributeID = 0x0000 // list[AccessControlEntryStruct], M, RW F A
+	AttrExtension                     datatype.AttributeID = 0x0001 // list[AccessControlExtensionStruct], EXTS, RW F A
+	AttrSubjectsPerAccessControlEntry datatype.AttributeID = 0x0002 // uint16, M, R V, F
+	AttrTargetsPerAccessControlEntry  datatype.AttributeID = 0x0003 // uint16, M, R V, F
+	AttrAccessControlEntriesPerFabric datatype.AttributeID = 0x0004 // uint16, M, R V, F
+	AttrCommissioningArl              datatype.AttributeID = 0x0005 // list[CommissioningAccessRestrictionEntryStruct], MNGD, R V, F
+	AttrArl                           datatype.AttributeID = 0x0006 // list[AccessRestrictionEntryStruct], MNGD, R F V
+	AttrAuxiliaryAcl                  datatype.AttributeID = 0x0007 // list[AccessControlEntryStruct], AUX, R F A, C
 )
 
 // Command ids.
 const (
-	CmdReviewFabricRestrictions         uint32 = 0x00 // request → ReviewFabricRestrictionsResponse, MNGD
-	CmdReviewFabricRestrictionsResponse uint32 = 0x01 // response, MNGD
+	CmdReviewFabricRestrictions         datatype.CommandID = 0x00 // request → ReviewFabricRestrictionsResponse, MNGD
+	CmdReviewFabricRestrictionsResponse datatype.CommandID = 0x01 // response, MNGD
 )
 
 // Event ids.
 const (
-	EventAccessControlEntryChanged     uint32 = 0x00 // info, M
-	EventAccessControlExtensionChanged uint32 = 0x01 // info, EXTS
-	EventFabricRestrictionReviewUpdate uint32 = 0x02 // info, MNGD
-	EventAuxiliaryAccessUpdated        uint32 = 0x03 // info, AUX
+	EventAccessControlEntryChanged     datatype.EventID = 0x00 // info, M
+	EventAccessControlExtensionChanged datatype.EventID = 0x01 // info, EXTS
+	EventFabricRestrictionReviewUpdate datatype.EventID = 0x02 // info, MNGD
+	EventAuxiliaryAccessUpdated        datatype.EventID = 0x03 // info, AUX
 )
 
 // Feature is a AccessControl FeatureMap bit.
@@ -121,7 +122,7 @@ type AccessControlEntryStruct struct {
 	Subjects      spec.Nullable[[]uint64]                    // 3: list[subject-id], M, max subjectsPerAccessControlEntry, X
 	Targets       spec.Nullable[[]AccessControlTargetStruct] // 4: list[AccessControlTargetStruct], M, max targetsPerAccessControlEntry, X
 	AuxiliaryType *AccessControlAuxiliaryTypeEnum            // 5: AccessControlAuxiliaryTypeEnum, O
-	FabricIndex   uint8                                      // 254: FabricIndex, M, 1 to 254
+	FabricIndex   datatype.FabricIndex                       // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -132,7 +133,7 @@ func (v AccessControlEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutNullable(spec.PutList(spec.PutUint[uint64]))(enc, tlv.ContextTag(3), v.Subjects)
 	spec.PutNullable(spec.PutList(spec.PutStruct[AccessControlTargetStruct]))(enc, tlv.ContextTag(4), v.Targets)
 	spec.PutOptional(enc, tlv.ContextTag(5), v.AuxiliaryType, spec.PutUint[AccessControlAuxiliaryTypeEnum])
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -144,7 +145,7 @@ func (v *AccessControlEntryStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(3, "Subjects", true, &v.Subjects, spec.DecodeNullable(spec.DecodeList(spec.DecodeUint[uint64](64)))),
 		spec.Bind(4, "Targets", true, &v.Targets, spec.DecodeNullable(spec.DecodeList(spec.DecodeStruct[AccessControlTargetStruct]))),
 		spec.Bind(5, "AuxiliaryType", false, &v.AuxiliaryType, spec.DecodeOptional(spec.DecodeUint[AccessControlAuxiliaryTypeEnum](8))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -191,26 +192,26 @@ var AccessControlEntryStructDef = &spec.Struct{Name: "AccessControlEntryStruct",
 
 // AccessControlTargetStruct is the AccessControlTargetStruct struct.
 type AccessControlTargetStruct struct {
-	Cluster    spec.Nullable[uint32] // 0: cluster-id, M, X
-	Endpoint   spec.Nullable[uint16] // 1: endpoint-no, M, X
-	DeviceType spec.Nullable[uint32] // 2: devtype-id, M, X
+	Cluster    spec.Nullable[datatype.ClusterID]      // 0: cluster-id, M, X
+	Endpoint   spec.Nullable[datatype.EndpointNumber] // 1: endpoint-no, M, X
+	DeviceType spec.Nullable[datatype.DeviceTypeID]   // 2: devtype-id, M, X
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AccessControlTargetStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutNullable(spec.PutUint[uint32])(enc, tlv.ContextTag(0), v.Cluster)
-	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(1), v.Endpoint)
-	spec.PutNullable(spec.PutUint[uint32])(enc, tlv.ContextTag(2), v.DeviceType)
+	spec.PutNullable(spec.PutUint[datatype.ClusterID])(enc, tlv.ContextTag(0), v.Cluster)
+	spec.PutNullable(spec.PutUint[datatype.EndpointNumber])(enc, tlv.ContextTag(1), v.Endpoint)
+	spec.PutNullable(spec.PutUint[datatype.DeviceTypeID])(enc, tlv.ContextTag(2), v.DeviceType)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *AccessControlTargetStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AccessControlTargetStruct",
-		spec.Bind(0, "Cluster", true, &v.Cluster, spec.DecodeNullable(spec.DecodeUint[uint32](32))),
-		spec.Bind(1, "Endpoint", true, &v.Endpoint, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
-		spec.Bind(2, "DeviceType", true, &v.DeviceType, spec.DecodeNullable(spec.DecodeUint[uint32](32))),
+		spec.Bind(0, "Cluster", true, &v.Cluster, spec.DecodeNullable(spec.DecodeUint[datatype.ClusterID](32))),
+		spec.Bind(1, "Endpoint", true, &v.Endpoint, spec.DecodeNullable(spec.DecodeUint[datatype.EndpointNumber](16))),
+		spec.Bind(2, "DeviceType", true, &v.DeviceType, spec.DecodeNullable(spec.DecodeUint[datatype.DeviceTypeID](32))),
 	)
 }
 
@@ -223,15 +224,15 @@ var AccessControlTargetStructDef = &spec.Struct{Name: "AccessControlTargetStruct
 
 // AccessControlExtensionStruct is the AccessControlExtensionStruct struct.
 type AccessControlExtensionStruct struct {
-	Data        []byte // 1: octstr, M, max 128
-	FabricIndex uint8  // 254: FabricIndex, M, 1 to 254
+	Data        []byte               // 1: octstr, M, max 128
+	FabricIndex datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AccessControlExtensionStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutBytes(enc, tlv.ContextTag(1), v.Data)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -239,7 +240,7 @@ func (v AccessControlExtensionStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *AccessControlExtensionStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AccessControlExtensionStruct",
 		spec.Bind(1, "Data", true, &v.Data, spec.DecodeBytesIn(0, 128)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -267,29 +268,29 @@ var AccessControlExtensionStructDef = &spec.Struct{Name: "AccessControlExtension
 
 // AccessRestrictionEntryStruct is the AccessRestrictionEntryStruct struct.
 type AccessRestrictionEntryStruct struct {
-	Endpoint     uint16                    // 0: endpoint-no, M
-	Cluster      uint32                    // 1: cluster-id, M
+	Endpoint     datatype.EndpointNumber   // 0: endpoint-no, M
+	Cluster      datatype.ClusterID        // 1: cluster-id, M
 	Restrictions []AccessRestrictionStruct // 2: list[AccessRestrictionStruct], M, min 1
-	FabricIndex  uint8                     // 254: FabricIndex, M, 1 to 254
+	FabricIndex  datatype.FabricIndex      // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AccessRestrictionEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.Endpoint)
-	spec.PutUint[uint32](enc, tlv.ContextTag(1), v.Cluster)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(0), v.Endpoint)
+	spec.PutUint[datatype.ClusterID](enc, tlv.ContextTag(1), v.Cluster)
 	spec.PutList(spec.PutStruct[AccessRestrictionStruct])(enc, tlv.ContextTag(2), v.Restrictions)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *AccessRestrictionEntryStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AccessRestrictionEntryStruct",
-		spec.Bind(0, "Endpoint", true, &v.Endpoint, spec.DecodeUint[uint16](16)),
-		spec.Bind(1, "Cluster", true, &v.Cluster, spec.DecodeUint[uint32](32)),
+		spec.Bind(0, "Endpoint", true, &v.Endpoint, spec.DecodeUint[datatype.EndpointNumber](16)),
+		spec.Bind(1, "Cluster", true, &v.Cluster, spec.DecodeUint[datatype.ClusterID](32)),
 		spec.Bind(2, "Restrictions", true, &v.Restrictions, spec.DecodeListIn(spec.DecodeStruct[AccessRestrictionStruct], 1, 2147483647)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -383,16 +384,16 @@ var ChangeTypeEnumDef = &spec.Enum{Name: "ChangeTypeEnum", Bits: 8, Values: []sp
 
 // CommissioningAccessRestrictionEntryStruct is the CommissioningAccessRestrictionEntryStruct struct.
 type CommissioningAccessRestrictionEntryStruct struct {
-	Endpoint     uint16                    // 0: endpoint-no, M
-	Cluster      uint32                    // 1: cluster-id, M
+	Endpoint     datatype.EndpointNumber   // 0: endpoint-no, M
+	Cluster      datatype.ClusterID        // 1: cluster-id, M
 	Restrictions []AccessRestrictionStruct // 2: list[AccessRestrictionStruct], M, min 1
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v CommissioningAccessRestrictionEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.Endpoint)
-	spec.PutUint[uint32](enc, tlv.ContextTag(1), v.Cluster)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(0), v.Endpoint)
+	spec.PutUint[datatype.ClusterID](enc, tlv.ContextTag(1), v.Cluster)
 	spec.PutList(spec.PutStruct[AccessRestrictionStruct])(enc, tlv.ContextTag(2), v.Restrictions)
 	_ = enc.EndContainer()
 }
@@ -400,8 +401,8 @@ func (v CommissioningAccessRestrictionEntryStruct) EncodeTLV(enc *tlv.Encoder, t
 // DecodeTLV decodes the structure n into v.
 func (v *CommissioningAccessRestrictionEntryStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "CommissioningAccessRestrictionEntryStruct",
-		spec.Bind(0, "Endpoint", true, &v.Endpoint, spec.DecodeUint[uint16](16)),
-		spec.Bind(1, "Cluster", true, &v.Cluster, spec.DecodeUint[uint32](32)),
+		spec.Bind(0, "Endpoint", true, &v.Endpoint, spec.DecodeUint[datatype.EndpointNumber](16)),
+		spec.Bind(1, "Cluster", true, &v.Cluster, spec.DecodeUint[datatype.ClusterID](32)),
 		spec.Bind(2, "Restrictions", true, &v.Restrictions, spec.DecodeListIn(spec.DecodeStruct[AccessRestrictionStruct], 1, 2147483647)),
 	)
 }
@@ -486,38 +487,38 @@ func (v *ReviewFabricRestrictionsResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ReviewFabricRestrictionsResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ReviewFabricRestrictionsResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdReviewFabricRestrictionsResponse
 }
 
 // AccessControlEntryChangedEvent is the AccessControlEntryChanged event payload.
 type AccessControlEntryChangedEvent struct {
-	AdminNodeId     spec.Nullable[uint64]                   // 1: node-id, M, desc, X
+	AdminNodeId     spec.Nullable[datatype.NodeID]          // 1: node-id, M, desc, X
 	AdminPasscodeId spec.Nullable[uint16]                   // 2: uint16, M, desc, X
 	ChangeType      ChangeTypeEnum                          // 3: ChangeTypeEnum, M
 	LatestValue     spec.Nullable[AccessControlEntryStruct] // 4: AccessControlEntryStruct, M, X
-	FabricIndex     uint8                                   // 254: FabricIndex, M, 1 to 254
+	FabricIndex     datatype.FabricIndex                    // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AccessControlEntryChangedEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutNullable(spec.PutUint[uint64])(enc, tlv.ContextTag(1), v.AdminNodeId)
+	spec.PutNullable(spec.PutUint[datatype.NodeID])(enc, tlv.ContextTag(1), v.AdminNodeId)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(2), v.AdminPasscodeId)
 	spec.PutUint[ChangeTypeEnum](enc, tlv.ContextTag(3), v.ChangeType)
 	spec.PutNullable(spec.PutStruct[AccessControlEntryStruct])(enc, tlv.ContextTag(4), v.LatestValue)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *AccessControlEntryChangedEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AccessControlEntryChanged",
-		spec.Bind(1, "AdminNodeId", true, &v.AdminNodeId, spec.DecodeNullable(spec.DecodeUint[uint64](64))),
+		spec.Bind(1, "AdminNodeId", true, &v.AdminNodeId, spec.DecodeNullable(spec.DecodeUint[datatype.NodeID](64))),
 		spec.Bind(2, "AdminPasscodeId", true, &v.AdminPasscodeId, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
 		spec.Bind(3, "ChangeType", true, &v.ChangeType, spec.DecodeUint[ChangeTypeEnum](8)),
 		spec.Bind(4, "LatestValue", true, &v.LatestValue, spec.DecodeNullable(spec.DecodeStruct[AccessControlEntryStruct])),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -532,32 +533,32 @@ func (v AccessControlEntryChangedEvent) Clone() AccessControlEntryChangedEvent {
 
 // AccessControlExtensionChangedEvent is the AccessControlExtensionChanged event payload.
 type AccessControlExtensionChangedEvent struct {
-	AdminNodeId     spec.Nullable[uint64]                       // 1: node-id, M, desc, X
+	AdminNodeId     spec.Nullable[datatype.NodeID]              // 1: node-id, M, desc, X
 	AdminPasscodeId spec.Nullable[uint16]                       // 2: uint16, M, desc, X
 	ChangeType      ChangeTypeEnum                              // 3: ChangeTypeEnum, M
 	LatestValue     spec.Nullable[AccessControlExtensionStruct] // 4: AccessControlExtensionStruct, M, X
-	FabricIndex     uint8                                       // 254: FabricIndex, M, 1 to 254
+	FabricIndex     datatype.FabricIndex                        // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AccessControlExtensionChangedEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutNullable(spec.PutUint[uint64])(enc, tlv.ContextTag(1), v.AdminNodeId)
+	spec.PutNullable(spec.PutUint[datatype.NodeID])(enc, tlv.ContextTag(1), v.AdminNodeId)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(2), v.AdminPasscodeId)
 	spec.PutUint[ChangeTypeEnum](enc, tlv.ContextTag(3), v.ChangeType)
 	spec.PutNullable(spec.PutStruct[AccessControlExtensionStruct])(enc, tlv.ContextTag(4), v.LatestValue)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *AccessControlExtensionChangedEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AccessControlExtensionChanged",
-		spec.Bind(1, "AdminNodeId", true, &v.AdminNodeId, spec.DecodeNullable(spec.DecodeUint[uint64](64))),
+		spec.Bind(1, "AdminNodeId", true, &v.AdminNodeId, spec.DecodeNullable(spec.DecodeUint[datatype.NodeID](64))),
 		spec.Bind(2, "AdminPasscodeId", true, &v.AdminPasscodeId, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
 		spec.Bind(3, "ChangeType", true, &v.ChangeType, spec.DecodeUint[ChangeTypeEnum](8)),
 		spec.Bind(4, "LatestValue", true, &v.LatestValue, spec.DecodeNullable(spec.DecodeStruct[AccessControlExtensionStruct])),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -572,10 +573,10 @@ func (v AccessControlExtensionChangedEvent) Clone() AccessControlExtensionChange
 
 // FabricRestrictionReviewUpdateEvent is the FabricRestrictionReviewUpdate event payload.
 type FabricRestrictionReviewUpdateEvent struct {
-	Token             uint64  // 0: uint64, M
-	Instruction       *string // 1: string, O, max 512
-	ArlRequestFlowUrl *string // 2: string, O, max 256
-	FabricIndex       uint8   // 254: FabricIndex, M, 1 to 254
+	Token             uint64               // 0: uint64, M
+	Instruction       *string              // 1: string, O, max 512
+	ArlRequestFlowUrl *string              // 2: string, O, max 256
+	FabricIndex       datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -584,7 +585,7 @@ func (v FabricRestrictionReviewUpdateEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.
 	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.Token)
 	spec.PutOptional(enc, tlv.ContextTag(1), v.Instruction, spec.PutString)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.ArlRequestFlowUrl, spec.PutString)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -594,7 +595,7 @@ func (v *FabricRestrictionReviewUpdateEvent) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "Token", true, &v.Token, spec.DecodeUint[uint64](64)),
 		spec.Bind(1, "Instruction", false, &v.Instruction, spec.DecodeOptional(spec.DecodeStringIn(0, 512))),
 		spec.Bind(2, "ArlRequestFlowUrl", false, &v.ArlRequestFlowUrl, spec.DecodeOptional(spec.DecodeStringIn(0, 256))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -622,23 +623,23 @@ func (v FabricRestrictionReviewUpdateEvent) Clone() FabricRestrictionReviewUpdat
 
 // AuxiliaryAccessUpdatedEvent is the AuxiliaryAccessUpdated event payload.
 type AuxiliaryAccessUpdatedEvent struct {
-	AdminNodeId spec.Nullable[uint64] // 0: node-id, M, X
-	FabricIndex uint8                 // 254: FabricIndex, M, 1 to 254
+	AdminNodeId spec.Nullable[datatype.NodeID] // 0: node-id, M, X
+	FabricIndex datatype.FabricIndex           // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AuxiliaryAccessUpdatedEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutNullable(spec.PutUint[uint64])(enc, tlv.ContextTag(0), v.AdminNodeId)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutNullable(spec.PutUint[datatype.NodeID])(enc, tlv.ContextTag(0), v.AdminNodeId)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *AuxiliaryAccessUpdatedEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AuxiliaryAccessUpdated",
-		spec.Bind(0, "AdminNodeId", true, &v.AdminNodeId, spec.DecodeNullable(spec.DecodeUint[uint64](64))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(0, "AdminNodeId", true, &v.AdminNodeId, spec.DecodeNullable(spec.DecodeUint[datatype.NodeID](64))),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 

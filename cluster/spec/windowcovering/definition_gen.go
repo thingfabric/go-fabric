@@ -15,41 +15,42 @@ package windowcovering
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0102
-	Name             = "WindowCovering"
-	Revision  uint16 = 8
+	ClusterID datatype.ClusterID = 0x0102
+	Name                         = "WindowCovering"
+	Revision  uint16             = 8
 )
 
 // Attribute ids.
 const (
-	AttrType                             uint32 = 0x0000 // TypeEnum, M, R V, F
-	AttrNumberOfActuationsLift           uint32 = 0x0005 // uint16, [LF], R V, N
-	AttrNumberOfActuationsTilt           uint32 = 0x0006 // uint16, [TL], R V, N
-	AttrConfigStatus                     uint32 = 0x0007 // ConfigStatusBitmap, M, R V, N
-	AttrCurrentPositionLiftPercentage    uint32 = 0x0008 // percent, [LF & PA_LF], R V, X N
-	AttrCurrentPositionTiltPercentage    uint32 = 0x0009 // percent, [TL & PA_TL], R V, X N
-	AttrOperationalStatus                uint32 = 0x000A // OperationalStatusBitmap, M, R V
-	AttrTargetPositionLiftPercent100ths  uint32 = 0x000B // percent100ths, LF & PA_LF, R V, X
-	AttrTargetPositionTiltPercent100ths  uint32 = 0x000C // percent100ths, TL & PA_TL, R V, X
-	AttrEndProductType                   uint32 = 0x000D // EndProductTypeEnum, M, R V, F
-	AttrCurrentPositionLiftPercent100ths uint32 = 0x000E // percent100ths, LF & PA_LF, R V, X N
-	AttrCurrentPositionTiltPercent100ths uint32 = 0x000F // percent100ths, TL & PA_TL, R V, X N
-	AttrMode                             uint32 = 0x0017 // ModeBitmap, M, RW VM, N
-	AttrSafetyStatus                     uint32 = 0x001A // SafetyStatusBitmap, O, R V
+	AttrType                             datatype.AttributeID = 0x0000 // TypeEnum, M, R V, F
+	AttrNumberOfActuationsLift           datatype.AttributeID = 0x0005 // uint16, [LF], R V, N
+	AttrNumberOfActuationsTilt           datatype.AttributeID = 0x0006 // uint16, [TL], R V, N
+	AttrConfigStatus                     datatype.AttributeID = 0x0007 // ConfigStatusBitmap, M, R V, N
+	AttrCurrentPositionLiftPercentage    datatype.AttributeID = 0x0008 // percent, [LF & PA_LF], R V, X N
+	AttrCurrentPositionTiltPercentage    datatype.AttributeID = 0x0009 // percent, [TL & PA_TL], R V, X N
+	AttrOperationalStatus                datatype.AttributeID = 0x000A // OperationalStatusBitmap, M, R V
+	AttrTargetPositionLiftPercent100ths  datatype.AttributeID = 0x000B // percent100ths, LF & PA_LF, R V, X
+	AttrTargetPositionTiltPercent100ths  datatype.AttributeID = 0x000C // percent100ths, TL & PA_TL, R V, X
+	AttrEndProductType                   datatype.AttributeID = 0x000D // EndProductTypeEnum, M, R V, F
+	AttrCurrentPositionLiftPercent100ths datatype.AttributeID = 0x000E // percent100ths, LF & PA_LF, R V, X N
+	AttrCurrentPositionTiltPercent100ths datatype.AttributeID = 0x000F // percent100ths, TL & PA_TL, R V, X N
+	AttrMode                             datatype.AttributeID = 0x0017 // ModeBitmap, M, RW VM, N
+	AttrSafetyStatus                     datatype.AttributeID = 0x001A // SafetyStatusBitmap, O, R V
 )
 
 // Command ids.
 const (
-	CmdUpOrOpen           uint32 = 0x00 // request → status, M
-	CmdDownOrClose        uint32 = 0x01 // request → status, M
-	CmdStopMotion         uint32 = 0x02 // request → status, M
-	CmdGoToLiftPercentage uint32 = 0x05 // request → status, LF & PA_LF, [LF]
-	CmdGoToTiltPercentage uint32 = 0x08 // request → status, TL & PA_TL, [TL]
+	CmdUpOrOpen           datatype.CommandID = 0x00 // request → status, M
+	CmdDownOrClose        datatype.CommandID = 0x01 // request → status, M
+	CmdStopMotion         datatype.CommandID = 0x02 // request → status, M
+	CmdGoToLiftPercentage datatype.CommandID = 0x05 // request → status, LF & PA_LF, [LF]
+	CmdGoToTiltPercentage datatype.CommandID = 0x08 // request → status, TL & PA_TL, [TL]
 )
 
 // Feature is a WindowCovering FeatureMap bit.

@@ -4,6 +4,7 @@
 package specserver_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestQuieterAttributeReportsThroughItsThrottleParityMatterJS: PowerSource's
@@ -24,7 +26,7 @@ import (
 // (Datasource.ts:1446-1457) and on the quiet emit only for a dynamic one
 // (ServerBehaviorBacking.ts:259 → Datasource.ts:679-688) — so the emit adds
 // none; a Source-computed change (MarkQuietChanged) advances it at the
-// emit. MatterQuiesce drops a held report (R2-P5-apispec-03,
+// emit. MatterClose drops a held report (R2-P5-apispec-03,
 // F-db021da0-22).
 func TestQuieterAttributeReportsThroughItsThrottleParityMatterJS(t *testing.T) {
 	t.Parallel()
@@ -32,7 +34,7 @@ func TestQuieterAttributeReportsThroughItsThrottleParityMatterJS(t *testing.T) {
 		t.Fatalf("BatPercentRemaining QuietInterval %v, want 10s", a.QuietInterval)
 	}
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
-	srv, err := specserver.New(powersource.Definition, specserver.Selection{Features: uint32(powersource.FeatureBattery), Attributes: []uint32{powersource.AttrBatPercentRemaining}}, specserver.Config{Clock: clk})
+	srv, err := specserver.New(powersource.Definition, specserver.Selection{Features: uint32(powersource.FeatureBattery), Attributes: []datatype.AttributeID{powersource.AttrBatPercentRemaining}}, specserver.Config{Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,10 +79,10 @@ func TestQuieterAttributeReportsThroughItsThrottleParityMatterJS(t *testing.T) {
 	}
 	clk.Advance(time.Second)
 	set(190)
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 	clk.Advance(time.Minute)
 	if reports != 3 || srv.MatterDataVersion() != v0+6 {
-		t.Errorf("after MatterQuiesce: %d reports, version +%d; want the held report dropped, the change's advance kept", reports, srv.MatterDataVersion()-v0)
+		t.Errorf("after MatterClose: %d reports, version +%d; want the held report dropped, the change's advance kept", reports, srv.MatterDataVersion()-v0)
 	}
 	if err := srv.MarkQuietChanged(powersource.AttrBatChargeLevel); !errors.Is(err, specserver.ErrNotReportable) {
 		t.Errorf("MarkQuietChanged of an attribute without Q: %v", err)

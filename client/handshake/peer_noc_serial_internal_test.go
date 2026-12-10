@@ -23,7 +23,7 @@ import (
 // session (no NOC) are not. Nothing is re-issued here.
 func TestWarnNonCanonicalPeerNOCSerial(t *testing.T) {
 	t.Parallel()
-	authority, err := ca.New(ca.Config{})
+	authority, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestWarnNonCanonicalPeerNOCSerial(t *testing.T) {
 		t.Fatal(err)
 	}
 	pub, _ := key.PublicKey.Bytes()
-	canonical, err := authority.GenerateNOC(pub, 1, 0x42, nil)
+	canonical, err := authority.GenerateNOC(context.Background(), pub, 1, 0x42, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestWarnNonCanonicalPeerNOCSerial(t *testing.T) {
 // node with the same serial is warned again.
 func TestWarnNonCanonicalPeerNOCSerialOnce(t *testing.T) {
 	t.Parallel()
-	authority, err := ca.New(ca.Config{})
+	authority, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestWarnNonCanonicalPeerNOCSerialOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	pub, _ := key.PublicKey.Bytes()
-	noc, err := authority.GenerateNOC(pub, 1, 0x43, nil)
+	noc, err := authority.GenerateNOC(context.Background(), pub, 1, 0x43, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

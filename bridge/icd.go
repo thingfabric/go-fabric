@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -102,7 +103,7 @@ var ErrNoUnsecuredRoute = errors.New("bridge: no listener for an unsecured send"
 // one-shot form of the CASE initiator's unsecured send
 // (sendInitiatedUnsecured). Mirrors matter.js IcdManagementServer.ts:366-391
 // (sendUnsecured: an unsecured session, suppressAck, disableMrpLogic).
-func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode uint8, payload []byte) error {
+func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode mrp.SCOpcode, payload []byte) error {
 	b.mu.RLock()
 	listener := b.listener
 	b.mu.RUnlock()
@@ -115,7 +116,7 @@ func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode uint8, payload []byte) 
 	}
 	proto := message.ProtocolHeader{
 		Initiator:  true,
-		Opcode:     opcode,
+		Opcode:     uint8(opcode),
 		ExchangeID: b.nextOutboundExchangeID(),
 		ProtocolID: mrp.SecureChannelProtocolID,
 	}
@@ -123,10 +124,16 @@ func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode uint8, payload []byte) 
 		SessionID:       0,
 		MessageCounter:  b.nextUnsecuredCounter(),
 		HasSourceNodeID: true,
-		SourceNodeID:    ephemeral,
+		SourceNodeID:    uint64(ephemeral),
 	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...) //nolint:gocritic // single-allocation join
-	datagram = append(datagram, payload...)
+	body, err := payloadBytes(proto, payload)
+	if err != nil {
+		return err
+	}
+	datagram, err := packetBytes(hdr, body)
+	if err != nil {
+		return err
+	}
 	return listener.Send(addr, datagram)
 }
 
@@ -142,12 +149,12 @@ func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode uint8, payload []byte) 
 // those with a UDP address; a registry without either is walked in no
 // order (review II, R2-C2-par-0353; by_design
 // BD-Matter-ICD-CheckInAddressLastActive).
-func (b *Bridge) PeerSessionAddress(fabricIndex uint8, nodeID uint64) *net.UDPAddr {
+func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) *net.UDPAddr {
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
 	var found *net.UDPAddr
-	udp := func(id uint16) bool {
+	udp := func(id datatype.SessionID) bool {
 		raw, _ := b.sessionPeerAddrs.Load(id)
 		addr, ok := raw.(*net.UDPAddr)
 		if !ok || addr == nil {
@@ -156,13 +163,13 @@ func (b *Bridge) PeerSessionAddress(fabricIndex uint8, nodeID uint64) *net.UDPAd
 		found = addr
 		return true
 	}
-	if f, ok := reg.(newestPeerSessionFinder); ok {
+	if f, ok := reg.(NewestPeerSessionFinder); ok {
 		if _, ok := f.NewestSessionForPeer(fabricIndex, nodeID, udp); ok {
 			return found
 		}
 		return nil
 	}
-	if lister, ok := reg.(peerSessionLister); ok {
+	if lister, ok := reg.(PeerSessionLister); ok {
 		ids := lister.SessionIDsForPeer(fabricIndex, nodeID)
 		for i := len(ids) - 1; i >= 0; i-- {
 			if udp(ids[i]) {
@@ -171,16 +178,12 @@ func (b *Bridge) PeerSessionAddress(fabricIndex uint8, nodeID uint64) *net.UDPAd
 		}
 		return nil
 	}
-	b.sessionPeerAddrs.Range(func(k, v any) bool {
-		sid, ok := k.(uint16)
-		if !ok {
-			return true
-		}
+	b.sessionPeerAddrs.Range(func(sid datatype.SessionID, v any) bool {
 		addr, ok := v.(*net.UDPAddr)
-		if !ok || addr == nil || b.resolveSessionFabric(sid) != fabricIndex {
+		if !ok || addr == nil {
 			return true
 		}
-		if n, _ := b.resolveSessionSubject(sid); n != nodeID {
+		if d, known := b.describeSession(sid); !known || d.Fabric != fabricIndex || d.PeerNodeID != nodeID {
 			return true
 		}
 		found = addr
@@ -192,7 +195,7 @@ func (b *Bridge) PeerSessionAddress(fabricIndex uint8, nodeID uint64) *net.UDPAd
 // ResolveOperationalAddress resolves a peer's operational instance through
 // the attached operational resolver (AttachOperationalResolver); nil
 // without a resolver or an answer.
-func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabricID [8]byte, nodeID uint64) (*net.UDPAddr, error) {
+func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (*net.UDPAddr, error) {
 	b.resumption.mu.Lock()
 	r := b.resumption.resolver
 	b.resumption.mu.Unlock()
@@ -210,19 +213,19 @@ func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabric
 // fabricIndex that holds an active subscription, a session the bridge no
 // longer resolves left out. Mirrors matter.js IcdCheckInSuppression.ts:39-53
 // (activeSubscriptionSubjects), over the bridge's subscription targets.
-func (b *Bridge) ActiveSubscriptionSubjects(fabricIndex uint8) []icd.SubscriptionSubject {
+func (b *Bridge) ActiveSubscriptionSubjects(fabricIndex datatype.FabricIndex) []icd.SubscriptionSubject {
 	var out []icd.SubscriptionSubject
-	seen := map[uint16]bool{}
+	seen := map[datatype.SessionID]bool{}
 	b.routing.subTargets.Range(func(_, v any) bool {
 		t, ok := v.(subTarget)
-		if !ok || t.pase || t.fabricIndex != fabricIndex || seen[t.sessionID] {
+		if !ok || t.subject.IsPASE() || t.subject.Fabric != fabricIndex || seen[t.sessionID] {
 			return true
 		}
 		if b.resolveSessionFabric(t.sessionID) != fabricIndex {
 			return true // the session is gone, or closing
 		}
 		seen[t.sessionID] = true
-		out = append(out, icd.SubscriptionSubject{NodeID: t.subjectNodeID, CATs: append([]uint32(nil), t.subjectCATs...)})
+		out = append(out, icd.SubscriptionSubject{NodeID: t.subject.NodeID, CATs: append([]uint32(nil), t.subject.CATs...)})
 		return true
 	})
 	return out

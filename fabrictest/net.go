@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/memnet"
-	"thingfabric.dev/go-fabric/internal/udpseam"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -25,7 +24,7 @@ import (
 // controller — is given one IPv6 link-local address, fe80::<index>, and
 // its socket listens on port [udp.MatterPort] of it. Both ends
 // run the production transport/udp.Listener over that socket
-// (internal/udpseam), so the bridge and the controller's exchange manager
+// (udp.NewFromConn), so the bridge and the controller's exchange manager
 // see datagrams exactly as a kernel socket delivers them: a lost one is
 // gone, a late one is late, a doubled one arrives twice.
 
@@ -140,7 +139,7 @@ func hostAddr(i int) *net.UDPAddr {
 // stopped may listen on its address again.
 //
 // The socket counts every datagram its listener read as work of g from
-// the read until the listener reports it handled (udpseam.Handled,
+// the read until the listener reports it handled (udp.Handled,
 // internal/inflight UDPDatagrams): a datagram is in the network until it
 // is read and in the host's hands until its handler returned, so a site
 // never sees it nowhere.
@@ -155,13 +154,7 @@ func (n *Network) listen(addr *net.UDPAddr, g *inflight.Group) (*udp.Listener, e
 	if err != nil {
 		return nil, fmt.Errorf("fabrictest: %w", err)
 	}
-	s := &socket{Conn: c, net: n, group: g}
-	l, ok := udpseam.NewListener(s).(*udp.Listener)
-	if !ok {
-		_ = s.Close()
-		return nil, errors.New("fabrictest: transport/udp installed no listener seam")
-	}
-	return l, nil
+	return udp.NewFromConn(&socket{Conn: c, net: n, group: g}), nil
 }
 
 // send carries one datagram from src to dst.
@@ -247,7 +240,7 @@ func (s *socket) ReadFromUDP(b []byte) (int, *net.UDPAddr, error) {
 	return n, from, err
 }
 
-// Handled implements udpseam.Handled: the listener finished with one
+// Handled implements udp.Handled: the listener finished with one
 // datagram this socket handed it.
 func (s *socket) Handled() { s.group.Leave(inflight.UDPDatagrams) }
 

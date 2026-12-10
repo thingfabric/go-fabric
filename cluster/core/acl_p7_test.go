@@ -9,8 +9,11 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -21,16 +24,16 @@ import (
 // names no node, never fabric 1's administrator (review II, R2-P7-acl-01).
 func TestAuxiliaryEventOfAnotherFabricsChangeNamesNoForeignNode(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev := &deferAuxEvents{got: map[uint8]*uint64{}}
+	ev := &deferAuxEvents{got: map[uint8]*datatype.NodeID{}}
 	ac.SetMatterEventEmitter(ev)
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA = 0xA1
-	ctxA := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), adminA, nil)
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
 	ac.BeginAuxiliaryBatch()
 	src.add(ctxA, 2, true)
 	ac.EndAuxiliaryBatch(ctxA)
@@ -55,14 +58,14 @@ type p7ExtStore struct {
 	fabrics []mstore.FabricRecord
 }
 
-func (s *p7ExtStore) SetSetting(ctx context.Context, key, value string) error {
+func (s *p7ExtStore) SetSetting(ctx context.Context, key mstore.SettingKey, value string) error {
 	if s.setErr != nil {
 		return s.setErr
 	}
 	return s.settingsACLStore.SetSetting(ctx, key, value)
 }
 
-func (s *p7ExtStore) GetSetting(ctx context.Context, key string) (value string, ok bool, err error) {
+func (s *p7ExtStore) GetSetting(ctx context.Context, key mstore.SettingKey) (value string, ok bool, err error) {
 	if s.getErr != nil {
 		return "", false, s.getErr
 	}
@@ -81,7 +84,7 @@ func TestDropFabricClearsAnExtensionThatFailedToLoad(t *testing.T) {
 	key := "access_control.extension.2"
 	st := &p7ExtStore{settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}}}
 	st.getErr = errors.New("busy")
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +99,7 @@ func TestDropFabricClearsAnExtensionThatFailedToLoad(t *testing.T) {
 	if after := ac.MatterDataVersion(); after != before {
 		t.Errorf("DataVersion moved (%d -> %d) dropping a fabric with no Extension in memory", before, after)
 	}
-	again, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	again, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +116,7 @@ func TestDropFabricRetriesAFailedClearOfAnUnreadExtension(t *testing.T) {
 	key := "access_control.extension.2"
 	st := &p7ExtStore{settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}}}
 	st.getErr = errors.New("busy")
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,12 +144,12 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 		fabrics:          []mstore.FabricRecord{{FabricIndex: 7}},
 		listErr:          errors.New("busy"),
 	}
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 7)
-	err = ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7, FabricFiltered: true})
+	_, err = ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}})
 	if err == nil {
 		t.Fatal("Extension write stored while the fabric listing failed")
 	}
@@ -158,7 +161,7 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 	}
 	// Control: the listing works again and holds fabric 7 — the write lands.
 	st.listErr = nil
-	if err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}}); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}}); err != nil {
 		t.Fatalf("write with a working listing: %v", err)
 	}
 }

@@ -8,9 +8,12 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -18,10 +21,10 @@ import (
 // thermoAttrOccupiedHeatingSetpoint / Cooling are 0x0012 / 0x0011 per
 // matter.js packages/model/src/standard/elements/thermostat-cluster.element.ts.
 const (
-	attrLocalTemperature       uint32 = 0x0000
-	attrOccupiedCoolingSetpint uint32 = 0x0011
-	attrOccupiedHeatingSetpint uint32 = 0x0012
-	attrSystemMode             uint32 = 0x001C
+	attrLocalTemperature       datatype.AttributeID = 0x0000
+	attrOccupiedCoolingSetpint datatype.AttributeID = 0x0011
+	attrOccupiedHeatingSetpint datatype.AttributeID = 0x0012
+	attrSystemMode             datatype.AttributeID = 0x001C
 )
 
 // setpointPayload encodes a SetpointRaiseLower payload the way the
@@ -43,9 +46,9 @@ func setpointPayload(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum, amount 
 	return b
 }
 
-func readInt16(t *testing.T, srv *thermo.ThermostatServer, attrID uint32) int16 {
+func readInt16(t *testing.T, srv *thermo.ThermostatServer, attrID datatype.AttributeID) int16 {
 	t.Helper()
-	raw, ok := srv.MatterRead(attrID)
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("MatterRead(0x%04X): ok = false", attrID)
 	}
@@ -73,10 +76,8 @@ func TestSetpointRaiseLowerAcceptsEveryPayloadShape(t *testing.T) {
 	mode := tdef.SetpointRaiseLowerModeHeat
 
 	shapes := map[string]any{
-		"typed value":    tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: amount},
-		"typed pointer":  &tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: amount},
-		"bridge tag map": map[uint8]any{0: uint64(mode), 1: int64(amount)},
-		"string map":     map[string]any{"mode": uint8(mode), "amount": amount},
+		"typed value":   tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: amount},
+		"typed pointer": &tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: amount},
 	}
 	for name, fields := range shapes {
 		t.Run(name, func(t *testing.T) {
@@ -95,7 +96,8 @@ func TestSetpointRaiseLowerAcceptsEveryPayloadShape(t *testing.T) {
 }
 
 // TestSetpointRaiseLowerRejectsAPayloadItCannotRead covers the refusal
-// paths of the payload normaliser. Each must be an InvalidCommand and
+// paths: every payload but the generated request — the tag map and the
+// string-keyed map included, which the server no longer reads (E8). Each must be an InvalidCommand and
 // must leave the setpoint alone: a command the server cannot read must
 // not move a heating setpoint to a guessed value.
 func TestSetpointRaiseLowerRejectsAPayloadItCannotRead(t *testing.T) {
@@ -153,25 +155,6 @@ func TestSetpointRaiseLowerRejectsAPayloadItCannotRead(t *testing.T) {
 	}
 }
 
-// TestSetpointRaiseLowerStringMapAmountDefaultsToZero pins the one
-// optional-looking field in the string-keyed shape. That map is for
-// direct Go callers, and omitting "amount" leaves it at zero — a
-// SetpointRaiseLower that names a mode and moves nothing, which must
-// still succeed rather than be reported as malformed.
-func TestSetpointRaiseLowerStringMapAmountDefaultsToZero(t *testing.T) {
-	t.Parallel()
-	srv := newHeatCool()
-	if _, err := srv.MatterInvoke(
-		context.Background(), tdef.CmdSetpointRaiseLower,
-		map[string]any{"mode": uint8(tdef.SetpointRaiseLowerModeHeat)},
-	); err != nil {
-		t.Fatalf("SetpointRaiseLower: %v", err)
-	}
-	if got := readInt16(t, srv, attrOccupiedHeatingSetpint); got != 2000 {
-		t.Errorf("OccupiedHeatingSetpoint = %d, want the unchanged 2000", got)
-	}
-}
-
 // TestSetpointRaiseLowerCoolOnlyBothMovesTheCoolingSetpoint covers the
 // Both arm on a server without HEAT. matter.js ThermostatServer.ts:203-220
 // clamps the pair together when both features are present; with only COOL
@@ -191,7 +174,7 @@ func TestSetpointRaiseLowerCoolOnlyBothMovesTheCoolingSetpoint(t *testing.T) {
 	}
 	// Without HEAT the heating setpoint is not even readable, so the
 	// Both arm cannot have written one a controller would then see.
-	if _, ok := srv.MatterRead(attrOccupiedHeatingSetpint); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrOccupiedHeatingSetpint); ok {
 		t.Error("OccupiedHeatingSetpoint answered on a COOL-only server")
 	}
 }
@@ -246,7 +229,7 @@ func TestThermostatLocalTemperatureIsNullableAndSettable(t *testing.T) {
 	t.Parallel()
 	srv := newHeatCool()
 
-	raw, ok := srv.MatterRead(attrLocalTemperature)
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrLocalTemperature)
 	if !ok {
 		t.Fatal("LocalTemperature: ok = false, want present-with-null")
 	}
@@ -262,13 +245,13 @@ func TestThermostatLocalTemperatureIsNullableAndSettable(t *testing.T) {
 
 	// Back to null when the sensor drops out.
 	srv.SetLocalTemperature(nil)
-	raw, ok = srv.MatterRead(attrLocalTemperature)
+	raw, ok = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrLocalTemperature)
 	if !ok || raw != nil {
 		t.Errorf("LocalTemperature = %v (ok=%v), want present-with-null again", raw, ok)
 	}
 }
 
-// TestThermostatReadsEveryAdvertisedAttribute walks MatterAttributes on
+// TestThermostatReadsEveryAdvertisedAttribute walks the description's Attributes on
 // each feature profile and requires MatterRead to answer every entry. A
 // listed attribute the server cannot read answers UnsupportedAttribute on
 // a wildcard read, which chip-tool and Apple Home treat as a conformance
@@ -283,22 +266,22 @@ func TestThermostatReadsEveryAdvertisedAttribute(t *testing.T) {
 	for name, srv := range servers {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			for _, attrID := range srv.MatterAttributes() {
-				if _, ok := srv.MatterRead(attrID); !ok {
+			for _, attrID := range srv.MatterDescribe().Attributes {
+				if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID); !ok {
 					t.Errorf("MatterRead(0x%04X): ok = false, but the attribute is advertised", attrID)
 				}
 			}
 			// The two universal globals are answered by the server
 			// itself; nothing upstream fills them in.
-			if _, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap); !ok {
+			if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); !ok {
 				t.Error("FeatureMap: ok = false")
 			}
-			if _, ok := srv.MatterRead(cluster.AttrGlobalClusterRevision); !ok {
+			if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok {
 				t.Error("ClusterRevision: ok = false")
 			}
 			// ThermostatRunningMode (0x001E) needs the AUTO feature and
 			// this server never serves it.
-			if _, ok := srv.MatterRead(0x001E); ok {
+			if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x001E); ok {
 				t.Error("ThermostatRunningMode answered, but the server does not implement it")
 			}
 		})
@@ -311,12 +294,12 @@ func TestThermostatReadsEveryAdvertisedAttribute(t *testing.T) {
 func TestThermostatReportableAttributesAreReadable(t *testing.T) {
 	t.Parallel()
 	srv := newHeatCool()
-	reportable := srv.MatterReportable()
+	reportable := srv.MatterDescribe().Reportable
 	if len(reportable) == 0 {
-		t.Fatal("MatterReportable is empty; LocalTemperature and SystemMode change at runtime")
+		t.Fatal("description Reportable is empty; LocalTemperature and SystemMode change at runtime")
 	}
 	for _, attrID := range reportable {
-		if _, ok := srv.MatterRead(attrID); !ok {
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID); !ok {
 			t.Errorf("MatterRead(0x%04X): ok = false, but the attribute is reportable", attrID)
 		}
 	}
@@ -331,35 +314,34 @@ func TestThermostatReportableAttributesAreReadable(t *testing.T) {
 // and dropped.
 func TestThermostatWriteRejectsWhatItCannotStore(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	t.Run("cooling setpoint without COOL", func(t *testing.T) {
 		t.Parallel()
-		if err := newHeatOnly().MatterWrite(ctx, attrOccupiedCoolingSetpint, int16(2400)); err == nil {
+		if _, err := newHeatOnly().MatterWrite(ctx, attrOccupiedCoolingSetpint, int16(2400)); err == nil {
 			t.Fatal("OccupiedCoolingSetpoint accepted on a HEAT-only server")
 		}
 	})
 	t.Run("heating setpoint without HEAT", func(t *testing.T) {
 		t.Parallel()
-		if err := newCoolOnly().MatterWrite(ctx, attrOccupiedHeatingSetpint, int16(2100)); err == nil {
+		if _, err := newCoolOnly().MatterWrite(ctx, attrOccupiedHeatingSetpint, int16(2100)); err == nil {
 			t.Fatal("OccupiedHeatingSetpoint accepted on a COOL-only server")
 		}
 	})
 	t.Run("non-numeric heating setpoint", func(t *testing.T) {
 		t.Parallel()
-		if err := newHeatCool().MatterWrite(ctx, attrOccupiedHeatingSetpint, "warm"); err == nil {
+		if _, err := newHeatCool().MatterWrite(ctx, attrOccupiedHeatingSetpint, "warm"); err == nil {
 			t.Fatal("OccupiedHeatingSetpoint accepted a string")
 		}
 	})
 	t.Run("non-numeric cooling setpoint", func(t *testing.T) {
 		t.Parallel()
-		if err := newHeatCool().MatterWrite(ctx, attrOccupiedCoolingSetpint, "cold"); err == nil {
+		if _, err := newHeatCool().MatterWrite(ctx, attrOccupiedCoolingSetpint, "cold"); err == nil {
 			t.Fatal("OccupiedCoolingSetpoint accepted a string")
 		}
 	})
 	t.Run("non-numeric system mode", func(t *testing.T) {
 		t.Parallel()
-		if err := newHeatCool().MatterWrite(ctx, attrSystemMode, "auto"); err == nil {
+		if _, err := newHeatCool().MatterWrite(ctx, attrSystemMode, "auto"); err == nil {
 			t.Fatal("SystemMode accepted a string")
 		}
 	})
@@ -368,13 +350,13 @@ func TestThermostatWriteRejectsWhatItCannotStore(t *testing.T) {
 		srv := newHeatCool()
 		// matter.js accepts the write and reverts it
 		// (#ensureControlSequenceOfOperationNotWritable).
-		if err := srv.MatterWrite(ctx, 0x001B, uint8(2)); err != nil {
+		if _, err := srv.MatterWrite(ctx, 0x001B, uint8(2)); err != nil {
 			t.Fatalf("ControlSequenceOfOperation write refused: %v", err)
 		}
 		// The value a controller reads is still the derived one:
 		// CoolingAndHeating (4) for a HEAT+COOL server
 		// (thermostat-cluster.element.ts:517-521 ControlSequenceOfOperationEnum).
-		raw, ok := srv.MatterRead(0x001B)
+		raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x001B)
 		if !ok || raw.(uint8) != 4 {
 			t.Errorf("ControlSequenceOfOperation = %v, want 4 (CoolingAndHeating)", raw)
 		}
@@ -388,10 +370,10 @@ func TestThermostatWriteRejectsWhatItCannotStore(t *testing.T) {
 // device told to heat would otherwise report a mode it cannot perform.
 func TestThermostatCoolOnlySystemModeGuard(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, mode := range []uint8{4, 5} {
 		srv := newCoolOnly()
-		err := srv.MatterWrite(ctx, attrSystemMode, mode)
+		_, err := srv.MatterWrite(ctx, attrSystemMode, mode)
 		var status im.StatusCodeError
 		if !errors.As(err, &status) {
 			t.Fatalf("SystemMode %d: err = %v (%T), want an im.StatusCodeError", mode, err, err)
@@ -402,10 +384,10 @@ func TestThermostatCoolOnlySystemModeGuard(t *testing.T) {
 	}
 	// Cool (3) is exactly what a CoolingOnly sequence allows.
 	srv := newCoolOnly()
-	if err := srv.MatterWrite(ctx, attrSystemMode, uint8(3)); err != nil {
+	if _, err := srv.MatterWrite(ctx, attrSystemMode, uint8(3)); err != nil {
 		t.Fatalf("SystemMode Cool refused on a COOL-only server: %v", err)
 	}
-	raw, ok := srv.MatterRead(attrSystemMode)
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrSystemMode)
 	if !ok || raw.(uint8) != 3 {
 		t.Errorf("SystemMode = %v, want 3 (Cool)", raw)
 	}
@@ -418,8 +400,8 @@ func TestThermostatCoolOnlySystemModeGuard(t *testing.T) {
 // does too. It used to start such a server in SystemMode Off.
 func TestThermostatWithoutHeatOrCoolIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, f := range []uint32{0, thermo.ThermostatFeatureLTNE, thermo.ThermostatFeatureAUTO} {
-		if _, err := thermo.New(thermo.ThermostatConfig{Features: f}); !errors.Is(err, thermo.ErrFeatures) {
+	for _, f := range []tdef.Feature{0, tdef.FeatureLocalTemperatureNotExposed, tdef.FeatureAutoMode} {
+		if _, err := thermo.NewThermostat(thermo.ThermostatConfig{Features: f}); !errors.Is(err, thermo.ErrFeatures) {
 			t.Errorf("Features 0x%X: New error %v, want ErrFeatures", f, err)
 		}
 	}

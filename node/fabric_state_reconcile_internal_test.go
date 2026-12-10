@@ -9,10 +9,16 @@ import (
 	"sync"
 	"testing"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
+	"thingfabric.dev/go-fabric/device"
+
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -23,18 +29,18 @@ import (
 type joiningOnOff struct {
 	*onoff.Server
 	mu     sync.Mutex
-	held   []uint8
+	held   []datatype.FabricIndex
 	during func()
 }
 
-func (s *joiningOnOff) MatterDropFabric(_ context.Context, fabricIndex uint8) error {
+func (s *joiningOnOff) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.held = slices.DeleteFunc(s.held, func(f uint8) bool { return f == fabricIndex })
+	s.held = slices.DeleteFunc(s.held, func(f datatype.FabricIndex) bool { return f == fabricIndex })
 	return nil
 }
 
-func (s *joiningOnOff) MatterHeldFabrics() []uint8 {
+func (s *joiningOnOff) MatterHeldFabrics() []datatype.FabricIndex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.held)
@@ -43,7 +49,7 @@ func (s *joiningOnOff) MatterHeldFabrics() []uint8 {
 func (*joiningOnOff) OnFailSafeExpired(context.Context)       {}
 func (*joiningOnOff) OnCommissioningComplete(context.Context) {}
 
-func (s *joiningOnOff) AttachFailSafe(func() (uint8, bool), func(uint64)) {
+func (s *joiningOnOff) AttachFailSafe(func() (datatype.FabricIndex, bool), func(uint64)) {
 	s.mu.Lock()
 	during := s.during
 	s.during = nil
@@ -55,7 +61,9 @@ func (s *joiningOnOff) AttachFailSafe(func() (uint8, bool), func(uint64)) {
 
 type joiningPlug struct{ srv *joiningOnOff }
 
-func (p *joiningPlug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *joiningPlug) MatterDeviceType() datatype.DeviceTypeID {
+	return device.OnOffPlugInUnitID
+}
 
 func (p *joiningPlug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
@@ -69,17 +77,17 @@ func TestReconcileCatchesARemovalBeforeThePublish(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	n := newMDNSTestNode(t, cfg)
 	fi, err := n.st.AddFabric(ctx, store.FabricRecord{FabricID: 0x0D03, NodeID: 0x0D04, VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{3}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
-	joining := &joiningOnOff{Server: srv, held: []uint8{fi}}
+	joining := &joiningOnOff{Server: srv, held: []datatype.FabricIndex{fi}}
 	// The removal as fabricRemoved runs it: the row first, then the
 	// fan-out over the topology the node published last.
 	joining.during = func() {
@@ -88,14 +96,14 @@ func TestReconcileCatchesARemovalBeforeThePublish(t *testing.T) {
 		}
 		n.dropFabricState(ctx, fi)
 	}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	inner := func(ctx context.Context) (*endpoint.Topology, error) {
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("plug:joining"), DeviceAddress: "J", DeviceType: onoff.DeviceTypeOnOffPlugInUnit,
-			FriendlyName: "Joining", ChannelAddress: "J:1", Source: &joiningPlug{srv: joining},
+			StableKey: endpoint.StringKey("plug:joining"), DeviceType: device.OnOffPlugInUnitID,
+			FriendlyName: "Joining", Source: &joiningPlug{srv: joining},
 		}}}})
 	}
 	if _, err := n.observeTopology(inner)(ctx); err != nil {
@@ -114,17 +122,17 @@ func TestRemovalReachesTheServedTopologyAfterARefusedSnapshot(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.DeviceTypeValidation = endpoint.DeviceTypeValidationOff
 	newPlug := func() *joiningOnOff {
-		srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
+		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return &joiningOnOff{Server: srv}
 	}
 	served, refused := newPlug(), newPlug()
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,8 +148,8 @@ func TestRemovalReachesTheServedTopologyAfterARefusedSnapshot(t *testing.T) {
 		}
 		mu.Unlock()
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: onoff.DeviceTypeOnOffPlugInUnit,
-			FriendlyName: key, ChannelAddress: key + ":1", Source: &joiningPlug{srv: srv},
+			StableKey: endpoint.StringKey(key), DeviceType: device.OnOffPlugInUnitID,
+			FriendlyName: key, Source: &joiningPlug{srv: srv},
 		}}}})
 	}
 	n := newMDNSTestNode(t, cfg)
@@ -153,7 +161,7 @@ func TestRemovalReachesTheServedTopologyAfterARefusedSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	served.mu.Lock()
-	served.held = []uint8{fi}
+	served.held = []datatype.FabricIndex{fi}
 	served.mu.Unlock()
 
 	// The next snapshot is refused: strict judgement, and its plug lacks

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/specjson"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/valuejson"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -80,27 +81,27 @@ type Field struct {
 // AttributeField is the type of an attribute's value: a global attribute's
 // (FeatureMap, ClusterRevision, the id lists) for any cluster, else the
 // cluster definition's.
-func AttributeField(cluster, attribute uint32) Field {
+func AttributeField(cluster datatype.ClusterID, attribute datatype.AttributeID) Field {
 	f, _ := specjson.AttributeField(cluster, attribute)
 	return Field{f: f}
 }
 
 // CommandField is the type of a request command's fields: a struct of
 // them.
-func CommandField(cluster, command uint32) Field {
+func CommandField(cluster datatype.ClusterID, command datatype.CommandID) Field {
 	req, _, _ := specjson.CommandFields(cluster, command)
 	return Field{f: req, request: req != nil}
 }
 
 // ResponseField is the type of a response command's fields ([Result].Fields
 // of its Command).
-func ResponseField(cluster, command uint32) Field {
+func ResponseField(cluster datatype.ClusterID, command datatype.CommandID) Field {
 	f, _ := specjson.ResponseField(cluster, command)
 	return Field{f: f}
 }
 
 // EventField is the type of an event's data: a struct of its fields.
-func EventField(cluster, event uint32) Field {
+func EventField(cluster datatype.ClusterID, event datatype.EventID) Field {
 	f, _ := specjson.EventField(cluster, event)
 	return Field{f: f}
 }
@@ -148,9 +149,10 @@ func EncodeJSON(f Field, raw json.RawMessage) (Encodable, error) {
 }
 
 // ValueOf is e as the [Value] tree the role hands out — e's TLV read back —
-// so a generated struct a call returns (camera.Provider.Send's result, a
-// response a host built) renders through [DecodeJSON] like a value off the
-// wire, without an encoder of the host's own. A nil e is [ErrNoValue].
+// so a generated struct a typed call returns (the response
+// camera.Provider.ProvideOffer returns, a response a host built) renders
+// through [DecodeJSON] like a value off the wire, without an encoder of
+// the host's own. A nil e is [ErrNoValue].
 func ValueOf(e Encodable) (Value, error) {
 	if e == nil {
 		return Value{}, ErrNoValue

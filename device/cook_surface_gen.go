@@ -6,16 +6,18 @@
 package device
 
 import (
+	"context"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	temperaturecontroldef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // CookSurface device type identity: 0x0077, revision 2.
 const (
-	CookSurfaceID       schema.DeviceTypeID = 0x0077
-	CookSurfaceRevision uint16              = 2
+	CookSurfaceID       datatype.DeviceTypeID = 0x0077
+	CookSurfaceRevision uint16                = 2
 )
 
 // CookSurfaceType returns the CookSurface device type, matter.js's packages/node/src/devices/cook-surface.ts;
@@ -51,8 +53,8 @@ type CookSurface struct{ *Device }
 // NewCookSurface returns a CookSurface device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type CookSurfaceID (see [New]).
-func NewCookSurface(opts Options, decls ...Declaration) (*CookSurface, error) {
-	d, err := FromSpec(Spec{Type: CookSurfaceID, Options: opts, Declarations: decls})
+func NewCookSurface(ctx context.Context, opts Options, decls ...Declaration) (*CookSurface, error) {
+	d, err := FromSpec(ctx, Spec{Type: CookSurfaceID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -15,52 +15,53 @@ package smokecoalarm
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x005C
-	Name             = "SmokeCoAlarm"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x005C
+	Name                         = "SmokeCoAlarm"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrExpressedState         uint32 = 0x0000 // ExpressedStateEnum, M, R V, N
-	AttrSmokeState             uint32 = 0x0001 // AlarmStateEnum, SMOKE, R V, N
-	AttrCoState                uint32 = 0x0002 // AlarmStateEnum, CO, R V, N
-	AttrBatteryAlert           uint32 = 0x0003 // AlarmStateEnum, M, R V, N
-	AttrDeviceMuted            uint32 = 0x0004 // MuteStateEnum, O, R V, N
-	AttrTestInProgress         uint32 = 0x0005 // bool, M, R V
-	AttrHardwareFaultAlert     uint32 = 0x0006 // bool, M, R V, N
-	AttrEndOfServiceAlert      uint32 = 0x0007 // EndOfServiceEnum, M, R V, N
-	AttrInterconnectSmokeAlarm uint32 = 0x0008 // AlarmStateEnum, O, R V
-	AttrInterconnectCoAlarm    uint32 = 0x0009 // AlarmStateEnum, O, R V
-	AttrContaminationState     uint32 = 0x000A // ContaminationStateEnum, [SMOKE], R V
-	AttrSmokeSensitivityLevel  uint32 = 0x000B // SensitivityEnum, [SMOKE], RW VM
-	AttrExpiryDate             uint32 = 0x000C // epoch-s, O, R V, F
-	AttrUnmounted              uint32 = 0x000D // bool, [Rev >= v2], R V
+	AttrExpressedState         datatype.AttributeID = 0x0000 // ExpressedStateEnum, M, R V, N
+	AttrSmokeState             datatype.AttributeID = 0x0001 // AlarmStateEnum, SMOKE, R V, N
+	AttrCoState                datatype.AttributeID = 0x0002 // AlarmStateEnum, CO, R V, N
+	AttrBatteryAlert           datatype.AttributeID = 0x0003 // AlarmStateEnum, M, R V, N
+	AttrDeviceMuted            datatype.AttributeID = 0x0004 // MuteStateEnum, O, R V, N
+	AttrTestInProgress         datatype.AttributeID = 0x0005 // bool, M, R V
+	AttrHardwareFaultAlert     datatype.AttributeID = 0x0006 // bool, M, R V, N
+	AttrEndOfServiceAlert      datatype.AttributeID = 0x0007 // EndOfServiceEnum, M, R V, N
+	AttrInterconnectSmokeAlarm datatype.AttributeID = 0x0008 // AlarmStateEnum, O, R V
+	AttrInterconnectCoAlarm    datatype.AttributeID = 0x0009 // AlarmStateEnum, O, R V
+	AttrContaminationState     datatype.AttributeID = 0x000A // ContaminationStateEnum, [SMOKE], R V
+	AttrSmokeSensitivityLevel  datatype.AttributeID = 0x000B // SensitivityEnum, [SMOKE], RW VM
+	AttrExpiryDate             datatype.AttributeID = 0x000C // epoch-s, O, R V, F
+	AttrUnmounted              datatype.AttributeID = 0x000D // bool, [Rev >= v2], R V
 )
 
 // Command ids.
 const (
-	CmdSelfTestRequest uint32 = 0x00 // request → status, O
+	CmdSelfTestRequest datatype.CommandID = 0x00 // request → status, O
 )
 
 // Event ids.
 const (
-	EventSmokeAlarm             uint32 = 0x00 // critical, SMOKE
-	EventCoAlarm                uint32 = 0x01 // critical, CO
-	EventLowBattery             uint32 = 0x02 // info, M
-	EventHardwareFault          uint32 = 0x03 // info, M
-	EventEndOfService           uint32 = 0x04 // info, M
-	EventSelfTestComplete       uint32 = 0x05 // info, M
-	EventAlarmMuted             uint32 = 0x06 // info, O
-	EventMuteEnded              uint32 = 0x07 // info, O
-	EventInterconnectSmokeAlarm uint32 = 0x08 // critical, [SMOKE]
-	EventInterconnectCoAlarm    uint32 = 0x09 // critical, [CO]
-	EventAllClear               uint32 = 0x0A // info, M
+	EventSmokeAlarm             datatype.EventID = 0x00 // critical, SMOKE
+	EventCoAlarm                datatype.EventID = 0x01 // critical, CO
+	EventLowBattery             datatype.EventID = 0x02 // info, M
+	EventHardwareFault          datatype.EventID = 0x03 // info, M
+	EventEndOfService           datatype.EventID = 0x04 // info, M
+	EventSelfTestComplete       datatype.EventID = 0x05 // info, M
+	EventAlarmMuted             datatype.EventID = 0x06 // info, O
+	EventMuteEnded              datatype.EventID = 0x07 // info, O
+	EventInterconnectSmokeAlarm datatype.EventID = 0x08 // critical, [SMOKE]
+	EventInterconnectCoAlarm    datatype.EventID = 0x09 // critical, [CO]
+	EventAllClear               datatype.EventID = 0x0A // info, M
 )
 
 // Feature is a SmokeCoAlarm FeatureMap bit.

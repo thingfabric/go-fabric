@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -20,7 +21,9 @@ import (
 // ListChunked reports whether a list value of the attribute is chunked by
 // default: every attribute but AccessControl ACL and Extension
 // (Write.ts:18-21, isAclOrExtensionPath).
-func ListChunked(cluster, attribute uint32) bool { return im.ListChunkedByDefault(cluster, attribute) }
+func ListChunked(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
+	return im.ListChunkedByDefault(cluster, attribute)
+}
 
 // WriteRequest is one attribute to write — a Write.Attribute of matter.js
 // (Write.ts:207-217) with numeric ids.
@@ -33,7 +36,7 @@ type WriteRequest struct {
 	Value spec.Encodable
 	// DataVersion, when set, makes the write conditional; it needs a
 	// concrete endpoint (Write.ts:70-75, :134-137).
-	DataVersion *uint32
+	DataVersion *datatype.DataVersion
 }
 
 // Raw writes a node tree as a value.

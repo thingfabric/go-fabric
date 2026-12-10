@@ -344,6 +344,8 @@ func GoSource(files []File) ([]byte, error) {
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 `)
 	b.WriteString("// levels are the specification levels, ascending: the Matter revisions\n")
 	b.WriteString("// matter.js's release tags model (parity/levels/<level>.json).\n")
@@ -391,7 +393,7 @@ package schema
 		}
 	}
 	b.WriteString("// deviceTypeLevels are the levels each device type exists at.\n")
-	b.WriteString("var deviceTypeLevels = map[DeviceTypeID]LevelSet{\n")
+	b.WriteString("var deviceTypeLevels = map[datatype.DeviceTypeID]LevelSet{\n")
 	for _, id := range sortedKeys(dts) {
 		fmt.Fprintf(&b, "\t0x%04X: 0x%02X,\n", id, dts[id])
 	}
@@ -399,7 +401,7 @@ package schema
 	b.WriteString("// clusterLevels are each cluster's levels, its ClusterRevision per level\n")
 	b.WriteString("// (0 where absent) and the levels of its features (by bit), attributes,\n")
 	b.WriteString("// request commands, response commands and events (by id).\n")
-	b.WriteString("var clusterLevels = map[uint32]*levelCluster{\n")
+	b.WriteString("var clusterLevels = map[datatype.ClusterID]*levelCluster{\n")
 	for _, id := range sortedKeys(cls) {
 		x := cls[id]
 		fmt.Fprintf(&b, "\t0x%04X: {\n\t\tlevels: 0x%02X,\n\t\trevisions: [MaxLevels]uint16{", id, x.levels)
@@ -410,11 +412,11 @@ package schema
 			fmt.Fprintf(&b, "%d", r)
 		}
 		b.WriteString("},\n")
-		writeSetMap(&b, "features", x.features, "%d")
-		writeSetMap(&b, "attributes", x.attributes, "0x%04X")
-		writeSetMap(&b, "requestCommands", x.requests, "0x%02X")
-		writeSetMap(&b, "responseCommands", x.responses, "0x%02X")
-		writeSetMap(&b, "events", x.events, "0x%02X")
+		writeSetMap(&b, "features", "uint8", x.features, "%d")
+		writeSetMap(&b, "attributes", "datatype.AttributeID", x.attributes, "0x%04X")
+		writeSetMap(&b, "requestCommands", "datatype.CommandID", x.requests, "0x%02X")
+		writeSetMap(&b, "responseCommands", "datatype.CommandID", x.responses, "0x%02X")
+		writeSetMap(&b, "events", "datatype.EventID", x.events, "0x%02X")
 		b.WriteString("\t},\n")
 	}
 	b.WriteString("}\n")
@@ -428,11 +430,13 @@ func mark(m map[uint32]set, ids []uint32, bit set) {
 	}
 }
 
-func writeSetMap[K ~uint8 | ~uint32](b *bytes.Buffer, field string, m map[K]set, idFmt string) {
+// writeSetMap renders one id-keyed level map; keyType is the Go type of its
+// keys in package schema (a datatype identifier, wave v0.36.0).
+func writeSetMap[K ~uint8 | ~uint32](b *bytes.Buffer, field, keyType string, m map[K]set, idFmt string) {
 	if len(m) == 0 {
 		return
 	}
-	fmt.Fprintf(b, "\t\t%s: map[%s]LevelSet{", field, keyType[K]())
+	fmt.Fprintf(b, "\t\t%s: map[%s]LevelSet{", field, keyType)
 	for i, k := range sortedKeys(m) {
 		if i > 0 {
 			b.WriteString(", ")
@@ -440,14 +444,6 @@ func writeSetMap[K ~uint8 | ~uint32](b *bytes.Buffer, field string, m map[K]set,
 		fmt.Fprintf(b, idFmt+": 0x%02X", k, m[k])
 	}
 	b.WriteString("},\n")
-}
-
-func keyType[K ~uint8 | ~uint32]() string {
-	var k K
-	if any(k) == any(uint8(0)) {
-		return "uint8"
-	}
-	return "uint32"
 }
 
 func sortedKeys[K cmp.Ordered, V any](m map[K]V) []K {

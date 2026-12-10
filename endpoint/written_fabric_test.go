@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -24,6 +25,10 @@ type (
 		V           uint8
 		FabricIndex *uint8
 	}
+	optionalTypedOwnerEntry struct {
+		V           uint8
+		FabricIndex *datatype.FabricIndex
+	}
 )
 
 // TestWrittenFabricScopedListCarriesTheAccessingFabric (R2-P6-acl-0402,
@@ -34,12 +39,12 @@ type (
 func TestWrittenFabricScopedListCarriesTheAccessingFabric(t *testing.T) {
 	t.Parallel()
 	path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)
-	ctx := im.WithFabricFilter(context.Background(), false, 2)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	write := func(t *testing.T, item any) any {
 		t.Helper()
 		srv := &appendScopeServer{}
 		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
-		res := d.WriteAuthorized(ctx, path, im.AttributeValue{Value: item}, nil)
+		res := d.WriteAuthorized(ctx, contract.SubjectOf(ctx), path, im.AttributeValue{Value: item}, nil)
 		if len(res) != 1 || res[0].Status != im.StatusSuccess {
 			t.Fatalf("results %+v, want one Success", res)
 		}
@@ -72,6 +77,20 @@ func TestWrittenFabricScopedListCarriesTheAccessingFabric(t *testing.T) {
 		got := write(t, []optionalOwnerEntry{{V: 5}}).([]optionalOwnerEntry)
 		if got[0].FabricIndex == nil || *got[0].FabricIndex != 2 {
 			t.Errorf("server received %+v, want FabricIndex 2", got[0])
+		}
+	})
+	t.Run("an optional typed FabricIndex", func(t *testing.T) {
+		t.Parallel()
+		seven := datatype.FabricIndex(7)
+		req := []optionalTypedOwnerEntry{{V: 5, FabricIndex: &seven}, {V: 6}}
+		got := write(t, req).([]optionalTypedOwnerEntry)
+		for i, e := range got {
+			if e.FabricIndex == nil || *e.FabricIndex != 2 {
+				t.Errorf("entry %d: server received %+v, want FabricIndex 2", i, e)
+			}
+		}
+		if *req[0].FabricIndex != 7 || req[1].FabricIndex != nil {
+			t.Errorf("the request's value was changed: %+v", req)
 		}
 	})
 }
@@ -110,20 +129,20 @@ func TestStampAccessingFabricOnAGeneratedList(t *testing.T) {
 // one place that knows a declarer's.
 func TestFabricScopedWriteWithoutAnAccessingFabricIsRefused(t *testing.T) {
 	t.Parallel()
-	ctx := im.WithFabricFilter(context.Background(), false, 0)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
 	for _, appendWrite := range []bool{false, true} {
 		srv := &appendScopeServer{list: []ownedEntry{}}
 		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 		path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)
 		path.ListAppend = appendWrite
-		res := d.WriteAuthorized(ctx, path, im.AttributeValue{Value: []ownedEntry{{1, 0}}}, nil)
+		res := d.WriteAuthorized(ctx, contract.SubjectOf(ctx), path, im.AttributeValue{Value: []ownedEntry{{1, 0}}}, nil)
 		if len(res) != 1 || res[0].Status != im.StatusUnsupportedAccess {
 			t.Errorf("append=%v concrete: results %+v, want one UnsupportedAccess", appendWrite, res)
 		}
 		wild := path
 		wild.HasEndpoint = false
 		wild.Endpoint = 0
-		if res := d.WriteAuthorized(ctx, wild, im.AttributeValue{Value: []ownedEntry{{1, 0}}}, nil); len(res) != 0 {
+		if res := d.WriteAuthorized(ctx, contract.SubjectOf(ctx), wild, im.AttributeValue{Value: []ownedEntry{{1, 0}}}, nil); len(res) != 0 {
 			t.Errorf("append=%v wildcard: results %+v, want the attribute skipped", appendWrite, res)
 		}
 		if len(srv.writes) != 0 {

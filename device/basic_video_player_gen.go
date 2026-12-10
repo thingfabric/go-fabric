@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	audiooutputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"
 	channeldef "thingfabric.dev/go-fabric/cluster/spec/channel"
 	contentcontroldef "thingfabric.dev/go-fabric/cluster/spec/contentcontrol"
@@ -17,13 +18,14 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	targetnavigatordef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	wakeonlandef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // BasicVideoPlayer device type identity: 0x0028, revision 2.
 const (
-	BasicVideoPlayerID       schema.DeviceTypeID = 0x0028
-	BasicVideoPlayerRevision uint16              = 2
+	BasicVideoPlayerID       datatype.DeviceTypeID = 0x0028
+	BasicVideoPlayerRevision uint16                = 2
 )
 
 // BasicVideoPlayerType returns the BasicVideoPlayer device type, matter.js's packages/node/src/devices/basic-video-player.ts;
@@ -93,8 +95,8 @@ type BasicVideoPlayer struct{ *Device }
 // NewBasicVideoPlayer returns a BasicVideoPlayer device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type BasicVideoPlayerID (see [New]).
-func NewBasicVideoPlayer(opts Options, decls ...Declaration) (*BasicVideoPlayer, error) {
-	d, err := FromSpec(Spec{Type: BasicVideoPlayerID, Options: opts, Declarations: decls})
+func NewBasicVideoPlayer(ctx context.Context, opts Options, decls ...Declaration) (*BasicVideoPlayer, error) {
+	d, err := FromSpec(ctx, Spec{Type: BasicVideoPlayerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

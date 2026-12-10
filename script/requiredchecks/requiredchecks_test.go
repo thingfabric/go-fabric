@@ -137,6 +137,11 @@ var notRequired = []decision{
 			"long-on-base in chiptool.yml); the required gate job needs it and fails such a pull request unless it passed.",
 	},
 	{
+		"ci.yml", "test (windows)", pending,
+		"new with #732: it enters the branch protection after its first green run, as test (linux/386) did " +
+			"(decision 106; the comment over the job in ci.yml).",
+	},
+	{
 		"pages.yml", "build", sharesName,
 		"no entry of its own in the branch protection: the job (mkdocs build --strict, path-filtered to the " +
 			"documentation) shares the name `build` with ci.yml's job. What GitHub does with two check " +

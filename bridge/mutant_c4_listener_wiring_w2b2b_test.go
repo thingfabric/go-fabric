@@ -18,10 +18,13 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -29,16 +32,27 @@ import (
 // reads 1.
 type plainServerW2B2b struct {
 	id         uint32
-	reportable []uint32
+	reportable []datatype.AttributeID
 }
 
-func (s plainServerW2B2b) MatterClusterID() uint32 { return s.id }
+func (plainServerW2B2b) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return uint8(1), attrID == 0
+}
 
-func (plainServerW2B2b) MatterRead(attrID uint32) (any, bool) { return uint8(1), attrID == 0 }
+func (plainServerW2B2b) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
-func (plainServerW2B2b) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (plainServerW2B2b) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (s plainServerW2B2b) MatterReportable() []uint32                           { return s.reportable }
+func (plainServerW2B2b) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s plainServerW2B2b) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id), s.reportable...)
+	d.Reportable = s.reportable
+	return d
+}
 
 // registrationsW2B2b counts the live OnMatterValueChanged and
 // OnAttributeChange registrations made on it.
@@ -75,7 +89,7 @@ type notifierSourceW2B2b struct {
 	servers []contract.ClusterServer
 }
 
-func (notifierSourceW2B2b) MatterDeviceType() uint16 { return 0x0073 }
+func (notifierSourceW2B2b) MatterDeviceType() datatype.DeviceTypeID { return 0x0073 }
 
 func (s notifierSourceW2B2b) MatterClusterServers() []contract.ClusterServer { return s.servers }
 
@@ -104,7 +118,7 @@ func (unknownMeasurementW2B2b) MatterMeasurementClass() contract.MeasurementClas
 // assembleW2B2b assembles one bridged endpoint per source.
 func assembleW2B2b(t *testing.T, sources ...contract.EndpointSource) *endpoint.Topology {
 	t.Helper()
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatalf("endpoint.New: %v", err)
 	}
@@ -144,12 +158,12 @@ func TestMeasurementWiringPicksTheNotifierThatCoversPathsW2B2b(t *testing.T) {
 	covering := notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}}
 	pathless := &registrationsW2B2b{}
 	covering.servers = []contract.ClusterServer{
-		plainServerW2B2b{id: 0xFFF1, reportable: []uint32{0}},
+		plainServerW2B2b{id: 0xFFF1, reportable: []datatype.AttributeID{0}},
 		notifyingServerW2B2b{plainServerW2B2b{id: 0xFFF3}, pathless}, // reports nothing
 	}
 	foreign := clusterNotifierSourceW2B2b{
 		plainServerW2B2b:    plainServerW2B2b{id: 0xFFF2}, // served nowhere on its endpoint
-		notifierSourceW2B2b: notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}, servers: []contract.ClusterServer{plainServerW2B2b{id: 0xFFF1, reportable: []uint32{0}}}},
+		notifierSourceW2B2b: notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}, servers: []contract.ClusterServer{plainServerW2B2b{id: 0xFFF1, reportable: []datatype.AttributeID{0}}}},
 	}
 	topo := assembleW2B2b(t, covering, foreign)
 	for _, ep := range topo.Bridged() {
@@ -204,9 +218,9 @@ func TestRootChangeNotifierIsNotWiredTwiceW2B2b(t *testing.T) {
 	b := unstartedBridgeW2B2b(t)
 	onRoot, onBare := &registrationsW2B2b{}, &registrationsW2B2b{}
 	root := &endpoint.Endpoint{ID: 0}
-	root.PublishClusterServers([]contract.ClusterServer{notifyingServerW2B2b{plainServerW2B2b{id: 0xFFF4, reportable: []uint32{0}}, onRoot}})
+	root.PublishClusterServers([]contract.ClusterServer{notifyingServerW2B2b{plainServerW2B2b{id: 0xFFF4, reportable: []datatype.AttributeID{0}}, onRoot}})
 	bare := &endpoint.Endpoint{ID: 5}
-	bare.PublishClusterServers([]contract.ClusterServer{notifyingServerW2B2b{plainServerW2B2b{id: 0xFFF4, reportable: []uint32{0}}, onBare}})
+	bare.PublishClusterServers([]contract.ClusterServer{notifyingServerW2B2b{plainServerW2B2b{id: 0xFFF4, reportable: []datatype.AttributeID{0}}, onBare}})
 
 	b.wireAttributeNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{}, nil), &endpoint.Topology{Endpoints: []*endpoint.Endpoint{root, bare}})
 	if _, a := onRoot.counts(); a != 0 {
@@ -225,12 +239,12 @@ func TestRootChangeNotifierIsNotWiredTwiceW2B2b(t *testing.T) {
 // :2783 (drop !) and :2784 (&& → ||).
 func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 	t.Parallel()
-	const cluster = uint32(0xFFF1)
-	src := notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}, servers: []contract.ClusterServer{plainServerW2B2b{id: cluster, reportable: []uint32{0}}}}
+	const cluster = datatype.ClusterID(0xFFF1)
+	src := notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}, servers: []contract.ClusterServer{plainServerW2B2b{id: uint32(cluster), reportable: []datatype.AttributeID{0}}}}
 	ep := assembleW2B2b(t, src).Bridged()[0]
 	b := unstartedBridgeW2B2b(t)
 	hooks := 0
-	b.SetOnAttributeChange(func(uint16, uint32, contract.Change) { hooks++ })
+	b.SetOnAttributeChange(func(datatype.EndpointNumber, datatype.ClusterID, contract.Change) { hooks++ })
 	spy := &reachAttrReporterSpy{}
 	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
@@ -246,7 +260,7 @@ func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 		t.Fatalf("a change naming no attribute told the hook %d times and moved the version %d → %d", hooks, v0, ep.ClusterDataVersion(cluster))
 	}
 
-	b.reportServerChange(mgr, ep, cluster, contract.Change{Attributes: []uint32{0}, Origin: contract.OriginControllerWrite}, true)
+	b.reportServerChange(mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginControllerWrite}, true)
 	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
 	if got := spy.reported(cluster); !slices.Equal(got, []uint32{0}) {
 		t.Errorf("a controller's write outside a write hold reported %v, want [0]", got)
@@ -255,16 +269,16 @@ func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 		t.Errorf("a controller's write's own change advanced the version %d → %d", v0, v)
 	}
 
-	scope := writeScope{endpoints: []uint16{ep.ID}}
+	scope := writeScope{endpoints: []datatype.EndpointNumber{ep.ID}}
 	b.holdWrite(scope, func() []im.WriteResult {
-		b.reportServerChange(mgr, ep, cluster, contract.Change{Attributes: []uint32{0}, Origin: contract.OriginHostSet}, true)
+		b.reportServerChange(mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginHostSet}, true)
 		return nil
 	})
 	if v := ep.ClusterDataVersion(cluster); v != v0+1 {
 		t.Errorf("a host change held by a write moved the version %d → %d, want one advance", v0, v)
 	}
 	b.holdWrite(scope, func() []im.WriteResult {
-		b.reportServerChange(mgr, ep, cluster, contract.Change{Attributes: []uint32{0}, Origin: contract.OriginHostSet}, false)
+		b.reportServerChange(mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginHostSet}, false)
 		return nil
 	})
 	if v := ep.ClusterDataVersion(cluster); v != v0+1 {
@@ -279,9 +293,9 @@ func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 func TestPathMemoryRefreshLeavesAnUnheldPathUnheldW2B2b(t *testing.T) {
 	t.Parallel()
 	const cluster = uint32(0xFFF5)
-	src := notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}, servers: []contract.ClusterServer{plainServerW2B2b{id: cluster, reportable: []uint32{0}}}}
+	src := notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}, servers: []contract.ClusterServer{plainServerW2B2b{id: cluster, reportable: []datatype.AttributeID{0}}}}
 	ep := assembleW2B2b(t, src).Bridged()[0]
-	p := im.ConcreteAttributePath{Endpoint: ep.ID, Cluster: cluster, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	p := im.ConcreteAttributePath{Endpoint: ep.ID, Cluster: datatype.ClusterID(cluster), Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 
 	m := &pathMemory{ep: ep, last: map[im.ConcreteAttributePath]attributeReading{}}
 	m.refresh(p)

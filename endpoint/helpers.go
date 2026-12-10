@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -18,10 +19,10 @@ import (
 // skips a listed one (DescriptorServer.ts:105-109). [ClusterServers]
 // builds the list from it, and the assembly reads its composition from
 // it, so the two cannot disagree.
-func listedDeviceTypes(ep *Endpoint) []uint16 {
-	const bridgedNode = uint16(matterDeviceTypeBridgedNode)
-	out := make([]uint16, 0, len(ep.DeviceTypes)+2)
-	add := func(id uint16) {
+func listedDeviceTypes(ep *Endpoint) []datatype.DeviceTypeID {
+	const bridgedNode = matterDeviceTypeBridgedNode
+	out := make([]datatype.DeviceTypeID, 0, len(ep.DeviceTypes)+2)
+	add := func(id datatype.DeviceTypeID) {
 		if !slices.Contains(out, id) {
 			out = append(out, id)
 		}
@@ -49,7 +50,7 @@ func listedDeviceTypes(ep *Endpoint) []uint16 {
 // effectiveComposition is EndpointComposition.FullFamily).
 func composesFullFamily(ep *Endpoint) bool {
 	for _, id := range listedDeviceTypes(ep) {
-		if dt, ok := schema.DeviceTypeDefinitionOf(schema.DeviceTypeID(id)); ok && dt.Composition == schema.CompositionFullFamily {
+		if dt, ok := schema.DeviceTypeDefinitionOf(id); ok && dt.Composition == schema.CompositionFullFamily {
 			return true
 		}
 	}
@@ -85,7 +86,7 @@ func isNotFound(err error) bool {
 // Matter §1.4 guarantees strict-superset semantics — revisions never
 // shrink — so a too-high value is also rejected by mappers with
 // per-version schema tables.
-func deviceTypeRevision(deviceType uint16) uint16 {
+func deviceTypeRevision(deviceType datatype.DeviceTypeID) uint16 {
 	// Bridge-specific overrides — device types where we deliberately
 	// diverge from matter.js HEAD. Each entry must reference the
 	// notes/parity/by_design.md task that documents the divergence.
@@ -94,7 +95,7 @@ func deviceTypeRevision(deviceType uint16) uint16 {
 	}
 	// General case: codegen'd from matter.js HEAD schema snapshot.
 	// Mirrors matter.js packages/node/src/devices/<name>.ts revision fields.
-	if rev, ok := schema.DeviceTypeRevision(schema.DeviceTypeID(deviceType)); ok {
+	if rev, ok := schema.DeviceTypeRevision(deviceType); ok {
 		return rev
 	}
 	return 1
@@ -103,7 +104,7 @@ func deviceTypeRevision(deviceType uint16) uint16 {
 // customDeviceTypeRevision contains bridge-specific device-type revision
 // overrides that deliberately diverge from matter.js HEAD. Each entry is
 // documented in notes/parity/by_design.md.
-func customDeviceTypeRevision(_ uint16) (uint16, bool) {
+func customDeviceTypeRevision(_ datatype.DeviceTypeID) (uint16, bool) {
 	// No active overrides at this time.
 	// Pattern for future additions:
 	//   case 0x0016: // RootNode — Apple-Home bypass (notes/parity/by_design.md)

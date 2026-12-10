@@ -4,8 +4,11 @@
 package measurement
 
 import (
+	"context"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 )
@@ -21,7 +24,7 @@ type reentrantSoil struct {
 func (s *reentrantSoil) MatterFloatValue() (float64, bool) {
 	if !s.nested {
 		s.nested = true
-		s.srv.MatterRead(soildef.AttrSoilMoistureMeasuredValue)
+		s.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), soildef.AttrSoilMoistureMeasuredValue)
 	}
 	return s.value, s.observed
 }
@@ -31,11 +34,11 @@ func (s *reentrantSoil) MatterFloatValue() (float64, bool) {
 func TestSoilSourceReadWithoutTheLock(t *testing.T) {
 	t.Parallel()
 	src := &reentrantSoil{soilStub: soilStub{value: 42, observed: true, limits: demoSoilLimits()}}
-	srv := NewSoilMeasurementServer(src)
+	srv := mustServer(NewSoilMeasurement(SoilMeasurementConfig{Source: src}))
 	src.srv = srv
 	got := make(chan any, 1)
 	go func() {
-		v, _ := srv.MatterRead(soildef.AttrSoilMoistureMeasuredValue)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), soildef.AttrSoilMoistureMeasuredValue)
 		got <- v
 	}()
 	select {

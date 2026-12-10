@@ -12,6 +12,7 @@ import (
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -31,11 +32,11 @@ func TestTagListOverTheWire(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	label := spec.Nullable[string]{Value: "Left"}
 	fixed := []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
-	plug, err := device.NewOnOffPlugInUnit(device.Options{
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{
 		StableKey: device.StringKey("plug"), Name: "Plug",
 		Tags: []device.SemanticTag{
-			{MfgCode: spec.Nullable[uint16]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label},
-			{MfgCode: spec.Nullable[uint16]{Value: 0xFFF1}, NamespaceId: 8, Tag: 3},
+			{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label},
+			{MfgCode: spec.Nullable[datatype.VendorID]{Value: 0xFFF1}, NamespaceId: 8, Tag: 3},
 		},
 	}, fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &fixed}})
 	if err != nil {
@@ -58,8 +59,9 @@ func TestTagListOverTheWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
-		cluster, attr uint32
-		want          string
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
+		want    string
 	}{
 		{descdef.ClusterID, descdef.AttrTagList, `[{"label":"Left","mfgCode":null,"namespaceId":7,"tag":1},{"mfgCode":65521,"namespaceId":8,"tag":3}]`},
 		{fixedlabeldef.ClusterID, fixedlabeldef.AttrLabelList, `[{"label":"room","value":"hall"}]`},

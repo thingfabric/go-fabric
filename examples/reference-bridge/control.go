@@ -14,7 +14,11 @@ import (
 	"strings"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/alarm"
+	"thingfabric.dev/go-fabric/contract"
+
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	"thingfabric.dev/go-fabric/datatype"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
@@ -34,10 +38,12 @@ import (
 //     names CHIP defines are understood as CHIP defines them; the few this
 //     daemon adds for its own fleet carry the same shape.
 //   - --enable-key <hex>: arms GeneralDiagnostics TestEventTrigger with the
-//     given 16-byte enable key (cluster/core EnableTestEventTriggers), the
-//     certification mechanism for "make the device raise this condition".
-//     The SmokeCoAlarm triggers are CHIP's (src/app/clusters/
-//     smoke-co-alarm-server/SmokeCOTestEventTriggerHandler.h).
+//     given 16-byte enable key (node.TestEventTriggers), the certification
+//     mechanism for "make the device raise this condition". The trigger
+//     codes are the module's (connectedhomeip's, exported by the cluster
+//     packages); the fleet is the host handler that carries out what its
+//     simulated devices do on one, and the servers that act on their own
+//     (BooleanStateConfiguration) take theirs first.
 //
 // Both are off unless their flag is given; a real deployment has neither.
 // Every applied command is logged as `apppipe.applied name=<Name>` (or
@@ -46,18 +52,18 @@ import (
 
 // pipeCommand is one decoded app-pipe line. Field names follow CHIP's JSON.
 type pipeCommand struct {
-	Name       string  `json:"Name"`
-	EndpointID uint16  `json:"EndpointId"`
-	NewState   *bool   `json:"NewState"`
-	Occupancy  *uint8  `json:"Occupancy"`
-	Device     string  `json:"Device"`
-	Operation  string  `json:"Operation"`
-	Param      *uint8  `json:"Param"`
-	Error      string  `json:"Error"`
-	Value      float64 `json:"Value"`
-	Event      string  `json:"Event"`
-	Jammed     bool    `json:"Jammed"`
-	NumPresses *uint8  `json:"MultiPressNumPresses"`
+	Name       string                  `json:"Name"`
+	EndpointID datatype.EndpointNumber `json:"EndpointId"`
+	NewState   *bool                   `json:"NewState"`
+	Occupancy  *uint8                  `json:"Occupancy"`
+	Device     string                  `json:"Device"`
+	Operation  string                  `json:"Operation"`
+	Param      *uint8                  `json:"Param"`
+	Error      string                  `json:"Error"`
+	Value      float64                 `json:"Value"`
+	Event      string                  `json:"Event"`
+	Jammed     bool                    `json:"Jammed"`
+	NumPresses *uint8                  `json:"MultiPressNumPresses"`
 	// ButtonID and the four times are the switch simulation's
 	// (SimulateLongPress, SimulateMultiPress; matter.js
 	// packages/testing/src/device/backchannel.ts:33-60).
@@ -339,7 +345,7 @@ func (f *fleet) applyPipeCommand(cmd pipeCommand) error {
 		f.lock.reportJam(cmd.Jammed)
 		return nil
 	case "PumpEvent":
-		ev, ok := map[string]uint32{"DryRunning": pumpdef.EventDryRunning, "PumpBlocked": pumpdef.EventPumpBlocked}[cmd.Event]
+		ev, ok := map[string]datatype.EventID{"DryRunning": pumpdef.EventDryRunning, "PumpBlocked": pumpdef.EventPumpBlocked}[cmd.Event]
 		if !ok {
 			return fmt.Errorf("PumpEvent %q is not DryRunning or PumpBlocked", cmd.Event)
 		}
@@ -483,41 +489,47 @@ var rvcErrors = map[string]rvcopdef.ErrorStateEnum{
 
 // --- TestEventTrigger --------------------------------------------------------
 
-// SmokeCoAlarm test event triggers, CHIP's values
-// (SmokeCOTestEventTriggerHandler.h). The low 16 bits of the upper half may
-// carry an endpoint (clearEndpointInEventTrigger); this daemon has one alarm.
+// SmokeCoAlarm test event triggers, the module's (cluster/alarm). The low
+// 16 bits of the upper half may carry an endpoint
+// (contract.TestEventTriggerEndpointMask); this daemon has one alarm.
 const (
 	triggerGeneric                uint64 = 0x00000000_00000003
 	triggerGenericAlias           uint64 = 0xFFFFFFFF_FFF10000
-	smokeTriggerMask              uint64 = 0xFFFF0000_FFFFFFFF
-	triggerForceSmokeWarning      uint64 = 0x005c0000_00000090
-	triggerForceCOWarning         uint64 = 0x005c0000_00000091
-	triggerForceSmokeInterconnect uint64 = 0x005c0000_00000092
-	triggerForceMalfunction       uint64 = 0x005c0000_00000093
-	triggerForceCOInterconnect    uint64 = 0x005c0000_00000094
-	triggerForceLowBatteryWarning uint64 = 0x005c0000_00000095
-	triggerForceContaminationHigh uint64 = 0x005c0000_00000096
-	triggerForceContaminationLow  uint64 = 0x005c0000_00000097
-	triggerForceSensitivityHigh   uint64 = 0x005c0000_00000098
-	triggerForceSensitivityLow    uint64 = 0x005c0000_00000099
-	triggerForceEndOfLife         uint64 = 0x005c0000_0000009a
-	triggerForceSilence           uint64 = 0x005c0000_0000009b
-	triggerForceSmokeCritical     uint64 = 0x005c0000_0000009c
-	triggerForceCOCritical        uint64 = 0x005c0000_0000009d
-	triggerForceLowBatteryCrit    uint64 = 0x005c0000_0000009e
-	triggerForceUnmounted         uint64 = 0x005c0000_0000009f
-	triggerClearSmoke             uint64 = 0x005c0000_000000a0
-	triggerClearCO                uint64 = 0x005c0000_000000a1
-	triggerClearSmokeInterconnect uint64 = 0x005c0000_000000a2
-	triggerClearMalfunction       uint64 = 0x005c0000_000000a3
-	triggerClearCOInterconnect    uint64 = 0x005c0000_000000a4
-	triggerClearBatteryLevelLow   uint64 = 0x005c0000_000000a5
-	triggerClearContamination     uint64 = 0x005c0000_000000a6
-	triggerClearSensitivity       uint64 = 0x005c0000_000000a8
-	triggerClearEndOfLife         uint64 = 0x005c0000_000000aa
-	triggerClearSilence           uint64 = 0x005c0000_000000ab
-	triggerClearUnmounted         uint64 = 0x005c0000_000000ac
+	smokeTriggerMask                     = ^contract.TestEventTriggerEndpointMask
+	triggerForceSmokeWarning             = alarm.TriggerSmokeCOForceSmokeWarning
+	triggerForceCOWarning                = alarm.TriggerSmokeCOForceCOWarning
+	triggerForceSmokeInterconnect        = alarm.TriggerSmokeCOForceSmokeInterconnect
+	triggerForceMalfunction              = alarm.TriggerSmokeCOForceMalfunction
+	triggerForceCOInterconnect           = alarm.TriggerSmokeCOForceCOInterconnect
+	triggerForceLowBatteryWarning        = alarm.TriggerSmokeCOForceLowBatteryWarning
+	triggerForceContaminationHigh        = alarm.TriggerSmokeCOForceSmokeContaminationHigh
+	triggerForceContaminationLow         = alarm.TriggerSmokeCOForceSmokeContaminationLow
+	triggerForceSensitivityHigh          = alarm.TriggerSmokeCOForceSmokeSensitivityHigh
+	triggerForceSensitivityLow           = alarm.TriggerSmokeCOForceSmokeSensitivityLow
+	triggerForceEndOfLife                = alarm.TriggerSmokeCOForceEndOfLife
+	triggerForceSilence                  = alarm.TriggerSmokeCOForceSilence
+	triggerForceSmokeCritical            = alarm.TriggerSmokeCOForceSmokeCritical
+	triggerForceCOCritical               = alarm.TriggerSmokeCOForceCOCritical
+	triggerForceLowBatteryCrit           = alarm.TriggerSmokeCOForceLowBatteryCritical
+	triggerForceUnmounted                = alarm.TriggerSmokeCOForceUnmountedState
+	triggerClearSmoke                    = alarm.TriggerSmokeCOClearSmoke
+	triggerClearCO                       = alarm.TriggerSmokeCOClearCO
+	triggerClearSmokeInterconnect        = alarm.TriggerSmokeCOClearSmokeInterconnect
+	triggerClearMalfunction              = alarm.TriggerSmokeCOClearMalfunction
+	triggerClearCOInterconnect           = alarm.TriggerSmokeCOClearCOInterconnect
+	triggerClearBatteryLevelLow          = alarm.TriggerSmokeCOClearBatteryLevelLow
+	triggerClearContamination            = alarm.TriggerSmokeCOClearContamination
+	triggerClearSensitivity              = alarm.TriggerSmokeCOClearSensitivity
+	triggerClearEndOfLife                = alarm.TriggerSmokeCOClearEndOfLife
+	triggerClearSilence                  = alarm.TriggerSmokeCOClearSilence
+	triggerClearUnmounted                = alarm.TriggerSmokeCOClearUnmountedState
 )
+
+// HandleTestEventTrigger implements [contract.TestEventTriggerHandler]: the
+// fleet is the node's host handler (node.TestEventTriggers.Handlers).
+func (f *fleet) HandleTestEventTrigger(ctx context.Context, trigger uint64) error {
+	return f.testEventTrigger(ctx, trigger)
+}
 
 // testEventTrigger is the daemon's GeneralDiagnostics TestEventTrigger
 // handler. It mirrors what CHIP's smoke-co-alarm app does for each trigger
@@ -533,8 +545,8 @@ func (f *fleet) testEventTrigger(_ context.Context, trigger uint64) error { //no
 	if trigger == triggerGeneric || trigger == triggerGenericAlias {
 		return nil
 	}
-	if f.garage.testEventTrigger(trigger) || f.heater.testEventTrigger(trigger) || //nolint:contextcheck // thermo.New takes no context; its PresetStore load runs once, at construction
-		f.contact.testEventTrigger(trigger) || f.meter.testEventTrigger(trigger) ||
+	if f.garage.testEventTrigger(trigger) || f.heater.testEventTrigger(trigger) || //nolint:contextcheck // thermo.NewThermostat takes no context; its PresetStore load runs once, at construction
+		f.meter.testEventTrigger(trigger) ||
 		f.esa.testEventTrigger(trigger) || f.evse.testEventTrigger(trigger) || f.energyMarketTestEventTrigger(trigger) {
 		return nil
 	}
@@ -606,5 +618,5 @@ func (f *fleet) testEventTrigger(_ context.Context, trigger uint64) error { //no
 	case triggerClearUnmounted:
 		return set(func(s *smokedef.State) { s.Unmounted = false })
 	}
-	return fmt.Errorf("test event trigger 0x%016X is not one this daemon implements", trigger)
+	return fmt.Errorf("%w: 0x%016X is not one this daemon implements", contract.ErrUnknownTestEventTrigger, trigger)
 }

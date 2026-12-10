@@ -14,9 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/wire"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
-	"thingfabric.dev/go-fabric/internal/facadeseam"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -44,7 +42,7 @@ import (
 // commissioningHost is what the window needs from the node. Each field is
 // set once during wiring.
 type commissioningHost struct {
-	br       *bridge.Bridge
+	br       *Bridge
 	sessions *operational.Manager
 	root     *RootClusters
 	logger   *slog.Logger
@@ -95,7 +93,7 @@ type commissioningHost struct {
 	// (set by wireCommissioningWindow): fabrics.count, the cached count
 	// it shares with the bridge and the window.
 	ble         bool
-	clk         clock.Clock
+	clk         Clock
 	fabricCount func(context.Context) (int, error)
 	fabrics     *fabricCountCache
 
@@ -108,40 +106,36 @@ type commissioningHost struct {
 // wireCommissioningWindow builds the window, gives it to the bridge and the
 // cluster, and installs the hooks. Called once the session manager and the
 // configured PASE provider exist.
-func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store.Fabrics) {
-	window := bridge.NewCommissioningWindow()
-	h.br.AttachCommissioningWindow(window)
-	admin := h.root.AdministratorCommissioning
-	admin.SetController(window)
-	admin.SetIsFailSafeArmed(h.root.GeneralCommissioning.FailSafeArmed)
-	admin.SetVendorIDResolver(func(ctx context.Context, fabricIndex uint8) uint16 {
-		rec, err := st.GetFabric(ctx, fabricIndex)
-		if err != nil {
-			return 0
-		}
-		return rec.VendorID
+func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store.Fabrics) error {
+	// The window's link to the fail-safe is its configuration; the window
+	// and AdministratorCommissioning's controller are attached once.
+	window, err := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{
+		FailSafeChecker: h.root.GeneralCommissioning,
+		FailSafeExpirer: h.root.failSafe,
 	})
-	h.fabrics = &fabricCountCache{
-		list: func(ctx context.Context) (int, error) {
-			recs, err := st.ListFabrics(ctx)
-			return len(recs), err
-		},
-		armed: h.root.GeneralCommissioning.FailSafeArmed,
+	if err != nil {
+		return fmt.Errorf("node: commissioning window: %w", err)
 	}
+	if err := h.br.AttachCommissioningWindow(window); err != nil {
+		return fmt.Errorf("node: commissioning window: %w", err)
+	}
+	if err := h.root.AdministratorCommissioning.AttachWindowController(window); err != nil {
+		return fmt.Errorf("node: commissioning window: %w", err)
+	}
+	h.fabrics = h.root.fabrics
 	fabrics := h.fabrics.count
-	admin.SetFabricCounter(fabrics)
 	window.SetFabricCounter(fabrics)
 	h.br.SetFabricCounter(fabrics)
 	h.fabricCount = fabrics
 
-	window.SetFailSafeChecker(h.root.GeneralCommissioning)
-	window.SetFailSafeExpirer(h.root.GeneralCommissioning)
 	// No PaseSessionCloser: the bridge closes the PASE sessions of the
 	// registry by itself, each by id once it is idle (F-b25ed960-56).
 	window.SetPaseVerifierInstaller(h)
-	// In the facade's own slot (internal/facadeseam): a host's
-	// SetTransitionHook adds to it.
-	facadeSlot(facadeseam.SetTransitionHook(window, func() {
+	// The facade's callback is the window's first: the window is not yet
+	// reachable by a host ([Node.Bridge] hands it out after New), so every
+	// host callback registers after it, runs after it and cannot remove it
+	// — the stop is dropped.
+	window.OnTransition(func() {
 		//nolint:contextcheck // the hook fires on a window transition, outside any request; the announce is bounded by the node's lifetime
 		reopen := h.transition(ctx, window)
 		// The host's observer runs after the facade's handling.
@@ -153,7 +147,8 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 			// close, then open.
 			h.reopenIfDecommissioned(ctx, st) //nolint:contextcheck // as above
 		}
-	}), "commissioning window transition")
+	})
+	return nil
 }
 
 // transition is the facade's handling of a window transition: the PASE
@@ -207,7 +202,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 		h.logger.Info("commissioning.own_window.open", slog.Int("discriminator", int(adv.Discriminator)))
 		return false
 	}
-	if snap.Status == wire.WindowStatusEnhanced && window.HasSuppliedVerifier() {
+	if snap.Status == core.WindowStatusEnhanced && window.HasSuppliedVerifier() {
 		adv := h.advertisement()
 		adv.Discriminator = window.Discriminator()
 		adv.CommissioningMode = 2 // §4.3.1.3 CM=2: enhanced window opened by an admin
@@ -227,7 +222,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 		h.logger.Info("commissioning.window.open", slog.Int("discriminator", int(adv.Discriminator)))
 		return false
 	}
-	if snap.Status == wire.WindowStatusBasic {
+	if snap.Status == core.WindowStatusBasic {
 		// An administrator's basic window (OpenBasicCommissioningWindow,
 		// the BC feature): PASE with the configured passcode and the
 		// commissionable record under the configured discriminator, CM=1
@@ -244,7 +239,7 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 		h.logger.Info("commissioning.basic_window.open", slog.Int("discriminator", int(h.advert.Discriminator)))
 		return false
 	}
-	if snap.Status == wire.WindowStatusClosed {
+	if snap.Status == core.WindowStatusClosed {
 		// No window: no PASE acceptor and no commissionable record
 		// (matter.js #closeWindow: removePaseCommissioner,
 		// exitCommissioningMode).
@@ -450,7 +445,7 @@ func (h *commissioningHost) notifyTransition(window *bridge.CommissioningWindow)
 func (h *commissioningHost) snapshot(window *bridge.CommissioningWindow) WindowSnapshot {
 	// One read of the window's state, so Open, Own, Generation, the
 	// administrator's view and the timing describe one window (issue #657).
-	st, _ := bridgeseam.WindowStateOf(window)
+	st := window.Snapshot()
 	snap := WindowSnapshot{
 		Open:          st.Open,
 		Own:           st.Own,
@@ -460,7 +455,7 @@ func (h *commissioningHost) snapshot(window *bridge.CommissioningWindow) WindowS
 	if snap.Open {
 		snap.OpenedAt, snap.Deadline, snap.Timeout = st.OpenedAt, st.Deadline, st.Timeout
 		switch {
-		case !snap.Own && snap.Administrator.Status == wire.WindowStatusBasic:
+		case !snap.Own && snap.Administrator.Status == core.WindowStatusBasic:
 			snap.Kind = WindowAdministratorBasic
 		case !snap.Own:
 			snap.Kind = WindowEnhanced

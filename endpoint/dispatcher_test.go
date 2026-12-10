@@ -13,7 +13,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -39,22 +41,32 @@ type fakeServerFull struct {
 	writeErr   error
 	invokeResp any
 	invokeErr  error
-	reportable []uint32
+	reportable []datatype.AttributeID
 }
 
-func (s *fakeServerFull) MatterClusterID() uint32 { return s.id }
-func (s *fakeServerFull) MatterRead(_ uint32) (any, bool) {
+func (s *fakeServerFull) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
 	return s.readVal, s.readOK
 }
 
-func (s *fakeServerFull) MatterWrite(_ context.Context, _ uint32, _ any) error {
-	return s.writeErr
+func (s *fakeServerFull) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	if err := s.writeErr; err != nil {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
-func (s *fakeServerFull) MatterInvoke(_ context.Context, _ uint32, _ any) (any, error) {
+func (s *fakeServerFull) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return s.invokeResp, s.invokeErr
 }
-func (s *fakeServerFull) MatterReportable() []uint32 { return s.reportable }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *fakeServerFull) MatterDescribe() contract.ClusterDescription {
+	// It serves attributes 0x0000, 0x0001 and 0x0010 whatever the cluster, and the
+	// ones it reports.
+	d := paritytest.Describe(datatype.ClusterID(s.id), append([]datatype.AttributeID{0x0000, 0x0001, 0x0010}, s.reportable...)...)
+	d.Reportable = s.reportable
+	return d
+}
 
 // Compile-time assertion: fakeServerFull satisfies contract.ClusterServer.
 var _ contract.ClusterServer = (*fakeServerFull)(nil)
@@ -64,7 +76,7 @@ var _ contract.ClusterServer = (*fakeServerFull)(nil)
 // fullSource is a MatterEndpointSource backed by a slice of *fakeServerFull.
 type fullSource struct{ servers []*fakeServerFull }
 
-func (f fullSource) MatterDeviceType() uint16 { return 0x010A }
+func (f fullSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
 func (f fullSource) MatterClusterServers() []contract.ClusterServer {
 	out := make([]contract.ClusterServer, len(f.servers))
 	for i, s := range f.servers {
@@ -82,25 +94,31 @@ var _ contract.EndpointSource = fullSource{}
 // FeatureMap vs ClusterRevision so wildcard-attribute expansion can be verified.
 type globalAttrServer struct{ id uint32 }
 
-func (s *globalAttrServer) MatterClusterID() uint32 { return s.id }
-func (s *globalAttrServer) MatterRead(attr uint32) (any, bool) {
+func (s *globalAttrServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	switch attr {
-	case cluster.AttrGlobalFeatureMap:
+	case spec.AttrFeatureMap:
 		return uint32(0x42), true
-	case cluster.AttrGlobalClusterRevision:
+	case spec.AttrClusterRevision:
 		return uint16(7), true
 	}
 	return nil, false
 }
 
-func (s *globalAttrServer) MatterWrite(_ context.Context, _ uint32, _ any) error {
-	return errors.New("read-only")
+func (s *globalAttrServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, errors.New("read-only")
 }
 
-func (s *globalAttrServer) MatterInvoke(_ context.Context, _ uint32, _ any) (any, error) {
+func (s *globalAttrServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, errors.New("no commands")
 }
-func (s *globalAttrServer) MatterReportable() []uint32 { return nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *globalAttrServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Reportable: nil,
+	}
+}
 
 // Compile-time assertion: globalAttrServer satisfies contract.ClusterServer.
 var _ contract.ClusterServer = (*globalAttrServer)(nil)
@@ -108,7 +126,7 @@ var _ contract.ClusterServer = (*globalAttrServer)(nil)
 // singleServerSource is a MatterEndpointSource backed by one globalAttrServer.
 type singleServerSource struct{ srv *globalAttrServer }
 
-func (f singleServerSource) MatterDeviceType() uint16 { return 0x010A }
+func (f singleServerSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
 func (f singleServerSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{f.srv}
 }
@@ -135,14 +153,14 @@ func makeTopology(endpoints ...*Endpoint) *Topology {
 // the supplied *fakeServerFull instances.
 func makeEndpointFull(id uint16, servers ...*fakeServerFull) *Endpoint {
 	return &Endpoint{
-		ID:     id,
+		ID:     datatype.EndpointNumber(id),
 		Source: fullSource{servers: servers},
 	}
 }
 
 // --- concrete path helpers ---
 
-func concreteAttrPath(epID uint16, clusterID, attrID uint32) im.ConcreteAttributePath {
+func concreteAttrPath(epID datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Endpoint:     epID,
 		Cluster:      clusterID,
@@ -153,7 +171,7 @@ func concreteAttrPath(epID uint16, clusterID, attrID uint32) im.ConcreteAttribut
 	}
 }
 
-func concreteCmdPath(epID uint16, clusterID, cmdID uint32) im.ConcreteCommandPath {
+func concreteCmdPath(epID datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) im.ConcreteCommandPath {
 	return im.ConcreteCommandPath{
 		Endpoint:    epID,
 		Cluster:     clusterID,
@@ -164,7 +182,7 @@ func concreteCmdPath(epID uint16, clusterID, cmdID uint32) im.ConcreteCommandPat
 	}
 }
 
-func makeConcretePath(ep uint16, clusterID, attr uint32) im.ConcreteAttributePath {
+func makeConcretePath(ep datatype.EndpointNumber, clusterID datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Endpoint: ep, HasEndpoint: true,
 		Cluster: clusterID, HasCluster: true,
@@ -193,7 +211,7 @@ func TestRead_ConcreteHit(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readVal: uint8(1), readOK: true}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Read(context.Background(), concreteAttrPath(2, 0x0006, 0x0000))
+	results := d.Read(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0000))
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -210,7 +228,7 @@ func TestRead_ConcreteHit(t *testing.T) {
 func TestRead_UnknownEndpoint(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(makeTopology())
-	results := d.Read(context.Background(), concreteAttrPath(99, 0x0006, 0x0000))
+	results := d.Read(context.Background(), contract.InternalSubject(), concreteAttrPath(99, 0x0006, 0x0000))
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -224,7 +242,7 @@ func TestRead_UnknownCluster(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Read(context.Background(), concreteAttrPath(2, 0x0008, 0x0000)) // cluster 0x0008 absent
+	results := d.Read(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0008, 0x0000)) // cluster 0x0008 absent
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -238,7 +256,7 @@ func TestRead_AttributeNotImplemented(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Read(context.Background(), concreteAttrPath(2, 0x0006, 0x0042))
+	results := d.Read(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0042))
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -252,7 +270,7 @@ func TestRead_NullValueSurfaces(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readVal: nil, readOK: true}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Read(context.Background(), concreteAttrPath(2, 0x0006, 0x0000))
+	results := d.Read(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0000))
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -285,7 +303,7 @@ func TestRead_WildcardEndpointFansOut(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: true,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 
 	// Wildcard endpoint expansion (Matter §4.5.4): the generator
 	// emits paths ONLY for endpoints where the requested cluster
@@ -320,7 +338,7 @@ func TestRead_WildcardClusterFansOut(t *testing.T) {
 		HasCluster:   false, // wildcard
 		HasAttribute: true,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	// The wildcard also reaches Identify, the Descriptor and
 	// BridgedDeviceBasicInformation of the bridged endpoint; the two
 	// source clusters each answer once.
@@ -354,7 +372,7 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: false, // wildcard
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	// Five global attributes the wildcard expansion advertises:
 	// GeneratedCommandList, AcceptedCommandList, AttributeList,
 	// FeatureMap, ClusterRevision. The Matter 1.4 EventList (0xFFFA)
@@ -368,24 +386,24 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 	}
 	byAttr := make(map[uint32]im.ReadResult, 5)
 	for _, r := range results {
-		byAttr[r.Path.Attribute] = r
+		byAttr[uint32(r.Path.Attribute)] = r
 	}
-	if r, ok := byAttr[cluster.AttrGlobalFeatureMap]; !ok {
+	if r, ok := byAttr[uint32(spec.AttrFeatureMap)]; !ok {
 		t.Error("missing FeatureMap result")
 	} else if r.Value.Value != uint32(0x42) {
 		t.Errorf("FeatureMap value = %v, want uint32(0x42)", r.Value.Value)
 	}
-	if r, ok := byAttr[cluster.AttrGlobalClusterRevision]; !ok {
+	if r, ok := byAttr[uint32(spec.AttrClusterRevision)]; !ok {
 		t.Error("missing ClusterRevision result")
 	} else if r.Value.Value != uint16(7) {
 		t.Errorf("ClusterRevision value = %v, want uint16(7)", r.Value.Value)
 	}
-	for _, id := range []uint32{
-		cluster.AttrGlobalAttributeList,
-		cluster.AttrGlobalAcceptedCommandList,
-		cluster.AttrGlobalGeneratedCommandList,
+	for _, id := range []datatype.AttributeID{
+		spec.AttrAttributeList,
+		spec.AttrAcceptedCommandList,
+		spec.AttrGeneratedCommandList,
 	} {
-		if r, ok := byAttr[id]; !ok {
+		if r, ok := byAttr[uint32(id)]; !ok {
 			t.Errorf("missing global 0x%04X", id)
 		} else if r.Status != im.StatusSuccess {
 			t.Errorf("global 0x%04X status = %v, want Success", id, r.Status)
@@ -393,7 +411,7 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 	}
 	// EventList (0xFFFA) MUST NOT appear in the wildcard expansion —
 	// it triggers Apple's iOS Matter SDK schema-mismatch reject.
-	if _, present := byAttr[cluster.AttrGlobalEventList]; present {
+	if _, present := byAttr[uint32(spec.AttrEventList)]; present {
 		t.Error("EventList (0xFFFA) should be omitted from wildcard expansion to keep Apple Home pair viable")
 	}
 }
@@ -410,66 +428,72 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 func TestRead_WildcardAttribute_GlobalsOnlyInModelOrder(t *testing.T) {
 	t.Parallel()
 	want := []uint32{
-		cluster.AttrGlobalClusterRevision,
-		cluster.AttrGlobalFeatureMap,
-		cluster.AttrGlobalAttributeList,
-		cluster.AttrGlobalAcceptedCommandList,
-		cluster.AttrGlobalGeneratedCommandList,
+		uint32(spec.AttrClusterRevision),
+		uint32(spec.AttrFeatureMap),
+		uint32(spec.AttrAttributeList),
+		uint32(spec.AttrAcceptedCommandList),
+		uint32(spec.AttrGeneratedCommandList),
 	}
 	for _, clusterID := range []uint32{0x0032, 0x0006} {
 		ep := &Endpoint{ID: 2, Source: singleServerSource{srv: &globalAttrServer{id: clusterID}}}
 		d := NewTopologyDispatcher(makeTopology(ep))
-		results := d.Read(context.Background(), im.ConcreteAttributePath{Endpoint: 2, Cluster: clusterID, HasEndpoint: true, HasCluster: true})
+		results := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: 2, Cluster: datatype.ClusterID(clusterID), HasEndpoint: true, HasCluster: true})
 		got := make([]uint32, len(results))
 		for i, r := range results {
-			got[i] = r.Path.Attribute
+			got[i] = uint32(r.Path.Attribute)
 		}
 		if !slices.Equal(got, want) {
 			t.Errorf("cluster 0x%04X: attributes %#x, want %#x", clusterID, got, want)
 		}
-		if !slices.IsSortedFunc(got, func(a, b uint32) int { return im.CompareAttributeIDs(clusterID, a, b) }) {
+		if !slices.IsSortedFunc(got, func(a, b uint32) int {
+			return im.CompareAttributeIDs(datatype.ClusterID(clusterID), datatype.AttributeID(a), datatype.AttributeID(b))
+		}) {
 			t.Errorf("cluster 0x%04X: attributes %#x not in im.CompareAttributeIDs order", clusterID, got)
 		}
 	}
 }
 
 // listingAttrServer is a globalAttrServer extended with a
-// MatterAttributes() lister that advertises two cluster-specific
+// The description's Attributes() lister that advertises two cluster-specific
 // attributes (0x0000 OnOff, 0x4001 OnTime). Used to verify that a
 // wildcard-attribute Read fans out to the lister output plus the
 // universal globals — sorted, no duplicates.
 type listingAttrServer struct {
 	globalAttrServer
-	attrs []uint32
+	attrs []datatype.AttributeID
 }
 
-func (s *listingAttrServer) MatterAttributes() []uint32 { return s.attrs }
-func (s *listingAttrServer) MatterRead(attr uint32) (any, bool) {
+// MatterDescribe implements [contract.ClusterServer].
+func (s *listingAttrServer) MatterDescribe() contract.ClusterDescription {
+	d := s.globalAttrServer.MatterDescribe()
+	d.Attributes = s.attrs
+	return d
+}
+
+func (s *listingAttrServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	switch attr {
 	case 0x0000:
 		return false, true
 	case 0x4001:
 		return uint16(0), true
 	}
-	return s.globalAttrServer.MatterRead(attr)
+	return s.globalAttrServer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 }
-
-var _ contract.ClusterAttributeLister = (*listingAttrServer)(nil)
 
 // listingSource is a MatterEndpointSource backed by one listingAttrServer.
 type listingSource struct{ srv *listingAttrServer }
 
-func (f listingSource) MatterDeviceType() uint16 { return 0x010A }
+func (f listingSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
 func (f listingSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{f.srv}
 }
 
 // TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem locks the
 // dispatcher's responsibility for synthesising the Matter §7.13.2 global
-// attributes on every cluster, even when the per-cluster MatterAttributes
+// attributes on every cluster, even when the per-cluster the description's Attributes
 // lister enumerates only its cluster-specific surface. Per-cluster servers
 // do NOT need to list FeatureMap (0xFFFC) and ClusterRevision (0xFFFD)
-// in their own MatterAttributes() — the dispatcher does it for them.
+// in their own the description's Attributes() — the dispatcher does it for them.
 // A new cluster server that omits the globals is therefore not a parity
 // bug; this test fails if a future refactor accidentally drops the
 // universal seed.
@@ -478,7 +502,7 @@ func TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem(t *testing.T) 
 	srv := &listingAttrServer{
 		id: 0x0006,
 		// Cluster-specific attributes only; NO global IDs.
-		attrs: []uint32{0x0000, 0x4001},
+		attrs: []datatype.AttributeID{0x0000, 0x4001},
 	}
 	ep := &Endpoint{ID: 2, Source: listingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
@@ -489,10 +513,10 @@ func TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem(t *testing.T) 
 		HasCluster:   true,
 		HasAttribute: false,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	byAttr := make(map[uint32]bool, len(results))
 	for _, r := range results {
-		byAttr[r.Path.Attribute] = true
+		byAttr[uint32(r.Path.Attribute)] = true
 	}
 	// Cluster-side attributes survive the merge.
 	for _, want := range []uint32{0x0000, 0x4001} {
@@ -502,8 +526,8 @@ func TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem(t *testing.T) 
 	}
 	// Dispatcher MUST synthesise FeatureMap + ClusterRevision even
 	// though the lister omits them.
-	for _, want := range []uint32{cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision} {
-		if !byAttr[want] {
+	for _, want := range []datatype.AttributeID{spec.AttrFeatureMap, spec.AttrClusterRevision} {
+		if !byAttr[uint32(want)] {
 			t.Errorf("dispatcher must seed global 0x%04X regardless of lister contents", want)
 		}
 	}
@@ -515,7 +539,7 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 		id: 0x0006,
 		// Include 0xFFFC (FeatureMap) on purpose — the dispatcher must
 		// dedupe globals so we don't get two FeatureMap results.
-		attrs: []uint32{0x4001, 0x0000, cluster.AttrGlobalFeatureMap},
+		attrs: []datatype.AttributeID{0x4001, 0x0000, spec.AttrFeatureMap},
 	}
 	ep := &Endpoint{ID: 2, Source: listingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
@@ -526,7 +550,7 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: false,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	// Two cluster attributes (OnOff 0x0000, OnTime 0x4001) plus the six
 	// universal globals per Matter §7.13.2 (FeatureMap supplied by the
 	// lister is deduped against the dispatcher-injected one). FeatureMap
@@ -541,15 +565,15 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 	// cluster's own attributes, then the global lists — the order a
 	// matter.js node at db021da0 serves a wildcard read of OnOff in.
 	want := []uint32{
-		cluster.AttrGlobalClusterRevision,
-		cluster.AttrGlobalFeatureMap,
+		uint32(spec.AttrClusterRevision),
+		uint32(spec.AttrFeatureMap),
 		0x0000, 0x4001,
-		cluster.AttrGlobalAttributeList,
-		cluster.AttrGlobalAcceptedCommandList,
-		cluster.AttrGlobalGeneratedCommandList,
+		uint32(spec.AttrAttributeList),
+		uint32(spec.AttrAcceptedCommandList),
+		uint32(spec.AttrGeneratedCommandList),
 	}
 	for i, r := range results {
-		if r.Path.Attribute != want[i] {
+		if r.Path.Attribute != datatype.AttributeID(want[i]) {
 			t.Errorf("result[%d].Attribute = 0x%04X, want 0x%04X (matter.js's order)", i, r.Path.Attribute, want[i])
 		}
 	}
@@ -575,7 +599,7 @@ func TestRead_WildcardEndpointSkipsEndpointsWithoutCluster(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: true,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	// Expected: only ep2 returns a result. Root + aggregator skipped.
 	if len(results) != 1 {
 		t.Fatalf("want 1 result (only ep2 with cluster), got %d", len(results))
@@ -604,7 +628,7 @@ func TestRead_ConcreteEndpointReturnsUnsupportedCluster(t *testing.T) {
 		HasCluster:   true,
 		HasAttribute: true,
 	}
-	results := d.Read(context.Background(), path)
+	results := d.Read(context.Background(), contract.InternalSubject(), path)
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -622,7 +646,7 @@ func TestWrite_Success(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: nil}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -637,7 +661,7 @@ func TestWrite_ReadOnlyMapsToUnsupportedWrite(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(im.StatusUnsupportedWrite, "foo: read-only error")}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(1)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -652,7 +676,7 @@ func TestWrite_UnknownAttributeMaps(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(im.StatusUnsupportedAttribute, "unknown attribute 0xFEED")}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0xFEED), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0xFEED), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -667,7 +691,7 @@ func TestWrite_ConstraintMaps(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: spec.Errorf(im.StatusConstraintError, "constraint violation: too small")}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -681,7 +705,7 @@ func TestWrite_GenericErrorMapsToFailure(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, writeErr: errors.New("kaboom")}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -753,7 +777,7 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 				invokeErr:  tc.invokeErr,
 			}
 			d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-			result := d.Invoke(context.Background(), concreteCmdPath(2, 0x0006, 0x00), nil)
+			result := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0006, 0x00), nil)
 			if result.Status != tc.wantStatus {
 				t.Errorf("status = %v, want %v", result.Status, tc.wantStatus)
 			}
@@ -776,7 +800,7 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 			HasCluster:  true,
 			HasCommand:  true,
 		}
-		result := d.Invoke(context.Background(), path, nil)
+		result := d.Invoke(context.Background(), contract.InternalSubject(), path, nil)
 		if result.Status != im.StatusUnsupportedEndpoint {
 			t.Errorf("status = %v, want StatusUnsupportedEndpoint", result.Status)
 		}
@@ -784,7 +808,7 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 
 	t.Run("endpoint not found returns UnsupportedEndpoint", func(t *testing.T) {
 		t.Parallel()
-		result := d.Invoke(context.Background(), concreteCmdPath(99, 0x0006, 0x00), nil)
+		result := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(99, 0x0006, 0x00), nil)
 		if result.Status != im.StatusUnsupportedEndpoint {
 			t.Errorf("status = %v, want StatusUnsupportedEndpoint", result.Status)
 		}
@@ -792,7 +816,7 @@ func TestInvoke_SuccessAndUnknownCommand(t *testing.T) {
 
 	t.Run("cluster not found returns UnsupportedCluster", func(t *testing.T) {
 		t.Parallel()
-		result := d.Invoke(context.Background(), concreteCmdPath(2, 0x0008, 0x00), nil) // cluster 0x0008 absent
+		result := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0008, 0x00), nil) // cluster 0x0008 absent
 		if result.Status != im.StatusUnsupportedCluster {
 			t.Errorf("status = %v, want StatusUnsupportedCluster", result.Status)
 		}
@@ -829,7 +853,7 @@ func TestWrite_TypedStatusCodeError_TakesPriority(t *testing.T) {
 	srv := &fakeServerFull{id: 0x0006, writeErr: typedErr}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -850,7 +874,7 @@ func TestInvoke_TypedStatusCodeError_TakesPriority(t *testing.T) {
 	srv := &fakeServerFull{id: 0x0006, invokeErr: typedErr}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 
-	result := d.Invoke(context.Background(), concreteCmdPath(2, 0x0006, 0x00), nil)
+	result := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0006, 0x00), nil)
 	if result.Status != im.StatusBusy {
 		t.Errorf("Invoke status = %v, want StatusBusy (typed error code)", result.Status)
 	}
@@ -869,7 +893,7 @@ func TestWrite_TypedStatusCodeError_WrappedInFmt(t *testing.T) {
 
 	srv := &fakeServerFull{id: 0x0006, writeErr: wrapped}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0010), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -889,7 +913,7 @@ func TestWrite_UnsupportedEndpoint(t *testing.T) {
 	srv := &fakeServerFull{id: 0x0006}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 	// Endpoint 99 does not exist.
-	results := d.Write(context.Background(), concreteAttrPath(99, 0x0006, 0x0001), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(99, 0x0006, 0x0001), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -905,7 +929,7 @@ func TestWrite_UnsupportedCluster(t *testing.T) {
 	srv := &fakeServerFull{id: 0x0006}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
 	// Cluster 0xDEAD is not on endpoint 2.
-	results := d.Write(context.Background(), concreteAttrPath(2, 0xDEAD, 0x0001), im.AttributeValue{Value: uint8(0)})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0xDEAD, 0x0001), im.AttributeValue{Value: uint8(0)})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -925,7 +949,7 @@ func TestWrite_IsNull(t *testing.T) {
 	// returns nil, confirming the IsNull path ran without panic).
 	srv.writeErr = nil
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{IsNull: true, Value: gotVal})
+	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{IsNull: true, Value: gotVal})
 	if len(results) != 1 {
 		t.Fatalf("want 1 result, got %d", len(results))
 	}
@@ -953,7 +977,7 @@ func TestWriteErrorStatus_WordingIsNoStatus(t *testing.T) {
 	} {
 		srv := &fakeServerFull{id: 0x0006, writeErr: tc.err}
 		d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-		results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(0)})
+		results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0001), im.AttributeValue{Value: uint8(0)})
 		if len(results) != 1 {
 			t.Fatalf("want 1 result, got %d", len(results))
 		}
@@ -972,7 +996,7 @@ func TestInvokeErrorStatus_Nil(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, invokeErr: nil, invokeResp: struct{}{}}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	r := d.Invoke(context.Background(), concreteCmdPath(2, 0x0006, 0x00), nil)
+	r := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0006, 0x00), nil)
 	if r.Status != im.StatusSuccess {
 		t.Errorf("Invoke nil error: status = %v, want StatusSuccess", r.Status)
 	}
@@ -987,7 +1011,7 @@ func TestInvokeErrorStatus_InvalidCommandArgument(t *testing.T) {
 		invokeErr: spec.Errorf(im.StatusInvalidCommand, "invalid command argument: key_set_id must not be 0"),
 	}
 	d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-	r := d.Invoke(context.Background(), concreteCmdPath(2, 0x0006, 0x00), nil)
+	r := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0006, 0x00), nil)
 	if r.Status != im.StatusInvalidCommand {
 		t.Errorf("status = %v, want StatusInvalidCommand", r.Status)
 	}
@@ -1002,32 +1026,35 @@ func TestInvokeErrorStatus_InvalidCommandArgument(t *testing.T) {
 // "lister ok" branches are exercised.
 type commandListerServer struct {
 	fakeServerFull
-	accepted  []uint32
-	generated []uint32
+	accepted  []datatype.CommandID
+	generated []datatype.CommandID
 }
 
-func (s *commandListerServer) MatterAcceptedCommands() []uint32  { return s.accepted }
-func (s *commandListerServer) MatterGeneratedCommands() []uint32 { return s.generated }
-
-var _ contract.ClusterCommandLister = (*commandListerServer)(nil)
+// MatterDescribe implements [contract.ClusterServer].
+func (s *commandListerServer) MatterDescribe() contract.ClusterDescription {
+	d := s.fakeServerFull.MatterDescribe()
+	d.AcceptedCommands = s.accepted
+	d.GeneratedCommands = s.generated
+	return d
+}
 
 // TestSynthesizeGlobalRead_AcceptedCommandList_WithLister verifies that a
 // server implementing MatterClusterCommandLister returns its accepted-commands
-// list (non-empty) for AttrGlobalAcceptedCommandList.
+// list (non-empty) for spec.AttrAcceptedCommandList.
 func TestSynthesizeGlobalRead_AcceptedCommandList_WithLister(t *testing.T) {
 	t.Parallel()
 	srv := &commandListerServer{
 		id: 0x0006, readOK: false,
-		accepted:  []uint32{0x00, 0x01, 0x02},
-		generated: []uint32{0x03},
+		accepted:  []datatype.CommandID{0x00, 0x01, 0x02},
+		generated: []datatype.CommandID{0x03},
 	}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, cluster.AttrGlobalAcceptedCommandList))
+	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
 	if r.Status != im.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
-	cmds, ok := r.Value.Value.([]uint32)
+	cmds, ok := r.Value.Value.([]datatype.CommandID)
 	if !ok {
-		t.Fatalf("value type = %T, want []uint32", r.Value.Value)
+		t.Fatalf("value type = %T, want []datatype.CommandID", r.Value.Value)
 	}
 	if len(cmds) != 3 {
 		t.Errorf("len(cmds) = %d, want 3", len(cmds))
@@ -1040,16 +1067,16 @@ func TestSynthesizeGlobalRead_GeneratedCommandList_WithLister(t *testing.T) {
 	t.Parallel()
 	srv := &commandListerServer{
 		id: 0x0006, readOK: false,
-		accepted:  []uint32{0x00},
-		generated: []uint32{0x10, 0x11},
+		accepted:  []datatype.CommandID{0x00},
+		generated: []datatype.CommandID{0x10, 0x11},
 	}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, cluster.AttrGlobalGeneratedCommandList))
+	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrGeneratedCommandList))
 	if r.Status != im.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
-	cmds, ok := r.Value.Value.([]uint32)
+	cmds, ok := r.Value.Value.([]datatype.CommandID)
 	if !ok {
-		t.Fatalf("value type = %T, want []uint32", r.Value.Value)
+		t.Fatalf("value type = %T, want []datatype.CommandID", r.Value.Value)
 	}
 	if len(cmds) != 2 {
 		t.Errorf("len(cmds) = %d, want 2", len(cmds))
@@ -1057,22 +1084,39 @@ func TestSynthesizeGlobalRead_GeneratedCommandList_WithLister(t *testing.T) {
 }
 
 // TestSynthesizeGlobalRead_EventList_ReturnsUnsupported verifies that
-// AttrGlobalEventList returns StatusUnsupportedAttribute (Apple interop fix).
+// spec.AttrEventList returns StatusUnsupportedAttribute (Apple interop fix).
 func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, cluster.AttrGlobalEventList))
+	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrEventList))
 	if r.Status != im.StatusUnsupportedAttribute {
 		t.Errorf("status = %v, want StatusUnsupportedAttribute for EventList", r.Status)
 	}
 }
 
-// TestReadOne_SynthesizeGlobal verifies that cluster.AttrGlobalAcceptedCommandList
+// TestReadOneListedWithoutValueFails: a listed attribute that is not a
+// global and whose server answers (nil, false) is a failed read — FAILURE
+// (decision A34) — on a request and without one; an attribute the
+// description leaves out stays UNSUPPORTED_ATTRIBUTE, unread.
+func TestReadOneListedWithoutValueFails(t *testing.T) {
+	t.Parallel()
+	srv := &fakeServerFull{id: 0xFFF1_FC40, readOK: false}
+	for _, ctx := range []context.Context{context.Background(), contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})} {
+		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0010)); r.Status != im.StatusFailure {
+			t.Errorf("listed attribute: status = %v, want FAILURE", r.Status)
+		}
+		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0020)); r.Status != im.StatusUnsupportedAttribute {
+			t.Errorf("unlisted attribute: status = %v, want UNSUPPORTED_ATTRIBUTE", r.Status)
+		}
+	}
+}
+
+// TestReadOne_SynthesizeGlobal verifies that spec.AttrAcceptedCommandList
 // is synthesised when MatterRead returns (nil, false).
 func TestReadOne_SynthesizeGlobal(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, cluster.AttrGlobalAcceptedCommandList))
+	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
 	if r.Status != im.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess for synthetic global", r.Status)
 	}
@@ -1088,20 +1132,27 @@ type dvServer struct {
 	ver uint32
 }
 
-func (s *dvServer) MatterClusterID() uint32 { return s.id }
-func (s *dvServer) MatterRead(_ uint32) (any, bool) {
+func (s *dvServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (s *dvServer) MatterWrite(_ context.Context, _ uint32, _ any) error {
-	return nil
+func (s *dvServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
-func (s *dvServer) MatterInvoke(_ context.Context, _ uint32, _ any) (any, error) {
+func (s *dvServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
-func (s *dvServer) MatterReportable() []uint32 { return nil }
-func (s *dvServer) MatterDataVersion() uint32  { return s.ver }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *dvServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Reportable: nil,
+	}
+}
+
+func (s *dvServer) MatterDataVersion() datatype.DataVersion { return datatype.DataVersion(s.ver) }
 
 var (
 	_ contract.ClusterServer      = (*dvServer)(nil)
@@ -1113,7 +1164,7 @@ type dvSource struct {
 	srv *dvServer
 }
 
-func (s dvSource) MatterDeviceType() uint16 { return 0x010A }
+func (s dvSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
 func (s dvSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
@@ -1143,7 +1194,8 @@ func TestClusterDataVersion_WithoutVersion(t *testing.T) {
 // readOne (FabricScopedReader paths + null-value paths)
 // =============================================================================
 
-// fabricScopedServer implements FabricScopedReader + MatterClusterServer.
+// fabricScopedServer reads fVal by its reader (readScoped) and readVal
+// otherwise (readPlain).
 type fabricScopedServer struct {
 	id      uint32
 	fVal    any
@@ -1152,27 +1204,42 @@ type fabricScopedServer struct {
 	readOK  bool
 }
 
-func (s *fabricScopedServer) MatterClusterID() uint32 { return s.id }
-func (s *fabricScopedServer) MatterRead(_ uint32) (any, bool) {
+func (s *fabricScopedServer) readPlain(_ datatype.AttributeID) (any, bool) {
 	return s.readVal, s.readOK
 }
 
-func (s *fabricScopedServer) MatterWrite(_ context.Context, _ uint32, _ any) error {
-	return nil
+func (s *fabricScopedServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
-func (s *fabricScopedServer) MatterInvoke(_ context.Context, _ uint32, _ any) (any, error) {
+func (s *fabricScopedServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
-func (s *fabricScopedServer) MatterReportable() []uint32 { return nil }
-func (s *fabricScopedServer) MatterReadFiltered(_ context.Context, _ uint32) (any, bool) {
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *fabricScopedServer) MatterDescribe() contract.ClusterDescription {
+	return paritytest.Describe(datatype.ClusterID(s.id))
+}
+
+func (s *fabricScopedServer) readScoped(_ context.Context, _ datatype.AttributeID) (any, bool) {
 	return s.fVal, s.fOK
 }
 
-var (
-	_ contract.ClusterServer      = (*fabricScopedServer)(nil)
-	_ contract.FabricScopedReader = (*fabricScopedServer)(nil)
-)
+// MatterRead implements [contract.ClusterServer]: the read of
+// [fabricScopedServer.readScoped] for a reader its value depends on, and
+// [fabricScopedServer.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (s *fabricScopedServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := s.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, s.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return s.readPlain(attrID)
+}
+
+var _ contract.ClusterServer = (*fabricScopedServer)(nil)
 
 // TestReadOne_FabricScoped_NonNilValue exercises MatterReadFiltered with a
 // non-nil value (StatusSuccess + populated value).
@@ -1370,25 +1437,6 @@ func TestRenderSourceKey_NilPointer(t *testing.T) {
 	}
 }
 
-// centralAddressKey implements Central() + Address() for the interface branch.
-type centralAddressKey struct {
-	centralName, address string
-}
-
-func (c centralAddressKey) Central() string { return c.centralName }
-func (c centralAddressKey) Address() string { return c.address }
-
-// TestRenderSourceKey_CentralAddress verifies the Central()+Address() branch.
-func TestRenderSourceKey_CentralAddress(t *testing.T) {
-	t.Parallel()
-	k := centralAddressKey{centralName: "ccu1", address: "DEV001"}
-	got := renderSourceKey(k)
-	want := "ccu1:DEV001"
-	if got != want {
-		t.Errorf("got %q, want %q", got, want)
-	}
-}
-
 // stringerKey implements fmt.Stringer.
 type stringerKey struct{ s string }
 
@@ -1403,18 +1451,6 @@ func TestRenderSourceKey_Stringer(t *testing.T) {
 	}
 }
 
-// TestRenderSourceKey_ReflectiveFallback verifies that a plain struct
-// not implementing any special interface uses the reflective fallback.
-func TestRenderSourceKey_ReflectiveFallback(t *testing.T) {
-	t.Parallel()
-	type myKey struct{ X, Y int }
-	got := renderSourceKey(myKey{X: 1, Y: 2})
-	// The fallback emits "{X:1 Y:2}" or similar — just verify it is non-empty.
-	if got == "" {
-		t.Error("reflective fallback returned empty string")
-	}
-}
-
 // =============================================================================
 // deviceTypeRevision
 // =============================================================================
@@ -1425,8 +1461,8 @@ func TestDeviceTypeRevision_KnownType(t *testing.T) {
 	t.Parallel()
 	// OnOffLight = 0x0100 — always present in the generated schema.
 	id := uint16(0x0100)
-	got := deviceTypeRevision(id)
-	want, ok := schema.DeviceTypeRevision(schema.DeviceTypeID(id))
+	got := deviceTypeRevision(datatype.DeviceTypeID(id))
+	want, ok := schema.DeviceTypeRevision(datatype.DeviceTypeID(id))
 	if !ok {
 		t.Fatal("OnOffLight 0x0100 is not in the generated schema (schema.DeviceTypeRevision): a regeneration dropped it")
 	}
@@ -1511,9 +1547,9 @@ func (s *internalFakeStore) GetEndpoint(_ context.Context, key SourceKey) (Recor
 	return rec, nil
 }
 
-func (s *internalFakeStore) UpsertEndpointAssigning(_ context.Context, rec Record) (uint16, error) {
+func (s *internalFakeStore) UpsertEndpointAssigning(_ context.Context, rec Record) (datatype.EndpointNumber, error) {
 	if rec.EndpointID == 0 {
-		rec.EndpointID = s.nextID
+		rec.EndpointID = datatype.EndpointNumber(s.nextID)
 		s.nextID++
 	}
 	s.rows[rec.Key] = rec
@@ -1559,7 +1595,7 @@ func TestInvokeUnsupportedCommandMapsTo0x81(t *testing.T) {
 	} {
 		srv := &fakeServerFull{id: 0x0003, invokeErr: err}
 		d := NewTopologyDispatcher(makeTopology(makeEndpointFull(2, srv)))
-		r := d.Invoke(context.Background(), concreteCmdPath(2, 0x0003, 0x01), nil)
+		r := d.Invoke(context.Background(), contract.InternalSubject(), concreteCmdPath(2, 0x0003, 0x01), nil)
 		if r.Status != im.StatusUnsupportedCommand {
 			t.Errorf("%s: status = %v, want StatusUnsupportedCommand (0x81)", name, r.Status)
 		}
@@ -1570,7 +1606,12 @@ func TestInvokeUnsupportedCommandMapsTo0x81(t *testing.T) {
 // id order.
 type unsortedCommands struct{ dtServer }
 
-func (unsortedCommands) MatterGeneratedCommands() []uint32 { return []uint32{0x0B, 0x01, 0x05} }
+// MatterDescribe implements [contract.ClusterServer].
+func (u unsortedCommands) MatterDescribe() contract.ClusterDescription {
+	d := u.dtServer.MatterDescribe()
+	d.GeneratedCommands = []datatype.CommandID{0x0B, 0x01, 0x05}
+	return d
+}
 
 // TestCommandListsReadAscending: AcceptedCommandList and
 // GeneratedCommandList read in ascending id order whatever order the
@@ -1580,20 +1621,23 @@ func (unsortedCommands) MatterGeneratedCommands() []uint32 { return []uint32{0x0
 // db021da0 (acceptedIds.sort, [...generatedIds].sort, ascending).
 func TestCommandListsReadAscending(t *testing.T) {
 	t.Parallel()
-	own := []uint32{0x40, 0x00, 0x02}
+	own := []datatype.CommandID{0x40, 0x00, 0x02}
 	srv := unsortedCommands{dtServer{id: 0x0008, cmds: own}}
-	for attr, want := range map[uint32][]uint32{
-		cluster.AttrGlobalAcceptedCommandList:  {0x00, 0x02, 0x40},
-		cluster.AttrGlobalGeneratedCommandList: {0x01, 0x05, 0x0B},
+	for attr, want := range map[datatype.AttributeID][]datatype.CommandID{
+		spec.AttrAcceptedCommandList:  {0x00, 0x02, 0x40},
+		spec.AttrGeneratedCommandList: {0x01, 0x05, 0x0B},
 	} {
-		if got, ok := synthesizeGlobalRead(srv, attr); !ok || !slices.Equal(got.([]uint32), want) {
-			t.Errorf("0x%04X reads %v, want %v", attr, got, want)
+		// The synthesized list is typed (A6), one form per attribute.
+		got, ok := synthesizeGlobalRead(srv, attr)
+		typed, isTyped := got.([]datatype.CommandID)
+		if !ok || !isTyped || !slices.Equal(typed, want) {
+			t.Errorf("0x%04X reads %T %v, want []datatype.CommandID %v", attr, got, got, want)
 		}
-		if got := GlobalList(srv, attr); !slices.Equal(got, want) {
+		if got := GlobalList(srv, attr); !slices.Equal(got, plainIDs(want)) {
 			t.Errorf("GlobalList 0x%04X = %v, want %v", attr, got, want)
 		}
 	}
-	if !slices.Equal(own, []uint32{0x40, 0x00, 0x02}) {
+	if !slices.Equal(own, []datatype.CommandID{0x40, 0x00, 0x02}) {
 		t.Errorf("the server's own list was reordered: %v", own)
 	}
 }

@@ -15,6 +15,7 @@ import (
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -49,37 +50,13 @@ import (
 //   - MaxTemperature need not lie on a Step from MinTemperature: the
 //     constructor checks Step only against 1..Max-Min (:48-51).
 
-// ClusterIDTemperatureControl is the TemperatureControl cluster id, from the
-// generated definition.
-const ClusterIDTemperatureControl = tc.ClusterID
-
-// TemperatureControlFeature is a TemperatureControl FeatureMap bit.
-type TemperatureControlFeature = tc.Feature
-
-// TemperatureControl features.
-const (
-	TemperatureControlFeatureNumber = tc.FeatureTemperatureNumber // TN
-	TemperatureControlFeatureLevel  = tc.FeatureTemperatureLevel  // TL
-	TemperatureControlFeatureStep   = tc.FeatureTemperatureStep   // STEP, with TN
-)
-
-// TemperatureSetter is the host port for SetTemperature. Exactly one of
-// target (TN, in 0.01 °C) and level (TL, an index into
-// SupportedTemperatureLevels) is set, already checked against the
-// cluster's rules. A nil error makes the value the new
-// TemperatureSetpoint or SelectedTemperatureLevel. An error wrapping
-// [ErrTemperatureRefused] — the device cannot accept the change now —
-// answers INVALID_IN_STATE; any other error answers FAILURE. Either way
-// nothing changes.
-type TemperatureSetter = tc.TemperatureSetter
-
 // TemperatureControlConfig carries the construction parameters.
 type TemperatureControlConfig struct {
 	// Features: TemperatureControlFeatureNumber or
 	// TemperatureControlFeatureLevel, exactly one; Step only with Number.
-	Features TemperatureControlFeature
+	Features tc.Feature
 	// Setter carries out SetTemperature; required.
-	Setter TemperatureSetter
+	Setter tc.TemperatureSetter
 
 	// MinTemperature and MaxTemperature (TN, fixed) bound the setpoint;
 	// MinTemperature is at most MaxTemperature - 1.
@@ -103,7 +80,7 @@ var (
 	ErrTemperatureControlValue = errors.New("thermo: value outside the cluster's model")
 )
 
-// ErrTemperatureRefused is what a [TemperatureSetter] returns (or wraps)
+// ErrTemperatureRefused is what a [tc.TemperatureSetter] returns (or wraps)
 // when the device cannot accept a temperature change at the time — "due
 // to the design of a device it cannot accept a change in its temperature
 // setting after it has begun operation". The server answers
@@ -126,7 +103,7 @@ type TemperatureControlServer struct {
 	events specserver.Events
 	veto   specserver.WriteVeto
 
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	cfg      TemperatureControlConfig
 
 	// op serialises SetTemperature from the Setter's call to the store,
@@ -143,14 +120,9 @@ type TemperatureControlServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*TemperatureControlServer)(nil)
-	_ contract.ClusterDataVersion             = (*TemperatureControlServer)(nil)
-	_ contract.ClusterAttributeLister         = (*TemperatureControlServer)(nil)
-	_ contract.ClusterCommandLister           = (*TemperatureControlServer)(nil)
-	_ contract.ClusterEventLister             = (*TemperatureControlServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*TemperatureControlServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*TemperatureControlServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*TemperatureControlServer)(nil)
+	_ contract.ClusterServer           = (*TemperatureControlServer)(nil)
+	_ contract.ClusterDataVersion      = (*TemperatureControlServer)(nil)
+	_ contract.AttributeChangeNotifier = (*TemperatureControlServer)(nil)
 )
 
 // NewTemperatureControl builds a TemperatureControl server.
@@ -159,7 +131,7 @@ func NewTemperatureControl(cfg TemperatureControlConfig) (*TemperatureControlSer
 		return nil, ErrNoTemperatureSetter
 	}
 	s := &TemperatureControlServer{cfg: cfg, op: make(chan struct{}, 1)}
-	srv, err := newHeld(tc.Definition, specserver.Selection{Features: uint32(cfg.Features)}, s.MatterRead, s.invoke)
+	srv, err := newHeld(tc.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("thermo: %w", err)
 	}
@@ -233,15 +205,17 @@ func (s *TemperatureControlServer) checkLevel(l uint8) error {
 	return nil
 }
 
-func (s *TemperatureControlServer) tracker() *cluster.DataVersionTracker {
+func (s *TemperatureControlServer) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *TemperatureControlServer) MatterDataVersion() uint32 { return s.tracker().Current() }
+func (s *TemperatureControlServer) MatterDataVersion() datatype.DataVersion {
+	return s.tracker().Current()
+}
 
 // MatterRead resolves an attribute.
-func (s *TemperatureControlServer) MatterRead(attrID uint32) (any, bool) {
+func (s *TemperatureControlServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -268,24 +242,21 @@ func (s *TemperatureControlServer) MatterRead(attrID uint32) (any, bool) {
 
 // MatterWrite refuses every write: every attribute is read-only, and the
 // definition answers each with its status.
-func (s *TemperatureControlServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *TemperatureControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.ValidateWrite(attrID, value, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.veto.Check(ctx, attrID, spec.Stored(tc.Definition.Attribute(attrID).Type, v))
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: every
-// attribute is read-only, so no write changes the server.
-func (s *TemperatureControlServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	if err := s.veto.Check(ctx, attrID, spec.Stored(tc.Definition.Attribute(attrID).Type, v)); err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke carries out SetTemperature: the request is checked against
 // the rules above, the host applies it, and the setpoint or level becomes
 // the requested one. The command answers with a status only.
-func (s *TemperatureControlServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *TemperatureControlServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if !s.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("thermo: command 0x%02X is not supported", cmdID)
 	}
@@ -294,7 +265,7 @@ func (s *TemperatureControlServer) MatterInvoke(ctx context.Context, cmdID uint3
 
 // invoke is the server's own SetTemperature, which [specserver.InvokeHeld] runs
 // when the host registered no handler.
-func (s *TemperatureControlServer) invoke(ctx context.Context, _ uint32, fields any) (any, error) {
+func (s *TemperatureControlServer) invoke(ctx context.Context, _ datatype.CommandID, fields any) (any, error) {
 	req, ok := specserver.RequestOf[tc.SetTemperatureRequest](fields)
 	if !ok {
 		return nil, invalidCommand(fmt.Sprintf("thermo: SetTemperature fields %T", fields))
@@ -332,13 +303,13 @@ func (s *TemperatureControlServer) invoke(ctx context.Context, _ uint32, fields 
 	case <-ctx.Done():
 		return nil, fmt.Errorf("thermo: SetTemperature: %w", ctx.Err())
 	}
-	attr, changed, err := func() (uint32, bool, error) {
+	attr, changed, err := func() (datatype.AttributeID, bool, error) {
 		defer func() { <-s.op }()
 		if err := s.cfg.Setter.SetTemperature(ctx, req.TargetTemperature, req.TargetTemperatureLevel); err != nil {
 			if errors.Is(err, ErrTemperatureRefused) {
 				// INVALID_IN_STATE, as chip answers a change the device
 				// cannot accept (TemperatureControlCluster.cpp:191, :215).
-				return 0, false, tcStatusError{im.StatusInvalidInState, fmt.Sprintf("thermo: SetTemperature: %v", err)}
+				return 0, false, spec.Errorf(im.StatusInvalidInState, "thermo: SetTemperature: %w", err)
 			}
 			return 0, false, fmt.Errorf("thermo: SetTemperature: %w", err)
 		}
@@ -388,7 +359,7 @@ func (s *TemperatureControlServer) SetSelectedTemperatureLevel(l uint8) error {
 }
 
 // apply runs change under the lock and reports attr when it changed.
-func (s *TemperatureControlServer) apply(origin contract.Origin, attr uint32, change func() bool) {
+func (s *TemperatureControlServer) apply(origin contract.Origin, attr datatype.AttributeID, change func() bool) {
 	if s.change(change) {
 		s.report(origin, attr)
 	}
@@ -402,7 +373,7 @@ func (s *TemperatureControlServer) change(change func() bool) bool {
 }
 
 // report advances the data version and tells the listeners of attr.
-func (s *TemperatureControlServer) report(origin contract.Origin, attr uint32) {
+func (s *TemperatureControlServer) report(origin contract.Origin, attr datatype.AttributeID) {
 	s.tracker().Bump()
 	s.NotifyFrom(origin, attr)
 }
@@ -416,14 +387,5 @@ func swap[T comparable](p *T, v T) bool {
 	return true
 }
 
-// tcStatusError carries an exact IM status to the dispatcher.
-type tcStatusError struct {
-	status im.StatusCode
-	msg    string
-}
-
-func (e tcStatusError) Error() string                   { return e.msg }
-func (e tcStatusError) MatterStatusCode() im.StatusCode { return e.status }
-
-func constraintError(msg string) error { return tcStatusError{im.StatusConstraintError, msg} }
-func invalidCommand(msg string) error  { return tcStatusError{im.StatusInvalidCommand, msg} }
+func constraintError(msg string) error { return spec.Errorf(im.StatusConstraintError, "%s", msg) }
+func invalidCommand(msg string) error  { return spec.Errorf(im.StatusInvalidCommand, "%s", msg) }

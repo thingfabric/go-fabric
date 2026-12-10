@@ -103,7 +103,9 @@ func runtimeErrorMessage(re runtime.Error) (msg string) {
 
 // Encode runs write on a fresh encoder and returns the one anonymous TLV
 // element it wrote. write must write its value under the tag it is handed
-// ([tlv.AnonymousTag]). It fails when write panics (the panic is
+// ([tlv.AnonymousTag]). It fails with write's own error when write
+// returns one (a value it cannot encode, im.ErrUnencodableValue), when
+// write panics (the panic is
 // recovered; [ErrPanic], a [*PanicError]), when it leaves a container open
 // ([tlv.ErrUnbalancedContainer]), and when what it wrote is not exactly
 // one complete, anonymously tagged element ([ErrNotOneElement]), or when
@@ -114,7 +116,7 @@ func runtimeErrorMessage(re runtime.Error) (msg string) {
 //
 // The element is the caller's to keep; [tlv.Encoder.PutRawElement] writes
 // it back under the tag the message needs.
-func Encode(write func(enc *tlv.Encoder, tag tlv.Tag)) (element []byte, err error) {
+func Encode(write func(enc *tlv.Encoder, tag tlv.Tag) error) (element []byte, err error) {
 	return encodeOn(tlv.NewEncoder(), write)
 }
 
@@ -149,7 +151,7 @@ type Scratch struct {
 
 // Encode runs write on the scratch encoder, as the package [Encode] does
 // on a fresh one, and returns the one anonymous element it wrote.
-func (s *Scratch) Encode(write func(enc *tlv.Encoder, tag tlv.Tag)) (element []byte, err error) {
+func (s *Scratch) Encode(write func(enc *tlv.Encoder, tag tlv.Tag) error) (element []byte, err error) {
 	if s.enc == nil {
 		s.enc = tlv.NewEncoder()
 	} else {
@@ -164,7 +166,7 @@ func (s *Scratch) Encode(write func(enc *tlv.Encoder, tag tlv.Tag)) (element []b
 
 // encodeOn runs write on enc, empty, and returns the one anonymous element
 // it wrote, a copy.
-func encodeOn(enc *tlv.Encoder, write func(enc *tlv.Encoder, tag tlv.Tag)) (element []byte, err error) {
+func encodeOn(enc *tlv.Encoder, write func(enc *tlv.Encoder, tag tlv.Tag) error) (element []byte, err error) {
 	if err := run(write, enc); err != nil {
 		return nil, err
 	}
@@ -183,8 +185,8 @@ func encodeOn(enc *tlv.Encoder, write func(enc *tlv.Encoder, tag tlv.Tag)) (elem
 	return out, nil
 }
 
-// run calls write, turning a panic into [ErrPanic].
-func run(write func(enc *tlv.Encoder, tag tlv.Tag), enc *tlv.Encoder) (err error) {
+// run calls write and returns its error, turning a panic into [ErrPanic].
+func run(write func(enc *tlv.Encoder, tag tlv.Tag) error, enc *tlv.Encoder) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			pe := NewPanicError(r)
@@ -192,8 +194,7 @@ func run(write func(enc *tlv.Encoder, tag tlv.Tag), enc *tlv.Encoder) (err error
 			err = pe
 		}
 	}()
-	write(enc, tlv.AnonymousTag())
-	return nil
+	return write(enc, tlv.AnonymousTag())
 }
 
 // oneElement checks that b is exactly one complete element under an

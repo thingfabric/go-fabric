@@ -9,9 +9,10 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
-	"thingfabric.dev/go-fabric/cluster/wire"
 )
 
 // blockingMover holds the first MoveTo until release and counts the
@@ -54,21 +55,21 @@ func TestClosureControlCommandsRunOneAtATime(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		m := &blockingMover{entered: make(chan struct{}), release: make(chan struct{})}
-		srv, err := closure.New(closure.Config{FeatureMap: wire.ClosureControlFeaturePositioning, Mover: m})
+		srv, err := closure.NewControl(closure.ControlConfig{Features: closuredef.FeaturePositioning, Mover: m})
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv.SetMainState(wire.ClosureMainStateStopped)
+		srv.SetMainState(closuredef.MainStateStopped)
 		open, closed := closuredef.TargetPositionMoveToFullyOpen, closuredef.TargetPositionMoveToFullyClosed
 		first := make(chan error, 1)
 		go func() {
-			_, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open})
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open})
 			first <- err
 		}()
 		<-m.entered
 		second := make(chan error, 1)
 		go func() {
-			_, err := srv.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &closed})
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &closed})
 			second <- err
 		}()
 		synctest.Wait()
@@ -88,8 +89,8 @@ func TestClosureControlCommandsRunOneAtATime(t *testing.T) {
 		if m.most != 1 {
 			t.Errorf("%d MoveTo calls inside the mover at once, want 1", m.most)
 		}
-		v, _ := srv.MatterRead(wire.ClosureControlAttrOverallTargetState)
-		if got := v.(*wire.ClosureOverallTargetState).Position; got == nil || *got != wire.ClosureTargetPositionMoveToFullyClosed {
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrOverallTargetState)
+		if got := v.(*closuredef.OverallTargetStateStruct).Position; got == nil || got.Null || got.Value != closuredef.TargetPositionMoveToFullyClosed {
 			t.Errorf("OverallTargetState.Position %v, want the second MoveTo's FullyClosed", got)
 		}
 	})

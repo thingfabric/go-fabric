@@ -13,19 +13,22 @@
 // bridge decodes the cluster's request payloads.
 package localizationconfiguration
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x002B
-	Name             = "LocalizationConfiguration"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x002B
+	Name                         = "LocalizationConfiguration"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrActiveLocale     uint32 = 0x0000 // string, M, RW VM, N
-	AttrSupportedLocales uint32 = 0x0001 // list[string], M, R V, F
+	AttrActiveLocale     datatype.AttributeID = 0x0000 // string, M, RW VM, N
+	AttrSupportedLocales datatype.AttributeID = 0x0001 // list[string], M, R V, F
 )
 
 // Definition is the LocalizationConfiguration cluster definition.

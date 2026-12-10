@@ -8,10 +8,13 @@ import (
 	"errors"
 	"fmt"
 
+	tlscertificatemanagement "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
+	tlsclientmanagement "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
+
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/cluster/tls"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -27,7 +30,7 @@ import (
 // CodegenIntegration.cpp:124, :133).
 type TLSConfig struct {
 	// CertificatePort is the node's TLS key store; required.
-	CertificatePort tls.CertificatePort
+	CertificatePort tlscertificatemanagement.CertificatePort
 	// MaxRootCertificates and MaxClientCertificates are the per-fabric
 	// capacities, 5 to 254; 0 is chip's 5
 	// (CHIP_CONFIG_TLS_MAX_ROOT_PER_FABRIC_CERTS_TABLE_SIZE,
@@ -40,8 +43,8 @@ type TLSConfig struct {
 	MaxProvisioned uint8
 	// CertificateStore and EndpointStore persist the tables; nil is the
 	// node's store.
-	CertificateStore tls.Store
-	EndpointStore    tls.Store
+	CertificateStore TLSCertificateStore
+	EndpointStore    TLSCertificateStore
 }
 
 // The capacities the cluster/tls servers take, each tlsMinCapacity to
@@ -84,7 +87,7 @@ func orFive(v uint8) uint8 {
 }
 
 // buildTLS builds the root's two TLS servers of cfg.TLS.
-func buildTLS(ctx context.Context, cfg *TLSConfig, st store.Port) (*tls.CertificateManagement, *tls.ClientManagement, error) {
+func buildTLS(ctx context.Context, cfg *TLSConfig, st StorePort) (cm *TLSCertificateManagementServer, cl *TLSClientManagementServer, err error) {
 	if cfg.CertificatePort == nil {
 		return nil, nil, errNoCertificatePort
 	}
@@ -129,7 +132,7 @@ func (c *Config) tlsLevelErrors() []error {
 		return nil
 	}
 	level := c.Surface.EffectiveLevel()
-	ids := []uint32{tls.CertificateManagementClusterID, tls.ClientManagementClusterID}
+	ids := []datatype.ClusterID{tlscertificatemanagement.ClusterID, tlsclientmanagement.ClusterID}
 	cands := make([]surface.Element, 0, len(ids))
 	for _, id := range ids {
 		el := rootClusterElement(id, true)

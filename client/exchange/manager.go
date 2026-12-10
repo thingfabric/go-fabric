@@ -20,11 +20,13 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // MaxConcurrentExchangesPerSession is the number of open exchanges one
@@ -43,7 +45,7 @@ const initiatedExchangeFlag uint32 = 0x10000
 // sessionIDUpperBound is the largest local session id; ids cycle through
 // 1..sessionIDUpperBound — matter.js session/SessionManager.ts:183
 // (ID_SPACE_UPPER_BOUND = 0xffff), :552-557.
-const sessionIDUpperBound uint16 = 0xFFFF
+const sessionIDUpperBound datatype.SessionID = 0xFFFF
 
 // maxSessionsPerPeer is the number of sessions one peer may hold that it
 // established with us (the CASE responder's): a new CASE does not close
@@ -62,10 +64,19 @@ const (
 )
 
 // Conn is the send side of the socket a [Manager] uses. A
-// *transport/udp.Listener satisfies it; its Serve handler is
-// [Manager.HandleDatagram].
+// *transport/udp.Listener satisfies it; its Serve handler calls
+// [Manager.HandleMessage] with route.FromUDPAddr of the datagram's source.
+// A Conn that also names its transport ([TransportNamer]: the UDP listener
+// and the BTP channel do) holds the manager to it: a session on a UDP or
+// BLE route of another transport is refused with [ErrUnboundRoute].
 type Conn interface {
 	Send(dst *net.UDPAddr, payload []byte) error
+}
+
+// TransportNamer is a [Conn] (or a [Channel]) that names the transport it
+// carries.
+type TransportNamer interface {
+	Transport() route.Transport
 }
 
 // Config configures a [Manager].
@@ -74,8 +85,8 @@ type Config struct {
 	// and the timing of our own retransmissions. Nil is
 	// [DefaultLocalParameters].
 	LocalParameters *sessionparams.Parameters
-	// Clock is the time source; nil is [SystemClock].
-	Clock Clock
+	// Clock is the time source; nil is [clock.System].
+	Clock clock.Clock
 	// Rand returns the MRP jitter draw in [0, 1); nil is math/rand/v2.Float64.
 	Rand func() float64
 	// Logger receives debug diagnostics; nil is slog.Default().
@@ -90,13 +101,6 @@ type Config struct {
 	// metrics port counts mrp.retransmits with. It runs on the exchange's
 	// timer goroutine and must not block. Nil ignores it.
 	Retransmitted func()
-	// Reliable marks the manager's carrier as reliable (BTP): its sessions
-	// do not use MRP — no acknowledgement requested, none sent, no
-	// retransmission — and a wait for the peer is the reliable channel's.
-	// Mirrors matter.js packages/protocol/src/session/Session.ts:355-356
-	// (`usesMrp = supportsMRP && !channel?.isReliable`) for a manager whose
-	// one channel is a BleChannel (packages/protocol/src/ble/Ble.ts:38).
-	Reliable bool
 	// LocalAdditionalMrpDelay is the MRP margin of our own network, the
 	// sender-side axis every exchange's backoff takes the larger of it and
 	// the peer's margin for — matter.js SessionManager.localAdditionalMrpDelay,
@@ -115,14 +119,13 @@ type Config struct {
 // concurrent use.
 type Manager struct {
 	conn     Conn
-	clock    Clock
+	clock    clock.Clock
 	rand     func() float64
 	log      *slog.Logger
 	local    sessionparams.Parameters
 	peerLost func(s *Session, cause error)
 	// retransmitted is [Config.Retransmitted].
 	retransmitted func()
-	reliable      bool
 	// localAdditional and localFixed are [Config].LocalAdditionalMrpDelay
 	// and LocalFixedMrpBackoff.
 	localAdditional time.Duration
@@ -143,10 +146,13 @@ type Manager struct {
 	counter *mrp.Counter
 
 	// work is the goroutines the manager starts — the protocol handler of
-	// each inbound exchange and the close of an evicted exchange — added
-	// under mu while the manager is open and waited for by
-	// [Manager.Shutdown].
-	work sync.WaitGroup
+	// each inbound exchange, the close of an evicted exchange and the
+	// watcher of an attached channel — added under mu while the manager is
+	// open ([Manager.startWorkLocked]) and waited for by [Manager.Close];
+	// running counts those still running, so a Close with nothing left to
+	// wait for returns nil whatever its ctx.
+	work    sync.WaitGroup
+	running atomic.Int64
 
 	// mu guards closed, the handler, session and exchange tables and the
 	// id counters below.
@@ -154,8 +160,8 @@ type Manager struct {
 	closed    bool
 	handlers  map[uint16]ProtocolHandler
 	checkIn   CheckInReceiver
-	sessions  map[uint16]*Session
-	unsecured map[uint64]*Session
+	sessions  map[datatype.SessionID]*Session
+	unsecured map[datatype.NodeID]*Session
 	// registrations counts the secure sessions registered so far: the
 	// next one's registration position ([Session].position). Written
 	// under mu with the session table, read without it by an exchange
@@ -173,13 +179,15 @@ type Manager struct {
 	// may use the same exchange id at once (matter.js
 	// ExchangeManager.ts:103 at db021da0, a map per session).
 	exchanges map[exchangeKey]*Exchange
-	// channels and channelAddrs are the attached channels by the address
-	// that names them and back (channel.go).
-	channels       map[*net.UDPAddr]Channel
-	channelAddrs   map[Channel]*net.UDPAddr
-	exchangeID     uint16
-	nextSessionID  uint16
-	sessionIDLimit uint16
+	// channels and channelRoutes are the attached channels by the route
+	// that names them and back; lastChannel is the connection id the last
+	// attached channel took (channel.go).
+	channels       map[route.Route]Channel
+	channelRoutes  map[Channel]route.Route
+	lastChannel    uint64
+	exchangeID     datatype.ExchangeID
+	nextSessionID  datatype.SessionID
+	sessionIDLimit datatype.SessionID
 
 	// afterUnsecuredLookup, when set (tests only), runs after an
 	// unsecured message found the session it names, before the message
@@ -208,30 +216,29 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 		local:           DefaultLocalParameters(),
 		peerLost:        cfg.PeerLost,
 		retransmitted:   cfg.Retransmitted,
-		reliable:        cfg.Reliable,
 		counter:         counter,
 		localAdditional: cfg.LocalAdditionalMrpDelay,
 		localFixed:      cfg.LocalFixedMrpBackoff,
-		sessions:        make(map[uint16]*Session),
+		sessions:        make(map[datatype.SessionID]*Session),
 		// unsecured is keyed by our ephemeral initiator node id
 		// (SessionManager.ts:446-454).
-		unsecured:    make(map[uint64]*Session),
-		exchanges:    make(map[exchangeKey]*Exchange),
-		handlers:     make(map[uint16]ProtocolHandler),
-		channels:     make(map[*net.UDPAddr]Channel),
-		channelAddrs: make(map[Channel]*net.UDPAddr),
+		unsecured:     make(map[datatype.NodeID]*Session),
+		exchanges:     make(map[exchangeKey]*Exchange),
+		handlers:      make(map[uint16]ProtocolHandler),
+		channels:      make(map[route.Route]Channel),
+		channelRoutes: make(map[Channel]route.Route),
 		// The exchange counter and the session-id cursor start at a
 		// random value (ExchangeManager.ts:729-734, SessionManager.ts:264).
-		exchangeID:     binary.LittleEndian.Uint16(seed[0:2]),
+		exchangeID:     datatype.ExchangeID(binary.LittleEndian.Uint16(seed[0:2])),
 		sessionIDLimit: sessionIDUpperBound,
 	}
-	m.nextSessionID = binary.LittleEndian.Uint16(seed[2:4])%sessionIDUpperBound + 1
+	m.nextSessionID = datatype.SessionID(binary.LittleEndian.Uint16(seed[2:4]))%sessionIDUpperBound + 1
 	m.lifetime, m.cancelLifetime = context.WithCancel(context.Background())
 	if cfg.LocalParameters != nil {
 		m.local = *cfg.LocalParameters
 	}
 	if m.clock == nil {
-		m.clock = SystemClock{}
+		m.clock = clock.System{}
 	}
 	m.inflight = inflight.Of(m.clock)
 	if m.rand == nil {
@@ -261,9 +268,6 @@ func (m *Manager) LocalPad() Pad {
 
 // LocalParameters is our session parameters.
 func (m *Manager) LocalParameters() sessionparams.Parameters { return m.local }
-
-// Reliable reports whether the manager's carrier is reliable ([Config].Reliable).
-func (m *Manager) Reliable() bool { return m.reliable }
 
 // ProtocolHandler handles an exchange the peer opened: x is the new
 // exchange, first its first message, already taken by x — acknowledged as
@@ -344,9 +348,10 @@ func (m *Manager) handler(protocol uint16) ProtocolHandler {
 // UnsecuredSession.ts:26-40 at db021da0. The peer's intervals are clamped to
 // [sessionparams.MaxUnauthenticatedInterval]: nothing has authenticated
 // them (review II, owner decision 45).
-func (m *Manager) NewUnsecuredSession(addr *net.UDPAddr, peer *sessionparams.Parameters) (*Session, error) {
-	if addr == nil {
-		return nil, errors.New("exchange: nil peer address")
+func (m *Manager) NewUnsecuredSession(r route.Route, peer *sessionparams.Parameters) (*Session, error) {
+	ch, err := m.bind(r)
+	if err != nil {
+		return nil, err
 	}
 	if peer != nil {
 		clamped := sessionparams.ClampUnauthenticated(*peer)
@@ -354,8 +359,8 @@ func (m *Manager) NewUnsecuredSession(addr *net.UDPAddr, peer *sessionparams.Par
 	}
 	s := &Session{
 		m:         m,
-		addr:      addr,
-		channel:   m.channelOf(addr),
+		route:     r,
+		channel:   ch,
 		window:    mrp.NewWindow(),
 		params:    PeerParameters(peer),
 		exchanges: make(map[*Exchange]struct{}),
@@ -367,6 +372,9 @@ func (m *Manager) NewUnsecuredSession(addr *net.UDPAddr, peer *sessionparams.Par
 	defer m.mu.Unlock()
 	if m.closed {
 		return nil, ErrSessionClosed
+	}
+	if err := m.stillBound(r, ch); err != nil {
+		return nil, err
 	}
 	for tries := 0; ; tries++ {
 		id, err := randomOperationalNodeID()
@@ -385,14 +393,14 @@ func (m *Manager) NewUnsecuredSession(addr *net.UDPAddr, peer *sessionparams.Par
 }
 
 // randomOperationalNodeID draws a node id in the operational range.
-func randomOperationalNodeID() (uint64, error) {
+func randomOperationalNodeID() (datatype.NodeID, error) {
 	var b [8]byte
 	for {
 		if _, err := rand.Read(b[:]); err != nil {
 			return 0, fmt.Errorf("exchange: random node id: %w", err)
 		}
 		if id := binary.LittleEndian.Uint64(b[:]); id >= operationalNodeMin && id <= operationalNodeMax {
-			return id, nil
+			return datatype.NodeID(id), nil
 		}
 	}
 }
@@ -403,7 +411,7 @@ func randomOperationalNodeID() (uint64, error) {
 // session is closed (the peer is told) and its id reused. Mirrors matter.js
 // SessionManager.ts:504-557 (getNextAvailableSessionId,
 // findOldestInactiveSession, #takeSessionId).
-func (m *Manager) AllocateSessionID(ctx context.Context) (uint16, error) {
+func (m *Manager) AllocateSessionID(ctx context.Context) (datatype.SessionID, error) {
 	m.mu.Lock()
 	for range int(m.sessionIDLimit) {
 		id := m.takeSessionIDLocked()
@@ -430,7 +438,7 @@ func (m *Manager) AllocateSessionID(ctx context.Context) (uint16, error) {
 }
 
 // takeSessionIDLocked returns the cursor's id and advances it.
-func (m *Manager) takeSessionIDLocked() uint16 {
+func (m *Manager) takeSessionIDLocked() datatype.SessionID {
 	id := m.nextSessionID
 	if id >= m.sessionIDLimit {
 		m.nextSessionID = 1
@@ -443,9 +451,11 @@ func (m *Manager) takeSessionIDLocked() uint16 {
 // SecureSessionConfig describes a session a handshake established.
 type SecureSessionConfig struct {
 	// ID is the local session id ([Manager.AllocateSessionID]).
-	ID uint16
-	// Addr is the peer's address.
-	Addr *net.UDPAddr
+	ID datatype.SessionID
+	// Route is the carrier of the session: the peer's UDP address, the
+	// route [Manager.AttachChannel] gave a connection, or the BLE route of
+	// a BTP manager.
+	Route route.Route
 	// Channel carries the keys, the node ids and the peer's session id.
 	Channel channel.Config
 	// PeerParameters is the peer's parameters: the fallbacks overlaid by
@@ -470,7 +480,7 @@ type SecureSessionConfig struct {
 	// FabricIndex is our fabric index of a CASE session, 0 for PASE: with
 	// the channel's peer node id it is the session's peer address
 	// (NodeSession.ts:408-413), the key of [Manager.HandlePeerLoss].
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// Responder marks a CASE session the peer established with us (we
 	// were the responder). Such sessions are capped per peer: registering
 	// one beyond [maxSessionsPerPeer] closes the peer's least recently used
@@ -519,11 +529,12 @@ const maxHeldWhileEstablishing = 16
 // Each registered session takes the next registration position, which
 // peer loss compares (SessionManager.ts:1271 at db91886c).
 func (m *Manager) newSecureSession(cfg SecureSessionConfig, establishing bool) (*Session, error) {
-	if cfg.ID == UnsecuredSessionID {
+	if cfg.ID == datatype.UnsecuredSessionID {
 		return nil, errors.New("exchange: secure session id 0")
 	}
-	if cfg.Addr == nil {
-		return nil, errors.New("exchange: nil peer address")
+	bound, err := m.bind(cfg.Route)
+	if err != nil {
+		return nil, err
 	}
 	ch, err := channel.New(cfg.Channel)
 	if err != nil {
@@ -534,8 +545,8 @@ func (m *Manager) newSecureSession(cfg SecureSessionConfig, establishing bool) (
 		m:                    m,
 		id:                   cfg.ID,
 		peer:                 cfg.Channel.PeerSessionID,
-		addr:                 cfg.Addr,
-		channel:              m.channelOf(cfg.Addr),
+		route:                cfg.Route,
+		channel:              bound,
 		secure:               ch,
 		cats:                 append([]uint32(nil), cfg.CaseAuthenticatedTags...),
 		attestationChallenge: append([]byte(nil), cfg.AttestationChallenge...),
@@ -570,6 +581,11 @@ func (m *Manager) newSecureSession(cfg SecureSessionConfig, establishing bool) (
 		ch.Close()
 		return nil, fmt.Errorf("exchange: session id %d is taken", cfg.ID)
 	}
+	if err := m.stillBound(cfg.Route, bound); err != nil {
+		m.mu.Unlock()
+		ch.Close()
+		return nil, err
+	}
 	s.position = m.registrations.Load()
 	m.registrations.Add(1)
 	m.sessions[cfg.ID] = s
@@ -602,7 +618,7 @@ func (m *Manager) evict(victims []*Session) {
 	for _, v := range victims {
 		m.log.Info("matter.controller.session_evicted",
 			slog.Int("session_id", int(v.id)), slog.Int("fabric_index", int(v.fabricIndex)),
-			slog.Uint64("node_id", v.secure.PeerNodeID()), slog.Int("max", maxSessionsPerPeer))
+			slog.Uint64("node_id", uint64(v.secure.PeerNodeID())), slog.Int("max", maxSessionsPerPeer))
 		// Closed without a CloseSession: the graceful path would wait on a
 		// peer the eviction typically cannot reach (SessionManager.ts:806-808
 		// at db91886c).
@@ -652,7 +668,7 @@ func (m *Manager) excessPeerSessionsLocked(added *Session) []*Session {
 }
 
 // Session returns the secure session with local id id, nil for none.
-func (m *Manager) Session(id uint16) *Session {
+func (m *Manager) Session(id datatype.SessionID) *Session {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.sessions[id]
@@ -704,8 +720,9 @@ func (m *Manager) forgetUnsecuredLocked(s *Session) {
 // the close emits the graceful close that sends CloseSession
 // (NodeSession.ts:490-492 at db91886c). From :311 on the establishment
 // is declined (NodeSession.ts:245-247 at b25ed960). [Manager.Initiate]
-// refuses only a closed session, so the CloseSession's own exchange
-// still opens.
+// refuses a closed or lost session but not a closing one, so the
+// CloseSession's own exchange still opens; a lost session gets no
+// CloseSession at all.
 func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	s.mu.Lock()
 	if s.closed {
@@ -716,12 +733,12 @@ func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	s.mu.Unlock()
 	if s.secure != nil && !s.IsPeerLost() {
 		if x, err := m.Initiate(s, mrp.SecureChannelProtocolID, Options{}); err == nil {
-			report := StatusReport{
-				GeneralCode:  mrp.SCStatusGeneralSuccess,
-				ProtocolID:   uint32(mrp.SecureChannelProtocolID),
-				ProtocolCode: statusCloseSession,
+			report := mrp.StatusReport{
+				General:    mrp.GeneralStatusSuccess,
+				ProtocolID: mrp.SecureChannelProtocolID,
+				Protocol:   uint16(mrp.SecureChannelStatusCloseSession),
 			}
-			if err := x.Send(ctx, mrp.SCOpcodeStatusReport, report.Encode(), SendOptions{SuppressAck: true}); err != nil {
+			if err := x.Send(ctx, uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{SuppressAck: true}); err != nil {
 				m.log.Debug("matter.controller.close_session_failed", slog.Int("session_id", int(s.id)), slog.Any("err", err))
 			}
 			x.Close()
@@ -730,26 +747,24 @@ func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	s.Close()
 }
 
-// statusCloseSession is the Secure Channel protocol code CloseSession
-// (Matter §4.10.1.3).
-const statusCloseSession uint16 = 0x0003
-
-// Close closes every exchange and session without telling the peers and
-// waits for the goroutines the manager started: [Manager.Shutdown] without
-// a bound.
-func (m *Manager) Close() {
-	m.closeAll()
-	m.work.Wait()
-}
-
-// Shutdown closes every exchange and session without telling the peers,
-// then waits, bounded by ctx, for the protocol handlers of inbound
-// exchanges to return — closing their exchanges ends any wait on the
-// peer, so a handler returns unless host code it calls blocks. It
-// returns ctx's error when a handler still runs. It is idempotent; the
-// manager accepts no new session and starts no handler afterwards.
-func (m *Manager) Shutdown(ctx context.Context) error {
-	m.closeAll()
+// Close closes every exchange, session and attached channel without
+// telling the peers, then waits, bounded by ctx, for the protocol
+// handlers of inbound exchanges to return — closing their exchanges ends
+// any wait on the peer, so a handler returns unless host code it calls
+// blocks. Everything is released before the wait, so a ctx already done
+// still closes the manager; Close then returns an error wrapping ctx's,
+// as it does when a handler still runs at ctx's end (the pattern of
+// internal/serverlife.Life.Close, internal/serverlife/serverlife.go:141).
+// A Close that finds no goroutine left returns nil whatever its ctx.
+// It is idempotent; the manager accepts no new session and starts no
+// handler afterwards. It is not to be called from such a handler, which
+// it waits for.
+func (m *Manager) Close(ctx context.Context) error {
+	m.closeAll(ctx)
+	if m.running.Load() == 0 {
+		// closeAll set closed under mu: no goroutine starts any more.
+		return nil
+	}
 	idle := make(chan struct{})
 	go func() {
 		m.work.Wait()
@@ -759,11 +774,11 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 	case <-idle:
 		return nil
 	case <-ctx.Done():
-		return fmt.Errorf("exchange: shutdown: %w", ctx.Err())
+		return fmt.Errorf("exchange: close: %w", ctx.Err())
 	}
 }
 
-// goWork runs fn on a goroutine [Manager.Shutdown] waits for, unless the
+// goWork runs fn on a goroutine [Manager.Close] waits for, unless the
 // manager is closed; it reports whether fn was started.
 func (m *Manager) goWork(fn func()) bool {
 	m.mu.Lock()
@@ -771,12 +786,23 @@ func (m *Manager) goWork(fn func()) bool {
 	if m.closed {
 		return false
 	}
-	m.work.Go(fn)
+	m.startWorkLocked(fn)
 	return true
 }
 
-// closeAll marks the manager closed and closes every session.
-func (m *Manager) closeAll() {
+// startWorkLocked runs fn on a goroutine [Manager.Close] waits for; m.mu
+// is held and the manager is open.
+func (m *Manager) startWorkLocked(fn func()) {
+	m.running.Add(1)
+	m.work.Go(func() {
+		defer m.running.Add(-1)
+		fn()
+	})
+}
+
+// closeAll marks the manager closed and closes every session and every
+// attached channel, the channels bounded by ctx.
+func (m *Manager) closeAll(ctx context.Context) {
 	m.cancelLifetime()
 	m.mu.Lock()
 	m.closed = true
@@ -787,8 +813,8 @@ func (m *Manager) closeAll() {
 	for _, s := range m.unsecured {
 		all = append(all, s)
 	}
-	chans := make([]Channel, 0, len(m.channelAddrs))
-	for ch := range m.channelAddrs {
+	chans := make([]Channel, 0, len(m.channelRoutes))
+	for ch := range m.channelRoutes {
 		chans = append(chans, ch)
 	}
 	m.mu.Unlock()
@@ -796,7 +822,7 @@ func (m *Manager) closeAll() {
 		s.Close()
 	}
 	for _, ch := range chans {
-		_ = ch.Close()
+		_ = ch.Close(ctx)
 	}
 }
 
@@ -813,12 +839,16 @@ type exchangeKey struct {
 // 0xFFFF (:794-808), skipping an id an open exchange this node started on
 // s still holds (#freeExchangeIdFor, :189-199 at db021da0), and the
 // exchange is indexed apart from received ones.
+//
+// A session closed, released or lost to its peer takes no new exchange:
+// Initiate returns [ErrSessionClosed] ([Session.addExchange]). A session
+// merely closing still does.
 func (m *Manager) Initiate(s *Session, protocol uint16, opts Options) (*Exchange, error) {
 	if s.IsClosed() {
 		return nil, ErrSessionClosed
 	}
 	m.mu.Lock()
-	var id uint16
+	var id datatype.ExchangeID
 	free := false
 	for range 0x10000 {
 		m.exchangeID++
@@ -890,15 +920,16 @@ func (m *Manager) cleanupSessionExchanges(s *Session) {
 	m.goWork(lru.Close)
 }
 
-// HandleDatagram processes one received datagram; it is the
-// transport/udp Handler of the controller's socket. Mirrors matter.js
-// ExchangeManager.ts:220-475 (#receiveMessage) for unicast messages: a
+// HandleMessage processes one message received on the route src — the
+// UDP route of a datagram, the route of an attached channel
+// ([Manager.HandleChannelMessage]), the BLE route of a BTP manager.
+// Mirrors matter.js ExchangeManager.ts:282-533 at db91886c for unicast messages: a
 // message for an unknown session is dropped, the counter goes through
 // the session's reception window (a duplicate still reaches its
 // exchange, which acknowledges it), every decoded message marks the peer
 // active, and a message no exchange of ours accepts is acknowledged when
 // it asks for it and dropped otherwise.
-func (m *Manager) HandleDatagram(buf []byte, src *net.UDPAddr) {
+func (m *Manager) HandleMessage(buf []byte, src route.Route) {
 	hdr, hl, err := message.UnmarshalHeader(buf)
 	if err != nil {
 		m.log.Debug("matter.controller.drop", slog.String("reason", "header"), slog.Any("err", err))
@@ -933,7 +964,7 @@ func (m *Manager) HandleDatagram(buf []byte, src *net.UDPAddr) {
 // a message that names no destination node id, an initiating one
 // (ExchangeManager.ts:313-327 at db91886c: a response without its session
 // is dropped).
-func (m *Manager) receive(hdr *message.Header, body []byte, src *net.UDPAddr) (again bool) {
+func (m *Manager) receive(hdr *message.Header, body []byte, src route.Route) (again bool) {
 	s, duplicate, inbound, ok := m.openSession(hdr, &body, src)
 	if !ok {
 		return false
@@ -949,12 +980,12 @@ func (m *Manager) receive(hdr *message.Header, body []byte, src *net.UDPAddr) (a
 		return false
 	}
 	released := m.deliver(s, counter, body, duplicate, src)
-	return released && hdr.SessionID == UnsecuredSessionID && hdr.DestSize != message.DestNodeID
+	return released && hdr.SessionID == datatype.UnsecuredSessionID && hdr.DestSize != message.DestNodeID
 }
 
 // deliver routes the decoded body of a message received on s; released
 // is [Manager.route]'s.
-func (m *Manager) deliver(s *Session, counter uint32, body []byte, duplicate bool, src *net.UDPAddr) (released bool) {
+func (m *Manager) deliver(s *Session, counter datatype.MessageCounter, body []byte, duplicate bool, src route.Route) (released bool) {
 	proto, pl, err := message.UnmarshalProtocolHeader(body)
 	if err != nil {
 		m.log.Debug("matter.controller.drop", slog.String("reason", "protocol header"), slog.Any("err", err))
@@ -985,18 +1016,18 @@ func (m *Manager) deliver(s *Session, counter uint32, body []byte, duplicate boo
 // openSession resolves the session of a received message and decrypts
 // it. ok is false when the message is dropped; inbound is true when the
 // session was created for this message.
-func (m *Manager) openSession(hdr *message.Header, body *[]byte, src *net.UDPAddr) (s *Session, duplicate, inbound, ok bool) {
-	if hdr.SessionID == UnsecuredSessionID {
+func (m *Manager) openSession(hdr *message.Header, body *[]byte, src route.Route) (s *Session, duplicate, inbound, ok bool) {
+	if hdr.SessionID == datatype.UnsecuredSessionID {
 		// A response names our ephemeral node id as destination; a
 		// request names the peer's as source (ExchangeManager.ts:305-311
 		// at db91886c).
-		var initiator uint64
+		var initiator datatype.NodeID
 		hasDest := hdr.DestSize == message.DestNodeID
 		switch {
 		case hasDest:
-			initiator = hdr.DestNodeID
+			initiator = datatype.NodeID(hdr.DestNodeID)
 		case hdr.HasSourceNodeID:
-			initiator = hdr.SourceNodeID
+			initiator = datatype.NodeID(hdr.SourceNodeID)
 		}
 		m.mu.Lock()
 		s = m.unsecured[initiator]
@@ -1042,16 +1073,21 @@ func (m *Manager) openSession(hdr *message.Header, body *[]byte, src *net.UDPAdd
 // ExchangeManager.ts:308-312, :325-328 at db021da0
 // (createUnsecuredSession with the initiator's node id). A request without a source node id is dropped: the session
 // could not be told apart from another peer's.
-func (m *Manager) newInboundSession(hdr *message.Header, src *net.UDPAddr) *Session {
+func (m *Manager) newInboundSession(hdr *message.Header, src route.Route) *Session {
 	if !hdr.HasSourceNodeID {
 		m.log.Debug("matter.controller.drop", slog.String("reason", "unsecured request without source node id"))
 		return nil
 	}
+	ch, err := m.bind(src)
+	if err != nil {
+		m.log.Debug("matter.controller.drop", slog.String("reason", "route"), slog.Any("err", err))
+		return nil
+	}
 	s := &Session{
 		m:         m,
-		addr:      src,
-		channel:   m.channelOf(src),
-		nodeID:    hdr.SourceNodeID,
+		route:     src,
+		channel:   ch,
+		nodeID:    datatype.NodeID(hdr.SourceNodeID),
 		inbound:   true,
 		window:    mrp.NewWindow(),
 		params:    PeerParameters(nil),
@@ -1069,6 +1105,11 @@ func (m *Manager) newInboundSession(hdr *message.Header, src *net.UDPAddr) *Sess
 		m.mu.Unlock()
 		return nil
 	}
+	if err := m.stillBound(src, ch); err != nil {
+		m.mu.Unlock()
+		m.log.Debug("matter.controller.drop", slog.String("reason", "route"), slog.Any("err", err))
+		return nil
+	}
 	var evicted *Session
 	if len(m.inboundOrder) >= maxInboundUnsecuredSessions {
 		evicted = m.inboundOrder[0]
@@ -1079,7 +1120,7 @@ func (m *Manager) newInboundSession(hdr *message.Header, src *net.UDPAddr) *Sess
 	s.lifetime = m.clock.AfterFunc(inboundUnsecuredLifetime, s.Close)
 	m.mu.Unlock()
 	if evicted != nil {
-		m.log.Warn("matter.controller.unsecured_session_evicted", slog.Uint64("node_id", evicted.nodeID),
+		m.log.Warn("matter.controller.unsecured_session_evicted", slog.Uint64("node_id", uint64(evicted.nodeID)),
 			slog.String("reason", "too many sessions opened by unauthenticated peers"))
 		evicted.Close()
 	}
@@ -1169,7 +1210,7 @@ func (m *Manager) holdAckWait(x *Exchange, p *pending) (release func()) {
 	}
 	m.mu.Unlock()
 	for _, e := range evicted {
-		m.log.Warn("matter.controller.unsecured_ack_wait_evicted", slog.Uint64("node_id", e.x.session.nodeID), slog.Int("exchange_id", int(e.x.id)),
+		m.log.Warn("matter.controller.unsecured_ack_wait_evicted", slog.Uint64("node_id", uint64(e.x.session.nodeID)), slog.Int("exchange_id", int(e.x.id)),
 			slog.String("reason", "too many messages to unauthenticated peers wait for an acknowledgement"))
 		e.x.dropPending(e.p)
 	}
@@ -1215,7 +1256,7 @@ func (m *Manager) releaseInbound(s *Session) {
 // or treats it as unsolicited. released reports that msg would open an
 // exchange on an inbound unsecured session released meanwhile
 // ([Manager.releaseInbound]) and was not taken.
-func (m *Manager) route(s *Session, msg *Message, duplicate bool, src *net.UDPAddr) (released bool) {
+func (m *Manager) route(s *Session, msg *Message, duplicate bool, src route.Route) (released bool) {
 	idx := uint32(msg.ExchangeID)
 	if !msg.Initiator {
 		idx |= initiatedExchangeFlag
@@ -1306,7 +1347,7 @@ func (m *Manager) handlerFor(s *Session, msg *Message) ProtocolHandler {
 		if s.secure != nil || !s.inbound {
 			return nil
 		}
-		switch msg.Opcode {
+		switch mrp.SCOpcode(msg.Opcode) {
 		case mrp.SCOpcodeSigma1:
 			return m.handler(mrp.SecureChannelProtocolID)
 		case mrp.SCOpcodePBKDFParamRequest:
@@ -1318,6 +1359,7 @@ func (m *Manager) handlerFor(s *Session, msg *Message) ProtocolHandler {
 			if set {
 				return m.receiveCheckIn
 			}
+		default:
 		}
 		return nil
 	}
@@ -1333,7 +1375,7 @@ func (m *Manager) handlerFor(s *Session, msg *Message) ProtocolHandler {
 // #addExchange, onMessageReceived, then onNewExchange). Once h returns the
 // exchange is closed, and an inbound unsecured session no exchange holds
 // any longer is released ([Manager.releaseInbound], :244-256). The handler
-// runs on a goroutine of the manager, which [Manager.Shutdown] waits for;
+// runs on a goroutine of the manager, which [Manager.Close] waits for;
 // a manager closed meanwhile starts no handler and closes the exchange.
 // released is [Manager.route]'s: the session was released since route's
 // check.
@@ -1364,7 +1406,7 @@ func (m *Manager) dispatch(s *Session, msg *Message, h ProtocolHandler) (release
 	if x == nil {
 		// The running handshake continues; this Sigma1 is answered Busy
 		// with a minimum wait time ([Manager.answerBusy]).
-		m.log.Warn("matter.controller.unsecured_handshake_refused", slog.Uint64("node_id", s.nodeID), slog.Int("exchange_id", int(msg.ExchangeID)),
+		m.log.Warn("matter.controller.unsecured_handshake_refused", slog.Uint64("node_id", uint64(s.nodeID)), slog.Int("exchange_id", int(msg.ExchangeID)),
 			slog.String("reason", "the session of an unauthenticated peer holds a handshake already"))
 		return m.answerBusy(s, msg, running)
 	}
@@ -1383,16 +1425,6 @@ func (m *Manager) dispatch(s *Session, msg *Message, h ProtocolHandler) (release
 	return false
 }
 
-// Secure Channel status codes of a Busy answer: matter.js
-// GeneralStatusCode.Busy (packages/types/src/protocol/definitions/general.ts:33
-// at db91886c) and SecureChannelStatusCode.Busy
-// (packages/types/src/protocol/definitions/secure-channel.ts:65-79), the
-// codes client/peer reads.
-const (
-	generalStatusBusy       uint16 = 8
-	secureChannelStatusBusy uint16 = 4
-)
-
 // busyDefaultWait is the minimum wait time of a Busy answer while the
 // running handshake has not sent its Sigma2 — connectedhomeip's
 // (src/protocols/secure_channel/CASEServer.cpp:116-120 at 6170af84).
@@ -1410,7 +1442,7 @@ func busyWait(running *Exchange) uint16 {
 	wait := busyDefaultWait
 	if running != nil {
 		running.mu.Lock()
-		if running.sentOpcode == mrp.SCOpcodeSigma2 && running.waitTimeout > 0 {
+		if mrp.SCOpcode(running.sentOpcode) == mrp.SCOpcodeSigma2 && running.waitTimeout > 0 {
 			wait = running.waitTimeout
 		}
 		running.mu.Unlock()
@@ -1467,8 +1499,8 @@ func (m *Manager) sendBusy(x *Exchange, _ *Message) {
 	x.mu.Unlock()
 	var data [2]byte
 	binary.LittleEndian.PutUint16(data[:], wait)
-	report := StatusReport{GeneralCode: generalStatusBusy, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: secureChannelStatusBusy, ProtocolData: data[:]}
-	if err := x.Send(context.Background(), mrp.SCOpcodeStatusReport, report.Encode(), SendOptions{}); err != nil {
+	report := mrp.StatusReport{General: mrp.GeneralStatusBusy, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusBusy), Data: data[:]}
+	if err := x.Send(context.Background(), uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{}); err != nil {
 		m.log.Debug("matter.controller.busy_answer_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))
 	}
 }
@@ -1479,8 +1511,8 @@ func (m *Manager) sendBusy(x *Exchange, _ *Message) {
 // :170-172, a reliable StatusReport with general code Failure), then the
 // exchange closes.
 func (m *Manager) refusePASE(x *Exchange, _ *Message) {
-	report := StatusReport{GeneralCode: mrp.SCStatusGeneralFailure, ProtocolID: uint32(mrp.SecureChannelProtocolID), ProtocolCode: mrp.SCStatusProtocolInvalidParameter}
-	if err := x.Send(context.Background(), mrp.SCOpcodeStatusReport, report.Encode(), SendOptions{}); err != nil {
+	report := mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusInvalidParam)}
+	if err := x.Send(context.Background(), uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{}); err != nil {
 		m.log.Debug("matter.controller.pase_refusal_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))
 	}
 }
@@ -1490,7 +1522,7 @@ func (m *Manager) refusePASE(x *Exchange, _ *Message) {
 func (m *Manager) sendAck(s *Session, msg *Message, dest uint64) {
 	proto := message.ProtocolHeader{
 		Initiator:  !msg.Initiator,
-		Opcode:     mrp.StandaloneAckOpcode,
+		Opcode:     uint8(mrp.StandaloneAckOpcode),
 		ExchangeID: msg.ExchangeID,
 		ProtocolID: mrp.SecureChannelProtocolID,
 		HasAck:     true,
@@ -1500,15 +1532,19 @@ func (m *Manager) sendAck(s *Session, msg *Message, dest uint64) {
 	if err != nil {
 		return
 	}
-	_ = m.send(s, s.Addr(), datagram)
+	_ = m.send(s, s.Route(), datagram)
 }
 
 // seal frames one message on s: on the unsecured session with the global
 // counter and our ephemeral node id as source (or dest as destination),
 // on a secure session encrypted under the peer's session id. It returns
 // the datagram and the message counter.
-func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte, dest uint64) (datagram []byte, counter uint32, err error) {
-	plain := append(proto.Marshal(), payload...)
+func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte, dest uint64) (datagram []byte, counter datatype.MessageCounter, err error) {
+	plain, err := proto.MarshalPayload()
+	if err != nil {
+		return nil, 0, err
+	}
+	plain = append(plain, payload...)
 	if s.secure == nil {
 		hdr := message.Header{MessageCounter: m.counter.Next()}
 		switch {
@@ -1517,11 +1553,15 @@ func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte,
 		case s.inbound:
 			// Our messages on a session the peer opened name the peer's
 			// ephemeral node id as destination (ExchangeManager.ts:244-247).
-			hdr.DestSize, hdr.DestNodeID = message.DestNodeID, s.nodeID
+			hdr.DestSize, hdr.DestNodeID = message.DestNodeID, uint64(s.nodeID)
 		case s.nodeID != 0:
-			hdr.HasSourceNodeID, hdr.SourceNodeID = true, s.nodeID
+			hdr.HasSourceNodeID, hdr.SourceNodeID = true, uint64(s.nodeID)
 		}
-		return append(hdr.Marshal(), plain...), hdr.MessageCounter, nil
+		hdrBytes, err := hdr.MarshalPacket()
+		if err != nil {
+			return nil, 0, err
+		}
+		return append(hdrBytes, plain...), hdr.MessageCounter, nil
 	}
 	hdr := message.Header{SessionID: s.peer}
 	sealed, err := s.secure.Encrypt(&hdr, hdr.SecurityFlags(), plain)
@@ -1531,7 +1571,11 @@ func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte,
 	if err != nil {
 		return nil, 0, fmt.Errorf("%w: %w", ErrSessionClosed, err)
 	}
-	return append(hdr.Marshal(), sealed.Ciphertext...), sealed.Counter, nil
+	hdrBytes, err := hdr.MarshalPacket()
+	if err != nil {
+		return nil, 0, err
+	}
+	return append(hdrBytes, sealed.Ciphertext...), sealed.Counter, nil
 }
 
 // endSessionAtRollover ends the secure session s whose outbound counter
@@ -1594,11 +1638,13 @@ func (m *Manager) exchangePeerLost(x *Exchange, cause error) {
 
 // PeerAddress names a peer on one of our fabrics: our fabric index and
 // the peer's operational node id — matter.js PeerAddress
-// (packages/protocol/src/peer/PeerAddress.ts); handshake.PeerAddress and
-// the peer package use this type.
+// (packages/protocol/src/peer/PeerAddress.ts), the key of
+// SessionManager.findResumptionRecordByAddress (SessionManager.ts:888-894,
+// called at CaseClient.ts:128, at db021da0). The handshake and peer
+// packages use this type.
 type PeerAddress struct {
-	FabricIndex uint8
-	NodeID      uint64
+	FabricIndex datatype.FabricIndex
+	NodeID      datatype.NodeID
 }
 
 // SessionsFor returns the open secure sessions with peer, in the order
@@ -1689,7 +1735,7 @@ func (m *Manager) accept(s *Session, msg *Message) *Exchange { return m.acceptAs
 // the bound does not count).
 func (m *Manager) acceptAs(s *Session, msg *Message, countHandshake bool) *Exchange {
 	x := newExchange(m, s, msg.ExchangeID, msg.ProtocolID, false, Options{})
-	handshake := countHandshake && s.inbound && s.secure == nil && msg.ProtocolID == mrp.SecureChannelProtocolID && msg.Opcode == mrp.SCOpcodeSigma1
+	handshake := countHandshake && s.inbound && s.secure == nil && msg.ProtocolID == mrp.SecureChannelProtocolID && mrp.SCOpcode(msg.Opcode) == mrp.SCOpcodeSigma1
 	m.mu.Lock()
 	m.exchanges[exchangeKey{s, x.index}] = x
 	m.mu.Unlock()
@@ -1721,12 +1767,12 @@ func (m *Manager) acceptAs(s *Session, msg *Message, countHandshake bool) *Excha
 // the exchange, so an ack the message asked for goes out.
 func (m *Manager) handleSecureChannel(x *Exchange, msg *Message) {
 	switch {
-	case msg.Opcode == mrp.SCOpcodeStatusReport:
-		r, ok := DecodeStatusReport(msg.Payload)
-		if !ok || r.GeneralCode != mrp.SCStatusGeneralSuccess || r.ProtocolCode != statusCloseSession {
+	case msg.isStatusReport():
+		r, ok := mrp.DecodeStatusReport(msg.Payload)
+		if !ok || r.General != mrp.GeneralStatusSuccess || mrp.SecureChannelStatusCode(r.Protocol) != mrp.SecureChannelStatusCloseSession {
 			m.log.Debug("matter.controller.secure_channel.ignored_status",
 				slog.Int("session_id", int(x.session.id)), slog.Int("exchange_id", int(x.id)),
-				slog.Int("general_code", int(r.GeneralCode)), slog.Int("protocol_code", int(r.ProtocolCode)))
+				slog.Int("general_code", int(r.General)), slog.Int("protocol_code", int(r.Protocol)))
 			x.Close()
 			return
 		}

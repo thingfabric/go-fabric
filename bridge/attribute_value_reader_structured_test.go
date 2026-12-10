@@ -17,7 +17,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	matterstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -32,7 +35,7 @@ func buildGroupKeyMapArrayTLV(entries []mattercore.GroupKeyMapStruct) []byte {
 	enc.StartArray(tlv.AnonymousTag())
 	for _, m := range entries {
 		enc.StartStruct(tlv.AnonymousTag())
-		enc.PutUint16(tlv.ContextTag(1), m.GroupID)
+		enc.PutUint16(tlv.ContextTag(1), uint16(m.GroupID))
 		enc.PutUint16(tlv.ContextTag(2), m.GroupKeySetID)
 		enc.PutUint(tlv.ContextTag(254), uint64(m.FabricIndex))
 		_ = enc.EndContainer()
@@ -73,7 +76,7 @@ func buildExtensionArrayTLV(entries []mattercore.AccessControlExtensionEntry) []
 // reject. Both halves of the test fail.
 func TestAttributeValueReader_GroupKeyMap_DecodesAndClusterAccepts(t *testing.T) {
 	t.Parallel()
-	const fabric uint8 = 1
+	const fabric datatype.FabricIndex = 1
 	path := im.ConcreteAttributePath{
 		HasCluster: true, HasAttribute: true,
 		Cluster: 0x003F, Attribute: 0x0000,
@@ -96,12 +99,12 @@ func TestAttributeValueReader_GroupKeyMap_DecodesAndClusterAccepts(t *testing.T)
 		t.Fatalf("decoded entry mismatch: %+v", list)
 	}
 
-	g, err := mattercore.NewGroupKeyManagement(fakeGroupStore{}, mattercore.GroupKeyMgmtConfig{})
+	g, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: fakeGroupStore{}})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, fabric)
-	if err := g.MatterWrite(ctx, 0x0000, av.Value); err != nil {
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
+	if _, err := g.MatterWrite(ctx, 0x0000, av.Value); err != nil {
 		t.Fatalf("GroupKeyManagement.MatterWrite rejected the wire-decoded value: %v", err)
 	}
 }
@@ -114,7 +117,7 @@ func TestAttributeValueReader_GroupKeyMap_DecodesAndClusterAccepts(t *testing.T)
 // write reject.
 func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 	t.Parallel()
-	const fabric uint8 = 2
+	const fabric datatype.FabricIndex = 2
 	path := im.ConcreteAttributePath{
 		HasCluster: true, HasAttribute: true,
 		Cluster: 0x001F, Attribute: 0x0001,
@@ -151,12 +154,12 @@ func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 		t.Fatalf("decoded entry mismatch: %+v", list)
 	}
 
-	a, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: fakeACLStore{}})
+	a, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: fakeACLStore{}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, fabric)
-	if err := a.MatterWrite(ctx, 0x0001, av.Value); err != nil {
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
+	if _, err := a.MatterWrite(ctx, 0x0001, av.Value); err != nil {
 		t.Fatalf("AccessControl.MatterWrite(Extension) rejected the wire-decoded value: %v", err)
 	}
 }
@@ -167,33 +170,41 @@ type fakeGroupStore struct{}
 
 func (fakeGroupStore) UpsertGroupKeySet(context.Context, matterstore.GroupKeySet) error { return nil }
 
-func (fakeGroupStore) GetGroupKeySet(context.Context, uint8, uint16) (matterstore.GroupKeySet, error) {
+func (fakeGroupStore) GetGroupKeySet(context.Context, datatype.FabricIndex, uint16) (matterstore.GroupKeySet, error) {
 	return matterstore.GroupKeySet{}, nil
 }
 
-func (fakeGroupStore) ListGroupKeySets(context.Context, uint8) ([]matterstore.GroupKeySet, error) {
+func (fakeGroupStore) ListGroupKeySets(context.Context, datatype.FabricIndex) ([]matterstore.GroupKeySet, error) {
 	return nil, nil
 }
 
-func (fakeGroupStore) RemoveGroupKeySet(context.Context, uint8, uint16) error { return nil }
+func (fakeGroupStore) RemoveGroupKeySet(context.Context, datatype.FabricIndex, uint16) error {
+	return nil
+}
 
 func (fakeGroupStore) SetGroupKeyMapping(context.Context, matterstore.GroupKeyMapping) error {
 	return nil
 }
 
-func (fakeGroupStore) RemoveGroupKeyMapping(context.Context, uint8, uint16) error { return nil }
-
-func (fakeGroupStore) ReplaceGroupKeyMappings(context.Context, uint8, []matterstore.GroupKeyMapping) error {
+func (fakeGroupStore) RemoveGroupKeyMapping(context.Context, datatype.FabricIndex, datatype.GroupID) error {
 	return nil
 }
 
-func (fakeGroupStore) ListGroupKeyMappings(context.Context, uint8) ([]matterstore.GroupKeyMapping, error) {
+func (fakeGroupStore) ReplaceGroupKeyMappings(context.Context, datatype.FabricIndex, []matterstore.GroupKeyMapping) error {
+	return nil
+}
+
+func (fakeGroupStore) ListGroupKeyMappings(context.Context, datatype.FabricIndex) ([]matterstore.GroupKeyMapping, error) {
 	return nil, nil
 }
 
 // fakeACLStore is a no-op ACLStoreFacade.
 type fakeACLStore struct{}
 
-func (fakeACLStore) ListACL(context.Context, uint8) ([]matterstore.ACLEntry, error) { return nil, nil }
+func (fakeACLStore) ListACL(context.Context, datatype.FabricIndex) ([]matterstore.ACLEntry, error) {
+	return nil, nil
+}
 
-func (fakeACLStore) ReplaceACL(context.Context, uint8, []matterstore.ACLEntry) error { return nil }
+func (fakeACLStore) ReplaceACL(context.Context, datatype.FabricIndex, []matterstore.ACLEntry) error {
+	return nil
+}

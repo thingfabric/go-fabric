@@ -16,17 +16,16 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // The node's commissioning record — matter.js CommissioningClient.State's
 // nonvolatile fields (behavior/system/commissioning/CommissioningClient.ts:959-1126
-// at db021da0) — is stored with the image like the settings, on endpoint
-// 0 under a second cluster id no cluster has, one attribute id per field.
+// at db021da0) — is the node's entry [entryRecord], one field each.
 const (
-	recordCluster uint32 = 0xFFFF_FFFE
-
 	recPeerAddress uint32 = 0 // :931-932
 	// recRetiredCATs held the configured CATs (:939-940) until the
 	// db021da0 lift: a CASE session's CATs are the peer's NOC's since
@@ -89,7 +88,7 @@ type Record struct {
 	CommissionedAt time.Time
 	// FabricIndexOnPeer is the fabric index the node assigned us, 0 when
 	// unknown (:985-993) — not PeerAddress.FabricIndex, which is ours.
-	FabricIndexOnPeer uint8
+	FabricIndexOnPeer datatype.FabricIndex
 	// TTL is the discovery record's time to live, 0 when unknown
 	// (:995-999); stored in seconds. An unknown TTL expires after
 	// [DefaultTTL] (Peers.ts:959-966).
@@ -103,7 +102,8 @@ type Record struct {
 	CommissioningMode uint8
 	// VendorID and ProductID are the announced ids, nil when unknown or
 	// announced as 0 (:1019-1029, RemoteDescriptor.ts:214-221).
-	VendorID, ProductID *uint16
+	VendorID  *datatype.VendorID
+	ProductID *uint16
 	// AttestedVendorID and AttestedProductID are the attested ids: the
 	// BasicInformation VendorID and ProductID the node reported when it
 	// was commissioned, which device attestation validated against the
@@ -119,10 +119,11 @@ type Record struct {
 	// declaration may name as dac_origin_vendor_id/product_id instead.
 	// Added by review II decision 105, for the OTA provider's identity
 	// check (controller/softwareupdate).
-	AttestedVendorID, AttestedProductID *uint16
+	AttestedVendorID  *datatype.VendorID
+	AttestedProductID *uint16
 	// DeviceType is the announced device type, nil when unknown
 	// (:1031-1035).
-	DeviceType *uint32
+	DeviceType *datatype.DeviceTypeID
 	// DeviceName is the announced device name (:1037-1041).
 	DeviceName string
 	// RotatingIdentifier is the announced rotating id (:1043-1047).
@@ -217,8 +218,8 @@ func clonePtr[T any](p *T) *T {
 
 // encode is the record's stored form: every field's id, nil for an
 // absent one so a Save deletes what the record no longer holds.
-func (r Record) encode() (map[uint32][]byte, error) {
-	out := make(map[uint32][]byte, recordFields)
+func (r Record) encode() (entryFields, error) {
+	out := make(entryFields, recordFields)
 	for id := range uint32(recordFields) {
 		out[id] = nil
 	}
@@ -242,7 +243,7 @@ func (r Record) encode() (map[uint32][]byte, error) {
 	add(r.PeerAddress != nil, recPeerAddress, func(e *tlv.Encoder) {
 		e.StartStruct(anon)
 		e.PutUint(tlv.ContextTag(0), uint64(r.PeerAddress.FabricIndex))
-		e.PutUint(tlv.ContextTag(1), r.PeerAddress.NodeID)
+		e.PutUint(tlv.ContextTag(1), uint64(r.PeerAddress.NodeID))
 		_ = e.EndContainer()
 	})
 	add(r.Addresses != nil, recAddresses, func(e *tlv.Encoder) {
@@ -325,7 +326,7 @@ func encodeTransports(t SupportedTransports) uint8 {
 
 // decodeRecord reads a stored record; an absent field keeps its zero
 // value.
-func decodeRecord(values map[uint32][]byte) (Record, error) {
+func decodeRecord(values entryFields) (Record, error) {
 	var r Record
 	for id, b := range values {
 		if b == nil {
@@ -386,8 +387,8 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 	case recPeerAddress:
 		var a PeerAddress
 		err = spec.DecodeFields(n, "peerAddress",
-			spec.Bind(0, "fabricIndex", true, &a.FabricIndex, spec.DecodeUint[uint8](8)),
-			spec.Bind(1, "nodeId", true, &a.NodeID, spec.DecodeUint[uint64](64)))
+			spec.Bind(0, "fabricIndex", true, &a.FabricIndex, spec.DecodeUint[datatype.FabricIndex](8)),
+			spec.Bind(1, "nodeId", true, &a.NodeID, spec.DecodeUint[datatype.NodeID](64)))
 		r.PeerAddress = &a
 	case recRetiredCATs:
 		// A record stored before the db021da0 lift: the field is ignored.
@@ -401,7 +402,7 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 	case recCommissionedAt:
 		millis(&r.CommissionedAt)
 	case recFabricIndexOnPeer:
-		r.FabricIndexOnPeer, err = spec.DecodeUint[uint8](8)(n)
+		r.FabricIndexOnPeer, err = spec.DecodeUint[datatype.FabricIndex](8)(n)
 	case recTTL:
 		var s uint64
 		s, err = spec.DecodeUint[uint64](32)(n)
@@ -411,15 +412,18 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 	case recCommissioningMode:
 		r.CommissioningMode, err = spec.DecodeUint[uint8](8)(n)
 	case recVendorID:
-		r.VendorID, err = decodePtr(n, spec.DecodeUint[uint16](16))
+		r.VendorID, err = decodePtr(n, spec.DecodeUint[datatype.VendorID](16))
 	case recProductID:
 		r.ProductID, err = decodePtr(n, spec.DecodeUint[uint16](16))
 	case recDeviceType:
-		r.DeviceType, err = decodePtr(n, spec.DecodeUint[uint32](32))
+		r.DeviceType, err = decodePtr(n, spec.DecodeUint[datatype.DeviceTypeID](32))
 	case recAttestedProduct:
-		var vid, pid uint16
+		var (
+			vid datatype.VendorID
+			pid uint16
+		)
 		err = spec.DecodeFields(n, "attestedProduct",
-			spec.Bind(0, "vendorId", true, &vid, spec.DecodeUint[uint16](16)),
+			spec.Bind(0, "vendorId", true, &vid, spec.DecodeUint[datatype.VendorID](16)),
 			spec.Bind(1, "productId", true, &pid, spec.DecodeUint[uint16](16)))
 		if err == nil {
 			r.AttestedVendorID, r.AttestedProductID = &vid, &pid
@@ -498,7 +502,7 @@ func decodeSessionParameters(b []byte) (SessionParameters, error) {
 func (r *Record) applyTXT(t discovery.TXTData) {
 	if t.VP != nil {
 		vendor, product, _ := strings.Cut(*t.VP, "+")
-		r.VendorID, r.ProductID = nonZeroID(vendor), nonZeroID(product)
+		r.VendorID, r.ProductID = nonZeroID[datatype.VendorID](vendor), nonZeroID[uint16](product)
 	}
 	r.AdvertisedIntervals = advertisable(AdvertisedIntervals{IdleInterval: t.SII, ActiveInterval: t.SAI, ActiveThreshold: t.SAT})
 	r.DeviceType = clonePtr(t.DT)
@@ -672,12 +676,12 @@ func (r Record) knownDescriptor() peer.Descriptor {
 	return d
 }
 
-func nonZeroID(s string) *uint16 {
+func nonZeroID[T ~uint16](s string) *T {
 	v, err := strconv.ParseUint(s, 10, 16)
 	if err != nil || v == 0 {
 		return nil
 	}
-	id := uint16(v)
+	id := T(v)
 	return &id
 }
 
@@ -766,8 +770,9 @@ func (n *Node) commissionedAddress() (PeerAddress, bool) {
 
 // updateRecord changes the record under the lock and saves it; the
 // address-change lines of CommissioningClient.#operationalAddressesChanged
-// (CommissioningClient.ts:600-635) are logged at Info.
-func (n *Node) updateRecord(f func(r *Record)) {
+// (CommissioningClient.ts:600-635) are logged at Info. A failed save is
+// returned as [ErrNotPersisted]; the change stays in effect.
+func (n *Node) updateRecord(f func(r *Record)) error {
 	n.mu.Lock()
 	before := n.record.Addresses
 	f(&n.record)
@@ -776,7 +781,7 @@ func (n *Node) updateRecord(f func(r *Record)) {
 	if n.record.PeerAddress != nil {
 		addr = peerAddressString(*n.record.PeerAddress)
 	}
-	n.saveRecordLocked()
+	err := n.saveRecordLocked()
 	n.mu.Unlock()
 	switch {
 	case after == nil && before != nil:
@@ -787,20 +792,30 @@ func (n *Node) updateRecord(f func(r *Record)) {
 		n.log.Info("matter.controller.client.operational_address_changed", slog.String("peer", addr),
 			slog.String("from", addressList(before)), slog.String("to", addressList(after)))
 	}
+	return err
 }
 
-// saveRecordLocked persists the record; a store error is logged. The
-// caller holds n.mu (or owns n exclusively).
-func (n *Node) saveRecordLocked() {
+// saveRecordLocked persists the record; a store error is returned as
+// [ErrNotPersisted]. The caller holds n.mu (or owns n exclusively).
+func (n *Node) saveRecordLocked() error {
 	if n.erased {
-		return
+		return nil
 	}
 	values, err := n.record.encode()
 	if err == nil {
-		err = n.store.Save(n.cfg.ID, 0, recordCluster, values, nil)
+		err = n.store.SaveEntries(ownStoreIO(), n.cfg.ID, map[store.SettingKey]entryFields{entryRecord: values})
 	}
 	if err != nil {
-		n.log.Warn("matter.controller.client.store_write_failed", slog.String("what", "record"), slog.Any("err", err))
+		return fmt.Errorf("%w: record of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
+	}
+	return nil
+}
+
+// warnUnsaved logs a failed save of a change no caller waits for: a
+// reaction to the peer, a report or a load.
+func (n *Node) warnUnsaved(err error) {
+	if err != nil {
+		n.log.Warn("matter.controller.client.store_write_failed", slog.Any("err", err))
 	}
 }
 
@@ -808,5 +823,5 @@ func (n *Node) saveRecordLocked() {
 // prints it (protocol/src/peer/PeerAddress.ts:59-62): "@<fabric index>:<node
 // id>", both in hex.
 func peerAddressString(a PeerAddress) string {
-	return "@" + strconv.FormatUint(uint64(a.FabricIndex), 16) + ":" + strconv.FormatUint(a.NodeID, 16)
+	return "@" + strconv.FormatUint(uint64(a.FabricIndex), 16) + ":" + strconv.FormatUint(uint64(a.NodeID), 16)
 }

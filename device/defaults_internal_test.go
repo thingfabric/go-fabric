@@ -14,9 +14,10 @@ import (
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
-func noSiblings(uint32) contract.ClusterServer { return nil }
+func noSiblings(datatype.ClusterID) contract.ClusterServer { return nil }
 
 // TestSelfHeldFactoriesRefuseASelectionTheyDoNotServe: every factory
 // answers a selection its server does not serve with ErrSelectionNotServed,
@@ -25,7 +26,7 @@ func TestSelfHeldFactoriesRefuseASelectionTheyDoNotServe(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name    string
-		cluster uint32
+		cluster datatype.ClusterID
 		opts    specserver.Selection
 	}{
 		{"LevelControl FQ", 0x0008, specserver.Selection{Features: uint32(lvldef.FeatureFrequency)}},
@@ -33,7 +34,7 @@ func TestSelfHeldFactoriesRefuseASelectionTheyDoNotServe(t *testing.T) {
 		{"Thermostat without HEAT or COOL", 0x0201, specserver.Selection{}},
 		{"DoorLock unserved bit", 0x0101, specserver.Selection{Features: 1 << 20}},
 		{"WindowCovering AbsolutePosition", 0x0102, specserver.Selection{Features: 0x1 | 0x4 | 0x8}},
-		{"HepaFilterMonitoring ResetCondition", 0x0071, specserver.Selection{Commands: []uint32{hepadef.CmdResetCondition}}},
+		{"HepaFilterMonitoring ResetCondition", 0x0071, specserver.Selection{Commands: []datatype.CommandID{hepadef.CmdResetCondition}}},
 	}
 	for _, tc := range cases {
 		_, err := selfHeldDefaults[tc.cluster](defaultBuild{opts: tc.opts, sibling: noSiblings})
@@ -47,37 +48,37 @@ func TestSelfHeldFactoriesRefuseASelectionTheyDoNotServe(t *testing.T) {
 // mandates reach the server's configuration.
 func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 	t.Parallel()
-	attrs := func(srv contract.ClusterServer) []uint32 {
-		return srv.(contract.ClusterAttributeLister).MatterAttributes()
+	attrs := func(srv contract.ClusterServer) []datatype.AttributeID {
+		return srv.MatterDescribe().Attributes
 	}
 	bsc, err := selfHeldDefaults[0x0080](defaultBuild{
-		opts:    specserver.Selection{Features: uint32(bscdef.FeatureSensitivityLevel | bscdef.FeatureVisual), Attributes: []uint32{bscdef.AttrDefaultSensitivityLevel, bscdef.AttrAlarmsEnabled, bscdef.AttrSensorFault}},
+		opts:    specserver.Selection{Features: uint32(bscdef.FeatureSensitivityLevel | bscdef.FeatureVisual), Attributes: []datatype.AttributeID{bscdef.AttrDefaultSensitivityLevel, bscdef.AttrAlarmsEnabled, bscdef.AttrSensorFault}},
 		sibling: noSiblings,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if missing := absent([]uint32{bscdef.AttrDefaultSensitivityLevel, bscdef.AttrAlarmsEnabled, bscdef.AttrSensorFault}, attrs(bsc)); len(missing) > 0 {
+	if missing := absent([]datatype.AttributeID{bscdef.AttrDefaultSensitivityLevel, bscdef.AttrAlarmsEnabled, bscdef.AttrSensorFault}, attrs(bsc)); len(missing) > 0 {
 		t.Errorf("BooleanStateConfiguration lacks %v", missing)
 	}
 	hepa, err := selfHeldDefaults[0x0071](defaultBuild{
-		opts:    specserver.Selection{Attributes: []uint32{hepadef.AttrInPlaceIndicator, hepadef.AttrLastChangedTime}},
+		opts:    specserver.Selection{Attributes: []datatype.AttributeID{hepadef.AttrInPlaceIndicator, hepadef.AttrLastChangedTime}},
 		sibling: noSiblings,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if missing := absent([]uint32{hepadef.AttrInPlaceIndicator, hepadef.AttrLastChangedTime}, attrs(hepa)); len(missing) > 0 {
+	if missing := absent([]datatype.AttributeID{hepadef.AttrInPlaceIndicator, hepadef.AttrLastChangedTime}, attrs(hepa)); len(missing) > 0 {
 		t.Errorf("HepaFilterMonitoring lacks %v", missing)
 	}
 	tui, err := selfHeldDefaults[0x0204](defaultBuild{
-		opts:    specserver.Selection{Attributes: []uint32{tuidef.AttrScheduleProgrammingVisibility}},
+		opts:    specserver.Selection{Attributes: []datatype.AttributeID{tuidef.AttrScheduleProgrammingVisibility}},
 		sibling: noSiblings,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := tui.MatterRead(tuidef.AttrScheduleProgrammingVisibility); !ok || v == nil {
+	if v, ok := tui.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tuidef.AttrScheduleProgrammingVisibility); !ok || v == nil {
 		t.Errorf("ScheduleProgrammingVisibility %v, %t", v, ok)
 	}
 }
@@ -86,44 +87,62 @@ func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 // setter, no notifier, no listers.
 type bareServer struct {
 	id   uint32
-	read map[uint32]any
+	read map[datatype.AttributeID]any
 }
 
-func (b bareServer) MatterClusterID() uint32 { return b.id }
-func (b bareServer) MatterRead(attrID uint32) (any, bool) {
+func (b bareServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	v, ok := b.read[attrID]
 	return v, ok
 }
-func (bareServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (bareServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (bareServer) MatterReportable() []uint32                             { return nil }
+
+func (bareServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (bareServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (b bareServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(b.id),
+		Reportable: nil,
+	}
+}
 
 // listingServer adds the attribute, command and event lists.
 type listingServer struct {
 	bareServer
-	attrs, cmds, events []uint32
+	attrs  []datatype.AttributeID
+	cmds   []datatype.CommandID
+	events []datatype.EventID
 }
 
-func (l listingServer) MatterAttributes() []uint32       { return l.attrs }
-func (l listingServer) MatterAcceptedCommands() []uint32 { return l.cmds }
-func (listingServer) MatterGeneratedCommands() []uint32  { return nil }
-func (l listingServer) MatterEvents() []uint32           { return l.events }
+// MatterDescribe implements [contract.ClusterServer].
+func (l listingServer) MatterDescribe() contract.ClusterDescription {
+	d := l.bareServer.MatterDescribe()
+	d.Attributes = l.attrs
+	d.AcceptedCommands = l.cmds
+	d.Events = l.events
+	return d
+}
 
 // TestCheckSelection: a FeatureMap, attribute, command or event the
 // selection mandates and the server does not advertise is not served.
 func TestCheckSelection(t *testing.T) {
 	t.Parallel()
-	srv := listingServer{bareServer: bareServer{read: map[uint32]any{0xFFFC: uint32(1)}}, attrs: []uint32{1}, cmds: []uint32{2}, events: []uint32{3}}
-	if err := checkSelection("X", srv, specserver.Selection{Features: 1, Attributes: []uint32{1}, Commands: []uint32{2}, Events: []uint32{3}}); err != nil {
+	srv := listingServer{bareServer: bareServer{read: map[datatype.AttributeID]any{0xFFFC: uint32(1)}}, attrs: []datatype.AttributeID{1}, cmds: []datatype.CommandID{2}, events: []datatype.EventID{3}}
+	if err := checkSelection(t.Context(), "X", srv, specserver.Selection{Features: 1, Attributes: []datatype.AttributeID{1}, Commands: []datatype.CommandID{2}, Events: []datatype.EventID{3}}); err != nil {
 		t.Errorf("a served selection: %v", err)
 	}
 	for name, opts := range map[string]specserver.Selection{
 		"features":  {Features: 3},
-		"attribute": {Features: 1, Attributes: []uint32{9}},
-		"command":   {Features: 1, Commands: []uint32{9}},
-		"event":     {Features: 1, Events: []uint32{9}},
+		"attribute": {Features: 1, Attributes: []datatype.AttributeID{9}},
+		"command":   {Features: 1, Commands: []datatype.CommandID{9}},
+		"event":     {Features: 1, Events: []datatype.EventID{9}},
 	} {
-		if err := checkSelection("X", srv, opts); !errors.Is(err, ErrSelectionNotServed) {
+		if err := checkSelection(t.Context(), "X", srv, opts); !errors.Is(err, ErrSelectionNotServed) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -135,7 +154,9 @@ func TestCheckSelection(t *testing.T) {
 // refusingSetter refuses every value.
 type refusingSetter struct{ bareServer }
 
-func (refusingSetter) SetAttributes(map[uint32]any) error { return specserver.ErrInvalidValue }
+func (refusingSetter) SetAttributes(specserver.Patch) error {
+	return specserver.ErrInvalidValue
+}
 
 // TestApplyInitial: no values is no call; a server without a setter, and
 // a setter's refusal, are errors that name the cluster.
@@ -144,10 +165,10 @@ func TestApplyInitial(t *testing.T) {
 	if err := applyInitial("X", bareServer{}, nil); err != nil {
 		t.Errorf("no values: %v", err)
 	}
-	if err := applyInitial("X", bareServer{}, map[uint32]any{1: uint8(1)}); !errors.Is(err, specserver.ErrNotSettable) {
+	if err := applyInitial("X", bareServer{}, map[datatype.AttributeID]any{1: uint8(1)}); !errors.Is(err, specserver.ErrNotSettable) {
 		t.Errorf("no setter: %v", err)
 	}
-	if err := applyInitial("X", refusingSetter{}, map[uint32]any{1: uint8(1)}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := applyInitial("X", refusingSetter{}, map[datatype.AttributeID]any{1: uint8(1)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a refusal: %v", err)
 	}
 }
@@ -157,7 +178,7 @@ func TestApplyInitial(t *testing.T) {
 // on a server without a notifier.
 func TestOnOffPortOverABareServer(t *testing.T) {
 	t.Parallel()
-	p := onOffOf(bareServer{read: map[uint32]any{0x0000: true}})
+	p := onOffOf(bareServer{read: map[datatype.AttributeID]any{0x0000: true}})
 	if !p.OnOff() {
 		t.Error("OnOff not read through the attribute")
 	}

@@ -11,6 +11,7 @@ import (
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -29,11 +30,21 @@ func TestParityMatterJS_FilterServers(t *testing.T) {
 		{hepa.Definition, filter.NewHepaFilterMonitoring},
 		{carbon.Definition, filter.NewActivatedCarbonFilterMonitoring},
 	} {
-		for features := range filter.Feature(1 << 3) {
-			for optional := range filter.Optional(1 << 3) {
-				srv, err := d.new(filter.Config{Features: features, Optional: optional, Resetter: &host{}})
+		for features := range hepa.Feature(1 << 3) {
+			for mask := range 1 << 3 {
+				cfg := filter.Config{Features: features, Resetter: &host{}}
+				if mask&1 != 0 {
+					cfg.Attributes = append(cfg.Attributes, hepa.AttrInPlaceIndicator)
+				}
+				if mask&2 != 0 {
+					cfg.Attributes = append(cfg.Attributes, hepa.AttrLastChangedTime)
+				}
+				if mask&4 != 0 {
+					cfg.Commands = []datatype.CommandID{hepa.CmdResetCondition}
+				}
+				srv, err := d.new(cfg)
 				if err != nil {
-					t.Fatalf("%s 0b%03b 0b%03b: %v", d.def.Name, features, optional, err)
+					t.Fatalf("%s 0b%03b 0b%03b: %v", d.def.Name, features, mask, err)
 				}
 				spectest.CheckServer(t, srv, d.def, uint32(features))
 			}
@@ -49,8 +60,8 @@ func TestParityMatterJS_FilterServers(t *testing.T) {
 // types offer both clusters.
 func TestParityMatterJS_FilterSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, id := range []uint32{filter.ClusterIDHepaFilterMonitoring, filter.ClusterIDActivatedCarbonFilterMonitoring} {
-		js := paritytest.ClusterSnapshot(t, id)
+	for _, id := range []uint32{uint32(hepa.ClusterID), uint32(carbon.ClusterID)} {
+		js := paritytest.ClusterSnapshot(t, datatype.ClusterID(id))
 		if js.Base != "ResourceMonitoring" {
 			t.Errorf("0x%04X derives from %q", id, js.Base)
 		}
@@ -64,7 +75,7 @@ func TestParityMatterJS_FilterSnapshot(t *testing.T) {
 			t.Errorf("LastChangedTime %+v", a)
 		}
 		for _, dt := range []uint32{0x002D, 0x007A} { // AirPurifier, ExtractorHood
-			if allowed, known := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(dt), id); !allowed || !known {
+			if allowed, known := schema.DeviceTypeAllowsServerCluster(datatype.DeviceTypeID(dt), datatype.ClusterID(id)); !allowed || !known {
 				t.Errorf("device type 0x%04X does not offer 0x%04X", dt, id)
 			}
 		}

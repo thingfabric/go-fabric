@@ -9,10 +9,12 @@ import (
 	"sync"
 	"testing"
 
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -46,8 +48,8 @@ func (p *positionSource) WireMatterSwitchPositions(sink contract.SwitchPositionS
 }
 
 var (
-	_ clusterwire.GenericSwitchSource           = (*positionSource)(nil)
-	_ clusterwire.GenericSwitchMultiPressSource = (*positionSource)(nil)
+	_ switchserver.GenericSwitchSource           = (*positionSource)(nil)
+	_ switchserver.GenericSwitchMultiPressSource = (*positionSource)(nil)
 )
 
 // TestSwitchPositionsReachTheWire: the bridge hands a position source the
@@ -61,8 +63,8 @@ func TestSwitchPositionsReachTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		src := &positionSource{}
-		h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
-			asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		h := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
+			asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 			if err != nil {
 				t.Fatalf("endpoint.New: %v", err)
 			}

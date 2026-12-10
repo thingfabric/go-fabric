@@ -14,15 +14,16 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
@@ -34,15 +35,15 @@ import (
 // a node restored with that peer address talks over it.
 
 const (
-	opCreds        uint32 = 0x003E
-	opCredsFabrics uint32 = 0x0001
-	opCredsCurrent uint32 = 0x0005
-	cmdNOCResponse uint32 = 0x08
-	cmdUpdateLabel uint32 = 0x09
-	cmdRemove      uint32 = 0x0A
+	opCreds        datatype.ClusterID   = 0x003E
+	opCredsFabrics datatype.AttributeID = 0x0001
+	opCredsCurrent datatype.AttributeID = 0x0005
+	cmdNOCResponse datatype.CommandID   = 0x08
+	cmdUpdateLabel uint32               = 0x09
+	cmdRemove      uint32               = 0x0A
 )
 
-var scriptedAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: 0x2222}
+var scriptedAddr = exchange.PeerAddress{FabricIndex: 1, NodeID: 0x2222}
 
 type scriptedRegistry struct {
 	*scripted
@@ -65,25 +66,24 @@ type regHooks struct {
 	alive          int
 }
 
-func (h *regHooks) hooksFor(id string) client.Hooks {
-	return client.Hooks{
-		Decommissioned: func() {
-			h.mu.Lock()
-			h.decommissioned = append(h.decommissioned, id)
-			h.mu.Unlock()
-		},
-		Event: func(_ uint16, _, event uint32, e interaction.EventData, _ any) {
-			h.mu.Lock()
-			h.events = append(h.events, event)
-			h.data = append(h.data, e)
-			h.mu.Unlock()
-		},
-		SubscriptionAlive: func() {
-			h.mu.Lock()
-			h.alive++
-			h.mu.Unlock()
-		},
-	}
+// observe registers the recorder on every node of r.
+func (h *regHooks) observe(r *client.Registry) {
+	r.OnNodeDecommissioned(func(n *client.Node) {
+		h.mu.Lock()
+		h.decommissioned = append(h.decommissioned, n.ID())
+		h.mu.Unlock()
+	})
+	r.OnNodeEvent(func(_ *client.Node, e client.RecordedEvent) {
+		h.mu.Lock()
+		h.events = append(h.events, uint32(e.Path.Event))
+		h.data = append(h.data, e.EventData)
+		h.mu.Unlock()
+	})
+	r.OnNodeSubscriptionAlive(func(*client.Node) {
+		h.mu.Lock()
+		h.alive++
+		h.mu.Unlock()
+	})
 }
 
 func newScriptedRegistry(t *testing.T, seed func(st *client.MemoryStore), mutate func(*client.RegistryConfig)) *scriptedRegistry {
@@ -94,11 +94,11 @@ func newScriptedRegistry(t *testing.T, seed func(st *client.MemoryStore), mutate
 	// The CA issues at a fixed instant: the scripted cases run in synctest
 	// bubbles, whose clock starts at 2000-01-01 UTC, and a certificate
 	// backdated from there falls before the Matter epoch.
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}, Clock: clocktest.New(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}, Clock: clocktest.New(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sr.fabric, err = commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: 0x0F0D, RootNodeID: 0x1111, VendorID: 0xFFF1, Label: "ours"})
+	sr.fabric, err = commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: 0x0F0D, RootNodeID: 0x1111, VendorID: 0xFFF1, Label: "ours"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func newScriptedRegistry(t *testing.T, seed func(st *client.MemoryStore), mutate
 	}
 	sr.peer = sr.set.Adopt(sr.session)
 	sr.subs = interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: sr.clock})
-	sr.com, err = commissioner.New(commissioner.Context{Exchanges: sr.mgr, Peers: sr.set, Subscriptions: sr.subs, Logger: discardLog(), Clock: sr.clock})
+	sr.com, err = commissioner.New(commissioner.Context{Exchanges: sr.mgr, Peers: sr.set, Attestation: attestation.Unchecked(), Subscriptions: sr.subs, Logger: discardLog(), Clock: sr.clock})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,16 +117,18 @@ func newScriptedRegistry(t *testing.T, seed func(st *client.MemoryStore), mutate
 	}
 	cfg := client.RegistryConfig{
 		Store: sr.store, Commissioner: sr.com, Peers: sr.set, Exchanges: sr.mgr, Fabrics: []*commissioner.Fabric{sr.fabric},
-		Subscriptions: sr.subs, Logger: discardLog(), Clock: sr.clock, HooksFor: sr.hooks.hooksFor,
+		Subscriptions: sr.subs, Logger: discardLog(), Clock: sr.clock,
 		Node: client.Config{Clock: sr.clock, Rand: func() float64 { return 0 }},
 	}
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	sr.reg, err = client.NewRegistry(cfg)
+	sr.reg, err = client.NewRegistry(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
+	sr.hooks.observe(sr.reg)
+	takeHooks(&cfg, sr.reg)
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -145,7 +147,7 @@ func seedCommissioned(fabricIndexOnPeer uint8) func(st *client.MemoryStore) {
 	return func(st *client.MemoryStore) {
 		a := scriptedAddr
 		_ = client.SaveRecord(st, "peer1", client.Record{
-			PeerAddress: &a, FabricIndexOnPeer: fabricIndexOnPeer,
+			PeerAddress: &a, FabricIndexOnPeer: datatype.FabricIndex(fabricIndexOnPeer),
 			Addresses:    []client.NetworkAddress{{IP: netip.MustParseAddr("fd00::1"), Port: 5540}},
 			DiscoveredAt: time.UnixMilli(1_800_000_000_000),
 		})
@@ -157,13 +159,13 @@ func uintNode(v uint64) func(e *tlv.Encoder, tag tlv.Tag) {
 }
 
 // fabricsNode is an OperationalCredentials Fabrics list of one entry.
-func fabricsNode(root []byte, fabricID uint64, label string, index uint8) func(e *tlv.Encoder, tag tlv.Tag) {
+func fabricsNode(root []byte, fabricID datatype.FabricID, label string, index uint8) func(e *tlv.Encoder, tag tlv.Tag) {
 	return func(e *tlv.Encoder, tag tlv.Tag) {
 		e.StartArray(tag)
 		e.StartStruct(tlv.AnonymousTag())
 		e.PutOctets(tlv.ContextTag(1), root)
 		e.PutUint(tlv.ContextTag(2), 0xFFF1)
-		e.PutUint(tlv.ContextTag(3), fabricID)
+		e.PutUint(tlv.ContextTag(3), uint64(fabricID))
 		e.PutUint(tlv.ContextTag(4), 0x2222)
 		e.PutUTF8(tlv.ContextTag(5), label)
 		e.PutUint(tlv.ContextTag(0xFE), uint64(index))
@@ -243,7 +245,7 @@ func invokeOf(t *testing.T, m msg) (uint32, spec.Node) {
 		t.Fatalf("invoke %+v", req)
 	}
 	fields, _ := req.Invokes[0].Fields.(spec.Node)
-	return req.Invokes[0].Path.Command, fields
+	return uint32(req.Invokes[0].Path.Command), fields
 }
 
 // answerCurrentFabricIndex answers the decommission's read of
@@ -272,10 +274,10 @@ func hasUintField(fields spec.Node, tag uint8, want uint64) bool {
 	return ok && el.Uint == want
 }
 
-func leaveEvent(number uint64, fabricIndex uint8) im.EventReport {
+func leaveEvent(number uint64, fabricIndex datatype.FabricIndex) im.EventReport {
 	return im.EventReport{
 		Path:   im.ConcreteEventPath{Endpoint: 0, Cluster: basicinfo.ClusterID, Event: basicinfo.EventLeave, HasEndpoint: true, HasCluster: true, HasEvent: true},
-		Number: number, Priority: im.EventPriorityInfo, Timestamp: 1,
+		Number: datatype.EventNumber(number), Priority: im.EventPriorityInfo, Timestamp: 1,
 		Data: im.AttributeValue{Value: tlvNode(func(e *tlv.Encoder, tag tlv.Tag) { basicinfo.LeaveEvent{FabricIndex: fabricIndex}.EncodeTLV(e, tag) })},
 	}
 }
@@ -333,7 +335,7 @@ func TestRegistryDecommission(t *testing.T) {
 		if sr.reg.Size() != 0 || sr.set.Get(scriptedAddr) != nil {
 			t.Fatal("the node or its peer outlived the decommission")
 		}
-		if ids, _ := sr.store.NodeIDs(); len(ids) != 0 {
+		if ids, _ := sr.store.NodeIDs(context.Background()); len(ids) != 0 {
 			t.Fatalf("stored %v", ids)
 		}
 		sr.hooks.mu.Lock()
@@ -453,7 +455,7 @@ func TestRegistryCommissionGuards(t *testing.T) {
 		if err := sr.reg.Commission(ctx, sr.reg.Get("peer2"), client.CommissionOptions{}); !errors.Is(err, client.ErrNotLocated) {
 			t.Fatalf("not located: %v", err)
 		}
-		other, _ := commissioner.NewFabric(sr.fabric.CA, commissioner.FabricConfig{FabricID: 9, RootNodeID: 5, FabricIndex: 2})
+		other, _ := commissioner.NewFabric(context.Background(), sr.fabric.CA, commissioner.FabricConfig{FabricID: 9, RootNodeID: 5, FabricIndex: 2})
 		if err := sr.reg.Commission(ctx, sr.reg.Get("peer2"), client.CommissionOptions{Options: commissioner.Options{Fabric: other}}); !errors.Is(err, client.ErrForeignFabric) {
 			t.Fatalf("foreign fabric: %v", err)
 		}

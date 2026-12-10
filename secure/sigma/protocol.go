@@ -12,7 +12,9 @@ import (
 	"fmt"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
 // ErrFabricIDMismatch is returned by [Responder.ProcessSigma3] when the
@@ -22,30 +24,6 @@ import (
 // packages/protocol/src/session/case/CaseServer.ts:304-306
 // (`if (fabric.fabricId !== peerFabricId) throw new UnexpectedDataError`).
 var ErrFabricIDMismatch = errors.New("sigma: peer NOC fabric-id does not match responder fabric")
-
-// PeerFabricIDExtractor is an OPTIONAL interface a [PeerVerifier]
-// implementation may also satisfy. When it does, [Responder.ProcessSigma3]
-// calls it after NOC-chain verification to lift the peer NOC subject's
-// fabric-id and reject the handshake when it does not match the
-// responder-selected fabric's [Identity.FabricID].
-//
-// The chain verification in [PeerVerifier.VerifyAndExtractPubKey] only
-// proves the peer NOC links back to the fabric root; it does NOT bind
-// the NOC subject fabric-id, which Matter §6.5.6.1 carries as a
-// distinct subject DN attribute. Two fabrics provisioned from one
-// trust root would otherwise accept each other's operational
-// certificates. matter.js validates the two separately and rejects a
-// fabric-id mismatch before the transcript signature check.
-//
-// The daemon's production verifier implements this surface; only
-// protocol-layer test rigs that hand the responder a certificate-less
-// verifier leave it unimplemented, and those skip the check. A
-// verifier that DOES implement it but fails to read the fabric-id
-// rejects the handshake — matter.js has no "unavailable" path here.
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:299-306.
-type PeerFabricIDExtractor interface {
-	PeerFabricIDFromNOC(noc []byte) (uint64, error)
-}
 
 // sigma2Salt builds the per-spec HKDF salt for the S2K key:
 // `IPK || responderRandom || responderEphPubKey || SHA256(sigma1)`
@@ -123,12 +101,12 @@ type ResumptionRecord struct {
 	// under this fabric — matter.js CaseServer.ts:155 destructures
 	// `fabric` straight from the record; there is no Sigma3 on the
 	// resume path, so the fabric can come from nowhere else.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// PeerNodeID is the peer's operational NodeID from the original
 	// session. It feeds the AES-CCM nonce of the resumed session
 	// (Matter §4.5.1.4 builds the nonce from the source NodeID);
 	// leaving it zero makes every inbound decrypt fail.
-	PeerNodeID uint64
+	PeerNodeID datatype.NodeID
 	// PeerCATs carries the CASE Authenticated Tags from the peer's NOC
 	// captured at the original Sigma3. The resume path re-grants them
 	// without re-validating the NOC — matter.js CaseServer.ts:155
@@ -225,23 +203,23 @@ type Established struct {
 	// Keys are the session keys.
 	Keys SessionKeys
 	// SessionID is the local session id the step announced.
-	SessionID uint16
+	SessionID datatype.SessionID
 	// PeerSessionID is the initiator's session id from its Sigma1.
-	PeerSessionID uint16
+	PeerSessionID datatype.SessionID
 	// PeerNodeID and PeerCATs are the peer's operational node id and CASE
 	// Authenticated Tags: from its NOC for a full handshake, from the
 	// resumption record for a resume.
-	PeerNodeID uint64
+	PeerNodeID datatype.NodeID
 	PeerCATs   []uint32
 	// FabricIndex and LocalNodeID are the identity the handshake ran
 	// under ([Responder.SessionIdentity]); IdentityOK is false when the
 	// responder held none.
-	FabricIndex uint8
-	LocalNodeID uint64
+	FabricIndex datatype.FabricIndex
+	LocalNodeID datatype.NodeID
 	IdentityOK  bool
 	// PeerSessionParams are the initiator's Sigma1 SessionParameters;
 	// PeerSessionParamsOK is false when it stated none.
-	PeerSessionParams   SessionParameters
+	PeerSessionParams   sessionparams.Parameters
 	PeerSessionParamsOK bool
 	// Resume describes the resumption for a resumed session
 	// ([ResumeInfo]); its Resumed is false for a full handshake.
@@ -296,13 +274,13 @@ type Responder struct {
 
 	identity         *Identity
 	verifier         PeerVerifier
-	sessionID        uint16
+	sessionID        datatype.SessionID
 	resumptionStore  ResumptionStore
 	identityResolver IdentityResolver
 	// sessionIDRenewer, when wired, supplies a fresh local session id
 	// every time the responder resets for a NEW Sigma1 — see
 	// [Responder.SetSessionIDRenewer].
-	sessionIDRenewer func(previous uint16) (uint16, bool)
+	sessionIDRenewer func(previous datatype.SessionID) (datatype.SessionID, bool)
 	// idPending: the handshake has no local session id of its own yet —
 	// the responder was built without one, or starts over after a
 	// handshake — and takes one from sessionIDRenewer once its Sigma1 is
@@ -310,7 +288,7 @@ type Responder struct {
 	idPending bool
 	// sessionParams, when non-nil and non-empty, is emitted as Sigma2
 	// context-tag 5 (responderSessionParams).
-	sessionParams *SessionParameters
+	sessionParams *sessionparams.Parameters
 
 	// ephPubBytes is the handshake's ephemeral public key; its private
 	// key never leaves the Sigma1 step's locals.
@@ -324,14 +302,14 @@ type Responder struct {
 	resume ResumeInfo
 
 	sigma1Bytes   []byte
-	initEphPub    []byte   // initiator ephemeral pub key parsed from Sigma1
-	peerSessionID uint16   // initiatorSessionID from Sigma1; the value we stamp into outbound Header.SessionID
-	peerNodeID    uint64   // NodeID extracted from the peer's NOC at Sigma3 verification; feeds the AES-CCM nonce
-	peerCATs      []uint32 // CASE Authenticated Tags from the peer's NOC subject; feeds the ACL gate's per-subject match
+	initEphPub    []byte             // initiator ephemeral pub key parsed from Sigma1
+	peerSessionID datatype.SessionID // initiatorSessionID from Sigma1; the value we stamp into outbound Header.SessionID
+	peerNodeID    datatype.NodeID    // NodeID extracted from the peer's NOC at Sigma3 verification; feeds the AES-CCM nonce
+	peerCATs      []uint32           // CASE Authenticated Tags from the peer's NOC subject; feeds the ACL gate's per-subject match
 	// peerSessionParams retains the initiator's MRP tuning hints from
 	// Sigma1 tag 5 so the operational session can size its
 	// retransmission backoff to the peer (matter.js MRP.ts:129).
-	peerSessionParams *SessionParameters
+	peerSessionParams *sessionparams.Parameters
 	sigma2            Sigma2
 	sigma2Bytes       []byte // full Sigma2 wire bytes; reused for S3K + final salts
 	shared            []byte
@@ -350,7 +328,7 @@ type Responder struct {
 // SessionID the commissioner expects in its lookup table; without
 // it Apple Home / chip-tool drops every reply on the encrypted
 // path with `secure session not found`.
-func (r *Responder) PeerSessionID() uint16 {
+func (r *Responder) PeerSessionID() datatype.SessionID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.peerSessionID
@@ -388,8 +366,8 @@ type ResumeInfo struct {
 	// session id around the resume. They are equal while the resume
 	// path reuses the id; keeping both means a future change to that
 	// choice shows up in the record without touching the caller.
-	SessionIDBefore uint16
-	SessionIDAfter  uint16
+	SessionIDBefore datatype.SessionID
+	SessionIDAfter  datatype.SessionID
 }
 
 // ResumeInfo returns a copy of the resumption record for the session the
@@ -409,11 +387,11 @@ func (r *Responder) ResumeInfo() ResumeInfo {
 // callers copy them onto the operational entry so the retransmission
 // backoff honours the peer's advertised idle/active intervals
 // (matter.js MRP.ts:129 retransmissionIntervalOf).
-func (r *Responder) PeerSessionParameters() (SessionParameters, bool) {
+func (r *Responder) PeerSessionParameters() (sessionparams.Parameters, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.peerSessionParams == nil {
-		return SessionParameters{}, false
+		return sessionparams.Parameters{}, false
 	}
 	return *r.peerSessionParams, true
 }
@@ -426,7 +404,7 @@ func (r *Responder) PeerSessionParameters() (SessionParameters, bool) {
 // Defaulting it to 0 (the previous behaviour) made every operational
 // inbound from Apple Home fail AES-CCM tag verification with
 // `aesccm: authentication failed`.
-func (r *Responder) PeerNodeID() uint64 {
+func (r *Responder) PeerNodeID() datatype.NodeID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.peerNodeID
@@ -434,8 +412,7 @@ func (r *Responder) PeerNodeID() uint64 {
 
 // PeerCATs returns a copy of the CASE Authenticated Tags lifted out
 // of the peer's NOC subject at Sigma3 verification. Returns nil when
-// the verifier did not implement [PeerCATsExtractor] or the peer's
-// NOC carried no CATs. CASE callers route this into
+// the peer's NOC carried no CATs. CASE callers route this into
 // [channel.Config.PeerCATs] so the IM dispatcher's ACL gate can match
 // CAT-bearing ACEs (Matter §9.10.5.6).
 func (r *Responder) PeerCATs() []uint32 {
@@ -468,7 +445,7 @@ func (r *Responder) PeerCATs() []uint32 {
 // a record whose FabricIndex is set resumes only under a baseline
 // identity of the same FabricIndex — under an unstamped one (0) or none
 // (nil) it is a miss and the peer runs a full handshake (R2-C2-sec-0101).
-func (r *Responder) SessionIdentity() (fabricIndex uint8, nodeID uint64, ok bool) {
+func (r *Responder) SessionIdentity() (fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.identity == nil || r.state == responderStateInit {
@@ -494,7 +471,7 @@ const (
 // of 0 — no secure session's id — leaves the id to the renewer
 // ([Responder.SetSessionIDRenewer]), which supplies it once a Sigma1 is
 // accepted.
-func NewResponder(identity *Identity, verifier PeerVerifier, sessionID uint16) *Responder {
+func NewResponder(identity *Identity, verifier PeerVerifier, sessionID datatype.SessionID) *Responder {
 	return &Responder{identity: identity, verifier: verifier, sessionID: sessionID, idPending: sessionID == 0}
 }
 
@@ -513,7 +490,7 @@ func (r *Responder) SetResumptionStore(s ResumptionStore) {
 // remember the id the responder was constructed with: a second Sigma1
 // on the same exchange renews it (see
 // [Responder.SetSessionIDRenewer]).
-func (r *Responder) SessionID() uint16 {
+func (r *Responder) SessionID() datatype.SessionID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.sessionID
@@ -544,7 +521,7 @@ func (r *Responder) SessionID() uint16 {
 //
 // The callback runs while the responder's own lock is held, so it must
 // not call back into the responder.
-func (r *Responder) SetSessionIDRenewer(fn func(previous uint16) (uint16, bool)) {
+func (r *Responder) SetSessionIDRenewer(fn func(previous datatype.SessionID) (datatype.SessionID, bool)) {
 	r.mu.Lock()
 	r.sessionIDRenewer = fn
 	r.mu.Unlock()
@@ -568,7 +545,7 @@ var errNoSessionID = errors.New("sigma: no local session id for the handshake")
 // responder holds; a responder without a renewer keeps the id it was
 // built with. It changes nothing of the responder: the caller commits the
 // id. Caller holds r.mu.
-func (r *Responder) nextSessionIDLocked(pending bool) (uint16, error) {
+func (r *Responder) nextSessionIDLocked(pending bool) (datatype.SessionID, error) {
 	if !pending || r.sessionIDRenewer == nil {
 		return r.sessionID, nil
 	}
@@ -590,7 +567,7 @@ func (r *Responder) nextSessionIDLocked(pending bool) (uint16, error) {
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:258-264.
 // Pass nil to detach.
-func (r *Responder) SetSessionParameters(p *SessionParameters) {
+func (r *Responder) SetSessionParameters(p *sessionparams.Parameters) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.sessionParams = p
@@ -598,7 +575,7 @@ func (r *Responder) SetSessionParameters(p *SessionParameters) {
 
 // SessionParameters returns the parameters Sigma2 carries, nil when none
 // are set.
-func (r *Responder) SessionParameters() *SessionParameters {
+func (r *Responder) SessionParameters() *sessionparams.Parameters {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.sessionParams
@@ -1082,7 +1059,7 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// responderEph, initiatorEph). The initiator's Sigma3 signature
 	// later flips the eph order to (initiatorEph, responderEph) —
 	// asymmetry intentional, locks each party's signature to its role.
-	mySig, err := signTranscript(identity.signingKey(), identity.NOC, identity.ICAC, ephPubBytes, initEphBytes)
+	mySig, err := signTranscript(identity.Signer, identity.NOC, identity.ICAC, ephPubBytes, initEphBytes)
 	if err != nil {
 		return Sigma2{}, err
 	}
@@ -1295,76 +1272,32 @@ func (r *Responder) verifySigma3Locked(sigma3Bytes []byte) error {
 	if err != nil {
 		return err
 	}
-	initOpPub, err := r.verifier.VerifyAndExtractPubKey(tbe3.InitiatorNOC, tbe3.InitiatorICAC)
+	peer, err := r.verifier.Verify(tbe3.InitiatorNOC, tbe3.InitiatorICAC)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrSignatureInvalid, err)
 	}
 	// Bind the peer's NOC to the responder-selected fabric: the chain
 	// verification above only proves the NOC links to the fabric root,
 	// not that its subject fabric-id equals the fabric we signed Sigma2
-	// under. matter.js checks the two separately and rejects a mismatch
-	// BEFORE the transcript signature check. A verifier that does not
-	// expose the fabric-id, or cannot read it out of a NOC it just
-	// accepted, fails closed: matter.js has no path that proceeds without
-	// the comparison. Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts:299-306.
-	if r.identity != nil {
-		extractor, ok := r.verifier.(PeerFabricIDExtractor)
-		if !ok {
-			return fmt.Errorf("%w: the peer verifier exposes no NOC fabric-id", ErrFabricIDMismatch)
-		}
-		peerFabricID, ferr := extractor.PeerFabricIDFromNOC(tbe3.InitiatorNOC)
-		if ferr != nil {
-			return fmt.Errorf("%w: peer NOC fabric-id unreadable: %w", ErrFabricIDMismatch, ferr)
-		}
-		if peerFabricID != r.identity.FabricID {
-			return fmt.Errorf("%w: NOC fabric-id 0x%016X != responder fabric-id 0x%016X",
-				ErrFabricIDMismatch, peerFabricID, r.identity.FabricID)
-		}
+	// under. matter.js compares the two and rejects a mismatch BEFORE the
+	// transcript signature check. Mirrors matter.js
+	// packages/protocol/src/session/case/CaseServer.ts:303-305 (the
+	// comparison) and :307 (verifyEcdsa after it).
+	if peer.FabricID != r.identity.FabricID {
+		return fmt.Errorf("%w: NOC fabric-id 0x%016X != responder fabric-id 0x%016X",
+			ErrFabricIDMismatch, peer.FabricID, r.identity.FabricID)
 	}
 	// Nothing lifted out of the peer's certificate may reach responder
 	// state before the transcript signature proves the sender owns it:
 	// every step up to here is reproducible by any node that holds the
 	// fabric IPK, so an unauthenticated Sigma3 could otherwise install
-	// another member's identity on this exchange. matter.js keeps the
-	// decoded subject in locals across verifyEcdsa and only then builds
-	// the secure session from peerNodeId + caseAuthenticatedTags
-	// (packages/protocol/src/session/case/CaseServer.ts:302-327).
-	if err := verifyTranscript(initOpPub, tbe3.Signature, tbe3.InitiatorNOC, tbe3.InitiatorICAC, r.initEphPub, r.ephPubBytes); err != nil {
+	// another member's identity on this exchange. peer stays a local
+	// until verifyTranscript returns nil. matter.js keeps the decoded
+	// subject in locals across verifyEcdsa and only then builds the
+	// secure session from peerNodeId + caseAuthenticatedTags
+	// (packages/protocol/src/session/case/CaseServer.ts:298-327).
+	if err := verifyTranscript(peer.PublicKey, tbe3.Signature, tbe3.InitiatorNOC, tbe3.InitiatorICAC, r.initEphPub, r.ephPubBytes); err != nil {
 		return err
-	}
-
-	// Lift the peer's NodeID out of the now-authenticated NOC
-	// (PeerNodeIDExtractor). The value is the session's subject and rides
-	// into the secure channel's AES-CCM nonce (Matter §4.5.1.4) so we can
-	// authenticate the peer's outbound packets. A responder with an
-	// identity fails closed when the verifier exposes no node id or
-	// cannot read it: matter.js reads it from the NOC unconditionally
-	// (CaseServer.ts:298-307), and a session with subject 0 would match no
-	// ACL entry it should.
-	if extractor, ok := r.verifier.(PeerNodeIDExtractor); ok {
-		pid, perr := extractor.PeerNodeIDFromNOC(tbe3.InitiatorNOC)
-		switch {
-		case perr == nil:
-			r.peerNodeID = pid
-		case r.identity != nil:
-			return fmt.Errorf("%w: peer NOC node id unreadable: %w", ErrPeerIdentityMismatch, perr)
-		}
-	} else if r.identity != nil {
-		return fmt.Errorf("%w: the peer verifier exposes no NOC node id", ErrPeerIdentityMismatch)
-	}
-	// Lift CASE Authenticated Tags out of the same NOC subject for the
-	// ACL gate's per-subject match (Matter §9.10.5.6). The tag set is
-	// replaced, never merged: a peer whose NOC carries no CATs must end
-	// up with none, otherwise it inherits every CAT-scoped ACE written
-	// for whoever held this responder before it. An extractor that
-	// errors or reports no CATs leaves r.peerCATs nil — the ACL gate
-	// then only matches operational-node-id ACEs.
-	r.peerCATs = nil
-	if extractor, ok := r.verifier.(PeerCATsExtractor); ok {
-		if cats, cerr := extractor.PeerCATsFromNOC(tbe3.InitiatorNOC); cerr == nil && len(cats) > 0 {
-			r.peerCATs = append([]uint32(nil), cats...)
-		}
 	}
 
 	// Secure-session salt = IPK || SHA256(sigma1 || sigma2 || sigma3).
@@ -1377,6 +1310,18 @@ func (r *Responder) verifySigma3Locked(sigma3Bytes []byte) error {
 	copy(r.keys.I2RKey[:], final[0:SessionKeySize])
 	copy(r.keys.R2IKey[:], final[SessionKeySize:2*SessionKeySize])
 	copy(r.keys.AttestationChallenge[:], final[2*SessionKeySize:3*SessionKeySize])
+
+	// The peer is authenticated and the keys are derived; its subject
+	// becomes the session's, last, so a failed derivation leaves none. The
+	// NodeID rides into the secure channel's AES-CCM nonce (Matter
+	// §4.5.1.4). The tag set is replaced, never merged: a peer whose NOC
+	// carries no CATs ends up with none, otherwise it would inherit every
+	// CAT-scoped ACE written for whoever held this responder before it.
+	r.peerNodeID = peer.NodeID
+	r.peerCATs = nil
+	if len(peer.CATs) > 0 {
+		r.peerCATs = append([]uint32(nil), peer.CATs...)
+	}
 	return nil
 }
 

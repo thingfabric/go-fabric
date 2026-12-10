@@ -3,7 +3,11 @@
 
 package node
 
-import "sync"
+import (
+	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // sessionEvents turns the session table's and the subscription engine's
 // changes into the Observers' session hooks, as matter.js's
@@ -20,15 +24,15 @@ type sessionEvents struct {
 	mu sync.Mutex
 	// known are the announced sessions, by id — matter.js's
 	// state.sessions.
-	known map[uint16]SessionInfo
+	known map[datatype.SessionID]SessionInfo
 	// announcing are the sessions opened is announcing, by id; true once
 	// a close arrived meanwhile, which opened then reports after the open.
-	announcing map[uint16]bool
+	announcing map[datatype.SessionID]bool
 }
 
 // info is the session id as the facade reports it now; ok is false for a
 // session the table does not hold.
-func (e *sessionEvents) info(id uint16) (SessionInfo, bool) {
+func (e *sessionEvents) info(id datatype.SessionID) (SessionInfo, bool) {
 	n := e.n
 	if n == nil || n.sec == nil {
 		return SessionInfo{}, false
@@ -51,17 +55,17 @@ func (e *sessionEvents) info(id uint16) (SessionInfo, bool) {
 // observer sees an open before its close and no session stays recorded
 // as open (TestSessionClosedWhileOpenedRecordsItLeavesNoOpenSession,
 // TestSessionClosedDuringItsOpenHookReportsOpenBeforeClose).
-func (e *sessionEvents) opened(id uint16) {
+func (e *sessionEvents) opened(id datatype.SessionID) {
 	info, ok := e.info(id)
 	if !ok || info.PASE {
 		return
 	}
 	e.mu.Lock()
 	if e.known == nil {
-		e.known = map[uint16]SessionInfo{}
+		e.known = map[datatype.SessionID]SessionInfo{}
 	}
 	if e.announcing == nil {
-		e.announcing = map[uint16]bool{}
+		e.announcing = map[datatype.SessionID]bool{}
 	}
 	e.known[id] = info
 	e.announcing[id] = false
@@ -93,7 +97,7 @@ func (e *sessionEvents) opened(id uint16) {
 }
 
 // inTable reports whether the session table still holds id.
-func (e *sessionEvents) inTable(id uint16) bool {
+func (e *sessionEvents) inTable(id datatype.SessionID) bool {
 	n := e.n
 	if n == nil || n.sec == nil {
 		return false
@@ -105,7 +109,7 @@ func (e *sessionEvents) inTable(id uint16) bool {
 // closed reports an announced session's close with its last state
 // (#sessionClosed, SessionsBehavior.ts:66-73); a session whose open is
 // still being announced has its close reported by opened, after the open.
-func (e *sessionEvents) closed(id uint16) {
+func (e *sessionEvents) closed(id datatype.SessionID) {
 	e.mu.Lock()
 	if _, pending := e.announcing[id]; pending {
 		e.announcing[id] = true
@@ -123,7 +127,7 @@ func (e *sessionEvents) closed(id uint16) {
 
 // subscriptionsChanged reports an announced session's new subscription
 // count (#subscriptionsChanged, SessionsBehavior.ts:75-93).
-func (e *sessionEvents) subscriptionsChanged(id uint16) {
+func (e *sessionEvents) subscriptionsChanged(id datatype.SessionID) {
 	e.mu.Lock()
 	info, ok := e.known[id]
 	e.mu.Unlock()

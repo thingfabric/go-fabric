@@ -11,10 +11,12 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The origin audits of the LevelControl server (gate-2 consumer, defects 1
@@ -26,11 +28,11 @@ import (
 
 func moveTo(level uint8) spectest.OriginCase {
 	return spectest.OriginCase{
-		Name: "command", Want: contract.OriginCommand, Attributes: []uint32{levelcontrol.AttrCurrentLevel},
+		Name: "command", Want: contract.OriginCommand, Attributes: []datatype.AttributeID{lvldef.AttrCurrentLevel},
 		Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			ctx := contract.WithOrigin(context.Background(), contract.OriginCommand)
-			if _, err := srv.MatterInvoke(ctx, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: level, OptionsMask: levelcontrol.OptionExecuteIfOff, OptionsOverride: levelcontrol.OptionExecuteIfOff}); err != nil {
+			if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: level, OptionsMask: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff), OptionsOverride: lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff), TransitionTime: spec.NullOf[uint16]()}); err != nil {
 				tb.Fatal(err)
 			}
 		},
@@ -52,14 +54,14 @@ func TestHeldLevelControlOrigins(t *testing.T) {
 		}
 		return srv
 	},
-		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []uint32{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, srv contract.ClusterServer) {
+		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{lvldef.AttrCurrentLevel}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			if err := lvldef.Wrap(srv).Set(lvldef.Patch{CurrentLevel: ptr(uint8(20))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
 		moveTo(200),
-		spectest.OriginCase{Name: "OnOff turns on", Want: contract.OriginCommand, Attributes: []uint32{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
+		spectest.OriginCase{Name: "OnOff turns on", Want: contract.OriginCommand, Attributes: []datatype.AttributeID{lvldef.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
 			tb.Helper()
 			// OnLevel is set before the audit listens (the server's own
 			// state); OnOff turning on by a command moves the level to it,
@@ -70,9 +72,9 @@ func TestHeldLevelControlOrigins(t *testing.T) {
 				tb.Fatal(err)
 			}
 		}},
-		spectest.Write(levelcontrol.AttrOptions, uint64(levelcontrol.OptionExecuteIfOff)),
-		spectest.Write(levelcontrol.AttrOnLevel, uint64(30)),
-		spectest.Write(levelcontrol.AttrStartUpCurrentLevel, uint64(77)),
+		spectest.Write(lvldef.AttrOptions, uint64(levelcontrol.OptionExecuteIfOff)),
+		spectest.Write(lvldef.AttrOnLevel, uint64(30)),
+		spectest.Write(lvldef.AttrStartUpCurrentLevel, uint64(77)),
 	)
 }
 
@@ -86,17 +88,17 @@ func TestPortLevelControlOrigins(t *testing.T) {
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 		d = newDevice(10, true)
-		return levelcontrol.NewServer(levelcontrol.Config{Source: d, Lighting: true})
+		return mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	},
-		spectest.OriginCase{Name: "the device moved", Want: contract.OriginHostSet, Attributes: []uint32{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
+		spectest.OriginCase{Name: "the device moved", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{lvldef.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
 			tb.Helper()
 			if err := d.MoveToLevel(context.Background(), lvldef.MoveToLevelRequest{Level: 40}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
 		moveTo(200),
-		spectest.Write(levelcontrol.AttrOptions, uint64(levelcontrol.OptionExecuteIfOff)),
-		spectest.Write(levelcontrol.AttrOnLevel, uint64(30)),
+		spectest.Write(lvldef.AttrOptions, uint64(levelcontrol.OptionExecuteIfOff)),
+		spectest.Write(lvldef.AttrOnLevel, uint64(30)),
 	)
 }
 
@@ -111,7 +113,7 @@ func TestEngineLevelControlOrigins(t *testing.T) {
 		d = newDevice(10, true)
 		return engineServer(d, nil)
 	},
-		spectest.OriginCase{Name: "the device moved", Want: contract.OriginHostSet, Attributes: []uint32{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
+		spectest.OriginCase{Name: "the device moved", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{lvldef.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
 			tb.Helper()
 			if err := d.MoveToLevel(context.Background(), lvldef.MoveToLevelRequest{Level: 40}); err != nil {
 				tb.Fatal(err)
@@ -131,19 +133,19 @@ func TestEngineLevelControlOrigins(t *testing.T) {
 func TestHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting, CurrentLevel: ptr(uint8(10))})
+		srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting, CurrentLevel: ptr(uint8(10))})
 		if err != nil {
 			t.Fatal(err)
 		}
 		var host []contract.Origin
 		srv.OnAttributeChange(func(c contract.Change) {
-			if slices.Contains(c.Attributes, levelcontrol.AttrCurrentLevel) {
+			if slices.Contains(c.Attributes, lvldef.AttrCurrentLevel) {
 				host = append(host, c.Origin)
 			}
 		})
 		onWire := listen(t, srv)
 		for _, l := range []uint8{20, 30, 40} {
-			if err := srv.SetAttributes(map[uint32]any{levelcontrol.AttrCurrentLevel: l}); err != nil {
+			if err := srv.SetAttributes(specbase.Values{lvldef.AttrCurrentLevel: l}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -170,7 +172,7 @@ func TestHostSeesEveryStepOfATransition(t *testing.T) {
 		srv := engineServer(d, nil)
 		host := observe(t, srv)
 		onWire := listen(t, srv)
-		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 254, TransitionTime: u16(50)}); err != nil {
+		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 254, TransitionTime: nullable(u16(50))}); err != nil {
 			t.Fatal(err)
 		}
 		sleep(10 * time.Second)

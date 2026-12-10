@@ -20,11 +20,15 @@ import (
 	"testing"
 	"time"
 
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -59,7 +63,7 @@ type nodeLightOptions struct {
 	options uint8
 	// color, when set, adds the ColorControl server of a colour
 	// temperature light; its OnOff and Clock are filled in.
-	color *light.ColorControlServerConfig
+	color *light.Config
 	// clock, when set, paces the LevelControl server instead of the
 	// site's clock — a test that counts the server's own timers.
 	clock clock.Clock
@@ -83,7 +87,7 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 	}
 	d := newDevice(o.level, o.on)
 	d.onLevel, d.options = o.onLevel, o.options
-	onOffSrv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[uint32]any{onoff.AttrOnOff: o.on}, Bridged: true, TimeSource: site.Clock()})
+	onOffSrv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Initial: map[datatype.AttributeID]any{onoffdef.AttrOnOff: o.on}, Bridged: true, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,26 +98,26 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 	if o.color != nil {
 		cfg := *o.color
 		cfg.OnOff, cfg.Clock = l.lamp, site.Clock()
-		color, err := light.NewColorControl(cfg)
+		color, err := light.New(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
 		l.color, tr.ColorTemperature, deviceType = color, color, deviceTypeColorTemperatureLight
 	}
-	l.srv = levelcontrol.NewServer(levelcontrol.Config{Source: d, Lighting: true, Transitions: tr})
+	l.srv = mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Transitions: tr}))
 	servers = append(servers, l.srv)
 	if l.color != nil {
 		servers = append(servers, l.color)
 	}
-	l.dev = site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{fabrictest.Endpoint("light:1", deviceType, servers...)}})
+	l.dev = site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{fabrictest.Endpoint("light:1", datatype.DeviceTypeID(deviceType), servers...)}})
 	return l
 }
 
 // invoke is one local command on the light's LevelControl server.
-func (l *nodeLight) invoke(t *testing.T, cmd uint32, fields any) {
+func (l *nodeLight) invoke(t *testing.T, cmd datatype.CommandID, fields any) {
 	t.Helper()
 	if err := l.dev.Act(func(*node.Node) error {
-		_, err := l.srv.MatterInvoke(context.Background(), cmd, fields)
+		_, err := l.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, forCommand(cmd, fields))
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -130,7 +134,7 @@ func (l *nodeLight) advance(n int, d time.Duration) {
 // mireds reads ColorTemperatureMireds.
 func (l *nodeLight) mireds(t *testing.T) uint16 {
 	t.Helper()
-	v, ok := l.color.MatterRead(colorTemperatureMireds)
+	v, ok := l.color.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(colorTemperatureMireds))
 	m, isU16 := v.(uint16)
 	if !ok || !isU16 {
 		t.Fatalf("ColorTemperatureMireds %v (%T)", v, v)
@@ -140,3 +144,28 @@ func (l *nodeLight) mireds(t *testing.T) uint16 {
 
 // colorTemperatureMireds is ColorControl's ColorTemperatureMireds (0x0007).
 const colorTemperatureMireds uint32 = 0x0007
+
+// forCommand is req as the request cmd takes: a WithOnOff command takes
+// its own generated request, whose payload the plain one shares, so a
+// table written in the plain requests reaches either command.
+func forCommand(cmd datatype.CommandID, req any) any {
+	switch cmd {
+	case lvldef.CmdMoveToLevelWithOnOff:
+		if r, ok := req.(lvldef.MoveToLevelRequest); ok {
+			return lvldef.MoveToLevelWithOnOffRequest(r)
+		}
+	case lvldef.CmdMoveWithOnOff:
+		if r, ok := req.(lvldef.MoveRequest); ok {
+			return lvldef.MoveWithOnOffRequest(r)
+		}
+	case lvldef.CmdStepWithOnOff:
+		if r, ok := req.(lvldef.StepRequest); ok {
+			return lvldef.StepWithOnOffRequest(r)
+		}
+	case lvldef.CmdStopWithOnOff:
+		if r, ok := req.(lvldef.StopRequest); ok {
+			return lvldef.StopWithOnOffRequest(r)
+		}
+	}
+	return req
+}
