@@ -22,7 +22,7 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	ipk := newCaseTestIPK(t)
 	initID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
 	respID := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
-	initiator := sigma.NewInitiator(initID, caseTestVerifier{}, 0x1001, [32]byte{0xDE, 0xAD, 0xBE, 0xEF})
+	initiator := newFixtureInitiator(t, initID, caseTestVerifier{}, 0x1001)
 	var released []uint16
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 		a := NewCaseAdapter(sigma.NewResponder(respID, caseTestVerifier{}, 0x2001))

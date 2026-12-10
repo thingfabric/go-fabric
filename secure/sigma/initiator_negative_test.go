@@ -67,7 +67,7 @@ func TestInitiatorRejectsSigma2WithForeignTranscriptSignature(t *testing.T) {
 		ipk := fabricIPK()
 		initID := newTestIdentity(t, 0xAAAA, 1, ipk)
 		respID := newTestIdentity(t, 0xBBBB, 1, ipk)
-		initiator := NewInitiator(initID, testVerifier{}, 0x1001, [32]byte{0x01})
+		initiator := newFixtureInitiator(t, initID, testVerifier{}, 0x1001)
 		responder := NewResponder(impostorKey(t, respID), testVerifier{}, 0x2001)
 		s1, err := initiator.GenerateSigma1()
 		if err != nil {
@@ -77,7 +77,7 @@ func TestInitiatorRejectsSigma2WithForeignTranscriptSignature(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := initiator.ProcessSigma2(sigma2); !errors.Is(err, ErrSignatureInvalid) {
+		if _, err := initiator.ProcessSigma2Bytes(sigma2.Marshal()); !errors.Is(err, ErrSignatureInvalid) {
 			t.Fatalf("ProcessSigma2 err = %v, want ErrSignatureInvalid", err)
 		}
 		if _, ok := initiator.SessionKeys(); ok {

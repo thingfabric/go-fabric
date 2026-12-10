@@ -15,7 +15,7 @@ import (
 // addresses the given fabric identity, and returns both the wire bytes and the
 // ephemeral private key required to later process the Sigma2 reply.
 //
-// NewInitiator cannot be used directly here because it generates the random
+// NewPeerInitiator is not used here because its initiator draws the random
 // nonce inside GenerateSigma1 — the DestinationID depends on that nonce, so
 // it can only be computed after the nonce is known.  This helper generates the
 // nonce first, derives the DestinationID from it, then builds the Sigma1
@@ -118,7 +118,7 @@ func TestResponder_MultiFabric_SequentialHandshakeIsolation(t *testing.T) {
 		//
 		// Use a fresh Initiator with destID=[32]byte{} for Sigma2/Sigma3
 		// processing only — we supply the already-generated sigma1Bytes
-		// through a fresh NewInitiator + GenerateSigma1 pathway that
+		// through an Initiator built from its fields (below) that
 		// bakes in the correct DestinationID.
 
 		destID := ComputeDestinationID(
@@ -151,6 +151,7 @@ func TestResponder_MultiFabric_SequentialHandshakeIsolation(t *testing.T) {
 			verifier:    verifier,
 			sessionID:   0x9000,
 			dest:        destID,
+			peerNodeID:  fabricIdent.NodeID,
 			ephPriv:     initEphPriv,
 			ephPubBytes: initEphPub,
 			sigma1Bytes: sigma1Bytes,
@@ -158,7 +159,7 @@ func TestResponder_MultiFabric_SequentialHandshakeIsolation(t *testing.T) {
 			state:       initiatorStateSigma1Sent,
 		}
 
-		sigma3Bytes, err := init.ProcessSigma2(sigma2)
+		sigma3Bytes, err := init.ProcessSigma2Bytes(sigma2.Marshal())
 		if err != nil {
 			t.Fatalf("%s: ProcessSigma2: %v", label, err)
 		}

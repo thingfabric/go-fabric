@@ -96,7 +96,7 @@ func pairedCaseAdapter(t *testing.T) (*CaseAdapter, *sigma.Initiator, *sigma.Res
 	initID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
 	respID := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := caseTestVerifier{}
-	initiator := sigma.NewInitiator(initID, verifier, 0x1001, [32]byte{0xDE, 0xAD, 0xBE, 0xEF})
+	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
 	responder := sigma.NewResponder(respID, verifier, 0x2001)
 	return NewCaseAdapter(responder), initiator, responder
 }
@@ -228,7 +228,7 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 		t.Fatalf("Responder.ProcessSigma1 replay: %v", err)
 	}
 
-	sigma3Bytes, err := initiator.ProcessSigma2(sigma2Struct)
+	sigma3Bytes, err := initiator.ProcessSigma2Bytes(sigma2Struct.Marshal())
 	if err != nil {
 		t.Fatalf("Initiator.ProcessSigma2: %v", err)
 	}
@@ -298,7 +298,7 @@ func TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Responder.ProcessSigma1 replay: %v", err)
 	}
-	sigma3Bytes, err := initiator.ProcessSigma2(sigma2Struct)
+	sigma3Bytes, err := initiator.ProcessSigma2Bytes(sigma2Struct.Marshal())
 	if err != nil {
 		t.Fatalf("Initiator.ProcessSigma2: %v", err)
 	}
@@ -348,7 +348,7 @@ func TestCaseAdapter_ProcessSigma3_CallbackErrorBubbles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Responder.ProcessSigma1 replay: %v", err)
 	}
-	sigma3Bytes, err := initiator.ProcessSigma2(sigma2Struct)
+	sigma3Bytes, err := initiator.ProcessSigma2Bytes(sigma2Struct.Marshal())
 	if err != nil {
 		t.Fatalf("Initiator.ProcessSigma2: %v", err)
 	}
@@ -570,7 +570,7 @@ func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 		t.Fatalf("ProcessSigma1 #1: %v", err)
 	}
 	sigma2Struct, _ := responder.ProcessSigma1(sigma1Bytes)
-	sigma3Bytes, _ := initiator.ProcessSigma2(sigma2Struct)
+	sigma3Bytes, _ := initiator.ProcessSigma2Bytes(sigma2Struct.Marshal())
 	if _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
 		t.Fatalf("ProcessSigma3 #1: %v", err)
 	}
@@ -584,12 +584,7 @@ func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 	// Sigma3 can re-fire onEstablished. The IPK mismatch means we
 	// cannot finish handshake #2 here; reaching ProcessSigma1 success
 	// is enough to exercise the reset branch.
-	initiator2 := sigma.NewInitiator(
-		newCaseTestIdentity(t, 0xCCCC, 1, [16]byte{}),
-		caseTestVerifier{},
-		0x1002,
-		[32]byte{0xCA, 0xFE},
-	)
+	initiator2 := newFixtureInitiator(t, newCaseTestIdentity(t, 0xCCCC, 1, [16]byte{}), caseTestVerifier{}, 0x1002)
 	sigma1Bytes2, err := initiator2.GenerateSigma1()
 	if err != nil {
 		t.Fatalf("GenerateSigma1 #2: %v", err)
