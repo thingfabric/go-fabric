@@ -21,7 +21,7 @@ radio side and the network side are documented in the operations guide,
 [Wi-Fi provisioning](./operations.md#wi-fi-provisioning).
 
 ```go
-radio, err := bluez.NewPeripheral("hci0")
+radio, err := bluez.NewPeripheral(ctx, "hci0")
 if err != nil {
 	return err
 }

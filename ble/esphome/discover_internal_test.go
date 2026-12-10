@@ -42,7 +42,7 @@ func TestDegenerateInstances(t *testing.T) {
 			if err != nil || len(ps) != 0 {
 				t.Fatalf("Discover = %v, %v; want nothing", ps, err)
 			}
-			if _, err := NewCentral(nil, o); !errors.Is(err, ErrNoProxies) {
+			if _, err := NewCentral(t.Context(), nil, o); !errors.Is(err, ErrNoProxies) {
 				t.Fatalf("NewCentral = %v, want ErrNoProxies", err)
 			}
 			if dials != 0 {

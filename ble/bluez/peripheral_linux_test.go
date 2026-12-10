@@ -30,7 +30,7 @@ func newTestPeripheral(t *testing.T) (*peripheral, *fakeBus) {
 	b := newFakeBus()
 	// The retry pause in milliseconds (R5-test-5505): the retry tests run
 	// on it.
-	p, err := newPeripheral(b, testAdapter, peripheralConfig{pause: 10 * time.Millisecond})
+	p, err := newPeripheral(t.Context(), b, testAdapter, peripheralConfig{pause: 10 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func serveRegistered(t *testing.T, svc contract.GATTService, accept func(contrac
 
 // TestNewPeripheralNeedsTheAdapter: an adapter BlueZ does not have.
 func TestNewPeripheralNeedsTheAdapter(t *testing.T) {
-	if _, err := newPeripheral(newFakeBus(), "/org/bluez/hci7", peripheralConfig{}); !errors.Is(err, ErrNoAdapter) {
+	if _, err := newPeripheral(t.Context(), newFakeBus(), "/org/bluez/hci7", peripheralConfig{}); !errors.Is(err, ErrNoAdapter) {
 		t.Fatalf("err = %v, want ErrNoAdapter", err)
 	}
 }
@@ -969,7 +969,7 @@ func TestNewPeripheralIsBounded(t *testing.T) {
 	b.failWith(methodGetManaged, errHang)
 	done := make(chan error, 1)
 	go func() {
-		_, err := newPeripheral(b, testAdapter, peripheralConfig{})
+		_, err := newPeripheral(t.Context(), b, testAdapter, peripheralConfig{})
 		done <- err
 	}()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*peripheralTimeout)

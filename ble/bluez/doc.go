@@ -55,9 +55,28 @@ import (
 	"fmt"
 )
 
+// The adapter, the sentinels and the error type are declared here, without
+// a build tag, so code that names them builds on every platform; only the
+// constructors' bodies are Linux's (review #158).
+
+// DefaultAdapter is the adapter NewCentral and NewPeripheral use for an
+// empty name.
+const DefaultAdapter = "hci0"
+
 // ErrUnsupported is NewCentral or NewPeripheral on a platform without
 // BlueZ.
 var ErrUnsupported = errors.New("bluez: BlueZ is only available on Linux")
+
+// ErrNoAdapter is NewCentral or NewPeripheral naming an adapter BlueZ does
+// not have.
+var ErrNoAdapter = errors.New("bluez: no such adapter")
+
+// ErrServing is a contract.GATTPeripheral.RegisterService while the
+// Matter GATT service is registered — from its registration until its
+// contract.GATTService.Serve returned, or Close ended a registration that
+// was never served — and a second Serve of one registration. The node
+// registers one service at a time.
+var ErrServing = errors.New("bluez: the Matter GATT service is registered already")
 
 // ErrNoMatterService is a Connect to a peripheral whose GATT database has
 // no Matter service with C1 and C2 — matter.js's "Missing required Matter

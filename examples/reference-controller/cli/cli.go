@@ -40,14 +40,15 @@ import (
 // Options is what the program that runs the command line supplies.
 type Options struct {
 	// Central opens the BLE central on an adapter (--ble-adapter) for
-	// pair --ble; nil is a build without BLE.
-	Central func(adapter string) (ble.Central, error)
+	// pair --ble; nil is a build without BLE. ctx bounds the opening,
+	// not the central.
+	Central func(ctx context.Context, adapter string) (ble.Central, error)
 	// Proxies opens the BLE central over ESPHome Bluetooth proxies
 	// (--bluetooth-proxy host[:port][,key], repeatable;
 	// --bluetooth-proxy-discover with --bluetooth-proxy-key name=key,
 	// repeatable, and --bluetooth-proxy-allow-plaintext) for pair; nil is
-	// a build without them.
-	Proxies func(flags ProxyFlags, log *slog.Logger) (ble.Central, error)
+	// a build without them. ctx bounds the opening, not the central.
+	Proxies func(ctx context.Context, flags ProxyFlags, log *slog.Logger) (ble.Central, error)
 }
 
 // ProxyFlags are pair's ESPHome Bluetooth proxy flags.
@@ -176,9 +177,9 @@ type env struct {
 	// opens the DCL trust store.
 	attests bool
 	// central is Options.Central.
-	central func(adapter string) (ble.Central, error)
+	central func(ctx context.Context, adapter string) (ble.Central, error)
 	// proxies is Options.Proxies.
-	proxies func(flags ProxyFlags, log *slog.Logger) (ble.Central, error)
+	proxies func(ctx context.Context, flags ProxyFlags, log *slog.Logger) (ble.Central, error)
 	// ownNode is set by a command that needs the controller as a node of
 	// its fabric — the group sender, the OTA provider (group, ota): the
 	// stack opens the controller with its OTA push. The name is from the

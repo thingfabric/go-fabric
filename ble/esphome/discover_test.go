@@ -165,18 +165,18 @@ func TestDiscoverRefusals(t *testing.T) {
 	if _, err := esphome.Discover(t.Context(), esphome.Options{Discover: &esphome.DiscoverOptions{}}); !errors.Is(err, esphome.ErrNoBrowser) {
 		t.Fatalf("no browser: %v", err)
 	}
-	if _, err := esphome.NewCentral(nil, esphome.Options{Discover: &esphome.DiscoverOptions{}}); !errors.Is(err, esphome.ErrNoBrowser) {
+	if _, err := esphome.NewCentral(t.Context(), nil, esphome.Options{Discover: &esphome.DiscoverOptions{}}); !errors.Is(err, esphome.ErrNoBrowser) {
 		t.Fatalf("NewCentral without a browser: %v", err)
 	}
 	// Nothing given and nothing advertised.
 	n := esphometest.NewNetwork()
-	_, err := esphome.NewCentral(nil, esphome.Options{Discover: &esphome.DiscoverOptions{Browser: names(t, n), Timeout: browseWindow}})
+	_, err := esphome.NewCentral(t.Context(), nil, esphome.Options{Discover: &esphome.DiscoverOptions{Browser: names(t, n), Timeout: browseWindow}})
 	if !errors.Is(err, esphome.ErrNoProxies) {
 		t.Fatalf("nothing discovered: %v", err)
 	}
 	// Advertised, but no proxy for commissioning.
 	n.Advertise(fake(t, esphometest.Options{Name: "passive", FeatureFlags: wire.FeaturePassiveScan}))
-	_, err = esphome.NewCentral(nil, esphome.Options{Discover: &esphome.DiscoverOptions{Browser: names(t, n), Timeout: browseWindow}})
+	_, err = esphome.NewCentral(t.Context(), nil, esphome.Options{Discover: &esphome.DiscoverOptions{Browser: names(t, n), Timeout: browseWindow}})
 	if !errors.Is(err, esphome.ErrNoProxies) {
 		t.Fatalf("only a passive proxy: %v", err)
 	}

@@ -51,13 +51,6 @@ const (
 	readvertiseMax   = 30 * time.Second
 )
 
-// ErrServing is a [contract.GATTPeripheral.RegisterService] while the
-// Matter GATT service is registered — from its registration until its
-// [contract.GATTService.Serve] returned, or Close ended a registration that
-// was never served — and a second Serve of one registration. The node
-// registers one service at a time.
-var ErrServing = errors.New("bluez: the Matter GATT service is registered already")
-
 // Method and signal names of the exported side.
 const (
 	methodProps       = ifaceProperties
@@ -81,14 +74,17 @@ const (
 // notify socket (BlueZ 5.80 and later) or taken from C2's Confirm method
 // (BlueZ up to 5.73) — connectedhomeip's note on the versions between
 // (src/platform/Linux/bluez/BluezConnection.cpp:220-223 at 6170af84)
-// applies here too.
-func NewPeripheral(adapter string) (contract.GATTPeripheral, error) {
-	return NewPeripheralWithOptions(PeripheralOptions{Adapter: adapter})
+// applies here too. ctx bounds the construction — the dial and the read of
+// BlueZ's objects, which peripheralTimeout bounds as well — not the
+// peripheral, which lives until its Close; a ctx that ends first fails
+// NewPeripheral with ctx's error.
+func NewPeripheral(ctx context.Context, adapter string) (contract.GATTPeripheral, error) {
+	return NewPeripheralWithOptions(ctx, PeripheralOptions{Adapter: adapter})
 }
 
 // NewPeripheralWithOptions is [NewPeripheral] configured by o: the adapter
 // and the logger that receives the peripheral's diagnostics.
-func NewPeripheralWithOptions(o PeripheralOptions) (contract.GATTPeripheral, error) {
+func NewPeripheralWithOptions(ctx context.Context, o PeripheralOptions) (contract.GATTPeripheral, error) {
 	adapter := o.Adapter
 	if adapter == "" {
 		adapter = DefaultAdapter
@@ -98,11 +94,11 @@ func NewPeripheralWithOptions(o PeripheralOptions) (contract.GATTPeripheral, err
 		log = slog.Default()
 	}
 	path := adapterPath(adapter)
-	b, err := dialSystemBus(path)
+	b, err := dialSystemBus(ctx, path)
 	if err != nil {
 		return nil, err
 	}
-	p, err := newPeripheral(b, path, peripheralConfig{log: log, pause: readvertiseFirst})
+	p, err := newPeripheral(ctx, b, path, peripheralConfig{log: log, pause: readvertiseFirst})
 	if err != nil {
 		_ = b.Close()
 		return nil, err
@@ -231,9 +227,10 @@ var (
 	_ contract.GATTService    = (*gattService)(nil)
 )
 
-// newPeripheral is the peripheral over b: the adapter must exist.
-func newPeripheral(b bus, adapter dbus.ObjectPath, cfg peripheralConfig) (*peripheral, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), peripheralTimeout)
+// newPeripheral is the peripheral over b: the adapter must exist. ctx
+// bounds the read of BlueZ's objects beside peripheralTimeout.
+func newPeripheral(ctx context.Context, b bus, adapter dbus.ObjectPath, cfg peripheralConfig) (*peripheral, error) {
+	ctx, cancel := context.WithTimeout(ctx, peripheralTimeout)
 	defer cancel()
 	objs, err := getManagedObjects(ctx, b)
 	if err != nil {

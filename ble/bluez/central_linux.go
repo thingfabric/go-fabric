@@ -52,27 +52,25 @@ const defaultLEATTMTU = 23
 // (NobleBleClient.ts:189-195).
 const matterServiceDataLength = 8
 
-// ErrNoAdapter is NewCentral naming an adapter BlueZ does not have.
-var ErrNoAdapter = errors.New("bluez: no such adapter")
-
-// DefaultAdapter is the adapter NewCentral uses for an empty name.
-const DefaultAdapter = "hci0"
-
 // NewCentral is a [ble.Central] on the BlueZ adapter (hci0 when empty)
-// over the system bus. The returned value also has Close, which releases
-// the bus. Reaching org.bluez needs system-bus rights: membership in the
-// bluetooth group on most distributions, or a polkit rule; without them
-// the first call fails with org.freedesktop.DBus.Error.AccessDenied.
-func NewCentral(adapter string) (ble.Central, error) {
+// over the system bus. ctx bounds the construction — the dial and the
+// read of BlueZ's objects, which objectsTimeout bounds as well — not the
+// central, which lives until its Close; a ctx that ends first fails
+// NewCentral with ctx's error. The returned value also has Close, which
+// releases the bus. Reaching org.bluez needs system-bus rights:
+// membership in the bluetooth group on most distributions, or a polkit
+// rule; without them the first call fails with
+// org.freedesktop.DBus.Error.AccessDenied.
+func NewCentral(ctx context.Context, adapter string) (ble.Central, error) {
 	if adapter == "" {
 		adapter = DefaultAdapter
 	}
 	path := adapterPath(adapter)
-	b, err := dialSystemBus(path)
+	b, err := dialSystemBus(ctx, path)
 	if err != nil {
 		return nil, err
 	}
-	c, err := newCentral(b, path)
+	c, err := newCentral(ctx, b, path)
 	if err != nil {
 		_ = b.Close()
 		return nil, err
@@ -90,6 +88,13 @@ type central struct {
 	// dispatched is closed when the signal loop (dispatch) returned; Close
 	// waits for it.
 	dispatched chan struct{}
+	// work counts the goroutines the signal loop starts for a connection —
+	// a C2 delivery (deliver) and the Disconnect of a peripheral past
+	// maxC2Queue (enqueue); Close waits for them once the loop returned,
+	// so no subscriber runs after Close (review #16, the form of
+	// ble/esphome's Central.wg). Only the loop adds, so every Go happens
+	// before Close's Wait.
+	work sync.WaitGroup
 
 	// mu guards the fields below.
 	mu         sync.Mutex
@@ -113,15 +118,16 @@ var (
 )
 
 // newCentral is the central over b: the adapter must exist; the devices
-// BlueZ already knows give their addresses.
-func newCentral(b bus, adapter dbus.ObjectPath) (*central, error) {
+// BlueZ already knows give their addresses. ctx bounds the read of
+// BlueZ's objects beside objectsTimeout.
+func newCentral(ctx context.Context, b bus, adapter dbus.ObjectPath) (*central, error) {
 	c := &central{
 		bus: b, adapter: adapter, done: make(chan struct{}), dispatched: make(chan struct{}),
 		discovered: map[string][]byte{}, addresses: map[dbus.ObjectPath]string{}, devices: map[string]dbus.ObjectPath{},
 		conns: map[dbus.ObjectPath]*connection{}, connecting: map[dbus.ObjectPath]struct{}{}, notifying: map[dbus.ObjectPath]*connection{},
 		watchers: map[dbus.ObjectPath]map[chan struct{}]struct{}{},
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), objectsTimeout)
+	ctx, cancel := context.WithTimeout(ctx, objectsTimeout)
 	defer cancel()
 	objs, err := getManagedObjects(ctx, b)
 	if err != nil {
@@ -140,8 +146,10 @@ func newCentral(b bus, adapter dbus.ObjectPath) (*central, error) {
 }
 
 // Close stops the central's connections and releases the bus, and
-// returns once the signal loop returned. The scan callback runs on that
-// loop, so it must not call Close. Before the bus goes, every connection
+// returns once the signal loop returned and every C2 delivery and
+// disconnect the loop started did: no scan callback and no C2 subscriber
+// runs after it, and none starts. Both run under Close's wait, so neither
+// may call Close. Before the bus goes, every connection
 // and every device a Connect is in flight for gets Device1.Disconnect,
 // concurrently, each bounded by disconnectTimeout and its error ignored:
 // bluetoothd keeps a link when the bus name that connected it leaves (the
@@ -152,6 +160,7 @@ func (c *central) Close() error {
 	if c.closed {
 		c.mu.Unlock()
 		<-c.dispatched
+		c.work.Wait()
 		return nil
 	}
 	c.closed = true
@@ -178,6 +187,10 @@ func (c *central) Close() error {
 	close(c.done)
 	err := c.bus.Close()
 	<-c.dispatched
+	// The connections are gone (markGone cleared every subscriber), so a
+	// delivery ends after the value in hand; a disconnect ends on the
+	// closed bus.
+	c.work.Wait()
 	return err
 }
 
@@ -882,7 +895,8 @@ const maxC2Queue = btp.MaximumWindowSize
 // enqueue hands a C2 value to the delivery goroutine, starting it. A
 // value past maxC2Queue ends the connection: notifications stop at once,
 // and BlueZ is asked to drop the link on a goroutine of its own, off the
-// signal loop that calls enqueue.
+// signal loop that calls enqueue. Both goroutines are counted in the
+// central's work, which Close waits for.
 func (k *connection) enqueue(v []byte) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -891,13 +905,13 @@ func (k *connection) enqueue(v []byte) {
 	}
 	if len(k.queue) >= maxC2Queue {
 		k.on, k.queue, k.unsubscribe = nil, nil, true
-		go func() { _ = k.Disconnect() }()
+		k.c.work.Go(func() { _ = k.Disconnect() })
 		return
 	}
 	k.queue = append(k.queue, append([]byte(nil), v...))
 	if !k.delivering {
 		k.delivering = true
-		go k.deliver()
+		k.c.work.Go(k.deliver)
 	}
 }
 

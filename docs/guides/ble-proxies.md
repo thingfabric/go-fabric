@@ -53,7 +53,7 @@ presumed taken even when nobody else uses it. When the log shows
 ## Wiring
 
 ```go
-central, err := esphome.NewCentral([]esphome.Proxy{
+central, err := esphome.NewCentral(ctx, []esphome.Proxy{
 	{Addr: "proxy-office.local", Key: officeKey},
 	{Addr: "10.0.0.42:6053", Key: hallKey, Name: "hall"},
 }, esphome.Options{Logger: log})
@@ -70,7 +70,10 @@ node, err := ctl.Pair(ctx, code, controller.PairOptions{
 
 `NewCentral` makes each proxy's first connection: a proxy that refuses fails
 it, and so does every proxy being unreachable; one that is only unreachable
-while another answers is retried in the background. Scanning runs on every
+while another answers is retried in the background. Its `ctx` bounds those
+first connections and the first browse, not the central: a `ctx` that ends
+first fails `NewCentral` with the context's error, and the central lives
+until `Close`. Scanning runs on every
 proxy. A device two proxies see is reported by both, and the connect goes
 through the proxy that last saw it with the strongest signal. A proxy that
 drops is reconnected with backoff (one second, doubling to a minute); a BTP
@@ -122,7 +125,7 @@ browse and the connections.
 A central keeps the discovered set current when `Options.Discover` is set:
 
 ```go
-central, err := esphome.NewCentral(nil, esphome.Options{Logger: log,
+central, err := esphome.NewCentral(ctx, nil, esphome.Options{Logger: log,
 	Discover: &esphome.DiscoverOptions{Browser: names, Keys: keys}})
 ```
 

@@ -258,10 +258,10 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 			var central ble.Central
 			var err error
 			if pf.set() {
-				if central, err = e.proxies(pf, e.log); err != nil {
+				if central, err = e.proxies(ctx, pf, e.log); err != nil {
 					return fmt.Errorf("bluetooth proxies: %w", err)
 				}
-			} else if central, err = e.central(bleAdapter); err != nil {
+			} else if central, err = e.central(ctx, bleAdapter); err != nil {
 				return fmt.Errorf("ble adapter %s: %w", bleAdapter, err)
 			}
 			if c, ok := central.(io.Closer); ok {
