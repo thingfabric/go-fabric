@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11437,
+  "entry_points": 11439,
   "initializers": 393,
   "entry_packages": [
     ".",
@@ -316,9 +316,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27771,
+    "total_exported": 27773,
     "reachable": 21373,
-    "whitelisted": 6379,
+    "whitelisted": 6381,
     "unreachable": 19
   },
   "by_package": [
@@ -31320,6 +31320,13 @@
       "line": 20
     },
     {
+      "package": "endpoint/sqlitestore",
+      "identifier": "ApplyScript",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/sqlitestore/export_test.go",
+      "line": 7
+    },
+    {
       "package": "examples/host-view",
       "identifier": "TestHostViewNode",
       "reason": "auto-whitelist:pattern=test-file",
@@ -42021,6 +42028,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/spake2/spake2_test.go",
       "line": 69
+    },
+    {
+      "package": "store",
+      "identifier": "ApplyScript",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/export_test.go",
+      "line": 21
     },
     {
       "package": "store",
