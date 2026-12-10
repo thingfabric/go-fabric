@@ -2389,7 +2389,7 @@
   },
   {
     "file": "controller/dcl/crl.go",
-    "line": 71,
+    "line": 70,
     "citation": "DclCertificateService.ts:235-241",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "identifier": "parseCrl",
