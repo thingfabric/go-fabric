@@ -157,7 +157,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1936,
+    "line": 1944,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "db91886c",
@@ -167,36 +167,27 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2189,
-    "citation": "NodeSession.ts:367-377",
+    "line": 2201,
+    "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "at": "db021da0",
+    "at": "db91886c",
     "identifier": "gracefulClose",
-    "nearest": 421,
+    "nearest": 492,
     "occurrences": 1
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2196,
-    "citation": "NodeSession.ts:379-382",
+    "line": 2246,
+    "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "initiateForceClose",
-    "nearest": 414,
-    "occurrences": 4
-  },
-  {
-    "file": "bridge/bridge.go",
-    "line": 2234,
-    "citation": "NodeSession.ts:367-377",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "at": "db021da0",
+    "at": "db91886c",
     "identifier": "gracefulClose",
-    "nearest": 421,
+    "nearest": 492,
     "occurrences": 1
   },
   {
     "file": "bridge/bridge.go",
-    "line": 3279,
+    "line": 3278,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "db91886c",
@@ -1409,7 +1400,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 288,
+    "line": 289,
     "citation": "window-covering-cluster.element.ts:130-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "OperationalStatus",
@@ -1418,7 +1409,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 880,
+    "line": 945,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "db91886c",
@@ -2861,7 +2852,7 @@
   },
   {
     "file": "im/subscription/handler_parity_test.go",
-    "line": 294,
+    "line": 295,
     "citation": "packages/node/src/node/server/ServerSubscription.ts:301-311",
     "resolved": "packages/node/src/node/server/ServerSubscription.ts",
     "identifier": "#addOutstandingAttributes",
@@ -2870,7 +2861,7 @@
   },
   {
     "file": "im/subscription/handler_parity_test.go",
-    "line": 343,
+    "line": 344,
     "citation": "packages/node/src/node/server/ServerSubscription.ts:314-337",
     "resolved": "packages/node/src/node/server/ServerSubscription.ts",
     "identifier": "#handleClusterStateChanges",
@@ -2879,7 +2870,7 @@
   },
   {
     "file": "im/subscription/handler_parity_test.go",
-    "line": 352,
+    "line": 353,
     "citation": "packages/node/src/node/server/ServerSubscription.ts:320-322",
     "resolved": "packages/node/src/node/server/ServerSubscription.ts",
     "identifier": "#isClosed",
@@ -2888,7 +2879,7 @@
   },
   {
     "file": "im/subscription/handler_parity_test.go",
-    "line": 416,
+    "line": 417,
     "citation": "packages/node/src/node/server/ServerSubscription.ts:666-668",
     "resolved": "packages/node/src/node/server/ServerSubscription.ts",
     "identifier": "#isClosed",
@@ -2897,7 +2888,7 @@
   },
   {
     "file": "im/subscription/handler_parity_test.go",
-    "line": 447,
+    "line": 448,
     "citation": "packages/node/src/node/server/InteractionServer.ts:549-566",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "identifier": "keepSubscriptions",
@@ -2916,7 +2907,7 @@
   },
   {
     "file": "im/write.go",
-    "line": 577,
+    "line": 573,
     "citation": "AttributeWriteResponse.ts:355-358",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "identifier": "isHeldByOtherWrite",
@@ -3120,7 +3111,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1292,
+    "line": 1297,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",

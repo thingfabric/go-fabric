@@ -95,11 +95,11 @@ func (s *Server) handOffExecutes(withOnOff bool, mask, override uint8) bool {
 // moveToLevelLogic invalidates the current scene (:340); the recall makes
 // the recalled scene current afterwards. On the hand-off path the level
 // reaches the port as such a MoveToLevel, its TransitionTime in whole
-// tenths.
-func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
+// tenths. A failed transition or hand-off is the error.
+func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	v, ok := values[lvldef.AttrCurrentLevel]
 	if !ok || s.src == nil || v < uint64(s.minLevel()) || v > uint64(lvldef.LevelMax) {
-		return
+		return nil
 	}
 	level := uint8(v) //nolint:gosec // within MinLevel..MaxLevel, checked above
 	if s.engine != nil {
@@ -107,7 +107,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 		defer s.cmd.Unlock()
 	}
 	if now, known := s.sourceLevel(); known && now == level {
-		return
+		return nil
 	}
 	if s.engine != nil {
 		var rateFrom func(current float64) float64
@@ -116,10 +116,11 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 			rateFrom = func(current float64) float64 { return (float64(level) - current) / tenths * 10 }
 		}
 		// Each change of CurrentLevel is reported ([Server.observeLevel]).
-		if err := s.transition(ctx, float64(level), 0, rateFrom, false, OptionExecuteIfOff); err == nil {
-			s.invalidateScenes()
+		if err := s.transition(ctx, float64(level), 0, rateFrom, false, OptionExecuteIfOff); err != nil {
+			return err
 		}
-		return
+		s.invalidateScenes()
+		return nil
 	}
 	tenths := uint16(min(transitionMs/100, maxTransitionTenths)) //nolint:gosec // bounded by maxTransitionTenths (native.go)
 	req := lvldef.MoveToLevelRequest{
@@ -130,8 +131,9 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 	err := s.src.MoveToLevel(ctx, req)
 	s.forwarding.Add(-1)
 	if err != nil {
-		return
+		return err
 	}
 	s.observeLevel(nil, contract.OriginCommand)
 	s.invalidateScenes()
+	return nil
 }

@@ -1002,7 +1002,10 @@ func (s *Server) setOperationalState(tx *changetx.Tx, st State) error {
 // also sets OperationalState to Error and emits the OperationalError
 // event, mirroring OperationalStateServer #handleOperationalError; the
 // event goes out only when the value changed, as matter.js reacts to
-// operationalError$Changed.
+// operationalError$Changed. The event goes the one emit path,
+// [Server.EmitEvent]; a setter's event while the server is not in the
+// topology has no event log to record in — the attributes stand and the
+// event is dropped, as alarmbase's SetState drops its Notify.
 func (s *Server) SetOperationalError(e ErrorState) error {
 	return s.setOperationalError(nil, e)
 }
@@ -1024,12 +1027,12 @@ func (s *Server) setOperationalError(tx *changetx.Tx, e ErrorState) error {
 		s.state = StateError
 		changed = append(changed, opdef.AttrOperationalState)
 	}
-	emitter, endpoint := s.emitter, s.endpoint
 	s.mu.Unlock()
 	s.changed(tx, changed...)
-	if e.ID != ErrorNoError && emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterDescribe().ID, opdef.EventOperationalError,
-			s.v.gen.errorEvent(e), s.inst.EventPriority(opdef.EventOperationalError))
+	if e.ID != ErrorNoError {
+		if err := s.EmitEvent(opdef.EventOperationalError, s.v.gen.errorEvent(e)); !errors.Is(err, specserver.ErrNotMounted) {
+			return err
+		}
 	}
 	return nil
 }
@@ -1138,6 +1141,8 @@ func (s *Server) setCountdownTime(tx *changetx.Tx, seconds *uint32) error {
 
 // EmitOperationCompletion raises the OperationCompletion event (info). Its
 // Code must be one of the cluster's error states (NoError for success).
+// It is [Server.EmitEvent]'s one emit path: while the server is not in
+// the topology it is [specserver.ErrNotMounted].
 func (s *Server) EmitOperationCompletion(ev OperationCompletion) error {
 	if !s.inst.Emits(opdef.EventOperationCompletion) {
 		return ErrEventNotDeclared
@@ -1145,13 +1150,7 @@ func (s *Server) EmitOperationCompletion(ev OperationCompletion) error {
 	if !s.v.validError(ev.Code) {
 		return fmt.Errorf("%w: 0x%02X", ErrUnknownError, uint8(ev.Code))
 	}
-	s.mu.Lock()
-	emitter, endpoint := s.emitter, s.endpoint
-	s.mu.Unlock()
-	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterDescribe().ID, opdef.EventOperationCompletion, s.v.gen.completion(ev), s.inst.EventPriority(opdef.EventOperationCompletion))
-	}
-	return nil
+	return s.EmitEvent(opdef.EventOperationCompletion, s.v.gen.completion(ev))
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
@@ -1175,7 +1174,10 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 // OperationCompletion's CompletionErrorCode must be one of the cluster's
 // error states); one
 // while the server is not in the topology (no endpoint or no emitter) is
-// [specserver.ErrNotMounted].
+// [specserver.ErrNotMounted]. It is the one emit path:
+// [Server.EmitOperationCompletion] and [Server.SetOperationalError] go
+// through it (review finding #149), the setter dropping the event it
+// cannot emit yet.
 func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	s.mu.Lock()
 	endpoint, mounted := s.endpoint, s.mounted && s.emitter != nil

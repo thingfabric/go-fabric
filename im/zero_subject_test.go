@@ -46,7 +46,7 @@ func TestZeroSubjectIsRefusedAtTheWriteGate(t *testing.T) {
 	for _, s := range notPeers {
 		d := &grantingDispatcher{}
 		path := ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0x4001, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-		resp := HandleWriteRequest(context.Background(), d, s, WriteRequest{Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(1)}}}})
+		resp := HandleWrite(context.Background(), d, s, WriteRequest{Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(1)}}}}).Response
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess {
 			t.Fatalf("%v: responses %+v, want one UnsupportedAccess", s.AuthMode, resp.Responses)
 		}
@@ -80,7 +80,7 @@ func TestZeroSubjectIsRefusedAtTheGroupGates(t *testing.T) {
 			t.Errorf("%v: group invoke: %+v, want nothing processed", s.AuthMode, report)
 		}
 		write := WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}, Value: AttributeValue{Value: uint16(1)}}}}
-		HandleGroupWriteRequest(context.Background(), d, s, write)
+		HandleGroupWrite(context.Background(), d, s, write)
 		if len(d.invoked) != 0 || len(d.written) != 0 || len(d.checked) != 0 {
 			t.Errorf("%v: ran %v, wrote %v, asked the access check for %v; want none", s.AuthMode, d.invoked, d.written, d.checked)
 		}

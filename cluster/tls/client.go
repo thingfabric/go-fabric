@@ -45,11 +45,24 @@ var (
 )
 
 // CertificateLookup is the node's certificates an endpoint names: the
-// TlsCertificateManagement server ([CertificateManagement], its typed
-// server's Host) is one.
+// TlsCertificateManagement server ([CertificateManagement]) is one. Every
+// implementation takes the [ClientManagement] built on it as its
+// dependency checker, so no certificate an endpoint names can be removed:
+// [NewClientManagement] installs it, and an error there fails the
+// construction (in chip the TlsCertificateManagement cluster holds the
+// checker — tls-certificate-management-server/TLSCertificateManagementCluster.h:103,
+// consulted at TLSCertificateManagementCluster.cpp:364 and :541, and is not
+// created without one, CodegenIntegration.cpp:103-109; the interface is
+// CertificateTable.h:212-238 and the TlsClientManagement delegate implements
+// it, tls-client-management-server/TLSClientManagementCluster.h:115; at
+// 6170af84).
 type CertificateLookup interface {
 	RootCertificate(fabricIndex datatype.FabricIndex, caid uint16) (tcmdef.TLSCertStruct, bool)
 	ClientCertificate(fabricIndex datatype.FabricIndex, ccdid uint16) (tcmdef.TLSClientCertificateDetailStruct, bool)
+	// SetDependencyChecker installs checker as the check of a
+	// certificate's removal; an implementation that already holds another
+	// checker refuses it.
+	SetDependencyChecker(checker tcmdef.DependencyChecker) error
 }
 
 // ClientManagementConfig carries the construction parameters of a
@@ -96,6 +109,11 @@ type ClientManagement struct {
 	mu  sync.Mutex
 	rec endpointRecord
 	ids idAllocator
+	// pub serialises publish: its snapshot under mu and its store are one
+	// step, so a later list is never overwritten by an earlier one (review
+	// finding #12; the form of camera.Provider.change). Lock order: pub
+	// before mu.
+	pub sync.Mutex
 }
 
 // locked runs f with mu held; the deferred unlock frees the lock however
@@ -120,9 +138,10 @@ var (
 
 // NewClientManagement builds a TlsClientManagement server with the
 // endpoints the store saved for cfg.Key. Mirrors chip's constructor
-// (TLSClientManagementCluster.cpp:53-63). When cfg.Certificates is a
-// [CertificateManagement] without a dependency checker, the server
-// installs itself as its checker.
+// (TLSClientManagementCluster.cpp:53-63). The server installs itself as
+// cfg.Certificates' dependency checker
+// ([CertificateLookup.SetDependencyChecker]); a refusal is the
+// constructor's error.
 func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*ClientManagement, error) {
 	if cfg.MaxProvisioned < 5 || cfg.MaxProvisioned > 254 { // :59-60
 		return nil, fmt.Errorf("%w: MaxProvisioned %d", ErrClientConfig, cfg.MaxProvisioned)
@@ -151,12 +170,10 @@ func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*Clie
 	}); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrClientConfig, err)
 	}
-	if cm, ok := cfg.Certificates.(*CertificateManagement); ok {
-		cm.locked(func() {
-			if cm.checker == nil {
-				cm.checker = m
-			}
-		})
+	if cfg.Certificates != nil {
+		if err := cfg.Certificates.SetDependencyChecker(m); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrClientConfig, err)
+		}
 	}
 	return m, nil
 }
@@ -199,6 +216,8 @@ func (m *ClientManagement) commitLocked(ctx context.Context, prev endpointRecord
 }
 
 func (m *ClientManagement) publish() {
+	m.pub.Lock()
+	defer m.pub.Unlock()
 	var v spec.List[tcldef.TLSEndpointStruct]
 	m.locked(func() { v = m.listValue() })
 	_ = m.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tcldef.AttrProvisionedEndpoints: v})

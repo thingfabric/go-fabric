@@ -30,7 +30,7 @@ func TestSnapshot(t *testing.T) {
 		}
 		subs = append(subs, sub)
 	}
-	subs[1].Close()
+	subs[1].close()
 	got := m.Snapshot()
 	if len(got) != 2 {
 		t.Fatalf("Snapshot = %+v, want the two open subscriptions", got)

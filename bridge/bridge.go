@@ -73,7 +73,9 @@
 //     [ErrSessionDescriptorResolverMissing]): its auth mode, fabric, peer
 //     node and CATs and this node's id on the fabric, from one read of the
 //     session ([SessionDescriptor]). Without it no session has a subject,
-//     and every request is refused.
+//     and every request is refused. [NewOperationalSessionLookup] takes
+//     that resolver as a required argument and the optional capabilities
+//     as [SessionResolvers].
 //   - AttachCaseHandlerProvider — required
 //     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
 //     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
@@ -124,10 +126,6 @@
 //
 // Optional, before [Start]:
 //
-//   - AttachAckHandler — optional, silent and narrow: a port told of every
-//     inbound piggybacked ACK on the Secure Channel (securechannel.go);
-//     the bridge acknowledges through the AckTracker whether or not one
-//     is wired.
 //   - AttachSubscriptionStore — optional, silent. Start loads the previous
 //     run's subscriptions from it and clears it; each subscription of a
 //     CASE session is written when it becomes active and deleted when it
@@ -341,9 +339,9 @@ var (
 	// every encrypted datagram is dropped.
 	ErrSessionLookupMissing = fmt.Errorf("%w: AttachSessionLookup", ErrPortMissing)
 	// ErrSessionDescriptorResolverMissing: the attached session lookup does
-	// not describe a session ([SessionDescriptorResolver]; for an
-	// [OperationalSessionLookup], no
-	// [OperationalSessionLookup.WithDescriptorResolver]). Without it no
+	// not describe a session ([SessionDescriptorResolver]; an
+	// [OperationalSessionLookup] not built by
+	// [NewOperationalSessionLookup]). Without it no
 	// session has a subject — no commissioning session and no CASE session —
 	// and every request is refused.
 	ErrSessionDescriptorResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionDescriptorResolver", ErrPortMissing)
@@ -588,7 +586,6 @@ type Bridge struct {
 	// attaches (see registryCloseStop). Both guarded by mu.
 	caseEvictStop   func()
 	caseProviderGen uint64
-	ackHandler      AckHandler
 	ackTracker      *mrp.AckTracker // optional; when set the pump goroutine runs
 	// diagEvents records the moments that explain a failed pairing.
 	// Optional: a nil ring drops every record, which is what keeps the
@@ -612,13 +609,25 @@ type Bridge struct {
 	// groupMessaging authenticates group messages and names the
 	// multicast groups to join; noop until AttachGroupMessaging.
 	groupMessaging GroupMessaging
-	// groupNetMu serialises the multicast-membership reconciler over
+	// groupNetMu guards the multicast-membership reconciler's state:
 	// groupMember (the started socket), groupJoined (addresses joined),
-	// groupJoinFailed (addresses whose join failed and is retried) and
-	// groupJoinRetry (the pending retry after a failed join).
+	// groupJoinFailed (addresses whose join failed and is retried),
+	// groupJoinRetry (the pending retry after a failed join), and
+	// groupReconcileRequested and groupReconciling, which serialise the
+	// runs ([Bridge.reconcileGroupMemberships]). It is never held across
+	// the GroupMessaging port or the socket.
 	groupNetMu  sync.Mutex
 	groupMember multicastMember
 	groupJoined map[string]net.IP
+	// groupReconcileRequested asks the run in progress, or the next, to
+	// reconcile again; groupReconciling is closed when the run in progress
+	// returns, nil while none runs.
+	groupReconcileRequested bool
+	groupReconciling        chan struct{}
+	// groupSettledHook, when set (tests only), runs after a reconcile run
+	// has settled and given up its claim — the gap in which a request
+	// once got lost.
+	groupSettledHook func()
 	// groupJoinFailed are the wanted addresses whose last join failed: a
 	// failure streak logs at info once, its repeats at debug.
 	groupJoinFailed map[string]struct{}
@@ -1136,7 +1145,6 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 		logger:         logger.With(slog.String("subsystem", "matter.bridge")),
 		advertiser:     advertiser,
 		sessions:       noopSessionLookup{},
-		ackHandler:     noopAckHandler{},
 		groupMessaging: noopGroupMessaging{},
 		eventLog:       im.NewEventLog(),
 		sigma1Replied:  make(map[HandshakeKey]sigma1Record),
@@ -2170,10 +2178,14 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 	m.FlushFabric(ctx, fabricIndex, 0)
 }
 
-// EmitFabricRemovedContext is [Bridge.EmitFabricRemoved] for a removal
-// the host learns about inside the RemoveFabric command (ctx is the
-// command's context): it also ends every secure session of the removed
-// fabric. Every session but the one carrying the command is told with a
+// EmitFabricRemoved runs the bridge's consequences of a fabric's removal:
+// the host calls it inside its [core.OperationalCredentials.OnFabricRemoved]
+// callback (ctx is the RemoveFabric command's context), and it forwards to
+// the closure wired via [Bridge.SetOnFabricRemoved]. It forgets the
+// fabric's subscriptions, window, groups, scenes and fabric-scoped state,
+// drops its index from the diagnostics ring, and ends every secure session
+// of the removed fabric (review #56: the one form; the former ctx-free
+// EmitFabricRemoved closed no session). Every session but the one carrying the command is told with a
 // CloseSession and closed at once; the invoking session, which must still
 // carry the NOCResponse, is closed once the command's response is out,
 // without a CloseSession. Outside a command every session of the fabric
@@ -2182,21 +2194,21 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // runs through [SessionRegistry.CloseFabric]; without an attached
 // registry there is no session to close.
 //
-// Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:447-457 at
-// db021da0 `leave(currentExchange)` (OperationalCredentialsServer.ts:425
+// Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:456-466 at
+// db91886c `leave(currentExchange)` (OperationalCredentialsServer.ts:426
 // `fabric.leave(this.context.exchange)`): each session of the fabric runs
 // `initiateClose` — a session without active exchanges closes at once and
-// its close emits gracefulClose (NodeSession.ts:367-377, :414-425 at db021da0), which the
+// its close emits gracefulClose (NodeSession.ts:438-448, :485-496 at db91886c), which the
 // ExchangeManager answers with a CloseSession on a fresh exchange
-// (ExchangeManager.ts:767, :790-800 at b25ed960 #sendCloseSession); the session of the
-// current exchange defers its close until that exchange ends
-// (NodeSession.ts:372-375, :384-392; Session.ts:315-317). `delete` →
-// `#closeSessions` (Fabric.ts:464-488) then force-closes what is left with
-// the current exchange: `NodeSession.initiateForceClose` marks the
-// session peer-lost (NodeSession.ts:379-382), so the deferred close of the
+// (ExchangeManager.ts:767, :790-800 at b25ed960 #sendCloseSession); a session
+// with active exchanges — the invoking one among them — defers its close
+// until they end (NodeSession.ts:443-446, :455-463; Session.ts:315-317 at db91886c).
+// `delete` → `#closeSessions` (Fabric.ts:473-497) then force-closes what is
+// left with the current exchange: `NodeSession.initiateForceClose` marks the
+// session peer-lost (NodeSession.ts:450-453), so the deferred close of the
 // invoking session emits no gracefulClose — it closes after its exchange
 // without a CloseSession.
-func (b *Bridge) EmitFabricRemovedContext(ctx context.Context, fabricIndex datatype.FabricIndex) {
+func (b *Bridge) EmitFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	b.emitFabricRemoved(ctx, fabricIndex)
 	b.mu.RLock()
 	reg := b.sessionRegistry
@@ -2228,15 +2240,15 @@ func (b *Bridge) EmitFabricRemovedContext(ctx context.Context, fabricIndex datat
 // [SessionRegistry.CloseFabricExcept]; without an attached registry there
 // is no session to close.
 //
-// Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:432-439 at
-// db021da0 `replaced(currentExchange)` (OperationalCredentialsServer.ts:373):
+// Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:441-448 at
+// db91886c `replaced(currentExchange)` (OperationalCredentialsServer.ts:374):
 // each session of the fabric runs `initiateClose`, whose close emits
-// gracefulClose and so a CloseSession (NodeSession.ts:367-377, :414-425 at db021da0;
+// gracefulClose and so a CloseSession (NodeSession.ts:438-448, :485-496 at db91886c;
 // ExchangeManager.ts:767, :790-800 at b25ed960), before `initiateForceClose`. The
 // invoking session is kept open here, where matter.js closes it after its
 // exchange without a CloseSession (the force close marks it peer-lost,
-// NodeSession.ts:379-382, and spares the invoking exchange,
-// Session.ts:336-340); keeping it is the existing rule of
+// NodeSession.ts:450-453 at db91886c, and spares the invoking exchange,
+// Session.ts:336-340 at db91886c); keeping it is the existing rule of
 // operational.Manager.CloseFabricExcept, which this does not change.
 func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	b.mu.RLock()
@@ -2254,10 +2266,10 @@ func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exc
 // closed at once ([Bridge.CloseFabricSessionsExcept]), and the session
 // that carried UpdateNOC — named by ctx — is closed after its response,
 // without a CloseSession. Mirrors matter.js Fabric.replaced
-// (Fabric.ts:432-439): every session of the fabric runs
+// (Fabric.ts:441-448 at db91886c): every session of the fabric runs
 // initiateForceClose, the invoking one included, which closes once its
 // exchange ends and, marked peer-lost, sends nothing
-// (NodeSession.ts:379-382, :419-425). The controller reconnects with
+// (NodeSession.ts:450-453, :490-496). The controller reconnects with
 // CASE under the new NOC.
 //
 // A CASE handshake on fabricIndex that has not finished is aborted first,
@@ -2333,23 +2345,10 @@ func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, e
 	}
 }
 
-// EmitFabricRemoved is the bridge-side dispatch helper the daemon
-// invokes inside its [core.OperationalCredentials.OnFabricRemoved]
-// callback. Forwards to whatever closure the daemon wired via
-// [SetOnFabricRemoved]; nil-safe. It drops the removed fabric's index from
-// the diagnostics ring once, at the call, and closes none of the fabric's
-// sessions: an event a session of the fabric records afterwards carries the
-// index again. A host that ends those sessions itself calls
-// [Bridge.EmitFabricRemovedContext] instead, which forgets the index again
-// after it closed them through a [SessionRegistry] that can close by fabric
-// (review II, R3-sec-3403, decision 584).
-func (b *Bridge) EmitFabricRemoved(fabricIndex datatype.FabricIndex) {
-	b.emitFabricRemoved(context.Background(), fabricIndex)
-}
-
-// emitFabricRemoved is [Bridge.EmitFabricRemoved] under ctx, which bounds
-// the persisted-subscription cleanup (its cancellation does not: the
-// cleanup outlives the command that removed the fabric).
+// emitFabricRemoved is the part of [Bridge.EmitFabricRemoved] that is no
+// session's: ctx bounds the persisted-subscription cleanup (its
+// cancellation does not: the cleanup outlives the command that removed
+// the fabric).
 func (b *Bridge) emitFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	// A removed fabric's subscriptions can never be re-established.
 	b.forgetFabricSubscriptions(ctx, fabricIndex)
@@ -3398,11 +3397,13 @@ func (b *Bridge) publishOperationalRecord(ctx context.Context) error { //nolint:
 // instance only.
 //
 // Idempotent — calling with the same values overwrites the prior
-// publish. Errors fall back to a debug log; the advertiser itself
-// reports its failure modes.
-func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) {
+// publish. A publish the advertiser refuses is returned, as
+// [Bridge.AnnounceCommissioning] returns it, and the instance is not
+// recorded; the caller decides whether to log or retry (review #2).
+// Without an advertiser nothing is published and the result is nil.
+func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) error {
 	if b.advertiser == nil {
-		return
+		return nil
 	}
 	pubCtx, cancel := clock.WithTimeout(ctx, b.clk(), b.cfg.AdvertiseTimeout)
 	defer cancel()
@@ -3436,20 +3437,18 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 	}
 	svc := mdns.BuildOperationalService(opCfg)
 	if err := b.advertiser.Publish(pubCtx, svc); err != nil {
-		b.logger.Debug("matter.mdns.fabric_publish",
-			slog.String("instance", svc.InstanceName),
-			slog.Any("err", err))
-		return
+		return fmt.Errorf("bridge: announce fabric %s: %w", svc.InstanceName, err)
 	}
 	b.setOperationalInstance(fabricIndex, svc.InstanceName)
 	if b.advertiserIsNoop() {
 		b.logger.Warn("matter.mdns.fabric_not_advertised",
 			slog.String("instance", svc.InstanceName),
 			slog.String("hint", "mdns_advertise=noop suppresses the operational record — controllers cannot resolve the bridge after commissioning"))
-		return
+		return nil
 	}
 	b.logger.Info("matter.mdns.fabric_published",
 		slog.String("instance", svc.InstanceName))
+	return nil
 }
 
 // WithdrawFabric retracts the operational `_matter._tcp` instance for
@@ -3462,10 +3461,15 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 // matter.js DeviceAdvertiser.ts:80-107, :109-112 at db021da0 (close the fabric's
 // advertisements on update/delete before re-advertising). fabricIndex
 // is the fabric the identity belonged to: the bridge forgets the
-// instance it recorded for it, so no broadcast event reaches it again.
-func (b *Bridge) WithdrawFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) {
+// instance it recorded for it, so no broadcast event reaches it again,
+// whether or not the advertiser's withdraw succeeds; a withdraw the
+// advertiser refuses is returned (review #2). An instance the advertiser
+// does not hold ([mdns.ErrServiceNotFound]) is withdrawn already and is
+// no error. Without an advertiser nothing is withdrawn and the result is
+// nil.
+func (b *Bridge) WithdrawFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) error {
 	if b.advertiser == nil {
-		return
+		return nil
 	}
 	wCtx, cancel := clock.WithTimeout(ctx, b.clk(), b.cfg.AdvertiseTimeout)
 	defer cancel()
@@ -3480,13 +3484,14 @@ func (b *Bridge) WithdrawFabric(ctx context.Context, fabricIndex datatype.Fabric
 	})
 	b.forgetOperationalInstance(fabricIndex, svc.InstanceName)
 	if err := b.advertiser.Withdraw(wCtx, svc.InstanceName, svc.ServiceType); err != nil {
-		b.logger.Debug("matter.mdns.fabric_withdraw",
-			slog.String("instance", svc.InstanceName),
-			slog.Any("err", err))
-		return
+		if errors.Is(err, mdns.ErrServiceNotFound) {
+			return nil
+		}
+		return fmt.Errorf("bridge: withdraw fabric %s: %w", svc.InstanceName, err)
 	}
 	b.logger.Info("matter.mdns.fabric_withdrawn",
 		slog.String("instance", svc.InstanceName))
+	return nil
 }
 
 // setOperationalInstance records instance as fabricIndex's operational

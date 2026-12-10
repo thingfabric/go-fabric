@@ -85,23 +85,6 @@ type CaseHandler interface {
 	ProcessSigma2Resume(payload []byte) (mrp.HandshakeReply, error)
 }
 
-// AckHandler is the inbound MRP-ack port: the router calls Discharge for
-// any Secure Channel datagram that carries HasAck=true regardless of
-// opcode. The bridge wires none by default; an [mrp.AckTracker] does not
-// back it — its obligations are this node's own acknowledgements, which a
-// peer's acknowledgement does not fulfil ([Bridge.AttachAckTracker]).
-type AckHandler interface {
-	// Discharge marks the obligation for the (session, exchange, role)
-	// triple as fulfilled (the peer ACKed our outbound message).
-	// Exchange IDs are only unique per session AND per side, so both
-	// extra dimensions are needed to keep concurrent controllers — and a
-	// bridge-opened exchange colliding with a peer-opened one — from
-	// discharging each other's obligations. initiator is the LOCAL
-	// side's role. Returns whether an obligation existed
-	// (informational; the router does not branch on the result).
-	Discharge(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) bool
-}
-
 // noopPaseHandler is the default when no PASE handler is wired.
 type noopPaseHandler struct{}
 
@@ -131,12 +114,6 @@ func (noopCaseHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
 func (noopCaseHandler) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
 	return mrp.HandshakeReply{}, ErrCaseHandlerMissing
 }
-
-// noopAckHandler is the default when no ack handler is wired —
-// every Discharge returns false (obligation never existed).
-type noopAckHandler struct{}
-
-func (noopAckHandler) Discharge(datatype.SessionID, datatype.ExchangeID, bool) bool { return false }
 
 // HandshakeKey names one handshake on the unsecured session: the node id of
 // its initiator and the exchange id that initiator chose. Exchange ids are
@@ -496,21 +473,11 @@ func (b *Bridge) dropHandshakeNotBegun(src net.Addr, proto message.ProtocolHeade
 	return nil
 }
 
-// AttachAckHandler wires the MRP-ack port. Pass nil to revert to noop.
-func (b *Bridge) AttachAckHandler(h AckHandler) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if h == nil {
-		b.ackHandler = noopAckHandler{}
-		return
-	}
-	b.ackHandler = h
-}
-
 // dispatchSecureChannel is the inbound router for ProtocolID==0x0000
 // datagrams, an opcode fan-out:
 //
-//   - 0x10 StandaloneAck         → AckHandler.Discharge (no reply)
+//   - 0x10 StandaloneAck         → absorbed (no reply); the outbound
+//     reliability tracker took its acknowledgement in receive.go
 //   - 0x20 PBKDFParamRequest     → PaseHandler.ProcessPBKDFParamRequest → 0x21 PBKDFParamResponse
 //   - 0x22 Pake1                 → PaseHandler.ProcessPake1 → 0x23 Pake2
 //   - 0x24 Pake3                 → PaseHandler.ProcessPake3 (no reply or status ack)
@@ -527,19 +494,6 @@ func (b *Bridge) AttachAckHandler(h AckHandler) {
 // errors so operators can tail the bridge during commissioner
 // pairing without grepping noise.
 func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
-	// The attached AckHandler learns of the peer's acknowledgement, keyed
-	// on the exchange. The acknowledgement this node owes for the
-	// message is not its to clear ([Bridge.AttachAckTracker]); the
-	// outbound-reliable counter tracker is handled in receive.go.
-	if proto.HasAck {
-		b.mu.RLock()
-		ack := b.ackHandler
-		b.mu.RUnlock()
-		if ack != nil {
-			ack.Discharge(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
-		}
-	}
-
 	// Remember the authenticated peer address per secure session
 	// (Secure-Channel datagrams reach this router only after the
 	// decrypt in receive.go succeeds). [Bridge.dispatch] records the
@@ -2893,7 +2847,7 @@ type SessionRegistry interface {
 	// local teardown always completes. Returns the sessions closed.
 	CloseAllGraceful(deadline time.Time) int
 	// CloseFabric closes every session of one fabric
-	// (operational.Manager.CloseFabric). [Bridge.EmitFabricRemovedContext]
+	// (operational.Manager.CloseFabric). [Bridge.EmitFabricRemoved]
 	// ends a removed fabric's sessions through it; a registry that kept
 	// them open would keep answering a controller whose fabric is gone.
 	CloseFabric(fabricIndex datatype.FabricIndex)

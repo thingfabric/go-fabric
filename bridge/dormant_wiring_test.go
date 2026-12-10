@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // newReachabilityBridge builds a started bridge whose topology carries one
@@ -187,7 +188,7 @@ func TestSetReachable_DirtiesReachableAttribute(t *testing.T) {
 		// admission (so the very first tick after Subscribe never fires a
 		// spurious keepalive — see manager.go); a tick well past admission
 		// drains the dirty paths whatever floor a host configures.
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 
 		spy.mu.Lock()
 		defer spy.mu.Unlock()

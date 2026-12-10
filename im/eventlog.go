@@ -189,16 +189,10 @@ func newEventLogWithBuffer(cfg bufferConfig) *EventLog {
 	return &EventLog{buf: cfg.normalized()}
 }
 
-// Append records an event with a freshly-allocated monotonic Number and
-// the current wall-clock epoch timestamp, then returns the assigned Number.
-// The record joins the one buffer; a full buffer is harvested
-// ([EventLog.harvestLocked]).
-func (l *EventLog) Append(rec EventRecord) datatype.EventNumber {
-	return l.AppendRecord(rec).Number
-}
-
-// AppendRecord is [EventLog.Append] returning the record as the log
-// stamped it: its Number and, when rec carried none, its EpochMS.
+// AppendRecord records an event with a freshly-allocated monotonic Number
+// and, when rec carried none, the current wall-clock epoch timestamp, and
+// returns the record as the log stamped it. The record joins the one
+// buffer; a full buffer is harvested ([EventLog.harvestLocked]).
 func (l *EventLog) AppendRecord(rec EventRecord) EventRecord {
 	l.mu.Lock()
 	// Persist a fresh ceiling BEFORE handing the number out so a crash

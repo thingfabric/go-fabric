@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // TestLoadSubscriptionFanout drives the subscription manager at a
@@ -92,7 +93,7 @@ func TestLoadSubscriptionFanout(t *testing.T) {
 
 	// Drain the initial keepalive sweep.
 	t0 := time.Now()
-	mgr.Tick(ctx, t0)
+	subscriptionseam.Of(mgr).Tick(ctx, t0)
 
 	// Touch every subscribed path; verify O(n) fan-out.
 	for ep := range endpoints {
@@ -111,7 +112,7 @@ func TestLoadSubscriptionFanout(t *testing.T) {
 	}
 
 	// Drive a tick well past MinInterval to flush the dirty bucket.
-	mgr.Tick(ctx, t0.Add(2*time.Second))
+	subscriptionseam.Of(mgr).Tick(ctx, t0.Add(2*time.Second))
 
 	reportedMu.Lock()
 	got := reportedN

@@ -143,3 +143,74 @@ func TestWithTimeoutSystem(t *testing.T) {
 		dcancel()
 	}
 }
+
+// TestWithTimeoutCause (review #113): the own timer sets its cause as
+// context.Cause, Err stays DeadlineExceeded; a deadline inherited from the
+// parent keeps the parent's cause; on the system clock it is
+// context.WithTimeoutCause.
+func TestWithTimeoutCause(t *testing.T) {
+	t.Parallel()
+	own := errors.New("own timer")
+	for name, c := range map[string]clock.Clock{"fake": nil, "system": clock.System{}} {
+		t.Run(name+"/own timer", func(t *testing.T) {
+			t.Parallel()
+			fake := clocktest.New(start)
+			cl := c
+			if cl == nil {
+				cl = fake
+			}
+			ctx, cancel := clock.WithTimeoutCause(context.Background(), cl, time.Millisecond, own)
+			defer cancel()
+			fake.Advance(time.Millisecond)
+			<-ctx.Done()
+			if !errors.Is(context.Cause(ctx), own) || !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				t.Fatalf("cause %v, err %v; want the own cause and DeadlineExceeded", context.Cause(ctx), ctx.Err())
+			}
+		})
+	}
+	t.Run("inherited deadline", func(t *testing.T) {
+		t.Parallel()
+		fake := clocktest.New(start)
+		parent, cancelParent := clock.WithTimeout(context.Background(), fake, time.Second)
+		defer cancelParent()
+		ctx, cancel := clock.WithTimeoutCause(parent, fake, time.Hour, own)
+		defer cancel()
+		fake.Advance(time.Second)
+		if !ended(ctx) {
+			t.Fatal("not ended with its parent")
+		}
+		if errors.Is(context.Cause(ctx), own) || !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			t.Fatalf("cause %v, err %v; want the parent's cause and DeadlineExceeded", context.Cause(ctx), ctx.Err())
+		}
+	})
+	t.Run("nil clock", func(t *testing.T) {
+		t.Parallel()
+		ctx, cancel := clock.WithTimeoutCause(context.Background(), nil, 0, own)
+		defer cancel()
+		<-ctx.Done()
+		if !errors.Is(context.Cause(ctx), own) {
+			t.Fatalf("cause %v, want the own cause", context.Cause(ctx))
+		}
+	})
+	t.Run("not yet ended", func(t *testing.T) {
+		t.Parallel()
+		fake := clocktest.New(start)
+		ctx, cancel := clock.WithTimeoutCause(context.Background(), fake, time.Hour, own)
+		if err := ctx.Err(); err != nil {
+			t.Fatalf("Err before the timer = %v, want nil", err)
+		}
+		cancel()
+		if !errors.Is(ctx.Err(), context.Canceled) {
+			t.Fatalf("Err after cancel = %v, want Canceled", ctx.Err())
+		}
+	})
+	t.Run("nil cause", func(t *testing.T) {
+		t.Parallel()
+		fake := clocktest.New(start)
+		ctx, cancel := clock.WithTimeoutCause(context.Background(), fake, 0, nil)
+		defer cancel()
+		if !errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
+			t.Fatalf("cause %v, want DeadlineExceeded", context.Cause(ctx))
+		}
+	})
+}

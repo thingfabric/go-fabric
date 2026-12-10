@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -183,7 +184,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 		if err := gh.store.RemoveFabric(ctx, gh.fabric); err != nil {
 			t.Fatal(err)
 		}
-		gh.bridge.EmitFabricRemoved(gh.fabric)
+		gh.bridge.EmitFabricRemoved(context.Background(), gh.fabric)
 		if got := member.addresses(); len(got) != 0 {
 			t.Fatalf("still joined %v after fabric removal", got)
 		}
@@ -242,7 +243,7 @@ func TestGroupcastChangeReachesASubscriber(t *testing.T) {
 		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, gh.lampIDs(), 0x0042, bytes.Repeat([]byte{1}, 16), nil, nil, nil)); st != im.StatusSuccess {
 			t.Fatalf("JoinGroup: %v", st)
 		}
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 		spy.mu.Lock()
 		defer spy.mu.Unlock()
 		var dirty []uint32

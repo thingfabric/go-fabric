@@ -100,6 +100,7 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 		// (An error beside a state other than Error is refused up front,
 		// R2-P6-fsm-1568, so the state given is Error.)
 		srv.SetMatterEventEmitter(afterEmit(func() { srv.states = []StateEntry{{ID: StateRunning}} }))
+		srv.SetEndpoint(1) // events go out on the endpoint the server is mounted on
 		err := srv.SetAttributes(specbase.Values{
 			opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(StateError),
 		})

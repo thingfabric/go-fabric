@@ -713,16 +713,33 @@ func readEventStatusFields(dec *tlv.Decoder, rep *EventReport) error {
 // readEventDataFields reads an EventDataIB after its opener
 // (TlvEventData.ts: Path (0), EventNumber (1), Priority (2),
 // EpochTimestamp (3), SystemTimestamp (4), DeltaEpochTimestamp (5),
-// DeltaSystemTimestamp (6), Data (7)).
+// DeltaSystemTimestamp (6), Data (7)). Its members are taken in any
+// order; the Data is read once the structure ends, so the event reader
+// sees the final path whatever the order on the wire, as the attribute
+// side's ([readAttributeReportData]; review #107). matter.js keeps the
+// Data as raw TLV (packages/types/src/protocol/types/TlvEventData.ts:26
+// TlvAny at db91886c) and takes the members by id
+// (packages/types/src/tlv/TlvObject.ts:215-233).
 func readEventDataFields(dec *tlv.Decoder, rep *EventReport, eventReader EventDataReader) error {
 	rep.Received = &ReceivedEventData{}
+	var dataAt tlv.Decoder
+	hasData := false
 	for {
+		mark := *dec
 		el, err := dec.Next()
 		if err != nil {
 			return err
 		}
 		if el.IsEndContainer {
-			return nil
+			if !hasData {
+				return nil
+			}
+			data, err := dataAt.Next()
+			if err != nil {
+				return err
+			}
+			rep.Data, err = eventReader(rep.Path, data, &dataAt)
+			return err
 		}
 		if el.Tag.Kind != tlv.TagKindContext {
 			if err := skipElement(dec, el); err != nil {
@@ -771,14 +788,10 @@ func readEventDataFields(dec *tlv.Decoder, rep *EventReport, eventReader EventDa
 			}
 			rep.Received.HasDeltaSystemTimestamp = true
 		case tagEventDataData:
+			// Read once the structure ends, with the final path.
 			rep.Received.HasData = true
-			if eventReader == nil {
-				if err := skipElement(dec, el); err != nil {
-					return err
-				}
-				continue
-			}
-			if rep.Data, err = eventReader(rep.Path, el, dec); err != nil {
+			hasData, dataAt = eventReader != nil, mark
+			if err := skipElement(dec, el); err != nil {
 				return err
 			}
 		default:

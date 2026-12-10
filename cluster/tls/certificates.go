@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"sync"
 
@@ -40,6 +41,9 @@ var (
 	ErrCertificateConfig = errors.New("tls: TlsCertificateManagement configuration outside the cluster's model")
 	// ErrNoCertificatePort reports a server built without its port.
 	ErrNoCertificatePort = errors.New("tls: TlsCertificateManagement needs a CertificatePort")
+	// ErrDependencyChecker reports a dependency checker the server does
+	// not take ([CertificateManagement.SetDependencyChecker]).
+	ErrDependencyChecker = errors.New("tls: TlsCertificateManagement refuses the dependency checker")
 )
 
 // CertificateManagementConfig carries the construction parameters of a
@@ -57,7 +61,9 @@ type CertificateManagementConfig struct {
 	Store Store
 	Key   string
 	// Checker refuses the removal of a certificate a TLS endpoint names;
-	// nil allows every removal ([CertificateManagement.SetDependencyChecker]).
+	// nil allows every removal. A [ClientManagement] built on the server
+	// installs itself instead ([CertificateManagement.SetDependencyChecker]);
+	// with a Checker here, that construction fails.
 	Checker tcmdef.DependencyChecker
 }
 
@@ -105,6 +111,11 @@ type CertificateManagement struct {
 	// in that window.
 	removingRoots   map[certRef]int
 	removingClients map[certRef]int
+	// pub serialises publish: its snapshot under mu and its store are one
+	// step, so a later list is never overwritten by an earlier one (review
+	// finding #12; the form of camera.Provider.change). Lock order: pub
+	// before mu.
+	pub sync.Mutex
 }
 
 // certRef names a certificate of a fabric.
@@ -178,9 +189,31 @@ func NewCertificateManagement(ctx context.Context, cfg CertificateManagementConf
 	return c, nil
 }
 
-// SetDependencyChecker implements [tcmdef.Host].
-func (c *CertificateManagement) SetDependencyChecker(checker tcmdef.DependencyChecker) {
-	c.locked(func() { c.checker = checker })
+// SetDependencyChecker implements [CertificateLookup]: checker becomes
+// the check of a removal. A server that already holds another checker —
+// [CertificateManagementConfig.Checker], or an earlier [ClientManagement]
+// — refuses it with [ErrDependencyChecker].
+func (c *CertificateManagement) SetDependencyChecker(checker tcmdef.DependencyChecker) error {
+	var err error
+	c.locked(func() {
+		switch {
+		case checker == nil:
+			err = fmt.Errorf("%w: nil", ErrDependencyChecker)
+		case c.checker != nil && !sameChecker(c.checker, checker):
+			err = fmt.Errorf("%w: the server already has one", ErrDependencyChecker)
+		default:
+			c.checker = checker
+		}
+	})
+	return err
+}
+
+// sameChecker reports whether a and b are the one checker: of the same
+// comparable dynamic type and equal. A checker of an uncomparable type is
+// never the same as another, so comparing it cannot panic.
+func sameChecker(a, b tcmdef.DependencyChecker) bool {
+	ta := reflect.TypeOf(a)
+	return ta == reflect.TypeOf(b) && ta.Comparable() && a == b
 }
 
 // RootCertificate implements [tcmdef.Host]. A certificate whose removal
@@ -266,6 +299,8 @@ func (c *CertificateManagement) commitLocked(ctx context.Context, prev certifica
 }
 
 func (c *CertificateManagement) publish() {
+	c.pub.Lock()
+	defer c.pub.Unlock()
 	var values map[datatype.AttributeID]any
 	c.locked(func() { values = c.listValues() })
 	_ = c.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values(values))

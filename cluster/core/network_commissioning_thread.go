@@ -92,18 +92,6 @@ type ThreadNetworkCommissioning struct {
 type ThreadNetworkCommissioningConfig struct {
 	// BorderRouter is the border router; required.
 	BorderRouter tbrmdef.BorderRouter
-	// FailSafe is the node's fail-safe port — armed, and for which fabric
-	// ([GeneralCommissioning.FailSafeFabric]); the network commands need
-	// the window of their accessing fabric (EnsureFailsafeIsArmed over
-	// IsFailSafeArmed(GetAccessingFabricIndex()),
-	// NetworkCommissioningCluster.cpp:155-172, :380, :568, :609, :644 at
-	// 6170af84; by_design BD-chip-FailSafeOfTheAccessingFabric). Nil reads
-	// as disarmed until [ThreadNetworkCommissioning.AttachFailSafe] wires
-	// it.
-	FailSafe func() (datatype.FabricIndex, bool)
-	// SetBreadcrumb writes GeneralCommissioning's Breadcrumb
-	// (UpdateBreadcrumb, :589-593); nil writes none.
-	SetBreadcrumb func(uint64)
 	// ScanMaxTimeSeconds and ConnectMaxTimeSeconds; 0 are the Thread
 	// driver's 10 and 20 (GenericNetworkCommissioningThreadDriver.h:87-90).
 	ScanMaxTimeSeconds, ConnectMaxTimeSeconds uint8
@@ -122,13 +110,15 @@ const threadCapabilities = netcommdef.ThreadCapabilitiesIsBorderRouterCapable |
 // NewThreadNetworkCommissioning returns the Thread NetworkCommissioning
 // server: the staged network is the border router's active dataset (Init
 // reads the provision, GTD :46-50), the last networking status, network
-// id and connect error null.
+// id and connect error null. A failed read of the Thread version or the
+// active dataset is the error, unless the border router does not serve
+// it ([errors.ErrUnsupported]).
 func NewThreadNetworkCommissioning(ctx context.Context, cfg ThreadNetworkCommissioningConfig) (*ThreadNetworkCommissioning, error) {
 	if cfg.BorderRouter == nil {
 		return nil, errors.New("core: Thread NetworkCommissioning needs a border router")
 	}
 	n := &ThreadNetworkCommissioning{
-		br: cfg.BorderRouter, failSafe: cfg.FailSafe, setBreadcrumb: cfg.SetBreadcrumb,
+		br:      cfg.BorderRouter,
 		scanMax: cfg.ScanMaxTimeSeconds, connectMax: cfg.ConnectMaxTimeSeconds,
 	}
 	if n.scanMax == 0 {
@@ -137,11 +127,22 @@ func NewThreadNetworkCommissioning(ctx context.Context, cfg ThreadNetworkCommiss
 	if n.connectMax == 0 {
 		n.connectMax = 20
 	}
-	if v, err := n.br.ThreadVersion(ctx); err == nil {
+	// A read the border router does not serve (errors.ErrUnsupported)
+	// leaves the value unset; every other failure is the constructor's,
+	// so the host decides on a retry instead of serving a version or a
+	// network nobody read (review finding #118, one rule with the border
+	// router's own, thread/otbr).
+	switch v, err := n.br.ThreadVersion(ctx); {
+	case err == nil:
 		n.threadVersion = v
+	case !errors.Is(err, errors.ErrUnsupported):
+		return nil, fmt.Errorf("core: Thread NetworkCommissioning: ThreadVersion: %w", err)
 	}
-	if active, err := n.br.Dataset(ctx, false); err == nil {
+	switch active, err := n.br.Dataset(ctx, false); {
+	case err == nil:
 		n.staging = slices.Clone(active)
+	case !errors.Is(err, errors.ErrUnsupported):
+		return nil, fmt.Errorf("core: Thread NetworkCommissioning: active dataset: %w", err)
 	}
 	n.enabled, n.connected = n.probe(ctx, n.staging)
 	n.dataVersion.Bump()
@@ -172,8 +173,15 @@ func (n *ThreadNetworkCommissioning) OnAttributeChange(cb func(change contract.C
 	return n.changes.OnAttributeChange(cb)
 }
 
-// AttachFailSafe wires the node's fail-safe after construction, as
-// [ThreadNetworkCommissioningConfig.FailSafe] does.
+// AttachFailSafe wires the node's fail-safe — armed, and for which fabric
+// ([GeneralCommissioning.FailSafeFabric]) — and the Breadcrumb writer
+// (UpdateBreadcrumb, NetworkCommissioningCluster.cpp:589-593). The node
+// calls it as the endpoint joins its topology; it is the one way in, and
+// until it the fail-safe reads as disarmed and no Breadcrumb is written.
+// The network commands need the window of their accessing fabric
+// (EnsureFailsafeIsArmed over IsFailSafeArmed(GetAccessingFabricIndex()),
+// :155-172, :380, :568, :609, :644 at 6170af84; by_design
+// BD-chip-FailSafeOfTheAccessingFabric).
 func (n *ThreadNetworkCommissioning) AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64)) {
 	n.mu.Lock()
 	defer n.mu.Unlock()

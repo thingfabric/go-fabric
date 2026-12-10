@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -258,7 +259,7 @@ func (w *clusterWatch) step(what func(), attr datatype.AttributeID) (advanced ui
 	w.t.Helper()
 	what()
 	w.now = w.now.Add(2 * time.Second)
-	w.mgr.Tick(context.Background(), w.now)
+	subscriptionseam.Of(w.mgr).Tick(context.Background(), w.now)
 	v := w.ep.ClusterDataVersion(w.cluster)
 	advanced, w.version = uint32(v-datatype.DataVersion(w.version)), uint32(v)
 	w.spy.mu.Lock()
@@ -466,7 +467,7 @@ func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	if got := ep.ClusterDataVersion(onoffdef.ClusterID) - before; got != 1 {
 		t.Errorf("DataVersion advanced %d times, want once", got)
 	}
-	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+	subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 	spy.mu.Lock()
 	defer spy.mu.Unlock()
 	if len(spy.calls) != 0 {

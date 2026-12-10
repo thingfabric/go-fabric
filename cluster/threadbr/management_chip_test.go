@@ -32,12 +32,13 @@ const waitFor = 5 * time.Second
 
 func newManagement(t *testing.T, br *fakeBorderRouter, features tbrm.Feature, armed bool, bc *breadcrumbs) *threadbr.ManagementServer {
 	t.Helper()
-	cfg := threadbr.ManagementConfig{BorderRouter: br, Features: features, FailSafe: func() (datatype.FabricIndex, bool) { return 1, armed }}
-	if bc != nil {
-		cfg.SetBreadcrumb = bc.set
-	}
-	s, err := threadbr.NewManagement(context.Background(), cfg)
+	s, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{BorderRouter: br, Features: features})
 	mustT(t, err)
+	var crumb func(uint64)
+	if bc != nil {
+		crumb = bc.set
+	}
+	s.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 1, armed }, crumb)
 	return s
 }
 

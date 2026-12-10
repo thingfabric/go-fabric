@@ -1651,8 +1651,8 @@ type PowerSourceServer struct {
 	// feature WIRED, current its WiredCurrentType.
 	wired   bool
 	current contract.WiredCurrent
-	// replaceability is the battery's, from the host's
-	// [contract.PowerSourceSelection]; the zero value is user-replaceable.
+	// replaceability is the battery's ([PowerSourceConfig.Replaceability]);
+	// the zero value is user-replaceable.
 	replaceability contract.BatteryReplaceability
 	// endpoint is the Matter endpoint this power source feeds, stamped
 	// post-construction by the endpoint assembler via [SetEndpoint] so
@@ -1670,6 +1670,10 @@ type PowerSourceConfig struct {
 	// Supply is what powers the device: [BatteryChargeLevel],
 	// [BatteryPercentRemaining] or [WiredSupply].
 	Supply PowerSupply
+	// Replaceability is the battery's BatReplaceability; the zero value is
+	// user-replaceable (R2-P6-doc-1465, decision 141). A [WiredSupply]
+	// serves no battery attribute and ignores it.
+	Replaceability contract.BatteryReplaceability
 }
 
 // PowerSupply is the power a [PowerSourceServer] reports, one of three
@@ -1715,9 +1719,9 @@ var ErrNoSupply = errors.New("measurement: PowerSource needs a Supply")
 func NewPowerSource(cfg PowerSourceConfig) (*PowerSourceServer, error) {
 	switch s := cfg.Supply.(type) {
 	case BatteryChargeLevel:
-		return &PowerSourceServer{src: s.Source}, nil
+		return &PowerSourceServer{src: s.Source, replaceability: cfg.Replaceability}, nil
 	case BatteryPercentRemaining:
-		return &PowerSourceServer{floatSrc: s.Source}, nil
+		return &PowerSourceServer{floatSrc: s.Source, replaceability: cfg.Replaceability}, nil
 	case WiredSupply:
 		return &PowerSourceServer{wired: true, current: s.Current}, nil
 	default:

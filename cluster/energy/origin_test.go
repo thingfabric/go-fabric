@@ -5,6 +5,9 @@ package energy_test
 
 import (
 	"context"
+	"fmt"
+	"slices"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/energy"
@@ -184,4 +187,66 @@ func TestEvseOrigins(t *testing.T) {
 			}
 		}},
 	)
+}
+
+// TestDeviceEnergyManagementOriginUnderConcurrency holds review finding
+// #10: the origin is a parameter of every change, not a server-wide
+// state a command stamps. A host set running beside commands reports
+// OriginHostSet, and the commands' EsaState changes OriginCommand. Run
+// with -race.
+func TestDeviceEnergyManagementOriginUnderConcurrency(t *testing.T) {
+	t.Parallel()
+	srv, _ := newDEM(t, demPFRSet, &demHost{})
+	if err := srv.SetPowerAdjustmentCapability(triggerCapability()); err != nil {
+		t.Fatal(err)
+	}
+	var (
+		mu   sync.Mutex
+		errs []string
+	)
+	unsubscribe := srv.OnAttributeChange(func(ch contract.Change) {
+		var want contract.Origin
+		switch {
+		case slices.Contains(ch.Attributes, dem.AttrAbsMaxPower):
+			want = contract.OriginHostSet
+		case slices.Contains(ch.Attributes, dem.AttrEsaState):
+			want = contract.OriginCommand
+		default:
+			return
+		}
+		if ch.Origin != want {
+			mu.Lock()
+			errs = append(errs, fmt.Sprintf("change %v from %v, want %v", ch.Attributes, ch.Origin, want))
+			mu.Unlock()
+		}
+	})
+	defer unsubscribe()
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for i := range 200 {
+			if err := srv.SetAbsMaxPower(int64(7600000 + i + 1)); err != nil {
+				t.Error(err)
+				return
+			}
+		}
+	})
+	wg.Go(func() {
+		req := dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}
+		for range 100 {
+			if err := demInvoke(srv, dem.CmdPowerAdjustRequest, req); err != nil {
+				t.Error(err)
+				return
+			}
+			if err := demInvoke(srv, dem.CmdCancelPowerAdjustRequest, nil); err != nil {
+				t.Error(err)
+				return
+			}
+		}
+	})
+	wg.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	for _, e := range errs {
+		t.Error(e)
+	}
 }

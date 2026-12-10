@@ -732,14 +732,16 @@ func servedOptional(features tdef.Feature) []datatype.AttributeID {
 // [ThermostatServer.MatterDescribe]. With TEVT a changed value emits
 // LocalTemperatureChange (events.go). A host that reports what its sensor
 // measured calls [ThermostatServer.SetMeasuredTemperature], which applies
-// LocalTemperatureCalibration.
-func (s *ThermostatServer) SetLocalTemperature(t *int16) {
+// LocalTemperatureCalibration. It refuses nothing; the error is the
+// host setters' one shape.
+func (s *ThermostatServer) SetLocalTemperature(t *int16) error {
 	s.mu.Lock()
 	before := s.eventStateLocked()
 	s.localTemp = t
 	after := s.eventStateLocked()
 	s.mu.Unlock()
 	s.emitChanges(context.Background(), before, after)
+	return nil
 }
 
 // SetMeasuredTemperature reports what the host's sensor measured, in
@@ -747,8 +749,8 @@ func (s *ThermostatServer) SetLocalTemperature(t *int16) {
 // in 0.1 °C, times 10 is added — and stored as LocalTemperature, which
 // reads null with LTNE while the server keeps the value; nil sets
 // LocalTemperature to null. A calibrated value outside int16 is not
-// stored (logged). Otherwise it is [ThermostatServer.SetLocalTemperature]
-// of the calibrated value.
+// stored ([specserver.ErrInvalidValue]). Otherwise it is
+// [ThermostatServer.SetLocalTemperature] of the calibrated value.
 //
 // Mirrors matter.js ThermostatServer's external measurement input
 // (externalMeasuredIndoorTemperature, packages/node/src/behaviors/
@@ -761,22 +763,19 @@ func (s *ThermostatServer) SetLocalTemperature(t *int16) {
 // handler keeps beside the attribute (:522-526) feeds matter.js's
 // automatic mode handling, which this server does not implement, so the
 // server keeps none apart from the attribute.
-func (s *ThermostatServer) SetMeasuredTemperature(t *int16) {
+func (s *ThermostatServer) SetMeasuredTemperature(t *int16) error {
 	if t == nil {
-		s.SetLocalTemperature(nil)
-		return
+		return s.SetLocalTemperature(nil)
 	}
 	s.mu.RLock()
 	calib := s.localTempCalib
 	s.mu.RUnlock()
 	v := int32(*t) + int32(calib)*10
 	if v < math.MinInt16 || v > math.MaxInt16 {
-		s.logger().Warn("matter.thermostat.measured_temperature_ignored",
-			slog.Int("value", int(*t)), slog.Int("result", int(v)))
-		return
+		return fmt.Errorf("%w: thermo: measured temperature %d calibrates to %d, outside int16", specserver.ErrInvalidValue, *t, v)
 	}
 	c := int16(v)
-	s.SetLocalTemperature(&c)
+	return s.SetLocalTemperature(&c)
 }
 
 // SetSystemMode records a SystemMode the device took on itself: stored and
@@ -784,12 +783,10 @@ func (s *ThermostatServer) SetMeasuredTemperature(t *int16) {
 // definition does not admit for the selection (Auto without AUTO, Heat or
 // EmergencyHeat without HEAT, Cool or Precooling without COOL —
 // thermostat-cluster.element.ts SystemModeEnum) cannot be served: it is
-// logged and the stored mode kept.
-func (s *ThermostatServer) SetSystemMode(mode uint8) {
+// refused with [specserver.ErrInvalidValue] and the stored mode kept.
+func (s *ThermostatServer) SetSystemMode(mode uint8) error {
 	if _, err := s.inst.ValidateWrite(thermoAttrSystemMode, mode, nil); err != nil {
-		s.logger().Warn("matter.thermostat.inbound_system_mode_ignored",
-			slog.Int("system_mode", int(mode)), slog.String("reason", err.Error()))
-		return
+		return fmt.Errorf("%w: thermo: SystemMode %d: %w", specserver.ErrInvalidValue, mode, err)
 	}
 	s.mu.Lock()
 	before := s.eventStateLocked()
@@ -806,6 +803,7 @@ func (s *ThermostatServer) SetSystemMode(mode uint8) {
 		s.changes.NotifyFrom(contract.OriginHostSet, ids...)
 		s.emitChanges(context.Background(), before, after)
 	}
+	return nil
 }
 
 // SetTemperatureSetpointHold records a TemperatureSetpointHold the device
@@ -813,12 +811,11 @@ func (s *ThermostatServer) SetSystemMode(mode uint8) {
 // next program step resumes the schedule: stored and reported through the
 // change notifier, without the Sink. A server that does not serve the
 // hold ([ThermostatConfig.TemperatureSetpointHold] nil), or a value
-// outside TemperatureSetpointHoldEnum, is logged and changes nothing.
-func (s *ThermostatServer) SetTemperatureSetpointHold(hold uint8) {
+// outside TemperatureSetpointHoldEnum, changes nothing and is the error
+// ([specserver.ErrNotServed], [specserver.ErrInvalidValue]).
+func (s *ThermostatServer) SetTemperatureSetpointHold(hold uint8) error {
 	if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, hold, specserver.LocalRead(s)); err != nil {
-		s.logger().Warn("matter.thermostat.inbound_setpoint_hold_ignored",
-			slog.String("attribute", "temperature_setpoint_hold"), slog.Int("value", int(hold)), slog.String("reason", err.Error()))
-		return
+		return fmt.Errorf("thermo: TemperatureSetpointHold %d: %w", hold, err)
 	}
 	s.mu.Lock()
 	changed := s.hold != hold
@@ -828,6 +825,7 @@ func (s *ThermostatServer) SetTemperatureSetpointHold(hold uint8) {
 		s.changes.NotifyFrom(contract.OriginHostSet, thermoAttrTemperatureSetpointHold)
 		s.scheduleSuggestionReevaluation()
 	}
+	return nil
 }
 
 // SetThermostatRunningState records the relays the device runs right now
@@ -835,12 +833,11 @@ func (s *ThermostatServer) SetTemperatureSetpointHold(hold uint8) {
 // stages): stored and reported through the change notifier. The
 // attribute is read-only to a controller. A server that does not serve it
 // ([ThermostatConfig.ThermostatRunningState] nil), or a bitmap with a bit
-// RelayStateBitmap does not define, is logged and changes nothing.
-func (s *ThermostatServer) SetThermostatRunningState(state uint16) {
+// RelayStateBitmap does not define, changes nothing and is the error
+// ([specserver.ErrNotServed], [specserver.ErrInvalidValue]).
+func (s *ThermostatServer) SetThermostatRunningState(state uint16) error {
 	if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, state, specserver.LocalRead(s)); err != nil {
-		s.logger().Warn("matter.thermostat.inbound_running_state_ignored",
-			slog.String("attribute", "thermostat_running_state"), slog.Int("value", int(state)), slog.String("reason", err.Error()))
-		return
+		return fmt.Errorf("thermo: ThermostatRunningState 0x%X: %w", state, err)
 	}
 	s.mu.Lock()
 	before := s.eventStateLocked()
@@ -852,6 +849,7 @@ func (s *ThermostatServer) SetThermostatRunningState(state uint16) {
 		s.changes.NotifyFrom(contract.OriginHostSet, thermoAttrThermostatRunningState)
 		s.emitChanges(context.Background(), before, after)
 	}
+	return nil
 }
 
 // SetOccupiedHeatingSetpoint records an OccupiedHeatingSetpoint the device
@@ -860,23 +858,26 @@ func (s *ThermostatServer) SetThermostatRunningState(state uint16) {
 // #reconcileSetpoints on occupiedHeatingSetpoint$Changing), so the
 // cooling setpoint may move with it and is reported too. It is not
 // refused for its limits: a value outside the effective heating limits is
-// clamped to them and logged. A server without HEAT, or a value the
-// reconcile cannot fit, is logged and changes nothing.
-func (s *ThermostatServer) SetOccupiedHeatingSetpoint(v int16) { s.setInboundSetpoint(true, v) }
+// clamped to them and logged. A server without HEAT
+// ([specserver.ErrNotServed]), or a value the reconcile cannot fit
+// ([ErrSetpoints]), changes nothing and is the error.
+func (s *ThermostatServer) SetOccupiedHeatingSetpoint(v int16) error {
+	return s.setInboundSetpoint(true, v)
+}
 
 // SetOccupiedCoolingSetpoint is [ThermostatServer.SetOccupiedHeatingSetpoint]
 // for OccupiedCoolingSetpoint (COOL).
-func (s *ThermostatServer) SetOccupiedCoolingSetpoint(v int16) { s.setInboundSetpoint(false, v) }
+func (s *ThermostatServer) SetOccupiedCoolingSetpoint(v int16) error {
+	return s.setInboundSetpoint(false, v)
+}
 
-func (s *ThermostatServer) setInboundSetpoint(heat bool, v int16) {
+func (s *ThermostatServer) setInboundSetpoint(heat bool, v int16) error {
 	key, feature, name := spOccupiedCooling, tdef.FeatureCooling, "occupied_cooling_setpoint"
 	if heat {
 		key, feature, name = spOccupiedHeating, tdef.FeatureHeating, "occupied_heating_setpoint"
 	}
 	if s.features&feature == 0 {
-		s.logger().Warn("matter.thermostat.inbound_setpoint_ignored",
-			slog.String("attribute", name), slog.Int("value", int(v)), slog.String("reason", "feature not served"))
-		return
+		return fmt.Errorf("%w: thermo: %s without its feature", specserver.ErrNotServed, name)
 	}
 	s.mu.Lock()
 	before := s.eventStateLocked()
@@ -897,9 +898,7 @@ func (s *ThermostatServer) setInboundSetpoint(heat bool, v int16) {
 	s.mu.Unlock()
 	s.emitChanges(context.Background(), before, after)
 	if err != nil {
-		s.logger().Warn("matter.thermostat.inbound_setpoint_ignored",
-			slog.String("attribute", name), slog.Int("value", int(v)), slog.String("reason", err.Error()))
-		return
+		return fmt.Errorf("%w: thermo: %s %d: %w", ErrSetpoints, name, v, err)
 	}
 	if n != int(v) {
 		s.logger().Warn("matter.thermostat.inbound_setpoint_clamped",
@@ -914,6 +913,7 @@ func (s *ThermostatServer) setInboundSetpoint(heat bool, v int16) {
 	if len(changed) > 0 && s.clearActivePresetOnDirectWrite(context.Background(), nil, false) {
 		s.scheduleSuggestionReevaluation()
 	}
+	return nil
 }
 
 // sinkError maps a Sink refusal onto the answer: an error naming its
@@ -1823,11 +1823,11 @@ func (s *ThermostatServer) occupiedLocked() bool {
 // Occupancy follows and is announced, and the setpoints in
 // effect for SetpointRaiseLower and SetActivePresetRequest become the
 // occupied or the unoccupied pair. With TEVT a change emits
-// OccupancyChange (events.go). Without OCC it is logged and ignored.
-func (s *ThermostatServer) SetOccupied(occupied bool) {
+// OccupancyChange (events.go). Without OCC it changes nothing and is
+// [specserver.ErrNotServed].
+func (s *ThermostatServer) SetOccupied(occupied bool) error {
 	if s.features&tdef.FeatureOccupancy == 0 {
-		s.logger().Warn("matter.thermostat.inbound_occupancy_ignored", slog.String("reason", "feature not served"))
-		return
+		return fmt.Errorf("%w: thermo: Occupancy without the OCC feature", specserver.ErrNotServed)
 	}
 	s.mu.Lock()
 	before := s.eventStateLocked()
@@ -1839,6 +1839,7 @@ func (s *ThermostatServer) SetOccupied(occupied bool) {
 		s.changes.NotifyFrom(contract.OriginHostSet, thermoAttrOccupancy)
 		s.emitChanges(context.Background(), before, after)
 	}
+	return nil
 }
 
 // SetAbsoluteSetpointLimit changes an absolute setpoint limit

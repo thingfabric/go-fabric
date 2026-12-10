@@ -231,7 +231,9 @@ func TestMessagesRemoveFabricDoesNotWaitForThePresenter(t *testing.T) {
 				returned := make(chan error, 1)
 				go func() {
 					if via == "RemoveFabric" {
-						m.RemoveFabric(1)
+						if err := m.MatterDropFabric(context.Background(), 1); err != nil {
+							t.Error(err)
+						}
 						returned <- nil
 						return
 					}

@@ -202,6 +202,7 @@ func TestParityMatterJS_OperationalStateEventsAndPriorities(t *testing.T) {
 	})
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
+	srv.SetEndpoint(1) // events go out on the endpoint the server is mounted on
 	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
 		t.Fatal(err)
 	}

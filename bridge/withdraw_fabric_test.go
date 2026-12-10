@@ -5,6 +5,7 @@ package bridge_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -81,7 +82,7 @@ func TestWithdrawFabric_RemovesAnnouncedOperationalRecord(t *testing.T) {
 // identity that was never announced (e.g. RemoveFabric racing a bridge
 // restart before AnnounceFabric ran) does not panic — [mdns.Noop.Withdraw]
 // returns [mdns.ErrServiceNotFound] for that case, and [bridge.Bridge.
-// WithdrawFabric] logs and returns rather than propagating the error.
+// WithdrawFabric] answers nil: the instance is not published.
 func TestWithdrawFabric_NeverAnnounced_NoPanic(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -107,6 +108,40 @@ func TestWithdrawFabric_NeverAnnounced_NoPanic(t *testing.T) {
 		})
 
 		// No AnnounceFabric call preceded this — must not panic.
-		b.WithdrawFabric(ctx, 1, [8]byte{0xAA, 0xBB}, 0xDEADBEEF)
+		if err := b.WithdrawFabric(ctx, 1, [8]byte{0xAA, 0xBB}, 0xDEADBEEF); err != nil {
+			t.Errorf("WithdrawFabric of an identity never announced: %v, want nil", err)
+		}
+	})
+}
+
+// failingAdvertiser is an [mdns.Advertiser] that refuses every publish
+// and withdraw with errAdvertiser.
+type failingAdvertiser struct{ *mdns.Noop }
+
+var errAdvertiser = errors.New("advertiser refuses")
+
+func (*failingAdvertiser) Publish(context.Context, mdns.Service) error { return errAdvertiser }
+
+func (*failingAdvertiser) Withdraw(context.Context, string, string) error { return errAdvertiser }
+
+// TestAnnounceAndWithdrawFabricReturnThePublisherError (review #2): a
+// publish or withdraw the advertiser refuses reaches the caller of
+// [bridge.Bridge.AnnounceFabric] and [bridge.Bridge.WithdrawFabric], as
+// [bridge.Bridge.AnnounceCommissioning]'s does; it is no longer a debug
+// line inside the bridge.
+func TestAnnounceAndWithdrawFabricReturnThePublisherError(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		b, err := bridge.New(emptySnapshotter, &failingAdvertiser{mdns.NewNoop()}, bridge.Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		ctx := t.Context()
+		if err := b.AnnounceFabric(ctx, 1, [8]byte{0x01}, 0x11); !errors.Is(err, errAdvertiser) {
+			t.Errorf("AnnounceFabric: %v, want the advertiser's error", err)
+		}
+		if err := b.WithdrawFabric(ctx, 1, [8]byte{0x01}, 0x11); !errors.Is(err, errAdvertiser) {
+			t.Errorf("WithdrawFabric: %v, want the advertiser's error", err)
+		}
 	})
 }

@@ -45,16 +45,17 @@ const pumpStopGrace = 500 * time.Millisecond
 // called; without it the bridge falls back to noop ACK handling (useful
 // for tests that do not need ACK emission).
 //
-// The tracker is not the [AckHandler]: a peer's acknowledgement of this
-// node's message stops that message's retransmissions (the outbound
+// The tracker is not told of a peer's acknowledgement: a peer's
+// acknowledgement of this node's message stops that message's
+// retransmissions (the outbound
 // reliability tracker, receive.go) and fulfils none of the
 // acknowledgements this node owes — those end only with an
 // acknowledgement this node sends. matter.js keeps the two apart: an
 // acknowledgement the message carries stops the exchange's
 // retransmission (packages/protocol/src/protocol/MessageExchange.ts:536-542
 // at db021da0), and a message that requires one is acknowledged in any
-// case (:553-560). Wired as the AckHandler before, a
-// failure StatusReport that ended a handshake and acknowledged the
+// case (:553-560). Wired as the AckHandler port before (removed, review
+// #58), a failure StatusReport that ended a handshake and acknowledged the
 // node's last reply was never acknowledged (review II, phase 3).
 //
 // [Bridge.Start] requires a tracker ([ErrAckTrackerMissing]) and fixes
@@ -773,10 +774,14 @@ func (b *Bridge) retransmissionBroadcast(fabrics []datatype.FabricIndex) {
 	}
 }
 
-// RunAckPumpOnce is the test-side entry point — drains the tracker's
-// Due(now) once and emits a StandaloneAck for each, returning the
-// number emitted. Production code uses [Bridge.runAckPump] instead.
-func (b *Bridge) RunAckPumpOnce(now time.Time) int {
+// runAckPumpOnce drains the tracker's Due(now) once and emits a
+// StandaloneAck for each, returning the number emitted. The receive path
+// calls it to send an ack that is due now — a duplicate's, a flush before
+// a reply goes out — without waiting for the next pass of
+// [Bridge.runAckPump]; it is the first of the pump tick's three steps, and
+// bridgetest.AckPumpTick is the tests' entry to the whole tick
+// (review #57).
+func (b *Bridge) runAckPumpOnce(now time.Time) int {
 	b.mu.RLock()
 	tracker := b.ackTracker
 	b.mu.RUnlock()

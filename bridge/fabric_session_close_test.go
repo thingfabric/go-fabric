@@ -87,12 +87,12 @@ func TestCloseFabricSessionsExcept_TellsEachOtherSession(t *testing.T) {
 	})
 }
 
-// TestEmitFabricRemovedContext_InvokingSessionLast: inside the command the
+// TestEmitFabricRemoved_InvokingSessionLast: inside the command the
 // other sessions are told and closed at once, the invoking session closes
 // after the response without a CloseSession; outside a command every
 // session is told and closed (matter.js Fabric.ts:423-432, :461-465,
 // NodeSession.ts:349-352).
-func TestEmitFabricRemovedContext_InvokingSessionLast(t *testing.T) {
+func TestEmitFabricRemoved_InvokingSessionLast(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		nw := newTestNet()
@@ -111,7 +111,7 @@ func TestEmitFabricRemovedContext_InvokingSessionLast(t *testing.T) {
 		}
 		after := &im.AfterResponse{}
 		ctx := mattercore.WithInvokeSessionID(im.WithAfterResponse(context.Background(), after), datatype.SessionID(invoking))
-		dev.br.EmitFabricRemovedContext(ctx, resumeFabricIndex)
+		dev.br.EmitFabricRemoved(ctx, resumeFabricIndex)
 		if _, err := dev.sessions.Get(datatype.SessionID(sibling)); !errors.Is(err, operational.ErrSessionNotFound) {
 			t.Errorf("the other session before the response: %v, want closed", err)
 		}
@@ -132,7 +132,7 @@ func TestEmitFabricRemovedContext_InvokingSessionLast(t *testing.T) {
 			t.Fatal(err)
 		}
 		dev.br.bindSessionRoute(datatype.SessionID(lone), peerAddr)
-		dev.br.EmitFabricRemovedContext(context.Background(), resumeFabricIndex)
+		dev.br.EmitFabricRemoved(context.Background(), resumeFabricIndex)
 		if got := readCloseSessionTargets(t, peer); len(got) != 1 || got[0] != lone+0x100 {
 			t.Fatalf("CloseSession outside a command on %#x, want [%#x]", got, lone+0x100)
 		}
@@ -155,7 +155,7 @@ func TestFabricSessionClosesRunThroughTheRegistry(t *testing.T) {
 		reg := &fabricClosingRegistry{}
 		b.AttachSessionRegistry(reg)
 		b.CloseFabricSessionsExcept(1, 7)
-		b.EmitFabricRemovedContext(context.Background(), 2)
+		b.EmitFabricRemoved(context.Background(), 2)
 		if got := reg.exceptCloses(); len(got) != 1 || got[0] != [2]uint16{1, 7} {
 			t.Fatalf("CloseFabricExcept calls %v, want [[1 7]]", got)
 		}

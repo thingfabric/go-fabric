@@ -5,11 +5,13 @@ package thermo_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -347,5 +349,50 @@ func TestMatterWriteAcceptsDecoderWidths(t *testing.T) {
 	// Heating setpoint (int16) arrives as int64 from the decoder.
 	if _, err := srv.MatterWrite(ctx, attrOccupiedHeatingSetpoint, int64(2100)); err != nil {
 		t.Fatalf("OccupiedHeatingSetpoint write with int64(2100) must succeed, got: %v", err)
+	}
+}
+
+// TestHostSettersReturnTheirRefusal holds review finding #9: every
+// Thermostat host setter answers an input it cannot serve with an error
+// that errors.Is finds through the chain, instead of a log line, and
+// changes nothing.
+func TestHostSettersReturnTheirRefusal(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	srv := newHeatOnly()
+	cases := []struct {
+		name string
+		set  func() error
+		want error
+	}{
+		{"SetOccupiedCoolingSetpoint without COOL", func() error { return srv.SetOccupiedCoolingSetpoint(2600) }, specserver.ErrNotServed},
+		{"SetSystemMode Cool without COOL", func() error { return srv.SetSystemMode(uint8(tdef.SystemModeCool)) }, specserver.ErrInvalidValue},
+		{"SetTemperatureSetpointHold unserved", func() error { return srv.SetTemperatureSetpointHold(0) }, specserver.ErrNotServed},
+		{"SetThermostatRunningState unserved", func() error { return srv.SetThermostatRunningState(1) }, specserver.ErrNotServed},
+		{"SetOccupied without OCC", func() error { return srv.SetOccupied(true) }, specserver.ErrNotServed},
+	}
+	before, _ := srv.MatterRead(ctx, tdef.AttrSystemMode)
+	for _, c := range cases {
+		if err := c.set(); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, err, c.want)
+		}
+	}
+	if after, _ := srv.MatterRead(ctx, tdef.AttrSystemMode); after != before {
+		t.Errorf("a refused SetSystemMode moved SystemMode from %v to %v", before, after)
+	}
+
+	if _, err := srv.MatterWrite(ctx, tdef.AttrLocalTemperatureCalibration, int8(25)); err != nil {
+		t.Fatal(err)
+	}
+	hot := int16(32767)
+	if err := srv.SetMeasuredTemperature(&hot); !errors.Is(err, specserver.ErrInvalidValue) {
+		t.Errorf("SetMeasuredTemperature past int16 after calibration: %v, want ErrInvalidValue", err)
+	}
+	ok := int16(2100)
+	if err := srv.SetMeasuredTemperature(&ok); err != nil {
+		t.Errorf("SetMeasuredTemperature in range: %v", err)
+	}
+	if err := srv.SetOccupiedHeatingSetpoint(2100); err != nil {
+		t.Errorf("SetOccupiedHeatingSetpoint served: %v", err)
 	}
 }

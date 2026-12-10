@@ -699,30 +699,50 @@ func (s *ControlServer) FeatureMap() uint32 { return s.inst.FeatureMap() }
 //
 // A change of SecureState — true exactly at FullyClosed, and latched
 // where the closure advertises MotionLatching — emits SecureStateChanged.
-func (s *ControlServer) SetCurrentPosition(pos *closuredef.CurrentPositionEnum) {
+// A position the definition refuses for the selection — outside
+// CurrentPositionEnum, or OpenedForPedestrian without Pedestrian and
+// OpenedForVentilation without Ventilation — changes nothing and is
+// [specserver.ErrInvalidValue]: the check of OverallCurrentState through
+// [closuredef.Wrap]'s Set.
+func (s *ControlServer) SetCurrentPosition(pos *closuredef.CurrentPositionEnum) error {
+	s.mu.Lock()
+	st := s.currentStateLocked()
+	s.mu.Unlock()
+	st.Position = nullablePtr(pos)
+	if _, err := s.inst.CheckSet(closuredef.AttrOverallCurrentState, *st, nil); err != nil {
+		return fmt.Errorf("closure: CurrentPosition: %w", err)
+	}
 	s.setCurrent(nil, currentReport{position: pos, setPosition: true})
+	return nil
 }
 
 // SetCurrentLatch records the latch the device reported (MotionLatching):
 // nil is unknown, the null of the quality-X field. Reaching the latch a
 // MoveTo asked for clears OverallTargetState's Latch, as an arrival
 // clears its Position; SecureState follows ([ControlServer.SetCurrentPosition]).
-// Without MotionLatching it changes nothing.
-func (s *ControlServer) SetCurrentLatch(latch *bool) {
+// Without MotionLatching it changes nothing and is
+// [specserver.ErrNotServed].
+func (s *ControlServer) SetCurrentLatch(latch *bool) error {
 	if !s.has(closuredef.FeatureMotionLatching) {
-		return
+		return fmt.Errorf("%w: closure: Latch without MotionLatching", specserver.ErrNotServed)
 	}
 	s.setCurrent(nil, currentReport{latch: latch, setLatch: true})
+	return nil
 }
 
 // SetCurrentSpeed records the speed the device reported (Speed). Without
-// Speed, or with a value outside the enum, it changes nothing (chip
-// refuses an unknown speed, ClosureControlCluster.cpp:357-359 at 6170af84).
-func (s *ControlServer) SetCurrentSpeed(speed closuredef.ThreeLevelAutoEnum) {
-	if !s.has(closuredef.FeatureSpeed) || speed > closuredef.ThreeLevelAutoHigh {
-		return
+// Speed ([specserver.ErrNotServed]), or with a value outside the enum
+// ([specserver.ErrInvalidValue]), it changes nothing (chip refuses an
+// unknown speed, ClosureControlCluster.cpp:357-359 at 6170af84).
+func (s *ControlServer) SetCurrentSpeed(speed closuredef.ThreeLevelAutoEnum) error {
+	if !s.has(closuredef.FeatureSpeed) {
+		return fmt.Errorf("%w: closure: Speed without the Speed feature", specserver.ErrNotServed)
+	}
+	if speed > closuredef.ThreeLevelAutoHigh {
+		return fmt.Errorf("%w: closure: Speed %d", specserver.ErrInvalidValue, speed)
 	}
 	s.setCurrent(nil, currentReport{speed: &speed})
+	return nil
 }
 
 // currentReport is one report of OverallCurrentState's fields; a field
@@ -895,9 +915,17 @@ func (s *ControlServer) reportMainStateLocked(state closuredef.MainStateEnum) {
 }
 
 // SetMainState overrides the operational state. A motion that ends —
-// Moving to Stopped — emits MovementCompleted (conformance !IS).
-func (s *ControlServer) SetMainState(state closuredef.MainStateEnum) {
+// Moving to Stopped — emits MovementCompleted (conformance !IS). A state
+// the definition refuses for the selection — outside MainStateEnum, or
+// Calibrating, Protected or Disengaged without Calibration, Protection or
+// ManuallyOperable — changes nothing and is [specserver.ErrInvalidValue],
+// as [closuredef.Wrap]'s Set refuses it.
+func (s *ControlServer) SetMainState(state closuredef.MainStateEnum) error {
+	if _, err := s.inst.CheckSet(closuredef.AttrMainState, uint8(state), nil); err != nil {
+		return fmt.Errorf("closure: MainState %d: %w", state, err)
+	}
 	s.setMainState(nil, state)
+	return nil
 }
 
 // setMainState is [ControlServer.SetMainState] as a part of the host set
@@ -915,18 +943,34 @@ func (s *ControlServer) setMainState(tx *changetx.Tx, state closuredef.MainState
 	}
 }
 
-// SetErrorList replaces CurrentErrorList, truncating to the spec's
-// "max 10[all]" constraint.
-func (s *ControlServer) SetErrorList(list []closuredef.ClosureErrorEnum) {
+// SetErrorList replaces CurrentErrorList. A list past the spec's
+// "max 10[all]" constraint, or with an error the definition refuses, is
+// not cut down: it changes nothing and is the error
+// ([specserver.ErrInvalidValue]).
+func (s *ControlServer) SetErrorList(list []closuredef.ClosureErrorEnum) error {
+	if err := s.checkErrorList(list); err != nil {
+		return err
+	}
 	s.setErrorList(nil, list)
+	return nil
+}
+
+// checkErrorList is the check of a CurrentErrorList the host reports:
+// within "max 10[all]" and accepted by the definition.
+func (s *ControlServer) checkErrorList(list []closuredef.ClosureErrorEnum) error {
+	if len(list) > errorListMax {
+		return fmt.Errorf("%w: closure: CurrentErrorList of %d errors, max %d", specserver.ErrInvalidValue, len(list), errorListMax)
+	}
+	if _, err := s.inst.CheckSet(closuredef.AttrCurrentErrorList, list, nil); err != nil {
+		return fmt.Errorf("closure: CurrentErrorList: %w", err)
+	}
+	return nil
 }
 
 // setErrorList is [ControlServer.SetErrorList] as a part of the host set
-// tx collects (internal/changetx); nil outside one.
+// tx collects (internal/changetx); nil outside one. The caller checked
+// list.
 func (s *ControlServer) setErrorList(tx *changetx.Tx, list []closuredef.ClosureErrorEnum) {
-	if len(list) > errorListMax {
-		list = list[:errorListMax]
-	}
 	s.mu.Lock()
 	s.errorList = make([]closuredef.ClosureErrorEnum, len(list))
 	copy(s.errorList, list)

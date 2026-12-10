@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -61,7 +62,7 @@ func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 			{Path: failed, Status: im.StatusConstraintError},
 		})
 
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 		spy.mu.Lock()
 		defer spy.mu.Unlock()
 		if len(spy.calls) != 1 || len(spy.calls[0]) != 1 || spy.calls[0][0] != nodeLabel {
@@ -119,7 +120,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 			}
 			b.reportWrittenAttributes(results)
 			now = now.Add(2 * time.Second)
-			mgr.Tick(context.Background(), now)
+			subscriptionseam.Of(mgr).Tick(context.Background(), now)
 			spy.mu.Lock()
 			defer spy.mu.Unlock()
 			n := len(spy.calls)
@@ -225,7 +226,7 @@ func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: contract.AuthModePASE}, req)
 		b.reportInvokeChanges(context.Background(), d, before)
 
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 		spy.mu.Lock()
 		defer spy.mu.Unlock()
 		if len(spy.calls) != 1 || len(spy.calls[0]) != 1 || spy.calls[0][0] != breadcrumb {
@@ -361,7 +362,7 @@ func TestHostChangeInsideAWriteAdvancesOnce(t *testing.T) {
 				t.Fatalf("write %d: status 0x%02X", i+1, st)
 			}
 			w.now = w.now.Add(time.Minute)
-			w.mgr.Tick(context.Background(), w.now)
+			subscriptionseam.Of(w.mgr).Tick(context.Background(), w.now)
 			now := w.ep.ClusterDataVersion(hepadef.ClusterID)
 			advanced := now - datatype.DataVersion(w.version)
 			w.version = uint32(now)
@@ -449,7 +450,7 @@ func TestRootNotifierInsideAWriteAdvancesOnce(t *testing.T) {
 				t.Fatalf("write %d: status 0x%02X", i+1, st)
 			}
 			w.now = w.now.Add(time.Minute)
-			w.mgr.Tick(context.Background(), w.now)
+			subscriptionseam.Of(w.mgr).Tick(context.Background(), w.now)
 			now := w.ep.ClusterDataVersion(datatype.ClusterID(rootNotifyingCluster))
 			advanced := now - datatype.DataVersion(w.version)
 			w.version = uint32(now)
@@ -509,7 +510,7 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 		var inside int
 		sink.after = func() {
 			w.now = w.now.Add(time.Minute)
-			w.mgr.Tick(context.Background(), w.now)
+			subscriptionseam.Of(w.mgr).Tick(context.Background(), w.now)
 			w.spy.mu.Lock()
 			for _, call := range w.spy.calls {
 				inside += len(call)
@@ -523,7 +524,7 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 				t.Fatalf("write %d: status 0x%02X", i+1, st)
 			}
 			w.now = w.now.Add(time.Minute)
-			w.mgr.Tick(context.Background(), w.now)
+			subscriptionseam.Of(w.mgr).Tick(context.Background(), w.now)
 			now := srv.MatterDataVersion()
 			advanced := now - version
 			version = now
@@ -572,7 +573,7 @@ func TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances(t *testing.T) {
 				return
 			}
 			w.now = w.now.Add(time.Minute)
-			w.mgr.Tick(context.Background(), w.now)
+			subscriptionseam.Of(w.mgr).Tick(context.Background(), w.now)
 			w.spy.mu.Lock()
 			for _, call := range w.spy.calls {
 				inside += len(call)
@@ -637,7 +638,7 @@ func TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance(t *testing
 			}
 			told++
 			w.now = w.now.Add(time.Minute)
-			w.mgr.Tick(context.Background(), w.now)
+			subscriptionseam.Of(w.mgr).Tick(context.Background(), w.now)
 			w.spy.mu.Lock()
 			for _, call := range w.spy.calls {
 				inside += len(call)

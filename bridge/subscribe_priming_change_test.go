@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -111,7 +112,7 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 
 		// The change marked the priming subscription dirty; the first tick
 		// past MinInterval reports it.
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 		paths, _ := recvWithin(t, reported, 3*time.Second, "the change made during the priming read was not reported: the subscription was admitted after the read")
 		if len(paths) != 1 || paths[0] != changingPath() {
 			t.Fatalf("reported %v, want the changed path alone", paths)

@@ -18,13 +18,13 @@ func TestEventLog_AppendMonotonic(t *testing.T) {
 	log := NewEventLog()
 
 	for i := range 5 {
-		num := log.Append(EventRecord{
+		num := log.AppendRecord(EventRecord{
 			Priority: EventPriorityCritical,
 			Endpoint: 0,
 			Cluster:  0x0028,
 			EventID:  0x00,
 			Payload:  nil,
-		})
+		}).Number
 		want := uint64(i + 1)
 		if num != datatype.EventNumber(want) {
 			t.Errorf("Append #%d: got Number=%d, want %d", i+1, num, want)
@@ -53,13 +53,13 @@ func TestEventLog_QueryWildcard(t *testing.T) {
 	log := NewEventLog()
 
 	// Endpoint 1, Cluster 0x0028 (BasicInformation), Event 0x00 (StartUp)
-	log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0028, EventID: 0x00})
+	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0028, EventID: 0x00})
 	// Endpoint 1, Cluster 0x0033 (GeneralDiagnostics), Event 0x03 (BootReason)
-	log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0033, EventID: 0x03})
+	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0033, EventID: 0x03})
 	// Endpoint 2, Cluster 0x0039 (BridgedDeviceBasicInformation), Event 0x02 (ReachableChanged)
-	log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 2, Cluster: 0x0039, EventID: 0x02})
+	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 2, Cluster: 0x0039, EventID: 0x02})
 	// Endpoint 2, Cluster 0x001F (AccessControl), Event 0x00 (EntryChanged)
-	log.Append(EventRecord{Priority: EventPriorityInfo, Endpoint: 2, Cluster: 0x001F, EventID: 0x00})
+	log.AppendRecord(EventRecord{Priority: EventPriorityInfo, Endpoint: 2, Cluster: 0x001F, EventID: 0x00})
 
 	t.Run("wildcard_all", func(t *testing.T) {
 		t.Parallel()
@@ -121,7 +121,7 @@ func harvestLog(minAllowance, maxAllowance, minInfo, minDebug int) *EventLog {
 
 func appendN(log *EventLog, n int, priority EventPriority, cluster datatype.ClusterID, event datatype.EventID) {
 	for range n {
-		log.Append(EventRecord{Priority: priority, Endpoint: 0, Cluster: cluster, EventID: event})
+		log.AppendRecord(EventRecord{Priority: priority, Endpoint: 0, Cluster: cluster, EventID: event})
 	}
 }
 
@@ -139,8 +139,8 @@ func TestEventLog_HarvestKeepsCriticalUnderInfoFlood(t *testing.T) {
 	t.Parallel()
 	log := harvestLog(20, 24, 4, 2)
 
-	log.Append(EventRecord{Priority: EventPriorityCritical, Cluster: 0x0028, EventID: 0x00})
-	log.Append(EventRecord{Priority: EventPriorityCritical, Cluster: 0x0033, EventID: 0x03})
+	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Cluster: 0x0028, EventID: 0x00})
+	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Cluster: 0x0033, EventID: 0x03})
 	appendN(log, 500, EventPriorityInfo, 0x0039, 0x03)
 
 	if got := log.Query(0xFFFF, 0x0028, 0x00, 0); len(got) != 1 {
@@ -238,7 +238,7 @@ func TestEventLog_QueryEventMinIsInclusive(t *testing.T) {
 	log := NewEventLog()
 
 	for i := range 20 {
-		log.Append(EventRecord{
+		log.AppendRecord(EventRecord{
 			Priority: EventPriorityCritical,
 			Endpoint: 0,
 			Cluster:  0x0028,
@@ -272,10 +272,10 @@ func TestEventLog_MultiPriorityQuery(t *testing.T) {
 	log := NewEventLog()
 
 	// Mix priorities — numbers will be 1, 2, 3, 4 in insertion order.
-	log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0028, EventID: 0x00})
-	log.Append(EventRecord{Priority: EventPriorityInfo, Endpoint: 1, Cluster: 0x0033, EventID: 0x03})
-	log.Append(EventRecord{Priority: EventPriorityDebug, Endpoint: 1, Cluster: 0x0039, EventID: 0x02})
-	log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x001F, EventID: 0x00})
+	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0028, EventID: 0x00})
+	log.AppendRecord(EventRecord{Priority: EventPriorityInfo, Endpoint: 1, Cluster: 0x0033, EventID: 0x03})
+	log.AppendRecord(EventRecord{Priority: EventPriorityDebug, Endpoint: 1, Cluster: 0x0039, EventID: 0x02})
+	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x001F, EventID: 0x00})
 
 	got := log.Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
 	if len(got) != 4 {
@@ -298,9 +298,9 @@ func TestHandleReadEventRequest(t *testing.T) {
 	t.Parallel()
 	log := NewEventLog()
 
-	log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00, Payload: "startup"})
-	log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0033, EventID: 0x03, Payload: "bootreason"})
-	log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0039, EventID: 0x02, Payload: "reachable"})
+	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00, Payload: "startup"})
+	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0033, EventID: 0x03, Payload: "bootreason"})
+	log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 1, Cluster: 0x0039, EventID: 0x02, Payload: "reachable"})
 
 	t.Run("wildcard_returns_all", func(t *testing.T) {
 		t.Parallel()
@@ -377,7 +377,7 @@ func TestEventLog_SeedNumber_AdvancesCounter(t *testing.T) {
 	log := NewEventLog()
 	log.SeedNumber(1000)
 
-	num := log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00})
+	num := log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	if num != 1001 {
 		t.Fatalf("Append after SeedNumber(1000): Number=%d, want 1001", num)
 	}
@@ -393,7 +393,7 @@ func TestEventLog_SeedNumber_IgnoresLowerBase(t *testing.T) {
 	// Advance the counter to 5 via five appends.
 	var last datatype.EventNumber
 	for range 5 {
-		last = log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00})
+		last = log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	}
 	if last != 5 {
 		t.Fatalf("setup: last Number=%d, want 5", last)
@@ -401,7 +401,7 @@ func TestEventLog_SeedNumber_IgnoresLowerBase(t *testing.T) {
 
 	log.SeedNumber(3) // below current counter — must be ignored
 
-	num := log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00})
+	num := log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	if num != 6 {
 		t.Fatalf("Append after SeedNumber(3) (below current): Number=%d, want 6 (counter must not move backwards)", num)
 	}
@@ -438,7 +438,7 @@ func TestEventLog_SetCeilingPersistence_CeilingAheadOfHandedOutNumber(t *testing
 
 	const n = 40
 	for range n {
-		lastNumber = log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00})
+		lastNumber = log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	}
 
 	if len(calls) == 0 {
@@ -469,7 +469,7 @@ func TestEventLog_SetCeilingPersistence_CalledAtMostOncePerEpoch(t *testing.T) {
 
 	const n = 40
 	for range n {
-		log.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00})
+		log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00})
 	}
 
 	// Ceiling starts at 0 (forced first-persist), then re-persists every
@@ -499,7 +499,7 @@ func TestEventLog_CrashRestart_NeverReusesNumber(t *testing.T) {
 	// persisted ceiling (17, from the first append) and the last
 	// number actually handed out (16).
 	for range 16 {
-		lastHandedOut = log1.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00})
+		lastHandedOut = log1.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	}
 	if lastCeiling == 0 {
 		t.Fatal("setup: persist fn was never called")
@@ -509,7 +509,7 @@ func TestEventLog_CrashRestart_NeverReusesNumber(t *testing.T) {
 	// last persisted ceiling survives.
 	log2 := NewEventLog()
 	log2.SeedNumber(datatype.EventNumber(lastCeiling))
-	next := log2.Append(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00})
+	next := log2.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 
 	if next <= lastHandedOut {
 		t.Fatalf("log2 handed out Number=%d, which is <= log1's last handed-out Number=%d — reuse after crash-restart", next, lastHandedOut)

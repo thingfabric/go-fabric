@@ -16,10 +16,10 @@ func TestEventLogDropFabric(t *testing.T) {
 	t.Parallel()
 	type payload struct{ FabricIndex datatype.FabricIndex }
 	l := NewEventLog()
-	l.Append(EventRecord{Cluster: 0x001F, Payload: payload{1}})
-	l.Append(EventRecord{Cluster: 0x001F, Payload: payload{2}})
-	l.Append(EventRecord{Cluster: 0x0097, Payload: &payload{1}})
-	l.Append(EventRecord{Cluster: 0x0028, EventID: 2, Payload: payload{1}}) // BasicInformation Leave
+	l.AppendRecord(EventRecord{Cluster: 0x001F, Payload: payload{1}})
+	l.AppendRecord(EventRecord{Cluster: 0x001F, Payload: payload{2}})
+	l.AppendRecord(EventRecord{Cluster: 0x0097, Payload: &payload{1}})
+	l.AppendRecord(EventRecord{Cluster: 0x0028, EventID: 2, Payload: payload{1}}) // BasicInformation Leave
 	if n := l.DropFabric(1); n != 2 {
 		t.Fatalf("dropped %d, want 2", n)
 	}

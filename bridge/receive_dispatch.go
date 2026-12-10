@@ -153,7 +153,7 @@ func (b *Bridge) absorbStatusResponse(src net.Addr, requestHdr *message.Header, 
 	// grace window and retransmits past it.
 	if !waited && !proto.Initiator {
 		b.expediteDuplicateAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
-		b.RunAckPumpOnce(b.clk().Now())
+		b.runAckPumpOnce(b.clk().Now())
 	}
 	// An error status answering an ongoing subscription report — a
 	// bridge-initiated exchange, so the peer speaks as the responder —
@@ -610,7 +610,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// tears the pair down with the iOS "accessory could not be added"
 	// dialog.
 	// Mirrors the Invoke pathway below.
-	// A path naming another node is not written ([im.HandleWriteRequest]),
+	// A path naming another node is not written ([im.HandleWrite]),
 	// against this node's id on the session's fabric, as for a read. The
 	// ACL write Apple sends right after AddNOC still travels the PASE
 	// channel; without the PASE auth mode it is evaluated as fabric N /
@@ -655,7 +655,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// elide it. matter.js InteractionServer.ts and chip
 	// WriteHandler.cpp both gate the reply on this flag. We still
 	// drive the side-effects (cluster writes already happened
-	// inside HandleWriteRequest) and send the owed MRP ack, which no
+	// inside HandleWrite) and send the owed MRP ack, which no
 	// reply carries ([Bridge.ackUnansweredRequest]).
 	if req.SuppressResponse {
 		b.ackUnansweredRequest(requestHdr, proto)
@@ -739,7 +739,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// aborts the whole invoke before a producer runs. Runs after the timed gate
 	// because matter.js validates the timed window first (InteractionServer.ts
 	// handleInvokeRequest).
-	if status := im.ValidateInvokeBatchWithin(req, int(b.cfg.MaxPathsPerInvoke)); status != im.StatusSuccess {
+	if status := im.ValidateInvokeBatch(req, int(b.cfg.MaxPathsPerInvoke)); status != im.StatusSuccess {
 		if req.SuppressResponse {
 			return b.replyStatusUnlessSuppressed(true, src, requestHdr, proto, "invoke_batch", status)
 		}

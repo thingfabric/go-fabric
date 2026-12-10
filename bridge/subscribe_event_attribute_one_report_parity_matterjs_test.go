@@ -23,6 +23,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -132,7 +133,7 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 		b.EmitEvent(attrPath.Endpoint, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityCritical))
 		m.OnAttributeChanged(attrPath)
 
-		m.Tick(context.Background(), t0.Add(200*time.Millisecond))
+		subscriptionseam.Of(m).Tick(context.Background(), t0.Add(200*time.Millisecond))
 		if got, ok := readReportData(t, peerConn, peerSess, 300*time.Millisecond); ok {
 			t.Fatalf("a report inside MinIntervalFloor: %d attribute and %d event reports; a critical event does not pass the floor", len(got.Reports), len(got.EventReports))
 		}
@@ -143,7 +144,7 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 		ticked := make(chan struct{})
 		go func() {
 			defer close(ticked)
-			m.Tick(context.Background(), t0.Add(time.Second))
+			subscriptionseam.Of(m).Tick(context.Background(), t0.Add(time.Second))
 		}()
 		got, ok := readReportData(t, peerConn, peerSess, 5*time.Second)
 		if !ok {
@@ -165,8 +166,8 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 		}
 
 		// Nothing is left: no second ReportData a tick or a floor later.
-		m.Tick(context.Background(), t0.Add(time.Second+250*time.Millisecond))
-		m.Tick(context.Background(), t0.Add(2*time.Second+250*time.Millisecond))
+		subscriptionseam.Of(m).Tick(context.Background(), t0.Add(time.Second+250*time.Millisecond))
+		subscriptionseam.Of(m).Tick(context.Background(), t0.Add(2*time.Second+250*time.Millisecond))
 		if again, ok := readReportData(t, peerConn, peerSess, 300*time.Millisecond); ok {
 			t.Fatalf("a second report followed: %d attribute and %d event reports", len(again.Reports), len(again.EventReports))
 		}

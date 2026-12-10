@@ -295,7 +295,7 @@ func TestTopologyDispatcher_MinInvokePrivilege(t *testing.T) {
 }
 
 // =============================================================================
-// im.HandleWriteRequest / im.HandleInvokeRequest enforcement
+// im.HandleWrite / im.HandleInvokeRequest enforcement
 // =============================================================================
 
 // privilegeEnforcementCtx builds a context carrying a CASE fabric filter
@@ -333,7 +333,7 @@ func TestHandleWriteRequest_EnforcesElevatedWritePrivilege(t *testing.T) {
 			{Path: concreteAttrPath(0, 0x001F, 0x0000), Value: im.AttributeValue{Value: uint8(0)}},
 		},
 	}
-	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
+	resp := im.HandleWrite(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req).Response
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
@@ -387,7 +387,7 @@ func TestHandleWriteRequest_AdministerPrivilegeNotBlockedByGate(t *testing.T) {
 			{Path: concreteAttrPath(0, 0x001F, 0x0000), Value: im.AttributeValue{Value: uint8(0)}},
 		},
 	}
-	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
+	resp := im.HandleWrite(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req).Response
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
@@ -436,7 +436,7 @@ func TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate(t *testing
 			{Path: concreteAttrPath(0, plainClusterID, 0x0012), Value: im.AttributeValue{Value: uint8(1)}},
 		},
 	}
-	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
+	resp := im.HandleWrite(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req).Response
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
@@ -486,7 +486,7 @@ func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 			{Path: wildcardAttr, Value: im.AttributeValue{Value: entries}},
 		},
 	}
-	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
+	resp := im.HandleWrite(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req).Response
 	if aclStore.replaced != 0 {
 		t.Errorf("wildcard-attribute write from an Operate-only subject rewrote the ACL table (%d ReplaceACL calls); the Administer gate was bypassed", aclStore.replaced)
 	}
@@ -536,7 +536,7 @@ func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *t
 			{Path: wildcardEndpoint, Value: im.AttributeValue{Value: int16(2000)}},
 		},
 	}
-	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
+	resp := im.HandleWrite(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req).Response
 
 	if len(bridgedSrv.writeCalls) != 0 {
 		t.Errorf("wildcard-endpoint write reached endpoint 3 (calls=%v), which the subject's ACE targets do not cover", bridgedSrv.writeCalls)

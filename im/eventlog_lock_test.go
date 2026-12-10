@@ -40,7 +40,7 @@ func TestEventLog_PersistRunsWithoutTheLock(t *testing.T) {
 		for range 8 {
 			wg.Go(func() {
 				for range 50 {
-					n := log.Append(EventRecord{Priority: EventPriorityInfo})
+					n := log.AppendRecord(EventRecord{Priority: EventPriorityInfo}).Number
 					mu.Lock()
 					covered := n < datatype.EventNumber(stored)
 					mu.Unlock()

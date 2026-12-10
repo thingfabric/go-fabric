@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -109,7 +110,9 @@ func TestClosureControlEvents(t *testing.T) {
 	srv.SetMainState(closuredef.MainStateStopped)
 	srv.SetCurrentPosition(&opened) // no change, no event
 	srv.ReportError([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorEnum(0)})
-	srv.ReportError(nil) // an error event carries at least one error
+	if err := srv.ReportError(nil); !errors.Is(err, specserver.ErrInvalidValue) { // an error event carries at least one error
+		t.Errorf("ReportError(nil): %v, want ErrInvalidValue", err)
+	}
 	want := []datatype.EventID{0x03, 0x03, 0x01, 0x00}
 	if got := rec.ids(); !slices.Equal(got, want) {
 		t.Fatalf("events %v, want SecureStateChanged(true), SecureStateChanged(false), MovementCompleted, OperationalError", got)
@@ -254,11 +257,25 @@ func TestClosureControlEventPayloadBytes(t *testing.T) {
 	}
 }
 
-// ReportError keeps at most ten errors (CurrentErrorList "max 10[all]").
-func TestClosureControlReportErrorTruncates(t *testing.T) {
+// ReportError refuses more than ten errors (CurrentErrorList "max
+// 10[all]") instead of cutting the list down (review finding #15): the
+// refusal is ErrInvalidValue, changes nothing and emits nothing; ten are
+// taken.
+func TestClosureControlReportErrorRefusesPastTen(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := newEmittingServer(t, 0)
-	srv.ReportError(make([]closuredef.ClosureErrorEnum, 12))
+	if err := srv.ReportError(make([]closuredef.ClosureErrorEnum, 12)); !errors.Is(err, specserver.ErrInvalidValue) {
+		t.Errorf("ReportError of 12: %v, want ErrInvalidValue", err)
+	}
+	if len(rec.events) != 0 {
+		t.Fatalf("a refused ReportError emitted %d events", len(rec.events))
+	}
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); v == uint8(closuredef.MainStateError) {
+		t.Error("a refused ReportError set MainState Error")
+	}
+	if err := srv.ReportError(make([]closuredef.ClosureErrorEnum, 10)); err != nil {
+		t.Fatal(err)
+	}
 	if v := rec.events[0].data.(closure.OperationalErrorEvent); len(v.ErrorState) != 10 {
 		t.Errorf("event carries %d errors, want 10", len(v.ErrorState))
 	}

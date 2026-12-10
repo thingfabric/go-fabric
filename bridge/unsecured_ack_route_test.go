@@ -46,7 +46,7 @@ func TestAckOfAnUnsecuredMessageGoesToItsInitiator(t *testing.T) {
 						t.Error("the other initiator's message was not acknowledged to it")
 					}
 				}
-				r.b.RunAckPumpOnce(r.b.clk().Now().Add(time.Second))
+				r.b.runAckPumpOnce(r.b.clk().Now().Add(time.Second))
 				if !ackArrives(t, commissioner.conn, counter) {
 					t.Fatalf("the acknowledgement of the commissioner's counter %d did not reach the commissioner", counter)
 				}

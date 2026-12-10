@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // reportCall is one report the engine handed to a reporter hook.
@@ -102,7 +103,7 @@ func newEventReportBench(t *testing.T, args subscription.SubscribeArgs, takePath
 
 // emit appends an event to the log and fans it out, as the bridge does.
 func (b *eventReportBench) emit(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, priority im.EventPriority) datatype.EventNumber {
-	n := b.log.Append(im.EventRecord{Priority: priority, Endpoint: endpoint, Cluster: cluster, EventID: event, Payload: uint8(1)})
+	n := b.log.AppendRecord(im.EventRecord{Priority: priority, Endpoint: endpoint, Cluster: cluster, EventID: event, Payload: uint8(1)}).Number
 	b.m.OnEventFired(subscription.EventFiring{Path: mkEventPath(endpoint, cluster, event), Number: n, Priority: priority})
 	return n
 }
@@ -112,7 +113,7 @@ func (b *eventReportBench) tick(at time.Duration) {
 	b.mu.Lock()
 	b.now = at
 	b.mu.Unlock()
-	b.m.Tick(context.Background(), b.start.Add(at))
+	subscriptionseam.Of(b.m).Tick(context.Background(), b.start.Add(at))
 }
 
 // taken returns the reports handed out so far and forgets them.

@@ -15,6 +15,7 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // stepAll is [clusterWatch.step] for several attributes: how far the
@@ -24,7 +25,7 @@ func (w *clusterWatch) stepAll(what func(), attrs ...datatype.AttributeID) (adva
 	w.t.Helper()
 	what()
 	w.now = w.now.Add(2 * time.Second)
-	w.mgr.Tick(context.Background(), w.now)
+	subscriptionseam.Of(w.mgr).Tick(context.Background(), w.now)
 	v := w.ep.ClusterDataVersion(w.cluster)
 	advanced, w.version = uint32(v-datatype.DataVersion(w.version)), uint32(v)
 	reports = map[uint32]int{}

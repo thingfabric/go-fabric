@@ -125,15 +125,15 @@ func TestStartRefusesAMissingRequiredPort(t *testing.T) {
 // finding A-1 of the PR 2 review in the one capability that replaced the
 // fabric, subject and PASE resolvers (#719): the session lookup must
 // describe a session. Start refuses a lookup that cannot — an
-// OperationalSessionLookup without WithDescriptorResolver, a lookup
+// OperationalSessionLookup not built by its constructor, a lookup
 // without DescriptorFor — with ErrSessionDescriptorResolverMissing, an
 // ErrPortMissing, before it binds a socket; the helper's lookup describes
 // sessions, and a CASE read on it is served.
 func TestStartRequiresTheSessionDescriptorResolver(t *testing.T) {
 	t.Parallel()
 	for name, lookup := range map[string]bridge.SessionLookup{
-		"an adapter without WithDescriptorResolver": bridge.NewOperationalSessionLookup(func(datatype.SessionID) (*channel.Session, bool) { return nil, false }),
-		"a lookup without DescriptorFor":            lookupOnly{},
+		"the zero adapter":               &bridge.OperationalSessionLookup{},
+		"a lookup without DescriptorFor": lookupOnly{},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

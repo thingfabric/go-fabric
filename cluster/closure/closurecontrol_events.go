@@ -4,7 +4,10 @@
 package closure
 
 import (
+	"fmt"
+
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
@@ -81,21 +84,26 @@ func (s *ControlServer) emit(events []pendingEvent) {
 }
 
 // ReportError puts the closure into the Error state with the errors that
-// caused it (CurrentErrorList, at most ten) and emits OperationalError. An
-// empty list is refused: the event carries at least one error.
-func (s *ControlServer) ReportError(errs []closuredef.ClosureErrorEnum) {
+// caused it (CurrentErrorList) and emits OperationalError. An empty list —
+// the event carries at least one error — and a list past "max 10" or with
+// an error the definition refuses change nothing and are
+// [specserver.ErrInvalidValue], as [ControlServer.SetErrorList] refuses
+// them.
+func (s *ControlServer) ReportError(errs []closuredef.ClosureErrorEnum) error {
+	if len(errs) == 0 {
+		return fmt.Errorf("%w: closure: ReportError without an error", specserver.ErrInvalidValue)
+	}
+	if err := s.checkErrorList(errs); err != nil {
+		return err
+	}
 	s.reportError(nil, errs)
+	return nil
 }
 
 // reportError is [ControlServer.ReportError] as a part of the host set tx
-// collects (internal/changetx); nil outside one.
+// collects (internal/changetx); nil outside one. The caller checked errs,
+// a non-empty list.
 func (s *ControlServer) reportError(tx *changetx.Tx, errs []closuredef.ClosureErrorEnum) {
-	if len(errs) == 0 {
-		return
-	}
-	if len(errs) > errorListMax {
-		errs = errs[:errorListMax]
-	}
 	list := make([]closuredef.ClosureErrorEnum, len(errs))
 	copy(list, errs)
 	s.mu.Lock()

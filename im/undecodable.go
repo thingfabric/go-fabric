@@ -10,7 +10,7 @@ package im
 // answers it instead of an error so the write reaches its place in the
 // request.
 //
-// [HandleWriteRequest] and [HandleGroupWrite] end the interaction where its
+// [HandleWrite] and [HandleGroupWrite] end the interaction where its
 // value would be written — after the existence, writability, access, timed
 // and fabric checks of its path, through the same gate a numeric ListIndex
 // takes — and the server answers a StatusResponse FAILURE in place of the

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -92,7 +93,7 @@ func TestAttributeChangeNotifierMarksOnlyTheNamedAttributes(t *testing.T) {
 		if endpoint.ClusterDataVersion(srv.MatterDescribe().ID) == before {
 			t.Error("a fire did not advance the DataVersion")
 		}
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 		spy.mu.Lock()
 		defer spy.mu.Unlock()
 		var dirty []uint32
@@ -141,7 +142,7 @@ func TestAttributeChangeNotifierOnRootIsReported(t *testing.T) {
 		if after := root.ClusterDataVersion(srv.MatterDescribe().ID); after == before {
 			t.Error("a root fire left the endpoint-held DataVersion of a server without a tracker of its own unchanged")
 		}
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 		spy.mu.Lock()
 		defer spy.mu.Unlock()
 		var dirty []im.ConcreteAttributePath

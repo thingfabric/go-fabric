@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // TestChangesDuringAReportInFlightLeaveInOneNextReport: while a
@@ -43,7 +44,7 @@ func TestChangesDuringAReportInFlightLeaveInOneNextReport(t *testing.T) {
 	firstDone := make(chan struct{})
 	go func() {
 		defer close(firstDone)
-		m.Tick(ctx, t0.Add(2*time.Second))
+		subscriptionseam.Of(m).Tick(ctx, t0.Add(2*time.Second))
 	}()
 	first := <-entered
 	if !slices.Equal(first, []im.ConcreteAttributePath{a}) {
@@ -52,7 +53,7 @@ func TestChangesDuringAReportInFlightLeaveInOneNextReport(t *testing.T) {
 
 	m.OnAttributeChanged(b)
 	m.OnAttributeChanged(a)
-	m.Tick(ctx, t0.Add(4*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(4*time.Second))
 	select {
 	case p := <-entered:
 		t.Fatalf("a second report %v started while the first was in flight", p)
@@ -61,7 +62,7 @@ func TestChangesDuringAReportInFlightLeaveInOneNextReport(t *testing.T) {
 
 	close(release)
 	<-firstDone
-	m.Tick(ctx, t0.Add(6*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(6*time.Second))
 	select {
 	case next := <-entered:
 		if len(next) != 2 || !slices.Contains(next, a) || !slices.Contains(next, b) {

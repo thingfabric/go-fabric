@@ -62,13 +62,13 @@ func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 
 	d := &lockoutACL{}
-	resp := HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{
+	resp := HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{
 		{Path: acl, Value: AttributeValue{Value: []int{}}},
 		{Path: appendPath, Value: AttributeValue{Value: 1}},
 		{Path: appendPath, Value: AttributeValue{Value: 2}},
 		{Path: other, Value: AttributeValue{Value: "x"}},
 		{Path: acl, Value: AttributeValue{Value: []int{3}}},
-	}})
+	}}).Response
 	want := []StatusCode{StatusSuccess, StatusSuccess, StatusSuccess, StatusUnsupportedAccess, StatusUnsupportedAccess}
 	if len(resp.Responses) != len(want) {
 		t.Fatalf("%d responses, want %d", len(resp.Responses), len(want))
@@ -81,7 +81,7 @@ func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 	if d.writes != 3 {
 		t.Errorf("%d writes reached the dispatcher, want the replace and its two appends", d.writes)
 	}
-	next := HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{{Path: acl, Value: AttributeValue{Value: []int{4}}}}})
+	next := HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{{Path: acl, Value: AttributeValue{Value: []int{4}}}}}).Response
 	if got := next.Responses[0].Status.Status; got != StatusUnsupportedAccess {
 		t.Errorf("a later request's replace: %v, want UnsupportedAccess (authorized afresh)", got)
 	}

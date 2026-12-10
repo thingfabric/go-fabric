@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // ---- helpers ----
@@ -46,13 +47,13 @@ func newEventManager(cfg subscription.Config) (m *subscription.Manager, fire fun
 	log := im.NewEventLog()
 	m.SetEventSource(log)
 	return m, func(ev subscription.EventFiring) {
-		ev.Number = log.Append(im.EventRecord{
+		ev.Number = log.AppendRecord(im.EventRecord{
 			Priority: ev.Priority,
 			Endpoint: ev.Path.Endpoint,
 			Cluster:  ev.Path.Cluster,
 			EventID:  ev.Path.Event,
 			Payload:  uint8(1),
-		})
+		}).Number
 		m.OnEventFired(ev)
 	}
 }
@@ -129,7 +130,7 @@ func TestOnEventFired_MatchingPath_ReporterReceivesOne(t *testing.T) {
 	ctx := context.Background()
 	// An urgent path's event is reported once MinIntervalFloor (1 s) has
 	// elapsed since the subscription was admitted.
-	m.Tick(ctx, time.Now().Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(2*time.Second))
 
 	select {
 	case call := <-ch:
@@ -162,7 +163,7 @@ func TestOnEventFired_NonMatchingPath_ReporterSilent(t *testing.T) {
 	fire(mkEventFiring(1, 0x0006, 0x01, im.EventPriorityCritical))
 
 	ctx := context.Background()
-	m.Tick(ctx, time.Now())
+	subscriptionseam.Of(m).Tick(ctx, time.Now())
 
 	if len(ch) != 0 {
 		t.Fatalf("EventReporter called %d time(s), want 0 for non-matching path", len(ch))
@@ -213,7 +214,7 @@ func TestOnEventFired_TwoSubscriptions_BothReceive(t *testing.T) {
 	fire(mkEventFiring(1, 0x003B, 0x01, im.EventPriorityCritical))
 
 	ctx := context.Background()
-	m.Tick(ctx, time.Now().Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(2*time.Second))
 
 	// Drain up to 2 calls.
 	var calls []eventReporterCall
@@ -263,11 +264,11 @@ func TestOnEventFired_CriticalPriority_HonoursMinIntervalFloor(t *testing.T) {
 
 	// Fire Critical event just 1s after last report (well within the 10s floor).
 	fire(mkEventFiring(1, 0x003B, 0x01, im.EventPriorityCritical))
-	m.Tick(ctx, t0.Add(1*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(1*time.Second))
 	if len(ch) != 0 {
 		t.Fatal("EventReporter called for a Critical event inside the MinIntervalFloor window")
 	}
-	m.Tick(ctx, t0.Add(10*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(10*time.Second))
 	if len(ch) != 1 {
 		t.Fatalf("EventReporter calls when the floor ends = %d, want 1", len(ch))
 	}
@@ -298,7 +299,7 @@ func TestOnEventFired_InfoPriority_WaitsForMinIntervalFloor(t *testing.T) {
 	ctx := context.Background()
 	t0 := time.Now()
 	// Establish lastReport.
-	m.Tick(ctx, t0)
+	subscriptionseam.Of(m).Tick(ctx, t0)
 	for len(ch) > 0 {
 		<-ch
 	}
@@ -307,13 +308,13 @@ func TestOnEventFired_InfoPriority_WaitsForMinIntervalFloor(t *testing.T) {
 	fire(mkEventFiring(1, 0x003B, 0x01, im.EventPriorityInfo))
 
 	// Tick only 2s later — MinIntervalFloor (5s) not yet elapsed.
-	m.Tick(ctx, t0.Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(2*time.Second))
 	if len(ch) != 0 {
 		t.Fatal("EventReporter fired before MinIntervalFloor elapsed for non-Critical event")
 	}
 
 	// Tick after 6s — floor elapsed now.
-	m.Tick(ctx, t0.Add(6*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(6*time.Second))
 	if len(ch) == 0 {
 		t.Fatal("EventReporter not called after MinIntervalFloor elapsed for Info event")
 	}
@@ -344,7 +345,7 @@ func TestOnEventFired_NonConcretePath_IsNoOp(t *testing.T) {
 	m.OnEventFired(nonConcrete)
 
 	ctx := context.Background()
-	m.Tick(ctx, time.Now())
+	subscriptionseam.Of(m).Tick(ctx, time.Now())
 
 	if len(ch) != 0 {
 		t.Fatalf("EventReporter called %d time(s) for non-concrete path, want 0", len(ch))
@@ -380,7 +381,7 @@ func TestFlushFabricReportsNowExceptTheInvokingSession(t *testing.T) {
 	fire(mkEventFiring(1, 0x003B, 0x01, im.EventPriorityInfo))
 
 	ctx := context.Background()
-	m.Tick(ctx, time.Now()) // inside every min interval: nothing is due
+	subscriptionseam.Of(m).Tick(ctx, time.Now()) // inside every min interval: nothing is due
 	select {
 	case call := <-ch:
 		t.Fatalf("a report of %d events went out on the tick", len(call.events))

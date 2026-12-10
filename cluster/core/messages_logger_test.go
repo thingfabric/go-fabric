@@ -66,7 +66,9 @@ func testMessagesConfigLoggerReceivesTheTakeDownRefusal(t *testing.T) {
 	if err := m.present(context.Background(), 1, messagesdef.PresentMessagesRequestRequest{MessageId: id}); err != nil {
 		t.Fatalf("present: %v", err)
 	}
-	m.RemoveFabric(1)
+	if err := m.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Error(err)
+	}
 	synctest.Wait() // the take-down goroutine has run the refused cancel
 	got := out.String()
 	if !strings.Contains(got, "matter.messages.take_down_refused") || !strings.Contains(got, "fabric_index=1") {

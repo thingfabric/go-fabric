@@ -48,7 +48,7 @@ func (x fabricExchange) write(more bool, writes ...holdWrite) []StatusCode {
 		req.Writes = append(req.Writes, AttributeWrite{Path: w.path, Value: AttributeValue{Value: w.value}})
 	}
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: x.fabric, NodeID: datatype.NodeID(x.subject)})
-	resp := HandleWriteRequest(WithWriteTransaction(ctx, x.tx), x.d, contract.SubjectOf(WithWriteTransaction(ctx, x.tx)), req)
+	resp := HandleWrite(WithWriteTransaction(ctx, x.tx), x.d, contract.SubjectOf(WithWriteTransaction(ctx, x.tx)), req).Response
 	out := make([]StatusCode, 0, len(resp.Responses))
 	for _, r := range resp.Responses {
 		out = append(out, r.Status.Status)

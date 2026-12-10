@@ -1465,7 +1465,7 @@ func (b *Bridge) awaitReportAnswer(target subTarget, exchangeID datatype.Exchang
 			return statusAnswer{}, false, false
 		}
 		b.expediteDuplicateAck(target.sessionID, exchangeID, true)
-		b.RunAckPumpOnce(b.clk().Now())
+		b.runAckPumpOnce(b.clk().Now())
 		return st, true, false
 	case <-target.abort:
 		return statusAnswer{}, false, true
@@ -1854,7 +1854,7 @@ func (b *Bridge) awaitFlushedReport(ctx context.Context, op string, sessionID da
 	select {
 	case answer, answered = <-wait:
 		b.expediteDuplicateAck(sessionID, exchangeID, true)
-		b.RunAckPumpOnce(b.clk().Now())
+		b.runAckPumpOnce(b.clk().Now())
 		b.logger.Debug("matter.tx."+op+".flush_answered",
 			slog.Int("exchange_id", int(exchangeID)),
 			slog.String("status", answer.status.String()),

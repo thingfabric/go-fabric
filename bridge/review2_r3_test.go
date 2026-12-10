@@ -181,7 +181,7 @@ func TestRemovedFabricsEventsAreNotServedToItsIndexsNextHolder(t *testing.T) {
 			diagevent.DetailPeer: "[fd00::c]:5540", diagevent.DetailSessionID: "18", diagevent.DetailFabricIndex: "3",
 		}})
 
-		b.EmitFabricRemoved(2) // fabric A goes; index 2 is free for reuse
+		b.EmitFabricRemoved(context.Background(), 2) // fabric A goes; index 2 is free for reuse
 
 		// Fabric B is given index 2 and records its own session.
 		ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "fabric B's session", Detail: map[string]string{
@@ -221,7 +221,7 @@ func TestFabricEventsRecordedBeforeTheDeferredCloseLeaveTheRing(t *testing.T) {
 	b.AttachDiagnosticEvents(ring)
 
 	after := &im.AfterResponse{}
-	b.EmitFabricRemovedContext(im.WithAfterResponse(context.Background(), after), 2)
+	b.EmitFabricRemoved(im.WithAfterResponse(context.Background(), after), 2)
 	ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "closed before the response went", Detail: map[string]string{
 		diagevent.DetailPeer: "[fd00::a]:5540", diagevent.DetailFabricIndex: "2",
 	}})

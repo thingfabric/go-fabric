@@ -207,7 +207,7 @@ func TestUnmarshalWriteRequestTLV_SingleWrite(t *testing.T) {
 	}
 }
 
-// TestHandleWriteRequest_ACLChecker verifies that HandleWriteRequest
+// TestHandleWriteRequest_ACLChecker verifies that HandleWrite
 // respects an ACLChecker that returns an error.
 func TestHandleWriteRequest_ACLChecker(t *testing.T) {
 	t.Parallel()
@@ -226,7 +226,7 @@ func TestHandleWriteRequest_ACLChecker(t *testing.T) {
 			},
 		},
 	}
-	resp := HandleWriteRequest(context.Background(), d, contract.InternalSubject(), req)
+	resp := HandleWrite(context.Background(), d, contract.InternalSubject(), req).Response
 	if len(resp.Responses) != 1 {
 		t.Fatalf("Responses: got %d, want 1", len(resp.Responses))
 	}

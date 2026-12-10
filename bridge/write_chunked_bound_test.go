@@ -119,10 +119,10 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 					if tx == nil {
 						return 0, false
 					}
-					resp := im.HandleWriteRequest(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
+					resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
 						MoreChunkedMessages: more,
 						Writes:              []im.AttributeWrite{{Path: p, Value: im.AttributeValue{Value: "x"}}},
-					})
+					}).Response
 					b.routing.endWriteChunk(key, tx, more)
 					if len(resp.Responses) != 1 {
 						t.Fatalf("responses %+v, want one", resp.Responses)
@@ -140,7 +140,7 @@ func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 				late := mrp.ExchangeKey{SessionID: sid, ExchangeID: 1}
 				lateTx := b.routing.writeTransaction(late, true, monoOf(now))
 				tc.close(b, sid)
-				im.HandleWriteRequest(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), lateTx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), lateTx)), im.WriteRequest{
+				im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), lateTx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), lateTx)), im.WriteRequest{
 					MoreChunkedMessages: true,
 					Writes:              []im.AttributeWrite{{Path: attr(100), Value: im.AttributeValue{Value: "x"}}},
 				})

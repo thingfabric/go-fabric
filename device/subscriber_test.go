@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -174,7 +175,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 			t.Fatal(err)
 		}
 		c.change()
-		mgr.Tick(ctx, time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(ctx, time.Now().Add(2*time.Second))
 		if got := spy.reported(); !slices.Contains(got, c.path) {
 			t.Errorf("%s: reported %v, want %v", name, got, c.path)
 		}

@@ -333,7 +333,7 @@ func TestSingleWriteIsBusyOnAHoldTakenSinceBusyBefore(t *testing.T) {
 		}
 		tx := NewWriteTransaction(holds)
 		ctx := WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), tx)
-		resp := HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), WriteRequest{MoreChunkedMessages: more, Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(5)}}}})
+		resp := HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{MoreChunkedMessages: more, Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(5)}}}}).Response
 		if d.writes != 0 {
 			t.Errorf("more=%v: the write was applied %d times under another interaction's hold", more, d.writes)
 		}
@@ -349,7 +349,7 @@ func TestSingleWriteIsBusyOnAHoldTakenSinceBusyBefore(t *testing.T) {
 	d := &holdRaceDispatcher{}
 	tx := NewWriteTransaction(holds)
 	ctx := WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), tx)
-	HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(5)}}}})
+	HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(5)}}}})
 	if d.writes != 1 || len(tx.held) != 0 || holds.Held(1, 1, 6, 0x4001) {
 		t.Errorf("an uncontended single write: writes=%d held=%d", d.writes, len(tx.held))
 	}

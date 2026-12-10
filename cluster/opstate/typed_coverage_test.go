@@ -33,6 +33,7 @@ func phasedWasher(t *testing.T) (*opstate.Server, *recorder) {
 		cfg.CurrentPhase = &zero
 	})
 	srv.SetMatterEventEmitter(rec)
+	srv.SetEndpoint(1) // events go out on the endpoint the server is mounted on
 	return srv, rec
 }
 
@@ -243,6 +244,7 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 				t.Fatal(err)
 			}
 			srv.SetMatterEventEmitter(rec)
+			srv.SetEndpoint(1) // events go out on the endpoint the server is mounted on
 			typeOf := func(what string, v any) {
 				t.Helper()
 				if got := fmt.Sprintf("%T", v); !strings.Contains(got, c.want) {

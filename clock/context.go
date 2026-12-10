@@ -35,13 +35,39 @@ func WithTimeout(parent context.Context, c Clock, d time.Duration) (context.Cont
 	if _, ok := c.(System); ok {
 		return context.WithTimeout(parent, d)
 	}
+	return withTimeoutCause(parent, c, d, context.DeadlineExceeded)
+}
+
+// WithTimeoutCause is [WithTimeout] whose own timer, when it fires, sets
+// cause as context.Cause of the returned context (context.WithTimeoutCause
+// measured on c); its Err is [context.DeadlineExceeded] all the same. A
+// deadline the context inherits from parent keeps parent's cause, so a
+// caller tells the timer it set from one set further up by
+// context.Cause. A nil cause is [context.DeadlineExceeded]. A nil c and
+// [System] are context.WithTimeoutCause itself.
+func WithTimeoutCause(parent context.Context, c Clock, d time.Duration, cause error) (context.Context, context.CancelFunc) {
+	if cause == nil {
+		cause = context.DeadlineExceeded
+	}
+	if c == nil {
+		return context.WithTimeoutCause(parent, d, cause)
+	}
+	if _, ok := c.(System); ok {
+		return context.WithTimeoutCause(parent, d, cause)
+	}
+	return withTimeoutCause(parent, c, d, cause)
+}
+
+// withTimeoutCause is the timer of c behind [WithTimeout] and
+// [WithTimeoutCause].
+func withTimeoutCause(parent context.Context, c Clock, d time.Duration, cause error) (context.Context, context.CancelFunc) {
 	ctx, cancelCause := context.WithCancelCause(parent)
-	dc := &deadlineContext{Context: ctx}
+	dc := &deadlineContext{Context: ctx, cause: cause}
 	if d <= 0 {
-		cancelCause(context.DeadlineExceeded)
+		cancelCause(cause)
 		return dc, func() { cancelCause(context.Canceled) }
 	}
-	t := c.AfterFunc(d, func() { cancelCause(context.DeadlineExceeded) })
+	t := c.AfterFunc(d, func() { cancelCause(cause) })
 	// The parent's end stops the timer too, so a fake clock does not keep
 	// the deadline of a finished operation as its next one.
 	stop := context.AfterFunc(ctx, func() { t.Stop() })
@@ -66,15 +92,20 @@ func WithDeadline(parent context.Context, c Clock, at time.Time) (context.Contex
 }
 
 // deadlineContext is a cancel-cause context whose Err is
-// [context.DeadlineExceeded] when its cause is: what a caller that tells a
+// [context.DeadlineExceeded] when its cause is — a deadline inherited from
+// its parent — or is its own timer's cause: what a caller that tells a
 // timeout from a cancellation by ctx.Err() reads from context.WithTimeout.
 type deadlineContext struct {
 	context.Context
+	cause error
 }
 
 func (c *deadlineContext) Err() error {
 	err := c.Context.Err()
-	if err != nil && errors.Is(context.Cause(c.Context), context.DeadlineExceeded) {
+	if err == nil {
+		return nil
+	}
+	if cause := context.Cause(c.Context); errors.Is(cause, context.DeadlineExceeded) || (c.cause != nil && errors.Is(cause, c.cause)) {
 		return context.DeadlineExceeded
 	}
 	return err

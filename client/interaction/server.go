@@ -335,7 +335,7 @@ func (s *server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 		return im.StatusFailure
 	}
 	wctx := s.requestContext(ctx, x)
-	resp := im.HandleWriteRequest(wctx, d, requestSubject(x, false, timed), req)
+	resp := im.HandleWrite(wctx, d, requestSubject(x, false, timed), req).Response
 	if !resp.Status.IsSuccess() && !req.SuppressResponse {
 		return resp.Status
 	}
@@ -364,7 +364,7 @@ func (s *server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	if req.TimedRequest != timed {
 		return im.StatusTimedRequestMismatch
 	}
-	if status := im.ValidateInvokeBatchWithin(req, s.cfg.MaxPathsPerInvoke); status != im.StatusSuccess {
+	if status := im.ValidateInvokeBatch(req, s.cfg.MaxPathsPerInvoke); status != im.StatusSuccess {
 		return status
 	}
 	ictx := s.requestContext(ctx, x)

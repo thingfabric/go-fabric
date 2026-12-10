@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"errors"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -162,15 +163,15 @@ func TestSessionSubjectFromTheDescriptor(t *testing.T) {
 	}
 }
 
-// TestSessionSubjectWithoutAWiredResolver: an adapter whose descriptor
-// closure was never supplied describes nothing, and every session on it
+// TestSessionSubjectWithoutAWiredResolver: an adapter not built by its
+// constructor (the zero value) describes nothing, and every session on it
 // has the zero subject — fail-closed (Start refuses it besides,
 // ErrSessionDescriptorResolverMissing).
 func TestSessionSubjectWithoutAWiredResolver(t *testing.T) {
 	t.Parallel()
 	b := newACLTestBridge(t, &aclStoreFake{})
 	b.mu.Lock()
-	b.sessions = NewOperationalSessionLookup(nil)
+	b.sessions = &OperationalSessionLookup{}
 	b.mu.Unlock()
 	if s := b.sessionSubject(9, false); s.AuthMode != contract.AuthModeNone {
 		t.Errorf("sessionSubject on an unwired adapter = %+v, want the zero subject", s)
@@ -206,27 +207,48 @@ func TestSessionDescriptorOfAnAdoptedPASEEntry(t *testing.T) {
 	}
 }
 
-// TestOperationalSessionLookupDescriptorResolver: the adapter answers
-// (_, false) until its closure is supplied and says whether it is wired;
-// With… returns the receiver and is nil-safe.
+// noSession is a session getter that knows no session.
+func noSession(datatype.SessionID) (*channel.Session, bool) { return nil, false }
+
+// noDescriptor is a descriptor resolver that describes no session.
+func noDescriptor(datatype.SessionID) (SessionDescriptor, bool) { return SessionDescriptor{}, false }
+
+// mustSessionLookup is [NewOperationalSessionLookup] that fails tb on an
+// error.
+func mustSessionLookup(tb testing.TB, get func(datatype.SessionID) (*channel.Session, bool), describe func(datatype.SessionID) (SessionDescriptor, bool), opt SessionResolvers) *OperationalSessionLookup {
+	tb.Helper()
+	l, err := NewOperationalSessionLookup(get, describe, opt)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return l
+}
+
+// TestOperationalSessionLookupDescriptorResolver (review #27): the
+// constructor refuses a missing session getter and a missing descriptor
+// resolver, each with its port error; the zero adapter and a nil one
+// answer (_, false); a built one answers through its resolver.
 func TestOperationalSessionLookupDescriptorResolver(t *testing.T) {
 	t.Parallel()
-	bare := NewOperationalSessionLookup(nil)
-	if bare.DescriptorResolutionWired() {
-		t.Fatal("unwired adapter reports DescriptorResolutionWired")
+	if _, err := NewOperationalSessionLookup(noSession, nil, SessionResolvers{}); !errors.Is(err, ErrSessionDescriptorResolverMissing) {
+		t.Fatalf("without a descriptor resolver: %v, want ErrSessionDescriptorResolverMissing", err)
 	}
-	if d, ok := bare.DescriptorFor(7); ok || d.AuthMode != contract.AuthModeNone {
-		t.Fatalf("unwired DescriptorFor(7) = (%+v, %v), want the zero descriptor and false", d, ok)
+	if _, err := NewOperationalSessionLookup(nil, noDescriptor, SessionResolvers{}); !errors.Is(err, ErrSessionLookupMissing) {
+		t.Fatalf("without a session getter: %v, want ErrSessionLookupMissing", err)
+	}
+	zero := &OperationalSessionLookup{}
+	if descriptorResolutionWired(zero) {
+		t.Fatal("the zero adapter reports a wired descriptor resolver")
+	}
+	if d, ok := zero.DescriptorFor(7); ok || d.AuthMode != contract.AuthModeNone {
+		t.Fatalf("zero DescriptorFor(7) = (%+v, %v), want the zero descriptor and false", d, ok)
 	}
 	want := SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 2, PeerNodeID: 0x10}
-	wired := bare.WithDescriptorResolver(func(id datatype.SessionID) (SessionDescriptor, bool) {
+	wired := mustSessionLookup(t, noSession, func(id datatype.SessionID) (SessionDescriptor, bool) {
 		return want, id == 7
-	})
-	if wired != bare {
-		t.Fatal("WithDescriptorResolver did not return the receiver")
-	}
-	if !wired.DescriptorResolutionWired() {
-		t.Fatal("wired adapter does not report DescriptorResolutionWired")
+	}, SessionResolvers{})
+	if !descriptorResolutionWired(wired) {
+		t.Fatal("a built adapter does not report a wired descriptor resolver")
 	}
 	if d, ok := wired.DescriptorFor(7); !ok || d.Fabric != 2 || d.PeerNodeID != 0x10 {
 		t.Fatalf("wired DescriptorFor(7) = (%+v, %v), want (%+v, true)", d, ok, want)
@@ -235,8 +257,8 @@ func TestOperationalSessionLookupDescriptorResolver(t *testing.T) {
 		t.Fatal("wired DescriptorFor(8) = known, want unknown")
 	}
 	var nilLookup *OperationalSessionLookup
-	if nilLookup.WithDescriptorResolver(nil) != nil || nilLookup.DescriptorResolutionWired() {
-		t.Fatal("nil adapter: WithDescriptorResolver must return nil and report unwired")
+	if descriptorResolutionWired(nilLookup) {
+		t.Fatal("nil adapter reports a wired descriptor resolver")
 	}
 	if _, ok := nilLookup.DescriptorFor(7); ok {
 		t.Fatal("nil adapter DescriptorFor = known")

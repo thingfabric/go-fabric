@@ -309,12 +309,12 @@ func TestWrite_GroupListAppendOnEveryMemberEndpoint(t *testing.T) {
 	replace := im.ConcreteAttributePath{Cluster: datatype.ClusterID(cl), Attribute: datatype.AttributeID(listAttr), HasCluster: true, HasAttribute: true}
 	add := replace
 	add.HasListIndex, add.ListAppend = true, true
-	st := im.HandleGroupWriteRequest(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{
+	st := im.HandleGroupWrite(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{
 		{Path: replace, Value: im.AttributeValue{Value: []uint16{}}},
 		{Path: add, Value: im.AttributeValue{Value: []uint16{7}}},
 		{Path: add, Value: im.AttributeValue{Value: []uint16{8}}},
 		{Path: add, Value: im.AttributeValue{Value: []uint16{9}}},
-	}})
+	}}).Status
 	if st != im.StatusSuccess {
 		t.Fatalf("group write: status %v, want Success", st)
 	}

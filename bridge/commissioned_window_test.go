@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // TestCommissioningCompleteEndsTheWindow pins that a successful
@@ -98,7 +99,7 @@ func TestWindowTransitionsReachSubscribers(t *testing.T) {
 		if err := w.RevokeWindow(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 		spy.mu.Lock()
 		defer spy.mu.Unlock()
 		if len(spy.calls) == 0 || len(spy.calls[0]) == 0 {

@@ -452,14 +452,18 @@ func (s *Server) SetState(state uint32) error {
 func (s *Server) ResetLatchedAlarms(alarms uint32) error {
 	s.op.Lock()
 	defer s.op.Unlock()
-	return s.resetLatched(alarms)
+	return s.resetLatched(contract.OriginHostSet, alarms)
 }
 
-func (s *Server) resetLatched(alarms uint32) error {
+// resetLatched clears alarms from State with the change's origin: the
+// host's [Server.ResetLatchedAlarms] reports [contract.OriginHostSet], as
+// SetMask and SetState do, and the Reset command
+// [contract.OriginCommand].
+func (s *Server) resetLatched(origin contract.Origin, alarms uint32) error {
 	if alarms&^s.supported != 0 {
 		return fmt.Errorf("%w: alarms 0x%X, Supported 0x%X", ErrNotSupported, alarms, s.supported)
 	}
-	return s.setState(nil, contract.OriginCommand, s.State()&^alarms, true)
+	return s.setState(nil, origin, s.State()&^alarms, true)
 }
 
 // setState is chip's SetStateInternal; tx is the host set it is a part
@@ -508,7 +512,7 @@ func (s *Server) handleReset(ctx context.Context, fields any) (any, error) {
 		}
 		s.op.Lock()
 		defer s.op.Unlock()
-		return s.resetLatched(alarms)
+		return s.resetLatched(contract.OriginCommand, alarms)
 	})
 }
 

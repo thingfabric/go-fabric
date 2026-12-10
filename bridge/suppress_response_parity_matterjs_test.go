@@ -341,7 +341,7 @@ func TestSuppressedRequestAcknowledgedParity(t *testing.T) {
 				if err := b.dispatch(context.Background(), secureTestDatagram(t, b, headerBytes(proto), c.payload), p.conn.LocalAddr()); (err != nil) != c.undecoded {
 					t.Fatalf("dispatch: %v", err)
 				}
-				b.RunAckPumpOnce(b.clk().Now())
+				b.runAckPumpOnce(b.clk().Now())
 				acks, others := p.received(300 * time.Millisecond)
 				if acks != 1 || !slices.Equal(others, want) {
 					t.Errorf("the bridge sent %d standalone acks and the messages %v, want one standalone ack and %v", acks, others, want)

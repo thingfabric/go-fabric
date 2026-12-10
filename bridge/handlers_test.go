@@ -462,11 +462,10 @@ func TestOperationalSessionLookup_NilReturnsFalse(t *testing.T) {
 	if ok || sess != nil {
 		t.Fatal("nil receiver: expected (nil, false)")
 	}
-	// Nil get function.
-	l := NewOperationalSessionLookup(nil)
-	sess, ok = l.Lookup(42)
+	// The zero adapter, not built by the constructor.
+	sess, ok = (&OperationalSessionLookup{}).Lookup(42)
 	if ok || sess != nil {
-		t.Fatal("nil get fn: expected (nil, false)")
+		t.Fatal("zero adapter: expected (nil, false)")
 	}
 }
 
@@ -490,7 +489,7 @@ func TestOperationalSessionLookup_DelegatesToFn(t *testing.T) {
 		}
 		return nil, false
 	}
-	l := NewOperationalSessionLookup(get)
+	l := mustSessionLookup(t, get, noDescriptor, SessionResolvers{})
 	got, ok := l.Lookup(42)
 	if !ok || got != want {
 		t.Fatalf("Lookup(42) = (%v, %v), want (%v, true)", got, ok, want)
@@ -734,13 +733,13 @@ func TestOperationalSessionLookup_ManagerIntegration(t *testing.T) {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
 
-	l := NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
+	l := mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
 		e, lookupErr := mgr.Get(id)
 		if lookupErr != nil {
 			return nil, false
 		}
 		return e.Session, true
-	})
+	}, noDescriptor, SessionResolvers{})
 
 	sess, ok := l.Lookup(entry.SessionID)
 	if !ok || sess == nil {

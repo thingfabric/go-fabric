@@ -41,7 +41,7 @@ func (s *failingCounter) GetMetadataCounter(ctx context.Context, key string) (va
 }
 
 func appendEvent(n *node.Node) datatype.EventNumber {
-	return n.Bridge().EventLog().Append(im.EventRecord{Priority: im.EventPriorityInfo, Cluster: 0x0028})
+	return n.Bridge().EventLog().AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Cluster: 0x0028}).Number
 }
 
 // TestEventNumberCeilingRefusedWriteIsRetried: a ceiling write the store

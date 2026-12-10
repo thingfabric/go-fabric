@@ -1052,6 +1052,30 @@ Pinned by `TestSceneRecall` (`cluster/light`) and
 `TestScenesRecallThroughTheServersApplier` (`cluster/core`). Retire each
 bullet when matter.js changes the corresponding line.
 
+### BD-Matter-ColorControl-SceneRecallRollback — a recall the device refuses rolls ColorControl back
+
+matter.js applies a scene best-effort: `#applySceneAttributeValues` calls each
+cluster's apply function and only logs a rejected one
+(`packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:897-924`,
+the `logger.warn` at `:918-922`, pin `db91886c`), with no rollback; the recall
+then marks the scene active and answers Success (`:461-462`). Its
+ColorControl apply crops or ignores a value and rejects none
+(`packages/node/src/behaviors/color-control/ColorControlServer.ts:1824-1909`);
+whether its transaction discards a thrown apply's earlier changes was not
+read. connectedhomeip stops at the first failing cluster without rollback and
+answers the error (`src/app/clusters/scenes-server/SceneTableImpl.cpp:280-306`,
+`ScenesManagementCluster.cpp:340-343`, `:814-827`, pin `6170af84`). Here
+`SceneValuesApplier.MatterApplySceneValues` returns the apply's error, the
+scenes server logs it at Warn, applies the other clusters and answers Success
+with the scene active, as matter.js does — but
+`light.ColorControlServer.MatterApplySceneValues` first rolls its own state
+back to where the recall started, as its `MatterInvoke` does for a failed
+command, because an attribute must not report a value the host refused to
+apply; the wire status still follows matter.js. Pinned by
+`TestRefusedSceneApplyRollsBack` (`cluster/light`) and
+`TestScenesRecallGoesOnPastARefusedApply` (`cluster/core`). Review finding
+#146, wave B.
+
 ### BD-Matter-ColorControl-XYToHS — a switch from x/y to hue and saturation converts with xyToHsv
 
 matter.js ColorControlServer `switchColorMode`
@@ -1924,7 +1948,7 @@ implementation wave.
 
 ### BD-Matter-ChunkedWriteAuthorizedOnce — a chunked list write is authorized once, against the ACL it began with
 
-**Go path:** `im/write.go` — `HandleWriteRequest` (`lastWritten`, `WriteTransaction`); `bridge/exchange_routing.go` — `writeTransaction`.
+**Go path:** `im/write.go` — `HandleWrite` (`lastWritten`, `WriteTransaction`); `bridge/exchange_routing.go` — `writeTransaction`.
 
 **matter.js:** `AttributeWriteResponse` authorizes every AttributeDataIB of a WriteRequest against the ACL as it stands when that element is processed. A chunked ACL write — a REPLACE-ALL followed by ListIndex=null appends — whose replace drops the writer's own Administer entry therefore loses every append to UnsupportedAccess. matter.js excludes TC-ACL-2.6 and 2.8, which do exactly that, as testing "the CHIP implementation" (`support/chip-testing/test/core/ACL.test.ts`).
 
@@ -9688,7 +9712,7 @@ matter.js gives the BTP handshake 15 s — `BTP_CONN_RSP_TIMEOUT` (`packages/pro
 
 ### BD-chip-GroupWrite-ListAppendApplied — a group write that appends to a list is applied, as connectedhomeip applies it; matter.js writes no group ADD
 
-A group WriteRequest whose path carries a null ListIndex (ADD) is applied on every member endpoint as an append (`HandleGroupWriteRequest`, `im/group.go:192-207`), as connectedhomeip applies a group write's list operation on each endpoint the group maps to (`ProcessGroupAttributeDataIBs`, `src/app/WriteHandler.cpp:434`, the write at `:559` at `6170af84`), every endpoint appending the request's own element — connectedhomeip hands each mapped endpoint a fresh reader over the request's data (`:555-559`), and the dispatcher starts every resolved location from the request's value (`endpoint/dispatcher.go:523-532`; review II, R2-P4-dr-im-01); its Busy rule for an ADD that does not follow its attribute stands in the unicast loop only (`:364-371`). matter.js writes no group ADD: it takes an ADD only after a write to the same attribute (`packages/node/src/node/server/InteractionServer.ts:511-531` at `db021da0`), remembers that attribute for a concrete path only (`:536-537`; a path without an endpoint is not concrete, `:82-84`), and so answers a group ADD Busy, an answer a suppressed response never sends (`:550-553`). By design (owner decision 63; review II, R2-P4-imwrite-09): a controller that chunks a list into a REPLACE and ADDs, as matter.js's own client does by default (`chunkLists = true`, `packages/protocol/src/action/request/Write.ts:65`, `:155-166`), would otherwise leave the list empty on this node. Who sees it: a controller that group-writes a list in chunks finds the list filled here and, by the lines above, empty on a matter.js node (read, not run).
+A group WriteRequest whose path carries a null ListIndex (ADD) is applied on every member endpoint as an append (`HandleGroupWrite`, `im/group.go`), as connectedhomeip applies a group write's list operation on each endpoint the group maps to (`ProcessGroupAttributeDataIBs`, `src/app/WriteHandler.cpp:434`, the write at `:559` at `6170af84`), every endpoint appending the request's own element — connectedhomeip hands each mapped endpoint a fresh reader over the request's data (`:555-559`), and the dispatcher starts every resolved location from the request's value (`endpoint/dispatcher.go:523-532`; review II, R2-P4-dr-im-01); its Busy rule for an ADD that does not follow its attribute stands in the unicast loop only (`:364-371`). matter.js writes no group ADD: it takes an ADD only after a write to the same attribute (`packages/node/src/node/server/InteractionServer.ts:511-531` at `db021da0`), remembers that attribute for a concrete path only (`:536-537`; a path without an endpoint is not concrete, `:82-84`), and so answers a group ADD Busy, an answer a suppressed response never sends (`:550-553`). By design (owner decision 63; review II, R2-P4-imwrite-09): a controller that chunks a list into a REPLACE and ADDs, as matter.js's own client does by default (`chunkLists = true`, `packages/protocol/src/action/request/Write.ts:65`, `:155-166`), would otherwise leave the list empty on this node. Who sees it: a controller that group-writes a list in chunks finds the list filled here and, by the lines above, empty on a matter.js node (read, not run).
 
 ### BD-Matter-Transitions-CyclicAtBound — a cyclic property without a target starts at its bound and wraps
 
@@ -10325,7 +10349,7 @@ Here stable keys are one flat namespace over all partitions and depths (`endpoin
 
 ### BD-Matter-Messages-RemovedFabricTakenDown — a removed fabric's queued messages are taken down at the display, after the removal
 
-Neither reference takes a message down when its fabric goes: matter.js's `MessagesServer` is the empty class (`packages/node/src/behaviors/messages/MessagesServer.ts` at `b25ed960`, no fabric and no cancel in it), and connectedhomeip's Messages server has no fabric-removal handler (`src/app/clusters/messages-server/messages-server.cpp` at `6170af84`; the delegate calls `:392-393`, `:437`). Here `Messages.RemoveFabric` / `MatterDropFabric` calls the host's `MessagePresenter.CancelMessage` once for every queued message of the fabric after the removal, one after the other on a goroutine of the server's, off the removal path (decision 624), and holds each id against another fabric's present until its cancel returned; a refusal is logged (`matter.messages.take_down_refused`, to `Messages.SetLogger`'s logger) and `MatterDropFabric` answers nil (`cluster/core/messages.go`). A cancel that never returns keeps the ids of every later removal held, and a cancel may reach the host after the node's Stop returned. Review II, R4-fsm-4103, owner decisions 598, 624, 628. Pinned by `cluster/core:TestMessagesRemoveFabricTakesItsMessagesDown`, `TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned`, `TestMessagesRemoveFabricDoesNotWaitForThePresenter`. Reason: a message of a fabric that is gone must not stay on the display, and the host's display must not stall the fabric's teardown. Register row above.
+Neither reference takes a message down when its fabric goes: matter.js's `MessagesServer` is the empty class (`packages/node/src/behaviors/messages/MessagesServer.ts` at `b25ed960`, no fabric and no cancel in it), and connectedhomeip's Messages server has no fabric-removal handler (`src/app/clusters/messages-server/messages-server.cpp` at `6170af84`; the delegate calls `:392-393`, `:437`). Here `Messages.MatterDropFabric` calls the host's `MessagePresenter.CancelMessage` once for every queued message of the fabric after the removal, one after the other on a goroutine of the server's, off the removal path (decision 624), and holds each id against another fabric's present until its cancel returned; a refusal is logged (`matter.messages.take_down_refused`, to `Messages.SetLogger`'s logger) and `MatterDropFabric` answers nil (`cluster/core/messages.go`). A cancel that never returns keeps the ids of every later removal held, and a cancel may reach the host after the node's Stop returned. Review II, R4-fsm-4103, owner decisions 598, 624, 628. Pinned by `cluster/core:TestMessagesRemoveFabricTakesItsMessagesDown`, `TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned`, `TestMessagesRemoveFabricDoesNotWaitForThePresenter`. Reason: a message of a fabric that is gone must not stay on the display, and the host's display must not stall the fabric's teardown. Register row above.
 
 ### BD-Matter-Camera-LostRequestorEndsSessions — a requestor the node proved lost has its WebRTC sessions ended
 

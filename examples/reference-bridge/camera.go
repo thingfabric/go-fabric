@@ -565,7 +565,9 @@ func (p camVideoPort) VideoStreamAllocated(_ context.Context, stream csdef.Video
 		return
 	}
 	vp := p.c.camera.CameraAvStreamManagement().Get().Viewport
-	p.c.camera.CameraAvSettingsUserLevelManagement().Host().AddMoveCapableVideoStream(stream.VideoStreamId, avdef.ViewportStruct{X1: vp.X1, Y1: vp.Y1, X2: vp.X2, Y2: vp.Y2})
+	if err := p.c.camera.CameraAvSettingsUserLevelManagement().Host().AddMoveCapableVideoStream(stream.VideoStreamId, avdef.ViewportStruct{X1: vp.X1, Y1: vp.Y1, X2: vp.X2, Y2: vp.Y2}); err != nil {
+		p.c.logger.Warn("camerasim.dptzadd", slog.Any("err", err))
+	}
 }
 
 // camVideoCompatible is VideoStream::IsCompatible
@@ -602,7 +604,9 @@ func (p camVideoPort) VideoStreamDeallocate(_ context.Context, id uint16) error 
 	if !found {
 		return statusErr(im.StatusNotFound, "video stream %d", id)
 	}
-	p.c.camera.CameraAvSettingsUserLevelManagement().Host().RemoveMoveCapableVideoStream(id)
+	if err := p.c.camera.CameraAvSettingsUserLevelManagement().Host().RemoveMoveCapableVideoStream(id); err != nil {
+		p.c.logger.Warn("camerasim.dptzremove", slog.Any("err", err))
+	}
 	return nil
 }
 
@@ -1109,7 +1113,9 @@ const camMoveDuration = 2 * time.Second
 
 func (p camPTZ) moved() error {
 	p.c.clk.AfterFunc(camMoveDuration, func() {
-		p.c.camera.CameraAvSettingsUserLevelManagement().Host().PhysicalMovementComplete(nil)
+		if err := p.c.camera.CameraAvSettingsUserLevelManagement().Host().PhysicalMovementComplete(nil); err != nil {
+			p.c.logger.Warn("camerasim.movecomplete", slog.Any("err", err))
+		}
 	})
 	return nil
 }

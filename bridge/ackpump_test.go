@@ -4,7 +4,7 @@
 package bridge
 
 // White-box tests for the AckPump subsystem:
-// owedInboundAck, dischargeOwedAck, emitStandaloneAck, RunAckPumpOnce,
+// owedInboundAck, dischargeOwedAck, emitStandaloneAck, runAckPumpOnce,
 // and AttachAckTracker.
 // Lives in package bridge (not bridge_test) to access unexported methods.
 // Helpers from receive_test.go (newStartedBridge, loopbackSrc) are
@@ -55,7 +55,7 @@ func openPeerSocket(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.UDPAddr
 }
 
 // TestAckPump_NoTrackerNoOp verifies that without AttachAckTracker,
-// owedInboundAck does not panic and RunAckPumpOnce returns 0.
+// owedInboundAck does not panic and runAckPumpOnce returns 0.
 func TestAckPump_NoTrackerNoOp(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -67,14 +67,14 @@ func TestAckPump_NoTrackerNoOp(t *testing.T) {
 		// Must not panic.
 		b.owedInboundAck(src, hdr, proto)
 		// No tracker → nothing due.
-		if n := b.RunAckPumpOnce(time.Now()); n != 0 {
-			t.Errorf("RunAckPumpOnce without tracker: want 0, got %d", n)
+		if n := b.runAckPumpOnce(time.Now()); n != 0 {
+			t.Errorf("runAckPumpOnce without tracker: want 0, got %d", n)
 		}
 	})
 }
 
 // TestAckPump_OweAndEmit verifies that after wiring a tracker (delay=0),
-// owedInboundAck records an obligation and RunAckPumpOnce emits exactly
+// owedInboundAck records an obligation and runAckPumpOnce emits exactly
 // one StandaloneAck datagram to the peer socket.
 func TestAckPump_OweAndEmit(t *testing.T) {
 	t.Parallel()
@@ -96,9 +96,9 @@ func TestAckPump_OweAndEmit(t *testing.T) {
 
 		b.owedInboundAck(peerAddr, hdr, proto)
 
-		n := b.RunAckPumpOnce(time.Now())
+		n := b.runAckPumpOnce(time.Now())
 		if n != 1 {
-			t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
+			t.Fatalf("runAckPumpOnce: want 1, got %d", n)
 		}
 
 		// Receive the datagram from the peer socket.
@@ -170,8 +170,8 @@ func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 		}
 
 		b.owedInboundAck(peerAddr, hdr, proto)
-		if n := b.RunAckPumpOnce(time.Now()); n != 1 {
-			t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
+		if n := b.runAckPumpOnce(time.Now()); n != 1 {
+			t.Fatalf("runAckPumpOnce: want 1, got %d", n)
 		}
 
 		if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
@@ -222,8 +222,8 @@ func TestAckPump_SourceFromTheInboundDestination(t *testing.T) {
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
 		hdr := &message.Header{SessionID: 0, MessageCounter: msgCounter, DestSize: message.DestNodeID, DestNodeID: uint64(ourNodeID)}
 		b.owedInboundAck(peerAddr, hdr, proto)
-		if n := b.RunAckPumpOnce(time.Now()); n != 1 {
-			t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
+		if n := b.runAckPumpOnce(time.Now()); n != 1 {
+			t.Fatalf("runAckPumpOnce: want 1, got %d", n)
 		}
 		if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
 			t.Fatalf("SetReadDeadline: %v", err)
@@ -244,7 +244,7 @@ func TestAckPump_SourceFromTheInboundDestination(t *testing.T) {
 }
 
 // TestAckPump_Discharge verifies that after dischargeOwedAck removes an
-// obligation, RunAckPumpOnce returns 0 (nothing to emit).
+// obligation, runAckPumpOnce returns 0 (nothing to emit).
 func TestAckPump_Discharge(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -267,8 +267,8 @@ func TestAckPump_Discharge(t *testing.T) {
 		// buildMsgHdr always sets SessionID 0, matching owedInboundAck's key.
 		b.dischargeOwedAck(0, exchangeID, true)
 
-		if n := b.RunAckPumpOnce(time.Now()); n != 0 {
-			t.Errorf("RunAckPumpOnce after Discharge: want 0, got %d", n)
+		if n := b.runAckPumpOnce(time.Now()); n != 0 {
+			t.Errorf("runAckPumpOnce after Discharge: want 0, got %d", n)
 		}
 	})
 }
@@ -325,9 +325,9 @@ func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 			t.Fatalf("Pending() = %d after discharging session %d, want 1 (session %d must survive)", got, dischargeSession, survivorSession)
 		}
 
-		n := b.RunAckPumpOnce(time.Now())
+		n := b.runAckPumpOnce(time.Now())
 		if n != 1 {
-			t.Fatalf("RunAckPumpOnce: want 1 (only the surviving session's obligation), got %d", n)
+			t.Fatalf("runAckPumpOnce: want 1 (only the surviving session's obligation), got %d", n)
 		}
 
 		// The discharged session's peer must never receive a datagram.
@@ -415,8 +415,8 @@ func TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole(t *testing.T) {
 				proto := buildNeedsAckProto(exchangeID, msgCounter)
 				proto.Initiator = tc.peerInitiator
 				b.owedInboundAck(peerAddr, buildMsgHdr(msgCounter), proto)
-				if n := b.RunAckPumpOnce(time.Now()); n != 1 {
-					t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
+				if n := b.runAckPumpOnce(time.Now()); n != 1 {
+					t.Fatalf("runAckPumpOnce: want 1, got %d", n)
 				}
 
 				if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
@@ -445,7 +445,7 @@ func TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole(t *testing.T) {
 }
 
 // TestAckPump_MultipleExchanges verifies that two distinct obligations
-// produce two emissions from RunAckPumpOnce.
+// produce two emissions from runAckPumpOnce.
 func TestAckPump_MultipleExchanges(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -462,16 +462,16 @@ func TestAckPump_MultipleExchanges(t *testing.T) {
 			b.owedInboundAck(peerAddr, hdr, proto)
 		}
 
-		if n := b.RunAckPumpOnce(time.Now()); n != 2 {
-			t.Errorf("RunAckPumpOnce with two exchanges: want 2, got %d", n)
+		if n := b.runAckPumpOnce(time.Now()); n != 2 {
+			t.Errorf("runAckPumpOnce with two exchanges: want 2, got %d", n)
 		}
 	})
 }
 
 // TestAckPump_NoSrcDropsObligation verifies that an obligation added
 // directly to the tracker (without a src in exchangeSrcs) is drained by
-// RunAckPumpOnce but no UDP datagram is sent. The pump sends from
-// RunAckPumpOnce itself, so the bridge's own socket has written nothing
+// runAckPumpOnce but no UDP datagram is sent. The pump sends from
+// runAckPumpOnce itself, so the bridge's own socket has written nothing
 // when it returns; before review II, phase 5 a peer socket on a shared
 // loopback waited 50 ms for a datagram (F-db021da0-37).
 func TestAckPump_NoSrcDropsObligation(t *testing.T) {
@@ -500,9 +500,9 @@ func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 		before := sock.writes.Load()
 
 		// Pump should drain the obligation (returns 1) but not send to any peer.
-		n := b.RunAckPumpOnce(time.Now())
+		n := b.runAckPumpOnce(time.Now())
 		if n != 1 {
-			t.Errorf("RunAckPumpOnce: want 1 (drained), got %d", n)
+			t.Errorf("runAckPumpOnce: want 1 (drained), got %d", n)
 		}
 		if sent := sock.writes.Load() - before; sent != 0 {
 			t.Errorf("the pump sent %d datagram(s) for an obligation without a route; emitStandaloneAck should have dropped it", sent)
@@ -540,7 +540,7 @@ func TestTickOutboundReliable_NilListener(t *testing.T) {
 
 // TestAckPump_ExpediteDuplicateAck verifies that expediteDuplicateAck makes
 // a just-registered obligation immediately due, so the following
-// RunAckPumpOnce call emits its StandaloneAck without waiting out the
+// runAckPumpOnce call emits its StandaloneAck without waiting out the
 // piggyback grace window. The tracker is wired with
 // [mrp.DefaultStandaloneAckDelay] (not 0) so the negative control is
 // meaningful: a zero-delay fixture would make every obligation immediately
@@ -568,14 +568,14 @@ func TestAckPump_ExpediteDuplicateAck(t *testing.T) {
 
 		// Negative control: the grace window has not elapsed, so an immediate
 		// pump pass must emit nothing.
-		if n := b.RunAckPumpOnce(time.Now()); n != 0 {
-			t.Fatalf("RunAckPumpOnce before expedite: want 0 (grace window not elapsed), got %d", n)
+		if n := b.runAckPumpOnce(time.Now()); n != 0 {
+			t.Fatalf("runAckPumpOnce before expedite: want 0 (grace window not elapsed), got %d", n)
 		}
 
 		// Simulate the duplicate-retransmit path: expedite, then pump.
 		b.expediteDuplicateAck(0, exchangeID, true)
-		if n := b.RunAckPumpOnce(time.Now()); n != 1 {
-			t.Fatalf("RunAckPumpOnce after expedite: want 1, got %d", n)
+		if n := b.runAckPumpOnce(time.Now()); n != 1 {
+			t.Fatalf("runAckPumpOnce after expedite: want 1, got %d", n)
 		}
 
 		if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
@@ -615,8 +615,8 @@ func TestAckPump_ExpediteDuplicateAck_UnknownObligationNoOp(t *testing.T) {
 		b.AttachAckTracker(tracker)
 
 		b.expediteDuplicateAck(0, 4242, true)
-		if n := b.RunAckPumpOnce(time.Now()); n != 0 {
-			t.Errorf("RunAckPumpOnce after expediting an unknown obligation: want 0, got %d", n)
+		if n := b.runAckPumpOnce(time.Now()); n != 0 {
+			t.Errorf("runAckPumpOnce after expediting an unknown obligation: want 0, got %d", n)
 		}
 	})
 }
@@ -767,8 +767,8 @@ func TestUnsecuredStandaloneAckCarriesOneNodeID(t *testing.T) {
 				peerConn, peerAddr := openPeerSocket(t, nw)
 				defer peerConn.Close()
 				b.owedInboundAck(peerAddr, &c.hdr, buildNeedsAckProto(88, c.hdr.MessageCounter))
-				if n := b.RunAckPumpOnce(time.Now().Add(time.Second)); n != 1 {
-					t.Fatalf("RunAckPumpOnce = %d, want 1", n)
+				if n := b.runAckPumpOnce(time.Now().Add(time.Second)); n != 1 {
+					t.Fatalf("runAckPumpOnce = %d, want 1", n)
 				}
 				_ = peerConn.SetReadDeadline(time.Now().Add(time.Second))
 				buf := make([]byte, 512)

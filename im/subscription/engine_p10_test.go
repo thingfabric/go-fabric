@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // reportPanicLogP10 runs one report whose sender panics with what panics
@@ -28,7 +29,7 @@ func reportPanicLogP10(t *testing.T, level slog.Level, panics func()) string {
 		t.Fatalf("Subscribe: %v", err)
 	}
 	m.OnAttributeChanged(mkPath(1, 0x0006, 0x0000))
-	m.Tick(context.Background(), time.Now().Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(context.Background(), time.Now().Add(2*time.Second))
 	m.Stop()
 	return logs.String()
 }

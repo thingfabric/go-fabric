@@ -109,8 +109,11 @@ func TestTypedServer(t *testing.T) {
 		st.OperationalError.ErrorStateDetails == nil || *st.OperationalError.ErrorStateDetails != label {
 		t.Errorf("state after the Set: %+v", st)
 	}
-	if evs := rec.all(); len(evs) != 1 || evs[0].event != opdef.EventOperationalError {
-		t.Errorf("events after an error: %+v, want one OperationalError", evs)
+	// The setter's OperationalError before mounting has no event log to
+	// record in: the error stands, the event is dropped (review finding
+	// #149).
+	if evs := rec.all(); len(evs) != 0 {
+		t.Errorf("events after an error before mounting: %+v, want none", evs)
 	}
 
 	// All or nothing: a phase outside the list refuses the whole Set.
@@ -137,7 +140,7 @@ func TestTypedServer(t *testing.T) {
 	if err := typed.RecordOperationCompletion(opdef.OperationCompletionEvent{CompletionErrorCode: uint8(opdef.ErrorStateNoError)}); err != nil {
 		t.Errorf("EmitOperationCompletion: %v", err)
 	}
-	if evs := rec.all(); len(evs) != 2 || evs[1].event != opdef.EventOperationCompletion || evs[1].endpoint != 3 {
+	if evs := rec.all(); len(evs) != 1 || evs[0].event != opdef.EventOperationCompletion || evs[0].endpoint != 3 {
 		t.Errorf("events: %+v, want an OperationCompletion on endpoint 3", evs)
 	}
 	if err := typed.RecordOperationCompletion(opdef.OperationCompletionEvent{CompletionErrorCode: 0x7F}); !errors.Is(err, opstate.ErrUnknownError) {

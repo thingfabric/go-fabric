@@ -4,6 +4,7 @@
 package core_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"sync"
@@ -84,12 +85,16 @@ func TestBindingPersist(t *testing.T) {
 	}
 
 	// A removed fabric's entries are saved gone.
-	restarted.RemoveFabric(1)
+	if err := restarted.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Error(err)
+	}
 	if got := st.stored(); len(got) != 1 || got[0].FabricIndex != 2 {
 		t.Fatalf("stored after RemoveFabric %+v", got)
 	}
 	saves := st.saves
-	restarted.RemoveFabric(9) // nothing to remove: nothing saved
+	if err := restarted.MatterDropFabric(context.Background(), 9); err != nil { // nothing to remove: nothing saved
+		t.Error(err)
+	}
 	if st.saves != saves {
 		t.Fatal("a RemoveFabric that removed nothing saved")
 	}
@@ -148,8 +153,11 @@ func TestBindingPersistFailures(t *testing.T) {
 	if got := coreEntries(b); len(got) != 1 || got[0].Node != 2 || len(r.take()) != 0 {
 		t.Fatalf("a refused write changed the list: %+v", got)
 	}
-	b.RemoveFabric(1)
+	// The drop answers the failed save and still drops the entries.
+	if err := b.MatterDropFabric(context.Background(), 1); err == nil {
+		t.Error("MatterDropFabric hid the failed save")
+	}
 	if len(coreEntries(b)) != 0 {
-		t.Fatal("RemoveFabric kept a removed fabric's entries when the save failed")
+		t.Fatal("MatterDropFabric kept a removed fabric's entries when the save failed")
 	}
 }

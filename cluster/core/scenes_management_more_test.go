@@ -31,9 +31,10 @@ type sceneLevel struct {
 	ms      []uint32
 }
 
-func (s *sceneLevel) MatterApplySceneValues(_ context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
+func (s *sceneLevel) MatterApplySceneValues(_ context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	s.applied = append(s.applied, values)
 	s.ms = append(s.ms, transitionMs)
+	return nil
 }
 
 func (s *sceneLevel) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
@@ -366,10 +367,57 @@ type sceneApplier struct {
 	sceneColor
 	values map[datatype.AttributeID]uint64
 	ms     uint32
+	// refuse is the apply's error.
+	refuse error
 }
 
-func (s *sceneApplier) MatterApplySceneValues(_ context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
+func (s *sceneApplier) MatterApplySceneValues(_ context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	s.values, s.ms = values, transitionMs
+	return s.refuse
+}
+
+// TestScenesRecallGoesOnPastARefusedApply holds review finding #146 at the
+// scenes server, as matter.js ScenesManagementServer.ts:918-922 and
+// :461-462 at db91886cb do it, not chip's fail-fast SceneApplyEFS: a
+// cluster whose apply fails is logged at Warn, the other clusters are
+// still applied, and the recall answers Success with the scene current.
+func TestScenesRecallGoesOnPastARefusedApply(t *testing.T) {
+	t.Parallel()
+	var logs bytes.Buffer
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Logger: slog.New(slog.NewTextHandler(&logs, nil))}))
+	lvl := uint8(80)
+	level := &sceneLevel{level: &lvl}
+	color := &sceneApplier{sceneColor: sceneColor{mode: 2, mired: 300}, refuse: errors.New("writer refused")}
+	siblings := []contract.ClusterServer{color, level}
+	s, err := core.NewScenesManagement(core.ScenesConfig{
+		State:       st,
+		Siblings:    func() []contract.ClusterServer { return siblings },
+		GroupKnown:  func(context.Context, datatype.FabricIndex, datatype.GroupID) bool { return true },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	if _, err := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 1}); err != nil {
+		t.Fatalf("RecallScene with a refusing ColorControl: %v, want Success", err)
+	}
+	if color.values == nil {
+		t.Fatal("ColorControl's apply was not called")
+	}
+	if len(level.applied) != 1 || level.applied[0][0x0000] != 80 {
+		t.Fatalf("LevelControl applied %v, want the scene's level past the refused ColorControl", level.applied)
+	}
+	v, _ := s.MatterRead(ctx, 0x0002)
+	if info := v.([]core.SceneInfoStruct); len(info) != 1 || !info[0].SceneValid || info[0].CurrentScene != 1 {
+		t.Fatalf("SceneInfo %+v, want scene 1 current and valid", info)
+	}
+	if !strings.Contains(logs.String(), "level=WARN") || !strings.Contains(logs.String(), "writer refused") {
+		t.Fatalf("the refusal was not logged at Warn: %q", logs.String())
+	}
 }
 
 // TestScenesRecallThroughTheServersApplier: a server that implements

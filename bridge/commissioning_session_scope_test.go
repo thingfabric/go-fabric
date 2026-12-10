@@ -164,7 +164,7 @@ func TestAdoptFabricRefusesAFabricTheNodeDoesNotHold(t *testing.T) {
 	b := newUnstartedBridge(t)
 	reg := &adoptingRegistry{}
 	b.AttachSessionRegistry(reg)
-	b.AttachSessionLookup(NewOperationalSessionLookup(nil).WithDescriptorResolver(paseIs5))
+	b.AttachSessionLookup(mustSessionLookup(t, noSession, paseIs5, SessionResolvers{}))
 	sess := commissioningSession{b: b, sessionID: 5}
 	if err := sess.AdoptFabric(3); !errors.Is(err, errFabricNotHeld) {
 		t.Fatalf("adopt without a root OperationalCredentials: %v, want errFabricNotHeld", err)

@@ -55,13 +55,11 @@ func TestThreadConnectOutlivesFailSafe(t *testing.T) {
 	br := &gatedBorderRouter{simBorderRouter: sim, hold: threadDataset, entered: make(chan struct{}), release: make(chan struct{})}
 	armed := true
 	var crumbs []uint64
-	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-		BorderRouter: br, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed },
-		SetBreadcrumb: func(v uint64) { crumbs = append(crumbs, v) },
-	})
+	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{BorderRouter: br})
 	if err != nil {
 		t.Fatal(err)
 	}
+	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 0, armed }, func(v uint64) { crumbs = append(crumbs, v) })
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	if _, err := n.MatterInvoke(ctx, netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: oldXP}); err != nil {
 		t.Fatal(err)
@@ -115,9 +113,7 @@ func TestThreadBreadcrumbListenerMayReadTheServer(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		sim := &simBorderRouter{}
-		n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-			BorderRouter: sim, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true },
-		})
+		n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{BorderRouter: sim})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,12 +139,11 @@ func TestThreadSecondConnectIsBusy(t *testing.T) {
 	t.Parallel()
 	sim := &simBorderRouter{}
 	br := &gatedBorderRouter{simBorderRouter: sim, hold: threadDataset, entered: make(chan struct{}), release: make(chan struct{})}
-	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-		BorderRouter: br, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true },
-	})
+	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{BorderRouter: br})
 	if err != nil {
 		t.Fatal(err)
 	}
+	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }, nil)
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	if _, err := n.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset}); err != nil {
 		t.Fatal(err)
