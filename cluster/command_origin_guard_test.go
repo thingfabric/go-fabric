@@ -14,9 +14,7 @@ import (
 
 // commandFlagExempt are the files under cluster/ that still mark a running
 // command with a flag, each with its owner.
-var commandFlagExempt = map[string]string{
-	"energy/devicemanagement.go": "unit appinfra (R2-P6-conc-1509's class, not this unit's file)",
-}
+var commandFlagExempt = map[string]string{}
 
 // commandFlag is a command's origin kept in one flag per server: set when
 // a command starts, cleared when it ends.
