@@ -416,9 +416,6 @@ var hosts = map[string]hostDecl{
 			"// ClientCertificate returns a fabric's client certificate of the",
 			"// id; ClientCertificate is null until it is provisioned.",
 			"ClientCertificate(fabricIndex datatype.FabricIndex, ccdid uint16) (TLSClientCertificateDetailStruct, bool)",
-			"// SetDependencyChecker installs the check of a removal; without",
-			"// one every certificate may be removed.",
-			"SetDependencyChecker(checker DependencyChecker)",
 		},
 	},
 	"TlsClientManagement": {

@@ -265,6 +265,18 @@ func (h *checkerHook) RootCertificateInUse(fabric datatype.FabricIndex, caid uin
 	return inUse
 }
 
+// hookedChecker is a CertificateLookup that takes the ClientManagement
+// built on it wrapped in its checkerHook.
+type hookedChecker struct {
+	*tls.CertificateManagement
+	hook *checkerHook
+}
+
+func (h *hookedChecker) SetDependencyChecker(checker tcmdef.DependencyChecker) error {
+	h.hook.DependencyChecker = checker
+	return h.CertificateManagement.SetDependencyChecker(h.hook)
+}
+
 // danglingEndpoints are the endpoints whose root certificate is gone.
 func danglingEndpoints(m *tls.ClientManagement, c *tls.CertificateManagement) []uint16 {
 	v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tcldef.AttrProvisionedEndpoints)
@@ -286,13 +298,14 @@ func TestRemoveRootAndProvisionEndpointInterleave(t *testing.T) {
 	t.Run("provision inside the remove's window", func(t *testing.T) {
 		c, _ := newCerts(t)
 		caid := provisionRoot(t, c, testCertificate(t, 1))
-		m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: c})
+		hook := &checkerHook{}
+		m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: &hookedChecker{CertificateManagement: c, hook: hook}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		c.SetDependencyChecker(&checkerHook{DependencyChecker: m, after: func() {
+		hook.after = func() {
 			_, _ = m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdProvisionEndpoint, provisionRequest(caid))
-		}})
+		}
 		_, _ = c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: caid})
 		if d := danglingEndpoints(m, c); len(d) != 0 {
 			t.Fatalf("endpoints %v name a removed root certificate", d)
@@ -306,7 +319,6 @@ func TestRemoveRootAndProvisionEndpointInterleave(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		c.SetDependencyChecker(m)
 		removed := make(chan error, 1)
 		look.after = func() {
 			go func() {
@@ -416,4 +428,33 @@ func callRecv(call *ast.CallExpr, method string) (string, bool) {
 		return "", false
 	}
 	return b.String(), true
+}
+
+// TestPublishKeepsTheLatestList holds review finding #12: publish takes
+// its snapshot and stores it as one step, so concurrent commands never
+// leave an earlier list served after a later one. Run with -race.
+func TestPublishKeepsTheLatestList(t *testing.T) {
+	c, _ := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.MaxRootCertificates = 254 })
+	const workers, each = 8, 12
+	certs := make([][]byte, workers*each)
+	for i := range certs {
+		certs[i] = testCertificate(t, int64(i+1))
+	}
+	var wg sync.WaitGroup
+	for w := range workers {
+		wg.Go(func() {
+			for i := range each {
+				_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionRootCertificate,
+					tcmdef.ProvisionRootCertificateRequest{Certificate: certs[w*each+i], Caid: spec.NullOf[uint16]()})
+				if err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+	wg.Wait()
+	got := readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedRootCertificates)
+	if len(got) != workers*each {
+		t.Fatalf("served %d root certificates, want %d: an earlier list was stored after a later one", len(got), workers*each)
+	}
 }

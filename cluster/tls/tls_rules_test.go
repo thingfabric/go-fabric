@@ -391,8 +391,58 @@ func TestHostInterfaces(t *testing.T) {
 	m, certs, _ := newClient(t)
 	var _ tcmdef.Host = certs
 	var _ tcldef.Host = m
-	certs.SetDependencyChecker(nil)
+	if err := certs.SetDependencyChecker(nil); !errors.Is(err, tls.ErrDependencyChecker) {
+		t.Fatalf("SetDependencyChecker(nil) = %v, want ErrDependencyChecker", err)
+	}
 	if _, ok := certs.ClientCertificate(datatype.FabricIndex(testFabric), 3); ok {
 		t.Fatal("unknown client certificate found")
+	}
+}
+
+// hostLookup is a host's own CertificateLookup: it records the checker
+// the ClientManagement installs.
+type hostLookup struct {
+	checker tcmdef.DependencyChecker
+	refuse  error
+}
+
+func (*hostLookup) RootCertificate(datatype.FabricIndex, uint16) (tcmdef.TLSCertStruct, bool) {
+	return tcmdef.TLSCertStruct{}, false
+}
+
+func (*hostLookup) ClientCertificate(datatype.FabricIndex, uint16) (tcmdef.TLSClientCertificateDetailStruct, bool) {
+	return tcmdef.TLSClientCertificateDetailStruct{}, false
+}
+
+func (h *hostLookup) SetDependencyChecker(checker tcmdef.DependencyChecker) error {
+	if h.refuse != nil {
+		return h.refuse
+	}
+	h.checker = checker
+	return nil
+}
+
+// TestClientManagementInstallsItsChecker holds review finding #94: every
+// CertificateLookup takes the ClientManagement built on it as its
+// dependency checker, a host's own included, and a refusal — a
+// CertificateManagement configured with another Checker among them —
+// fails the construction instead of leaving the certificates unguarded.
+func TestClientManagementInstallsItsChecker(t *testing.T) {
+	host := &hostLookup{}
+	m, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: host})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if host.checker != tcmdef.DependencyChecker(m) {
+		t.Fatalf("the host's lookup holds checker %v, want the ClientManagement", host.checker)
+	}
+	refused := errors.New("refused")
+	if _, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: &hostLookup{refuse: refused}}); !errors.Is(err, refused) || !errors.Is(err, tls.ErrClientConfig) {
+		t.Fatalf("refusing lookup: %v, want ErrClientConfig wrapping the refusal", err)
+	}
+	other, _, _ := newClient(t)
+	c, _ := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.Checker = other })
+	if _, err := tls.NewClientManagement(context.Background(), tls.ClientManagementConfig{MaxProvisioned: 5, Certificates: c}); !errors.Is(err, tls.ErrDependencyChecker) {
+		t.Fatalf("over a configured Checker: %v, want ErrDependencyChecker", err)
 	}
 }
