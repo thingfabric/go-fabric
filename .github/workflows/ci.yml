@@ -126,12 +126,9 @@ jobs:
       - name: "TEMPORARY #749: loop TestDeviceRestart"
         continue-on-error: true
         run: go test -count=30 -run 'TestDeviceRestart' ./fabrictest/
-      - name: "TEMPORARY #749: the job's own package set, repeated"
+      - name: "TEMPORARY #749: fabrictest package under load"
         continue-on-error: true
-        run: go test -count=5 ./transport/... ./internal/portbind/ ./mdns/... ./bridge/ ./fabrictest/...
-      - name: "TEMPORARY #749: loop TestDeviceRestart beside the bridge package"
-        continue-on-error: true
-        run: go test -count=60 -run 'TestDeviceRestart|TestBridge' ./fabrictest/ ./bridge/
+        run: go test -count=3 ./fabrictest/
       - name: go test (windows)
         run: go test -count=1 ./transport/... ./internal/portbind/ ./mdns/... ./bridge/ ./fabrictest/...
 
