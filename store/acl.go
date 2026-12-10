@@ -28,7 +28,9 @@ type ACLTarget struct {
 // It is the stored row: its ID and Position are the store's, and AuthMode
 // is the wire value of AccessControlEntryAuthModeEnum. The ports that
 // carry an entry as a role-neutral value name contract.ACLEntry, whose
-// auth mode is the same datatype.AuthMode; cluster/core converts between the two.
+// auth mode is the same datatype.AuthMode; cluster/core carries one into the
+// other and filters the auth mode on the way: PASE, CASE and Group pass
+// unchanged, every other value becomes datatype.AuthModeNone.
 type ACLEntry struct {
 	ID          int64
 	FabricIndex datatype.FabricIndex

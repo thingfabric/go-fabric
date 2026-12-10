@@ -6,13 +6,19 @@ package datatype
 // Privilege is a Matter access privilege, numbered as the wire enum
 // AccessControlEntryPrivilegeEnum and matter.js's AccessLevel: View 1,
 // ProxyView 2, Operate 3, Manage 4, Administer 5 (Mirrors matter.js
-// packages/model/src/aspects/Access.ts:14-26 at db91886c). The numbers are
-// not an order: Administer brings Manage, Operate and View, Manage brings
-// Operate and View, Operate brings View, and ProxyView brings View only and
-// is brought by none (FabricAccessControl.ts:148-173, #addGrantedPrivilege).
-// An element requires View, Operate, Manage or Administer, never the proxy
-// level: the element privileges are V, O, M and A only (Access.ts:349-369,
-// :384-389).
+// packages/model/src/aspects/Access.ts:14-26 at db91886c).
+//
+// What an entry grants is a set, not a rank by number: Administer brings
+// Manage, Operate and View, Manage brings Operate and View, Operate brings
+// View, and ProxyView brings View only and is brought by none
+// (FabricAccessControl.ts:148-173, #addGrantedPrivilege). An element
+// requires View, Operate, Manage or Administer, never the proxy level: the
+// element privileges are V, O, M and A only (Access.ts:349-369, :384-389).
+// The module compares requirement levels by number — the access check
+// raises an element's requirement with max and caps it with min — and over
+// View 1, Operate 3, Manage 4 and Administer 5 that order is the chain of
+// the set above. ProxyView is no requirement level: one stated as a
+// requirement is met by a ProxyView entry alone, never by Administer.
 //
 // It is the one privilege type of the module: an access control entry
 // grants one, the generated schema tables and a cluster description raise
@@ -45,7 +51,8 @@ func (p Privilege) IsValid() bool { return p >= PrivilegeView && p <= PrivilegeA
 // db91886c); 0 is no authentication, as matter.js's AuthModeNone
 // (packages/protocol/src/interaction/FabricAccessControl.ts:48-50).
 // AuthModeInternal has no matter.js value: there the local actor is a
-// session without a subject (AccessControl.ts:203-209).
+// session without a subject
+// (packages/protocol/src/action/server/AccessControl.ts:203-209).
 //
 // It is the one auth mode type of the module: the subject of a request
 // names one (contract.Subject), and an access control entry — stored or on the wire — names
@@ -72,15 +79,15 @@ const (
 	// every fabric's entries whole and is never asked of access control;
 	// the Interaction Model gates, which serve peers, refuse it. It is
 	// matter.js's LocalActorSession, which carries no subject and bypasses
-	// access control (packages/protocol/src/action/server/AccessControl.ts:206-209
+	// access control (packages/protocol/src/action/server/AccessControl.ts:203-209
 	// at db91886c), and connectedhomeip's kInternalDeviceAccess
 	// (src/access/AuthMode.h:28-35 at 6170af84).
 	//
-	// It is no wire value: 0xFF is the top of the enum's eight bits, as far
-	// as the range goes from the wire values, which count up from 1, so no
-	// future entry auth mode can take it, and [AuthMode.IsEntry] is false
-	// for it — an access control entry written, stored or supplied with it
-	// is refused or read as naming no auth mode.
+	// It is no wire value: 0xFF is the top of the enum's eight bits, the
+	// value farthest from the wire values, which count up from 1; it is
+	// go-fabric's own choice, matter.js names none. [AuthMode.IsEntry] is
+	// false for it — an access control entry written, stored or supplied
+	// with it is refused or read as naming no auth mode.
 	AuthModeInternal AuthMode = 0xFF
 )
 

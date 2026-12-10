@@ -241,6 +241,22 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 			errContains: []string{"constraint error", "AuthMode=9"},
 		},
 		{
+			// 0xFF is datatype.AuthModeInternal, the local actor: it is no
+			// wire value, and an entry that names it from the wire is refused.
+			name:        "authmode_internal_from_wire",
+			fabricIndex: 1,
+			entries: []core.AccessControlEntryStruct{
+				{
+					Privilege:   5, // Administer
+					AuthMode:    0xFF,
+					Subjects:    []uint64{1},
+					FabricIndex: 1,
+				},
+			},
+			wantErr:     true,
+			errContains: []string{"constraint error", "AuthMode=255"},
+		},
+		{
 			name:        "valid_minimal",
 			fabricIndex: 1,
 			entries: []core.AccessControlEntryStruct{

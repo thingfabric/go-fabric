@@ -209,9 +209,9 @@ func rootMandatory(id datatype.ClusterID) bool {
 // element mandatory under some set of conditions.
 func mayBeMandatory(c schema.Conformance) bool {
 	switch c.Op {
-	case "M", "name", "!", "|", "&":
+	case schema.ConfMandatory, schema.ConfName, schema.ConfNot, schema.ConfOr, schema.ConfAnd:
 		return true
-	case "otherwise":
+	case schema.ConfOtherwise:
 		return slices.ContainsFunc(c.Args, mayBeMandatory)
 	default:
 		return false

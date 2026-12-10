@@ -777,19 +777,20 @@ func readPrivilege(a snapshotAccess) (uint8, error) {
 
 // privilegeConst names the datatype.Privilege constant of a level
 // writePrivilege or readPrivilege returned (1, 3, 4, 5); the generated
-// tables state the constant, never the number.
-func privilegeConst(p uint8) string {
+// tables state the constant, never the number. A level it does not name
+// is an error the caller reports with the element it came from.
+func privilegeConst(p uint8) (string, error) {
 	switch p {
 	case 1:
-		return "datatype.PrivilegeView"
+		return "datatype.PrivilegeView", nil
 	case 3:
-		return "datatype.PrivilegeOperate"
+		return "datatype.PrivilegeOperate", nil
 	case 4:
-		return "datatype.PrivilegeManage"
+		return "datatype.PrivilegeManage", nil
 	case 5:
-		return "datatype.PrivilegeAdminister"
+		return "datatype.PrivilegeAdminister", nil
 	default:
-		panic(fmt.Sprintf("privilegeConst: level %d is none the generator derives", p))
+		return "", fmt.Errorf("privilege level %d is none the generator derives: want 1, 3, 4 or 5", p)
 	}
 }
 
@@ -819,7 +820,11 @@ func writeAccessFile(clusters []snapshotCluster) error {
 				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
 			}
 			if p > 3 {
-				rows = append(rows, fmt.Sprintf("\t\t0x%04X: %s, // %s %q\n", a.ID, privilegeConst(p), a.Name, a.Effective.Access))
+				pc, err := privilegeConst(p)
+				if err != nil {
+					return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
+				}
+				rows = append(rows, fmt.Sprintf("\t\t0x%04X: %s, // %s %q\n", a.ID, pc, a.Name, a.Effective.Access))
 			}
 		}
 		if len(rows) == 0 {
@@ -845,7 +850,11 @@ func writeAccessFile(clusters []snapshotCluster) error {
 				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
 			}
 			if p > 1 {
-				rows = append(rows, fmt.Sprintf("\t\t0x%04X: %s, // %s %q\n", a.ID, privilegeConst(p), a.Name, a.Effective.Access))
+				pc, err := privilegeConst(p)
+				if err != nil {
+					return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
+				}
+				rows = append(rows, fmt.Sprintf("\t\t0x%04X: %s, // %s %q\n", a.ID, pc, a.Name, a.Effective.Access))
 			}
 		}
 		if len(rows) == 0 {
@@ -1198,7 +1207,11 @@ func writeFabricScopeFile(snap snapshot) error {
 			if err != nil {
 				return fmt.Errorf("%s (0x%04X) event %s (0x%02X): %w", c.Name, c.ID, e.Name, e.ID, err)
 			}
-			rows = append(rows, fmt.Sprintf("\t\t0x%02X: {%sReadPrivilege: %s}, // %s %q\n", e.ID, sensitive, privilegeConst(p), e.Name, acc))
+			pc, err := privilegeConst(p)
+			if err != nil {
+				return fmt.Errorf("%s (0x%04X) event %s (0x%02X): %w", c.Name, c.ID, e.Name, e.ID, err)
+			}
+			rows = append(rows, fmt.Sprintf("\t\t0x%02X: {%sReadPrivilege: %s}, // %s %q\n", e.ID, sensitive, pc, e.Name, acc))
 		}
 		if len(rows) == 0 {
 			continue
@@ -1355,7 +1368,11 @@ func writeInvokeAccessFile(clusters []snapshotCluster) error {
 		}
 		fmt.Fprintf(&buf, "\t0x%04X: { // %s\n", cr.c.ID, cr.c.Name)
 		for _, r := range cr.priv {
-			fmt.Fprintf(&buf, "\t\t0x%02X: %s, // %s\n", r.id, privilegeConst(r.priv), r.name)
+			pc, err := privilegeConst(r.priv)
+			if err != nil {
+				return fmt.Errorf("%s (0x%04X) command %s (0x%02X): %w", cr.c.Name, cr.c.ID, r.name, r.id, err)
+			}
+			fmt.Fprintf(&buf, "\t\t0x%02X: %s, // %s\n", r.id, pc, r.name)
 		}
 		buf.WriteString("\t},\n")
 	}

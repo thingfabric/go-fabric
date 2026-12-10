@@ -1345,6 +1345,7 @@ func constraintsCase(ctx context.Context, t *testing.T, p store.Port) {
 		{Privilege: 6, AuthMode: datatype.AuthModeCASE},
 		{Privilege: datatype.PrivilegeView, AuthMode: 0},
 		{Privilege: datatype.PrivilegeView, AuthMode: 4},
+		{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeInternal},
 	} {
 		if err := p.ReplaceACL(ctx, f, []store.ACLEntry{e}); err == nil {
 			t.Errorf("ReplaceACL with privilege %d, auth mode %d succeeded", e.Privilege, e.AuthMode)

@@ -17,23 +17,26 @@ type ACLEntry struct {
 	// FabricIndex is the fabric whose ACL holds the entry.
 	FabricIndex datatype.FabricIndex
 	// Privilege is the privilege the entry grants, one of the Matter
-	// privileges: [PrivilegeView] 1, [PrivilegeProxyView] 2, [PrivilegeOperate] 3,
-	// [PrivilegeManage] 4, [PrivilegeAdminister] 5 — the representation
+	// privileges: [datatype.PrivilegeView] 1, [datatype.PrivilegeProxyView] 2,
+	// [datatype.PrivilegeOperate] 3, [datatype.PrivilegeManage] 4,
+	// [datatype.PrivilegeAdminister] 5 — the representation
 	// [ClusterDescription]'s privilege maps use.
 	Privilege datatype.Privilege
 	// AuthMode is the authentication the entry applies to:
-	// [AuthModePASE], [AuthModeCASE] or [AuthModeGroup]. It is the auth
+	// [datatype.AuthModePASE], [datatype.AuthModeCASE] or
+	// [datatype.AuthModeGroup]. It is the auth
 	// mode a [Subject] carries, as connectedhomeip's access-control entry
 	// and its subject descriptor share one AuthMode
 	// (src/access/AccessControl.h:136, :142 and
-	// src/access/SubjectDescriptor.h:36 at 6170af84). [AuthModeNone]
-	// and [AuthModeInternal] name no entry. On the wire it is the
-	// AccessControlEntryAuthModeEnum, whose values differ from these
-	// constants; a server converts at its encoding.
+	// src/access/SubjectDescriptor.h:36 at 6170af84). [datatype.AuthModeNone]
+	// and [datatype.AuthModeInternal] name no entry. The constants are the
+	// wire values of AccessControlEntryAuthModeEnum (PASE 1, CASE 2,
+	// Group 3): an entry carries the wire number as it is, and neither a
+	// server nor a host converts it.
 	AuthMode datatype.AuthMode
 	// Subjects are the subject ids the entry grants — operational node
-	// ids or CASE Authenticated Tags for [AuthModeCASE], group ids for
-	// [AuthModeGroup].
+	// ids or CASE Authenticated Tags for [datatype.AuthModeCASE], group ids
+	// for [datatype.AuthModeGroup].
 	Subjects []uint64
 	// Targets restrict the entry to clusters, endpoints or device types;
 	// nil grants every cluster of every endpoint.
