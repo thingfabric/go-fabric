@@ -129,6 +129,17 @@ Fixture-Lauf chip-tool: voraussichtlich keiner (keine Kompositions-/FeatureMap-�
 | WB-175 | Ort der DCL-Werkzeuge | `controller/dcl/internal` / Modul-`internal/` | Modul-`internal/` | `script/dclsnapshot` muss importieren können | gering |
 | WB-142 | #142 | Felder entfernen / schließen | schließen | nichts Öffentliches übrig; Seam-Form des Moduls | — |
 | WB-B5 | BLE vor oder nach #739 | parallel / danach | danach | gleiche Nested-Module, `closecheck` in #739 | — |
+| WB-S3 | Agenten je PR (Ausführung, 2026-12-10) | zwei je PR wie §1 / einer je PR | einer je PR | ein Branch je PR, keine Integration zweier Worktrees; die Pfade waren ohnehin disjunkt zwischen den PRs | gering |
+| WB-146r | #146 nach F-146 (revidiert, `.git/wave-b/fact-146-113.md`) | Rollback + Fehlerstatus / chip fail-fast / matter.js log-and-continue | matter.js: Applier gibt `error`, Szenen-Server loggt Warn, wendet die übrigen Cluster an, Recall antwortet Success, Szene bleibt aktiv (`ScenesManagementServer.ts:918-922`, `:461-462` @db91886c); Rollback nur in ColorControl | matter.js modelliert den Pfad und entscheidet; ein Attribut meldet keinen vom Host verweigerten Wert → `BD-Matter-ColorControl-SceneRecallRollback` | gering: eine Schleife |
+| WB-94b | #94 Fail-Safe (Abweichung von der Zielform) | `AttachFailSafe` löschen / `Config.FailSafe`+`SetBreadcrumb` löschen | `AttachFailSafe` bleibt der eine Weg | `node/failsafe.go` registriert darüber `OnFailSafeExpired`/`OnCommissioningComplete`; ein Config-Feld könnte das nicht | gering |
+| WB-94c | #94 TLS-Checker | Typ-Assertion / Methode am Port | `tls.CertificateLookup.SetDependencyChecker` mit `error`; abweichender Checker → `tls.ErrDependencyChecker` | E21: fehlende/konkurrierende Pflicht scheitert laut | gering |
+| WB-157b | „nicht unterstützt" ohne otbr-Import in core | eigener Sentinel / `errors.ErrUnsupported` | `otbr.Error.Is(errors.ErrUnsupported)` | eine Regel, Importrichtung bleibt sauber | gering |
+| WB-15b | unbekannter Stream in AvSettings-Settern | neuer Sentinel / `camera.ErrStreamNotFound` | vorhandener Sentinel | kein zweiter Name für denselben Fehler | gering |
+| WB-149b | #149 Setter unmontiert | Fehler / Event verwerfen | Setter verwirft, Emit-Einstiege geben `ErrNotMounted` | wie `alarmbase`; kein Event auf Endpoint 0 (Fable-Urteil zu matter.js im Gegenread) | gering |
+| WB-175a | #175 Pakete | ein / zwei `internal/`-Pakete | `internal/dclcert` + `internal/dclfetch` | ein Paket wäre ein Importzyklus (fetch braucht snapshot, snapshot braucht die Prüfung); zustandslos, daher kein Seam | gering |
+| WB-175b | Vendor-Dateiformat | in `snapshot` exportieren / drittes Paket / Kopie | Kopie in `dclfetch`, Round-Trip-Test über `snapshot.LoadAt` | keine neue öffentliche Fläche | gering |
+| WB-744a | #744 Empfangs-Interface unter Windows | Socket je Interface / aus der Quelle / `WSARecvMsg` über x/sys | aus der Quelle, wie matter.js (`NodeJsNetwork.getNetInterfaceForRemoteAddress`) | lesbar belegt; Zustellung je Interface unter Windows nicht belegbar; x/sys direkt wäre eine Owner-Entscheidung | gering, eine Datei |
+| WB-744b | #744 Interface-Tabelle | je Datagramm / 5 min je Quelle (matter.js) / 5 s TTL | 5 s TTL | neue Adressen schneller sichtbar, Kosten begrenzt | eine Konstante |
 
 ## 5. Kritische Entscheidungen für den Owner
 
