@@ -340,6 +340,9 @@ const citecheckDriftRatchet = 389
 // PeerExchangeProvider and ClientInteraction citations in
 // controller/client/interact.go lifted to the pin (Fable read of #758);
 // 3110 with B-3's security-path citations lifted to the pin.
+// 3106 after review wave C, PR C-S1: its fix round lifted citations in
+// secure/sigma, bridge/handlers.go and client/handshake/server.go to the
+// pin, four fewer off-pin (measured on the charge-1 integration).
 const citecheckOffPinRatchet = 3106
 
 // offPinRowRE reads the off-pin row of summary.md.
