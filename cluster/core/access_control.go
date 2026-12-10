@@ -525,10 +525,12 @@ func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.data
 // MatterDropFabric implements [contract.FabricScopedState]. It purges
 // fabricIndex's entry from the in-memory Extension map (attribute 0x0001) and bumps DataVersion when an entry
 // was actually present. Every fabric-scoped attribute must be purged
-// when its fabric is removed (Matter §9.10.5, mirroring how
-// OperationalCredentials.handleRemoveFabric clears its own fabric-scoped
-// in-memory state — see that method's FabricManager.ts:241-248
-// #handleFabricDeleted citation) — the ACL list is store-backed and
+// when its fabric is removed (Matter §9.10.5; matter.js strips every
+// fabric-scoped attribute entry of a deleted fabric generically,
+// packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:114
+// limitNodeDataToAllowedFabrics, hooked to fabrics.events.deleting at
+// packages/node/src/node/server/ServerEnvironment.ts:188-195, at db91886c)
+// — the ACL list is store-backed and
 // already cleared by the store's FK CASCADE, but Extension is an
 // in-memory map keyed by fabric index this cluster owns exclusively, so
 // nothing else purges it. Without this, a fabric index reused by a later

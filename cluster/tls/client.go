@@ -49,8 +49,13 @@ var (
 // implementation takes the [ClientManagement] built on it as its
 // dependency checker, so no certificate an endpoint names can be removed:
 // [NewClientManagement] installs it, and an error there fails the
-// construction (chip's CertificateTable holds the checker,
-// tls-certificate-management-server/CertificateTable.h:212-237).
+// construction (in chip the TlsCertificateManagement cluster holds the
+// checker — tls-certificate-management-server/TLSCertificateManagementCluster.h:103,
+// consulted at TLSCertificateManagementCluster.cpp:364 and :541, and is not
+// created without one, CodegenIntegration.cpp:103-109; the interface is
+// CertificateTable.h:212-238 and the TlsClientManagement delegate implements
+// it, tls-client-management-server/TLSClientManagementCluster.h:115; at
+// 6170af84).
 type CertificateLookup interface {
 	RootCertificate(fabricIndex datatype.FabricIndex, caid uint16) (tcmdef.TLSCertStruct, bool)
 	ClientCertificate(fabricIndex datatype.FabricIndex, ccdid uint16) (tcmdef.TLSClientCertificateDetailStruct, bool)
