@@ -191,15 +191,7 @@ func NewCentral(ctx context.Context, proxies []Proxy, opts Options) (*Central, e
 		p.static = true
 		static = append(static, p)
 	}
-	first := make([]*apiConn, len(static))
-	errs := make([]error, len(static))
-	var wg sync.WaitGroup
-	dctx, cancel := clock.WithTimeout(ctx, c.clk, opts.ConnectTimeout)
-	for i, p := range static {
-		wg.Go(func() { first[i], errs[i] = p.dial(dctx) })
-	}
-	wg.Wait()
-	cancel()
+	first, errs := c.dialStatic(ctx, static)
 	var failed []error
 	refused := false
 	for i, err := range errs {
@@ -250,6 +242,22 @@ func NewCentral(ctx context.Context, proxies []Proxy, opts Options) (*Central, e
 		go c.discoverLoop()
 	}
 	return c, nil
+}
+
+// dialStatic makes each static proxy's first connection, concurrently,
+// each bounded by ctx and Options.ConnectTimeout; first[i] is nil where
+// errs[i] says why.
+func (c *Central) dialStatic(ctx context.Context, static []*proxy) (first []*apiConn, errs []error) {
+	first = make([]*apiConn, len(static))
+	errs = make([]error, len(static))
+	var wg sync.WaitGroup
+	dctx, cancel := clock.WithTimeout(ctx, c.clk, c.opts.ConnectTimeout)
+	defer cancel()
+	for i, p := range static {
+		wg.Go(func() { first[i], errs[i] = p.dial(dctx) })
+	}
+	wg.Wait()
+	return first, errs
 }
 
 // start runs a proxy of the set; first is its first connection, nil when
