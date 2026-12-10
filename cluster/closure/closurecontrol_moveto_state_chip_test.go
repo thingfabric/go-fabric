@@ -37,23 +37,28 @@ func TestClosureControlMoveToMainStateChip(t *testing.T) {
 		{closuredef.MainStateDisengaged, false},
 		{closuredef.MainStateSetupRequired, false},
 	} {
-		h := &recordingHandlers{}
-		s := mustServer(closure.NewControl(h.config()))
-		s.SetMainState(c.state)
+		// Calibrating, Protected and Disengaged are the states of
+		// Calibration, Protection and ManuallyOperable (MainStateEnum's
+		// conformance), so the closure serves the three to be put in them.
+		m := &fullMover{}
+		s := mustServer(closure.NewControl(closure.ControlConfig{Features: fPS | fCL | closuredef.FeatureProtection | closuredef.FeatureManuallyOperable, Mover: m}))
+		if err := s.SetMainState(c.state); err != nil {
+			t.Fatalf("SetMainState(%d): %v", c.state, err)
+		}
 		target := closuredef.TargetPositionMoveToFullyOpen
 		_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &target})
 		state, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState)
 		if c.ok {
-			if err != nil || len(h.moved) != 1 || state != uint8(closuredef.MainStateMoving) {
-				t.Errorf("MainState %d: %v, moved %v, MainState after %v; want accepted and Moving", c.state, err, h.moved, state)
+			if err != nil || len(m.calls) != 1 || state != uint8(closuredef.MainStateMoving) {
+				t.Errorf("MainState %d: %v, moved %v, MainState after %v; want accepted and Moving", c.state, err, m.calls, state)
 			}
 			continue
 		}
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidInState {
 			t.Errorf("MainState %d: %v, want INVALID_IN_STATE", c.state, err)
 		}
-		if len(h.moved) != 0 || state != uint8(c.state) {
-			t.Errorf("MainState %d: moved %v, MainState after %v; want neither changed", c.state, h.moved, state)
+		if len(m.calls) != 0 || state != uint8(c.state) {
+			t.Errorf("MainState %d: moved %v, MainState after %v; want neither changed", c.state, m.calls, state)
 		}
 	}
 }

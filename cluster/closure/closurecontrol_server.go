@@ -699,11 +699,18 @@ func (s *ControlServer) FeatureMap() uint32 { return s.inst.FeatureMap() }
 //
 // A change of SecureState — true exactly at FullyClosed, and latched
 // where the closure advertises MotionLatching — emits SecureStateChanged.
-// A position outside CurrentPositionEnum changes nothing and is
-// [specserver.ErrInvalidValue].
+// A position the definition refuses for the selection — outside
+// CurrentPositionEnum, or OpenedForPedestrian without Pedestrian and
+// OpenedForVentilation without Ventilation — changes nothing and is
+// [specserver.ErrInvalidValue]: the check of OverallCurrentState through
+// [closuredef.Wrap]'s Set.
 func (s *ControlServer) SetCurrentPosition(pos *closuredef.CurrentPositionEnum) error {
-	if pos != nil && *pos > closuredef.CurrentPositionOpenedAtSignature {
-		return fmt.Errorf("%w: closure: CurrentPosition %d", specserver.ErrInvalidValue, *pos)
+	s.mu.Lock()
+	st := s.currentStateLocked()
+	s.mu.Unlock()
+	st.Position = nullablePtr(pos)
+	if _, err := s.inst.CheckSet(closuredef.AttrOverallCurrentState, *st, nil); err != nil {
+		return fmt.Errorf("closure: CurrentPosition: %w", err)
 	}
 	s.setCurrent(nil, currentReport{position: pos, setPosition: true})
 	return nil
@@ -909,10 +916,13 @@ func (s *ControlServer) reportMainStateLocked(state closuredef.MainStateEnum) {
 
 // SetMainState overrides the operational state. A motion that ends —
 // Moving to Stopped — emits MovementCompleted (conformance !IS). A state
-// outside MainStateEnum changes nothing and is [specserver.ErrInvalidValue].
+// the definition refuses for the selection — outside MainStateEnum, or
+// Calibrating, Protected or Disengaged without Calibration, Protection or
+// ManuallyOperable — changes nothing and is [specserver.ErrInvalidValue],
+// as [closuredef.Wrap]'s Set refuses it.
 func (s *ControlServer) SetMainState(state closuredef.MainStateEnum) error {
-	if state > closuredef.MainStateSetupRequired {
-		return fmt.Errorf("%w: closure: MainState %d", specserver.ErrInvalidValue, state)
+	if _, err := s.inst.CheckSet(closuredef.AttrMainState, uint8(state), nil); err != nil {
+		return fmt.Errorf("closure: MainState %d: %w", state, err)
 	}
 	s.setMainState(nil, state)
 	return nil
@@ -938,13 +948,22 @@ func (s *ControlServer) setMainState(tx *changetx.Tx, state closuredef.MainState
 // not cut down: it changes nothing and is the error
 // ([specserver.ErrInvalidValue]).
 func (s *ControlServer) SetErrorList(list []closuredef.ClosureErrorEnum) error {
+	if err := s.checkErrorList(list); err != nil {
+		return err
+	}
+	s.setErrorList(nil, list)
+	return nil
+}
+
+// checkErrorList is the check of a CurrentErrorList the host reports:
+// within "max 10[all]" and accepted by the definition.
+func (s *ControlServer) checkErrorList(list []closuredef.ClosureErrorEnum) error {
 	if len(list) > errorListMax {
 		return fmt.Errorf("%w: closure: CurrentErrorList of %d errors, max %d", specserver.ErrInvalidValue, len(list), errorListMax)
 	}
 	if _, err := s.inst.CheckSet(closuredef.AttrCurrentErrorList, list, nil); err != nil {
 		return fmt.Errorf("closure: CurrentErrorList: %w", err)
 	}
-	s.setErrorList(nil, list)
 	return nil
 }
 
