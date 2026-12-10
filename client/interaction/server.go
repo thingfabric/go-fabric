@@ -351,9 +351,10 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 }
 
 // awaitChunkStatus reads the StatusResponse a peer owes for a chunk that
-// announced more (InteractionMessenger.ts:510-511 at db91886c,
-// sendAndResetReport :510-517: each chunk goes out through
-// sendDataReportMessage, which reads the status, :800-847); a status other than Success, or anything else, ends the report.
+// announced more (`sendAndResetReport`, InteractionMessenger.ts:510-517 at
+// db91886c: each chunk goes out through `sendDataReportMessage`, which
+// reads the status, :800-847); a status other than Success, or anything
+// else, ends the report.
 func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) bool {
 	msg, err := x.Next(ctx, exchange.ReceiveOptions{})
 	if err != nil || msg.Opcode != im.OpcodeStatusResponse {
