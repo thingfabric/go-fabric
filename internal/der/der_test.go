@@ -291,6 +291,7 @@ func sameTree(a, b Node) bool {
 }
 
 func seeds(f *testing.F) {
+	f.Helper()
 	f.Add([]byte{0x30, 0x03, 0x02, 0x01, 0x03})
 	f.Add([]byte{0x30, 0x81})
 	f.Add([]byte{0x04, 0x81, 0x05, 1, 2, 3, 4, 5})
@@ -347,6 +348,6 @@ func FuzzLenientIsTheCRLReading(f *testing.F) {
 
 func Example() {
 	n, err := Decoder{Rules: Strict}.Decode([]byte{0x30, 0x03, 0x02, 0x01, 0x03})
-	fmt.Println(n.Tag == 0x30, len(n.Elements), n.Elements[0].Bytes, err)
-	// Output: true 1 [3] <nil>
+	fmt.Println(n.Tag == 0x30, len(n.Elements), n.Elements[0].Bytes[0], err)
+	// Output: true 1 3 <nil>
 }

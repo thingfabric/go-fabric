@@ -188,8 +188,8 @@ func sameName(a, b []byte) bool {
 	return slices.Equal(left, right)
 }
 
-func canonicalName(der []byte) ([]string, error) {
-	n, err := derDecode(der)
+func canonicalName(name []byte) ([]string, error) {
+	n, err := derDecode(name)
 	if err != nil {
 		return nil, err
 	}
