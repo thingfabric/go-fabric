@@ -967,7 +967,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 28,
+    "line": 29,
     "citation": "InteractionServer.ts:302-304",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "db021da0",
@@ -977,7 +977,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 217,
+    "line": 218,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "db021da0",
@@ -1170,7 +1170,7 @@
   },
   {
     "file": "cluster/core/access_control.go",
-    "line": 271,
+    "line": 263,
     "citation": "packages/model/src/standard/elements/access-control.element.ts:35-39",
     "resolved": "packages/model/src/standard/elements/access-control.element.ts",
     "identifier": "ChangeTypeEnum",
@@ -2647,7 +2647,7 @@
   },
   {
     "file": "groups/groupcast_test.go",
-    "line": 372,
+    "line": 371,
     "citation": "GroupSession.ts:371-374",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "db021da0",

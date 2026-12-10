@@ -10,7 +10,9 @@ package datatype
 // not an order: Administer brings Manage, Operate and View, Manage brings
 // Operate and View, Operate brings View, and ProxyView brings View only and
 // is brought by none (FabricAccessControl.ts:148-173, #addGrantedPrivilege).
-// No element requires ProxyView (Access.ts:349-369, :384-389).
+// An element requires View, Operate, Manage or Administer, never the proxy
+// level: the element privileges are V, O, M and A only (Access.ts:349-369,
+// :384-389).
 //
 // It is the one privilege type of the module: an access control entry
 // grants one, the generated schema tables and a cluster description raise
