@@ -1112,8 +1112,11 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		//
 		// The commissioner's SessionParameters size the session's
 		// retransmissions and name its transports — matter.js
-		// PaseServer.ts:155-157 `session.timingParameters = initiatorSessionParams`.
-		// They are recorded on the entry before it enters the table.
+		// PaseServer.ts:194 at db91886c `reportedSessionParameters:
+		// initiatorSessionParams`. They are recorded on the entry before it
+		// enters the table, as matter.js fixes them in the session's
+		// constructor (NodeSession.ts:105, Session.ts:103) before it
+		// registers the session (NodeSession.ts:163-165).
 		entry, err := sessions.OpenFromPase(stake, 0, 0, peerSessionID, sharedSecret, adapter.PeerSessionParams())
 		if err != nil {
 			sessions.ReleaseStake(stake)
@@ -1337,9 +1340,10 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 		}
 		// The initiator's Sigma1 SessionParameters size the session's
 		// retransmissions and name its transports (matter.js
-		// CaseServer.ts:352 at db91886c `sessionParameters:
-		// secureSession.parameters`); they are recorded on the entry
-		// before it enters the table.
+		// CaseServer.ts:324 at db91886c, :187 on resumption, →
+		// NodeSession.ts:105 → Session.ts:103); they are recorded on the
+		// entry before it enters the table, as matter.js registers the
+		// session only after its constructor (NodeSession.ts:163-165).
 		var peerParams *sessionparams.Parameters
 		if est.PeerSessionParamsOK {
 			p := est.PeerSessionParams

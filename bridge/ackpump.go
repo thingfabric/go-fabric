@@ -210,8 +210,9 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 	// unique per session AND per side, so two controllers sharing an
 	// exchange ID — or a peer-opened exchange colliding with a
 	// bridge-opened one — must not overwrite each other's reply
-	// route. Mirrors matter.js ExchangeManager.ts:340 (session-scoped
-	// resolution) and :138 (role folded into the exchange key).
+	// route. Mirrors matter.js ExchangeManager.ts:400 at db91886c
+	// (session-scoped resolution, `this.#exchanges.get(session)?.get(exchangeIndex)`)
+	// and :397-399, :171 (role folded into the exchange key, `exchangeId | 0x10000`).
 	key := mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
 	b.routing.ackRouteMu.Lock()
 	if !isNilRoute(src) {

@@ -796,18 +796,17 @@ func (e *Entry) setPeerParameters(p *sessionparams.Parameters) {
 // record of the controller's intervals, the counterpart of
 // client/exchange.Session.ReportedParameters on the initiator (matter.js
 // NodeSession.ts:136, :175 reportedParameters, ReportedSessionParametersTest.ts).
+//
+// No lock: the fields are written before the entry is published and never
+// rewritten (see the field comment), as [Entry.SessionID] reads its own.
 func (e *Entry) PeerMRPIntervals() (idleMs, activeMs, activeThresholdMs uint32) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	return e.peerIdleIntervalMs, e.peerActiveIntervalMs, e.peerActiveThresholdMs
 }
 
 // PeerTransportParameters returns the bitmap and the TCP message bound
 // the peer stated in its SessionParameters at session open; zero when it
-// stated none.
+// stated none. No lock, for the reason [Entry.PeerMRPIntervals] gives.
 func (e *Entry) PeerTransportParameters() (transports uint16, maxTCPMessageSize uint32) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	return e.peerTransports, e.peerMaxTCPMessageSize
 }
 
