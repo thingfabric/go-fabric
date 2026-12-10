@@ -212,8 +212,8 @@ func (p *sessionProvider) VerifyReachability(context.Context) bool { return true
 func (p *sessionProvider) MaxPathsPerInvoke() int { return int(p.s.Parameters().MaxPathsPerInvoke) }
 
 // Connect is the base's no-op: the dedicated session is the connection
-// (DedicatedChannelExchangeProvider does not override connect,
-// ExchangeProvider.ts:103-108 at db91886c).
+// (DedicatedChannelExchangeProvider, ExchangeProvider.ts:123-165, does not
+// override the base's connect, :103-108 at db91886c).
 func (p *sessionProvider) Connect(context.Context, ExchangeOptions) error { return nil }
 
 func (p *sessionProvider) ReadPathsSupported() int { return DefaultReadPathsSupported }
@@ -330,9 +330,10 @@ func (p *peerProvider) VerifyReachability(ctx context.Context) bool {
 // (PeerExchangeProvider.ts:31-33 at db91886c).
 func (p *peerProvider) MaxPathsPerInvoke() int { return int(p.p.SessionParameters().MaxPathsPerInvoke) }
 
-// Connect connects to the peer unless an existing session is required —
-// PeerExchangeProvider's override of connect (PeerExchangeProvider.ts:59-68
-// at db91886c).
+// Connect connects to the peer. Mirrors PeerExchangeProvider's override
+// of connect (PeerExchangeProvider.ts:59-68 at db91886c); the return
+// without connecting when an existing session is required is this
+// module's own — matter.js keeps that guard in initiateExchange (:79).
 func (p *peerProvider) Connect(ctx context.Context, opts ExchangeOptions) error {
 	if opts.RequireExistingSession {
 		return nil

@@ -339,8 +339,10 @@ func (n *Node) InvokeBatch(ctx context.Context, cmds []CommandRequest, opts Invo
 // MaxPathsPerInvoke is the number of commands the peer takes in one
 // InvokeRequest: the MaxPathsPerInvoke of its session parameters, 1 when
 // it reported none or the node has no peer — matter.js
-// PeerExchangeProvider.maxPathsPerInvoke (packages/protocol/src/peer/PeerExchangeProvider.ts:30-32
-// at db021da0) and ClientInteraction's fallback of 1 (ClientInteraction.ts:721).
+// PeerExchangeProvider.maxPathsPerInvoke
+// (packages/protocol/src/peer/PeerExchangeProvider.ts:31-33 at db91886c)
+// and ClientInteraction's fallback of 1 (ClientInteraction.ts:730 at
+// db91886c).
 func (n *Node) MaxPathsPerInvoke() int {
 	p := n.peer()
 	if p == nil {

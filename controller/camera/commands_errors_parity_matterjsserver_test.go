@@ -42,7 +42,7 @@ func cmdErrNode(t *testing.T) *client.Node {
 	if err := st.SaveEntries(context.Background(), "camera", map[store.SettingKey]map[uint32][]byte{store.Setting("record"): {0: b}}); err != nil {
 		t.Fatal(err)
 	}
-	n, err := clientseam.LoadNode.(func(context.Context, string, client.Store) (*client.Node, error))(context.Background(), "camera", st)
+	n, err := clientseam.Load[*client.Node](context.Background(), "camera", client.Store(st))
 	if err != nil {
 		t.Fatal(err)
 	}

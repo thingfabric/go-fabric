@@ -2104,7 +2104,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 457,
+    "line": 459,
     "citation": "NetworkClient.ts:60-102",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",

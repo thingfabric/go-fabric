@@ -139,7 +139,7 @@ var (
 	ErrDisabled = errors.New("client: node is disabled")
 	// ErrClosed: the node was closed.
 	ErrClosed = errors.New("client: node is closed")
-	// ErrConfig: an invalid Config.
+	// ErrConfig: an invalid RegistryConfig or request.
 	ErrConfig = errors.New("client: invalid config")
 	// ErrLoadFailed: a stored node that failed to load — [Node.LoadError]
 	// and its Start; the registry keeps it so its id stays visible

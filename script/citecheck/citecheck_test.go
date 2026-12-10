@@ -332,7 +332,10 @@ const citecheckDriftRatchet = 395
 // (fact-pr-d-w5 §9).
 // 3117 after review wave B, PR B-2: the fabric-close citations of bridge.go
 // (EmitFabricRemoved, CloseFabricSessions*) lifted to the pin (review of B-2, item 4).
-const citecheckOffPinRatchet = 3117
+// 3115 after review wave B, PR B-4a: Node.MaxPathsPerInvoke's
+// PeerExchangeProvider and ClientInteraction citations in
+// controller/client/interact.go lifted to the pin (Fable read of #758).
+const citecheckOffPinRatchet = 3115
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

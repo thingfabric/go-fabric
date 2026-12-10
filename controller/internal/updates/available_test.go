@@ -231,7 +231,7 @@ func storedNode(t *testing.T, vid datatype.VendorID, pid uint16, version uint32)
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	n, err := clientseam.LoadNode.(func(context.Context, string, client.Store) (*client.Node, error))(ctx, "n", st)
+	n, err := clientseam.Load[*client.Node](ctx, "n", client.Store(st))
 	if err != nil {
 		t.Fatal(err)
 	}
