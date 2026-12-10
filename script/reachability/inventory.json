@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11444,
+  "entry_points": 11462,
   "initializers": 395,
   "entry_packages": [
     ".",
@@ -318,9 +318,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27784,
-    "reachable": 21381,
-    "whitelisted": 6384,
+    "total_exported": 27788,
+    "reachable": 21380,
+    "whitelisted": 6389,
     "unreachable": 19
   },
   "by_package": [
@@ -13812,7 +13812,7 @@
       "identifier": "TestMessagesConfigLoggerNilIsTheDefault",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/messages_logger_test.go",
-      "line": 80
+      "line": 82
     },
     {
       "package": "cluster/core",
@@ -13826,7 +13826,7 @@
       "identifier": "TestMessagesPresentWaitsForATakeDown",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/messages_takedown_test.go",
-      "line": 156
+      "line": 158
     },
     {
       "package": "cluster/core",
@@ -14764,7 +14764,7 @@
       "identifier": "TestThreadBreadcrumbListenerMayReadTheServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_p6_test.go",
-      "line": 114
+      "line": 112
     },
     {
       "package": "cluster/core",
@@ -14772,6 +14772,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_p6_test.go",
       "line": 50
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestThreadConstructorReturnsBorderRouterErrors",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/network_commissioning_thread_test.go",
+      "line": 440
     },
     {
       "package": "cluster/core",
@@ -14792,28 +14799,28 @@
       "identifier": "TestThreadNetworkCommissioningAttributes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_test.go",
-      "line": 140
+      "line": 139
     },
     {
       "package": "cluster/core",
       "identifier": "TestThreadNetworkCommissioningCommands",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_test.go",
-      "line": 225
+      "line": 224
     },
     {
       "package": "cluster/core",
       "identifier": "TestThreadNetworkCommissioningFailSafeOfAnotherFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_test.go",
-      "line": 386
+      "line": 385
     },
     {
       "package": "cluster/core",
       "identifier": "TestThreadNetworkCommissioningInterfaceEnabled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_test.go",
-      "line": 348
+      "line": 347
     },
     {
       "package": "cluster/core",
@@ -14827,14 +14834,14 @@
       "identifier": "TestThreadNetworkCommissioningScan",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_test.go",
-      "line": 187
+      "line": 186
     },
     {
       "package": "cluster/core",
       "identifier": "TestThreadSecondConnectIsBusy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_p6_test.go",
-      "line": 142
+      "line": 138
     },
     {
       "package": "cluster/core",
@@ -15789,6 +15796,13 @@
       "line": 126
     },
     {
+      "package": "cluster/light",
+      "identifier": "TestRefusedSceneApplyRollsBack",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/light/colorcontrol_rollback_test.go",
+      "line": 146
+    },
+    {
       "package": "cluster/lock",
       "identifier": "TestLockRequestReadsBothFormsAndRefusesANilPointer",
       "reason": "auto-whitelist:pattern=test-file",
@@ -16094,21 +16108,21 @@
       "identifier": "TestErrorStateOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 180
+      "line": 181
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestFieldOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 142
+      "line": 143
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestLabelOfFollowsTheConformance",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 235
+      "line": 236
     },
     {
       "package": "cluster/opstate",
@@ -16122,21 +16136,21 @@
       "identifier": "TestStringOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 164
+      "line": 165
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestStringsOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 202
+      "line": 203
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestUintOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 114
+      "line": 115
     },
     {
       "package": "cluster/sensing",
@@ -21166,6 +21180,13 @@
     },
     {
       "package": "cluster/thermo",
+      "identifier": "TestInboundSetpointReconcileRefusalIsErrSetpoints",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/thermo/host_setter_refusal_internal_test.go",
+      "line": 23
+    },
+    {
+      "package": "cluster/thermo",
       "identifier": "TestParityMatterJS_AtomicCommitIsOneUnit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/thermo/atomic_rollback_parity_matterjs_test.go",
@@ -21198,6 +21219,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/thermo/schedules_internal_test.go",
       "line": 49
+    },
+    {
+      "package": "cluster/thermo",
+      "identifier": "TestSetpointHoldOutsideTheEnumIsRefused",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/thermo/host_setter_refusal_internal_test.go",
+      "line": 50
     },
     {
       "package": "cluster/thermo",
@@ -42359,6 +42387,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/probe_parity_matterjs_test.go",
       "line": 155
+    },
+    {
+      "package": "thread/otbr",
+      "identifier": "TestDiagnosticsFailureIsAnError",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "thread/otbr/borderrouter_r4_test.go",
+      "line": 194
     },
     {
       "package": "thread/otbr",
