@@ -154,7 +154,7 @@ func newLiveRegistryHarness(t *testing.T) *liveRegistry {
 		_ = lr.subs.Close(context.Background())
 		lr.com.Close()
 		lr.set.Close(context.Background())
-		lr.mgr.Close()
+		_ = lr.mgr.Close(context.Background())
 		stop()
 		<-served
 		_ = names.Close()

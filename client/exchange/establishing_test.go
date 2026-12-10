@@ -180,7 +180,7 @@ func TestCloseSessionMarksClosingBeforeItsCloseSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	establishing, _ := newResponderSession(t, m, 0x0501, true)
 	done := make(chan struct{})
 	go func() {

@@ -166,7 +166,7 @@ func newControllerWith(t *testing.T, names *discovery.Names, listen string, auth
 			c.scanner.Close()
 			com.Close()
 			set.Close(context.Background())
-			mgr.Close()
+			_ = mgr.Close(context.Background())
 			cancel()
 			<-served
 			_ = names.Close()

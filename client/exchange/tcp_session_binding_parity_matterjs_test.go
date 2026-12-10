@@ -16,6 +16,7 @@ import (
 	"net"
 	"sync"
 	"testing"
+	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -48,12 +49,12 @@ func (c *fakeChannel) Send(msg []byte) error {
 	c.mu.Unlock()
 	return nil
 }
-func (c *fakeChannel) Transport() route.Transport { return route.TransportTCP }
-func (c *fakeChannel) Reliable() bool             { return true }
-func (c *fakeChannel) MaxMessageSize() int        { return 64000 }
-func (c *fakeChannel) Remote() net.Addr           { return c.remote }
-func (c *fakeChannel) Close() error               { c.once.Do(func() { close(c.closed) }); return nil }
-func (c *fakeChannel) Closed() <-chan struct{}    { return c.closed }
+func (c *fakeChannel) Transport() route.Transport  { return route.TransportTCP }
+func (c *fakeChannel) Reliable() bool              { return true }
+func (c *fakeChannel) MaxMessageSize() int         { return 64000 }
+func (c *fakeChannel) Remote() net.Addr            { return c.remote }
+func (c *fakeChannel) Close(context.Context) error { c.once.Do(func() { close(c.closed) }); return nil }
+func (c *fakeChannel) Closed() <-chan struct{}     { return c.closed }
 func (c *fakeChannel) isClosed() bool {
 	select {
 	case <-c.closed:
@@ -93,7 +94,7 @@ func bindingManager(t *testing.T) *Manager {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	return m
 }
 
@@ -149,7 +150,7 @@ func TestTCPSessionBindingParity(t *testing.T) {
 			m := bindingManager(t)
 			ch := newFakeChannel(5540)
 			s1, s2 := sessionOn(t, m, 1, ch), sessionOn(t, m, 2, ch)
-			_ = ch.Close()
+			_ = ch.Close(context.Background())
 			eventuallyClosed(t, s1)
 			eventuallyClosed(t, s2)
 		})
@@ -157,7 +158,7 @@ func TestTCPSessionBindingParity(t *testing.T) {
 			m := bindingManager(t)
 			a, b := newFakeChannel(5540), newFakeChannel(5541)
 			sa, sb := sessionOn(t, m, 1, a), sessionOn(t, m, 2, b)
-			_ = a.Close()
+			_ = a.Close(context.Background())
 			eventuallyClosed(t, sa)
 			if sb.IsClosed() || b.isClosed() {
 				t.Error("the other connection's session closed")
@@ -171,7 +172,7 @@ func TestTCPSessionBindingParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_ = ch.Close()
+			_ = ch.Close(context.Background())
 			<-x.Done()
 			x.mu.Lock()
 			cause := x.closeCause
@@ -345,7 +346,7 @@ func TestRouteBindsTheCarrier(t *testing.T) {
 		ch := newFakeChannel(5540)
 		r := attach(t, m, ch)
 		s := tcpSession(t, m, r)
-		_ = ch.Close()
+		_ = ch.Close(context.Background())
 		eventuallyClosed(t, s)
 		for {
 			_, err := m.NewUnsecuredSession(r, nil)
@@ -383,4 +384,43 @@ func sigma1Datagram() []byte {
 	hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xAAAA}
 	proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x1234, ProtocolID: mrp.SecureChannelProtocolID}
 	return append(append(headerBytes(hdr), headerBytes(proto)...), 0x15, 0x18)
+}
+
+// TestCloseWithAnExpiredContextReleases (#739, ADR 0026 P5): a Close
+// whose ctx is already done still closes every session and attached
+// channel and starts no goroutine afterwards; it returns at once — nil
+// when no goroutine of the manager is left, else an error wrapping
+// ctx's. synctest.Test fails on a goroutine left in the bubble, so the
+// channel's watcher ends too.
+func TestCloseWithAnExpiredContextReleases(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		idle, err := NewManager(&mxConn{sent: make(chan struct{}, 64)}, Config{Clock: newFakeClock()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := idle.Close(ctx); err != nil {
+			t.Fatalf("Close of an idle manager with an expired ctx = %v, want nil", err)
+		}
+
+		m, err := NewManager(&mxConn{sent: make(chan struct{}, 64)}, Config{Clock: newFakeClock()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ch := newFakeChannel(5540)
+		s := sessionOn(t, m, 1, ch)
+		if err := m.Close(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("Close with an expired ctx = %v, want nil or context.Canceled", err)
+		}
+		if !s.IsClosed() || !ch.isClosed() {
+			t.Fatalf("session closed %v, channel closed %v: want both released", s.IsClosed(), ch.isClosed())
+		}
+		synctest.Wait()
+		if err := m.Close(ctx); err != nil {
+			t.Fatalf("a second Close once the watcher ended = %v, want nil", err)
+		}
+	})
 }

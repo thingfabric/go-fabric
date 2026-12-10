@@ -36,7 +36,7 @@ func lostSessionFixture(t *testing.T, id uint16) (*Session, *exchange.Manager, *
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(mgr.Close)
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 	s, err := mgr.NewSecureSession(exchange.SecureSessionConfig{
 		ID: datatype.SessionID(id), Route: route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}), FabricIndex: 1,
 		Channel: channel.Config{

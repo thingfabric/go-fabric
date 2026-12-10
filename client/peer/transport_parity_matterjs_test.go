@@ -132,13 +132,13 @@ type fakeTCP struct {
 func newFakeTCP(port int) *fakeTCP {
 	return &fakeTCP{remote: &net.TCPAddr{IP: net.ParseIP("fd00::1"), Port: port}, closed: make(chan struct{})}
 }
-func (c *fakeTCP) Send([]byte) error          { return nil }
-func (c *fakeTCP) Transport() route.Transport { return route.TransportTCP }
-func (c *fakeTCP) Reliable() bool             { return true }
-func (c *fakeTCP) MaxMessageSize() int        { return 64000 }
-func (c *fakeTCP) Remote() net.Addr           { return c.remote }
-func (c *fakeTCP) Close() error               { c.once.Do(func() { close(c.closed) }); return nil }
-func (c *fakeTCP) Closed() <-chan struct{}    { return c.closed }
+func (c *fakeTCP) Send([]byte) error           { return nil }
+func (c *fakeTCP) Transport() route.Transport  { return route.TransportTCP }
+func (c *fakeTCP) Reliable() bool              { return true }
+func (c *fakeTCP) MaxMessageSize() int         { return 64000 }
+func (c *fakeTCP) Remote() net.Addr            { return c.remote }
+func (c *fakeTCP) Close(context.Context) error { c.once.Do(func() { close(c.closed) }); return nil }
+func (c *fakeTCP) Closed() <-chan struct{}     { return c.closed }
 
 // TestPeerTCPSessionSelectionParity is the "TCP session selection" block
 // of matter.js TcpSessionBindingTest.ts:469-537 on a peer's sessions:

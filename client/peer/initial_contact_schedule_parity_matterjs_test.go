@@ -58,7 +58,7 @@ func newScheduleRig(t *testing.T) *scheduleRig {
 		t.Fatal(err)
 	}
 	r.mgr = mgr
-	t.Cleanup(mgr.Close)
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 	return r
 }
 

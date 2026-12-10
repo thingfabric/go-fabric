@@ -10,6 +10,7 @@ package exchange_test
 // in secure/operational, the group counter cases in groups.
 
 import (
+	"context"
 	"net"
 	"testing"
 
@@ -27,7 +28,7 @@ func sessionManagerWith(t *testing.T, p sessionparams.Parameters) *exchange.Mana
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	return m
 }
 

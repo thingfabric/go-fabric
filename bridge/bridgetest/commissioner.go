@@ -297,7 +297,7 @@ func (c *Commissioner) Close() {
 			c.set.Close(ctx)
 		}
 		if c.mgr != nil {
-			c.mgr.Close()
+			_ = c.mgr.Close(ctx)
 		}
 		if c.stop != nil {
 			c.stop()

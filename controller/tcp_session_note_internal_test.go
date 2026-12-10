@@ -51,7 +51,7 @@ func TestInboundConnectionWithASessionIsNotReclaimedAsSessionless(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(mgr.Close)
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 	const sid = datatype.SessionID(0x0101)
 	handle := inboundTCPHandler(mgr)
 	handled := make(chan struct{}, 4)

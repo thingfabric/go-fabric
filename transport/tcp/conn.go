@@ -281,11 +281,16 @@ func (c *Conn) Err() error {
 	}
 }
 
-// Close closes the connection. Idempotent. It does not wait for a
-// handler still running — a handler may close its own connection — so
+// Close closes the connection: the socket is shut, which ends the
+// reader. Idempotent. It is the [exchange.Channel] port's Close, whose
+// ctx bounds a wait for the carrier's goroutines; this one waits for
+// nothing, so ctx is not consulted and a ctx already done closes the
+// connection the same way. It does not wait for a handler still running
+// — a handler may close its own connection, the exchange manager does
+// when its last session closes (client/exchange closeChannelIfLast) — so
 // the connection's owner waits with [Conn.Wait] (the [Listener] does for
 // the connections it accepted).
-func (c *Conn) Close() error {
+func (c *Conn) Close(context.Context) error {
 	c.close(nil)
 	return nil
 }

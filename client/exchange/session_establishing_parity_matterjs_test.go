@@ -340,7 +340,7 @@ func TestSessionViews(t *testing.T) {
 	t.Run("SessionManager.closeAllSessions() sees both sessions", func(t *testing.T) {
 		t.Parallel()
 		m, _, established, establishing, _ := sessionViews(t)
-		m.Close()
+		_ = m.Close(context.Background())
 		if got := closedOf(establishing, established); len(got) != 2 {
 			t.Fatalf("closed %v, want both sessions", got)
 		}

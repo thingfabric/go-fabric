@@ -22,7 +22,7 @@ func TestConnWaitReturnsForAConnClosedBeforeItsReaderRan(t *testing.T) {
 	a, b := net.Pipe()
 	t.Cleanup(func() { _ = a.Close(); _ = b.Close() })
 	c := newConn(tcpChannelPipe{b, &net.TCPAddr{IP: net.ParseIP("::1"), Port: 5540}}, 0, true, nil, nil)
-	if err := c.Close(); err != nil {
+	if err := c.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	// The bound is wall time only when Wait does not return at once.
@@ -90,7 +90,7 @@ func TestDialedConnWait(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.Close(); err != nil {
+	if err := conn.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if err := conn.Wait(context.Background()); err != nil {
@@ -127,5 +127,38 @@ func TestConnServeRecoversAReaderPanic(t *testing.T) {
 	}
 	if got := panics.n.Load(); got != 1 || hooked.Load() != 1 {
 		t.Errorf("recovered = %d, hook ran %d times, want 1 and 1", got, hooked.Load())
+	}
+}
+
+// TestConnCloseWithAnExpiredContextReleases (#739, ADR 0026 P5): Close
+// waits for nothing, so a ctx already done closes the connection the same
+// way — the socket shut, the reader ended, Wait returning — and a handler
+// may close its own connection with it.
+func TestConnCloseWithAnExpiredContextReleases(t *testing.T) {
+	expired, cancel := context.WithCancel(context.Background())
+	cancel()
+	a, b := net.Pipe()
+	t.Cleanup(func() { _ = a.Close(); _ = b.Close() })
+	c := newConn(tcpChannelPipe{b, &net.TCPAddr{IP: net.ParseIP("::1"), Port: 5540}}, 0, true, nil, nil)
+	closedOwn := make(chan error, 1)
+	go c.serve(func(c *Conn, _ []byte, _ func()) { closedOwn <- c.Close(expired) })
+	if _, err := a.Write(frameOf([]byte{1})); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-closedOwn; err != nil {
+		t.Fatalf("Close from the handler with an expired ctx = %v, want nil", err)
+	}
+	select {
+	case <-c.Closed():
+	default:
+		t.Fatal("Close with an expired ctx left the connection open")
+	}
+	ctx, stop := context.WithTimeout(context.Background(), 2*time.Second)
+	defer stop()
+	if err := c.Wait(ctx); err != nil {
+		t.Fatalf("Wait after Close = %v, want the reader ended", err)
+	}
+	if err := c.Close(expired); err != nil {
+		t.Fatalf("a second Close = %v, want nil", err)
 	}
 }

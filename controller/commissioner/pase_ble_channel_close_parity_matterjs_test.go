@@ -60,7 +60,7 @@ func (c *losingChannel) Route() route.Route           { return route.BLE("test")
 func (c *losingChannel) Closed() <-chan struct{}      { return c.closed }
 func (c *losingChannel) ClosedCause() error           { return errBLEGone }
 func (c *losingChannel) PeripheralAddress() string    { return "" }
-func (c *losingChannel) Close() error {
+func (c *losingChannel) Close(context.Context) error {
 	c.closedAt.CompareAndSwap(0, time.Now().UnixNano())
 	c.closes.Add(1)
 	c.closeOnce.Do(func() { close(c.closed) })
@@ -84,7 +84,7 @@ func (c *forwardingChannel) ClosedCause() error           { return errBLEGone }
 func (c *forwardingChannel) PeripheralAddress() string    { return "" }
 func (c *forwardingChannel) loseLink()                    { c.closeOnce.Do(func() { close(c.closed) }) }
 
-func (c *forwardingChannel) Close() error {
+func (c *forwardingChannel) Close(context.Context) error {
 	c.loseLink()
 	return nil
 }
@@ -112,7 +112,7 @@ func newForwardingChannel(t *testing.T, peer *net.UDPAddr, onInbound func(c *for
 		})
 	}()
 	t.Cleanup(func() {
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		cancel()
 		<-served
 	})
@@ -146,7 +146,7 @@ func channelCommissioner(t *testing.T) (*Commissioner, *Fabric) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(udpMgr.Close)
+	t.Cleanup(func() { _ = udpMgr.Close(context.Background()) })
 	return &Commissioner{ctx: Context{Exchanges: udpMgr, Clock: clock.System{}}, log: discard()}, fabric
 }
 
@@ -185,7 +185,7 @@ func TestPaseBleChannelClose(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer mgr.Close()
+		defer func() { _ = mgr.Close(context.Background()) }()
 		ch.mgr = mgr
 		c, fabric := channelCommissioner(t)
 		// matter.js gives PASE 90 s; the caller's bound here is 10 s, so a

@@ -96,7 +96,7 @@ func mxNew(t *testing.T, suppress bool, timing *sessionparams.Parameters) *mxEnv
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	e.m = m
 	e.s, e.peer = newSecurePair(t, m, 0x0300, suppress)
 	if timing != nil {

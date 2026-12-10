@@ -201,7 +201,7 @@ func TestLiveGroupSend(t *testing.T) {
 		_ = reg.Close(context.Background())
 		com.Close()
 		set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		stopServe()
 		<-served
 		_ = names.Close()

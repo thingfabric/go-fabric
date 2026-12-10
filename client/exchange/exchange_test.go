@@ -798,7 +798,7 @@ func TestUnsecuredSessionParameters(t *testing.T) {
 		if _, err := m.NewUnsecuredSession(route.Route{}, nil); !errors.Is(err, ErrUnboundRoute) {
 			t.Fatal("the zero route accepted")
 		}
-		m.Close()
+		_ = m.Close(context.Background())
 		if !s.IsClosed() {
 			t.Fatal("Manager.Close left the session open")
 		}
@@ -823,7 +823,7 @@ func TestDefaultsAndAccessors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer m.Close()
+		defer func() { _ = m.Close(context.Background()) }()
 		if m.LocalParameters() != DefaultLocalParameters() {
 			t.Fatalf("LocalParameters = %+v", m.LocalParameters())
 		}
@@ -838,7 +838,7 @@ func TestDefaultsAndAccessors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer custom.Close()
+		defer func() { _ = custom.Close(context.Background()) }()
 		if custom.LocalParameters() != own {
 			t.Fatalf("LocalParameters = %+v", custom.LocalParameters())
 		}

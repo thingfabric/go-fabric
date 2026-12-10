@@ -91,7 +91,7 @@ func newScripted(t *testing.T, script func(opcode mrp.SCOpcode, payload []byte) 
 		t.Fatal(err)
 	}
 	c.m = m
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	return m, c
 }
 

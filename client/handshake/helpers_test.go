@@ -163,7 +163,7 @@ func newManager(t *testing.T) (*exchange.Manager, *recorder) {
 		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { m.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	t.Cleanup(func() {
-		m.Close()
+		_ = m.Close(context.Background())
 		cancel()
 		<-done
 	})

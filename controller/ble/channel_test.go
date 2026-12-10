@@ -91,7 +91,7 @@ func TestDialRunsExchangesWithoutMRP(t *testing.T) {
 	if mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse || len(msg.Payload) != 300 || msg.Payload[299] != 0x5a || msg.RequiresAck {
 		t.Fatalf("response %+v", msg)
 	}
-	if err := ch.Close(); err != nil {
+	if err := ch.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -296,7 +296,7 @@ func TestCloseWaitsForTheRenegotiation(t *testing.T) {
 		}
 		stall(t, clock, ch, peer, []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99})
 		synctest.Wait()
-		_ = ch.Close()
+		_ = ch.Close(context.Background())
 		if !slices.Contains(rec.seen(), "matter.ble.renegotiation_ended_by_close") {
 			t.Errorf("Close returned before the renegotiation ended (log %q)", rec.seen())
 		}
@@ -314,7 +314,7 @@ func TestCloseDetachesTheC2Handler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ch.Close(); err != nil {
+	if err := ch.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	conn.indicate([]byte{0x05, 0x00, 0x00, 0x00})
@@ -425,7 +425,7 @@ func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 			if err != nil || mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse {
 				t.Fatalf("%d bytes: response %+v, %v", tc.total, msg, err)
 			}
-			_ = ch.Close()
+			_ = ch.Close(context.Background())
 		} else {
 			select {
 			case <-ch.Closed():
@@ -441,4 +441,40 @@ func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 		}
 		cancel()
 	}
+}
+
+// TestCloseWithAnExpiredContextReleases (#739, ADR 0026 P5): a Close
+// whose ctx is already done releases the channel all the same — its life
+// ended, the manager, the BTP session and the GATT connection closed —
+// and returns without waiting: nil when nothing was left to wait for,
+// else an error wrapping ctx's. The renegotiation in flight ends on the
+// life Close ended, and synctest.Test fails on a goroutine left behind.
+func TestCloseWithAnExpiredContextReleases(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		clock := clocktest.New(time.Unix(0, 0))
+		peer := newStallPeer(btp.MinimumATTMTU)
+		peer.p.Faults.HangHandshakeWriteFrom = 2
+		rec := &recorder{}
+		ch, err := ble.Dial(t.Context(), bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address},
+			ble.DialOptions{Clock: clock, Logger: slog.New(rec)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stall(t, clock, ch, peer, []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99})
+		synctest.Wait()
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if err := ch.Close(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("Close with an expired ctx = %v, want nil or context.Canceled", err)
+		}
+		select {
+		case <-ch.Closed():
+		default:
+			t.Fatal("Close with an expired ctx left the channel open")
+		}
+		synctest.Wait()
+		if !slices.Contains(rec.seen(), "matter.ble.renegotiation_ended_by_close") {
+			t.Errorf("the renegotiation did not end on the closed life (log %q)", rec.seen())
+		}
+	})
 }

@@ -57,7 +57,7 @@ func operationalInteraction(t *testing.T, clock *fakeClock, handle func(imReques
 	}
 	s := newScriptedSession(t, mgr, dev)
 	go dev.run()
-	t.Cleanup(mgr.Close)
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 	return interaction.New(mgr, s, discard()), s
 }
 
@@ -358,7 +358,7 @@ func TestFailsafeExpiryAwaitsTheRearmInFlight(t *testing.T) {
 			t.Fatalf("ArmFailSafe %v, want [60 60 0] and the fail-safe ended", dev.armed())
 		}
 		// Every goroutine of the bubble ends: the manager, then the device.
-		f.interaction().Provider().Manager().Close()
+		_ = f.interaction().Provider().Manager().Close(context.Background())
 		close(sc.inbox)
 	})
 }
@@ -406,13 +406,13 @@ func TestFailsafeExpirySkipCancelsTheRearmInFlight(t *testing.T) {
 			close(release)
 			<-done
 			synctest.Wait()
-			f.interaction().Provider().Manager().Close()
+			_ = f.interaction().Provider().Manager().Close(context.Background())
 			close(sc.inbox)
 			t.Fatal("the failure waited for the re-arm in flight although no expiry is sent")
 		}
 		close(release)
 		synctest.Wait()
-		f.interaction().Provider().Manager().Close()
+		_ = f.interaction().Provider().Manager().Close(context.Background())
 		close(sc.inbox)
 		var pu *exchange.PeerUnresponsiveError
 		if !errors.As(err, &pu) || !slices.Equal(dev.armed(), []uint16{60, 60}) {

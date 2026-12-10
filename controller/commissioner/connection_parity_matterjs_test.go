@@ -107,7 +107,7 @@ func ccStart(t *testing.T, o ccOptions, script ccScript) *ccHarness {
 		t.Fatal(err)
 	}
 	h.mgr = mgr
-	t.Cleanup(mgr.Close)
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 	h.pos = make(map[string]int)
 	for _, d := range o.devices {
 		for _, a := range d.addrs {

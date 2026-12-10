@@ -504,7 +504,9 @@ func (b *Bridge) closeConnRoute(r *connRoute) {
 		return
 	}
 	b.logger.Info("matter.tcp.close_last_session", slog.String("conn", r.String()))
-	_ = c.Close()
+	// A tcp.Conn's Close waits for nothing, so no bound is needed; it
+	// may run on the connection's own handler.
+	_ = c.Close(context.Background())
 }
 
 // ReapExemptionSetter is the optional capability of a [SessionRegistry]

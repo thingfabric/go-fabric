@@ -84,13 +84,13 @@ func testTCPCloseInFlight(t *testing.T, resume func(b *Bridge, c *tcp.Conn, rout
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = client.Close() })
+	t.Cleanup(func() { _ = client.Close(context.Background()) })
 	if err := client.Send(h.sealedInvoke(0x311)); err != nil {
 		t.Fatal(err)
 	}
 	server := recvWall(t, parked, "the handler never ran")
 
-	_ = server.Close()
+	_ = server.Close(context.Background())
 	// handleTCPClose runs on the connection's reader once it returns,
 	// and marks nothing a test could wait on but the route's removal.
 	pollWall(t, "the close-time eviction", func() bool {

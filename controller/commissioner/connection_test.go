@@ -61,7 +61,7 @@ func newConnectionHarness(t *testing.T) *connectionHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(mgr.Close)
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 	return &connectionHarness{clock: clock, mgr: mgr, calls: make(chan *attemptCall, 64), done: make(chan struct{}), nextID: 0x200}
 }
 

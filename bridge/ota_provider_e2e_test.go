@@ -310,7 +310,7 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = conn.Close() })
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
 	// Bind the session to the connection: its first message arrives on it.
 	if err := conn.Send(h.sealedInvoke(0x310)); err != nil {
 		t.Fatal(err)

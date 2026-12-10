@@ -167,7 +167,7 @@ func TestMaximumPeerResponseTimeCarriesLocalPad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	key := bytes.Repeat([]byte{0x11}, 16)
 	s, err := m.NewSecureSession(exchange.SecureSessionConfig{
 		ID: 0x0102, Route: route.FromUDPAddr(peerAddr), FabricIndex: 1,
