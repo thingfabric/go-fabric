@@ -730,7 +730,7 @@ func buildEventReports(paths []ConcreteEventPath, log *EventLog, filters []Event
 	// independently ascending runs. The wire order must be globally
 	// ascending: matter.js registers the allowed paths first and then
 	// walks the occurrence store exactly once
-	// (packages/protocol/src/action/server/EventReadResponse.ts:334
+	// (packages/protocol/src/action/server/EventReadResponse.ts:335
 	// #readAllowedEvents), so a controller that tracks the last
 	// EventNumber it saw never observes a descending step.
 	slices.SortFunc(out, func(a, b EventReport) int {
@@ -742,11 +742,12 @@ func buildEventReports(paths []ConcreteEventPath, log *EventLog, filters []Event
 // EventPathsForNode returns the event paths that select this node's
 // events: a path naming another node is left out, the node of a path
 // naming this node (localNodeID, its id on the session's fabric, 0
-// without one) is cleared, a path naming no node is kept. The caller
-// hands the result to buildEventReports and to a subscription's stored
-// paths ([ConcreteEventPath.Matches] does not look at the node), and the
+// without one) is cleared, a path naming no node is kept.
+// [NewEventReports] hands the result to buildEventReports and the
 // request's own paths to deniedEventPathStatuses, which answers a
-// concrete path naming another node. Mirrors matter.js
+// concrete path naming another node; a subscription's stored paths take
+// the result directly ([ConcreteEventPath.Matches] does not look at the
+// node). Mirrors matter.js
 // packages/protocol/src/action/server/EventReadResponse.ts:138-140 and
 // :159-162 at db021da0 (#addWildcard / #addConcrete: a path naming
 // another node registers nothing), the node id per DataResponse.ts:57-62;
@@ -793,10 +794,18 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 // zero auth reads no event: the ACL verdict grants nothing without a
 // Checker to a subject that is not PASE.
 //
-// Mirrors matter.js packages/protocol/src/action/server/EventReadResponse.ts
-// (EventReadResponse.process) for the request-level dispatch and
-// matter.js packages/protocol/src/events/OccurrenceManager.ts:250-285 at
-// db91886c (get) for the log query (review II, R2-P6-doc-0703).
+// Mirrors matter.js
+// packages/protocol/src/action/server/EventReadResponse.ts:63-102 at
+// db91886c (process): the first EventFilterIB for this node sets the
+// floor (:68-77), each path is registered or answered with its status
+// (:84-95), then the allowed events are read (:97-101), statuses before
+// values. Two differences in form, none in result: matter.js checks
+// access while it registers a path (#addConcrete :204-207 and :220-225,
+// #addEventForWildcard :305-311) and walks the log once
+// (#readAllowedEvents :335-367 over
+// packages/protocol/src/events/OccurrenceManager.ts:250-285, get),
+// where this function queries the log per path, sorts, and judges each
+// record (review II, R2-P6-doc-0703).
 func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLog, paths []ConcreteEventPath, filters []EventMinimumNumber) (statuses, events []EventReport) {
 	localNodeID := auth.Subject.LocalNodeID
 	selected := EventPathsForNode(paths, localNodeID)

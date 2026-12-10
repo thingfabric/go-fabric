@@ -470,6 +470,13 @@ func (l *EventLog) SetCeilingPersistence(persist func(ceiling datatype.EventNumb
 //
 // Results are returned in ascending Number order. Callers typically
 // pass minNumber=0 to retrieve all buffered events.
+//
+// Query is host-local and checks no access: it answers every record the
+// log holds, whatever its read privilege or fabric. A peer receives
+// events only through [NewEventReports] (a Read, a priming report) and
+// through the subscription's report senders, which judge each record
+// with [AuthorizeEventReports]; a host that hands Query's records to a
+// peer itself bypasses that verdict.
 func (l *EventLog) Query(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, eventID datatype.EventID, minNumber datatype.EventNumber) []EventRecord {
 	l.mu.RLock()
 	defer l.mu.RUnlock()

@@ -136,6 +136,85 @@ func TestReadEventReportsGolden(t *testing.T) {
 	})
 }
 
+// caseResolvingLookup marks one session of an attached lookup as a CASE
+// session of peer on fabric, this node being goldenLocalNodeID there.
+type caseResolvingLookup struct {
+	SessionLookup
+	id     uint16
+	fabric datatype.FabricIndex
+	peer   datatype.NodeID
+}
+
+// DescriptorFor answers the CASE session and asks the wrapped lookup for
+// every other session.
+func (l caseResolvingLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
+	if id == datatype.SessionID(l.id) {
+		return SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: l.fabric, PeerNodeID: l.peer, LocalNodeID: goldenLocalNodeID}, true
+	}
+	return describeSessionWith(l.SessionLookup, id)
+}
+
+// readGolden is the Read's report for the events of a priming golden: the
+// same event reports, the Read's ReportData setting SuppressResponse
+// (tag 4, true) where the priming fixture's encoding leaves it false.
+func readGolden(t *testing.T, priming string) string {
+	t.Helper()
+	const primingTail, readTail = "280424ff0c18", "290424ff0c18"
+	if len(priming) < len(primingTail) || priming[len(priming)-len(primingTail):] != primingTail {
+		t.Fatalf("priming golden does not end in %s", primingTail)
+	}
+	return priming[:len(priming)-len(primingTail)] + readTail
+}
+
+// TestReadEventReportsCASEGolden pins the ACL verdict on the Read path for
+// a CASE subject, taken from the wire: the session's subject is the one
+// the bridge hands to [im.NewEventReports]. Fabric 1 holds View, so the
+// fabric-sensitive AccessControlEntryChanged event (read privilege
+// Administer) is left out and its concrete path answered
+// UNSUPPORTED_ACCESS; fabric 2 holds Administer and reads its own entry
+// change only. Both equal the priming report's events for the same
+// subject — a Read that judged the wrong subject (the PASE one, or none)
+// turns either case red.
+func TestReadEventReportsCASEGolden(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		fabric  datatype.FabricIndex
+		peer    datatype.NodeID
+		priming string
+	}{
+		{"view, fabric 1, denied", 1, 0x1111, goldenPrimingView},
+		{"administer, fabric 2, allowed", 2, 0x1112, goldenPrimingAdmin},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				const sessionID datatype.SessionID = 0x0B3A
+				b, nw := newACLTestBridgeNet(t, goldenACL())
+				peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+				b.mu.RLock()
+				inner := b.sessions
+				b.mu.RUnlock()
+				b.AttachSessionLookup(caseResolvingLookup{SessionLookup: inner, id: uint16(sessionID), fabric: c.fabric, peer: c.peer})
+				emitGoldenEvents(b)
+				paths, filters := goldenEventRequests()
+				req := im.ReadRequest{EventRequests: paths, EventFilters: filters, FabricFiltered: true}
+				hdr := &message.Header{SessionID: sessionID, MessageCounter: 5000}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x223A, Initiator: true}
+				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+				defer cancel()
+				if err := b.dispatchReadRequest(ctx, peerAddr, hdr, proto, b.Dispatcher(), req); err != nil {
+					t.Fatalf("dispatchReadRequest: %v", err)
+				}
+				got := hex.EncodeToString(readReportPayload(t, peerConn, peerSess))
+				if want := readGolden(t, c.priming); got != want {
+					t.Errorf("read report:\n got %s\nwant %s", got, want)
+				}
+			})
+		})
+	}
+}
+
 // readReportPayload is the TLV payload of the first ReportData the bridge
 // sent to the peer.
 func readReportPayload(t *testing.T, peerConn deadlineConn, peerSess *channel.Session) []byte {
