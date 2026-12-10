@@ -140,6 +140,10 @@ Fixture-Lauf chip-tool: voraussichtlich keiner (keine Kompositions-/FeatureMap-�
 | WB-175b | Vendor-Dateiformat | in `snapshot` exportieren / drittes Paket / Kopie | Kopie in `dclfetch`, Round-Trip-Test über `snapshot.LoadAt` | keine neue öffentliche Fläche | gering |
 | WB-744a | #744 Empfangs-Interface unter Windows | Socket je Interface / aus der Quelle / `WSARecvMsg` über x/sys | aus der Quelle, wie matter.js (`NodeJsNetwork.getNetInterfaceForRemoteAddress`) | lesbar belegt; Zustellung je Interface unter Windows nicht belegbar; x/sys direkt wäre eine Owner-Entscheidung | gering, eine Datei |
 | WB-744b | #744 Interface-Tabelle | je Datagramm / 5 min je Quelle (matter.js) / 5 s TTL | 5 s TTL | neue Adressen schneller sichtbar, Kosten begrenzt | eine Konstante |
+| WB-dep1 | `modernc.org/libc` mit sqlite v1.64.0 | auf v1.82.14 heben / bei v1.80.1 lassen | v1.80.1 | sqlite verlangt die libc-Version seines `go.mod` (`doc.go:42-48`, „Fragile modernc.org/libc dependency") | eine Zeile in `go.mod` |
+| WB-dep2 | `modernc.org/memory` | v1.13.1 / v1.12.1 mit libc | v1.12.1 | Teil des von libc v1.80.1 verlangten Satzes; ein Allokator-Sprung ohne libc ist ungeprüft | eine Zeile in `go.mod` |
+| WB-dep3 | Go 1.27.5, `GO_IMAGE`, golangci-lint v2.16.0, x/net/x/tools/x/mod, codeql-action (Sperrfrist läuft 12-11 bis 12-16) | jetzt ohne Sperrfrist / im Release-PR nachziehen, soweit die Frist dann abgelaufen ist | im Release-PR, nach Frist | die Sperrfrist ist die Regel von `dependabot.yml`; der Release-PR hebt ohnehin die Nested-Requires | was bis zum Release nicht reif ist, kommt mit Dependabot |
+| WB-dep4 | `golang.org/x/exp` (apidiff) | neuester Commit / bleiben | bleiben | jeder neuere Commit verlangt eine x/tools-Pseudo-Version, das machte einen direkten Require zu einem ungetaggten Commit | eine Zeile in `go.mod` |
 
 ## 5. Kritische Entscheidungen für den Owner
 
