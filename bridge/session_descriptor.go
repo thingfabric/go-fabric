@@ -147,7 +147,7 @@ func (b *Bridge) sessionIsPASE(sessionID datatype.SessionID) bool {
 // localNodeID is this node's node id on the descriptor's fabric, or 0 for
 // a session without a fabric or with an unresolvable one, as matter.js
 // packages/protocol/src/action/server/EventReadResponse.ts:68 at db91886c takes UNSPECIFIED_NODE_ID there. It selects the
-// EventFilterIB that applies to this node ([im.EventFiltersFor]).
+// EventFilterIB that applies to this node ([im.NewEventReports]).
 func (d SessionDescriptor) localNodeID() datatype.NodeID {
 	if d.Fabric == 0 || d.Fabric == endpointpkg.FabricIndexUnresolvable {
 		return 0

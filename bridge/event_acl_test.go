@@ -159,10 +159,10 @@ func TestConcreteDeniedEventPathIsAnsweredWithAStatus(t *testing.T) {
 		}})
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 		auth := b.eventReadAuthorizer(b.Dispatcher(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111})
-		got := im.DeniedEventPathStatuses(ctx, auth, []im.ConcreteEventPath{
+		got, _ := im.NewEventReports(ctx, auth, nil, []im.ConcreteEventPath{
 			{Endpoint: 0, HasEndpoint: true, Cluster: 0x001F, HasCluster: true, Event: 0, HasEvent: true},
 			{Endpoint: 0, HasEndpoint: true, Cluster: 0x001F, HasCluster: true}, // wildcard event
-		})
+		}, nil)
 		if len(got) != 1 || !got[0].IsStatus || got[0].Status.Status != im.StatusUnsupportedAccess {
 			t.Fatalf("statuses %+v, want one UNSUPPORTED_ACCESS for the concrete path", got)
 		}

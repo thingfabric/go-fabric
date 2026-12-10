@@ -36,7 +36,7 @@ func TestEventFiltersForParity(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := minEventNumberFromFilters(EventFiltersFor(tc.filters, datatype.NodeID(self))); got != datatype.EventNumber(tc.want) {
+			if got := minEventNumberFromFilters(eventFiltersFor(tc.filters, datatype.NodeID(self))); got != datatype.EventNumber(tc.want) {
 				t.Errorf("floor = %d, want %d", got, tc.want)
 			}
 		})

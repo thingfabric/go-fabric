@@ -2132,7 +2132,7 @@ func (b *Bridge) subscribeWith(
 	// A path naming a node is answered for this node's id on the
 	// session's fabric only (review II, R2-P2-alloc-07).
 	subSubject := b.sessionSubject(requestHdr.SessionID, req.FabricFiltered)
-	subFabricIndex, subSubjectNodeID, subLocalNodeID := subSubject.Fabric, subSubject.NodeID, subSubject.LocalNodeID
+	subFabricIndex, subSubjectNodeID := subSubject.Fabric, subSubject.NodeID
 	subCtx := withReadAuthority(contract.WithSubject(ctx, subSubject), dispatcher)
 
 	// A normal subscribe from this peer has begun: a re-establishment of
@@ -2164,7 +2164,7 @@ func (b *Bridge) subscribeWith(
 		// place of the fabric's oldest subscription (:871-875,
 		// :1341-1350). A subject that may read nothing takes nobody's
 		// place (review II, R2-P3-admin-03, owner decision 53).
-		if !b.primingMatches(subCtx, dispatcher, primingRequest(req, subLocalNodeID)) {
+		if !b.primingMatches(subCtx, dispatcher, req) {
 			return b.rejectSubscribeInvalidAction(src, requestHdr, proto, "no_match")
 		}
 		stamp = im.ReportData{}
@@ -2192,10 +2192,6 @@ func (b *Bridge) subscribeWith(
 			b.abandonPrimingSubscription(subID)
 		}
 	}()
-	// One EventFilterIB applies to the priming report: the first for this
-	// node (matter.js EventReadResponse.ts:68-77; review 2026-11
-	// W2-wire-05).
-	primingReq := primingRequest(req, subLocalNodeID)
 	// A Subscribe whose (possibly wildcard) paths match zero attributes
 	// AND zero events cannot be established — matter.js
 	// ServerSubscription.ts:707-711 at db021da0 rejects it with InvalidAction, after
@@ -2203,18 +2199,18 @@ func (b *Bridge) subscribeWith(
 	// DataVersionFilter suppression, so a legitimately quiet re-subscribe
 	// (all clusters cached) still establishes. It is decided before the
 	// first chunk, by an expansion that stops at the first match.
-	if !b.primingMatches(subCtx, dispatcher, primingReq) {
+	if !b.primingMatches(subCtx, dispatcher, req) {
 		b.abandonPrimingSubscription(subID)
 		return b.rejectSubscribeInvalidAction(src, requestHdr, proto, "no_match")
 	}
 	// The priming report is generated chunk by chunk (review II, decision
 	// 44): attribute reports in request-path order, then the events.
-	attributes := b.newPrimingSource(subCtx, dispatcher, primingReq)
+	attributes := b.newPrimingSource(subCtx, dispatcher, req)
 	var primed im.ReportData
 	var events func() []im.EventReport
-	if len(primingReq.EventRequests) > 0 {
+	if len(req.EventRequests) > 0 {
 		events = func() []im.EventReport {
-			primed.EventReports = b.primingEvents(subCtx, dispatcher, primingReq, false)
+			primed.EventReports = b.primingEvents(subCtx, dispatcher, req, false)
 			return primed.EventReports
 		}
 	}
@@ -2245,14 +2241,6 @@ func (b *Bridge) subscribeWith(
 	// SubscribeResponse).
 	b.persistSubscription(ctx, subID)
 	return nil
-}
-
-// primingRequest is req as its priming report reads it: one EventFilterIB
-// applies, the first for this node (matter.js EventReadResponse.ts:68-77;
-// review 2026-11 W2-wire-05).
-func primingRequest(req im.SubscribeRequest, localNodeID datatype.NodeID) im.SubscribeRequest {
-	req.EventFilters = im.EventFiltersFor(req.EventFilters, localNodeID)
-	return req
 }
 
 // rejectSubscribeInvalidAction ships a top-level

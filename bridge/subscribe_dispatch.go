@@ -342,14 +342,17 @@ func eventPathsForThisNode(ctx context.Context, paths []im.ConcreteEventPath) []
 // statuses out ([primingSource.suppressStatuses]): matter.js suppresses
 // both with one flag (ServerSubscription.ts:681-684 beside :647-650 at
 // db021da0; review II, R2-P6-wire-0510, N-rw3req-2).
+//
+// One EventFilterIB applies, the first for this node (matter.js
+// EventReadResponse.ts:68-77; review 2026-11 W2-wire-05);
+// [im.NewEventReports] selects it, as it runs every other step of the
+// read, the ACL verdict included (finding #139).
 func (b *Bridge) primingEvents(subCtx context.Context, dispatcher im.Dispatcher, req im.SubscribeRequest, suppressStatuses bool) []im.EventReport {
-	raw := im.BuildEventReports(eventPathsForThisNode(subCtx, req.EventRequests), b.eventLog, req.EventFilters)
-	auth := b.primingEventAuthorizer(subCtx, dispatcher)
-	allowed := im.AuthorizeEventReports(subCtx, auth, raw)
+	statuses, allowed := im.NewEventReports(subCtx, b.primingEventAuthorizer(subCtx, dispatcher), b.eventLog, req.EventRequests, req.EventFilters)
 	if suppressStatuses {
 		return allowed
 	}
-	return append(im.DeniedEventPathStatuses(subCtx, auth, req.EventRequests), allowed...)
+	return append(statuses, allowed...)
 }
 
 // primingMatches reports whether req establishes a subscription: one of

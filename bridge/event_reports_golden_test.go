@@ -63,8 +63,8 @@ func emitGoldenEvents(b *Bridge) {
 // goldenACL is fabric 1 with View, fabric 2 with Administer.
 func goldenACL() *aclStoreFake {
 	return &aclStoreFake{entries: []store.ACLEntry{
-		{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
-		{FabricIndex: 2, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE},
+		{FabricIndex: 1, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE},
+		{FabricIndex: 2, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE},
 	}}
 }
 
@@ -96,13 +96,13 @@ func TestPrimingEventReportsGolden(t *testing.T) {
 			suppress bool
 			want     string
 		}{
-			{"view, fabric 1", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, LocalNodeID: goldenLocalNodeID}, false, goldenPrimingView},
-			{"administer, fabric 2", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x1112, LocalNodeID: goldenLocalNodeID}, false, goldenPrimingAdmin},
-			{"administer, fabric 2, statuses suppressed", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x1112, LocalNodeID: goldenLocalNodeID}, true, goldenPrimingAdminSuppressed},
-			{"pase", contract.Subject{AuthMode: contract.AuthModePASE, LocalNodeID: goldenLocalNodeID}, false, goldenPrimingPASE},
+			{"view, fabric 1", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, LocalNodeID: goldenLocalNodeID}, false, goldenPrimingView},
+			{"administer, fabric 2", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x1112, LocalNodeID: goldenLocalNodeID}, false, goldenPrimingAdmin},
+			{"administer, fabric 2, statuses suppressed", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x1112, LocalNodeID: goldenLocalNodeID}, true, goldenPrimingAdminSuppressed},
+			{"pase", contract.Subject{AuthMode: datatype.AuthModePASE, LocalNodeID: goldenLocalNodeID}, false, goldenPrimingPASE},
 		} {
 			ctx := contract.WithSubject(context.Background(), c.subject)
-			got := eventReportBytes(t, b.primingEvents(ctx, b.Dispatcher(), primingRequest(req, goldenLocalNodeID), c.suppress))
+			got := eventReportBytes(t, b.primingEvents(ctx, b.Dispatcher(), req, c.suppress))
 			if got != c.want {
 				t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)
 			}

@@ -105,7 +105,7 @@ func TestBuildInitialReport_SortOrder(t *testing.T) {
 // This reproduces a GenericSwitch momentary button: the commissioner
 // places the Subscribe BEFORE the physical press, so the event log is
 // necessarily empty at establish time. Before the fix, matched was
-// computed from len(BuildEventReports(...)) — zero on an empty log —
+// computed from the priming log's event reports — zero on an empty log —
 // which made handleSubscribeRequest reject the Subscribe with
 // StatusResponse(InvalidAction) and the button could never deliver its
 // future press. matter.js establishes an event subscription regardless

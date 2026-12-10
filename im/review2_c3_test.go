@@ -264,7 +264,7 @@ func TestConcreteEventPathWithSentinelValuesSelectsNoOtherEvent(t *testing.T) {
 		{Endpoint: 1, Cluster: 0xFFFFFFFF, Event: 1, HasEndpoint: true, HasCluster: true, HasEvent: true},
 		{Endpoint: 1, Cluster: 0x3B, Event: 0xFFFFFFFF, HasEndpoint: true, HasCluster: true, HasEvent: true},
 	} {
-		if reps := BuildEventReports([]ConcreteEventPath{p}, log, nil); len(reps) != 0 {
+		if reps := buildEventReports([]ConcreteEventPath{p}, log, nil); len(reps) != 0 {
 			t.Errorf("concrete path %+v selected %d events, want none", p, len(reps))
 		}
 	}
@@ -278,7 +278,7 @@ func TestConcreteEventPathWithSentinelValuesSelectsNoOtherEvent(t *testing.T) {
 		{ConcreteEventPath{Endpoint: 1, Cluster: 0x3B, HasEndpoint: true, HasCluster: true}, 1},
 		{ConcreteEventPath{}, 2},
 	} {
-		if reps := BuildEventReports([]ConcreteEventPath{tc.p}, log, nil); len(reps) != tc.want {
+		if reps := buildEventReports([]ConcreteEventPath{tc.p}, log, nil); len(reps) != tc.want {
 			t.Errorf("wildcard path %+v selected %d events, want %d", tc.p, len(reps), tc.want)
 		}
 	}

@@ -465,7 +465,7 @@ func (l *EventLog) SetCeilingPersistence(persist func(ceiling datatype.EventNumb
 //
 // The sentinels cannot name a concrete endpoint 0xFFFF or a concrete
 // cluster or event 0xFFFFFFFF; an EventPathIB, whose wildcards are its
-// absent fields, is answered by [BuildEventReports], which takes them
+// absent fields, is answered by buildEventReports, which takes them
 // from the path's Has* flags (R2-C2-wire-0553).
 //
 // Results are returned in ascending Number order. Callers typically
@@ -475,7 +475,7 @@ func (l *EventLog) Query(endpoint datatype.EndpointNumber, cluster datatype.Clus
 	defer l.mu.RUnlock()
 
 	// One buffer in append order, so the result is already ascending by
-	// Number — the order the wire requires (see [BuildEventReports]).
+	// Number — the order the wire requires (see buildEventReports).
 	var out []EventRecord
 	for _, rec := range l.occurrences {
 		if matchRecord(rec, endpoint, cluster, eventID, minNumber) {

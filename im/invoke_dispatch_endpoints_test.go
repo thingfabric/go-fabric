@@ -125,7 +125,7 @@ func TestDeniedEventPathStatusesExistence(t *testing.T) {
 	t.Parallel()
 	d := &gateDispatcher{}
 	auth := EventReadAuthorizer{Checker: d, Paths: d, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x55}}
-	got := DeniedEventPathStatuses(context.Background(), auth, []ConcreteEventPath{
+	got := deniedEventPathStatuses(context.Background(), auth, []ConcreteEventPath{
 		{Endpoint: 3, Cluster: 0x0028, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true},
 		{Endpoint: 0, Cluster: 0x0028, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true},
 		{Cluster: 0x0028, HasCluster: true},
