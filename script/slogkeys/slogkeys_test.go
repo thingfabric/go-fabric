@@ -123,7 +123,7 @@ var areaKeys = []string{
 	"adapter", "advertising", "serving",
 	"status_name", "statuses", "step", "stored", "stored_fabrics", "subject",
 	"subsystem", "supported", "suppress_response",
-	"sw_version", "system_mode", "target", "targets", "tcp", "test", "timed", "timeout",
+	"sw_version", "target", "targets", "tcp", "test", "timed", "timeout",
 	"timeout_ms", "to", "token", "took", "total", "total_endpoints",
 	"trimmed_bytes", "type", "uri_node", "url", "valid",
 	// controller/camera (phase 37): a camera's WebRTC session and stream ids

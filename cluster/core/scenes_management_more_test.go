@@ -377,10 +377,10 @@ func (s *sceneApplier) MatterApplySceneValues(_ context.Context, values map[data
 }
 
 // TestScenesRecallGoesOnPastARefusedApply holds review finding #146 at the
-// scenes server: a cluster whose apply fails is logged at Warn, the other
-// clusters are still applied, and RecallScene answers Success with the
-// scene current — matter.js ScenesManagementServer.ts:918-922 and
-// :461-462 at db91886cb, not chip's fail-fast SceneApplyEFS.
+// scenes server, as matter.js ScenesManagementServer.ts:918-922 and
+// :461-462 at db91886cb do it, not chip's fail-fast SceneApplyEFS: a
+// cluster whose apply fails is logged at Warn, the other clusters are
+// still applied, and the recall answers Success with the scene current.
 func TestScenesRecallGoesOnPastARefusedApply(t *testing.T) {
 	t.Parallel()
 	var logs bytes.Buffer
