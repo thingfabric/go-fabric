@@ -18,6 +18,7 @@ pseudo-version of `main`.
 ### Fixed
 
 - `transport/udp`: `Listener.SendMulticast` sends on each interface on Windows too (issue 741). `golang.org/x/net/ipv6` applies no control message there, so the interface index the send named was ignored and every copy left on the default multicast interface; a send to an index that names no interface succeeded. On Windows the send now names each interface with `IPV6_MULTICAST_IF` before its write, under a lock of the socket held for the send, resets the option to the default interface afterwards, and refuses an index the host's interface table does not hold. Other platforms are unchanged. The `test (windows)` CI job runs `./transport/udp` again.
+- `mdns`: the responder opens its sockets on Windows (issue 744). `golang.org/x/net` implements no control message there, so asking for the receiving interface failed, both sockets closed and a node or bridge on Windows announced nothing over mDNS; the browse side's sockets failed the same way. On Windows the receiving interface is now judged from the datagram's source — a link-local IPv6 source by its zone, any other by the interface whose network holds it, as matter.js judges it — and a multicast names its interface with `IP_MULTICAST_IF` / `IPV6_MULTICAST_IF` before its write, under a lock of the socket held only for the pair, refusing an index the host's interface table does not hold. Other platforms are unchanged. The `test (windows)` CI job runs `./mdns/...`.
 
 ## [0.37.0] — 2026-12-09
 

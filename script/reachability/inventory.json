@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11435,
+  "entry_points": 11437,
   "initializers": 393,
   "entry_packages": [
     ".",
@@ -316,9 +316,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27769,
+    "total_exported": 27771,
     "reachable": 21373,
-    "whitelisted": 6377,
+    "whitelisted": 6379,
     "unreachable": 19
   },
   "by_package": [
@@ -36669,6 +36669,13 @@
     },
     {
       "package": "mdns",
+      "identifier": "TestInterfaceOfSource",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/socket_iface_test.go",
+      "line": 34
+    },
+    {
+      "package": "mdns",
       "identifier": "TestIsPrimaryV4_AllSystemInterfaces",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/socket_internal_test.go",
@@ -36953,6 +36960,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/addressless_interface_test.go",
       "line": 21
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestResponderSocketsAnnounceOnThisHost",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/socket_iface_test.go",
+      "line": 79
     },
     {
       "package": "mdns",

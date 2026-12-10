@@ -140,6 +140,7 @@ var environmentSkips = map[string]int{
 	"mdns/hostname_policy_test.go:TestHostNamePolicy":                                                                                       1,
 	"mdns/query_conn_test.go:TestOpenQueryConn":                                                                                             1,
 	"mdns/responder_advertiser_parity_matterjs_test.go:TestMdnsAdvertisementOSHostNameVerdict":                                              1,
+	"mdns/socket_iface_test.go:TestResponderSocketsAnnounceOnThisHost":                                                                      1,
 	"mdns/socket_live_test.go:TestJoinMcast4_Success":                                                                                       1,
 	"mdns/socket_live_test.go:TestJoinMcast6_ProbeAndClose":                                                                                 1,
 	"mdns/socket_live_test.go:TestOpenSocketsWithoutInterface":                                                                              2,
