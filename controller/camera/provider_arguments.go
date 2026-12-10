@@ -420,6 +420,52 @@ func checkRequest(name string, req spec.Encodable, target string) ([]string, err
 	return fieldsPastTheirGate(name, contract, stated, target), nil
 }
 
+// ProviderRequest is a request of one of the four provider commands a
+// host sends on the raw route ([Provider]): ProvideOffer, SolicitOffer,
+// ProvideAnswer and ProvideIceCandidates. The command is the request's
+// type.
+type ProviderRequest interface {
+	wpdef.ProvideOfferRequest | wpdef.SolicitOfferRequest | wpdef.ProvideAnswerRequest | wpdef.ProvideIceCandidatesRequest
+	spec.Encodable
+}
+
+// CheckProviderRequest holds req to its command's model, as [Provider]
+// and [Session] hold it before they send: every value within its field's
+// constraint, null only where the field is nullable, every mandatory
+// field stated. It sends nothing and reads no state, so a host can refuse
+// a request when it arrives rather than when it is sent — the ICE
+// candidates it queues behind a session still starting, held as a
+// ProvideIceCandidatesRequest whose WebRtcSessionId is not judged beyond
+// its type. A refusal matches [ErrInvalidArgument] and carries the text
+// the send would refuse it with. It hands no notices back: those name
+// the camera and belong to [Provider.ProvideOffer]. The checks follow
+// matterjs-server's toProviderCommandFields
+// (packages/ws-controller/src/camera/webRtcProviderArguments.ts:331-344
+// at 0bd06f2), as checkRequest does.
+func CheckProviderRequest[R ProviderRequest](req R) error {
+	_, _, err := checkProviderRequest(req, "")
+	return err
+}
+
+// checkProviderRequest is the one check of a provider request, for the
+// command the request's type names: [CheckProviderRequest], [Provider]
+// and [Session] all hold a request by it. target names the device in the
+// notices ("" for none).
+func checkProviderRequest[R ProviderRequest](req R, target string) (name string, notices []string, err error) {
+	switch any(req).(type) {
+	case wpdef.ProvideOfferRequest:
+		name = cmdProvideOffer
+	case wpdef.SolicitOfferRequest:
+		name = cmdSolicitOffer
+	case wpdef.ProvideAnswerRequest:
+		name = cmdProvideAnswer
+	default:
+		name = cmdProvideIceCandidates
+	}
+	notices, err = checkRequest(name, req, target)
+	return name, notices, err
+}
+
 // fieldsPastTheirGate words a notice for each field the cluster describes
 // for a new session only (§11.5.6.3) that a request stating its gate
 // carries. They are forwarded, not refused: the camera decides. Mirrors

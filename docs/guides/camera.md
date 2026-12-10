@@ -599,7 +599,9 @@ camera can deliver and registers the session with the controller's
 requestor; `Snapshot`, `ReleaseStream`, `StopSession`, `Provider` (the raw
 commands, one typed method each — `ProvideOffer`, `SolicitOffer`,
 `ProvideAnswer`, `ProvideICECandidates`, `EndSession` — every request held
-to the cluster's model before it is sent) and `Observer` (a session's end with its cause, an eviction, a
+to the cluster's model before it is sent; `CheckProviderRequest` is that
+check on its own, sending nothing, for a host that refuses a request when it
+arrives, such as ICE candidates it queues behind a session still starting) and `Observer` (a session's end with its cause, an eviction, a
 signal no session holds) complete the surface. Typed errors map one-to-one
 onto matterjs-server's `camera_*` error codes (`*IncompatibleError`,
 `*ExhaustedError`, `*InUseError`, `*NotSupportedError`, `*PrivacyError`,
