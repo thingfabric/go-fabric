@@ -28,7 +28,7 @@ func IrrigationSystemType() *Type { return typeIrrigationSystem.clone() }
 // typeIrrigationSystem holds [IrrigationSystemType]'s cluster requirements.
 var typeIrrigationSystem = Type{
 	ID: IrrigationSystemID, Name: "IrrigationSystem", Revision: IrrigationSystemRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",

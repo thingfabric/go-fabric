@@ -39,7 +39,7 @@ func AirQualitySensorType() *Type { return typeAirQualitySensor.clone() }
 // typeAirQualitySensor holds [AirQualitySensorType]'s cluster requirements.
 var typeAirQualitySensor = Type{
 	ID: AirQualitySensorID, Name: "AirQualitySensor", Revision: AirQualitySensorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

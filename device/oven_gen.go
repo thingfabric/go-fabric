@@ -26,7 +26,7 @@ func OvenType() *Type { return typeOven.clone() }
 // typeOven holds [OvenType]'s cluster requirements.
 var typeOven = Type{
 	ID: OvenID, Name: "Oven", Revision: OvenRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",

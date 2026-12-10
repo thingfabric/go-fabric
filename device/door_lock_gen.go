@@ -27,7 +27,7 @@ func DoorLockType() *Type { return typeDoorLock.clone() }
 // typeDoorLock holds [DoorLockType]'s cluster requirements.
 var typeDoorLock = Type{
 	ID: DoorLockID, Name: "DoorLock", Revision: DoorLockRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

@@ -31,8 +31,8 @@ func TemperatureControlledCabinetType() *Type { return typeTemperatureControlled
 // typeTemperatureControlledCabinet holds [TemperatureControlledCabinetType]'s cluster requirements.
 var typeTemperatureControlledCabinet = Type{
 	ID: TemperatureControlledCabinetID, Name: "TemperatureControlledCabinet", Revision: TemperatureControlledCabinetRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
-	Conditions: []string{"Cooler", "Heater"},
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+	Conditions: []schema.Condition{schema.ConditionCooler, schema.ConditionHeater},
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0056, Name: "TemperatureControl", Conformance: "M",

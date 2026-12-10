@@ -44,10 +44,10 @@ func fixtureModel(lighting schema.Conformance, pendingProvisional bool) *dtLooku
 		Referent: schema.Referent{Resolved: true, ID: 0x7ff0, Name: "Pending", Provisional: pendingProvisional},
 	}
 	return syntheticModel(
-		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []string{"CustomNetworkConfig"}},
+		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []schema.Condition{"CustomNetworkConfig"}},
 		&schema.DeviceTypeDefinition{ID: rootID, Name: "RootNode", Classification: "node", Requirements: []schema.DeviceTypeRequirement{singleton}},
 		&schema.DeviceTypeDefinition{
-			ID: lightID, Name: "Light", Classification: "simple", Conditions: []string{"Wanted"},
+			ID: lightID, Name: "Light", Classification: "simple", Conditions: []schema.Condition{"Wanted"},
 			Requirements: []schema.DeviceTypeRequirement{clusterReq("OnOff", 6, confM(), featureReq("LT", 0, lighting), pending)},
 		},
 		&schema.DeviceTypeDefinition{
@@ -164,7 +164,7 @@ func checkCountFixtureModel() *dtLookups {
 		&schema.DeviceTypeDefinition{ID: rootID, Name: "RootNode", Classification: "node"},
 		&schema.DeviceTypeDefinition{ID: lightID, Name: "Light", Classification: "simple", Requirements: []schema.DeviceTypeRequirement{onOff}},
 		&schema.DeviceTypeDefinition{
-			ID: composer2ID, Name: "Composer2", Classification: "simple", Conditions: []string{gate},
+			ID: composer2ID, Name: "Composer2", Classification: "simple", Conditions: []schema.Condition{gate},
 			Requirements: []schema.DeviceTypeRequirement{
 				componentReq("Light", lightID, confM(), schema.CountRange{}, 1),
 				componentReq("Light", lightID, confName(gate), maxCount(1), 2),
@@ -224,14 +224,14 @@ func perInstanceFixtureModel(light schema.Conformance, more bool, third schema.C
 		&schema.DeviceTypeDefinition{ID: lightID, Name: "Light", Classification: "simple", Requirements: []schema.DeviceTypeRequirement{onOff}},
 		&schema.DeviceTypeDefinition{ID: plugID, Name: "Plug", Classification: "simple", Requirements: []schema.DeviceTypeRequirement{onOff}},
 		&schema.DeviceTypeDefinition{
-			ID: composer4ID, Name: "Composer4", Classification: "simple", Conditions: []string{gate},
+			ID: composer4ID, Name: "Composer4", Classification: "simple", Conditions: []schema.Condition{gate},
 			Requirements: []schema.DeviceTypeRequirement{
 				componentReq("Light", lightID, choice(light, "a"), schema.CountRange{}, 0),
 				componentReq("Plug", plugID, choice(confName(gate), "a"), schema.CountRange{}, 0, lighting()),
 			},
 		},
 		&schema.DeviceTypeDefinition{
-			ID: composer5ID, Name: "Composer5", Classification: "simple", Conditions: []string{gate},
+			ID: composer5ID, Name: "Composer5", Classification: "simple", Conditions: []schema.Condition{gate},
 			Requirements: []schema.DeviceTypeRequirement{
 				componentReq("Light", lightID, confO(), minCount(2), 1, lighting()),
 				componentReq("Light", lightID, confM(), schema.CountRange{}, 2, lighting()),
@@ -239,7 +239,7 @@ func perInstanceFixtureModel(light schema.Conformance, more bool, third schema.C
 			},
 		},
 		&schema.DeviceTypeDefinition{
-			ID: composer6ID, Name: "Composer6", Classification: "simple", Conditions: []string{gate},
+			ID: composer6ID, Name: "Composer6", Classification: "simple", Conditions: []schema.Condition{gate},
 			Requirements: []schema.DeviceTypeRequirement{
 				componentReq("Light", lightID, confChoice(gate+".b", confName(gate), "b", false), maxCount(1), 1),
 				componentReq("Light", lightID, confChoice("O.b", confO(), "b", false), minCount(2), 2),
@@ -369,7 +369,7 @@ func baseServersModel() *dtLookups {
 	and := schema.Conformance{Text: "Simple & Client", Op: "&", Args: []schema.Conformance{confName("Simple"), confName("Client")}}
 	return syntheticModel(
 		&schema.DeviceTypeDefinition{
-			Name: "Base", Classification: "base", Conditions: []string{"Simple", "Client", "Duplicate", "CustomNetworkConfig"},
+			Name: "Base", Classification: "base", Conditions: []schema.Condition{"Simple", "Client", "Duplicate", "CustomNetworkConfig"},
 			Requirements: []schema.DeviceTypeRequirement{
 				clusterReq("Binding", 0x1e, and),
 				clusterReq("Tagged", 0x7ff1, confName("Duplicate")),
@@ -458,7 +458,7 @@ func TestParityMatterJSStructuralConditionSpelling(t *testing.T) {
 	t.Parallel()
 	base := schema.BaseDeviceTypes()[0]
 	for _, name := range []string{condNode, condApp, condSimple, condDynamic, condComposed, condClient, condServer, condDuplicate, condEthernet, condWiFi, condThread} {
-		if !slices.Contains(base.Conditions, name) {
+		if !slices.Contains(base.Conditions, schema.Condition(name)) {
 			t.Errorf("Base declares no condition spelled %q", name)
 		}
 	}

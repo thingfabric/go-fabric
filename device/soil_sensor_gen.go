@@ -28,7 +28,7 @@ func SoilSensorType() *Type { return typeSoilSensor.clone() }
 // typeSoilSensor holds [SoilSensorType]'s cluster requirements.
 var typeSoilSensor = Type{
 	ID: SoilSensorID, Name: "SoilSensor", Revision: SoilSensorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

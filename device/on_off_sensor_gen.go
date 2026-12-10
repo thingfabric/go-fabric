@@ -27,7 +27,7 @@ func OnOffSensorType() *Type { return typeOnOffSensor.clone() }
 // typeOnOffSensor holds [OnOffSensorType]'s cluster requirements.
 var typeOnOffSensor = Type{
 	ID: OnOffSensorID, Name: "OnOffSensor", Revision: OnOffSensorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

@@ -36,7 +36,7 @@ func RoomAirConditionerType() *Type { return typeRoomAirConditioner.clone() }
 // typeRoomAirConditioner holds [RoomAirConditionerType]'s cluster requirements.
 var typeRoomAirConditioner = Type{
 	ID: RoomAirConditionerID, Name: "RoomAirConditioner", Revision: RoomAirConditionerRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

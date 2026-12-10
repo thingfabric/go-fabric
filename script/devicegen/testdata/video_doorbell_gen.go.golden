@@ -26,7 +26,7 @@ func VideoDoorbellType() *Type { return typeVideoDoorbell.clone() }
 // typeVideoDoorbell holds [VideoDoorbellType]'s cluster requirements.
 var typeVideoDoorbell = Type{
 	ID: VideoDoorbellID, Name: "VideoDoorbell", Revision: VideoDoorbellRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	components: []datatype.DeviceTypeID{CameraID, DoorbellID},
 }
 

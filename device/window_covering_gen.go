@@ -28,7 +28,7 @@ func WindowCoveringType() *Type { return typeWindowCovering.clone() }
 // typeWindowCovering holds [WindowCoveringType]'s cluster requirements.
 var typeWindowCovering = Type{
 	ID: WindowCoveringID, Name: "WindowCovering", Revision: WindowCoveringRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

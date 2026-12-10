@@ -1007,7 +1007,7 @@ const bridgedNodeName = "BridgedNode"
 // composes reports whether owner's device type, or a type it derives from,
 // names part's device type in a deviceType requirement.
 func composes(owner, part *Type) bool {
-	if owner.Name == bridgedNodeName && part.Classification != "node" {
+	if owner.Name == bridgedNodeName && part.Classification != schema.DeviceClassNode {
 		return true
 	}
 	seen := map[string]bool{}
@@ -1020,7 +1020,7 @@ func composes(owner, part *Type) bool {
 		for i := range dt.Requirements {
 			r := &dt.Requirements[i]
 			if r.Element == schema.RequirementDeviceType && r.Referent.Resolved && r.Referent.ID == uint32(part.ID) &&
-				r.Conformance.Op != "X" {
+				r.Conformance.Op != schema.ConfDisallowed {
 				return true
 			}
 		}

@@ -33,8 +33,8 @@ func ContentAppType() *Type { return typeContentApp.clone() }
 // typeContentApp holds [ContentAppType]'s cluster requirements.
 var typeContentApp = Type{
 	ID: ContentAppID, Name: "ContentApp", Revision: ContentAppRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
-	Conditions: []string{"ObserverClient"},
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+	Conditions: []schema.Condition{schema.ConditionObserverClient},
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0509, Name: "KeypadInput", Conformance: "M",

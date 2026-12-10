@@ -68,7 +68,7 @@ func lightingFeatureModel(c schema.Conformance) *dtLookups {
 	return syntheticModel(
 		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base"},
 		&schema.DeviceTypeDefinition{
-			ID: dtOnOffLight, Name: "OnOffLight", Classification: "simple", Conditions: []string{"Wanted"},
+			ID: dtOnOffLight, Name: "OnOffLight", Classification: "simple", Conditions: []schema.Condition{"Wanted"},
 			Requirements: []schema.DeviceTypeRequirement{clusterReq("OnOff", clOnOff, confM(), featureReq("LT", 0, c))},
 		},
 	)
@@ -79,7 +79,7 @@ func lightingFeatureModel(c schema.Conformance) *dtLookups {
 // a singleton; BridgedNode (classified node when bridgedNodeIsNode)
 // declares Identify one; OnOffLight lists nothing.
 func singletonModel(rootIsNode, bridgedNodeIsNode bool) *dtLookups {
-	rootClass, bridgedClass := "simple", "utility"
+	rootClass, bridgedClass := schema.DeviceClassSimple, schema.DeviceClassUtility
 	if rootIsNode {
 		rootClass = "node"
 	}
@@ -498,7 +498,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		l := syntheticModel(
 			&schema.DeviceTypeDefinition{Name: "Base", Classification: "base"},
-			&schema.DeviceTypeDefinition{ID: nodeAsserterID, Name: "Asserter", Classification: "simple", Conditions: []string{"Rooted"}, Requirements: []schema.DeviceTypeRequirement{
+			&schema.DeviceTypeDefinition{ID: nodeAsserterID, Name: "Asserter", Classification: "simple", Conditions: []schema.Condition{"Rooted"}, Requirements: []schema.DeviceTypeRequirement{
 				condReq("Asserter", "Rooted", confM()),
 				clusterReq("Identify", clIdentify, confName("Rooted")),
 			}},
@@ -515,7 +515,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		l := syntheticModel(
 			&schema.DeviceTypeDefinition{Name: "Base", Classification: "base"},
-			&schema.DeviceTypeDefinition{ID: foreignerID, Name: "Foreigner", Classification: "simple", Conditions: []string{"Foreign"}},
+			&schema.DeviceTypeDefinition{ID: foreignerID, Name: "Foreigner", Classification: "simple", Conditions: []schema.Condition{"Foreign"}},
 			&schema.DeviceTypeDefinition{ID: dtOnOffLight, Name: "OnOffLight", Classification: "simple", Requirements: []schema.DeviceTypeRequirement{
 				clusterReq("Groups", clGroups, confName("Foreign")),
 			}},

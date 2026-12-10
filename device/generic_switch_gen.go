@@ -27,7 +27,7 @@ func GenericSwitchType() *Type { return typeGenericSwitch.clone() }
 // typeGenericSwitch holds [GenericSwitchType]'s cluster requirements.
 var typeGenericSwitch = Type{
 	ID: GenericSwitchID, Name: "GenericSwitch", Revision: GenericSwitchRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

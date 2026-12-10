@@ -26,7 +26,7 @@ func ElectricalUtilityMeterType() *Type { return typeElectricalUtilityMeter.clon
 // typeElectricalUtilityMeter holds [ElectricalUtilityMeterType]'s cluster requirements.
 var typeElectricalUtilityMeter = Type{
 	ID: ElectricalUtilityMeterID, Name: "ElectricalUtilityMeter", Revision: ElectricalUtilityMeterRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Base: "MeterReferencePoint",
 	Servers: []ClusterRequirement{
 		{

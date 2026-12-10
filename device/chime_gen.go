@@ -27,7 +27,7 @@ func ChimeType() *Type { return typeChime.clone() }
 // typeChime holds [ChimeType]'s cluster requirements.
 var typeChime = Type{
 	ID: ChimeID, Name: "Chime", Revision: ChimeRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0556, Name: "Chime", Conformance: "M",

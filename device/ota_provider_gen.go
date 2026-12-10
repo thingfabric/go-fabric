@@ -26,7 +26,7 @@ func OtaProviderType() *Type { return typeOtaProvider.clone() }
 // typeOtaProvider holds [OtaProviderType]'s cluster requirements.
 var typeOtaProvider = Type{
 	ID: OtaProviderID, Name: "OtaProvider", Revision: OtaProviderRevision,
-	Classification: "utility", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0029, Name: "OtaSoftwareUpdateProvider", Conformance: "M",

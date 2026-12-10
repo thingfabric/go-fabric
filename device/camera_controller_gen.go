@@ -26,7 +26,7 @@ func CameraControllerType() *Type { return typeCameraController.clone() }
 // typeCameraController holds [CameraControllerType]'s cluster requirements.
 var typeCameraController = Type{
 	ID: CameraControllerID, Name: "CameraController", Revision: CameraControllerRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",

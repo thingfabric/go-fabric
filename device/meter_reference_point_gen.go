@@ -26,8 +26,8 @@ func MeterReferencePointType() *Type { return typeMeterReferencePoint.clone() }
 // typeMeterReferencePoint holds [MeterReferencePointType]'s cluster requirements.
 var typeMeterReferencePoint = Type{
 	ID: MeterReferencePointID, Name: "MeterReferencePoint", Revision: MeterReferencePointRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
-	Conditions: []string{"ElectricalEnergy"},
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+	Conditions: []schema.Condition{schema.ConditionElectricalEnergy},
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

@@ -31,7 +31,7 @@ func SmokeCoAlarmType() *Type { return typeSmokeCoAlarm.clone() }
 // typeSmokeCoAlarm holds [SmokeCoAlarmType]'s cluster requirements.
 var typeSmokeCoAlarm = Type{
 	ID: SmokeCoAlarmID, Name: "SmokeCoAlarm", Revision: SmokeCoAlarmRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

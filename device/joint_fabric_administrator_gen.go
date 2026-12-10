@@ -27,7 +27,7 @@ func JointFabricAdministratorType() *Type { return typeJointFabricAdministrator.
 // typeJointFabricAdministrator holds [JointFabricAdministratorType]'s cluster requirements.
 var typeJointFabricAdministrator = Type{
 	ID: JointFabricAdministratorID, Name: "JointFabricAdministrator", Revision: JointFabricAdministratorRevision,
-	Classification: "utility", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0752, Name: "JointFabricDatastore", Conformance: "M",

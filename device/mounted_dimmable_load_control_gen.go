@@ -30,7 +30,7 @@ func MountedDimmableLoadControlType() *Type { return typeMountedDimmableLoadCont
 // typeMountedDimmableLoadControl holds [MountedDimmableLoadControlType]'s cluster requirements.
 var typeMountedDimmableLoadControl = Type{
 	ID: MountedDimmableLoadControlID, Name: "MountedDimmableLoadControl", Revision: MountedDimmableLoadControlRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Base: "DimmablePlugInUnit",
 	Servers: []ClusterRequirement{
 		{

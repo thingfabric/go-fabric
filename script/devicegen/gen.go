@@ -510,12 +510,20 @@ func (g *generator) body(m *typeModel, imports map[string]string) ([]byte, error
 	fmt.Fprintf(&w, "// %s holds [%sType]'s cluster requirements.\n", typeVar(n), n)
 	fmt.Fprintf(&w, "var %s = Type{\n", typeVar(n))
 	fmt.Fprintf(&w, "\tID: %sID, Name: %q, Revision: %sRevision,\n", n, dt.Name, n)
-	fmt.Fprintf(&w, "\tClassification: %q, Composition: %s,\n", dt.Classification, compositionConst(dt.Effective.Composition))
+	class, ok := deviceClassConst[dt.Classification]
+	if !ok {
+		return nil, fmt.Errorf("device type %s: classification %q is none this generator knows", dt.Name, dt.Classification)
+	}
+	fmt.Fprintf(&w, "\tClassification: %s, Composition: %s,\n", class, compositionConst(dt.Effective.Composition))
 	if dt.Effective.Base != "" {
 		fmt.Fprintf(&w, "\tBase: %q,\n", dt.Effective.Base)
 	}
 	if len(dt.Effective.Conditions) > 0 {
-		fmt.Fprintf(&w, "\tConditions: []string{%s},\n", quoteList(dt.Effective.Conditions))
+		conds := make([]string, len(dt.Effective.Conditions))
+		for i, c := range dt.Effective.Conditions {
+			conds[i] = "schema.Condition" + c
+		}
+		fmt.Fprintf(&w, "\tConditions: []schema.Condition{%s},\n", strings.Join(conds, ", "))
 	}
 	if len(m.components) > 0 {
 		ids := make([]string, len(m.components))
@@ -744,6 +752,15 @@ func quoteList(ss []string) string {
 		q[i] = strconv.Quote(s)
 	}
 	return strings.Join(q, ", ")
+}
+
+// deviceClassConst names the schema constant of every device type
+// classification the generator knows; a classification missing here fails
+// the generation (#125). The set is schema.DeviceClass's.
+var deviceClassConst = map[string]string{
+	"simple": "schema.DeviceClassSimple", "utility": "schema.DeviceClassUtility",
+	"node": "schema.DeviceClassNode", "base": "schema.DeviceClassBase",
+	"application": "schema.DeviceClassApplication", "dynamic": "schema.DeviceClassDynamic",
 }
 
 func compositionConst(c string) string {

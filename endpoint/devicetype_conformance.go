@@ -146,7 +146,7 @@ func (r *dtResolved) featuresOf(cluster datatype.ClusterID) []string {
 // endpoint (Base's Server condition).
 func (r *dtResolved) hasApplicationServer() bool {
 	for c := range r.servers {
-		if r.p.l.m.classification(c) == "application" {
+		if r.p.l.m.classification(c) == schema.ClusterClassApplication {
 			return true
 		}
 	}
@@ -158,7 +158,7 @@ func (r *dtResolved) hasApplicationServer() bool {
 // interpretation that an unbindable client does not count).
 func (r *dtResolved) hasBindableApplicationClient() bool {
 	for c := range r.clients {
-		if r.p.l.m.classification(c) == "application" && r.p.l.m.bindable(c) {
+		if r.p.l.m.classification(c) == schema.ClusterClassApplication && r.p.l.m.bindable(c) {
 			return true
 		}
 	}
@@ -169,7 +169,7 @@ func (r *dtResolved) hasBindableApplicationClient() bool {
 // makes the endpoint the root of a node scope.
 func (r *dtResolved) isNodeEndpoint() bool {
 	for _, dt := range r.deviceTypes {
-		if dt.Classification == "node" {
+		if dt.Classification == schema.DeviceClassNode {
 			return true
 		}
 	}
@@ -293,7 +293,7 @@ func applicationDeviceTypeIDs(r *dtResolved) []datatype.DeviceTypeID {
 	var ids []datatype.DeviceTypeID
 	for _, dt := range r.deviceTypes {
 		switch dt.Classification {
-		case "application", "simple", "dynamic":
+		case schema.DeviceClassApplication, schema.DeviceClassSimple, schema.DeviceClassDynamic:
 			ids = append(ids, dt.ID)
 		default:
 		}
@@ -337,13 +337,13 @@ func (p *dtPass) ownStructuralConditions(ep datatype.EndpointNumber) map[string]
 	conds := map[string]bool{}
 	for _, dt := range r.deviceTypes {
 		switch dt.Classification {
-		case "node":
+		case schema.DeviceClassNode:
 			conds[condNode] = true
-		case "application":
+		case schema.DeviceClassApplication:
 			conds[condApp] = true
-		case "simple":
+		case schema.DeviceClassSimple:
 			conds[condApp], conds[condSimple] = true, true
-		case "dynamic":
+		case schema.DeviceClassDynamic:
 			conds[condApp], conds[condDynamic] = true, true
 		default:
 		}
@@ -763,7 +763,7 @@ func (p *dtPass) checkDeviceTypes(facts *dtResolved, conditions map[string]bool,
 	}
 	for _, dt := range deviceTypes {
 		waived := map[string]bool{}
-		if dt.Classification == "base" {
+		if dt.Classification == schema.DeviceClassBase {
 			waived = p.baseWaivers(facts)
 		}
 		ctx := &dtContext{violations: &violations, facts: facts, deviceType: dt, scope: dt, conditions: conditions, unknown: p.unknownConditionsOf(facts.ep), waived: waived, p: p, memoize: memoize}
@@ -876,7 +876,7 @@ func (c *dtContext) judge(j judgement) ViolationKind {
 	switch {
 	case j.applicability == spec.ApplicabilityMandatory && !j.present && !j.provisional:
 		kind, detail = ViolationMissing, "Mandatory "+j.subject+" is missing"
-	case j.applicability == spec.ApplicabilityNone && j.present && c.deviceType.Classification != "base":
+	case j.applicability == spec.ApplicabilityNone && j.present && c.deviceType.Classification != schema.DeviceClassBase:
 		// Base's requirements are duties, not restrictions.
 		kind, detail = ViolationDisallowed, "Disallowed "+j.subject+" is present"
 	default:
@@ -1196,7 +1196,7 @@ func collectChoices(comps []*dtComponent) []*dtChoice {
 	for _, comp := range comps {
 		for _, inst := range comp.instances {
 			conf := inst.req.Conformance
-			if conf.Op != "choice" || conf.Choice == nil || (!inst.applies() && !inst.tolerated()) {
+			if conf.Op != schema.ConfChoice || conf.Choice == nil || (!inst.applies() && !inst.tolerated()) {
 				continue
 			}
 			ch, ok := choices[conf.Choice.Name]

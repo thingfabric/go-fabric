@@ -34,7 +34,7 @@ type dtModel struct {
 	base        []*schema.DeviceTypeDefinition
 	// features, classification and bindable answer for a cluster id.
 	features       func(cluster datatype.ClusterID) []schema.ClusterFeature
-	classification func(cluster datatype.ClusterID) string
+	classification func(cluster datatype.ClusterID) schema.ClusterClass
 	bindable       func(cluster datatype.ClusterID) bool
 }
 
@@ -44,7 +44,7 @@ func standardDTModel() *dtModel {
 		deviceTypes: map[datatype.DeviceTypeID]*schema.DeviceTypeDefinition{},
 		base:        schema.BaseDeviceTypes(),
 		features:    schema.ClusterFeatures,
-		classification: func(cluster datatype.ClusterID) string {
+		classification: func(cluster datatype.ClusterID) schema.ClusterClass {
 			c, _ := schema.ClusterClassification(cluster)
 			return c
 		},
@@ -122,10 +122,11 @@ func buildDeviceTypeLookups(m *dtModel) *dtLookups {
 	// unqualified as well.
 	common := map[string]dtCondition{}
 	for _, declarer := range all {
-		for _, name := range declarer.Conditions {
+		for _, cond := range declarer.Conditions {
+			name := string(cond)
 			c := dtCondition{declarer: declarer.Name, name: name}
 			common[strings.ToLower(declarer.Name+"."+name)] = c
-			if declarer.Classification == "base" {
+			if declarer.Classification == schema.DeviceClassBase {
 				common[strings.ToLower(name)] = c
 			}
 		}
@@ -143,7 +144,8 @@ func buildDeviceTypeLookups(m *dtModel) *dtLookups {
 			lineage = append(lineage, cur)
 		}
 		for i := len(lineage) - 1; i >= 0; i-- {
-			for _, name := range lineage[i].Conditions {
+			for _, cond := range lineage[i].Conditions {
+				name := string(cond)
 				c := dtCondition{declarer: lineage[i].Name, name: name}
 				scope[strings.ToLower(name)] = c
 				scope[strings.ToLower(lineage[i].Name+"."+name)] = c

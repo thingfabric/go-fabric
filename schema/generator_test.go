@@ -224,3 +224,43 @@ func TestGeneratorRefusesACommandWithoutADirection(t *testing.T) {
 		t.Fatalf("generator: %v, want a refusal of A.Pause's missing direction\n%s", err, out)
 	}
 }
+
+// TestGeneratorStatesTheEnumsAndRefusesAnUnknownValue (#125): a device or
+// cluster classification and a conformance node type are stated as their
+// schema constant; a value the generator does not know stops the
+// generation rather than slipping through as a string. A declared
+// condition becomes a Condition constant.
+func TestGeneratorStatesTheEnumsAndRefusesAnUnknownValue(t *testing.T) {
+	t.Parallel()
+	base := synthSnapshot(``, ``)
+	withCondition := strings.Replace(base, `"conditions":[]`, `"conditions":["Sample"]`, 1)
+	root, out, err := runGenerator(t, withCondition)
+	if err != nil {
+		t.Fatalf("generator: %v\n%s", err, out)
+	}
+	src := readGenerated(t, root, "devicetype_requirements_gen.go")
+	for _, want := range []string{
+		`ConditionSample Condition = "Sample"`,
+		`Classification: DeviceClassSimple`,
+		`Conditions: []Condition{ConditionSample}`,
+		`0x0006: ClusterClassApplication, // A`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("devicetype_requirements_gen.go lacks %q", want)
+		}
+	}
+	for name, c := range map[string]struct{ snap, says string }{
+		"device classification":  {strings.Replace(base, `"classification":"simple"`, `"classification":"novel"`, 1), "novel"},
+		"cluster classification": {strings.Replace(base, `"classification":"application"`, `"classification":"novel"`, 1), "novel"},
+		"condition name":         {strings.Replace(base, `"conditions":[]`, `"conditions":["Not an identifier"]`, 1), "identifier"},
+		"conformance node": {strings.Replace(base, `"requirements":[]}}]`,
+			`"requirements":[{"element":"serverCluster","name":"A","id":6,"conformance":{"text":"?","ast":{"type":"novel"}}}]}}]`, 1), "novel"},
+	} {
+		if c.snap == base {
+			t.Fatalf("%s: the synthetic snapshot did not change", name)
+		}
+		if _, out, err := runGenerator(t, c.snap); err == nil || !strings.Contains(out, c.says) {
+			t.Errorf("%s: generator %v, want a refusal naming %q\n%s", name, err, c.says, out)
+		}
+	}
+}

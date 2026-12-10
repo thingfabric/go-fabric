@@ -32,7 +32,7 @@ func AudioDoorbellType() *Type { return typeAudioDoorbell.clone() }
 // typeAudioDoorbell holds [AudioDoorbellType]'s cluster requirements.
 var typeAudioDoorbell = Type{
 	ID: AudioDoorbellID, Name: "AudioDoorbell", Revision: AudioDoorbellRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

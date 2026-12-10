@@ -35,13 +35,13 @@ type Type struct {
 	Revision uint16
 	// Classification is matter.js's DeviceClassification ("simple",
 	// "utility", "node").
-	Classification string
+	Classification schema.DeviceClass
 	// Composition is how the device type composes its PartsList.
 	Composition schema.Composition
 	// Base names the device type this one derives from; empty when none.
 	Base string
 	// Conditions are the conditions the device type declares itself.
-	Conditions []string
+	Conditions []schema.Condition
 	// Servers are the server cluster requirements, mandatory ones first,
 	// each group in the order matter.js's generator emits it
 	// (RequirementGenerator.ts:163-205, 207-226).

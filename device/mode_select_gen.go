@@ -26,7 +26,7 @@ func ModeSelectType() *Type { return typeModeSelect.clone() }
 // typeModeSelect holds [ModeSelectType]'s cluster requirements.
 var typeModeSelect = Type{
 	ID: ModeSelectID, Name: "ModeSelect", Revision: ModeSelectRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0050, Name: "ModeSelect", Conformance: "M",

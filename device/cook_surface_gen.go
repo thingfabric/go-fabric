@@ -28,7 +28,7 @@ func CookSurfaceType() *Type { return typeCookSurface.clone() }
 // typeCookSurface holds [CookSurfaceType]'s cluster requirements.
 var typeCookSurface = Type{
 	ID: CookSurfaceID, Name: "CookSurface", Revision: CookSurfaceRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "O",

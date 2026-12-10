@@ -27,7 +27,7 @@ func CastingVideoClientType() *Type { return typeCastingVideoClient.clone() }
 // typeCastingVideoClient holds [CastingVideoClientType]'s cluster requirements.
 var typeCastingVideoClient = Type{
 	ID: CastingVideoClientID, Name: "CastingVideoClient", Revision: CastingVideoClientRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",

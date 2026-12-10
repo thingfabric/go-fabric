@@ -30,7 +30,7 @@ func MountedOnOffControlType() *Type { return typeMountedOnOffControl.clone() }
 // typeMountedOnOffControl holds [MountedOnOffControlType]'s cluster requirements.
 var typeMountedOnOffControl = Type{
 	ID: MountedOnOffControlID, Name: "MountedOnOffControl", Revision: MountedOnOffControlRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Base: "OnOffPlugInUnit",
 	Servers: []ClusterRequirement{
 		{

@@ -34,7 +34,7 @@ func PumpType() *Type { return typePump.clone() }
 // typePump holds [PumpType]'s cluster requirements.
 var typePump = Type{
 	ID: PumpID, Name: "Pump", Revision: PumpRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

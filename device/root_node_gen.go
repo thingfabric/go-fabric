@@ -43,8 +43,8 @@ func RootNodeType() *Type { return typeRootNode.clone() }
 // typeRootNode holds [RootNodeType]'s cluster requirements.
 var typeRootNode = Type{
 	ID: RootNodeID, Name: "RootNode", Revision: RootNodeRevision,
-	Classification: "node", Composition: schema.CompositionFullFamily,
-	Conditions: []string{"CustomNetworkConfig", "ManagedAclAllowed", "TimeSyncCond", "TimeSyncWithClientCond", "TimeSyncWithNtpcCond", "TimeSyncWithTzCond", "TlsCertificatesCond", "TlsClientCond", "PowerSourceCond", "AclExtensionCond", "GroupcastListenerCond", "GroupcastSenderCond"},
+	Classification: schema.DeviceClassNode, Composition: schema.CompositionFullFamily,
+	Conditions: []schema.Condition{schema.ConditionCustomNetworkConfig, schema.ConditionManagedAclAllowed, schema.ConditionTimeSyncCond, schema.ConditionTimeSyncWithClientCond, schema.ConditionTimeSyncWithNtpcCond, schema.ConditionTimeSyncWithTzCond, schema.ConditionTlsCertificatesCond, schema.ConditionTlsClientCond, schema.ConditionPowerSourceCond, schema.ConditionAclExtensionCond, schema.ConditionGroupcastListenerCond, schema.ConditionGroupcastSenderCond},
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x001F, Name: "AccessControl", Conformance: "M",

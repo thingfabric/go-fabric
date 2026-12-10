@@ -30,7 +30,7 @@ func MicrowaveOvenType() *Type { return typeMicrowaveOven.clone() }
 // typeMicrowaveOven holds [MicrowaveOvenType]'s cluster requirements.
 var typeMicrowaveOven = Type{
 	ID: MicrowaveOvenID, Name: "MicrowaveOven", Revision: MicrowaveOvenRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0060, Name: "OperationalState", Conformance: "M",

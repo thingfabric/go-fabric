@@ -29,8 +29,8 @@ func ElectricalEnergyTariffType() *Type { return typeElectricalEnergyTariff.clon
 // typeElectricalEnergyTariff holds [ElectricalEnergyTariffType]'s cluster requirements.
 var typeElectricalEnergyTariff = Type{
 	ID: ElectricalEnergyTariffID, Name: "ElectricalEnergyTariff", Revision: ElectricalEnergyTariffRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
-	Conditions: []string{"ActiveTariff"},
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+	Conditions: []schema.Condition{schema.ConditionActiveTariff},
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x001D, Name: "Descriptor",

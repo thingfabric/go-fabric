@@ -28,7 +28,7 @@ func ThreadBorderRouterType() *Type { return typeThreadBorderRouter.clone() }
 // typeThreadBorderRouter holds [ThreadBorderRouterType]'s cluster requirements.
 var typeThreadBorderRouter = Type{
 	ID: ThreadBorderRouterID, Name: "ThreadBorderRouter", Revision: ThreadBorderRouterRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "M",

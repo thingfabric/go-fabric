@@ -64,6 +64,7 @@ import (
 	"flag"
 	"fmt"
 	"go/format"
+	"go/token"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -1375,6 +1376,19 @@ func writeRequirementsFile(snap snapshot) error {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
 
+	conds, err := conditionConsts(snap)
+	if err != nil {
+		return err
+	}
+	buf.WriteString("// The conditions the snapshot's device types declare, one constant per\n")
+	buf.WriteString("// name, in name order. Generated from each device type's effective\n")
+	buf.WriteString("// conditions in parity/schema.json.\n")
+	buf.WriteString("const (\n")
+	for _, name := range conds {
+		fmt.Fprintf(&buf, "\t%s Condition = %q\n", conditionConst(name), name)
+	}
+	buf.WriteString(")\n\n")
+
 	buf.WriteString("// deviceTypeDefinitions holds every device type of the snapshot as\n")
 	buf.WriteString("// matter.js's device type validation reads it: its requirement tree in\n")
 	buf.WriteString("// declaration order, the conditions it declares, its composition and the\n")
@@ -1440,12 +1454,16 @@ func writeRequirementsFile(snap snapshot) error {
 	buf.WriteString("// clusterClassifications maps every cluster to its effective classification\n")
 	buf.WriteString("// (matter.js ClusterModel.effectiveClassification). Generated from\n")
 	buf.WriteString("// parity/schema.json.\n")
-	buf.WriteString("var clusterClassifications = map[datatype.ClusterID]string{\n")
+	buf.WriteString("var clusterClassifications = map[datatype.ClusterID]ClusterClass{\n")
 	for _, c := range snap.Clusters {
 		if c.Classification == "" {
 			continue
 		}
-		fmt.Fprintf(&buf, "\t0x%04X: %q, // %s\n", c.ID, c.Classification, c.Name)
+		class, ok := clusterClassConst[c.Classification]
+		if !ok {
+			return fmt.Errorf("cluster %s: classification %q is none this generator knows", c.Name, c.Classification)
+		}
+		fmt.Fprintf(&buf, "\t0x%04X: %s, // %s\n", c.ID, class, c.Name)
 	}
 	buf.WriteString("}\n\n")
 
@@ -1472,16 +1490,20 @@ func deviceTypeLiteral(dt snapshotDeviceType, withID bool) (string, error) {
 	if withID {
 		fmt.Fprintf(&b, "ID: 0x%04X, ", dt.ID)
 	}
-	fmt.Fprintf(&b, "Name: %q, Classification: %q, Revision: %d, Composition: %q", dt.Name, dt.Classification, dt.Revision, e.Composition)
+	class, ok := deviceClassConst[dt.Classification]
+	if !ok {
+		return "", fmt.Errorf("classification %q is none this generator knows", dt.Classification)
+	}
+	fmt.Fprintf(&b, "Name: %q, Classification: %s, Revision: %d, Composition: %q", dt.Name, class, dt.Revision, e.Composition)
 	if e.Base != "" {
 		fmt.Fprintf(&b, ", Base: %q", e.Base)
 	}
 	if len(e.Conditions) > 0 {
-		quoted := make([]string, 0, len(e.Conditions))
+		names := make([]string, 0, len(e.Conditions))
 		for _, c := range e.Conditions {
-			quoted = append(quoted, fmt.Sprintf("%q", c))
+			names = append(names, conditionConst(c))
 		}
-		fmt.Fprintf(&b, ",\n\t\tConditions: []string{%s}", strings.Join(quoted, ", "))
+		fmt.Fprintf(&b, ",\n\t\tConditions: []Condition{%s}", strings.Join(names, ", "))
 	}
 	if len(e.Requirements) > 0 {
 		reqs, err := requirementsLiteral(e.Requirements, 2)
@@ -1519,6 +1541,56 @@ var requirementElementConst = map[string]string{
 }
 
 var locationConst = map[string]string{"Root": "LocationRoot", "Self": "LocationSelf", "Descendant": "LocationDescendant"}
+
+// deviceClassConst, clusterClassConst and conformanceOpConst name the
+// schema constant of every value the snapshot may carry; a value missing
+// here fails the generation (#125), so a new value of the snapshot is a
+// decision, not a string that slips through.
+var (
+	deviceClassConst = map[string]string{
+		"simple": "DeviceClassSimple", "utility": "DeviceClassUtility",
+		"node": "DeviceClassNode", "base": "DeviceClassBase",
+		"application": "DeviceClassApplication", "dynamic": "DeviceClassDynamic",
+	}
+	clusterClassConst = map[string]string{
+		"application": "ClusterClassApplication", "endpoint": "ClusterClassEndpoint", "node": "ClusterClassNode",
+	}
+	conformanceOpConst = map[string]string{
+		"M": "ConfMandatory", "O": "ConfOptional", "P": "ConfProvisional", "D": "ConfDeprecated",
+		"X": "ConfDisallowed", "Z": "ConfObsolete", "empty": "ConfEmpty", "desc": "ConfDesc",
+		"name": "ConfName", "value": "ConfValue", "choice": "ConfChoice", "otherwise": "ConfOtherwise",
+		"optionalIf": "ConfOptionalIf", "revision": "ConfRevision", "!": "ConfNot",
+		"==": "ConfEq", "!=": "ConfNe", "|": "ConfOr", "^": "ConfXor", "&": "ConfAnd", ".": "ConfDot",
+		">": "ConfGt", "<": "ConfLt", ">=": "ConfGte", "<=": "ConfLte",
+	}
+)
+
+// conditionConst is the schema constant of a declared condition.
+func conditionConst(name string) string { return "Condition" + name }
+
+// conditionConsts lists every condition the snapshot's device types and
+// Base device types declare, each once, in name order. A name that is no
+// Go identifier fails the generation.
+func conditionConsts(snap snapshot) ([]string, error) {
+	seen := map[string]bool{}
+	var out []string
+	for _, dt := range append(slices.Clone(snap.DeviceTypes), snap.BaseDeviceTypes...) {
+		if dt.Effective == nil {
+			continue
+		}
+		for _, c := range dt.Effective.Conditions {
+			if !token.IsIdentifier(c) {
+				return nil, fmt.Errorf("device type %s: condition %q is no Go identifier", dt.Name, c)
+			}
+			if !seen[c] {
+				seen[c] = true
+				out = append(out, c)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
 
 // requirementLiteral renders one requirement (and its nested ones).
 func requirementLiteral(r snapshotDTRequirement, depth int) (string, error) {
@@ -1623,7 +1695,7 @@ func countRange(value, minRaw, maxRaw json.RawMessage) string {
 
 // schemaConformance renders the fields of one conformance AST node as a
 // schema.Conformance literal body (without the braces). The node types are
-// matter.js's Conformance.Ast types, kept as the Op string.
+// matter.js's Conformance.Ast types, each stated as its ConformanceOp constant.
 func schemaConformance(raw json.RawMessage) (string, error) {
 	var node struct {
 		Type  string          `json:"type"`
@@ -1632,7 +1704,11 @@ func schemaConformance(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(raw, &node); err != nil {
 		return "", err
 	}
-	parts := []string{fmt.Sprintf("Op: %q", node.Type)}
+	op, ok := conformanceOpConst[node.Type]
+	if !ok {
+		return "", fmt.Errorf("unknown conformance node %q", node.Type)
+	}
+	parts := []string{"Op: " + op}
 	child := func(r json.RawMessage) (string, error) {
 		body, err := schemaConformance(r)
 		if err != nil {

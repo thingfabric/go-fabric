@@ -28,8 +28,8 @@ func AggregatorType() *Type { return typeAggregator.clone() }
 // typeAggregator holds [AggregatorType]'s cluster requirements.
 var typeAggregator = Type{
 	ID: AggregatorID, Name: "Aggregator", Revision: AggregatorRevision,
-	Classification: "simple", Composition: schema.CompositionFullFamily,
-	Conditions: []string{"FabricSynchronization"},
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionFullFamily,
+	Conditions: []schema.Condition{schema.ConditionFabricSynchronization},
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0025, Name: "Actions", Conformance: "O",

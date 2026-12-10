@@ -27,7 +27,7 @@ func PressureSensorType() *Type { return typePressureSensor.clone() }
 // typePressureSensor holds [PressureSensorType]'s cluster requirements.
 var typePressureSensor = Type{
 	ID: PressureSensorID, Name: "PressureSensor", Revision: PressureSensorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

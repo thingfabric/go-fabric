@@ -30,7 +30,7 @@ func DimmableLightType() *Type { return typeDimmableLight.clone() }
 // typeDimmableLight holds [DimmableLightType]'s cluster requirements.
 var typeDimmableLight = Type{
 	ID: DimmableLightID, Name: "DimmableLight", Revision: DimmableLightRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Base: "OnOffLight",
 	Servers: []ClusterRequirement{
 		{

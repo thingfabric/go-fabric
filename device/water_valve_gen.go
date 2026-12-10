@@ -28,7 +28,7 @@ func WaterValveType() *Type { return typeWaterValve.clone() }
 // typeWaterValve holds [WaterValveType]'s cluster requirements.
 var typeWaterValve = Type{
 	ID: WaterValveID, Name: "WaterValve", Revision: WaterValveRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
