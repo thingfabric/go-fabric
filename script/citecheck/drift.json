@@ -302,7 +302,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 645,
+    "line": 640,
     "citation": "InteractionMessenger.ts:431-460",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -312,7 +312,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 727,
+    "line": 722,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "db021da0",
@@ -341,7 +341,7 @@
   },
   {
     "file": "bridge/subscribe.go",
-    "line": 2384,
+    "line": 2372,
     "citation": "packages/node/src/behavior/state/managed/Datasource.ts:776-796",
     "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
     "identifier": "onChange",

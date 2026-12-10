@@ -306,8 +306,8 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 			// answered UNSUPPORTED_NODE, judged on the request's own paths
 			// (review II, R2-P4-imread-07). [im.NewEventReports] runs
 			// every step, the ACL verdict included (finding #139).
-			statuses, allowed := im.NewEventReports(readCtx, b.eventReadAuthorizer(dispatcher, readSubject), b.eventLog, req.EventRequests, req.EventFilters)
-			evs := append(statuses, allowed...)
+			evs, allowed := im.NewEventReports(readCtx, b.eventReadAuthorizer(dispatcher, readSubject), b.eventLog, req.EventRequests, req.EventFilters)
+			evs = append(evs, allowed...)
 			if len(evs) > 0 {
 				b.logger.Debug("matter.tx.im.read_event_reports",
 					slog.Int("event_reports", len(evs)))
