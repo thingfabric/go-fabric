@@ -123,12 +123,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: "TEMPORARY #749: loop TestDeviceRestart"
-        continue-on-error: true
-        run: go test -count=30 -run 'TestDeviceRestart' ./fabrictest/
-      - name: "TEMPORARY #749: fabrictest package under load"
-        continue-on-error: true
-        run: go test -count=3 ./fabrictest/
       - name: go test (windows)
         run: go test -count=1 ./transport/... ./internal/portbind/ ./mdns/... ./bridge/ ./fabrictest/...
 

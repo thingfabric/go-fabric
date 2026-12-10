@@ -7,8 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"runtime/pprof"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -301,10 +299,6 @@ func testDeviceRestart(t *testing.T, opts fabrictest.Options) {
 	_, p, _, ep := pairWithPlug(t, opts)
 	ctx := testContext(t)
 	if err := p.Device.Restart(ctx); err != nil {
-		// TEMPORARY (#749 measurement): where the restarted node's start blocks.
-		fmt.Fprintf(os.Stderr, "=== #749 GOROUTINES BEGIN (%s: %v)\n", t.Name(), err)
-		_ = pprof.Lookup("goroutine").WriteTo(os.Stderr, 2)
-		fmt.Fprintf(os.Stderr, "=== #749 GOROUTINES END\n")
 		t.Fatal(err)
 	}
 	if again, ok := p.Device.EndpointOf("plug:1"); !ok || again != ep {
