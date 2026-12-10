@@ -40,7 +40,7 @@ type lmGateDispatcher struct {
 	timed      bool
 }
 
-func (d *lmGateDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
+func (d *lmGateDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) StatusCode {
 	if d.denyACL {
 		return StatusUnsupportedAccess
 	}
@@ -86,7 +86,7 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 	if schema.CommandLargeMessage(lmOnOffCluster, datatype.CommandID(lmToggle)) {
 		t.Fatal("precondition: OnOff.Toggle has the Large Message quality")
 	}
-	base := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
+	base := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	sessions := []struct {
 		name  string
 		ctx   context.Context
@@ -151,7 +151,7 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 // fabric-scoped, so that pair is not observable and not tested.
 func TestInvokeLargeMessageGateOrder(t *testing.T) {
 	t.Parallel()
-	udp := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
+	udp := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	cases := []struct {
 		name string
 		d    *lmGateDispatcher

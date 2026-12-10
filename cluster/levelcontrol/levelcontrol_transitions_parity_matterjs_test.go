@@ -770,7 +770,7 @@ func TestLightingSurface(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, nil); err != nil {
 		t.Error(err)
 	}
-	if max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[lvldef.AttrStartUpCurrentLevel]) != 4 || max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[lvldef.AttrOnLevel]) != 3 {
+	if max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[lvldef.AttrStartUpCurrentLevel]) != 4 || max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[lvldef.AttrOnLevel]) != 3 {
 		t.Error("StartUpCurrentLevel is RW VM, OnLevel RW VO")
 	}
 	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {

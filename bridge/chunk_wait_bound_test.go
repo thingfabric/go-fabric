@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -47,7 +46,7 @@ func (l pasePeersLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) 
 // DescriptorFor answers a PASE session before AddNOC: no fabric.
 func (l pasePeersLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	_, ok := l[id]
-	return SessionDescriptor{AuthMode: contract.AuthModePASE}, ok
+	return SessionDescriptor{AuthMode: datatype.AuthModePASE}, ok
 }
 
 // chunkWaitPeers wires one PASE session per id onto b, each with its own

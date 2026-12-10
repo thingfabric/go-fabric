@@ -81,7 +81,7 @@ func TestFabricAtItsSubscriptionQuotaMakesRoom(t *testing.T) {
 	t.Parallel()
 	_, p, _, ep := pairWithPlug(t, fabrictest.Options{})
 	ctx := testContext(t)
-	if err := p.Grant(ctx, store.PrivilegeView); err != nil {
+	if err := p.Grant(ctx, datatype.PrivilegeView); err != nil {
 		t.Fatal(err)
 	}
 	openSubscriptions(ctx, t, p, onOffSubscription(ep), subscription.DefaultMaxSubscriptionsPerFabric)
@@ -101,7 +101,7 @@ func TestFabricAtItsSubscriptionQuotaMakesRoom(t *testing.T) {
 		t.Fatalf("after a refused request the device holds %d subscriptions, want %d", got, subscription.DefaultMaxSubscriptionsPerFabric)
 	}
 
-	if err := p.Grant(ctx, store.PrivilegeAdminister); err != nil {
+	if err := p.Grant(ctx, datatype.PrivilegeAdminister); err != nil {
 		t.Fatal(err)
 	}
 	sub, err := fabrictest.Subscribe(ctx, p, onOffSubscription(ep))
@@ -123,7 +123,7 @@ func TestSubscriptionEndsWhenItsSubjectReadsNothing(t *testing.T) {
 	t.Parallel()
 	site, p, _, ep := pairWithPlug(t, fabrictest.Options{})
 	ctx := testContext(t)
-	if err := p.Grant(ctx, store.PrivilegeView); err != nil {
+	if err := p.Grant(ctx, datatype.PrivilegeView); err != nil {
 		t.Fatal(err)
 	}
 	// A report every five seconds at the latest, so the test's clock has
@@ -143,7 +143,7 @@ func TestSubscriptionEndsWhenItsSubjectReadsNothing(t *testing.T) {
 
 	fi := pairFabricIndex(t, p)
 	if err := p.Device.Node().Store().ReplaceACL(ctx, fi, []store.ACLEntry{{
-		FabricIndex: fi, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0xA0AD},
+		FabricIndex: fi, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0xA0AD},
 	}}); err != nil {
 		t.Fatal(err)
 	}

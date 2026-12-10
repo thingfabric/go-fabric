@@ -79,7 +79,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			}),
 			// Every session is the same peer's CASE session: the
 			// supersession guard moves only onto a described one.
-			d: SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1, PeerNodeID: 0xBBBB4444},
+			d: SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: 1, PeerNodeID: 0xBBBB4444},
 		})
 		m := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(m)
@@ -95,7 +95,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			sessionID:     datatype.SessionID(former),
 			exchangeID:    21,
 			peerInitiator: true,
-			subject:       contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB4444},
+			subject:       contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB4444},
 		})
 		return b, m, sub
 	}
@@ -236,7 +236,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			b, m, sub := setup(t, nil)
 			b.routing.subTargets.Delete(sub.ID)
 			b.SessionSuperseded(datatype.SessionID(former), datatype.SessionID(newer))
-			b.routing.subTargets.Store(sub.ID, subTarget{src: peerAddr, sessionID: datatype.SessionID(former), subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB4444}})
+			b.routing.subTargets.Store(sub.ID, subTarget{src: peerAddr, sessionID: datatype.SessionID(former), subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB4444}})
 			b.followMovedSession(m, sub.ID)
 			if got := routedOn(b, sub.ID); got != newer {
 				t.Fatalf("routed on session %d; want %d", got, newer)

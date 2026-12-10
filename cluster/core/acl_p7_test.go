@@ -33,7 +33,7 @@ func TestAuxiliaryEventOfAnotherFabricsChangeNamesNoForeignNode(t *testing.T) {
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA = 0xA1
-	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: adminA})
 	ac.BeginAuxiliaryBatch()
 	src.add(ctxA, 2, true)
 	ac.EndAuxiliaryBatch(ctxA)
@@ -148,7 +148,7 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7, FabricFiltered: true})
 	_, err = ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}})
 	if err == nil {
 		t.Fatal("Extension write stored while the fabric listing failed")

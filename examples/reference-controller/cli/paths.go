@@ -84,7 +84,7 @@ func lookupCluster(s string) (id datatype.ClusterID, def *spec.Cluster, err erro
 	if n, perr := parseU32(s); perr == nil {
 		return datatype.ClusterID(n), spec.Lookup(datatype.ClusterID(n)), nil
 	}
-	for cid, name := range schema.ClusterNames {
+	for cid, name := range schema.Clusters() {
 		if strings.EqualFold(name, s) || strings.EqualFold(strings.ReplaceAll(name, " ", ""), s) {
 			return cid, spec.Lookup(cid), nil
 		}
@@ -94,7 +94,7 @@ func lookupCluster(s string) (id datatype.ClusterID, def *spec.Cluster, err erro
 
 // clusterName is the name of a cluster id for output.
 func clusterName(id datatype.ClusterID) string {
-	if n, ok := schema.ClusterNames[id]; ok {
+	if n, ok := schema.ClusterName(id); ok {
 		return n
 	}
 	return fmt.Sprintf("0x%04X", id)

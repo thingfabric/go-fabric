@@ -33,7 +33,7 @@ import (
 // is no accessing fabric either and is refused here, before the
 // access-control source is asked: the gate does not rest on every
 // [ACLChecker] knowing that index ([HasAccessingFabric]).
-func checkSubjectACL(ctx context.Context, c ACLChecker, subject contract.Subject, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
+func checkSubjectACL(ctx context.Context, c ACLChecker, subject contract.Subject, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) StatusCode {
 	if !subject.IsPeer() || !HasAccessingFabric(subject.Fabric) {
 		return StatusUnsupportedAccess
 	}

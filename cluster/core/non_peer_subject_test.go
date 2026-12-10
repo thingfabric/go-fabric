@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -23,12 +24,12 @@ import (
 
 // handBuilt is a subject with no authentication that names fabric 1.
 func handBuilt() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeNone, Fabric: 1, FabricFiltered: true})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeNone, Fabric: 1, FabricFiltered: true})
 }
 
 // casePeer is a CASE peer of fabric 1.
 func casePeer() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xCAFE, FabricFiltered: true})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xCAFE, FabricFiltered: true})
 }
 
 // TestBindingWriteHandBuiltSubjectHasNoFabric: binding.go writeChanged.

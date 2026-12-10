@@ -72,7 +72,10 @@ func NewFlow(cfg FlowConfig) (*FlowServer, error) {
 
 // FlowRevision returns the FlowMeasurement cluster revision from the
 // generated matter.js schema snapshot.
-func FlowRevision() uint16 { return schema.ClusterRevisions[flowdef.ClusterID] }
+func FlowRevision() uint16 {
+	rev, _ := schema.ClusterRevision(flowdef.ClusterID)
+	return rev
+}
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *FlowServer) MatterDataVersion() datatype.DataVersion { return s.Current() }

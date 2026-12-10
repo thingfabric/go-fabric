@@ -235,14 +235,6 @@ const (
 	accessControlTargetsPerEntry       uint16 = 4
 	accessControlEntriesPerFabricLimit uint16 = 4
 
-	// AuthMode + Privilege values mirror Matter §9.10.4.4 enums and
-	// matter.js packages/types/src/clusters/access-control.ts.
-	accessControlAuthModePASE        uint8 = 1
-	accessControlAuthModeCASE        uint8 = 2 //nolint:unused // listed for symmetry with matter.js enum
-	accessControlAuthModeGroup       uint8 = 3
-	accessControlPrivilegeView       uint8 = 1 // lowest valid privilege enum (View); Administer=5 is the highest
-	accessControlPrivilegeAdminister uint8 = 5
-
 	// accessControlEventEntryChanged is the Matter §9.10.7.1 event
 	// (id 0x0, priority Info) emitted after every ACL mutation. Mirrors
 	// matter.js packages/model/src/standard/elements/access-control.element.ts:62.
@@ -317,8 +309,8 @@ type AccessControlExtensionChangedEvent struct {
 // Field order matches the wire-encoded TLV tags so the default
 // attribute writer can emit it via reflection.
 type AccessControlEntryStruct struct {
-	Privilege uint8             // 1=View, 2=ProxyView, 3=Operate, 4=Manage, 5=Administer
-	AuthMode  uint8             // 1=PASE, 2=CASE, 3=Group
+	Privilege datatype.Privilege
+	AuthMode  datatype.AuthMode
 	Subjects  []uint64          // nullable; nil ⇒ matches every subject
 	Targets   []ACLTargetStruct // nullable; nil ⇒ matches every cluster/endpoint/device-type
 	// AuxiliaryType is field 5 as a write carried it. A controller may
@@ -1061,16 +1053,16 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 			// AuthModeEnum 1..3); an unchecked write would persist e.g.
 			// Privilege=7 / AuthMode=9. Mirrors chip AccessControl.cpp
 			// Entry::IsValid() privilege/authMode guards.
-			if e.Privilege < accessControlPrivilegeView || e.Privilege > accessControlPrivilegeAdminister {
+			if !e.Privilege.IsValid() {
 				return nil, spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: Privilege=%d not in 1..5 (View..Administer)", i, e.Privilege)
 			}
-			if e.AuthMode < accessControlAuthModePASE || e.AuthMode > accessControlAuthModeGroup {
+			if !e.AuthMode.IsEntry() {
 				return nil, spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: AuthMode=%d not in 1..3 (PASE/CASE/Group)", i, e.AuthMode)
 			}
-			if e.AuthMode == accessControlAuthModePASE {
+			if e.AuthMode == datatype.AuthModePASE {
 				return nil, spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: AuthMode=PASE is forbidden in ACL", i)
 			}
-			if e.AuthMode == accessControlAuthModeGroup && e.Privilege == accessControlPrivilegeAdminister {
+			if e.AuthMode == datatype.AuthModeGroup && e.Privilege == datatype.PrivilegeAdminister {
 				return nil, spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d] write: constraint error: Group authmode + Administer privilege rejected", i)
 			}
 			// Subject range validation per AuthMode.
@@ -1080,13 +1072,13 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 				if subj == 0 {
 					return nil, spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Subjects[%d] write: constraint error: subject 0 is the undefined node ID", i, j)
 				}
-				if e.AuthMode == accessControlAuthModeCASE {
+				if e.AuthMode == datatype.AuthModeCASE {
 					// CASE subjects: operational node ID or CASE Auth Tag (CAT).
 					if !aclIsValidCASESubject(subj) {
 						return nil, spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Subjects[%d] write: constraint error: CASE subject 0x%016X is not a valid operational node ID or CASE auth tag", i, j, subj)
 					}
 				}
-				if e.AuthMode == accessControlAuthModeGroup {
+				if e.AuthMode == datatype.AuthModeGroup {
 					// Group subjects: a Group ID, 0x0001 .. 0xFFFF.
 					if !aclIsValidGroupSubject(subj) {
 						return nil, spec.Errorf(im.StatusConstraintError, "core: AccessControl.ACL[%d].Subjects[%d] write: constraint error: Group subject 0x%016X is not a group id", i, j, subj)
@@ -1132,8 +1124,8 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 		for i, e := range entries {
 			rec := store.ACLEntry{
 				FabricIndex: fabric,
-				Privilege:   store.Privilege(e.Privilege),
-				AuthMode:    store.AuthMode(e.AuthMode),
+				Privilege:   e.Privilege,
+				AuthMode:    e.AuthMode,
 				Subjects:    append([]uint64(nil), e.Subjects...),
 				Position:    uint16(i), //nolint:gosec // i bounded by accessControlEntriesPerFabricLimit; see #20
 			}
@@ -1480,14 +1472,14 @@ func describeAccessControl(auxiliary bool) contract.ClusterDescription {
 		Attributes:   describeAccessControlAttributes(auxiliary),
 		Events:       describeAccessControlEvents(auxiliary),
 		Reportable:   []datatype.AttributeID{accessControlAttrACL, accessControlAttrExtension},
-		ReadPrivilege: map[datatype.AttributeID]contract.Privilege{
-			accessControlAttrACL:          contract.PrivilegeAdminister,
-			accessControlAttrExtension:    contract.PrivilegeAdminister,
-			accessControlAttrAuxiliaryACL: contract.PrivilegeAdminister,
+		ReadPrivilege: map[datatype.AttributeID]datatype.Privilege{
+			accessControlAttrACL:          datatype.PrivilegeAdminister,
+			accessControlAttrExtension:    datatype.PrivilegeAdminister,
+			accessControlAttrAuxiliaryACL: datatype.PrivilegeAdminister,
 		},
-		WritePrivilege: map[datatype.AttributeID]contract.Privilege{
-			accessControlAttrACL:       contract.PrivilegeAdminister,
-			accessControlAttrExtension: contract.PrivilegeAdminister,
+		WritePrivilege: map[datatype.AttributeID]datatype.Privilege{
+			accessControlAttrACL:       datatype.PrivilegeAdminister,
+			accessControlAttrExtension: datatype.PrivilegeAdminister,
 		},
 	}
 }
@@ -1645,8 +1637,8 @@ func aclAdminFromContext(ctx context.Context) (adminNode *datatype.NodeID, admin
 // adds on fabric creation. TC-ACL-2.5/2.6/2.9 read it back.
 //
 // The entry's auth mode is written to the event as its wire value; an
-// auth mode that names no entry (contract.AuthModeNone,
-// contract.AuthModeInternal) has none and is reported as 0. AddNOC
+// auth mode that names no entry (datatype.AuthModeNone,
+// datatype.AuthModeInternal) has none and is reported as 0. AddNOC
 // reports AuthModeCASE.
 //
 // A clear of the index's stored Extension that a removed fabric's drop
@@ -1728,11 +1720,11 @@ func (a *AccessControl) EnsureEntry(ctx context.Context, entry contract.ACLEntry
 		return false, fmt.Errorf("core: AccessControl.EnsureEntry: fabric index %d is not valid", fabric)
 	}
 	switch entry.AuthMode {
-	case contract.AuthModePASE, contract.AuthModeCASE, contract.AuthModeGroup:
+	case datatype.AuthModePASE, datatype.AuthModeCASE, datatype.AuthModeGroup:
 	default:
 		return false, fmt.Errorf("core: AccessControl.EnsureEntry: auth mode %v names no access control entry", entry.AuthMode)
 	}
-	if entry.Privilege < contract.PrivilegeView || entry.Privilege > contract.PrivilegeAdminister {
+	if !entry.Privilege.IsValid() {
 		return false, fmt.Errorf("core: AccessControl.EnsureEntry: privilege %d is not a Matter privilege", entry.Privilege)
 	}
 	added, err = a.ensureEntryLocked(ctx, storeACLEntry(entry))

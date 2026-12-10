@@ -71,7 +71,7 @@ func TestCommissioningServersCallTheSessionOwner(t *testing.T) {
 		t.Fatalf("AddNOC adopted %v, want the fabric it installed (%d)", adopted, idx)
 	}
 
-	if _, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE, Fabric: idx, FabricFiltered: true}), 0x04, nil); err != nil {
+	if _, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: idx, FabricFiltered: true}), 0x04, nil); err != nil {
 		t.Fatal(err)
 	}
 	st.fail.Store(true)

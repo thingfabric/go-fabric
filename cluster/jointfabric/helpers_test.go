@@ -228,7 +228,7 @@ func (p *fakePort) IcacCsr(context.Context) ([]byte, error) { return p.csr, p.er
 
 // caseCtx is an invoke over CASE on the fabric.
 func caseCtx(ctx context.Context, fabricIndex datatype.FabricIndex) context.Context {
-	return contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, NodeID: 0x77, FabricFiltered: true})
+	return contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, NodeID: 0x77, FabricFiltered: true})
 }
 
 // adminFixture is an Administrator on a node with fabric f, its window

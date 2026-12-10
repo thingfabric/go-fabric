@@ -236,7 +236,7 @@ func TestAdmComm_Invoke_OpenWindow_NoController_ReturnsBusy(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -263,7 +263,7 @@ func TestAdmComm_Invoke_OpenWindow_WithController_ForwardsParams(t *testing.T) {
 		PAKEPasscodeVerifier: make([]byte, 97),
 	}
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, params)
 	if err != nil {
 		t.Errorf("MatterInvoke(OpenWindow) with controller: unexpected error: %v", err)
@@ -288,7 +288,7 @@ func TestAdmComm_Invoke_OpenWindow_WithController_PropagatesError(t *testing.T) 
 	ac.SetControllerForTest(ctrl)
 
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -358,7 +358,7 @@ func TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext(t *testing.
 	ctrl := &fakeWindowController{}
 	ac.SetControllerForTest(ctrl)
 
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7, FabricFiltered: true})
 	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -393,7 +393,7 @@ func TestAdmComm_Invoke_OpenWindow_ResolvesAdminVendorIDFromFabricStore(t *testi
 		return 0x1349 // matter.js test vendor
 	})
 
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 4, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 4, FabricFiltered: true})
 	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -463,7 +463,7 @@ func TestAdmComm_Invoke_OpenWindow_CallerProvidedVendorIDWins(t *testing.T) {
 		return 0x1349
 	})
 
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 4, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 4, FabricFiltered: true})
 	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -491,7 +491,7 @@ func TestAdmComm_PakeParameterError_ClusterStatus(t *testing.T) {
 	ac.SetControllerForTest(ctrl)
 
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -543,7 +543,7 @@ func TestAdmComm_FabricCounter_SetsIsUncommissioned(t *testing.T) {
 		Salt:                        make([]byte, 16),
 	}
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(caseCtx, 0x00, params)
 	if err != nil {
 		t.Fatalf("MatterInvoke OpenCommissioningWindow: %v", err)
@@ -572,7 +572,7 @@ func TestAdmComm_FabricCounter_CommissionedBridgeUses900sLimit(t *testing.T) {
 		Salt:                        make([]byte, 16),
 	}
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(caseCtx, 0x00, params)
 	if err != nil {
 		t.Fatalf("MatterInvoke OpenCommissioningWindow: %v", err)
@@ -668,7 +668,7 @@ func TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE(t *testing.T) {
 		}
 	}
 	// CASE session so the fabric check does not pre-empt anything.
-	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{}
@@ -747,7 +747,7 @@ func TestAdmComm_DataVersionFollowsTheWindow(t *testing.T) {
 // window (:341-349).
 func TestAdmComm_OpenWindow_PinDB021da0Cases(t *testing.T) {
 	t.Parallel()
-	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	params := func(verifier, salt int, iterations uint32) core.OpenWindowParams {
 		return core.OpenWindowParams{
 			CommissioningTimeoutSeconds: 300,

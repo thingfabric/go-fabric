@@ -59,7 +59,7 @@ func TestAllowedEventPathsCountsExistingEvents(t *testing.T) {
 				{Path: onOffRevision, Value: im.AttributeValue{Value: uint16(6)}, Status: im.StatusSuccess},
 			},
 		}}
-		auth := im.EventReadAuthorizer{Paths: d, Subject: contract.Subject{AuthMode: contract.AuthModePASE}}
+		auth := im.EventReadAuthorizer{Paths: d, Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
 		for _, tc := range []struct {
 			name string
 			path im.ConcreteEventPath

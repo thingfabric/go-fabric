@@ -321,7 +321,7 @@ func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 	if !light.MatterInvalidatesScenes() {
 		t.Fatal("the OnOff server has no scenes port after the mount")
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	if _, err := scenes.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +376,7 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 		if scenes == nil {
 			t.Fatal("no stack ScenesManagement server")
 		}
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 		if _, err := scenes.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 			t.Fatal(err)
 		}

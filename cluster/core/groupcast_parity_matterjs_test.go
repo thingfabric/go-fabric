@@ -137,9 +137,9 @@ func newGCFixtureWith(t *testing.T, fabrics int, edit func(*core.GroupcastConfig
 }
 
 // as is a CASE request of fabric holding privilege on the Groupcast server.
-func as(fabric datatype.FabricIndex, privilege uint8) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: gcAdminNode, FabricFiltered: true})
-	return im.WithAuthority(ctx, func(_ datatype.EndpointNumber, _ datatype.ClusterID, need uint8) im.StatusCode {
+func as(fabric datatype.FabricIndex, privilege datatype.Privilege) context.Context {
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: gcAdminNode, FabricFiltered: true})
+	return im.WithAuthority(ctx, func(_ datatype.EndpointNumber, _ datatype.ClusterID, need datatype.Privilege) im.StatusCode {
 		if need <= privilege {
 			return im.StatusSuccess
 		}
@@ -342,7 +342,7 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 			t.Errorf("UseAuxiliaryAcl at Manage: %v, want UnsupportedAccess", st)
 		}
 		f.join(manage, t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1})
-		if _, st := f.invoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x00, groupcastdef.JoinGroupRequest{GroupId: 3, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 2, Key: new(testKey)}); st != im.StatusUnsupportedAccess {
+		if _, st := f.invoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x00, groupcastdef.JoinGroupRequest{GroupId: 3, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 2, Key: new(testKey)}); st != im.StatusUnsupportedAccess {
 			t.Errorf("no access check at all: %v, want UnsupportedAccess", st)
 		}
 		if _, st := f.invoke(context.Background(), 0x00, groupcastdef.JoinGroupRequest{GroupId: 3, Endpoints: []datatype.EndpointNumber{3}, KeySetId: 1}); st != im.StatusUnsupportedAccess {
@@ -723,7 +723,7 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 	if !slices.Contains(f.acl.MatterDescribe().Attributes, 0x0007) || !slices.Contains(f.acl.MatterDescribe().Events, 0x0003) {
 		t.Error("AuxiliaryAcl / AuxiliaryAccessUpdated not advertised")
 	}
-	if max(contract.PrivilegeView, f.acl.MatterDescribe().ReadPrivilege[0x0007]) != 5 {
+	if max(datatype.PrivilegeView, f.acl.MatterDescribe().ReadPrivilege[0x0007]) != 5 {
 		t.Error("AuxiliaryAcl is not Administer-read")
 	}
 	if slices.Contains(f.acl.MatterDescribe().Reportable, 0x0007) {
@@ -745,7 +745,7 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 
 	// Five endpoints split to the four targets per entry
 	// (#auxiliaryAclFor chunking).
-	v, _ := f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0007)
+	v, _ := f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0007)
 	aux := v.([]core.AccessControlAuxiliaryEntryStruct)
 	if len(aux) != 2 || len(aux[0].Entry.Targets) != 4 || len(aux[1].Entry.Targets) != 1 {
 		t.Fatalf("AuxiliaryAcl = %+v", aux)
@@ -759,19 +759,19 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 	// Another fabric's read: filtered sees nothing, unfiltered the
 	// entries whole — on the wire as their FabricIndex alone, the
 	// dispatcher withholding every fabric-sensitive field.
-	if v, _ := f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0007); len(v.([]core.AccessControlAuxiliaryEntryStruct)) != 0 {
+	if v, _ := f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0007); len(v.([]core.AccessControlAuxiliaryEntryStruct)) != 0 {
 		t.Error("fabric 2's filtered read sees fabric 1's entries")
 	}
-	v, _ = f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), 0x0007)
+	v, _ = f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}), 0x0007)
 	if r := v.([]core.AccessControlAuxiliaryEntryStruct); len(r) != 2 {
 		t.Errorf("fabric 2's unfiltered read = %+v, want the entries whole", r)
 	}
-	for _, e := range wireEntries(t, readWire(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), t, f.acl, 0x0007)) {
+	for _, e := range wireEntries(t, readWire(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}), t, f.acl, 0x0007)) {
 		if !slices.Equal(e.tags, []uint32{0xFE}) {
 			t.Errorf("fabric 2's unfiltered read on the wire: fabric %d's entry carries %v, want its FabricIndex alone", e.fabric, e.tags)
 		}
 	}
-	if v, _ := f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, FabricFiltered: true}), 0x0007); len(v.([]core.AccessControlAuxiliaryEntryStruct)) != 0 {
+	if v, _ := f.acl.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, FabricFiltered: true}), 0x0007); len(v.([]core.AccessControlAuxiliaryEntryStruct)) != 0 {
 		t.Error("a read without a fabric sees entries")
 	}
 
@@ -803,7 +803,7 @@ func TestGroupcastMembershipReadsAndSurfaceParityMatterJS(t *testing.T) {
 	f.join(as(2, 5), t, groupcastdef.JoinGroupRequest{GroupId: 2, Endpoints: []datatype.EndpointNumber{4}, KeySetId: 1, Key: new(testKey)})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	read := func(filtered bool, fabric datatype.FabricIndex) []core.GroupcastMembershipStruct {
-		v, ok := f.gc.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: filtered}), 0x0000)
+		v, ok := f.gc.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: filtered}), 0x0000)
 		if !ok {
 			t.Fatal("Membership unreadable")
 		}
@@ -817,7 +817,7 @@ func TestGroupcastMembershipReadsAndSurfaceParityMatterJS(t *testing.T) {
 		t.Errorf("unfiltered = %+v, want both entries whole", got)
 	}
 	// On the wire the dispatcher withholds fabric 2's KeySetId (2, access S).
-	wire := wireEntries(t, readWire(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), t, f.gc, 0x0000))
+	wire := wireEntries(t, readWire(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), t, f.gc, 0x0000))
 	if len(wire) != 2 || !slices.Contains(wire[0].tags, 2) || slices.Contains(wire[1].tags, 2) || !slices.Contains(wire[1].tags, 1) {
 		t.Errorf("unfiltered on the wire = %+v, want fabric 2's KeySetId withheld", wire)
 	}
@@ -841,8 +841,8 @@ func TestGroupcastMembershipReadsAndSurfaceParityMatterJS(t *testing.T) {
 		!slices.Equal(f.gc.MatterDescribe().Events, []datatype.EventID{0}) {
 		t.Error("attribute / command / event lists differ from groupcast.element.ts")
 	}
-	for cmd, want := range map[uint32]contract.Privilege{0: 4, 1: 4, 3: 4, 4: 5, 5: 5} {
-		if got := max(contract.PrivilegeOperate, f.gc.MatterDescribe().InvokePrivilege[datatype.CommandID(cmd)]); got != want {
+	for cmd, want := range map[uint32]datatype.Privilege{0: 4, 1: 4, 3: 4, 4: 5, 5: 5} {
+		if got := max(datatype.PrivilegeOperate, f.gc.MatterDescribe().InvokePrivilege[datatype.CommandID(cmd)]); got != want {
 			t.Errorf("command %d privilege %d, want %d", cmd, got, want)
 		}
 	}

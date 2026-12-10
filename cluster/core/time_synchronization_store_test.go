@@ -30,7 +30,7 @@ import (
 // TimeSynchronizationCluster.cpp:1268-1271, :1225-1235 at 6170af84).
 func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tzAll, Store: &tsSettings{fail: true}})
 	var changed []datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { changed = append(changed, c.Attributes...) })

@@ -587,7 +587,7 @@ func (rep AttributeReport) failure() AttributeReport {
 // AddNOC adopted the session onto the new fabric (matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:189-191 keys the
 // implicit Administer grant on the auth mode, not on the fabric), so the
-// bypass is keyed on the subject's auth mode alone ([contract.AuthModePASE]):
+// bypass is keyed on the subject's auth mode alone ([datatype.AuthModePASE]):
 // a request without a fabric that is not PASE, and the zero subject, are
 // refused (checkSubjectACL). Mirrors matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts:238-274
@@ -837,7 +837,7 @@ func (a EventReadAuthorizer) Allows(ctx context.Context, endpoint datatype.Endpo
 }
 
 // allowsAt is Allows at privilege.
-func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege uint8) bool {
+func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege datatype.Privilege) bool {
 	// PASE is the only implicit grant: matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191
 	// keys it on `authMode === Pase && isCommissioning`, never on a
@@ -855,7 +855,7 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 // read and drops fabric-sensitive records that belong to another fabric.
 // Denied paths/records are SILENTLY OMITTED — a wildcard event read discloses
 // only authorized events (Matter §8.4.3.2), never an error status. A PASE
-// subject ([contract.AuthModePASE], also once AddNOC adopted it onto a
+// subject ([datatype.AuthModePASE], also once AddNOC adopted it onto a
 // fabric) passes the ACL gate (a) for every event; a subject that is not
 // PASE reads none without a Checker or an accessing fabric. The
 // fabric-sensitive drop (b) applies to every session.
@@ -1055,7 +1055,6 @@ func DedupAttributePaths(paths []ConcreteAttributePath) []ConcreteAttributePath 
 // matter.js's #addConcrete does (EventReadResponse.ts:159-162 at
 // db91886c); [EventPathsForNode] keeps its events out of the report.
 func DeniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, paths []ConcreteEventPath) []EventReport {
-	const privilegeView uint8 = 1
 	localNodeID := auth.Subject.LocalNodeID
 	var out []EventReport
 	for _, p := range paths {
@@ -1066,7 +1065,7 @@ func DeniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, path
 		switch {
 		case p.HasNode && p.Node != localNodeID:
 			status = StatusUnsupportedNode
-		case !auth.allowsAt(ctx, p.Endpoint, p.Cluster, privilegeView):
+		case !auth.allowsAt(ctx, p.Endpoint, p.Cluster, datatype.PrivilegeView):
 			status = StatusUnsupportedAccess
 		case auth.Paths != nil && !auth.Paths.EventPathStatus(p).IsSuccess():
 			status = auth.Paths.EventPathStatus(p)

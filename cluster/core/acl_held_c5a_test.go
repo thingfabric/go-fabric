@@ -58,7 +58,7 @@ func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
-		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL)
+		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL)
 	}()
 	<-st.entered // the read holds the rows it saw
 	st.removeFabric(uint8(f))
@@ -102,7 +102,7 @@ func TestAccessControlLocalEntryMarksItsFabricA1(t *testing.T) {
 	heard := threadChangeListener(t, a)
 	// The node's own Operate entry, as node/local_acl.go appends it.
 	v0 := a.MatterDataVersion()
-	if added, err := a.EnsureEntry(ctx, contract.ACLEntry{FabricIndex: f, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeCASE}); err != nil || !added {
+	if added, err := a.EnsureEntry(ctx, contract.ACLEntry{FabricIndex: f, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeCASE}); err != nil || !added {
 		t.Fatalf("EnsureEntry = %v, %v; want the entry stored", added, err)
 	}
 	if a.MatterDataVersion() == v0 {
@@ -142,10 +142,10 @@ func TestAccessControlReadMarkDoesNotOutliveAnEmptyWriteP8G(t *testing.T) {
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
-		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL)
+		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL)
 	}()
 	<-st.entered // the read holds the rows it saw
-	if _, err := a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
+	if _, err := a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
 		t.Fatalf("empty Acl write: %v", err)
 	}
 	close(st.release)

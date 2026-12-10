@@ -530,7 +530,7 @@ func TestIcdManagementServer(t *testing.T) {
 			if _, err := registerClient(t.Context(), pair, permanent(datatype.NodeID(nodeID), icdKeyA)); err != nil {
 				t.Fatal(err)
 			}
-			if err := pair.Grant(t.Context(), store.PrivilegeManage); err != nil {
+			if err := pair.Grant(t.Context(), datatype.PrivilegeManage); err != nil {
 				t.Fatal(err)
 			}
 			return pair, nodeID

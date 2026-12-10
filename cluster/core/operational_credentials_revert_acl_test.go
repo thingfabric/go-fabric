@@ -57,7 +57,7 @@ func (s *aclRevertStore) UpsertIdentity(_ context.Context, _ mstore.IdentityReco
 func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	t.Parallel()
 
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	inner := newFakeStore()
 	wrapped := &aclRevertStore{
 		fakeStore:         inner,
@@ -71,8 +71,8 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	for fi := uint8(1); fi <= seededIndices; fi++ {
 		if err := inner.ReplaceACL(ctx, datatype.FabricIndex(fi), []mstore.ACLEntry{{
 			FabricIndex: datatype.FabricIndex(fi),
-			Privilege:   mstore.PrivilegeAdminister,
-			AuthMode:    mstore.AuthModeCASE,
+			Privilege:   datatype.PrivilegeAdminister,
+			AuthMode:    datatype.AuthModeCASE,
 			Subjects:    []uint64{0x0001_0203_0405_0607},
 		}}); err != nil {
 			t.Fatalf("seed ReplaceACL(fi=%d): %v", fi, err)

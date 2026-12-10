@@ -160,7 +160,7 @@ func TestRevokeWindowSendsCloseSessionOnThePASESession(t *testing.T) {
 			after := &im.AfterResponse{}
 			ctx := im.WithAfterResponse(contract.WithSubject(core.WithInvokeSessionID(context.Background(), sid), func() contract.Subject {
 				s := contract.SubjectOf(core.WithInvokeSessionID(context.Background(), sid))
-				s.AuthMode = contract.AuthModePASE
+				s.AuthMode = datatype.AuthModePASE
 				return s
 			}()), after)
 			if err := w.RevokeWindow(ctx); err != nil {

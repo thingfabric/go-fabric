@@ -447,7 +447,7 @@ func TestReplaceUnderARefusingRequestAnnounces(t *testing.T) {
 	ctx := parityCtx(t)
 	r := newAnnounceRig(ctx, t, announcePlug(t, "plug", "1.0", false))
 	b := announcePlug(t, "plug", "2.0", true)
-	refusing := im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
+	refusing := im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
 		return im.StatusUnsupportedAccess
 	})
 	if err := r.n.Aggregator().Replace(refusing, device.StringKey("plug"), b); err != nil {

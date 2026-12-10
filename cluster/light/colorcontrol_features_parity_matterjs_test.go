@@ -165,10 +165,10 @@ func TestColorControlNegativeWrites(t *testing.T) {
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions, uint64(2)); !statusIs(err, im.StatusConstraintError) {
 		t.Errorf("Options 0x02: %v, want CONSTRAINT_ERROR", err)
 	}
-	if got := max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[ccdef.AttrOptions]); got != 3 {
+	if got := max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[ccdef.AttrOptions]); got != 3 {
 		t.Errorf("Options write privilege %d, want Operate", got)
 	}
-	if got := max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[ccdef.AttrStartUpColorTemperatureMireds]); got != 4 {
+	if got := max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[ccdef.AttrStartUpColorTemperatureMireds]); got != 4 {
 		t.Errorf("StartUpColorTemperatureMireds write privilege %d, want Manage", got)
 	}
 	xyOnly := mustServer(light.New(light.Config{Features: ccdef.FeatureXy}))

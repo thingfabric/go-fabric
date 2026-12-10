@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,8 +26,8 @@ func TestRequestorSignalNeedsAPeer(t *testing.T) {
 	}
 	for _, s := range []contract.Subject{
 		{Fabric: 1, NodeID: 7},
-		{AuthMode: contract.AuthModeInternal, Fabric: 1, NodeID: 7},
-		{AuthMode: contract.AuthModeGroup, Fabric: 1, NodeID: 7},
+		{AuthMode: datatype.AuthModeInternal, Fabric: 1, NodeID: 7},
+		{AuthMode: datatype.AuthModeGroup, Fabric: 1, NodeID: 7},
 	} {
 		for _, c := range commandCases {
 			if err := c.invoke(contract.WithSubject(context.Background(), s), r, 3); specserver.StatusOf(err) != im.StatusFailure {

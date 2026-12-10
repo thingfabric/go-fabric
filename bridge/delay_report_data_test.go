@@ -57,8 +57,8 @@ func TestInvokeDelayReportDataDefersSubscriptions(t *testing.T) {
 		}
 		// A command that cannot be dispatched — endpoint 8 serves no OnOff
 		// here — defers nothing (im.DispatchEndpoints).
-		b.deferReportsFor(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), deferDispatcher{}, toggle(8))
-		b.deferReportsFor(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), deferDispatcher{}, toggle(7))
+		b.deferReportsFor(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), deferDispatcher{}, toggle(8))
+		b.deferReportsFor(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), deferDispatcher{}, toggle(7))
 		mgr.OnAttributeChanged(path(7))
 		mgr.OnAttributeChanged(path(8))
 		subscriptionseam.Of(mgr).Tick(context.Background(), start.Add(500*time.Millisecond))

@@ -48,7 +48,7 @@ func wantStoreFailure(t *testing.T, what string, err error) {
 // access-control-cluster.cpp:376-401 at 6170af84).
 func TestACLStoreHostStatusIsFailure(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 	ext := func(t *testing.T) []core.AccessControlExtensionEntry {
 		t.Helper()
 		return []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 2}}

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestAtomicPeerOfNeedsAPeer holds the Atomic Writer to a peer's subject,
@@ -22,11 +23,11 @@ func TestAtomicPeerOfNeedsAPeer(t *testing.T) {
 		want    atomicPeer
 		ok      bool
 	}{
-		{"CASE peer", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 7}, atomicPeer{fabricIndex: 2, nodeID: 7}, true},
+		{"CASE peer", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 7}, atomicPeer{fabricIndex: 2, nodeID: 7}, true},
 		{"hand-built, no auth mode", contract.Subject{Fabric: 2, NodeID: 7}, atomicPeer{}, false},
-		{"internal", contract.Subject{AuthMode: contract.AuthModeInternal, Fabric: 2, NodeID: 7}, atomicPeer{}, false},
-		{"group", contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 2, NodeID: 7}, atomicPeer{}, false},
-		{"PASE", contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2}, atomicPeer{}, false},
+		{"internal", contract.Subject{AuthMode: datatype.AuthModeInternal, Fabric: 2, NodeID: 7}, atomicPeer{}, false},
+		{"group", contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 2, NodeID: 7}, atomicPeer{}, false},
+		{"PASE", contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 2}, atomicPeer{}, false},
 	} {
 		got, ok := atomicPeerOf(contract.WithSubject(context.Background(), tc.subject))
 		if ok != tc.ok || got != tc.want {

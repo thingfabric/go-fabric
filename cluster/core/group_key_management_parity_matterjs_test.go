@@ -39,7 +39,7 @@ func gkmStatus(t *testing.T, err error) im.StatusCode {
 
 func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	write := func(gkm *core.GroupKeyManagement, id uint16, policy uint8) error {
 		_, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(core.GroupKeySetStruct{
 			GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1, GroupKeyMulticastPolicy: policy,
@@ -164,7 +164,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 	t.Parallel()
 	keySet := func(t *testing.T, gkm *core.GroupKeyManagement, fabric datatype.FabricIndex) {
 		t.Helper()
-		if _, err := gkm.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, keySetWrite(core.GroupKeySetStruct{
+		if _, err := gkm.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, keySetWrite(core.GroupKeySetStruct{
 			GroupKeySetID: 1, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
 		})); err != nil {
 			t.Fatal(err)
@@ -188,7 +188,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		fs := newFakeStore()
 		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs})
 		keySet(t, gkm, 1)
-		noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
+		noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})
 		for _, list := range [][]core.GroupKeyMapStruct{
 			{},
 			{{GroupID: 5, GroupKeySetID: 1}},
@@ -238,7 +238,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 func TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel(t *testing.T) {
 	t.Parallel()
 	const max64 = uint64(0xFFFFFFFFFFFFFFFF)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 	t.Run("EpochStartTime0 at the sentinel with its key is FAILURE and stores nothing", func(t *testing.T) {
 		t.Parallel()

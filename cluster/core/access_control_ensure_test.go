@@ -57,7 +57,7 @@ func newEnsureRig(t *testing.T) ensureRig {
 		return idx
 	}
 	r := ensureRig{st: st, committed: add(1, store.FabricCommitted), pending: add(2, store.FabricPendingAdd), events: &eventCount{}}
-	admin := store.ACLEntry{FabricIndex: r.committed, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0x1001}}
+	admin := store.ACLEntry{FabricIndex: r.committed, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0x1001}}
 	if err := st.ReplaceACL(ctx, r.committed, []store.ACLEntry{admin}); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func newEnsureRig(t *testing.T) ensureRig {
 
 func operateEntry(fabric datatype.FabricIndex, ep datatype.EndpointNumber, cl datatype.ClusterID) store.ACLEntry {
 	return store.ACLEntry{
-		FabricIndex: fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE,
+		FabricIndex: fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeCASE,
 		Targets: []store.ACLTarget{{Endpoint: &ep, Cluster: &cl}},
 	}
 }
@@ -148,7 +148,7 @@ func TestAccessControlEnsureEntryUnderAControllerWrite(t *testing.T) {
 		var wg sync.WaitGroup
 		var werr, eerr error
 		wg.Go(func() {
-			_, werr = r.a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: r.committed, FabricFiltered: true}), accessControlAttrACL, []AccessControlEntryStruct{admin, ctrl})
+			_, werr = r.a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: r.committed, FabricFiltered: true}), accessControlAttrACL, []AccessControlEntryStruct{admin, ctrl})
 		})
 		wg.Go(func() { _, eerr = r.a.EnsureEntry(ctx, contractACLEntry(node)) })
 		wg.Wait()
@@ -188,9 +188,9 @@ func TestAccessControlEnsureEntryRefusesAnInvalidEntry(t *testing.T) {
 	}
 	v0 := r.a.MatterDataVersion()
 	invalid := map[string]func(e *contract.ACLEntry){
-		"auth mode none":     func(e *contract.ACLEntry) { e.AuthMode = contract.AuthModeNone },
-		"auth mode internal": func(e *contract.ACLEntry) { e.AuthMode = contract.AuthModeInternal },
-		"auth mode unknown":  func(e *contract.ACLEntry) { e.AuthMode = contract.AuthModeGroup + 1 },
+		"auth mode none":     func(e *contract.ACLEntry) { e.AuthMode = datatype.AuthModeNone },
+		"auth mode internal": func(e *contract.ACLEntry) { e.AuthMode = datatype.AuthModeInternal },
+		"auth mode unknown":  func(e *contract.ACLEntry) { e.AuthMode = datatype.AuthModeGroup + 1 },
 		"privilege 0":        func(e *contract.ACLEntry) { e.Privilege = 0 },
 		"privilege 6":        func(e *contract.ACLEntry) { e.Privilege = 6 },
 	}
@@ -210,9 +210,9 @@ func TestAccessControlEnsureEntryRefusesAnInvalidEntry(t *testing.T) {
 	}
 	// Each privilege and each entry auth mode passes the check (Group with
 	// Administer, which a controller's write refuses, is left unpinned).
-	for _, m := range []contract.AuthMode{contract.AuthModePASE, contract.AuthModeCASE, contract.AuthModeGroup} {
-		for p := contract.PrivilegeView; p <= contract.PrivilegeAdminister; p++ {
-			if m == contract.AuthModeGroup && p == contract.PrivilegeAdminister {
+	for _, m := range []datatype.AuthMode{datatype.AuthModePASE, datatype.AuthModeCASE, datatype.AuthModeGroup} {
+		for p := datatype.PrivilegeView; p <= datatype.PrivilegeAdminister; p++ {
+			if m == datatype.AuthModeGroup && p == datatype.PrivilegeAdminister {
 				continue
 			}
 			e := valid

@@ -83,7 +83,7 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 	}
 	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: dir}))
 
-	filtered := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	filtered := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	devs := ecoRead(t, e, filtered, ecodef.AttrDeviceDirectory)
 	if len(devs) != 1 || *devs[0].(ecodef.EcosystemDeviceStruct).DeviceName != "Lamp" {
 		t.Errorf("filtered DeviceDirectory = %#v", devs)
@@ -93,7 +93,7 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 		t.Errorf("filtered LocationDirectory = %#v", locs)
 	}
 
-	unfiltered := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	unfiltered := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	devs = ecoRead(t, e, unfiltered, ecodef.AttrDeviceDirectory)
 	if len(devs) != 2 {
 		t.Fatalf("unfiltered DeviceDirectory = %#v", devs)
@@ -107,7 +107,7 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 	}
 
 	// A session without a fabric reads nothing filtered.
-	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, FabricFiltered: true})
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, FabricFiltered: true})
 	if devs := ecoRead(t, e, pase, ecodef.AttrDeviceDirectory); len(devs) != 0 {
 		t.Errorf("fabric-0 filtered read = %#v", devs)
 	}

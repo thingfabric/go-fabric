@@ -26,7 +26,7 @@ func TestOTAProviderDropWithdrawsTheScopeOfAnEndedAttempt(t *testing.T) {
 		t.Fatalf("query = %+v, want UpdateAvailable", r)
 	}
 	for n := uint64(1); n <= otaAttemptsPerFabric; n++ {
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode + n)})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode + n)})
 		if _, err := f.p.MatterInvoke(WithInvokeSessionID(ctx, datatype.SessionID(100+n)), provdef.CmdQueryImage, bdxQuery()); err != nil {
 			t.Fatalf("query of node %d: %v", otaTestPeerNode+n, err)
 		}

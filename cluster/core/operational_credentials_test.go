@@ -61,7 +61,7 @@ func TestOpcreds_ClusterRevision(t *testing.T) {
 func TestOpcreds_MinReadPrivilege_NOCsRequiresAdminister(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	if got := max(contract.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
+	if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
 		t.Fatalf("MinReadPrivilege(NOCs) = %d, want 5 (Administer)", got)
 	}
 }
@@ -73,7 +73,7 @@ func TestOpcreds_MinReadPrivilege_OtherAttributesAreView(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	for _, attrID := range []uint32{0x0001, 0x0002, 0x0004} {
-		if got := max(contract.PrivilegeView, oc.MatterDescribe().ReadPrivilege[datatype.AttributeID(attrID)]); got != 1 {
+		if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[datatype.AttributeID(attrID)]); got != 1 {
 			t.Errorf("MinReadPrivilege(0x%04X) = %d, want 1 (View)", attrID, got)
 		}
 	}
@@ -86,10 +86,10 @@ func TestOpcreds_MinReadPrivilege_OtherAttributesAreView(t *testing.T) {
 func TestOpcreds_MinReadPrivilege_NilReceiver(t *testing.T) {
 	t.Parallel()
 	var oc *core.OperationalCredentials
-	if got := max(contract.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
+	if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
 		t.Fatalf("MinReadPrivilege(NOCs) on nil receiver = %d, want 5", got)
 	}
-	if got := max(contract.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0001]); got != 1 {
+	if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0001]); got != 1 {
 		t.Fatalf("MinReadPrivilege(Fabrics) on nil receiver = %d, want 1", got)
 	}
 }
@@ -264,7 +264,7 @@ func TestOpcreds_CSRRequest_SetsPendingKey(t *testing.T) {
 	}
 	// After CSRRequest, AddNOC without trusted root should return MissingCsr=false
 	// (the CSR was issued), but without trusted root → NOCStatusInvalidNOC.
-	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
+	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 		IpkValue:      make([]byte, 16),
 		AdminVendorId: 0xFFF1,
 	})
@@ -285,7 +285,7 @@ func newOpcredsWithRoot(t *testing.T) *core.OperationalCredentials {
 	t.Helper()
 	oc := newOpcreds(t)
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
-	if _, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
+	if _, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 	return oc
@@ -294,7 +294,7 @@ func newOpcredsWithRoot(t *testing.T) *core.OperationalCredentials {
 func TestOpcreds_AddNOC_WithoutCSR(t *testing.T) {
 	t.Parallel()
 	oc := newOpcredsWithRoot(t)
-	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
+	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 		IpkValue:      make([]byte, 16),
 		AdminVendorId: 0xFFF1,
 	})
@@ -315,7 +315,7 @@ func TestOpcreds_AddNOC_WithoutTrustedRoot(t *testing.T) {
 	_, _ = oc.MatterInvoke(sessionChallengeCtx(context.Background()), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)})
 
 	// No trusted root → NOCStatusInvalidNOC.
-	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
+	resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 		IpkValue:      make([]byte, 16),
 		AdminVendorId: 0xFFF1,
 	})
@@ -454,7 +454,7 @@ func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) 
 		oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return fabricIndex, true }))
 		commitForTest(t, oc)
 		oc.ClearPendingState()
-		fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
+		fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
 		csrCtx := core.WithInvokeSession(fabCtx, &clientSession{1})
 		if _, err := oc.MatterInvoke(sessionChallengeCtx(csrCtx), 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32), IsForUpdateNoc: new(true)}); err != nil {
 			t.Fatalf("CSRRequest: %v", err)
@@ -478,7 +478,7 @@ func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) 
 	t.Run("a session of another fabric", func(t *testing.T) {
 		t.Parallel()
 		oc, _, fabricIndex := setup(t)
-		other := core.WithInvokeSession(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex + 1, FabricFiltered: true}), &clientSession{3})
+		other := core.WithInvokeSession(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex + 1, FabricFiltered: true}), &clientSession{3})
 		_, err := oc.MatterInvoke(other, 0x07, opcredsdef.UpdateNocRequest{NocValue: []byte{0x15, 0x18}})
 		var sc interface{ MatterStatusCode() im.StatusCode }
 		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
@@ -525,7 +525,7 @@ func TestWithInvokeSessionTakesPointersOnly(t *testing.T) {
 func TestOpcreds_AddTrustedRoot_MalformedCert(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
+	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
 		RootCaCertificate: []byte{0xDE, 0xAD},
 	})
 	if specserver.StatusOf(err) != im.StatusInvalidCommand {
@@ -572,7 +572,7 @@ func TestOpcreds_Invoke_UnknownCmd(t *testing.T) {
 func TestOpcreds_AddTrustedRoot_Accepts(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{
@@ -591,7 +591,7 @@ func TestOpcreds_AddTrustedRoot_Accepts(t *testing.T) {
 func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	rootRaw, nocRaw, _ := buildTestNOCAndRoot(t)
 
 	// AddNOC before root and CSR → NOCStatusInvalidNOC.
@@ -649,7 +649,7 @@ func TestOpcreds_AddNOC_NeedsRootThenCSR(t *testing.T) {
 // can check the stored key without hitting the DB.
 func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
@@ -719,7 +719,7 @@ func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 // OperationalCredentialsServer.ts:240-245 at db021da0.
 func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
@@ -848,7 +848,7 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 func TestAddTrustedRoot_DuplicateRootInSameFailSafe(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	// First call succeeds.
@@ -875,7 +875,7 @@ func TestAddTrustedRoot_DuplicateRootInSameFailSafe(t *testing.T) {
 // and matter.js OperationalCredentialsServer.ts:449 fabricIndex check .
 func TestAddTrustedRoot_AfterNOCCommandRejected(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
@@ -905,7 +905,7 @@ func TestAddTrustedRoot_AfterNOCCommandRejected(t *testing.T) {
 func TestTrustedRootCertificates_IncludesPendingRoot(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	// Before AddTrustedRootCertificate: attribute returns empty list.
@@ -1029,7 +1029,7 @@ func TestUpdateNOC_FiresOnFabricUpdatedHook(t *testing.T) {
 	// pending key from an IsForUpdateNOC CSR, signed by the SAME root
 	// and stamping the SAME FabricID — UpdateNOC verifies the chain
 	// against the fabric's stored root and rejects a FabricID change.
-	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: installedFabric, FabricFiltered: true})
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: installedFabric, FabricFiltered: true})
 	nocRaw2 := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
 
 	resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{
@@ -1446,7 +1446,7 @@ func TestOpcreds_CSRForAddNOCRejectedByUpdateNOC(t *testing.T) {
 	oc := newOpcreds(t)
 	oc.ReplaceFailSafeForTest(armedFailSafe(1)) // the window fabric 1 armed over CASE
 	// CASE session (fabricIndex=1) with a stamped session ID.
-	caseCtx := core.WithInvokeSessionID(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 100)
+	caseCtx := core.WithInvokeSessionID(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 100)
 	// Issue an AddNOC-targeted CSR (IsForUpdateNOC=false).
 	if _, err := oc.MatterInvoke(sessionChallengeCtx(caseCtx), 0x04, opcredsdef.CsrRequestRequest{
 		CsrNonce:       make([]byte, 32),
@@ -1530,7 +1530,7 @@ func TestOpcreds_CSRRequestAfterNOCRejected(t *testing.T) {
 // adds on fabric creation. TC-ACL-2.5/2.6/2.9 read it back.
 func TestAddNOC_ReportsTheAdminEntryToAccessControl(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {

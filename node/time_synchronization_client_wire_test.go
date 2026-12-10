@@ -125,10 +125,10 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 
 	// The reader may read the source; the fallback may not.
 	if err := source.Node().Store().ReplaceACL(ctx, 1, []store.ACLEntry{{
-		FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+		FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE,
 		Subjects: []uint64{uint64(c.Fabric().RootNodeID)},
 	}, {
-		FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE,
+		FabricIndex: 1, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE,
 		Subjects: []uint64{uint64(pairR.Address.NodeID)},
 	}}); err != nil {
 		t.Fatal(err)

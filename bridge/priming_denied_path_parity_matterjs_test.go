@@ -21,7 +21,7 @@ type endpointZeroDenied struct {
 	status im.StatusCode
 }
 
-func (d *endpointZeroDenied) CheckACL(_ context.Context, subject contract.Subject, ep datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) im.StatusCode {
+func (d *endpointZeroDenied) CheckACL(_ context.Context, subject contract.Subject, ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) im.StatusCode {
 	if ep == 0 {
 		return d.status
 	}
@@ -55,7 +55,7 @@ func TestPrimingReportAnswersADeniedConcretePath(t *testing.T) {
 	denied := accessControlACLPath()
 	allowed := im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true, Attribute: 0, HasAttribute: true}
 	wildcard := im.ConcreteAttributePath{Cluster: 6, HasCluster: true, Attribute: 0, HasAttribute: true}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	b := &Bridge{logger: slog.New(slog.DiscardHandler)}
 
 	for _, status := range []im.StatusCode{im.StatusUnsupportedAccess, im.StatusAccessRestricted} {
@@ -104,7 +104,7 @@ func (d *countingReads) Read(ctx context.Context, subject contract.Subject, p im
 // priming report gives its statuses plays no part in it.
 func TestPrimingMatchesStopsAtTheFirstMatch(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	b := &Bridge{logger: slog.New(slog.DiscardHandler)}
 	paths := make([]im.ConcreteAttributePath, 5)
 	for i := range paths {

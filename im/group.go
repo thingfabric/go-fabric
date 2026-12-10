@@ -67,7 +67,7 @@ type GroupInvokeReport struct {
 }
 
 // HandleGroupInvoke runs an InvokeRequest that arrived as a group
-// message. subject is the message's Group subject ([contract.AuthModeGroup]:
+// message. subject is the message's Group subject ([datatype.AuthModeGroup]:
 // its fabric and group); for any other subject — the zero value above all
 // — nothing runs and the report is Success with Processed false, as for a
 // group invoke none of whose paths passes (connectedhomeip
@@ -311,8 +311,8 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 // endpoint must be a member of the group, and the dispatcher's ACL must
 // grant the Group subject the privilege there — the subject itself reaches
 // the checker, its group the Group entries match.
-func groupAuthorizer(ctx context.Context, d Dispatcher, subject contract.Subject) func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
-	return func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
+func groupAuthorizer(ctx context.Context, d Dispatcher, subject contract.Subject) func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) StatusCode {
+	return func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) StatusCode {
 		if !slices.Contains(subject.Group.Endpoints, endpoint) {
 			return StatusUnsupportedEndpoint
 		}

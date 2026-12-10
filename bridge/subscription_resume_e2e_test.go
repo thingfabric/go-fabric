@@ -560,7 +560,7 @@ func (nopResumptionStore) RemoveResumption(context.Context, datatype.FabricIndex
 // and devices share one network opens it first.
 func startResumeDevice(t *testing.T, n *memnet.Network, st SubscriptionStore, configure func(*Bridge, *operational.Manager)) *resumeDevice {
 	t.Helper()
-	return startResumeDeviceWith(t, n, st, []store.ACLEntry{{FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE}}, nil, configure)
+	return startResumeDeviceWith(t, n, st, []store.ACLEntry{{FabricIndex: resumeFabricIndex, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE}}, nil, configure)
 }
 
 // startResumeDeviceWith is [startResumeDevice] with the fabric's ACL

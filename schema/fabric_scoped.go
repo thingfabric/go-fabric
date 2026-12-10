@@ -89,11 +89,11 @@ func AttributeFabricScope(clusterID datatype.ClusterID, attributeID datatype.Att
 
 // EventScope is what the model states of an event's read: Sensitive for a
 // fabric-sensitive event ("S"), whose record only the fabric it names
-// reads, and the event's read privilege (1 View, 3 Operate, 4 Manage,
-// 5 Administer).
+// reads, and the event's read privilege (View, Operate, Manage or
+// Administer).
 type EventScope struct {
 	Sensitive     bool
-	ReadPrivilege uint8
+	ReadPrivilege datatype.Privilege
 }
 
 // EventReadScope returns the scope of the (cluster, event) pair; ok is
@@ -114,9 +114,9 @@ func EventReadScope(clusterID datatype.ClusterID, eventID datatype.EventID) (Eve
 func ClusterEventScope(clusterID datatype.ClusterID) EventScope {
 	events := eventScopes[clusterID]
 	if len(events) == 0 {
-		return EventScope{ReadPrivilege: 1}
+		return EventScope{ReadPrivilege: datatype.PrivilegeView}
 	}
-	out := EventScope{ReadPrivilege: 5}
+	out := EventScope{ReadPrivilege: datatype.PrivilegeAdminister}
 	for _, s := range events {
 		out.Sensitive = out.Sensitive || s.Sensitive
 		out.ReadPrivilege = min(out.ReadPrivilege, s.ReadPrivilege)

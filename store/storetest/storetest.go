@@ -130,7 +130,7 @@ func eraseCase(ctx context.Context, t *testing.T, p store.Port) {
 	addFabric(ctx, t, p, 2)
 	key := bytes.Repeat([]byte{5}, 16)
 	must(t, p.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: idx, NOC: []byte{1, 2}, PrivateKey: bytes.Repeat([]byte{3}, 32), IPK: bytes.Repeat([]byte{4}, 16)}))
-	must(t, p.ReplaceACL(ctx, idx, []store.ACLEntry{{FabricIndex: idx, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE}}))
+	must(t, p.ReplaceACL(ctx, idx, []store.ACLEntry{{FabricIndex: idx, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE}}))
 	must(t, p.UpsertGroupKeySet(ctx, keySet(idx, 1)))
 	must(t, p.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: idx, GroupID: 0x20, GroupKeySetID: 1}))
 	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: idx, GroupID: 0x20, GroupName: "g", Endpoints: []datatype.EndpointNumber{1}}))
@@ -466,9 +466,9 @@ func aclCase(ctx context.Context, t *testing.T, p store.Port) {
 	one := addFabric(ctx, t, p, 1)
 	two := addFabric(ctx, t, p, 2)
 	entries := []store.ACLEntry{
-		{Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0x1122}, Position: 40},
+		{Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0x1122}, Position: 40},
 		{
-			Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{1, 2},
+			Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Subjects: []uint64{1, 2},
 			Targets: []store.ACLTarget{{Cluster: ptr(datatype.ClusterID(6))}, {Endpoint: ptr(datatype.EndpointNumber(3)), DeviceType: ptr(datatype.DeviceTypeID(0x100))}},
 		},
 	}
@@ -490,7 +490,7 @@ func aclCase(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.ReplaceACL(ctx, one, entries[1:]))
 	got, err = p.ListACL(ctx, one)
 	must(t, err)
-	if len(got) != 1 || got[0].Privilege != store.PrivilegeOperate || got[0].Position != 0 {
+	if len(got) != 1 || got[0].Privilege != datatype.PrivilegeOperate || got[0].Position != 0 {
 		t.Fatalf("ListACL after the second replace = %+v", got)
 	}
 	must(t, p.ReplaceACL(ctx, one, nil))
@@ -1036,7 +1036,7 @@ func unknownFabricRefused(ctx context.Context, t *testing.T, p store.Port) {
 	const missing = 42
 	for name, err := range map[string]error{
 		"UpsertIdentity":             p.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: missing, NOC: []byte{1}, PrivateKey: []byte{2}, IPK: []byte{3}}),
-		"ReplaceACL":                 p.ReplaceACL(ctx, missing, []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}}}),
+		"ReplaceACL":                 p.ReplaceACL(ctx, missing, []store.ACLEntry{{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{1}}}),
 		"UpsertGroupKeySet":          p.UpsertGroupKeySet(ctx, keySet(missing, 1)),
 		"SetGroupKeyMapping":         p.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: missing, GroupID: 1, GroupKeySetID: 1}),
 		"UpsertGroupTableEntry":      p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: missing, GroupID: 1, Endpoints: []datatype.EndpointNumber{1}}),
@@ -1061,7 +1061,7 @@ func unknownFabricRefused(ctx context.Context, t *testing.T, p store.Port) {
 func seedFabricRows(ctx context.Context, t *testing.T, p store.Port, f datatype.FabricIndex) {
 	t.Helper()
 	must(t, p.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: f, NOC: []byte{byte(f)}, PrivateKey: []byte{2}, IPK: bytes.Repeat([]byte{3}, 16)}))
-	must(t, p.ReplaceACL(ctx, f, []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(f)}}}))
+	must(t, p.ReplaceACL(ctx, f, []store.ACLEntry{{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(f)}}}))
 	must(t, p.UpsertGroupKeySet(ctx, keySet(f, 1)))
 	must(t, p.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: 1, GroupKeySetID: 1}))
 	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 1, Endpoints: []datatype.EndpointNumber{1}}))
@@ -1168,7 +1168,7 @@ func copiesCase(ctx context.Context, t *testing.T, p store.Port) {
 		t.Fatal("mutating a read FabricRecord changed the store")
 	}
 
-	entries := []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}, Targets: []store.ACLTarget{{Cluster: ptr(datatype.ClusterID(6))}}}}
+	entries := []store.ACLEntry{{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{1}, Targets: []store.ACLTarget{{Cluster: ptr(datatype.ClusterID(6))}}}}
 	must(t, p.ReplaceACL(ctx, idx, entries))
 	entries[0].Subjects[0] = 99
 	*entries[0].Targets[0].Cluster = 99
@@ -1296,7 +1296,7 @@ func concurrentCase(ctx context.Context, t *testing.T, p store.Port) {
 					errs <- err
 					return
 				}
-				if err := p.ReplaceACL(ctx, f, []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(j)}}}); err != nil {
+				if err := p.ReplaceACL(ctx, f, []store.ACLEntry{{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(j)}}}); err != nil {
 					errs <- err
 					return
 				}
@@ -1341,10 +1341,10 @@ func concurrentCase(ctx context.Context, t *testing.T, p store.Port) {
 func constraintsCase(ctx context.Context, t *testing.T, p store.Port) {
 	f := addFabric(ctx, t, p, 1)
 	for _, e := range []store.ACLEntry{
-		{Privilege: 0, AuthMode: store.AuthModeCASE},
-		{Privilege: 6, AuthMode: store.AuthModeCASE},
-		{Privilege: store.PrivilegeView, AuthMode: 0},
-		{Privilege: store.PrivilegeView, AuthMode: 4},
+		{Privilege: 0, AuthMode: datatype.AuthModeCASE},
+		{Privilege: 6, AuthMode: datatype.AuthModeCASE},
+		{Privilege: datatype.PrivilegeView, AuthMode: 0},
+		{Privilege: datatype.PrivilegeView, AuthMode: 4},
 	} {
 		if err := p.ReplaceACL(ctx, f, []store.ACLEntry{e}); err == nil {
 			t.Errorf("ReplaceACL with privilege %d, auth mode %d succeeded", e.Privilege, e.AuthMode)

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -21,7 +22,7 @@ import (
 func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	v0 := gc.MatterDataVersion()
 	resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 4})
 	if err != nil {
@@ -50,7 +51,7 @@ func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
 		t.Fatal(err)
 	}

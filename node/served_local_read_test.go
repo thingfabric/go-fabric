@@ -64,7 +64,7 @@ func TestReadServedFabricScopedListsWhole(t *testing.T) {
 		t.Fatal("the root serves no AccessControl or GroupKeyManagement")
 	}
 	for _, f := range fabrics {
-		req := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f.FabricIndex})
+		req := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f.FabricIndex})
 		if _, err := acl.MatterWrite(req, 0x0001, []core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension of fabric %d: %v", f.FabricIndex, err)
 		}

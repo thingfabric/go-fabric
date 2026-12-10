@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -30,7 +31,7 @@ import (
 // forwards (review II, R2-P3-admin-02).
 func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 	t.Parallel()
-	level := map[string]uint8{"V": 1, "O": 3, "M": 4, "A": 5}
+	level := map[string]datatype.Privilege{"V": datatype.PrivilegeView, "O": datatype.PrivilegeOperate, "M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister}
 	cfg := minimalConfig(nil)
 	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	cfg.ICD = &node.ICDConfig{
@@ -71,7 +72,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 		for _, srv := range endpoint.ClusterServers(ep) {
 			id := srv.MatterDescribe().ID
 			js := paritytest.ClusterSnapshot(t, id)
-			want := map[uint32]uint8{}
+			want := map[uint32]datatype.Privilege{}
 			for _, a := range js.Attributes {
 				if a.Effective == nil || a.Effective.Access == nil {
 					t.Fatalf("%s (0x%04X) attribute %s carries no effective access in the snapshot", js.Name, id, a.Name)

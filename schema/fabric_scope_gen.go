@@ -74,230 +74,230 @@ var attributeFabricScopes = map[datatype.ClusterID]map[datatype.AttributeID]Fabr
 // 1 View, 3 Operate, 4 Manage, 5 Administer.
 var eventScopes = map[datatype.ClusterID]map[datatype.EventID]EventScope{
 	0x001F: { // AccessControl
-		0x00: {Sensitive: true, ReadPrivilege: 5}, // AccessControlEntryChanged "R S A"
-		0x01: {Sensitive: true, ReadPrivilege: 5}, // AccessControlExtensionChanged "R S A"
-		0x02: {Sensitive: true, ReadPrivilege: 5}, // FabricRestrictionReviewUpdate "R S A"
-		0x03: {Sensitive: true, ReadPrivilege: 5}, // AuxiliaryAccessUpdated "R S A"
+		0x00: {Sensitive: true, ReadPrivilege: datatype.PrivilegeAdminister}, // AccessControlEntryChanged "R S A"
+		0x01: {Sensitive: true, ReadPrivilege: datatype.PrivilegeAdminister}, // AccessControlExtensionChanged "R S A"
+		0x02: {Sensitive: true, ReadPrivilege: datatype.PrivilegeAdminister}, // FabricRestrictionReviewUpdate "R S A"
+		0x03: {Sensitive: true, ReadPrivilege: datatype.PrivilegeAdminister}, // AuxiliaryAccessUpdated "R S A"
 	},
 	0x0025: { // Actions
-		0x00: {ReadPrivilege: 1}, // StateChanged "R V"
-		0x01: {ReadPrivilege: 1}, // ActionFailed "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // StateChanged "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // ActionFailed "R V"
 	},
 	0x0028: { // BasicInformation
-		0x00: {ReadPrivilege: 1}, // StartUp "R V"
-		0x01: {ReadPrivilege: 1}, // ShutDown "R V"
-		0x02: {ReadPrivilege: 1}, // Leave "R V"
-		0x03: {ReadPrivilege: 1}, // ReachableChanged "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // StartUp "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // ShutDown "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // Leave "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // ReachableChanged "R V"
 	},
 	0x002A: { // OtaSoftwareUpdateRequestor
-		0x00: {ReadPrivilege: 1}, // StateTransition "R V"
-		0x01: {ReadPrivilege: 1}, // VersionApplied "R V"
-		0x02: {ReadPrivilege: 1}, // DownloadError "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // StateTransition "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // VersionApplied "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // DownloadError "R V"
 	},
 	0x002F: { // PowerSource
-		0x00: {ReadPrivilege: 1}, // WiredFaultChange "R V"
-		0x01: {ReadPrivilege: 1}, // BatFaultChange "R V"
-		0x02: {ReadPrivilege: 1}, // BatChargeFaultChange "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // WiredFaultChange "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // BatFaultChange "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // BatChargeFaultChange "R V"
 	},
 	0x0033: { // GeneralDiagnostics
-		0x00: {ReadPrivilege: 1}, // HardwareFaultChange "R V"
-		0x01: {ReadPrivilege: 1}, // RadioFaultChange "R V"
-		0x02: {ReadPrivilege: 1}, // NetworkFaultChange "R V"
-		0x03: {ReadPrivilege: 1}, // BootReason "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // HardwareFaultChange "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // RadioFaultChange "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // NetworkFaultChange "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // BootReason "R V"
 	},
 	0x0034: { // SoftwareDiagnostics
-		0x00: {ReadPrivilege: 1}, // SoftwareFault "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // SoftwareFault "R V"
 	},
 	0x0035: { // ThreadNetworkDiagnostics
-		0x00: {ReadPrivilege: 1}, // ConnectionStatus "R V"
-		0x01: {ReadPrivilege: 1}, // NetworkFaultChange "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // ConnectionStatus "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // NetworkFaultChange "R V"
 	},
 	0x0036: { // WiFiNetworkDiagnostics
-		0x00: {ReadPrivilege: 1}, // Disconnection "R V"
-		0x01: {ReadPrivilege: 1}, // AssociationFailure "R V"
-		0x02: {ReadPrivilege: 1}, // ConnectionStatus "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // Disconnection "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // AssociationFailure "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // ConnectionStatus "R V"
 	},
 	0x0038: { // TimeSynchronization
-		0x00: {ReadPrivilege: 1}, // DstTableEmpty "R V"
-		0x01: {ReadPrivilege: 1}, // DstStatus "R V"
-		0x02: {ReadPrivilege: 1}, // TimeZoneStatus "R V"
-		0x03: {ReadPrivilege: 1}, // TimeFailure "R V"
-		0x04: {ReadPrivilege: 1}, // MissingTrustedTimeSource "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // DstTableEmpty "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // DstStatus "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // TimeZoneStatus "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // TimeFailure "R V"
+		0x04: {ReadPrivilege: datatype.PrivilegeView}, // MissingTrustedTimeSource "R V"
 	},
 	0x0039: { // BridgedDeviceBasicInformation
-		0x00: {ReadPrivilege: 1}, // StartUp "R V"
-		0x01: {ReadPrivilege: 1}, // ShutDown "R V"
-		0x02: {ReadPrivilege: 1}, // Leave "R V"
-		0x03: {ReadPrivilege: 1}, // ReachableChanged "R V"
-		0x80: {ReadPrivilege: 1}, // ActiveChanged "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // StartUp "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // ShutDown "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // Leave "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // ReachableChanged "R V"
+		0x80: {ReadPrivilege: datatype.PrivilegeView}, // ActiveChanged "R V"
 	},
 	0x003B: { // Switch
-		0x00: {ReadPrivilege: 1}, // SwitchLatched "R V"
-		0x01: {ReadPrivilege: 1}, // InitialPress "R V"
-		0x02: {ReadPrivilege: 1}, // LongPress "R V"
-		0x03: {ReadPrivilege: 1}, // ShortRelease "R V"
-		0x04: {ReadPrivilege: 1}, // LongRelease "R V"
-		0x05: {ReadPrivilege: 1}, // MultiPressOngoing "R V"
-		0x06: {ReadPrivilege: 1}, // MultiPressComplete "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // SwitchLatched "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // InitialPress "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // LongPress "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // ShortRelease "R V"
+		0x04: {ReadPrivilege: datatype.PrivilegeView}, // LongRelease "R V"
+		0x05: {ReadPrivilege: datatype.PrivilegeView}, // MultiPressOngoing "R V"
+		0x06: {ReadPrivilege: datatype.PrivilegeView}, // MultiPressComplete "R V"
 	},
 	0x0045: { // BooleanState
-		0x00: {ReadPrivilege: 1}, // StateChange "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // StateChange "R V"
 	},
 	0x0048: { // OvenCavityOperationalState
-		0x00: {ReadPrivilege: 1}, // OperationalError "R V"
-		0x01: {ReadPrivilege: 1}, // OperationCompletion "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // OperationalError "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // OperationCompletion "R V"
 	},
 	0x0057: { // RefrigeratorAlarm
-		0x00: {ReadPrivilege: 1}, // Notify "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // Notify "R V"
 	},
 	0x005C: { // SmokeCoAlarm
-		0x00: {ReadPrivilege: 1}, // SmokeAlarm "R V"
-		0x01: {ReadPrivilege: 1}, // CoAlarm "R V"
-		0x02: {ReadPrivilege: 1}, // LowBattery "R V"
-		0x03: {ReadPrivilege: 1}, // HardwareFault "R V"
-		0x04: {ReadPrivilege: 1}, // EndOfService "R V"
-		0x05: {ReadPrivilege: 1}, // SelfTestComplete "R V"
-		0x06: {ReadPrivilege: 1}, // AlarmMuted "R V"
-		0x07: {ReadPrivilege: 1}, // MuteEnded "R V"
-		0x08: {ReadPrivilege: 1}, // InterconnectSmokeAlarm "R V"
-		0x09: {ReadPrivilege: 1}, // InterconnectCoAlarm "R V"
-		0x0A: {ReadPrivilege: 1}, // AllClear "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // SmokeAlarm "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // CoAlarm "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // LowBattery "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // HardwareFault "R V"
+		0x04: {ReadPrivilege: datatype.PrivilegeView}, // EndOfService "R V"
+		0x05: {ReadPrivilege: datatype.PrivilegeView}, // SelfTestComplete "R V"
+		0x06: {ReadPrivilege: datatype.PrivilegeView}, // AlarmMuted "R V"
+		0x07: {ReadPrivilege: datatype.PrivilegeView}, // MuteEnded "R V"
+		0x08: {ReadPrivilege: datatype.PrivilegeView}, // InterconnectSmokeAlarm "R V"
+		0x09: {ReadPrivilege: datatype.PrivilegeView}, // InterconnectCoAlarm "R V"
+		0x0A: {ReadPrivilege: datatype.PrivilegeView}, // AllClear "R V"
 	},
 	0x005D: { // DishwasherAlarm
-		0x00: {ReadPrivilege: 1}, // Notify "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // Notify "R V"
 	},
 	0x0060: { // OperationalState
-		0x00: {ReadPrivilege: 1}, // OperationalError "R V"
-		0x01: {ReadPrivilege: 1}, // OperationCompletion "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // OperationalError "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // OperationCompletion "R V"
 	},
 	0x0061: { // RvcOperationalState
-		0x00: {ReadPrivilege: 1}, // OperationalError "R V"
-		0x01: {ReadPrivilege: 1}, // OperationCompletion "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // OperationalError "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // OperationCompletion "R V"
 	},
 	0x0064: { // TemperatureAlarm
-		0x00: {ReadPrivilege: 1}, // Notify "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // Notify "R V"
 	},
 	0x0065: { // Groupcast
-		0x00: {Sensitive: true, ReadPrivilege: 5}, // GroupcastTesting "R S A"
+		0x00: {Sensitive: true, ReadPrivilege: datatype.PrivilegeAdminister}, // GroupcastTesting "R S A"
 	},
 	0x0080: { // BooleanStateConfiguration
-		0x00: {ReadPrivilege: 1}, // AlarmsStateChanged "R V"
-		0x01: {ReadPrivilege: 1}, // SensorFault "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // AlarmsStateChanged "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // SensorFault "R V"
 	},
 	0x0081: { // ValveConfigurationAndControl
-		0x00: {ReadPrivilege: 1}, // ValveStateChanged "R V"
-		0x01: {ReadPrivilege: 1}, // ValveFault "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // ValveStateChanged "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // ValveFault "R V"
 	},
 	0x0090: { // ElectricalPowerMeasurement
-		0x00: {ReadPrivilege: 1}, // MeasurementPeriodRanges "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // MeasurementPeriodRanges "R V"
 	},
 	0x0091: { // ElectricalEnergyMeasurement
-		0x00: {ReadPrivilege: 1}, // CumulativeEnergyMeasured "R V"
-		0x01: {ReadPrivilege: 1}, // PeriodicEnergyMeasured "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // CumulativeEnergyMeasured "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // PeriodicEnergyMeasured "R V"
 	},
 	0x0094: { // WaterHeaterManagement
-		0x00: {ReadPrivilege: 1}, // BoostStarted "R V"
-		0x01: {ReadPrivilege: 1}, // BoostEnded "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // BoostStarted "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // BoostEnded "R V"
 	},
 	0x0095: { // CommodityPrice
-		0x00: {ReadPrivilege: 1}, // PriceChange "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // PriceChange "R V"
 	},
 	0x0097: { // Messages
-		0x00: {Sensitive: true, ReadPrivilege: 1}, // MessageQueued "R S V"
-		0x01: {Sensitive: true, ReadPrivilege: 1}, // MessagePresented "R S V"
-		0x02: {Sensitive: true, ReadPrivilege: 1}, // MessageComplete "R S V"
+		0x00: {Sensitive: true, ReadPrivilege: datatype.PrivilegeView}, // MessageQueued "R S V"
+		0x01: {Sensitive: true, ReadPrivilege: datatype.PrivilegeView}, // MessagePresented "R S V"
+		0x02: {Sensitive: true, ReadPrivilege: datatype.PrivilegeView}, // MessageComplete "R S V"
 	},
 	0x0098: { // DeviceEnergyManagement
-		0x00: {ReadPrivilege: 1}, // PowerAdjustStart "R V"
-		0x01: {ReadPrivilege: 1}, // PowerAdjustEnd "R V"
-		0x02: {ReadPrivilege: 1}, // Paused "R V"
-		0x03: {ReadPrivilege: 1}, // Resumed "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // PowerAdjustStart "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // PowerAdjustEnd "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // Paused "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // Resumed "R V"
 	},
 	0x0099: { // EnergyEvse
-		0x00: {ReadPrivilege: 1}, // EvConnected "R V"
-		0x01: {ReadPrivilege: 1}, // EvNotDetected "R V"
-		0x02: {ReadPrivilege: 1}, // EnergyTransferStarted "R V"
-		0x03: {ReadPrivilege: 1}, // EnergyTransferStopped "R V"
-		0x04: {ReadPrivilege: 1}, // Fault "R V"
-		0x05: {ReadPrivilege: 1}, // Rfid "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // EvConnected "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // EvNotDetected "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // EnergyTransferStarted "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // EnergyTransferStopped "R V"
+		0x04: {ReadPrivilege: datatype.PrivilegeView}, // Fault "R V"
+		0x05: {ReadPrivilege: datatype.PrivilegeView}, // Rfid "R V"
 	},
 	0x00A0: { // ElectricalGridConditions
-		0x00: {ReadPrivilege: 1}, // CurrentConditionsChanged "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // CurrentConditionsChanged "R V"
 	},
 	0x0101: { // DoorLock
-		0x00: {ReadPrivilege: 1}, // DoorLockAlarm "R V"
-		0x01: {ReadPrivilege: 1}, // DoorStateChange "R V"
-		0x02: {ReadPrivilege: 1}, // LockOperation "R V"
-		0x03: {ReadPrivilege: 1}, // LockOperationError "R V"
-		0x04: {ReadPrivilege: 1}, // LockUserChange "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // DoorLockAlarm "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // DoorStateChange "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // LockOperation "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // LockOperationError "R V"
+		0x04: {ReadPrivilege: datatype.PrivilegeView}, // LockUserChange "R V"
 	},
 	0x0104: { // ClosureControl
-		0x00: {ReadPrivilege: 1}, // OperationalError "R V"
-		0x01: {ReadPrivilege: 1}, // MovementCompleted "R V"
-		0x02: {ReadPrivilege: 1}, // EngageStateChanged "R V"
-		0x03: {ReadPrivilege: 1}, // SecureStateChanged "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // OperationalError "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // MovementCompleted "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // EngageStateChanged "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // SecureStateChanged "R V"
 	},
 	0x0200: { // PumpConfigurationAndControl
-		0x00: {ReadPrivilege: 1}, // SupplyVoltageLow "R V"
-		0x01: {ReadPrivilege: 1}, // SupplyVoltageHigh "R V"
-		0x02: {ReadPrivilege: 1}, // PowerMissingPhase "R V"
-		0x03: {ReadPrivilege: 1}, // SystemPressureLow "R V"
-		0x04: {ReadPrivilege: 1}, // SystemPressureHigh "R V"
-		0x05: {ReadPrivilege: 1}, // DryRunning "R V"
-		0x06: {ReadPrivilege: 1}, // MotorTemperatureHigh "R V"
-		0x07: {ReadPrivilege: 1}, // PumpMotorFatalFailure "R V"
-		0x08: {ReadPrivilege: 1}, // ElectronicTemperatureHigh "R V"
-		0x09: {ReadPrivilege: 1}, // PumpBlocked "R V"
-		0x0A: {ReadPrivilege: 1}, // SensorFailure "R V"
-		0x0B: {ReadPrivilege: 1}, // ElectronicNonFatalFailure "R V"
-		0x0C: {ReadPrivilege: 1}, // ElectronicFatalFailure "R V"
-		0x0D: {ReadPrivilege: 1}, // GeneralFault "R V"
-		0x0E: {ReadPrivilege: 1}, // Leakage "R V"
-		0x0F: {ReadPrivilege: 1}, // AirDetection "R V"
-		0x10: {ReadPrivilege: 1}, // TurbineOperation "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // SupplyVoltageLow "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // SupplyVoltageHigh "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // PowerMissingPhase "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // SystemPressureLow "R V"
+		0x04: {ReadPrivilege: datatype.PrivilegeView}, // SystemPressureHigh "R V"
+		0x05: {ReadPrivilege: datatype.PrivilegeView}, // DryRunning "R V"
+		0x06: {ReadPrivilege: datatype.PrivilegeView}, // MotorTemperatureHigh "R V"
+		0x07: {ReadPrivilege: datatype.PrivilegeView}, // PumpMotorFatalFailure "R V"
+		0x08: {ReadPrivilege: datatype.PrivilegeView}, // ElectronicTemperatureHigh "R V"
+		0x09: {ReadPrivilege: datatype.PrivilegeView}, // PumpBlocked "R V"
+		0x0A: {ReadPrivilege: datatype.PrivilegeView}, // SensorFailure "R V"
+		0x0B: {ReadPrivilege: datatype.PrivilegeView}, // ElectronicNonFatalFailure "R V"
+		0x0C: {ReadPrivilege: datatype.PrivilegeView}, // ElectronicFatalFailure "R V"
+		0x0D: {ReadPrivilege: datatype.PrivilegeView}, // GeneralFault "R V"
+		0x0E: {ReadPrivilege: datatype.PrivilegeView}, // Leakage "R V"
+		0x0F: {ReadPrivilege: datatype.PrivilegeView}, // AirDetection "R V"
+		0x10: {ReadPrivilege: datatype.PrivilegeView}, // TurbineOperation "R V"
 	},
 	0x0201: { // Thermostat
-		0x00: {ReadPrivilege: 1}, // SystemModeChange "R V"
-		0x01: {ReadPrivilege: 1}, // LocalTemperatureChange "R V"
-		0x02: {ReadPrivilege: 1}, // OccupancyChange "R V"
-		0x03: {ReadPrivilege: 1}, // SetpointChange "R V"
-		0x04: {ReadPrivilege: 1}, // RunningStateChange "R V"
-		0x05: {ReadPrivilege: 1}, // RunningModeChange "R V"
-		0x06: {ReadPrivilege: 1}, // ActiveScheduleChange "R V"
-		0x07: {ReadPrivilege: 1}, // ActivePresetChange "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // SystemModeChange "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // LocalTemperatureChange "R V"
+		0x02: {ReadPrivilege: datatype.PrivilegeView}, // OccupancyChange "R V"
+		0x03: {ReadPrivilege: datatype.PrivilegeView}, // SetpointChange "R V"
+		0x04: {ReadPrivilege: datatype.PrivilegeView}, // RunningStateChange "R V"
+		0x05: {ReadPrivilege: datatype.PrivilegeView}, // RunningModeChange "R V"
+		0x06: {ReadPrivilege: datatype.PrivilegeView}, // ActiveScheduleChange "R V"
+		0x07: {ReadPrivilege: datatype.PrivilegeView}, // ActivePresetChange "R V"
 	},
 	0x0406: { // OccupancySensing
-		0x00: {ReadPrivilege: 1}, // OccupancyChanged "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // OccupancyChanged "R V"
 	},
 	0x0431: { // AmbientContextSensing
-		0x00: {ReadPrivilege: 1}, // AmbientContextDetectStarted "R V"
-		0x01: {ReadPrivilege: 1}, // AmbientContextDetectEnded "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // AmbientContextDetectStarted "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // AmbientContextDetectEnded "R V"
 	},
 	0x0505: { // TargetNavigator
-		0x00: {ReadPrivilege: 1}, // TargetUpdated "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // TargetUpdated "R V"
 	},
 	0x0506: { // MediaPlayback
-		0x00: {ReadPrivilege: 1}, // StateChanged "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // StateChanged "R V"
 	},
 	0x050E: { // AccountLogin
-		0x00: {Sensitive: true, ReadPrivilege: 5}, // LoggedOut "R S A"
+		0x00: {Sensitive: true, ReadPrivilege: datatype.PrivilegeAdminister}, // LoggedOut "R S A"
 	},
 	0x050F: { // ContentControl
-		0x00: {ReadPrivilege: 1}, // RemainingScreenTimeExpired "R V"
-		0x01: {ReadPrivilege: 1}, // EnteringBlockContentTimeWindow "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // RemainingScreenTimeExpired "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // EnteringBlockContentTimeWindow "R V"
 	},
 	0x0550: { // ZoneManagement
-		0x00: {ReadPrivilege: 1}, // ZoneTriggered "R V"
-		0x01: {ReadPrivilege: 1}, // ZoneStopped "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // ZoneTriggered "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // ZoneStopped "R V"
 	},
 	0x0555: { // PushAvStreamTransport
-		0x00: {ReadPrivilege: 1}, // PushTransportBegin "R V"
-		0x01: {ReadPrivilege: 1}, // PushTransportEnd "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // PushTransportBegin "R V"
+		0x01: {ReadPrivilege: datatype.PrivilegeView}, // PushTransportEnd "R V"
 	},
 	0x0556: { // Chime
-		0x00: {ReadPrivilege: 1}, // ChimeStartedPlaying "R V"
+		0x00: {ReadPrivilege: datatype.PrivilegeView}, // ChimeStartedPlaying "R V"
 	},
 	0x0751: { // CommissionerControl
-		0x00: {Sensitive: true, ReadPrivilege: 4}, // CommissioningRequestResult "R S M"
+		0x00: {Sensitive: true, ReadPrivilege: datatype.PrivilegeManage}, // CommissioningRequestResult "R S M"
 	},
 }

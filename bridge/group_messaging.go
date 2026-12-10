@@ -423,7 +423,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 	// another node writes nothing: this node's id on the group's fabric, as
 	// the unicast write states it (review II, R2-P4-imwrite-02).
 	subject := contract.Subject{
-		AuthMode:    contract.AuthModeGroup,
+		AuthMode:    datatype.AuthModeGroup,
 		Fabric:      msg.FabricIndex,
 		Group:       contract.GroupSubject{GroupID: msg.GroupID, HasValidMapping: msg.HasValidMapping, Endpoints: msg.Endpoints},
 		LocalNodeID: msg.LocalNodeID,

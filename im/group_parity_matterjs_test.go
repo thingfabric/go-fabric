@@ -31,8 +31,8 @@ type groupFakeDispatcher struct {
 	mu       sync.Mutex
 	invoked  []uint16
 	written  []uint16
-	deny     map[uint16]bool // endpoint → ACL denies
-	acl      []uint8         // privileges requested
+	deny     map[uint16]bool      // endpoint → ACL denies
+	acl      []datatype.Privilege // privileges requested
 	readOnly bool
 	// timedStamp records the timed-interaction stamp of the last
 	// WriteAuthorized context.
@@ -89,7 +89,7 @@ func (d *groupFakeDispatcher) WriteAuthorized(ctx context.Context, subject contr
 	return nil
 }
 
-func (d *groupFakeDispatcher) CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege uint8) StatusCode {
+func (d *groupFakeDispatcher) CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege datatype.Privilege) StatusCode {
 	fabric, node, cats := subject.Fabric, subject.NodeID, subject.CATs
 	d.mu.Lock()
 	d.acl = append(d.acl, privilege)
@@ -103,22 +103,22 @@ func (d *groupFakeDispatcher) CheckACL(ctx context.Context, subject contract.Sub
 	return StatusSuccess
 }
 
-func (d *groupFakeDispatcher) MinInvokePrivilege(_ datatype.EndpointNumber, _ datatype.ClusterID, cmd datatype.CommandID) uint8 {
+func (d *groupFakeDispatcher) MinInvokePrivilege(_ datatype.EndpointNumber, _ datatype.ClusterID, cmd datatype.CommandID) datatype.Privilege {
 	if cmd == 1 {
 		return 4
 	}
 	return 3
 }
 
-func (d *groupFakeDispatcher) MinWritePrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) uint8 {
+func (d *groupFakeDispatcher) MinWritePrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) datatype.Privilege {
 	return 4
 }
 
 func groupCtx(endpoints ...datatype.EndpointNumber) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7})
 	return contract.WithSubject(ctx, func() contract.Subject {
 		s := contract.SubjectOf(ctx)
-		s.AuthMode = contract.AuthModeGroup
+		s.AuthMode = datatype.AuthModeGroup
 		s.Group = contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: endpoints}
 		return s
 	}())
@@ -169,14 +169,14 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 	// for (#wildcardTargetOf: limits.writeLevel).
 	d := &groupFakeDispatcher{}
 	HandleGroupInvoke(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 1)}}, nil)
-	if !slices.Equal(d.acl, []uint8{4}) {
+	if !slices.Equal(d.acl, []datatype.Privilege{datatype.PrivilegeManage}) {
 		t.Errorf("privileges checked = %v, want the command's Manage (4)", d.acl)
 	}
 
 	// No Group subject in the context, or a dispatcher that cannot
 	// authorize a wildcard command: nothing runs.
 	d = &groupFakeDispatcher{}
-	HandleGroupInvoke(context.Background(), d, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7}, InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
+	HandleGroupInvoke(context.Background(), d, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7}, InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
 	if len(d.invoked) != 0 {
 		t.Error("a group invoke without a Group subject ran")
 	}
@@ -221,7 +221,7 @@ func TestGroupInteractionsFailClosed(t *testing.T) {
 	}
 	// A Group subject without a fabric is denied as well.
 	d2 := &groupFakeDispatcher{}
-	HandleGroupInvoke(context.Background(), d2, contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}}, toggle, nil)
+	HandleGroupInvoke(context.Background(), d2, contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}}, toggle, nil)
 	if len(d2.invoked) != 0 {
 		t.Errorf("ran on %v without a fabric", d2.invoked)
 	}
@@ -276,7 +276,7 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 			}
 		}
 	}
-	if got := HandleGroupWrite(context.Background(), &groupFakeDispatcher{}, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7, FabricFiltered: true}, WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}).Status; got != StatusSuccess {
+	if got := HandleGroupWrite(context.Background(), &groupFakeDispatcher{}, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7, FabricFiltered: true}, WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}).Status; got != StatusSuccess {
 		t.Errorf("write without a Group subject: %v", got)
 	}
 }

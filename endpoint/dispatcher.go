@@ -198,7 +198,7 @@ type UnenforcedACL struct{}
 // ListACL returns one wildcard CASE entry at Administer privilege: no
 // subject restriction, no target restriction, every fabric.
 func (UnenforcedACL) ListACL(context.Context, datatype.FabricIndex) ([]contract.ACLEntry, error) {
-	return []contract.ACLEntry{{Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE}}, nil
+	return []contract.ACLEntry{{Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE}}, nil
 }
 
 // NewTopologyDispatcher wraps t. Returns nil when t is nil so the
@@ -465,7 +465,7 @@ func (d *TopologyDispatcher) readAuthorized(ctx context.Context, path im.Concret
 // readAllowed asks the server's [contract.ClusterDescription.ReadAccess]
 // whether the request behind ctx may read attrID, before the server's read
 // runs (decision 152, R2-P6-sec-1103's read half). The node's own read —
-// a local caller ([contract.AuthModeInternal]) — and a server whose
+// a local caller ([datatype.AuthModeInternal]) — and a server whose
 // description sets none are allowed. The refusal is answered as the access
 // check's: UNSUPPORTED_ACCESS on a fully concrete path, the attribute
 // skipped under a wildcard — matter.js AttributeReadResponse.ts:272 with
@@ -1216,7 +1216,7 @@ func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path
 }
 
 // fabricScopeFor is the scope a request's read of srv's attrID carries,
-// nil for the node's own read ([contract.AuthModeInternal]) and for an
+// nil for the node's own read ([datatype.AuthModeInternal]) and for an
 // attribute that is not fabric-scoped. For a cluster of the schema
 // snapshot the generated table is the whole answer
 // ([schema.AttributeFabricScope]) — whatever the server is, a host's own
@@ -1257,7 +1257,7 @@ func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID data
 }
 
 // fabricScopedReadFailed decides a server's (nil, false) on a request — any
-// subject but the node itself ([contract.AuthModeInternal]) — for an attribute
+// subject but the node itself ([datatype.AuthModeInternal]) — for an attribute
 // whose access is fabric-scoped ([schema.IsFabricScopedRead]): the
 // server's read of the request is the only read such a request may get —
 // a read without the request answers what a local actor sees, every
@@ -1594,24 +1594,23 @@ func hostStatusError(err error) (contract.StatusError, bool) {
 // attribute that exists (AttributeReadResponse.ts:250-274 at db91886c), as
 // [MinWritePrivilege] does for a write. The attribute list is asked only
 // for an attribute the data model reads above View.
-func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8 {
-	const privilegeView uint8 = 1
+func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
 	ep := d.topology.FindByID(endpoint)
 	if ep == nil {
-		return privilegeView
+		return datatype.PrivilegeView
 	}
 	for _, srv := range d.servers(ep) {
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
 		want := schema.AttributeReadPrivilege(clusterID, attrID)
-		if want > privilegeView && !isGlobalAttribute(attrID) && !attributeListed(srv, attrID) {
-			want = privilegeView
+		if want > datatype.PrivilegeView && !isGlobalAttribute(attrID) && !attributeListed(srv, attrID) {
+			want = datatype.PrivilegeView
 		}
-		want = max(want, uint8(srv.MatterDescribe().ReadPrivilege[attrID]))
+		want = max(want, srv.MatterDescribe().ReadPrivilege[attrID])
 		return want
 	}
-	return privilegeView
+	return datatype.PrivilegeView
 }
 
 // MinWritePrivilege implements [im.AttributeWritePrivilegeProvider]: the
@@ -1640,27 +1639,26 @@ func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, 
 // a subject that may view the cluster learns that the attribute is
 // read-only whatever else it may do. Before, such a subject was answered
 // UNSUPPORTED_ACCESS, at the Operate default (review II, W3-clugen-05).
-func (d *TopologyDispatcher) MinWritePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8 {
-	const privilegeView uint8 = 1
+func (d *TopologyDispatcher) MinWritePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
 	if writable, known := schema.AttributeWritable(clusterID, attrID); known && !writable {
-		return privilegeView
+		return datatype.PrivilegeView
 	}
 	want := schema.AttributeWritePrivilege(clusterID, attrID)
 	ep := d.topology.FindByID(endpoint)
 	if ep == nil {
-		return privilegeView
+		return datatype.PrivilegeView
 	}
 	for _, srv := range d.servers(ep) {
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
 		if !isGlobalAttribute(attrID) && !attributeListed(srv, attrID) {
-			return privilegeView
+			return datatype.PrivilegeView
 		}
-		want = max(want, uint8(srv.MatterDescribe().WritePrivilege[attrID]))
+		want = max(want, srv.MatterDescribe().WritePrivilege[attrID])
 		return want
 	}
-	return privilegeView
+	return datatype.PrivilegeView
 }
 
 // MinInvokePrivilege implements [im.CommandInvokePrivilegeProvider]: the
@@ -1681,24 +1679,23 @@ func (d *TopologyDispatcher) MinWritePrivilege(endpoint datatype.EndpointNumber,
 // at db021da0, core spec §8.8.3.2), so an Operate subject learns that a
 // Manage command's cluster is absent. The existence check then answers
 // UNSUPPORTED_ENDPOINT, _CLUSTER or _COMMAND.
-func (d *TopologyDispatcher) MinInvokePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) uint8 {
-	const privilegeOperate uint8 = 3
+func (d *TopologyDispatcher) MinInvokePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) datatype.Privilege {
 	want := schema.InvokePrivilege(clusterID, cmdID)
 	ep := d.topology.FindByID(endpoint)
 	if ep == nil {
-		return min(want, privilegeOperate)
+		return min(want, datatype.PrivilegeOperate)
 	}
 	for _, srv := range d.servers(ep) {
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
 		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, cmdID) {
-			return min(want, privilegeOperate)
+			return min(want, datatype.PrivilegeOperate)
 		}
-		want = max(want, uint8(srv.MatterDescribe().InvokePrivilege[cmdID]))
+		want = max(want, srv.MatterDescribe().InvokePrivilege[cmdID])
 		return want
 	}
-	return min(want, privilegeOperate)
+	return min(want, datatype.PrivilegeOperate)
 }
 
 // IsTimedCommand implements [im.TimedCommandProvider]: a command the
@@ -1731,7 +1728,7 @@ func (d *TopologyDispatcher) IsTimedCommand(endpoint datatype.EndpointNumber, cl
 // Neither is a grant. 0 means the session has no fabric, 255 that the
 // bridge does not know which fabric asked; [TopologyDispatcher.CheckACL]
 // denies both. What it grants without a fabric it grants to the PASE auth
-// mode ([contract.AuthModePASE]), never to the index: a request with
+// mode ([datatype.AuthModePASE]), never to the index: a request with
 // fabric 0 that is not PASE is refused (review 2026-11 W2-sec-03).
 const FabricIndexUnresolvable datatype.FabricIndex = 255
 
@@ -1763,11 +1760,11 @@ const FabricIndexUnresolvable datatype.FabricIndex = 255
 // operational node IDs match equality, CAT subjects (range
 // 0xFFFF'FFFD'0000'0000..0xFFFF'FFFD'FFFF'FFFF) match via
 // [matchesCATSubject] against the requester's CAT set.
-func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege uint8) im.StatusCode {
+func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege datatype.Privilege) im.StatusCode {
 	switch subject.AuthMode {
-	case contract.AuthModePASE:
+	case datatype.AuthModePASE:
 		return im.StatusSuccess // PASE — commissioning channel, implicit Administer
-	case contract.AuthModeCASE, contract.AuthModeGroup:
+	case datatype.AuthModeCASE, datatype.AuthModeGroup:
 	default:
 		// No subject, or the node itself, which no access-control entry
 		// names: fail closed.
@@ -1832,7 +1829,7 @@ func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subj
 	for _, e := range entries {
 		// Operational unicast sessions are CASE-authenticated; only CASE
 		// entries apply (Group = multicast, PASE = commissioning).
-		if e.AuthMode != contract.AuthModeCASE {
+		if e.AuthMode != datatype.AuthModeCASE {
 			continue
 		}
 		if !aclSubjectMatches(e.Subjects, subject.NodeID, subject.CATs) {
@@ -1843,7 +1840,7 @@ func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subj
 		}
 		granted |= grantedBy(e.Privilege)
 	}
-	if granted.grants(contract.Privilege(requiredPrivilege)) {
+	if granted.grants(requiredPrivilege) {
 		return im.StatusSuccess
 	}
 	return im.StatusUnsupportedAccess
@@ -1893,7 +1890,7 @@ func (d *TopologyDispatcher) auxiliaryAdvertised() bool {
 // entries too, and a Group entry without targets does not reach endpoint 0
 // (FabricAccessControl #getGrantedPrivileges: "Group subjects cannot grant
 // access to Endpoint 0 when Auxiliary feature is enabled").
-func checkGroupACL(entries []contract.ACLEntry, group contract.GroupSubject, ep *Endpoint, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege uint8, auxEnabled bool) im.StatusCode {
+func checkGroupACL(entries []contract.ACLEntry, group contract.GroupSubject, ep *Endpoint, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege datatype.Privilege, auxEnabled bool) im.StatusCode {
 	// The module's one producer of a GroupSubject always sets the mapping
 	// (bridge/group_messaging.go from groups.Message), so this branch has
 	// no case in its own wiring; it is the fail-closed default of a
@@ -1904,7 +1901,7 @@ func checkGroupACL(entries []contract.ACLEntry, group contract.GroupSubject, ep 
 	var granted privilegeSet
 	sawAdminister := false
 	for _, e := range entries {
-		if e.AuthMode != contract.AuthModeGroup {
+		if e.AuthMode != datatype.AuthModeGroup {
 			continue
 		}
 		if len(e.Subjects) > 0 && !slices.Contains(e.Subjects, uint64(group.GroupID)) {
@@ -1916,7 +1913,7 @@ func checkGroupACL(entries []contract.ACLEntry, group contract.GroupSubject, ep 
 		if !aclTargetMatches(e.Targets, ep, endpoint, clusterID) {
 			continue
 		}
-		if e.Privilege == contract.PrivilegeAdminister {
+		if e.Privilege == datatype.PrivilegeAdminister {
 			sawAdminister = true
 		}
 		granted |= grantedBy(e.Privilege)
@@ -1924,7 +1921,7 @@ func checkGroupACL(entries []contract.ACLEntry, group contract.GroupSubject, ep 
 	if sawAdminister {
 		return im.StatusUnsupportedAccess
 	}
-	if granted.grants(contract.Privilege(requiredPrivilege)) {
+	if granted.grants(requiredPrivilege) {
 		return im.StatusSuccess
 	}
 	return im.StatusUnsupportedAccess
@@ -2101,7 +2098,7 @@ func aclTargetMatches(targets []contract.ACLTarget, ep *Endpoint, endpoint datat
 }
 
 // privilegeSet is the set of privileges an access check granted, one bit
-// per privilege value (contract.PrivilegeView … contract.PrivilegeAdminister).
+// per privilege value (datatype.PrivilegeView … datatype.PrivilegeAdminister).
 type privilegeSet uint8
 
 // grantedBy returns the privileges an entry of privilege p grants: each
@@ -2110,19 +2107,19 @@ type privilegeSet uint8
 // Manage and Administer do not bring it (R2-P6-acl-0408; matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:148-173,
 // #addGrantedPrivilege). An unknown value grants nothing.
-func grantedBy(p contract.Privilege) privilegeSet {
-	bit := func(q contract.Privilege) privilegeSet { return 1 << q }
+func grantedBy(p datatype.Privilege) privilegeSet {
+	bit := func(q datatype.Privilege) privilegeSet { return 1 << q }
 	switch p {
-	case contract.PrivilegeView:
-		return bit(contract.PrivilegeView)
-	case contract.PrivilegeProxyView:
-		return bit(contract.PrivilegeProxyView) | bit(contract.PrivilegeView)
-	case contract.PrivilegeOperate:
-		return bit(contract.PrivilegeOperate) | bit(contract.PrivilegeView)
-	case contract.PrivilegeManage:
-		return bit(contract.PrivilegeManage) | bit(contract.PrivilegeOperate) | bit(contract.PrivilegeView)
-	case contract.PrivilegeAdminister:
-		return bit(contract.PrivilegeAdminister) | bit(contract.PrivilegeManage) | bit(contract.PrivilegeOperate) | bit(contract.PrivilegeView)
+	case datatype.PrivilegeView:
+		return bit(datatype.PrivilegeView)
+	case datatype.PrivilegeProxyView:
+		return bit(datatype.PrivilegeProxyView) | bit(datatype.PrivilegeView)
+	case datatype.PrivilegeOperate:
+		return bit(datatype.PrivilegeOperate) | bit(datatype.PrivilegeView)
+	case datatype.PrivilegeManage:
+		return bit(datatype.PrivilegeManage) | bit(datatype.PrivilegeOperate) | bit(datatype.PrivilegeView)
+	case datatype.PrivilegeAdminister:
+		return bit(datatype.PrivilegeAdminister) | bit(datatype.PrivilegeManage) | bit(datatype.PrivilegeOperate) | bit(datatype.PrivilegeView)
 	default:
 		return 0
 	}
@@ -2130,8 +2127,8 @@ func grantedBy(p contract.Privilege) privilegeSet {
 
 // grants reports whether the set holds the required privilege. A
 // requirement outside the five privileges is satisfied by nothing.
-func (s privilegeSet) grants(required contract.Privilege) bool {
-	return required >= contract.PrivilegeView && required <= contract.PrivilegeAdminister && s&(1<<required) != 0
+func (s privilegeSet) grants(required datatype.Privilege) bool {
+	return required.IsValid() && s&(1<<required) != 0
 }
 
 // CurrentDataVersion implements [im.DataVersionReader]. It looks up the

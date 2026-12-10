@@ -30,7 +30,7 @@ func TestAdminEntryClearsAnExtensionThatFailedToLoadA1(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.getErr = nil
-	ac.NotifyAdminEntryInstalled(contract.ACLEntry{FabricIndex: f, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE, Subjects: []uint64{0x1002}})
+	ac.NotifyAdminEntryInstalled(contract.ACLEntry{FabricIndex: f, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0x1002}})
 	if v := st.settings[key]; v != "" {
 		t.Errorf("after the new fabric's admin entry the setting still holds %q", v)
 	}

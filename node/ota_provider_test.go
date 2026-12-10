@@ -190,7 +190,7 @@ func otaProviderACLFabrics(t *testing.T, adjust func(*node.OTAProviderConfig)) (
 			t.Fatal(err)
 		}
 		for _, e := range acl {
-			if e.Privilege == store.PrivilegeOperate && e.AuthMode == store.AuthModeCASE && len(e.Subjects) == 0 &&
+			if e.Privilege == datatype.PrivilegeOperate && e.AuthMode == datatype.AuthModeCASE && len(e.Subjects) == 0 &&
 				len(e.Targets) == 1 && e.Targets[0].Cluster != nil && *e.Targets[0].Cluster == provdef.ClusterID {
 				granted = append(granted, idx)
 			}
@@ -274,7 +274,7 @@ func TestOTAProviderACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 				t.Fatal(err)
 			}
 			if slices.ContainsFunc(acl, func(e store.ACLEntry) bool {
-				return e.Privilege == store.PrivilegeOperate && e.AuthMode == store.AuthModeCASE && len(e.Subjects) == 0 &&
+				return e.Privilege == datatype.PrivilegeOperate && e.AuthMode == datatype.AuthModeCASE && len(e.Subjects) == 0 &&
 					len(e.Targets) == 1 && e.Targets[0].Cluster != nil && *e.Targets[0].Cluster == provdef.ClusterID
 			}) {
 				out = append(out, idx)
@@ -322,7 +322,7 @@ func TestOTAProviderStatusWithAHostManager(t *testing.T) {
 	if err := n.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x55})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x55})
 	ctx = mattercore.WithInvokeSessionID(ctx, 7)
 	resp, err := n.OTAProvider().QueryImage(ctx, provdef.QueryImageRequest{
 		VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: 1,

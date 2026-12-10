@@ -90,7 +90,7 @@ func TestFabricScopeTableMatchesSnapshot(t *testing.T) {
 			shared[def.Name+"."+d.Name] = d
 		}
 	}
-	privilege := map[string]uint8{"V": 1, "O": 3, "M": 4, "A": 5}
+	privilege := map[string]datatype.Privilege{"V": datatype.PrivilegeView, "O": datatype.PrivilegeOperate, "M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister}
 	var classA, classB, classC, plain int
 	for _, c := range snap.Clusters {
 		own := map[string]scopeDatatype{}

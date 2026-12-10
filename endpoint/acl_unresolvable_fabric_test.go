@@ -48,11 +48,11 @@ func TestUnresolvableFabricIsDenied(t *testing.T) {
 	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{})
 	d.SetACLLister(endpoint.UnenforcedACL{})
 	// Positive control: the same call on a real fabric is granted.
-	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 1}, 1, 0x0006, 1); got != im.StatusSuccess {
+	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 1}, 1, 0x0006, 1); got != im.StatusSuccess {
 		t.Fatalf("CheckACL(fabric 1) = %v, want Success — the control does not reach the ACL source", got)
 	}
 
-	got := d.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: endpoint.FabricIndexUnresolvable, NodeID: 1}, 1, 0x0006, 1)
+	got := d.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: endpoint.FabricIndexUnresolvable, NodeID: 1}, 1, 0x0006, 1)
 	if got.IsSuccess() {
 		t.Fatal("an unresolvable fabric was granted access — it is indistinguishable from a CASE " +
 			"session whose fabric the bridge could not name, which is the bypass this guards")
@@ -72,13 +72,13 @@ func TestPASEStillPassesTheAccessCheck(t *testing.T) {
 	d := endpoint.NewTopologyDispatcher(nil)
 	d.SetACLLister(emptyACLLister{})
 
-	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
-	if got := d.CheckACL(pase, contract.Subject{AuthMode: contract.AuthModePASE, NodeID: 1}, 1, 0x0006, 1); !got.IsSuccess() {
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
+	if got := d.CheckACL(pase, contract.Subject{AuthMode: datatype.AuthModePASE, NodeID: 1}, 1, 0x0006, 1); !got.IsSuccess() {
 		t.Fatalf("a PASE session (fabric 0) was denied: %v — commissioning has no fabric to check "+
 			"against", got)
 	}
 	// Without a dispatcher ACL source as well: commissioning needs none.
-	if got := endpoint.NewTopologyDispatcher(nil).CheckACL(pase, contract.Subject{AuthMode: contract.AuthModePASE}, 1, 0x0006, 1); !got.IsSuccess() {
+	if got := endpoint.NewTopologyDispatcher(nil).CheckACL(pase, contract.Subject{AuthMode: datatype.AuthModePASE}, 1, 0x0006, 1); !got.IsSuccess() {
 		t.Fatalf("a PASE session was denied without an ACL source: %v", got)
 	}
 }
@@ -97,7 +97,7 @@ func TestFabricZeroWithoutPASEIsDenied(t *testing.T) {
 	// test is named for held nothing (R2-P5-tmut-06).
 	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{})
 	d.SetACLLister(emptyACLLister{})
-	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, NodeID: 1}, 1, 0x0006, 1); got != im.StatusUnsupportedAccess {
+	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, NodeID: 1}, 1, 0x0006, 1); got != im.StatusUnsupportedAccess {
 		t.Fatalf("CheckACL(fabric 0, not PASE) = %v, want UnsupportedAccess", got)
 	}
 	// An all-granting ACL grants on a fabric, never on a missing or an
@@ -105,11 +105,11 @@ func TestFabricZeroWithoutPASEIsDenied(t *testing.T) {
 	d.SetACLLister(endpoint.UnenforcedACL{})
 	// Positive control on the same dispatcher: a real fabric is granted,
 	// so the denials below come from the fabric guard and nothing else.
-	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 1}, 1, 0x0006, 1); got != im.StatusSuccess {
+	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 1}, 1, 0x0006, 1); got != im.StatusSuccess {
 		t.Fatalf("UnenforcedACL CheckACL(fabric 1) = %v, want Success — the control does not reach the ACL", got)
 	}
 	for _, fabric := range []uint8{0, uint8(endpoint.FabricIndexUnresolvable)} {
-		if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), NodeID: 1}, 1, 0x0006, 1); got != im.StatusUnsupportedAccess {
+		if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), NodeID: 1}, 1, 0x0006, 1); got != im.StatusUnsupportedAccess {
 			t.Errorf("UnenforcedACL CheckACL(fabric %d, not PASE) = %v, want UnsupportedAccess", fabric, got)
 		}
 	}

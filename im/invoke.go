@@ -734,7 +734,7 @@ func pathStatusEntry(inv CommandInvocation, status StatusCode) InvokeResponseEnt
 // internally for sensitive commands such as RemoveFabric. subject is the
 // requesting subject; the zero value — no subject — is refused at the ACL
 // gate with UnsupportedAccess (checkSubjectACL). A PASE subject bypasses
-// the ACL check by its auth mode ([contract.AuthModePASE]) so commissioning
+// the ACL check by its auth mode ([datatype.AuthModePASE]) so commissioning
 // invokes (ArmFailSafe, CommissioningComplete) arrive before the fabric's
 // ACL entry exists — before AddNOC and after it adopted the session onto
 // the new fabric. subject.Timed and subject.LargeMessage answer the
@@ -749,7 +749,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 	// keyed on the auth mode alone (matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 at
 	// db91886c, `authMode === Pase && isCommissioning`).
-	ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
+	ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) StatusCode {
 		if g.pase {
 			return StatusSuccess
 		}
@@ -919,7 +919,7 @@ func (g *invokeGate) isTimed(p ConcreteCommandPath) bool {
 // given command, Operate (3) — the Matter §9.10.4.4 default invoke
 // privilege — for a command without an elevated requirement
 // ([CommandInvokePrivilegeProvider]).
-func (g *invokeGate) invokePrivilege(p ConcreteCommandPath) uint8 {
+func (g *invokeGate) invokePrivilege(p ConcreteCommandPath) datatype.Privilege {
 	return g.privProvider.MinInvokePrivilege(p.Endpoint, p.Cluster, p.Command)
 }
 
@@ -929,7 +929,7 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 	// ACL gate. PASE skips ACL: commissioning invokes arrive before
 	// the fabric's ACL entry exists (fabricIndex==0) and continue
 	// over the same PASE channel after AddNOC adopted it onto the
-	// new fabric ([contract.AuthModePASE]) — matter.js
+	// new fabric ([datatype.AuthModePASE]) — matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191
 	// keys the implicit Administer grant on the auth mode. The
 	// required privilege is per-command (RemoveFabric,

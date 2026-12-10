@@ -42,13 +42,13 @@ func TestAccessControlUnfilteredReadsRedactOtherFabrics(t *testing.T) {
 
 		other := addHarnessFabric(t, h.store, 0x0000_0000_0000_0BAD, [8]byte{9, 9, 9, 9, 9, 9, 9, 9})
 		if err := h.store.ReplaceACL(ctx, other, []store.ACLEntry{
-			{FabricIndex: other, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0xDEAD}},
-			{FabricIndex: other, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{0x0101}},
+			{FabricIndex: other, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0xDEAD}},
+			{FabricIndex: other, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Subjects: []uint64{0x0101}},
 		}); err != nil {
 			t.Fatal(err)
 		}
 		for fabric, data := range map[uint8][]byte{uint8(h.fabric): {0x17, 0x18}, uint8(other): {0x17, 0x24, 0x01, 0x07, 0x18}} {
-			fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), FabricFiltered: true})
+			fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), FabricFiltered: true})
 			if _, err := acl.MatterWrite(fctx, 0x0001, []mattercore.AccessControlExtensionEntry{{Data: data}}); err != nil {
 				t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 			}
@@ -86,7 +86,7 @@ func TestAccessControlUnfilteredReadsRedactOtherFabrics(t *testing.T) {
 		// Acl and Extension are "RW F A": an Operate subject reads neither,
 		// filtered or not.
 		if err := h.store.ReplaceACL(ctx, h.fabric, []store.ACLEntry{{
-			FabricIndex: h.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE,
+			FabricIndex: h.fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeCASE,
 			Subjects: []uint64{uint64(harnessControllerNodeID)},
 		}}); err != nil {
 			t.Fatal(err)

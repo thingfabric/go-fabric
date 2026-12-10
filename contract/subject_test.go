@@ -16,7 +16,7 @@ import (
 // not the node itself, not a peer, no fabric.
 func TestSubjectOfWithoutStampIsNoSubject(t *testing.T) {
 	s := contract.SubjectOf(context.Background())
-	if s.AuthMode != contract.AuthModeNone || s.IsPeer() || s.IsInternal() || s.IsPASE() || s.Fabric != 0 {
+	if s.AuthMode != datatype.AuthModeNone || s.IsPeer() || s.IsInternal() || s.IsPASE() || s.Fabric != 0 {
 		t.Fatalf("SubjectOf(no stamp) = %+v, want the zero subject", s)
 	}
 }
@@ -26,7 +26,7 @@ func TestSubjectOfWithoutStampIsNoSubject(t *testing.T) {
 func TestWithSubjectRoundTripCopies(t *testing.T) {
 	cats := []uint32{0x00010001}
 	eps := []datatype.EndpointNumber{1}
-	in := contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x77, CATs: cats, Group: contract.GroupSubject{Endpoints: eps}, FabricFiltered: true}
+	in := contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x77, CATs: cats, Group: contract.GroupSubject{Endpoints: eps}, FabricFiltered: true}
 	ctx := contract.WithSubject(context.Background(), in)
 	cats[0], eps[0] = 0, 9
 	got := contract.SubjectOf(ctx)
@@ -38,14 +38,14 @@ func TestWithSubjectRoundTripCopies(t *testing.T) {
 // TestSubjectAuthModePredicates pins which auth modes are peers.
 func TestSubjectAuthModePredicates(t *testing.T) {
 	for _, tc := range []struct {
-		mode                     contract.AuthMode
+		mode                     datatype.AuthMode
 		peer, internal, pase, gr bool
 	}{
-		{contract.AuthModeNone, false, false, false, false},
-		{contract.AuthModeInternal, false, true, false, false},
-		{contract.AuthModePASE, true, false, true, false},
-		{contract.AuthModeCASE, true, false, false, false},
-		{contract.AuthModeGroup, true, false, false, true},
+		{datatype.AuthModeNone, false, false, false, false},
+		{datatype.AuthModeInternal, false, true, false, false},
+		{datatype.AuthModePASE, true, false, true, false},
+		{datatype.AuthModeCASE, true, false, false, false},
+		{datatype.AuthModeGroup, true, false, false, true},
 	} {
 		s := contract.Subject{AuthMode: tc.mode}
 		if s.IsPeer() != tc.peer || s.IsInternal() != tc.internal || s.IsPASE() != tc.pase || s.IsGroup() != tc.gr {
@@ -55,10 +55,10 @@ func TestSubjectAuthModePredicates(t *testing.T) {
 			t.Errorf("%d has no name", tc.mode)
 		}
 	}
-	if contract.InternalSubject().AuthMode != contract.AuthModeInternal {
+	if contract.InternalSubject().AuthMode != datatype.AuthModeInternal {
 		t.Fatal("InternalSubject is not internal")
 	}
-	if contract.AuthMode(200).String() != "unknown" {
+	if datatype.AuthMode(200).String() != "unknown" {
 		t.Fatal("an undefined auth mode has a name")
 	}
 }
@@ -76,10 +76,10 @@ func TestFabricViewFailsClosedWithoutSubject(t *testing.T) {
 		request  bool
 	}{
 		{"internal", contract.InternalSubject(), 0, false, false},
-		{"case unfiltered", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}, 2, false, true},
-		{"case filtered", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}, 2, true, true},
-		{"pase without fabric", contract.Subject{AuthMode: contract.AuthModePASE}, 0, false, true},
-		{"group", contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 3, FabricFiltered: true}, 3, true, true},
+		{"case unfiltered", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}, 2, false, true},
+		{"case filtered", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}, 2, true, true},
+		{"pase without fabric", contract.Subject{AuthMode: datatype.AuthModePASE}, 0, false, true},
+		{"group", contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 3, FabricFiltered: true}, 3, true, true},
 		{"zero", contract.Subject{}, 0, true, true},
 		{"none with a fabric, unfiltered", contract.Subject{Fabric: 4}, 0, true, true},
 	}

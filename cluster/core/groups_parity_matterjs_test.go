@@ -51,7 +51,7 @@ func newGroupsFixture(t *testing.T, maxGroups uint16) *groupsFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &groupsFixture{ctx: contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), store: fs, gkm: gkm, mgr: mgr}
+	f := &groupsFixture{ctx: contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), store: fs, gkm: gkm, mgr: mgr}
 	if f.ep3, err = core.NewGroups(core.GroupsConfig{Endpoint: 3, Manager: mgr, IdentifyTime: func() uint16 { return f.identify }}); err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestGroupsParityMatterJS(t *testing.T) {
 			t.Errorf("GroupTable = %+v", got)
 		}
 		// Another fabric sees nothing.
-		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
+		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 		if v, ok := f.gkm.MatterRead(other, 0x0001); ok && len(v.([]core.GroupInfoMapStruct)) != 0 {
 			t.Errorf("fabric 2 sees fabric 1's groups: %+v", v)
 		}
@@ -316,8 +316,8 @@ func TestGroupsServerSurface(t *testing.T) {
 	if !slices.Equal(s.MatterDescribe().AcceptedCommands, []datatype.CommandID{0, 1, 2, 3, 4, 5}) || !slices.Equal(s.MatterDescribe().GeneratedCommands, []datatype.CommandID{0, 1, 2, 3}) {
 		t.Fatal("command lists")
 	}
-	for cmd, want := range map[uint32]contract.Privilege{0: 4, 1: 3, 2: 3, 3: 4, 4: 4, 5: 4} {
-		if got := max(contract.PrivilegeOperate, s.MatterDescribe().InvokePrivilege[datatype.CommandID(cmd)]); got != want {
+	for cmd, want := range map[uint32]datatype.Privilege{0: 4, 1: 3, 2: 3, 3: 4, 4: 4, 5: 4} {
+		if got := max(datatype.PrivilegeOperate, s.MatterDescribe().InvokePrivilege[datatype.CommandID(cmd)]); got != want {
 			t.Errorf("MinInvokePrivilege(0x%02X) = %d, want %d (groups.element.ts access)", cmd, got, want)
 		}
 	}

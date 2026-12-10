@@ -100,7 +100,7 @@ func simCamera(t *testing.T, opts cameraOptions, edit ...func(*demoCamera)) (*de
 
 // simPeer is an invoke from node 0x55 on fabric 1.
 func simPeer() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x55})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x55})
 }
 
 // simInvoke invokes a command on a camera server and returns its response

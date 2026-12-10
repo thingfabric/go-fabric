@@ -37,9 +37,9 @@ func TestACL_ReplaceAssignsPositions(t *testing.T) {
 	addTestFabric(t, s, 1, 2)
 
 	entries := []store.ACLEntry{
-		{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{10}},
-		{Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{20}},
-		{Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{30}},
+		{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{10}},
+		{Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Subjects: []uint64{20}},
+		{Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{30}},
 	}
 	if err := s.ReplaceACL(ctx, 1, entries); err != nil {
 		t.Fatalf("ReplaceACL: %v", err)
@@ -68,15 +68,15 @@ func TestACL_ReplaceIsAtomic(t *testing.T) {
 	addTestFabric(t, s, 1, 3)
 
 	first := []store.ACLEntry{
-		{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1, 2, 3}},
-		{Privilege: store.PrivilegeManage, AuthMode: store.AuthModeCASE, Subjects: []uint64{4}},
+		{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{1, 2, 3}},
+		{Privilege: datatype.PrivilegeManage, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{4}},
 	}
 	if err := s.ReplaceACL(ctx, 1, first); err != nil {
 		t.Fatalf("first ReplaceACL: %v", err)
 	}
 
 	second := []store.ACLEntry{
-		{Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{100}},
+		{Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{100}},
 	}
 	if err := s.ReplaceACL(ctx, 1, second); err != nil {
 		t.Fatalf("second ReplaceACL: %v", err)
@@ -89,7 +89,7 @@ func TestACL_ReplaceIsAtomic(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("len=%d want 1 (previous 2 entries must be gone)", len(got))
 	}
-	if got[0].Privilege != store.PrivilegeAdminister {
+	if got[0].Privilege != datatype.PrivilegeAdminister {
 		t.Errorf("Privilege=%d want Administer", got[0].Privilege)
 	}
 }
@@ -104,8 +104,8 @@ func TestACL_SubjectsWithNilTargets(t *testing.T) {
 
 	entries := []store.ACLEntry{
 		{
-			Privilege: store.PrivilegeOperate,
-			AuthMode:  store.AuthModeCASE,
+			Privilege: datatype.PrivilegeOperate,
+			AuthMode:  datatype.AuthModeCASE,
 			Subjects:  []uint64{11, 22, 33},
 			Targets:   nil,
 		},
@@ -140,8 +140,8 @@ func TestACL_SubjectsWithMultipleTargets(t *testing.T) {
 
 	entries := []store.ACLEntry{
 		{
-			Privilege: store.PrivilegeManage,
-			AuthMode:  store.AuthModeGroup,
+			Privilege: datatype.PrivilegeManage,
+			AuthMode:  datatype.AuthModeGroup,
 			Subjects:  []uint64{50, 51},
 			Targets: []store.ACLTarget{
 				{Cluster: new(datatype.ClusterID(0x0006)), Endpoint: new(datatype.EndpointNumber(1))},
@@ -184,8 +184,8 @@ func TestACL_TargetPointerFieldsRoundTrip(t *testing.T) {
 
 	entries := []store.ACLEntry{
 		{
-			Privilege: store.PrivilegeView,
-			AuthMode:  store.AuthModeCASE,
+			Privilege: datatype.PrivilegeView,
+			AuthMode:  datatype.AuthModeCASE,
 			Subjects:  []uint64{1},
 			Targets: []store.ACLTarget{
 				// All fields set.
@@ -254,15 +254,15 @@ func TestACL_PrivilegeAndAuthModeRoundTrip(t *testing.T) {
 	addTestFabric(t, s, 1, 7)
 
 	type combo struct {
-		priv store.Privilege
-		auth store.AuthMode
+		priv datatype.Privilege
+		auth datatype.AuthMode
 	}
 	combos := []combo{
-		{store.PrivilegeView, store.AuthModePASE},
-		{store.PrivilegeProxyView, store.AuthModeCASE},
-		{store.PrivilegeOperate, store.AuthModeGroup},
-		{store.PrivilegeManage, store.AuthModeCASE},
-		{store.PrivilegeAdminister, store.AuthModeCASE},
+		{datatype.PrivilegeView, datatype.AuthModePASE},
+		{datatype.PrivilegeProxyView, datatype.AuthModeCASE},
+		{datatype.PrivilegeOperate, datatype.AuthModeGroup},
+		{datatype.PrivilegeManage, datatype.AuthModeCASE},
+		{datatype.PrivilegeAdminister, datatype.AuthModeCASE},
 	}
 
 	entries := make([]store.ACLEntry, 0, len(combos))
@@ -304,7 +304,7 @@ func TestACL_RemoveFabricCascades(t *testing.T) {
 	addTestFabric(t, s, 1, 8)
 
 	entries := []store.ACLEntry{
-		{Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{999}},
+		{Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{999}},
 	}
 	if err := s.ReplaceACL(ctx, 1, entries); err != nil {
 		t.Fatalf("ReplaceACL: %v", err)
@@ -346,8 +346,8 @@ func TestACL_ReplaceWithNilTargets(t *testing.T) {
 	addTestFabric(t, s, 1, 0x31)
 
 	entries := []store.ACLEntry{
-		{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{0x11}},
-		{Privilege: store.PrivilegeManage, AuthMode: store.AuthModeGroup, Subjects: nil, Targets: []store.ACLTarget{
+		{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0x11}},
+		{Privilege: datatype.PrivilegeManage, AuthMode: datatype.AuthModeGroup, Subjects: nil, Targets: []store.ACLTarget{
 			{Endpoint: new(datatype.EndpointNumber(5))},
 		}},
 	}
@@ -363,10 +363,10 @@ func TestACL_ReplaceWithNilTargets(t *testing.T) {
 		t.Fatalf("len=%d want 2", len(list))
 	}
 	// Position ordering must be preserved.
-	if list[0].Privilege != store.PrivilegeView {
+	if list[0].Privilege != datatype.PrivilegeView {
 		t.Errorf("list[0].Privilege=%d want PrivilegeView", list[0].Privilege)
 	}
-	if list[1].AuthMode != store.AuthModeGroup {
+	if list[1].AuthMode != datatype.AuthModeGroup {
 		t.Errorf("list[1].AuthMode=%d want AuthModeGroup", list[1].AuthMode)
 	}
 }
@@ -381,9 +381,9 @@ func TestACL_ReplaceWipesPrevious(t *testing.T) {
 
 	// Insert 3 entries.
 	first := []store.ACLEntry{
-		{Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{1, 2, 3}},
-		{Privilege: store.PrivilegeOperate, AuthMode: store.AuthModePASE, Subjects: []uint64{4}},
-		{Privilege: store.PrivilegeView, AuthMode: store.AuthModeGroup},
+		{Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{1, 2, 3}},
+		{Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModePASE, Subjects: []uint64{4}},
+		{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeGroup},
 	}
 	if err := s.ReplaceACL(ctx, 1, first); err != nil {
 		t.Fatalf("ReplaceACL first: %v", err)
@@ -391,7 +391,7 @@ func TestACL_ReplaceWipesPrevious(t *testing.T) {
 
 	// Replace with 1 entry.
 	second := []store.ACLEntry{
-		{Privilege: store.PrivilegeProxyView, AuthMode: store.AuthModeCASE, Subjects: []uint64{9}},
+		{Privilege: datatype.PrivilegeProxyView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{9}},
 	}
 	if err := s.ReplaceACL(ctx, 1, second); err != nil {
 		t.Fatalf("ReplaceACL second: %v", err)
@@ -404,7 +404,7 @@ func TestACL_ReplaceWipesPrevious(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatalf("len=%d want 1 (atomic replacement)", len(list))
 	}
-	if list[0].Privilege != store.PrivilegeProxyView {
+	if list[0].Privilege != datatype.PrivilegeProxyView {
 		t.Errorf("Privilege=%d want PrivilegeProxyView", list[0].Privilege)
 	}
 }

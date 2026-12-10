@@ -466,12 +466,12 @@ var groupcastDescription = contract.ClusterDescription{
 		groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
 		groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
 	},
-	InvokePrivilege: map[datatype.CommandID]contract.Privilege{
-		groupcastCmdJoinGroup:             contract.PrivilegeManage,
-		groupcastCmdLeaveGroup:            contract.PrivilegeManage,
-		groupcastCmdUpdateGroupKey:        contract.PrivilegeManage,
-		groupcastCmdConfigureAuxiliaryACL: contract.PrivilegeAdminister,
-		groupcastCmdGroupcastTesting:      contract.PrivilegeAdminister,
+	InvokePrivilege: map[datatype.CommandID]datatype.Privilege{
+		groupcastCmdJoinGroup:             datatype.PrivilegeManage,
+		groupcastCmdLeaveGroup:            datatype.PrivilegeManage,
+		groupcastCmdUpdateGroupKey:        datatype.PrivilegeManage,
+		groupcastCmdConfigureAuxiliaryACL: datatype.PrivilegeAdminister,
+		groupcastCmdGroupcastTesting:      datatype.PrivilegeAdminister,
 	},
 }
 
@@ -528,7 +528,7 @@ func (g *Groupcast) requireAdmin(ctx context.Context) error {
 	g.mu.RLock()
 	ep := g.endpoint
 	g.mu.RUnlock()
-	if !im.AuthorityAt(ctx, ep, GroupcastClusterID, 5).IsSuccess() {
+	if !im.AuthorityAt(ctx, ep, GroupcastClusterID, datatype.PrivilegeAdminister).IsSuccess() {
 		return groupcastErr(im.StatusUnsupportedAccess, "Admin privilege required for key or ACL operations")
 	}
 	return nil

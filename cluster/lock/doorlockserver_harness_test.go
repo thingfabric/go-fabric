@@ -570,7 +570,7 @@ func nextIndex(n *spec.Nullable[uint16]) *uint16 {
 
 // withPairFabric is a local request context on the pair's fabric.
 func withPairFabric() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: pairFabric})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: pairFabric})
 }
 
 // nullFabric and nullNode are the null FabricIndex and SourceNode of an

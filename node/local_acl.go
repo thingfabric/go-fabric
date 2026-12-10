@@ -24,7 +24,7 @@ import (
 func (n *Node) addLocalOperateEntry(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber, cluster datatype.ClusterID, event string) bool {
 	ep, cl := epID, cluster
 	added, err := n.root.AccessControl.EnsureEntry(ctx, contract.ACLEntry{
-		FabricIndex: fabricIndex, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeCASE,
+		FabricIndex: fabricIndex, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeCASE,
 		Targets: []contract.ACLTarget{{Endpoint: &ep, Cluster: &cl}},
 	})
 	if err != nil {

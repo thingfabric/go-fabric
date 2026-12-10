@@ -46,7 +46,7 @@ func (b *Bridge) sessionSubject(sessionID datatype.SessionID, fabricFiltered boo
 		// the latter.
 		return contract.Subject{}
 	}
-	if d.AuthMode != contract.AuthModePASE && d.AuthMode != contract.AuthModeCASE {
+	if d.AuthMode != datatype.AuthModePASE && d.AuthMode != datatype.AuthModeCASE {
 		// A secure session is PASE or CASE; a descriptor that says
 		// neither describes no subject the gates know how to judge.
 		return contract.Subject{}

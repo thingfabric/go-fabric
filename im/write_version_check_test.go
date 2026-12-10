@@ -48,7 +48,7 @@ func TestReachesWriteGates(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			d := &statusDispatcher{labelDispatcher: labelDispatcher{values: map[uint32]string{}}, status: tc.status}
-			if got := reachesWriteGates(context.Background(), d, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}, path(tc.attr)); got != tc.want {
+			if got := reachesWriteGates(context.Background(), d, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}, path(tc.attr)); got != tc.want {
 				t.Fatalf("reachesWriteGates = %v, want %v", got, tc.want)
 			}
 		})

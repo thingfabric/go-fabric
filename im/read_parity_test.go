@@ -424,7 +424,7 @@ type aclDispatcher struct {
 	allowedCluster uint32
 }
 
-func (d *aclDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ uint8) StatusCode {
+func (d *aclDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.Privilege) StatusCode {
 	fabricIndex := subject.Fabric
 	if fabricIndex == 0 {
 		return StatusSuccess // PASE bypass
@@ -458,7 +458,7 @@ func TestHandleReadRequest_ACL_CASEDenied(t *testing.T) {
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x0300, HasCluster: true, Attribute: 0x0000, HasAttribute: true},
 		},
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}) // fabricIndex=1
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}) // fabricIndex=1
 	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1", len(rd.Reports))
@@ -487,7 +487,7 @@ func TestHandleReadRequest_ACL_CASEAllowed(t *testing.T) {
 			{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0x0000, HasAttribute: true},
 		},
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}) // fabricIndex=1
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}) // fabricIndex=1
 	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1", len(rd.Reports))
@@ -517,7 +517,7 @@ func TestHandleReadRequest_ACL_PASEBypass(t *testing.T) {
 		},
 	}
 	// fabricIndex==0 and auth mode PASE → PASE session before AddNOC
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, FabricFiltered: true})
 	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1", len(rd.Reports))
@@ -544,7 +544,7 @@ func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
 	}
 	attr := ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0x0000, HasAttribute: true}
 	cmd := ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Command: 0x01, HasCommand: true}
-	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, FabricFiltered: true})
+	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, FabricFiltered: true})
 
 	rd := HandleReadRequest(noFabric, d, contract.SubjectOf(noFabric), ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}})
 	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != StatusUnsupportedAccess {
@@ -563,7 +563,7 @@ func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
 	// implicit Administer grant (FabricAccessControl.ts:189-191).
 	pase := contract.WithSubject(noFabric, func() contract.Subject {
 		s := contract.SubjectOf(noFabric)
-		s.AuthMode = contract.AuthModePASE
+		s.AuthMode = datatype.AuthModePASE
 		return s
 	}())
 	if rd := HandleReadRequest(pase, d, contract.SubjectOf(pase), ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}}); len(rd.Reports) != 1 || rd.Reports[0].IsStatus {

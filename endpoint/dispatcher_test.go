@@ -1101,7 +1101,7 @@ func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 func TestReadOneListedWithoutValueFails(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0xFFF1_FC40, readOK: false}
-	for _, ctx := range []context.Context{context.Background(), contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})} {
+	for _, ctx := range []context.Context{context.Background(), contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})} {
 		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0010)); r.Status != im.StatusFailure {
 			t.Errorf("listed attribute: status = %v, want FAILURE", r.Status)
 		}

@@ -156,7 +156,7 @@ func TestAuxiliaryEventOnlyForAKnownFabric(t *testing.T) {
 // none.
 func TestAuxiliaryEventAdminNode(t *testing.T) {
 	t.Parallel()
-	base := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	base := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	for _, tc := range []struct {
 		name string
 		ctx  context.Context
@@ -165,7 +165,7 @@ func TestAuxiliaryEventAdminNode(t *testing.T) {
 		{"CASE subject", contract.WithSubject(base, func() contract.Subject { s := contract.SubjectOf(base); s.NodeID = 0xA1; s.CATs = nil; return s }()), 0xA1},
 		{"PASE", contract.WithSubject(base, func() contract.Subject {
 			s := contract.SubjectOf(base)
-			s.AuthMode = contract.AuthModePASE
+			s.AuthMode = datatype.AuthModePASE
 			s.NodeID = 0xA1
 			s.CATs = nil
 			return s

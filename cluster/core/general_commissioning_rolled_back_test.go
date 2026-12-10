@@ -66,7 +66,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 	}
 	arm := func(t *testing.T, r *rig, seconds uint16) {
 		t.Helper()
-		resp, err := r.gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+		resp, err := r.gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 		if err != nil {
 			t.Fatalf("ArmFailSafe(%d): %v", seconds, err)
 		}

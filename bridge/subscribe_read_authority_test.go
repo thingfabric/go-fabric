@@ -26,7 +26,7 @@ func TestDeniedSubscriberDrivesNoServerRead(t *testing.T) {
 		nw := newTestNet()
 		ctrl := newFakeController(t, nw, newResumeFabric(t))
 		dev := startResumeDeviceWith(t, nw, st, []store.ACLEntry{{
-			FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+			FabricIndex: resumeFabricIndex, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE,
 			Subjects: []uint64{resumeCtrlNode}, Targets: []store.ACLTarget{{Cluster: &aclCluster}},
 		}}, []contract.ClusterServer{srv}, nil)
 		ctrl.setBridge(dev.addr(t))
@@ -66,7 +66,7 @@ func TestDeniedPathsAheadOfTheGrantedOneDriveNoServerRead(t *testing.T) {
 		nw := newTestNet()
 		ctrl := newFakeController(t, nw, newResumeFabric(t))
 		dev := startResumeDeviceWith(t, nw, st, []store.ACLEntry{{
-			FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+			FabricIndex: resumeFabricIndex, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE,
 			Subjects: []uint64{resumeCtrlNode}, Targets: []store.ACLTarget{{Cluster: &aclCluster}},
 		}}, []contract.ClusterServer{srv}, nil)
 		ctrl.setBridge(dev.addr(t))

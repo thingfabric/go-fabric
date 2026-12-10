@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -34,7 +35,7 @@ func TestChunkStoredAfterTheSessionClosedHoldsNothing(t *testing.T) {
 		if tx == nil {
 			t.Fatal("no transaction")
 		}
-		im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
+		im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), tx)), im.WriteRequest{
 			MoreChunkedMessages: true,
 			Writes:              []im.AttributeWrite{{Path: p, Value: im.AttributeValue{Value: "x"}}},
 		})
@@ -44,7 +45,7 @@ func TestChunkStoredAfterTheSessionClosedHoldsNothing(t *testing.T) {
 			t.Errorf("the closed session keeps %d chunked writes", n)
 		}
 		otherTx := b.routing.writeTransaction(mrp.ExchangeKey{SessionID: other, ExchangeID: 2}, false, monoOf(now))
-		resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), otherTx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), otherTx)), im.WriteRequest{
+		resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), otherTx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), otherTx)), im.WriteRequest{
 			Writes: []im.AttributeWrite{{Path: p, Value: im.AttributeValue{Value: "x"}}},
 		}).Response
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != im.StatusSuccess {

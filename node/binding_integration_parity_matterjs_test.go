@@ -388,8 +388,8 @@ func boundLight(t *testing.T) *boundLightSite {
 	lf := fabrics[0]
 	// "grant-operate": any CASE subject of the fabric operates the light.
 	if err := s.lightDev.Node().Store().ReplaceACL(parityCtx(t), lf.FabricIndex, []store.ACLEntry{
-		{FabricIndex: lf.FabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(bridgetest.DefaultControllerNodeID)}},
-		{FabricIndex: lf.FabricIndex, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE},
+		{FabricIndex: lf.FabricIndex, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(bridgetest.DefaultControllerNodeID)}},
+		{FabricIndex: lf.FabricIndex, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeCASE},
 	}); err != nil {
 		t.Fatal(err)
 	}

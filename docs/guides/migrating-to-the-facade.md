@@ -96,7 +96,7 @@ seams that left `internal/`. The routes a host meets most:
 | a nil `OTAConfig.Applier` that installed in place | `node.ErrOTAApplierRequired`: the host's applier is required; `OTAConfig.CanConsent` (default false) says whether it can ask the user |
 | `NewServer`, `New…Server`, a panicking twin, positional parameters, `SetLogger` / `SetClock` after construction | `New<Cluster>(<Cluster>Config) (*T, error)` in every server package (`thermo.NewThermostat`, `core.NewIdentify(core.IdentifyConfig{…})`, …) |
 | `SetAttributes(map[datatype.AttributeID]any)` on a server | the typed server's `Set(patch)`; on a `specserver.Server` `SetAttributes(patch)`, `SetAttributesFrom(origin, patch)`, `SetAttributesKept(origin, patch, keep)` and the transaction `Begin()` (`Tx`); a wrapper that saves or emits around every store path sets `specserver.Config.AroundStore` |
-| an alias of a lower layer's type outside the facade (`fabrictest.ReadRequest`, `fabrictest.Privilege`, `handshake.PeerAddress`, `cluster.DataVersionTracker`, `cluster.AttrGlobal…`, `endpointtest.FakeStore`, …) | the type itself (`client.ReadPaths`, `store.Privilege`, `exchange.PeerAddress`, `contract.DataVersionTracker`, `spec.Attr…`, `endpoint/memstore.Store`); aliases remain in `node`, `controller`, `device` and `controller/client` only |
+| an alias of a lower layer's type outside the facade (`fabrictest.ReadRequest`, `fabrictest.Privilege`, `handshake.PeerAddress`, `cluster.DataVersionTracker`, `cluster.AttrGlobal…`, `endpointtest.FakeStore`, …) | the type itself (`client.ReadPaths`, `datatype.Privilege`, `exchange.PeerAddress`, `contract.DataVersionTracker`, `spec.Attr…`, `endpoint/memstore.Store`); aliases remain in `node`, `controller`, `device` and `controller/client` only |
 
 ## Moved after v0.33.0: the server runtime to `cluster/specserver`
 
@@ -493,7 +493,7 @@ stops importing `client/interaction`, `im` and `tlv` this way:
 | `Cluster.Decoded(attr)` compared with a widened integer (`== uint64(20)`) | `<cluster>def.StateFrom(ep.Cluster(<cluster>def.ClusterID))`: the generated `State`, every field in its own type, and the attributes the image lacks; `StateFrom(report.Values(ep, cluster))` for one report |
 | `got.Value.El.Bool` on `fabrictest.Read` | `fabrictest.ReadCluster(ctx, pair, ep, cluster)` and the generated `StateFrom` |
 | the nine-package controller stack (`store`, `ca`, `commissioner`, `transport/udp`, `client/exchange`, `client/discovery`, `client/peer`, `client/interaction`, `controller/client`) | `controller.New(ctx, controller.Config{DB, Attestation, …})`, `Controller.Pair(ctx, code, …)`, `Controller.Nodes`, `Controller.Close` |
-| `store.Privilege` for `Pair.Grant` | `fabrictest.Privilege` and `fabrictest.PrivilegeView` … `PrivilegeAdminister` |
+| `store.Privilege` for `Pair.Grant` | `datatype.Privilege` and `datatype.PrivilegeView` … `PrivilegeAdminister` |
 
 One value changed: `Cluster.Decoded` of a nullable struct attribute
 returns the generated struct now, as it does for a non-nullable one,

@@ -590,7 +590,7 @@ func (b *Bridge) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datat
 // the results the requesting subject (carried in ctx,
 // [contract.SubjectOf]) is authorized to read, mirroring the per-result
 // ACL gate in [im.HandleReadRequest]. A PASE session — fabricIndex==0
-// before AddNOC, [contract.AuthModePASE] after it adopted the session
+// before AddNOC, [datatype.AuthModePASE] after it adopted the session
 // onto the new fabric — returns every result; the zero subject none; any
 // other session what the dispatcher's access check grants it.
 //
@@ -665,14 +665,14 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 	if subject.IsPASE() {
 		return ctx
 	}
-	refuse := func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
+	refuse := func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
 		return im.StatusUnsupportedAccess
 	}
 	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		return im.WithAuthority(ctx, refuse)
 	}
 	base := ctx
-	return im.WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) im.StatusCode {
+	return im.WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) im.StatusCode {
 		return dispatcher.CheckACL(base, subject, endpoint, clusterID, privilege)
 	})
 }
@@ -891,7 +891,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 	}
 	readCtx := contract.WithSubject(ctx, target.subject)
 	granted, asked := false, false
-	attrCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) im.StatusCode {
+	attrCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) im.StatusCode {
 		asked = true
 		if granted {
 			// The walk's answer is known; read nothing more.
@@ -929,7 +929,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 		return false, served
 	}
 	auth := b.eventReadAuthorizer(dispatcher, target.subject)
-	eventCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, _ uint8) im.StatusCode {
+	eventCtx := im.WithAuthority(readCtx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.Privilege) im.StatusCode {
 		asked = true
 		if granted {
 			return im.StatusUnsupportedAccess

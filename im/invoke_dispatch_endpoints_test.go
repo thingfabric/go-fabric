@@ -40,14 +40,14 @@ func (*gateDispatcher) CommandPathStatus(p ConcreteCommandPath) StatusCode {
 	return StatusUnsupportedCluster
 }
 
-func (*gateDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege uint8) StatusCode {
+func (*gateDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege datatype.Privilege) StatusCode {
 	if endpoint == 2 || privilege > 3 {
 		return StatusUnsupportedAccess
 	}
 	return StatusSuccess
 }
 
-func (*gateDispatcher) MinInvokePrivilege(_ datatype.EndpointNumber, cluster datatype.ClusterID, _ datatype.CommandID) uint8 {
+func (*gateDispatcher) MinInvokePrivilege(_ datatype.EndpointNumber, cluster datatype.ClusterID, _ datatype.CommandID) datatype.Privilege {
 	if cluster == 0x0004 {
 		return 4
 	}
@@ -93,7 +93,7 @@ func (*gateDispatcher) EventPathStatus(p ConcreteEventPath) StatusCode {
 // wildcard invoke runs on the targets only.
 func TestDispatchEndpoints(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x55})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x55})
 	d := &gateDispatcher{}
 	cmd := func(ep datatype.EndpointNumber, has bool, cluster datatype.ClusterID, command datatype.CommandID) CommandInvocation {
 		return CommandInvocation{Path: ConcreteCommandPath{Endpoint: ep, Cluster: cluster, Command: command, HasEndpoint: has, HasCluster: true, HasCommand: true}}
@@ -124,7 +124,7 @@ func TestDispatchEndpoints(t *testing.T) {
 func TestDeniedEventPathStatusesExistence(t *testing.T) {
 	t.Parallel()
 	d := &gateDispatcher{}
-	auth := EventReadAuthorizer{Checker: d, Paths: d, Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x55}}
+	auth := EventReadAuthorizer{Checker: d, Paths: d, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x55}}
 	got := DeniedEventPathStatuses(context.Background(), auth, []ConcreteEventPath{
 		{Endpoint: 3, Cluster: 0x0028, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true},
 		{Endpoint: 0, Cluster: 0x0028, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true},

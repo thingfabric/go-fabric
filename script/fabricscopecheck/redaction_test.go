@@ -404,7 +404,7 @@ func TestGeneratedDefinitionsDeclareTheTablesScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	compared := 0
-	for id := range schema.ClusterNames {
+	for id := range schema.Clusters() {
 		def := spec.Lookup(id)
 		if def == nil {
 			continue

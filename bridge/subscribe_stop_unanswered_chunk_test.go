@@ -49,7 +49,7 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 			t.Fatalf("Subscribe: %v", err)
 		}
 		b.routing.subTargets.Store(sub.ID, subTarget{
-			subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 23, sessionID: sessionID, peerInitiator: true,
 		})
@@ -113,7 +113,7 @@ func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 			exchangeID:          24,
 			sessionID:           sessionID,
 			peerInitiator:       true,
-			subject:             contract.Subject{AuthMode: contract.AuthModePASE},
+			subject:             contract.Subject{AuthMode: datatype.AuthModePASE},
 		})
 		returned := make(chan struct{})
 		go func() {

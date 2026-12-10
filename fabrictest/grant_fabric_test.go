@@ -48,7 +48,7 @@ func TestGrantRewritesThePairsFabricOnly(t *testing.T) {
 	if err != nil || len(before) == 0 {
 		t.Fatalf("fabric A's ACL before: %v, %v", before, err)
 	}
-	if err := b.Grant(ctx, store.PrivilegeView); err != nil {
+	if err := b.Grant(ctx, datatype.PrivilegeView); err != nil {
 		t.Fatal(err)
 	}
 	after, err := dev.Node().Store().ListACL(ctx, datatype.FabricIndex(idxA))

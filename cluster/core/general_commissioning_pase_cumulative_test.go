@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
@@ -56,7 +57,7 @@ func TestGencomm_PASEAutoArmStartsTheCumulativeLimit(t *testing.T) {
 		t.Parallel()
 		clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 		gc := newGencomm(t, core.GeneralCommissioningConfig{Clock: clk})
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 		_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
 		clk.StepWall(50 * time.Second)
 		resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900})

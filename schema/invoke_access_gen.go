@@ -110,236 +110,236 @@ var fabricScopedInvokePaths = map[datatype.ClusterID]map[datatype.CommandID]stru
 // elevatedInvokePrivileges lists every request command whose effective
 // invoke privilege (writePriv) in parity/schema.json is above the Operate
 // default: 4 Manage ("M") or 5 Administer ("A").
-var elevatedInvokePrivileges = map[datatype.ClusterID]map[datatype.CommandID]uint8{
+var elevatedInvokePrivileges = map[datatype.ClusterID]map[datatype.CommandID]datatype.Privilege{
 	0x0003: { // Identify
-		0x00: PrivilegeManage, // Identify
-		0x40: PrivilegeManage, // TriggerEffect
+		0x00: datatype.PrivilegeManage, // Identify
+		0x40: datatype.PrivilegeManage, // TriggerEffect
 	},
 	0x0004: { // Groups
-		0x00: PrivilegeManage, // AddGroup
-		0x03: PrivilegeManage, // RemoveGroup
-		0x04: PrivilegeManage, // RemoveAllGroups
-		0x05: PrivilegeManage, // AddGroupIfIdentifying
+		0x00: datatype.PrivilegeManage, // AddGroup
+		0x03: datatype.PrivilegeManage, // RemoveGroup
+		0x04: datatype.PrivilegeManage, // RemoveAllGroups
+		0x05: datatype.PrivilegeManage, // AddGroupIfIdentifying
 	},
 	0x001F: { // AccessControl
-		0x00: PrivilegeAdminister, // ReviewFabricRestrictions
+		0x00: datatype.PrivilegeAdminister, // ReviewFabricRestrictions
 	},
 	0x002A: { // OtaSoftwareUpdateRequestor
-		0x00: PrivilegeAdminister, // AnnounceOtaProvider
+		0x00: datatype.PrivilegeAdminister, // AnnounceOtaProvider
 	},
 	0x0030: { // GeneralCommissioning
-		0x00: PrivilegeAdminister, // ArmFailSafe
-		0x02: PrivilegeAdminister, // SetRegulatoryConfig
-		0x04: PrivilegeAdminister, // CommissioningComplete
-		0x06: PrivilegeAdminister, // SetTcAcknowledgements
+		0x00: datatype.PrivilegeAdminister, // ArmFailSafe
+		0x02: datatype.PrivilegeAdminister, // SetRegulatoryConfig
+		0x04: datatype.PrivilegeAdminister, // CommissioningComplete
+		0x06: datatype.PrivilegeAdminister, // SetTcAcknowledgements
 	},
 	0x0031: { // NetworkCommissioning
-		0x00: PrivilegeAdminister, // ScanNetworks
-		0x02: PrivilegeAdminister, // AddOrUpdateWiFiNetwork
-		0x03: PrivilegeAdminister, // AddOrUpdateThreadNetwork
-		0x04: PrivilegeAdminister, // RemoveNetwork
-		0x06: PrivilegeAdminister, // ConnectNetwork
-		0x08: PrivilegeAdminister, // ReorderNetwork
+		0x00: datatype.PrivilegeAdminister, // ScanNetworks
+		0x02: datatype.PrivilegeAdminister, // AddOrUpdateWiFiNetwork
+		0x03: datatype.PrivilegeAdminister, // AddOrUpdateThreadNetwork
+		0x04: datatype.PrivilegeAdminister, // RemoveNetwork
+		0x06: datatype.PrivilegeAdminister, // ConnectNetwork
+		0x08: datatype.PrivilegeAdminister, // ReorderNetwork
 	},
 	0x0033: { // GeneralDiagnostics
-		0x00: PrivilegeManage, // TestEventTrigger
-		0x03: PrivilegeManage, // PayloadTestRequest
+		0x00: datatype.PrivilegeManage, // TestEventTrigger
+		0x03: datatype.PrivilegeManage, // PayloadTestRequest
 	},
 	0x0034: { // SoftwareDiagnostics
-		0x00: PrivilegeManage, // ResetWatermarks
+		0x00: datatype.PrivilegeManage, // ResetWatermarks
 	},
 	0x0035: { // ThreadNetworkDiagnostics
-		0x00: PrivilegeManage, // ResetCounts
+		0x00: datatype.PrivilegeManage, // ResetCounts
 	},
 	0x0037: { // EthernetNetworkDiagnostics
-		0x00: PrivilegeManage, // ResetCounts
+		0x00: datatype.PrivilegeManage, // ResetCounts
 	},
 	0x0038: { // TimeSynchronization
-		0x00: PrivilegeAdminister, // SetUtcTime
-		0x01: PrivilegeAdminister, // SetTrustedTimeSource
-		0x02: PrivilegeManage,     // SetTimeZone
-		0x04: PrivilegeManage,     // SetDstOffset
-		0x05: PrivilegeAdminister, // SetDefaultNtp
+		0x00: datatype.PrivilegeAdminister, // SetUtcTime
+		0x01: datatype.PrivilegeAdminister, // SetTrustedTimeSource
+		0x02: datatype.PrivilegeManage,     // SetTimeZone
+		0x04: datatype.PrivilegeManage,     // SetDstOffset
+		0x05: datatype.PrivilegeAdminister, // SetDefaultNtp
 	},
 	0x003C: { // AdministratorCommissioning
-		0x00: PrivilegeAdminister, // OpenCommissioningWindow
-		0x01: PrivilegeAdminister, // OpenBasicCommissioningWindow
-		0x02: PrivilegeAdminister, // RevokeCommissioning
+		0x00: datatype.PrivilegeAdminister, // OpenCommissioningWindow
+		0x01: datatype.PrivilegeAdminister, // OpenBasicCommissioningWindow
+		0x02: datatype.PrivilegeAdminister, // RevokeCommissioning
 	},
 	0x003E: { // OperationalCredentials
-		0x00: PrivilegeAdminister, // AttestationRequest
-		0x02: PrivilegeAdminister, // CertificateChainRequest
-		0x04: PrivilegeAdminister, // CsrRequest
-		0x06: PrivilegeAdminister, // AddNoc
-		0x07: PrivilegeAdminister, // UpdateNoc
-		0x09: PrivilegeAdminister, // UpdateFabricLabel
-		0x0A: PrivilegeAdminister, // RemoveFabric
-		0x0B: PrivilegeAdminister, // AddTrustedRootCertificate
-		0x0C: PrivilegeAdminister, // SetVidVerificationStatement
-		0x0D: PrivilegeAdminister, // SignVidVerificationRequest
+		0x00: datatype.PrivilegeAdminister, // AttestationRequest
+		0x02: datatype.PrivilegeAdminister, // CertificateChainRequest
+		0x04: datatype.PrivilegeAdminister, // CsrRequest
+		0x06: datatype.PrivilegeAdminister, // AddNoc
+		0x07: datatype.PrivilegeAdminister, // UpdateNoc
+		0x09: datatype.PrivilegeAdminister, // UpdateFabricLabel
+		0x0A: datatype.PrivilegeAdminister, // RemoveFabric
+		0x0B: datatype.PrivilegeAdminister, // AddTrustedRootCertificate
+		0x0C: datatype.PrivilegeAdminister, // SetVidVerificationStatement
+		0x0D: datatype.PrivilegeAdminister, // SignVidVerificationRequest
 	},
 	0x003F: { // GroupKeyManagement
-		0x00: PrivilegeAdminister, // KeySetWrite
-		0x01: PrivilegeAdminister, // KeySetRead
-		0x03: PrivilegeAdminister, // KeySetRemove
-		0x04: PrivilegeAdminister, // KeySetReadAllIndices
+		0x00: datatype.PrivilegeAdminister, // KeySetWrite
+		0x01: datatype.PrivilegeAdminister, // KeySetRead
+		0x03: datatype.PrivilegeAdminister, // KeySetRemove
+		0x04: datatype.PrivilegeAdminister, // KeySetReadAllIndices
 	},
 	0x0046: { // IcdManagement
-		0x00: PrivilegeManage, // RegisterClient
-		0x02: PrivilegeManage, // UnregisterClient
+		0x00: datatype.PrivilegeManage, // RegisterClient
+		0x02: datatype.PrivilegeManage, // UnregisterClient
 	},
 	0x0062: { // ScenesManagement
-		0x00: PrivilegeManage, // AddScene
-		0x02: PrivilegeManage, // RemoveScene
-		0x03: PrivilegeManage, // RemoveAllScenes
-		0x04: PrivilegeManage, // StoreScene
-		0x40: PrivilegeManage, // CopyScene
+		0x00: datatype.PrivilegeManage, // AddScene
+		0x02: datatype.PrivilegeManage, // RemoveScene
+		0x03: datatype.PrivilegeManage, // RemoveAllScenes
+		0x04: datatype.PrivilegeManage, // StoreScene
+		0x40: datatype.PrivilegeManage, // CopyScene
 	},
 	0x0065: { // Groupcast
-		0x00: PrivilegeManage,     // JoinGroup
-		0x01: PrivilegeManage,     // LeaveGroup
-		0x03: PrivilegeManage,     // UpdateGroupKey
-		0x04: PrivilegeAdminister, // ConfigureAuxiliaryAcl
-		0x05: PrivilegeAdminister, // GroupcastTesting
+		0x00: datatype.PrivilegeManage,     // JoinGroup
+		0x01: datatype.PrivilegeManage,     // LeaveGroup
+		0x03: datatype.PrivilegeManage,     // UpdateGroupKey
+		0x04: datatype.PrivilegeAdminister, // ConfigureAuxiliaryAcl
+		0x05: datatype.PrivilegeAdminister, // GroupcastTesting
 	},
 	0x0094: { // WaterHeaterManagement
-		0x00: PrivilegeManage, // Boost
-		0x01: PrivilegeManage, // CancelBoost
+		0x00: datatype.PrivilegeManage, // Boost
+		0x01: datatype.PrivilegeManage, // CancelBoost
 	},
 	0x0101: { // DoorLock
-		0x0B: PrivilegeAdminister, // SetWeekDaySchedule
-		0x0C: PrivilegeAdminister, // GetWeekDaySchedule
-		0x0D: PrivilegeAdminister, // ClearWeekDaySchedule
-		0x0E: PrivilegeAdminister, // SetYearDaySchedule
-		0x0F: PrivilegeAdminister, // GetYearDaySchedule
-		0x10: PrivilegeAdminister, // ClearYearDaySchedule
-		0x11: PrivilegeAdminister, // SetHolidaySchedule
-		0x12: PrivilegeAdminister, // GetHolidaySchedule
-		0x13: PrivilegeAdminister, // ClearHolidaySchedule
-		0x1A: PrivilegeAdminister, // SetUser
-		0x1B: PrivilegeAdminister, // GetUser
-		0x1D: PrivilegeAdminister, // ClearUser
-		0x22: PrivilegeAdminister, // SetCredential
-		0x24: PrivilegeAdminister, // GetCredentialStatus
-		0x26: PrivilegeAdminister, // ClearCredential
-		0x28: PrivilegeAdminister, // SetAliroReaderConfig
-		0x29: PrivilegeAdminister, // ClearAliroReaderConfig
+		0x0B: datatype.PrivilegeAdminister, // SetWeekDaySchedule
+		0x0C: datatype.PrivilegeAdminister, // GetWeekDaySchedule
+		0x0D: datatype.PrivilegeAdminister, // ClearWeekDaySchedule
+		0x0E: datatype.PrivilegeAdminister, // SetYearDaySchedule
+		0x0F: datatype.PrivilegeAdminister, // GetYearDaySchedule
+		0x10: datatype.PrivilegeAdminister, // ClearYearDaySchedule
+		0x11: datatype.PrivilegeAdminister, // SetHolidaySchedule
+		0x12: datatype.PrivilegeAdminister, // GetHolidaySchedule
+		0x13: datatype.PrivilegeAdminister, // ClearHolidaySchedule
+		0x1A: datatype.PrivilegeAdminister, // SetUser
+		0x1B: datatype.PrivilegeAdminister, // GetUser
+		0x1D: datatype.PrivilegeAdminister, // ClearUser
+		0x22: datatype.PrivilegeAdminister, // SetCredential
+		0x24: datatype.PrivilegeAdminister, // GetCredentialStatus
+		0x26: datatype.PrivilegeAdminister, // ClearCredential
+		0x28: datatype.PrivilegeAdminister, // SetAliroReaderConfig
+		0x29: datatype.PrivilegeAdminister, // ClearAliroReaderConfig
 	},
 	0x0104: { // ClosureControl
-		0x02: PrivilegeManage, // Calibrate
+		0x02: datatype.PrivilegeManage, // Calibrate
 	},
 	0x0201: { // Thermostat
-		0x07: PrivilegeManage, // AddThermostatSuggestion
-		0x08: PrivilegeManage, // RemoveThermostatSuggestion
+		0x07: datatype.PrivilegeManage, // AddThermostatSuggestion
+		0x08: datatype.PrivilegeManage, // RemoveThermostatSuggestion
 	},
 	0x0451: { // WiFiNetworkManagement
-		0x00: PrivilegeManage, // NetworkPassphraseRequest
+		0x00: datatype.PrivilegeManage, // NetworkPassphraseRequest
 	},
 	0x0452: { // ThreadBorderRouterManagement
-		0x00: PrivilegeManage, // GetActiveDatasetRequest
-		0x01: PrivilegeManage, // GetPendingDatasetRequest
-		0x03: PrivilegeManage, // SetActiveDatasetRequest
-		0x04: PrivilegeManage, // SetPendingDatasetRequest
+		0x00: datatype.PrivilegeManage, // GetActiveDatasetRequest
+		0x01: datatype.PrivilegeManage, // GetPendingDatasetRequest
+		0x03: datatype.PrivilegeManage, // SetActiveDatasetRequest
+		0x04: datatype.PrivilegeManage, // SetPendingDatasetRequest
 	},
 	0x0453: { // ThreadNetworkDirectory
-		0x00: PrivilegeManage, // AddNetwork
-		0x01: PrivilegeManage, // RemoveNetwork
-		0x02: PrivilegeManage, // GetOperationalDataset
+		0x00: datatype.PrivilegeManage, // AddNetwork
+		0x01: datatype.PrivilegeManage, // RemoveNetwork
+		0x02: datatype.PrivilegeManage, // GetOperationalDataset
 	},
 	0x0507: { // MediaInput
-		0x03: PrivilegeManage, // RenameInput
+		0x03: datatype.PrivilegeManage, // RenameInput
 	},
 	0x050B: { // AudioOutput
-		0x01: PrivilegeManage, // RenameOutput
+		0x01: datatype.PrivilegeManage, // RenameOutput
 	},
 	0x050E: { // AccountLogin
-		0x00: PrivilegeAdminister, // GetSetupPin
-		0x02: PrivilegeAdminister, // Login
+		0x00: datatype.PrivilegeAdminister, // GetSetupPin
+		0x02: datatype.PrivilegeAdminister, // Login
 	},
 	0x050F: { // ContentControl
-		0x00: PrivilegeManage,     // UpdatePin
-		0x01: PrivilegeAdminister, // ResetPin
-		0x03: PrivilegeManage,     // Enable
-		0x04: PrivilegeManage,     // Disable
-		0x06: PrivilegeManage,     // SetScreenDailyTime
-		0x07: PrivilegeManage,     // BlockUnratedContent
-		0x08: PrivilegeManage,     // UnblockUnratedContent
-		0x09: PrivilegeManage,     // SetOnDemandRatingThreshold
-		0x0A: PrivilegeManage,     // SetScheduledContentRatingThreshold
-		0x0B: PrivilegeManage,     // AddBlockChannels
-		0x0C: PrivilegeManage,     // RemoveBlockChannels
-		0x0D: PrivilegeManage,     // AddBlockApplications
-		0x0E: PrivilegeManage,     // RemoveBlockApplications
-		0x0F: PrivilegeManage,     // SetBlockContentTimeWindow
-		0x10: PrivilegeManage,     // RemoveBlockContentTimeWindow
+		0x00: datatype.PrivilegeManage,     // UpdatePin
+		0x01: datatype.PrivilegeAdminister, // ResetPin
+		0x03: datatype.PrivilegeManage,     // Enable
+		0x04: datatype.PrivilegeManage,     // Disable
+		0x06: datatype.PrivilegeManage,     // SetScreenDailyTime
+		0x07: datatype.PrivilegeManage,     // BlockUnratedContent
+		0x08: datatype.PrivilegeManage,     // UnblockUnratedContent
+		0x09: datatype.PrivilegeManage,     // SetOnDemandRatingThreshold
+		0x0A: datatype.PrivilegeManage,     // SetScheduledContentRatingThreshold
+		0x0B: datatype.PrivilegeManage,     // AddBlockChannels
+		0x0C: datatype.PrivilegeManage,     // RemoveBlockChannels
+		0x0D: datatype.PrivilegeManage,     // AddBlockApplications
+		0x0E: datatype.PrivilegeManage,     // RemoveBlockApplications
+		0x0F: datatype.PrivilegeManage,     // SetBlockContentTimeWindow
+		0x10: datatype.PrivilegeManage,     // RemoveBlockContentTimeWindow
 	},
 	0x0550: { // ZoneManagement
-		0x00: PrivilegeManage, // CreateTwoDCartesianZone
-		0x02: PrivilegeManage, // UpdateTwoDCartesianZone
-		0x03: PrivilegeManage, // RemoveZone
-		0x04: PrivilegeManage, // CreateOrUpdateTrigger
-		0x05: PrivilegeManage, // RemoveTrigger
+		0x00: datatype.PrivilegeManage, // CreateTwoDCartesianZone
+		0x02: datatype.PrivilegeManage, // UpdateTwoDCartesianZone
+		0x03: datatype.PrivilegeManage, // RemoveZone
+		0x04: datatype.PrivilegeManage, // CreateOrUpdateTrigger
+		0x05: datatype.PrivilegeManage, // RemoveTrigger
 	},
 	0x0551: { // CameraAvStreamManagement
-		0x00: PrivilegeManage,     // AudioStreamAllocate
-		0x02: PrivilegeManage,     // AudioStreamDeallocate
-		0x03: PrivilegeManage,     // VideoStreamAllocate
-		0x05: PrivilegeManage,     // VideoStreamModify
-		0x06: PrivilegeManage,     // VideoStreamDeallocate
-		0x07: PrivilegeManage,     // SnapshotStreamAllocate
-		0x09: PrivilegeManage,     // SnapshotStreamModify
-		0x0A: PrivilegeManage,     // SnapshotStreamDeallocate
-		0x0B: PrivilegeAdminister, // SetStreamPriorities
+		0x00: datatype.PrivilegeManage,     // AudioStreamAllocate
+		0x02: datatype.PrivilegeManage,     // AudioStreamDeallocate
+		0x03: datatype.PrivilegeManage,     // VideoStreamAllocate
+		0x05: datatype.PrivilegeManage,     // VideoStreamModify
+		0x06: datatype.PrivilegeManage,     // VideoStreamDeallocate
+		0x07: datatype.PrivilegeManage,     // SnapshotStreamAllocate
+		0x09: datatype.PrivilegeManage,     // SnapshotStreamModify
+		0x0A: datatype.PrivilegeManage,     // SnapshotStreamDeallocate
+		0x0B: datatype.PrivilegeAdminister, // SetStreamPriorities
 	},
 	0x0555: { // PushAvStreamTransport
-		0x00: PrivilegeManage, // AllocatePushTransport
-		0x02: PrivilegeManage, // DeallocatePushTransport
-		0x03: PrivilegeManage, // ModifyPushTransport
-		0x04: PrivilegeManage, // SetTransportStatus
+		0x00: datatype.PrivilegeManage, // AllocatePushTransport
+		0x02: datatype.PrivilegeManage, // DeallocatePushTransport
+		0x03: datatype.PrivilegeManage, // ModifyPushTransport
+		0x04: datatype.PrivilegeManage, // SetTransportStatus
 	},
 	0x0751: { // CommissionerControl
-		0x00: PrivilegeManage, // RequestCommissioningApproval
-		0x01: PrivilegeManage, // CommissionNode
+		0x00: datatype.PrivilegeManage, // RequestCommissioningApproval
+		0x01: datatype.PrivilegeManage, // CommissionNode
 	},
 	0x0752: { // JointFabricDatastore
-		0x00: PrivilegeAdminister, // AddKeySet
-		0x01: PrivilegeAdminister, // UpdateKeySet
-		0x02: PrivilegeAdminister, // RemoveKeySet
-		0x03: PrivilegeAdminister, // AddGroup
-		0x04: PrivilegeAdminister, // UpdateGroup
-		0x05: PrivilegeAdminister, // RemoveGroup
-		0x06: PrivilegeAdminister, // AddAdmin
-		0x07: PrivilegeAdminister, // UpdateAdmin
-		0x08: PrivilegeAdminister, // RemoveAdmin
-		0x09: PrivilegeAdminister, // AddPendingNode
-		0x0A: PrivilegeAdminister, // RefreshNode
-		0x0B: PrivilegeAdminister, // UpdateNode
-		0x0C: PrivilegeAdminister, // RemoveNode
-		0x0D: PrivilegeAdminister, // UpdateEndpointForNode
-		0x0E: PrivilegeAdminister, // AddGroupIdToEndpointForNode
-		0x0F: PrivilegeAdminister, // RemoveGroupIdFromEndpointForNode
-		0x10: PrivilegeAdminister, // AddBindingToEndpointForNode
-		0x11: PrivilegeAdminister, // RemoveBindingFromEndpointForNode
-		0x12: PrivilegeAdminister, // AddAclToNode
-		0x13: PrivilegeAdminister, // RemoveAclFromNode
+		0x00: datatype.PrivilegeAdminister, // AddKeySet
+		0x01: datatype.PrivilegeAdminister, // UpdateKeySet
+		0x02: datatype.PrivilegeAdminister, // RemoveKeySet
+		0x03: datatype.PrivilegeAdminister, // AddGroup
+		0x04: datatype.PrivilegeAdminister, // UpdateGroup
+		0x05: datatype.PrivilegeAdminister, // RemoveGroup
+		0x06: datatype.PrivilegeAdminister, // AddAdmin
+		0x07: datatype.PrivilegeAdminister, // UpdateAdmin
+		0x08: datatype.PrivilegeAdminister, // RemoveAdmin
+		0x09: datatype.PrivilegeAdminister, // AddPendingNode
+		0x0A: datatype.PrivilegeAdminister, // RefreshNode
+		0x0B: datatype.PrivilegeAdminister, // UpdateNode
+		0x0C: datatype.PrivilegeAdminister, // RemoveNode
+		0x0D: datatype.PrivilegeAdminister, // UpdateEndpointForNode
+		0x0E: datatype.PrivilegeAdminister, // AddGroupIdToEndpointForNode
+		0x0F: datatype.PrivilegeAdminister, // RemoveGroupIdFromEndpointForNode
+		0x10: datatype.PrivilegeAdminister, // AddBindingToEndpointForNode
+		0x11: datatype.PrivilegeAdminister, // RemoveBindingFromEndpointForNode
+		0x12: datatype.PrivilegeAdminister, // AddAclToNode
+		0x13: datatype.PrivilegeAdminister, // RemoveAclFromNode
 	},
 	0x0753: { // JointFabricAdministrator
-		0x00: PrivilegeAdminister, // IcaccsrRequest
-		0x02: PrivilegeAdminister, // AddIcac
-		0x04: PrivilegeAdminister, // OpenJointCommissioningWindow
-		0x05: PrivilegeAdminister, // TransferAnchorRequest
-		0x07: PrivilegeAdminister, // TransferAnchorComplete
-		0x08: PrivilegeAdminister, // AnnounceJointFabricAdministrator
+		0x00: datatype.PrivilegeAdminister, // IcaccsrRequest
+		0x02: datatype.PrivilegeAdminister, // AddIcac
+		0x04: datatype.PrivilegeAdminister, // OpenJointCommissioningWindow
+		0x05: datatype.PrivilegeAdminister, // TransferAnchorRequest
+		0x07: datatype.PrivilegeAdminister, // TransferAnchorComplete
+		0x08: datatype.PrivilegeAdminister, // AnnounceJointFabricAdministrator
 	},
 	0x0801: { // TlsCertificateManagement
-		0x00: PrivilegeAdminister, // ProvisionRootCertificate
-		0x06: PrivilegeAdminister, // RemoveRootCertificate
-		0x07: PrivilegeAdminister, // ClientCsr
-		0x09: PrivilegeAdminister, // ProvisionClientCertificate
-		0x0E: PrivilegeAdminister, // RemoveClientCertificate
+		0x00: datatype.PrivilegeAdminister, // ProvisionRootCertificate
+		0x06: datatype.PrivilegeAdminister, // RemoveRootCertificate
+		0x07: datatype.PrivilegeAdminister, // ClientCsr
+		0x09: datatype.PrivilegeAdminister, // ProvisionClientCertificate
+		0x0E: datatype.PrivilegeAdminister, // RemoveClientCertificate
 	},
 	0x0802: { // TlsClientManagement
-		0x00: PrivilegeAdminister, // ProvisionEndpoint
-		0x04: PrivilegeAdminister, // RemoveEndpoint
+		0x00: datatype.PrivilegeAdminister, // ProvisionEndpoint
+		0x04: datatype.PrivilegeAdminister, // RemoveEndpoint
 	},
 }

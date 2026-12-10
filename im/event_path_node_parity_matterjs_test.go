@@ -63,8 +63,8 @@ func TestDeniedEventPathStatusesUnsupportedNode(t *testing.T) {
 	local.Node, local.HasNode = evtLocalNode, true
 	wildOther := im.ConcreteEventPath{Node: evtOtherNode, HasNode: true}
 	// A subject without any grant: the access check would deny every path.
-	denyAll := im.EventReadAuthorizer{Checker: denyingACL{}, Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, LocalNodeID: evtLocalNode}}
-	allowAll := im.EventReadAuthorizer{Subject: contract.Subject{AuthMode: contract.AuthModePASE, LocalNodeID: evtLocalNode}}
+	denyAll := im.EventReadAuthorizer{Checker: denyingACL{}, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, LocalNodeID: evtLocalNode}}
+	allowAll := im.EventReadAuthorizer{Subject: contract.Subject{AuthMode: datatype.AuthModePASE, LocalNodeID: evtLocalNode}}
 	ctx := context.Background()
 
 	got := im.DeniedEventPathStatuses(ctx, denyAll, []im.ConcreteEventPath{other})
@@ -86,6 +86,6 @@ func TestDeniedEventPathStatusesUnsupportedNode(t *testing.T) {
 // denyingACL grants nothing.
 type denyingACL struct{}
 
-func (denyingACL) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
+func (denyingACL) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
 	return im.StatusUnsupportedAccess
 }

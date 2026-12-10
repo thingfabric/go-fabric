@@ -289,7 +289,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		// A persisted subscription is a CASE peer's
 		// ([Bridge.persistSubscription] keeps no PASE one).
 		subject: contract.Subject{
-			AuthMode:       contract.AuthModeCASE,
+			AuthMode:       datatype.AuthModeCASE,
 			Fabric:         fabricIndex,
 			NodeID:         subjectNodeID,
 			CATs:           subjectCATs,

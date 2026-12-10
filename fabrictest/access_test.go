@@ -9,10 +9,10 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -20,7 +20,7 @@ func TestPairGrant(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	ctx := testContext(t)
-	if err := site.UncommissionedPair(fabrictest.PairOptions{}).Grant(ctx, store.PrivilegeView); !errors.Is(err, fabrictest.ErrNotCommissioned) {
+	if err := site.UncommissionedPair(fabrictest.PairOptions{}).Grant(ctx, datatype.PrivilegeView); !errors.Is(err, fabrictest.ErrNotCommissioned) {
 		t.Fatalf("Grant on an uncommissioned pair: %v", err)
 	}
 	p := site.CommissionedPair(fabrictest.PairOptions{})
@@ -28,7 +28,7 @@ func TestPairGrant(t *testing.T) {
 		t.Fatal("Grant of privilege 0")
 	}
 	label := rootAttr(basicinfo.ClusterID, basicinfo.AttrNodeLabel)
-	if err := p.Grant(ctx, store.PrivilegeView); err != nil {
+	if err := p.Grant(ctx, datatype.PrivilegeView); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := fabrictest.Read(ctx, p, label); err != nil {
@@ -38,7 +38,7 @@ func TestPairGrant(t *testing.T) {
 	if err := fabrictest.Write(ctx, p, label, stringValue("x")); !errors.As(err, &se) || se.Status != im.StatusUnsupportedAccess {
 		t.Fatalf("View write of NodeLabel (Manage): %v", err)
 	}
-	if err := p.Grant(ctx, store.PrivilegeAdminister); err != nil {
+	if err := p.Grant(ctx, datatype.PrivilegeAdminister); err != nil {
 		t.Fatal(err)
 	}
 	if err := fabrictest.Write(ctx, p, label, stringValue("x")); err != nil {

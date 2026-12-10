@@ -34,7 +34,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // The attributes of AtomicWriteHandlerTest.ts:39-45.
@@ -48,7 +47,7 @@ const (
 // createNode is AtomicWriteHandlerTest.ts:176-181, :216-233: the presets
 // thermostat (:158-174, thermostatConfig with five presets) with the
 // controller at privilege.
-func createNode(t *testing.T, privilege store.Privilege) *thermostatPair {
+func createNode(t *testing.T, privilege datatype.Privilege) *thermostatPair {
 	t.Helper()
 	p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig { return thermostatConfig(5, []tdef.PresetStruct{}) })
 	if err := p.pair.Grant(parityCtx(t), privilege); err != nil {
@@ -62,7 +61,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 	timeout := timeoutMs(5000)
 
 	t.Run("rejects a second BeginWrite on the same cluster/endpoint with INVALID_IN_STATE (§7.15.6.4.1)", func(t *testing.T) {
-		p := createNode(t, store.PrivilegeAdminister)
+		p := createNode(t, datatype.PrivilegeAdminister)
 		ctx := parityCtx(t)
 		first, err := p.atomicRequest(ctx, p.pair, beginWrite, presets, timeout)
 		if err != nil {
@@ -74,7 +73,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 	})
 
 	t.Run("discards an abandoned atomic write when the timeout expires (§7.15.6.4.1 step 3.5.3)", func(t *testing.T) {
-		p := createNode(t, store.PrivilegeAdminister)
+		p := createNode(t, datatype.PrivilegeAdminister)
 		ctx := parityCtx(t)
 		first, err := p.atomicRequest(ctx, p.pair, beginWrite, presets, timeout)
 		if err != nil {
@@ -94,7 +93,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 	})
 
 	t.Run("returns INVALID_COMMAND for a non-atomic attribute in BeginWrite (§7.15.6.4.1 step 3.1.2)", func(t *testing.T) {
-		p := createNode(t, store.PrivilegeAdminister)
+		p := createNode(t, datatype.PrivilegeAdminister)
 		r, err := p.atomicRequest(parityCtx(t), p.pair, beginWrite, []datatype.AttributeID{nonAtomicAttribute}, timeout)
 		if err != nil {
 			t.Fatal(err)
@@ -104,7 +103,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 	})
 
 	t.Run("returns UNSUPPORTED_ACCESS ahead of INVALID_COMMAND for an inaccessible non-atomic attribute (§7.15.6.4.1 step 3.1.1)", func(t *testing.T) {
-		p := createNode(t, store.PrivilegeOperate)
+		p := createNode(t, datatype.PrivilegeOperate)
 		r, err := p.atomicRequest(parityCtx(t), p.pair, beginWrite, []datatype.AttributeID{nonAtomicManageAttribute}, timeout)
 		if err != nil {
 			t.Fatal(err)
@@ -115,13 +114,13 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 
 	t.Run("checks the whole request before the per-attribute statuses of a BeginWrite (§7.15.6.4)", func(t *testing.T) {
 		t.Run("returns INVALID_COMMAND for an attribute the server does not support", func(t *testing.T) {
-			p := createNode(t, store.PrivilegeAdminister)
+			p := createNode(t, datatype.PrivilegeAdminister)
 			_, err := p.atomicRequest(parityCtx(t), p.pair, beginWrite, []datatype.AttributeID{presetsAttribute, unsupportedAttribute}, timeout)
 			wantStatus(t, err, im.StatusInvalidCommand)
 		})
 
 		t.Run("returns INVALID_COMMAND for a missing timeout while another peer holds the attribute", func(t *testing.T) {
-			p := createNode(t, store.PrivilegeAdminister)
+			p := createNode(t, datatype.PrivilegeAdminister)
 			ctx := parityCtx(t)
 			if _, err := p.atomicRequest(ctx, p.pair, beginWrite, presets, timeout); err != nil {
 				t.Fatal(err)
@@ -132,7 +131,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		})
 
 		t.Run("returns INVALID_COMMAND for a PASE session, whose Atomic Writer ID is invalid, while another peer holds the attribute", func(t *testing.T) {
-			p := createNode(t, store.PrivilegeAdminister)
+			p := createNode(t, datatype.PrivilegeAdminister)
 			ctx := parityCtx(t)
 			if _, err := p.atomicRequest(ctx, p.pair, beginWrite, presets, timeout); err != nil {
 				t.Fatal(err)
@@ -149,7 +148,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		})
 
 		t.Run("returns INVALID_COMMAND ahead of INVALID_IN_STATE for an unsupported attribute from a peer holding a write", func(t *testing.T) {
-			p := createNode(t, store.PrivilegeAdminister)
+			p := createNode(t, datatype.PrivilegeAdminister)
 			ctx := parityCtx(t)
 			if _, err := p.atomicRequest(ctx, p.pair, beginWrite, presets, timeout); err != nil {
 				t.Fatal(err)
@@ -159,7 +158,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		})
 
 		t.Run("reports a global attribute as supported but not atomic", func(t *testing.T) {
-			p := createNode(t, store.PrivilegeAdminister)
+			p := createNode(t, datatype.PrivilegeAdminister)
 			r, err := p.atomicRequest(parityCtx(t), p.pair, beginWrite, []datatype.AttributeID{attributeListAttribute}, timeout)
 			if err != nil {
 				t.Fatal(err)
@@ -182,7 +181,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 			cfg.NumberOfSchedules, cfg.NumberOfScheduleTransitions = 2, 2
 			return cfg
 		})
-		if err := p.pair.Grant(parityCtx(t), store.PrivilegeAdminister); err != nil {
+		if err := p.pair.Grant(parityCtx(t), datatype.PrivilegeAdminister); err != nil {
 			t.Fatal(err)
 		}
 		decodeAtomicResponse(t, func() interaction.Result {
@@ -203,7 +202,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 	// expect BUSY when another peer holds the atomic write; matter.js
 	// matches CHIP for Presets (AtomicWriteHandlerTest.ts:397-398).
 	t.Run("rejects a write to Presets held by a different peer with BUSY", func(t *testing.T) {
-		p := createNode(t, store.PrivilegeAdminister)
+		p := createNode(t, datatype.PrivilegeAdminister)
 		ctx := parityCtx(t)
 		first, err := p.atomicRequest(ctx, p.pair, beginWrite, presets, timeout)
 		if err != nil {

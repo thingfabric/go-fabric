@@ -78,7 +78,7 @@ func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
 	src := &eventTestSource{observed: true}
 	srv, emitter := newWiredServer(t, src, 7)
 
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0xAABB})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0xAABB})
 
 	if _, err := srv.MatterInvoke(ctx, lockdef.CmdLockDoor, nil); err != nil {
 		t.Fatalf("MatterInvoke(LockDoor): %v", err)
@@ -129,7 +129,7 @@ func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
 // fabricCtx is the context of a CASE requester on fabric 1 without a
 // node subject.
 func fabricCtx() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 }
 
 // TestDoorLockServer_EmitLockOperation_OperationTypeMapping verifies
@@ -263,7 +263,7 @@ func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 		srv, emitter := newWiredServer(t, src, 4)
 		dvBefore := srv.MatterDataVersion()
 
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0xAABB})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0xAABB})
 		_, err := srv.MatterInvoke(ctx, lockdef.CmdUnboltDoor, nil)
 		if got := statusOf(err); got != tc.want {
 			t.Errorf("%v: status = %v (%v), want %v", tc.err, got, err, tc.want)

@@ -8,10 +8,11 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // privAdminister5 is the Matter Administer privilege level (§9.10.5.3).
-const privAdminister5 uint8 = 5
+const privAdminister5 = datatype.PrivilegeAdminister
 
 // TestCheckACL_AdoptedPASESessionKeepsAdminister pins the auth-mode keying
 // of the implicit commissioning grant. After AddNOC the daemon adopts the
@@ -26,23 +27,23 @@ func TestCheckACL_AdoptedPASESessionKeepsAdminister(t *testing.T) {
 	d := NewTopologyDispatcher(&Topology{})
 	// The post-AddNOC ACL table: one CASE ACE for a real admin subject.
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{
-		caseEntryWithSubjects(2, contract.PrivilegeAdminister, []uint64{0x1122334455667788}, nil),
+		caseEntryWithSubjects(2, datatype.PrivilegeAdminister, []uint64{0x1122334455667788}, nil),
 	}})
 
-	paseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
-	if got := d.CheckACL(paseCtx, contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2}, 0, 0x001F, privAdminister5); !got.IsSuccess() {
+	paseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
+	if got := d.CheckACL(paseCtx, contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 2}, 0, 0x001F, privAdminister5); !got.IsSuccess() {
 		t.Fatalf("CheckACL(adopted PASE, fabric 2) = %v, want Success", got)
 	}
 
 	// Positive control: the admin subject itself over CASE is granted, so
 	// the table is the one CheckACL evaluates.
-	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x1122334455667788}, 0, 0x001F, privAdminister5); !got.IsSuccess() {
+	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x1122334455667788}, 0, 0x001F, privAdminister5); !got.IsSuccess() {
 		t.Fatalf("CheckACL(CASE, admin subject, fabric 2) = %v, want Success", got)
 	}
 
 	// Negative control: the same fabric and the same node-id 0, but a CASE
 	// session. The bypass must not widen to non-PASE sessions.
-	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}, 0, 0x001F, privAdminister5); got.IsSuccess() {
+	if got := d.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}, 0, 0x001F, privAdminister5); got.IsSuccess() {
 		t.Fatalf("CheckACL(CASE, node-id 0, fabric 2) = %v, want UnsupportedAccess", got)
 	}
 }

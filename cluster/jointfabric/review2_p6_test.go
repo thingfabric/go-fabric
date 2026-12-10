@@ -38,7 +38,7 @@ func anchorAt(t *testing.T, d *Datastore, idx datatype.FabricIndex) {
 
 // peerOf is a request of a node of the fabric over CASE.
 func peerOf(fabric datatype.FabricIndex) context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: 0x77, FabricFiltered: true})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 0x77, FabricFiltered: true})
 }
 
 // TestDatastoreCommandsAreTheAnchorFabrics (R2-P6-sec-1103, owner
@@ -382,7 +382,7 @@ func TestNextListIDAtTheTop(t *testing.T) {
 // TestAccessingIsCASE (R2-P6-sec-1111): a group message has a fabric and
 // is not PASE, and is not CASE either.
 func TestAccessingIsCASE(t *testing.T) {
-	base := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true})
+	base := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3, FabricFiltered: true})
 	for name, tc := range map[string]struct {
 		ctx  context.Context
 		want bool
@@ -390,19 +390,19 @@ func TestAccessingIsCASE(t *testing.T) {
 		"CASE": {contract.WithSubject(base, func() contract.Subject { s := contract.SubjectOf(base); s.NodeID = 0x77; s.CATs = nil; return s }()), true},
 		"PASE": {contract.WithSubject(base, func() contract.Subject {
 			s := contract.SubjectOf(base)
-			s.AuthMode = contract.AuthModePASE
+			s.AuthMode = datatype.AuthModePASE
 			s.NodeID = 0x77
 			s.CATs = nil
 			return s
 		}()), false},
 		"group": {contract.WithSubject(base, func() contract.Subject {
 			s := contract.SubjectOf(base)
-			s.AuthMode = contract.AuthModeGroup
+			s.AuthMode = datatype.AuthModeGroup
 			s.Group = contract.GroupSubject{GroupID: 1}
 			return s
 		}()), false},
 		"no subject": {base, false},
-		"no fabric":  {contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, NodeID: 0x77}), false},
+		"no fabric":  {contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, NodeID: 0x77}), false},
 	} {
 		if _, got := accessing(tc.ctx); got != tc.want {
 			t.Errorf("%s: CASE %v", name, got)

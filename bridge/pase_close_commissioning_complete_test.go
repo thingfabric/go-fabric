@@ -82,7 +82,7 @@ func (l caseOnFabricLookup) DescriptorFor(id datatype.SessionID) (SessionDescrip
 	if id != datatype.SessionID(l.id) {
 		return SessionDescriptor{}, false
 	}
-	return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: l.fabric, PeerNodeID: 0x1234, LocalNodeID: localNodeOf(l, id)}, true
+	return SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: l.fabric, PeerNodeID: 0x1234, LocalNodeID: localNodeOf(l, id)}, true
 }
 
 // TestCommissioningCompleteThroughTheBridgeClosesThePASESessions: a host

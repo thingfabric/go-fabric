@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -32,7 +33,7 @@ import (
 // and SignVIDVerificationRequest fail; with one they verify against it.
 func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 	t.Parallel()
-	bg := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	bg := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	challenge := bytes.Repeat([]byte{0xA7}, 16)
 	stamped := core.WithInvokeAttestationChallenge(bg, challenge)
 
@@ -90,12 +91,12 @@ func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 		_, _, fabricIndex := commissionTestFabric(stamped, t, oc)
 		clientChallenge := bytes.Repeat([]byte{0xC1}, 32)
 		req := opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: clientChallenge}
-		if resp, err := oc.MatterInvoke(contract.WithSubject(bg, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), 0x0D, req); err == nil {
+		if resp, err := oc.MatterInvoke(contract.WithSubject(bg, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), 0x0D, req); err == nil {
 			t.Fatalf("SignVIDVerificationRequest without a session challenge answered %T, want FAILURE", resp)
 		} else if got := vidStatusOf(t, err); got != im.StatusFailure {
 			t.Fatalf("SignVIDVerificationRequest without a session challenge: status %v, want FAILURE", got)
 		}
-		resp, err := oc.MatterInvoke(contract.WithSubject(stamped, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), 0x0D, req)
+		resp, err := oc.MatterInvoke(contract.WithSubject(stamped, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), 0x0D, req)
 		if err != nil {
 			t.Fatalf("SignVIDVerificationRequest with the session challenge: %v", err)
 		}

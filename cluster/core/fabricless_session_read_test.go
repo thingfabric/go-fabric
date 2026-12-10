@@ -40,7 +40,7 @@ import (
 // paseRequest is the context of a request on a PASE session that has no
 // fabric yet.
 func paseRequest(filtered bool) context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, FabricFiltered: filtered})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, FabricFiltered: filtered})
 }
 
 // fabriclessFixture is two fabrics, each with an ACL entry, an Extension,
@@ -57,12 +57,12 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 	ctx := context.Background()
 	for _, fabric := range []uint8{1, 2} {
 		if err := f.fs.ReplaceACL(ctx, datatype.FabricIndex(fabric), []mstore.ACLEntry{{
-			FabricIndex: datatype.FabricIndex(fabric), Privilege: mstore.PrivilegeAdminister, AuthMode: mstore.AuthModeCASE,
+			FabricIndex: datatype.FabricIndex(fabric), Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE,
 			Subjects: []uint64{0x1000 + uint64(fabric)},
 		}}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.acl.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), FabricFiltered: true}), 0x0001,
+		if _, err := f.acl.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), FabricFiltered: true}), 0x0001,
 			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 		}
@@ -185,7 +185,7 @@ func TestCurrentFabricIndexOnFabriclessSessionIsZero(t *testing.T) {
 			t.Errorf("fabric-less CurrentFabricIndex (filtered=%v) = %v, %v; want 0", filtered, v, ok)
 		}
 	}
-	if v, ok := f.oc.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0005); !ok || v != datatype.FabricIndex(2) {
+	if v, ok := f.oc.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0005); !ok || v != datatype.FabricIndex(2) {
 		t.Errorf("CASE CurrentFabricIndex = %v, %v; want the session's fabric 2", v, ok)
 	}
 }
@@ -224,7 +224,7 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 			t.Errorf("local Acl read (%s) = %+v, want one entry of each fabric", name, acl)
 		}
 		for _, e := range acl {
-			if e.Privilege != uint8(mstore.PrivilegeAdminister) || len(e.Subjects) != 1 || e.Subjects[0] != 0x1000+uint64(e.FabricIndex) {
+			if e.Privilege != datatype.PrivilegeAdminister || len(e.Subjects) != 1 || e.Subjects[0] != 0x1000+uint64(e.FabricIndex) {
 				t.Errorf("local Acl read (%s): the entry of fabric %d is not whole: %+v", name, e.FabricIndex, e)
 			}
 		}

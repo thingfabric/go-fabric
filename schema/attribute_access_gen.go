@@ -13,164 +13,164 @@ import "thingfabric.dev/go-fabric/datatype"
 // write privilege is above Operate (4 Manage, 5 Administer) to that
 // privilege. Generated from each attribute's effective access in
 // parity/schema.json.
-var attributeWritePrivileges = map[datatype.ClusterID]map[datatype.AttributeID]uint8{
+var attributeWritePrivileges = map[datatype.ClusterID]map[datatype.AttributeID]datatype.Privilege{
 	0x0006: { // OnOff
-		0x4003: 4, // StartUpOnOff "RW VM"
+		0x4003: datatype.PrivilegeManage, // StartUpOnOff "RW VM"
 	},
 	0x0008: { // LevelControl
-		0x4000: 4, // StartUpCurrentLevel "RW VM"
+		0x4000: datatype.PrivilegeManage, // StartUpCurrentLevel "RW VM"
 	},
 	0x001E: { // Binding
-		0x0000: 4, // Binding "RW F VM"
+		0x0000: datatype.PrivilegeManage, // Binding "RW F VM"
 	},
 	0x001F: { // AccessControl
-		0x0000: 5, // Acl "RW F A"
-		0x0001: 5, // Extension "RW F A"
+		0x0000: datatype.PrivilegeAdminister, // Acl "RW F A"
+		0x0001: datatype.PrivilegeAdminister, // Extension "RW F A"
 	},
 	0x0028: { // BasicInformation
-		0x0005: 4, // NodeLabel "RW VM"
-		0x0006: 5, // Location "RW VA"
-		0x0010: 4, // LocalConfigDisabled "RW VM"
+		0x0005: datatype.PrivilegeManage,     // NodeLabel "RW VM"
+		0x0006: datatype.PrivilegeAdminister, // Location "RW VA"
+		0x0010: datatype.PrivilegeManage,     // LocalConfigDisabled "RW VM"
 	},
 	0x002A: { // OtaSoftwareUpdateRequestor
-		0x0000: 5, // DefaultOtaProviders "RW F VA"
+		0x0000: datatype.PrivilegeAdminister, // DefaultOtaProviders "RW F VA"
 	},
 	0x002B: { // LocalizationConfiguration
-		0x0000: 4, // ActiveLocale "RW VM"
+		0x0000: datatype.PrivilegeManage, // ActiveLocale "RW VM"
 	},
 	0x002C: { // TimeFormatLocalization
-		0x0000: 4, // HourFormat "RW VM"
-		0x0001: 4, // ActiveCalendarType "RW VM"
+		0x0000: datatype.PrivilegeManage, // HourFormat "RW VM"
+		0x0001: datatype.PrivilegeManage, // ActiveCalendarType "RW VM"
 	},
 	0x002D: { // UnitLocalization
-		0x0000: 4, // TemperatureUnit "RW VM"
+		0x0000: datatype.PrivilegeManage, // TemperatureUnit "RW VM"
 	},
 	0x0030: { // GeneralCommissioning
-		0x0000: 5, // Breadcrumb "RW VA"
+		0x0000: datatype.PrivilegeAdminister, // Breadcrumb "RW VA"
 	},
 	0x0031: { // NetworkCommissioning
-		0x0004: 5, // InterfaceEnabled "RW VA"
+		0x0004: datatype.PrivilegeAdminister, // InterfaceEnabled "RW VA"
 	},
 	0x0039: { // BridgedDeviceBasicInformation
-		0x0005: 4, // NodeLabel "RW VM"
-		0x0006: 5, // Location "RW VA"
-		0x0010: 4, // LocalConfigDisabled "RW VM"
+		0x0005: datatype.PrivilegeManage,     // NodeLabel "RW VM"
+		0x0006: datatype.PrivilegeAdminister, // Location "RW VA"
+		0x0010: datatype.PrivilegeManage,     // LocalConfigDisabled "RW VM"
 	},
 	0x003F: { // GroupKeyManagement
-		0x0000: 4, // GroupKeyMap "RW F VM"
-		0x0004: 5, // GroupcastAdoption "RW F A"
+		0x0000: datatype.PrivilegeManage,     // GroupKeyMap "RW F VM"
+		0x0004: datatype.PrivilegeAdminister, // GroupcastAdoption "RW F A"
 	},
 	0x0041: { // UserLabel
-		0x0000: 4, // LabelList "RW VM"
+		0x0000: datatype.PrivilegeManage, // LabelList "RW VM"
 	},
 	0x005C: { // SmokeCoAlarm
-		0x000B: 4, // SmokeSensitivityLevel "RW VM"
+		0x000B: datatype.PrivilegeManage, // SmokeSensitivityLevel "RW VM"
 	},
 	0x0099: { // EnergyEvse
-		0x0009: 4, // UserMaximumChargeCurrent "RW VM"
-		0x000A: 4, // RandomizationDelayWindow "RW VM"
-		0x0027: 4, // ApproximateEvEfficiency "RW VM"
+		0x0009: datatype.PrivilegeManage, // UserMaximumChargeCurrent "RW VM"
+		0x000A: datatype.PrivilegeManage, // RandomizationDelayWindow "RW VM"
+		0x0027: datatype.PrivilegeManage, // ApproximateEvEfficiency "RW VM"
 	},
 	0x0101: { // DoorLock
-		0x0004: 4, // DoorOpenEvents "RW VM"
-		0x0005: 4, // DoorClosedEvents "RW VM"
-		0x0006: 4, // OpenPeriod "RW VM"
-		0x0021: 4, // Language "R[W] VM"
-		0x0022: 4, // LedSettings "R[W] VM"
-		0x0023: 4, // AutoRelockTime "R[W] VM"
-		0x0024: 4, // SoundVolume "R[W] VM"
-		0x0025: 4, // OperatingMode "R[W] VM"
-		0x0028: 5, // EnableLocalProgramming "R[W] VA"
-		0x0029: 4, // EnableOneTouchLocking "RW VM"
-		0x002A: 4, // EnableInsideStatusLed "RW VM"
-		0x002B: 4, // EnablePrivacyModeButton "RW VM"
-		0x002C: 5, // LocalProgrammingFeatures "R[W] VA"
-		0x0030: 5, // WrongCodeEntryLimit "R[W] VA"
-		0x0031: 5, // UserCodeTemporaryDisableTime "R[W] VA"
-		0x0032: 5, // SendPinOverTheAir "R[W] VA"
-		0x0033: 5, // RequirePinForRemoteOperation "R[W] VA"
-		0x0035: 5, // ExpiringUserTimeout "R[W] VA"
+		0x0004: datatype.PrivilegeManage,     // DoorOpenEvents "RW VM"
+		0x0005: datatype.PrivilegeManage,     // DoorClosedEvents "RW VM"
+		0x0006: datatype.PrivilegeManage,     // OpenPeriod "RW VM"
+		0x0021: datatype.PrivilegeManage,     // Language "R[W] VM"
+		0x0022: datatype.PrivilegeManage,     // LedSettings "R[W] VM"
+		0x0023: datatype.PrivilegeManage,     // AutoRelockTime "R[W] VM"
+		0x0024: datatype.PrivilegeManage,     // SoundVolume "R[W] VM"
+		0x0025: datatype.PrivilegeManage,     // OperatingMode "R[W] VM"
+		0x0028: datatype.PrivilegeAdminister, // EnableLocalProgramming "R[W] VA"
+		0x0029: datatype.PrivilegeManage,     // EnableOneTouchLocking "RW VM"
+		0x002A: datatype.PrivilegeManage,     // EnableInsideStatusLed "RW VM"
+		0x002B: datatype.PrivilegeManage,     // EnablePrivacyModeButton "RW VM"
+		0x002C: datatype.PrivilegeAdminister, // LocalProgrammingFeatures "R[W] VA"
+		0x0030: datatype.PrivilegeAdminister, // WrongCodeEntryLimit "R[W] VA"
+		0x0031: datatype.PrivilegeAdminister, // UserCodeTemporaryDisableTime "R[W] VA"
+		0x0032: datatype.PrivilegeAdminister, // SendPinOverTheAir "R[W] VA"
+		0x0033: datatype.PrivilegeAdminister, // RequirePinForRemoteOperation "R[W] VA"
+		0x0035: datatype.PrivilegeAdminister, // ExpiringUserTimeout "R[W] VA"
 	},
 	0x0102: { // WindowCovering
-		0x0017: 4, // Mode "RW VM"
+		0x0017: datatype.PrivilegeManage, // Mode "RW VM"
 	},
 	0x0200: { // PumpConfigurationAndControl
-		0x0015: 4, // LifetimeRunningHours "RW VM"
-		0x0017: 4, // LifetimeEnergyConsumed "RW VM"
-		0x0020: 4, // OperationMode "RW VM"
-		0x0021: 4, // ControlMode "RW VM"
+		0x0015: datatype.PrivilegeManage, // LifetimeRunningHours "RW VM"
+		0x0017: datatype.PrivilegeManage, // LifetimeEnergyConsumed "RW VM"
+		0x0020: datatype.PrivilegeManage, // OperationMode "RW VM"
+		0x0021: datatype.PrivilegeManage, // ControlMode "RW VM"
 	},
 	0x0201: { // Thermostat
-		0x0009: 4, // HvacSystemTypeConfiguration "R[W] VM"
-		0x0010: 4, // LocalTemperatureCalibration "RW VM"
-		0x0015: 4, // MinHeatSetpointLimit "RW VM"
-		0x0016: 4, // MaxHeatSetpointLimit "RW VM"
-		0x0017: 4, // MinCoolSetpointLimit "RW VM"
-		0x0018: 4, // MaxCoolSetpointLimit "RW VM"
-		0x0019: 4, // MinSetpointDeadBand "R[W] VM"
-		0x001A: 4, // RemoteSensing "RW VM"
-		0x001B: 4, // ControlSequenceOfOperation "RW VM"
-		0x001C: 4, // SystemMode "RW VM"
-		0x0023: 4, // TemperatureSetpointHold "RW VM"
-		0x0024: 4, // TemperatureSetpointHoldDuration "RW VM"
-		0x0025: 4, // ThermostatProgrammingOperationMode "RW VM"
-		0x0034: 4, // OccupiedSetback "RW VM"
-		0x0037: 4, // UnoccupiedSetback "RW VM"
-		0x003A: 4, // EmergencyHeatDelta "RW VM"
-		0x0040: 4, // AcType "RW VM"
-		0x0041: 4, // AcCapacity "RW VM"
-		0x0042: 4, // AcRefrigerantType "RW VM"
-		0x0043: 4, // AcCompressorType "RW VM"
-		0x0044: 4, // AcErrorCode "RW VM"
-		0x0045: 4, // AcLouverPosition "RW VM"
-		0x0047: 4, // AcCapacityFormat "RW VM"
-		0x0050: 4, // Presets "RW VM"
-		0x0051: 4, // Schedules "RW VM"
+		0x0009: datatype.PrivilegeManage, // HvacSystemTypeConfiguration "R[W] VM"
+		0x0010: datatype.PrivilegeManage, // LocalTemperatureCalibration "RW VM"
+		0x0015: datatype.PrivilegeManage, // MinHeatSetpointLimit "RW VM"
+		0x0016: datatype.PrivilegeManage, // MaxHeatSetpointLimit "RW VM"
+		0x0017: datatype.PrivilegeManage, // MinCoolSetpointLimit "RW VM"
+		0x0018: datatype.PrivilegeManage, // MaxCoolSetpointLimit "RW VM"
+		0x0019: datatype.PrivilegeManage, // MinSetpointDeadBand "R[W] VM"
+		0x001A: datatype.PrivilegeManage, // RemoteSensing "RW VM"
+		0x001B: datatype.PrivilegeManage, // ControlSequenceOfOperation "RW VM"
+		0x001C: datatype.PrivilegeManage, // SystemMode "RW VM"
+		0x0023: datatype.PrivilegeManage, // TemperatureSetpointHold "RW VM"
+		0x0024: datatype.PrivilegeManage, // TemperatureSetpointHoldDuration "RW VM"
+		0x0025: datatype.PrivilegeManage, // ThermostatProgrammingOperationMode "RW VM"
+		0x0034: datatype.PrivilegeManage, // OccupiedSetback "RW VM"
+		0x0037: datatype.PrivilegeManage, // UnoccupiedSetback "RW VM"
+		0x003A: datatype.PrivilegeManage, // EmergencyHeatDelta "RW VM"
+		0x0040: datatype.PrivilegeManage, // AcType "RW VM"
+		0x0041: datatype.PrivilegeManage, // AcCapacity "RW VM"
+		0x0042: datatype.PrivilegeManage, // AcRefrigerantType "RW VM"
+		0x0043: datatype.PrivilegeManage, // AcCompressorType "RW VM"
+		0x0044: datatype.PrivilegeManage, // AcErrorCode "RW VM"
+		0x0045: datatype.PrivilegeManage, // AcLouverPosition "RW VM"
+		0x0047: datatype.PrivilegeManage, // AcCapacityFormat "RW VM"
+		0x0050: datatype.PrivilegeManage, // Presets "RW VM"
+		0x0051: datatype.PrivilegeManage, // Schedules "RW VM"
 	},
 	0x0204: { // ThermostatUserInterfaceConfiguration
-		0x0001: 4, // KeypadLockout "RW VM"
-		0x0002: 4, // ScheduleProgrammingVisibility "RW VM"
+		0x0001: datatype.PrivilegeManage, // KeypadLockout "RW VM"
+		0x0002: datatype.PrivilegeManage, // ScheduleProgrammingVisibility "RW VM"
 	},
 	0x0300: { // ColorControl
-		0x4010: 4, // StartUpColorTemperatureMireds "RW VM"
+		0x4010: datatype.PrivilegeManage, // StartUpColorTemperatureMireds "RW VM"
 	},
 	0x0406: { // OccupancySensing
-		0x0003: 4, // HoldTime "RW VM"
-		0x0010: 4, // PirOccupiedToUnoccupiedDelay "RW VM"
-		0x0011: 4, // PirUnoccupiedToOccupiedDelay "RW VM"
-		0x0012: 4, // PirUnoccupiedToOccupiedThreshold "RW VM"
-		0x0020: 4, // UltrasonicOccupiedToUnoccupiedDelay "RW VM"
-		0x0021: 4, // UltrasonicUnoccupiedToOccupiedDelay "RW VM"
-		0x0022: 4, // UltrasonicUnoccupiedToOccupiedThreshold "RW VM"
-		0x0030: 4, // PhysicalContactOccupiedToUnoccupiedDelay "RW VM"
-		0x0031: 4, // PhysicalContactUnoccupiedToOccupiedDelay "RW VM"
-		0x0032: 4, // PhysicalContactUnoccupiedToOccupiedThreshold "RW VM"
+		0x0003: datatype.PrivilegeManage, // HoldTime "RW VM"
+		0x0010: datatype.PrivilegeManage, // PirOccupiedToUnoccupiedDelay "RW VM"
+		0x0011: datatype.PrivilegeManage, // PirUnoccupiedToOccupiedDelay "RW VM"
+		0x0012: datatype.PrivilegeManage, // PirUnoccupiedToOccupiedThreshold "RW VM"
+		0x0020: datatype.PrivilegeManage, // UltrasonicOccupiedToUnoccupiedDelay "RW VM"
+		0x0021: datatype.PrivilegeManage, // UltrasonicUnoccupiedToOccupiedDelay "RW VM"
+		0x0022: datatype.PrivilegeManage, // UltrasonicUnoccupiedToOccupiedThreshold "RW VM"
+		0x0030: datatype.PrivilegeManage, // PhysicalContactOccupiedToUnoccupiedDelay "RW VM"
+		0x0031: datatype.PrivilegeManage, // PhysicalContactUnoccupiedToOccupiedDelay "RW VM"
+		0x0032: datatype.PrivilegeManage, // PhysicalContactUnoccupiedToOccupiedThreshold "RW VM"
 	},
 	0x0431: { // AmbientContextSensing
-		0x0006: 4, // ObjectCountConfig "RW VM"
-		0x0009: 4, // HoldTime "RW VM"
+		0x0006: datatype.PrivilegeManage, // ObjectCountConfig "RW VM"
+		0x0009: datatype.PrivilegeManage, // HoldTime "RW VM"
 	},
 	0x0453: { // ThreadNetworkDirectory
-		0x0000: 4, // PreferredExtendedPanId "RW VM"
+		0x0000: datatype.PrivilegeManage, // PreferredExtendedPanId "RW VM"
 	},
 	0x0551: { // CameraAvStreamManagement
-		0x000D: 4, // HdrModeEnabled "RW M"
-		0x0016: 4, // NightVision "RW M"
-		0x0017: 4, // NightVisionIllum "RW M"
-		0x0018: 4, // Viewport "RW M"
-		0x0019: 4, // SpeakerMuted "RW M"
-		0x001A: 4, // SpeakerVolumeLevel "RW M"
-		0x001D: 4, // MicrophoneMuted "RW M"
-		0x001E: 4, // MicrophoneVolumeLevel "RW M"
-		0x0021: 4, // MicrophoneAgcEnabled "RW M"
-		0x0022: 4, // ImageRotation "RW M"
-		0x0023: 4, // ImageFlipHorizontal "RW M"
-		0x0024: 4, // ImageFlipVertical "RW M"
-		0x0025: 4, // LocalVideoRecordingEnabled "RW M"
-		0x0026: 4, // LocalSnapshotRecordingEnabled "RW M"
-		0x0027: 4, // StatusLightEnabled "RW M"
-		0x0028: 4, // StatusLightBrightness "RW M"
-		0x0029: 4, // ImageRotationDiscreteAngles "RW M"
+		0x000D: datatype.PrivilegeManage, // HdrModeEnabled "RW M"
+		0x0016: datatype.PrivilegeManage, // NightVision "RW M"
+		0x0017: datatype.PrivilegeManage, // NightVisionIllum "RW M"
+		0x0018: datatype.PrivilegeManage, // Viewport "RW M"
+		0x0019: datatype.PrivilegeManage, // SpeakerMuted "RW M"
+		0x001A: datatype.PrivilegeManage, // SpeakerVolumeLevel "RW M"
+		0x001D: datatype.PrivilegeManage, // MicrophoneMuted "RW M"
+		0x001E: datatype.PrivilegeManage, // MicrophoneVolumeLevel "RW M"
+		0x0021: datatype.PrivilegeManage, // MicrophoneAgcEnabled "RW M"
+		0x0022: datatype.PrivilegeManage, // ImageRotation "RW M"
+		0x0023: datatype.PrivilegeManage, // ImageFlipHorizontal "RW M"
+		0x0024: datatype.PrivilegeManage, // ImageFlipVertical "RW M"
+		0x0025: datatype.PrivilegeManage, // LocalVideoRecordingEnabled "RW M"
+		0x0026: datatype.PrivilegeManage, // LocalSnapshotRecordingEnabled "RW M"
+		0x0027: datatype.PrivilegeManage, // StatusLightEnabled "RW M"
+		0x0028: datatype.PrivilegeManage, // StatusLightBrightness "RW M"
+		0x0029: datatype.PrivilegeManage, // ImageRotationDiscreteAngles "RW M"
 	},
 }
 
@@ -178,107 +178,107 @@ var attributeWritePrivileges = map[datatype.ClusterID]map[datatype.AttributeID]u
 // privilege is above View (3 Operate, 4 Manage, 5 Administer) to that
 // privilege. Generated from each attribute's effective access in
 // parity/schema.json, as attributeWritePrivileges is.
-var attributeReadPrivileges = map[datatype.ClusterID]map[datatype.AttributeID]uint8{
+var attributeReadPrivileges = map[datatype.ClusterID]map[datatype.AttributeID]datatype.Privilege{
 	0x001F: { // AccessControl
-		0x0000: 5, // Acl "RW F A"
-		0x0001: 5, // Extension "RW F A"
-		0x0007: 5, // AuxiliaryAcl "R F A"
+		0x0000: datatype.PrivilegeAdminister, // Acl "RW F A"
+		0x0001: datatype.PrivilegeAdminister, // Extension "RW F A"
+		0x0007: datatype.PrivilegeAdminister, // AuxiliaryAcl "R F A"
 	},
 	0x0030: { // GeneralCommissioning
-		0x0005: 5, // TcAcceptedVersion "R A"
-		0x0006: 5, // TcMinRequiredVersion "R A"
-		0x0007: 5, // TcAcknowledgements "R A"
-		0x0008: 5, // TcAcknowledgementsRequired "R A"
-		0x0009: 5, // TcUpdateDeadline "R A"
-		0x000A: 4, // RecoveryIdentifier "R M"
-		0x000B: 4, // NetworkRecoveryReason "R M"
+		0x0005: datatype.PrivilegeAdminister, // TcAcceptedVersion "R A"
+		0x0006: datatype.PrivilegeAdminister, // TcMinRequiredVersion "R A"
+		0x0007: datatype.PrivilegeAdminister, // TcAcknowledgements "R A"
+		0x0008: datatype.PrivilegeAdminister, // TcAcknowledgementsRequired "R A"
+		0x0009: datatype.PrivilegeAdminister, // TcUpdateDeadline "R A"
+		0x000A: datatype.PrivilegeManage,     // RecoveryIdentifier "R M"
+		0x000B: datatype.PrivilegeManage,     // NetworkRecoveryReason "R M"
 	},
 	0x0031: { // NetworkCommissioning
-		0x0000: 5, // MaxNetworks "R A"
-		0x0001: 5, // Networks "R A"
-		0x0005: 5, // LastNetworkingStatus "R A"
-		0x0006: 5, // LastNetworkId "R A"
-		0x0007: 5, // LastConnectErrorValue "R A"
+		0x0000: datatype.PrivilegeAdminister, // MaxNetworks "R A"
+		0x0001: datatype.PrivilegeAdminister, // Networks "R A"
+		0x0005: datatype.PrivilegeAdminister, // LastNetworkingStatus "R A"
+		0x0006: datatype.PrivilegeAdminister, // LastNetworkId "R A"
+		0x0007: datatype.PrivilegeAdminister, // LastConnectErrorValue "R A"
 	},
 	0x003E: { // OperationalCredentials
-		0x0000: 5, // Nocs "R F A"
+		0x0000: datatype.PrivilegeAdminister, // Nocs "R F A"
 	},
 	0x003F: { // GroupKeyManagement
-		0x0004: 5, // GroupcastAdoption "RW F A"
+		0x0004: datatype.PrivilegeAdminister, // GroupcastAdoption "RW F A"
 	},
 	0x0046: { // IcdManagement
-		0x0003: 5, // RegisteredClients "R F A"
-		0x0004: 5, // IcdCounter "R A"
+		0x0003: datatype.PrivilegeAdminister, // RegisteredClients "R F A"
+		0x0004: datatype.PrivilegeAdminister, // IcdCounter "R A"
 	},
 	0x0101: { // DoorLock
-		0x0080: 5, // AliroReaderVerificationKey "R A"
-		0x0081: 5, // AliroReaderGroupIdentifier "R A"
-		0x0082: 5, // AliroReaderGroupSubIdentifier "R A"
-		0x0083: 5, // AliroExpeditedTransactionSupportedProtocolVersions "R A"
-		0x0084: 5, // AliroGroupResolvingKey "R A"
-		0x0085: 5, // AliroSupportedBleuwbProtocolVersions "R A"
-		0x0086: 5, // AliroBleAdvertisingVersion "R A"
+		0x0080: datatype.PrivilegeAdminister, // AliroReaderVerificationKey "R A"
+		0x0081: datatype.PrivilegeAdminister, // AliroReaderGroupIdentifier "R A"
+		0x0082: datatype.PrivilegeAdminister, // AliroReaderGroupSubIdentifier "R A"
+		0x0083: datatype.PrivilegeAdminister, // AliroExpeditedTransactionSupportedProtocolVersions "R A"
+		0x0084: datatype.PrivilegeAdminister, // AliroGroupResolvingKey "R A"
+		0x0085: datatype.PrivilegeAdminister, // AliroSupportedBleuwbProtocolVersions "R A"
+		0x0086: datatype.PrivilegeAdminister, // AliroBleAdvertisingVersion "R A"
 	},
 	0x0451: { // WiFiNetworkManagement
-		0x0001: 4, // PassphraseSurrogate "R M"
+		0x0001: datatype.PrivilegeManage, // PassphraseSurrogate "R M"
 	},
 	0x050D: { // ApplicationBasic
-		0x0007: 5, // AllowedVendorList "R A"
+		0x0007: datatype.PrivilegeAdminister, // AllowedVendorList "R A"
 	},
 	0x0551: { // CameraAvStreamManagement
-		0x000D: 4, // HdrModeEnabled "RW M"
-		0x0016: 4, // NightVision "RW M"
-		0x0017: 4, // NightVisionIllum "RW M"
-		0x0018: 4, // Viewport "RW M"
-		0x0019: 4, // SpeakerMuted "RW M"
-		0x001A: 4, // SpeakerVolumeLevel "RW M"
-		0x001B: 4, // SpeakerMaxLevel "R M"
-		0x001C: 4, // SpeakerMinLevel "R M"
-		0x001D: 4, // MicrophoneMuted "RW M"
-		0x001E: 4, // MicrophoneVolumeLevel "RW M"
-		0x001F: 4, // MicrophoneMaxLevel "R M"
-		0x0020: 4, // MicrophoneMinLevel "R M"
-		0x0021: 4, // MicrophoneAgcEnabled "RW M"
-		0x0022: 4, // ImageRotation "RW M"
-		0x0023: 4, // ImageFlipHorizontal "RW M"
-		0x0024: 4, // ImageFlipVertical "RW M"
-		0x0025: 4, // LocalVideoRecordingEnabled "RW M"
-		0x0026: 4, // LocalSnapshotRecordingEnabled "RW M"
-		0x0027: 4, // StatusLightEnabled "RW M"
-		0x0028: 4, // StatusLightBrightness "RW M"
-		0x0029: 4, // ImageRotationDiscreteAngles "RW M"
+		0x000D: datatype.PrivilegeManage, // HdrModeEnabled "RW M"
+		0x0016: datatype.PrivilegeManage, // NightVision "RW M"
+		0x0017: datatype.PrivilegeManage, // NightVisionIllum "RW M"
+		0x0018: datatype.PrivilegeManage, // Viewport "RW M"
+		0x0019: datatype.PrivilegeManage, // SpeakerMuted "RW M"
+		0x001A: datatype.PrivilegeManage, // SpeakerVolumeLevel "RW M"
+		0x001B: datatype.PrivilegeManage, // SpeakerMaxLevel "R M"
+		0x001C: datatype.PrivilegeManage, // SpeakerMinLevel "R M"
+		0x001D: datatype.PrivilegeManage, // MicrophoneMuted "RW M"
+		0x001E: datatype.PrivilegeManage, // MicrophoneVolumeLevel "RW M"
+		0x001F: datatype.PrivilegeManage, // MicrophoneMaxLevel "R M"
+		0x0020: datatype.PrivilegeManage, // MicrophoneMinLevel "R M"
+		0x0021: datatype.PrivilegeManage, // MicrophoneAgcEnabled "RW M"
+		0x0022: datatype.PrivilegeManage, // ImageRotation "RW M"
+		0x0023: datatype.PrivilegeManage, // ImageFlipHorizontal "RW M"
+		0x0024: datatype.PrivilegeManage, // ImageFlipVertical "RW M"
+		0x0025: datatype.PrivilegeManage, // LocalVideoRecordingEnabled "RW M"
+		0x0026: datatype.PrivilegeManage, // LocalSnapshotRecordingEnabled "RW M"
+		0x0027: datatype.PrivilegeManage, // StatusLightEnabled "RW M"
+		0x0028: datatype.PrivilegeManage, // StatusLightBrightness "RW M"
+		0x0029: datatype.PrivilegeManage, // ImageRotationDiscreteAngles "RW M"
 	},
 	0x0553: { // WebRtcTransportProvider
-		0x0000: 4, // CurrentSessions "R S M"
+		0x0000: datatype.PrivilegeManage, // CurrentSessions "R S M"
 	},
 	0x0554: { // WebRtcTransportRequestor
-		0x0000: 5, // CurrentSessions "R S A"
+		0x0000: datatype.PrivilegeAdminister, // CurrentSessions "R S A"
 	},
 	0x0750: { // EcosystemInformation
-		0x0000: 4, // DeviceDirectory "R F M"
-		0x0001: 4, // LocationDirectory "R F M"
+		0x0000: datatype.PrivilegeManage, // DeviceDirectory "R F M"
+		0x0001: datatype.PrivilegeManage, // LocationDirectory "R F M"
 	},
 	0x0751: { // CommissionerControl
-		0x0000: 4, // SupportedDeviceCategories "R M"
+		0x0000: datatype.PrivilegeManage, // SupportedDeviceCategories "R M"
 	},
 	0x0752: { // JointFabricDatastore
-		0x0000: 5, // AnchorRootCa "R A"
-		0x0001: 5, // AnchorNodeId "R A"
-		0x0002: 5, // AnchorVendorId "R A"
-		0x0003: 5, // FriendlyName "R A"
-		0x0004: 5, // GroupKeySetList "R A"
-		0x0005: 5, // GroupList "R A"
-		0x0006: 5, // NodeList "R A"
-		0x0007: 5, // AdminList "R A"
-		0x0008: 5, // Status "R A"
-		0x0009: 5, // EndpointGroupIdList "R A"
-		0x000A: 5, // EndpointBindingList "R A"
-		0x000B: 5, // NodeKeySetList "R A"
-		0x000C: 5, // NodeAclList "R A"
-		0x000D: 5, // NodeEndpointList "R A"
+		0x0000: datatype.PrivilegeAdminister, // AnchorRootCa "R A"
+		0x0001: datatype.PrivilegeAdminister, // AnchorNodeId "R A"
+		0x0002: datatype.PrivilegeAdminister, // AnchorVendorId "R A"
+		0x0003: datatype.PrivilegeAdminister, // FriendlyName "R A"
+		0x0004: datatype.PrivilegeAdminister, // GroupKeySetList "R A"
+		0x0005: datatype.PrivilegeAdminister, // GroupList "R A"
+		0x0006: datatype.PrivilegeAdminister, // NodeList "R A"
+		0x0007: datatype.PrivilegeAdminister, // AdminList "R A"
+		0x0008: datatype.PrivilegeAdminister, // Status "R A"
+		0x0009: datatype.PrivilegeAdminister, // EndpointGroupIdList "R A"
+		0x000A: datatype.PrivilegeAdminister, // EndpointBindingList "R A"
+		0x000B: datatype.PrivilegeAdminister, // NodeKeySetList "R A"
+		0x000C: datatype.PrivilegeAdminister, // NodeAclList "R A"
+		0x000D: datatype.PrivilegeAdminister, // NodeEndpointList "R A"
 	},
 	0x0753: { // JointFabricAdministrator
-		0x0000: 5, // AdministratorFabricIndex "R A"
+		0x0000: datatype.PrivilegeAdminister, // AdministratorFabricIndex "R A"
 	},
 }
 

@@ -255,7 +255,7 @@ func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 
 		const subID uint32 = 8181
 		b.routing.subTargets.Store(subID, subTarget{
-			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
@@ -304,7 +304,7 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 
 		const subID uint32 = 8282
 		b.routing.subTargets.Store(subID, subTarget{
-			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
@@ -365,7 +365,7 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 		}
 		const subID uint32 = 8383
 		b.routing.subTargets.Store(subID, subTarget{
-			subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 14, sessionID: sessionID, peerInitiator: true,
 		})
@@ -408,7 +408,7 @@ func TestOngoingReportChunkPiggybacksTheStatusResponseAck(t *testing.T) {
 		}
 		const subID uint32 = 8484
 		b.routing.subTargets.Store(subID, subTarget{
-			subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 15, sessionID: sessionID, peerInitiator: true,
 		})

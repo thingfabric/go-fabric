@@ -7,7 +7,6 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -69,9 +68,9 @@ func AttachRequiredPortsUnenforcedACL(b *bridge.Bridge) (RequiredPorts, error) {
 		if err != nil || e == nil || e.Session == nil {
 			return bridge.SessionDescriptor{}, false
 		}
-		mode := contract.AuthModeCASE
+		mode := datatype.AuthModeCASE
 		if e.IsPASE() {
-			mode = contract.AuthModePASE
+			mode = datatype.AuthModePASE
 		}
 		return bridge.SessionDescriptor{
 			AuthMode:    mode,

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -90,14 +91,14 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
 	}
 	// CSRRequest signs over the invoking session's attestation challenge,
 	// which the bridge stamps on a real invoke.
-	csrCtx := mattercore.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric}), make([]byte, 16))
+	csrCtx := mattercore.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric}), make([]byte, 16))
 	if _, err := root.OperationalCredentials.MatterInvoke(csrCtx, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 	if expire {
 		node.FailSafeOf(root).ExpireFailSafe(ctx)
 	} else {
-		raw, err := root.GeneralCommissioning.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric}), 0x04, nil)
+		raw, err := root.GeneralCommissioning.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric}), 0x04, nil)
 		if err != nil {
 			t.Fatalf("CommissioningComplete: %v", err)
 		}
@@ -112,7 +113,7 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
 	// without one it answers "no trusted root" whether or not the CSR
 	// survived.
 	// The root and the NOC come over the PASE session that armed.
-	pase := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
+	pase := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModePASE})
 	authority, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
 		t.Fatalf("ca.New: %v", err)

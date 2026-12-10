@@ -16,6 +16,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/store"
@@ -224,7 +225,7 @@ func TestRingLogsServeTheAccessingFabricsOwnSessions(t *testing.T) {
 		}
 		return string(b)
 	}
-	out := read(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}))
+	out := read(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}))
 	for _, kept := range []string{"peer=" + own, "session_id=11"} {
 		if !strings.Contains(out, kept) {
 			t.Errorf("fabric 1's log lost its own %q:\n%s", kept, out)
@@ -237,8 +238,8 @@ func TestRingLogsServeTheAccessingFabricsOwnSessions(t *testing.T) {
 	}
 	for name, ctx := range map[string]context.Context{
 		"no accessing fabric": context.Background(),
-		"fabric 0":            contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE}),
-		"fabric 3":            contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3}),
+		"fabric 0":            contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE}),
+		"fabric 3":            contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3}),
 	} {
 		out := read(ctx)
 		for _, leak := range []string{"peer=", "session_id="} {

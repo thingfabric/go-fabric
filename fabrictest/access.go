@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -21,12 +22,12 @@ import (
 // The entry list is written to the device's store directly, as a local
 // change, so a Grant below Administer is not undone over the wire; a test
 // that needs the administrator back calls Grant with
-// store.PrivilegeAdminister.
-func (p *Pair) Grant(ctx context.Context, privilege store.Privilege) error {
+// datatype.PrivilegeAdminister.
+func (p *Pair) Grant(ctx context.Context, privilege datatype.Privilege) error {
 	if !p.Commissioned() {
 		return ErrNotCommissioned
 	}
-	if privilege < store.PrivilegeView || privilege > store.PrivilegeAdminister {
+	if !privilege.IsValid() {
 		return fmt.Errorf("fabrictest: privilege %d", privilege)
 	}
 	fabrics, err := p.Device.Node().FabricInfos(ctx)
@@ -41,7 +42,7 @@ func (p *Pair) Grant(ctx context.Context, privilege store.Privilege) error {
 			continue
 		}
 		return p.Device.Node().Store().ReplaceACL(ctx, f.FabricIndex, []store.ACLEntry{{
-			FabricIndex: f.FabricIndex, Privilege: privilege, AuthMode: store.AuthModeCASE,
+			FabricIndex: f.FabricIndex, Privilege: privilege, AuthMode: datatype.AuthModeCASE,
 			Subjects: []uint64{uint64(p.Controller.opts.NodeID)},
 		}})
 	}

@@ -4,10 +4,58 @@
 package schema
 
 import (
+	"iter"
+	"maps"
 	"slices"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
+
+// The generated tables of clusters.go and devicetypes.go are unexported:
+// a table of the pin is no API a caller may change (#19). Callers read them
+// through the accessors below; the slices those return are copies.
+
+// Clusters yields every cluster of the snapshot, its id and its canonical
+// matter.js name, in ascending id order.
+func Clusters() iter.Seq2[datatype.ClusterID, string] {
+	return sortedSeq(clusterNames)
+}
+
+// DeviceTypes yields every device type of the snapshot, its id and its
+// canonical matter.js name, in ascending id order.
+func DeviceTypes() iter.Seq2[datatype.DeviceTypeID, string] {
+	return sortedSeq(deviceTypeNames)
+}
+
+// sortedSeq yields m's entries in ascending key order.
+func sortedSeq[K ~uint32, V any](m map[K]V) iter.Seq2[K, V] {
+	return func(yield func(K, V) bool) {
+		for _, k := range slices.Sorted(maps.Keys(m)) {
+			if !yield(k, m[k]) {
+				return
+			}
+		}
+	}
+}
+
+// DeviceTypeServerClusters returns the clusters the Matter Device Library
+// specifies for deviceType as SERVER clusters, conformance X excluded, in
+// the snapshot's order, and whether the snapshot lists server clusters for
+// the device type at all. The slice is a copy: changing it changes no
+// table.
+func DeviceTypeServerClusters(deviceType datatype.DeviceTypeID) ([]datatype.ClusterID, bool) {
+	ids, ok := deviceTypeServerClusters[deviceType]
+	return slices.Clone(ids), ok
+}
+
+// DeviceTypeMandatoryServerClusters returns the server clusters the Matter
+// Device Library makes unconditionally mandatory for deviceType
+// (conformance exactly M), and whether the snapshot lists any. The slice
+// is a copy: changing it changes no table.
+func DeviceTypeMandatoryServerClusters(deviceType datatype.DeviceTypeID) ([]datatype.ClusterID, bool) {
+	ids, ok := deviceTypeMandatoryServerClusters[deviceType]
+	return slices.Clone(ids), ok
+}
 
 // ClusterRevision returns the matter.js HEAD revision for the given cluster
 // id, or (0, false) if the cluster is not present in the snapshot.
@@ -15,14 +63,14 @@ import (
 // Mirrors matter.js packages/model/src/standard/elements/<name>.element.ts
 // ClusterRevision attribute defaults.
 func ClusterRevision(id datatype.ClusterID) (uint16, bool) {
-	rev, ok := ClusterRevisions[id]
+	rev, ok := clusterRevisions[id]
 	return rev, ok
 }
 
 // ClusterName returns the canonical matter.js cluster name for the given id,
 // or ("", false) if the cluster is not present in the snapshot.
 func ClusterName(id datatype.ClusterID) (string, bool) {
-	name, ok := ClusterNames[id]
+	name, ok := clusterNames[id]
 	return name, ok
 }
 
@@ -37,14 +85,14 @@ func ClusterName(id datatype.ClusterID) (string, bool) {
 //
 // Mirrors matter.js packages/node/src/devices/<name>.ts revision fields.
 func DeviceTypeRevision(id datatype.DeviceTypeID) (uint16, bool) {
-	rev, ok := DeviceTypeRevisions[id]
+	rev, ok := deviceTypeRevisions[id]
 	return rev, ok
 }
 
 // DeviceTypeName returns the canonical matter.js device-type name for the
 // given id, or ("", false) if the device type is not present in the snapshot.
 func DeviceTypeName(id datatype.DeviceTypeID) (string, bool) {
-	name, ok := DeviceTypeNames[id]
+	name, ok := deviceTypeNames[id]
 	return name, ok
 }
 
@@ -63,7 +111,7 @@ func DeviceTypeName(id datatype.DeviceTypeID) (string, bool) {
 // (known=false) means the snapshot cannot answer the question, which is not
 // the same as a definite "no".
 func DeviceTypeAllowsServerCluster(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID) (allowed, known bool) {
-	ids, ok := DeviceTypeServerClusters[deviceType]
+	ids, ok := deviceTypeServerClusters[deviceType]
 	if !ok {
 		return false, false
 	}
@@ -80,7 +128,7 @@ func DeviceTypeAllowsServerCluster(deviceType datatype.DeviceTypeID, clusterID d
 // `requirements.server.mandatory`). An unknown device type requires
 // nothing.
 func DeviceTypeRequiresServerCluster(deviceType datatype.DeviceTypeID, clusterID datatype.ClusterID) bool {
-	return slices.Contains(DeviceTypeMandatoryServerClusters[deviceType], clusterID)
+	return slices.Contains(deviceTypeMandatoryServerClusters[deviceType], clusterID)
 }
 
 // globalAttributeNames names the global attributes every cluster carries

@@ -30,9 +30,9 @@ import (
 func nonPeers() map[string]contract.Subject {
 	return map[string]contract.Subject{
 		"the node itself":                   contract.InternalSubject(),
-		"the node itself naming fabric 1":   {AuthMode: contract.AuthModeInternal, Fabric: 1},
+		"the node itself naming fabric 1":   {AuthMode: datatype.AuthModeInternal, Fabric: 1},
 		"no authentication":                 {},
-		"no authentication naming fabric 1": {AuthMode: contract.AuthModeNone, Fabric: 1},
+		"no authentication naming fabric 1": {AuthMode: datatype.AuthModeNone, Fabric: 1},
 	}
 }
 
@@ -46,10 +46,10 @@ func TestFailSafeArmedForCountsFabricZeroOnlyForPASE(t *testing.T) {
 	t.Parallel()
 	overPASEArm := func() (datatype.FabricIndex, bool) { return 0, true }
 	fabric1Arm := func() (datatype.FabricIndex, bool) { return 1, true }
-	if !core.FailSafeArmedFor(overPASEArm, contract.Subject{AuthMode: contract.AuthModePASE}) {
+	if !core.FailSafeArmedFor(overPASEArm, contract.Subject{AuthMode: datatype.AuthModePASE}) {
 		t.Error("a PASE subject is not armed-for a fail-safe armed over PASE")
 	}
-	if core.FailSafeArmedFor(overPASEArm, contract.Subject{AuthMode: contract.AuthModeCASE}) {
+	if core.FailSafeArmedFor(overPASEArm, contract.Subject{AuthMode: datatype.AuthModeCASE}) {
 		t.Error("a CASE subject without a fabric is armed-for a fail-safe armed over PASE")
 	}
 	for name, s := range nonPeers() {
@@ -57,13 +57,13 @@ func TestFailSafeArmedForCountsFabricZeroOnlyForPASE(t *testing.T) {
 			t.Errorf("%s is armed-for a fail-safe", name)
 		}
 	}
-	if !core.FailSafeArmedFor(fabric1Arm, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 7}) {
+	if !core.FailSafeArmedFor(fabric1Arm, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 7}) {
 		t.Error("a CASE peer of fabric 1 is not armed-for its fabric's fail-safe")
 	}
-	if !core.FailSafeArmedFor(fabric1Arm, contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1}) {
+	if !core.FailSafeArmedFor(fabric1Arm, contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1}) {
 		t.Error("the PASE session AddNOC adopted onto fabric 1 is not armed-for its fabric's fail-safe")
 	}
-	if core.FailSafeArmedFor(nil, contract.Subject{AuthMode: contract.AuthModePASE}) {
+	if core.FailSafeArmedFor(nil, contract.Subject{AuthMode: datatype.AuthModePASE}) {
 		t.Error("a nil fail-safe port reads armed")
 	}
 }
@@ -85,7 +85,7 @@ func TestArmFailSafeRefusesASubjectThatIsNoPeer(t *testing.T) {
 	if gc.FailSafeArmed() {
 		t.Fatal("a subject that is no peer armed the fail-safe")
 	}
-	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 	if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe over PASE = %#v, %v; want OK", resp, err)
 	}
@@ -118,7 +118,7 @@ func TestOpcredsFailSafeCommandsOfASubjectThatIsNoPeer(t *testing.T) {
 			t.Errorf("AddTrustedRootCertificate by %s = %v (%v), want FailsafeRequired", name, got, err)
 		}
 	}
-	pase := core.WithInvokeAttestationChallenge(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), make([]byte, 16))
+	pase := core.WithInvokeAttestationChallenge(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), make([]byte, 16))
 	if _, err := oc.MatterInvoke(pase, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32), IsForUpdateNoc: new(true)}); specserver.StatusOf(err) != im.StatusInvalidCommand {
 		t.Errorf("CSRRequest(IsForUpdateNOC) over PASE = %v, want InvalidCommand", err)
 	}

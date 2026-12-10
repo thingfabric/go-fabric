@@ -137,7 +137,7 @@ func twoFabricStore(t *testing.T) *store.Store {
 			t.Fatal(err)
 		}
 		if err := st.ReplaceACL(ctx, f, []store.ACLEntry{{
-			FabricIndex: f, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0xD0 + uint64(f)},
+			FabricIndex: f, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0xD0 + uint64(f)},
 		}}); err != nil {
 			t.Fatal(err)
 		}
@@ -247,7 +247,7 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 			t.Run(fmt.Sprintf("%s fabricFiltered=%v", tc.name, filtered), func(t *testing.T) {
 				t.Parallel()
 				path := im.ConcreteAttributePath{Endpoint: 0, Cluster: tc.cluster, Attribute: tc.attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-				ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: filtered})
+				ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: filtered})
 				read := func(failAt int) (im.ReadResult, int) {
 					fs := &faultingReadStore{Store: st}
 					d := scopedReadDispatcher(t, fs)
@@ -324,7 +324,7 @@ func TestFabricScopedReadNotOkOnARequest(t *testing.T) {
 		Endpoints: []*Endpoint{rootEndpointWith(hostScopedReader{}), {ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
-	request := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	request := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	for _, tc := range []struct {
 		name      string
 		ctx       context.Context

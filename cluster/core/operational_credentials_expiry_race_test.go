@@ -86,7 +86,7 @@ func expireDuringStall(t *testing.T, st *stallingStore, oc *core.OperationalCred
 // expiry waits for the command instead of finding nothing to revert.
 func TestOpcreds_ExpiryDuringAddNOC_RevertsTheFabric(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	st := &stallingStore{restartStore: memstore.New(), armed: "AddFabric", entered: make(chan struct{}), release: make(chan struct{})}
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
@@ -112,7 +112,7 @@ func TestOpcreds_ExpiryDuringUpdateNOC_RestoresTheIdentity(t *testing.T) {
 	_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 	commitForTest(t, oc) // CommissioningComplete
 	before, _ := st.GetIdentity(ctx, idx)
-	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
 	st.mu.Lock()
 	st.armed = "UpdateFabricCredentials"

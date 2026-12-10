@@ -87,7 +87,7 @@ func TestTypedBindingServer(t *testing.T) {
 		}
 		return nil
 	})
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	write := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(9)), Endpoint: new(datatype.EndpointNumber(2)), FabricIndex: 5}}
 	if _, err := b.MatterWrite(ctx, bindingdef.AttrBinding, write); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)

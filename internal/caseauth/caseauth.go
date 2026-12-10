@@ -13,6 +13,7 @@ import (
 	"context"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // IsCASE reports whether the request behind ctx arrived over a CASE
@@ -21,5 +22,5 @@ import (
 // itself and a request whose subject was never stated are not.
 func IsCASE(ctx context.Context) bool {
 	s := contract.SubjectOf(ctx)
-	return s.AuthMode == contract.AuthModeCASE && s.Fabric.IsValid() && s.NodeID != 0
+	return s.AuthMode == datatype.AuthModeCASE && s.Fabric.IsValid() && s.NodeID != 0
 }

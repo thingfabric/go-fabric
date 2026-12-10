@@ -201,9 +201,9 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		}
 	case "AuxiliaryAcl":
 		var fx []struct {
-			Privilege uint8    `json:"privilege"`
-			AuthMode  uint8    `json:"authMode"`
-			Subjects  []uint64 `json:"subjects"`
+			Privilege datatype.Privilege `json:"privilege"`
+			AuthMode  datatype.AuthMode  `json:"authMode"`
+			Subjects  []uint64           `json:"subjects"`
 			Targets   []struct {
 				Endpoint *datatype.EndpointNumber `json:"endpoint"`
 			} `json:"targets"`
@@ -296,9 +296,9 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 func checkACLAttributeFixture(t *testing.T, f groupcastWireFixture) {
 	t.Helper()
 	var fx []struct {
-		Privilege *uint8   `json:"privilege"`
-		AuthMode  uint8    `json:"authMode"`
-		Subjects  []string `json:"subjects"`
+		Privilege *datatype.Privilege `json:"privilege"`
+		AuthMode  datatype.AuthMode   `json:"authMode"`
+		Subjects  []string            `json:"subjects"`
 		Targets   []struct {
 			Cluster    *datatype.ClusterID      `json:"cluster"`
 			Endpoint   *datatype.EndpointNumber `json:"endpoint"`

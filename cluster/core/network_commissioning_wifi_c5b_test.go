@@ -39,7 +39,7 @@ func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 	} {
 		t.Run(cmd.name, func(t *testing.T) {
 			t.Parallel()
-			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 			st := memstore.New()
 			var w *WiFiNetworkCommissioning
 			expireNext := false

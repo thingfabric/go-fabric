@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -24,13 +25,13 @@ func TestZeroSubjectIsRefusedByTheDispatcher(t *testing.T) {
 		Endpoints: []*Endpoint{rootEndpointWith(srv), {ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
-	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, contract.PrivilegeAdminister, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}})
 	ctx := context.Background()
 	// The zero subject, and a subject whose AuthMode is none the contract
 	// names (A-5 of the PR 2 review: before, only AuthModeNone was refused).
 	for name, zero := range map[string]contract.Subject{
 		"zero":                   {},
-		"out-of-range auth mode": {AuthMode: contract.AuthMode(9), Fabric: 1, NodeID: 0x1234},
+		"out-of-range auth mode": {AuthMode: datatype.AuthMode(9), Fabric: 1, NodeID: 0x1234},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -74,7 +75,7 @@ func TestZeroSubjectIsRefusedByTheDispatcher(t *testing.T) {
 		t.Errorf("CheckACL(fabric without an auth mode) = %v, want UnsupportedAccess", got)
 	}
 	// The control: the same request of a CASE subject of the fabric passes.
-	if got := d.CheckACL(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, 0, 0x0006, 1); got != im.StatusSuccess {
+	if got := d.CheckACL(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, 0, 0x0006, 1); got != im.StatusSuccess {
 		t.Errorf("control: CheckACL(CASE subject) = %v, want Success", got)
 	}
 }

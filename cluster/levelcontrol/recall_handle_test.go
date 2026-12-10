@@ -40,7 +40,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	if err := lc.Handle(lvldef.CmdMoveToLevel, func(context.Context, any) (any, error) { calls++; return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	run := func(cmd datatype.CommandID, fields any) any {
 		t.Helper()
 		resp, err := scenes.MatterInvoke(ctx, cmd, forCommand(cmd, fields))

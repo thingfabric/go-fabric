@@ -171,7 +171,7 @@ func TestHostCannotReplaceTheFacadesFailSafe(t *testing.T) {
 	// The facade's role and the bridge's port are still the server's: a
 	// CASE arm and its expiry over ArmFailSafe(0) reach the bridge's
 	// closer, never the host's.
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	for _, seconds := range []uint16{60, 0} {
 		raw, err := gc.MatterInvoke(ctx, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 		if resp, ok := raw.(mattercore.ArmFailSafeResponse); err != nil || !ok || resp.ErrorCode != mattercore.CommissioningErrorOK {

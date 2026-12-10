@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -33,7 +32,7 @@ func (l identityTestLookup) Lookup(id datatype.SessionID) (*channel.Session, boo
 func (l identityTestLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	f, ok := l.fabric[id]
 	return SessionDescriptor{
-		AuthMode:    contract.AuthModeCASE,
+		AuthMode:    datatype.AuthModeCASE,
 		Fabric:      datatype.FabricIndex(f),
 		PeerNodeID:  datatype.NodeID(l.subject[id]),
 		LocalNodeID: localNodeOf(l, id),

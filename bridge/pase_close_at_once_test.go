@@ -44,7 +44,7 @@ func (a caseAdministerACL) ListACL(_ context.Context, fabric datatype.FabricInde
 		return nil, nil
 	}
 	return []contract.ACLEntry{{
-		FabricIndex: a.fabric, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE,
+		FabricIndex: a.fabric, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE,
 		Subjects: []uint64{a.subject},
 	}}, nil
 }

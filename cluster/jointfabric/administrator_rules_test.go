@@ -149,7 +149,7 @@ func TestICACCSRRequestStatuses(t *testing.T) {
 	call := func(ctx context.Context) (any, error) {
 		return fx.a.MatterInvoke(ctx, jfadef.CmdIcaccsrRequest, jfadef.IcaccsrRequestRequest{})
 	}
-	if _, err := call(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }())); statusOf(err) != im.StatusInvalidCommand { // :322
+	if _, err := call(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }())); statusOf(err) != im.StatusInvalidCommand { // :322
 		t.Errorf("PASE: %v", err)
 	}
 	if _, err := call(ctx); statusOf(err) != im.StatusFailsafeRequired { // :325
@@ -198,7 +198,7 @@ func TestAddICAC(t *testing.T) {
 	call := func(icac []byte) (any, error) {
 		return fx.a.MatterInvoke(ctx, jfadef.CmdAddIcac, jfadef.AddIcacRequest{IcacValue: icac})
 	}
-	if _, err := fx.a.MatterInvoke(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }()), jfadef.CmdAddIcac, jfadef.AddIcacRequest{}); statusOf(err) != im.StatusInvalidCommand {
+	if _, err := fx.a.MatterInvoke(contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }()), jfadef.CmdAddIcac, jfadef.AddIcacRequest{}); statusOf(err) != im.StatusInvalidCommand {
 		t.Errorf("PASE: %v", err)
 	}
 	if _, err := call(fx.f.icac); statusOf(err) != im.StatusFailsafeRequired {

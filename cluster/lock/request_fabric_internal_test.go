@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -19,14 +20,14 @@ import (
 func TestRequestFabricNeedsAPeer(t *testing.T) {
 	t.Parallel()
 	for name, s := range map[string]contract.Subject{
-		"the node itself naming fabric 1":   {AuthMode: contract.AuthModeInternal, Fabric: 1},
-		"no authentication naming fabric 1": {AuthMode: contract.AuthModeNone, Fabric: 1},
+		"the node itself naming fabric 1":   {AuthMode: datatype.AuthModeInternal, Fabric: 1},
+		"no authentication naming fabric 1": {AuthMode: datatype.AuthModeNone, Fabric: 1},
 	} {
 		if _, err := requestFabric(contract.WithSubject(context.Background(), s)); specserver.StatusOf(err) != im.StatusUnsupportedAccess {
 			t.Errorf("requestFabric for %s = %v, want UnsupportedAccess", name, err)
 		}
 	}
-	fabric, err := requestFabric(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 7}))
+	fabric, err := requestFabric(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 7}))
 	if err != nil || fabric != 1 {
 		t.Fatalf("requestFabric for a CASE peer of fabric 1 = %d, %v; want 1", fabric, err)
 	}

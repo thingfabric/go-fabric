@@ -36,8 +36,8 @@ func TestRequestMaterialisesEachEndpointOnce(t *testing.T) {
 	var calls atomic.Int32
 	ep := &Endpoint{ID: 3, Source: countingSource{calls: &calls}}
 	base := NewTopologyDispatcher(makeTopology(ep))
-	base.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, contract.PrivilegeAdminister, nil)}})
-	subject := contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234, FabricFiltered: true}
+	base.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}})
+	subject := contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234, FabricFiltered: true}
 	ctx := contract.WithSubject(context.Background(), subject)
 	const cluster = datatype.ClusterID(0xFFF1FC01)
 	req := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
@@ -72,7 +72,7 @@ func TestRequestMaterialisesEachEndpointOnce(t *testing.T) {
 
 	// A view reads the base's access-control source live.
 	base.SetACLLister(nil)
-	if st := base.ForRequest().CheckACL(ctx, subject, 3, cluster, uint8(contract.PrivilegeView)); st == im.StatusSuccess {
+	if st := base.ForRequest().CheckACL(ctx, subject, 3, cluster, datatype.PrivilegeView); st == im.StatusSuccess {
 		t.Error("a view kept an ACL source the dispatcher dropped")
 	}
 	if v := base.ForRequest().ForRequest(); v.base != base {

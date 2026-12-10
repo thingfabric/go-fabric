@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -193,11 +192,10 @@ func roundTrip(t *testing.T, what string, f *spec.Field, v any) {
 // JSON → node → wire → JSON → node, in both variants of synth.
 func TestJSONRoundTripEveryDefinition(t *testing.T) {
 	t.Parallel()
-	ids := make([]uint32, 0, len(schema.ClusterNames))
-	for id := range schema.ClusterNames {
+	var ids []uint32
+	for id := range schema.Clusters() {
 		ids = append(ids, uint32(id))
 	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	clusters, values := 0, 0
 	for _, id := range ids {
 		def := spec.Lookup(datatype.ClusterID(id))

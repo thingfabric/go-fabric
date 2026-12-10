@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/failsafetest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -29,7 +30,7 @@ func TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen(t *testing.T) {
 	if err := gc.AttachCommissioningSessions(commissioningSessions{b}); err != nil {
 		t.Fatal(err)
 	}
-	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
 	arm := func() core.ArmFailSafeResponse {
 		t.Helper()
 		resp, err := gc.MatterInvoke(caseCtx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})

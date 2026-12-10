@@ -912,9 +912,9 @@ func sessionDescriptorOf(sessions *operational.Manager) func(datatype.SessionID)
 		if err != nil || e == nil || e.Session == nil {
 			return bridge.SessionDescriptor{}, false
 		}
-		mode := contract.AuthModeCASE
+		mode := datatype.AuthModeCASE
 		if e.IsPASE() {
-			mode = contract.AuthModePASE
+			mode = datatype.AuthModePASE
 		}
 		return bridge.SessionDescriptor{
 			AuthMode:    mode,

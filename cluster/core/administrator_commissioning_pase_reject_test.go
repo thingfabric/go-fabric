@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 )
@@ -68,7 +69,7 @@ func TestPin_OpenWindow_PaseReject(t *testing.T) {
 		ctrl := &fakeWindowController{}
 		ac.SetControllerForTest(ctrl)
 
-		caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+		caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 		if _, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, params()); err != nil {
 			t.Fatalf("MatterInvoke(OpenWindow) over CASE: %v", err)
 		}

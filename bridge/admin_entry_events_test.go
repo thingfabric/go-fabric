@@ -92,7 +92,7 @@ func TestAttachRootClustersConnectsTheAdminEntry(t *testing.T) {
 		t.Fatal("AttachRootClusters did not connect OperationalCredentials to AccessControl")
 	}
 	before := ac.MatterDataVersion()
-	rec.hook(contract.ACLEntry{FabricIndex: 1, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE, Subjects: []uint64{0x1234}})
+	rec.hook(contract.ACLEntry{FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0x1234}})
 	if ac.MatterDataVersion() == before {
 		t.Error("AccessControl's DataVersion did not move for the installed Administer entry")
 	}

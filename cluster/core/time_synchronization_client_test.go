@@ -165,7 +165,7 @@ func tsClient(t *testing.T, cfg core.TimeSynchronizationConfig, ntp string) (*co
 // setTrusted sets the trusted time source on fabric 1.
 func setTrusted(t *testing.T, srv *core.TimeSynchronization, nodeID datatype.NodeID) {
 	t.Helper()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	req := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: nodeID, Endpoint: 7})}
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, req); err != nil {
 		t.Fatal(err)
@@ -339,7 +339,7 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 		t.Fatalf("reads %v before Start, want none", r)
 	}
 	// Started without a source: TimeFailure (:535, :384-388).
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.NullOf[tsdef.FabricScopedTrustedTimeSourceStruct]()}); err != nil {
 		t.Fatal(err)
 	}

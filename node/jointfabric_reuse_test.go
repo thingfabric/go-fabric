@@ -143,7 +143,7 @@ func TestNodeAttachesTheKitDatastore(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(fabric datatype.FabricIndex) any {
-		v, _ := ds.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: 0x77, FabricFiltered: true}), jfdsdef.AttrFriendlyName)
+		v, _ := ds.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 0x77, FabricFiltered: true}), jfdsdef.AttrFriendlyName)
 		return v
 	}
 	if v := read(fi); v != "jf" {

@@ -40,14 +40,14 @@ func TestInvokeAccessSpotChecks(t *testing.T) {
 	privilege := []struct {
 		cluster datatype.ClusterID
 		command datatype.CommandID
-		want    uint8
+		want    datatype.Privilege
 	}{
-		{0x003F, 0x00, schema.PrivilegeAdminister}, // KeySetWrite "F A"
-		{0x0062, 0x00, schema.PrivilegeManage},     // AddScene "F M"
-		{0x0101, 0x1A, schema.PrivilegeAdminister}, // DoorLock SetUser "A T"
-		{0x0752, 0x00, schema.PrivilegeAdminister}, // JointFabricDatastore AddKeySet "A"
-		{0x0006, 0x02, schema.PrivilegeOperate},    // OnOff Toggle: the default
-		{0x9999, 0x00, schema.PrivilegeOperate},    // an unknown cluster
+		{0x003F, 0x00, datatype.PrivilegeAdminister}, // KeySetWrite "F A"
+		{0x0062, 0x00, datatype.PrivilegeManage},     // AddScene "F M"
+		{0x0101, 0x1A, datatype.PrivilegeAdminister}, // DoorLock SetUser "A T"
+		{0x0752, 0x00, datatype.PrivilegeAdminister}, // JointFabricDatastore AddKeySet "A"
+		{0x0006, 0x02, datatype.PrivilegeOperate},    // OnOff Toggle: the default
+		{0x9999, 0x00, datatype.PrivilegeOperate},    // an unknown cluster
 	}
 	for _, c := range privilege {
 		if got := schema.InvokePrivilege(c.cluster, c.command); got != c.want {

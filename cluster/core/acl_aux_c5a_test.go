@@ -45,7 +45,7 @@ func TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1(t *testing.T) {
 	src := &failOnceAuxSourceA1{deferAuxSource: &deferAuxSource{}}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA, reader = 0xA1, 0xB2
-	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: adminA})
 	src.fail.Store(true)
 	src.add(ctxA, 1, true) // the change's synchronisation fails
 	ev.mu.Lock()
@@ -56,7 +56,7 @@ func TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1(t *testing.T) {
 	}
 	v0 := ac.MatterDataVersion()
 
-	readCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: reader, FabricFiltered: true})
+	readCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: reader, FabricFiltered: true})
 	if _, ok := ac.MatterRead(readCtx, 0x0000); !ok {
 		t.Fatal("the Acl read failed")
 	}

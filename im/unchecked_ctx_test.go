@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // unchecked is the context of a request the access check grants without
@@ -15,5 +16,5 @@ import (
 // without an [ACLChecker] no longer grants a request of any other session
 // (review II, R2-P6-sec-0560).
 func unchecked() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 }

@@ -4,7 +4,6 @@
 package bridge
 
 import (
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 )
@@ -25,19 +24,19 @@ import (
 // reads it off the session's fabric (packages/protocol/src/session/NodeSession.ts:355-357
 // at db91886c). connectedhomeip's isCommissioning is not a field: for a
 // PASE session it is always true (SecureSession.cpp:188-194), which
-// [contract.AuthModePASE] already says; chip also sets it for a CASE
+// [datatype.AuthModePASE] already says; chip also sets it for a CASE
 // session marked as commissioning (SecureSession.cpp:196-201), which this
 // module does not model, as matter.js sets it only in its PASE branch
 // (FabricAccessControl.ts:323 at db91886c).
 type SessionDescriptor struct {
-	// AuthMode is [contract.AuthModePASE] for a session established over
+	// AuthMode is [datatype.AuthModePASE] for a session established over
 	// PASE — still after AddNOC adopted it onto a fabric, as chip's
 	// AdoptFabricIndex changes only the fabric index of a PASE session
 	// (src/transport/SecureSession.h:225-236, SecureSession.cpp:175-178 at
-	// 6170af84) — and [contract.AuthModeCASE] for an operational session.
+	// 6170af84) — and [datatype.AuthModeCASE] for an operational session.
 	// A descriptor with any other mode has no subject: every request on
 	// its session is refused.
-	AuthMode contract.AuthMode
+	AuthMode datatype.AuthMode
 	// Fabric is the session's fabric: 0 for a PASE session before AddNOC,
 	// the adopted fabric after it, the NOC's fabric for a CASE session.
 	Fabric datatype.FabricIndex
@@ -142,7 +141,7 @@ func (b *Bridge) resolveSessionFabric(sessionID datatype.SessionID) datatype.Fab
 // carry ([contract.Subject.IsPASE]).
 func (b *Bridge) sessionIsPASE(sessionID datatype.SessionID) bool {
 	d, ok := b.describeSession(sessionID)
-	return ok && d.AuthMode == contract.AuthModePASE
+	return ok && d.AuthMode == datatype.AuthModePASE
 }
 
 // localNodeID is this node's node id on the descriptor's fabric, or 0 for

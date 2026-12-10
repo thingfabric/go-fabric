@@ -40,7 +40,7 @@ func TestSubscriptionAttributeReportsCarryNoStatus(t *testing.T) {
 			gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
 		}
 		sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{{}}}
-		reports := b.subscriptionAttributeReports(context.Background(), dispatcher, subTarget{subject: contract.Subject{AuthMode: contract.AuthModePASE}}, sub, []im.ConcreteAttributePath{gone, served})
+		reports := b.subscriptionAttributeReports(context.Background(), dispatcher, subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE}}, sub, []im.ConcreteAttributePath{gone, served})
 		if len(reports) != 1 || reports[0].IsStatus || reports[0].Path != served {
 			t.Fatalf("reports %+v, want the value of %+v alone", reports, served)
 		}
@@ -63,7 +63,7 @@ func TestPrimingReportStatusesFirst(t *testing.T) {
 			served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: im.StatusSuccess}},
 			gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
 		}
-		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), dispatcher, im.SubscribeRequest{
+		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{served, gone},
 		})
 		if matched != 1 || len(report.Reports) != 2 {
@@ -82,19 +82,19 @@ type pathDispatcher map[im.ConcreteAttributePath][]im.ReadResult
 // caps is the part of an [im.Dispatcher] pathDispatcher does not model.
 var caps paritytest.DispatcherCapabilities
 
-func (pathDispatcher) CheckACL(ctx context.Context, s contract.Subject, e datatype.EndpointNumber, c datatype.ClusterID, p uint8) im.StatusCode {
+func (pathDispatcher) CheckACL(ctx context.Context, s contract.Subject, e datatype.EndpointNumber, c datatype.ClusterID, p datatype.Privilege) im.StatusCode {
 	return caps.CheckACL(ctx, s, e, c, p)
 }
 
-func (pathDispatcher) MinReadPrivilege(e datatype.EndpointNumber, c datatype.ClusterID, a datatype.AttributeID) uint8 {
+func (pathDispatcher) MinReadPrivilege(e datatype.EndpointNumber, c datatype.ClusterID, a datatype.AttributeID) datatype.Privilege {
 	return caps.MinReadPrivilege(e, c, a)
 }
 
-func (pathDispatcher) MinWritePrivilege(e datatype.EndpointNumber, c datatype.ClusterID, a datatype.AttributeID) uint8 {
+func (pathDispatcher) MinWritePrivilege(e datatype.EndpointNumber, c datatype.ClusterID, a datatype.AttributeID) datatype.Privilege {
 	return caps.MinWritePrivilege(e, c, a)
 }
 
-func (pathDispatcher) MinInvokePrivilege(e datatype.EndpointNumber, c datatype.ClusterID, cmd datatype.CommandID) uint8 {
+func (pathDispatcher) MinInvokePrivilege(e datatype.EndpointNumber, c datatype.ClusterID, cmd datatype.CommandID) datatype.Privilege {
 	return caps.MinInvokePrivilege(e, c, cmd)
 }
 
@@ -170,7 +170,7 @@ func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 		onOff, onTime := at(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnOff), at(datatype.EndpointNumber(epID), onoffdef.ClusterID, onoffdef.AttrOnTime)
 		noCluster, noEndpoint := at(datatype.EndpointNumber(epID), 0x0999, 0), at(99, onoffdef.ClusterID, onoffdef.AttrOnOff)
 		d := &countingTopology{TopologyDispatcher: endpointpkg.NewTopologyDispatcher(h.bridge.Topology()), reads: map[im.ConcreteAttributePath]int{}}
-		report, matched := h.bridge.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), d, im.SubscribeRequest{
+		report, matched := h.bridge.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), d, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{onOff, noCluster, onTime, noEndpoint},
 		})
 		if matched != 2 || len(report.Reports) != 4 {

@@ -171,8 +171,8 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	}
 	if n.MatterDescribe().ID != netcommClusterID || n.MatterDataVersion() == 0 || len(n.MatterDescribe().Reportable) == 0 ||
 		len(n.MatterDescribe().AcceptedCommands) != 5 || len(n.MatterDescribe().GeneratedCommands) == 0 ||
-		max(contract.PrivilegeOperate, n.MatterDescribe().InvokePrivilege[netcommdef.CmdConnectNetwork]) == 0 || max(contract.PrivilegeView, n.MatterDescribe().ReadPrivilege[netcommAttrNetworks]) == 0 ||
-		max(contract.PrivilegeOperate, n.MatterDescribe().WritePrivilege[netcommAttrInterfaceEnabled]) == 0 {
+		max(datatype.PrivilegeOperate, n.MatterDescribe().InvokePrivilege[netcommdef.CmdConnectNetwork]) == 0 || max(datatype.PrivilegeView, n.MatterDescribe().ReadPrivilege[netcommAttrNetworks]) == 0 ||
+		max(datatype.PrivilegeOperate, n.MatterDescribe().WritePrivilege[netcommAttrInterfaceEnabled]) == 0 {
 		t.Error("the plumbing does not answer")
 	}
 	if _, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{}); err == nil {
@@ -226,7 +226,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	br := &simBorderRouter{}
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	invoke := func(cmd datatype.CommandID, req any) (any, im.StatusCode) {
 		resp, err := n.MatterInvoke(ctx, cmd, req)
 		return resp, threadStatusOf(t, err)
@@ -349,7 +349,7 @@ func TestThreadNetworkCommissioningInterfaceEnabled(t *testing.T) {
 	br := &simBorderRouter{enabled: true}
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, true); err != nil {
 		t.Errorf("write of the served value = %v", err)
 	}
@@ -398,12 +398,12 @@ func TestThreadNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {
 		{"RemoveNetwork", uint32(netcommdef.CmdRemoveNetwork), netcommdef.RemoveNetworkRequest{NetworkId: threadExtPANID}},
 		{"ConnectNetwork", uint32(netcommdef.CmdConnectNetwork), netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}},
 	} {
-		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 		if _, err := n.MatterInvoke(other, datatype.CommandID(cmd.id), cmd.req); threadStatusOf(t, err) != im.StatusFailsafeRequired {
 			t.Errorf("%s under fabric 2's window from fabric 1 = %v, want FAILSAFE_REQUIRED", cmd.name, err)
 		}
 	}
-	own := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
+	own := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
 	resp, err := n.MatterInvoke(own, netcommdef.CmdAddOrUpdateThreadNetwork, add)
 	if err != nil {
 		t.Fatalf("AddOrUpdateThreadNetwork from the arming fabric: %v", err)

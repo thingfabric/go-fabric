@@ -9,10 +9,10 @@ package schema
 
 import "thingfabric.dev/go-fabric/datatype"
 
-// DeviceTypeRevisions maps every device-type ID present in the matter.js
+// deviceTypeRevisions maps every device-type ID present in the matter.js
 // HEAD schema snapshot to its revision number. Generated from
 // parity/schema.json.
-var DeviceTypeRevisions = map[datatype.DeviceTypeID]uint16{
+var deviceTypeRevisions = map[datatype.DeviceTypeID]uint16{
 	0x000A: 4, // DoorLock
 	0x000B: 4, // DoorLockController
 	0x000E: 2, // Aggregator
@@ -106,8 +106,8 @@ var DeviceTypeRevisions = map[datatype.DeviceTypeID]uint16{
 	0x0850: 4, // OnOffSensor
 }
 
-// DeviceTypeNames maps every device-type ID to its canonical matter.js name.
-var DeviceTypeNames = map[datatype.DeviceTypeID]string{
+// deviceTypeNames maps every device-type ID to its canonical matter.js name.
+var deviceTypeNames = map[datatype.DeviceTypeID]string{
 	0x000A: "DoorLock",
 	0x000B: "DoorLockController",
 	0x000E: "Aggregator",
@@ -201,7 +201,7 @@ var DeviceTypeNames = map[datatype.DeviceTypeID]string{
 	0x0850: "OnOffSensor",
 }
 
-// DeviceTypeServerClusters maps every device-type ID to the cluster IDs the
+// deviceTypeServerClusters maps every device-type ID to the cluster IDs the
 // Matter Device Library specifies for it as a SERVER cluster, excluding
 // those whose conformance is X (disallowed). A cluster absent from a type's
 // set may not be mounted as a server on an endpoint of that type: the
@@ -212,7 +212,7 @@ var DeviceTypeNames = map[datatype.DeviceTypeID]string{
 // from another endpoint, not that it may serve it.
 //
 // Generated from parity/schema.json.
-var DeviceTypeServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{
+var deviceTypeServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{
 	0x000A: { // DoorLock
 		0x0003, // Identify (M)
 		0x001D, // Descriptor (-)
@@ -825,7 +825,7 @@ var DeviceTypeServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{
 	},
 }
 
-// DeviceTypeMandatoryServerClusters maps every device-type ID to the server
+// deviceTypeMandatoryServerClusters maps every device-type ID to the server
 // clusters the Matter Device Library makes unconditionally mandatory for it
 // (conformance exactly M) — the set matter.js mounts by default for a device
 // type (its `requirements.server.mandatory`). A cluster whose conformance
@@ -833,7 +833,7 @@ var DeviceTypeServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{
 // applies is the projection's decision, not the schema's.
 //
 // Generated from parity/schema.json.
-var DeviceTypeMandatoryServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{
+var deviceTypeMandatoryServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{
 	0x000A: { // DoorLock
 		0x0003, // Identify
 		0x0101, // DoorLock

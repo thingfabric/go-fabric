@@ -1273,12 +1273,12 @@ var groupKeyMgmtDescription = contract.ClusterDescription{
 		groupKeyMgmtCmdKeySetReadAllIndicesResp, // 0x05
 	},
 	Reportable:     []datatype.AttributeID{groupKeyMgmtAttrGroupTable},
-	WritePrivilege: map[datatype.AttributeID]contract.Privilege{groupKeyMgmtAttrGroupKeyMap: contract.PrivilegeManage},
-	InvokePrivilege: map[datatype.CommandID]contract.Privilege{
-		groupKeyMgmtCmdKeySetWrite:          contract.PrivilegeAdminister,
-		groupKeyMgmtCmdKeySetRead:           contract.PrivilegeAdminister,
-		groupKeyMgmtCmdKeySetRemove:         contract.PrivilegeAdminister,
-		groupKeyMgmtCmdKeySetReadAllIndices: contract.PrivilegeAdminister,
+	WritePrivilege: map[datatype.AttributeID]datatype.Privilege{groupKeyMgmtAttrGroupKeyMap: datatype.PrivilegeManage},
+	InvokePrivilege: map[datatype.CommandID]datatype.Privilege{
+		groupKeyMgmtCmdKeySetWrite:          datatype.PrivilegeAdminister,
+		groupKeyMgmtCmdKeySetRead:           datatype.PrivilegeAdminister,
+		groupKeyMgmtCmdKeySetRemove:         datatype.PrivilegeAdminister,
+		groupKeyMgmtCmdKeySetReadAllIndices: datatype.PrivilegeAdminister,
 	},
 }
 

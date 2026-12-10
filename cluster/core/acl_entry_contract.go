@@ -29,39 +29,17 @@ var (
 	_ contract.AdminEntryReporter = (*AccessControl)(nil)
 )
 
-// contractAuthMode converts a stored auth mode — the wire value of
-// AccessControlEntryAuthModeEnum (store.AuthModePASE 1, store.AuthModeCASE
-// 2, store.AuthModeGroup 3; store/acl.go) — to the contract's, whose
-// ordinals differ (contract.AuthModePASE is 2; contract/subject.go). The
-// mapping is by name, never by value. A value that names no auth mode is
-// contract.AuthModeNone.
-func contractAuthMode(m store.AuthMode) contract.AuthMode {
-	switch m {
-	case store.AuthModePASE:
-		return contract.AuthModePASE
-	case store.AuthModeCASE:
-		return contract.AuthModeCASE
-	case store.AuthModeGroup:
-		return contract.AuthModeGroup
-	default:
-		return contract.AuthModeNone
+// entryAuthMode is the auth mode an entry carries across the edge: a
+// stored or supplied entry's own when it names an entry auth mode (PASE,
+// CASE or Group, [datatype.AuthMode.IsEntry]), else datatype.AuthModeNone.
+// The store and the port share the type; the edge still refuses to carry
+// datatype.AuthModeInternal or an unknown value, so neither a stored row
+// nor a host's entry can name the node itself.
+func entryAuthMode(m datatype.AuthMode) datatype.AuthMode {
+	if m.IsEntry() {
+		return m
 	}
-}
-
-// storeAuthMode is [contractAuthMode]'s inverse. contract.AuthModeNone
-// and contract.AuthModeInternal name no entry's auth mode and convert to
-// 0, which is no AccessControlEntryAuthModeEnum value either.
-func storeAuthMode(m contract.AuthMode) store.AuthMode {
-	switch m {
-	case contract.AuthModePASE:
-		return store.AuthModePASE
-	case contract.AuthModeCASE:
-		return store.AuthModeCASE
-	case contract.AuthModeGroup:
-		return store.AuthModeGroup
-	default:
-		return 0
-	}
+	return datatype.AuthModeNone
 }
 
 // contractACLEntry converts a stored entry to the port value. The
@@ -71,8 +49,8 @@ func storeAuthMode(m contract.AuthMode) store.AuthMode {
 func contractACLEntry(e store.ACLEntry) contract.ACLEntry {
 	out := contract.ACLEntry{
 		FabricIndex: e.FabricIndex,
-		Privilege:   contract.Privilege(e.Privilege),
-		AuthMode:    contractAuthMode(e.AuthMode),
+		Privilege:   e.Privilege,
+		AuthMode:    entryAuthMode(e.AuthMode),
 		Subjects:    append([]uint64(nil), e.Subjects...),
 	}
 	if e.Targets != nil {
@@ -88,8 +66,8 @@ func contractACLEntry(e store.ACLEntry) contract.ACLEntry {
 func storeACLEntry(e contract.ACLEntry) store.ACLEntry {
 	out := store.ACLEntry{
 		FabricIndex: e.FabricIndex,
-		Privilege:   store.Privilege(e.Privilege),
-		AuthMode:    storeAuthMode(e.AuthMode),
+		Privilege:   e.Privilege,
+		AuthMode:    entryAuthMode(e.AuthMode),
 		Subjects:    append([]uint64(nil), e.Subjects...),
 	}
 	if e.Targets != nil {
@@ -148,8 +126,8 @@ var errNoACLStore = errors.New("core: StoredACL: no store")
 // lister the dispatcher's access check consults (endpoint.ACLLister,
 // bridge.Bridge.AttachACLLister). The node facade wires it over its
 // store. It reads the store on every call and keeps nothing; the entries
-// it returns are the store's, in its order, converted by
-// [contract.AuthMode] name.
+// it returns are the store's, in its order, an auth mode that names no
+// entry read as datatype.AuthModeNone.
 type StoredACL struct {
 	// Store is the ACL store read. Without one every ListACL fails, and
 	// the access check denies (fail closed).

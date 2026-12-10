@@ -39,7 +39,7 @@ type (
 func TestWrittenFabricScopedListCarriesTheAccessingFabric(t *testing.T) {
 	t.Parallel()
 	path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
 	write := func(t *testing.T, item any) any {
 		t.Helper()
 		srv := &appendScopeServer{}
@@ -129,7 +129,7 @@ func TestStampAccessingFabricOnAGeneratedList(t *testing.T) {
 // one place that knows a declarer's.
 func TestFabricScopedWriteWithoutAnAccessingFabricIsRefused(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})
 	for _, appendWrite := range []bool{false, true} {
 		srv := &appendScopeServer{list: []ownedEntry{}}
 		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))

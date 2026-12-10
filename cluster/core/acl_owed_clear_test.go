@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -79,14 +80,14 @@ func TestDropFabricOwesAFailedClearOfAHeldExtension(t *testing.T) {
 		t.Parallel()
 		st, ac := heldExtensionStore(t)
 		failedDrop(t, st, ac)
-		ac.NotifyAdminEntryInstalled(contract.ACLEntry{FabricIndex: 2, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE, Subjects: []uint64{1}})
+		ac.NotifyAdminEntryInstalled(contract.ACLEntry{FabricIndex: 2, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{1}})
 		afterRestart(t, st)
 	})
 	t.Run("the new fabric's empty Extension write", func(t *testing.T) {
 		t.Parallel()
 		st, ac := heldExtensionStore(t)
 		failedDrop(t, st, ac)
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 		if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{}); err != nil {
 			t.Fatal(err)
 		}
@@ -96,7 +97,7 @@ func TestDropFabricOwesAFailedClearOfAHeldExtension(t *testing.T) {
 		t.Parallel()
 		st, ac := heldExtensionStore(t)
 		failedDrop(t, st, ac)
-		ac.NotifyAdminEntryInstalled(contract.ACLEntry{FabricIndex: 3, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE, Subjects: []uint64{1}})
+		ac.NotifyAdminEntryInstalled(contract.ACLEntry{FabricIndex: 3, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{1}})
 		if v := st.settings[key]; v == "" {
 			t.Error("an admin entry of fabric 3 cleared fabric 2's setting")
 		}

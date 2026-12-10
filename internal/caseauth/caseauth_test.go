@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/internal/caseauth"
 )
@@ -22,12 +23,12 @@ func TestIsCASE(t *testing.T) {
 		ctx  context.Context
 		want bool
 	}{
-		"CASE":            {with(contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, NodeID: 0x77, FabricFiltered: true}), true},
-		"PASE":            {with(contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 3, NodeID: 0x77}), false},
-		"group":           {with(contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 3, Group: contract.GroupSubject{GroupID: 1}}), false},
-		"no node subject": {with(contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3}), false},
-		"no fabric":       {with(contract.Subject{AuthMode: contract.AuthModeCASE, NodeID: 0x77}), false},
-		"fabric 255":      {with(contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 255, NodeID: 0x77}), false},
+		"CASE":            {with(contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3, NodeID: 0x77, FabricFiltered: true}), true},
+		"PASE":            {with(contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 3, NodeID: 0x77}), false},
+		"group":           {with(contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 3, Group: contract.GroupSubject{GroupID: 1}}), false},
+		"no node subject": {with(contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3}), false},
+		"no fabric":       {with(contract.Subject{AuthMode: datatype.AuthModeCASE, NodeID: 0x77}), false},
+		"fabric 255":      {with(contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 255, NodeID: 0x77}), false},
 		"the node itself": {with(contract.InternalSubject()), false},
 		"no auth mode":    {with(contract.Subject{Fabric: 3, NodeID: 0x77}), false},
 		"no subject":      {context.Background(), false},

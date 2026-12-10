@@ -65,7 +65,7 @@ func TestUserCommandStatuses(t *testing.T) {
 	t.Parallel()
 	srv, _ := newLocal(t, nil)
 	ctx := withPairFabric()
-	other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
+	other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
 
 	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdSetUser, setUserReq(lockdef.DataOperationTypeAdd, 1)); st != im.StatusFailure {
 		t.Errorf("Add on an occupied slot: 0x%02X, want FAILURE (cluster status Occupied)", st)
@@ -161,7 +161,7 @@ func TestCredentialCommandStatuses(t *testing.T) {
 		c.NumberOfRfidUsersSupported, c.MinRfidCodeLength, c.MaxRfidCodeLength = 4, 2, 8
 	})
 	ctx := withPairFabric()
-	other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
+	other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
 	status := func(res any) lockdef.Status { return res.(lockdef.SetCredentialResponse).Status }
 
 	res, _ := invokeStatus(t, srv, ctx, lockdef.CmdGetCredentialStatus, lockdef.GetCredentialStatusRequest{Credential: credential(lockdef.CredentialTypePin, 1)})

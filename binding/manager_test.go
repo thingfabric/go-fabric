@@ -316,7 +316,7 @@ func TestAttachDetachClose(t *testing.T) {
 	h.topo.setClients(3, 0x0006)
 	h.listen()
 	b := sourcedBinding()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	a := mattercore.TargetStruct{Node: 100, Endpoint: 2}
 	if _, err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{a}); err != nil {
 		t.Fatal(err)
@@ -382,7 +382,7 @@ func TestReplaceAttachedServer(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
 	h.listen()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	first, second := sourcedBinding(), sourcedBinding()
 	if _, err := first.MatterWrite(ctx, 0, []mattercore.TargetStruct{{Node: 100, Endpoint: 2}}); err != nil {
 		t.Fatal(err)

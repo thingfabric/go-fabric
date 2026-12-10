@@ -299,7 +299,7 @@ func TestFabricSceneInfoOnAFabricListFault(t *testing.T) {
 	if scenes == nil {
 		t.Fatal("no stack ScenesManagement server")
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	if v, ok := scenes.MatterRead(ctx, 0x0002); ok {
 		t.Fatalf("FabricSceneInfo on a fabric-list fault = %+v, Success; want FAILURE", v)
 	}

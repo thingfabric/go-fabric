@@ -339,12 +339,12 @@ func groupStateOf(t *testing.T, n *node.Node, fabric datatype.FabricIndex, ep da
 	checker := n.Bridge().Dispatcher().(im.ACLChecker)
 	group := contract.WithSubject(ctx, func() contract.Subject {
 		s := contract.SubjectOf(ctx)
-		s.AuthMode = contract.AuthModeGroup
+		s.AuthMode = datatype.AuthModeGroup
 		s.Group = contract.GroupSubject{GroupID: updateNOCGroup, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{ep}}
 		return s
 	}())
-	gs.operate = checker.CheckACL(group, contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.SubjectOf(group).Group, Fabric: fabric}, ep, 0x0006, 3) == im.StatusSuccess
-	gs.manage = checker.CheckACL(group, contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.SubjectOf(group).Group, Fabric: fabric}, ep, 0x0006, 4) == im.StatusSuccess
+	gs.operate = checker.CheckACL(group, contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.SubjectOf(group).Group, Fabric: fabric}, ep, 0x0006, 3) == im.StatusSuccess
+	gs.manage = checker.CheckACL(group, contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.SubjectOf(group).Group, Fabric: fabric}, ep, 0x0006, 4) == im.StatusSuccess
 	return gs
 }
 
@@ -421,8 +421,10 @@ func newGroupDevice(t *testing.T) *groupDevice {
 
 // adminContext is a CASE request of the fabric's administrator.
 func adminContext(fabric datatype.FabricIndex) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true})
-	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true})
+	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
+		return im.StatusSuccess
+	})
 }
 
 // updateNOC is the describe's updateNoc (:183-189): ArmFailSafe, CSRRequest

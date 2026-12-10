@@ -20,7 +20,7 @@ type ACLEntry struct {
 	// privileges: [PrivilegeView] 1, [PrivilegeProxyView] 2, [PrivilegeOperate] 3,
 	// [PrivilegeManage] 4, [PrivilegeAdminister] 5 — the representation
 	// [ClusterDescription]'s privilege maps use.
-	Privilege Privilege
+	Privilege datatype.Privilege
 	// AuthMode is the authentication the entry applies to:
 	// [AuthModePASE], [AuthModeCASE] or [AuthModeGroup]. It is the auth
 	// mode a [Subject] carries, as connectedhomeip's access-control entry
@@ -30,7 +30,7 @@ type ACLEntry struct {
 	// and [AuthModeInternal] name no entry. On the wire it is the
 	// AccessControlEntryAuthModeEnum, whose values differ from these
 	// constants; a server converts at its encoding.
-	AuthMode AuthMode
+	AuthMode datatype.AuthMode
 	// Subjects are the subject ids the entry grants — operational node
 	// ids or CASE Authenticated Tags for [AuthModeCASE], group ids for
 	// [AuthModeGroup].

@@ -57,7 +57,7 @@ func TestFabricRemovalReachesTheOTAProvider(t *testing.T) {
 	if !slices.ContainsFunc(n.fabricStateServers(nodeTopology{n}.topology(), n.br.Topology()), func(s contract.FabricScopedState) bool { return s == contract.FabricScopedState(p) }) {
 		t.Fatal("the removal fan-out does not walk the OTA provider")
 	}
-	caseCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, NodeID: 0x99})
+	caseCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3, NodeID: 0x99})
 	if _, err := p.MatterInvoke(caseCtx, provdef.CmdQueryImage, provdef.QueryImageRequest{
 		VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: 1,
 		ProtocolsSupported: []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous},

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -81,7 +82,7 @@ func TestExchangeRouting_TimedDeadlinesSessionScoped(t *testing.T) {
 func TestExchangeRouting_SubTargetsRoundTrip(t *testing.T) {
 	var r exchangeRouting
 	const subID = uint32(99)
-	want := subTarget{sessionID: 3, exchangeID: 5, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}}
+	want := subTarget{sessionID: 3, exchangeID: 5, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}}
 
 	if _, ok := r.subTargets.Load(subID); ok {
 		t.Fatal("unexpected hit on empty table")

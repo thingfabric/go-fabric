@@ -22,22 +22,22 @@ import (
 type DispatcherCapabilities struct{}
 
 // CheckACL grants nothing.
-func (DispatcherCapabilities) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
+func (DispatcherCapabilities) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
 	return im.StatusUnsupportedAccess
 }
 
 // MinReadPrivilege is View.
-func (DispatcherCapabilities) MinReadPrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) uint8 {
+func (DispatcherCapabilities) MinReadPrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) datatype.Privilege {
 	return privilegeView
 }
 
 // MinWritePrivilege is Operate.
-func (DispatcherCapabilities) MinWritePrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) uint8 {
+func (DispatcherCapabilities) MinWritePrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) datatype.Privilege {
 	return privilegeOperate
 }
 
 // MinInvokePrivilege is Operate.
-func (DispatcherCapabilities) MinInvokePrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.CommandID) uint8 {
+func (DispatcherCapabilities) MinInvokePrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.CommandID) datatype.Privilege {
 	return privilegeOperate
 }
 
@@ -63,8 +63,8 @@ func (DispatcherCapabilities) CurrentDataVersion(context.Context, datatype.Endpo
 }
 
 const (
-	privilegeView    uint8 = 1
-	privilegeOperate uint8 = 3
+	privilegeView    = datatype.PrivilegeView
+	privilegeOperate = datatype.PrivilegeOperate
 )
 
 // Dispatcher is an [im.Dispatcher] that serves nothing — no attribute, no

@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -181,7 +180,7 @@ func (l paseTestLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
 
 // DescriptorFor answers the PASE session: no fabric yet, as before AddNOC.
 func (l paseTestLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
-	return SessionDescriptor{AuthMode: contract.AuthModePASE}, id == datatype.SessionID(l.id)
+	return SessionDescriptor{AuthMode: datatype.AuthModePASE}, id == datatype.SessionID(l.id)
 }
 
 // newPASETestSessions builds the bridge's and the peer's side of a

@@ -239,7 +239,7 @@ func TestProviderSessionBoundsThroughTheFacade(t *testing.T) {
 			VideoStreamPort: boundStreams{}, AudioStreamPort: boundStreams{}, SnapshotStreamPort: boundStreams{}, SnapshotCapturePort: boundStreams{},
 		}
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	offer := func(p *camera.Provider) error {
 		u, ep, null := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1), spec.NullOf[uint16]()
 		_, err := p.MatterInvoke(ctx, wpdef.CmdProvideOffer, wpdef.ProvideOfferRequest{

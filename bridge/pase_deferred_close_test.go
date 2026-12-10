@@ -73,7 +73,7 @@ func (r *deferredRevokeRig) revokeOverPASE(t *testing.T, tracked bool) {
 	after := &im.AfterResponse{}
 	ctx := im.WithAfterResponse(contract.WithSubject(core.WithInvokeSessionID(context.Background(), r.sid), func() contract.Subject {
 		s := contract.SubjectOf(core.WithInvokeSessionID(context.Background(), r.sid))
-		s.AuthMode = contract.AuthModePASE
+		s.AuthMode = datatype.AuthModePASE
 		return s
 	}()), after)
 	if err := r.w.RevokeWindow(ctx); err != nil {

@@ -295,7 +295,8 @@ verifier.
 
 **Privilege** — The level an ACL entry grants: View, Operate, Manage,
 Administer (ProxyView is deprecated). Each includes the ones below it;
-Administer alone may manage the AccessControl cluster. In go-fabric:
+Administer alone may manage the AccessControl cluster. In go-fabric: one
+type, [`datatype.Privilege`](https://github.com/thingfabric/go-fabric/tree/main/datatype),
 checked by the dispatcher in [`endpoint`](https://github.com/thingfabric/go-fabric/tree/main/endpoint).
 
 **Root Node (endpoint 0)** — The "read me first" endpoint that describes

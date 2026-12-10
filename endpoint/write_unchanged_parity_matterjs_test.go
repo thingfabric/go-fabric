@@ -47,7 +47,7 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 	}
 	host := onTimeServer()
 	host.id = 0xFFF1FC01 // a manufacturer cluster beside OnOff
-	d := gateDispatcher(t, contract.PrivilegeAdminister, light, labels, bridged, host)
+	d := gateDispatcher(t, datatype.PrivilegeAdminister, light, labels, bridged, host)
 
 	label := func(l string) spec.List[userlabeldef.LabelStruct] {
 		return spec.List[userlabeldef.LabelStruct]{{Label: l, Value: "v"}}

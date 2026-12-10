@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -232,7 +233,7 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 
 		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
 		path := accessControlACLPath()
-		results := b.readAuthorizedResults(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), b.Dispatcher(), path)
+		results := b.readAuthorizedResults(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), b.Dispatcher(), path)
 		if len(results) != 1 || results[0].Status != im.StatusSuccess {
 			t.Fatalf("precondition: want exactly 1 successful read of AccessControl.ACL, got %+v", results)
 		}

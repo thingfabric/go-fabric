@@ -41,12 +41,12 @@ func (r *supersessionRegistry) Lookup(id datatype.SessionID) (*channel.Session, 
 func (r *supersessionRegistry) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	d := SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1, PeerNodeID: r.subjects[uint16(id)]}
+	d := SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: 1, PeerNodeID: r.subjects[uint16(id)]}
 	if idx, ok := r.fabrics[id]; ok {
 		d.Fabric = datatype.FabricIndex(idx)
 	}
 	if r.pase[uint16(id)] {
-		d.AuthMode = contract.AuthModePASE
+		d.AuthMode = datatype.AuthModePASE
 	}
 	return d, r.live[uint16(id)]
 }
@@ -76,7 +76,7 @@ func TestSessionSupersededGuards(t *testing.T) {
 		b.routing.subTargets.Store(sub.ID, subTarget{
 			src:       &net.UDPAddr{IP: net.IPv6loopback, Port: 5540},
 			sessionID: datatype.SessionID(former),
-			subject:   contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: subject},
+			subject:   contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: subject},
 		})
 		return b, sub
 	}

@@ -45,7 +45,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -68,7 +67,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 
 	t.Run("invoke concrete command", func(t *testing.T) {
 		t.Parallel()
-		h := newInvokeHost(t, store.PrivilegeOperate, lightSpec("light:1"))
+		h := newInvokeHost(t, datatype.PrivilegeOperate, lightSpec("light:1"))
 		ep := h.ep("light:1")
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(ep)}}),
 			invokeEntry{ep: ep, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusSuccess})
@@ -76,7 +75,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 
 	t.Run("invokes existing endpoint wildcard commands", func(t *testing.T) {
 		t.Parallel()
-		h := newInvokeHost(t, store.PrivilegeOperate, lightSpec("light:1"), lightSpec("light:2"))
+		h := newInvokeHost(t, datatype.PrivilegeOperate, lightSpec("light:1"), lightSpec("light:2"))
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: wildcardCmd(onoffdef.ClusterID, onoffdef.CmdOn)}}}),
 			invokeEntry{ep: h.ep("light:1"), cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusSuccess},
 			invokeEntry{ep: h.ep("light:2"), cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusSuccess})
@@ -87,7 +86,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		// matter.js asserts CommandInvokeResponse.process's results; the
 		// messaging layer applies SuppressResponse. On the wire: no
 		// response, both commands run.
-		h := newInvokeHost(t, store.PrivilegeOperate, lightSpec("light:1"), lightSpec("light:2"))
+		h := newInvokeHost(t, datatype.PrivilegeOperate, lightSpec("light:1"), lightSpec("light:2"))
 		payload := encodeInvoke(t, im.InvokeRequest{SuppressResponse: true, Invokes: []im.CommandInvocation{{Path: wildcardCmd(onoffdef.ClusterID, onoffdef.CmdOn)}}})
 		if err := fabrictest.Send(parityCtx(t), h.pair, im.OpcodeInvokeRequest, payload); err != nil {
 			t.Fatal(err)
@@ -101,13 +100,13 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 
 	t.Run("invokes non-existing endpoint wildcard command", func(t *testing.T) {
 		t.Parallel()
-		h := newInvokeHost(t, store.PrivilegeOperate)
+		h := newInvokeHost(t, datatype.PrivilegeOperate)
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: wildcardCmd(onoffdef.ClusterID, onoffdef.CmdOn)}}}))
 	})
 
 	t.Run("invoke non existing concrete command", func(t *testing.T) {
 		t.Parallel()
-		h := newInvokeHost(t, store.PrivilegeOperate)
+		h := newInvokeHost(t, datatype.PrivilegeOperate)
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(0)}}),
 			invokeEntry{ep: 0, cluster: onoffdef.ClusterID, cmd: onoffdef.CmdOn, status: im.StatusUnsupportedCluster})
 	})
@@ -116,7 +115,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		t.Parallel()
 		// Groups.AddGroup: invoke privilege Manage, cluster absent on the
 		// root.
-		h := newInvokeHost(t, store.PrivilegeOperate)
+		h := newInvokeHost(t, datatype.PrivilegeOperate)
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: cmdPath(0, groups.ClusterID, groups.CmdAddGroup)}}}),
 			invokeEntry{ep: 0, cluster: groups.ClusterID, cmd: groups.CmdAddGroup, status: im.StatusUnsupportedCluster})
 	})
@@ -132,7 +131,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			h := newInvokeHost(t, store.PrivilegeOperate, endpointSpec{key: "switch:1", build: func(site *fabrictest.Site) (node.Endpoint, error) {
+			h := newInvokeHost(t, datatype.PrivilegeOperate, endpointSpec{key: "switch:1", build: func(site *fabrictest.Site) (node.Endpoint, error) {
 				return device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch"})
 			}})
 			ep := h.ep("switch:1")
@@ -143,7 +142,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 
 	t.Run("counts an existing command denied at the actual-privilege ACL pass as existent", func(t *testing.T) {
 		t.Parallel()
-		h := newInvokeHost(t, store.PrivilegeOperate, lightSpec("light:1"))
+		h := newInvokeHost(t, datatype.PrivilegeOperate, lightSpec("light:1"))
 		ep := h.ep("light:1")
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: cmdPath(ep, groups.ClusterID, groups.CmdAddGroup)}}}),
 			invokeEntry{ep: ep, cluster: groups.ClusterID, cmd: groups.CmdAddGroup, status: im.StatusUnsupportedAccess})
@@ -152,7 +151,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 	handlerError := func(name string, err error, want invokeEntry) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			h := newInvokeHost(t, store.PrivilegeOperate, failingLightSpec("light:1", func() error { return err }))
+			h := newInvokeHost(t, datatype.PrivilegeOperate, failingLightSpec("light:1", func() error { return err }))
 			ep := h.ep("light:1")
 			want.ep, want.cluster, want.cmd = ep, onoffdef.ClusterID, onoffdef.CmdOn
 			h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(ep)}}), want)
@@ -171,7 +170,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 	t.Run("keeps sibling results and continues the batch when one command throws", func(t *testing.T) {
 		t.Parallel()
 		var thrown atomic.Bool
-		h := newInvokeHost(t, store.PrivilegeOperate, failingLightSpec("light:1", func() error {
+		h := newInvokeHost(t, datatype.PrivilegeOperate, failingLightSpec("light:1", func() error {
 			if thrown.Swap(true) {
 				return nil
 			}
@@ -194,7 +193,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 
 	t.Run("reports an unimplemented mandatory command as UNSUPPORTED_COMMAND and omits it from AcceptedCommandList", func(t *testing.T) {
 		t.Parallel()
-		h := newInvokeHost(t, store.PrivilegeOperate, chimeSpec("chime:1"))
+		h := newInvokeHost(t, datatype.PrivilegeOperate, chimeSpec("chime:1"))
 		ep := h.ep("chime:1")
 		r, err := fabrictest.Read(parityCtx(t), h.pair, attrPath(ep, chime.ClusterID, 0xFFF9))
 		if err != nil {
@@ -209,7 +208,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 
 	t.Run("reports a payload that does not match the command schema as INVALID_COMMAND", func(t *testing.T) {
 		t.Parallel()
-		h := newInvokeHost(t, store.PrivilegeOperate, lightSpec("light:1"))
+		h := newInvokeHost(t, datatype.PrivilegeOperate, lightSpec("light:1"))
 		ep := h.ep("light:1")
 		// OnWithTimedOff expects a structure; a bare integer cannot decode.
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{
@@ -462,12 +461,12 @@ func buildEndpoints(t *testing.T, site *fabrictest.Site, specs []endpointSpec) (
 
 // newInvokeHost commissions a device serving specs and grants the
 // controller privilege on it.
-func newInvokeHost(t *testing.T, privilege store.Privilege, specs ...endpointSpec) *invokeHost {
+func newInvokeHost(t *testing.T, privilege datatype.Privilege, specs ...endpointSpec) *invokeHost {
 	t.Helper()
 	return newInvokeHostOn(t, quietSite(t), privilege, specs...)
 }
 
-func newInvokeHostOn(t *testing.T, site *fabrictest.Site, privilege store.Privilege, specs ...endpointSpec) *invokeHost {
+func newInvokeHostOn(t *testing.T, site *fabrictest.Site, privilege datatype.Privilege, specs ...endpointSpec) *invokeHost {
 	t.Helper()
 	eps, lights := buildEndpoints(t, site, specs)
 	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: eps}})
@@ -609,7 +608,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		// invoke.
 		d = newDeferHost(t)
 		r = d.subscribe(t, d.onOffPath(), 60)
-		if err := d.pair.Grant(parityCtx(t), store.PrivilegeOperate); err != nil {
+		if err := d.pair.Grant(parityCtx(t), datatype.PrivilegeOperate); err != nil {
 			t.Fatal(err)
 		}
 		start = d.start()
@@ -648,7 +647,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		if err := d.pair.Grant(parityCtx(t), store.PrivilegeOperate); err != nil {
+		if err := d.pair.Grant(parityCtx(t), datatype.PrivilegeOperate); err != nil {
 			t.Fatal(err)
 		}
 		start := d.start()

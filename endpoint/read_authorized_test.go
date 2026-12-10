@@ -49,9 +49,9 @@ func TestDeniedReadDoesNotReadTheServer(t *testing.T) {
 	t.Parallel()
 	srv := &countingServer{}
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
-	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, contract.PrivilegeAdminister, []uint64{0x1111}, nil)}})
-	denied := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x2222, FabricFiltered: true})
-	granted := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, datatype.PrivilegeAdminister, []uint64{0x1111}, nil)}})
+	denied := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x2222, FabricFiltered: true})
+	granted := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	paths := []im.ConcreteAttributePath{
 		concreteAttrPath(2, 0xFFF1FC06, 0),
 		{Endpoint: 2, Cluster: 0xFFF1FC06, HasEndpoint: true, HasCluster: true},

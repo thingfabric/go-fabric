@@ -46,7 +46,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		}
 		attachSpied(b, mgr)
 
-		v, ok := gd.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3}), 0x000A)
+		v, ok := gd.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3}), 0x000A)
 		if !ok {
 			t.Fatal("DeviceLoadStatus not served")
 		}

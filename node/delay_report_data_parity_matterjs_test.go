@@ -38,7 +38,6 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // sendDelay is matter.js's SEND_DELAY in Go: the subscription engine's
@@ -322,7 +321,7 @@ type deferHost struct {
 
 func newDeferHost(t *testing.T, more ...endpointSpec) *deferHost {
 	t.Helper()
-	h := newInvokeHostOn(t, steppedSite(t), store.PrivilegeAdminister, append([]endpointSpec{lightSpec("light:1")}, more...)...)
+	h := newInvokeHostOn(t, steppedSite(t), datatype.PrivilegeAdminister, append([]endpointSpec{lightSpec("light:1")}, more...)...)
 	return &deferHost{invokeHost: h, lightEP: h.ep("light:1")}
 }
 

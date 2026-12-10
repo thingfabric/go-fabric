@@ -35,7 +35,6 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // makeSession is WebRtcTransportRequestorServerTest.ts:99-111.
@@ -141,7 +140,7 @@ func upsert(t *testing.T, r *camera.Requestor, sessions ...wrdef.WebRTCSessionSt
 // peer is withPeerContext (:85-97): a CASE invoke of fabricIndex's node
 // peerNodeID.
 func peer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, NodeID: peerNodeID})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, NodeID: peerNodeID})
 }
 
 // The command cases of :371-401.
@@ -526,7 +525,7 @@ func requestorEntries(t *testing.T, pair *fabrictest.Pair, ep datatype.EndpointN
 	}
 	n := 0
 	for _, e := range acl {
-		if e.Privilege == store.PrivilegeOperate && e.AuthMode == store.AuthModeCASE && len(e.Targets) == 1 &&
+		if e.Privilege == datatype.PrivilegeOperate && e.AuthMode == datatype.AuthModeCASE && len(e.Targets) == 1 &&
 			e.Targets[0].Cluster != nil && *e.Targets[0].Cluster == wrdef.ClusterID &&
 			e.Targets[0].Endpoint != nil && *e.Targets[0].Endpoint == ep {
 			n++

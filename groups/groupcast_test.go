@@ -10,7 +10,6 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -259,7 +258,7 @@ func TestAuxiliaryACLEntries(t *testing.T) {
 		t.Fatalf("fabric 1 auxiliary ACL = %+v, want one entry", one)
 	}
 	e := one[0]
-	if e.FabricIndex != 1 || e.Privilege != contract.PrivilegeOperate || e.AuthMode != contract.AuthModeGroup ||
+	if e.FabricIndex != 1 || e.Privilege != datatype.PrivilegeOperate || e.AuthMode != datatype.AuthModeGroup ||
 		!slices.Equal(e.Subjects, []uint64{0x0101}) || len(e.Targets) != 2 ||
 		*e.Targets[0].Endpoint != 3 || *e.Targets[1].Endpoint != 4 || e.Targets[0].Cluster != nil || e.Targets[0].DeviceType != nil {
 		t.Errorf("entry = %+v", e)

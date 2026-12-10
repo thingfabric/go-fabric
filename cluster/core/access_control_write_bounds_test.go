@@ -114,7 +114,7 @@ func TestACLExtensionDataBounds(t *testing.T) {
 			t.Parallel()
 			ac := newAccessControl(t)
 			data := tc.data
-			_, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, []core.AccessControlExtensionEntry{{Data: data}})
+			_, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, []core.AccessControlExtensionEntry{{Data: data}})
 			switch {
 			case tc.ok && err != nil:
 				t.Fatalf("Data %s refused: %v", fmt.Sprintf("% X", data), err)

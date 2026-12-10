@@ -374,7 +374,7 @@ func TestFabric_RemoveCascades(t *testing.T) {
 
 	// Attach an ACL.
 	if err := s.ReplaceACL(ctx, 10, []store.ACLEntry{
-		{Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}},
+		{Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{1}},
 	}); err != nil {
 		t.Fatalf("ReplaceACL: %v", err)
 	}

@@ -18,10 +18,10 @@ import (
 // events require). fabricIndex==0 always passes (PASE bypass).
 type fakeEventACL struct {
 	allowFabric uint8
-	maxPriv     uint8
+	maxPriv     datatype.Privilege
 }
 
-func (f fakeEventACL) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, requiredPriv uint8) StatusCode {
+func (f fakeEventACL) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, requiredPriv datatype.Privilege) StatusCode {
 	fabricIndex := subject.Fabric
 	if fabricIndex == 0 {
 		return StatusSuccess
@@ -81,7 +81,7 @@ func TestAuthorizeEventReports_FabricSensitiveOwningFabricKept(t *testing.T) {
 	t.Parallel()
 	auth := EventReadAuthorizer{
 		Checker: fakeEventACL{allowFabric: 1, maxPriv: 5}, // Administer on fabric 1
-		Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1},
+		Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1},
 	}
 	got := AuthorizeEventReports(context.Background(), auth, []EventReport{acEventReport(1)})
 	if len(got) != 1 {
@@ -97,7 +97,7 @@ func TestAuthorizeEventReports_FabricSensitiveCrossFabricDropped(t *testing.T) {
 	t.Parallel()
 	auth := EventReadAuthorizer{
 		Checker: fakeEventACL{allowFabric: 2, maxPriv: 5}, // Administer on fabric 2
-		Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2},
+		Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2},
 	}
 	// Record belongs to fabric 1; the accessing fabric is 2.
 	got := AuthorizeEventReports(context.Background(), auth, []EventReport{acEventReport(1)})
@@ -113,7 +113,7 @@ func TestAuthorizeEventReports_NonAdministerSubjectDenied(t *testing.T) {
 	t.Parallel()
 	auth := EventReadAuthorizer{
 		Checker: fakeEventACL{allowFabric: 1, maxPriv: 1}, // only View on fabric 1
-		Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1},
+		Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1},
 	}
 	got := AuthorizeEventReports(context.Background(), auth, []EventReport{acEventReport(1)})
 	if len(got) != 0 {
@@ -128,7 +128,7 @@ func TestAuthorizeEventReports_PlainEventReturnedToAuthorized(t *testing.T) {
 	t.Parallel()
 	auth := EventReadAuthorizer{
 		Checker: fakeEventACL{allowFabric: 1, maxPriv: 1}, // View on fabric 1
-		Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1},
+		Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1},
 	}
 	got := AuthorizeEventReports(context.Background(), auth, []EventReport{plainEventReport()})
 	if len(got) != 1 {
@@ -147,14 +147,14 @@ func TestAuthorizeEventReports_PASEBypass(t *testing.T) {
 	t.Parallel()
 	auth := EventReadAuthorizer{
 		Checker: fakeEventACL{allowFabric: 1, maxPriv: 5},
-		Subject: contract.Subject{AuthMode: contract.AuthModePASE},
+		Subject: contract.Subject{AuthMode: datatype.AuthModePASE},
 	}
 	in := []EventReport{acEventReport(1), plainEventReport()}
 	got := AuthorizeEventReports(context.Background(), auth, in)
 	if len(got) != 1 || got[0].Path.Cluster != tstOnOffCluster {
 		t.Fatalf("PASE without a fabric: want the plain event only, got %+v", got)
 	}
-	auth.Subject.AuthMode = contract.AuthModeCASE
+	auth.Subject.AuthMode = datatype.AuthModeCASE
 	if got := AuthorizeEventReports(context.Background(), auth, in); len(got) != 0 {
 		t.Fatalf("fabric 0 without PASE: want no events, got %d", len(got))
 	}
@@ -166,7 +166,7 @@ func TestAuthorizeEventReports_PASEBypass(t *testing.T) {
 // 136; Fable's read of sub round 1, B-1).
 func TestAuthorizeEventReports_NilCheckerDenies(t *testing.T) {
 	t.Parallel()
-	auth := EventReadAuthorizer{Checker: nil, Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}}
+	auth := EventReadAuthorizer{Checker: nil, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}}
 	in := []EventReport{acEventReport(1), plainEventReport()}
 	got := AuthorizeEventReports(context.Background(), auth, in)
 	if len(got) != 0 {
@@ -183,7 +183,7 @@ func TestAuthorizeEventReports_FabricSensitiveUnknownFabricFailsClosed(t *testin
 	ev.Data = AttributeValue{Value: "no-fabric-index-here"} // payload lacks FabricIndex
 	auth := EventReadAuthorizer{
 		Checker: fakeEventACL{allowFabric: 1, maxPriv: 5},
-		Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1},
+		Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1},
 	}
 	got := AuthorizeEventReports(context.Background(), auth, []EventReport{ev})
 	if len(got) != 0 {
@@ -244,11 +244,11 @@ func TestAuthorizeEventReports_AdoptedPASESessionKeepsAdminister(t *testing.T) {
 		return len(got) == 2
 	}
 
-	got := AuthorizeEventReports(context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2}}, in)
+	got := AuthorizeEventReports(context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 2}}, in)
 	if !ownRecords(got) {
 		t.Fatalf("adopted PASE (authorizer flag): want fabric 2's AccessControl event and the plain event, got %+v", got)
 	}
-	got = AuthorizeEventReports(context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}}, in)
+	got = AuthorizeEventReports(context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}}, in)
 	if len(got) != 0 {
 		t.Fatalf("CASE on fabric 2 without grant (negative control): want 0 events, got %d", len(got))
 	}

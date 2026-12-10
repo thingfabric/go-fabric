@@ -77,7 +77,7 @@ func armOver(ctx context.Context, t *testing.T, gc *core.GeneralCommissioning, e
 // reaches the session closer, and the server's Close.
 func TestGeneralCommissioning_FailSafeAttemptTracker(t *testing.T) {
 	t.Parallel()
-	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
@@ -128,7 +128,7 @@ func TestGeneralCommissioning_FailSafeAttemptTracker(t *testing.T) {
 		t.Parallel()
 		gc, log := newTrackedGC(t)
 		gc.SetIsCommissioningWindowOpenForTest(func() bool { return true })
-		resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+		resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		if err != nil {
 			t.Fatal(err)
 		}

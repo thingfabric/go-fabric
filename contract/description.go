@@ -86,9 +86,9 @@ type ClusterDescription struct {
 	// raise it, never lower it. An element without an entry needs the data
 	// model's privilege — for a cluster outside the model View to read,
 	// Operate to write and to invoke.
-	ReadPrivilege   map[datatype.AttributeID]Privilege
-	WritePrivilege  map[datatype.AttributeID]Privilege
-	InvokePrivilege map[datatype.CommandID]Privilege
+	ReadPrivilege   map[datatype.AttributeID]datatype.Privilege
+	WritePrivilege  map[datatype.AttributeID]datatype.Privilege
+	InvokePrivilege map[datatype.CommandID]datatype.Privilege
 
 	// TimedCommands are request commands that may only be invoked inside a
 	// timed interaction (the "T" access quality); one invoked outside

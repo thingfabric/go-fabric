@@ -30,7 +30,7 @@ const accessControlClusterW2B2b uint32 = 0x001F
 
 // fabricSubjectCtxW2B2b is a CASE-like subject on fabric 1.
 func fabricSubjectCtxW2B2b() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 }
 
 // drainPrimingW2B2b returns every report req's priming source yields.
@@ -51,7 +51,7 @@ func TestPrimingLeavesDeniedWildcardResultsOutW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
-			{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
+			{FabricIndex: 1, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE},
 		}})
 		ctx := fabricSubjectCtxW2B2b()
 		for _, path := range []im.ConcreteAttributePath{
@@ -80,7 +80,7 @@ func TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b(t *testing.T) 
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newACLTestBridge(t, &aclStoreFake{})
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 		values := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: datatype.ClusterID(accessControlClusterW2B2b), HasAttribute: true, Attribute: 0x0000}
 		missing := values
 		missing.Attribute = 0x0FFE // no such attribute: a status
@@ -108,7 +108,7 @@ func TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b(t *testing.T) 
 // another node is ignored. Kills subscribe_dispatch.go:177 (guard off).
 func TestPrimingDataVersionFiltersForAnotherNodeW2B2b(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, LocalNodeID: 0xAAAA})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, LocalNodeID: 0xAAAA})
 	got := primingDataVersionFilters(ctx, []im.DataVersionFilter{{Endpoint: 0, Cluster: 6, DataVersion: 1, NodeID: 0xBBBB, HasNodeID: true}})
 	if len(got) != 0 {
 		t.Fatalf("filters %+v kept, want the other node's filter dropped", got)
@@ -144,13 +144,13 @@ func TestPrimingMatchesOnEventPathsW2B2b(t *testing.T) {
 		}}}
 		ctx := fabricSubjectCtxW2B2b()
 		view := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
-			{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
+			{FabricIndex: 1, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE},
 		}})
 		if view.primingMatches(ctx, view.Dispatcher(), aclEvent) {
 			t.Error("a View subject's AccessControlEntryChanged subscription matched")
 		}
 		admin := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
-			{FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE},
+			{FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE},
 		}})
 		if !admin.primingMatches(ctx, admin.Dispatcher(), aclEvent) {
 			t.Error("an Administer subject's AccessControlEntryChanged subscription did not match")

@@ -109,7 +109,7 @@ func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 			if tc.pendingCSR {
 				// A CSR for UpdateNOC is issued over CASE on the fabric the
 				// window was armed for.
-				ctx = core.WithInvokeSessionID(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 100)
+				ctx = core.WithInvokeSessionID(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 100)
 				armed.Store(true)
 				issueCSRPendingPubKey(ctx, t, oc, true)
 				armed.Store(false)

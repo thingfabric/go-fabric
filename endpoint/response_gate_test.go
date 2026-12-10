@@ -58,7 +58,7 @@ func TestResponseCheckReachesEveryServer(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			srv := answeringServer{handFormServer{uint32(c.cluster)}, c.resp}
-			d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
+			d := gateDispatcher(t, datatype.PrivilegeAdminister, srv)
 			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: c.cmd}
 			// A request the gate passes on to the server.
 			req := opcredsdef.CertificateChainRequestRequest{CertificateType: 1}

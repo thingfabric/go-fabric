@@ -309,12 +309,12 @@ func TestAttributeWritePrivilege(t *testing.T) {
 	cases := []struct {
 		cluster datatype.ClusterID
 		attr    datatype.AttributeID
-		want    uint8
+		want    datatype.Privilege
 	}{
-		{0x001F, 0x0000, PrivilegeAdminister},
-		{0x0028, 0x0005, PrivilegeManage},
-		{0x0006, 0x4001, PrivilegeOperate},
-		{0xFFF1FC00, 0x0000, PrivilegeOperate},
+		{0x001F, 0x0000, datatype.PrivilegeAdminister},
+		{0x0028, 0x0005, datatype.PrivilegeManage},
+		{0x0006, 0x4001, datatype.PrivilegeOperate},
+		{0xFFF1FC00, 0x0000, datatype.PrivilegeOperate},
 	}
 	for _, c := range cases {
 		if got := AttributeWritePrivilege(c.cluster, c.attr); got != c.want {
@@ -334,8 +334,8 @@ func TestAttributeWritePrivilege(t *testing.T) {
 // fails here the moment the two disagree.
 func TestAttributeWritePrivilegeParity(t *testing.T) {
 	t.Parallel()
-	level := map[string]uint8{"O": PrivilegeOperate, "M": PrivilegeManage, "A": PrivilegeAdminister}
-	want := map[uint32]map[uint32]uint8{}
+	level := map[string]datatype.Privilege{"O": datatype.PrivilegeOperate, "M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister}
+	want := map[uint32]map[uint32]datatype.Privilege{}
 	inherited := 0
 	for _, c := range loadWritableSnapshot(t).Clusters {
 		for _, a := range c.Attributes {
@@ -350,11 +350,11 @@ func TestAttributeWritePrivilegeParity(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s (0x%04X) attribute %s (0x%04X): writable (rw %q) with write privilege %q", c.Name, c.ID, a.Name, a.ID, acc.RW, acc.WritePriv)
 			}
-			if p <= PrivilegeOperate {
+			if p <= datatype.PrivilegeOperate {
 				continue
 			}
 			if want[c.ID] == nil {
-				want[c.ID] = map[uint32]uint8{}
+				want[c.ID] = map[uint32]datatype.Privilege{}
 			}
 			want[c.ID][a.ID] = p
 			if a.Access == "" {
@@ -389,8 +389,8 @@ func TestAttributeWritePrivilegeParity(t *testing.T) {
 // attribute without one (review II, R2-P3-admin-02).
 func TestAttributeReadPrivilegeParity(t *testing.T) {
 	t.Parallel()
-	level := map[string]uint8{"V": PrivilegeView, "O": PrivilegeOperate, "M": PrivilegeManage, "A": PrivilegeAdminister}
-	want := map[uint32]map[uint32]uint8{}
+	level := map[string]datatype.Privilege{"V": datatype.PrivilegeView, "O": datatype.PrivilegeOperate, "M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister}
+	want := map[uint32]map[uint32]datatype.Privilege{}
 	for _, c := range loadWritableSnapshot(t).Clusters {
 		for _, a := range c.Attributes {
 			if a.Effective == nil {
@@ -403,11 +403,11 @@ func TestAttributeReadPrivilegeParity(t *testing.T) {
 			if got := AttributeReadPrivilege(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != p {
 				t.Errorf("AttributeReadPrivilege(0x%04X, 0x%04X) = %d, the effective access says %d", c.ID, a.ID, got, p)
 			}
-			if p == PrivilegeView {
+			if p == datatype.PrivilegeView {
 				continue
 			}
 			if want[c.ID] == nil {
-				want[c.ID] = map[uint32]uint8{}
+				want[c.ID] = map[uint32]datatype.Privilege{}
 			}
 			want[c.ID][a.ID] = p
 		}

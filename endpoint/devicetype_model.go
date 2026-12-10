@@ -50,7 +50,7 @@ func standardDTModel() *dtModel {
 		},
 		bindable: schema.ClusterBindable,
 	}
-	for id := range schema.DeviceTypeRevisions {
+	for id := range schema.DeviceTypes() {
 		if dt, ok := schema.DeviceTypeDefinitionOf(id); ok {
 			m.deviceTypes[id] = dt
 		}

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -43,7 +44,7 @@ func TestWriteTransactionsShareHolds(t *testing.T) {
 	var r exchangeRouting
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	write := func(tx *im.WriteTransaction, more bool) im.StatusCode {
-		resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
+		resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), tx)), im.WriteRequest{
 			MoreChunkedMessages: more,
 			Writes:              []im.AttributeWrite{{Path: nodeLabel, Value: im.AttributeValue{Value: "x"}}},
 		}).Response
@@ -77,7 +78,7 @@ func TestEndWriteChunkKeepsAnOpenWritesHolds(t *testing.T) {
 	var r exchangeRouting
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	write := func(tx *im.WriteTransaction, more bool) im.StatusCode {
-		resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
+		resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), tx)), im.WriteRequest{
 			MoreChunkedMessages: more,
 			Writes:              []im.AttributeWrite{{Path: nodeLabel, Value: im.AttributeValue{Value: "x"}}},
 		}).Response

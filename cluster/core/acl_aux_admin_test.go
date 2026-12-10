@@ -39,7 +39,7 @@ func (s *deferAuxSource) OnGroupcastChanged(fn func(context.Context, datatype.Fa
 
 func (s *deferAuxSource) add(ctx context.Context, fabric datatype.FabricIndex, signal bool) {
 	s.mu.Lock()
-	s.entries = append(s.entries, contract.ACLEntry{FabricIndex: fabric, Privilege: contract.PrivilegeView, AuthMode: contract.AuthModeGroup, Subjects: []uint64{uint64(fabric)}})
+	s.entries = append(s.entries, contract.ACLEntry{FabricIndex: fabric, Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeGroup, Subjects: []uint64{uint64(fabric)}})
 	fn := s.fn
 	s.mu.Unlock()
 	if signal {
@@ -75,8 +75,8 @@ func TestAuxiliaryEventOfADeferredChangeNamesItsOwnNode(t *testing.T) {
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA, adminB = 0xA1, 0xB2
-	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
-	ctxB := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: adminB})
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: adminA})
+	ctxB := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: adminB})
 	ac.BeginAuxiliaryBatch()
 	src.add(ctxB, 2, true)  // another source's change of fabric 2, deferred
 	src.add(ctxA, 1, false) // the batch's own change of fabric 1
@@ -106,7 +106,7 @@ func TestAuxiliaryChangeWithoutARequestKeepsTheBatchsNode(t *testing.T) {
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA = 0xA1
-	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: adminA})
 	ac.BeginAuxiliaryBatch()
 	src.add(ctxA, 1, true)                 // the command's own change
 	src.add(context.Background(), 1, true) // a retry's notification

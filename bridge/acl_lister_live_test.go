@@ -39,7 +39,7 @@ func TestAttachACLListerAppliesToTheRunningBridge(t *testing.T) {
 		}
 		check := func() im.StatusCode {
 			// fabric 1, a CASE subject, endpoint 0 Descriptor, View.
-			return checker.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, 0, 0x001D, 1)
+			return checker.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, 0, 0x001D, 1)
 		}
 		if got := check(); got != im.StatusUnsupportedAccess {
 			t.Fatalf("CheckACL without a lister = %v, want UnsupportedAccess", got)
@@ -76,7 +76,7 @@ func TestAttachACLListerAppliesToTheRunningBridge(t *testing.T) {
 			t.Fatalf("Reassemble: %v", err)
 		}
 		rebuilt, _ := b.Dispatcher().(im.ACLChecker)
-		if got := rebuilt.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, 0, 0x001D, 1); got != im.StatusSuccess {
+		if got := rebuilt.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, 0, 0x001D, 1); got != im.StatusSuccess {
 			t.Errorf("CheckACL on the reassembled dispatcher = %v, want Success", got)
 		}
 	})

@@ -79,7 +79,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			exchangeID:          21,
 			sessionID:           sessionID + 100,
 			peerInitiator:       true,
-			subject:             contract.Subject{AuthMode: contract.AuthModePASE},
+			subject:             contract.Subject{AuthMode: datatype.AuthModePASE},
 		})
 		return r
 	}
@@ -195,7 +195,7 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 	dev.br.routing.subTargets.Store(r.sub.ID, subTarget{
 		src:       peerAddr,
 		sessionID: r.reportSID,
-		subject:   contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)},
+		subject:   contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)},
 	})
 	dev.br.mu.RLock()
 	r.outbound = dev.br.outboundReliable

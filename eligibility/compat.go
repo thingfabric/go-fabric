@@ -86,7 +86,7 @@ var (
 // name; it panics at init for a name the snapshot does not list, a
 // mistake of this file.
 func deviceTypeNamed(name string) datatype.DeviceTypeID {
-	for id, n := range schema.DeviceTypeNames {
+	for id, n := range schema.DeviceTypes() {
 		if n == name {
 			return id
 		}

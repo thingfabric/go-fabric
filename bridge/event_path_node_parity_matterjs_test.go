@@ -63,7 +63,7 @@ func TestPrimingEventPathNamingAnotherNode(t *testing.T) {
 		b := newStartedBridge(t)
 		b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 		d := startUpEventDispatcher()
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, LocalNodeID: datatype.NodeID(local)})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, LocalNodeID: datatype.NodeID(local)})
 		startUp := im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}
 		named := func(p im.ConcreteEventPath, node datatype.NodeID) im.ConcreteEventPath {
 			p.Node, p.HasNode = node, true

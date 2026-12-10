@@ -139,7 +139,7 @@ func TestAdmComm_FailSafeProbeCalledWithoutLock(t *testing.T) {
 }
 
 func caseSubject(fabric datatype.FabricIndex) context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 }
 
 func validOpenWindowParams() core.OpenWindowParams {

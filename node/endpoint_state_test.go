@@ -34,7 +34,7 @@ const (
 // sceneInvoke runs a ScenesManagement command on ep as fabric 1.
 func sceneInvoke(t *testing.T, n *node.Node, ep datatype.EndpointNumber, cmd datatype.CommandID, fields any) im.InvokeResult {
 	t.Helper()
-	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	return endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: ep, Cluster: scenesdef.ClusterID, Command: cmd, HasEndpoint: true}, fields)
 }
 

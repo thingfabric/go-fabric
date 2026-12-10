@@ -205,7 +205,7 @@ func TestParityMatterJS_DoorLockCommandDispatch(t *testing.T) {
 			srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Features: lockdef.FeatureUnbolting, Source: src}))
 			dvBefore := srv.MatterDataVersion()
 
-			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), datatype.CommandID(cmdID), nil)
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), datatype.CommandID(cmdID), nil)
 			if err != nil {
 				t.Fatalf("MatterInvoke(0x%02X) error: %v", cmdID, err)
 			}

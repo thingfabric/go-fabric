@@ -83,7 +83,7 @@ func TestACL_ReplaceACL_ClosedDB(t *testing.T) {
 	t.Parallel()
 	s := closedStore(t)
 	err := s.ReplaceACL(context.Background(), 1, []mstore.ACLEntry{
-		{Privilege: mstore.PrivilegeView, AuthMode: mstore.AuthModeCASE, Subjects: []uint64{1}},
+		{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{1}},
 	})
 	if err == nil {
 		t.Error("ReplaceACL on closed DB: want error, got nil")

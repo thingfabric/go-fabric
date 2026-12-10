@@ -112,7 +112,7 @@ func TestGroupKeyManagementTooManyGroupKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 	for _, id := range []uint16{1, 2} {
 		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(gkmKeySet(id))); err != nil {
 			t.Fatalf("KeySetWrite %d: %v", id, err)

@@ -59,8 +59,8 @@ func TestGroupWriteNamingAnotherNodeParity(t *testing.T) {
 		key := bytes.Repeat([]byte{0xA1}, 16)
 		gh.provisionGroup(t, 0x01A1, key, 0x0101, "Kitchen", lamps[0], lamps[1])
 		if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{0x0101}},
+			{FabricIndex: gh.fabric, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
+			{FabricIndex: gh.fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Subjects: []uint64{0x0101}},
 		}); err != nil {
 			t.Fatal(err)
 		}

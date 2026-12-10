@@ -544,10 +544,10 @@ func (s *Store) ReplaceACL(_ context.Context, fabricIndex datatype.FabricIndex, 
 	}
 	out := make([]store.ACLEntry, 0, len(entries))
 	for i, e := range entries {
-		if e.Privilege < store.PrivilegeView || e.Privilege > store.PrivilegeAdminister {
+		if !e.Privilege.IsValid() {
 			return fmt.Errorf("memstore: replace acl: entry %d: privilege %d", i, e.Privilege)
 		}
-		if e.AuthMode < store.AuthModePASE || e.AuthMode > store.AuthModeGroup {
+		if !e.AuthMode.IsEntry() {
 			return fmt.Errorf("memstore: replace acl: entry %d: auth mode %d", i, e.AuthMode)
 		}
 		c := cloneACLEntry(e)

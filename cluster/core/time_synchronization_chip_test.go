@@ -251,7 +251,7 @@ func TestChipTimeSyncReadAttributeTest(t *testing.T) {
 func TestChipTimeSyncSetTrustedTimeSource(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient})
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
 	req := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 1234, Endpoint: 0})}
 	if _, err := tsInvoke(ctx, srv, tsdef.CmdSetTrustedTimeSource, req); err != nil {
 		t.Fatal(err)

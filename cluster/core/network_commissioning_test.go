@@ -399,13 +399,13 @@ func TestNetcomm_ReadPrivileges(t *testing.T) {
 	n := mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{}))
 
 	const (
-		administer contract.Privilege = 5
-		view       contract.Privilege = 1
+		administer datatype.Privilege = 5
+		view       datatype.Privilege = 1
 	)
 	cases := []struct {
 		name string
 		attr datatype.AttributeID
-		want contract.Privilege
+		want datatype.Privilege
 	}{
 		{"MaxNetworks", 0x0000, administer},
 		{"Networks", 0x0001, administer},
@@ -417,7 +417,7 @@ func TestNetcomm_ReadPrivileges(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := max(contract.PrivilegeView, n.MatterDescribe().ReadPrivilege[tc.attr]); got != tc.want {
+			if got := max(datatype.PrivilegeView, n.MatterDescribe().ReadPrivilege[tc.attr]); got != tc.want {
 				t.Errorf("MinReadPrivilege(0x%04X %s) = %d, want %d", tc.attr, tc.name, got, tc.want)
 			}
 		})

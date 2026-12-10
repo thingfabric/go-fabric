@@ -63,7 +63,7 @@ func newScenes(t *testing.T, onoff *sceneOnOff, persist func([]byte)) (*core.Sce
 	return srv, st
 }
 
-var fabric1 = contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+var fabric1 = contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 func invoke(t *testing.T, s *core.ScenesManagement, cmd datatype.CommandID, fields any) any {
 	t.Helper()
@@ -230,7 +230,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 	})
 	defer unsub()
 	add := func(fabric datatype.FabricIndex, scene uint8) im.StatusCode {
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 		resp, err := srv.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{SceneId: scene})
 		if err != nil {
 			t.Fatal(err)
@@ -238,7 +238,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 		return resp.(core.SceneStatusResponse).Status
 	}
 	remaining := func(fabric datatype.FabricIndex) uint8 {
-		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0002)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0002)
 		return v.([]core.SceneInfoStruct)[0].RemainingCapacity
 	}
 	for f := uint8(1); f <= 2; f++ {
@@ -263,7 +263,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 		t.Fatalf("AddScene into a full table: %v, want RESOURCE_EXHAUSTED", s)
 	}
 	before := reports
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3, FabricFiltered: true})
 	if _, err := srv.MatterInvoke(ctx, 0x01, scenesdef.ViewSceneRequest{SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}

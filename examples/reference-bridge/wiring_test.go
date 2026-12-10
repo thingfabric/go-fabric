@@ -82,17 +82,17 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 			t.Fatalf("ArmFailSafe = %#v, want ErrorCode OK", raw)
 		}
 	}
-	arm(contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric})
+	arm(contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric})
 	// The CSR comes from the fabric the window is armed for: a window is
 	// armed for its accessing fabric only (chip FailSafeContext.h:76-79).
 	// CSRRequest signs over the invoking session's attestation challenge,
 	// which the bridge stamps on a real invoke.
-	csrCtx := mattercore.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric}), make([]byte, 16))
+	csrCtx := mattercore.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric}), make([]byte, 16))
 	if _, err := root.OperationalCredentials.MatterInvoke(csrCtx, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 
-	raw, err := root.GeneralCommissioning.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric}), 0x04, nil)
+	raw, err := root.GeneralCommissioning.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric}), 0x04, nil)
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
@@ -104,12 +104,12 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	// disarmed state it starts a new fail-safe context: the node's role
 	// (FailSafeStarting, PrepareFreshFailSafe) runs before the arm is
 	// recorded and drops what an earlier attempt left pending.
-	arm(contract.Subject{AuthMode: contract.AuthModePASE})
+	arm(contract.Subject{AuthMode: datatype.AuthModePASE})
 
 	// A root for the new context, so that AddNOC's root check passes and
 	// its CSR check is the one that answers.
 	// The root and the NOC come over the PASE session that armed.
-	pase := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
+	pase := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModePASE})
 	authority, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
 		t.Fatalf("ca.New: %v", err)

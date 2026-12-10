@@ -43,7 +43,7 @@ func (d *wildcardInvoker) InvokeAuthorized(ctx context.Context, subject contract
 
 // CheckACL grants every group access: the access check is not this
 // test's subject.
-func (d *wildcardInvoker) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
+func (d *wildcardInvoker) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
 	return im.StatusSuccess
 }
 
@@ -82,10 +82,10 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 				d := &wildcardInvoker{targets: []datatype.EndpointNumber{7}}
 				path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, Command: 0x00, HasEndpoint: mode == "concrete", HasCluster: true, HasCommand: true}
 				req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
-				ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1, NodeID: 1})
+				ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1, NodeID: 1})
 				switch mode {
 				case "group":
-					gctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{7}}})
+					gctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{7}}})
 					_ = b.handleGroupInvoke(gctx, d, contract.SubjectOf(gctx), req)
 				default:
 					before := b.snapshotInvokedClusters(ctx, d, req)
@@ -124,7 +124,7 @@ func TestInvokeCommitAdvancesWithoutAManager(t *testing.T) {
 		d := &invokeChangeDispatcher{}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, HasEndpoint: true, HasCluster: true, HasCommand: true}}}}
 		before := b.snapshotInvokedClusters(context.Background(), d, req)
-		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: contract.AuthModePASE}, req)
+		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: datatype.AuthModePASE}, req)
 		attachSpied(b, nil)
 		b.reportInvokeChanges(context.Background(), d, before)
 		if v := topoEP.ClusterDataVersion(0x0030); v == v0 {

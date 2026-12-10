@@ -109,7 +109,7 @@ func TestInvokeChangesCompareByValue(t *testing.T) {
 
 		invoke := func(cmd datatype.CommandID) int {
 			t.Helper()
-			ctx, cancel := context.WithTimeout(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE, Timed: true}), 5*time.Second) // ClosureControl.MoveTo is timed
+			ctx, cancel := context.WithTimeout(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE, Timed: true}), 5*time.Second) // ClosureControl.MoveTo is timed
 			defer cancel()
 			req := im.InvokeRequest{Invokes: []im.CommandInvocation{{
 				Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0104, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true},

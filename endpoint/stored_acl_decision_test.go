@@ -51,10 +51,10 @@ func storedACLDecisions(t *testing.T) string {
 		name string
 		s    contract.Subject
 	}{
-		{"caseA", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: datatype.NodeID(nodeA)}},
-		{"caseB", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: datatype.NodeID(nodeB)}},
-		{"group7", contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: 7, HasValidMapping: true}}},
-		{"group8", contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: 8, HasValidMapping: true}}},
+		{"caseA", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: datatype.NodeID(nodeA)}},
+		{"caseB", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: datatype.NodeID(nodeB)}},
+		{"group7", contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: 7, HasValidMapping: true}}},
+		{"group8", contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: 8, HasValidMapping: true}}},
 	}
 	onOffID, otherID := onOff, other
 	targetSets := []struct {
@@ -68,19 +68,19 @@ func storedACLDecisions(t *testing.T) string {
 	var b strings.Builder
 	// 4 is no AccessControlEntryAuthModeEnum value: a row the store
 	// should never hold, judged as no entry.
-	for _, auth := range []store.AuthMode{store.AuthModePASE, store.AuthModeCASE, store.AuthModeGroup, 4} {
+	for _, auth := range []datatype.AuthMode{datatype.AuthModePASE, datatype.AuthModeCASE, datatype.AuthModeGroup, 4} {
 		listed := nodeA
-		if auth == store.AuthModeGroup {
+		if auth == datatype.AuthModeGroup {
 			listed = groupIn
 		}
-		for priv := store.PrivilegeView; priv <= store.PrivilegeAdminister; priv++ {
+		for priv := datatype.PrivilegeView; priv <= datatype.PrivilegeAdminister; priv++ {
 			for _, subj := range [][]uint64{nil, {listed}} {
 				for _, ts := range targetSets {
 					row := storedRows{{FabricIndex: fabric, Privilege: priv, AuthMode: auth, Subjects: subj, Targets: ts.targets}}
 					d := &TopologyDispatcher{topology: &Topology{}}
 					d.SetACLLister(mattercore.StoredACL{Store: row})
 					for _, s := range subjects {
-						for req := uint8(1); req <= 5; req++ {
+						for req := datatype.PrivilegeView; req <= datatype.PrivilegeAdminister; req++ {
 							got := d.CheckACL(context.Background(), s.s, ep, onOff, req)
 							fmt.Fprintf(&b, "auth=%d priv=%d subjects=%v targets=%s subject=%s required=%d -> %v\n",
 								auth, priv, subj, ts.name, s.name, req, got)
@@ -100,8 +100,8 @@ func storedACLDecisions(t *testing.T) string {
 
 // auxGroupEntry is an auxiliary Group entry of fabric 1 for group 7 on
 // endpoint ep, as groups.Manager.AuxiliaryACL lists one.
-func auxGroupEntry(priv store.Privilege, ep datatype.EndpointNumber) contract.ACLEntry {
-	return contract.ACLEntry{FabricIndex: 1, Privilege: contract.Privilege(priv), AuthMode: contract.AuthModeGroup, Subjects: []uint64{7}, Targets: []contract.ACLTarget{{Endpoint: &ep}}}
+func auxGroupEntry(priv datatype.Privilege, ep datatype.EndpointNumber) contract.ACLEntry {
+	return contract.ACLEntry{FabricIndex: 1, Privilege: datatype.Privilege(priv), AuthMode: datatype.AuthModeGroup, Subjects: []uint64{7}, Targets: []contract.ACLTarget{{Endpoint: &ep}}}
 }
 
 // auxRows is an auxiliary source over fixed entries.
@@ -130,18 +130,18 @@ func storedACLAuxiliaryDecisions(b *strings.Builder) {
 		name string
 		s    contract.Subject
 	}{
-		{"caseA", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: 0x1B669}},
-		{"group7", contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: 7, HasValidMapping: true}}},
-		{"group8", contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: 8, HasValidMapping: true}}},
+		{"caseA", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 0x1B669}},
+		{"group7", contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: 7, HasValidMapping: true}}},
+		{"group8", contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: 8, HasValidMapping: true}}},
 	}
-	for priv := store.PrivilegeView; priv <= store.PrivilegeAdminister; priv++ {
-		for _, stored := range []storedRows{nil, {{FabricIndex: fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{7}}}} {
+	for priv := datatype.PrivilegeView; priv <= datatype.PrivilegeAdminister; priv++ {
+		for _, stored := range []storedRows{nil, {{FabricIndex: fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Subjects: []uint64{7}}}} {
 			d := &TopologyDispatcher{topology: &Topology{}}
 			d.SetACLLister(mattercore.StoredACL{Store: stored})
 			d.SetAuxiliaryACL(auxRows{auxGroupEntry(priv, 1)})
 			for _, s := range subjects {
 				for _, ep := range []datatype.EndpointNumber{0, 1} {
-					for req := uint8(1); req <= 5; req++ {
+					for req := datatype.PrivilegeView; req <= datatype.PrivilegeAdminister; req++ {
 						got := d.CheckACL(context.Background(), s.s, ep, 0x0006, req)
 						fmt.Fprintf(b, "aux priv=%d stored=%d subject=%s endpoint=%d required=%d -> %v\n", priv, len(stored), s.name, ep, req, got)
 					}
@@ -153,7 +153,7 @@ func storedACLAuxiliaryDecisions(b *strings.Builder) {
 
 // TestStoredACLDecisionsUnchanged (#713, a security path): the access
 // check over the stored ACL, which the dispatcher now reads through
-// core.StoredACL in the port form (contract.ACLEntry, contract.AuthMode),
+// core.StoredACL in the port form (contract.ACLEntry, datatype.AuthMode),
 // decides as it did when it read the stored form directly. The golden
 // table was produced by the same grid at d50659a83, the commit before
 // the ports moved, with the store attached as the lister; every one of

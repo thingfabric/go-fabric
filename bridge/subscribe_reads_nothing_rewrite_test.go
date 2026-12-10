@@ -56,7 +56,7 @@ func TestSubjectReadsNothingTreatsAnEqualRewriteAsOneACL(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		other := func(subject uint64) store.ACLEntry {
-			return store.ACLEntry{FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{subject}}
+			return store.ACLEntry{FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{subject}}
 		}
 		rows := &rewritingRows{}
 		rows.rewrite(other(0xA0AD))

@@ -26,7 +26,7 @@ type aclLabelDispatcher struct {
 	labelDispatcher
 }
 
-func (d *aclLabelDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+func (d *aclLabelDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) StatusCode {
 	if subject.NodeID == holdRefused {
 		return StatusUnsupportedAccess
 	}
@@ -47,7 +47,7 @@ func (x fabricExchange) write(more bool, writes ...holdWrite) []StatusCode {
 	for _, w := range writes {
 		req.Writes = append(req.Writes, AttributeWrite{Path: w.path, Value: AttributeValue{Value: w.value}})
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: x.fabric, NodeID: datatype.NodeID(x.subject)})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: x.fabric, NodeID: datatype.NodeID(x.subject)})
 	resp := HandleWrite(WithWriteTransaction(ctx, x.tx), x.d, contract.SubjectOf(WithWriteTransaction(ctx, x.tx)), req).Response
 	out := make([]StatusCode, 0, len(resp.Responses))
 	for _, r := range resp.Responses {

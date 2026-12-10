@@ -21,7 +21,7 @@ type paseAdoptedACLDispatcher struct {
 	fakeDispatcher
 }
 
-func (d *paseAdoptedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+func (d *paseAdoptedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) StatusCode {
 	fabricIndex := subject.Fabric
 	if fabricIndex == 0 {
 		return StatusSuccess
@@ -44,15 +44,15 @@ const (
 // (operational.Manager.AdoptFabricIndex), so fabricIndex is N and the
 // subject is still node-id 0 — but the session's auth mode is PASE.
 func paseAdoptedCtx(fabricIndex datatype.FabricIndex) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex})
-	return contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex})
+	return contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }())
 }
 
 // caseFabricCtx is the negative control: a CASE session on the same
 // fabric with subject node-id 0. It carries no PASE auth mode, so the
 // implicit Administer grant must NOT apply.
 func caseFabricCtx(fabricIndex datatype.FabricIndex) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex})
 	return contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = 0; s.CATs = nil; return s }())
 }
 
@@ -135,7 +135,7 @@ func TestIsPASEFromContextDefaultsFalse(t *testing.T) {
 	if contract.InternalSubject().IsPASE() {
 		t.Fatal("contract.SubjectOf(bare ctx).IsPASE() = true, want false")
 	}
-	if !contract.SubjectOf(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})).IsPASE() {
+	if !contract.SubjectOf(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})).IsPASE() {
 		t.Fatal("contract.SubjectOf(stamped ctx).IsPASE() = false, want true")
 	}
 }

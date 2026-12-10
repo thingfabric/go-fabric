@@ -421,8 +421,8 @@ func chunked[T any](list []T, size int) [][]T {
 // aclEntryStruct converts a stored entry to its wire struct.
 func aclEntryStruct(e store.ACLEntry) AccessControlEntryStruct {
 	ace := AccessControlEntryStruct{
-		Privilege:   uint8(e.Privilege),
-		AuthMode:    uint8(e.AuthMode),
+		Privilege:   e.Privilege,
+		AuthMode:    e.AuthMode,
 		Subjects:    append([]uint64(nil), e.Subjects...),
 		FabricIndex: e.FabricIndex,
 	}

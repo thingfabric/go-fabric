@@ -42,7 +42,7 @@ func TestRequestsTakeTheGeneratedStructs(t *testing.T) {
 		lockdef.CmdUnlockDoor: lockdef.UnlockDoorRequest{},
 		lockdef.CmdUnboltDoor: lockdef.UnboltDoorRequest{},
 	} {
-		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), cmd, req); err != nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), cmd, req); err != nil {
 			t.Errorf("command 0x%02X: %v", cmd, err)
 		}
 	}

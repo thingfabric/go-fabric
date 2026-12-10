@@ -52,7 +52,7 @@ func (d *endpointScopedACLDispatcher) Invoke(_ context.Context, subject contract
 	return InvokeResult{Path: p, Status: StatusSuccess}
 }
 
-func (d *endpointScopedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+func (d *endpointScopedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) StatusCode {
 	fabricIndex := subject.Fabric
 	if fabricIndex == 0 {
 		return StatusSuccess // PASE bypass
@@ -87,7 +87,7 @@ func TestHandleReadRequest_WildcardEndpoint_PerEndpointACL(t *testing.T) {
 			{Cluster: 0x0006, HasCluster: true},
 		},
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}) // fabricIndex=1
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}) // fabricIndex=1
 
 	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 
@@ -117,7 +117,7 @@ func TestHandleReadRequest_ConcreteDenied_StillReturnsStatus(t *testing.T) {
 			{Endpoint: 3, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 		},
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 
@@ -144,7 +144,7 @@ func TestHandleReadRequest_WildcardEndpoint_AllDenied_OmitsAll(t *testing.T) {
 			{Cluster: 0x0006, HasCluster: true},
 		},
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 

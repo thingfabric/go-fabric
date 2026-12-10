@@ -87,7 +87,7 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 	grant := func(d *fabrictest.Device, subjects ...uint64) {
 		t.Helper()
 		if err := d.Node().Store().ReplaceACL(ctx, 1, []store.ACLEntry{{
-			FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+			FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE,
 			Subjects: append([]uint64{uint64(b.Fabric().RootNodeID)}, subjects...),
 		}}); err != nil {
 			t.Fatal(err)
