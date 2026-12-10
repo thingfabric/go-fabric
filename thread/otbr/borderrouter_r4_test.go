@@ -206,6 +206,24 @@ func TestDiagnosticsFailureIsAnError(t *testing.T) {
 			t.Errorf("ThreadVersion without /diagnostics = %d, %v; want the configured 5", v, err)
 		}
 	})
+	t.Run("unsupported without a configured version", func(t *testing.T) {
+		t.Parallel()
+		srv := otbrtest.New(otbrtest.Options{})
+		t.Cleanup(srv.Close)
+		c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Timeout: 2 * time.Second})
+		if err != nil {
+			t.Fatal(err)
+		}
+		br, err := NewBorderRouter(c, BorderRouterConfig{Name: "go-fabric OTBR", PollInterval: 5 * time.Millisecond})
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv.Fail(http.MethodGet, "/diagnostics", http.StatusNotFound)
+		_, err = br.ThreadVersion(context.Background())
+		if !errors.Is(err, ErrNoThreadVersion) || !errors.Is(err, errors.ErrUnsupported) {
+			t.Errorf("ThreadVersion with no version served or configured: %v, want ErrNoThreadVersion matching errors.ErrUnsupported", err)
+		}
+	})
 	t.Run("protocol", func(t *testing.T) {
 		t.Parallel()
 		br, srv := newBR(t, otbrtest.Options{})

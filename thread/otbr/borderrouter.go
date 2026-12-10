@@ -44,8 +44,10 @@ type BorderRouterConfig struct {
 }
 
 // ErrNoThreadVersion is a border router whose diagnostics carry no
-// Version and whose configuration names none.
-var ErrNoThreadVersion = errors.New("otbr: the border router reports no Thread version")
+// Version, or serve none, and whose configuration names none. It matches
+// [errors.ErrUnsupported]: the version is not reported, the unsupported
+// case a caller such as core.NewThreadNetworkCommissioning goes on past.
+var ErrNoThreadVersion = fmt.Errorf("otbr: the border router reports no Thread version: %w", errors.ErrUnsupported)
 
 // BorderRouter is an OpenThread Border Router reached over REST as the
 // cluster servers' [threadborderroutermanagement.BorderRouter]: connectedhomeip's

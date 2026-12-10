@@ -451,6 +451,7 @@ func TestThreadConstructorReturnsBorderRouterErrors(t *testing.T) {
 		{"cancelled", context.Canceled, nil, context.Canceled},
 		{"version unsupported", unsupported, nil, nil},
 		{"dataset unsupported", nil, unsupported, nil},
+		{"no version reported", fmt.Errorf("the border router reports no Thread version: %w", errors.ErrUnsupported), nil, nil}, // otbr.ErrNoThreadVersion's shape
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
