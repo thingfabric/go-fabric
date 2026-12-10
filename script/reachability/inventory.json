@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11443,
+  "entry_points": 11444,
   "initializers": 395,
   "entry_packages": [
     ".",
@@ -318,9 +318,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27781,
-    "reachable": 21377,
-    "whitelisted": 6385,
+    "total_exported": 27784,
+    "reachable": 21381,
+    "whitelisted": 6384,
     "unreachable": 19
   },
   "by_package": [
@@ -16182,13 +16182,6 @@
     },
     {
       "package": "cluster/spec",
-      "identifier": "Signed",
-      "reason": "generic: every generated EncodeTLV / DecodeTLV calls an instantiation of it, and RTA records the instantiation, not the generic declaration",
-      "file": "cluster/spec/codec.go",
-      "line": 155
-    },
-    {
-      "package": "cluster/spec",
       "identifier": "StateReader",
       "reason": "a constraint only: StateOf, OnChangedOf, OnChangedAsyncOf and OnWriteOf take it, and RTA records their instantiations, not the constraint interface",
       "file": "cluster/spec/convert.go",
@@ -16249,13 +16242,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/vocabulary_internal_test.go",
       "line": 18
-    },
-    {
-      "package": "cluster/spec",
-      "identifier": "Unsigned",
-      "reason": "generic: every generated EncodeTLV / DecodeTLV calls an instantiation of it, and RTA records the instantiation, not the generic declaration",
-      "file": "cluster/spec/codec.go",
-      "line": 149
     },
     {
       "package": "cluster/spec/accesscontrol",
@@ -22849,7 +22835,7 @@
       "identifier": "TestProviderArgumentsFieldsParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/provider_arguments_parity_matterjsserver_test.go",
-      "line": 168
+      "line": 233
     },
     {
       "package": "controller/camera",
@@ -22878,6 +22864,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/device_fabrictest_internal_test.go",
       "line": 247
+    },
+    {
+      "package": "controller/camera",
+      "identifier": "TestProviderICECandidatesParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/provider_arguments_parity_matterjsserver_test.go",
+      "line": 174
     },
     {
       "package": "controller/camera",
