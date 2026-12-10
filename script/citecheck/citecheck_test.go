@@ -201,7 +201,10 @@ import (
 // and with it its OperationalCredentialsServer.ts:247-252 drift row: 398.
 // The B-2 review lifts bridge.go's fabric-close citations to db91886c,
 // which closes its NodeSession.ts initiateForceClose drift row: 397.
-const citecheckDriftRatchet = 397
+// B-4a (#169) moves client.Config's AutoSubscribe and
+// DefaultSubscription fields into the internal nodeSpec without their
+// NetworkClient citations, which closes their two drift rows: 395.
+const citecheckDriftRatchet = 395
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit

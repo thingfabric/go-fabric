@@ -30,7 +30,7 @@ func (s *readingStore) EraseNode(ctx context.Context, nodeID string) error {
 func TestEraseCallsTheStoreWithoutTheLock(t *testing.T) {
 	t.Parallel()
 	st := &readingStore{MemoryStore: &MemoryStore{}}
-	n, err := New(context.Background(), Config{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
+	n, err := NewNode(context.Background(), NodeConfig{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
 	if err != nil {
 		t.Fatal(err)
 	}

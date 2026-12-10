@@ -1600,7 +1600,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 			t.Fatalf("%d interactions", len(opened))
 		}
 		for i, ia := range opened {
-			if _, err := ia.Read(ocuCtx(t), im.ConcreteAttributePath{Endpoint: 0, Cluster: basicinfo.ClusterID, Attribute: basicinfo.AttrNodeLabel, HasEndpoint: true, HasCluster: true, HasAttribute: true}); !errors.Is(err, interaction.ErrClosed) {
+			if _, err := ia.Read(ocuCtx(t), interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: basicinfo.ClusterID, Attribute: basicinfo.AttrNodeLabel, HasEndpoint: true, HasCluster: true, HasAttribute: true}}}); !errors.Is(err, interaction.ErrClosed) {
 				t.Fatalf("interaction %d: %v, want closed", i, err)
 			}
 		}

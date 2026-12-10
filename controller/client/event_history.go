@@ -106,9 +106,9 @@ func (h *eventHistory) query(since datatype.EventNumber, limit int) []RecordedEv
 // newly-commissioned read's — whose number is since or later, oldest
 // first; with limit > 0 only the newest limit of them. The history holds
 // the newest [Config].EventHistory events (DefaultEventHistory when 0, none
-// when negative), in memory only: it starts empty with every [New] and
-// [Node.Erase] clears it. A host's own Read or Subscribe does not reach
-// it. The result is a copy the caller may keep.
+// when negative), in memory only: it starts empty when the registry
+// builds the node and [Node.Erase] clears it. A host's own Read or
+// Subscribe does not reach it. The result is a copy the caller may keep.
 //
 // matter.js's ClientNode keeps no event history (ClientEventEmitter.ts:45-75
 // at db91886c): this is the module's (by_design.md

@@ -50,6 +50,9 @@ func (p *recordingProvider) SubscribePathsSupported() int                       
 func (p *recordingProvider) Session() *exchange.Session                                { return nil }
 
 func (p *recordingProvider) Manager() *exchange.Manager { return nil }
+func (p *recordingProvider) MaxPathsPerInvoke() int     { return 0 }
+
+func (p *recordingProvider) Connect(context.Context, ExchangeOptions) error { return nil }
 
 func (p *recordingProvider) required() []*route.Transport {
 	p.mu.Lock()
@@ -72,7 +75,7 @@ func TestLargeMessageTransportParity(t *testing.T) {
 		c := Bind(p, Config{})
 		req := ReadRequest{Attributes: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: 0x28, Attribute: 1, HasEndpoint: true, HasCluster: true, HasAttribute: true}}}
 		req.LargeMessage = large
-		if _, err := c.ReadWith(context.Background(), req); !errors.Is(err, errRecorded) {
+		if _, err := c.Read(context.Background(), req); !errors.Is(err, errRecorded) {
 			t.Fatalf("read: %v", err)
 		}
 		return p.required()

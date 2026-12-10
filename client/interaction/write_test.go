@@ -69,7 +69,7 @@ func writeResponse(t *testing.T, statuses ...im.AttributeStatus) []byte {
 func TestWrite(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
-	c := interaction.New(s.mgr, s.session, nil)
+	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	version := datatype.DataVersion(9)
 	label := attrPath(0, 0x0028, 0x0005)
 	done := writeAsync(c, []interaction.WriteRequest{
@@ -123,7 +123,7 @@ func TestWrite(t *testing.T) {
 func TestWriteChunksLists(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
-	c := interaction.New(s.mgr, s.session, nil)
+	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	binding := attrPath(1, 0x001E, 0x0000)
 	done := writeAsync(c, []interaction.WriteRequest{{Path: binding, Value: interaction.Raw(list(1, 2))}}, interaction.WriteOptions{TimedTimeout: 3 * time.Second})
 	timed := s.next(t)
@@ -174,7 +174,7 @@ func TestWriteChunksLists(t *testing.T) {
 func TestWriteSuppressed(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
-	c := interaction.New(s.mgr, s.session, nil)
+	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	value := interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}})
 	writes := []interaction.WriteRequest{{Path: attrPath(1, 0x0006, 0x0000), Value: value}}
 	opts := interaction.WriteOptions{SuppressResponse: true}
@@ -206,7 +206,7 @@ func TestWriteSuppressed(t *testing.T) {
 func TestWriteMalformed(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
-	c := interaction.New(s.mgr, s.session, nil)
+	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	v := datatype.DataVersion(1)
 	value := interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}})
 	for name, writes := range map[string][]interaction.WriteRequest{
@@ -325,7 +325,7 @@ func TestWriteChunksForTheExchangeSession(t *testing.T) {
 func TestNegativeTimedTimeoutIsRefused(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
-	c := interaction.New(s.mgr, s.session, nil)
+	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	value := interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}})
 	for _, timeout := range []time.Duration{-time.Millisecond, -time.Second} {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/client/interaction"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/internal/clientseam"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -42,7 +42,7 @@ func cmdErrNode(t *testing.T) *client.Node {
 	if err := st.SaveEntries(context.Background(), "camera", map[store.SettingKey]map[uint32][]byte{store.Setting("record"): {0: b}}); err != nil {
 		t.Fatal(err)
 	}
-	n, err := client.New(context.Background(), client.Config{ID: "camera", Store: st, Interaction: &interaction.Interaction{}})
+	n, err := clientseam.LoadNode.(func(context.Context, string, client.Store) (*client.Node, error))(context.Background(), "camera", st)
 	if err != nil {
 		t.Fatal(err)
 	}

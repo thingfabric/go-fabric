@@ -252,7 +252,7 @@ func (c *Commissioner) defaultNOCUpdateSeam() nocUpdateSeam {
 			return ia.Invoke(ctx, path, fields, opts)
 		},
 		read: func(ctx context.Context, ia *interaction.Interaction, paths []im.ConcreteAttributePath) ([]spec.Node, []bool, error) {
-			report, err := ia.Read(ctx, paths...)
+			report, err := ia.Read(ctx, interaction.ReadRequest{Attributes: paths})
 			if err != nil {
 				return nil, nil, err
 			}

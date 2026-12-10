@@ -22,7 +22,7 @@ import (
 func TestInvokeBatchSplitsRefLessParity(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
-	c := interaction.New(s.mgr, s.session, nil)
+	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	on := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}
 	off := on
 	off.Command = 0

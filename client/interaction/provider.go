@@ -135,6 +135,24 @@ type Provider interface {
 	// floors (:85-90).
 	ReadPathsSupported() int
 	SubscribePathsSupported() int
+	// MaxPathsPerInvoke is the number of commands the peer takes in one
+	// InvokeRequest, 0 where there is no peer to report one; the
+	// interaction reads anything below 1 as 1. Mirrors matter.js
+	// ExchangeProvider.maxPathsPerInvoke, an abstract member every
+	// provider declares whose value may be undefined
+	// (packages/protocol/src/protocol/ExchangeProvider.ts:79-80 at
+	// db91886c), read as `maxPathsPerInvoke ?? 1`
+	// (packages/protocol/src/action/client/ClientInteraction.ts:730 at
+	// db91886c).
+	MaxPathsPerInvoke() int
+	// Connect connects to the peer ahead of an exchange; a provider that is
+	// already connected returns nil. The interaction calls it before it
+	// queues a command for a batch. Mirrors matter.js
+	// ExchangeProvider.connect, whose default is a no-op "(already
+	// connected)" (ExchangeProvider.ts:103-108 at db91886c), awaited by
+	// #invokeWithBatching without a probe (ClientInteraction.ts:764-769 at
+	// db91886c).
+	Connect(ctx context.Context, opts ExchangeOptions) error
 	// Session is the dedicated session, or the newest one; nil for none.
 	Session() *exchange.Session
 	// Manager is the exchange manager the sessions live on.
@@ -189,8 +207,14 @@ func (p *sessionProvider) MaximumPeerResponseTime(ept time.Duration, includeSend
 
 func (p *sessionProvider) VerifyReachability(context.Context) bool { return true }
 
-// maxPathsPerInvoke is the dedicated session's (ExchangeProvider.ts:130-132).
-func (p *sessionProvider) maxPathsPerInvoke() int { return int(p.s.Parameters().MaxPathsPerInvoke) }
+// MaxPathsPerInvoke is the dedicated session's (ExchangeProvider.ts:131-133
+// at db91886c).
+func (p *sessionProvider) MaxPathsPerInvoke() int { return int(p.s.Parameters().MaxPathsPerInvoke) }
+
+// Connect is the base's no-op: the dedicated session is the connection
+// (DedicatedChannelExchangeProvider does not override connect,
+// ExchangeProvider.ts:103-108 at db91886c).
+func (p *sessionProvider) Connect(context.Context, ExchangeOptions) error { return nil }
 
 func (p *sessionProvider) ReadPathsSupported() int { return DefaultReadPathsSupported }
 
@@ -302,14 +326,14 @@ func (p *peerProvider) VerifyReachability(ctx context.Context) bool {
 	return ok
 }
 
-// maxPathsPerInvoke is the peer's session parameters'
-// (PeerExchangeProvider.ts:30-32).
-func (p *peerProvider) maxPathsPerInvoke() int { return int(p.p.SessionParameters().MaxPathsPerInvoke) }
+// MaxPathsPerInvoke is the peer's session parameters'
+// (PeerExchangeProvider.ts:31-33 at db91886c).
+func (p *peerProvider) MaxPathsPerInvoke() int { return int(p.p.SessionParameters().MaxPathsPerInvoke) }
 
-// connect connects to the peer unless an existing session is required
-// — the provider's connect, which #invokeWithBatching awaits before a
-// command is queued for a batch (ClientInteraction.ts:756-760).
-func (p *peerProvider) connect(ctx context.Context, opts ExchangeOptions) error {
+// Connect connects to the peer unless an existing session is required —
+// PeerExchangeProvider's override of connect (PeerExchangeProvider.ts:59-68
+// at db91886c).
+func (p *peerProvider) Connect(ctx context.Context, opts ExchangeOptions) error {
 	if opts.RequireExistingSession {
 		return nil
 	}

@@ -43,8 +43,8 @@ func TestSoftwareUpdatesAfterCloseFail(t *testing.T) {
 	tgt := softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2}
 	closedErr := func(name string, err error) {
 		t.Helper()
-		if !errors.Is(err, controller.ErrConfiguration) {
-			t.Errorf("%s after Close: %v, want the closed error (ErrConfiguration)", name, err)
+		if !errors.Is(err, controller.ErrClosed) {
+			t.Errorf("%s after Close: %v, want ErrClosed", name, err)
 		}
 	}
 	queued, err := su.AddUpdateConsent(ctx, p, tgt)

@@ -69,7 +69,7 @@ func TestAttestationStepClearsAnEarlierPair(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Close()
-	f := &flow{log: slog.New(slog.DiscardHandler), ia: interaction.New(m, s, nil), attested: &[2]uint16{0xFFF1, 0x8000}}
+	f := &flow{log: slog.New(slog.DiscardHandler), ia: interaction.Bind(interaction.SessionProvider(m, s), interaction.Config{}), attested: &[2]uint16{0xFFF1, 0x8000}}
 	if _, err := f.deviceAttestation(t.Context()); err == nil {
 		t.Fatal("the step succeeded on a closed session")
 	}

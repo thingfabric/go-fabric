@@ -84,7 +84,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 	t.Run("chunks a write that does not fit one message and merges the statuses of all chunks", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		writes := make([]interaction.WriteRequest, 0, 10)
 		for i := range 10 {
 			writes = append(writes, icmWrite(datatype.AttributeID(i), icmOctets(icmEntry)))
@@ -117,7 +117,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 		// flags are decided before the write is chunked, so no chunk carries
 		// them, and every chunk still fits the payload it was sized for.
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		writes := make([]interaction.WriteRequest, 0, 10)
 		for i := range 10 {
 			writes = append(writes, icmWrite(datatype.AttributeID(i), icmOctets(icmEntry)))
@@ -138,7 +138,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 	t.Run("chunks a write whose statuses would not fit one WriteResponse although the request does", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		boolean := spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}}
 		var writes []interaction.WriteRequest
 		for i := 0; ; i++ {
@@ -169,7 +169,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 	t.Run("sends a whole list that does not fit one message as an empty REPLACE followed by ADDs", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := writeAsync(c, []interaction.WriteRequest{icmWrite(1, icmOctets(icmEntry)), icmWrite(2, icmOctetList(8))}, interaction.WriteOptions{DisableListChunking: true})
 		received := respondChunks(t, s, nil, 0)
 		if res := await(t, done); res.err != nil {
@@ -184,7 +184,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 	t.Run("sends a whole ACL that does not fit one message as a filled REPLACE followed by ADDs", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		acl := interaction.WriteRequest{Path: attrPath(0, 0x001F, 0x0000), Value: interaction.Raw(icmOctetList(8))}
 		done := writeAsync(c, []interaction.WriteRequest{icmWrite(1, icmOctets(icmEntry)), acl}, interaction.WriteOptions{})
 		received := respondChunks(t, s, nil, 0)
@@ -203,7 +203,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 	t.Run("sends the ADDs of a versioned list write without DataVersion once its REPLACE succeeded", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := writeAsync(c, []interaction.WriteRequest{icmWrite(2, icmOctets(icmEntry)), versioned(icmWrite(1, icmOctetList(2)), 7)}, interaction.WriteOptions{})
 		received := respondChunks(t, s, nil, 0)
 		if res := await(t, done); res.err != nil {
@@ -226,7 +226,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 	t.Run("keeps the DataVersion on the ADDs of a list write whose REPLACE failed", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := writeAsync(c, []interaction.WriteRequest{versioned(icmWrite(1, icmOctetList(2)), 7)}, interaction.WriteOptions{})
 		received := respondChunks(t, s, func(w im.AttributeWrite) im.StatusCode {
 			if !w.Path.HasListIndex {
@@ -248,7 +248,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 	t.Run("keeps the DataVersion on the ADDs of a repeated list write whose second REPLACE failed", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		replaces := 0
 		done := writeAsync(c, []interaction.WriteRequest{
 			versioned(icmWrite(1, icmOctetList(1)), 7), versioned(icmWrite(1, icmOctetList(1)), 7),
@@ -275,7 +275,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 	t.Run("stops sending chunks when the peer answers a chunk with an error status", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		writes := make([]interaction.WriteRequest, 0, 10)
 		for i := range 10 {
 			writes = append(writes, icmWrite(datatype.AttributeID(i), icmOctets(icmEntry)))

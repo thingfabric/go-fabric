@@ -37,7 +37,7 @@ func TestClientRequireExistingSession(t *testing.T) {
 		var rep *interaction.Report
 		if err := lv.run(ctx, func(ctx context.Context) error {
 			var err error
-			rep, err = lv.c.ReadWith(ctx, vendorNameRead())
+			rep, err = lv.c.Read(ctx, vendorNameRead())
 			return err
 		}); err != nil {
 			t.Fatalf("read over the existing session: %v", err)
@@ -56,7 +56,7 @@ func TestClientRequireExistingSession(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		err := lv.run(ctx, func(ctx context.Context) error {
-			_, err := lv.c.ReadWith(ctx, vendorNameRead())
+			_, err := lv.c.Read(ctx, vendorNameRead())
 			return err
 		})
 		// matter.js's SessionClosedError "No existing session to <address>"

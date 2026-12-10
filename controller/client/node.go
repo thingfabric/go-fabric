@@ -26,7 +26,7 @@ import (
 // (node/ClientNode.ts:57-414 at db021da0) with the subscription and
 // connection-state half of NetworkClient. It is safe for concurrent use.
 type Node struct {
-	cfg Config
+	cfg nodeSpec
 	// on are the node's own observers, all its registry's (observers.go);
 	// owner is that registry, nil for a node no registry holds.
 	on      nodeObservers
@@ -142,21 +142,17 @@ type Node struct {
 	events *eventHistory
 }
 
-// New builds the node cfg describes and loads its image from the store.
-// Mirrors ClientNode.initialize (ClientNode.ts:105-133): synchronous,
-// nothing installed but the image. Config.AutoSubscribe true and a
-// Config.DefaultSubscription replace the stored settings. ctx bounds the
-// load from cfg.Store.
-func New(ctx context.Context, cfg Config) (*Node, error) {
-	if cfg.Interaction == nil {
-		return nil, fmt.Errorf("%w: no Interaction", ErrConfig)
-	}
-	return newNode(ctx, cfg)
-}
-
-// newNode is New without the Interaction check: a [Registry] builds an
-// uncommissioned node unbound and binds it when it is commissioned.
-func newNode(ctx context.Context, cfg Config) (*Node, error) {
+// newNode builds the node cfg describes and loads its image from the
+// store; ctx bounds the load from cfg.Store. Only a [Registry] builds a
+// node (go-fabric#169): it supplies the id, the store and the owner, and
+// gives the node its ICD client after the build ([Registry.build]), as
+// matter.js builds every ClientNode in the one factory of its Peers, which
+// sets the id the owner allocates and the owner
+// (packages/node/src/node/client/Peers.ts:974-978 at db91886c). Mirrors
+// ClientNode.initialize (ClientNode.ts:105-133): synchronous, nothing
+// installed but the image. An uncommissioned node is built unbound and
+// bound when it is commissioned.
+func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
 	n := &Node{cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, newlyCommissioned: cfg.NewlyCommissioned, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
 	if cfg.owner != nil {
 		n.all = &cfg.owner.on

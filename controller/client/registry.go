@@ -54,11 +54,8 @@ type RegistryConfig struct {
 	// matter.js's autoConnect: false leaves them to a later connect()
 	// (packages/matter.js/src/CommissioningController.ts:878-880; #729).
 	AutoStart bool
-	// Node is the template of every node: its Logger, Clock, Rand and
-	// FlushInterval. ID, Peer, Interaction and Store are the
-	// registry's; the commissioning choices (AutoSubscribe,
-	// DefaultSubscription, NewlyCommissioned, NoInitialRead) are a
-	// commission's ([CommissionOptions]).
+	// Node is the template of every node: its FlushInterval,
+	// EventHistory, Logger, Clock and Rand.
 	Node Config
 	// Logger receives the registry's diagnostics; nil discards them.
 	Logger *slog.Logger
@@ -253,16 +250,12 @@ func (r *Registry) allocateIDLocked() string {
 	}
 }
 
-// nodeConfig is the template with the registry's fields: every node the
+// nodeSpec is the template with the registry's fields: every node the
 // registry builds is the registry's — its events reach the registry's
 // observers — a node that failed to load as well (R3-fsm-3801), so a
 // registry observer sees its Deleted.
-func (r *Registry) nodeConfig(id string) Config {
-	cfg := r.cfg.Node
-	cfg.ID, cfg.Store, cfg.Peer, cfg.Interaction = id, r.store, nil, nil
-	cfg.owner = r
-	cfg.maxImageBytes = r.cfg.MaxImageBytesPerNode
-	cfg.AutoSubscribe, cfg.DefaultSubscription, cfg.NewlyCommissioned, cfg.NoInitialRead = false, nil, false, false
+func (r *Registry) nodeSpec(id string) nodeSpec {
+	cfg := nodeSpec{Config: r.cfg.Node, ID: id, Store: r.store, owner: r, maxImageBytes: r.cfg.MaxImageBytesPerNode}
 	if cfg.Logger == nil {
 		cfg.Logger = r.log
 	}
@@ -318,7 +311,7 @@ func storedPeerAddress(values entryFields) *PeerAddress {
 // Start and LoadError the cause, its PeerAddress stored, the address its
 // stored record names (nil for none), the registry's as any other.
 func (r *Registry) unavailable(ctx context.Context, id string, stored *PeerAddress, cause error) (*Node, error) {
-	cfg := r.nodeConfig(id)
+	cfg := r.nodeSpec(id)
 	cfg.Store = unavailableStore{r.store}
 	n, err := newNode(ctx, cfg)
 	if err != nil {
@@ -362,7 +355,7 @@ func (unavailableStore) EraseEntries(context.Context, string, ...store.SettingKe
 // build creates a node of id, bound to p when it is not nil, the
 // registry's.
 func (r *Registry) build(ctx context.Context, id string, p *peer.Peer) (*Node, error) {
-	n, err := newNode(ctx, r.nodeConfig(id))
+	n, err := newNode(ctx, r.nodeSpec(id))
 	if err != nil {
 		return nil, err
 	}

@@ -75,7 +75,7 @@ func (r commissionerReach) readReport(ctx context.Context, p jfadef.Peer, path i
 	if err != nil {
 		return nil, err
 	}
-	return ia.ReadWith(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{path}, NoFabricFilter: true})
+	return ia.Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{path}, NoFabricFilter: true})
 }
 
 // commissionerPath is the concrete request path of an attribute the reach

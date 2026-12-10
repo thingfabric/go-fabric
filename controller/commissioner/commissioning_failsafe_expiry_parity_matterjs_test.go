@@ -58,7 +58,7 @@ func operationalInteraction(t *testing.T, clock *fakeClock, handle func(imReques
 	s := newScriptedSession(t, mgr, dev)
 	go dev.run()
 	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
-	return interaction.New(mgr, s, discard()), s
+	return interaction.Bind(interaction.SessionProvider(mgr, s), interaction.Config{Logger: discard()}), s
 }
 
 // executeStanding runs the flow while the fake clock stands. A flow that

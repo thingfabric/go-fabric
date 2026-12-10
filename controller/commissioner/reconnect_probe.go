@@ -297,7 +297,7 @@ func (p *reconnectProbe) once(probing context.Context) bool {
 	defer cancel()
 	t := p.f.c.ctx.Clock.AfterFunc(reconnectProbeTimeout, cancel)
 	defer t.Stop()
-	report, err := p.ia.Read(ctx, p.f.probePaths()...)
+	report, err := p.ia.Read(ctx, interaction.ReadRequest{Attributes: p.f.probePaths()})
 	if err != nil {
 		if probing.Err() == nil {
 			p.f.log.Debug("matter.controller.commissioning.reconnect_probe_ended", slog.Any("err", err))

@@ -22,18 +22,18 @@ import (
 // Once the controller's Close has begun, the methods that change the
 // manager's state or start a check — AddUpdateConsent, ForceUpdate,
 // RemoveConsent, QueryUpdates and CheckForUpdates — change nothing and
-// return the controller's closed error ([ErrConfiguration]), where they
+// return [ErrClosed], where they
 // reported a success the closed manager no longer kept; that includes a
 // call from an [SoftwareUpdates.Observe] callback delivering an event
 // Close left queued. HasConsent, QueuedUpdates and AvailableUpdates read
 // what is left.
 type SoftwareUpdates struct{ m *updates.Manager }
 
-// closed answers the manager's [updates.ErrClosed] with the controller's
-// closed error; any other error passes through.
+// closed answers the manager's [updates.ErrClosed] with [ErrClosed];
+// any other error passes through.
 func closed(err error) error {
 	if errors.Is(err, updates.ErrClosed) {
-		return errClosed
+		return ErrClosed
 	}
 	return err
 }

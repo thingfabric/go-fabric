@@ -177,7 +177,7 @@ func TestLiveClientNode(t *testing.T) {
 	defer cancel()
 	st := &client.MemoryStore{}
 	h := newLiveHooks()
-	n, err := client.New(context.Background(), client.Config{
+	n, err := client.NewNode(context.Background(), client.NodeConfig{
 		ID: "peer1", Peer: lv.peer, Interaction: lv.c, Store: st, AutoSubscribe: true, NewlyCommissioned: true,
 		Logger: discardLog(), Rand: func() float64 { return 0 },
 	})
@@ -318,7 +318,7 @@ func TestLiveClientNode(t *testing.T) {
 	if err := lv.site.Run(ctx, n.Close); err != nil {
 		t.Fatal(err)
 	}
-	second, err := client.New(context.Background(), client.Config{ID: "peer1", Peer: lv.peer, Interaction: lv.c, Store: st, Logger: discardLog()})
+	second, err := client.NewNode(context.Background(), client.NodeConfig{ID: "peer1", Peer: lv.peer, Interaction: lv.c, Store: st, Logger: discardLog()})
 	if err != nil {
 		t.Fatal(err)
 	}

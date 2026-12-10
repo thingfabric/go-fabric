@@ -777,7 +777,7 @@
   },
   {
     "file": "client/interaction/interaction.go",
-    "line": 474,
+    "line": 465,
     "citation": "InteractionMessenger.ts:148-161",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -876,7 +876,7 @@
   },
   {
     "file": "client/interaction/provider.go",
-    "line": 179,
+    "line": 197,
     "citation": "ExchangeManager.ts:533-545",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "localAdditionalMrpDelay",
@@ -885,7 +885,7 @@
   },
   {
     "file": "client/interaction/provider.go",
-    "line": 299,
+    "line": 323,
     "citation": "ClientInteraction.ts:1112",
     "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
     "identifier": "verifyReachability",
@@ -903,7 +903,7 @@
   },
   {
     "file": "client/interaction/read.go",
-    "line": 115,
+    "line": 109,
     "citation": "InteractionMessenger.ts:1006-1009",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "dataVersionFilters",
@@ -912,7 +912,7 @@
   },
   {
     "file": "client/interaction/read.go",
-    "line": 120,
+    "line": 114,
     "citation": "InteractionMessenger.ts:998-1050",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "#shortenDataVersionFilters",
@@ -2040,24 +2040,6 @@
     "occurrences": 5
   },
   {
-    "file": "controller/client/config.go",
-    "line": 35,
-    "citation": "NetworkClient.ts:432-439",
-    "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
-    "identifier": "AutoSubscribe",
-    "nearest": 131,
-    "occurrences": 0
-  },
-  {
-    "file": "controller/client/config.go",
-    "line": 40,
-    "citation": "NetworkClient.ts:412-421",
-    "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
-    "identifier": "DefaultSubscription",
-    "nearest": 470,
-    "occurrences": 0
-  },
-  {
     "file": "controller/client/endpoint.go",
     "line": 49,
     "citation": "ClientStructure.ts:1020-1033",
@@ -2122,7 +2104,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 461,
+    "line": 457,
     "citation": "NetworkClient.ts:60-102",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -2131,7 +2113,7 @@
   },
   {
     "file": "controller/client/node_test.go",
-    "line": 67,
+    "line": 64,
     "citation": "NetworkClient.ts:331-372",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "autoSubscribe",
@@ -2232,7 +2214,7 @@
   },
   {
     "file": "controller/client/registry.go",
-    "line": 440,
+    "line": 433,
     "citation": "CommissioningClient.ts:685-714",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "#bindPeer",

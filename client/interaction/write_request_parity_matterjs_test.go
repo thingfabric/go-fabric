@@ -37,7 +37,7 @@ import (
 func writeCaptured(t *testing.T, writes []interaction.WriteRequest, opts interaction.WriteOptions) (parsed im.WriteRequest, payload []byte, timedMs uint32) {
 	t.Helper()
 	s := newScripted(t)
-	c := interaction.New(s.mgr, s.session, nil)
+	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	done := writeAsync(c, writes, opts)
 	req := s.next(t)
 	if req.proto.Opcode == im.OpcodeTimedRequest {
@@ -196,7 +196,7 @@ func TestWriteRequestBuildDataVersions(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			s := newScripted(t)
-			c := interaction.New(s.mgr, s.session, nil)
+			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			_, err := c.Write(context.Background(), []interaction.WriteRequest{{Path: wildcard, Value: writeUint8(1), DataVersion: new(datatype.DataVersion(7))}}, interaction.WriteOptions{})
 			if !errors.Is(err, interaction.ErrMalformedRequest) || !strings.Contains(err.Error(), "must target a concrete endpoint") {
 				t.Fatalf("%v, want a malformed request", err) // WriteTest.ts:219-230
@@ -228,7 +228,7 @@ func TestWriteRequestBuildValidation(t *testing.T) {
 	t.Run("throws when no writes provided", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		_, err := c.Write(context.Background(), []interaction.WriteRequest{}, interaction.WriteOptions{})
 		if !errors.Is(err, interaction.ErrMalformedRequest) || !strings.Contains(err.Error(), "contains no attributes") {
 			t.Fatalf("%v, want a malformed request", err) // WriteTest.ts:279

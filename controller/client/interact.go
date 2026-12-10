@@ -88,7 +88,7 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 	if err := n.holdICD(ctx); err != nil {
 		return nil, err
 	}
-	rep, err := ia.ReadWith(ctx, r)
+	rep, err := ia.Read(ctx, r)
 	if err != nil {
 		return nil, err
 	}

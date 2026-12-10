@@ -28,8 +28,8 @@ func TestSetGroupKeyAfterClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	keySet := store.GroupKeySet{GroupKeySetID: 0x01A1, SecurityPolicy: store.SecurityPolicyTrustFirst, EpochKey0: make([]byte, 16), EpochStart0: 1}
-	if err := c.SetGroupKey(ctx, keySet, 0x0101); !errors.Is(err, controller.ErrConfiguration) {
-		t.Fatalf("SetGroupKey after Close = %v, want ErrConfiguration", err)
+	if err := c.SetGroupKey(ctx, keySet, 0x0101); !errors.Is(err, controller.ErrClosed) {
+		t.Fatalf("SetGroupKey after Close = %v, want ErrClosed", err)
 	}
 	if sets, err := db.ListGroupKeySets(ctx, c.Fabric().FabricIndex); err != nil || len(sets) != 0 {
 		t.Fatalf("key sets after the refused SetGroupKey: %v (%v), want none", sets, err)

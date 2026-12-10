@@ -24,7 +24,7 @@ func TestReportAssemblyIsBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		type readResult struct {
 			r   *interaction.Report
 			err error
@@ -32,7 +32,7 @@ func TestReportAssemblyIsBounded(t *testing.T) {
 		done := make(chan readResult, 1)
 		path := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0050, Attribute: 0}
 		go func() {
-			r, err := c.Read(context.Background(), path)
+			r, err := c.Read(context.Background(), interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{path}})
 			done <- readResult{r, err}
 		}()
 		value := bytes.Repeat([]byte{0xA5}, 1000)
@@ -75,7 +75,7 @@ func TestInvokeResponseAssemblyIsBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := invokeAsync(c, armPath, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1}, interaction.InvokeOptions{})
 		entries := make([]im.InvokeResponseEntry, 60)
 		for i := range entries {
@@ -123,11 +123,11 @@ func TestReportBoundCountsDecodedElements(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := make(chan error, 1)
 		path := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0050, Attribute: 0}
 		go func() {
-			_, err := c.Read(context.Background(), path)
+			_, err := c.Read(context.Background(), interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{path}})
 			done <- err
 		}()
 		const elements = 1000
@@ -164,7 +164,7 @@ func TestInvokeBoundCountsDecodedElements(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := invokeAsync(c, armPath, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1}, interaction.InvokeOptions{})
 		const elements = 1000
 		respPath := im.ConcreteCommandPath{Endpoint: armPath.Endpoint, Cluster: armPath.Cluster, Command: 1}

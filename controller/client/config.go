@@ -14,58 +14,62 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 )
 
-// Config configures a [Node].
+// Config is what every node of a [Registry] is built with
+// ([RegistryConfig].Node): a node exists only as a registry's, which
+// gives it its id, its store, its peer and interaction once it is
+// commissioned, its image quota and its ICD client; the commissioning
+// choices are a commission's ([CommissionOptions]).
 type Config struct {
-	// ID is the node's local id, the store key ("peer1"; the registry of
-	// nodes allocates them).
-	ID string
-	// Peer is the remote node: its address, sessions and connection
-	// process. Nil leaves the connection state to the subscription alone
-	// (NetworkClient.ts:223, a node without a peer).
-	Peer *peer.Peer
-	// Interaction is the interaction bound to Peer —
-	// commissioner.Commissioner.Interaction(Peer).
-	Interaction *interaction.Interaction
-	// Store persists the image; nil is a [MemoryStore] of this node's own.
-	Store Store
 	// FlushInterval batches store writes (storage/client/ClientCacheBuffer.ts:41-48);
 	// 0 writes through.
 	FlushInterval time.Duration
-	// AutoSubscribe starts the default subscription in Start
-	// (NetworkClient.ts:432-439; a newly commissioned node sets it,
-	// CommissioningClient.ts:308-327). It is persisted: true sets the
-	// node's stored setting, false keeps what the store holds.
-	AutoSubscribe bool
-	// DefaultSubscription narrows the default subscription
-	// (NetworkClient.ts:412-421); nil keeps the stored one, which is the
-	// wildcard when none was stored.
-	DefaultSubscription *SubscribeOptions
-	// NewlyCommissioned makes Start read the node once before it subscribes
-	// (NetworkClient.ts:137-143, Internal.isNewlyCommissioned); whoever
-	// commissioned the node sets it.
-	NewlyCommissioned bool
-	// NoInitialRead skips that read — autoStateInitialize false
-	// (NetworkClient.ts:139, :441-445).
-	NoInitialRead bool
 	// EventHistory is the number of events the node keeps for
 	// [Node.EventHistory], the oldest dropped first: 0 keeps
 	// [DefaultEventHistory], a negative value none.
 	EventHistory int
-	// Logger receives the diagnostics; nil discards them.
+	// Logger receives the diagnostics; nil is the registry's logger.
 	Logger *slog.Logger
 	// Clock paces the store's flush; nil is the system clock.
 	Clock clock.Clock
 	// Rand returns the jitter draw in [0, 1) of the subscription ceiling;
 	// nil is math/rand/v2.Float64.
 	Rand func() float64
+}
 
-	// owner is the registry that builds the node (Registry.nodeConfig),
-	// nil for a node no registry holds.
+// nodeSpec is what one node is built from: the registry's template and
+// what the registry sets per node ([Registry.nodeSpec]).
+type nodeSpec struct {
+	Config
+	// ID is the node's local id, the store key ("peer1"; the registry
+	// allocates them).
+	ID string
+	// Peer is the remote node: its address, sessions and connection
+	// process. Nil leaves the connection state to the subscription alone
+	// (NetworkClient.ts:223, a node without a peer).
+	Peer *peer.Peer
+	// Interaction is the interaction bound to Peer, nil while the node is
+	// not commissioned.
+	Interaction *interaction.Interaction
+	// Store persists the image; nil is a [MemoryStore] of this node's own.
+	Store Store
+	// AutoSubscribe, DefaultSubscription, NewlyCommissioned and
+	// NoInitialRead are the commissioning choices: only a test sets them
+	// at the build — the registry builds every node without them, and a
+	// commission applies its [CommissionOptions] to the built node.
+	// AutoSubscribe true and a DefaultSubscription replace the stored
+	// settings.
+	AutoSubscribe       bool
+	DefaultSubscription *SubscribeOptions
+	NewlyCommissioned   bool
+	NoInitialRead       bool
+
+	// owner is the registry that builds the node, nil only for a node a
+	// test builds on its own.
 	owner *Registry
 	// observe, a test seam (nil in production), registers observers on
 	// the node before it loads its stored image, so a test sees the
 	// events of the load (ClientStructure.ts:183-232), which no
-	// registration made after New can.
+	// registration made after the build can.
 	observe func(*Node)
 	// maxImageBytes is the node's image quota
 	// ([RegistryConfig].MaxImageBytesPerNode); zero or less is

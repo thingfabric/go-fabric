@@ -33,7 +33,7 @@ func TestStopAnnouncesTheSubscriptionEnded(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx := context.Background()
 				hl := newHookLog()
-				sn := newScriptedNode(t, client.Config{ID: "peer1", Store: &client.MemoryStore{}, AutoSubscribe: true, NewlyCommissioned: true}, hl.observe)
+				sn := newScriptedNode(t, client.NodeConfig{ID: "peer1", Store: &client.MemoryStore{}, AutoSubscribe: true, NewlyCommissioned: true}, hl.observe)
 				started := make(chan error, 1)
 				go func() { started <- sn.node.Start(ctx) }()
 				read := sn.next(t)

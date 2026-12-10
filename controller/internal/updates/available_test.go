@@ -15,9 +15,9 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/internal/clientseam"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
@@ -231,7 +231,7 @@ func storedNode(t *testing.T, vid datatype.VendorID, pid uint16, version uint32)
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	n, err := client.New(ctx, client.Config{ID: "n", Store: st, Interaction: &interaction.Interaction{}})
+	n, err := clientseam.LoadNode.(func(context.Context, string, client.Store) (*client.Node, error))(ctx, "n", st)
 	if err != nil {
 		t.Fatal(err)
 	}

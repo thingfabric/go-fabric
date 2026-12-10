@@ -22,7 +22,7 @@ func TestSetDefaultSubscriptionFailedInitialReadReplacesNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		st := &client.MemoryStore{}
-		sn := newScriptedNode(t, client.Config{ID: "peer1", Store: st})
+		sn := newScriptedNode(t, client.NodeConfig{ID: "peer1", Store: st})
 		if err := sn.node.Start(context.Background()); err != nil {
 			t.Fatal(err)
 		}

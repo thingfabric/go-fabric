@@ -18,6 +18,7 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -140,7 +141,7 @@ func TestFabricPersistsAcrossRestart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CASE after the restart: %v", err)
 	}
-	report, err := interaction.New(c2.mgr, s, nil).Read(ctx, rootAttr(basicinfo.ClusterID, basicinfo.AttrNodeLabel))
+	report, err := interaction.Bind(interaction.SessionProvider(c2.mgr, s), interaction.Config{}).Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{rootAttr(basicinfo.ClusterID, basicinfo.AttrNodeLabel)}})
 	if err != nil {
 		t.Fatalf("Read over CASE: %v", err)
 	}

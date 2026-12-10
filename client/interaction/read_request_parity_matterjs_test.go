@@ -9,7 +9,7 @@ package interaction_test
 // the revision.
 //
 // matter.js tests the Read() request object; the Go controller formulates
-// the request inside Interaction.ReadWith, so each case reads the
+// the request inside Interaction.Read, so each case reads the
 // ReadRequest off the wire of a scripted peer. An absent id of a matter.js
 // path is a false Has* flag of im.ConcreteAttributePath.
 
@@ -24,16 +24,16 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// readCaptured runs Interaction.ReadWith against a scripted peer, answers
+// readCaptured runs Interaction.Read against a scripted peer, answers
 // with an empty final report that suppresses the response, and returns the
 // ReadRequest as sent with its payload.
 func readCaptured(t *testing.T, r interaction.ReadRequest) (parsed im.ReadRequest, payload []byte) {
 	t.Helper()
 	s := newScripted(t)
-	c := interaction.New(s.mgr, s.session, nil)
+	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	done := make(chan error, 1)
 	go func() {
-		_, err := c.ReadWith(context.Background(), r)
+		_, err := c.Read(context.Background(), r)
 		done <- err
 	}()
 	req := s.next(t)

@@ -19,7 +19,7 @@ import (
 
 func icdTestClient(t *testing.T, st Store, table *icd.PeerTable) *ICDClient {
 	t.Helper()
-	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
+	n, err := NewNode(context.Background(), NodeConfig{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
 	if err != nil {
 		t.Fatal(err)
 	}

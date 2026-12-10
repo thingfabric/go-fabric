@@ -68,19 +68,18 @@ import (
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
-// Errors of [New] and [Controller.Pair].
+// Errors of [New], [Controller.Pair] and every method after [Controller.Close].
 var (
 	// ErrConfiguration: a required [Config] field is missing.
 	ErrConfiguration = errors.New("controller: configuration")
 	// ErrNoDevice: no commissionable device answered for the code before
 	// the pairing's deadline.
 	ErrNoDevice = errors.New("controller: no commissionable device answered")
+	// ErrClosed is the error of a method called on a controller after or
+	// during [Controller.Close]. It is not an [ErrConfiguration]: a closed
+	// controller is the host's state, not a configuration it got wrong.
+	ErrClosed = errors.New("controller: the controller is closed")
 )
-
-// errClosed is the error of a method called on a controller after or
-// during [Controller.Close]: [ErrConfiguration], which SetGroupKey and
-// Discover returned for it first.
-var errClosed = fmt.Errorf("%w: the controller is closed", ErrConfiguration)
 
 // DefaultVendorID is the vendor ID of our fabric when [Config] sets none:
 // 0xFFF1, one of the test vendor IDs (0xFFF1–0xFFF4).
@@ -316,7 +315,7 @@ type Config struct {
 // Controller is a running controller: one fabric, the nodes paired into
 // it, and the stack under them. Its methods are safe for concurrent use,
 // [Controller.Close] included: once Close has begun, a method that
-// returns an error returns one wrapping [ErrConfiguration], and one that
+// returns an error returns one wrapping [ErrClosed], and one that
 // does not returns its zero result — no component, an empty list, an
 // unsubscribe that does nothing. Fabric, Clock, TCP, Addr and TCPAddr,
 // fixed at New, keep answering, and Erase is the reset that runs after a
@@ -1367,7 +1366,7 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 	}
 	st, ok := c.open()
 	if !ok {
-		return nil, errClosed
+		return nil, ErrClosed
 	}
 	opts.Progress = c.traceSteps(req.start, tr, opts.Progress)
 	if c.keepCodes {
