@@ -401,9 +401,9 @@ func cmdNodes(e *env, args []string) error {
 }
 
 func readNodeLabel(ctx context.Context, n *client.Node) (string, error) {
-	rep, err := n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{
+	rep, err := n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{
 		{Endpoint: 0, Cluster: basicinfo.ClusterID, Attribute: basicinfo.AttrNodeLabel, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-	}}})
+	}})
 	if err != nil {
 		return "", err
 	}
@@ -432,7 +432,7 @@ func cmdNode(e *env, args []string) error {
 		}
 		ctx, cancel := e.timeoutCtx()
 		defer cancel()
-		if _, err := n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{}}}, IncludeKnownVersions: true}); err != nil {
+		if _, err := n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{{}}, IncludeKnownVersions: true}); err != nil {
 			return fmt.Errorf("read: %w", err)
 		}
 		e.printf("node %d (0x%016X) %s conformance=%s\n", id, id, n.ID(), verdict(n))

@@ -67,7 +67,7 @@ func listPath(ep datatype.EndpointNumber, cluster datatype.ClusterID) im.Concret
 // present, when set, reports an existing entry that already is the one
 // to add: the list is then left as it is.
 func appendToList(ctx context.Context, n *client.Node, path im.ConcreteAttributePath, entry spec.Node, present func(spec.Node) bool) error {
-	rep, err := n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{path}}, IncludeKnownVersions: true})
+	rep, err := n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{path}, IncludeKnownVersions: true})
 	if err != nil {
 		return err
 	}

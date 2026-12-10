@@ -38,18 +38,17 @@ type (
 	// EventMinimumNumber asks for the events from a number on.
 	EventMinimumNumber = im.EventMinimumNumber
 
-	// ReadPaths are the paths and filters of a read, the part of
-	// [ReadRequest] the read sends: Attributes (the attribute paths,
-	// wildcards allowed), Events (the event paths), EventFilters,
-	// DataVersionFilters, and NoFabricFilter (true reads fabric-scoped
-	// lists unfiltered). A ReadRequest's fields are promoted:
+	// ReadRequest is a read through the node ([Node.Read]): Attributes
+	// (the attribute paths, wildcards allowed), Events (the event paths),
+	// EventFilters, DataVersionFilters, NoFabricFilter (true reads
+	// fabric-scoped lists unfiltered) and IncludeKnownVersions (true sends
+	// no filters of the image's versions, so the peer sends every value):
 	//
-	//	var req client.ReadRequest
-	//	req.Attributes = []client.AttributePath{client.ClusterAt(1, onoffdef.ClusterID)}
-	ReadPaths = interaction.ReadRequest
+	//	req := client.ReadRequest{Attributes: []client.AttributePath{client.ClusterAt(1, onoffdef.ClusterID)}}
+	ReadRequest = interaction.ReadRequest
 	// SubscribePaths are a subscription as it is sent, the part of
 	// [SubscribeRequest] the subscription sends: the paths and filters of a read
-	// ([ReadPaths]); MinIntervalFloor and MaxIntervalCeiling ([Interval];
+	// ([ReadRequest]); MinIntervalFloor and MaxIntervalCeiling ([Interval];
 	// nil for the defaults, the node's bounds applied over them);
 	// ReplaceSubscriptions (false, the default, keeps the other
 	// subscriptions with the peer — matter.js keepSubscriptions true);

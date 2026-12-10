@@ -11,7 +11,6 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -71,7 +70,7 @@ func TestReadServedAttributes(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = site.Run(ctx, func(ctx context.Context) error {
-		_, err := cn.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{}}}})
+		_, err := cn.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{{}}})
 		return err
 	})
 	if err != nil {
@@ -268,7 +267,7 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 	// values in the same order and no status.
 	var rep *client.Report
 	if err := site.Run(ctx, func(ctx context.Context) (err error) {
-		rep, err = fabrictest.ReadWith(ctx, pair, client.ReadPaths{Attributes: []client.AttributePath{client.ClusterAt(num, cluster)}})
+		rep, err = fabrictest.ReadWith(ctx, pair, client.ReadRequest{Attributes: []client.AttributePath{client.ClusterAt(num, cluster)}})
 		return err
 	}); err != nil {
 		t.Fatal(err)

@@ -912,7 +912,7 @@ func (th *goTH) read(n *client.Node, paths ...im.ConcreteAttributePath) (*client
 	// IncludeKnownVersions: the node's cache would otherwise send its data
 	// versions along and the DUT rightly omit what has not changed
 	// (client.Node.Read), which is not the read the TS step sends.
-	return n.Read(ctx, client.ReadRequest{ReadRequest: readOf(paths...), IncludeKnownVersions: true})
+	return n.Read(ctx, readOf(paths...))
 }
 
 // readValue reads one attribute and returns its value.
@@ -967,8 +967,9 @@ func (th *goTH) invoke(n *client.Node, p client.CommandPath, fields spec.Encodab
 	return r, nil
 }
 
-func readOf(paths ...im.ConcreteAttributePath) client.ReadPaths {
-	return client.ReadPaths{Attributes: paths}
+// readOf reads paths with IncludeKnownVersions: the peer sends every value.
+func readOf(paths ...im.ConcreteAttributePath) client.ReadRequest {
+	return client.ReadRequest{Attributes: paths, IncludeKnownVersions: true}
 }
 
 // structField returns a structure's member with context tag tag.

@@ -64,7 +64,7 @@ func TestLargeBridgeParityMatterJS(t *testing.T) {
 		start := time.Now()
 		// The whole node: every attribute of every endpoint, as
 		// interaction.read with no path reads it (:51).
-		rep, err := fabrictest.ReadWith(ctx, pair, client.ReadPaths{Attributes: []client.AttributePath{{}}})
+		rep, err := fabrictest.ReadWith(ctx, pair, client.ReadRequest{Attributes: []client.AttributePath{{}}})
 		if err != nil {
 			t.Fatal(err)
 		}

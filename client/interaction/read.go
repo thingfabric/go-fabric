@@ -15,7 +15,8 @@ import (
 )
 
 // ReadRequest is a read — matter.js Read() (action/request/Read.ts:28-91)
-// with numeric paths.
+// with numeric paths — and, with IncludeKnownVersions, matter.js ClientRead
+// (packages/protocol/src/action/client/ClientRead.ts:15 at db91886c).
 type ReadRequest struct {
 	// Attributes are the attribute paths, wildcards allowed.
 	Attributes []im.ConcreteAttributePath
@@ -31,6 +32,12 @@ type ReadRequest struct {
 	// NoFabricFilter reads fabric-scoped lists unfiltered; a read is
 	// fabric-filtered by default (fabricFilter = true, Read.ts:40).
 	NoFabricFilter bool
+	// IncludeKnownVersions skips the version filters, so the peer sends
+	// every value (ClientRead.ts:12). It concerns a read through a node
+	// that keeps the versions it read (controller/client's Node.Read adds
+	// them as DataVersionFilters unless it is set); [Interaction.Read]
+	// keeps none and sends DataVersionFilters as given.
+	IncludeKnownVersions bool
 	// ClientRequest names the read exchange's network profile and margin.
 	ClientRequest
 }

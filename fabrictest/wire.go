@@ -75,7 +75,7 @@ func connect(ctx context.Context, p *Pair) (*interaction.Interaction, error) {
 // payload. The read is fabric-filtered. An attribute status in place of
 // the data is an *StatusError with the path.
 func Read(ctx context.Context, p *Pair, path client.AttributePath) (client.AttributeData, error) {
-	r, err := ReadWith(ctx, p, client.ReadPaths{Attributes: []client.AttributePath{path}})
+	r, err := ReadWith(ctx, p, client.ReadRequest{Attributes: []client.AttributePath{path}})
 	if err != nil {
 		return client.AttributeData{}, err
 	}
@@ -93,7 +93,7 @@ func Read(ctx context.Context, p *Pair, path client.AttributePath) (client.Attri
 
 // ReadWith runs one read request — attribute and event paths, wildcards
 // and filters — and returns the whole report.
-func ReadWith(ctx context.Context, p *Pair, req client.ReadPaths) (*client.Report, error) {
+func ReadWith(ctx context.Context, p *Pair, req client.ReadRequest) (*client.Report, error) {
 	return runFor(ctx, p, func(ctx context.Context) (*client.Report, error) {
 		return p.interaction.Read(ctx, req)
 	})
@@ -113,7 +113,7 @@ func ReadWith(ctx context.Context, p *Pair, req client.ReadPaths) (*client.Repor
 // absent. A status the device does send is an *StatusError with its path.
 func ReadCluster(ctx context.Context, p *Pair, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) (spec.AttributeValues, error) {
 	path := client.ClusterAt(endpoint, cluster)
-	r, err := ReadWith(ctx, p, client.ReadPaths{Attributes: []client.AttributePath{path}})
+	r, err := ReadWith(ctx, p, client.ReadRequest{Attributes: []client.AttributePath{path}})
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +130,7 @@ func ReadCluster(ctx context.Context, p *Pair, endpoint datatype.EndpointNumber,
 // event status other than Success is an *StatusError; its Path
 // is nil, the event path is in the error's text.
 func Events(ctx context.Context, p *Pair, paths ...client.EventPath) ([]client.EventData, error) {
-	r, err := ReadWith(ctx, p, client.ReadPaths{Events: paths})
+	r, err := ReadWith(ctx, p, client.ReadRequest{Events: paths})
 	if err != nil {
 		return nil, err
 	}

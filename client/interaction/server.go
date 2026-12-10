@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -23,19 +22,8 @@ import (
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
-// ServerConfig is the Interaction Model server the client stack serves on
-// endpoints of its own — matter.js's one InteractionServer on a node that
-// is also a controller: the ClientSubscriptionHandler is installed into
-// it (Peers.ts:589-590, InteractionServer.ts:302-304 at db021da0) and its
-// onNewExchange hands a first ReportData to the client
-// handler and every other first message to the server
-// (InteractionServer.ts:240-249). The
-// controller role composes the endpoints (a camera controller's
-// WebRtcTransportRequestor, an OTA provider) and installs them here with
-// [Subscriptions.Serve]; a camera then reaches the requestor over the
-// session the controller opened, as chip's camera-app attaches to the
-// newest live session with its peer (OperationalSessionSetup.cpp:75-96 at
-// 6170af84).
+// ServerConfig is what a [Server] serves: the endpoints, the codecs of
+// their clusters and the request context of the role.
 type ServerConfig struct {
 	// Dispatcher serves the endpoints: endpoint.NewTopologyDispatcher
 	// over the role's tree, with its ACL lister set. It is also the
@@ -70,22 +58,42 @@ type ServerConfig struct {
 	RequestContext func(ctx context.Context, s *exchange.Session) context.Context
 }
 
-// server is the installed [ServerConfig].
-type server struct {
-	cfg ServerConfig
-	log *slog.Logger
-	clk clock.Clock
+// Server is the Interaction Model server the client stack serves on
+// endpoints of its own — matter.js's one InteractionServer on a node that
+// is also a controller: the ClientSubscriptionHandler is installed into
+// it (Peers.ts:594-595, InteractionServer.ts:302-304 at db91886c) and its
+// onNewExchange hands a first ReportData to the client
+// handler and every other first message to the server
+// (InteractionServer.ts:240-249). The client handler is the [Subscriptions]
+// the server is built over: [Server.HandleExchange] hands it every first
+// ReportData. The controller role composes the endpoints (a camera
+// controller's WebRtcTransportRequestor, an OTA provider), builds the
+// server over its registry with [NewServer] and installs it in place of
+// the registry's report-only handler with [Server.Register]; a camera then
+// reaches the requestor over the session the controller opened, as chip's
+// camera-app attaches to the newest live session with its peer
+// (OperationalSessionSetup.cpp:75-96 at 6170af84). It is safe for
+// concurrent use.
+type Server struct {
+	cfg     ServerConfig
+	reports *Subscriptions
+	log     *slog.Logger
+	clk     clock.Clock
 }
 
-// Serve installs cfg: from now on a ReadRequest, WriteRequest,
-// InvokeRequest or TimedRequest that opens an exchange is served by its
+// NewServer returns the server of cfg over reports, the registry its
+// reports go to: from [Server.Register] on, a ReadRequest, WriteRequest,
+// InvokeRequest or TimedRequest that opens an exchange is served by cfg's
 // dispatcher; a SubscribeRequest stays InvalidAction (the served endpoints
-// publish no subscription). A config with neither Dispatcher nor
-// Dispatch uninstalls, back to the report-only handler.
-func (r *Subscriptions) Serve(cfg ServerConfig) {
+// publish no subscription). It logs and keeps time with reports' logger
+// and clock. A nil reports, or a cfg with neither Dispatcher nor Dispatch,
+// is an error.
+func NewServer(reports *Subscriptions, cfg ServerConfig) (*Server, error) {
+	if reports == nil {
+		return nil, errors.New("interaction: NewServer needs the Subscriptions its reports go to")
+	}
 	if cfg.Dispatcher == nil && cfg.Dispatch == nil {
-		r.server.Store(nil)
-		return
+		return nil, errors.New("interaction: ServerConfig needs a Dispatcher or Dispatch")
 	}
 	if cfg.MaxPathsPerInvoke <= 0 {
 		cfg.MaxPathsPerInvoke = 1
@@ -102,24 +110,67 @@ func (r *Subscriptions) Serve(cfg ServerConfig) {
 	if cfg.ValueReader == nil {
 		cfg.ValueReader = wire.AttributeValueReader
 	}
-	r.server.Store(&server{cfg: cfg, log: r.log, clk: r.clock})
+	return &Server{cfg: cfg, reports: reports, log: reports.log, clk: reports.clock}, nil
 }
 
-// serverFor reports the installed server when it serves opcode.
-func (r *Subscriptions) serverFor(opcode uint8) *server {
-	s := r.server.Load()
-	if s == nil {
-		return nil
-	}
+// Register installs the server as mgr's Interaction Model protocol
+// handler, in place of whatever handled the protocol before — the
+// registry's report-only handler ([Subscriptions.Register]), which takes
+// the protocol back when it registers again.
+func (s *Server) Register(mgr *exchange.Manager) {
+	mgr.SetProtocolHandler(im.InteractionModelProtocolID, s.HandleExchange)
+}
+
+// serves reports whether the server serves a request that opens an
+// exchange with opcode.
+func serves(opcode uint8) bool {
 	switch opcode {
 	case im.OpcodeReadRequest, im.OpcodeWriteRequest, im.OpcodeInvokeRequest, im.OpcodeTimedRequest:
-		return s
+		return true
 	}
-	return nil
+	return false
 }
 
-// serverRef is the atomic slot [Subscriptions] keeps the server in.
-type serverRef = atomic.Pointer[server]
+// HandleExchange handles an IM exchange a peer opened with first. A first
+// ReportData goes to the client handler, the server's [Subscriptions]
+// (InteractionServer.ts:240-249), and so does a first message the server
+// does not serve, which the registry answers InvalidAction as without a
+// server; a request the server serves is served.
+func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
+	if !serves(first.Opcode) {
+		s.reports.HandleExchange(x, first)
+		return
+	}
+	r := s.reports
+	ctx := r.readingCtx
+	// Once new activity is blocked, matter.js's InteractionServer ignores
+	// anything newly incoming (InteractionServer.ts:241-244 at db91886c),
+	// and an exchange it serves is tracked as node activity (:257-260), so
+	// the request is closed unanswered here and counted with the report
+	// reads BlockNewActivity waits for (review II, R2-P1-net-04).
+	done, ok := r.beginReading()
+	if !ok {
+		s.log.Debug("matter.controller.interaction.served_request_blocked", slog.Int("opcode", int(first.Opcode)))
+		x.Close()
+		return
+	}
+	defer done()
+	// Only a CASE session carries the fabric and subject the request
+	// context is built from (Server.requestContext): a request on any
+	// other — a commissionee's PASE session, which has no fabric — is
+	// refused before it is decoded or dispatched, as the access check
+	// would refuse it for want of an accessing fabric (review II,
+	// R2-P6-acl-2108) — and a request on a session that names no peer
+	// node, which has no CASE subject either (provider.go's
+	// PeerAddress asks the same).
+	if x.Session().FabricIndex() == 0 || x.Session().PeerNodeID() == 0 {
+		s.log.Debug("matter.controller.interaction.served_request_without_case_subject", slog.Int("opcode", int(first.Opcode)))
+		r.sendStatus(ctx, &messenger{x: x, maxReport: r.maxReport}, im.StatusUnsupportedAccess)
+		x.Close()
+		return
+	}
+	s.handle(ctx, x, first)
+}
 
 // handle serves one exchange a peer opened with first — matter.js
 // InteractionServerMessenger.handleRequest: the message is decoded and
@@ -131,7 +182,7 @@ type serverRef = atomic.Pointer[server]
 // not decode, :333-342, :153-162); the exchange is closed afterwards. The
 // bridge answers an undecodable request the same way
 // (bridge.replyDecodeError); review II, R2-P6-par-0701.
-func (s *server) handle(ctx context.Context, x *exchange.Exchange, first *exchange.Message) {
+func (s *Server) handle(ctx context.Context, x *exchange.Exchange, first *exchange.Message) {
 	defer x.Close()
 	status := s.serve(ctx, x, first, false)
 	if status != im.StatusSuccess {
@@ -142,7 +193,7 @@ func (s *server) handle(ctx context.Context, x *exchange.Exchange, first *exchan
 // serve dispatches one request message. timed says the message arrived
 // inside a timed interaction this exchange opened. A non-Success result is
 // the StatusResponse the caller sends.
-func (s *server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.Message, timed bool) im.StatusCode {
+func (s *Server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.Message, timed bool) im.StatusCode {
 	dec := tlv.NewDecoder(msg.Payload)
 	switch msg.Opcode {
 	case im.OpcodeReadRequest:
@@ -179,7 +230,7 @@ func (s *server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.
 
 // decodeFailure is the status a request that does not decode is answered
 // with: the one its error carries ([im.StatusCodeError]), FAILURE
-// otherwise ([server.handle]).
+// otherwise ([Server.handle]).
 func decodeFailure(err error) im.StatusCode {
 	var sce im.StatusCodeError
 	if errors.As(err, &sce) {
@@ -191,7 +242,7 @@ func decodeFailure(err error) im.StatusCode {
 // decodeFailureOf is [decodeFailure] for a Write or Invoke request, whose
 // SuppressResponse is read from payload on its own
 // ([im.SuppressResponseOf]): a suppressed request is answered with nothing
-// (Success: [server.handle] sends no status).
+// (Success: [Server.handle] sends no status).
 func decodeFailureOf(payload []byte, err error) im.StatusCode {
 	if im.SuppressResponseOf(payload) {
 		return im.StatusSuccess
@@ -201,7 +252,7 @@ func decodeFailureOf(payload []byte, err error) im.StatusCode {
 
 // dispatcher is the dispatcher a request is served by
 // ([ServerConfig].Dispatch, else Dispatcher); nil when the role has no tree.
-func (s *server) dispatcher() im.Dispatcher {
+func (s *Server) dispatcher() im.Dispatcher {
 	if s.cfg.Dispatch != nil {
 		return s.cfg.Dispatch()
 	}
@@ -237,7 +288,7 @@ func requestSubject(x *exchange.Exchange, fabricFiltered, timed bool) contract.S
 // requestContext is the context a served request runs under: the
 // wildcard-read qualities when configured and the role's own facts of the
 // session ([ServerConfig.RequestContext]).
-func (s *server) requestContext(ctx context.Context, x *exchange.Exchange) context.Context {
+func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) context.Context {
 	sess := x.Session()
 	if s.cfg.Qualities != nil {
 		ctx = im.WithElementQualities(ctx, s.cfg.Qualities)
@@ -257,7 +308,7 @@ func (s *server) requestContext(ctx context.Context, x *exchange.Exchange) conte
 // [im.NewReadReports] through the chunker the device side uses
 // ([reportchunk.Chunker]; review II, decision 44, R2-P5-write-08). The
 // served endpoints log no events, so an event request reports none.
-func (s *server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequest) im.StatusCode {
+func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequest) im.StatusCode {
 	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != im.StatusSuccess {
 		return status
 	}
@@ -297,7 +348,7 @@ func (s *server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 // announced more (InteractionMessenger.ts:509-510, sendAndResetReport:
 // each chunk goes out through sendDataReportMessage, which reads the
 // status); a status other than Success, or anything else, ends the report.
-func (s *server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) bool {
+func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) bool {
 	msg, err := x.Next(ctx, exchange.ReceiveOptions{})
 	if err != nil || msg.Opcode != im.OpcodeStatusResponse {
 		return false
@@ -324,7 +375,7 @@ func (s *server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) boo
 // leave the list at its first chunk. It fails closed until ADR 0032's
 // single session layer serves these sessions with the bridge's server
 // (review II, F-db021da0-51).
-func (s *server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRequest, timed bool) im.StatusCode {
+func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRequest, timed bool) im.StatusCode {
 	if req.TimedRequest != timed {
 		return im.StatusTimedRequestMismatch
 	}
@@ -361,7 +412,7 @@ func (s *server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 // maxPathsPerInvoke (InvalidAction, :1017-1021), the invokes run, each
 // response names its own command, and the response goes back in chunks of
 // the session's payload size unless suppressed.
-func (s *server) invoke(ctx context.Context, x *exchange.Exchange, req im.InvokeRequest, timed bool) im.StatusCode {
+func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.InvokeRequest, timed bool) im.StatusCode {
 	if req.TimedRequest != timed {
 		return im.StatusTimedRequestMismatch
 	}
@@ -413,7 +464,7 @@ func (s *server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 // entry at a time; an entry above the budget on its own becomes a
 // ResourceExhausted status for its path (bridge/receive_dispatch.go
 // chunkInvokeResponse).
-func (s *server) chunkInvokeResponse(resp im.InvokeResponse, budget int, write im.CommandFieldsWriter) []im.InvokeResponse {
+func (s *Server) chunkInvokeResponse(resp im.InvokeResponse, budget int, write im.CommandFieldsWriter) []im.InvokeResponse {
 	size := func(r im.InvokeResponse) int {
 		enc := tlv.NewEncoder()
 		r.MarshalTLV(enc, write)
@@ -451,7 +502,7 @@ func (s *server) chunkInvokeResponse(resp im.InvokeResponse, budget int, write i
 // arrive before the timeout — a message after it is answered Timeout, as
 // an expired timed interaction is (InteractionServer.ts:994-997) — and
 // must carry the timed flag (:999-1003, checked by invoke and write).
-func (s *server) timedInteraction(ctx context.Context, x *exchange.Exchange, req im.TimedRequest) im.StatusCode {
+func (s *Server) timedInteraction(ctx context.Context, x *exchange.Exchange, req im.TimedRequest) im.StatusCode {
 	s.sendStatus(ctx, x, im.StatusSuccess)
 	window := time.Duration(req.TimeoutMs) * time.Millisecond
 	deadline := s.clk.Now().Add(window)
@@ -472,7 +523,7 @@ func (s *server) timedInteraction(ctx context.Context, x *exchange.Exchange, req
 	return im.StatusInvalidAction
 }
 
-func (s *server) sendStatus(ctx context.Context, x *exchange.Exchange, status im.StatusCode) {
+func (s *Server) sendStatus(ctx context.Context, x *exchange.Exchange, status im.StatusCode) {
 	enc := tlv.NewEncoder()
 	im.StatusResponse{Status: status}.MarshalTLV(enc)
 	body, err := enc.Bytes()
@@ -487,7 +538,7 @@ func (s *server) sendStatus(ctx context.Context, x *exchange.Exchange, status im
 // encodeFailed logs a value the chunker could not encode: its path answers
 // FAILURE and the rest of the read goes out ([reportchunk.EncodeFailure];
 // #625). The error at ERROR, a panic's stack at DEBUG ([s.logEncodeFailure]).
-func (s *server) encodeFailed(f reportchunk.EncodeFailure) {
+func (s *Server) encodeFailed(f reportchunk.EncodeFailure) {
 	if f.IsEvent {
 		s.logEncodeFailure("matter.controller.interaction.server.encode_failed", f.Err,
 			slog.Int("endpoint", int(f.EventPath.Endpoint)),
@@ -505,7 +556,7 @@ func (s *server) encodeFailed(f reportchunk.EncodeFailure) {
 // its stack at DEBUG: a value that fails on every read puts no stack into
 // the log at the default level, and the error names a panic value's type,
 // never the value ([valueenc.PanicError]).
-func (s *server) logEncodeFailure(msg string, err error, path ...slog.Attr) {
+func (s *Server) logEncodeFailure(msg string, err error, path ...slog.Attr) {
 	args := make([]any, 0, len(path)+1)
 	for _, a := range path {
 		args = append(args, a)
@@ -518,7 +569,7 @@ func (s *server) logEncodeFailure(msg string, err error, path ...slog.Attr) {
 
 // invokeEncodeFailed logs a command response that could not be encoded:
 // the command answers FAILURE ([reportchunk.ResolveInvoke]; #625).
-func (s *server) invokeEncodeFailed(f reportchunk.InvokeFailure) {
+func (s *Server) invokeEncodeFailed(f reportchunk.InvokeFailure) {
 	s.logEncodeFailure("matter.controller.interaction.server.invoke_encode_failed", f.Err,
 		slog.Int("endpoint", int(f.Path.Endpoint)),
 		slog.Uint64("cluster", uint64(f.Path.Cluster)),

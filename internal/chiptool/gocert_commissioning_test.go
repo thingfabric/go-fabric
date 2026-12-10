@@ -305,7 +305,7 @@ func fabricEntries(th *goTH, n *client.Node) ([]operationalcredentials.FabricDes
 	ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 	defer cancel()
 	p := attrPath(0, operationalcredentials.ClusterID, operationalcredentials.AttrFabrics)
-	r, err := n.Read(ctx, client.ReadRequest{ReadRequest: client.ReadPaths{Attributes: []im.ConcreteAttributePath{p}, NoFabricFilter: true}, IncludeKnownVersions: true})
+	r, err := n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{p}, NoFabricFilter: true, IncludeKnownVersions: true})
 	if err != nil {
 		return nil, err
 	}
@@ -1149,7 +1149,7 @@ func caseCADMIN118() goCertCase {
 				}
 				ctx2, cancel2 := context.WithTimeout(th.ctx, postRemovalTimeout)
 				defer cancel2()
-				_, rerr := removed.Read(ctx2, client.ReadRequest{ReadRequest: readOf(nodeLabelPath), IncludeKnownVersions: true})
+				_, rerr := removed.Read(ctx2, readOf(nodeLabelPath))
 				if err := postRemovalRefusal(rerr); err != nil {
 					cr2.node = removed
 					return fmt.Errorf("readAttribute(NodeLabel): %w", err)

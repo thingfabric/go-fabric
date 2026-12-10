@@ -19,72 +19,41 @@ import (
 // session reaches [Subscriptions.HandleExchange] — matter.js
 // ClientSubscriptionHandler (requiresSecureSession, ClientSubscriptionHandler.ts:23-31)
 // as Peers.#configureInteractionServer installs it into the node's
-// InteractionServer (packages/node/src/node/client/Peers.ts:546-563,
-// packages/node/src/node/server/InteractionServer.ts:218-228).
+// InteractionServer through its clientHandler setter
+// (packages/node/src/node/client/Peers.ts:576-596,
+// packages/node/src/node/server/InteractionServer.ts:302-304 at db91886c).
+// A role that serves endpoints of its own installs a [Server] over the
+// registry instead ([Server.Register]), which hands the reports on.
 func (r *Subscriptions) Register(mgr *exchange.Manager) {
 	mgr.SetProtocolHandler(im.InteractionModelProtocolID, r.HandleExchange)
 }
 
 // HandleExchange handles an IM exchange a peer opened with first. Mirrors
-// matter.js ClientSubscriptionHandler (ClientSubscriptionHandler.ts:33-145)
-// at db021da0:
+// matter.js ClientSubscriptionHandler (ClientSubscriptionHandler.ts:33-60,
+// #handleExchange :62-160) at db91886c:
 //
 //   - a first message other than a ReportData is not a client operation:
-//     the controller serves no Interaction Model server, so it is answered
-//     InvalidAction as InteractionServerMessenger answers an unsupported
-//     message (InteractionMessenger.ts:415-419);
+//     the registry serves no Interaction Model request ([Server] does), so
+//     it is answered InvalidAction as InteractionServerMessenger answers an
+//     unsupported message (InteractionMessenger.ts:416-420);
 //   - while the registry is blocked a report is answered
 //     InvalidSubscription (:33-43);
 //   - a report without a subscription id is answered InvalidSubscription
 //     (:76-86), one for an unknown (peer, id) logged and answered
 //     InvalidSubscription (:88-104);
-//   - otherwise the subscription is reading and ReportStarted runs (:108-112);
+//   - otherwise the subscription is reading and ReportStarted runs (:108-114);
 //     an empty report is a keepalive — KeepaliveReceived, then the report's
-//     acknowledgement, further chunks read over (:114-128); a report with
+//     acknowledgement, further chunks read over (:116-130); a report with
 //     data is assembled and handed to Updated, a later chunk naming no or
 //     another subscription answered InvalidSubscription and ending it
-//     (:129-138, processReports :155-188);
-//   - in every case the liveness deadline restarts (:139-144).
+//     (:131-140, processReports from :170);
+//   - in every case the liveness deadline restarts (:146-149).
 //
 // The chunks are acknowledged as readDataReports does
-// (InteractionMessenger.ts:1012-1053).
+// (readDataReports, InteractionMessenger.ts:1025-1062).
 func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 	m := &messenger{x: x, maxReport: r.maxReport}
 	ctx := r.readingCtx
-	if s := r.serverFor(first.Opcode); s != nil {
-		// A request for the endpoints this stack serves itself
-		// ([Subscriptions.Serve]): matter.js's InteractionServer takes
-		// every first message that is not a report
-		// (InteractionServer.ts:240-249). Once new activity is blocked it
-		// ignores anything newly incoming (:241-244 at db021da0), and an
-		// exchange it serves is tracked as node activity (:257-260), so
-		// the request is closed unanswered here and counted with the
-		// report reads BlockNewActivity waits for (review II,
-		// R2-P1-net-04).
-		done, ok := r.beginReading()
-		if !ok {
-			r.log.Debug("matter.controller.interaction.served_request_blocked", slog.Int("opcode", int(first.Opcode)))
-			x.Close()
-			return
-		}
-		defer done()
-		// Only a CASE session carries the fabric and subject the request
-		// context is built from (server.requestContext): a request on any
-		// other — a commissionee's PASE session, which has no fabric — is
-		// refused before it is decoded or dispatched, as the access check
-		// would refuse it for want of an accessing fabric (review II,
-		// R2-P6-acl-2108) — and a request on a session that names no peer
-		// node, which has no CASE subject either (provider.go's
-		// PeerAddress asks the same).
-		if x.Session().FabricIndex() == 0 || x.Session().PeerNodeID() == 0 {
-			r.log.Debug("matter.controller.interaction.served_request_without_case_subject", slog.Int("opcode", int(first.Opcode)))
-			r.sendStatus(ctx, m, im.StatusUnsupportedAccess)
-			x.Close()
-			return
-		}
-		s.handle(ctx, x, first)
-		return
-	}
 	if first.Opcode != im.OpcodeReportData {
 		r.log.Debug("matter.controller.interaction.unsupported_message", slog.Int("opcode", int(first.Opcode)))
 		r.sendStatus(ctx, m, im.StatusInvalidAction)
@@ -105,8 +74,9 @@ func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Mes
 	}
 }
 
-// sendStatus answers with a StatusResponse — sendInvalid
-// (ClientSubscriptionHandler.ts:150-156) and the InvalidAction answer.
+// sendStatus answers with a StatusResponse — messenger.sendInvalidSubscription
+// (ClientSubscriptionHandler.ts:38, :81, :99 at db91886c) and the
+// InvalidAction answer.
 func (r *Subscriptions) sendStatus(ctx context.Context, m *messenger, status im.StatusCode) {
 	if err := m.sendStatus(context.WithoutCancel(ctx), status); err != nil {
 		r.log.Debug("matter.controller.interaction.status_failed", slog.Any("err", err))

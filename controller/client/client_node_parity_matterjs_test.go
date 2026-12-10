@@ -65,7 +65,7 @@ func deviceValue(t *testing.T, cp *clientPair, path im.ConcreteAttributePath) sp
 	t.Helper()
 	var v spec.Node
 	cp.run(t, func(ctx context.Context) error {
-		r, err := cp.node.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{path}}, IncludeKnownVersions: true})
+		r, err := cp.node.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{path}, IncludeKnownVersions: true})
 		if err != nil {
 			return err
 		}
@@ -707,7 +707,7 @@ func TestClientNodeParity(t *testing.T) {
 		cp.advance(t, 100*time.Second)
 		var got spec.Node
 		cp.run(t, func(ctx context.Context) error {
-			r, err := cp.node.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{clusterPath(0, gendiag.ClusterID)}}})
+			r, err := cp.node.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{clusterPath(0, gendiag.ClusterID)}})
 			if err != nil {
 				return err
 			}

@@ -210,9 +210,10 @@ func (lr *liveRegistry) registry(t *testing.T) *client.Registry {
 // (fabric-filtered: our entry) and returns its label.
 func ownFabricLabel(ctx context.Context, t *testing.T, n *client.Node) string {
 	t.Helper()
-	rep, err := n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{
-		Attributes: []im.ConcreteAttributePath{attrPath(0, opCreds, opCredsFabrics)},
-	}, IncludeKnownVersions: true})
+	rep, err := n.Read(ctx, client.ReadRequest{
+		Attributes:           []im.ConcreteAttributePath{attrPath(0, opCreds, opCredsFabrics)},
+		IncludeKnownVersions: true,
+	})
 	if err != nil {
 		t.Fatalf("reading Fabrics: %v", err)
 	}

@@ -96,7 +96,7 @@ subscribed.
 | --- | --- | --- |
 | `Read` | one attribute, fabric-filtered | its `AttributeData` |
 | `ReadCluster` | every attribute of one cluster of an endpoint | its values, for the generated `<cluster>def.StateFrom` |
-| `ReadWith` | any `client.ReadPaths` (wildcards, events, filters) | the whole `Report` |
+| `ReadWith` | any `client.ReadRequest` (wildcards, events, filters) | the whole `Report` |
 | `Events` | event paths | the events in report order |
 | `Write`, `WriteTimed` | one attribute; timed sends a TimedRequest first | nil |
 | `Invoke`, `InvokeTimed`, `InvokeUntimed` | one command; `InvokeUntimed` sends a timed-required command untimed | the `Result` |
@@ -117,7 +117,7 @@ a basic commissioning window with the device's own passcode, so a second
 controller commissions it onto another fabric.
 
 The helpers' types are the controller role's own, in `controller/client`
-(`client.AttributePath`, `ReadPaths`, `SubscribePaths`, `Report`,
+(`client.AttributePath`, `ReadRequest`, `SubscribePaths`, `Report`,
 `Result`, `StatusError`, …) — `fabrictest` keeps no aliases of them since
 wave v0.36.0 — so a test names no package below the facade;
 paths are built with `client.AttributeAt`, `client.ClusterAt` and

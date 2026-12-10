@@ -7,7 +7,6 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -46,7 +45,7 @@ func TestControllerRestart(t *testing.T) {
 	}
 	attr := rootAttr(basicinfo.ClusterID, basicinfo.AttrNodeLabel)
 	err = site.Run(ctx, func(ctx context.Context) error {
-		_, err := restored.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{attr}}})
+		_, err := restored.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{attr}})
 		return err
 	})
 	if err != nil {

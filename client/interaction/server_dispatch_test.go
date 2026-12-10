@@ -26,7 +26,7 @@ func TestServeDispatchOfTheMoment(t *testing.T) {
 		s, reg, _, _ := handlerRig(t)
 		var current atomic.Pointer[fakeDispatcher]
 		var stamped atomic.Bool
-		reg.Serve(interaction.ServerConfig{
+		serve(t, s, reg, interaction.ServerConfig{
 			// No tree yet.
 			Dispatch:  func() im.Dispatcher { return nil },
 			Qualities: plainQualities{},
@@ -39,7 +39,7 @@ func TestServeDispatchOfTheMoment(t *testing.T) {
 
 		d := &fakeDispatcher{sizes: map[uint32]int{20: 10}}
 		current.Store(d)
-		reg.Serve(interaction.ServerConfig{
+		serve(t, s, reg, interaction.ServerConfig{
 			Dispatch:  func() im.Dispatcher { return current.Load() },
 			Qualities: plainQualities{},
 			RequestContext: func(ctx context.Context, sess *exchange.Session) context.Context {

@@ -247,7 +247,7 @@ func TestClientSubscribeDataVersionFiltersParity(t *testing.T) {
 	t.Run("lets a caller's data version filter win over the cached version", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
-		read := readClusters(t, cp, client.ReadRequest{ReadRequest: interaction.ReadRequest{DataVersionFilters: staleBasicInfo}})
+		read := readClusters(t, cp, client.ReadRequest{DataVersionFilters: staleBasicInfo})
 		primed := primingClusters(t, cp, interaction.SubscribeRequest{DataVersionFilters: staleBasicInfo})
 		if !has(read, basicinfo.ClusterID) || !has(primed, basicinfo.ClusterID) {
 			t.Fatalf("BasicInformation read %v, primed %v; want both", has(read, basicinfo.ClusterID), has(primed, basicinfo.ClusterID))
@@ -332,7 +332,8 @@ func TestClientSubscribeDataVersionFiltersParity(t *testing.T) {
 		}
 		filters := []im.DataVersionFilter{{Endpoint: 0, Cluster: basicinfo.ClusterID, DataVersion: datatype.DataVersion(all[uint32(basicinfo.ClusterID)])}}
 		filtered := primingClustersOf(t, cp, client.SubscribeRequest{
-			SubscribeRequest: interaction.SubscribeRequest{DataVersionFilters: filters}, IncludeKnownVersions: true,
+			SubscribeRequest:     interaction.SubscribeRequest{DataVersionFilters: filters},
+			IncludeKnownVersions: true,
 		})
 		if has(filtered, basicinfo.ClusterID) || !has(filtered, accesscontrol.ClusterID) {
 			t.Fatalf("priming clusters %v, want AccessControl without BasicInformation", filtered)

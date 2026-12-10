@@ -71,7 +71,7 @@ func cmdRead(e *env, args []string) error {
 		}
 		ctx, cancel := e.timeoutCtx()
 		defer cancel()
-		rep, err := n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: paths}, IncludeKnownVersions: true})
+		rep, err := n.Read(ctx, client.ReadRequest{Attributes: paths, IncludeKnownVersions: true})
 		if err != nil {
 			return fmt.Errorf("read: %w", err)
 		}
@@ -99,7 +99,7 @@ func cmdEvents(e *env, args []string) error {
 		}
 		ctx, cancel := e.timeoutCtx()
 		defer cancel()
-		rep, err := n.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Events: paths}})
+		rep, err := n.Read(ctx, client.ReadRequest{Events: paths})
 		if err != nil {
 			return fmt.Errorf("events: %w", err)
 		}

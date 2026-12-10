@@ -33,7 +33,6 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -118,7 +117,7 @@ func TestDecommissionUnstructuredParity(t *testing.T) {
 	readFabricsOnly := func(t *testing.T, cp *clientPair) {
 		t.Helper()
 		cp.run(t, func(ctx context.Context) error {
-			_, err := cp.node.Read(ctx, client.ReadRequest{ReadRequest: interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{opCredsFabricsPath}}})
+			_, err := cp.node.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{opCredsFabricsPath}})
 			return err
 		})
 		c := cp.node.Endpoint(0).Cluster(0x003E)
