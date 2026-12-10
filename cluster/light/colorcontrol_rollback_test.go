@@ -137,3 +137,57 @@ func TestHueTransitionRateFromTheEngineRead(t *testing.T) {
 		t.Errorf("RateFrom(60) towards 100 over 1 s = %v, want 40", got)
 	}
 }
+
+// TestRefusedSceneApplyRollsBack holds review finding #146 at the
+// ColorControl server: a scene recall whose step the device refuses
+// returns the refusal and leaves every attribute as it was, the mode
+// switch included, as a failed command does
+// (BD-Matter-ColorControl-SceneRecallRollback).
+func TestRefusedSceneApplyRollsBack(t *testing.T) {
+	attrs := []datatype.AttributeID{
+		ccdef.AttrColorMode, ccdef.AttrEnhancedColorMode, ccdef.AttrCurrentHue, ccdef.AttrEnhancedCurrentHue,
+		ccdef.AttrCurrentSaturation, ccdef.AttrCurrentX, ccdef.AttrCurrentY, ccdef.AttrColorTemperatureMireds,
+		ccdef.AttrColorLoopActive,
+	}
+	cases := []struct {
+		name   string
+		values map[datatype.AttributeID]uint64
+	}{
+		{"XY", map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: uint64(ColorModeXY), ccdef.AttrCurrentX: 16000, ccdef.AttrCurrentY: 13000}},
+		{"ColorTemperature", map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: uint64(ColorModeColorTemperature), ccdef.AttrColorTemperatureMireds: 250}},
+		{"HueSaturation", map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: uint64(ColorModeHueSaturation), ccdef.AttrEnhancedCurrentHue: 0xC800, ccdef.AttrCurrentSaturation: 50}},
+		{"EnhancedHueSaturation", map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: uint64(ColorModeEnhancedHueSaturation), ccdef.AttrEnhancedCurrentHue: 12000, ccdef.AttrCurrentSaturation: 70}},
+	}
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			hs := ColorModeHueSaturation
+			s, err := New(Config{
+				Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
+					ccdef.FeatureXy | ccdef.FeatureColorTemperature,
+				InitialColorMode: &hs,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := &rbWriter{}
+			s.SetColorWriter(w)
+			if _, err := s.MatterInvoke(ctx, ccdef.CmdMoveToHueAndSaturation, ccdef.MoveToHueAndSaturationRequest{Hue: 100, Saturation: 120}); err != nil {
+				t.Fatal(err)
+			}
+			before := map[datatype.AttributeID]any{}
+			for _, id := range attrs {
+				before[id], _ = s.MatterRead(ctx, id)
+			}
+			w.refuse.Store(true)
+			if err := s.MatterApplySceneValues(ctx, tc.values, 0); !errors.Is(err, errDeviceRefused) {
+				t.Fatalf("err = %v, want the device's refusal", err)
+			}
+			for _, id := range attrs {
+				if got, _ := s.MatterRead(ctx, id); got != before[id] {
+					t.Errorf("attribute 0x%04X = %v after a refused recall, want %v", id, got, before[id])
+				}
+			}
+		})
+	}
+}

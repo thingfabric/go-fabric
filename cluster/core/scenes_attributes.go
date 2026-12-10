@@ -276,8 +276,13 @@ func asUint64(v any) (uint64, bool) {
 // each apply function tests `typeof value === "number"`); transitionMs is
 // the scene's transition in milliseconds. light.ColorControlServer,
 // levelcontrol.Server and onoff.Server implement it.
+//
+// The error is the apply's failure — matter.js's applyFunc returns a
+// promise that can reject (Mirrors matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:908-911
+// at db91886cb). The recall logs it and goes on ([ScenesManagement]'s
+// applyValues).
 type SceneValuesApplier interface {
-	MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32)
+	MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error
 }
 
 // SceneInvalidator is the optional capability of a scene-able cluster
@@ -313,6 +318,13 @@ func presentValues(cv SceneClusterValues) map[datatype.AttributeID]uint64 {
 // executeIfOff), ColorControl MoveToColorTemperature or
 // MoveToHueAndSaturation for the stored color mode. transitionMs is the
 // scene's transition in milliseconds; the commands take tenths of a second.
+//
+// A cluster whose apply fails is logged at Warn and the others are still
+// applied; the recall stays a success and its scene becomes current.
+// Mirrors matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:918-922 at db91886cb
+// (Promise.all(...).then(..., error => logger.warn(...))) and :461-462
+// (recallScene marks the scene active after the apply), not chip's
+// fail-fast SceneApplyEFS.
 func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneClusterValues, transitionMs uint32) {
 	if s.cfg.Siblings == nil {
 		return
@@ -336,7 +348,9 @@ func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneCluste
 			continue
 		}
 		if applier, ok := srv.(SceneValuesApplier); ok {
-			applier.MatterApplySceneValues(ctx, presentValues(cv), transitionMs)
+			if err := applier.MatterApplySceneValues(ctx, presentValues(cv), transitionMs); err != nil {
+				s.cfg.State.logger().Warn("scenes: a cluster refused the recalled scene values", "cluster", cv.ClusterID, "err", err)
+			}
 			continue
 		}
 		switch cv.ClusterID {

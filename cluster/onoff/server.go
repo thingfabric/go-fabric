@@ -548,29 +548,32 @@ type inCommand struct {
 // ignored; with transition time 0 the server turns on or off at once,
 // otherwise after transitionMs on the server's clock
 // (#applyDelayedSceneOnOffValue, :297-308). A change of OnOff in between
-// drops the pending value (:62, :291-295).
-func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
+// drops the pending value (:62, :291-295). An immediate On or Off that
+// fails is the error.
+func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	if ic, ok := ctx.Value(inCommandKey{}).(*inCommand); ok && ic.srv == s {
-		s.applySceneValues(ctx, ic.st, values, transitionMs)
-		return
+		_, err := s.applySceneValues(ctx, ic.st, values, transitionMs)
+		return err
 	}
 	s.op.Lock()
 	defer s.op.Unlock()
 	st := s.load()
-	if s.applySceneValues(ctx, &st, values, transitionMs) {
+	changed, err := s.applySceneValues(ctx, &st, values, transitionMs)
+	if changed {
 		s.commit(st)
 	}
+	return err
 }
 
 // applySceneValues is #applySceneValues on st; it reports whether st
-// changed. The caller holds s.op.
-func (s *Server) applySceneValues(ctx context.Context, st *state, values map[datatype.AttributeID]uint64, transitionMs uint32) bool {
+// changed, and the error of an immediate On or Off. The caller holds s.op.
+func (s *Server) applySceneValues(ctx context.Context, st *state, values map[datatype.AttributeID]uint64, transitionMs uint32) (bool, error) {
 	s.mu.Lock()
 	s.clearSceneApply()
 	s.mu.Unlock()
 	v, ok := values[onoffdef.AttrOnOff]
 	if !ok || v > 1 || (v == 1) == st.onOff {
-		return false
+		return false, nil
 	}
 	on := v == 1
 	if transitionMs == 0 {
@@ -580,7 +583,7 @@ func (s *Server) applySceneValues(ctx context.Context, st *state, values map[dat
 		} else {
 			err = s.off(ctx, st)
 		}
-		return err == nil
+		return err == nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -593,7 +596,7 @@ func (s *Server) applySceneValues(ctx context.Context, st *state, values map[dat
 	s.sceneApply.stop = s.clock.AfterFunc(time.Duration(transitionMs)*time.Millisecond, func() {
 		s.applyDelayedSceneOnOffValue(gen)
 	})
-	return false
+	return false, nil
 }
 
 // clearSceneApply is #clearDelayedSceneApplyData (:291-295 at db021da0). The caller

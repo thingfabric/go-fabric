@@ -1052,6 +1052,30 @@ Pinned by `TestSceneRecall` (`cluster/light`) and
 `TestScenesRecallThroughTheServersApplier` (`cluster/core`). Retire each
 bullet when matter.js changes the corresponding line.
 
+### BD-Matter-ColorControl-SceneRecallRollback — a recall the device refuses rolls ColorControl back
+
+matter.js applies a scene best-effort: `#applySceneAttributeValues` calls each
+cluster's apply function and only logs a rejected one
+(`packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:897-924`,
+the `logger.warn` at `:918-922`, pin `db91886c`), with no rollback; the recall
+then marks the scene active and answers Success (`:461-462`). Its
+ColorControl apply crops or ignores a value and rejects none
+(`packages/node/src/behaviors/color-control/ColorControlServer.ts:1824-1909`);
+whether its transaction discards a thrown apply's earlier changes was not
+read. connectedhomeip stops at the first failing cluster without rollback and
+answers the error (`src/app/clusters/scenes-server/SceneTableImpl.cpp:280-306`,
+`ScenesManagementCluster.cpp:340-343`, `:814-827`, pin `6170af84`). Here
+`SceneValuesApplier.MatterApplySceneValues` returns the apply's error, the
+scenes server logs it at Warn, applies the other clusters and answers Success
+with the scene active, as matter.js does — but
+`light.ColorControlServer.MatterApplySceneValues` first rolls its own state
+back to where the recall started, as its `MatterInvoke` does for a failed
+command, because an attribute must not report a value the host refused to
+apply; the wire status still follows matter.js. Pinned by
+`TestRefusedSceneApplyRollsBack` (`cluster/light`) and
+`TestScenesRecallGoesOnPastARefusedApply` (`cluster/core`). Review finding
+#146, wave B.
+
 ### BD-Matter-ColorControl-XYToHS — a switch from x/y to hue and saturation converts with xyToHsv
 
 matter.js ColorControlServer `switchColorMode`
