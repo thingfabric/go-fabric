@@ -8,9 +8,9 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 |---|---|
 | Citations | 12068 |
 | Go files citing | 1945 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3538 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3539 |
 | Resolved: unique suffix | 253 |
-| Resolved: unique basename | 8277 |
+| Resolved: unique basename | 8276 |
 | Checked at their own `at <sha>`, the pin | 2475 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3110 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
