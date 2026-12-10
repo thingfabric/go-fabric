@@ -38,8 +38,13 @@ func TestPrivilegeAndAuthModeValues(t *testing.T) {
 			t.Errorf("%s.IsEntry() = %v, want %v", m, got, entry)
 		}
 	}
-	if s := AuthMode(4).String(); s != "unknown" {
-		t.Errorf("AuthMode(4).String() = %q, want unknown", s)
+	for m, want := range map[AuthMode]string{
+		AuthModeNone: "none", AuthModeInternal: "internal", AuthModePASE: "PASE",
+		AuthModeCASE: "CASE", AuthModeGroup: "group", AuthMode(4): "unknown",
+	} {
+		if s := m.String(); s != want {
+			t.Errorf("AuthMode(%d).String() = %q, want %q", uint8(m), s, want)
+		}
 	}
 }
 
