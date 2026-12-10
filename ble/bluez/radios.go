@@ -33,3 +33,22 @@ var (
 	_ contract.GATTPeripheral = (*Peripheral)(nil)
 	_ io.Closer               = (*Peripheral)(nil)
 )
+
+// Close stops the central; see [Central]. It is nil-safe: a nil *Central,
+// or a zero Central, closes nothing and returns nil, so a deferred Close
+// after a failed [NewCentral] needs no check of its own.
+func (c *Central) Close() error {
+	if c == nil || c.central == nil {
+		return nil
+	}
+	return c.central.Close()
+}
+
+// Close stops the peripheral; see [Peripheral]. It is nil-safe like
+// [Central.Close].
+func (p *Peripheral) Close() error {
+	if p == nil || p.peripheral == nil {
+		return nil
+	}
+	return p.peripheral.Close()
+}

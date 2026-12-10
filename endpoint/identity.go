@@ -90,7 +90,11 @@ var ErrNotFound = errors.New("endpoint: no persisted identity for this source")
 // packages/node/src/storage/server/ServerEndpointStores.ts assignNumber
 // (:101-103, :156-158, :170-183): the next number is persisted and lifted
 // past every assigned one, wraps to the first part number after 0xFFFE
-// and skips the holders.
+// and skips the holders. [AllocateNumber] is that rule for an
+// implementation to call with its counter, its highest number and its
+// lookup of the first free one; a full range is [ErrEndpointsExhausted],
+// and endpointtest.RunStore checks an implementation against the whole
+// contract.
 //
 // The one case the counter restarts is a factory reset: [Store.EraseEndpoints]
 // drops every record and puts the counter back to the first bridged number,

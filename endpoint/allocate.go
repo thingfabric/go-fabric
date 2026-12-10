@@ -30,8 +30,10 @@ var ErrEndpointsExhausted = errors.New("endpoint: no endpoint numbers left below
 // counter is the store's persisted next number, in [FirstBridgedEndpoint,
 // LastBridgedEndpoint+1]; highest is the highest number a record holds, 0
 // for none; firstFree answers the lowest number in [lo, hi] no record
-// holds, 0 when every one is held (it is called with lo <= hi only). The
-// store persists the returned number plus one as its counter. Mirrors
+// holds, 0 when every one is held (it is called with lo <= hi only). A
+// non-zero answer must lie in [lo, hi] and be held by no record:
+// AllocateNumber returns it unchecked. A firstFree error is returned as
+// is, with no number. The store persists the returned number plus one as its counter. Mirrors
 // matter.js packages/node/src/storage/server/ServerEndpointStores.ts at
 // 0ceb202d:
 //

@@ -204,7 +204,9 @@ func storeWrapSkipsHeld(ctx context.Context, t *testing.T, s endpoint.Store) {
 // the next.
 func storeExhausted(ctx context.Context, t *testing.T, s endpoint.Store) {
 	for n := endpoint.FirstBridgedEndpoint; n <= endpoint.LastBridgedEndpoint; n++ {
-		upsert(ctx, t, s, strconv.Itoa(int(n)), 0)
+		if id := upsert(ctx, t, s, strconv.Itoa(int(n)), 0); id != n {
+			t.Fatalf("filling the range allocated %d, want %d", id, n)
+		}
 	}
 	if _, err := s.UpsertEndpointAssigning(ctx, endpoint.Record{Key: endpoint.StringKey("full"), Scope: "s"}); !errors.Is(err, endpoint.ErrEndpointsExhausted) {
 		t.Fatalf("allocation on a full range = %v, want ErrEndpointsExhausted", err)
@@ -275,7 +277,8 @@ func storeConcurrentAllocation(ctx context.Context, t *testing.T, s endpoint.Sto
 		ids = append(ids, r.EndpointID)
 	}
 	slices.Sort(ids)
-	if len(slices.Compact(ids)) != goroutines*each || len(all) != goroutines*each {
-		t.Fatalf("%d records, %d distinct numbers; want %d of each", len(all), len(ids), goroutines*each)
+	d := slices.Compact(ids)
+	if len(d) != goroutines*each || len(all) != goroutines*each {
+		t.Fatalf("%d records, %d distinct numbers; want %d of each", len(all), len(d), goroutines*each)
 	}
 }

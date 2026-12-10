@@ -48,3 +48,20 @@ func TestExportedOnEveryPlatform(t *testing.T) {
 		t.Fatalf("NewPeripheral off Linux = %v, want ErrUnsupported", err)
 	}
 }
+
+// TestCloseNilSafe: Close on a nil or zero radio returns nil on every
+// GOOS, so a deferred Close after a failed constructor is safe (review #44).
+func TestCloseNilSafe(t *testing.T) {
+	var c *bluez.Central
+	var p *bluez.Peripheral
+	for name, cl := range map[string]io.Closer{
+		"nil Central":     c,
+		"zero Central":    &bluez.Central{},
+		"nil Peripheral":  p,
+		"zero Peripheral": &bluez.Peripheral{},
+	} {
+		if err := cl.Close(); err != nil {
+			t.Fatalf("%s: Close = %v, want nil", name, err)
+		}
+	}
+}

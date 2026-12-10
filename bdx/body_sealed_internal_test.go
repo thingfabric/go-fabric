@@ -49,6 +49,99 @@ func sealedBodies(t *testing.T) map[string]bool {
 	return out
 }
 
+// messageConstants is the set of MessageType constants this package
+// declares, read from its source.
+func messageConstants(t *testing.T) map[string]bool {
+	t.Helper()
+	out := map[string]bool{}
+	for _, f := range parseDir(t, func(name string) bool { return !strings.HasSuffix(name, "_test.go") }) {
+		for _, d := range f.Decls {
+			g, ok := d.(*ast.GenDecl)
+			if !ok || g.Tok != token.CONST {
+				continue
+			}
+			for _, sp := range g.Specs {
+				vs := sp.(*ast.ValueSpec)
+				if id, ok := vs.Type.(*ast.Ident); !ok || id.Name != "MessageType" {
+					continue
+				}
+				for _, n := range vs.Names {
+					out[n.Name] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
+// sampleKeys is the set of keys of the map[MessageType][]byte literal in
+// this file, read from its source.
+func sampleKeys(t *testing.T) map[string]bool {
+	t.Helper()
+	out := map[string]bool{}
+	for _, f := range parseDir(t, func(name string) bool { return name == "body_sealed_internal_test.go" }) {
+		ast.Inspect(f, func(n ast.Node) bool {
+			cl, ok := n.(*ast.CompositeLit)
+			if !ok {
+				return true
+			}
+			mt, ok := cl.Type.(*ast.MapType)
+			if !ok {
+				return true
+			}
+			if id, ok := mt.Key.(*ast.Ident); !ok || id.Name != "MessageType" {
+				return true
+			}
+			for _, e := range cl.Elts {
+				if id, ok := e.(*ast.KeyValueExpr).Key.(*ast.Ident); ok {
+					out[id.Name] = true
+				} else {
+					t.Fatalf("sample key %T is not a constant's name", e.(*ast.KeyValueExpr).Key)
+				}
+			}
+			return false
+		})
+	}
+	return out
+}
+
+// parseDir parses the Go files of this directory that keep accepts.
+func parseDir(t *testing.T, keep func(name string) bool) []*ast.File {
+	t.Helper()
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	var out []*ast.File
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasSuffix(name, ".go") || !keep(name) {
+			continue
+		}
+		f, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// TestSamplesNameEveryMessageConstant: the sample table below is keyed by
+// exactly the MessageType constants the package declares, so a new
+// constant fails here by name even before String learns it (review #35).
+func TestSamplesNameEveryMessageConstant(t *testing.T) {
+	t.Parallel()
+	consts, keys := messageConstants(t), sampleKeys(t)
+	if len(consts) == 0 {
+		t.Fatal("no MessageType constants found")
+	}
+	if !maps.Equal(consts, keys) {
+		t.Fatalf("MessageType constants %v, sample keys %v", slices.Sorted(maps.Keys(consts)), slices.Sorted(maps.Keys(keys)))
+	}
+}
+
 // TestBodyIsSealedAndDecodeIsComplete: every known message type decodes to
 // a [Body], and the bodies Decode produces are exactly the types that
 // implement it — a type switch over the six is complete, and a seventh
