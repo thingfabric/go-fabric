@@ -75,12 +75,30 @@ var ErrEndpointsExhausted = errors.New("sqlitestore: no endpoint numbers left be
 func Schema() string { return schemaDDL }
 
 // Apply executes [Schema] against db. Every statement is idempotent, so
-// calling it on every boot is the intended use.
+// calling it on every boot is the intended use. The script runs in one
+// transaction: a statement that fails, or a ctx that ends, leaves none of
+// it applied, and it costs one commit rather than one per statement
+// (issue #749).
 func Apply(ctx context.Context, db *sql.DB) error {
-	if _, err := db.ExecContext(ctx, schemaDDL); err != nil {
+	if err := applyScript(ctx, db, schemaDDL); err != nil {
 		return fmt.Errorf("sqlitestore: apply schema: %w", err)
 	}
 	return nil
+}
+
+// applyScript runs script, a script of one or more statements, in one
+// transaction: all of it or none. The script holds no statement SQLite
+// refuses inside a transaction (PRAGMA journal_mode, VACUUM).
+func applyScript(ctx context.Context, db *sql.DB, script string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, script); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 // Store is a SQLite-backed [endpoint.Store].
