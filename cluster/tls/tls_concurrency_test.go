@@ -5,6 +5,7 @@ package tls_test
 
 import (
 	"context"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -433,6 +434,28 @@ func callRecv(call *ast.CallExpr, method string) (string, bool) {
 // TestPublishKeepsTheLatestList holds review finding #12: publish takes
 // its snapshot and stores it as one step, so concurrent commands never
 // leave an earlier list served after a later one. Run with -race.
+// uncomparableChecker is a DependencyChecker of an uncomparable dynamic
+// type: comparing two with == panics.
+type uncomparableChecker struct{ allow []bool }
+
+func (uncomparableChecker) RootCertificateInUse(datatype.FabricIndex, uint16) bool { return false }
+
+func (uncomparableChecker) ClientCertificateInUse(datatype.FabricIndex, uint16) bool { return false }
+
+// TestSecondUncomparableCheckerIsRefused holds the review of #94: a second
+// checker of an uncomparable type is refused with ErrDependencyChecker,
+// not compared into a panic; the first install of such a checker is taken.
+func TestSecondUncomparableCheckerIsRefused(t *testing.T) {
+	t.Parallel()
+	certs, _ := newCerts(t)
+	if err := certs.SetDependencyChecker(uncomparableChecker{}); err != nil {
+		t.Fatalf("first install: %v", err)
+	}
+	if err := certs.SetDependencyChecker(uncomparableChecker{}); !errors.Is(err, tls.ErrDependencyChecker) {
+		t.Errorf("second uncomparable install: %v, want ErrDependencyChecker", err)
+	}
+}
+
 func TestPublishKeepsTheLatestList(t *testing.T) {
 	c, _ := newCerts(t, func(cfg *tls.CertificateManagementConfig) { cfg.MaxRootCertificates = 254 })
 	const workers, each = 8, 12

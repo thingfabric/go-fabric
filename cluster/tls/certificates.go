@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"sync"
 
@@ -198,13 +199,21 @@ func (c *CertificateManagement) SetDependencyChecker(checker tcmdef.DependencyCh
 		switch {
 		case checker == nil:
 			err = fmt.Errorf("%w: nil", ErrDependencyChecker)
-		case c.checker != nil && c.checker != checker:
+		case c.checker != nil && !sameChecker(c.checker, checker):
 			err = fmt.Errorf("%w: the server already has one", ErrDependencyChecker)
 		default:
 			c.checker = checker
 		}
 	})
 	return err
+}
+
+// sameChecker reports whether a and b are the one checker: of the same
+// comparable dynamic type and equal. A checker of an uncomparable type is
+// never the same as another, so comparing it cannot panic.
+func sameChecker(a, b tcmdef.DependencyChecker) bool {
+	ta := reflect.TypeOf(a)
+	return ta == reflect.TypeOf(b) && ta.Comparable() && a == b
 }
 
 // RootCertificate implements [tcmdef.Host]. A certificate whose removal
