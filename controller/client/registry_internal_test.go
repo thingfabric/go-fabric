@@ -92,7 +92,7 @@ func newRegHarness(t *testing.T) *regHarness {
 		_ = h.subs.Close(context.Background())
 		h.com.Close()
 		h.set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		_ = names.Close()
 	})
 	return h

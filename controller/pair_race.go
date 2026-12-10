@@ -125,7 +125,9 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 		if err != nil {
 			return nil, false, err
 		}
-		defer func() { _ = ch.Close() }()
+		// Under unbounded, not actx: the channel outlives the
+		// connection's bound, and its close is released either way.
+		defer func() { _ = ch.Close(unbounded) }()
 		channel = ch
 		// The peripheral answered once it accepted the connection:
 		// ble.Dial marks the attempt (N3-rwrace-2).

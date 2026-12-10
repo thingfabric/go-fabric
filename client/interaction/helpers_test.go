@@ -5,6 +5,7 @@ package interaction_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"net"
 	"slices"
@@ -131,7 +132,7 @@ func newScriptedFor(t *testing.T, reported *sessionparams.Parameters, fabricInde
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	i2r, r2i := bytes.Repeat([]byte{0x11}, 16), bytes.Repeat([]byte{0x22}, 16)
 	s, err := m.NewSecureSession(exchange.SecureSessionConfig{
 		ID: 0x0101, Route: route.FromUDPAddr(peerAddr), FabricIndex: fabricIndex,

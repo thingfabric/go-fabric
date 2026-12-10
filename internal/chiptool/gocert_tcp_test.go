@@ -6,6 +6,7 @@
 package chiptool
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -255,7 +256,7 @@ func (r *tcpRun) sever(th *goTH) error {
 		return fmt.Errorf("the TH holds no TCP session %d to sever", r.facts.thSession)
 	}
 	from := mark(th)
-	if err := s.Channel().Close(); err != nil {
+	if err := s.Channel().Close(context.Background()); err != nil {
 		return fmt.Errorf("close the TCP connection: %w", err)
 	}
 	gone := waitFor(th.ctx, 5*time.Second, func() bool {

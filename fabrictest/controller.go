@@ -432,7 +432,7 @@ func (st *stack) close(ctx context.Context) error {
 		st.set.Close(ctx)
 	}
 	if st.mgr != nil {
-		errs = append(errs, st.mgr.Shutdown(ctx))
+		errs = append(errs, st.mgr.Close(ctx))
 	}
 	if st.stop != nil {
 		st.stop()

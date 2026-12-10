@@ -133,6 +133,10 @@ type Listener struct {
 	// socket: called once per datagram read, when its handling ended. An
 	// interface, not a func, so the Listener stays comparable.
 	handled Handled
+	// mcast sends [Listener.SendMulticast]'s datagrams on the kernel
+	// socket: per platform, the state the choice of the egress interface
+	// needs on this socket (multicast_send_*.go).
+	mcast multicastSender
 
 	// mu guards closed, set by the first [Listener.Close].
 	mu     sync.Mutex

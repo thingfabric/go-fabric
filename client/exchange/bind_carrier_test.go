@@ -4,6 +4,7 @@
 package exchange
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/netip"
@@ -33,7 +34,7 @@ func TestBindRefusesARouteOfAnotherTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	udp := route.UDP(netip.MustParseAddrPort("[fd00::1]:5540"))
 	if _, err := m.NewUnsecuredSession(udp, nil); !errors.Is(err, ErrUnboundRoute) {
 		t.Fatalf("a UDP route on a BLE connection: %v, want ErrUnboundRoute", err)
@@ -68,7 +69,7 @@ func TestASessionIsNotRegisteredOnAChannelThatClosedAfterTheBind(t *testing.T) {
 	if err != nil || bound != ch {
 		t.Fatalf("bind: %v, %v", bound, err)
 	}
-	_ = ch.Close()
+	_ = ch.Close(context.Background())
 	for {
 		m.mu.Lock()
 		_, held := m.channels[r]

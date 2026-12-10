@@ -4,6 +4,7 @@
 package exchange
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -33,8 +34,13 @@ type Channel interface {
 	MaxMessageSize() int
 	// Remote is the peer's address.
 	Remote() net.Addr
-	// Close closes the connection.
-	Close() error
+	// Close closes the connection and releases what it holds even when
+	// ctx is already done; ctx bounds only a wait for the carrier's own
+	// goroutines, and an error wrapping ctx's reports one cut short (ADR
+	// 0026 principle 5). The manager calls it from a session's close,
+	// which may run on the carrier's own receive path, so an
+	// implementation does not wait there for the handler that called it.
+	Close(ctx context.Context) error
 	// Closed is closed once the connection is.
 	Closed() <-chan struct{}
 }
@@ -84,7 +90,7 @@ func (m *Manager) AttachChannel(ch Channel) (route.Route, error) {
 	m.channels[r] = ch
 	m.channelRoutes[ch] = r
 	if !m.closed {
-		m.work.Go(func() { m.watchChannel(ch) })
+		m.startWorkLocked(func() { m.watchChannel(ch) })
 	}
 	return r, nil
 }
@@ -182,7 +188,7 @@ func (m *Manager) closeChannelIfLast(ch Channel) {
 	}
 	m.mu.Unlock()
 	m.log.Debug("matter.controller.tcp_last_session_closed")
-	_ = ch.Close()
+	_ = ch.Close(m.lifetime)
 }
 
 // HandleChannelMessage processes one message received on ch: the

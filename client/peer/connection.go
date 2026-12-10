@@ -1447,7 +1447,7 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 	// dial blocks here.
 	if !c.waitOutBusy(att) {
 		if ch != nil {
-			_ = ch.Close()
+			_ = ch.Close(local)
 		}
 		return nil
 	}
@@ -1467,7 +1467,7 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 	if ch != nil {
 		// No session took the connection over (PeerConnection.ts:514-516,
 		// :640-650).
-		_ = ch.Close()
+		_ = ch.Close(local)
 	}
 	c.holdBusyAt(att, err)
 	if local.Err() != nil {
@@ -1603,7 +1603,7 @@ func (c *connection) attemptRoute(ctx context.Context, att *attempt) (route.Rout
 	}
 	r, err := c.p.set.ctx.Exchanges.AttachChannel(ch)
 	if err != nil {
-		_ = ch.Close()
+		_ = ch.Close(ctx)
 		return route.Route{}, nil, err
 	}
 	return r, ch, nil

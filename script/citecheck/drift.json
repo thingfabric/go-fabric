@@ -225,7 +225,7 @@
   },
   {
     "file": "bridge/conn.go",
-    "line": 745,
+    "line": 749,
     "citation": "NodeSession.ts:319-328",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerClose",
@@ -388,7 +388,7 @@
   },
   {
     "file": "client/exchange/channel.go",
-    "line": 45,
+    "line": 51,
     "citation": "packages/protocol/src/protocol/ExchangeManager.ts:651-665",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "TransportClosedError",
@@ -397,7 +397,7 @@
   },
   {
     "file": "client/exchange/channel.go",
-    "line": 167,
+    "line": 173,
     "citation": "ExchangeManager.ts:668-710",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "#closeTcpChannelIfLastSession",
@@ -406,7 +406,7 @@
   },
   {
     "file": "client/exchange/channel.go",
-    "line": 222,
+    "line": 228,
     "citation": "support/chip-testing/src/cert/InProcessControllerAdapter.ts:1707-1735",
     "resolved": "support/chip-testing/src/cert/InProcessControllerAdapter.ts",
     "identifier": "severTransportConnection",
@@ -559,7 +559,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 281,
+    "line": 284,
     "citation": "ExchangeManager.ts:391-440",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "addProtocolHandler",
@@ -568,7 +568,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 288,
+    "line": 291,
     "citation": "SecureChannelProtocol.ts:146-148",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
@@ -577,7 +577,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 295,
+    "line": 298,
     "citation": "ExchangeManager.ts:393-405",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "requiresSecureSession",
@@ -586,7 +586,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 409,
+    "line": 412,
     "citation": "SessionManager.ts:504-557",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getNextAvailableSessionId",
@@ -595,7 +595,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 472,
+    "line": 475,
     "citation": "NodeSession.ts:316-318",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "suppressPeerLoss",
@@ -2324,7 +2324,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 220,
+    "line": 222,
     "citation": "ControllerCommissioner.ts:740-746",
     "resolved": "packages/protocol/src/peer/ControllerCommissioner.ts",
     "identifier": "CommissionResult",
@@ -2333,7 +2333,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 467,
+    "line": 469,
     "citation": "NodeSession.ts:349-352",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",

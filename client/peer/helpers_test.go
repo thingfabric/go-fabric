@@ -299,7 +299,7 @@ func newHarness(t *testing.T, edit func(*Context)) *harness {
 	h.hostQ = "node1234.local"
 	t.Cleanup(func() {
 		set.Close(closingCtx())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		_ = h.names.Close()
 	})
 	return h

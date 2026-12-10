@@ -245,7 +245,7 @@ func dialRunsExchangesWithoutMRP(t *testing.T, discover bool) {
 	if mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse || len(msg.Payload) != 300 || msg.Payload[299] != 0x5a || msg.RequiresAck {
 		t.Fatalf("response %+v", msg)
 	}
-	if err := ch.Close(); err != nil {
+	if err := ch.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	select {

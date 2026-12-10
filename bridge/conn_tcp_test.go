@@ -128,7 +128,7 @@ func (h *tcpHarness) dial() (conn *tcp.Conn, replies <-chan []byte) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	h.t.Cleanup(func() { _ = c.Close() })
+	h.t.Cleanup(func() { _ = c.Close(context.Background()) })
 	return c, ch
 }
 
@@ -263,7 +263,7 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitReply(t, "TCP", replies)
-	_ = conn.Close()
+	_ = conn.Close(context.Background())
 
 	h.awaitRegistryClose(uint16(harnessLocalSessionID))
 	if _, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID); ok {

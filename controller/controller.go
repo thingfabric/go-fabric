@@ -891,7 +891,7 @@ func (c *Controller) Close(ctx context.Context) error {
 		c.stopTCP = nil
 	}
 	if c.mgr != nil {
-		c.mgr.Close()
+		errs = append(errs, c.mgr.Close(ctx))
 		c.mgr = nil
 	}
 	c.stop()

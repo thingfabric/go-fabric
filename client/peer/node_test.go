@@ -199,7 +199,7 @@ func newLiveSet(t *testing.T, names *discovery.Names, fabric handshake.Fabric, l
 	}
 	t.Cleanup(func() {
 		ls.set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		cancel()
 		<-served
 		_ = names.Close()

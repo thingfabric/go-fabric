@@ -449,8 +449,10 @@ func (c *Channel) startRenegotiation(replay [][]byte) {
 		} else {
 			c.log.Debug("matter.ble.renegotiation_ended_by_disconnect", slog.String("address", c.peripheral.Address), slog.Any("err", err))
 		}
-		// Not Close: it waits for this renegotiation.
-		if cerr := c.close(false); cerr != nil {
+		// Not Close: it waits for this renegotiation. Unbounded: what
+		// it waits for — the manager's handlers, the watcher — ends with
+		// the life the close ends, and Close's own ctx bounds its caller.
+		if cerr := c.close(context.Background(), false); cerr != nil {
 			c.log.Debug("matter.ble.close_after_renegotiation_failed", slog.Any("err", cerr))
 		}
 	}()
@@ -685,34 +687,66 @@ func (c *Channel) ClosedCause() error { return ErrChannelClosed }
 // data that still arrives is dropped (:1010 #detachDataHandler), and the
 // connection a suspended session no longer owns is dropped here.
 //
-// Close returns once the channel's goroutines have: the watcher of its
-// session, which ends with the channel's life, and a renegotiation in
-// flight, whose handshake runs under that life and whose GATT writes end
-// with the connection Close dropped (ADR 0026 principle 5). It is not to
-// be called from a handler of the channel's exchange manager, which it
-// waits for.
-func (c *Channel) Close() error {
-	return c.close(true)
+// Close returns once the channel's goroutines have, or when ctx ends:
+// the exchange manager's handlers, the watcher of its session, which
+// ends with the channel's life, and a renegotiation in flight, whose
+// handshake runs under that life and whose GATT writes end with the
+// connection Close dropped (ADR 0026 principle 5). Everything is released
+// before the wait — the life ended, C2 detached, the manager, the BTP
+// session and the GATT connection closed — so a ctx already done still
+// closes the channel; Close then returns an error wrapping ctx's, joined
+// with a release error, as internal/serverlife.Life.Close does
+// (internal/serverlife/serverlife.go:141). It is not to be called from a
+// handler of the channel's exchange manager, which it waits for.
+func (c *Channel) Close(ctx context.Context) error {
+	return c.close(ctx, true)
 }
 
 // close is Close; a renegotiation that failed closes the channel without
 // waiting for itself (waitRenegotiation false).
-func (c *Channel) close(waitRenegotiation bool) error {
+func (c *Channel) close(ctx context.Context, waitRenegotiation bool) error {
 	c.mu.Lock()
 	c.closing = true
 	s, h, renegotiation := c.session, c.c2, c.renegotiation
 	c.mu.Unlock()
 	c.life.end()
 	h.detach()
-	c.mgr.Close()
+	// Release first, wait after: the manager's sessions and exchanges,
+	// the BTP session (which unsubscribes C2) and the GATT connection are
+	// closed before any wait, so a handler blocked in host code holds
+	// neither the link nor Closed (#739). The manager's Close below
+	// repeats the release as a no-op and waits for its handlers.
+	releaseManager(c.mgr, ctx)
 	err := s.Close()
 	if rerr := c.releaseGATT(false); err == nil {
 		err = rerr
 	}
 	c.closeOnce.Do(func() { close(c.closed) })
-	<-c.watched
-	if waitRenegotiation && renegotiation != nil {
-		<-renegotiation
+	waitErr := c.mgr.Close(ctx)
+	if waitErr == nil {
+		waitErr = waitDone(ctx, c.watched)
+	}
+	if waitErr == nil && waitRenegotiation && renegotiation != nil {
+		waitErr = waitDone(ctx, renegotiation)
+	}
+	if waitErr != nil {
+		return errors.Join(err, fmt.Errorf("ble: close %s: %w", c.peripheral.Address, waitErr))
 	}
 	return err
+}
+
+// waitDone waits for done to close until ctx ends; it returns ctx's error
+// then, and nil for a done already closed whatever ctx.
+func waitDone(ctx context.Context, done <-chan struct{}) error {
+	select {
+	case <-done:
+		return nil
+	default:
+	}
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }

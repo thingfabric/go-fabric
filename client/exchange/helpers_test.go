@@ -141,7 +141,7 @@ func newTestManager(t *testing.T, cfg Config) (*Manager, *fakeConn, *fakeClock) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(m.Close)
+	t.Cleanup(func() { _ = m.Close(context.Background()) })
 	return m, conn, clk
 }
 

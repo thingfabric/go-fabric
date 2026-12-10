@@ -24,7 +24,7 @@ func tcpTransportDial(t *testing.T, l *Listener) *Conn {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = c.Close() })
+	t.Cleanup(func() { _ = c.Close(context.Background()) })
 	return c
 }
 
@@ -38,7 +38,7 @@ func TestTcpTransportOnDisconnect(t *testing.T) {
 			t.Fatal(err)
 		}
 		server := <-got
-		_ = channel.Close()
+		_ = channel.Close(context.Background())
 		select {
 		case c := <-disconnected:
 			if c != server {
@@ -67,7 +67,7 @@ func TestTcpTransportClose(t *testing.T) {
 		if err := l.Close(); err != nil {
 			t.Fatalf("server close: %v", err)
 		}
-		if err := channel.Close(); err != nil {
+		if err := channel.Close(context.Background()); err != nil {
 			t.Fatalf("client close: %v", err)
 		}
 		<-server.Closed()

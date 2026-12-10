@@ -131,7 +131,7 @@ func TestNobleBleChannelAttMtuSettle(t *testing.T) {
 			if got := peer.sizes(); !slices.Equal(got, []int{btp.MaximumBTPMTU}) {
 				t.Fatalf("handshake segment sizes %v", got)
 			}
-			_ = ch.Close()
+			_ = ch.Close(context.Background())
 		})
 	})
 	t.Run("falls back to the minimum segment size when the ATT_MTU exchange never completes", func(t *testing.T) {
@@ -153,7 +153,7 @@ func TestNobleBleChannelAttMtuSettle(t *testing.T) {
 			if got := peer.sizes(); !slices.Equal(got, []int{btp.MinimumATTMTU}) {
 				t.Fatalf("handshake segment sizes %v", got)
 			}
-			_ = ch.Close()
+			_ = ch.Close(context.Background())
 		})
 	})
 	t.Run("raises an abort while the ATT_MTU exchange is still pending", func(t *testing.T) {
@@ -227,7 +227,7 @@ func TestNobleBleChannelRenegotiation(t *testing.T) {
 			default:
 				t.Fatal("the replayed message did not arrive")
 			}
-			if err := ch.Close(); err != nil {
+			if err := ch.Close(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 		})
@@ -260,7 +260,7 @@ func TestNobleBleChannelRenegotiation(t *testing.T) {
 					t.Fatalf("message %d = %x, want %x", i, got[i], want[i])
 				}
 			}
-			_ = ch.Close()
+			_ = ch.Close(context.Background())
 		})
 	})
 	t.Run("closes the channel when the renegotiation cannot close the peer's BTP session", func(t *testing.T) {
@@ -346,7 +346,7 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 			if got := peer.sizes(); !slices.Equal(got, []int{btp.MaximumBTPMTU, btp.MinimumATTMTU}) {
 				t.Fatalf("handshake segment sizes %v", got)
 			}
-			if err := ch.Close(); err != nil {
+			if err := ch.Close(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			synctest.Wait()
@@ -390,7 +390,7 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 			stall(t, clock, ch, peer, message)
 			parked := parkSend(ch, small)
 			synctest.Wait()
-			if err := ch.Close(); err != nil {
+			if err := ch.Close(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			if err := <-parked; !errors.Is(err, btp.ErrDisconnected) {
@@ -480,7 +480,7 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 			if !isClosed(ch.Closed()) {
 				t.Fatal("the channel stayed open")
 			}
-			if err := ch.Close(); err != nil {
+			if err := ch.Close(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 		})
@@ -494,7 +494,7 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 			stall(t, clock, ch, peer, message)
 			parked := parkSend(ch, small)
 			synctest.Wait()
-			if err := ch.Close(); err != nil {
+			if err := ch.Close(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			if err := <-parked; !errors.Is(err, btp.ErrDisconnected) {

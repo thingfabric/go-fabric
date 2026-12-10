@@ -91,7 +91,7 @@ func TestGoControllerCommissionsReferenceBridge(t *testing.T) {
 	t.Cleanup(func() {
 		scanner.Close()
 		set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		stopServe()
 		<-served
 		_ = names.Close()
@@ -330,7 +330,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 		_ = adv.Close()
 		scanner.Close()
 		set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		stopServe()
 		<-served
 		_ = names.Close()

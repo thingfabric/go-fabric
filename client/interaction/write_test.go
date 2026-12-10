@@ -253,13 +253,13 @@ func TestRawRoundTrip(t *testing.T) {
 // collects what is sent.
 type tcpChannel struct{ closed chan struct{} }
 
-func (c *tcpChannel) Send([]byte) error          { return nil }
-func (c *tcpChannel) Transport() route.Transport { return route.TransportTCP }
-func (c *tcpChannel) Reliable() bool             { return true }
-func (c *tcpChannel) MaxMessageSize() int        { return 64000 }
-func (c *tcpChannel) Remote() net.Addr           { return &net.TCPAddr{IP: net.ParseIP("fd00::9"), Port: 5540} }
-func (c *tcpChannel) Close() error               { return nil }
-func (c *tcpChannel) Closed() <-chan struct{}    { return c.closed }
+func (c *tcpChannel) Send([]byte) error           { return nil }
+func (c *tcpChannel) Transport() route.Transport  { return route.TransportTCP }
+func (c *tcpChannel) Reliable() bool              { return true }
+func (c *tcpChannel) MaxMessageSize() int         { return 64000 }
+func (c *tcpChannel) Remote() net.Addr            { return &net.TCPAddr{IP: net.ParseIP("fd00::9"), Port: 5540} }
+func (c *tcpChannel) Close(context.Context) error { return nil }
+func (c *tcpChannel) Closed() <-chan struct{}     { return c.closed }
 
 // newestTCP is a provider whose newest session is a TCP one while its
 // exchanges go over the UDP session of the embedded provider — the

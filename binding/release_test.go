@@ -100,7 +100,7 @@ func TestReleaseStopsConnectingOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(mgr.Close)
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 	quiet := quietMDNS{out: make(chan mdns.QueryResponse), sent: make(chan struct{}, 1)}
 	names := discovery.NewNames(quiet, slog.New(slog.DiscardHandler))
 	t.Cleanup(func() { _ = names.Close() })

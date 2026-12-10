@@ -237,7 +237,7 @@ func TestDialOverBlueZ(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatal("no message at the peripheral")
 			}
-			if err := ch.Close(); err != nil {
+			if err := ch.Close(context.Background()); err != nil {
 				t.Fatalf("Close: %v", err)
 			}
 			select {
@@ -471,7 +471,7 @@ func TestDialAwaitsTheATTMTUExchange(t *testing.T) {
 			if r.err != nil {
 				t.Fatalf("Dial: %v", r.err)
 			}
-			defer func() { _ = r.ch.Close() }()
+			defer func() { _ = r.ch.Close(context.Background()) }()
 			if got := p.Observed().HandshakeSegmentSizes; !slices.Equal(got, []int{tc.segment}) {
 				t.Fatalf("handshake segment sizes %v, want [%d]", got, tc.segment)
 			}

@@ -146,10 +146,13 @@ type Manager struct {
 	counter *mrp.Counter
 
 	// work is the goroutines the manager starts — the protocol handler of
-	// each inbound exchange and the close of an evicted exchange — added
-	// under mu while the manager is open and waited for by
-	// [Manager.Shutdown].
-	work sync.WaitGroup
+	// each inbound exchange, the close of an evicted exchange and the
+	// watcher of an attached channel — added under mu while the manager is
+	// open ([Manager.startWorkLocked]) and waited for by [Manager.Close];
+	// running counts those still running, so a Close with nothing left to
+	// wait for returns nil whatever its ctx.
+	work    sync.WaitGroup
+	running atomic.Int64
 
 	// mu guards closed, the handler, session and exchange tables and the
 	// id counters below.
@@ -744,22 +747,24 @@ func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	s.Close()
 }
 
-// Close closes every exchange and session without telling the peers and
-// waits for the goroutines the manager started: [Manager.Shutdown] without
-// a bound.
-func (m *Manager) Close() {
-	m.closeAll()
-	m.work.Wait()
-}
-
-// Shutdown closes every exchange and session without telling the peers,
-// then waits, bounded by ctx, for the protocol handlers of inbound
-// exchanges to return — closing their exchanges ends any wait on the
-// peer, so a handler returns unless host code it calls blocks. It
-// returns ctx's error when a handler still runs. It is idempotent; the
-// manager accepts no new session and starts no handler afterwards.
-func (m *Manager) Shutdown(ctx context.Context) error {
-	m.closeAll()
+// Close closes every exchange, session and attached channel without
+// telling the peers, then waits, bounded by ctx, for the protocol
+// handlers of inbound exchanges to return — closing their exchanges ends
+// any wait on the peer, so a handler returns unless host code it calls
+// blocks. Everything is released before the wait, so a ctx already done
+// still closes the manager; Close then returns an error wrapping ctx's,
+// as it does when a handler still runs at ctx's end (the pattern of
+// internal/serverlife.Life.Close, internal/serverlife/serverlife.go:141).
+// A Close that finds no goroutine left returns nil whatever its ctx.
+// It is idempotent; the manager accepts no new session and starts no
+// handler afterwards. It is not to be called from such a handler, which
+// it waits for.
+func (m *Manager) Close(ctx context.Context) error {
+	m.closeAll(ctx)
+	if m.running.Load() == 0 {
+		// closeAll set closed under mu: no goroutine starts any more.
+		return nil
+	}
 	idle := make(chan struct{})
 	go func() {
 		m.work.Wait()
@@ -769,11 +774,11 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 	case <-idle:
 		return nil
 	case <-ctx.Done():
-		return fmt.Errorf("exchange: shutdown: %w", ctx.Err())
+		return fmt.Errorf("exchange: close: %w", ctx.Err())
 	}
 }
 
-// goWork runs fn on a goroutine [Manager.Shutdown] waits for, unless the
+// goWork runs fn on a goroutine [Manager.Close] waits for, unless the
 // manager is closed; it reports whether fn was started.
 func (m *Manager) goWork(fn func()) bool {
 	m.mu.Lock()
@@ -781,12 +786,23 @@ func (m *Manager) goWork(fn func()) bool {
 	if m.closed {
 		return false
 	}
-	m.work.Go(fn)
+	m.startWorkLocked(fn)
 	return true
 }
 
-// closeAll marks the manager closed and closes every session.
-func (m *Manager) closeAll() {
+// startWorkLocked runs fn on a goroutine [Manager.Close] waits for; m.mu
+// is held and the manager is open.
+func (m *Manager) startWorkLocked(fn func()) {
+	m.running.Add(1)
+	m.work.Go(func() {
+		defer m.running.Add(-1)
+		fn()
+	})
+}
+
+// closeAll marks the manager closed and closes every session and every
+// attached channel, the channels bounded by ctx.
+func (m *Manager) closeAll(ctx context.Context) {
 	m.cancelLifetime()
 	m.mu.Lock()
 	m.closed = true
@@ -806,7 +822,7 @@ func (m *Manager) closeAll() {
 		s.Close()
 	}
 	for _, ch := range chans {
-		_ = ch.Close()
+		_ = ch.Close(ctx)
 	}
 }
 
@@ -1359,7 +1375,7 @@ func (m *Manager) handlerFor(s *Session, msg *Message) ProtocolHandler {
 // #addExchange, onMessageReceived, then onNewExchange). Once h returns the
 // exchange is closed, and an inbound unsecured session no exchange holds
 // any longer is released ([Manager.releaseInbound], :244-256). The handler
-// runs on a goroutine of the manager, which [Manager.Shutdown] waits for;
+// runs on a goroutine of the manager, which [Manager.Close] waits for;
 // a manager closed meanwhile starts no handler and closes the exchange.
 // released is [Manager.route]'s: the session was released since route's
 // check.

@@ -314,7 +314,7 @@ func TestDialerRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close() }()
+	defer func() { _ = conn.Close(context.Background()) }()
 	if conn.Incoming() || !conn.Reliable() {
 		t.Fatalf("incoming=%v reliable=%v", conn.Incoming(), conn.Reliable())
 	}

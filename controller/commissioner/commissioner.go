@@ -115,8 +115,10 @@ type Channel interface {
 	// ClosedCause is the error the PASE session over a lost channel ends
 	// with (matter.js BleChannelClosedError, packages/protocol/src/ble/Ble.ts:17-22).
 	ClosedCause() error
-	// Close closes the channel.
-	Close() error
+	// Close closes the channel, releasing it even when ctx is already
+	// done; ctx bounds only the wait for the channel's goroutines
+	// (exchange.Channel's contract, ADR 0026 principle 5).
+	Close(ctx context.Context) error
 	// PeripheralAddress is the BLE address the peripheral was reached at
 	// (controller/ble.Channel), empty when the channel names none. The
 	// scanners forget a commissioned device by it
@@ -383,7 +385,7 @@ func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, er
 	if opts.Channel != nil {
 		s, err := c.establishOverChannel(ctx, opts.Channel, opts.Timeout, opts.Passcode)
 		if err != nil {
-			_ = opts.Channel.Close()
+			_ = opts.Channel.Close(ctx)
 			opts.report(2, 2, StepPASE, StepFailed, err)
 			return Result{}, err
 		}
@@ -403,7 +405,7 @@ func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, er
 		if !ok {
 			err := newError(ErrCommissioning, "Commissioning cancelled: another device was already successfully connected", nil)
 			c.disarmPASE(ctx, session, opts.Channel)
-			c.closePASE(session, opts.Channel, err)
+			c.closePASE(ctx, session, opts.Channel, err)
 			return Result{}, err
 		}
 		nodeID = id
@@ -411,10 +413,10 @@ func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, er
 	opts.NodeID = nodeID
 	result, err := c.commissionConnectedNode(ctx, session, opts)
 	if err != nil {
-		c.closePASE(session, opts.Channel, err)
+		c.closePASE(ctx, session, opts.Channel, err)
 		return Result{}, err
 	}
-	c.closePASE(session, opts.Channel, &CommissioningTransitionError{Message: "Commissioning over PASE completed"})
+	c.closePASE(ctx, session, opts.Channel, &CommissioningTransitionError{Message: "Commissioning over PASE completed"})
 	return result, nil
 }
 
@@ -474,10 +476,12 @@ func (c *Commissioner) closePASESession(s *exchange.Session, cause error) {
 // closePASE closes the PASE session and the channel it ran over, as
 // closing a BLE session's MessageChannel closes its BLE channel
 // (matter.js packages/protocol/src/protocol/MessageChannel.ts:179-191).
-func (c *Commissioner) closePASE(s *exchange.Session, ch Channel, cause error) {
+// The channel is released even when ctx is done; ctx bounds only the
+// wait for its goroutines, which end with the channel's life.
+func (c *Commissioner) closePASE(ctx context.Context, s *exchange.Session, ch Channel, cause error) {
 	c.closePASESession(s, cause)
 	if ch != nil {
-		_ = ch.Close()
+		_ = ch.Close(ctx)
 	}
 }
 
@@ -517,7 +521,7 @@ func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, tim
 		defer close(watched)
 		select {
 		case <-ch.Closed():
-			ch.Exchanges().Close()
+			_ = ch.Exchanges().Close(pctx)
 		case <-paired:
 		}
 	}()
@@ -860,7 +864,7 @@ func (c *Commissioner) forgetIn(s CommissionedScanner, addresses []string, ident
 // operational connection waits on ctx (`peer.connect({ abort: options.abort })`, :753-754).
 func (c *Commissioner) transitionToCase(ctx context.Context, pase *exchange.Session, addr exchange.PeerAddress, concurrent bool, opts Options) (*interaction.Interaction, error) {
 	if !concurrent {
-		c.closePASE(pase, opts.Channel, &CommissioningTransitionError{Message: "Commissioning session closed because node has now joined fabric"})
+		c.closePASE(ctx, pase, opts.Channel, &CommissioningTransitionError{Message: "Commissioning session closed because node has now joined fabric"})
 	}
 	if opts.FinalizeCommissioning != nil {
 		if ctx.Err() != nil {

@@ -14,6 +14,7 @@ package tcp
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -49,7 +50,7 @@ func tcpChannelPairLimit(t *testing.T, ip string, port, limit int) (client net.C
 	c = newConn(tcpChannelPipe{b, &net.TCPAddr{IP: net.ParseIP(ip), Port: port}}, limit, false, nil, nil)
 	msgs = make(chan []byte, 8)
 	go c.serve(func(_ *Conn, msg []byte, _ func()) { msgs <- msg })
-	t.Cleanup(func() { _ = c.Close() })
+	t.Cleanup(func() { _ = c.Close(context.Background()) })
 	return a, c, msgs
 }
 
@@ -98,7 +99,7 @@ func tcpChannelNoMsg(t *testing.T, msgs <-chan []byte) {
 func TestTcpChannelSendAfterClose(t *testing.T) {
 	t.Run("rejects with a typed error rather than an untyped one", func(t *testing.T) {
 		_, c, _ := tcpChannelPair(t, "1.2.3.4", 5000)
-		_ = c.Close()
+		_ = c.Close(context.Background())
 		// TransportClosedError is the typed ErrConnClosed (TcpChannel.ts:120-122).
 		err := c.Send([]byte{0xde, 0xad, 0xbe, 0xef})
 		if !errors.Is(err, ErrConnClosed) {
@@ -269,7 +270,7 @@ func TestTcpChannelSendSideSizeCheck(t *testing.T) {
 func TestTcpChannelClose(t *testing.T) {
 	t.Run("closes the underlying socket", func(t *testing.T) {
 		client, c, _ := tcpChannelPair(t, "1.2.3.4", 5000)
-		_ = c.Close()
+		_ = c.Close(context.Background())
 		_ = client.SetReadDeadline(time.Now().Add(5 * time.Second))
 		if _, err := client.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
 			t.Fatalf("peer read after close: %v, want EOF", err)
@@ -277,7 +278,7 @@ func TestTcpChannelClose(t *testing.T) {
 	})
 	t.Run("fires close listeners", func(t *testing.T) {
 		_, c, _ := tcpChannelPair(t, "1.2.3.4", 5000)
-		_ = c.Close()
+		_ = c.Close(context.Background())
 		select {
 		case <-c.Closed():
 		default:
@@ -302,7 +303,7 @@ func TestTcpChannelAsyncIteration(t *testing.T) {
 	})
 	t.Run("terminates iterator on close", func(t *testing.T) {
 		_, c, msgs := tcpChannelPair(t, "1.2.3.4", 5000)
-		_ = c.Close()
+		_ = c.Close(context.Background())
 		tcpChannelAwaitClosed(t, c)
 		tcpChannelNoMsg(t, msgs)
 	})

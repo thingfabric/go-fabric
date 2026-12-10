@@ -495,6 +495,8 @@ func (b *Bridge) bindEstablishedSession(src net.Addr, h any) {
 // session whose transport channel is TCP (ExchangeManager.ts:779-784 at
 // db91886c), so a BLE connection stays when its PASE session goes — it
 // ends with the central or with the node leaving the radio.
+//
+//nolint:contextcheck // tcp.Conn.Close waits for nothing and ignores its ctx (transport/tcp/conn.go:293); a caller's ctx threaded through the session-teardown paths would bound nothing
 func (b *Bridge) closeConnRoute(r *connRoute) {
 	if r == nil || r.conn == nil {
 		return
@@ -504,7 +506,9 @@ func (b *Bridge) closeConnRoute(r *connRoute) {
 		return
 	}
 	b.logger.Info("matter.tcp.close_last_session", slog.String("conn", r.String()))
-	_ = c.Close()
+	// A tcp.Conn's Close waits for nothing, so no bound is needed; it
+	// may run on the connection's own handler.
+	_ = c.Close(context.Background())
 }
 
 // ReapExemptionSetter is the optional capability of a [SessionRegistry]

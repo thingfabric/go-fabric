@@ -12,6 +12,7 @@ package node_test
 // 2345 ms / 234 ms, the device 1234 ms / 321 ms.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"testing"
@@ -103,18 +104,54 @@ func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 	wantAll(t, "controller CASE", ctrlIdle, rspDeviceIdle)
 }
 
+// awaitDeviceRecord waits until the device of p holds the resumption
+// record the controller resumes from. The controller saves its record
+// before its CASE handshake returns; the device saves its own only once
+// its Success went out (node caseEstablishment.save after
+// bridge.completeEstablishment), on the goroutine of the handshake's
+// unsecured session, so commissioning can finish — and a resuming Sigma1
+// arrive on another unsecured session — before the device's record is in
+// place. The device then answers with a full Sigma2, and no session is
+// resumed: CI run 48004770790 (#726). matter.js saves the responder's
+// record later still, after the Success's acknowledgement wait
+// (packages/protocol/src/session/case/CaseServer.ts:331, :357 at
+// db91886c); its test resolves the graceful closes with macrotasks
+// before it reconnects (packages/node/test/node/ReportedSessionParametersTest.ts:64-68).
+// The same wait as clientPair.awaitResponderRecord (#578).
+func awaitDeviceRecord(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair) {
+	t.Helper()
+	mine, ok := fabrictestseam.ControllerOf(p.Controller).Resumption().FindResumptionRecord(fabrictestseam.PairOf(p).Peer().Address())
+	if !ok {
+		t.Fatal("the controller holds no resumption record of the device")
+	}
+	if err := site.Eventually(ctx, "the device's resumption record of the controller", func() bool {
+		sessions := p.Device.Node().SessionDiagnostics().Sessions
+		for i := range sessions {
+			if sessions[i].PASE {
+				continue
+			}
+			theirs, err := p.Device.Node().Store().GetResumptionByPeer(ctx, sessions[i].FabricIndex, sessions[i].PeerNodeID)
+			if err == nil && bytes.Equal(theirs.ResumptionID, mine.ResumptionID) {
+				return true
+			}
+		}
+		return false
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestReportedSessionParametersResumedParityMatterJS ports "holds what the
 // peer sent in a resumed CASE session" (:56-76): after the controller
 // drops its session, the next interaction resumes CASE (Sigma2_Resume) and
 // both ends still hold the peer's intervals.
 func TestReportedSessionParametersResumedParityMatterJS(t *testing.T) {
 	holdSite(t)
-	// The site keeps its debug log for a failure: CI run 48004770790 once
-	// found no resumed session after the read (full CASE instead of
-	// Sigma2_Resume); 1500 runs under load did not reproduce it (#726).
+	// The site keeps its debug log for a failure (#726).
 	site := loggedSite(t)
 	p := site.CommissionedPair(rspOptions())
 	ctx := context.Background()
+	awaitDeviceRecord(ctx, t, site, p)
 
 	path := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 0x0001} // BasicInformation.VendorName
 	// Under Site.Run: the reconnect's timers run on the site's clock.

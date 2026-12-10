@@ -42,7 +42,7 @@ func loopbackManager(t *testing.T) (*exchange.Manager, *net.UDPAddr) {
 		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	t.Cleanup(func() {
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		cancel()
 		<-served
 	})

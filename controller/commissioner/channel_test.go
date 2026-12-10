@@ -32,7 +32,7 @@ func (b *blackhole) Route() route.Route              { return route.BLE("test") 
 func (b *blackhole) Closed() <-chan struct{}         { return b.closed }
 func (b *blackhole) ClosedCause() error              { return errors.New("gone") }
 func (b *blackhole) PeripheralAddress() string       { return "" }
-func (b *blackhole) Close() error {
+func (b *blackhole) Close(context.Context) error {
 	b.mu.Lock()
 	b.closes++
 	b.mu.Unlock()
@@ -49,7 +49,7 @@ func TestCommissionOverChannelClosesItOnFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer mgr.Close()
+	defer func() { _ = mgr.Close(context.Background()) }()
 	b.mgr = mgr
 	authority, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
@@ -63,7 +63,7 @@ func TestCommissionOverChannelClosesItOnFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer udp.Close()
+	defer func() { _ = udp.Close(context.Background()) }()
 	c := &Commissioner{ctx: Context{Exchanges: udp, Clock: clock.System{}}, log: discard()}
 	_, err = c.Commission(context.Background(), Options{Fabric: fabric, Passcode: 20202021, Channel: b, Timeout: 200 * time.Millisecond})
 	if err == nil {

@@ -108,7 +108,7 @@ func newCCFabric(t *testing.T, fabricID datatype.FabricID, rootNodeID datatype.N
 		_ = reg.Close(context.Background())
 		com.Close()
 		set.Close(context.Background())
-		mgr.Close()
+		_ = mgr.Close(context.Background())
 		stopServe()
 		<-served
 		_ = names.Close()

@@ -131,7 +131,7 @@ func newLossyTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool)
 	s := newScriptedSession(t, mgr, dev)
 	go dev.run()
 	t.Cleanup(func() { close(dev.stop) })
-	t.Cleanup(mgr.Close)
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 	// The CA issues on a clock of its own: inside a synctest bubble
 	// (runDriven's callers) the wall clock starts at 2000-01-01, and the CA's
 	// back-dated notBefore would leave the Matter epoch.

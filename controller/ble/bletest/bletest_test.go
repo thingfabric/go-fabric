@@ -59,7 +59,7 @@ func TestCentralScansAndPeripheralServes(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("no message")
 	}
-	_ = ch.Close()
+	_ = ch.Close(context.Background())
 	select {
 	case <-closed:
 	case <-ctx.Done():

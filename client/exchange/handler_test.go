@@ -315,12 +315,12 @@ func TestPeerOpenedExchangeOnClosingSessionDeclined(t *testing.T) {
 	})
 }
 
-// TestShutdownWaitsForTheHandlers pins the manager as the owner of its
-// handler goroutines (G1-14, ADR 0026 P5): Shutdown returns only after a
+// TestCloseWaitsForTheHandlers pins the manager as the owner of its
+// handler goroutines (G1-14, ADR 0026 P5): Close returns only after a
 // running handler did, is bounded by its context while one still runs,
 // and a closed manager starts no handler for a message that arrives
 // later.
-func TestShutdownWaitsForTheHandlers(t *testing.T) {
+func TestCloseWaitsForTheHandlers(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		m, _, _ := newTestManager(t, Config{})
@@ -336,18 +336,18 @@ func TestShutdownWaitsForTheHandlers(t *testing.T) {
 		waitHandled(t, calls)
 
 		// The handler blocks (host code that does not watch its exchange):
-		// a bounded Shutdown reports it.
+		// a bounded Close reports it.
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if err := m.Shutdown(ctx); !errors.Is(err, context.Canceled) {
-			t.Fatalf("Shutdown with a handler running = %v, want context.Canceled", err)
+		if err := m.Close(ctx); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Close with a handler running = %v, want context.Canceled", err)
 		}
 		close(release)
-		if err := m.Shutdown(context.Background()); err != nil {
-			t.Fatalf("Shutdown: %v", err)
+		if err := m.Close(context.Background()); err != nil {
+			t.Fatalf("Close: %v", err)
 		}
 		if !returned.Load() {
-			t.Fatal("Shutdown returned before the handler did")
+			t.Fatal("Close returned before the handler did")
 		}
 		// Closed: a message for a new exchange starts no handler.
 		p.send(t, s.ID(), peerOpens(0x6002, im.InteractionModelProtocolID, im.OpcodeReportData, true), []byte{0x15, 0x18})

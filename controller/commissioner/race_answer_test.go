@@ -87,7 +87,7 @@ func (p *paseAnswerer) Route() route.Route {
 func (p *paseAnswerer) Closed() <-chan struct{}   { return p.closed }
 func (p *paseAnswerer) ClosedCause() error        { return errors.New("gone") }
 func (p *paseAnswerer) PeripheralAddress() string { return "" }
-func (p *paseAnswerer) Close() error {
+func (p *paseAnswerer) Close(context.Context) error {
 	p.once.Do(func() { close(p.closed) })
 	return nil
 }
@@ -133,7 +133,7 @@ func commissionAsAnsweredAttempt(t *testing.T, overChannel bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer mgr.Close()
+	defer func() { _ = mgr.Close(context.Background()) }()
 	dev.mgr = mgr
 	authority, err := ca.New(context.Background(), ca.Config{Clock: clocktest.New(time.Unix(1_700_000_000, 0))})
 	if err != nil {
