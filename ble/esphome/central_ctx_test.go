@@ -31,13 +31,6 @@ func TestNewCentralEndsWithItsContext(t *testing.T) {
 		}
 		accepted <- c // silent: never answers the hello
 	}()
-	t.Cleanup(func() {
-		select {
-		case c := <-accepted:
-			_ = c.Close()
-		default:
-		}
-	})
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
@@ -45,15 +38,12 @@ func TestNewCentralEndsWithItsContext(t *testing.T) {
 		_, err := esphome.NewCentral(ctx, []esphome.Proxy{{Addr: ln.Addr().String()}}, esphome.Options{ConnectTimeout: time.Minute})
 		done <- err
 	}()
-	time.Sleep(50 * time.Millisecond)
+	silent := <-accepted // the dial is in its handshake
+	t.Cleanup(func() { _ = silent.Close() })
 	cancel()
-	select {
-	case err := <-done:
-		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("NewCentral with a cancelled ctx = %v, want context.Canceled", err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("NewCentral outlived its ctx")
+	// Past ConnectTimeout NewCentral would fail naming the proxy instead.
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("NewCentral with a cancelled ctx = %v, want context.Canceled", err)
 	}
 
 	ended, endedCancel := context.WithCancel(t.Context())

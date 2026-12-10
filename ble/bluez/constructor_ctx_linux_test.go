@@ -9,24 +9,22 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 )
 
 // TestConstructorsEndWithTheirContext: a ctx cancelled while the
-// construction reads BlueZ's objects ends newCentral and newPeripheral at
-// once with ctx's error, well before their own bounds (review #24, the
+// construction reads BlueZ's objects ends newCentral and newPeripheral
+// with ctx's error, not their own bounds' DeadlineExceeded (review #24, the
 // form of wpasupplicant.New).
 func TestConstructorsEndWithTheirContext(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		bound time.Duration
 		build func(context.Context, *fakeBus) error
 	}{
-		{"central", objectsTimeout, func(ctx context.Context, b *fakeBus) error {
+		{"central", func(ctx context.Context, b *fakeBus) error {
 			_, err := newCentral(ctx, b, testAdapter)
 			return err
 		}},
-		{"peripheral", peripheralTimeout, func(ctx context.Context, b *fakeBus) error {
+		{"peripheral", func(ctx context.Context, b *fakeBus) error {
 			_, err := newPeripheral(ctx, b, testAdapter, peripheralConfig{})
 			return err
 		}},
@@ -38,13 +36,10 @@ func TestConstructorsEndWithTheirContext(t *testing.T) {
 			done := make(chan error, 1)
 			go func() { done <- tc.build(ctx, b) }()
 			cancel()
-			select {
-			case err := <-done:
-				if !errors.Is(err, context.Canceled) {
-					t.Fatalf("with a cancelled ctx = %v, want context.Canceled", err)
-				}
-			case <-time.After(tc.bound / 2):
-				t.Fatal("the constructor outlived its ctx")
+			// Past its own bound the constructor would fail with
+			// context.DeadlineExceeded instead.
+			if err := <-done; !errors.Is(err, context.Canceled) {
+				t.Fatalf("with a cancelled ctx = %v, want context.Canceled", err)
 			}
 		})
 	}
