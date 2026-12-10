@@ -586,7 +586,7 @@ owner := camera.OwnerOf(connID) // who the session belongs to, e.g. a connection
 sess, err := svc.StartStream(ctx, camera.StartRequest{
 	Node: n, Endpoint: 1, Usage: csdef.StreamUsageLiveView, Offer: &offer,
 	Video: camera.DemandVideo(camera.VideoBounds{Codecs: []csdef.VideoCodecEnum{csdef.VideoCodecH264}}),
-	Audio: camera.DeclineAudio(), // the zero track takes a stream when the camera has one
+	Audio: camera.DeclineAudio(), // no audio stream; the zero track would take one when the camera has one
 	SessionRef: camera.SessionRef{Owner: owner, Key: "front-door"},
 })
 for sig := range sess.Signals() { /* Answer, ICECandidates, End */ }
@@ -600,7 +600,9 @@ cannot be stated; codecs are the cluster's typed enums
 (`camera.VideoCodecByName` and its siblings read a host's spelling). A
 session's owner is a `camera.Owner`: the zero Owner is no owner, whose
 release ends nothing, and `StopByKey` takes a `camera.SessionRef`, the
-owner with its own key for the session.
+owner with its own key for the session. A key is its owner's: a start
+with a `Key` but no `Owner` is refused, and `StopByKey` of the zero Owner
+finds nothing.
 
 The SDP travels over TCP: ProvideOffer and ProvideAnswer are large-message
 commands, which the client stack sends over TCP only

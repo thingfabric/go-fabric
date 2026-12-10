@@ -1153,8 +1153,27 @@ type PairOptions struct {
 	Progress func(PairingStep)
 	// NodeID is the operational node id the commissioning assigns the
 	// device (commissioner.Options.NodeID); 0 draws a random one no peer
-	// of the fabric has.
+	// of the fabric has. Any other id outside the operational range
+	// ([datatype.NodeID.IsOperational]) is [ErrConfiguration] before
+	// anything is sent.
 	NodeID datatype.NodeID
+	// CATs are the CASE Authenticated Tags the device's NOC carries
+	// (commissioner.Options.CATs); nil issues none.
+	CATs []uint32
+	// JointFabric, when set, runs Joint Commissioning
+	// (commissioner.Options.JointFabric, [JointFabricOptions]).
+	JointFabric *JointFabricOptions
+	// PASETimeout is the PASE budget across every address
+	// (commissioner.Options.Timeout); 0 is
+	// [commissioner.DefaultPASETimeout].
+	PASETimeout time.Duration
+	// CASEConnectionTimeout bounds the operational CASE connection after
+	// the network steps (commissioner.Options.CASEConnectionTimeout); 0 is
+	// [commissioner.DefaultCASEConnectionTimeout].
+	CASEConnectionTimeout time.Duration
+	// CASEConnectionTiming, when set, overrides the peer set's timing for
+	// that connection (commissioner.Options.CASEConnectionTiming).
+	CASEConnectionTiming *client.Timing
 	// RegulatoryLocation and RegulatoryCountryCode are the regulatory
 	// configuration the commissioning sends a device
 	// (commissioner.Options.RegulatoryLocation, RegulatoryCountryCode);
@@ -1371,6 +1390,9 @@ func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare f
 
 // pair is [Controller.runPairing] without the trace's final record.
 func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() (pairRequest, error), tr *pairTrace) (*client.Node, error) {
+	if opts.NodeID != 0 && !opts.NodeID.IsOperational() {
+		return nil, fmt.Errorf("%w: PairOptions.NodeID %v is not an operational node id", ErrConfiguration, opts.NodeID)
+	}
 	req, err := prepare()
 	if err != nil {
 		return nil, err
@@ -1427,7 +1449,8 @@ func (opts PairOptions) keptCode(o CommissioningOptions, passcode uint32) string
 
 // pairOptions are the commissioner's options of a Pair: the passcode,
 // the channel (nil over IP), the network, the terms acknowledgement,
-// the node id, the regulatory configuration, progress and the attestation
+// the node id, the regulatory configuration, the CATs, Joint
+// Commissioning, the PASE and CASE budgets, progress and the attestation
 // policy (Reject by default), then a package test's seam (editForTest).
 func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, opts PairOptions, progress func(PairingStep)) CommissioningOptions {
 	o := CommissioningOptions{
@@ -1435,6 +1458,8 @@ func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, 
 		Channel: channel, WiFiNetwork: opts.WiFi, ThreadNetwork: opts.Thread,
 		RegulatoryLocation: opts.RegulatoryLocation, RegulatoryCountryCode: opts.RegulatoryCountryCode,
 		TermsAndConditions: opts.TermsAndConditions, Progress: progress,
+		CATs: opts.CATs, JointFabric: opts.JointFabric, Timeout: opts.PASETimeout,
+		CASEConnectionTimeout: opts.CASEConnectionTimeout, CASEConnectionTiming: opts.CASEConnectionTiming,
 	}
 	if o.OnAttestationFailure.Decide == nil && o.OnAttestationFailure.OnFailure == nil {
 		o.OnAttestationFailure = attestation.Reject()

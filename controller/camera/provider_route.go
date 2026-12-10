@@ -119,7 +119,7 @@ func providerSend[R ProviderRequest](ctx context.Context, p *Provider, req R) (r
 // as [Service.StopSession] announces one. requestedBy is the owner
 // asking (the zero Owner for none). After the service's Close it is [ErrClosed], as
 // [Service.StopSession] is. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2303-2321 at
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2302-2316 at
 // 0bd06f2.
 func (p *Provider) EndSession(ctx context.Context, req wpdef.EndSessionRequest, requestedBy Owner) error {
 	if p.s.isClosed() {

@@ -116,7 +116,7 @@ func nestedDER(depth int) []byte {
 	return der
 }
 
-// TestDERDepthIsBounded pins the nesting bound of derDecodeRec: a CRL
+// TestDERDepthIsBounded pins the nesting bound of crlDecoder: a CRL
 // nested 1000 levels deep is refused as malformed (matter.js's recursive
 // DerCodec.#decodeRec, DerCodec.ts:429-442, throws a RangeError that
 // #processRevocationPoint turns into a rejected point; in Go the stack

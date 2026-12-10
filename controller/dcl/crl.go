@@ -49,7 +49,7 @@ const (
 	derKeyIdentifier = 0x80
 	// derMaxLengthBytes is MAX_LENGTH_BYTES (DerCodec.ts:16).
 	derMaxLengthBytes = 6
-	// derMaxDepth bounds the nesting derDecodeRec descends; a CRL nests
+	// derMaxDepth bounds the nesting crlDecoder descends; a CRL nests
 	// four or five levels. matter.js's #decodeRec (DerCodec.ts:429-442) is
 	// unbounded: a nesting deep enough throws a RangeError there, which
 	// #processRevocationPoint's catch turns into a rejected point — in Go
@@ -105,6 +105,16 @@ func bitString(n derNode) (padding byte, bits []byte) {
 		return 0, nil
 	}
 	return n.Bytes[0], n.Bytes[1:]
+}
+
+// content is a node's content as DerCodec's DerNode holds it (_bytes): a
+// BIT STRING's without its unused-bits octet (DerCodec.ts:431-434).
+func content(n derNode) []byte {
+	if n.Tag == derBitString {
+		_, bits := bitString(n)
+		return bits
+	}
+	return n.Bytes
 }
 
 // derEncode is DerCodec.encode of a decoded node: its tag, the minimal
@@ -208,15 +218,15 @@ func canonicalName(name []byte) ([]string, error) {
 			if value != nil && slices.Contains(directoryStringTags, value.Tag) {
 				text = strings.ToLower(strings.Join(strings.Fields(string(value.Bytes)), " "))
 			} else {
-				tag, content := "undefined", []byte{}
+				tag, raw := "undefined", []byte{}
 				if value != nil {
-					tag, content = strconv.Itoa(int(value.Tag)), value.Bytes
+					tag, raw = strconv.Itoa(int(value.Tag)), content(*value)
 				}
-				text = tag + ":" + strings.ToLower(hexUpper(content))
+				text = tag + ":" + strings.ToLower(hexUpper(raw))
 			}
 			var typeHex string
 			if typ != nil {
-				typeHex = strings.ToLower(hexUpper(typ.Bytes))
+				typeHex = strings.ToLower(hexUpper(content(*typ)))
 			}
 			attrs = append(attrs, typeHex+"="+text)
 		}
@@ -366,7 +376,7 @@ func (r *crlParseResult) readExtensions(tbs []derNode) error {
 			if len(ext.Elements) < 2 {
 				continue
 			}
-			oid := strings.ToLower(hexUpper(ext.Elements[0].Bytes))
+			oid := strings.ToLower(hexUpper(content(ext.Elements[0])))
 			if isCritical(ext) && !slices.Contains(knownCRLExtensions, oid) {
 				r.unsupported(oid)
 			}
@@ -390,7 +400,7 @@ func (r *crlParseResult) readAuthorityKeyID(ext derNode) error {
 	if len(ext.Elements) > 2 {
 		vi = 2
 	}
-	aki, err := derDecode(ext.Elements[vi].Bytes)
+	aki, err := derDecode(content(ext.Elements[vi]))
 	if err != nil {
 		return err
 	}
@@ -440,7 +450,7 @@ func (r *crlParseResult) readEntryExtensions(exts []derNode) (certificateIssuer 
 	for _, ext := range exts {
 		var oid string
 		if len(ext.Elements) > 0 {
-			oid = strings.ToLower(hexUpper(ext.Elements[0].Bytes))
+			oid = strings.ToLower(hexUpper(content(ext.Elements[0])))
 		}
 		switch {
 		case oid == oidCertificateIssuerEntry:

@@ -54,6 +54,14 @@ const DefaultMaxDepth = 32
 // when the decoder states no MaxLengthOctets.
 const DefaultLenientLengthOctets = 6
 
+// MaxLenientLengthOctets is the most length octets a decoder's
+// MaxLengthOctets may state: the length is accumulated in 64 bits.
+const MaxLenientLengthOctets = 8
+
+// ErrLengthOctets is a decoder whose MaxLengthOctets exceeds
+// [MaxLenientLengthOctets].
+var ErrLengthOctets = errors.New("der: MaxLengthOctets exceeds 8, the most a 64-bit length holds")
+
 // ErrTruncated is input that ends inside an element's identifier, length
 // or content.
 var ErrTruncated = errors.New("DER data is truncated")
@@ -72,7 +80,9 @@ type Decoder struct {
 	// MaxDepth bounds the nesting; 0 is [DefaultMaxDepth].
 	MaxDepth int
 	// MaxLengthOctets bounds the length octets [Lenient] reads; 0 is
-	// [DefaultLenientLengthOctets]. [Strict] reads at most four.
+	// [DefaultLenientLengthOctets]. More than [MaxLenientLengthOctets] is
+	// a configuration error every Decode returns ([ErrLengthOctets]): a
+	// longer length cannot be held in 64 bits. [Strict] reads at most four.
 	MaxLengthOctets int
 	// MaxNodes bounds the nodes one Decode builds below the root; 0 is
 	// no bound beyond the input's own (every element spends at least two
@@ -97,6 +107,9 @@ func (d Decoder) Decode(data []byte) (Node, error) {
 	lengthOctets := d.MaxLengthOctets
 	if lengthOctets <= 0 {
 		lengthOctets = DefaultLenientLengthOctets
+	}
+	if lengthOctets > MaxLenientLengthOctets {
+		return Node{}, ErrLengthOctets
 	}
 	w := walk{rules: d.Rules, maxDepth: maxDepth, lengthOctets: lengthOctets, budget: budget}
 	n, _, err := w.decode(data, 0)

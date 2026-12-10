@@ -89,7 +89,7 @@ func (s *Snapshot) VendorSeed() *dcl.VendorSeed {
 
 // Vendors is every vendor the snapshot knows — the ledger's records it
 // was built with over matter.js's static vendors — in id order: matter.js
-// DclVendorInfoService.vendors (DclVendorInfoService.ts:228-231 at
+// DclVendorInfoService.vendors (DclVendorInfoService.ts:229-232 at
 // db91886c), offline.
 func (s *Snapshot) Vendors() []dcl.VendorInfo {
 	out := make([]dcl.VendorInfo, 0, len(s.vendors))

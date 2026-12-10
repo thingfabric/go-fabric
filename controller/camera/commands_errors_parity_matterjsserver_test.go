@@ -301,9 +301,13 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 			t.Fatalf("video %+v, audio %+v", a.video, a.audio)
 		}
 	})
-	// matterjs-server upper-cases a codec name the host spells; a typed
-	// codec has no spelling, so the case is that each hint reaches the
-	// policy by the wire name the offer's codecs are compared with.
+	// matterjs-server upper-cases a codec name the host spells
+	// (toOptionalCodecNames, cameraCommands.ts:134-137 at 0bd06f2; its case
+	// "upper-cases codec hints, so a lower-case name is not a hard codec
+	// failure", CameraCommandsTest.ts:622-632). A typed codec has no
+	// spelling, so the case here is that each hint reaches the policy by
+	// the wire name (wireNames.ts:16-26) the device's and the offer's
+	// codecs are compared by (CameraStreamManager.ts:266, :281).
 	t.Run("names typed codec hints by their wire names", func(t *testing.T) {
 		a := cmdErrStarted(t, func(r *StartRequest) {
 			r.Video = DemandVideo(VideoBounds{Codecs: []csdef.VideoCodecEnum{csdef.VideoCodecHevc}})

@@ -6,6 +6,7 @@ package camera_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"runtime"
 	"strings"
 	"sync"
@@ -296,6 +297,17 @@ func TestServiceOnTheFabric(t *testing.T) {
 		}
 		if _, ended := port.Ended(raw.ID); ended {
 			return errors.New("the release of no owner ended an ownerless session")
+		}
+		// Nor is it a key's scope (WC-161d): StopByKey of the zero Owner
+		// finds nothing, and a start with a Key but no Owner is refused.
+		if ended, err := svc.StopByKey(ctx, n, ep, camera.SessionRef{Key: "keyed"}); err != nil || ended {
+			return fmt.Errorf("StopByKey of the zero Owner = %v, %v; want false, nil", ended, err)
+		}
+		if _, ended := port.Ended(raw.ID); ended {
+			return errors.New("StopByKey of the zero Owner ended an ownerless session")
+		}
+		if _, err := svc.StartStream(ctx, camera.StartRequest{Node: n, Endpoint: ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, SessionRef: camera.SessionRef{Key: "lonely"}}); !errors.Is(err, camera.ErrInvalidArgument) {
+			return fmt.Errorf("a Key without an Owner: %v; want ErrInvalidArgument", err)
 		}
 		p, err := svc.Provider(n, ep)
 		if err != nil {

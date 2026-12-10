@@ -643,7 +643,8 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 
 // args checks a start against the cluster's field ranges and the rules a
 // camera_start_stream follows, and converts it. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraCommands.ts:397-552 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraCommands.ts parseStartStreamArgs
+// (from :439) at 0bd06f2.
 func (req StartRequest) args() (startArgs, error) {
 	t, err := targetOf(req.Node, req.Endpoint)
 	if err != nil {
@@ -654,6 +655,9 @@ func (req StartRequest) args() (startArgs, error) {
 	}
 	if req.Talkback && req.Offer == nil {
 		return startArgs{}, invalidArguments("Talkback requires an Offer; without one the answer decides talkback")
+	}
+	if req.Key != "" && req.Owner.IsZero() {
+		return startArgs{}, invalidArguments("Key needs an Owner: a key names a session within its owner's")
 	}
 	if req.Key != "" && jsLength(req.Key) > clientSessionKeyMaxLength {
 		return startArgs{}, invalidArguments("Key must be a string of 1 to %d characters", clientSessionKeyMaxLength)
@@ -719,8 +723,8 @@ func checkResolution(r *csdef.VideoResolutionStruct, field string) (resolution, 
 // value, 0 for an unstated (nil) one — every range's floor is at least 1,
 // so 0 stays free to mean unstated inside the policy (a package test
 // holds every hint range's floor at 1 or more). Mirrors
-// matterjs-server's toOptionalNumber (cameraCommands.ts:378-382 at
-// 0bd06f2): undefined is unstated, a stated value is held to the range
+// matterjs-server's toOptionalNumber (defined at cameraCommands.ts:115-119,
+// called at :378-382, at 0bd06f2): undefined is unstated, a stated value is held to the range
 // fieldRange takes from the constraint (cameraFieldRanges.ts:48-56).
 func checkRange[T ~uint8 | ~uint16 | ~uint32](v *T, field string, r fieldRange) (int, error) {
 	if v == nil {
@@ -735,7 +739,8 @@ func checkRange[T ~uint8 | ~uint16 | ~uint32](v *T, field string, r fieldRange) 
 }
 
 // hints converts the video bounds. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraCommands.ts:427-458 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraCommands.ts parseVideoHints
+// (:372-407) at 0bd06f2.
 func (b VideoBounds) hints() (*videoHints, []string, error) {
 	r := cameraFieldRanges
 	minFrameRate, err := checkRange(b.MinFrameRate, "Video.MinFrameRate", r.minFrameRate)
@@ -774,7 +779,8 @@ func (b VideoBounds) hints() (*videoHints, []string, error) {
 }
 
 // hints converts the audio values. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraCommands.ts:460-475 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraCommands.ts parseAudioHints
+// (:409-425) at 0bd06f2.
 func (b AudioBounds) hints() (*audioHints, error) {
 	r := cameraFieldRanges
 	channelCount, err := checkRange(b.ChannelCount, "Audio.ChannelCount", r.channelCount)

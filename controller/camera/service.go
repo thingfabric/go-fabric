@@ -160,7 +160,10 @@ func (o Owner) String() string {
 }
 
 // SessionRef names a session by its owner and the owner's own name for
-// it, its key ("" for none), as [Service.StopByKey] takes it.
+// it, its key ("" for none), as [Service.StopByKey] takes it. A key is
+// its owner's: the zero Owner is no name, so it holds no key — a start
+// stating a Key without an Owner is refused, and StopByKey of the zero
+// Owner finds nothing (review C #161).
 type SessionRef struct {
 	Owner Owner
 	Key   string
@@ -472,7 +475,7 @@ func (s *Service) ReleaseStream(ctx context.Context, node *client.Node, endpoint
 // none: the zero Owner); the end is announced to the session's owner naming it. After
 // Close, which ended the service's sessions, it is [ErrClosed] and sends
 // nothing (review II, R2-P1-cam-b-04). Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2243-2269 at
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2242-2265 at
 // 0bd06f2.
 func (s *Service) StopSession(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber, id uint16, requestedBy Owner) (bool, error) {
 	if s.isClosed() {
@@ -488,7 +491,8 @@ func (s *Service) StopSession(ctx context.Context, node *client.Node, endpoint d
 // StopByKey stops the session ref names — the one ref.Owner started with
 // ref.Key — on the node and endpoint; a start still running is cancelled (its StartStream fails)
 // and this answers once it gave up. false when the key names no session
-// of the owner, or the camera held none. After Close, which ended the
+// of the owner, or the camera held none; false, without a search, for the
+// zero Owner, which holds no key ([SessionRef]). After Close, which ended the
 // service's sessions, it is [ErrClosed] and sends nothing (review II,
 // R2-P6-api-2207). Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2213-2230 at
@@ -501,18 +505,24 @@ func (s *Service) StopByKey(ctx context.Context, node *client.Node, endpoint dat
 	if err != nil {
 		return false, err
 	}
+	if ref.Owner.IsZero() {
+		return false, nil
+	}
 	return s.m.stopStreamByKey(ctx, t, ref.Owner.name, ref.Key)
 }
 
 // Release ends every session owner holds or is starting, as a host does
-// when the owner goes away; the zero Owner (no owner) ends nothing — the
-// sessions started without an owner are no one's to release; only EndSession lowers a stream's
+// when the owner goes away; only EndSession lowers a stream's
 // ReferenceCount. After Close it stays callable — the one camera-acting
 // method that does: Close claimed every session, so it finds none, or
 // retries the EndSession of one whose end failed at Close. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2327-2331 at
-// 0bd06f2. The EndSessions that failed, and the cleanup budget's end when
-// sessions were still ending, are returned joined (review #151).
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2327-2330 at
+// 0bd06f2. The zero Owner ends nothing: matterjs-server starts no session
+// without a connection (StartStreamArgs.connectionId, :540), so that case
+// is this module's, and a session started without an owner is no one's
+// to release — it ends by its id or Close. The EndSessions that
+// failed, and the cleanup budget's end when sessions were still ending,
+// are returned joined (review #151).
 func (s *Service) Release(ctx context.Context, owner Owner) error {
 	if owner.IsZero() {
 		return nil

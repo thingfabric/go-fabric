@@ -133,6 +133,16 @@ func TestLengthForms(t *testing.T) {
 	if _, err := (Decoder{Rules: Lenient, MaxLengthOctets: 4}).Decode(append([]byte{0x04, 0x85, 0, 0, 0, 0, 5}, payload...)); err == nil {
 		t.Error("MaxLengthOctets 4 read a five-octet length")
 	}
+	// More than eight length octets cannot be held in 64 bits: the decoder
+	// refuses the configuration on every input (review C, C-S3 N3).
+	for _, rules := range []Rules{Lenient, Strict} {
+		if _, err := (Decoder{Rules: rules, MaxLengthOctets: MaxLenientLengthOctets + 1}).Decode([]byte{0x04, 0x01, 0x00}); !errors.Is(err, ErrLengthOctets) {
+			t.Errorf("MaxLengthOctets %d: %v; want ErrLengthOctets", MaxLenientLengthOctets+1, err)
+		}
+	}
+	if _, err := (Decoder{Rules: Lenient, MaxLengthOctets: MaxLenientLengthOctets}).Decode(append([]byte{0x04, 0x88, 0, 0, 0, 0, 0, 0, 0, 5}, payload...)); err != nil {
+		t.Errorf("MaxLengthOctets 8 refused an eight-octet length: %v", err)
+	}
 	long := EncodeContent(0x04, bytes.Repeat([]byte{7}, 300))
 	for _, rules := range []Rules{Strict, Lenient} {
 		if n, err := (Decoder{Rules: rules}).Decode(long); err != nil || len(n.Bytes) != 300 {

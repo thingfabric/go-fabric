@@ -135,6 +135,9 @@ type (
 	// acknowledges of a device's terms and conditions
 	// ([commissioner.TermsAndConditionsAcknowledgement]).
 	TermsAndConditionsAcknowledgement = commissioner.TermsAndConditionsAcknowledgement
+	// JointFabricOptions turns on Joint Commissioning for a pairing
+	// ([commissioner.JointFabricOptions], [PairOptions].JointFabric).
+	JointFabricOptions = commissioner.JointFabricOptions
 	// DiscoveryIdentifier selects the commissionable nodes a discovery
 	// looks for ([discovery.Identifier]).
 	DiscoveryIdentifier = discovery.Identifier
