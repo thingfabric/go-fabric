@@ -97,7 +97,8 @@ jobs:
   # The bridge's TCP listener, the port pair it binds and the fabrictest
   # devices consumers start on Windows (#732): Go spells "address in use"
   # differently there (internal/portbind), and Windows excludes TCP port
-  # ranges UDP does not share. go test directly, not a make target: the
+  # ranges UDP does not share; and transport/udp's per-interface multicast
+  # send, which takes IPV6_MULTICAST_IF there (#741). go test directly, not a make target: the
   # job needs no tool beyond Go, and the runner's default shell is
   # PowerShell. The first step records the runner's excluded TCP ranges,
   # so a bind refused with WSAEACCES can be read against them. Not yet a
@@ -120,7 +121,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: go test (windows)
-        run: go test -count=1 ./transport/ ./internal/portbind/ ./transport/btp/... ./transport/message/... ./transport/mrp/... ./transport/route/... ./transport/tcp/... ./bridge/ ./fabrictest/...
+        run: go test -count=1 ./transport/... ./internal/portbind/ ./bridge/ ./fabrictest/...
 
   apidiff:
     name: apidiff
