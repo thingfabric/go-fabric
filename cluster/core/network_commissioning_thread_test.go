@@ -117,13 +117,11 @@ func threadStatusOf(t *testing.T, err error) im.StatusCode {
 
 func newThreadNC(t *testing.T, br *simBorderRouter, armed *bool, crumbs *[]uint64) *ThreadNetworkCommissioning {
 	t.Helper()
-	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-		BorderRouter: br, FailSafe: func() (datatype.FabricIndex, bool) { return 0, *armed },
-		SetBreadcrumb: func(v uint64) { *crumbs = append(*crumbs, v) },
-	})
+	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{BorderRouter: br})
 	if err != nil {
 		t.Fatal(err)
 	}
+	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 0, *armed }, func(v uint64) { *crumbs = append(*crumbs, v) })
 	return n
 }
 

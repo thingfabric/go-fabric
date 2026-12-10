@@ -53,14 +53,6 @@ type ManagementConfig struct {
 	// SetPendingDatasetRequest (chip reads GetPanChangeSupported,
 	// :122-125, :253-256).
 	Features tbrm.Feature
-	// FailSafe reports whether the node's fail-safe is armed and for which
-	// fabric (GeneralCommissioning.FailSafeFabric);
-	// SetActiveDatasetRequest needs it armed for the accessing fabric
-	// (:212-215). Nil reads as disarmed until [ManagementServer.AttachFailSafe].
-	FailSafe func() (datatype.FabricIndex, bool)
-	// SetBreadcrumb writes GeneralCommissioning's Breadcrumb once an
-	// activation completed (:286-289); nil writes none.
-	SetBreadcrumb func(uint64)
 	// Logger receives what chip logs (LogErrorOnFailure, :321) and the
 	// refreshes that fail; slog.Default when nil. A dataset is never
 	// logged.
@@ -150,7 +142,6 @@ func NewManagement(ctx context.Context, cfg ManagementConfig) (*ManagementServer
 	}
 	s := &ManagementServer{
 		br: cfg.BorderRouter, panChange: cfg.Features&tbrm.FeaturePanChange != 0, logger: cfg.Logger,
-		failSafe: cfg.FailSafe, setBreadcrumb: cfg.SetBreadcrumb,
 	}
 	if s.logger == nil {
 		s.logger = slog.Default()
@@ -187,7 +178,10 @@ func (s *ManagementServer) BorderRouter() tbrm.BorderRouter { return s.br }
 // which fabric (FailSafeContext::IsFailSafeArmed(accessingFabricIndex),
 // :212) and the Breadcrumb an activation writes
 // (BreadCrumbTracker::SetBreadCrumb, :288). The node calls it as the
-// endpoint joins its topology.
+// endpoint joins its topology; it is the one way in, and until it the
+// fail-safe reads as disarmed and no Breadcrumb is written.
+// SetActiveDatasetRequest needs the fail-safe armed for the accessing
+// fabric (:212-215).
 func (s *ManagementServer) AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
