@@ -1052,6 +1052,30 @@ Pinned by `TestSceneRecall` (`cluster/light`) and
 `TestScenesRecallThroughTheServersApplier` (`cluster/core`). Retire each
 bullet when matter.js changes the corresponding line.
 
+### BD-Matter-ColorControl-SceneRecallRollback — a recall the device refuses rolls ColorControl back
+
+matter.js applies a scene best-effort: `#applySceneAttributeValues` calls each
+cluster's apply function and only logs a rejected one
+(`packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:897-924`,
+the `logger.warn` at `:918-922`, pin `db91886c`), with no rollback; the recall
+then marks the scene active and answers Success (`:461-462`). Its
+ColorControl apply crops or ignores a value and rejects none
+(`packages/node/src/behaviors/color-control/ColorControlServer.ts:1824-1909`);
+whether its transaction discards a thrown apply's earlier changes was not
+read. connectedhomeip stops at the first failing cluster without rollback and
+answers the error (`src/app/clusters/scenes-server/SceneTableImpl.cpp:280-306`,
+`ScenesManagementCluster.cpp:340-343`, `:814-827`, pin `6170af84`). Here
+`SceneValuesApplier.MatterApplySceneValues` returns the apply's error, the
+scenes server logs it at Warn, applies the other clusters and answers Success
+with the scene active, as matter.js does — but
+`light.ColorControlServer.MatterApplySceneValues` first rolls its own state
+back to where the recall started, as its `MatterInvoke` does for a failed
+command, because an attribute must not report a value the host refused to
+apply; the wire status still follows matter.js. Pinned by
+`TestRefusedSceneApplyRollsBack` (`cluster/light`) and
+`TestScenesRecallGoesOnPastARefusedApply` (`cluster/core`). Review finding
+#146, wave B.
+
 ### BD-Matter-ColorControl-XYToHS — a switch from x/y to hue and saturation converts with xyToHsv
 
 matter.js ColorControlServer `switchColorMode`
@@ -10325,7 +10349,7 @@ Here stable keys are one flat namespace over all partitions and depths (`endpoin
 
 ### BD-Matter-Messages-RemovedFabricTakenDown — a removed fabric's queued messages are taken down at the display, after the removal
 
-Neither reference takes a message down when its fabric goes: matter.js's `MessagesServer` is the empty class (`packages/node/src/behaviors/messages/MessagesServer.ts` at `b25ed960`, no fabric and no cancel in it), and connectedhomeip's Messages server has no fabric-removal handler (`src/app/clusters/messages-server/messages-server.cpp` at `6170af84`; the delegate calls `:392-393`, `:437`). Here `Messages.RemoveFabric` / `MatterDropFabric` calls the host's `MessagePresenter.CancelMessage` once for every queued message of the fabric after the removal, one after the other on a goroutine of the server's, off the removal path (decision 624), and holds each id against another fabric's present until its cancel returned; a refusal is logged (`matter.messages.take_down_refused`, to `Messages.SetLogger`'s logger) and `MatterDropFabric` answers nil (`cluster/core/messages.go`). A cancel that never returns keeps the ids of every later removal held, and a cancel may reach the host after the node's Stop returned. Review II, R4-fsm-4103, owner decisions 598, 624, 628. Pinned by `cluster/core:TestMessagesRemoveFabricTakesItsMessagesDown`, `TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned`, `TestMessagesRemoveFabricDoesNotWaitForThePresenter`. Reason: a message of a fabric that is gone must not stay on the display, and the host's display must not stall the fabric's teardown. Register row above.
+Neither reference takes a message down when its fabric goes: matter.js's `MessagesServer` is the empty class (`packages/node/src/behaviors/messages/MessagesServer.ts` at `b25ed960`, no fabric and no cancel in it), and connectedhomeip's Messages server has no fabric-removal handler (`src/app/clusters/messages-server/messages-server.cpp` at `6170af84`; the delegate calls `:392-393`, `:437`). Here `Messages.MatterDropFabric` calls the host's `MessagePresenter.CancelMessage` once for every queued message of the fabric after the removal, one after the other on a goroutine of the server's, off the removal path (decision 624), and holds each id against another fabric's present until its cancel returned; a refusal is logged (`matter.messages.take_down_refused`, to `Messages.SetLogger`'s logger) and `MatterDropFabric` answers nil (`cluster/core/messages.go`). A cancel that never returns keeps the ids of every later removal held, and a cancel may reach the host after the node's Stop returned. Review II, R4-fsm-4103, owner decisions 598, 624, 628. Pinned by `cluster/core:TestMessagesRemoveFabricTakesItsMessagesDown`, `TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned`, `TestMessagesRemoveFabricDoesNotWaitForThePresenter`. Reason: a message of a fabric that is gone must not stay on the display, and the host's display must not stall the fabric's teardown. Register row above.
 
 ### BD-Matter-Camera-LostRequestorEndsSessions — a requestor the node proved lost has its WebRTC sessions ended
 

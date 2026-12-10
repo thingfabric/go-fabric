@@ -205,11 +205,10 @@ func powerSourceServers(src any, mc contract.MeasurementContext) []contract.Clus
 	if sel.Wired {
 		supply = WiredSupply{Current: sel.WiredCurrent}
 	}
-	ps, err := NewPowerSource(PowerSourceConfig{Supply: supply})
+	ps, err := NewPowerSource(PowerSourceConfig{Supply: supply, Replaceability: sel.BatteryReplaceability})
 	if err != nil {
 		return nil
 	}
-	ps.replaceability = sel.BatteryReplaceability
 	ps.SetEndpoint(mc.EndpointID)
 	return []contract.ClusterServer{ps}
 }

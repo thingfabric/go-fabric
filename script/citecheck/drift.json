@@ -1409,7 +1409,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 288,
+    "line": 289,
     "citation": "window-covering-cluster.element.ts:130-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "OperationalStatus",
@@ -1418,7 +1418,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 880,
+    "line": 945,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "db91886c",

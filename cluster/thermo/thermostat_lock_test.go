@@ -20,13 +20,13 @@ import (
 // echoSink is a Sink whose calls run the given functions; a nil function
 // consents.
 type echoSink struct {
-	mode     func(mode uint8)
+	mode     func(mode uint8) error
 	setpoint func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange)
 }
 
 func (e *echoSink) SetSystemMode(_ context.Context, mode uint8) error {
 	if e.mode != nil {
-		e.mode(mode)
+		return e.mode(mode)
 	}
 	return nil
 }

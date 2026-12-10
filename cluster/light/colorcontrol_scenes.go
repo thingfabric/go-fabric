@@ -32,9 +32,28 @@ import (
 // The hue of a hue and saturation scene comes from its EnhancedCurrentHue,
 // the one hue attribute with the "S" quality, as this module recalled it
 // before.
-func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
+//
+// A step the host's writer refuses ends the apply: the server rolls its
+// state back to where the recall started, as [ColorControlServer.MatterInvoke]
+// does for a failed command, and returns the error; the scenes server
+// logs it and still answers Success, as matter.js does. matter.js has no
+// such rollback (BD-Matter-ColorControl-SceneRecallRollback).
+func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
+	s.mu.Lock()
+	prev, gen := s.st, s.setGen
+	s.mu.Unlock()
+	if err := s.applyScene(ctx, values, transitionMs); err != nil {
+		s.rollback(prev, gen)
+		return err
+	}
+	return nil
+}
+
+// applyScene is [ColorControlServer.MatterApplySceneValues] without its
+// rollback; the caller holds s.cmd.
+func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	tenths := float64(min(int64(transitionMs/100), maxTransitionTime))
 
 	mode := ColorModeHueSaturation
@@ -54,17 +73,16 @@ func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values 
 		if v, ok := values[ccdef.AttrColorLoopTime]; ok {
 			loopTime = v
 		}
-		_ = s.colorLoopSet(ctx, ccdef.ColorLoopSetRequest{
+		return s.colorLoopSet(ctx, ccdef.ColorLoopSetRequest{
 			UpdateFlags: ccdef.UpdateFlagsUpdateDirection | ccdef.UpdateFlagsUpdateTime | ccdef.UpdateFlagsUpdateAction,
 			Action:      ccdef.ColorLoopActionActivateFromEnhancedCurrentHue,
 			Direction:   ccdef.ColorLoopDirectionEnum(min(direction, 1)), //nolint:gosec // bounded by min
 			Time:        uint16(min(loopTime, maxEnhancedHueValue)),      //nolint:gosec // bounded by min
 			OptionsMask: ccdef.OptionsExecuteIfOff, OptionsOverride: ccdef.OptionsExecuteIfOff,
 		})
-		return
 	}
 	if !s.supportsColorMode(mode) {
-		return
+		return nil
 	}
 
 	sat, hasSat := values[ccdef.AttrCurrentSaturation]
@@ -73,32 +91,44 @@ func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values 
 	switch mode {
 	case ColorModeHueSaturation:
 		if !hasSat {
-			return
+			return nil
 		}
-		if s.setEnhancedColorMode(ctx, ColorModeHueSaturation) != nil {
-			return
+		if err := s.setEnhancedColorMode(ctx, ColorModeHueSaturation); err != nil {
+			return err
 		}
 		if hasEHue {
-			_ = s.moveToHueLogic(float64(min(ehue>>8, maxHueValue)), ccdef.DirectionShortest, tenths, false)
+			if err := s.moveToHueLogic(float64(min(ehue>>8, maxHueValue)), ccdef.DirectionShortest, tenths, false); err != nil {
+				return err
+			}
 		}
-		_ = s.moveToSaturationLogic(float64(sat), tenths)
+		return s.moveToSaturationLogic(float64(sat), tenths)
 	case ColorModeXY:
 		x, okX := values[ccdef.AttrCurrentX]
 		y, okY := values[ccdef.AttrCurrentY]
-		if !okX || !okY || s.setEnhancedColorMode(ctx, ColorModeXY) != nil {
-			return
+		if !okX || !okY {
+			return nil
 		}
-		_ = s.moveToColorLogic(float64(min(x, maxCIEXYValue)), float64(min(y, maxCIEXYValue)), tenths)
+		if err := s.setEnhancedColorMode(ctx, ColorModeXY); err != nil {
+			return err
+		}
+		return s.moveToColorLogic(float64(min(x, maxCIEXYValue)), float64(min(y, maxCIEXYValue)), tenths)
 	case ColorModeColorTemperature:
 		ct, ok := values[ccdef.AttrColorTemperatureMireds]
-		if !ok || s.setEnhancedColorMode(ctx, ColorModeColorTemperature) != nil {
-			return
+		if !ok {
+			return nil
 		}
-		_ = s.moveToColorTemperatureLogic(float64(min(ct, uint64(maxTemperatureMireds))), tenths)
+		if err := s.setEnhancedColorMode(ctx, ColorModeColorTemperature); err != nil {
+			return err
+		}
+		return s.moveToColorTemperatureLogic(float64(min(ct, uint64(maxTemperatureMireds))), tenths)
 	case ColorModeEnhancedHueSaturation:
-		if !hasEHue || !hasSat || s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation) != nil {
-			return
+		if !hasEHue || !hasSat {
+			return nil
 		}
-		_ = s.moveToHueAndSaturationLogic(float64(ehue), float64(sat), tenths, true)
+		if err := s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation); err != nil {
+			return err
+		}
+		return s.moveToHueAndSaturationLogic(float64(ehue), float64(sat), tenths, true)
 	}
+	return nil
 }

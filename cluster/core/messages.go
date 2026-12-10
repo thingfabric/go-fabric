@@ -37,7 +37,7 @@ type MessagePresenter interface {
 	PresentMessage(ctx context.Context, msg messagesdef.MessageStruct) error
 	// CancelMessage takes a queued or presented message down: at a
 	// CancelMessagesRequest, and for every queued message of a fabric
-	// after the fabric was removed ([Messages.RemoveFabric]). The
+	// after the fabric was removed ([Messages.MatterDropFabric]). The
 	// removal's calls run after the removal, one after the other on a
 	// goroutine of the server's, so the fabric's teardown and the
 	// command's answer do not wait for them; until a call returned, no
@@ -734,29 +734,32 @@ func (m *Messages) Complete(id []byte, outcome MessageOutcome) bool {
 	return true
 }
 
-// RemoveFabric drops a removed fabric's messages, as matter.js strips a
+// MatterDropFabric implements [contract.FabricScopedState]: it drops a
+// removed fabric's messages, as matter.js strips a
 // departed fabric's fabric-scoped attribute entries
 // (packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:41-73,
 // the filter at :62-68, and :114-123;
-// [Binding.RemoveFabric]). No event is emitted: the fabric that would
+// [Binding.MatterDropFabric]). No event is emitted: the fabric that would
 // read it is gone.
 //
 // The presenter takes each dropped message down ([MessagePresenter]
 // CancelMessage, once per message by the removal), so the display and the
 // queue agree as they do for a removed fabric's present still at the
 // presenter. The cancels run after the drop, off the removal path:
-// RemoveFabric returns once the queue dropped the messages, and a
+// MatterDropFabric returns once the queue dropped the messages, and a
 // goroutine of the server's runs the removals' cancels one after the
 // other, so a presenter that blocks stalls neither the fabric's teardown
 // nor the command's answer (decision 624). Until a cancel returned its id stays held: another
 // fabric's present of it is refused meanwhile, so the cancel never takes
-// that fabric's display down (review II, R4-fsm-4103, decision 598).
-func (m *Messages) RemoveFabric(fabricIndex datatype.FabricIndex) {
-	m.removeFabric(context.Background(), fabricIndex)
+// that fabric's display down (review II, R4-fsm-4103, decision 598). The
+// queue is memory only, so the drop always lands and answers nil.
+func (m *Messages) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+	m.removeFabric(ctx, fabricIndex)
+	return nil
 }
 
-// removeFabric is RemoveFabric with ctx, without its cancellation, for
-// the presenter's cancels (takeDownRemoved).
+// removeFabric is MatterDropFabric's drop, with ctx without its
+// cancellation for the presenter's cancels (takeDownRemoved).
 func (m *Messages) removeFabric(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	m.mu.Lock()
 	for _, f := range m.inFlight {
@@ -842,14 +845,6 @@ func (m *Messages) cancelRemoved(ctx context.Context, id []byte) (err error) {
 		}
 	}()
 	return m.presenter.CancelMessage(ctx, slices.Clone(id))
-}
-
-// MatterDropFabric implements [contract.FabricScopedState]
-// ([Messages.RemoveFabric]): the queue is memory only, so the drop always
-// lands and answers nil. The presenter's take-down runs after it.
-func (m *Messages) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
-	m.removeFabric(ctx, fabricIndex)
-	return nil
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics

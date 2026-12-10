@@ -3,7 +3,10 @@
 
 package otbr
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 // Code classifies an [Error], matter.js's OtbrRestErrorCode
 // (packages/thread-br-client/src/otbr-rest/OtbrRestError.ts:9-15 at
@@ -46,6 +49,14 @@ func (e *Error) Error() string {
 }
 
 func (e *Error) Unwrap() error { return e.Cause }
+
+// Is makes an [Error] of [CodeUnsupported] match [errors.ErrUnsupported]:
+// the endpoint is missing from this firmware, the one failure a caller of
+// the border router port — which knows no otbr type — may read as "not
+// served" rather than as a failed read.
+func (e *Error) Is(target error) bool {
+	return target == errors.ErrUnsupported && e.Code == CodeUnsupported
+}
 
 // protocolError is a [CodeProtocol] error.
 func protocolError(format string, args ...any) *Error {

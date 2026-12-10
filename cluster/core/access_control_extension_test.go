@@ -271,10 +271,10 @@ func TestAccessControl_Extension_Write_TooLarge(t *testing.T) {
 	}
 }
 
-// TestAccessControl_RemoveFabricExtension_PurgesEntry verifies that
-// RemoveFabricExtension deletes the fabric's stored Extension entry and
+// TestAccessControl_DropFabric_PurgesEntry verifies that
+// MatterDropFabric deletes the fabric's stored Extension entry and
 // bumps DataVersion.
-func TestAccessControl_RemoveFabricExtension_PurgesEntry(t *testing.T) {
+func TestAccessControl_DropFabric_PurgesEntry(t *testing.T) {
 	t.Parallel()
 
 	ac := newAccessControl(t)
@@ -285,7 +285,9 @@ func TestAccessControl_RemoveFabricExtension_PurgesEntry(t *testing.T) {
 	}
 	before := ac.MatterDataVersion()
 
-	ac.RemoveFabricExtension(1)
+	if err := ac.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Error(err)
+	}
 
 	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
@@ -296,21 +298,21 @@ func TestAccessControl_RemoveFabricExtension_PurgesEntry(t *testing.T) {
 		t.Fatalf("Extension read-back type = %T, want []core.AccessControlExtensionEntry", v)
 	}
 	if len(got) != 0 {
-		t.Errorf("Extension entries after RemoveFabricExtension = %d, want 0", len(got))
+		t.Errorf("Extension entries after MatterDropFabric = %d, want 0", len(got))
 	}
 	if after := ac.MatterDataVersion(); after == before {
-		t.Errorf("DataVersion did not change after RemoveFabricExtension: still %d", after)
+		t.Errorf("DataVersion did not change after MatterDropFabric: still %d", after)
 	}
 }
 
-// TestAccessControl_RemoveFabricExtension_ReusedFabricIndexDoesNotInheritStaleData
+// TestAccessControl_DropFabric_ReusedFabricIndexDoesNotInheritStaleData
 // reproduces the scenario the finding named directly: controller A is
 // commissioned on fabric index 1 and writes Extension metadata; the
 // operator removes it; controller B is later commissioned and assigned
 // the SAME fabric index (indices are reused — AddNOC allocates from the
 // store's free indices). B must read back an empty Extension list, not
 // A's leftover data.
-func TestAccessControl_RemoveFabricExtension_ReusedFabricIndexDoesNotInheritStaleData(t *testing.T) {
+func TestAccessControl_DropFabric_ReusedFabricIndexDoesNotInheritStaleData(t *testing.T) {
 	t.Parallel()
 
 	ac := newAccessControl(t)
@@ -320,7 +322,9 @@ func TestAccessControl_RemoveFabricExtension_ReusedFabricIndexDoesNotInheritStal
 	}
 
 	// Controller A is unpaired: RemoveFabric's teardown purges fabric 1.
-	ac.RemoveFabricExtension(1)
+	if err := ac.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Error(err)
+	}
 
 	// Controller B is commissioned and assigned the same fabric index 1.
 	ctxB := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
@@ -337,16 +341,18 @@ func TestAccessControl_RemoveFabricExtension_ReusedFabricIndexDoesNotInheritStal
 	}
 }
 
-// TestAccessControl_RemoveFabricExtension_NoEntryIsNoop verifies that
+// TestAccessControl_DropFabric_NoEntryIsNoop verifies that
 // purging a fabric with no stored Extension entry does not bump
 // DataVersion — a subscriber must not see a spurious change report for
 // a fabric that never wrote anything.
-func TestAccessControl_RemoveFabricExtension_NoEntryIsNoop(t *testing.T) {
+func TestAccessControl_DropFabric_NoEntryIsNoop(t *testing.T) {
 	t.Parallel()
 
 	ac := newAccessControl(t)
 	before := ac.MatterDataVersion()
-	ac.RemoveFabricExtension(3)
+	if err := ac.MatterDropFabric(context.Background(), 3); err != nil {
+		t.Error(err)
+	}
 	if after := ac.MatterDataVersion(); after != before {
 		t.Errorf("DataVersion changed (%d -> %d) purging a fabric with no Extension entry", before, after)
 	}
@@ -397,7 +403,9 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 		t.Fatalf("after restart: %+v, want the written entry on fabric 2", got)
 	}
 
-	rebooted.RemoveFabricExtension(2)
+	if err := rebooted.MatterDropFabric(context.Background(), 2); err != nil {
+		t.Error(err)
+	}
 	again, _ := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	v, _ = again.MatterRead(ctx, 0x0001)
 	if got, _ := v.([]core.AccessControlExtensionEntry); len(got) != 0 {

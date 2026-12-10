@@ -3126,7 +3126,7 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 	// matter_group_key_map, matter_acl_entries). Clear any pending
 	// commissioning state that belongs to this fabric so a subsequent pair
 	// attempt does not reuse stale CSR / trust-root state. Mirrors matter.js
-	// FabricManager.ts:241-248 #handleFabricDeleted which calls
+	// FabricManager.ts:291-302 #handleFabricDeleted (at db91886c) which calls
 	// fabric.storage?.clearAll() for all fabric-scoped in-memory state.
 	// Also bumps DataVersion — see [OperationalCredentials.NotifyFabricRemoved],
 	// which every fabric-removal surface (this wire command, REST revoke,

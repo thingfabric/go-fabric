@@ -298,21 +298,21 @@ func (s *Server) HandleDptzRelativeMove(fn func(ctx context.Context, req DptzRel
 // the typed handlers do not reach (cluster/camera AvSettings).
 type Host interface {
 	// AddMoveCapableVideoStream adds an allocated stream with its
-	// default viewport to DPTZStreams.
-	AddMoveCapableVideoStream(videoStreamID uint16, viewport ViewportStruct)
+	// default viewport to DPTZStreams; a refused viewport is the error.
+	AddMoveCapableVideoStream(videoStreamID uint16, viewport ViewportStruct) error
 	// UpdateMoveCapableVideoStream sets a known stream's viewport; an
-	// unknown stream changes nothing.
-	UpdateMoveCapableVideoStream(videoStreamID uint16, viewport ViewportStruct)
+	// unknown stream changes nothing and is the error.
+	UpdateMoveCapableVideoStream(videoStreamID uint16, viewport ViewportStruct) error
 	// UpdateMoveCapableVideoStreams sets every stream's viewport, after
 	// the device's default viewport changed.
-	UpdateMoveCapableVideoStreams(viewport ViewportStruct)
+	UpdateMoveCapableVideoStreams(viewport ViewportStruct) error
 	// RemoveMoveCapableVideoStream removes a deallocated stream; an
-	// unknown one changes nothing.
-	RemoveMoveCapableVideoStream(videoStreamID uint16)
+	// unknown one changes nothing and is the error.
+	RemoveMoveCapableVideoStream(videoStreamID uint16) error
 	// PhysicalMovementComplete reports the end of the movement a
 	// command started: on success (nil) the target becomes
 	// MPTZPosition; either way MovementState returns to Idle.
-	PhysicalMovementComplete(err error)
+	PhysicalMovementComplete(err error) error
 }
 
 // Host returns the mounted server's host methods when it implements

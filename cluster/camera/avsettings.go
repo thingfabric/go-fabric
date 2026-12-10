@@ -350,9 +350,19 @@ func (a *AvSettings) setPosition(pan, tilt *int16, zoom *uint8) bool {
 
 // SetPosition records a position the device reached by itself (a local
 // change, chip's SetPan / SetTilt / SetZoom): each value with its feature
-// is set, nil leaves one as it is.
-func (a *AvSettings) SetPosition(pan, tilt *int16, zoom *uint8) {
-	_ = a.change(contract.OriginHostSet, func() []datatype.AttributeID { // a position within the int16/uint8 the schema holds
+// is set, nil leaves one as it is. A value whose feature the camera does
+// not serve changes nothing and is [specserver.ErrNotServed]; the error
+// of the store is returned too.
+func (a *AvSettings) SetPosition(pan, tilt *int16, zoom *uint8) error {
+	for _, v := range []struct {
+		set     bool
+		feature string
+	}{{pan != nil, "MPAN"}, {tilt != nil, "MTILT"}, {zoom != nil, "MZOOM"}} {
+		if v.set && !a.HasFeature(v.feature) {
+			return fmt.Errorf("%w: camera: a position without %s", specserver.ErrNotServed, v.feature)
+		}
+	}
+	return a.change(contract.OriginHostSet, func() []datatype.AttributeID {
 		if a.setPosition(pan, tilt, zoom) {
 			return []datatype.AttributeID{avdef.AttrMptzPosition}
 		}
@@ -402,36 +412,54 @@ func (a *AvSettings) NextPresetID() uint8 {
 
 // AddMoveCapableVideoStream adds an allocated stream with its default
 // viewport (:469-489).
-// A viewport the schema refuses adds nothing.
-func (a *AvSettings) AddMoveCapableVideoStream(videoStreamID uint16, viewport avdef.ViewportStruct) {
-	_ = a.change(contract.OriginHostSet, func() []datatype.AttributeID {
+// A viewport the schema refuses adds nothing and is the error.
+func (a *AvSettings) AddMoveCapableVideoStream(videoStreamID uint16, viewport avdef.ViewportStruct) error {
+	return a.change(contract.OriginHostSet, func() []datatype.AttributeID {
 		a.dptzStreams = append(a.dptzStreams, avdef.DPTZStruct{VideoStreamId: videoStreamID, Viewport: viewport})
 		return []datatype.AttributeID{avdef.AttrDptzStreams}
 	})
 }
 
 // UpdateMoveCapableVideoStream sets a known stream's viewport; an unknown
-// stream changes nothing (:491-523).
-func (a *AvSettings) UpdateMoveCapableVideoStream(videoStreamID uint16, viewport avdef.ViewportStruct) {
-	_ = a.updateStream(contract.OriginHostSet, videoStreamID, viewport) // a refused viewport changes nothing
+// stream changes nothing and is [ErrStreamNotFound] (:491-523), a viewport
+// the schema refuses the store's error.
+func (a *AvSettings) UpdateMoveCapableVideoStream(videoStreamID uint16, viewport avdef.ViewportStruct) error {
+	found, err := a.updateStreamFound(contract.OriginHostSet, videoStreamID, viewport)
+	if err == nil && !found {
+		return fmt.Errorf("%w: DPTZ stream %d", ErrStreamNotFound, videoStreamID)
+	}
+	return err
 }
 
+// updateStream sets a stream's viewport; an unknown stream changes nothing.
 func (a *AvSettings) updateStream(origin contract.Origin, videoStreamID uint16, viewport avdef.ViewportStruct) error {
-	return a.change(origin, func() []datatype.AttributeID {
+	_, err := a.updateStreamFound(origin, videoStreamID, viewport)
+	return err
+}
+
+// updateStreamFound is [AvSettings.updateStream], reporting whether the
+// stream was one of DPTZStreams when the edit ran — decided inside the
+// edit, so a concurrent removal cannot slip between the look and the set.
+func (a *AvSettings) updateStreamFound(origin contract.Origin, videoStreamID uint16, viewport avdef.ViewportStruct) (bool, error) {
+	found := false
+	err := a.change(origin, func() []datatype.AttributeID {
 		i := slices.IndexFunc(a.dptzStreams, func(s avdef.DPTZStruct) bool { return s.VideoStreamId == videoStreamID })
 		if i < 0 {
 			return nil
 		}
+		found = true
 		a.dptzStreams[i].Viewport = viewport
 		return []datatype.AttributeID{avdef.AttrDptzStreams}
 	})
+	return found, err
 }
 
 // UpdateMoveCapableVideoStreams sets every stream's viewport, after the
 // device's default viewport changed; without a stream nothing changes
-// (:525-556).
-func (a *AvSettings) UpdateMoveCapableVideoStreams(viewport avdef.ViewportStruct) {
-	_ = a.change(contract.OriginHostSet, func() []datatype.AttributeID { // a refused viewport changes nothing
+// (:525-556). A viewport the schema refuses changes nothing and is the
+// error.
+func (a *AvSettings) UpdateMoveCapableVideoStreams(viewport avdef.ViewportStruct) error {
+	return a.change(contract.OriginHostSet, func() []datatype.AttributeID {
 		if len(a.dptzStreams) == 0 {
 			return nil
 		}
@@ -443,16 +471,22 @@ func (a *AvSettings) UpdateMoveCapableVideoStreams(viewport avdef.ViewportStruct
 }
 
 // RemoveMoveCapableVideoStream removes a deallocated stream; an unknown one
-// changes nothing (:558-580).
-func (a *AvSettings) RemoveMoveCapableVideoStream(videoStreamID uint16) {
-	_ = a.change(contract.OriginHostSet, func() []datatype.AttributeID { // a shorter list the store held before
+// changes nothing and is [ErrStreamNotFound] (:558-580).
+func (a *AvSettings) RemoveMoveCapableVideoStream(videoStreamID uint16) error {
+	found := true
+	err := a.change(contract.OriginHostSet, func() []datatype.AttributeID {
 		n := len(a.dptzStreams)
 		a.dptzStreams = slices.DeleteFunc(a.dptzStreams, func(s avdef.DPTZStruct) bool { return s.VideoStreamId == videoStreamID })
 		if len(a.dptzStreams) == n {
+			found = false
 			return nil
 		}
 		return []datatype.AttributeID{avdef.AttrDptzStreams}
 	})
+	if err == nil && !found {
+		return fmt.Errorf("%w: DPTZ stream %d", ErrStreamNotFound, videoStreamID)
+	}
+	return err
 }
 
 // knownVideoStreamID reports a stream of DPTZStreams (:585-591).
@@ -499,9 +533,10 @@ func (a *AvSettings) skipTakenPresetID() {
 // is taken whatever MovementState is, and the target stays after it — a
 // second completion moves MPTZPosition back to it — and nothing times a
 // movement out: a host that never reports the completion leaves the MPTZ
-// commands BUSY (review II, R2-P6-fsm-1614, kept as chip's).
-func (a *AvSettings) PhysicalMovementComplete(err error) {
-	_ = a.change(contract.OriginHostSet, func() []datatype.AttributeID { // a target the command held to the limits
+// commands BUSY (review II, R2-P6-fsm-1614, kept as chip's). The error is
+// the store's.
+func (a *AvSettings) PhysicalMovementComplete(err error) error {
+	return a.change(contract.OriginHostSet, func() []datatype.AttributeID {
 		ids := []datatype.AttributeID{avdef.AttrMovementState}
 		if err == nil && a.setPosition(a.targetPan, a.targetTilt, a.targetZoom) {
 			ids = append(ids, avdef.AttrMptzPosition)

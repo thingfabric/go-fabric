@@ -43,6 +43,7 @@ func TestAnErrorBesideAnotherStateIsRefused(t *testing.T) {
 	}
 	rec := &countingEmitter{}
 	srv.SetMatterEventEmitter(rec)
+	srv.SetEndpoint(1) // events go out on the endpoint the server is mounted on
 	failure := opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateUnableToStartOrResume}
 	err = srv.SetAttributes(specbase.Values{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(opstate.StateStopped)})
 	if !errors.Is(err, specserver.ErrInvalidValue) {

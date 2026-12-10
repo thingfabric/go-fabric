@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package thermo
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+
+	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
+)
+
+// TestInboundSetpointReconcileRefusalIsErrSetpoints holds the ErrSetpoints
+// path of review finding #9: a host setpoint the reconcile cannot fit is
+// an error wrapping ErrSetpoints, and the setpoints stay. From a state the
+// constructor and the writes accept the reconcile always fits (MaxHeat is
+// at most MaxCool minus the deadband, violation's rule), so the test
+// widens the deadband behind the server's back to reach the refusal.
+func TestInboundSetpointReconcileRefusalIsErrSetpoints(t *testing.T) {
+	t.Parallel()
+	srv := mustServer(NewThermostat(DefaultThermostatConfig()))
+	if srv.features&tdef.FeatureAutoMode == 0 {
+		t.Fatal("the default configuration has no AUTO: no deadband to reconcile")
+	}
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	heatBefore, _ := srv.MatterRead(ctx, tdef.AttrOccupiedHeatingSetpoint)
+	coolBefore, _ := srv.MatterRead(ctx, tdef.AttrOccupiedCoolingSetpoint)
+	srv.mu.Lock()
+	srv.minSetpointDeadBand = 127 // 12.7 °C: wider than the limits leave room for
+	srv.mu.Unlock()
+	err := srv.SetOccupiedHeatingSetpoint(srv.maxHeat)
+	if !errors.Is(err, ErrSetpoints) {
+		t.Fatalf("SetOccupiedHeatingSetpoint the reconcile cannot fit: %v, want ErrSetpoints", err)
+	}
+	heat, _ := srv.MatterRead(ctx, tdef.AttrOccupiedHeatingSetpoint)
+	cool, _ := srv.MatterRead(ctx, tdef.AttrOccupiedCoolingSetpoint)
+	if heat != heatBefore || cool != coolBefore {
+		t.Errorf("a refused setpoint moved the setpoints from %v/%v to %v/%v", heatBefore, coolBefore, heat, cool)
+	}
+}
+
+// TestSetpointHoldOutsideTheEnumIsRefused holds review finding #9 for
+// SetTemperatureSetpointHold: a value outside TemperatureSetpointHoldEnum
+// is specserver.ErrInvalidValue (where the attribute is served) and
+// changes nothing.
+func TestSetpointHoldOutsideTheEnumIsRefused(t *testing.T) {
+	t.Parallel()
+	cfg := DefaultThermostatConfig()
+	off := uint8(tdef.TemperatureSetpointHoldSetpointHoldOff)
+	cfg.TemperatureSetpointHold = &off
+	srv := mustServer(NewThermostat(cfg))
+	if err := srv.SetTemperatureSetpointHold(1); err != nil {
+		t.Fatalf("SetTemperatureSetpointHold(1) served: %v", err)
+	}
+	if err := srv.SetTemperatureSetpointHold(2); !errors.Is(err, specserver.ErrInvalidValue) {
+		t.Errorf("SetTemperatureSetpointHold(2): %v, want ErrInvalidValue", err)
+	}
+	if srv.hold != 1 {
+		t.Errorf("a refused hold changed TemperatureSetpointHold to %d", srv.hold)
+	}
+}

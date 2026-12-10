@@ -169,7 +169,9 @@ func TestMessagesPresentOfARemovedFabricIsNotQueued(t *testing.T) {
 		done <- decodeAndInvoke(t, m, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "x"))
 	}()
 	<-g.entered
-	m.RemoveFabric(1)
+	if err := m.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Error(err)
+	}
 	close(g.release)
 	wantCoreStatus(t, <-done, im.StatusUnsupportedAccess)
 	if v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 0 {
@@ -251,7 +253,9 @@ func TestMessagesRemovedPresentHoldsTheIDUntilItsCancel(t *testing.T) {
 		done <- decodeAndInvoke(t, m, msgCtx(1, true), messagesdef.CmdPresentMessagesRequest, presentRequest(id, "x"))
 	}()
 	<-d.presentIn
-	m.RemoveFabric(1)
+	if err := m.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Error(err)
+	}
 	close(d.presentGo)
 	<-d.cancelIn
 	second := make(chan error, 1)

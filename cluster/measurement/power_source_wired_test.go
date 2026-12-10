@@ -117,3 +117,31 @@ func TestPowerSourceBatteryReplaceability(t *testing.T) {
 		}
 	}
 }
+
+// TestNewPowerSourceReplaceability holds review finding #170: the public
+// constructor takes the battery's replaceability, so a host building the
+// server itself serves what the materializer would; a wired supply has no
+// battery attribute to serve it on.
+func TestNewPowerSourceReplaceability(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	for _, supply := range []measurement.PowerSupply{
+		measurement.BatteryChargeLevel{Source: fakeBool{class: contract.MeasurementBattery}},
+		measurement.BatteryPercentRemaining{Source: fakeFloat{class: contract.MeasurementBattery}},
+	} {
+		ps, err := measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: supply, Replaceability: contract.BatteryFactoryReplaceable})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v, _ := ps.MatterRead(ctx, psdef.AttrBatReplaceability); v != uint8(psdef.BatReplaceabilityFactoryReplaceable) {
+			t.Errorf("%T: BatReplaceability %v, want FactoryReplaceable", supply, v)
+		}
+	}
+	wired, err := measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.WiredSupply{}, Replaceability: contract.BatteryNotReplaceable})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := wired.MatterRead(ctx, psdef.AttrBatReplaceability); ok {
+		t.Error("a wired supply serves BatReplaceability")
+	}
+}
