@@ -226,6 +226,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/im/subscription", min: 95},
 	{pkg: "thingfabric.dev/go-fabric/internal/attestids", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/internal/deepcopy", min: 99},
+	{pkg: "thingfabric.dev/go-fabric/internal/der", min: 99},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/bridgeseam",
 		min:          0,
