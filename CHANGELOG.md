@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.37.0] — 2026-12-09
+
+After v0.36.1, and breaking across the public API (PR D and its follow-ups, no deprecation window before v1.0.0): certificate verification and measurement classes, the commissioning pre-conditions, secrets declared at the setting key and contexts on every store, bridged devices addressed by an opaque device key, the operational keystore port, one status type, and `Close(ctx)` bounded by its context. Upgrading requires source changes; every entry marked **Breaking** under Changed and Removed carries its migration. Also in this release: the controller keeps the OTA updates a check found (issue 733), the `Registry.Start`/`Stop` citations of matter.js's `Peers.ts` are corrected (issue 731), and the UDP/TCP port pair of an auto-assigned port is bound again on Windows when the port is taken or excluded (issue 732).
+
 ### Added
 
 - A `Logger *slog.Logger` in the configuration of the servers that logged on the process default because they carried none (PR D, D9; ADR 0026 principle 9): `alarm.Config`, `fan.Config`, `lock.Config`, `pump.Config`, `valve.Config`, `thermo.ThermostatUIConfig` and `core.ScenesStateConfig` (the endpoint passes its own). nil logs to `slog.Default()`, as before.
@@ -8095,7 +8099,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.36.1...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/thingfabric/go-fabric/compare/v0.36.1...v0.37.0
 [0.36.1]: https://github.com/thingfabric/go-fabric/compare/v0.36.0...v0.36.1
 [0.36.0]: https://github.com/thingfabric/go-fabric/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/thingfabric/go-fabric/compare/v0.34.0...v0.35.0
