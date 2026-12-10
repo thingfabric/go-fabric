@@ -436,7 +436,7 @@ func callRecv(call *ast.CallExpr, method string) (string, bool) {
 // leave an earlier list served after a later one. Run with -race.
 // uncomparableChecker is a DependencyChecker of an uncomparable dynamic
 // type: comparing two with == panics.
-type uncomparableChecker struct{ allow []bool }
+type uncomparableChecker struct{ _ []bool }
 
 func (uncomparableChecker) RootCertificateInUse(datatype.FabricIndex, uint16) bool { return false }
 

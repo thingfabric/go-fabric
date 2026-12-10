@@ -32,7 +32,7 @@ func TestInboundSetpointReconcileRefusalIsErrSetpoints(t *testing.T) {
 	srv.mu.Lock()
 	srv.minSetpointDeadBand = 127 // 12.7 °C: wider than the limits leave room for
 	srv.mu.Unlock()
-	err := srv.SetOccupiedHeatingSetpoint(int16(srv.maxHeat))
+	err := srv.SetOccupiedHeatingSetpoint(srv.maxHeat)
 	if !errors.Is(err, ErrSetpoints) {
 		t.Fatalf("SetOccupiedHeatingSetpoint the reconcile cannot fit: %v, want ErrSetpoints", err)
 	}
