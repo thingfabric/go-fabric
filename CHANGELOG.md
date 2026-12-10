@@ -17,7 +17,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
-- `transport/udp`: `Listener.SendMulticast` sends on each interface on Windows too (issue 741). `golang.org/x/net/ipv6` applies no control message there, so the interface index the send named was ignored and every copy left on the default multicast interface; a send to an index that names no interface succeeded. On Windows the send now names each interface with `IPV6_MULTICAST_IF` before its write, under a lock held only around that pair, and refuses an index the host's interface table does not hold. Other platforms are unchanged. The `test (windows)` CI job runs `./transport/udp` again.
+- `transport/udp`: `Listener.SendMulticast` sends on each interface on Windows too (issue 741). `golang.org/x/net/ipv6` applies no control message there, so the interface index the send named was ignored and every copy left on the default multicast interface; a send to an index that names no interface succeeded. On Windows the send now names each interface with `IPV6_MULTICAST_IF` before its write, under a lock of the socket held for the send, resets the option to the default interface afterwards, and refuses an index the host's interface table does not hold. Other platforms are unchanged. The `test (windows)` CI job runs `./transport/udp` again.
 
 ## [0.37.0] — 2026-12-09
 

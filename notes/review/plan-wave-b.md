@@ -23,6 +23,7 @@ In Arbeit und nicht überplant: #739, #741, #726 — das sind **Issues mit Branc
 Reihenfolge: B-1, B-2, B-4b parallel → B-3 (ohne #75) parallel dazu → nach #726/B-2: #75-Skript → nach #739: B-4a, B-5.
 Fable liest vor dem Merge: ganz B-3; aus B-2 #107, #112, #113, #27, #56; aus B-1 #12, #146, #65 (ACL-Datei); B-4 #77.
 Release danach (v0.38.0 + Nested wegen B-5) — außenwirksam, wie üblich Owner-Wizard am Ende, nicht Teil dieses Plans.
+Release-Hinweis (#739, Review F4): `ble/bluez/central_linux_test.go` und `ble/esphome/commission_test.go` rufen seit #739 `ch.Close(ctx)`, ihre `go.mod` verlangt aber go-fabric `v0.37.0` (altes `Close()`); das nächste Nested-Release muss das `require` auf das go-fabric-Release mit #739 heben, sonst bauen die Tests ohne `replace` nicht (`nested-release-check` entfernt das `replace`).
 Fixture-Lauf chip-tool: voraussichtlich keiner (keine Kompositions-/FeatureMap-Änderung); `make surface` nach B-1 als Beleg.
 
 ## 2. Je Befund

@@ -11,11 +11,22 @@ import (
 	"golang.org/x/net/ipv6"
 )
 
-// sendOnInterface writes one datagram to dst leaving on ifi, named by the
-// IPV6_PKTINFO control message of this one write: no socket state changes,
-// so concurrent sends need no lock. The kernel refuses an index that names
-// no interface. Windows takes the other path (multicast_send_windows.go).
-func sendOnInterface(pc *ipv6.PacketConn, ifi *net.Interface, payload []byte, dst *net.UDPAddr) error {
-	_, err := pc.WriteTo(payload, &ipv6.ControlMessage{IfIndex: ifi.Index}, dst)
-	return err
+// multicastSender needs no state off Windows: the egress interface is named
+// by the IPV6_PKTINFO control message of each write, so no socket state
+// changes and concurrent sends need no lock. Windows takes the other path
+// (multicast_send_windows.go).
+type multicastSender struct{}
+
+// sendAll writes one datagram to dst on every interface of ifis, each
+// leaving on its interface; it returns how many took it and the last
+// error. The kernel refuses an index that names no interface.
+func (*multicastSender) sendAll(pc *ipv6.PacketConn, ifis []net.Interface, payload []byte, dst *net.UDPAddr) (done int, lastErr error) {
+	for _, ifi := range ifis {
+		if _, err := pc.WriteTo(payload, &ipv6.ControlMessage{IfIndex: ifi.Index}, dst); err != nil {
+			lastErr = err
+			continue
+		}
+		done++
+	}
+	return done, lastErr
 }

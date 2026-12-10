@@ -711,14 +711,18 @@ func (c *Channel) close(ctx context.Context, waitRenegotiation bool) error {
 	c.mu.Unlock()
 	c.life.end()
 	h.detach()
-	// The manager's wait is the first of the waits below; its error,
-	// ctx's, is reported after the releases.
-	waitErr := c.mgr.Close(ctx)
+	// Release first, wait after: the manager's sessions and exchanges,
+	// the BTP session (which unsubscribes C2) and the GATT connection are
+	// closed before any wait, so a handler blocked in host code holds
+	// neither the link nor Closed (#739). The manager's Close below
+	// repeats the release as a no-op and waits for its handlers.
+	releaseManager(c.mgr, ctx)
 	err := s.Close()
 	if rerr := c.releaseGATT(false); err == nil {
 		err = rerr
 	}
 	c.closeOnce.Do(func() { close(c.closed) })
+	waitErr := c.mgr.Close(ctx)
 	if waitErr == nil {
 		waitErr = waitDone(ctx, c.watched)
 	}

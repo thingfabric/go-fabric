@@ -13,8 +13,10 @@ import (
 
 // TestSendMulticastOnWindowsChoosesTheInterface pins #741 on the platform
 // whose x/net applies no control message: a send names its interface
-// through IPV6_MULTICAST_IF, so it leaves on a real interface and an index
-// that names none is refused rather than sent on the default one.
+// through IPV6_MULTICAST_IF, and an index that names none is refused
+// rather than sent on the default one. It proves that the option was set
+// and the write succeeded for each real interface — not which NIC the
+// datagram left on, which only a capture on the host's interfaces shows.
 func TestSendMulticastOnWindowsChoosesTheInterface(t *testing.T) {
 	l, err := New(Config{LocalAddr: "[::]:0"})
 	if err != nil {

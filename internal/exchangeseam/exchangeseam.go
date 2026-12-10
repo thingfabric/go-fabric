@@ -30,6 +30,15 @@
 // and completeEstablishment (NodeSession.ts:209-251 at db91886c). The
 // establishing state is the handshake's affair, not a consumer's, so it is
 // not a field of exchange.SecureSessionConfig.
+//
+// The third is the manager's release without its wait, for a transport
+// that owns a manager and must release its own resources between the two
+// (controller/ble's Channel.Close, #739): exchange.Manager.Close releases
+// and then waits for the handlers, and a transport that closed its link
+// only after that wait would hold the link for as long as a handler
+// blocked in host code. The release alone is no consumer's affair — a
+// consumer closes the manager, and Close is idempotent — so it is not a
+// method of exchange.Manager.
 package exchangeseam
 
 // The hooks, in form V: this package must not import client/exchange
@@ -68,4 +77,10 @@ var (
 	// the establishment sets off (the per-peer cap) — and only in the call
 	// that established it.
 	CompleteSecureSessionEstablishment any
+	// ReleaseManager is func(*exchange.Manager, context.Context): it
+	// marks the manager closed and closes every session and attached
+	// channel, the channels bounded by ctx, without waiting for the
+	// handlers — the release half of exchange.Manager.Close, which a
+	// later Close repeats as a no-op before its wait.
+	ReleaseManager any
 )

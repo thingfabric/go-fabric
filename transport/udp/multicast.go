@@ -113,9 +113,9 @@ func (l *Listener) membership(group net.IP, join bool) error {
 
 // SendMulticast sends one datagram to an IPv6 multicast group on port,
 // once on every up, multicast-capable interface — the set [Listener.JoinGroup]
-// joins on — choosing each egress interface per datagram (sendOnInterface:
-// the IPV6_PKTINFO control message, or IPV6_MULTICAST_IF on Windows, which
-// applies no control message, #741). It fails only when no interface took the datagram
+// joins on — choosing each egress interface per datagram
+// (multicastSender.sendAll: the IPV6_PKTINFO control message, or
+// IPV6_MULTICAST_IF on Windows, which applies no control message, #741). It fails only when no interface took the datagram
 // ([ErrNoMulticastInterface]) — matter.js GroupSession.create fails the
 // same way when its transports hold no UDP interface for the multicast
 // address (packages/protocol/src/session/GroupSession.ts:186-190 at
@@ -144,19 +144,7 @@ func (l *Listener) SendMulticast(group net.IP, port int, payload []byte) error {
 	if !ok {
 		return fmt.Errorf("%w: %v: not a kernel socket", ErrNoMulticastInterface, group)
 	}
-	pc := ipv6.NewPacketConn(uc)
-	dst := &net.UDPAddr{IP: group, Port: port}
-	var (
-		done    int
-		lastErr error
-	)
-	for _, ifi := range multicastInterfaces() {
-		if err := sendOnInterface(pc, &ifi, payload, dst); err != nil {
-			lastErr = err
-			continue
-		}
-		done++
-	}
+	done, lastErr := l.mcast.sendAll(ipv6.NewPacketConn(uc), multicastInterfaces(), payload, &net.UDPAddr{IP: group, Port: port})
 	if done == 0 {
 		if lastErr == nil {
 			return fmt.Errorf("%w: %v", ErrNoMulticastInterface, group)
