@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.37.0` (was `v0.36.0`) and are tagged `ble/bluez/v0.37.0`, `ble/esphome/v0.37.0` and `wifi/wpasupplicant/v0.37.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.37.0`. Their code and exported API did not change since `v0.36.0`.
+
 ## [0.37.0] — 2026-12-09
 
 After v0.36.1, and breaking across the public API (PR D and its follow-ups, no deprecation window before v1.0.0): certificate verification and measurement classes, the commissioning pre-conditions, secrets declared at the setting key and contexts on every store, bridged devices addressed by an opaque device key, the operational keystore port, one status type, and `Close(ctx)` bounded by its context. Upgrading requires source changes; every entry marked **Breaking** under Changed and Removed carries its migration. Also in this release: the controller keeps the OTA updates a check found (issue 733), the `Registry.Start`/`Stop` citations of matter.js's `Peers.ts` are corrected (issue 731), and the UDP/TCP port pair of an auto-assigned port is bound again on Windows when the port is taken or excluded (issue 732).
