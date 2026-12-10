@@ -142,7 +142,8 @@ func newCentral(ctx context.Context, b bus, adapter dbus.ObjectPath) (*central, 
 			c.learnAddress(path, props)
 		}
 	}
-	go c.dispatch()
+	// The signal loop lives until Close, past the constructor's ctx (WB-24a).
+	go c.dispatch() //nolint:contextcheck // the loop outlives NewCentral's ctx; each disconnect runs on a fresh bounded one
 	return c, nil
 }
 

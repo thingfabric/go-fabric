@@ -118,7 +118,7 @@
   },
   {
     "file": "ble/bluez/central_linux.go",
-    "line": 498,
+    "line": 499,
     "citation": "NobleBleChannel.ts:299-440",
     "resolved": "packages/nodejs-ble/src/NobleBleChannel.ts",
     "identifier": "openChannel",

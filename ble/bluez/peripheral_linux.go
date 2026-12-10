@@ -259,7 +259,8 @@ func newPeripheral(ctx context.Context, b bus, adapter dbus.ObjectPath, cfg peri
 		gattGone: !gatt, advGone: !advertising,
 		powered: powered, poweredKnown: poweredKnown,
 	}
-	go p.dispatch()
+	// The signal loop lives until Close, past the constructor's ctx (WB-24a).
+	go p.dispatch() //nolint:contextcheck // the loop outlives NewPeripheral's ctx; each disconnect runs on a fresh bounded one
 	return p, nil
 }
 
