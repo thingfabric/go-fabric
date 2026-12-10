@@ -66,7 +66,7 @@ func newReuseFixture(t *testing.T, ids ...uint16) *reuseFixture {
 func (x *reuseFixture) start(t *testing.T, key string) *Session {
 	t.Helper()
 	offer := psOffer
-	sess, err := x.s.StartStream(t.Context(), StartRequest{Node: cmdErrNode(t), Endpoint: datatype.EndpointNumber(tEndpoint), Usage: csdef.StreamUsageLiveView, Offer: &offer, DeclineAudio: true, Owner: "conn-1", Key: key})
+	sess, err := x.s.StartStream(t.Context(), StartRequest{Node: cmdErrNode(t), Endpoint: datatype.EndpointNumber(tEndpoint), Usage: csdef.StreamUsageLiveView, Offer: &offer, Audio: DeclineAudio(), SessionRef: SessionRef{Owner: OwnerOf("conn-1"), Key: key}})
 	if err != nil {
 		t.Fatalf("start %s: %v", key, err)
 	}

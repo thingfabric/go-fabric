@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -39,17 +38,17 @@ type StartRequest struct {
 	// Offer is the host's SDP offer (ModeProvideOffer); nil asks the
 	// camera for one (ModeSolicitOffer).
 	Offer *string
-	// Video demands a video stream within its bounds; nil takes one when
-	// available. DeclineVideo asks for none.
-	Video        *VideoBounds
-	DeclineVideo bool
-	// Audio demands an audio stream; nil takes one when available.
-	// DeclineAudio asks for none.
-	Audio        *AudioBounds
-	DeclineAudio bool
-	// ICEServers and ICETransportPolicy go to the camera as stated.
+	// Video is what the session asks of video: the zero value takes a
+	// stream when the camera has one, [DemandVideo] demands one within its
+	// bounds, [DeclineVideo] asks for none.
+	Video VideoTrack
+	// Audio is what the session asks of audio, as Video is: the zero
+	// value, [DemandAudio] or [DeclineAudio].
+	Audio AudioTrack
+	// ICEServers and ICETransportPolicy go to the camera as stated; the
+	// zero policy states none.
 	ICEServers         []wpdef.ICEServerStruct
-	ICETransportPolicy string
+	ICETransportPolicy ICETransportPolicy
 	MetadataEnabled    bool
 	// AllowEviction lets the start deallocate an unused stream to make
 	// room; nil allows it.
@@ -57,13 +56,67 @@ type StartRequest struct {
 	// Talkback forwards the offer's sending audio sections unchanged;
 	// without it they are rewritten not to send. It needs an Offer.
 	Talkback bool
-	// Owner is who the session belongs to, as the host names it (a
-	// connection); its sessions end with [Service.Release]. Key is the
-	// owner's own name for the session, unique among its starting and open
-	// sessions, which [Service.StopByKey] takes.
-	Owner string
-	Key   string
+	// SessionRef is who the session belongs to and the owner's own name
+	// for it: Owner's sessions end with [Service.Release]; Key, unique
+	// among the owner's starting and open sessions, is what
+	// [Service.StopByKey] takes.
+	SessionRef
 }
+
+// VideoTrack is what a start asks of video: the zero value takes a stream
+// when the camera has one, [DemandVideo] demands one within its bounds,
+// [DeclineVideo] asks for none. A track that is declined and bounded at
+// once cannot be stated.
+type VideoTrack struct {
+	state  trackState
+	bounds VideoBounds
+}
+
+// DemandVideo demands a video stream within b.
+func DemandVideo(b VideoBounds) VideoTrack { return VideoTrack{state: trackDemanded, bounds: b} }
+
+// DeclineVideo asks for no video stream.
+func DeclineVideo() VideoTrack { return VideoTrack{state: trackDeclined} }
+
+// Declined reports whether t asks for no video.
+func (t VideoTrack) Declined() bool { return t.state == trackDeclined }
+
+// Bounds are the bounds t demands a stream within; false when t demands
+// none.
+func (t VideoTrack) Bounds() (VideoBounds, bool) { return t.bounds, t.state == trackDemanded }
+
+// AudioTrack is what a start asks of audio: the zero value takes a stream
+// when the camera has one, [DemandAudio] demands one with its values,
+// [DeclineAudio] asks for none.
+type AudioTrack struct {
+	state  trackState
+	bounds AudioBounds
+}
+
+// DemandAudio demands an audio stream with b's values.
+func DemandAudio(b AudioBounds) AudioTrack { return AudioTrack{state: trackDemanded, bounds: b} }
+
+// DeclineAudio asks for no audio stream.
+func DeclineAudio() AudioTrack { return AudioTrack{state: trackDeclined} }
+
+// Declined reports whether t asks for no audio.
+func (t AudioTrack) Declined() bool { return t.state == trackDeclined }
+
+// Bounds are the values t demands a stream with; false when t demands
+// none.
+func (t AudioTrack) Bounds() (AudioBounds, bool) { return t.bounds, t.state == trackDemanded }
+
+// ICETransportPolicy is the ICE transport policy a session's offer states
+// to the camera (the WebRTC policies "all" and "relay"); the zero value
+// states none. The camera takes it as a string of at most the field's
+// length, so another value is sent as given.
+type ICETransportPolicy string
+
+// The WebRTC ICE transport policies.
+const (
+	ICETransportPolicyAll   ICETransportPolicy = "all"
+	ICETransportPolicyRelay ICETransportPolicy = "relay"
+)
 
 // VideoBounds are a start's video bounds; each stated one is hard. A nil
 // field is unstated; a stated one is held to its field's range in the
@@ -72,9 +125,9 @@ type StartRequest struct {
 // CAMERA_FIELD_RANGES, cameraCommands.ts:378-382 and
 // cameraFieldRanges.ts:48-56 at 0bd06f2).
 type VideoBounds struct {
-	// Codecs are the codecs the host accepts, in its order of preference,
-	// as SDP spells them (H264, H265, …); nil is any.
-	Codecs                       []string
+	// Codecs are the codecs the host accepts, in its order of preference;
+	// nil is any.
+	Codecs                       []csdef.VideoCodecEnum
 	MinResolution, MaxResolution *csdef.VideoResolutionStruct
 	MinFrameRate, MaxFrameRate   *uint16
 	MinBitRate, MaxBitRate       *uint32
@@ -92,7 +145,9 @@ type Overlays struct {
 // nil field is unstated; a stated one is held to its field's range, as
 // [VideoBounds]' are.
 type AudioBounds struct {
-	Codecs       []string
+	// Codecs are the codecs the host accepts, in its order of preference;
+	// nil is any.
+	Codecs       []csdef.AudioCodecEnum
 	ChannelCount *uint8
 	SampleRate   *uint32
 	BitRate      *uint32
@@ -179,8 +234,8 @@ type Session struct {
 	// Talkback: the host asked for it, the offer's audio can send, the
 	// camera states half or full duplex and the session carries audio.
 	Talkback bool
-	Owner    string
-	Key      string
+	// SessionRef is the start's owner and key.
+	SessionRef
 
 	svc *Service
 	t   target
@@ -266,7 +321,7 @@ func (s *Session) Stop(ctx context.Context) (ended bool, err error) {
 	if s.svc.isClosed() {
 		return false, ErrClosed
 	}
-	return s.svc.m.stopStream(ctx, s.t, s.ID, s.Owner)
+	return s.svc.m.stopStream(ctx, s.t, s.ID, s.Owner.name)
 }
 
 // iceCandidatesByteBudget is the room for the candidates of one
@@ -550,7 +605,7 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 	if err != nil {
 		return nil, err
 	}
-	sess := &Session{Node: req.Node, Endpoint: req.Endpoint, Owner: req.Owner, Key: req.Key, svc: s, t: args.t, box: newMailbox(s.life, s.m.clk)} //nolint:contextcheck // the mailbox lives as long as the service, not the call
+	sess := &Session{Node: req.Node, Endpoint: req.Endpoint, SessionRef: req.SessionRef, svc: s, t: args.t, box: newMailbox(s.life, s.m.clk)} //nolint:contextcheck // the mailbox lives as long as the service, not the call
 	var registered *sessionKey
 	args.establishing = func(id uint16, life *lifecycle) {
 		k := sessionKey{args.t.nodeID, args.t.endpointID, id}
@@ -595,64 +650,53 @@ func (req StartRequest) args() (startArgs, error) {
 		return startArgs{}, err
 	}
 	if !usageAllowed(req.Usage) {
-		return startArgs{}, invalidArguments("Unknown or device-only stream_usage %d", req.Usage)
+		return startArgs{}, invalidArguments("Usage %d is unknown or the camera's own", req.Usage)
 	}
 	if req.Talkback && req.Offer == nil {
-		return startArgs{}, invalidArguments("talkback: true requires sdp; without it the answer decides talkback")
+		return startArgs{}, invalidArguments("Talkback requires an Offer; without one the answer decides talkback")
 	}
 	if req.Key != "" && jsLength(req.Key) > clientSessionKeyMaxLength {
-		return startArgs{}, invalidArguments("client_session_key must be a string of 1 to %d characters", clientSessionKeyMaxLength)
+		return startArgs{}, invalidArguments("Key must be a string of 1 to %d characters", clientSessionKeyMaxLength)
 	}
-	if req.ICETransportPolicy != "" && spec.StringLength(req.ICETransportPolicy) > iceServerLimits.maxTransportPolicyLength {
-		return startArgs{}, invalidArguments("ice_transport_policy must be a string of 1 to %d characters", iceServerLimits.maxTransportPolicyLength)
+	if req.ICETransportPolicy != "" && spec.StringLength(string(req.ICETransportPolicy)) > iceServerLimits.maxTransportPolicyLength {
+		return startArgs{}, invalidArguments("ICETransportPolicy must be a string of 1 to %d characters", iceServerLimits.maxTransportPolicyLength)
 	}
 	if err := validateICEServers(req.ICEServers); err != nil {
 		return startArgs{}, err
 	}
-	a := startArgs{t: t, connectionID: req.Owner, usage: req.Usage, sdp: req.Offer, metadata: req.MetadataEnabled, allowEviction: req.AllowEviction == nil || *req.AllowEviction, talkback: req.Talkback, clientSessionKey: req.Key}
+	a := startArgs{t: t, connectionID: req.Owner.name, usage: req.Usage, sdp: req.Offer, metadata: req.MetadataEnabled, allowEviction: req.AllowEviction == nil || *req.AllowEviction, talkback: req.Talkback, clientSessionKey: req.Key}
 	if req.ICEServers != nil {
 		servers := slices.Clone(req.ICEServers)
 		a.iceServers = &servers
 	}
 	if req.ICETransportPolicy != "" {
-		p := req.ICETransportPolicy
+		p := string(req.ICETransportPolicy)
 		a.icePolicy = &p
 	}
-	switch {
-	case req.DeclineVideo && req.Video != nil:
-		return startArgs{}, invalidArguments("video cannot be declined and bounded at once")
-	case req.DeclineVideo:
-		a.videoState = trackDeclined
-	case req.Video != nil:
-		a.videoState = trackDemanded
-		if a.video, a.videoCodecs, err = req.Video.hints(); err != nil {
+	a.videoState = req.Video.state
+	if b, ok := req.Video.Bounds(); ok {
+		if a.video, a.videoCodecs, err = b.hints(); err != nil {
 			return startArgs{}, err
 		}
 	}
-	switch {
-	case req.DeclineAudio && req.Audio != nil:
-		return startArgs{}, invalidArguments("audio cannot be declined and bounded at once")
-	case req.DeclineAudio:
-		a.audioState = trackDeclined
-	case req.Audio != nil:
-		a.audioState = trackDemanded
-		if a.audio, err = req.Audio.hints(); err != nil {
+	a.audioState = req.Audio.state
+	if b, ok := req.Audio.Bounds(); ok {
+		if a.audio, err = b.hints(); err != nil {
 			return startArgs{}, err
 		}
 	}
 	return a, nil
 }
 
-// upperCodecs upper-cases codec names to the SDP rtpmap spelling. Mirrors
-// matterjs-server packages/ws-controller/src/camera/cameraCommands.ts:131-134
-// at 0bd06f2.
-func upperCodecs(names []string) []string {
-	if names == nil {
+// codecNames are codecs by their wire names, as the stream policy compares
+// them with an offer's; nil stays nil (any codec).
+func codecNames[C any](codecs []C, name func(C) string) []string {
+	if codecs == nil {
 		return nil
 	}
-	out := make([]string, len(names))
-	for i, n := range names {
-		out[i] = strings.ToUpper(n)
+	out := make([]string, len(codecs))
+	for i, c := range codecs {
+		out[i] = name(c)
 	}
 	return out
 }
@@ -692,29 +736,29 @@ func checkRange[T ~uint8 | ~uint16 | ~uint32](v *T, field string, r fieldRange) 
 
 // hints converts the video bounds. Mirrors matterjs-server
 // packages/ws-controller/src/camera/cameraCommands.ts:427-458 at 0bd06f2.
-func (b *VideoBounds) hints() (*videoHints, []string, error) {
+func (b VideoBounds) hints() (*videoHints, []string, error) {
 	r := cameraFieldRanges
-	minFrameRate, err := checkRange(b.MinFrameRate, "video.min_frame_rate", r.minFrameRate)
+	minFrameRate, err := checkRange(b.MinFrameRate, "Video.MinFrameRate", r.minFrameRate)
 	if err != nil {
 		return nil, nil, err
 	}
-	maxFrameRate, err := checkRange(b.MaxFrameRate, "video.max_frame_rate", r.maxFrameRate)
+	maxFrameRate, err := checkRange(b.MaxFrameRate, "Video.MaxFrameRate", r.maxFrameRate)
 	if err != nil {
 		return nil, nil, err
 	}
-	minBitRate, err := checkRange(b.MinBitRate, "video.min_bit_rate", r.minBitRate)
+	minBitRate, err := checkRange(b.MinBitRate, "Video.MinBitRate", r.minBitRate)
 	if err != nil {
 		return nil, nil, err
 	}
-	maxBitRate, err := checkRange(b.MaxBitRate, "video.max_bit_rate", r.maxBitRate)
+	maxBitRate, err := checkRange(b.MaxBitRate, "Video.MaxBitRate", r.maxBitRate)
 	if err != nil {
 		return nil, nil, err
 	}
-	minRes, err := checkResolution(b.MinResolution, "video.min_resolution")
+	minRes, err := checkResolution(b.MinResolution, "Video.MinResolution")
 	if err != nil {
 		return nil, nil, err
 	}
-	maxRes, err := checkResolution(b.MaxResolution, "video.max_resolution")
+	maxRes, err := checkResolution(b.MaxResolution, "Video.MaxResolution")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -726,26 +770,26 @@ func (b *VideoBounds) hints() (*videoHints, []string, error) {
 		},
 		overlays: overlayBoundsOf(b.Overlays.Watermark, b.Overlays.OSD),
 	}
-	return h, upperCodecs(b.Codecs), nil
+	return h, codecNames(b.Codecs, VideoCodecName), nil
 }
 
 // hints converts the audio values. Mirrors matterjs-server
 // packages/ws-controller/src/camera/cameraCommands.ts:460-475 at 0bd06f2.
-func (b *AudioBounds) hints() (*audioHints, error) {
+func (b AudioBounds) hints() (*audioHints, error) {
 	r := cameraFieldRanges
-	channelCount, err := checkRange(b.ChannelCount, "audio.channel_count", r.channelCount)
+	channelCount, err := checkRange(b.ChannelCount, "Audio.ChannelCount", r.channelCount)
 	if err != nil {
 		return nil, err
 	}
-	sampleRate, err := checkRange(b.SampleRate, "audio.sample_rate", r.sampleRate)
+	sampleRate, err := checkRange(b.SampleRate, "Audio.SampleRate", r.sampleRate)
 	if err != nil {
 		return nil, err
 	}
-	bitRate, err := checkRange(b.BitRate, "audio.bit_rate", r.audioBitRate)
+	bitRate, err := checkRange(b.BitRate, "Audio.BitRate", r.audioBitRate)
 	if err != nil {
 		return nil, err
 	}
-	return &audioHints{codecs: upperCodecs(b.Codecs), channelCount: channelCount, sampleRate: sampleRate, bitRate: bitRate}, nil
+	return &audioHints{codecs: codecNames(b.Codecs, AudioCodecName), channelCount: channelCount, sampleRate: sampleRate, bitRate: bitRate}, nil
 }
 
 // validateICEServers holds typed ICE servers to the list's ceiling and
@@ -754,10 +798,10 @@ func (b *AudioBounds) hints() (*audioHints, error) {
 // 0bd06f2 (toIceServer :76-100, toIceServers :103-108).
 func validateICEServers(servers []wpdef.ICEServerStruct) error {
 	if len(servers) > iceServerLimits.maxServers {
-		return invalidArguments("ice_servers takes 0 to %d entries", iceServerLimits.maxServers)
+		return invalidArguments("ICEServers takes 0 to %d entries", iceServerLimits.maxServers)
 	}
 	for i, s := range servers {
-		if err := validateICEServer(s, fmt.Sprintf("ice_servers[%d]", i)); err != nil {
+		if err := validateICEServer(s, fmt.Sprintf("ICEServers[%d]", i)); err != nil {
 			return err
 		}
 	}

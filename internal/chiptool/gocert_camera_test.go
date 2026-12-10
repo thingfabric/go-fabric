@@ -406,7 +406,7 @@ func (r *cameraRun) startOffer(th *goTH, key string) (*camera.Session, error) {
 	defer cancel()
 	offer := cameraGoOffer
 	return r.svc.StartStream(ctx, camera.StartRequest{
-		Node: r.n, Endpoint: r.ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, DeclineAudio: true, Owner: "acceptance", Key: key,
+		Node: r.n, Endpoint: r.ep, Usage: csdef.StreamUsageLiveView, Offer: &offer, Audio: camera.DeclineAudio(), SessionRef: camera.SessionRef{Owner: camera.OwnerOf("acceptance"), Key: key},
 	})
 }
 

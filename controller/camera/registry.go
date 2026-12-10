@@ -339,7 +339,7 @@ func (r *sessionRegistry) beginKeyed(nodeID datatype.NodeID, endpointID datatype
 		return nil, ErrClosed
 	}
 	if clientSessionKey != "" && r.clientSessionKeyInUseLocked(connectionID, clientSessionKey) {
-		return nil, invalidArguments("client_session_key %q already names a session of this connection that is starting or open", clientSessionKey)
+		return nil, invalidArguments("Key %q already names a session of this owner that is starting or open", clientSessionKey)
 	}
 	return r.beginLocked(nodeID, endpointID, connectionID, clientSessionKey), nil
 }

@@ -82,7 +82,7 @@ func TestProviderArgumentsBothRoutesParityMatterjsServer(t *testing.T) {
 			req := firstOffer()
 			req.IceServers = &[]wpdef.ICEServerStruct{s}
 			raw := providerRefusal(t, cmdProvideOffer, req)
-			if want := strings.Replace(managed, "ice_servers", "iceServers", 1); raw != want {
+			if want := strings.Replace(managed, "ICEServers", "iceServers", 1); raw != want {
 				t.Errorf("raw refusal %q, managed %q", raw, managed)
 			}
 		}
