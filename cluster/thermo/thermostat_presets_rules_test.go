@@ -82,7 +82,9 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	plain := mustNew(t, thermo.DefaultThermostatConfig())
 	wantStatusCode(t, plain.SetPresets(ctx, nil), im.StatusUnsupportedAttribute, "")
 	wantStatusCode(t, plain.SetActivePresetHandle(ctx, nil), im.StatusUnsupportedAttribute, "")
-	plain.SetOccupied(false) // logged and ignored
+	if err := plain.SetOccupied(false); !errors.Is(err, specserver.ErrNotServed) {
+		t.Errorf("SetOccupied without OCC: %v, want ErrNotServed", err)
+	}
 	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupancy); ok {
 		t.Error("Occupancy served without OCC")
 	}
