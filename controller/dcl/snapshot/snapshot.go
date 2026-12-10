@@ -37,6 +37,7 @@ import (
 	ctldcl "thingfabric.dev/go-fabric/controller/dcl"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/dclcert"
 )
 
 // SourceFile is the manifest's name in the snapshot directory.
@@ -187,7 +188,7 @@ func (s *Snapshot) consume(fsys fs.FS, sec Section, kind ctldcl.Kind, dir string
 				continue
 			}
 		}
-		c, err := ctldcl.CheckTrustStoreCertificate(der, kind, skid)
+		c, err := dclcert.CheckTrustStore(der, kind == ctldcl.KindPAA, skid)
 		if err != nil {
 			s.skipped++
 			continue

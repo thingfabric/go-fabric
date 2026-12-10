@@ -7,7 +7,7 @@
     {"name": "model-and-protocol", "packages": ["im", "im/...", "groups", "cluster", "cluster/spec", "cluster/spec/...", "cluster/specserver", "cluster/wire", "contract", "eligibility", "surface", "internal/surfaceseam", "internal/changetx", "internal/vocabseam", "internal/exchangeseam", "internal/valuejson", "internal/commissionbound", "internal/reportchunk", "internal/caseauth", "client/...", "thread/brdiscovery", "dcl", "internal/dclseam"]},
     {"name": "servers", "packages": ["cluster/...", "binding", "internal/coreseam", "internal/facadeseam"]},
     {"name": "endpoints", "packages": ["endpoint", "endpoint/...", "device", "device/...", "internal/deviceseam", "internal/fabrictestseam"]},
-    {"name": "roles", "packages": ["bridge", "controller/...", "internal/bridgeseam", "internal/controllerseam", "internal/nodeseam"]},
+    {"name": "roles", "packages": ["bridge", "controller/...", "internal/bridgeseam", "internal/controllerseam", "internal/nodeseam", "internal/dclcert", "internal/dclfetch"]},
     {"name": "facade", "packages": ["node", "node/metrics/..."]},
     {"name": "support", "packages": [".", "conformance", "fabrictest", "cluster/spec/spectest", "bridge/bridgetest", "endpoint/endpointtest", "surface/surfacetest", "store/storetest", "controller/ble/bletest", "internal/paritytest", "internal/failsafetest", "internal/chiptool", "internal/chipdm", "examples/...", "script/...", "ble/...", "wifi/...", "thread/otbr/..."]}
   ],

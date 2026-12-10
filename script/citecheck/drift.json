@@ -2369,7 +2369,7 @@
   },
   {
     "file": "controller/dcl/cert.go",
-    "line": 34,
+    "line": 19,
     "citation": "DclCertificateService.ts:2089",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "identifier": "CertificateKind",
@@ -2378,7 +2378,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 330,
+    "line": 333,
     "citation": "DeviceAttestationValidator.ts:235",
     "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
     "identifier": "considerTestCertificates",
@@ -2387,7 +2387,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 891,
+    "line": 894,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "db021da0",

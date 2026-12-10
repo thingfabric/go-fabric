@@ -40,9 +40,9 @@ type GitHubConfig struct {
 	Timeout time.Duration
 }
 
-// DefaultGitHubConfig is DclGithubConfig.defaults (DclConfig.ts:46-52):
+// defaultGitHubConfig is DclGithubConfig.defaults (DclConfig.ts:46-52):
 // connectedhomeip's development certificates on master.
-var DefaultGitHubConfig = GitHubConfig{
+var defaultGitHubConfig = GitHubConfig{
 	APIURL: "https://api.github.com",
 	Owner:  "project-chip", Repo: "connectedhomeip", Branch: "master",
 	CertPath:         "credentials/development/paa-root-certs",
@@ -64,7 +64,7 @@ type githubClient struct {
 // is c: c's HTTP client for the configured APIURL, c's ledger-named
 // download client for the URLs the API's answers name.
 func newGitHubClient(cfg GitHubConfig, c *dcl.Client) *githubClient {
-	d := DefaultGitHubConfig
+	d := defaultGitHubConfig
 	if cfg.APIURL == "" {
 		cfg.APIURL = d.APIURL
 	}
