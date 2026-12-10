@@ -799,13 +799,15 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 // db91886c (process): the first EventFilterIB for this node sets the
 // floor (:68-77), each path is registered or answered with its status
 // (:84-95), then the allowed events are read (:97-101), statuses before
-// values. Two differences in form, none in result: matter.js checks
+// values. Two differences in form: matter.js checks
 // access while it registers a path (#addConcrete :204-207 and :220-225,
 // #addEventForWildcard :305-311) and walks the log once
 // (#readAllowedEvents :335-367 over
 // packages/protocol/src/events/OccurrenceManager.ts:250-285, get),
 // where this function queries the log per path, sorts, and judges each
-// record (review II, R2-P6-doc-0703).
+// record (review II, R2-P6-doc-0703). One difference in result, without
+// effect at this pin: the fabric-filtered rule for a fabric-scoped event
+// that is not fabric-sensitive (:353-364) is not carried (R2-P6-par-0444).
 func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLog, paths []ConcreteEventPath, filters []EventMinimumNumber) (statuses, events []EventReport) {
 	localNodeID := auth.Subject.LocalNodeID
 	selected := EventPathsForNode(paths, localNodeID)
