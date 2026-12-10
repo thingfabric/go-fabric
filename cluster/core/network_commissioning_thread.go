@@ -110,13 +110,15 @@ const threadCapabilities = netcommdef.ThreadCapabilitiesIsBorderRouterCapable |
 // NewThreadNetworkCommissioning returns the Thread NetworkCommissioning
 // server: the staged network is the border router's active dataset (Init
 // reads the provision, GTD :46-50), the last networking status, network
-// id and connect error null.
+// id and connect error null. A failed read of the Thread version or the
+// active dataset is the error, unless the border router does not serve
+// it ([errors.ErrUnsupported]).
 func NewThreadNetworkCommissioning(ctx context.Context, cfg ThreadNetworkCommissioningConfig) (*ThreadNetworkCommissioning, error) {
 	if cfg.BorderRouter == nil {
 		return nil, errors.New("core: Thread NetworkCommissioning needs a border router")
 	}
 	n := &ThreadNetworkCommissioning{
-		br: cfg.BorderRouter,
+		br:      cfg.BorderRouter,
 		scanMax: cfg.ScanMaxTimeSeconds, connectMax: cfg.ConnectMaxTimeSeconds,
 	}
 	if n.scanMax == 0 {
@@ -125,11 +127,22 @@ func NewThreadNetworkCommissioning(ctx context.Context, cfg ThreadNetworkCommiss
 	if n.connectMax == 0 {
 		n.connectMax = 20
 	}
-	if v, err := n.br.ThreadVersion(ctx); err == nil {
+	// A read the border router does not serve (errors.ErrUnsupported)
+	// leaves the value unset; every other failure is the constructor's,
+	// so the host decides on a retry instead of serving a version or a
+	// network nobody read (review finding #118, one rule with the border
+	// router's own, thread/otbr).
+	switch v, err := n.br.ThreadVersion(ctx); {
+	case err == nil:
 		n.threadVersion = v
+	case !errors.Is(err, errors.ErrUnsupported):
+		return nil, fmt.Errorf("core: Thread NetworkCommissioning: ThreadVersion: %w", err)
 	}
-	if active, err := n.br.Dataset(ctx, false); err == nil {
+	switch active, err := n.br.Dataset(ctx, false); {
+	case err == nil:
 		n.staging = slices.Clone(active)
+	case !errors.Is(err, errors.ErrUnsupported):
+		return nil, fmt.Errorf("core: Thread NetworkCommissioning: active dataset: %w", err)
 	}
 	n.enabled, n.connected = n.probe(ctx, n.staging)
 	n.dataVersion.Bump()

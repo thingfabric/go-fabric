@@ -185,3 +185,65 @@ func TestRefusedActivationKeepsAnEarlierUncommittedOne(t *testing.T) {
 		t.Errorf("the earlier uncommitted activation was not reverted: %s, %x", srv.State(), srv.Active())
 	}
 }
+
+// TestDiagnosticsFailureIsAnError holds review finding #157: only a
+// /diagnostics the firmware lacks (404, CodeUnsupported) reads as "no
+// records" and lets ThreadVersion fall back to the configured version; a
+// transport failure, a cancelled ctx or a protocol error of /diagnostics
+// is the error of Diagnostics and ThreadVersion alike.
+func TestDiagnosticsFailureIsAnError(t *testing.T) {
+	t.Parallel()
+	isDiag := func(r *http.Request) bool { return r.URL.Path == "/diagnostics" }
+
+	t.Run("unsupported", func(t *testing.T) {
+		t.Parallel()
+		br, srv := newBR(t, otbrtest.Options{})
+		srv.Fail(http.MethodGet, "/diagnostics", http.StatusNotFound)
+		if _, err := br.Diagnostics(context.Background()); err != nil {
+			t.Errorf("Diagnostics without /diagnostics: %v", err)
+		}
+		if v, err := br.ThreadVersion(context.Background()); err != nil || v != 5 {
+			t.Errorf("ThreadVersion without /diagnostics = %d, %v; want the configured 5", v, err)
+		}
+	})
+	t.Run("protocol", func(t *testing.T) {
+		t.Parallel()
+		br, srv := newBR(t, otbrtest.Options{})
+		srv.Fail(http.MethodGet, "/diagnostics", http.StatusInternalServerError)
+		if _, err := br.Diagnostics(context.Background()); err == nil {
+			t.Error("Diagnostics answered a 500 of /diagnostics with success")
+		}
+		if v, err := br.ThreadVersion(context.Background()); err == nil {
+			t.Errorf("ThreadVersion answered a 500 of /diagnostics with %d", v)
+		}
+	})
+	t.Run("transport", func(t *testing.T) {
+		t.Parallel()
+		br, _ := newHookedBR(t, otbrtest.Options{}, &hookTransport{refuse: isDiag})
+		if _, err := br.Diagnostics(context.Background()); err == nil {
+			t.Error("Diagnostics answered a transport failure with success")
+		}
+		if v, err := br.ThreadVersion(context.Background()); err == nil {
+			t.Errorf("ThreadVersion answered a transport failure with %d", v)
+		}
+	})
+	t.Run("cancelled", func(t *testing.T) {
+		t.Parallel()
+		for _, read := range []func(*BorderRouter, context.Context) error{
+			func(br *BorderRouter, ctx context.Context) error { _, err := br.Diagnostics(ctx); return err },
+			func(br *BorderRouter, ctx context.Context) error { _, err := br.ThreadVersion(ctx); return err },
+		} {
+			ctx, cancel := context.WithCancel(context.Background())
+			br, _ := newHookedBR(t, otbrtest.Options{}, &hookTransport{refuse: func(r *http.Request) bool {
+				if isDiag(r) {
+					cancel()
+				}
+				return false
+			}})
+			if err := read(br, ctx); !errors.Is(err, context.Canceled) {
+				t.Errorf("read with ctx cancelled at /diagnostics = %v, want context.Canceled", err)
+			}
+			cancel()
+		}
+	})
+}

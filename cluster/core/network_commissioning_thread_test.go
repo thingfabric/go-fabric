@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -409,5 +410,58 @@ func TestThreadNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {
 	}
 	if st := resp.(netcommdef.NetworkConfigResponse).NetworkingStatus; st != netcommdef.NetworkCommissioningStatusSuccess {
 		t.Errorf("AddOrUpdateThreadNetwork from the arming fabric = %v", st)
+	}
+}
+
+// failingReadBorderRouter fails the constructor's two reads with err.
+type failingReadBorderRouter struct {
+	*simBorderRouter
+	versionErr, datasetErr error
+}
+
+func (b failingReadBorderRouter) ThreadVersion(ctx context.Context) (uint16, error) {
+	if b.versionErr != nil {
+		return 0, b.versionErr
+	}
+	return b.simBorderRouter.ThreadVersion(ctx)
+}
+
+func (b failingReadBorderRouter) Dataset(ctx context.Context, pending bool) ([]byte, error) {
+	if b.datasetErr != nil && !pending {
+		return nil, b.datasetErr
+	}
+	return b.simBorderRouter.Dataset(ctx, pending)
+}
+
+// TestThreadConstructorReturnsBorderRouterErrors holds review finding
+// #118: a failed read of the Thread version or the active dataset is the
+// constructor's error; only a read the border router does not serve
+// (errors.ErrUnsupported) is passed over.
+func TestThreadConstructorReturnsBorderRouterErrors(t *testing.T) {
+	t.Parallel()
+	down := errors.New("border router unreachable")
+	unsupported := fmt.Errorf("no such endpoint: %w", errors.ErrUnsupported)
+	for _, c := range []struct {
+		name                   string
+		versionErr, datasetErr error
+		wantErr                error
+	}{
+		{"version fails", down, nil, down},
+		{"dataset fails", nil, down, down},
+		{"cancelled", context.Canceled, nil, context.Canceled},
+		{"version unsupported", unsupported, nil, nil},
+		{"dataset unsupported", nil, unsupported, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			br := failingReadBorderRouter{simBorderRouter: &simBorderRouter{}, versionErr: c.versionErr, datasetErr: c.datasetErr}
+			_, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{BorderRouter: br})
+			switch {
+			case c.wantErr == nil && err != nil:
+				t.Fatalf("err = %v, want success", err)
+			case c.wantErr != nil && !errors.Is(err, c.wantErr):
+				t.Fatalf("err = %v, want %v", err, c.wantErr)
+			}
+		})
 	}
 }

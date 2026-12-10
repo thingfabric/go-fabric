@@ -117,10 +117,18 @@ func (b *BorderRouter) BorderAgentID(ctx context.Context) ([]byte, error) {
 }
 
 // ThreadVersion implements [threadborderroutermanagement.BorderRouter]: the Version of the
-// border router's own diagnostics record, the configured one without
-// (GetThreadVersion, :88-91, reads otThreadGetVersion).
+// border router's own diagnostics record, the configured one when the
+// border router serves no /diagnostics ([CodeUnsupported], matching
+// [errors.ErrUnsupported]) or no Version
+// in its record (GetThreadVersion, :88-91, reads otThreadGetVersion).
+// Every other failure of the read — a cancelled ctx, a transport or
+// protocol error — is the error, never the configured value.
 func (b *BorderRouter) ThreadVersion(ctx context.Context) (uint16, error) {
-	if d, err := b.Diagnostics(ctx); err == nil && d.Self != nil && d.Self.Version != nil {
+	d, err := b.Diagnostics(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if d.Self != nil && d.Self.Version != nil {
 		return *d.Self.Version, nil
 	}
 	if b.cfg.ThreadVersion == 0 {
@@ -348,7 +356,9 @@ func (b *BorderRouter) SetPendingDataset(ctx context.Context, dataset []byte) er
 // the mesh from /diagnostics (each entry translated, one that is not an
 // object skipped) and the border router's own record among them, found by
 // its extended address or its RLOC16. A border router that serves no
-// /diagnostics has no records; /node failing is the error.
+// /diagnostics ([CodeUnsupported]) has no records; /node failing, and
+// every other failure of /diagnostics — a cancelled ctx included — is the
+// error.
 func (b *BorderRouter) Diagnostics(ctx context.Context) (thread.NodeDiagnostics, error) {
 	node, err := b.c.Node(ctx)
 	if err != nil {
@@ -358,8 +368,11 @@ func (b *BorderRouter) Diagnostics(ctx context.Context) (thread.NodeDiagnostics,
 		Role: thread.DeviceRole(node.State), ExtAddress: node.ExtAddress, Rloc16: node.Rloc16, LeaderData: node.LeaderData,
 	}
 	entries, err := b.c.Diagnostics(ctx)
-	if err != nil {
-		return out, nil //nolint:nilerr // a border router without /diagnostics still reports its node
+	switch {
+	case errors.Is(err, errors.ErrUnsupported):
+		return out, nil // a border router without /diagnostics still reports its node
+	case err != nil:
+		return thread.NodeDiagnostics{}, err
 	}
 	for _, e := range entries {
 		r, err := translateEntry(e, b.cfg.Logger)

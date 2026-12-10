@@ -242,11 +242,12 @@ func measureNetworkCommissioning(t *testing.T, row string, with bool) surface.Cl
 	return c
 }
 
-// silentBorderRouter is a border router that answers every call with an
-// error: the Thread variant then starts with no dataset.
+// silentBorderRouter is a border router that serves nothing: every call
+// answers errors.ErrUnsupported, so the Thread variant starts with no
+// dataset.
 type silentBorderRouter struct{}
 
-var errSilent = errors.New("aheadcheck: no border router")
+var errSilent = fmt.Errorf("aheadcheck: no border router: %w", errors.ErrUnsupported)
 
 func (silentBorderRouter) BorderRouterName() string                       { return "aheadcheck" }
 func (silentBorderRouter) BorderAgentID(context.Context) ([]byte, error)  { return nil, errSilent }
