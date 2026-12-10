@@ -4,6 +4,7 @@
 package handshake_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -18,25 +19,25 @@ func TestMemoryResumptionStore_DeleteForgetsThePeer(t *testing.T) {
 	t.Parallel()
 	store := &handshake.MemoryResumptionStore{}
 	peer := exchange.PeerAddress{FabricIndex: 1, NodeID: 42}
-	if ok, err := store.DeleteResumptionRecord(peer); err != nil || ok {
+	if ok, err := store.DeleteResumptionRecord(context.Background(), peer); err != nil || ok {
 		t.Fatalf("delete of an unknown peer = %v, %v; want false, nil", ok, err)
 	}
 	rec := handshake.ResumptionRecord{Peer: peer, SharedSecret: []byte{1, 2, 3}, ResumptionID: make([]byte, 16), CaseAuthenticatedTags: []uint32{0x0001_0001}}
-	if err := store.SaveResumptionRecord(rec); err != nil {
+	if err := store.SaveResumptionRecord(context.Background(), rec); err != nil {
 		t.Fatal(err)
 	}
-	got, ok := store.FindResumptionRecord(peer)
+	got, ok, _ := store.FindResumptionRecord(context.Background(), peer)
 	if !ok || got.CaseAuthenticatedTags[0] != 0x0001_0001 {
 		t.Fatalf("find = %+v, %v", got, ok)
 	}
 	got.SharedSecret[0] = 9
-	if again, _ := store.FindResumptionRecord(peer); again.SharedSecret[0] != 1 {
+	if again, _, _ := store.FindResumptionRecord(context.Background(), peer); again.SharedSecret[0] != 1 {
 		t.Error("the record handed out shares its secret with the store")
 	}
-	if ok, err := store.DeleteResumptionRecord(peer); err != nil || !ok {
+	if ok, err := store.DeleteResumptionRecord(context.Background(), peer); err != nil || !ok {
 		t.Fatalf("delete = %v, %v; want true, nil", ok, err)
 	}
-	if _, ok := store.FindResumptionRecord(peer); ok {
+	if _, ok, _ := store.FindResumptionRecord(context.Background(), peer); ok {
 		t.Error("the record survived its deletion")
 	}
 }

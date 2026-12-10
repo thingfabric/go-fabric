@@ -22,7 +22,7 @@ func TestEntry_RetransmitBaseInterval_FreshCountsThePeerActive(t *testing.T) {
 	m, _ := newTestManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
-	e, err := m.OpenFromSigma(1, 10, 20, testKeys())
+	e, err := openSigmaFresh(m, 1, 10, 20, testKeys())
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
@@ -44,7 +44,7 @@ func TestEntry_RetransmitBaseInterval_FreshCountsThePeerActive(t *testing.T) {
 func TestEntry_RetransmitBaseInterval_ActiveAfterMarkActiveRx(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
-	e, err := m.OpenFromSigma(1, 10, 20, testKeys())
+	e, err := openSigmaFresh(m, 1, 10, 20, testKeys())
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestEntry_RetransmitBaseInterval_IdleWithoutRx(t *testing.T) {
 	m, _ := newTestManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
-	e, err := m.OpenFromSigma(1, 10, 20, testKeys())
+	e, err := openSigmaFresh(m, 1, 10, 20, testKeys())
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
@@ -88,7 +88,7 @@ func TestEntry_RetransmitBaseInterval_MarkActiveTxDoesNotFlipToActive(t *testing
 	m, _ := newTestManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
-	e, err := m.OpenFromSigma(1, 10, 20, testKeys())
+	e, err := openSigmaFresh(m, 1, 10, 20, testKeys())
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}

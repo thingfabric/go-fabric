@@ -192,7 +192,7 @@ func TestSessionDescriptorOfAnAdoptedPASEEntry(t *testing.T) {
 	for i := range secret {
 		secret[i] = byte(i + 3)
 	}
-	e, err := mgr.OpenFromPase(1, 2, 0, secret)
+	e, err := openPaseFresh(mgr, 1, 2, 0, secret)
 	if err != nil {
 		t.Fatal(err)
 	}

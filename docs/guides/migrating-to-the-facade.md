@@ -631,8 +631,8 @@ behaviour until its removal, permissible in `v0.25.0`.
 
 | Before | Now |
 | --- | --- |
-| `id, _ := m.AllocateID(); m.OpenFromSigmaWithID(id, …)` (and `OpenFromSigmaAsInitiatorWithID`) | `s, _ := m.AllocateStake(); m.OpenFromSigmaWithStake(s, …)` (`OpenFromSigmaAsInitiatorWithStake`), `ReleaseStake(s)` on abort; handle `operational.ErrStakeLost` as a failed handshake |
-| `id, _ := m.AllocateID(); m.OpenFromPaseWithID(id, …)` | `s, _ := m.AllocateStake(); m.OpenFromPaseWithStake(s, …)`; `s.ID` where the id is announced |
+| `id, _ := m.AllocateID(); m.OpenFromSigmaWithID(id, …)` (and `OpenFromSigmaAsInitiatorWithID`) | `s, _ := m.AllocateStake(); e, _ := m.OpenEstablishing(s, …)`, then `m.CompleteEstablishment(e)` once the handshake completed (`m.OpenFromSigmaAsInitiator(s, …)` for an initiator; the names since review wave B), `ReleaseStake(s)` on abort; handle `operational.ErrStakeLost` as a failed handshake |
+| `id, _ := m.AllocateID(); m.OpenFromPaseWithID(id, …)` | `s, _ := m.AllocateStake(); m.OpenFromPase(s, …)`; `s.ID` where the id is announced |
 | a self-held server on `spec.Hooks` | a `spec.Server` over the server's state — `ServerConfig.Source` answering its reads, a handler per request command — with MatterInvoke routed through `spec.InvokeHeld` over `spec.NewSelfHeld`; events through `spec.Events`, the veto through `spec.WriteVeto` |
 | `closure.ControlServer.Hooks.Handle`, `.Emit`, `.EmitEvent`, `.SetBeforeWrite` | the same methods on `ControlServer`. The field keeps its behaviour until it is removed: `Handle` and `SetBeforeWrite` are mirrored into it, and a handler registered on the field answers its command when `Handle` registered none (decision 177) |
 | `modebase.Server.Hooks`, `Init`, `Invoke`, `CheckWrite` | `Server.Handle` (host handler), `Server.MatterInvoke` (the checked command path); the server needs no `Init`. A handler registered on the field answers ChangeToMode through `MatterInvoke` when `Handle` registered none (decision 177) |

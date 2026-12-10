@@ -172,7 +172,7 @@ func (m *monitor) verify(ctx context.Context, reason ReachabilityReason) (bool, 
 	if r == nil {
 		r = &monitorRun{done: make(chan struct{}), reason: reason}
 		m.running = r
-		go func() {
+		go func() { //nolint:contextcheck // the run's chain reaches Peer.save, the peer's detached descriptor save on context.Background (Close waits for it)
 			ok := m.run(reason)
 			m.mu.Lock()
 			m.running = nil

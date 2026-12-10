@@ -429,7 +429,7 @@ func (r *Responder) PeerCATs() []uint32 {
 // SessionIdentity returns the (FabricIndex, NodeID) the multi-fabric
 // destination resolver landed on for the current exchange. ok==false
 // before Sigma1 has been processed. Bridge callers feed these values
-// into [operational.Manager.OpenFromSigmaWithStake] so the secure session
+// into [operational.Manager.OpenEstablishing] so the secure session
 // is registered under the actually-selected fabric — without this, a
 // Sigma1 that the resolver routed to fabric #1 would still be tagged
 // with the factory-time fabric #2 (the bridge's last-installed default),
@@ -675,8 +675,9 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	rec, err := r.resumptionStore.GetByID(sigma1.ResumptionID)
 	if err != nil || rec == nil {
 		// Unknown id — or a store lookup that failed — both fall
-		// through to Full Sigma. A lookup failure is deliberately not
-		// distinguished from a miss: the fall-through is always safe
+		// through to Full Sigma; the store logs a failed lookup (node's
+		// resumptionLookup, WB-7d). A lookup failure is deliberately not
+		// distinguished from a miss here: the fall-through is always safe
 		// (the peer completes a Full Sigma handshake), while
 		// propagating would turn a transient store error into a failed
 		// CASE establishment.

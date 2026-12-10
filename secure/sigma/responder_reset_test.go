@@ -31,7 +31,7 @@ func (c *catsVerifier) Verify(noc, icac []byte) (PeerIdentity, error) {
 func runHandshakeAgainst(t *testing.T, responder *Responder, ipk [16]byte, fabricID datatype.FabricID, initNodeID datatype.NodeID) Sigma2 {
 	t.Helper()
 	initID := newTestIdentity(t, initNodeID, fabricID, ipk)
-	initiator := NewInitiator(initID, testVerifier{}, 0x1001, [32]byte{byte(initNodeID)})
+	initiator := newFixtureInitiator(t, initID, testVerifier{}, 0x1001)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
@@ -40,7 +40,7 @@ func runHandshakeAgainst(t *testing.T, responder *Responder, ipk [16]byte, fabri
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	s3, err := initiator.ProcessSigma2(s2)
+	s3, err := initiator.ProcessSigma2Bytes(s2.Marshal())
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestResponderSigma1Replay_KeepsSessionID(t *testing.T) {
 		return previous + 0x10, true
 	})
 
-	initiator := NewInitiator(newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001, [32]byte{0x01})
+	initiator := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
@@ -177,7 +177,7 @@ func TestResponderTakesItsSessionIDForAnAcceptedSigma1Only(t *testing.T) {
 	refusing := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0)
 	refusing.SetSessionIDRenewer(renewer)
 	refusing.SetIdentityResolver(missingFabric{})
-	initiator := NewInitiator(newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001, [32]byte{0xAA})
+	initiator := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001)
 	sigma1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)

@@ -142,7 +142,7 @@ func zeroedA7(t *testing.T, dropped []sigma.Established) {
 func sigma3AdapterA7(t *testing.T) (*CaseAdapter, []byte, *[]sigma.Established) {
 	t.Helper()
 	ipk := newCaseTestIPK(t)
-	initiator := sigma.NewInitiator(newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1001, [32]byte{0xDE, 0xAD, 0xBE, 0xEF})
+	initiator := newFixtureInitiator(t, newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1001)
 	a := NewCaseAdapter(sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001))
 	dropped := &[]sigma.Established{}
 	a.droppedForTest = func(est *sigma.Established) { *dropped = append(*dropped, *est) }

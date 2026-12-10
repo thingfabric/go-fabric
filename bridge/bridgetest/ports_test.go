@@ -55,14 +55,14 @@ func TestAttachRequiredPortsUnenforcedACLResolvesItsSessions(t *testing.T) {
 	const fabric, local, peer, other = datatype.FabricIndex(1), datatype.NodeID(0x10), datatype.NodeID(0x20), datatype.NodeID(0x30)
 	open := func(peerNode datatype.NodeID) datatype.SessionID {
 		t.Helper()
-		e, err := ports.Sessions.OpenFromSigma(fabric, local, peerNode, sigma.SessionKeys{})
+		e, err := openSigmaFresh(ports.Sessions, fabric, local, peerNode, sigma.SessionKeys{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return e.SessionID
 	}
 	older, newer, otherPeer := open(peer), open(peer), open(other)
-	pase, err := ports.Sessions.OpenFromPase(0, 0, 0x4000, make([]byte, 32))
+	pase, err := openPaseFresh(ports.Sessions, 0, 0, 0x4000, make([]byte, 32))
 	if err != nil {
 		t.Fatal(err)
 	}

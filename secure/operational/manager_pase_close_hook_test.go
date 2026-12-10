@@ -57,7 +57,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 	t.Run("a closed PASE session fires it after the close hook", func(t *testing.T) {
 		t.Parallel()
 		m, c := wire(t)
-		pase, err := m.OpenFromPase(1, 2, 0, secret)
+		pase, err := openPaseFresh(m, 1, 2, 0, secret)
 		if err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}
@@ -77,7 +77,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 	t.Run("a session adopted onto a fabric by AddNOC still fires it when the fabric closes", func(t *testing.T) {
 		t.Parallel()
 		m, c := wire(t)
-		pase, err := m.OpenFromPase(1, 2, 0, secret)
+		pase, err := openPaseFresh(m, 1, 2, 0, secret)
 		if err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}
@@ -95,7 +95,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 	t.Run("a CASE session never fires it", func(t *testing.T) {
 		t.Parallel()
 		m, c := wire(t)
-		cs, err := m.OpenFromSigma(2, 100, 200, keys)
+		cs, err := openSigmaFresh(m, 2, 100, 200, keys)
 		if err != nil {
 			t.Fatalf("OpenFromSigma: %v", err)
 		}
@@ -120,7 +120,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 		if m.ClosePASESessions() != 0 {
 			t.Fatal("sessions closed before any opened")
 		}
-		pase, err := m.OpenFromPase(1, 2, 0, secret)
+		pase, err := openPaseFresh(m, 1, 2, 0, secret)
 		if err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}

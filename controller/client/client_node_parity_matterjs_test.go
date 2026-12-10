@@ -524,14 +524,14 @@ func TestClientNodeParity(t *testing.T) {
 		if fabrictestseam.ControllerOf(c).Peers().Get(addr) == nil {
 			t.Fatal("no protocol peer")
 		}
-		if _, ok := fabrictestseam.ControllerOf(c).Resumption().FindResumptionRecord(addr); !ok {
+		if _, ok, _ := fabrictestseam.ControllerOf(c).Resumption().FindResumptionRecord(context.Background(), addr); !ok {
 			t.Fatal("no resumption record")
 		}
 		cp.run(t, func(ctx context.Context) error { return c.Registry().Decommission(ctx, cp.node) })
 		if fabrictestseam.ControllerOf(c).Peers().Get(addr) != nil {
 			t.Fatal("the protocol peer is still in the peer set")
 		}
-		if _, ok := fabrictestseam.ControllerOf(c).Resumption().FindResumptionRecord(addr); ok {
+		if _, ok, _ := fabrictestseam.ControllerOf(c).Resumption().FindResumptionRecord(context.Background(), addr); ok {
 			t.Fatal("the resumption record survived the decommission")
 		}
 	})

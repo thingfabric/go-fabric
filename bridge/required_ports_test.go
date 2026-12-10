@@ -163,7 +163,7 @@ func TestStartRequiresTheSessionDescriptorResolver(t *testing.T) {
 			t.Fatalf("Start: %v", err)
 		}
 		t.Cleanup(func() { _ = b.Stop(context.Background()) })
-		e, err := ports.Sessions.OpenFromSigma(1, 0x10, 0x20, sigma.SessionKeys{})
+		e, err := openSigmaFresh(ports.Sessions, 1, 0x10, 0x20, sigma.SessionKeys{})
 		if err != nil {
 			t.Fatal(err)
 		}

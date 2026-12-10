@@ -285,7 +285,7 @@ func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
 	ours := newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk)
-	initiator := NewInitiator(newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001, [32]byte{0xAA})
+	initiator := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)

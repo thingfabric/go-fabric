@@ -25,7 +25,7 @@ func TestPeerSessionParametersFollowSigma1(t *testing.T) {
 		t.Fatal("a responder that saw no Sigma1 reported peer session parameters")
 	}
 
-	init := NewInitiator(id, verifier, 0x4001, [RandomSize]byte{7, 7, 7})
+	init := newFixtureInitiator(t, id, verifier, 0x4001)
 	sigma1Bytes, err := init.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)

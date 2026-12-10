@@ -91,7 +91,7 @@ func randomIPK(t *testing.T) [16]byte {
 func runFullSigma(t *testing.T, initID, respID *sigma.Identity) (initiatorKeys, responderKeys sigma.SessionKeys) {
 	t.Helper()
 	verifier := caseTestVerifier{}
-	initiator := sigma.NewInitiator(initID, verifier, 0x1001, [32]byte{0xDE})
+	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
 	responder := sigma.NewResponder(respID, verifier, 0x2001)
 
 	s1, err := initiator.GenerateSigma1()
@@ -102,7 +102,7 @@ func runFullSigma(t *testing.T, initID, respID *sigma.Identity) (initiatorKeys, 
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	s3, err := initiator.ProcessSigma2(s2)
+	s3, err := initiator.ProcessSigma2Bytes(s2.Marshal())
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
@@ -150,14 +150,14 @@ func TestParityMatterJS_CasePairing_Sigma2_TamperedEncryptedRejected(t *testing.
 	t.Parallel()
 	ipk := randomIPK(t)
 	verifier := caseTestVerifier{}
-	initiator := sigma.NewInitiator(newCaseIdentity(t, 0xAAAA, 1, ipk), verifier, 1, [32]byte{})
+	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0xAAAA, 1, ipk), verifier, 1)
 	responder := sigma.NewResponder(newCaseIdentity(t, 0xBBBB, 1, ipk), verifier, 2)
 
 	s1, _ := initiator.GenerateSigma1()
 	s2, _ := responder.ProcessSigma1(s1)
 	s2.Encrypted2 = append([]byte(nil), s2.Encrypted2...)
 	s2.Encrypted2[0] ^= 0xFF
-	if _, err := initiator.ProcessSigma2(s2); !errors.Is(err, sigma.ErrUnauthenticated) {
+	if _, err := initiator.ProcessSigma2Bytes(s2.Marshal()); !errors.Is(err, sigma.ErrUnauthenticated) {
 		t.Fatalf("tampered Encrypted2: err=%v, want ErrUnauthenticated", err)
 	}
 }
@@ -189,11 +189,11 @@ func TestParityMatterJS_CasePairing_Sigma3_TamperedRejected(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
 	verifier := caseTestVerifier{}
-	initiator := sigma.NewInitiator(newCaseIdentity(t, 0xCCCC, 3, ipk), verifier, 0x0001, [32]byte{0x42})
+	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0xCCCC, 3, ipk), verifier, 0x0001)
 	responder := sigma.NewResponder(newCaseIdentity(t, 0xDDDD, 3, ipk), verifier, 0x0002)
 	s1, _ := initiator.GenerateSigma1()
 	s2, _ := responder.ProcessSigma1(s1)
-	s3, _ := initiator.ProcessSigma2(s2)
+	s3, _ := initiator.ProcessSigma2Bytes(s2.Marshal())
 	tampered := append([]byte(nil), s3...)
 	tampered[len(tampered)-8] ^= 0x01
 	if err := responder.ProcessSigma3(tampered); !errors.Is(err, sigma.ErrUnauthenticated) {
@@ -273,11 +273,11 @@ func TestParityMatterJS_CasePairing_IPKDivergence(t *testing.T) {
 		ipkB = randomIPK(t)
 	}
 	verifier := caseTestVerifier{}
-	initiator := sigma.NewInitiator(newCaseIdentity(t, 0x1234, 5, ipkA), verifier, 0x10, [32]byte{0x55})
+	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0x1234, 5, ipkA), verifier, 0x10)
 	responder := sigma.NewResponder(newCaseIdentity(t, 0x5678, 5, ipkB), verifier, 0x20)
 	s1, _ := initiator.GenerateSigma1()
 	s2, _ := responder.ProcessSigma1(s1)
-	if _, err := initiator.ProcessSigma2(s2); !errors.Is(err, sigma.ErrUnauthenticated) {
+	if _, err := initiator.ProcessSigma2Bytes(s2.Marshal()); !errors.Is(err, sigma.ErrUnauthenticated) {
 		t.Fatalf("IPK mismatch: err=%v, want ErrUnauthenticated", err)
 	}
 }
@@ -293,7 +293,7 @@ func TestParityMatterJS_CasePairing_MulticastIdempotency(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
 	verifier := caseTestVerifier{}
-	initiator := sigma.NewInitiator(newCaseIdentity(t, 0xAAAA, 6, ipk), verifier, 0x100, [32]byte{0x77})
+	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0xAAAA, 6, ipk), verifier, 0x100)
 	responder := sigma.NewResponder(newCaseIdentity(t, 0xBBBB, 6, ipk), verifier, 0x200)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -339,11 +339,11 @@ func TestParityMatterJS_CasePairing_Sigma3_Idempotency(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
 	verifier := caseTestVerifier{}
-	initiator := sigma.NewInitiator(newCaseIdentity(t, 0x3333, 7, ipk), verifier, 0x300, [32]byte{0x33})
+	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0x3333, 7, ipk), verifier, 0x300)
 	responder := sigma.NewResponder(newCaseIdentity(t, 0x4444, 7, ipk), verifier, 0x400)
 	s1, _ := initiator.GenerateSigma1()
 	s2, _ := responder.ProcessSigma1(s1)
-	s3, _ := initiator.ProcessSigma2(s2)
+	s3, _ := initiator.ProcessSigma2Bytes(s2.Marshal())
 	if err := responder.ProcessSigma3(s3); err != nil {
 		t.Fatalf("ProcessSigma3 first: %v", err)
 	}
@@ -364,7 +364,7 @@ func TestParityMatterJS_CasePairing_StateGuards(t *testing.T) {
 
 	t.Run("double_sigma1", func(t *testing.T) {
 		t.Parallel()
-		i := sigma.NewInitiator(newCaseIdentity(t, 1, 8, ipk), v, 1, [32]byte{})
+		i := newFixtureInitiator(t, newCaseIdentity(t, 1, 8, ipk), v, 1)
 		_, _ = i.GenerateSigma1()
 		if _, err := i.GenerateSigma1(); !errors.Is(err, sigma.ErrSessionState) {
 			t.Fatalf("err=%v, want ErrSessionState", err)
@@ -372,8 +372,8 @@ func TestParityMatterJS_CasePairing_StateGuards(t *testing.T) {
 	})
 	t.Run("sigma2_before_sigma1", func(t *testing.T) {
 		t.Parallel()
-		i := sigma.NewInitiator(newCaseIdentity(t, 2, 8, ipk), v, 2, [32]byte{})
-		if _, err := i.ProcessSigma2(sigma.Sigma2{}); !errors.Is(err, sigma.ErrSessionState) {
+		i := newFixtureInitiator(t, newCaseIdentity(t, 2, 8, ipk), v, 2)
+		if _, err := i.ProcessSigma2Bytes(nil); !errors.Is(err, sigma.ErrSessionState) {
 			t.Fatalf("err=%v, want ErrSessionState", err)
 		}
 	})
@@ -415,7 +415,7 @@ func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
 	verifier := caseTestVerifier{}
-	initiator := sigma.NewInitiator(newCaseIdentity(t, 0xAAAA, 9, ipk), verifier, 0x500, [32]byte{0x11})
+	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0xAAAA, 9, ipk), verifier, 0x500)
 	responder := sigma.NewResponder(newCaseIdentity(t, 0xBBBB, 9, ipk), verifier, 0x600)
 
 	// Wire session parameters: non-zero SII + SAI to exercise field-5 emission.
@@ -448,7 +448,7 @@ func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 	}
 
 	// Complete the exchange to verify field 5 does not break the key schedule.
-	s3, err := initiator.ProcessSigma2(s2)
+	s3, err := initiator.ProcessSigma2Bytes(s2.Marshal())
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
@@ -462,7 +462,7 @@ func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 	}
 
 	// When no session params are set, field 5 must be absent.
-	initiator2 := sigma.NewInitiator(newCaseIdentity(t, 0xCCCC, 9, ipk), verifier, 0x700, [32]byte{0x22})
+	initiator2 := newFixtureInitiator(t, newCaseIdentity(t, 0xCCCC, 9, ipk), verifier, 0x700)
 	responder2 := sigma.NewResponder(newCaseIdentity(t, 0xDDDD, 9, ipk), verifier, 0x800)
 	s1b, _ := initiator2.GenerateSigma1()
 	s2b, err := responder2.ProcessSigma1(s1b)
@@ -500,7 +500,7 @@ func TestParityMatterJS_CasePairing_Sigma3_TranscriptEphOrderAsymmetry(t *testin
 	// consistent end-to-end: Sigma2 signs (respEph, initEph) and Sigma3 signs
 	// (initEph, respEph). Any regression in either order produces a failed
 	// verifyTranscript call which surfaces as ErrSignatureInvalid.
-	initiator := sigma.NewInitiator(newCaseIdentity(t, 0xA1B2, 10, ipk), verifier, 0x900, [32]byte{0xAB})
+	initiator := newFixtureInitiator(t, newCaseIdentity(t, 0xA1B2, 10, ipk), verifier, 0x900)
 	responder := sigma.NewResponder(newCaseIdentity(t, 0xC3D4, 10, ipk), verifier, 0xA00)
 
 	s1, err := initiator.GenerateSigma1()
@@ -511,7 +511,7 @@ func TestParityMatterJS_CasePairing_Sigma3_TranscriptEphOrderAsymmetry(t *testin
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	s3, err := initiator.ProcessSigma2(s2)
+	s3, err := initiator.ProcessSigma2Bytes(s2.Marshal())
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v — Sigma2 transcript signature verification failed", err)
 	}
@@ -536,11 +536,11 @@ func TestParityMatterJS_CasePairing_Sigma3_TranscriptEphOrderAsymmetry(t *testin
 	// Additional tamper test: if Sigma3 is tampered (which would happen when
 	// the initiator computed the wrong signed-data and the AES-CCM tag does
 	// not cover the wrong bytes) it must be rejected.
-	initiator2 := sigma.NewInitiator(newCaseIdentity(t, 0xE5F6, 10, ipk), verifier, 0xB00, [32]byte{0xCD})
+	initiator2 := newFixtureInitiator(t, newCaseIdentity(t, 0xE5F6, 10, ipk), verifier, 0xB00)
 	responder2 := sigma.NewResponder(newCaseIdentity(t, 0x0708, 10, ipk), verifier, 0xC00)
 	s1b, _ := initiator2.GenerateSigma1()
 	s2b, _ := responder2.ProcessSigma1(s1b)
-	s3b, _ := initiator2.ProcessSigma2(s2b)
+	s3b, _ := initiator2.ProcessSigma2Bytes(s2b.Marshal())
 
 	// Flip a byte in the middle of the Sigma3 ciphertext (avoids the AES-CCM
 	// tag at the tail, ensuring the decryption itself fails rather than the

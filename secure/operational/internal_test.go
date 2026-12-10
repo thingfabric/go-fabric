@@ -173,7 +173,7 @@ func TestOpenFromSigma_ExhaustedIDSpaceReturnsError(t *testing.T) {
 		keys.R2IKey[i] = byte(i + 17)
 	}
 
-	_, err := m.OpenFromSigma(1, 0x100, 0x200, keys)
+	_, err := openSigmaFresh(m, 1, 0x100, 0x200, keys)
 	if !errors.Is(err, ErrSessionExhausted) {
 		t.Fatalf("OpenFromSigma exhausted: err = %v, want ErrSessionExhausted", err)
 	}
@@ -201,7 +201,7 @@ func TestOpenFromPase_ExhaustedIDSpaceReturnsError(t *testing.T) {
 		secret[i] = byte(i + 1)
 	}
 
-	_, err := m.OpenFromPase(0x100, 0x200, 0x300, secret)
+	_, err := openPaseFresh(m, 0x100, 0x200, 0x300, secret)
 	if !errors.Is(err, ErrSessionExhausted) {
 		t.Fatalf("OpenFromPase exhausted: err = %v, want ErrSessionExhausted", err)
 	}

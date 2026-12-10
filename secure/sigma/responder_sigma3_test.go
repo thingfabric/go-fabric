@@ -111,7 +111,7 @@ func TestResponderSigma3SignatureFailureCommitsNoPeerIdentity(t *testing.T) {
 		},
 	}
 	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), ver, 0x2001)
-	initiator := NewInitiator(attackerID, testVerifier{}, 0x1001, [32]byte{0x01})
+	initiator := newFixtureInitiator(t, attackerID, testVerifier{}, 0x1001)
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -161,7 +161,7 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 		},
 	}
 	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), ver, 0x2001)
-	initiator := NewInitiator(attackerID, testVerifier{}, 0x1001, [32]byte{0x01})
+	initiator := newFixtureInitiator(t, attackerID, testVerifier{}, 0x1001)
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -171,7 +171,7 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	honestSigma3, err := initiator.ProcessSigma2(sigma2)
+	honestSigma3, err := initiator.ProcessSigma2Bytes(sigma2.Marshal())
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
@@ -189,7 +189,7 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 
 	// A fresh Sigma1 restarts the responder: the failure state must not
 	// wedge the per-exchange handler a controller reuses after a retry.
-	retry := NewInitiator(attackerID, testVerifier{}, 0x1002, [32]byte{0x02})
+	retry := newFixtureInitiator(t, attackerID, testVerifier{}, 0x1002)
 	retrySigma1, err := retry.GenerateSigma1()
 	if err != nil {
 		t.Fatalf("retry GenerateSigma1: %v", err)
@@ -198,7 +198,7 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 	if err != nil {
 		t.Fatalf("retry ProcessSigma1: %v", err)
 	}
-	retrySigma3, err := retry.ProcessSigma2(retrySigma2)
+	retrySigma3, err := retry.ProcessSigma2Bytes(retrySigma2.Marshal())
 	if err != nil {
 		t.Fatalf("retry ProcessSigma2: %v", err)
 	}

@@ -24,7 +24,7 @@ func TestEntryIsPASE_SurvivesAdoptFabricIndex(t *testing.T) {
 		secret[i] = byte(i + 3)
 	}
 
-	pase, err := m.OpenFromPase(1, 2, 0, secret)
+	pase, err := openPaseFresh(m, 1, 2, 0, secret)
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestEntryIsPASE_SurvivesAdoptFabricIndex(t *testing.T) {
 		keys.I2RKey[i] = byte(i + 1)
 		keys.R2IKey[i] = byte(i + 40)
 	}
-	caseSess, err := m.OpenFromSigma(2, 100, 200, keys)
+	caseSess, err := openSigmaFresh(m, 2, 100, 200, keys)
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}

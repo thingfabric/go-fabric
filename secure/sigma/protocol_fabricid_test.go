@@ -37,7 +37,7 @@ func runSigma3WithResponderVerifier(t *testing.T, respFabricID datatype.FabricID
 	initID := newTestIdentity(t, 0xAAAA, respFabricID, ipk)
 	respID := newTestIdentity(t, 0xBBBB, respFabricID, ipk)
 
-	initiator := NewInitiator(initID, testVerifier{}, 0x1001, [32]byte{0x01})
+	initiator := newFixtureInitiator(t, initID, testVerifier{}, 0x1001)
 	responder := NewResponder(respID, respVerifier, 0x2001)
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
@@ -48,7 +48,7 @@ func runSigma3WithResponderVerifier(t *testing.T, respFabricID datatype.FabricID
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	sigma3Bytes, err := initiator.ProcessSigma2(sigma2)
+	sigma3Bytes, err := initiator.ProcessSigma2Bytes(sigma2.Marshal())
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}

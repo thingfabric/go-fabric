@@ -260,12 +260,12 @@ func TestNoSharedTrustRootsDeletesTheRecordAndRetries(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t, nil)
-		_ = h.resume.SaveResumptionRecord(resumptionRecordFor(t, h))
+		_ = h.resume.SaveResumptionRecord(context.Background(), resumptionRecordFor(t, h))
 		p, _ := h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr(addr1)})
 		connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
 		h.status(h.sigma1(t, addr1), addr1, mrp.GeneralStatusFailure, mrp.SecureChannelStatusNoSharedTrustRoots, nil)
 		h.sigma1(t, addr1)
-		if _, ok := h.resume.FindResumptionRecord(testAddr); ok {
+		if _, ok, _ := h.resume.FindResumptionRecord(context.Background(), testAddr); ok {
 			t.Fatal("the resumption record survived")
 		}
 	})

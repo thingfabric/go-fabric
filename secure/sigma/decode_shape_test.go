@@ -182,7 +182,7 @@ func TestInitiatorRefusesASigma2WithoutAResumptionID(t *testing.T) {
 		t.Helper()
 		initID := newTestIdentity(t, 0xAAAA, 1, ipk)
 		respID := newTestIdentity(t, 0xBBBB, 1, ipk)
-		initiator := NewInitiator(initID, testVerifier{}, 0x1001, [32]byte{0x01})
+		initiator := newFixtureInitiator(t, initID, testVerifier{}, 0x1001)
 		responder := NewResponder(respID, testVerifier{}, 0x2001)
 		s1, err := initiator.GenerateSigma1()
 		if err != nil {
@@ -228,7 +228,7 @@ func TestInitiatorRefusesASigma2WithoutAResumptionID(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s3, err := initiator.ProcessSigma2(sigma2)
+		s3, err := initiator.ProcessSigma2Bytes(sigma2.Marshal())
 		if err == nil && s3 == nil {
 			t.Fatal("no error and no Sigma3")
 		}

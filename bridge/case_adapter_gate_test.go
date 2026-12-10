@@ -158,7 +158,7 @@ func TestCaseAdapter_Sigma1ReplayDoesNotReopenTheEstablishedGate(t *testing.T) {
 	if !bytes.Equal(sigma2Struct.Marshal(), sigma2First) {
 		t.Fatal("the Sigma1 replay while the handshake is in progress produced a different Sigma2, want the cached one")
 	}
-	sigma3Bytes, err := initiator.ProcessSigma2(sigma2Struct)
+	sigma3Bytes, err := initiator.ProcessSigma2Bytes(sigma2Struct.Marshal())
 	if err != nil {
 		t.Fatalf("initiator.ProcessSigma2: %v", err)
 	}

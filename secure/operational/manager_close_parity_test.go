@@ -107,7 +107,7 @@ func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 	rec := &closeRecorder{}
 	rec.wire(m)
 
-	entry, err := m.OpenFromPase(0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
+	entry, err := openPaseFresh(m, 0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
@@ -149,11 +149,11 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 	rec := &closeRecorder{}
 	rec.wire(m)
 
-	idle, err := m.OpenFromPase(0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
+	idle, err := openPaseFresh(m, 0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
 	if err != nil {
 		t.Fatalf("OpenFromPase (idle): %v", err)
 	}
-	survivor, err := m.OpenFromPase(0xB0B, 0xA11, 0x2223, []byte("shared-secret"))
+	survivor, err := openPaseFresh(m, 0xB0B, 0xA11, 0x2223, []byte("shared-secret"))
 	if err != nil {
 		t.Fatalf("OpenFromPase (survivor): %v", err)
 	}
@@ -179,7 +179,7 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 }
 
 // TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce
-// verifies the per-peer cap in OpenFromSigmaWithStake: the evicted
+// verifies the per-peer cap in openStaked: the evicted
 // session is force-closed — no CloseSession to its peer, because
 // matter.js skips the graceful path for the cap
 // (SessionManager.ts:676-678: the target is typically the peer it can
@@ -203,17 +203,17 @@ func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T
 	if err != nil {
 		t.Fatalf("AllocateStake (first): %v", err)
 	}
-	if _, err := m.OpenFromSigmaWithStake(firstStake, fabricIndex, localNodeID, peerNodeID, 0x1000, nil, closeParityKeys(0)); err != nil {
-		t.Fatalf("OpenFromSigmaWithStake (first): %v", err)
+	if _, err := openStaked(m, firstStake, fabricIndex, localNodeID, peerNodeID, 0x1000, nil, closeParityKeys(0)); err != nil {
+		t.Fatalf("openStaked (first): %v", err)
 	}
 	for i := 1; i < MaxSessionsPerPeer; i++ {
 		stake, err := m.AllocateStake()
 		if err != nil {
 			t.Fatalf("AllocateStake (#%d): %v", i+1, err)
 		}
-		e, err := m.OpenFromSigmaWithStake(stake, fabricIndex, localNodeID, peerNodeID, datatype.SessionID(0x1000+uint16(i)), nil, closeParityKeys(byte(i)))
+		e, err := openStaked(m, stake, fabricIndex, localNodeID, peerNodeID, datatype.SessionID(0x1000+uint16(i)), nil, closeParityKeys(byte(i)))
 		if err != nil {
-			t.Fatalf("OpenFromSigmaWithStake (#%d): %v", i+1, err)
+			t.Fatalf("openStaked (#%d): %v", i+1, err)
 		}
 		e.MarkActiveRx()
 	}
@@ -225,8 +225,8 @@ func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T
 	if err != nil {
 		t.Fatalf("AllocateStake (beyond cap): %v", err)
 	}
-	if _, err := m.OpenFromSigmaWithStake(lastStake, fabricIndex, localNodeID, peerNodeID, 0x1FFF, nil, closeParityKeys(32)); err != nil {
-		t.Fatalf("OpenFromSigmaWithStake (beyond cap): %v", err)
+	if _, err := openStaked(m, lastStake, fabricIndex, localNodeID, peerNodeID, 0x1FFF, nil, closeParityKeys(32)); err != nil {
+		t.Fatalf("openStaked (beyond cap): %v", err)
 	}
 
 	graceful, closed, _, reannounce := rec.snapshot()
@@ -261,7 +261,7 @@ func TestReapIdle_ReannouncePerFabricPeerPair(t *testing.T) {
 
 	opened := make([]*Entry, 0, 3)
 	for i, fabricIndex := range []uint8{1, 2, 2} {
-		e, err := m.OpenFromSigma(datatype.FabricIndex(fabricIndex), 0xB0B, 0xA11, closeParityKeys(byte(i)))
+		e, err := openSigmaFresh(m, datatype.FabricIndex(fabricIndex), 0xB0B, 0xA11, closeParityKeys(byte(i)))
 		if err != nil {
 			t.Fatalf("OpenFromSigma (fabric %d): %v", fabricIndex, err)
 		}
@@ -296,7 +296,7 @@ func TestClose_PeerInitiated_DoesNotEchoGracefulClose(t *testing.T) {
 	rec := &closeRecorder{}
 	rec.wire(m)
 
-	entry, err := m.OpenFromPase(0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
+	entry, err := openPaseFresh(m, 0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
@@ -329,11 +329,11 @@ func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 	rec := &closeRecorder{}
 	rec.wire(m)
 
-	first, err := m.OpenFromPase(0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
+	first, err := openPaseFresh(m, 0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
 	if err != nil {
 		t.Fatalf("OpenFromPase (first): %v", err)
 	}
-	second, err := m.OpenFromSigma(2, 0xB0B, 0xC0C, closeParityKeys(3))
+	second, err := openSigmaFresh(m, 2, 0xB0B, 0xC0C, closeParityKeys(3))
 	if err != nil {
 		t.Fatalf("OpenFromSigma (second): %v", err)
 	}
@@ -383,7 +383,7 @@ func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 	rec := &closeRecorder{}
 	rec.wire(m)
 
-	entry, err := m.OpenFromPase(0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
+	entry, err := openPaseFresh(m, 0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
@@ -426,20 +426,20 @@ func TestClosePeerLost_ForceClosesWithoutCloseSession(t *testing.T) {
 		localNodeID datatype.NodeID      = 0xB0B
 		peerNodeID  datatype.NodeID      = 0xA11
 	)
-	first, err := m.OpenFromSigma(fabricIndex, localNodeID, peerNodeID, closeParityKeys(1))
+	first, err := openSigmaFresh(m, fabricIndex, localNodeID, peerNodeID, closeParityKeys(1))
 	if err != nil {
 		t.Fatalf("OpenFromSigma (first): %v", err)
 	}
-	second, err := m.OpenFromSigma(fabricIndex, localNodeID, peerNodeID, closeParityKeys(2))
+	second, err := openSigmaFresh(m, fabricIndex, localNodeID, peerNodeID, closeParityKeys(2))
 	if err != nil {
 		t.Fatalf("OpenFromSigma (second): %v", err)
 	}
-	other, err := m.OpenFromSigma(fabricIndex, localNodeID, 0xBEEF, closeParityKeys(3))
+	other, err := openSigmaFresh(m, fabricIndex, localNodeID, 0xBEEF, closeParityKeys(3))
 	if err != nil {
 		t.Fatalf("OpenFromSigma (other peer): %v", err)
 	}
 	before := m.RegistrationCount() // the loss is observed after these sessions opened, before the later one
-	later, err := m.OpenFromSigma(fabricIndex, localNodeID, peerNodeID, closeParityKeys(4))
+	later, err := openSigmaFresh(m, fabricIndex, localNodeID, peerNodeID, closeParityKeys(4))
 	if err != nil {
 		t.Fatalf("OpenFromSigma (later): %v", err)
 	}

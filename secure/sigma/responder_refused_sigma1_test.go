@@ -34,7 +34,7 @@ func refusedSigma1s(t *testing.T, ipk [16]byte, dest [32]byte) map[string]struct
 	want    error
 } {
 	t.Helper()
-	other := NewInitiator(newTestIdentity(t, 0xCCCC, 0x77, ipk), testVerifier{}, 0x1003, [32]byte{0xCC})
+	other := newFixtureInitiator(t, newTestIdentity(t, 0xCCCC, 0x77, ipk), testVerifier{}, 0x1003)
 	foreign, err := other.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 		begin := func(t *testing.T) (*Responder, *Initiator, Sigma2, []byte, *int, [32]byte) {
 			t.Helper()
 			ours := newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk)
-			initiator := NewInitiator(newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001, [32]byte{0xAA})
+			initiator := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001)
 			s1, err := initiator.GenerateSigma1()
 			if err != nil {
 				t.Fatal(err)
@@ -119,7 +119,7 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 				if err != nil || !bytes.Equal(again.Marshal(), s2.Marshal()) {
 					t.Fatalf("the handshake's Sigma1 again after the refused one: %v, want the cached Sigma2", err)
 				}
-				s3, err := initiator.ProcessSigma2(s2)
+				s3, err := initiator.ProcessSigma2Bytes(s2.Marshal())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -136,7 +136,7 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 				t.Parallel()
 				responder, initiator, s2, _, renewed, dest := begin(t)
 				refused := refusedSigma1s(t, ipk, dest)[name]
-				s3, err := initiator.ProcessSigma2(s2)
+				s3, err := initiator.ProcessSigma2Bytes(s2.Marshal())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -174,7 +174,7 @@ func TestFinishedResponderAcceptsOnlyItsOwnSigma3(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()
 	responder := NewResponder(newTestIdentity(t, 0xBBBB, 0x2A, ipk), testVerifier{}, 0x2001)
-	initiator := NewInitiator(newTestIdentity(t, 0xAAAA, 0x2A, ipk), testVerifier{}, 0x1001, [32]byte{0xAA})
+	initiator := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, 0x2A, ipk), testVerifier{}, 0x1001)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
@@ -183,7 +183,7 @@ func TestFinishedResponderAcceptsOnlyItsOwnSigma3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s3, err := initiator.ProcessSigma2(s2)
+	s3, err := initiator.ProcessSigma2Bytes(s2.Marshal())
 	if err != nil {
 		t.Fatal(err)
 	}

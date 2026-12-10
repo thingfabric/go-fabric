@@ -15,7 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
-// ErrPeerIdentityMismatch is returned by [Initiator.ProcessSigma2] when the
+// ErrPeerIdentityMismatch is returned by [Initiator.ProcessSigma2Bytes] when the
 // responder's operational certificate names a different node than the one
 // the initiator set out to reach. Mirrors matter.js
 // packages/protocol/src/session/case/CaseClient.ts:#doPair, which throws
@@ -30,14 +30,11 @@ var ErrUnexpectedSigma2Resume = errors.New("sigma: unexpected Sigma2_Resume")
 
 // Initiator drives the initiator side of CASE.
 //
-// Two constructors exist. [NewInitiator] is the original protocol-layer
-// fixture: it takes a precomputed destination id and checks nothing about
-// the peer beyond its signature. [NewPeerInitiator] is the one a node uses
-// to reach a peer on its own fabric — it derives the destination id from
-// the Sigma1 random as Matter §4.13.2.4.2 requires, offers resumption when
-// it holds a record, and binds the responder's NOC to the node and fabric
-// it meant to reach. go-fabric uses it for one purpose only: re-establishing
-// former subscriptions after a restart (docs/adr/0008).
+// [NewPeerInitiator] builds it to reach a peer on its own fabric: it
+// derives the destination id from the Sigma1 random as Matter
+// §4.13.2.4.2 requires, offers resumption when it holds a record, and
+// binds the responder's NOC to the node and fabric it meant to reach.
+// There is no initiator without that binding (review wave B, #74).
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseClient.ts:pair.
 type Initiator struct {
@@ -53,9 +50,7 @@ type Initiator struct {
 	dest        [32]byte
 	random      [RandomSize]byte
 
-	// Peer mode (NewPeerInitiator). peerMode false keeps the
-	// fixture-compatible behaviour of NewInitiator.
-	peerMode      bool
+	// The peer the initiator was built to reach (NewPeerInitiator).
 	peerNodeID    datatype.NodeID
 	rootPublicKey []byte
 	resumption    *ResumptionRecord
@@ -84,18 +79,6 @@ const (
 	initiatorStateFinished
 	initiatorStateFailed
 )
-
-// NewInitiator returns an Initiator ready to emit Sigma1 towards a fixed
-// destination id. It performs no peer node-id binding and offers no
-// resumption; use [NewPeerInitiator] to reach a real peer.
-func NewInitiator(identity *Identity, verifier PeerVerifier, sessionID datatype.SessionID, destinationID [32]byte) *Initiator {
-	return &Initiator{
-		identity:  identity,
-		verifier:  verifier,
-		sessionID: sessionID,
-		dest:      destinationID,
-	}
-}
 
 // InitiatorConfig configures [NewPeerInitiator].
 type InitiatorConfig struct {
@@ -143,7 +126,6 @@ func NewPeerInitiator(cfg InitiatorConfig) (*Initiator, error) {
 		identity:      cfg.Identity,
 		verifier:      cfg.Verifier,
 		sessionID:     cfg.SessionID,
-		peerMode:      true,
 		peerNodeID:    cfg.PeerNodeID,
 		rootPublicKey: append([]byte(nil), cfg.RootPublicKey...),
 	}
@@ -164,14 +146,13 @@ func NewPeerInitiator(cfg InitiatorConfig) (*Initiator, error) {
 // SessionID returns the local session id announced in Sigma1.
 func (i *Initiator) SessionID() datatype.SessionID { return i.sessionID }
 
-// PeerNodeID returns the node the initiator was built to reach (zero for
-// a [NewInitiator] fixture).
+// PeerNodeID returns the node the initiator was built to reach.
 func (i *Initiator) PeerNodeID() datatype.NodeID { return i.peerNodeID }
 
 // GenerateSigma1 produces the Sigma1 message bytes for transmission.
 //
-// In peer mode the destination id is computed from the freshly drawn
-// random, and a held resumption record adds resumptionId +
+// The destination id is computed from the freshly drawn random, and a
+// held resumption record adds resumptionId +
 // initiatorResumeMIC — matter.js CaseClient.ts:#doPair, KDFSR1 over
 // `initiatorRandom || resumptionId` and an AES-CCM tag over empty
 // plaintext under nonce "NCASE_SigmaS1".
@@ -191,9 +172,7 @@ func (i *Initiator) GenerateSigma1() ([]byte, error) {
 	i.ephPriv = priv
 	i.ephPubBytes = priv.PublicKey().Bytes()
 
-	if i.peerMode {
-		i.dest = ComputeDestinationID(i.identity.IPK, i.random, i.rootPublicKey, i.identity.FabricID, i.peerNodeID)
-	}
+	i.dest = ComputeDestinationID(i.identity.IPK, i.random, i.rootPublicKey, i.identity.FabricID, i.peerNodeID)
 	msg := Sigma1{
 		InitiatorRandom:        i.random,
 		InitiatorSessionID:     i.sessionID,
@@ -229,35 +208,28 @@ func resumeSalt(random [RandomSize]byte, resumptionID []byte) []byte {
 	return append(out, resumptionID...)
 }
 
-// ProcessSigma2 consumes a decoded Sigma2 and produces the Sigma3 bytes.
-//
-// The Sigma3 key salt hashes the Sigma2 *as received*; this entry point
-// re-encodes the struct, which is only byte-exact for a Sigma2 this module
-// produced. A transport handing over wire bytes uses
-// [Initiator.ProcessSigma2Bytes].
-func (i *Initiator) ProcessSigma2(sigma2 Sigma2) ([]byte, error) {
-	return i.processSigma2(sigma2, sigma2.Marshal())
-}
-
 // ProcessSigma2Bytes decodes the responder's Sigma2 wire payload and
-// produces the Sigma3 bytes.
+// produces the Sigma3 bytes. The Sigma3 key salt hashes the Sigma2 as
+// received, so the wire bytes are the input, never a re-encoded struct.
+// A call before [Initiator.GenerateSigma1] is [ErrSessionState]; a payload
+// that does not decode is refused without changing the handshake state.
 func (i *Initiator) ProcessSigma2Bytes(raw []byte) ([]byte, error) {
-	sigma2, err := UnmarshalSigma2(raw)
-	if err != nil {
-		return nil, err
-	}
-	return i.processSigma2(sigma2, raw)
+	return i.processSigma2(raw)
 }
 
 // processSigma2 mirrors matter.js CaseClient.ts:#doPair (full handshake
 // branch): derive S2K, decrypt TBE2, verify the responder's NOC and its
 // transcript signature, bind the NOC to the expected node and fabric,
 // then build Sigma3 and the session keys.
-func (i *Initiator) processSigma2(sigma2 Sigma2, sigma2Bytes []byte) ([]byte, error) { //nolint:funlen // one linear handshake step; splitting it scatters the transcript
+func (i *Initiator) processSigma2(sigma2Bytes []byte) ([]byte, error) { //nolint:funlen // one linear handshake step; splitting it scatters the transcript
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if i.state != initiatorStateSigma1Sent {
 		return nil, fmt.Errorf("%w: GenerateSigma1 must run first", ErrSessionState)
+	}
+	sigma2, err := UnmarshalSigma2(sigma2Bytes)
+	if err != nil {
+		return nil, err
 	}
 	// S2K, S3K, the salts that carry the IPK and the session-key material
 	// end with this step on every way out; a failure takes the shared
@@ -319,25 +291,23 @@ func (i *Initiator) processSigma2(sigma2 Sigma2, sigma2Bytes []byte) ([]byte, er
 		return fail(err)
 	}
 
+	// matter.js CaseClient.ts:#doPair checks the NOC subject's node id
+	// and fabric id against the peer it set out to reach, after the
+	// signature and before Sigma3.
+	if peer.NodeID != i.peerNodeID {
+		return fail(fmt.Errorf("%w: NOC node id 0x%016X, expected 0x%016X", ErrPeerIdentityMismatch, peer.NodeID, i.peerNodeID))
+	}
+	if peer.FabricID != i.identity.FabricID {
+		return fail(fmt.Errorf("%w: NOC fabric-id 0x%016X != fabric-id 0x%016X", ErrFabricIDMismatch, peer.FabricID, i.identity.FabricID))
+	}
+	// The responder's CATs, lifted from its now-authenticated NOC, are
+	// the subject CATs of requests it sends over this session
+	// (Matter §6.6.2.1.2; chip CASESession::HandleSigma2 extracts them
+	// the same way, and matter.js does since #4884:
+	// packages/protocol/src/session/case/CaseClient.ts:285, :355 at db91886c).
 	var peerCATs []uint32
-	if i.peerMode {
-		// matter.js CaseClient.ts:#doPair checks the NOC subject's node id
-		// and fabric id against the peer it set out to reach, after the
-		// signature and before Sigma3.
-		if peer.NodeID != i.peerNodeID {
-			return fail(fmt.Errorf("%w: NOC node id 0x%016X, expected 0x%016X", ErrPeerIdentityMismatch, peer.NodeID, i.peerNodeID))
-		}
-		if peer.FabricID != i.identity.FabricID {
-			return fail(fmt.Errorf("%w: NOC fabric-id 0x%016X != fabric-id 0x%016X", ErrFabricIDMismatch, peer.FabricID, i.identity.FabricID))
-		}
-		// The responder's CATs, lifted from its now-authenticated NOC, are
-		// the subject CATs of requests it sends over this session
-		// (Matter §6.6.2.1.2; chip CASESession::HandleSigma2 extracts them
-		// the same way, and matter.js does since #4884:
-		// packages/protocol/src/session/case/CaseClient.ts:285, :355 at db91886c).
-		if len(peer.CATs) > 0 {
-			peerCATs = append([]uint32(nil), peer.CATs...)
-		}
+	if len(peer.CATs) > 0 {
+		peerCATs = append([]uint32(nil), peer.CATs...)
 	}
 
 	// TBE3: initiator signed data carries (initNOC, initICAC, initEph,

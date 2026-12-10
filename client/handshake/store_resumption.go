@@ -32,9 +32,9 @@ import (
 // CaseServer.ts:219, :344) through saveResumptionRecord
 // (SessionManager.ts:896-908).
 //
-// The interface takes no context; each call runs on
-// [context.Background], as the store's own calls of the responder do on
-// theirs. A store error on a lookup reads as no record.
+// Each call runs on the caller's context. A lookup's
+// [store.ErrResumptionNotFound] is no record; any other store error is
+// returned as one, for the caller to log ([ResumptionStore]).
 type StoreResumption struct {
 	st store.Resumption
 }
@@ -45,26 +45,30 @@ func NewStoreResumption(st store.Resumption) *StoreResumption { return &StoreRes
 var _ ResumptionStore = (*StoreResumption)(nil)
 
 // FindResumptionRecord implements [ResumptionStore].
-func (s *StoreResumption) FindResumptionRecord(peer exchange.PeerAddress) (ResumptionRecord, bool) {
-	rec, err := s.st.GetResumptionByPeer(context.Background(), peer.FabricIndex, peer.NodeID)
-	if err != nil {
-		return ResumptionRecord{}, false
-	}
-	return recordFromStore(rec), true
+func (s *StoreResumption) FindResumptionRecord(ctx context.Context, peer exchange.PeerAddress) (ResumptionRecord, bool, error) {
+	return found(s.st.GetResumptionByPeer(ctx, peer.FabricIndex, peer.NodeID))
 }
 
 // FindByResumptionID implements [ResumptionStore].
-func (s *StoreResumption) FindByResumptionID(id []byte) (ResumptionRecord, bool) {
-	rec, err := s.st.GetResumptionByID(context.Background(), id)
-	if err != nil {
-		return ResumptionRecord{}, false
+func (s *StoreResumption) FindByResumptionID(ctx context.Context, id []byte) (ResumptionRecord, bool, error) {
+	return found(s.st.GetResumptionByID(ctx, id))
+}
+
+// found is the client's form of a store lookup: a miss
+// ([store.ErrResumptionNotFound]) is no record and no error.
+func found(rec store.ResumptionRecord, err error) (ResumptionRecord, bool, error) {
+	switch {
+	case errors.Is(err, store.ErrResumptionNotFound):
+		return ResumptionRecord{}, false, nil
+	case err != nil:
+		return ResumptionRecord{}, false, err
 	}
-	return recordFromStore(rec), true
+	return recordFromStore(rec), true, nil
 }
 
 // SaveResumptionRecord implements [ResumptionStore].
-func (s *StoreResumption) SaveResumptionRecord(rec ResumptionRecord) error {
-	return s.st.UpsertResumption(context.Background(), store.ResumptionRecord{
+func (s *StoreResumption) SaveResumptionRecord(ctx context.Context, rec ResumptionRecord) error {
+	return s.st.UpsertResumption(ctx, store.ResumptionRecord{
 		FabricIndex:       rec.Peer.FabricIndex,
 		PeerNodeID:        rec.Peer.NodeID,
 		ResumptionID:      append([]byte(nil), rec.ResumptionID...),
@@ -79,8 +83,7 @@ func (s *StoreResumption) SaveResumptionRecord(rec ResumptionRecord) error {
 // record is none: a stored record that does not read — one a sealed store
 // cannot open ([store.ErrUnseal]), or any other read error — is removed
 // and reported as one.
-func (s *StoreResumption) DeleteResumptionRecord(peer exchange.PeerAddress) (bool, error) {
-	ctx := context.Background()
+func (s *StoreResumption) DeleteResumptionRecord(ctx context.Context, peer exchange.PeerAddress) (bool, error) {
 	if _, err := s.st.GetResumptionByPeer(ctx, peer.FabricIndex, peer.NodeID); errors.Is(err, store.ErrResumptionNotFound) {
 		return false, nil
 	}

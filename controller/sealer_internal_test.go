@@ -115,7 +115,7 @@ func TestSealerSealsTheControllersStore(t *testing.T) {
 	fabricID, rootNode := c.Fabric().FabricID, c.Fabric().RootNodeID
 	peer := exchange.PeerAddress{FabricIndex: c.fabricIndex(), NodeID: 0xABCD}
 	rec := handshake.ResumptionRecord{Peer: peer, ResumptionID: bytes.Repeat([]byte{1}, 16), SharedSecret: bytes.Repeat([]byte{2}, 32)}
-	if err := handshake.NewStoreResumption(c.st).SaveResumptionRecord(rec); err != nil {
+	if err := handshake.NewStoreResumption(c.st).SaveResumptionRecord(context.Background(), rec); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.nodeStore.SaveEntries(context.Background(), "n", keptCodeEntry); err != nil {
@@ -145,7 +145,7 @@ func TestSealerSealsTheControllersStore(t *testing.T) {
 	if f := again.Fabric(); f.FabricID != fabricID || f.RootNodeID != rootNode {
 		t.Errorf("the fabric after a restart: %x/%x, want %x/%x", f.FabricID, f.RootNodeID, fabricID, rootNode)
 	}
-	got, ok := handshake.NewStoreResumption(again.st).FindResumptionRecord(peer)
+	got, ok, _ := handshake.NewStoreResumption(again.st).FindResumptionRecord(context.Background(), peer)
 	if !ok || !bytes.Equal(got.SharedSecret, rec.SharedSecret) {
 		t.Errorf("the resumption record after a restart: %+v, %v", got, ok)
 	}

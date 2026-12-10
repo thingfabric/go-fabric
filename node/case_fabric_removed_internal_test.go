@@ -200,7 +200,7 @@ func TestAdmitSessionClosesASessionWhoseFabricWentWhileItOpened(t *testing.T) {
 	_, err := fx.ids.admitSession(sessions, 1, func() (*operational.Entry, error) {
 		fx.ids.forget(1)
 		sessions.CloseFabric(1) // finds nothing yet
-		e, err := sessions.OpenFromSigma(1, fx.local.NodeID, fx.peer.NodeID, keys)
+		e, err := openSigmaFresh(sessions, 1, fx.local.NodeID, fx.peer.NodeID, keys)
 		if e != nil {
 			opened = uint16(e.SessionID)
 		}

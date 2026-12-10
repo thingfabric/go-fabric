@@ -176,7 +176,7 @@ func (g *pgNode) openBridge(t *testing.T, peer uint64) uint16 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.n.sec.sessions.OpenFromSigmaWithStake(stake, datatype.FabricIndex(pgFabric), datatype.NodeID(pgLocal), datatype.NodeID(peer), datatype.SessionID(g.next), nil, keys); err != nil {
+	if _, err := openStaked(g.n.sec.sessions, stake, datatype.FabricIndex(pgFabric), datatype.NodeID(pgLocal), datatype.NodeID(peer), datatype.SessionID(g.next), nil, keys); err != nil {
 		t.Fatalf("open session %#x: %v", stake.ID, err)
 	}
 	return uint16(stake.ID)

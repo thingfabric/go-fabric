@@ -31,7 +31,7 @@ func TestDeviceAdvertiserSessionDeletedHandler(t *testing.T) {
 			fired.Add(1)
 			fabric.Store(int32(fabricIndex))
 		})
-		entry, err := m.OpenFromPase(0xB0B, 0, 0x2222, []byte("shared-secret"))
+		entry, err := openPaseFresh(m, 0xB0B, 0, 0x2222, []byte("shared-secret"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -54,7 +54,7 @@ func TestDeviceAdvertiserSessionDeletedHandler(t *testing.T) {
 			keys.I2RKey[i] = byte(i)
 			keys.R2IKey[i] = byte(i + 16)
 		}
-		if _, err := m.OpenFromSigma(1, 0xB0B, 1, keys); err != nil {
+		if _, err := openSigmaFresh(m, 1, 0xB0B, 1, keys); err != nil {
 			t.Fatal(err)
 		}
 		m.CloseFabric(1)

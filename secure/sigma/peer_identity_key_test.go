@@ -71,7 +71,7 @@ func TestProcessSigma2_VerifierWithoutUsableKey_Rejected(t *testing.T) {
 			ipk := fabricIPK()
 			initID := newTestIdentity(t, 0xAAAA, 0x2A, ipk)
 			respID := newTestIdentity(t, 0xBBBB, 0x2A, ipk)
-			initiator := NewInitiator(initID, keyOverrideVerifier{key: key}, 0x1001, [32]byte{0x01})
+			initiator := newFixtureInitiator(t, initID, keyOverrideVerifier{key: key}, 0x1001)
 			responder := NewResponder(respID, testVerifier{}, 0x2001)
 			sigma1, err := initiator.GenerateSigma1()
 			if err != nil {
@@ -88,7 +88,7 @@ func TestProcessSigma2_VerifierWithoutUsableKey_Rejected(t *testing.T) {
 						t.Fatalf("ProcessSigma2 panicked: %v", r)
 					}
 				}()
-				sigma3, err = initiator.ProcessSigma2(sigma2)
+				sigma3, err = initiator.ProcessSigma2Bytes(sigma2.Marshal())
 			}()
 			if !errors.Is(err, ErrSignatureInvalid) || sigma3 != nil {
 				t.Fatalf("ProcessSigma2 = %x, %v; want nil, ErrSignatureInvalid", sigma3, err)

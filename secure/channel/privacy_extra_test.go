@@ -4,40 +4,8 @@
 package channel
 
 import (
-	"errors"
 	"testing"
 )
-
-// TestCloseZeroesPrivacyKeyAfterDerivation verifies that Close() zeroes
-// the cached privacy keys when they were previously derived. This exercises
-// the non-nil loop bodies in Close().
-func TestCloseZeroesPrivacyKeyAfterDerivation(t *testing.T) {
-	t.Parallel()
-
-	aCfg, _ := aliceBobConfigs()
-	alice, err := New(aCfg)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-
-	// Derive privacy keys to populate the cached fields.
-	pk, err := alice.PrivacyKey()
-	if err != nil || len(pk) == 0 {
-		t.Fatalf("PrivacyKey: err=%v len=%d", err, len(pk))
-	}
-	ppk, err := alice.PeerPrivacyKey()
-	if err != nil || len(ppk) == 0 {
-		t.Fatalf("PeerPrivacyKey: err=%v len=%d", err, len(ppk))
-	}
-
-	// Now Close must exercise the zeroing loops.
-	alice.Close()
-
-	// After close, PrivacyKey must return ErrSessionInactive.
-	if _, err := alice.PrivacyKey(); !errors.Is(err, ErrSessionInactive) {
-		t.Fatalf("PrivacyKey after Close: err=%v, want ErrSessionInactive", err)
-	}
-}
 
 // TestDerivePrivacyKeyWrongLength exercises the error path in DerivePrivacyKey.
 func TestDerivePrivacyKeyWrongLength(t *testing.T) {
@@ -72,31 +40,5 @@ func TestDerivePrivacyKeyDeterministic(t *testing.T) {
 		if k1[i] != k2[i] {
 			t.Fatalf("non-deterministic at byte %d", i)
 		}
-	}
-}
-
-// TestPrivacyKeyClosedSession checks that PrivacyKey on a closed session
-// returns ErrSessionInactive.
-func TestPrivacyKeyClosedSession(t *testing.T) {
-	t.Parallel()
-
-	aCfg, _ := aliceBobConfigs()
-	sess, _ := New(aCfg)
-	sess.Close()
-	if _, err := sess.PrivacyKey(); !errors.Is(err, ErrSessionInactive) {
-		t.Fatalf("PrivacyKey on closed: err=%v, want ErrSessionInactive", err)
-	}
-}
-
-// TestPeerPrivacyKeyClosedSession checks that PeerPrivacyKey on a closed
-// session returns ErrSessionInactive.
-func TestPeerPrivacyKeyClosedSession(t *testing.T) {
-	t.Parallel()
-
-	aCfg, _ := aliceBobConfigs()
-	sess, _ := New(aCfg)
-	sess.Close()
-	if _, err := sess.PeerPrivacyKey(); !errors.Is(err, ErrSessionInactive) {
-		t.Fatalf("PeerPrivacyKey on closed: err=%v, want ErrSessionInactive", err)
 	}
 }

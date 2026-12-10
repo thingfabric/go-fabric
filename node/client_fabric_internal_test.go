@@ -64,7 +64,7 @@ func TestFabricRemovalDeletesTheClientPeers(t *testing.T) {
 		if _, err := n.client.peers.For(a); err != nil {
 			t.Fatal(err)
 		}
-		if err := n.client.resumption.SaveResumptionRecord(handshake.ResumptionRecord{Peer: a, ResumptionID: make([]byte, 16)}); err != nil {
+		if err := n.client.resumption.SaveResumptionRecord(context.Background(), handshake.ResumptionRecord{Peer: a, ResumptionID: make([]byte, 16)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -72,13 +72,13 @@ func TestFabricRemovalDeletesTheClientPeers(t *testing.T) {
 	if n.client.peers.Get(gone) != nil {
 		t.Error("the removed fabric's peer is still in the peer set")
 	}
-	if _, ok := n.client.resumption.FindResumptionRecord(gone); ok {
+	if _, ok, _ := n.client.resumption.FindResumptionRecord(context.Background(), gone); ok {
 		t.Error("the removed fabric's resumption record survived")
 	}
 	if n.client.peers.Get(kept) == nil {
 		t.Error("another fabric's peer left the peer set")
 	}
-	if _, ok := n.client.resumption.FindResumptionRecord(kept); !ok {
+	if _, ok, _ := n.client.resumption.FindResumptionRecord(context.Background(), kept); !ok {
 		t.Error("another fabric's resumption record went")
 	}
 }
@@ -95,18 +95,18 @@ func TestFabricUpdateForgetsTheClientResumptions(t *testing.T) {
 		if _, err := n.client.peers.For(a); err != nil {
 			t.Fatal(err)
 		}
-		if err := n.client.resumption.SaveResumptionRecord(handshake.ResumptionRecord{Peer: a, ResumptionID: make([]byte, 16)}); err != nil {
+		if err := n.client.resumption.SaveResumptionRecord(context.Background(), handshake.ResumptionRecord{Peer: a, ResumptionID: make([]byte, 16)}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	n.closeClientFabricSessions(ctx, updated.FabricIndex)
-	if _, ok := n.client.resumption.FindResumptionRecord(updated); ok {
+	if _, ok, _ := n.client.resumption.FindResumptionRecord(context.Background(), updated); ok {
 		t.Error("the updated fabric's resumption record survived UpdateNOC")
 	}
 	if n.client.peers.Get(updated) == nil {
 		t.Error("the updated fabric's peer left the peer set")
 	}
-	if _, ok := n.client.resumption.FindResumptionRecord(other); !ok {
+	if _, ok, _ := n.client.resumption.FindResumptionRecord(context.Background(), other); !ok {
 		t.Error("another fabric's resumption record went")
 	}
 }

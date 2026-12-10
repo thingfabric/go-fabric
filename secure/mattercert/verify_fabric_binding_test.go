@@ -76,7 +76,7 @@ func runCaseWithRealCerts(t *testing.T, responderFabricID, peerFabricID datatype
 	respID := &sigma.Identity{NOC: respNOC, Signer: respPriv, NodeID: 0xB21D6E, FabricID: responderFabricID, IPK: ipk}
 	peerID := &sigma.Identity{NOC: peerNOC, Signer: peerPriv, NodeID: 0xC0FFEE, FabricID: peerFabricID, IPK: ipk}
 
-	initiator := sigma.NewInitiator(peerID, verifier, 0x1001, [32]byte{0x07})
+	initiator := newFixtureInitiator(t, peerID, verifier, 0x1001)
 	responder := sigma.NewResponder(respID, verifier, 0x2001)
 
 	s1, err := initiator.GenerateSigma1()
@@ -87,7 +87,7 @@ func runCaseWithRealCerts(t *testing.T, responderFabricID, peerFabricID datatype
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	s3, err := initiator.ProcessSigma2(s2)
+	s3, err := initiator.ProcessSigma2Bytes(s2.Marshal())
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}

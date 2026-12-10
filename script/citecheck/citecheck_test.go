@@ -203,8 +203,9 @@ import (
 // which closes its NodeSession.ts initiateForceClose drift row: 397.
 // B-4a (#169) moves client.Config's AutoSubscribe and
 // DefaultSubscription fields into the internal nodeSpec without their
-// NetworkClient citations, which closes their two drift rows: 395.
-const citecheckDriftRatchet = 395
+// NetworkClient citations, which closes their two drift rows; B-3's
+// security-path citations lifted to the pin close five more: 390.
+const citecheckDriftRatchet = 390
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -334,8 +335,9 @@ const citecheckDriftRatchet = 395
 // (EmitFabricRemoved, CloseFabricSessions*) lifted to the pin (review of B-2, item 4).
 // 3115 after review wave B, PR B-4a: Node.MaxPathsPerInvoke's
 // PeerExchangeProvider and ClientInteraction citations in
-// controller/client/interact.go lifted to the pin (Fable read of #758).
-const citecheckOffPinRatchet = 3115
+// controller/client/interact.go lifted to the pin (Fable read of #758);
+// 3110 with B-3's security-path citations lifted to the pin.
+const citecheckOffPinRatchet = 3110
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

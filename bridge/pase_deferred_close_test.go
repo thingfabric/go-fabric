@@ -339,7 +339,7 @@ func TestRevokeDeferredCloseClosesOnlyTheNamedSession(t *testing.T) {
 		}
 		r.assertOpenAndQuiet(t, "before the ack")
 		// A new commissioning's PASE session, established during the deferral.
-		newer, err := r.dev.sessions.OpenFromPase(1, 3, 0x0E08, []byte("another-pase-secret"))
+		newer, err := openPaseFresh(r.dev.sessions, 1, 3, 0x0E08, []byte("another-pase-secret"))
 		if err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}

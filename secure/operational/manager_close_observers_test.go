@@ -95,7 +95,7 @@ func TestOnSessionCloseObserversRunInRegistrationOrderOnEveryPath(t *testing.T) 
 		{"per-peer eviction", false, func(t *testing.T, m *operational.Manager, _ *clocktest.Fake, e *operational.Entry, peer datatype.NodeID) {
 			t.Helper()
 			for range operational.MaxSessionsPerPeer {
-				x, err := m.OpenFromSigma(e.FabricIndex(), 0x10, peer, keys)
+				x, err := openSigmaFresh(m, e.FabricIndex(), 0x10, peer, keys)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -135,9 +135,9 @@ func TestOnSessionCloseObserversRunInRegistrationOrderOnEveryPath(t *testing.T) 
 				var e *operational.Entry
 				var err error
 				if p.pase {
-					e, err = m.OpenFromPase(0x10, peer, 0x30, []byte("shared-secret"))
+					e, err = openPaseFresh(m, 0x10, peer, 0x30, []byte("shared-secret"))
 				} else {
-					e, err = m.OpenFromSigma(1, 0x10, peer, keys)
+					e, err = openSigmaFresh(m, 1, 0x10, peer, keys)
 				}
 				if err != nil {
 					t.Fatal(err)
@@ -175,11 +175,11 @@ func TestOnSessionClosePanickingObserverLeavesTheCloseComplete(t *testing.T) {
 	m.OnSessionClose(log.observer("a"))
 	m.OnSessionClose(func(datatype.SessionID) { panic("observer") })
 	m.OnSessionClose(log.observer("c"))
-	e1, err := m.OpenFromSigma(3, 0x10, 0x20, keys)
+	e1, err := openSigmaFresh(m, 3, 0x10, 0x20, keys)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e2, err := m.OpenFromSigma(3, 0x10, 0x30, keys)
+	e2, err := openSigmaFresh(m, 3, 0x10, 0x30, keys)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,11 +203,11 @@ func TestOnSessionCloseObserverMayCallBackIntoTheManager(t *testing.T) {
 	t.Parallel()
 	keys := testKeys()
 	m, _ := newTestManager()
-	e1, err := m.OpenFromSigma(1, 0x10, 0x20, keys)
+	e1, err := openSigmaFresh(m, 1, 0x10, 0x20, keys)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e2, err := m.OpenFromSigma(2, 0x10, 0x30, keys)
+	e2, err := openSigmaFresh(m, 2, 0x10, 0x30, keys)
 	if err != nil {
 		t.Fatal(err)
 	}

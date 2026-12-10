@@ -121,7 +121,7 @@ func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 // The same wait as clientPair.awaitResponderRecord (#578).
 func awaitDeviceRecord(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair) {
 	t.Helper()
-	mine, ok := fabrictestseam.ControllerOf(p.Controller).Resumption().FindResumptionRecord(fabrictestseam.PairOf(p).Peer().Address())
+	mine, ok, _ := fabrictestseam.ControllerOf(p.Controller).Resumption().FindResumptionRecord(context.Background(), fabrictestseam.PairOf(p).Peer().Address())
 	if !ok {
 		t.Fatal("the controller holds no resumption record of the device")
 	}
