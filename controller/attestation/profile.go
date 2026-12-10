@@ -162,20 +162,20 @@ func readEncoding(der []byte) (certEncoding, error) {
 	if err != nil {
 		return certEncoding{}, err
 	}
-	if len(cert.elements) < 1 {
+	if len(cert.Elements) < 1 {
 		return certEncoding{}, errors.New("attestation: invalid certificate structure")
 	}
-	tbs := cert.elements[0].elements
+	tbs := cert.Elements[0].Elements
 	if len(tbs) < 7 {
 		return certEncoding{}, errors.New("attestation: invalid TBSCertificate structure")
 	}
 	enc := certEncoding{version: new(big.Int)}
 	idx := 0
-	if tbs[0].tag == 0xa0 {
-		if len(tbs[0].elements) == 0 || tbs[0].elements[0].tag != derIntegerTag {
+	if tbs[0].Tag == 0xa0 {
+		if len(tbs[0].Elements) == 0 || tbs[0].Elements[0].Tag != derIntegerTag {
 			return certEncoding{}, errors.New("attestation: invalid certificate version structure")
 		}
-		if enc.version, err = derUnsignedInteger(tbs[0].elements[0], "Certificate version"); err != nil {
+		if enc.version, err = derUnsignedInteger(tbs[0].Elements[0], "Certificate version"); err != nil {
 			return certEncoding{}, err
 		}
 		idx++
@@ -183,10 +183,10 @@ func readEncoding(der []byte) (certEncoding, error) {
 	// Serial, signature algorithm, issuer, validity, subject, public key,
 	// then the extensions [3] (Certificate.ts:708-792 at db91886c).
 	idx += 6
-	if idx >= len(tbs) || tbs[idx].tag != 0xa3 || len(tbs[idx].elements) == 0 {
+	if idx >= len(tbs) || tbs[idx].Tag != 0xa3 || len(tbs[idx].Elements) == 0 {
 		return certEncoding{}, errors.New("attestation: missing required extensions in certificate")
 	}
-	for _, ext := range tbs[idx].elements[0].elements {
+	for _, ext := range tbs[idx].Elements[0].Elements {
 		if err := enc.readExtension(ext); err != nil {
 			return certEncoding{}, err
 		}
@@ -197,15 +197,15 @@ func readEncoding(der []byte) (certEncoding, error) {
 // readExtension is one pass of parseExtensions' loop (Certificate.ts:
 // 450-586 at db91886c).
 func (e *certEncoding) readExtension(ext derNode) error {
-	if len(ext.elements) < 2 {
+	if len(ext.Elements) < 2 {
 		return nil
 	}
-	oid := ext.elements[0].bytes
+	oid := ext.Elements[0].Bytes
 	valueIndex, critical := 1, false
-	if len(ext.elements) > 2 && ext.elements[1].tag == derBooleanTag {
+	if len(ext.Elements) > 2 && ext.Elements[1].Tag == derBooleanTag {
 		valueIndex = 2
 		var err error
-		if critical, err = derBoolean(ext.elements[1], fmt.Sprintf("Critical flag of extension %x", oid)); err != nil {
+		if critical, err = derBoolean(ext.Elements[1], fmt.Sprintf("Critical flag of extension %x", oid)); err != nil {
 			return err
 		}
 	}
@@ -213,12 +213,12 @@ func (e *certEncoding) readExtension(ext derNode) error {
 	if !ok {
 		return nil
 	}
-	value := ext.elements[valueIndex]
-	if value.tag != derOctetStringTag {
+	value := ext.Elements[valueIndex]
+	if value.Tag != derOctetStringTag {
 		return fmt.Errorf("attestation: extension %x is missing its value octet string", oid)
 	}
 	e.extensions = append(e.extensions, extensionEncoding{name: name, critical: critical})
-	node, err := decodeDER(value.bytes)
+	node, err := decodeDER(value.Bytes)
 	if err != nil {
 		return err
 	}
@@ -229,31 +229,31 @@ func (e *certEncoding) readExtension(ext derNode) error {
 		// cA is omitted.
 		isCA, i := false, 0
 		var pathLen *big.Int
-		if i < len(node.elements) && node.elements[i].tag == derBooleanTag {
-			if isCA, err = derBoolean(node.elements[i], "Basic constraints cA"); err != nil {
+		if i < len(node.Elements) && node.Elements[i].Tag == derBooleanTag {
+			if isCA, err = derBoolean(node.Elements[i], "Basic constraints cA"); err != nil {
 				return err
 			}
 			i++
 		}
-		if i < len(node.elements) && node.elements[i].tag == derIntegerTag {
-			if pathLen, err = derUnsignedInteger(node.elements[i], "Basic constraints pathLenConstraint"); err != nil {
+		if i < len(node.Elements) && node.Elements[i].Tag == derIntegerTag {
+			if pathLen, err = derUnsignedInteger(node.Elements[i], "Basic constraints pathLenConstraint"); err != nil {
 				return err
 			}
 		}
 		e.isCA, e.pathLen = isCA, pathLen
 	case extKeyUsage:
 		// The BIT STRING's content without its padding byte.
-		bits := node.bytes
+		bits := node.Bytes
 		if len(bits) > 0 {
 			bits = bits[1:]
 		}
 		v := keyUsageBits(bits)
 		e.keyUsage, e.keyUsageBytes = &v, len(bits)
 	case extSubjectKeyID:
-		e.skid = append([]byte{}, node.bytes...)
+		e.skid = append([]byte{}, node.Bytes...)
 	case extAuthorityKeyID:
-		if len(node.elements) > 0 {
-			e.akid = append([]byte{}, node.elements[0].bytes...)
+		if len(node.Elements) > 0 {
+			e.akid = append([]byte{}, node.Elements[0].Bytes...)
 		}
 	}
 	return nil
@@ -262,19 +262,19 @@ func (e *certEncoding) readExtension(ext derNode) error {
 // derBoolean is Certificate.ts:390-397 at db91886c: exactly one content
 // byte, any non-zero value true.
 func derBoolean(n derNode, field string) (bool, error) {
-	if len(n.bytes) != 1 {
-		return false, fmt.Errorf("attestation: %s is a BOOLEAN of %d bytes", field, len(n.bytes))
+	if len(n.Bytes) != 1 {
+		return false, fmt.Errorf("attestation: %s is a BOOLEAN of %d bytes", field, len(n.Bytes))
 	}
-	return n.bytes[0] != 0, nil
+	return n.Bytes[0] != 0, nil
 }
 
 // derUnsignedInteger is Certificate.ts:399-406 at db91886c: the content
 // bytes as an unsigned big-endian number; none is an error.
 func derUnsignedInteger(n derNode, field string) (*big.Int, error) {
-	if len(n.bytes) == 0 {
+	if len(n.Bytes) == 0 {
 		return nil, fmt.Errorf("attestation: %s is an INTEGER without content", field)
 	}
-	return new(big.Int).SetBytes(n.bytes), nil
+	return new(big.Int).SetBytes(n.Bytes), nil
 }
 
 // keyUsageBits is Certificate.ts:408-423 at db91886c: bit n as X.509

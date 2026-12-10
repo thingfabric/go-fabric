@@ -130,14 +130,17 @@ func TestDERDepthIsBounded(t *testing.T) {
 	if _, err := parseCRL(nestedDER(1000), nil); err == nil {
 		t.Fatal("parseCRL accepted a 1000-level nesting")
 	}
+	if _, err := parseCRL(nestedDER(derMaxDepth+1), nil); err == nil {
+		t.Fatalf("parseCRL accepted a %d-level nesting", derMaxDepth+1)
+	}
 	n, err := derDecode(nestedDER(derMaxDepth))
 	if err != nil {
 		t.Fatalf("a %d-level nesting: %v", derMaxDepth, err)
 	}
 	for range derMaxDepth {
-		if len(n.elements) != 1 {
+		if len(n.Elements) != 1 {
 			t.Fatalf("decoded tree lost a level: %+v", n)
 		}
-		n = n.elements[0]
+		n = n.Elements[0]
 	}
 }

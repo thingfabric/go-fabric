@@ -67,10 +67,11 @@ type VendorSeed struct {
 	Vendors       []VendorInfo
 }
 
-// staticVendors are the vendors known without the ledger — STATIC_VENDORS
+// StaticVendors are the vendors known without the ledger — STATIC_VENDORS
 // (DclVendorInfoService.ts:136-158): the specification's test vendor ids
-// 0xFFF1–0xFFF4 and Nabu Casa.
-func staticVendors() []VendorInfo {
+// 0xFFF1–0xFFF4 and Nabu Casa. Each call returns a new slice; the
+// service's vendor list and controller/dcl/snapshot's read the one list.
+func StaticVendors() []VendorInfo {
 	out := make([]VendorInfo, 0, 5)
 	for _, id := range []datatype.VendorID{0xFFF1, 0xFFF2, 0xFFF3, 0xFFF4} {
 		out = append(out, VendorInfo{
@@ -390,7 +391,7 @@ func (s *VendorInfoService) consumeSeed(ctx context.Context, seed VendorSeed) er
 func (s *VendorInfoService) addStaticVendors() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, v := range staticVendors() {
+	for _, v := range StaticVendors() {
 		if _, ok := s.index[v.VendorID]; !ok {
 			s.index[v.VendorID] = v
 		}

@@ -47,7 +47,7 @@ func TestDERNodeBudgetBoundsTheWalk(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a %d-byte list of real entries: %v", len(genuine), err)
 	}
-	if want := (maxCRLSize - 6) / len(entry); len(n.elements) != want {
-		t.Fatalf("decoded %d entries, want %d", len(n.elements), want)
+	if want := (maxCRLSize - 6) / len(entry); len(n.Elements) != want {
+		t.Fatalf("decoded %d entries, want %d", len(n.Elements), want)
 	}
 }

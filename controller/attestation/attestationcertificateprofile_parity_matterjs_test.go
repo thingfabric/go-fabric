@@ -128,7 +128,7 @@ func TestAttestationProfileRefusesDAC(t *testing.T) {
 	t.Run("without a version field", func(t *testing.T) {
 		t.Parallel()
 		v1 := editTBS(t, valid, func(tbs *[]derNode) {
-			if (*tbs)[0].tag != 0xa0 {
+			if (*tbs)[0].Tag != 0xa0 {
 				t.Fatal("no version field")
 			}
 			*tbs = (*tbs)[1:]
@@ -172,7 +172,7 @@ func TestAttestationProfileRefusesPAI(t *testing.T) {
 		pai := editExtensions(t, valid, func(exts *[]derNode) {
 			ku := (*exts)[extensionNamed(t, *exts, keyUsageOID)]
 			// A second copy without the critical flag.
-			*exts = append(*exts, derNode{tag: ku.tag, elements: []derNode{ku.elements[0], ku.elements[len(ku.elements)-1]}})
+			*exts = append(*exts, derNode{Tag: ku.Tag, Elements: []derNode{ku.Elements[0], ku.Elements[len(ku.Elements)-1]}})
 		})
 		expectRefusal(t, pai, kindPAI, profileRule(`PAI carries more than one keyUsage extension`))
 	})
@@ -306,7 +306,7 @@ func TestProfileParser(t *testing.T) {
 	t.Run("refuses an empty critical flag", func(t *testing.T) {
 		t.Parallel()
 		der := editExtensions(t, validDAC, func(exts *[]derNode) {
-			(*exts)[extensionNamed(t, *exts, keyUsageOID)].elements[1].bytes = nil
+			(*exts)[extensionNamed(t, *exts, keyUsageOID)].Elements[1].Bytes = nil
 		})
 		if _, err := readEncoding(der); err == nil || !regexp.MustCompile(`BOOLEAN of 0 bytes`).MatchString(err.Error()) {
 			t.Fatalf("readEncoding = %v", err)
@@ -429,10 +429,10 @@ const (
 // of name whose type is oidHex.
 func dnAttributeOf(t *testing.T, name *derNode, oidHex string) *derNode {
 	t.Helper()
-	for i := range name.elements {
-		for j := range name.elements[i].elements {
-			a := &name.elements[i].elements[j]
-			if len(a.elements) == 2 && hex.EncodeToString(a.elements[0].bytes) == oidHex {
+	for i := range name.Elements {
+		for j := range name.Elements[i].Elements {
+			a := &name.Elements[i].Elements[j]
+			if len(a.Elements) == 2 && hex.EncodeToString(a.Elements[0].Bytes) == oidHex {
 				return a
 			}
 		}
@@ -444,9 +444,9 @@ func dnAttributeOf(t *testing.T, name *derNode, oidHex string) *derNode {
 // dnRDNIndexOf is rdnIndexOf (:177-181 at db021da0).
 func dnRDNIndexOf(t *testing.T, name *derNode, oidHex string) int {
 	t.Helper()
-	for i, rdn := range name.elements {
-		for _, a := range rdn.elements {
-			if len(a.elements) == 2 && hex.EncodeToString(a.elements[0].bytes) == oidHex {
+	for i, rdn := range name.Elements {
+		for _, a := range rdn.Elements {
+			if len(a.Elements) == 2 && hex.EncodeToString(a.Elements[0].Bytes) == oidHex {
 				return i
 			}
 		}
@@ -466,7 +466,7 @@ func editName(t *testing.T, der []byte, at int, edit func(name *derNode)) []byte
 // db021da0): the text of the name's attribute oidHex replaced.
 func withNameText(t *testing.T, der []byte, at int, oidHex, text string) []byte {
 	t.Helper()
-	return editName(t, der, at, func(name *derNode) { dnAttributeOf(t, name, oidHex).elements[1].bytes = []byte(text) })
+	return editName(t, der, at, func(name *derNode) { dnAttributeOf(t, name, oidHex).Elements[1].Bytes = []byte(text) })
 }
 
 // withRepeatedSubjectAttribute is :160-168 at db021da0: a copy of the RDN
@@ -474,7 +474,7 @@ func withNameText(t *testing.T, der []byte, at int, oidHex, text string) []byte 
 func withRepeatedSubjectAttribute(t *testing.T, der []byte, oidHex string) []byte {
 	t.Helper()
 	return editName(t, der, subjectElement, func(name *derNode) {
-		name.elements = append(name.elements, name.elements[dnRDNIndexOf(t, name, oidHex)])
+		name.Elements = append(name.Elements, name.Elements[dnRDNIndexOf(t, name, oidHex)])
 	})
 }
 
@@ -483,8 +483,8 @@ func withRepeatedSubjectAttribute(t *testing.T, der []byte, oidHex string) []byt
 func asCommonName(t *testing.T, name *derNode, oidHex, text string) {
 	t.Helper()
 	a := dnAttributeOf(t, name, oidHex)
-	a.elements[0].bytes = unhex(t, commonNameOID)
-	a.elements[1].bytes = []byte(text)
+	a.Elements[0].Bytes = unhex(t, commonNameOID)
+	a.Elements[1].Bytes = []byte(text)
 }
 
 // TestProfileVendorProductIDInTheDN: describe "VendorID and ProductID in
@@ -543,7 +543,7 @@ func TestProfileVendorProductIDInTheDN(t *testing.T) {
 	dropProductID := func(t *testing.T, subject *derNode) {
 		t.Helper()
 		i := dnRDNIndexOf(t, subject, productIDOID)
-		subject.elements = slices.Delete(subject.elements, i, i+1)
+		subject.Elements = slices.Delete(subject.Elements, i, i+1)
 	}
 	type ids struct{ vid, pid int } // -1 for absent
 	read := func(t *testing.T, dac []byte) ids {
@@ -618,7 +618,7 @@ func TestProfileVendorProductIDInTheDN(t *testing.T) {
 			t.Helper()
 			asCommonName(t, s, vendorIDOID, "Mvid:FFF1 Mpid:8000")
 			dropProductID(t, s)
-			s.elements = append(s.elements[1:], s.elements[0])
+			s.Elements = append(s.Elements[1:], s.Elements[0])
 		}, ids{0xFFF1, 0x8000}},
 	}
 	for _, tc := range cases {
@@ -638,7 +638,7 @@ func TestProfileVendorProductIDInTheDN(t *testing.T) {
 	t.Run("refuses a malformed prefix in an earlier commonName", func(t *testing.T) {
 		t.Parallel()
 		refused(t, dacWithFallback(t, func(s *derNode) {
-			dnAttributeOf(t, s, commonNameOID).elements[1].bytes = []byte("Matter Mpid:")
+			dnAttributeOf(t, s, commonNameOID).Elements[1].Bytes = []byte("Matter Mpid:")
 			asCommonName(t, s, vendorIDOID, "Mvid:FFF1 Mpid:8000")
 			dropProductID(t, s)
 		}), `Mpid: not followed by 4 uppercase hex digits`)

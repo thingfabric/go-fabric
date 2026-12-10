@@ -513,12 +513,12 @@ var oidECDSAWithSHA256 = asn1.ObjectIdentifier{1, 2, 840, 10045, 4, 3, 2}
 // admitted here) and the DER signature must verify over the TBS.
 func verifyCRLSignature(signer *x509.Certificate, tbs, algorithm, value []byte) error {
 	alg, err := derDecode(algorithm)
-	if err != nil || len(alg.elements) == 0 || alg.elements[0].tag != derObjectID {
+	if err != nil || len(alg.Elements) == 0 || alg.Elements[0].Tag != derObjectID {
 		return errors.New("dcl: signature algorithm identifier holds no OID")
 	}
 	var oid asn1.ObjectIdentifier
-	if _, err := asn1.Unmarshal(derEncode(alg.elements[0]), &oid); err != nil || !oid.Equal(oidECDSAWithSHA256) {
-		return fmt.Errorf("dcl: signature algorithm %s is neither ecdsa-with-SHA256 nor ML-DSA", strings.ToLower(hexUpper(alg.elements[0].bytes)))
+	if _, err := asn1.Unmarshal(derEncode(alg.Elements[0]), &oid); err != nil || !oid.Equal(oidECDSAWithSHA256) {
+		return fmt.Errorf("dcl: signature algorithm %s is neither ecdsa-with-SHA256 nor ML-DSA", strings.ToLower(hexUpper(alg.Elements[0].Bytes)))
 	}
 	key, err := attestation.P256Key(signer)
 	if err != nil {
