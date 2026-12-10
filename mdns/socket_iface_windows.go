@@ -18,15 +18,19 @@ import (
 )
 
 // ifaceIO names the interface of a datagram on Windows, where
-// golang.org/x/net applies no control message (#744): SetControlMessage
-// returns errNotImplemented (ipv4/control_windows.go:9-11,
-// ipv6/control_windows.go:9-11 at v0.63.0), ReadFrom returns no control
-// message and WriteTo drops the one it is given (ipv4/payload_nocmsg.go:31-39,
-// ipv6/payload_nocmsg.go:30-38, whose build constraint includes windows).
+// golang.org/x/net applies no control message (#744): the unexported
+// setControlMessage behind SetControlMessage returns errNotImplemented
+// (ipv4/control_windows.go:9-11, ipv6/control_windows.go:9-11 at v0.63.0),
+// ReadFrom returns no control message and WriteTo drops the one it is given
+// (ipv4/payload_nocmsg.go:15-23 and :31-39, ipv6/payload_nocmsg.go:15-23 and
+// :30-38, whose build constraint, line 5, excludes the cmsg platforms and
+// not windows).
 //
 // The receiving interface is judged from the datagram's source
-// ([interfaceOfSource], as matter.js judges it on every platform — Node's
-// dgram reports no receiving interface either). The egress interface of a
+// ([interfaceOfSource], as matter.js judges it on every platform for a
+// socket not created on one interface — its onData takes only address and
+// port from dgram's RemoteInfo, NodeJsUdpSocket.ts:226-227 at db91886c).
+// The egress interface of a
 // multicast is socket state, IP_MULTICAST_IF / IPV6_MULTICAST_IF
 // (SetMulticastInterface, in the sockOpts table of x/net's
 // ipv4/sys_windows.go and ipv6/sys_windows.go), set before each write
