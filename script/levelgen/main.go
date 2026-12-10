@@ -42,7 +42,7 @@ const (
 	docPath   = "docs/reference/spec-levels.md"
 	// internalReason is the code of the level policy's reason for an
 	// effective element absent at the level that no candidate decided
-	// (surface.ReasonServerInternal, the report's reason_code).
+	// (surface.ReasonServerInternal, the report's reason.code).
 	internalReason = "server-internal"
 )
 
@@ -186,13 +186,15 @@ func dumpLevel(dir, bin, level string) ([]byte, error) {
 func ParseInternal(b []byte) ([]leveltable.Internal, error) {
 	var rep struct {
 		Decisions []struct {
-			Cluster    string `json:"cluster"`
-			Endpoint   string `json:"endpoint"`
-			ID         string `json:"id"`
-			Kind       string `json:"kind"`
-			Policy     string `json:"policy"`
-			ReasonCode string `json:"reason_code"`
-			Verdict    string `json:"verdict"`
+			Cluster  string `json:"cluster"`
+			Endpoint string `json:"endpoint"`
+			ID       string `json:"id"`
+			Kind     string `json:"kind"`
+			Policy   string `json:"policy"`
+			Reason   struct {
+				Code string `json:"code"`
+			} `json:"reason"`
+			Verdict string `json:"verdict"`
 		} `json:"decisions"`
 	}
 	if err := json.Unmarshal(b, &rep); err != nil {
@@ -200,7 +202,7 @@ func ParseInternal(b []byte) ([]leveltable.Internal, error) {
 	}
 	var out []leveltable.Internal
 	for _, d := range rep.Decisions {
-		if d.Policy != "level" || d.Verdict != "keep" || d.ReasonCode != internalReason {
+		if d.Policy != "level" || d.Verdict != "keep" || d.Reason.Code != internalReason {
 			continue
 		}
 		c, err := hexID(d.Cluster)

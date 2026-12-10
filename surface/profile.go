@@ -4,6 +4,7 @@
 package surface
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -240,12 +241,50 @@ type LevelOrigin struct {
 }
 
 // String renders o for display: "pin", "explicit" or "profile <name>[,
-// <name>…]". A reader branches on [LevelOrigin].Kind, never on this text.
+// <name>…]" ("profile" without a name). A reader branches on
+// [LevelOrigin].Kind, never on this text.
 func (o LevelOrigin) String() string {
-	if o.Kind == LevelOriginProfiles {
+	if o.Kind == LevelOriginProfiles && len(o.Profiles) > 0 {
 		return "profile " + strings.Join(o.Profiles, ", ")
 	}
 	return o.Kind.String()
+}
+
+// wireLevelOrigin is a [LevelOrigin] in a report's JSON: {"kind",
+// "profiles"}, the profiles left out unless the kind is "profile".
+type wireLevelOrigin struct {
+	Kind     LevelOriginKind `json:"kind"`
+	Profiles []string        `json:"profiles,omitempty"`
+}
+
+func levelOriginWire(o LevelOrigin) *wireLevelOrigin {
+	return &wireLevelOrigin{Kind: o.Kind, Profiles: o.Profiles}
+}
+
+// UnmarshalJSON reads the object and rejects the text form a report held
+// before review #127 and a kind its profiles contradict: "pin" or
+// "explicit" with profiles, "profile" without; an unknown kind fails its
+// [LevelOriginKind.UnmarshalText].
+func (w *wireLevelOrigin) UnmarshalJSON(b []byte) error {
+	if err := structured(b, "level_origin"); err != nil {
+		return err
+	}
+	type plain wireLevelOrigin
+	if err := json.Unmarshal(b, (*plain)(w)); err != nil {
+		return err
+	}
+	if (w.Kind == LevelOriginProfiles) != (len(w.Profiles) > 0) {
+		return fmt.Errorf("surface: report level_origin of kind %q has %d profiles", w.Kind, len(w.Profiles))
+	}
+	return nil
+}
+
+func (w *wireLevelOrigin) value() LevelOrigin {
+	o := LevelOrigin{Kind: w.Kind}
+	if len(w.Profiles) > 0 {
+		o.Profiles = w.Profiles
+	}
+	return o
 }
 
 // LevelOrigin returns where [Policies.EffectiveLevel] comes from:

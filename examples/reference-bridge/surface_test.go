@@ -155,6 +155,17 @@ func TestFormatSurface(t *testing.T) {
 	if string(got) != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
+	// An object nested once stays on its line (a decision with its
+	// reason); twice, it does not.
+	in = `{"a":[{"r":{"c":"x","l":[1]},"v":1},{"r":{"s":{"t":1}}}]}`
+	got, err = formatSurface([]byte(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = "{\n  \"a\": [\n    {\"r\":{\"c\":\"x\",\"l\":[1]},\"v\":1},\n    {\n      \"r\": {\"s\":{\"t\":1}}\n    }\n  ]\n}\n"
+	if string(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
 	if _, err := formatSurface([]byte(`{"a":`)); err == nil {
 		t.Fatal("malformed JSON formatted")
 	}

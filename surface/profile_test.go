@@ -249,7 +249,7 @@ func TestReportProfilesJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(b), `"level_origin":"pin"`) || !strings.Contains(string(b), `"profiles":["apple-home"]`) {
+	if !strings.Contains(string(b), `"level_origin":{"kind":"pin"}`) || !strings.Contains(string(b), `"profiles":["apple-home"]`) {
 		t.Fatalf("%s", b)
 	}
 	var back surface.Report

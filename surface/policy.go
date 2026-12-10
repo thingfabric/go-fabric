@@ -53,9 +53,12 @@ func (v *Verdict) UnmarshalText(b []byte) error { return unmarshalEnum(verdictNa
 // Policy is one rule about the surface. Judge sees every candidate
 // element and returns its verdict with a reason; the reason is the zero
 // [Reason] for a plain Keep. A host's policy gives [ReasonCustom] with its
-// own text as the Detail ([Evaluate] gives a reason with a Detail and no
-// code that code). Name identifies the policy in a [Decision] and, with
-// its [Describer] description, in [Policies.Digest].
+// own text as the Detail: [Evaluate] records any other reason of a host's
+// policy — a built-in code, a code without a name, a Detail without a
+// code — as ReasonCustom with the reason's text ([Reason.String]) as the
+// Detail, so a host never claims a built-in code and every report
+// marshals. Name identifies the policy in a [Decision] and, with its
+// [Describer] description, in [Policies.Digest].
 type Policy interface {
 	Name() string
 	Judge(Element) (Verdict, Reason)
@@ -217,8 +220,8 @@ func (e *RefusedError) Is(target error) bool {
 // recorded whatever its reason.
 //
 // A Remove of a Mandatory element is kept: the decision is rewritten to
-// Keep, its reason [ReasonMandatoryAtPin] with the text of the policy's
-// reason as the Detail. A
+// Keep, its reason [ReasonMandatoryAtPin] with the policy's reason's code
+// as Overruled and its detail as the Detail. A
 // Refuse stays a Refuse whatever the element. Any Refuse fails the
 // evaluation with a [*RefusedError] naming every refusing decision; the
 // decisions are returned beside it. When the reference policy refused, the
@@ -241,13 +244,12 @@ func Evaluate(candidates []Element, p Policies) (kept []Element, decisions []Dec
 	decisions = make([]Decision, 0, len(candidates))
 	var refused []Decision
 	ahead := map[string]struct{}{}
+	builtIn := len(chain) - len(p.Custom)
 	for _, el := range candidates {
 		spoke, removed := false, false
-		for _, pol := range chain {
+		for i, pol := range chain {
 			v, reason := pol.Judge(el)
-			if reason.Code == 0 && reason.Detail != "" {
-				reason.Code = ReasonCustom
-			}
+			reason = admit(reason, i >= builtIn)
 			d := Decision{Element: el, Policy: pol.Name(), Verdict: v, Reason: reason}
 			switch v {
 			case Keep:
@@ -258,7 +260,7 @@ func Evaluate(candidates []Element, p Policies) (kept []Element, decisions []Dec
 			case Remove:
 				if el.Mandatory {
 					d.Verdict = Keep
-					d.Reason = Reason{Code: ReasonMandatoryAtPin, Detail: reason.String()}
+					d.Reason = Reason{Code: ReasonMandatoryAtPin, Overruled: reason.Code, Detail: reason.Detail}
 				} else {
 					removed = true
 				}
@@ -361,14 +363,10 @@ type (
 		Effective   wireSurface         `json:"effective"`
 		Extensions  []string            `json:"extensions"`
 		Level       string              `json:"level"`
-		LevelOrigin string              `json:"level_origin"`
-		// LevelOriginKind and LevelOriginProfiles are [LevelOrigin]'s
-		// fields; LevelOrigin is its text, for display.
-		LevelOriginKind     LevelOriginKind `json:"level_origin_kind"`
-		LevelOriginProfiles []string        `json:"level_origin_profiles"`
-		Policies            string          `json:"policies"`
-		Profiles            []string        `json:"profiles"`
-		Withheld            []wireElement   `json:"withheld"`
+		LevelOrigin *wireLevelOrigin    `json:"level_origin"`
+		Policies    string              `json:"policies"`
+		Profiles    []string            `json:"profiles"`
+		Withheld    []wireElement       `json:"withheld"`
 	}
 	wireElement struct {
 		Cluster    id32       `json:"cluster"`
@@ -380,20 +378,16 @@ type (
 		Reference  string     `json:"reference"`
 	}
 	wireDecision struct {
-		Cluster    id32       `json:"cluster"`
-		Endpoint   string     `json:"endpoint"`
-		ID         kindID     `json:"id"`
-		Kind       Kind       `json:"kind"`
-		Mandatory  bool       `json:"mandatory"`
-		Provenance Provenance `json:"origin"`
-		Policy     string     `json:"policy"`
-		// Reason is [Reason.String], for display; ReasonCode and
-		// ReasonDetail are its fields.
-		Reason       string     `json:"reason"`
-		ReasonCode   ReasonCode `json:"reason_code"`
-		ReasonDetail string     `json:"reason_detail"`
-		Reference    string     `json:"reference"`
-		Verdict      Verdict    `json:"verdict"`
+		Cluster    id32        `json:"cluster"`
+		Endpoint   string      `json:"endpoint"`
+		ID         kindID      `json:"id"`
+		Kind       Kind        `json:"kind"`
+		Mandatory  bool        `json:"mandatory"`
+		Provenance Provenance  `json:"origin"`
+		Policy     string      `json:"policy"`
+		Reason     *wireReason `json:"reason"`
+		Reference  string      `json:"reference"`
+		Verdict    Verdict     `json:"verdict"`
 	}
 )
 
@@ -414,33 +408,34 @@ func (w wireElement) value() Element {
 // MarshalJSON implements [json.Marshaler]: the canonical encoding of
 // [Surface.MarshalJSON], the policies' digest in hex, the decisions and
 // withheld elements in their order, their ids in hex as wide as their kind
-// says (a feature's mask eight digits), each decision's reason as its
-// code, its detail and its text, and the announced changes, their digests
-// in hex and their time in RFC 3339, each element's states and their
-// text; the selected profiles and the level's origin, its kind, the
-// profiles that set it and its text. A text field is for display: the
-// structured fields beside it are what [Report.UnmarshalJSON] reads.
+// says (a feature's mask eight digits), each decision's reason as an
+// object {"code", "detail", "overruled"} (each key left out when empty, no
+// reason {}), the announced changes, their digests in hex and their time
+// in RFC 3339, each element's sides as objects {"list", "positions",
+// "present", "revisions"} ("present" always there), the selected profiles
+// and the level's origin {"kind", "profiles"} (the profiles only for kind
+// "profile"). The JSON holds no display text: a reader renders it from
+// the codes, as [Reason.String], [LevelOrigin.String] and [Change.String]
+// do.
 func (r Report) MarshalJSON() ([]byte, error) {
 	w := wireReport{
-		Assembled:           r.Assembled,
-		Changed:             make([]wireSurfaceChange, 0, len(r.Changed)),
-		Decisions:           make([]wireDecision, 0, len(r.Decisions)),
-		Effective:           r.Effective.wire(true),
-		Extensions:          append(make([]string, 0, len(r.Extensions)), r.Extensions...),
-		Level:               string(r.Level),
-		LevelOrigin:         r.LevelOrigin.String(),
-		LevelOriginKind:     r.LevelOrigin.Kind,
-		LevelOriginProfiles: append(make([]string, 0, len(r.LevelOrigin.Profiles)), r.LevelOrigin.Profiles...),
-		Policies:            hex.EncodeToString(r.Policies[:]),
-		Profiles:            append(make([]string, 0, len(r.Profiles)), r.Profiles...),
-		Withheld:            make([]wireElement, 0, len(r.Withheld)),
+		Assembled:   r.Assembled,
+		Changed:     make([]wireSurfaceChange, 0, len(r.Changed)),
+		Decisions:   make([]wireDecision, 0, len(r.Decisions)),
+		Effective:   r.Effective.wire(true),
+		Extensions:  append(make([]string, 0, len(r.Extensions)), r.Extensions...),
+		Level:       string(r.Level),
+		LevelOrigin: levelOriginWire(r.LevelOrigin),
+		Policies:    hex.EncodeToString(r.Policies[:]),
+		Profiles:    append(make([]string, 0, len(r.Profiles)), r.Profiles...),
+		Withheld:    make([]wireElement, 0, len(r.Withheld)),
 	}
 	for _, d := range r.Decisions {
 		e := elementWire(d.Element)
 		w.Decisions = append(w.Decisions, wireDecision{
 			Cluster: e.Cluster, Endpoint: e.Endpoint, ID: e.ID, Kind: e.Kind, Mandatory: e.Mandatory,
 			Provenance: e.Provenance, Policy: d.Policy, Reference: e.Reference, Verdict: d.Verdict,
-			Reason: d.Reason.String(), ReasonCode: d.Reason.Code, ReasonDetail: d.Reason.Detail,
+			Reason: reasonWire(d.Reason),
 		})
 	}
 	for _, e := range r.Withheld {
@@ -453,10 +448,17 @@ func (r Report) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON implements [json.Unmarshaler] for the encoding
-// [Report.MarshalJSON] writes.
+// [Report.MarshalJSON] writes, and only for it: a report written before
+// review #127 — a reason, the level origin or a change's side as text —
+// fails, as does a missing reason, level origin or side, an unknown code,
+// kind or list, and a reason or level origin whose fields contradict each
+// other.
 func (r *Report) UnmarshalJSON(b []byte) error {
 	var w wireReport
 	if err := json.Unmarshal(b, &w); err != nil {
+		return err
+	}
+	if err := required(w.LevelOrigin, "level_origin"); err != nil {
 		return err
 	}
 	digest, err := hex.DecodeString(w.Policies)
@@ -465,7 +467,7 @@ func (r *Report) UnmarshalJSON(b []byte) error {
 	}
 	out := Report{
 		Level: schema.Level(w.Level), Profiles: w.Profiles, Extensions: w.Extensions,
-		LevelOrigin: LevelOrigin{Kind: w.LevelOriginKind},
+		LevelOrigin: w.LevelOrigin.value(),
 		Effective:   w.Effective.value(), Assembled: w.Assembled,
 	}
 	copy(out.Policies[:], digest)
@@ -475,9 +477,6 @@ func (r *Report) UnmarshalJSON(b []byte) error {
 	if len(out.Extensions) == 0 {
 		out.Extensions = nil
 	}
-	if len(w.LevelOriginProfiles) > 0 {
-		out.LevelOrigin.Profiles = w.LevelOriginProfiles
-	}
 	for _, c := range w.Changed {
 		v, err := c.value()
 		if err != nil {
@@ -486,13 +485,16 @@ func (r *Report) UnmarshalJSON(b []byte) error {
 		out.Changed = append(out.Changed, v)
 	}
 	for _, d := range w.Decisions {
+		if err := required(d.Reason, "reason"); err != nil {
+			return err
+		}
 		el := wireElement{
 			Cluster: d.Cluster, Endpoint: d.Endpoint, ID: d.ID, Kind: d.Kind,
 			Mandatory: d.Mandatory, Provenance: d.Provenance, Reference: d.Reference,
 		}.value()
 		out.Decisions = append(out.Decisions, Decision{
 			Element: el, Policy: d.Policy, Verdict: d.Verdict,
-			Reason: Reason{Code: d.ReasonCode, Detail: d.ReasonDetail},
+			Reason: d.Reason.value(),
 		})
 	}
 	for _, e := range w.Withheld {

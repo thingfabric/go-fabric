@@ -3,6 +3,12 @@
 
 package surface
 
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+)
+
 // ReasonCode is what a [Reason] says, as a value a reader branches on;
 // the text of a reason is for display only (review finding #127).
 type ReasonCode uint8
@@ -43,8 +49,9 @@ const (
 	// profile <profile>: <reason> (<source>)", joined by "; ".
 	ReasonProfileWarn
 	// ReasonMandatoryAtPin: [Evaluate] kept an element a policy removed,
-	// because the element is mandatory at the pin; Detail is the text of
-	// the removing policy's reason ([Decision].Policy names the policy).
+	// because the element is mandatory at the pin; Overruled and Detail
+	// are the removing policy's reason, its code and its detail
+	// ([Decision].Policy names the policy).
 	ReasonMandatoryAtPin
 )
 
@@ -73,6 +80,9 @@ func (c *ReasonCode) UnmarshalText(b []byte) error { return unmarshalEnum(reason
 type Reason struct {
 	Code   ReasonCode
 	Detail string
+	// Overruled is, for [ReasonMandatoryAtPin], the code of the removing
+	// policy's reason, whose detail is Detail; 0 for every other code.
+	Overruled ReasonCode
 }
 
 // IsZero reports whether r is no reason.
@@ -100,8 +110,91 @@ func (r Reason) String() string {
 	case ReasonProfileRemove:
 		return "removed by profile " + r.Detail
 	case ReasonMandatoryAtPin:
-		return "kept: mandatory at pin (" + r.Detail + ")"
+		return "kept: mandatory at pin (" + r.overruled().String() + ")"
 	default:
 		return r.Code.String() + ": " + r.Detail
 	}
+}
+
+// overruled is the removing policy's reason a [ReasonMandatoryAtPin]
+// reason carries.
+func (r Reason) overruled() Reason { return Reason{Code: r.Overruled, Detail: r.Detail} }
+
+// admit is the reason [Evaluate] records for r, which a policy returned;
+// host reports that the policy is a host's ([Policies].Custom). A host's
+// reason other than [ReasonCustom] — a built-in code, a code without a
+// name, a Detail without a code — and a built-in policy's reason without
+// a named code become ReasonCustom with the reason's text as the Detail,
+// so a host cannot claim a built-in code and every report marshals.
+func admit(r Reason, host bool) Reason {
+	_, named := reasonCodeNames[r.Code]
+	switch {
+	case r.IsZero():
+		return r
+	case host && r.Code == ReasonCustom:
+		return Reason{Code: ReasonCustom, Detail: r.Detail}
+	case host || !named || r.Code == 0:
+		return Reason{Code: ReasonCustom, Detail: r.String()}
+	default:
+		return r
+	}
+}
+
+// wireReason is a [Reason] in a report's JSON: {"code", "detail",
+// "overruled"}, each key left out when empty, so no reason is {}.
+type wireReason struct {
+	Code      ReasonCode `json:"code,omitempty"`
+	Detail    string     `json:"detail,omitempty"`
+	Overruled ReasonCode `json:"overruled,omitempty"`
+}
+
+func reasonWire(r Reason) *wireReason {
+	return &wireReason{Code: r.Code, Detail: r.Detail, Overruled: r.Overruled}
+}
+
+// UnmarshalJSON reads the object and rejects the text form a report held
+// before review #127, an overruled code beside a code other than
+// [ReasonMandatoryAtPin] and a detail without a code; an unknown code
+// fails its [ReasonCode.UnmarshalText].
+func (w *wireReason) UnmarshalJSON(b []byte) error {
+	if err := structured(b, "reason"); err != nil {
+		return err
+	}
+	type plain wireReason
+	if err := json.Unmarshal(b, (*plain)(w)); err != nil {
+		return err
+	}
+	switch {
+	case w.Overruled != 0 && w.Code != ReasonMandatoryAtPin:
+		return fmt.Errorf("surface: report reason %q overrules %q; only %q does", w.Code, w.Overruled, ReasonMandatoryAtPin)
+	case w.Code == 0 && w.Detail != "":
+		return fmt.Errorf("surface: report reason has the detail %q and no code", w.Detail)
+	}
+	return nil
+}
+
+func (w *wireReason) value() Reason {
+	return Reason{Code: w.Code, Detail: w.Detail, Overruled: w.Overruled}
+}
+
+// structured fails unless b, the JSON value of the report's key, is an
+// object: a string is the text form a report held before review #127.
+func structured(b []byte, key string) error {
+	b = bytes.TrimLeft(b, " \t\r\n")
+	switch {
+	case len(b) > 0 && b[0] == '{':
+		return nil
+	case len(b) > 0 && b[0] == '"':
+		return fmt.Errorf("surface: report written before review #127: %q is text, not an object; this version reads only the structured form", key)
+	default:
+		return fmt.Errorf("surface: report %q is %.20s, not an object", key, b)
+	}
+}
+
+// required fails when the report's key is missing (nil).
+func required[T any](v *T, key string) error {
+	if v == nil {
+		return fmt.Errorf("surface: report has no %q", key)
+	}
+	return nil
 }
