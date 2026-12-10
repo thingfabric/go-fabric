@@ -109,9 +109,9 @@ func (h *harnessLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor,
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	d := SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: h.fabric, PeerNodeID: h.subject}
+	d := SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: h.fabric, PeerNodeID: h.subject}
 	if h.pase {
-		d.AuthMode = contract.AuthModePASE
+		d.AuthMode = datatype.AuthModePASE
 	}
 	if h.session != nil {
 		d.LocalNodeID = h.session.LocalNodeID()
@@ -217,7 +217,7 @@ func (h *secureHarness) asPASE() {
 func (h *secureHarness) allowAll() {
 	h.t.Helper()
 	if err := h.store.ReplaceACL(context.Background(), h.fabric, []store.ACLEntry{{
-		FabricIndex: h.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+		FabricIndex: h.fabric, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE,
 		Subjects: []uint64{uint64(harnessControllerNodeID)},
 	}}); err != nil {
 		h.t.Fatalf("ReplaceACL: %v", err)

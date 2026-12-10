@@ -29,7 +29,7 @@ func EnergyEvseType() *Type { return typeEnergyEvse.clone() }
 // typeEnergyEvse holds [EnergyEvseType]'s cluster requirements.
 var typeEnergyEvse = Type{
 	ID: EnergyEvseID, Name: "EnergyEvse", Revision: EnergyEvseRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0099, Name: "EnergyEvse", Conformance: "M",

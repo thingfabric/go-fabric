@@ -1257,7 +1257,7 @@ func (s *ICDManagement) persistFabric(ctx context.Context, fabric datatype.Fabri
 // otherwise (Core §9.16.7.1 step 2, §9.16.7.3 step 2).
 func assertMayModify(ctx context.Context, stored []byte, verificationKey *[]byte) error {
 	path, _ := im.CommandPathFromContext(ctx)
-	if im.AuthorityAt(ctx, path.Endpoint, icddef.ClusterID, uint8(spec.PrivilegeAdminister)).IsSuccess() {
+	if im.AuthorityAt(ctx, path.Endpoint, icddef.ClusterID, datatype.PrivilegeAdminister).IsSuccess() {
 		return nil
 	}
 	if verificationKey == nil || stored == nil || !verificationKeyMatches(*verificationKey, stored) {

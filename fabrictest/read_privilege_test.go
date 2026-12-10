@@ -14,11 +14,11 @@ import (
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	icd "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -90,7 +90,7 @@ func TestViewSubjectReadsNoAttributeAboveItsReadPrivilege(t *testing.T) {
 	if _, err := fabrictest.Invoke(ctx, p, im.ConcreteCommandPath{Endpoint: 0, Cluster: icd.ClusterID, Command: icd.CmdRegisterClient}, reg); err != nil {
 		t.Fatalf("RegisterClient: %v", err)
 	}
-	if err := p.Grant(ctx, store.PrivilegeView); err != nil {
+	if err := p.Grant(ctx, datatype.PrivilegeView); err != nil {
 		t.Fatal(err)
 	}
 	above := readPrivilegesAboveView(t)

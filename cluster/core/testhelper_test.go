@@ -856,7 +856,7 @@ func overPASE(ctx context.Context) context.Context {
 	if contract.SubjectOf(ctx).IsPeer() {
 		return ctx
 	}
-	return contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
+	return contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModePASE})
 }
 
 func issueCSRPendingPubKey(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, forUpdate bool) []byte {

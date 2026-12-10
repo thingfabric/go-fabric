@@ -16,6 +16,7 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -148,7 +149,7 @@ func TestRequestorHostAPI(t *testing.T) {
 	if len(got) != 2 || got[1].VideoStreamId == nil || got[1].VideoStreamId.Value != 10 {
 		t.Fatalf("CurrentSessions %+v", got)
 	}
-	filtered, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), wrdef.AttrCurrentSessions)
+	filtered, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}), wrdef.AttrCurrentSessions)
 	if l := filtered.(spec.List[wrdef.WebRTCSessionStruct]); len(l) != 1 || l[0].FabricIndex != 2 {
 		t.Fatalf("fabric 2 reads %+v", l)
 	}

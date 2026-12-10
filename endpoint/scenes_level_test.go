@@ -72,7 +72,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	if !level.MatterInvalidatesScenes() {
 		t.Fatal("the LevelControl server has no scenes port after the mount")
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	valid := func() bool {
 		v, _ := scenes.MatterRead(ctx, 0x0002)
 		si, _ := v.([]mattercore.SceneInfoStruct)

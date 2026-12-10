@@ -28,7 +28,7 @@ func OccupancySensorType() *Type { return typeOccupancySensor.clone() }
 // typeOccupancySensor holds [OccupancySensorType]'s cluster requirements.
 var typeOccupancySensor = Type{
 	ID: OccupancySensorID, Name: "OccupancySensor", Revision: OccupancySensorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

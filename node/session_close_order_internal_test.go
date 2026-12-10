@@ -44,7 +44,7 @@ func TestSessionCloseRunsSubscriptionsThenBridgeThenEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := entry.SessionID
+	id := entry.SessionID()
 	n.sessionEvents.opened(id)
 	if _, err := n.sec.subs.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: 2, SessionID: id, MaxIntervalCeiling: 60,

@@ -795,7 +795,7 @@ func (v *nonVolatile) erase(ctx context.Context, candidates []string, known map[
 // ([slotOfAny]), so the erasure names its keys.
 func nonVolatileCandidates(endpointKeys []string) []string {
 	var keys []string
-	for _, clusterID := range slices.Sorted(maps.Keys(schema.ClusterNames)) {
+	for clusterID := range schema.Clusters() {
 		def := spec.Lookup(clusterID)
 		if def == nil {
 			continue

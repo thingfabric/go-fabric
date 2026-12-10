@@ -26,7 +26,7 @@ func paseCloseBridge(t *testing.T) (*Bridge, *operational.Manager, *clocktest.Fa
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
-	if err := mgr.AdoptFabricIndex(e.SessionID, 1); err != nil {
+	if err := mgr.AdoptFabricIndex(e.SessionID(), 1); err != nil {
 		t.Fatalf("AdoptFabricIndex: %v", err)
 	}
 	clk := clocktest.New(time.Unix(0, 0))

@@ -30,8 +30,8 @@ func BridgedNodeType() *Type { return typeBridgedNode.clone() }
 // typeBridgedNode holds [BridgedNodeType]'s cluster requirements.
 var typeBridgedNode = Type{
 	ID: BridgedNodeID, Name: "BridgedNode", Revision: BridgedNodeRevision,
-	Classification: "utility", Composition: schema.CompositionFullFamily,
-	Conditions: []string{"FabricSynchronizedNode"},
+	Classification: schema.DeviceClassUtility, Composition: schema.CompositionFullFamily,
+	Conditions: []schema.Condition{schema.ConditionFabricSynchronizedNode},
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0039, Name: "BridgedDeviceBasicInformation", Conformance: "M",

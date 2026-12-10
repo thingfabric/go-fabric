@@ -140,6 +140,10 @@ session an invoke arrived on into the invoke's context
 and a request without it answers FAILURE (review II, W3-clusec-10). The
 derivation described above is unchanged.
 
+*Note, 2026-12-10:* since v0.38 (review #162) `Entry.AttestationChallenge`
+is a method, `Entry.AttestationChallenge()`, which returns a copy of the
+challenge; the entry's fields are no longer exported.
+
 **Why this is non-obvious:** the spec defines the challenge in §4.13
 (secure channel key schedule) but consumes it in §11.18.4.7
 (operational credentials). The cross-section binding is easy to miss.

@@ -19,7 +19,7 @@ func TestHeaderRoundTripUnsecured(t *testing.T) {
 	in := Header{
 		SessionID:       0,
 		MessageCounter:  0xCAFEBABE,
-		SessionType:     SessionUnsecured,
+		SessionType:     SessionUnicast,
 		HasSourceNodeID: true,
 		SourceNodeID:    0x0102030405060708,
 	}

@@ -38,7 +38,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 		otherFab uint8                = 1
 	)
 	rows := []GroupKeyMapStruct{{GroupID: groupID, GroupKeySetID: keySet, FabricIndex: f}}
-	wctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})
+	wctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true})
 	newStore := func(t *testing.T) *memstore.Store {
 		t.Helper()
 		st := memstore.New()

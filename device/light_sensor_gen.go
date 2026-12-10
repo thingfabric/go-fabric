@@ -27,7 +27,7 @@ func LightSensorType() *Type { return typeLightSensor.clone() }
 // typeLightSensor holds [LightSensorType]'s cluster requirements.
 var typeLightSensor = Type{
 	ID: LightSensorID, Name: "LightSensor", Revision: LightSensorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

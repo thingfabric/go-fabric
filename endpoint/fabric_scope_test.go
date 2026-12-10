@@ -66,7 +66,7 @@ func (s declaringServer) MatterDescribe() contract.ClusterDescription {
 // that is not fabric-scoped, carry none.
 func TestReadOneAttachesTheScopeOnARequest(t *testing.T) {
 	t.Parallel()
-	request := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true})
+	request := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3, FabricFiltered: true})
 	path := func(srv contract.ClusterServer, attr datatype.AttributeID) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Endpoint: 1, Cluster: srv.MatterDescribe().ID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}

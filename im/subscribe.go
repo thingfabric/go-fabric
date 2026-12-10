@@ -63,7 +63,7 @@ var (
 type EventMinimumNumber struct {
 	// NodeID is the optional node filter from EventFilterIB tag 0: the
 	// filter applies only to the node with this operational node id
-	// ([EventFiltersFor]).
+	// (eventFiltersFor, through [NewEventReports]).
 	NodeID    datatype.NodeID
 	HasNodeID bool
 	// EventMin is the minimum event number (INCLUSIVE lower bound): the
@@ -93,7 +93,7 @@ type SubscribeRequest struct {
 	// EventFilters carries per-source minimum-event-number hints the
 	// controller sends to avoid re-receiving events it has already seen
 	// (Matter §10.6.9 EventFilterIB). The bridge evaluates the filters
-	// in BuildEventReports and skips events whose Number < the
+	// in [NewEventReports] and skips events whose Number < the
 	// supplied EventMin: EventMin is inclusive (review II,
 	// R2-P6-doc-0562).
 	EventFilters   []EventMinimumNumber

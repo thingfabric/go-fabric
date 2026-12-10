@@ -226,7 +226,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	if err := r.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
+	if _, err := r.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
 		ProviderNodeId: 0xAA, VendorId: testVendorID, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable,
 	}); err != nil {
 		t.Fatal(err)

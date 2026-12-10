@@ -30,7 +30,7 @@ import (
 // the reverted fabric's keys and group table loaded in the group state.
 func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	st := newFakeStore()
 	mgr, err := groups.NewManager(st, nil)
 	if err != nil {
@@ -72,7 +72,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+	fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	if _, err := gkm.MatterInvoke(fctx, 0x00, keySetWrite(core.GroupKeySetStruct{
 		GroupKeySetID: 0x10, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
 	})); err != nil {

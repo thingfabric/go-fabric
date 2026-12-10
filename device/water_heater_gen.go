@@ -29,7 +29,7 @@ func WaterHeaterType() *Type { return typeWaterHeater.clone() }
 // typeWaterHeater holds [WaterHeaterType]'s cluster requirements.
 var typeWaterHeater = Type{
 	ID: WaterHeaterID, Name: "WaterHeater", Revision: WaterHeaterRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0094, Name: "WaterHeaterManagement", Conformance: "M",

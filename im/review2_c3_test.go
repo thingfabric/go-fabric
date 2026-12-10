@@ -264,7 +264,7 @@ func TestConcreteEventPathWithSentinelValuesSelectsNoOtherEvent(t *testing.T) {
 		{Endpoint: 1, Cluster: 0xFFFFFFFF, Event: 1, HasEndpoint: true, HasCluster: true, HasEvent: true},
 		{Endpoint: 1, Cluster: 0x3B, Event: 0xFFFFFFFF, HasEndpoint: true, HasCluster: true, HasEvent: true},
 	} {
-		if reps := BuildEventReports([]ConcreteEventPath{p}, log, nil); len(reps) != 0 {
+		if reps := buildEventReports([]ConcreteEventPath{p}, log, nil); len(reps) != 0 {
 			t.Errorf("concrete path %+v selected %d events, want none", p, len(reps))
 		}
 	}
@@ -278,7 +278,7 @@ func TestConcreteEventPathWithSentinelValuesSelectsNoOtherEvent(t *testing.T) {
 		{ConcreteEventPath{Endpoint: 1, Cluster: 0x3B, HasEndpoint: true, HasCluster: true}, 1},
 		{ConcreteEventPath{}, 2},
 	} {
-		if reps := BuildEventReports([]ConcreteEventPath{tc.p}, log, nil); len(reps) != tc.want {
+		if reps := buildEventReports([]ConcreteEventPath{tc.p}, log, nil); len(reps) != tc.want {
 			t.Errorf("wildcard path %+v selected %d events, want %d", tc.p, len(reps), tc.want)
 		}
 	}
@@ -307,7 +307,7 @@ func (d *holdRaceDispatcher) Invoke(context.Context, contract.Subject, ConcreteC
 	return InvokeResult{}
 }
 
-func (d *holdRaceDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
+func (d *holdRaceDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) StatusCode {
 	if d.onACL != nil {
 		d.onACL()
 		d.onACL = nil
@@ -332,7 +332,7 @@ func TestSingleWriteIsBusyOnAHoldTakenSinceBusyBefore(t *testing.T) {
 			}
 		}
 		tx := NewWriteTransaction(holds)
-		ctx := WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), tx)
+		ctx := WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), tx)
 		resp := HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{MoreChunkedMessages: more, Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(5)}}}}).Response
 		if d.writes != 0 {
 			t.Errorf("more=%v: the write was applied %d times under another interaction's hold", more, d.writes)
@@ -348,7 +348,7 @@ func TestSingleWriteIsBusyOnAHoldTakenSinceBusyBefore(t *testing.T) {
 	holds := &WriteHolds{}
 	d := &holdRaceDispatcher{}
 	tx := NewWriteTransaction(holds)
-	ctx := WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), tx)
+	ctx := WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), tx)
 	HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(5)}}}})
 	if d.writes != 1 || len(tx.held) != 0 || holds.Held(1, 1, 6, 0x4001) {
 		t.Errorf("an uncontended single write: writes=%d held=%d", d.writes, len(tx.held))

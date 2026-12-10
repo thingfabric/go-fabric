@@ -71,10 +71,10 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev.br.bindSessionRoute(e.SessionID, conn.LocalAddr())
+	dev.br.bindSessionRoute(e.SessionID(), conn.LocalAddr())
 	w = NewDisarmedWindowForTest()
 	dev.br.AttachCommissioningWindow(w)
-	return dev, w, e.SessionID, peerSessionID, revokePeer{conn: conn, from: dev.br.LocalAddr(), peers: map[datatype.SessionID]*channel.Session{peerSessionID: peerSess}}
+	return dev, w, e.SessionID(), peerSessionID, revokePeer{conn: conn, from: dev.br.LocalAddr(), peers: map[datatype.SessionID]*channel.Session{peerSessionID: peerSess}}
 }
 
 // assertOneCloseSession holds got to exactly one datagram, on peerSID: a
@@ -160,7 +160,7 @@ func TestRevokeWindowSendsCloseSessionOnThePASESession(t *testing.T) {
 			after := &im.AfterResponse{}
 			ctx := im.WithAfterResponse(contract.WithSubject(core.WithInvokeSessionID(context.Background(), sid), func() contract.Subject {
 				s := contract.SubjectOf(core.WithInvokeSessionID(context.Background(), sid))
-				s.AuthMode = contract.AuthModePASE
+				s.AuthMode = datatype.AuthModePASE
 				return s
 			}()), after)
 			if err := w.RevokeWindow(ctx); err != nil {

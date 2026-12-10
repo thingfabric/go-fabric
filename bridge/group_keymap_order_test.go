@@ -53,8 +53,8 @@ func TestGroupKeyMapBeforeKeySetOverTheWire(t *testing.T) {
 			t.Fatal("AddGroup with a mapping to a missing key set failed")
 		}
 		if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup},
+			{FabricIndex: gh.fabric, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
+			{FabricIndex: gh.fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup},
 		}); err != nil {
 			t.Fatal(err)
 		}

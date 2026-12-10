@@ -30,7 +30,7 @@ func IntercomType() *Type { return typeIntercom.clone() }
 // typeIntercom holds [IntercomType]'s cluster requirements.
 var typeIntercom = Type{
 	ID: IntercomID, Name: "Intercom", Revision: IntercomRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",

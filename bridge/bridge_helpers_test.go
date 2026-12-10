@@ -13,6 +13,7 @@ package bridge
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -665,4 +667,17 @@ func mustAttachRoot(tb testing.TB, b *Bridge, servers []contract.ClusterServer) 
 	if err := b.AttachRootClusters(servers); err != nil {
 		tb.Fatalf("AttachRootClusters: %v", err)
 	}
+}
+
+// sigma2Of is the full handshake's reply of a [sigma.Responder.ProcessSigma1]
+// step: its Sigma2, or an error when the step failed or took the
+// resumption fast path.
+func sigma2Of(res sigma.Sigma1ProcessResult, err error) (sigma.Sigma2, error) {
+	if err != nil {
+		return sigma.Sigma2{}, err
+	}
+	if res.Sigma2 == nil {
+		return sigma.Sigma2{}, errors.New("test: the Sigma1 took the resumption fast path")
+	}
+	return *res.Sigma2, nil
 }

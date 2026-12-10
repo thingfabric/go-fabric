@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
 )
@@ -31,7 +32,7 @@ func wildcardStatusTopology() *Topology {
 
 func TestAttributeReadResponseWildcardStatusParity(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	read := func(t *testing.T, p im.ConcreteAttributePath) []im.AttributeReport {
 		t.Helper()
 		d := NewTopologyDispatcher(wildcardStatusTopology())

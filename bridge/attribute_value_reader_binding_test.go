@@ -49,7 +49,7 @@ func TestAttributeValueReader_BindingAppend(t *testing.T) {
 	}
 	srv := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
 	srv.SetFabricSource(endpointtest.EveryFabric)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	current, ok := srv.MatterRead(ctx, bindingdef.AttrBinding)
 	if !ok || reflect.TypeOf(current) != reflect.TypeOf(av.Value) {
 		t.Fatalf("the server's list is %T, the appended entry %T: the dispatcher cannot append it", current, av.Value)

@@ -42,7 +42,7 @@ func TestPeerSessionParametersFollowSigma1(t *testing.T) {
 		InteractionModelRevision: 12,
 		SpecificationVersion:     0x01040000,
 	}
-	if _, err := resp.ProcessSigma1(sigma1.Marshal()); err != nil {
+	if _, err := sigma2Of(resp.ProcessSigma1(sigma1.Marshal())); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
 	got, ok := resp.PeerSessionParameters()

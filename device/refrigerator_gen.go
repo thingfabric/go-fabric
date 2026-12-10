@@ -29,7 +29,7 @@ func RefrigeratorType() *Type { return typeRefrigerator.clone() }
 // typeRefrigerator holds [RefrigeratorType]'s cluster requirements.
 var typeRefrigerator = Type{
 	ID: RefrigeratorID, Name: "Refrigerator", Revision: RefrigeratorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",

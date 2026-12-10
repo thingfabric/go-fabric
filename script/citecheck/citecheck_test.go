@@ -205,7 +205,10 @@ import (
 // DefaultSubscription fields into the internal nodeSpec without their
 // NetworkClient citations, which closes their two drift rows; B-3's
 // security-path citations lifted to the pin close five more: 390.
-const citecheckDriftRatchet = 390
+// The C-S2 final citation read lifts transport/mrp/ack.go's
+// MessageExchange.ts:428-433 to :514-523 at the pin, which closes its
+// drift row: 389.
+const citecheckDriftRatchet = 389
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -337,7 +340,10 @@ const citecheckDriftRatchet = 390
 // PeerExchangeProvider and ClientInteraction citations in
 // controller/client/interact.go lifted to the pin (Fable read of #758);
 // 3110 with B-3's security-path citations lifted to the pin.
-const citecheckOffPinRatchet = 3110
+// 3106 after review wave C, PR C-S1: its fix round lifted citations in
+// secure/sigma, bridge/handlers.go and client/handshake/server.go to the
+// pin, four fewer off-pin (measured on the charge-1 integration).
+const citecheckOffPinRatchet = 3106
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

@@ -21,7 +21,7 @@ func TestSessionSeamOpenAtInstallsUnderTheChosenID(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OpenAt(%#x, initiator %t): %v", id, initiator, err)
 		}
-		if e.SessionID != datatype.SessionID(id) || e.isInitiator != initiator {
+		if e.sessionID != datatype.SessionID(id) || e.isInitiator != initiator {
 			t.Fatalf("OpenAt(%#x, initiator %t) = %+v, want an entry under the id with that role", id, initiator, e)
 		}
 		if cur, err := m.Get(datatype.SessionID(id)); err != nil || cur != e {
@@ -52,23 +52,23 @@ func TestManagerCloseEntryClosesOnlyThatEntry(t *testing.T) {
 	if !m.CloseEntry(e) {
 		t.Fatal("CloseEntry of the installed entry closed nothing")
 	}
-	if ids := closed.snapshot(); len(ids) != 1 || ids[0] != e.SessionID {
-		t.Fatalf("closed %v, want [%d]", ids, e.SessionID)
+	if ids := closed.snapshot(); len(ids) != 1 || ids[0] != e.sessionID {
+		t.Fatalf("closed %v, want [%d]", ids, e.sessionID)
 	}
 	if m.CloseEntry(e) {
 		t.Fatal("a second CloseEntry of the same entry closed something")
 	}
 
 	// The id held by another session now: the stale entry closes nothing.
-	got, err := openAt(m, e.SessionID, false, 1, 0x10, 0x21, 0x2001, nil, closeParityKeys(2))
+	got, err := openAt(m, e.sessionID, false, 1, 0x10, 0x21, 0x2001, nil, closeParityKeys(2))
 	if err != nil {
 		t.Fatalf("OpenAt: %v", err)
 	}
 	if m.CloseEntry(e) {
 		t.Fatal("CloseEntry of a closed entry closed the session that holds its id now")
 	}
-	if cur, err := m.Get(e.SessionID); err != nil || cur != got {
-		t.Fatalf("Get(%d) = (%p, %v), want the other session", e.SessionID, cur, err)
+	if cur, err := m.Get(e.sessionID); err != nil || cur != got {
+		t.Fatalf("Get(%d) = (%p, %v), want the other session", e.sessionID, cur, err)
 	}
 	if m.CloseEntry(nil) {
 		t.Fatal("CloseEntry of a nil entry closed something")

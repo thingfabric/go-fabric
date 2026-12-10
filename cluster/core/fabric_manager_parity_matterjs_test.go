@@ -62,7 +62,7 @@ func newFabricManagerReplaceable(t *testing.T) *fabricManagerReplaceable {
 	}
 	r.oc = oc
 	_, r.rootPriv, r.idx = commissionTestFabric(ctx, t, r.oc)
-	r.fabCtx = contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: r.idx, FabricFiltered: true})
+	r.fabCtx = contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: r.idx, FabricFiltered: true})
 	epoch, err := hex.DecodeString("d0d1d2d3d4d5d6d7d8d9dadbdcdddedf") // FabricManagerTest.ts:36
 	if err != nil {
 		t.Fatal(err)

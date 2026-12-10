@@ -45,10 +45,10 @@ func TestHandshakeReplyLeavesAnotherInitiatorsAckW2B2b(t *testing.T) {
 		b.routing.exchangeSrcs.Store(route, exchangeReplyTarget{
 			src: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, hasPeerSourceNodeID: true, peerSourceNodeID: 0xA,
 		})
-		tracker.Owe(1, 0, exchange, false, time.Now())
+		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}, 1, time.Now())
 
 		b.dischargeOwedReplyAck(&message.Header{HasSourceNodeID: true, SourceNodeID: 0xB}, message.ProtocolHeader{ExchangeID: exchange, Initiator: true})
-		if !tracker.Owes(0, exchange, false) {
+		if !tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}) {
 			t.Fatal("a reply to initiator 0xB discharged the acknowledgement owed to initiator 0xA")
 		}
 	})
@@ -84,11 +84,11 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 		hdr := &message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xA}
 
 		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: uint8(mrp.SCOpcodeSigma1), ExchangeID: 0x5200, Initiator: true}
-		tracker.Owe(1, 0, proto.ExchangeID, false, time.Now())
+		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: proto.ExchangeID, Initiator: false}, 1, time.Now())
 		if err := b.sendHandshakeFailureReport(&connRoute{conn: &fakeConn{}}, hdr, proto, body, nil); err != nil {
 			t.Fatalf("sendHandshakeFailureReport: %v", err)
 		}
-		if tracker.Owes(0, proto.ExchangeID, false) {
+		if tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: proto.ExchangeID, Initiator: false}) {
 			t.Error("the acknowledgement of the request is still owed after the report went out")
 		}
 

@@ -23,7 +23,7 @@ func TestUnknownNetworkCommissioningFeaturesLeaveInterfacesUnknown(t *testing.T)
 	notEthernet := schema.Conformance{Text: "!Ethernet", Op: "!", Args: []schema.Conformance{confName(condEthernet)}}
 	l := syntheticModel(
 		&schema.DeviceTypeDefinition{
-			Name: "Base", Classification: "base", Conditions: []string{condEthernet, condWiFi, condThread},
+			Name: "Base", Classification: "base", Conditions: []schema.Condition{condEthernet, condWiFi, condThread},
 			Requirements: []schema.DeviceTypeRequirement{clusterReq("Wired", wiredID, notEthernet)},
 		},
 		&schema.DeviceTypeDefinition{ID: dtRootNode, Name: "RootNode", Classification: "node"},

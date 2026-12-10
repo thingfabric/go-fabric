@@ -558,7 +558,7 @@ func TestPumpOverTheWire(t *testing.T) {
 
 		// OperationMode is "RW VM": an Operate-only subject is refused.
 		if err := h.store.ReplaceACL(context.Background(), h.fabric, []store.ACLEntry{{
-			FabricIndex: h.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE,
+			FabricIndex: h.fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeCASE,
 			Subjects: []uint64{uint64(harnessControllerNodeID)},
 		}}); err != nil {
 			t.Fatal(err)

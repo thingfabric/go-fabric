@@ -64,7 +64,7 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 			exchangeID:          31,
 			sessionID:           sessionID,
 			peerInitiator:       true,
-			subject:             contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB5555},
+			subject:             contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB5555},
 		}
 		b.routing.subTargets.Store(sub.ID, target)
 		t0 = time.Now()

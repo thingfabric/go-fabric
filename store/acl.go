@@ -12,28 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Privilege mirrors Matter §11.2.12 AccessControlEntryPrivilege.
-type Privilege uint8
-
-// Privilege values per Matter §11.2.12.
-const (
-	PrivilegeView       Privilege = 1
-	PrivilegeProxyView  Privilege = 2
-	PrivilegeOperate    Privilege = 3
-	PrivilegeManage     Privilege = 4
-	PrivilegeAdminister Privilege = 5
-)
-
-// AuthMode mirrors Matter §11.2.12 AccessControlEntryAuthMode.
-type AuthMode uint8
-
-// AuthMode values per Matter §11.2.12.
-const (
-	AuthModePASE  AuthMode = 1
-	AuthModeCASE  AuthMode = 2
-	AuthModeGroup AuthMode = 3
-)
-
 // ACLTarget is one entry in the Targets list of an ACE. Each field
 // is optional (nullable) per Matter §11.2.12.4: a missing field
 // matches anything in that dimension.
@@ -50,12 +28,14 @@ type ACLTarget struct {
 // It is the stored row: its ID and Position are the store's, and AuthMode
 // is the wire value of AccessControlEntryAuthModeEnum. The ports that
 // carry an entry as a role-neutral value name contract.ACLEntry, whose
-// auth mode is contract.AuthMode; cluster/core converts between the two.
+// auth mode is the same datatype.AuthMode; cluster/core carries one into the
+// other and filters the auth mode on the way: PASE, CASE and Group pass
+// unchanged, every other value becomes datatype.AuthModeNone.
 type ACLEntry struct {
 	ID          int64
 	FabricIndex datatype.FabricIndex
-	Privilege   Privilege
-	AuthMode    AuthMode
+	Privilege   datatype.Privilege
+	AuthMode    datatype.AuthMode
 	Subjects    []uint64
 	Targets     []ACLTarget
 	Position    uint16
@@ -148,8 +128,8 @@ func scanACLEntry(r scanRow) (ACLEntry, error) {
 	if err := r.Scan(&entry.ID, &entry.FabricIndex, &priv, &auth, &subjectsJSON, &targetsJSON, &entry.Position); err != nil {
 		return ACLEntry{}, err
 	}
-	entry.Privilege = Privilege(priv)
-	entry.AuthMode = AuthMode(auth)
+	entry.Privilege = datatype.Privilege(priv)
+	entry.AuthMode = datatype.AuthMode(auth)
 	if err := json.Unmarshal([]byte(subjectsJSON), &entry.Subjects); err != nil {
 		return ACLEntry{}, fmt.Errorf("unmarshal subjects: %w", err)
 	}

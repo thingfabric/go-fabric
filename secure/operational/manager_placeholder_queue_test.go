@@ -68,7 +68,7 @@ func TestPASESessionIDsNamesTheEstablishedPASESessionsOnly(t *testing.T) {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
 	ids := m.PASESessionIDs()
-	if len(ids) != 1 || ids[0] != pase.SessionID {
-		t.Fatalf("PASESessionIDs = %v, want the PASE session's id %d alone", ids, pase.SessionID)
+	if len(ids) != 1 || ids[0] != pase.sessionID {
+		t.Fatalf("PASESessionIDs = %v, want the PASE session's id %d alone", ids, pase.sessionID)
 	}
 }

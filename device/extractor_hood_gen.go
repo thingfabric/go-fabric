@@ -29,7 +29,7 @@ func ExtractorHoodType() *Type { return typeExtractorHood.clone() }
 // typeExtractorHood holds [ExtractorHoodType]'s cluster requirements.
 var typeExtractorHood = Type{
 	ID: ExtractorHoodID, Name: "ExtractorHood", Revision: ExtractorHoodRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0202, Name: "FanControl", Conformance: "M",

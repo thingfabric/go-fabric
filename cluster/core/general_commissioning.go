@@ -1182,7 +1182,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	subject := contract.SubjectOf(ctx)
 	sessFabric, _ := subject.AccessingFabric()
 	g.mu.Lock()
-	if sessFabric == 0 || subject.AuthMode != contract.AuthModeCASE {
+	if sessFabric == 0 || subject.AuthMode != datatype.AuthModeCASE {
 		g.mu.Unlock()
 		return CommissioningCompleteResponse{
 			ErrorCode: CommissioningErrorInvalidAuthentication,
@@ -1588,9 +1588,9 @@ func FailSafeArmedFor(failSafe func() (datatype.FabricIndex, bool), s contract.S
 func failSafeHolder(s contract.Subject) (datatype.FabricIndex, bool) {
 	fabric, _ := s.AccessingFabric()
 	switch s.AuthMode {
-	case contract.AuthModePASE:
+	case datatype.AuthModePASE:
 		return fabric, true
-	case contract.AuthModeCASE:
+	case datatype.AuthModeCASE:
 		return fabric, fabric != 0
 	default:
 		return 0, false

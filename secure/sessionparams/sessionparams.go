@@ -125,7 +125,7 @@ func (p Parameters) EffectiveTransports() uint16 {
 
 // EffectiveMaxTCPMessageSize is the TCP message bound a reader may act
 // on: the stated size, matter.js's fallback when a TCP-capable peer
-// stated none (SessionParameters.ts:60-63), and 0 when the effective
+// stated none (SessionParameters.ts:67-73 at db91886c), and 0 when the effective
 // transports name no TCP.
 func (p Parameters) EffectiveMaxTCPMessageSize() uint32 {
 	if p.EffectiveTransports()&(TransportTCPClient|TransportTCPServer) == 0 {

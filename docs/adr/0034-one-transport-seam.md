@@ -161,7 +161,11 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    privilege, auth mode, subjects, targets) typed through `datatype` and
    the contract's `AuthMode`. `store.ACLEntry` stays the stored row;
    `cluster/core` converts between the two at the capability methods,
-   mapping the auth mode by name. The `contract` import rule is unchanged,
+   mapping the auth mode by name. *Note, 2026-12-10:* since #33 the
+   contract's `AuthMode` is gone — store and port name one
+   `datatype.AuthMode` with the wire numbers, and `cluster/core` maps no
+   name but passes PASE, CASE and Group through and reads every other value
+   as `datatype.AuthModeNone` (`entryAuthMode`). The `contract` import rule is unchanged,
    and `AttachRootClusters` still fails closed without either capability.
    Every other port that carries an entry names the same value — the
    dispatcher's ACL lister and auxiliary lister, the AccessControl

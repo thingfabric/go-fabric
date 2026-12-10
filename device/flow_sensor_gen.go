@@ -27,7 +27,7 @@ func FlowSensorType() *Type { return typeFlowSensor.clone() }
 // typeFlowSensor holds [FlowSensorType]'s cluster requirements.
 var typeFlowSensor = Type{
 	ID: FlowSensorID, Name: "FlowSensor", Revision: FlowSensorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

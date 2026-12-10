@@ -429,11 +429,11 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 		responder.SetResumptionStore(recordLookup{rec: record})
 	}
 	// Resume first; a MIC that does not decrypt falls back to the full
-	// handshake (:125-133, :161-170) — secure/sigma's
-	// ProcessSigma1WithResume does both. The third outcome of :135-145
+	// handshake (:127-135, :163-172) — secure/sigma's
+	// ProcessSigma1 does both. The third outcome of :137-147
 	// cannot arise: with both fields present and a record, the resume
 	// either succeeds or clears them for the full handshake.
-	result, err := responder.ProcessSigma1WithResume(first.Payload)
+	result, err := responder.ProcessSigma1(first.Payload)
 	if err != nil {
 		return err
 	}
@@ -442,7 +442,7 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	started = true
 	c.remember(sigma1.InitiatorRandom)
 	if result.IsResume() {
-		return c.resume(ctx, x, responder, fabrics, record, sigma1, result)
+		return c.resume(ctx, x, fabrics, record, sigma1, result)
 	}
 	return c.full(ctx, x, responder, fabrics, sigma1, result)
 }
@@ -464,21 +464,21 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 // then its first request, which this manager reads on another goroutine
 // while this one still returns from the send
 // (BD-Matter-CASEServer-ResumedSessionBeforeSigma2Resume).
-func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, responder *sigma.Responder, fabrics *responderFabrics, record *ResumptionRecord, sigma1 sigma.Sigma1, result sigma.Sigma1ProcessResult) error {
+func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *responderFabrics, record *ResumptionRecord, sigma1 sigma.Sigma1, result sigma.Sigma1ProcessResult) error {
 	if !fabrics.found {
 		return fmt.Errorf("%w: resumption record of an unknown fabric", ErrUnexpectedData)
 	}
 	fabric := fabrics.chosen
 	keys := result.ResumeKeys
 	s, err := c.newEstablishingSession(exchange.SecureSessionConfig{
-		ID:    responder.SessionID(),
+		ID:    result.Established.SessionID,
 		Route: x.Session().Route(),
 		Channel: channel.Config{
 			EncryptKey:    keys.R2IKey[:],
 			DecryptKey:    keys.I2RKey[:],
 			LocalNodeID:   fabric.Identity.NodeID,
 			PeerNodeID:    record.Peer.NodeID,
-			PeerCATs:      responder.PeerCATs(),
+			PeerCATs:      result.Established.PeerCATs,
 			PeerSessionID: sigma1.InitiatorSessionID,
 		},
 		PeerParameters:        exchange.PeerParameters(sigma1.InitiatorSessionParams),
@@ -535,14 +535,19 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 	if err != nil {
 		return err
 	}
-	if err := responder.ProcessSigma3(msg.Payload); err != nil {
+	// The responder is this exchange's own and has read no Sigma3 yet, so
+	// the step either finishes the handshake or fails it:
+	// sigma.ErrSigma3Retransmitted, the answer to a second Sigma3, cannot
+	// arise here and would end the handshake as any error does.
+	est, err := responder.ProcessSigma3(msg.Payload)
+	if err != nil {
 		return err
 	}
-	keys, _ := responder.SessionKeys()
-	peerNodeID := responder.PeerNodeID()
-	cats := responder.PeerCATs()
+	keys := est.Keys
+	peerNodeID := est.PeerNodeID
+	cats := est.PeerCATs
 	s, err := c.newEstablishingSession(exchange.SecureSessionConfig{
-		ID:    responder.SessionID(),
+		ID:    est.SessionID,
 		Route: x.Session().Route(),
 		Channel: channel.Config{
 			EncryptKey:    keys.R2IKey[:],
@@ -550,7 +555,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 			LocalNodeID:   fabric.Identity.NodeID,
 			PeerNodeID:    peerNodeID,
 			PeerCATs:      cats,
-			PeerSessionID: responder.PeerSessionID(),
+			PeerSessionID: est.PeerSessionID,
 		},
 		PeerParameters:        exchange.PeerParameters(sigma1.InitiatorSessionParams),
 		ReportedParameters:    sigma1.InitiatorSessionParams,
@@ -582,8 +587,8 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 	}
 	c.established(ctx, s, fabric, ResumptionRecord{
 		Peer:                  exchange.PeerAddress{FabricIndex: fabric.Identity.FabricIndex, NodeID: peerNodeID},
-		SharedSecret:          responder.ECDHSharedSecret(),
-		ResumptionID:          responder.ResumptionID(),
+		SharedSecret:          est.SharedSecret,
+		ResumptionID:          est.ResumptionID,
 		SessionParameters:     s.Parameters(),
 		CaseAuthenticatedTags: cats,
 	})

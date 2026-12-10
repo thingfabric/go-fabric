@@ -27,8 +27,8 @@ func DeviceEnergyManagementType() *Type { return typeDeviceEnergyManagement.clon
 // typeDeviceEnergyManagement holds [DeviceEnergyManagementType]'s cluster requirements.
 var typeDeviceEnergyManagement = Type{
 	ID: DeviceEnergyManagementID, Name: "DeviceEnergyManagement", Revision: DeviceEnergyManagementRevision,
-	Classification: "utility", Composition: schema.CompositionTree,
-	Conditions: []string{"ControllableEsa"},
+	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
+	Conditions: []schema.Condition{schema.ConditionControllableEsa},
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0098, Name: "DeviceEnergyManagement", Conformance: "M",

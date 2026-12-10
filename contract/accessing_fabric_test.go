@@ -24,13 +24,13 @@ func TestAccessingFabricIsAPeers(t *testing.T) {
 		ok     bool
 	}{
 		{"zero value", contract.Subject{}, 0, false},
-		{"no authentication naming fabric 2", contract.Subject{AuthMode: contract.AuthModeNone, Fabric: 2}, 0, false},
+		{"no authentication naming fabric 2", contract.Subject{AuthMode: datatype.AuthModeNone, Fabric: 2}, 0, false},
 		{"the node itself", contract.InternalSubject(), 0, false},
-		{"the node itself naming fabric 2", contract.Subject{AuthMode: contract.AuthModeInternal, Fabric: 2}, 0, false},
-		{"PASE before AddNOC", contract.Subject{AuthMode: contract.AuthModePASE}, 0, true},
-		{"PASE adopted onto fabric 2", contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2}, 2, true},
-		{"CASE of fabric 2", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 7}, 2, true},
-		{"group of fabric 2", contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 2}, 2, true},
+		{"the node itself naming fabric 2", contract.Subject{AuthMode: datatype.AuthModeInternal, Fabric: 2}, 0, false},
+		{"PASE before AddNOC", contract.Subject{AuthMode: datatype.AuthModePASE}, 0, true},
+		{"PASE adopted onto fabric 2", contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 2}, 2, true},
+		{"CASE of fabric 2", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 7}, 2, true},
+		{"group of fabric 2", contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 2}, 2, true},
 	} {
 		fabric, ok := tc.s.AccessingFabric()
 		if fabric != tc.fabric || ok != tc.ok {

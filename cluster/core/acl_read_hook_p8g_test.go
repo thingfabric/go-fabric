@@ -42,7 +42,7 @@ func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})
+	wctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true})
 	em := &aclReadingEmitterP8G{a: a, ctx: wctx}
 	a.SetEndpoint(0)
 	a.SetMatterEventEmitter(em)
@@ -83,7 +83,7 @@ func TestAccessControlDropForgetsTheOwedContextP8G(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.mu.Lock()
-	a.auxOwedCtx = map[datatype.FabricIndex]context.Context{f: contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true}), 1: ctx}
+	a.auxOwedCtx = map[datatype.FabricIndex]context.Context{f: contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true}), 1: ctx}
 	a.mu.Unlock()
 	st.removeFabric(uint8(f))
 	if err := a.MatterDropFabric(ctx, f); err != nil {

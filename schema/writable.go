@@ -84,11 +84,11 @@ func AttributeWritable(clusterID datatype.ClusterID, attrID datatype.AttributeID
 // AccessControl(attribute).limits.writeLevel (matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts authorizes
 // the write with it).
-func AttributeWritePrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8 {
+func AttributeWritePrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
 	if p, ok := attributeWritePrivileges[clusterID][attrID]; ok {
 		return p
 	}
-	return PrivilegeOperate
+	return datatype.PrivilegeOperate
 }
 
 // AttributeReadPrivilege returns the privilege a subject needs to read the
@@ -97,11 +97,11 @@ func AttributeWritePrivilege(clusterID datatype.ClusterID, attrID datatype.Attri
 // AccessControl(attribute).limits.readLevel, which matter.js authorizes
 // every read against (packages/protocol/src/action/server/AttributeReadResponse.ts:272,
 // :410 at db021da0).
-func AttributeReadPrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8 {
+func AttributeReadPrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
 	if p, ok := attributeReadPrivileges[clusterID][attrID]; ok {
 		return p
 	}
-	return PrivilegeView
+	return datatype.PrivilegeView
 }
 
 // AttributeChangesOmitted reports whether matter.js gives the attribute the

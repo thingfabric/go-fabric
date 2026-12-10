@@ -287,7 +287,7 @@ func (p *ocuPair) setBreadcrumb(v uint64) {
 // expireFailsafe ends the device's fail-safe as an expiry does: the
 // device rolls back the pending NOC.
 func (p *ocuPair) expireFailsafe(ctx context.Context) {
-	ctx = contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: p.fabricIndex(), FabricFiltered: true})
+	ctx = contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: p.fabricIndex(), FabricFiltered: true})
 	if _, err := p.gc().MatterInvoke(ctx, gencomm.CmdArmFailSafe, gencomm.ArmFailSafeRequest{}); err != nil {
 		p.t.Error(err)
 	}

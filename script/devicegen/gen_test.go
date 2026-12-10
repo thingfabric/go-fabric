@@ -390,7 +390,7 @@ func TestSyntheticElements(t *testing.T) {
 		`Name: "E", ID: 0x0004, Presence: PresenceMandatory}`,
 		`0x4, FeatureNames: []string{"F"}`,
 		`Composition: schema.CompositionFullFamily`,
-		`Conditions: []string{"K"}`,
+		`Conditions: []schema.Condition{schema.ConditionK}`,
 		`ID: 0x001D, Name: "Descriptor"`,
 		`Definition: cdef.Definition`,
 		`func (d *T) C() *cdef.Server { return cdef.WrapOn(d.Server(0x0001), d.queue) }`,

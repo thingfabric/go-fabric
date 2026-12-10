@@ -29,7 +29,7 @@ func FanType() *Type { return typeFan.clone() }
 // typeFan holds [FanType]'s cluster requirements.
 var typeFan = Type{
 	ID: FanID, Name: "Fan", Revision: FanRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

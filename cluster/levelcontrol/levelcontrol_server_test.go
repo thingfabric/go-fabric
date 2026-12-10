@@ -213,7 +213,7 @@ func TestAttributesReadBackWhatThePortReports(t *testing.T) {
 		{
 			name:   "ClusterRevision comes from the generated snapshot",
 			attrID: spec.AttrClusterRevision,
-			want:   schema.ClusterRevisions[lvldef.ClusterID],
+			want:   snapshotRevision(lvldef.ClusterID),
 		},
 	}
 
@@ -998,8 +998,8 @@ func TestSurfaceLists(t *testing.T) {
 	if got := srv.MatterDescribe().ID; got != 0x0008 {
 		t.Errorf("description ID = 0x%04X, want 0x0008", got)
 	}
-	if got := levelcontrol.Revision(); got != schema.ClusterRevisions[lvldef.ClusterID] {
-		t.Errorf("Revision() = %d, want the snapshot's %d", got, schema.ClusterRevisions[lvldef.ClusterID])
+	if got := levelcontrol.Revision(); got != snapshotRevision(lvldef.ClusterID) {
+		t.Errorf("Revision() = %d, want the snapshot's %d", got, snapshotRevision(lvldef.ClusterID))
 	}
 }
 
@@ -1089,3 +1089,10 @@ type offSwitch struct{}
 
 func (offSwitch) OnOff() bool                          { return false }
 func (offSwitch) SetOnOff(context.Context, bool) error { return nil }
+
+// snapshotRevision is the cluster's revision in the generated schema
+// snapshot, 0 for a cluster it does not hold.
+func snapshotRevision(id datatype.ClusterID) uint16 {
+	rev, _ := schema.ClusterRevision(id)
+	return rev
+}

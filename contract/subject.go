@@ -10,55 +10,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// AuthMode is how the subject of an Interaction Model request was
-// authenticated. The zero value [AuthModeNone] is no authentication: a
-// [Subject] with it is no subject, and every gate refuses it.
-type AuthMode uint8
-
-const (
-	// AuthModeNone is the zero value: no subject. Every gate refuses it.
-	AuthModeNone AuthMode = iota
-	// AuthModeInternal is the node itself — a local actor, not a peer: a
-	// host's own read of its servers, a server's read of a sibling. It sees
-	// every fabric's entries whole and is never asked of access control;
-	// the Interaction Model gates, which serve peers, refuse it. It is
-	// matter.js's LocalActorSession, which carries no subject and bypasses
-	// access control (packages/protocol/src/action/server/AccessControl.ts:206-209
-	// at db91886c), and connectedhomeip's kInternalDeviceAccess
-	// (src/access/AuthMode.h:28-35 at 6170af84).
-	AuthModeInternal
-	// AuthModePASE is a commissioning session. It carries the implicit
-	// Administer privilege by its auth mode alone, whatever its fabric: an
-	// AddNOC adopts the session onto the new fabric and the grant stays —
-	// connectedhomeip src/access/AccessControl.cpp:434-440 at 6170af84
-	// (authMode kPase grants Administer).
-	AuthModePASE
-	// AuthModeCASE is an operational session: the peer's operational node
-	// id and CASE Authenticated Tags come from its NOC.
-	AuthModeCASE
-	// AuthModeGroup is a group message: only Group access control entries
-	// apply, and their subject is the group id ([Subject.Group]).
-	AuthModeGroup
-)
-
-// String returns the auth mode's name.
-func (m AuthMode) String() string {
-	switch m {
-	case AuthModeNone:
-		return "none"
-	case AuthModeInternal:
-		return "internal"
-	case AuthModePASE:
-		return "PASE"
-	case AuthModeCASE:
-		return "CASE"
-	case AuthModeGroup:
-		return "group"
-	default:
-		return "unknown"
-	}
-}
-
 // GroupSubject is the subject of a group message: the destination group,
 // whether the key that authenticated the message is the one GroupKeyMap
 // maps the group to, and the local endpoints that are members of the
@@ -83,12 +34,12 @@ type GroupSubject struct {
 // authMode :36, subject :41, cats :44); a group's subject is matter.js's
 // Subject.Group (Subject.ts:40-45).
 //
-// The zero value is no subject ([AuthModeNone]) and fails closed at every
+// The zero value is no subject ([datatype.AuthModeNone]) and fails closed at every
 // gate: a request whose subject was never stated is refused, not served as
 // if nobody asked.
 type Subject struct {
 	// AuthMode is how the subject was authenticated.
-	AuthMode AuthMode
+	AuthMode datatype.AuthMode
 	// Fabric is the accessing fabric: the fabric of the session the request
 	// arrived on. 0 is a session without a fabric — a PASE session before
 	// AddNOC.
@@ -100,7 +51,7 @@ type Subject struct {
 	// session, nil otherwise.
 	CATs []uint32
 	// Group is the group a group message was sent to; set with
-	// [AuthModeGroup] only.
+	// [datatype.AuthModeGroup] only.
 	Group GroupSubject
 	// LocalNodeID is this node's operational node id on Fabric — 0 for a
 	// session without a fabric. A request path that names another node is
@@ -121,28 +72,28 @@ type Subject struct {
 	MaxPayload int
 }
 
-// InternalSubject returns the subject of the node itself ([AuthModeInternal]):
+// InternalSubject returns the subject of the node itself ([datatype.AuthModeInternal]):
 // a local read or write that no peer asked for, which sees every fabric's
 // entries whole.
 func InternalSubject() Subject {
-	return Subject{AuthMode: AuthModeInternal}
+	return Subject{AuthMode: datatype.AuthModeInternal}
 }
 
-// IsInternal reports whether s is the node itself ([AuthModeInternal]).
-func (s Subject) IsInternal() bool { return s.AuthMode == AuthModeInternal }
+// IsInternal reports whether s is the node itself ([datatype.AuthModeInternal]).
+func (s Subject) IsInternal() bool { return s.AuthMode == datatype.AuthModeInternal }
 
 // IsPASE reports whether s arrived over a commissioning session
-// ([AuthModePASE]) — the one source of the implicit Administer grant.
-func (s Subject) IsPASE() bool { return s.AuthMode == AuthModePASE }
+// ([datatype.AuthModePASE]) — the one source of the implicit Administer grant.
+func (s Subject) IsPASE() bool { return s.AuthMode == datatype.AuthModePASE }
 
-// IsGroup reports whether s is a group message ([AuthModeGroup]).
-func (s Subject) IsGroup() bool { return s.AuthMode == AuthModeGroup }
+// IsGroup reports whether s is a group message ([datatype.AuthModeGroup]).
+func (s Subject) IsGroup() bool { return s.AuthMode == datatype.AuthModeGroup }
 
 // IsPeer reports whether s is a peer the access-control gates judge: a
 // PASE, CASE or group subject. The zero value and the node itself are not.
 func (s Subject) IsPeer() bool {
 	switch s.AuthMode {
-	case AuthModePASE, AuthModeCASE, AuthModeGroup:
+	case datatype.AuthModePASE, datatype.AuthModeCASE, datatype.AuthModeGroup:
 		return true
 	default:
 		return false
@@ -170,7 +121,7 @@ func (s Subject) AccessingFabric() (fabric datatype.FabricIndex, ok bool) {
 
 // FabricView reports how a server reads a fabric-scoped list for s, the
 // one reading every server applies: request is false for the node itself
-// ([AuthModeInternal]), which reads every fabric's entries whole; a peer
+// ([datatype.AuthModeInternal]), which reads every fabric's entries whole; a peer
 // reads as a request, filtered to fabric when its FabricFiltered flag is
 // set. Any other subject — the zero value, a subject nobody stated — reads
 // as a request filtered to fabric 0, which owns no entry: it sees an empty

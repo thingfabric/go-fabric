@@ -122,7 +122,7 @@ func newTermsGencomm(t *testing.T, st store.Settings, deadline *uint32) *core.Ge
 }
 
 func caseCtx() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: tcFabric})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: tcFabric})
 }
 
 func readUint16(t *testing.T, gc *core.GeneralCommissioning, attr datatype.AttributeID) uint16 {

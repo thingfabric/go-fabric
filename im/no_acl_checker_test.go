@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // noACLDispatcher serves everything and counts what it runs; it has no
@@ -41,8 +42,8 @@ func (d *noACLDispatcher) Invoke(_ context.Context, subject contract.Subject, p 
 // ACL" is endpoint.UnenforcedACL's, a checker that grants.
 func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 	t.Parallel()
-	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234, FabricFiltered: true})
-	paseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234, FabricFiltered: true})
+	paseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	attr := ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	cmd := ConcreteCommandPath{Endpoint: 0, Cluster: 0x003E, Command: 0x0A, HasEndpoint: true, HasCluster: true, HasCommand: true}
 	write := WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: "x"}}}}
@@ -68,14 +69,14 @@ func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 	// Events: an authorizer without a Checker denies as the dispatcher
 	// does (Fable's read of sub round 1, B-1); PASE keeps its grant.
 	ev := []EventReport{{Path: ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}, Number: 1}}
-	noChecker := EventReadAuthorizer{Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}}
+	noChecker := EventReadAuthorizer{Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}}
 	if noChecker.Allows(caseCtx, 0, 0x0028) {
 		t.Error("CASE event read without a Checker: allowed, want denied")
 	}
 	if got := AuthorizeEventReports(caseCtx, noChecker, ev); len(got) != 0 {
 		t.Errorf("CASE events without a Checker: %+v, want none", got)
 	}
-	paseNoChecker := EventReadAuthorizer{Subject: contract.Subject{AuthMode: contract.AuthModePASE}}
+	paseNoChecker := EventReadAuthorizer{Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
 	if !paseNoChecker.Allows(paseCtx, 0, 0x0028) || len(AuthorizeEventReports(paseCtx, paseNoChecker, ev)) != 1 {
 		t.Error("PASE events without a Checker: denied, want the implicit grant")
 	}

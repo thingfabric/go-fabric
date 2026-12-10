@@ -408,7 +408,7 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 
 		// Teach the bridge the peer's address via the SC receive path.
 		ackProto := scProto(mrp.StandaloneAckOpcode, 3, true, 1)
-		if err := b.dispatchSecureChannel(peerAddr, &message.Header{SessionID: entry.SessionID, MessageCounter: 1}, ackProto, nil); err != nil {
+		if err := b.dispatchSecureChannel(peerAddr, &message.Header{SessionID: entry.SessionID(), MessageCounter: 1}, ackProto, nil); err != nil {
 			t.Fatalf("dispatchSecureChannel(StandaloneAck): %v", err)
 		}
 

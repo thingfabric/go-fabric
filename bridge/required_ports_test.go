@@ -167,8 +167,8 @@ func TestStartRequiresTheSessionDescriptorResolver(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		subject := bridge.SessionSubject(b, e.SessionID)
-		if subject.AuthMode != contract.AuthModeCASE || subject.Fabric != 1 || subject.NodeID != 0x20 {
+		subject := bridge.SessionSubject(b, e.SessionID())
+		if subject.AuthMode != datatype.AuthModeCASE || subject.Fabric != 1 || subject.NodeID != 0x20 {
 			t.Fatalf("subject = %+v, want CASE on fabric 1 for node 0x20", subject)
 		}
 		// GeneralCommissioning's Breadcrumb on the root endpoint.
@@ -205,7 +205,7 @@ func (l describedAs) DescriptorFor(id datatype.SessionID) (bridge.SessionDescrip
 // server as a fabric.
 func TestSessionSubjectRefusesAnUnresolvableFabric(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []contract.AuthMode{contract.AuthModePASE, contract.AuthModeCASE} {
+	for _, mode := range []datatype.AuthMode{datatype.AuthModePASE, datatype.AuthModeCASE} {
 		b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -215,7 +215,7 @@ func TestSessionSubjectRefusesAnUnresolvableFabric(t *testing.T) {
 		if err := b.AttachSessionLookup(describedAs{id: id, d: d}); err != nil {
 			t.Fatal(err)
 		}
-		if s := bridge.SessionSubject(b, id); s.AuthMode != contract.AuthModeNone || s.Fabric != 0 {
+		if s := bridge.SessionSubject(b, id); s.AuthMode != datatype.AuthModeNone || s.Fabric != 0 {
 			t.Fatalf("subject of a %v session on the unresolvable fabric = %+v, want the zero subject", mode, s)
 		}
 	}
@@ -232,10 +232,10 @@ func TestSessionSubjectRefusesASessionTheResolverDoesNotKnow(t *testing.T) {
 		t.Fatal(err)
 	}
 	const id datatype.SessionID = 0x0B0B
-	if err := b.AttachSessionLookup(describedAs{id: id + 1, d: bridge.SessionDescriptor{AuthMode: contract.AuthModePASE}}); err != nil {
+	if err := b.AttachSessionLookup(describedAs{id: id + 1, d: bridge.SessionDescriptor{AuthMode: datatype.AuthModePASE}}); err != nil {
 		t.Fatal(err)
 	}
-	if s := bridge.SessionSubject(b, id); s.AuthMode != contract.AuthModeNone || s.Fabric != 0 {
+	if s := bridge.SessionSubject(b, id); s.AuthMode != datatype.AuthModeNone || s.Fabric != 0 {
 		t.Fatalf("subject of a session the resolver does not know = %+v, want the zero subject", s)
 	}
 }

@@ -65,7 +65,7 @@ func TestScenesDropFabricForgetsTheSceneInfo(t *testing.T) {
 	}
 	srv.StoreGlobalScene(ctx, 1)
 	// A read creates both fabrics' scene info entries.
-	if _, ok := srv.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), 0x0002); !ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}), 0x0002); !ok {
 		t.Fatal("FabricSceneInfo not read")
 	}
 	if got := srv.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {

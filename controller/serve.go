@@ -217,12 +217,12 @@ func (a servedACL) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) 
 		return nil, nil
 	}
 	entries := []contract.ACLEntry{{
-		FabricIndex: fabricIndex, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE,
+		FabricIndex: fabricIndex, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE,
 		Subjects: []uint64{uint64(a.c.fabric.RootNodeID)},
 	}}
 	operate := func(cluster datatype.ClusterID, ep datatype.EndpointNumber) {
 		entries = append(entries, contract.ACLEntry{
-			FabricIndex: fabricIndex, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeCASE,
+			FabricIndex: fabricIndex, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeCASE,
 			Targets: []contract.ACLTarget{{Cluster: &cluster, Endpoint: &ep}},
 		})
 	}

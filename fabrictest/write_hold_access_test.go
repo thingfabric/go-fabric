@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acl "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -34,14 +35,14 @@ func TestRefusedChunkedWriteHoldsNothing(t *testing.T) {
 	t.Parallel()
 	t.Run("a View subject", func(t *testing.T) {
 		t.Parallel()
-		refusedChunkedWriteHoldsNothing(t, func(ctx context.Context, a *fabrictest.Pair) error { return a.Grant(ctx, store.PrivilegeView) })
+		refusedChunkedWriteHoldsNothing(t, func(ctx context.Context, a *fabrictest.Pair) error { return a.Grant(ctx, datatype.PrivilegeView) })
 	})
 	t.Run("a node without any ACL entry", func(t *testing.T) {
 		t.Parallel()
 		refusedChunkedWriteHoldsNothing(t, func(ctx context.Context, a *fabrictest.Pair) error {
 			fi := pairFabricIndex(t, a)
 			return a.Device.Node().Store().ReplaceACL(ctx, fi, []store.ACLEntry{{
-				FabricIndex: fi, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0xA0AD},
+				FabricIndex: fi, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0xA0AD},
 			}})
 		})
 	})
@@ -92,8 +93,8 @@ func refusedChunkedWriteHoldsNothing(t *testing.T, demote func(ctx context.Conte
 	own := encodeFunc(func(enc *tlv.Encoder, tag tlv.Tag) {
 		enc.StartArray(tag)
 		acl.AccessControlEntryStruct{
-			Privilege:   acl.AccessControlEntryPrivilegeEnum(store.PrivilegeAdminister),
-			AuthMode:    acl.AccessControlEntryAuthModeEnum(store.AuthModeCASE),
+			Privilege:   acl.AccessControlEntryPrivilegeEnum(datatype.PrivilegeAdminister),
+			AuthMode:    acl.AccessControlEntryAuthModeEnum(datatype.AuthModeCASE),
 			Subjects:    spec.Nullable[[]uint64]{Value: []uint64{0xB001}},
 			Targets:     spec.Nullable[[]acl.AccessControlTargetStruct]{Null: true},
 			FabricIndex: bIndex,

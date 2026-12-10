@@ -123,7 +123,7 @@ func auxEntry(fabric datatype.FabricIndex, endpoints []datatype.EndpointNumber, 
 	if len(groups) == 0 {
 		groups = []uint64{uint64(auxGroup)}
 	}
-	e := contract.ACLEntry{FabricIndex: fabric, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeGroup, Subjects: groups}
+	e := contract.ACLEntry{FabricIndex: fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Subjects: groups}
 	for _, ep := range endpoints {
 		e.Targets = append(e.Targets, contract.ACLTarget{Endpoint: &ep})
 	}
@@ -169,7 +169,7 @@ func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 // what the split entries grant; the split shows in the attribute, matter.js's
 // auxiliaryAcl state.
 // wireAuthModeGroup is AccessControlEntryAuthModeEnum Group (3) on the
-// wire; contract.AuthModeGroup is another constant, so the expectation
+// wire; datatype.AuthModeGroup is another constant, so the expectation
 // names the wire value rather than converting the port value (#713).
 const wireAuthModeGroup = 3
 
@@ -209,7 +209,7 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 			wantEps = append(wantEps, *tg.Endpoint)
 		}
 		if !slices.Equal(g.Entry.Subjects, w.Subjects) || !slices.Equal(eps, wantEps) ||
-			contract.Privilege(g.Entry.Privilege) != w.Privilege || w.AuthMode != contract.AuthModeGroup || g.Entry.AuthMode != wireAuthModeGroup ||
+			g.Entry.Privilege != w.Privilege || w.AuthMode != datatype.AuthModeGroup || g.Entry.AuthMode != wireAuthModeGroup ||
 			g.Entry.FabricIndex != 1 || g.AuxiliaryType != core.AccessControlAuxiliaryTypeGroupcast {
 			t.Errorf("AuxiliaryAcl[%d] = subjects %v targets %v %+v, want subjects %v targets %v", i, g.Entry.Subjects, eps, g, w.Subjects, wantEps)
 		}
@@ -290,7 +290,7 @@ func auxAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex, ep
 	if !ok {
 		t.Fatal("the dispatcher checks no ACL")
 	}
-	subject := contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: auxGroup, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{ep}}}
+	subject := contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: fabric, Group: contract.GroupSubject{GroupID: auxGroup, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{ep}}}
 	return checker.CheckACL(contract.WithSubject(context.Background(), subject), subject, ep, auxOnOff, 3) == im.StatusSuccess
 }
 
@@ -299,7 +299,7 @@ func auxAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex, ep
 func viewAccess(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) bool {
 	t.Helper()
 	checker := p.Device.Node().Bridge().Dispatcher().(im.ACLChecker)
-	return checker.CheckACL(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: auxViewSubject}, 0, 0x0028, 1) == im.StatusSuccess
+	return checker.CheckACL(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: auxViewSubject}, 0, 0x0028, 1) == im.StatusSuccess
 }
 
 // realACL is node.stateOf(AccessControlServer).acl of the fabric.
@@ -307,7 +307,7 @@ func realACL(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) []co
 	t.Helper()
 	var out []core.AccessControlEntryStruct
 	if err := p.Device.Act(func(n *node.Node) error {
-		v, ok := n.Root().AccessControl.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0000)
+		v, ok := n.Root().AccessControl.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0000)
 		if !ok {
 			return errors.New("ACL unreadable")
 		}

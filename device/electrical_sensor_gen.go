@@ -28,7 +28,7 @@ func ElectricalSensorType() *Type { return typeElectricalSensor.clone() }
 // typeElectricalSensor holds [ElectricalSensorType]'s cluster requirements.
 var typeElectricalSensor = Type{
 	ID: ElectricalSensorID, Name: "ElectricalSensor", Revision: ElectricalSensorRevision,
-	Classification: "utility", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x009C, Name: "PowerTopology", Conformance: "M",

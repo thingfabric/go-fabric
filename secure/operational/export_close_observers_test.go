@@ -30,7 +30,7 @@ func FillTableForTest(t *testing.T, m *Manager, fabric datatype.FabricIndex) (dr
 			continue
 		}
 		e := &Entry{
-			SessionID: id, fabricIndex: fabric, Session: sess,
+			sessionID: id, fabricIndex: fabric, session: sess,
 			lastActivity: now, lastActivityMono: 1, createdAt: now,
 		}
 		m.sessions[id] = e
@@ -41,8 +41,8 @@ func FillTableForTest(t *testing.T, m *Manager, fabric datatype.FabricIndex) (dr
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		for _, e := range filled {
-			if m.sessions[e.SessionID] == e {
-				delete(m.sessions, e.SessionID)
+			if m.sessions[e.sessionID] == e {
+				delete(m.sessions, e.sessionID)
 			}
 		}
 	}

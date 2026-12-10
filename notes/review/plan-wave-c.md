@@ -1,0 +1,298 @@
+# Wellenplan Klasse c (nach v0.38.0)
+
+Stand: go-fabric `main` ffd8fde1c. Konsumenten gelesen an: openccu-loom 62595cf9 (Branch
+`docs/ha-loom-backend-current`, nicht `main`), go-ha2fabric da64bf2, go-fabric-ui f4d4c02, go-fabric-server 1495144.
+Referenzen: matter.js db91886cbe74 (`git -C ../matter.js rev-parse HEAD` = `parity/schema.json:7` `sourceCommit`),
+connectedhomeip 6170af8461b (`git -C ../connectedhomeip rev-parse HEAD`; dass das Harness-Image denselben Commit
+trägt: **[U]**).
+Grundlage: Sonnet-Karte `.git/wave-c/read-c-status.md` (Karte, kein Zitat) + eigene Stichproben (§6). Was ich nicht
+selbst gelesen habe, steht als **[U]**. Größen sind Schätzungen, nicht gemessen. Konsumenten-Treffer mit „(Karte)"
+sind Obergrenzen aus der Karte, die übrigen von mir gezählt (`grep -rn --include='*.go'`).
+Umfang: 49 Befunde, 0 erledigt, **1 ohne Änderung zu schließen (#91)**, **48 umzusetzen** (davon #23 und #39 mit
+eingeschränktem Ziel, §3).
+
+## 1. PR-Schnitt
+
+Ein Agent je PR (WB-S3). `script/clustergen` gehört immer nur einem PR: C-G1 → C-G2 → C-G3 strikt nacheinander,
+jede Generator-Änderung als Template-Änderung + Regeneration (`go run ./script/clustergen`), nie als Patch einer
+`*_gen.go`. Die anderen Generatoren (`script/generate_matter_schema.go`, `script/devicegen`) sind disjunkt davon.
+
+| PR | Inhalt | Befunde | Pfade | Größe | Start / Abhängigkeit |
+| --- | --- | --- | --- | --- | --- |
+| **C-0** Fundament | ein `Privilege` (+`AuthMode`) im Fundament; Schema-Maps unexportiert; typisierte Konformität | #33 (ohne `cluster/spec`), #19, #125 | `datatype`, `contract/matter.go`, `store/acl.go` + Stores, `schema/` + `script/generate_matter_schema.go`, `im/dispatcher.go`, `im/group.go`, `endpoint/dispatcher.go`, `device/type.go`, `device/device.go`, Privilege-Konstanten in `cluster/core/access_control.go:236-246` | L | sofort |
+| **C-S1** CASE-Responder | je eine Sigma1-/Sigma3-Form, Sentinel | #73 | `secure/sigma`, Aufrufer `bridge/handlers.go`, `bridge/securechannel.go` (nur `:2726`, `:2765` + Handler-Interface), `client/handshake/server.go` | M | sofort |
+| **C-S2** Session + Transport | `operational.Entry` unveränderlich nach außen; `ExchangeKey`; `SessionUnicast` | #162, #163, #34 | `secure/operational`, `node/security.go`, `transport/mrp/ack.go` + Aufrufer (`bridge/ackpump.go`, `bridge/reply.go` Ack-Stellen), `transport/message` + Aufrufer | M | sofort |
+| **C-S3** Controller | `PairOptions` ohne `Edit`; ein Vendor-Typ, ein begrenzter DER-Decoder; Kamera-Request/-Eigentum typisiert | #82, #87, #37, #161 | `controller/controller.go`, `controller/facade_types.go`, `controller/attestation/cd.go`, `controller/dcl/crl.go`, `controller/dcl/snapshot`, neues `internal/der`, `controller/camera` | L | sofort |
+| **C-I** Event-Read | ein `NewEventReports` | #139 | `im/read.go`, `im/event_filter.go`, `bridge/{subscribe_dispatch,receive_dispatch,subscription_reestablish}.go`, `bridge/subscribe.go` (nur `:407`, `:2254`) | M | sofort |
+| **C-B** kleine Typen | konkrete Rückgaben, versiegelte Nachricht, Store-Suite | #44, #35, #71 | `ble/bluez` (Nested), `examples/ble-wifi-light/main.go`, `examples/reference-controller/cli/pair.go`; `bdx/`; `endpoint/identity.go`, `endpoint/{memstore,sqlitestore,endpointtest}` | M | sofort |
+| **C-U** Surface | typisierte Diff-Werte, Gründe, Level-Herkunft | #127 | `surface/` | M | sofort; go-fabric-ui in derselben Welle (TS-Parser `ui/src/lib/pages/node/surface.ts:13`) |
+| **C-K** `cluster/core` Typen | nur generierte Enums/Structs; ein Fabric-Entfernungsweg; Fabrics-Port ein Schreiber; Messages-Presenter | #28, #29, #106, #39, #93, #143, #17 | `cluster/core`, `store/port.go` + `store/fabric.go` + Stores + `store/storetest`, `cluster/tls`, `cluster/jointfabric`, `cluster/thermo/atomic.go`, `node/jointfabric.go`, `cluster/specserver/written.go`, `examples/reference-bridge/{light_switch,messages}.go` | L | **nach C-0** (`access_control.go`, `store/`) |
+| **C-G1** clustergen I: Modell + Ports | typisierter `Access`, `HasFeature(Feature)`; Enum-Typen in Port-Signaturen; eine Port-Methode je Kommando + Status-Enum; Basistypen abgeleiteter Cluster; `spec.Privilege` entfällt | #40, #41, #47, #103, #33-Rest | `script/clustergen`, `cluster/spec` (regeneriert + `model.go`), `cluster/specserver/instance.go`, Port-Implementierer `cluster/{opstate,camera,lock,modes…}`, `examples/reference-bridge/fleet_kitchen.go` | L | **nach C-0**; F-103, F-47 vorher |
+| **C-G2** clustergen II: Host-Fläche | Accessor je Cluster, `Wrap` intern + ID-Prüfung; typisierter Accessor je Gerätetyp; typisierte Nullable im `Patch`, ID-Listen weg; `Initial` typisiert; eine Nullable-Form; `configFrom` generiert | #102, #45, #46, #43, #89, #124 | `script/clustergen`, `script/devicegen`, `cluster/spec/{codec,value}.go`, `cluster/specserver/{wrapper,patch,server,declaration}.go`, `cluster/onoff`, `cluster/camera/avstream.go`, `device/`, `examples/reference-bridge` | L | **nach C-G1** |
+| **C-M** Messwerte + Thermostat | ein Server je Cluster; Tracker nicht mehr in der Methodenmenge; tdef-Typen in der Thermostat-API | #99, #23, #38 | `cluster/measurement`, `cluster/sensing`, `bridge/subscribe.go` (Zwillings-Events `:2888-2889`, `:3321`), `cluster/thermo/thermostat_server.go` | M | **nach C-I** (`bridge/subscribe.go`) und **C-G1** (tdef-Signaturen stabil); F-99 vorher |
+| **C-G3** Client | IM-Server als eigener Typ; ein `ReadRequest`; Requests tragen ihren Pfad; getrennte Pfadtypen; typisiertes Read-Modify-Write | #80, #81 · #48, #104, #105 | `client/interaction`, `controller/client`, `node/client.go`, `controller/serve.go` · `script/clustergen` (Request-Template), `im/path.go` + Pfad-Nutzer in `bridge/`, `groups/`, `fabrictest/`, `examples/reference-controller` | L | #80/#81 sofort; **Generator-Teil nach C-G2 und C-I**; F-48, F-105, F-80 vorher |
+| **C-E1** Funktionen Sicherheitspfad | Validierung / Staging / Commit / Notify | #67, #72 | `cluster/core/{access_control,operational_credentials}.go`, `im/write.go`, `endpoint/{dispatcher,materialize}.go` | M | **nach C-K, C-0, C-G2** (gleiche Dateien) |
+| **C-E2** Controller-Struktur | Manager teilen, ein Dependency-Interface; `AddController` über `controller.New` | #84, #101 | `controller/internal/updates`, `fabrictest/` | M | **nach C-S3, C-G3** |
+| **C-E3** Bridge | Typeswitch → Definition; Zerlegung nach ADR 0005 neu (E4) | #26, #61 | `bridge/` | XL | **zuletzt**; beginnt mit Fable-Brief (ADR-0005-Amendment), dann ≥3 PRs nacheinander — in diesem Plan nicht weiter geschnitten |
+| **C-Z** Statuscode | ein `contract.Status`, `im.StatusCode` entfällt | #31 | modulweit, ein Skript-Commit | L (mechanisch) | **allerletzter PR vor dem Release** (berührt ~5500 Stellen, §6) |
+
+Reihenfolge: C-0, C-S1, C-S2, C-S3, C-I, C-B, C-U und C-G3 (#80/#81) parallel → nach C-0: C-K und C-G1 parallel
+(C-G1 fasst `cluster/core` nur in seinem letzten, per Skript erzeugten Commit an: `HasFeature`-Aufrufer, nach Rebase
+auf C-K) → C-G2 → C-M, C-G3-Rest → C-E1, C-E2 → C-E3 → C-Z.
+Fable liest vor dem Merge: ganz C-S1, C-S2 (#162), C-S3 (#82, #87), C-I, C-K, C-0 (#33), C-E1; aus C-G3 #80; aus C-G1
+die `Access`-Leser (`cluster/spec/model.go:44ff`); jede neue oder umgehängte `// Mirrors matter.js …`-Zeile.
+Release danach (Hauptmodul + Nested wegen #44) — außenwirksam, Owner-Wizard am Ende, nicht Teil dieses Plans.
+Fixture-Lauf chip-tool: C-G1 (Port-Signaturen), C-M (#99) und C-K (#17) können die Fläche des Referenz-Daemons
+bewegen — `make surface` nach jedem als Beleg, Fixture-Lauf nur bei Differenz.
+
+## 2. Je Befund
+
+„Bruch" = CHANGELOG `### Changed`/`### Removed` mit Migration. Konsumenten: L=openccu-loom, H=go-ha2fabric,
+U=go-fabric-ui, S=go-fabric-server; Treffer messen die Migration, nie ein Veto. F = Faktnotiz vor Umsetzung (§5),
+G = Fable-Gegenread vor Merge.
+
+### C-0 Fundament
+
+| # | Zielform | Test / Guard | Bruch, Konsumenten | F | G |
+| --- | --- | --- | --- | --- | --- |
+| 33 | **Ein** Typ `datatype.Privilege` (+ `datatype.AuthMode`), WC-33: `contract.Privilege` (`contract/matter.go:223`), `store.Privilege`/`AuthMode` (`store/acl.go:16`, `:28`), `contract.AuthMode` (`contract/subject.go:16`) entfallen; `im.ACLChecker.CheckACL`, `MinReadPrivilege`, `MinWritePrivilege` (`im/dispatcher.go:83`, `:102`, `:119`), `endpoint/dispatcher.go:1766`, `:1896` und die generierten Tabellen (`schema/attribute_access_gen.go:16`, `:181`, `schema/fabric_scoped.go:96`) nehmen ihn; Literale 1/3/4/5 in `im` werden Konstanten. `spec.Privilege` (`cluster/spec/model.go:18`) fällt in C-G1 | `archcheck` (Schicht), `apidiff`, Schema-Snapshot-Tests; ein Test, dass genau eine `type Privilege`-Deklaration im Modul steht | **ja** — L=3, U=6 (Karte; `fabricui/controller.go:826`) | F-33 | ja |
+| 19 | Generator gibt die sechs Maps (`schema/clusters.go:15`, `:154`; `schema/devicetypes.go:15`, `:110`, `:215`, `:836`) unexportiert aus; die Accessoren in `schema/lookup.go:17-82` bleiben, dazu Iteratoren (`iter.Seq2`) `Clusters()`, `DeviceTypes()` und `DeviceTypeServerClusters(id)` als Kopie | `go test ./schema/...` (Staleness), Test: Rückgabe verändern ändert die Tabelle nicht | **ja** — L: `DeviceTypeNames` 9, `DeviceTypeServerClusters` 15; H/U/S 0 | nein | nein |
+| 125 | `Classification`, `Conformance.Op`, Bedingungen als Enums im Generat (`schema/devicetype_requirements.go:69`, `:171`; `device/type.go:38`, `:44`); der Vergleich `"node"` (`device/device.go:1010`) wird eine Konstante. Welche Werte der Snapshot trägt, liest der Generator aus `parity/schema.json` — ein Wert, den er nicht kennt, ist ein Generatorfehler, kein Default | `go test ./script/devicegen/... ./schema/...` | **ja** — Konsumenten 0 (Karte) | nein | nein |
+
+### C-S1 / C-S2 / C-S3 Sicherheitspfad (ganz unter Gegenread; alle Änderungen verschärfen oder sind verhaltensneutral)
+
+| # | Zielform | Test / Guard | Bruch, Konsumenten | F | G |
+| --- | --- | --- | --- | --- | --- |
+| 73 | `ProcessSigma1(bytes) (Sigma1ProcessResult, error)` (die Resume-Form übernimmt den Namen, `protocol.go:614`; die schmale `:933` geht), `ProcessSigma3(bytes) (*Established, error)` (`:1210` übernimmt den Namen, Forwarder `:1174` geht); die akzeptierte Retransmission ist `ErrSigma3Retransmitted` statt `(nil, nil)` (`:1219`), Aufrufer quittieren darauf wie heute. Getter, die `Established` duplizieren (`:331-448`), entfallen, soweit ohne Aufrufer **[U]** | Retransmission → Sentinel und erneute Quittung; Parity-Fixtures unverändert; `-race` | **ja** — Konsumenten 0 (gezählt) | nein | ja |
+| 162 | `Entry.SessionID`, `.Session`, `.AttestationChallenge` unexportiert mit Lese-Accessoren (`manager.go:637`, `:647`, `:654`); `SetPeerMRPIntervals`/`SetPeerTransportParameters` (`:750`, `:775`) werden Parameter der Open-Pfade — ihre einzigen Aufrufer sind `node/security.go:866-867`, `:1123-1124`, `:1370-1371`, jeweils direkt nach dem Open. Kein neuer Seam (Seam-Urteil) | Entry nach Open trägt die Peer-Parameter; `apidiff`; `-race` | **ja** — Konsumenten 0 (Karte) | nein | ja |
+| 163 | `AckTracker`-Methoden nehmen `ExchangeKey` (Typ steht schon, `ack.go:121`); `LookupAndDischarge` (`:227`) entfällt, wenn `Discharge` den Zähler zurückgibt **[U ob gleiche Semantik]** | bestehende Ack-Tests migriert | **ja** — L=3 (Karte, `mrp.NewAckTracker` im Test) | nein | nein |
+| 34 | `SessionUnsecured` → `SessionUnicast` (`transport/message/message.go:59`): Typ 0 trägt auch gesicherte Sitzungen — der Code unterscheidet „ungesichert" erst über `SessionID == UnsecuredSessionID` (`:394`) | `apidiff`; Wire-Fixtures unverändert | **ja** — Konsumenten 0 (Karte) | nein | nein |
+| 82 | `PairOptions.Edit` (`controller/controller.go:1156`, Anwendung `:1429-1430`) entfällt; was ein Aufrufer braucht, ist ein Feld von `PairOptions`. Der einzige Nutzer im Modul ist ein Test (`controller/diagnostics_site_test.go:275`) — er bekommt einen `internal/`-Seam. Die Sätze „which Edit may replace" (`:155`, `:1153`, `:1242`, `:1408`) fallen | Pair mit jedem Feld; `apidiff` | **ja** — kein Konsument setzt `Edit` (gezählt 0/0/0/0; die Treffer der Karte sind `Pair`-Aufrufe) | nein | ja |
+| 87 | `snapshot.Vendor` (`controller/dcl/snapshot/vendors.go:27`) entfällt zugunsten `dcl.VendorInfo` (`dcl/vendorinfo.go:23`) — beide zitieren dieselbe Quelle (`DclVendorInfoService.ts:41-48`, am Pin gelesen); `dcl.Vendor` (`dcl/types.go:184`) bleibt, es ist der rohe Ledger-Datensatz (`vendor.ts:16`). **Ein** DER-Decoder in `internal/der` mit Tiefe und Knotenbudget (Form `controller/dcl/crl.go:53-66`, `:147-149`); `controller/attestation/cd.go:72-99` rekursiert heute unbegrenzt über `encoding/asn1` | Fuzz + Tiefe 33 → Fehler in beiden Aufrufern; CD-Parity-Tests unverändert | **ja** (`snapshot.Vendor`) — Konsumenten 0 (Karte) | nein | ja (Attestation) |
+| 37 | `StartRequest`: Spur als ein Wert statt Zeiger + `Decline…`-Bool (`session.go:41-47`), `ICETransportPolicy` als Enum (`:51`), `Codecs` als `[]csdef.VideoCodecEnum`/`[]csdef.AudioCodecEnum` (die Envelope-Typen tragen sie schon) | ungültige Kombination nicht mehr darstellbar; Fehlertexte ohne Websocket-Keys | **ja** — S=7 (Karte, `controllerapi/cmd_camera.go:354`) | nein | nein |
+| 161 | `camera.Owner`/`SessionRef{Owner, Key}` statt bare Strings (`service.go:148`, `:484`, `session.go` Owner/Key); „ohne Besitzer" ist ein eigener Wert, nicht `""` | Release eines fremden Owners; `apidiff` | **ja** — S=8 (Karte, `internal/daemon/run.go:596`) | nein | nein |
+
+### C-I Event-Read
+
+| # | Zielform | Test / Guard | Bruch, Konsumenten | F | G |
+| --- | --- | --- | --- | --- | --- |
+| 139 | Ein `im.NewEventReports(ctx, auth, log, req, localNodeID)`, das Knotenfilter, Filter, Bau, ACL-Urteil und Denied-Status in fester Reihenfolge fährt; `EventFiltersFor`, `BuildEventReports`, `EventPathsForNode`, `HandleReadEventRequest`, `AuthorizeEventReports`, `DeniedEventPathStatuses` (`im/read.go:645-1057`) unexportiert. Die drei Aufrufer (`bridge/receive_dispatch.go:311-315`, `bridge/subscribe_dispatch.go:346-352`, `bridge/subscribe.go:407`) setzen die Kette heute je selbst zusammen — kein Aufrufer kann danach das Gate auslassen | Read und Subscribe-Prime liefern dieselben Reports wie vorher (Golden); ein Test, dass kein Report ohne `auth` entsteht | **ja** — L=9 (Karte, im Kommentar) | nein | ja (ACL-Gate) |
+
+### C-B kleine Typen
+
+| # | Zielform | Test / Guard | Bruch, Konsumenten | F | G |
+| --- | --- | --- | --- | --- | --- |
+| 44 | `bluez.NewCentral(ctx, adapter) (*Central, error)`, `NewPeripheral(ctx, PeripheralOptions) (*Peripheral, error)` (eine Form statt `:82`/`:88`); die Typen in einer Datei ohne Build-Tag (wie #158); die `io.Closer`-Assertionen (`examples/ble-wifi-light/main.go:116`, `cli/pair.go:267`) fallen | `GOOS=darwin go build`; `Close` ohne Assertion | **ja** — S: `internal/daemon/run.go:1142` | nein | nein |
+| 35 | `bdx.Decode` gibt ein versiegeltes `Message`-Interface zurück (`bdx/messages.go:437`); Aufrufer schalten typisiert | Typeswitch-Vollständigkeit (`exhaustive`-Test) | **ja** — Konsumenten 0 (Karte) | nein | nein |
+| 71 | `endpoint.ErrEndpointsExhausted` (ein Sentinel statt `memstore.go:45`, `sqlitestore.go:70`), `endpointtest.RunStore(t, factory)` nach der Form `store/storetest`, Allocator einmal in `endpoint` | beide Stores bestehen `RunStore` | **ja** — L=3 (Karte, `internal/store/matterendpoint/store.go:10`) | nein | nein |
+
+### C-U Surface
+
+| # | Zielform | Test / Guard | Bruch, Konsumenten | F | G |
+| --- | --- | --- | --- | --- | --- |
+| 127 | `Change.Before/After` typisiert (`surface/surface.go:230`), `Cluster`/`ID` als `datatype`-Typen (`:227`, `:229`), `Decision.Reason` als Enum + Detail (`policy.go:74`), `LevelOrigin` als Struct `{Kind, Profiles []string}` (`profile.go:208-216`); Strings nur über `String()` | bestehende Surface-Tests; JSON-Form des Reports festgehalten (Golden) | **ja** — L=13, H=3, U=6, S=2 (Karte); UI parst `"profile "` in `ui/src/lib/pages/node/surface.ts:13` → das API-Feld wird strukturiert | nein | nein |
+
+### C-K `cluster/core` Typen (Sicherheitspfad, ganz unter Gegenread)
+
+| # | Zielform | Test / Guard | Bruch, Konsumenten | F | G |
+| --- | --- | --- | --- | --- | --- |
+| 28 | Die handgeschriebenen `uint8`-Konstanten (`general_commissioning.go:171-189`, `access_control.go:179-182`, `:240-244`) entfallen; Signaturen und Felder nehmen `gcdef.RegulatoryLocationTypeEnum`, `gcdef.CommissioningErrorEnum` (`cluster/spec/generalcommissioning/definition_gen.go:96`, `:140`), `acldef.AccessControlAuxiliaryTypeEnum` (`cluster/spec/accesscontrol/definition_gen.go:66`). Achtung: die generierten Namen schreiben `Ok`, `Tc…` (`:100-107`) — die Migrationsnote nennt jedes Paar | Wire-Fixtures unverändert; `apidiff` | **ja** — Konsumenten 0 (Karte) | nein | ja |
+| 29, 106 | `core.TargetStruct` mit `EndpointPresent`/`ClusterPresent` (`binding.go:87-97`) entfällt; nur `bindingdef.TargetStruct` mit Zeigerfeldern (`cluster/spec/binding/definition_gen.go:35-41`) | Endpoint 0 und Cluster 0 als vorhanden; Parity-Fall Binding | **ja** — `core.TargetStruct` Konsumenten 0 (Karte) | nein | ja |
+| 39 | Die Write-Formen von AccessControl und GroupKeyManagement werden die generierten Structs; damit verlieren die vier `MapFields`-Aufrufer (`access_control_held.go:17`, `:21`, `:24`; `group_key_management.go:658`) ihren Gegenstand, und `MapFields`, `FieldMap`, `VerifyFieldMaps` (`cluster/specserver/written.go:28-52`) entfallen. **Vorbehalt O1** (§5). Der Teil `convertStruct` (`cluster/spec/convert.go:205`) wird hier nicht angefasst (§3) | ACL-Parity- und Negativ-Write-Tabelle unverändert grün; `store`-Roundtrip | **ja** — Konsumenten 0 (gezählt, alle vier Typen) | nein | ja |
+| 93 | `MatterDropFabric` ist der eine Einstieg jedes `contract.FabricScopedState`: es entfallen `tls.ClientManagement.MatterFabricRemoved`/`FabricRemoved` (`client.go:458`, `:463`), dieselben in `certificates.go:817`, `:822`, `jointfabric.Datastore.OnFabricRemoved` (`datastore.go:923`), `ThermostatServer.MatterFabricRemoved` (`thermo/atomic.go:765`), `ICDManagement.FabricRemoved` (`icd_management.go:874`), `TimeSynchronization.FabricRemoved` (`:812`), `OTASoftwareUpdateRequestor.FabricRemoved` (`:903`). `jointfabric.Administrator.OnFabricRemoved` (`administrator.go:324`) hat eigene Arbeit (`vidVerified`, `AdministratorFabricIndex`) → wird selbst `FabricScopedState`, der Sonderweg `fabricRemovedParticipant` (`node/jointfabric.go:27-76`) entfällt. Nicht betroffen: `FailSafeControl.FabricRemoved`, `CommissioningWindow.FabricRemoved` (keine `FabricScopedState`) | je Server: Entfernung über `MatterDropFabric`, Fehler geprüft; Datastore weiter idempotent | **ja** — direkte Nutzung in Konsumenten **[U]** (Treffer der Karte sind `node.Observers.OnFabricRemoved`, ein anderer Typ) | nein | ja |
+| 143 | `Fabrics`-Port behält `UpdateFabricVendorVerification` (`store/port.go:107`); `UpdateFabricVendorID` (`:87`) und `UpdateFabricVIDVerification` (`:96`) entfallen — ihre einzigen Produktionsaufrufer sind der Rollback (`operational_credentials_pending.go:183`, `:191`), der damit **ein** atomarer Write wird. `RemoveGroupKeysByFabric` (`:191`) entfällt aus dem Port, wenn `RemoveFabric` die Zeilen mitnimmt (Port-Doku `:108-110`; der Aufruf `:145` steht direkt davor) — der Implementierer liest die Kaskade in beiden Stores zuerst **[U]**; `RemoveResumptionsByFabric` bleibt | `store/storetest` (Suite wandert auf den einen Schreiber); Rollback-Test: beide Teile oder keiner | **ja** — kein Konsument implementiert den Port (gezählt 0) | nein | ja |
+| 17 | `Messages.Presented`/`Complete` während eines offenen Present-Flugs werden am Flug vermerkt und beim Einreihen angewandt (der Flug existiert, `messages.go:389-391`); der Port bleibt, die Host-Schleife `presentRetry` (`examples/reference-bridge/messages.go:29-31`, `:82-87`) entfällt. matter.js gibt dem Cluster keine Logik (`MessagesServer.ts:13`), bei chip hält der Delegate die Liste selbst (`MessagesManager.cpp:43-95`) — es gibt dort keine Reihenfolge zu spiegeln | `Presented` aus `PresentMessage` heraus → aktiv nach Einreihen, ein Event; Ablehnung → nichts | Verhalten (Changed) — Konsumenten 0 (Karte) | nein | nein |
+
+### C-G1 clustergen I
+
+| # | Zielform | Test / Guard | Bruch, Konsumenten | F | G |
+| --- | --- | --- | --- | --- | --- |
+| 40 | `spec.Access.RW` und `.Fabric` als Enums (`cluster/spec/model.go:36-42`), `Elements.HasFeature(f Feature)` mit dem generierten Feature-Typ statt Name (`cluster/specserver/instance.go:170`) | `go test ./script/clustergen/...`; Leser `Readable`/`Writable` unverändert im Ergebnis | **ja** — S: `internal/gen/gen.go:306` (`Access.RW`, Karte) | nein | ja (Access-Leser) |
+| 41 | Generierte Ports nehmen den Enum-/Bitmap-Typ der Definition (`webrtctransportprovider/server_gen.go:272` `reason uint8`; `cluster/camera/provider_peer.go:161`); der Typ kommt aus dem Feldtyp des Kommandos im Snapshot, nie aus dem Parameternamen | Compile-Test des Generators über alle Cluster | **ja** — S=1 (`controllerapi/cmd_interact.go:401`), H=9 (Karte, Kommentare) | nein | nein |
+| 47 | Vier Dispatch-Ports (`HandleOperationalCommand(ctx, cmdID)`: `operationalstate`, `ovencavityoperationalstate`, `rvcoperationalstate`, `doorlock`) werden je eine Methode je Kommando; `ChangeToMode(...) (status uint8, …)` der zehn Mode-Cluster (`ovenmode/server_gen.go:212` u. a.) gibt ein generiertes Status-Enum zurück | je Kommando ein Port-Test; Generator-Compile-Test | **ja** — Konsumenten 0 (Karte) | **F-47** | nein |
+| 103 | Abgeleitete Cluster teilen die Typen ihrer Basis (ein `ErrorStateStruct`, ein `OperationalStateEnum` je Familie), sodass der Host nicht auf `uint8` radiert (`examples/reference-bridge/fleet_kitchen.go:62-66`) | Host-Beispiel ohne `uint8(…)`-Konversion; Generator-Staleness | **ja** — H=8, S=10 (Karte, teils Schema-Namen) | **F-103** | nein |
+
+### C-G2 clustergen II
+
+| # | Zielform | Test / Guard | Bruch, Konsumenten | F | G |
+| --- | --- | --- | --- | --- | --- |
+| 102 | Ein Weg: der typisierte Accessor des Geräts je deklariertem Cluster; `Wrap`/`WrapOn` (`cluster/spec/onoff/server_gen.go:126`, `:131`, 132 Pakete laut Karte) und `specserver.NewWrapperOn` (`wrapper.go:36`) werden intern; der Accessor prüft die Cluster-ID | falscher Server → Fehler statt falsch getyptem Wrapper | **ja** — L=11 (Karte, `internal/model/generic/matter_onoff.go:48`) | nein | nein |
+| 45 | Typisierter Accessor je Gerätetyp gibt den Server-Typ zurück; `.Underlying().(*camera.Provider)` (`examples/reference-bridge/camera.go:814`, `:887`) und `.Server(id).(*T)` entfallen | Beispiel ohne Assertion | **ja** (additiv + Entfernen) — L=12 (Karte) | nein | nein |
+| 46 | `Patch` trägt nullbare Attribute typisiert; die ID-Listen `Null []datatype.AttributeID` (`fancontrol/server_gen.go:75`) und `Commands []datatype.CommandID` (`:302`) entfallen bzw. werden typisiert; `settingOf(…, s.Null)` (`fleet_climate.go:101-102`) entfällt | Null setzen über das Feld; unbekannte ID nicht mehr darstellbar | **ja** — siehe #89 | nein | nein |
+| 89 | **Eine** Nullable-Form: `spec.Nullable[T]` (Nullwert = Wert, `codec.go:329-332`) bleibt — sie steht in den generierten Structs und in allen vier Konsumenten. `spec.Value[T]` (`value.go:33`) verliert die Null-Rolle: sein Nullwert kodiert heute TLV null (`:38-45`), `spec.Null[T]()` (`:101`) ist genau das; die Null eines Writes wird `spec.NullOf[T]()`, und ein Nullwert-`Value` ist kein Wert mehr, den ein Write annimmt. Die genaue Form (ob `Value` ein versiegeltes Interface ohne konstruierbaren Nullwert wird) wählt der Implementierer — WC-89 | Write von `NullOf` → TLV null; Nullwert-`Value` → Fehler; Wire-Fixtures | **ja** — `spec.Value[`/`spec.Null[` in Konsumenten 0 (gezählt); `Nullable`/`NullOf`/`ValueOf` unverändert (L 150, davon 12 außerhalb von Tests; H 11; U 6; S 8) | nein (Kommentar `value.go:20-30` zitiert `Write.ts:149-185 at db021da0` → Gegenread) | ja (Zitat) |
+| 43 | `Initial` typisiert: `onoff.Config.Initial` (`cluster/onoff/server.go:113`) und `camera` (`avstream.go:72`) nehmen das generierte `State` wie `cluster/media` (`audiooutput.go:29`); `specserver.Config.Initial`/`Declaration.Initial` (`server.go:100`, `declaration.go:44`) bleiben die Kit-Ebene | Konstruktor mit typisiertem Initial; Fehlbelegung ist ein Compile-Fehler | **ja** — Konsumenten 0 (Karte) | nein | nein |
+| 124 | `configFrom` (`device/defaults_declared.go:93-109`, Reflection + `EqualFold`; `grep -c` 28 Treffer in vier Dateien inkl. Definition, die Karte nennt 34) wird eine von `script/devicegen` erzeugte Zuordnung; ein Config-Feld ohne Attribut ist ein Generatorfehler | `go test ./script/devicegen/...` | nein (unexportiert) | nein | nein |
+
+### C-M Messwerte + Thermostat
+
+| # | Zielform | Test / Guard | Bruch, Konsumenten | F | G |
+| --- | --- | --- | --- | --- | --- |
+| 99 | Ein Server je Cluster: `HeldBooleanState` (`booleanstate_held.go:40`) und `sensing.Occupancy` (`occupancy.go:88`) sind die Form; `measurement.BooleanStateServer` (`measurement.go:663`) und `OccupancySensingServer` (`:765`) entfallen, die Bridge emittiert keine Events mehr für Zwillinge (`bridge/subscribe.go:2888-2889`, `:3321`). `BD-Matter-BooleanState-EventFollowsReadings` (`by_design.md:9839`) wird neu beurteilt | Event genau einmal je Änderung, vom Server; Parity-Fälle beider Cluster | **ja** — L=6 (Karte, Kommentar) | **F-99** | ja (Verhalten) |
+| 23 | Nur die Hälfte `contract.DataVersionTracker`: 14 eingebettete Stellen (`measurement.go:270` … `:1940`, `flow.go:52`, `soil.go:72`) werden ein unexportiertes Feld mit `MatterDataVersion()`; `Bump()` verlässt die Methodenmenge. Die Hälfte `*specserver.Elements` ist Owner-Entscheidung (§3) | `apidiff`; Versionszähler-Tests | **ja** — `.Bump()` in Konsumenten 0 (gezählt) | nein | nein |
+| 38 | `SetSystemMode(tdef.SystemModeEnum)`, `SetTemperatureSetpointHold(tdef.…Enum)`, `SetThermostatRunningState(tdef.…Bitmap)` (`thermostat_server.go:787`, `:816`, `:838`) und dieselben Typen in Sink und Config **[U welche Felder]** | Setter mit Enum; Wire unverändert | **ja** — L=27 (Karte, `internal/model/custom/climate/…`) | nein | nein |
+
+### C-G3 Client
+
+| # | Zielform | Test / Guard | Bruch, Konsumenten | F | G |
+| --- | --- | --- | --- | --- | --- |
+| 80 | `interaction.Server` als eigener Typ und Protokoll-Handler; `Subscriptions` ist sein Report-Empfänger — die Komposition von matter.js: `InteractionServer.onNewExchange` gibt einen ReportData als erste Nachricht an `clientHandler` (`packages/node/src/node/server/InteractionServer.ts:240-249`, am Pin gelesen). `Subscriptions.Serve`/`HandleExchange` (`server.go:84`, `handler.go:51`) wandern; Aufrufer `controller/serve.go:163`, `node/client.go:134`. Vorgriff auf das Folge-ADR von ADR 0032 (`:137`), wie E18 | Request ohne installierten Server → InvalidAction wie heute; Report-Pfad unverändert | **ja** — Konsumenten 0 (Karte) | **F-80** (nur für den Kommentar) | ja |
+| 81 | Ein `ReadRequest`: `IncludeKnownVersions` wird Feld von `interaction.ReadRequest` (`read.go:19`), der einbettende Typ `controller/client/interact.go:35-39` entfällt bzw. wird der eine Name | bestehende Read-Tests | **ja** — U=3, S=5 (Karte) | nein | nein |
+| 48 | Generierte Requests tragen Cluster- und Kommando-ID; `Invoke(ctx, ep, req, opts)` leitet den Pfad ab, Pfad und Request sind nicht mehr getrennt übergebbar (`client/interaction/invoke.go:161`, `controller/client/interact.go:297`, `groups/request.go:54`) | Request eines anderen Clusters ist ein Compile-Fehler bzw. nicht darstellbar | **ja** — L=33, H=21, U=5, S=3 (Karte) | **F-48** | nein |
+| 104 | Getrennte Typen für Unicast- und Gruppenpfad statt `Has*`-Bools (`im/path.go:141-149`); `invoke.go:162` setzt die Bools heute von Hand; `client.*At` (`controller/client/surface.go:135-151`) ist der eine Bauweg | Dekodierter Pfad ohne Cluster → Fehler am Decoder, nicht am Aufrufer | **ja** — L=27 (Karte) | nein | ja (Pfad liest die ACL) |
+| 105 | Typisierter Helfer für fabric-scoped Listen (Lesen, Ändern, Schreiben) im Client; `fabricIndexTag = 254` von Hand (`examples/reference-controller/cli/bind.go:40-46`) entfällt | Binding- und ACL-Liste: nur die eigene Fabric ändert sich | nein (additiv) | **F-105** | ja (ACL-Write) |
+
+### C-E1 / C-E2 / C-E3 Struktur (nicht brechend)
+
+| # | Zielform | Test / Guard | F | G |
+| --- | --- | --- | --- | --- |
+| 67 | `AccessControl.MatterWrite` (`access_control.go:991`, 394 Z., `nolint`) und `handleAddNOC` (`operational_credentials.go:2255`, 396 Z.) in Validierung / Staging / Commit / Notify; die `nolint`-Zeilen fallen | bestehende Tests + Negativ-Write-Tabelle unverändert; kein Verhalten | nein | ja |
+| 72 | `im.HandleWrite` (`write.go:365`), `TopologyDispatcher.WriteAuthorized` (`dispatcher.go:596`), `ClusterServers` (`materialize.go:66`) als benannte Gate-Funktionen | wie #67 | nein | ja |
+| 84 | `updates.Manager` (2623 Z.) teilen; die sieben Test-Seams im Struct (`manager.go:453-494`) werden ein unexportiertes Dependency-Interface | bestehende Tests | nein | nein |
+| 101 | `fabrictest.AddController` (`controller.go:164`; Handverdrahtung `:281`, `:316`, `:322`, `:336`) als Hülle über `controller.New`; was `controller.Config` dafür fehlt, wird ein Feld dort, kein Sonderweg | `fabrictest`-Suite; Konsumenten L/H/U/S nutzen `fabrictest` (Karte) — Signatur bleibt | nein | nein |
+| 26 | Rest ist Struktur: der Fehler für unbekannte Typen steht (`reply.go:1248-1272`, `im/read.go:420`). Ziel: der Writer kodiert über die Definition (`wire.AttributeValueWriter`, den der Client-Stack-Server schon nimmt, `client/interaction/server.go:57-62`), der Typeswitch `:738-1274` schrumpft auf die Fälle ohne Definition. Erst messen: welcher Fall wird im Referenzbaum von welchem (Cluster, Attribut) erreicht — ohne diese Liste wird kein Fall gelöscht | Wire-Fixtures byte-gleich; Messliste als Test | nein | ja (Wire) |
+| 61 | ADR 0005 neu (E4): Secure-Channel-Router, Subscription-Reporter, Commissioning-Gate, Routentabelle als Komponenten mit eigenem Lock; `Bridge` hat ≈121 Feldzeilen (`bridge.go:514-1108`, awk-Näherung) | Brief + ADR-Amendment zuerst | Brief | ja |
+
+### C-Z
+
+| # | Zielform | Test / Guard | Bruch, Konsumenten | F | G |
+| --- | --- | --- | --- | --- | --- |
+| 31 | `contract.Status` als der eine Typ mit allen Konstanten (`contract/status.go:26`, `:35`); `im.StatusCode` (`im/status.go:49`) und die `im.Status…`-Konstanten entfallen (E1 erlaubt Aliase nur in `node`/`controller`), per Skript umbenannt — WC-31 | Build + alle Guards; ein Test, dass genau ein Statustyp deklariert ist | **ja** — L: 184 `im.Status…`, 24 `StatusError{`; H 13+3; U 3+1; S 7+4 (gezählt) | nein | nein |
+
+## 3. Nicht in dieser Welle / ohne Änderung schließen / eingeschränkt
+
+- **#91 — ohne Änderung schließen.** Die Einbettung ist die gewählte Form: `*specserver.Elements` in 37 Servern ist
+  Owner-Entscheidung vom 2026-12-04 (ADR 0033 §Instance, `docs/adr/0033-…:265-288`; so auch
+  `architecture-review.md:636` zu #23). Für die 24 Einbettungen von `*specserver.Server` (gezählt in `cluster/`) ist
+  der Weg des Moduls, die Invariante in den Kit-Hook zu legen statt in einen Wrapper: `ThermostatUIServer` — das
+  Beispiel des Befunds — führt jeden Store über `Config.AroundStore` (`thermostatuserinterfaceconfiguration.go:84-90`,
+  R3-store-3202), also auch den Write eines Controllers, den ein Wrapper nie sähe. Ein unexportiertes Feld wäre die
+  schwächere Form und kehrte die Owner-Entscheidung um. **[U]:** die übrigen 23 habe ich nicht einzeln gelesen —
+  Folgeaufgabe in C-M als Test (jeder Einbetter mit eigenem Zustand hält ihn über einen Kit-Hook), kein Befund.
+- **#23, Hälfte `Elements`** — aus demselben Grund geschlossen; umgesetzt wird nur `DataVersionTracker` (C-M).
+- **#39, Hälfte `convertStruct`** — nicht in dieser Welle: `spec.Convert` hat sieben Aufrufer außerhalb der ACL-Formen
+  (`cluster/specserver/patch.go:255`, `:259`, `cluster/thermo/thermostat_server.go:1100`, `cluster/sensing/occupancy.go:531`,
+  `cluster/media/appbasic.go:97`, `cluster/spec/specjson/lookup.go:207`, `device/defaults_declared.go:104`); #124 und
+  #43 nehmen ihm zwei davon. Was bleibt, ist nach C-G2 neu zu zählen.
+- **#39, offener Punkt der Review** („fängt `VerifyFieldMaps` das fehlende Feld?") — ja:
+  `cluster/specserver/written_test.go:29-41`. Nur Register.
+- **#26, Fehlerstatus-Teil** — erledigt (E6; `bridge/reply.go:1248-1272`); nur Register.
+- **#61** — in diesem Plan nur als C-E3 eingeordnet, nicht geschnitten: braucht zuerst das ADR-0005-Amendment (E4).
+
+## 4. Angenommene Entscheidungen
+
+| Nr. | Frage | Optionen | Wahl | Grund | Umkehr |
+| --- | --- | --- | --- | --- | --- |
+| WC-S1 | Schnitt | ein PR je Befund / nach Klasse C1–C4 / nach Pfad und Generator | nach Pfad und Generator, ein Agent je PR | C1 als ein PR hinge ganz am Generator; so laufen sieben PRs sofort parallel und nur drei warten auf `script/clustergen` | gering |
+| WC-S2 | Reihenfolge am Generator | Modell → Host-Fläche → Client / nach Befundnummer | Modell + Ports (C-G1), dann Host-Fläche (C-G2), dann Client-Requests (C-G3) | jede Stufe bricht Signaturen, die die nächste liest; umgekehrt bräche #102/#48 dieselben Signaturen zweimal | mittel |
+| WC-33 | Heimat des einen `Privilege` | `contract` (heute, #723) / `schema` / `datatype` | `datatype` | `schema` (Fundament) und `store` dürfen `contract` nicht importieren (`script/archcheck/layers.json`: `schema` in `foundation`, `store` in `security-and-storage`, `contract` in `model-and-protocol`), und `contract` darf nur stdlib + `datatype` (Regel `only`). Unterhalb aller liegt nur `datatype`. Kosten: `contract.Privilege` bricht ein zweites Mal seit #723, und die Paketdoku von `datatype` („identifier types", `datatype/doc.go:4`) wird um zwei Enums weiter | Bruch; U=6, L=3 |
+| WC-31 | Ein IM-Statustyp | `contract.Status` neben `im.StatusCode` (Vorschlag der Review) / Alias `im.StatusCode = contract.Status` / nur `contract.Status` | nur `contract.Status`, per Skript | zwei Typen für ein Konzept ist der Befund #33 noch einmal; ein Alias außerhalb von `node`/`controller` verbietet E1 (`architecture-review.md:796-802`). Mechanisch, aber groß — deshalb als letzter PR | Bruch; ein Skript zurück |
+| WC-89 | Welche Nullable-Form bleibt | `Nullable[T]` (Nullwert = Wert) / `Value[T]` (Nullwert = null) / neue dritte | `Nullable[T]` | sie trägt die generierten Structs und alle Konsumenten (`Value[`/`Null[` dort 0); der Nullwert eines Go-Structs bleibt „Feld mit Wert 0", wie bei nicht-nullbaren Feldern | Bruch in `cluster/spec/value.go`, klein |
+| WC-39 | `MapFields` | Registry an die Konstruktion binden / Write-Formen generiert, Registry entfällt | generiert (**Vorbehalt O1**) | dieselbe Regel wie #28/#29/#106 und E8: die generierte Definition ist die eine Quelle; eine Feldkarte, die niemand braucht, kann nicht falsch sein | hoch (ACL-Typen, ~73 Stellen + ~318 in Tests, gezählt) |
+| WC-93 | Umfang von #93 | nur `tls` + `jointfabric` (Befund) / jeder `FabricScopedState` mit zweitem Einstieg | jeder | dieselbe Doppelform steht in `thermo`, ICD, TimeSync, OTA-Requestor (§6); ein halber Schnitt ließe die Regel unprüfbar | gering |
+| WC-93b | `Administrator.OnFabricRemoved` | Sonderweg im Knoten behalten / `FabricScopedState` | `FabricScopedState` | ein Port für alle Server; der Knoten kennt keinen zweiten Teilnehmertyp | gering |
+| WC-143 | Rollback-Schreiber | zwei Einzel-Writes behalten / ein atomarer | ein atomarer `UpdateFabricVendorVerification` | „beide oder keiner" gilt dann auch im Rollback — eine Verschärfung | gering |
+| WC-17 | Messages-Reihenfolge | Presenter nach dem Einreihen / Nachricht übergeben / `Presented` im Flug vermerken | im Flug vermerken | der Presenter bleibt das Veto vor dem Einreihen (kein sichtbarer Zwischenzustand), und der Host braucht keine Wartezeit; kein Port-Bruch | gering |
+| WC-19 | Schema-Maps | exportiert lassen / unexportiert + Iteratoren | unexportiert + `iter.Seq2` | eine veränderliche Tabelle des Pins ist kein API; die Accessoren stehen schon (`schema/lookup.go`) | Bruch, L 24 Stellen |
+| WC-80 | `Subscriptions` und IM-Server | ein Typ (heute) / eigener `Server`, `Subscriptions` als Delegate | eigener `Server` | matter.js komponiert so (`InteractionServer.ts:240-249`); Vorgriff auf das Folge-ADR von 0032, wie E18 es für die Nachbartypen entschieden hat | mittel |
+| WC-87 | Vendor-Typen | einer / zwei | zwei: roh (`dcl.Vendor`) und normalisiert (`dcl.VendorInfo`); `snapshot.Vendor` entfällt | matter.js hat genau diese zwei (`vendor.ts:16`, `DclVendorInfoService.ts:41-48`) | gering |
+| WC-87b | DER-Decoder | Budget in `attestation` nachrüsten / ein gemeinsamer in `internal/der` | ein gemeinsamer | zwei Decoder für untrusted Eingaben sind zwei Stellen, an denen eine Grenze fehlen kann — heute fehlt sie in einem | gering |
+| WC-91 | #91 | Felder unexportieren / schließen | schließen | §3 | — |
+| WC-82 | Test-Zugriff nach Wegfall von `Edit` | Feld behalten für Tests / `internal`-Seam | Seam | keine Testfläche in der API (wie WB-69b) | gering |
+| WC-99 | Welcher Zwilling bleibt | zustandslos + Bridge-Events / zustandsbehaftet | zustandsbehaftet (**Vorbehalt F-99**) | der Server, der den Wert hält, emittiert sein Event — „rich model, dumb bridge" | mittel; `by_design`-Eintrag |
+| WC-26 | #26-Rest | in C1 als Typarbeit / in C-E3 als Struktur | C-E3, mit Messung zuerst | der Verhaltensteil ist erledigt; welcher Switch-Fall noch lebt, ist nicht gemessen — ohne Messung wäre Löschen geraten | gering |
+| WC-44 | `NewPeripheral`/`…WithOptions` | beide lassen / eine Form | eine Form, konkrete Typen | gleiche Doppelform im selben Paket; ein Bruch statt zwei | Bruch, Nested |
+| WC-E3 | Bridge-Zerlegung in dieser Welle | mitplanen / eigener Brief | eigener Brief, zuletzt | E4 hat die Richtung entschieden, nicht den Schnitt; ohne ADR-Amendment wäre jeder PR-Schnitt hier geraten | — |
+| C0-1 | Nummerierung des einen `AuthMode` (C-0) | `iota` / Wire | Wire: None 0, PASE 1, CASE 2, Group 3 (F-33) | ein Typ für Store, Port und Wire | Bruch, gering |
+| C0-2 | Wert von `AuthModeInternal` (C-0) | 4 / 0xFF / eigener Typ | 0xFF, `IsEntry` false | keine Kollision mit einem künftigen Wire-Wert; matter.js kennt keinen | gering |
+| C0-3 | `spec.Privilege` (C-0) | jetzt / in C-G1 | in C-G1 (`pendingPrivilegeTypes`) | Plan §2 #33 | — |
+| C-S1-a | Antwort des Adapters auf `ErrSigma3Retransmitted` (C-S1) | wie bisher Fehlschlag ohne Antwort / als Erfolg quittieren | wie bisher (`handshakeFailed`, keine Antwort; der Router quittiert) | verhaltensneutral auf dem Draht | gering |
+| C-S1-b | `sigma.Responder`-Getter des etablierten Zustands (C-S1) | alle ohne Aufrufer entfernen / behalten | alle sieben entfernen | ein nach dem Schritt gelesener Wert konnte zu einem späteren Sigma1 gehören (R5-sec-5101) | gering (wieder hinzufügen) |
+| CS2-1 | Peer-Parameter eines `operational.Entry` (C-S2, #162) | Setter nach dem Öffnen / Parameter der Open-Pfade | Open-Pfade nehmen `peer *sessionparams.Parameters` (nil = keine) | gesetzt, bevor der Eintrag in der Tabelle sichtbar wird — eine Verschärfung (vorher kurz ohne Peer-Parameter sichtbar) | gering |
+| CS2-2 | `Entry.AttestationChallenge()` (C-S2, #162) | Slice teilen / Kopie | Kopie | im Agentenbericht nicht ausgeführt; das Review misst kein Aliasing (`TestEntryAttestationChallengeIsACopy`) | gering |
+| CS2-3 | Bridge-Helfer am `AckTracker` (C-S2, #163) | auf `mrp.ExchangeKey` umstellen / skalar lassen | skalar lassen (`takeOwedAck`, `dischargeOwedAck`, `expediteDuplicateAck` bauen den Key), Folgeschritt | im Agentenbericht als Folgeschritt geführt, ohne weiteren Grund | gering |
+| CS2-4 | Hinweis auf die neuen Namen in ADR 0001 und 0006 (C-S2) | Fußnote / Note-Absatz / umschreiben | Note-Absatz | ADR 0001 nutzt die Form schon; Fußnoten rendert mkdocs ohne Extension nicht | Absatz löschen |
+| WC-139a | `im.AuthorizeEventReports` (C-I, #139) | unexportieren / exportiert lassen | exportiert lassen | die Live-Events einer Subscription kommen ungegatet aus `im/subscription`, die Bridge gatet sie selbst (`bridge/subscribe.go`, beide Senken) | gering |
+| WC-139b | `im.EventPathsForNode` (C-I, #139) | unexportieren (Plan §2 #139) / exportiert lassen | exportiert lassen | die gespeicherten Pfade einer Subscription und ihres Wiederaufbaus nehmen das Ergebnis direkt (`bridge/subscribe_dispatch.go`, `bridge/subscription_reestablish.go`) | gering |
+| WC-139c | Signatur von `im.NewEventReports` (C-I, #139) | `(ctx, auth, log, req, localNodeID)` (Plan §2) / `(ctx, auth, log, paths, filters)` | `(ctx, auth, log, paths, filters)` → `(statuses, events)` | im Agentenbericht nicht ausgeführt; das Review misst: die Knoten-Id kommt aus `auth.Subject.LocalNodeID`, aus demselben Subjekt wie vorher | gering |
+| WC-139d | `primingRequest` in `bridge` (C-I, #139) | behalten / entfernen | entfernen | die Filterwahl liegt jetzt in `NewEventReports`; das Priming-Golden ist byte-gleich | gering |
+
+## 5. Kritische Entscheidungen für den Owner
+
+**O1 — #39: Entfällt die deklarierte Feldkarte `MapFields` (Owner-Entscheidung 64, ADR 0013 Amendment 2026-11-14)?**
+Betrifft die Write-Formen von AccessControl und GroupKeyManagement (Sicherheitspfad, keine Lockerung: die Prüfung
+gegen die Definition bleibt, sie liest dann den generierten Typ direkt).
+- **(Empfehlung) Ja — die Write-Formen werden die generierten Structs, `MapFields`/`VerifyFieldMaps` entfallen.**
+  Beste Architektur: dieselbe Regel wie E8 (die generierte Definition ist die eine Quelle); eine Zuordnung nach
+  Namen, die es nicht gibt, kann weder veralten noch vergessen werden, und die vier handgeschriebenen Zweittypen
+  (`access_control_held.go:17-24`, `group_key_management.go:658`) fallen mit. Kosten: großer Umbau auf dem ACL-Pfad.
+- Nein — `MapFields` bleibt wie entschieden; nur die Form ändert sich (Karte am Konstruktor statt globaler Registry,
+  Prüfung bei der Konstruktion). Kleiner, hält aber zwei Typen je Struct.
+
+**Entschieden (Owner 2026-12-10): Ja** — `MapFields`/`VerifyFieldMaps` entfallen, die Write-Formen werden die
+generierten Structs; löst Owner-Entscheidung 64 ab (ADR-0013-Amendment im PR C-K), Fable-Gegenread vor Merge.
+
+Sonst keine. Bedingt kritisch, je nach Faktnotiz:
+- **F-99:** emittiert matter.js das Event eines projizierten BooleanState/OccupancySensing bewusst anders, als der
+  zustandsbehaftete Server es täte (`by_design.md:9839`), ist WC-99 eine Verhaltensänderung an einem dokumentierten
+  Eintrag → dann Wizard-Schritt, sonst nicht.
+  **Entschieden (Owner 2026-12-10, nach F-99): nur zustandsbehaftet** — WC-99 gilt; F-99 (`.git/wave-c/fact-99-48-105.md`)
+  bestätigt: Event nur bei Wertänderung wie matter.js (`BooleanStateServer.ts:20-28`, `OccupancySensingServer.ts:68-69`)
+  und chip; `BD-Matter-BooleanState-EventFollowsReadings` wird in C-M geschlossen, Bool-Materialiser
+  (`materializers.go:96`, `:103`) entfällt (Bruch).
+- **F-105:** verlangt der Helfer ein Schreibverhalten auf ACL-Listen, das von matter.js abweicht → Wizard-Schritt. **Geklärt (F-105): keine Abweichung, kein Wizard.**
+
+## 5a. Faktnotizen vor der Umsetzung
+
+| Notiz | Für | Frage | Zu lesen |
+| --- | --- | --- | --- |
+| **F-33** | C-0 | Wo und wie nummeriert matter.js die Zugriffsstufe, und ist ProxyView dort Teil der Hierarchie? (für die Doku des einen Typs) | `packages/model/src/aspects/Access.ts` (zitiert in `cluster/spec/model.go:15-16`, von mir nicht gelesen) |
+| **F-47** | C-G1 | Welche Statuscodes gibt `ChangeToMode` zurück — gemeinsame der ModeBase plus je Cluster eigene — und trägt `parity/schema.json` sie? Wenn nicht: Extraktor erweitern, kein handgeschriebenes Enum | matter.js `packages/model/src/standard/elements/mode-base.element.ts` und ein abgeleitetes (`oven-mode.element.ts`); `parity/schema.json` |
+| **F-103** | C-G1 | Was erzeugt matter.js für abgeleitete Cluster (OperationalState → Rvc/OvenCavity; ModeBase → Modi): geteilte Basistypen oder je Cluster eigene? | `packages/model/src/standard/elements/operational-state.element.ts`, `rvc-operational-state.element.ts`; `packages/types/src/clusters/rvc-operational-state.ts` |
+| **F-99** | C-M | Wer emittiert StateChange / OccupancyChanged in matter.js, und bei welcher Änderung? Trägt das den Eintrag `BD-Matter-BooleanState-EventFollowsReadings`? | `packages/node/src/behaviors/boolean-state/BooleanStateServer.ts` (`:19-28` laut `by_design.md:7559`), `…/occupancy-sensing/OccupancySensingServer.ts`; chip `OccupancySensingCluster.h:51-56` (laut `by_design.md:6758`); `by_design.md:9839ff` |
+| **F-48** | C-G3 | Wie benennt matter.js ein Kommando im Client-Invoke (Cluster + Kommando als ein Wert)? | `packages/protocol/src/action/request/Invoke.ts`, `packages/node/src/node/client/ClientNodeInteraction.ts` (`:197-224` laut `controller/client/interact.go:295`) |
+| **F-105** | C-G3 | Wie schreibt ein Client eine fabric-scoped Liste: wird FabricIndex beim Write weggelassen, und ersetzt der Write nur die Einträge der eigenen Fabric? | matter.js `packages/types/src/tlv/TlvObject.ts` (fabric-scoped Felder), `packages/protocol/src/action/request/Write.ts`; chip `src/app/WriteClient.cpp`, `examples/chip-tool/` |
+| **F-80** | C-G3 | Wo wird `clientHandler` am `InteractionServer` installiert? Die Zitate `Peers.ts:546-563` und `InteractionServer.ts:218-228` in `client/interaction/handler.go:20-23` zeigen am Pin db91886c nicht mehr auf die Installation (dort stehen `#handlePeerAdded` bzw. `blockNewActivity`) | `packages/node/src/node/client/Peers.ts` (`#configureInteractionServer`), `packages/node/src/node/server/InteractionServer.ts` |
+
+Schon gelesen, keine Notiz mehr nötig: #17 (`MessagesServer.ts:13`, `MessagesManager.cpp:43-95`), #80 Komposition
+(`InteractionServer.ts:240-249`), #87 Vendor-Typen (`DclVendorInfoService.ts:41-48`, `vendor.ts:16`).
+
+## 6. Korrekturen an der Sonnet-Karte (Stichproben am HEAD)
+
+- **Zählung:** C2 hat 8 Befunde (Kopf der Karte: 7), C3 hat 5 (Kopf: 6; die Karte berichtigt das selbst).
+- **#33:** die CHANGELOG-Zeile ist `:233`, nicht `:73` (Registerzeile). Es gibt mehr Definitionen als die vier
+  genannten: `acldef.AccessControlEntryPrivilegeEnum` (`definition_gen.go:98`), die `uint8`-Konstanten
+  `cluster/core/access_control.go:243-244`, `AccessControlEntryStruct.Privilege uint8` (`:320`), die generierten
+  Tabellen (`schema/attribute_access_gen.go:16`, `:181`). Die Schichtregel (WC-33) fehlt der Karte ganz.
+- **#26:** „teilweise" stimmt, aber der Rest ist Struktur, nicht Verhalten: der `default`-Zweig gibt
+  `im.ErrUnencodableValue` (`reply.go:1248-1272`), `im.AttributeValueWriter` gibt schon `error` (`im/read.go:420`).
+- **#43:** weitere `Initial map[datatype.AttributeID]any`: `cluster/camera/avstream.go:72` und die Kit-Ebene
+  `specserver/server.go:100`, `declaration.go:44`; die typisierte Zielform existiert (`cluster/media/audiooutput.go:29`).
+  `opstate/typed.go:45` nimmt schon `specserver.Patch`; `booleanstate_held.go:60` (Review) habe ich nicht auf einen Rest gelesen **[U]**.
+- **#47:** die [U] der Karte aufgelöst: vier Ports dispatchen auf `cmdID` (`operationalstate`,
+  `ovencavityoperationalstate`, `rvcoperationalstate`, `doorlock`); zehn Mode-Cluster geben `status uint8` zurück
+  (`ovenmode/server_gen.go:212` und neun weitere).
+- **#89:** `spec.Value[T]` hat außerhalb von `cluster/spec` nur `client/surface.go` und `client/json.go` als Nutzer
+  und keinen in den Konsumenten; die Konsumenten-Treffer der Karte sind alle `Nullable`. S ist 8, nicht 11.
+- **#93:** Umfang zu eng. Dieselbe Doppelform: `ICDManagement` (`icd_management.go:874`/`:910`), `TimeSynchronization`
+  (`:812`/`:858`), `OTASoftwareUpdateRequestor` (`:903`/`:949`), `ThermostatServer` (`atomic.go:765`/`:772`).
+  `Administrator.OnFabricRemoved` ist kein Forwarder (`administrator.go:324-336`).
+- **#143:** die „34 Treffer" sind fast alle `store/storetest`; Produktionsaufrufer der zwei alten Schreiber sind nur
+  `operational_credentials_pending.go:183`, `:191` (Rollback), von `RemoveGroupKeysByFabric` nur `:145`.
+- **#73:** „30 Aufrufer nicht-Test" nicht bestätigt — sieben Aufrufstellen: `bridge/securechannel.go:2726`, `:2765`,
+  `bridge/handlers.go:1192`, `:1455`, `client/handshake/server.go:436`, `:538`, `secure/sigma/protocol.go:1175`.
+- **#82:** L=10/U=56/S=28 sind `Pair`-Aufrufe; `Edit` setzt kein Konsument (0 in allen vier).
+- **#127:** der Parser der UI steht in TypeScript (`go-fabric-ui/ui/src/lib/pages/node/surface.ts:13`,
+  `schema.gen.ts:2214`); der Go-Grep der Karte sieht ihn nicht.
+- **#19:** Konsumenten-Treffer sind echt, nicht „evtl. Kommentar": loom nutzt `DeviceTypeNames` (9) und
+  `DeviceTypeServerClusters` (15).
+- **#124:** `device/defaults_declared.go` ist nicht generiert (kein „Code generated"-Kopf), `configFrom` unexportiert —
+  das [U] der Karte ist aufgelöst.
+- **#23:** die Karte zitiert einen Kommentar (`measurement.go:261`); eingebettet ist der Tracker an 14 Stellen.
+- **#91:** 24 `*specserver.Server` + 37 `*specserver.Elements` (Summe 61 stimmt).
+- **#31:** `im.StatusCode` ist ein eigener Typ (`im/status.go:49`); 5497 Treffer `im.Status…` im Modul — die Größe
+  „28 `StatusError{`" unterschätzt den Befund, sobald ein Typ das Ziel ist.
+- **#87:** bestätigt, Sicherheitsrelevanz genauer: `attestation` dekodiert rekursiv ohne Tiefe (`cd.go:72-99`).
+- Bestätigt wie in der Karte: #28, #162 (Setter-Aufrufer nur `node/security.go`), #163, #34, #139 (Aufrufer),
+  #67, #72, #61 (Zeilenzahlen), #84 (sieben Seams), #101, #17, #35, #44, #80, #29/#106 (Typen), #102 (`Wrap`/`WrapOn`).
+- Nicht nachgeprüft, aus der Karte übernommen: Aufruferzahlen zu #29/#106, #34, #45 (169), #48, #102 (132/272), #104;
+  #38 jenseits der drei Setter; #40-Aufrufer; #41 („3 Dateien"); #103; #125; #161 intern; #37- und #71-Treffer; #81.

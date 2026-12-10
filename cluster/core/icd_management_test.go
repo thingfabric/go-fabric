@@ -45,10 +45,10 @@ func icdStore(t *testing.T) *memstore.Store {
 }
 
 // invokeCtx is a command's context on fabric, with privilege granted.
-func icdInvokeCtx(fabric datatype.FabricIndex, privilege uint8) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
+func icdInvokeCtx(fabric datatype.FabricIndex, privilege datatype.Privilege) context.Context {
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: icddef.ClusterID})
-	return im.WithAuthority(ctx, func(_ datatype.EndpointNumber, _ datatype.ClusterID, want uint8) im.StatusCode {
+	return im.WithAuthority(ctx, func(_ datatype.EndpointNumber, _ datatype.ClusterID, want datatype.Privilege) im.StatusCode {
 		if want <= privilege {
 			return im.StatusSuccess
 		}
@@ -57,8 +57,8 @@ func icdInvokeCtx(fabric datatype.FabricIndex, privilege uint8) context.Context 
 }
 
 const (
-	privManage     = uint8(spec.PrivilegeManage)
-	privAdminister = uint8(spec.PrivilegeAdminister)
+	privManage     = datatype.PrivilegeManage
+	privAdminister = datatype.PrivilegeAdminister
 )
 
 func icdKey(b byte) []byte { return bytes.Repeat([]byte{b}, 16) }
@@ -254,16 +254,16 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		// fabric whole; on the wire the dispatcher reduces another fabric's
 		// entry to its index
 		// (TestParityMatterJS_RegisteredClientOfAnotherFabricWithoutSensitiveFields).
-		filtered, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), icddef.AttrRegisteredClients)
+		filtered, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}), icddef.AttrRegisteredClients)
 		if l := filtered.(spec.List[icddef.MonitoringRegistrationStruct]); len(l) != 1 || l[0].CheckInNodeId != 0x20 {
 			t.Fatalf("filtered %+v", l)
 		}
-		unfiltered, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), icddef.AttrRegisteredClients)
+		unfiltered, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}), icddef.AttrRegisteredClients)
 		l := unfiltered.(spec.List[icddef.MonitoringRegistrationStruct])
 		if len(l) != 3 || l[0].FabricIndex != 1 || l[2].CheckInNodeId != 0x20 {
 			t.Fatalf("unfiltered %+v", l)
 		}
-		wire := wireEntries(t, readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), t, s, icddef.AttrRegisteredClients))
+		wire := wireEntries(t, readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}), t, s, icddef.AttrRegisteredClients))
 		if len(wire) != 3 || !slices.Equal(wire[0].tags, []uint32{0xFE}) || wire[0].fabric != 1 || len(wire[2].tags) == 1 {
 			t.Fatalf("unfiltered on the wire %+v", wire)
 		}

@@ -81,6 +81,6 @@ func TestStoreHostStatusOnSecurityPathsIsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	ext := []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 1}}
-	_, err = ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, ext)
+	_, err = ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, ext)
 	wantStoreFailure(t, "Extension write over an unreadable stored Extension", err)
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
@@ -19,7 +20,7 @@ func TestDispatcherIsTheFakeDefault(t *testing.T) {
 	t.Parallel()
 	var d im.Dispatcher = paritytest.Dispatcher{}
 	ctx := context.Background()
-	peer := contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}
+	peer := contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}
 	if got := d.CheckACL(ctx, peer, 1, 6, 1); got != im.StatusUnsupportedAccess {
 		t.Errorf("CheckACL = %v, want UnsupportedAccess", got)
 	}

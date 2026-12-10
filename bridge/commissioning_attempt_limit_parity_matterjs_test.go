@@ -28,6 +28,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/failsafetest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -77,12 +78,12 @@ func newAttemptRig(t *testing.T, b *Bridge) *attemptRig {
 
 // paseCtx is the context of a command over the PASE session.
 func paseCtx() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 }
 
 // caseCtx is the context of a command over a CASE session of fabric 1.
 func caseCtx() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 }
 
 // arm invokes ArmFailSafe(expiry) on ctx and returns its error code.

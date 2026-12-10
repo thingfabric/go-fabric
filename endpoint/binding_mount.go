@@ -43,13 +43,13 @@ func baseMandatesBinding(deviceTypes []datatype.DeviceTypeID, clients []datatype
 		}
 		known = true
 		switch dt.Classification {
-		case "node":
+		case schema.DeviceClassNode:
 			conds[condNode] = true
-		case "application":
+		case schema.DeviceClassApplication:
 			conds[condApp] = true
-		case "simple":
+		case schema.DeviceClassSimple:
 			conds[condApp], conds[condSimple] = true, true
-		case "dynamic":
+		case schema.DeviceClassDynamic:
 			conds[condApp], conds[condDynamic] = true, true
 		default:
 		}
@@ -58,7 +58,7 @@ func baseMandatesBinding(deviceTypes []datatype.DeviceTypeID, clients []datatype
 		return false
 	}
 	for _, c := range clients {
-		if l.m.classification(c) == "application" && l.m.bindable(c) {
+		if l.m.classification(c) == schema.ClusterClassApplication && l.m.bindable(c) {
 			conds[condClient] = true
 		}
 	}

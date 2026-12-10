@@ -57,9 +57,9 @@ func TestReadAccessDeclarerIsAskedBeforeTheRead(t *testing.T) {
 	t.Parallel()
 	srv := &fencedServer{}
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
-	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, contract.PrivilegeAdminister, nil), caseEntry(1, contract.PrivilegeAdminister, nil)}})
-	fabric2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x2222, FabricFiltered: true})
-	fabric1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, datatype.PrivilegeAdminister, nil), caseEntry(1, datatype.PrivilegeAdminister, nil)}})
+	fabric2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x2222, FabricFiltered: true})
+	fabric1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	concrete := concreteAttrPath(2, 0xFFF1FC05, 1)
 
 	res := d.Read(fabric2, contract.SubjectOf(fabric2), concrete)

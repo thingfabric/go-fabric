@@ -73,14 +73,14 @@ type ACLChecker interface {
 	// matching (Matter §9.10.5.6), and on a group message its Group is the
 	// group the Group entries match. The gates ask only for a peer that is
 	// not on a PASE session — a PASE session keeps its implicit grant by
-	// its auth mode ([contract.AuthModePASE]) — and refuse a subject that
+	// its auth mode ([datatype.AuthModePASE]) — and refuse a subject that
 	// is no peer, or has no accessing fabric, before the checker is asked
 	// ([HasAccessingFabric]; review II, R2-P6-doc-0561). An ACL entry with
 	// an empty Subjects list matches any subject on the fabric.
 	//
 	// requiredPrivilege is the minimum Matter privilege level required:
 	//   1=View, 3=Operate, 4=Manage, 5=Administer.
-	CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege uint8) StatusCode
+	CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege datatype.Privilege) StatusCode
 }
 
 // AttributeReadPrivilegeProvider is the part of a [Dispatcher] that
@@ -99,7 +99,7 @@ type AttributeReadPrivilegeProvider interface {
 	// required to read attrID on (endpoint, clusterID). Return 1
 	// (View) for the common case; return 5 (Administer) for
 	// fabric-security-sensitive attributes like ACL/Extension.
-	MinReadPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8
+	MinReadPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege
 }
 
 // AttributeWritePrivilegeProvider is the part of a [Dispatcher] that
@@ -116,7 +116,7 @@ type AttributeWritePrivilegeProvider interface {
 	// required to write attrID on (endpoint, clusterID). Return 3
 	// (Operate) for the common case; return 4 (Manage) / 5 (Administer)
 	// for elevated attributes.
-	MinWritePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8
+	MinWritePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege
 }
 
 // WriteAuthorizer decides whether the requesting subject may write the
@@ -165,7 +165,7 @@ type CommandInvokePrivilegeProvider interface {
 	// required to invoke cmdID on (endpoint, clusterID). Return 3
 	// (Operate) for the common case; return 4 (Manage) / 5 (Administer)
 	// for elevated commands.
-	MinInvokePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) uint8
+	MinInvokePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) datatype.Privilege
 }
 
 // TimedCommandProvider is the [Dispatcher] capability

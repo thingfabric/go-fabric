@@ -50,7 +50,7 @@ const (
 // whose requiresSecureSession differs from session.isSecure (:448-457)
 // and opens no exchange for it (:462-467).
 func classifyIMOpcode(opcode uint8, sessionType message.SessionType, sessionID datatype.SessionID) imGateAction {
-	if sessionType == message.SessionUnsecured && sessionID == 0 {
+	if sessionType == message.SessionUnicast && sessionID == 0 {
 		return imGateDropUnsecured
 	}
 	if opcode == im.OpcodeStatusResponse {

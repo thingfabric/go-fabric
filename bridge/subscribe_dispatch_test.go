@@ -105,7 +105,7 @@ func TestBuildInitialReport_SortOrder(t *testing.T) {
 // This reproduces a GenericSwitch momentary button: the commissioner
 // places the Subscribe BEFORE the physical press, so the event log is
 // necessarily empty at establish time. Before the fix, matched was
-// computed from len(BuildEventReports(...)) — zero on an empty log —
+// computed from the priming log's event reports — zero on an empty log —
 // which made handleSubscribeRequest reject the Subscribe with
 // StatusResponse(InvalidAction) and the button could never deliver its
 // future press. matter.js establishes an event subscription regardless
@@ -137,7 +137,7 @@ func TestBuildInitialReport_EventOnlyEmptyLog_Establishes(t *testing.T) {
 			},
 		}
 		// A PASE subscriber: the PASE auth mode, not fabric 0, grants (W2-sec-03).
-		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), dispatcher, req)
+		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), dispatcher, req)
 		if matched == 0 {
 			t.Fatal("buildInitialReport: matched = 0 for an event-only subscribe with an empty log — would misfire into no_match rejection")
 		}

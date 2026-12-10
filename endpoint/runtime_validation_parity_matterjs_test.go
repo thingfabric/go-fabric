@@ -81,8 +81,8 @@ func singleComponentModel() *dtLookups {
 // a singleton (RuntimeValidationTest.ts:99-141).
 func guardedRootModel() *dtLookups {
 	return syntheticModel(
-		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []string{"Duplicate"}},
-		&schema.DeviceTypeDefinition{ID: rootID, Name: "RootNode", Classification: "node", Conditions: []string{"Guarded"}, Requirements: []schema.DeviceTypeRequirement{
+		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []schema.Condition{"Duplicate"}},
+		&schema.DeviceTypeDefinition{ID: rootID, Name: "RootNode", Classification: "node", Conditions: []schema.Condition{"Guarded"}, Requirements: []schema.DeviceTypeRequirement{
 			componentReq("Widget", widgetID, confName("Guarded"), schema.CountRange{}, 0, clusterReq("ColorControl", clColorControl, confM())),
 		}},
 		&schema.DeviceTypeDefinition{ID: widgetID, Name: "Widget", Classification: "simple"},
@@ -97,8 +97,8 @@ func guardedRootModel() *dtLookups {
 // Guarded while the node supports Wi-Fi (RuntimeValidationTest.ts:151-179).
 func wiFiGuardedRootModel() *dtLookups {
 	return syntheticModel(
-		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []string{"WiFi"}},
-		&schema.DeviceTypeDefinition{ID: rootID, Name: "RootNode", Classification: "node", Conditions: []string{"Guarded"}, Requirements: []schema.DeviceTypeRequirement{
+		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []schema.Condition{"WiFi"}},
+		&schema.DeviceTypeDefinition{ID: rootID, Name: "RootNode", Classification: "node", Conditions: []schema.Condition{"Guarded"}, Requirements: []schema.DeviceTypeRequirement{
 			componentReq("Widget", widgetID, confName("Guarded"), schema.CountRange{}, 0, clusterReq("ColorControl", clColorControl, confM())),
 		}},
 		&schema.DeviceTypeDefinition{ID: widgetID, Name: "Widget", Classification: "simple"},
@@ -123,7 +123,7 @@ func onOffSingletonModel() *dtLookups {
 // Wi-Fi (RuntimeValidationTest.ts:210-226).
 func wiFiGatedModel() *dtLookups {
 	return syntheticModel(
-		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []string{"WiFi"}},
+		&schema.DeviceTypeDefinition{Name: "Base", Classification: "base", Conditions: []schema.Condition{"WiFi"}},
 		&schema.DeviceTypeDefinition{ID: rootID, Name: "RootNode", Classification: "node"},
 		&schema.DeviceTypeDefinition{ID: dtOnOffLight, Name: "OnOffLight", Classification: "simple", Requirements: []schema.DeviceTypeRequirement{clusterReq("ColorControl", clColorControl, confName("WiFi"))}},
 	)

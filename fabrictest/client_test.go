@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
@@ -50,8 +51,8 @@ func TestDeviceClientStackOnTheSite(t *testing.T) {
 	fa := onlyFabric(ctx, t, a)
 	fb := onlyFabric(ctx, t, b)
 	if err := b.Node().Store().ReplaceACL(ctx, fb.FabricIndex, []store.ACLEntry{
-		{FabricIndex: fb.FabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(bridgetest.DefaultControllerNodeID)}},
-		{FabricIndex: fb.FabricIndex, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(fa.NodeID)}},
+		{FabricIndex: fb.FabricIndex, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(bridgetest.DefaultControllerNodeID)}},
+		{FabricIndex: fb.FabricIndex, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(fa.NodeID)}},
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -269,7 +269,7 @@ func (m *Manager) AuxiliaryACL(ctx context.Context, fabricIndex datatype.FabricI
 				targets = append(targets, contract.ACLTarget{Endpoint: &ep})
 			}
 			out = append(out, contract.ACLEntry{
-				FabricIndex: idx, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeGroup,
+				FabricIndex: idx, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup,
 				Subjects: []uint64{uint64(ms.GroupID)}, Targets: targets,
 			})
 		}

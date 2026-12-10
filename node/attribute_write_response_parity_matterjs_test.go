@@ -33,7 +33,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
-	"thingfabric.dev/go-fabric/store"
 )
 
 func TestAttributeWriteResponseParity(t *testing.T) {
@@ -49,57 +48,57 @@ func TestAttributeWriteResponseParity(t *testing.T) {
 
 	cases := []struct {
 		name      string
-		privilege store.Privilege
+		privilege datatype.Privilege
 		write     interaction.WriteRequest
 		want      []interaction.WriteStatus
 	}{
 		{
-			name: "writes concrete attribute", privilege: store.PrivilegeAdminister,
+			name: "writes concrete attribute", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: nodeLabel, Value: strVal("Test Label")},
 			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusSuccess}},
 		},
 		{
-			name: "writes endpoint wildcard attribute", privilege: store.PrivilegeAdminister,
+			name: "writes endpoint wildcard attribute", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: wildLabel, Value: strVal("Test Label 2")},
 			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusSuccess}},
 		},
 		{
-			name: "writes concrete attribute with ACL error", privilege: store.PrivilegeOperate,
+			name: "writes concrete attribute with ACL error", privilege: datatype.PrivilegeOperate,
 			write: interaction.WriteRequest{Path: nodeLabel, Value: strVal("Test Label")},
 			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusUnsupportedAccess}},
 		},
 		{
 			// BasicInformation.LocalConfigDisabled (0x10): optional, absent
 			// here, write privilege Manage.
-			name: "writes model-known absent high-privilege attribute as unsupported attribute for view-only subject", privilege: store.PrivilegeView,
+			name: "writes model-known absent high-privilege attribute as unsupported attribute for view-only subject", privilege: datatype.PrivilegeView,
 			write: interaction.WriteRequest{Path: attrPath(0, basicinfo.ClusterID, basicinfo.AttrLocalConfigDisabled), Value: boolVal(true)},
 			want:  []interaction.WriteStatus{{Path: attrPath(0, basicinfo.ClusterID, basicinfo.AttrLocalConfigDisabled), Status: im.StatusUnsupportedAttribute}},
 		},
 		{
-			name: "writes endpoint wildcard attribute with ACL issue", privilege: store.PrivilegeOperate,
+			name: "writes endpoint wildcard attribute with ACL issue", privilege: datatype.PrivilegeOperate,
 			write: interaction.WriteRequest{Path: wildLabel, Value: strVal("Test Label 2")},
 		},
 		{
-			name: "writes non-writable concrete attribute with error", privilege: store.PrivilegeAdminister,
+			name: "writes non-writable concrete attribute with error", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: vendorName, Value: strVal(mockVendorName)},
 			want:  []interaction.WriteStatus{{Path: vendorName, Status: im.StatusUnsupportedWrite}},
 		},
 		{
-			name: "writes non-writable wildcard attribute with no error returned", privilege: store.PrivilegeAdminister,
+			name: "writes non-writable wildcard attribute with no error returned", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: wildVendor, Value: strVal(mockVendorName)},
 		},
 		{
-			name: "writes version mismatch concrete attribute with error", privilege: store.PrivilegeAdminister,
+			name: "writes version mismatch concrete attribute with error", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: nodeLabel, Value: strVal("Test Label"), DataVersion: new(datatype.DataVersion(99))},
 			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusDataVersionMismatch}},
 		},
 		{
-			name: "writes concrete attribute with constraint error", privilege: store.PrivilegeAdminister,
+			name: "writes concrete attribute with constraint error", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: nodeLabel, Value: strVal(tooLong)},
 			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusConstraintError}},
 		},
 		{
-			name: "writes wildcard attribute with constraint error", privilege: store.PrivilegeAdminister,
+			name: "writes wildcard attribute with constraint error", privilege: datatype.PrivilegeAdminister,
 			write: interaction.WriteRequest{Path: wildLabel, Value: strVal(tooLong)},
 			want:  []interaction.WriteStatus{{Path: nodeLabel, Status: im.StatusConstraintError}},
 		},
@@ -109,7 +108,7 @@ func TestAttributeWriteResponseParity(t *testing.T) {
 			t.Parallel()
 			m := newMockPair(t, mockOptions{light: true})
 			ctx := parityCtx(t)
-			if c.privilege != store.PrivilegeAdminister {
+			if c.privilege != datatype.PrivilegeAdminister {
 				if err := m.pair.Grant(ctx, c.privilege); err != nil {
 					t.Fatal(err)
 				}

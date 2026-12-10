@@ -71,7 +71,7 @@ func TestOTAProvider_GroupMessageIsNotCASE(t *testing.T) {
 	f := newOTAFixture(t, nil)
 	ctx := contract.WithSubject(otaCtx(7), func() contract.Subject {
 		s := contract.SubjectOf(otaCtx(7))
-		s.AuthMode = contract.AuthModeGroup
+		s.AuthMode = datatype.AuthModeGroup
 		s.Group = contract.GroupSubject{GroupID: 1}
 		return s
 	}())

@@ -119,14 +119,14 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 	path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)
 	path.ListAppend = true
 	// The request comes from fabric 2.
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x2222})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x2222})
 	// One interaction, as a controller chunks a list write: a REPLACE, then
 	// the ADD. The fake keeps its list as it is and records what each write
 	// hands it; the ADD's status and value are the ones looked at.
 	write := func(srv *appendScopeServer, as contract.ClusterServer, item any) im.StatusCode {
 		t.Helper()
 		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{as}}}))
-		d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, contract.PrivilegeAdminister, nil)}})
+		d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, datatype.PrivilegeAdminister, nil)}})
 		replace := path
 		replace.ListAppend = false
 		resp := im.HandleWrite(ctx, d, contract.SubjectOf(ctx), im.WriteRequest{Writes: []im.AttributeWrite{writeOf(replace, item), writeOf(path, item)}}).Response

@@ -219,7 +219,7 @@ func syntheticModel(base *schema.DeviceTypeDefinition, dts ...*schema.DeviceType
 			}
 			return nil
 		},
-		classification: func(cluster datatype.ClusterID) string {
+		classification: func(cluster datatype.ClusterID) schema.ClusterClass {
 			switch cluster {
 			case 6:
 				return "application"

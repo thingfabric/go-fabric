@@ -82,7 +82,7 @@ func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	v, ok := ac.MatterRead(ctx, 0x0000)
 	if !ok {
 		t.Fatal("ACL (0x0000): ok=false — attribute must be present")
@@ -115,7 +115,7 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 	// Fabric 2 CASE context — must only see fabric-2 entries.
-	ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
+	ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 	v, ok := ac.MatterRead(ctx2, 0x0000)
 	if !ok {
 		t.Fatal("ACL fabric-filtered read: ok=false")
@@ -139,7 +139,7 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 func TestParityMatterJS_AccessControl_ExtensionAttributePresent(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
 		t.Fatal("Extension (0x0001): ok=false — attribute must be present")

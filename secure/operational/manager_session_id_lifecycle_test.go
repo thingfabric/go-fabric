@@ -55,7 +55,7 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 
 	// A second, DIFFERENT peer grafts onto the same exchange and lands
 	// on the same pre-allocated id.
-	second, err := m.openFromSigma(stake.ID, nil, 2, 0xB0B, 0xB0B0B, 0x2222, nil, lifecycleKeys(0x50), false, false)
+	second, err := m.openFromSigma(stake.ID, nil, 2, 0xB0B, 0xB0B0B, 0x2222, nil, lifecycleKeys(0x50), false, false, nil)
 	if err != nil {
 		t.Fatalf("openFromSigma second peer: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 	if len(closed) != 1 || closed[0] != stake.ID {
 		t.Fatalf("onSessionClose calls = %v, want [%d] — the displaced session never fired the close cascade", closed, stake.ID)
 	}
-	if _, err := first.Session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := first.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
 		t.Error("displaced session still encrypts — its key material was never zeroised")
 	}
 	got, err := m.Get(stake.ID)
@@ -94,7 +94,7 @@ func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openStaked: %v", err)
 	}
-	if _, err := m.openFromPase(stake.ID, nil, 0xB0B, 0xB0B0B, 0x2222, []byte("shared-secret")); err != nil {
+	if _, err := m.openFromPase(stake.ID, nil, 0xB0B, 0xB0B0B, 0x2222, []byte("shared-secret"), nil); err != nil {
 		t.Fatalf("openFromPase: %v", err)
 	}
 
@@ -102,7 +102,7 @@ func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 	if len(closed) != 1 || closed[0] != stake.ID {
 		t.Fatalf("onSessionClose calls = %v, want [%d]", closed, stake.ID)
 	}
-	if _, err := occupant.Session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := occupant.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
 		t.Error("displaced session still encrypts — its key material was never zeroised")
 	}
 }
@@ -173,7 +173,7 @@ func TestAllocateID_EvictsOldestPlaceholderWhenExhausted(t *testing.T) {
 		if id == 7 {
 			age = base.Add(-time.Hour)
 		}
-		e := &Entry{SessionID: datatype.SessionID(id), allocatedAt: age}
+		e := &Entry{sessionID: datatype.SessionID(id), allocatedAt: age}
 		m.sessions[datatype.SessionID(id)] = e
 		// AllocateStake queues each placeholder in allocation order
 		// (Manager.placeholders): the oldest first.

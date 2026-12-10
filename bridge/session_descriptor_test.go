@@ -20,16 +20,16 @@ import (
 // facade's resolver answers it: one read of the entry's fabric, the rest
 // fixed when the entry and its session were built.
 func entryDescriptor(e *operational.Entry) SessionDescriptor {
-	mode := contract.AuthModeCASE
+	mode := datatype.AuthModeCASE
 	if e.IsPASE() {
-		mode = contract.AuthModePASE
+		mode = datatype.AuthModePASE
 	}
 	return SessionDescriptor{
 		AuthMode:    mode,
 		Fabric:      e.FabricIndex(),
-		PeerNodeID:  e.Session.PeerNodeID(),
-		PeerCATs:    e.Session.PeerCATs(),
-		LocalNodeID: e.Session.LocalNodeID(),
+		PeerNodeID:  e.Session().PeerNodeID(),
+		PeerCATs:    e.Session().PeerCATs(),
+		LocalNodeID: e.Session().LocalNodeID(),
 	}
 }
 
@@ -71,10 +71,10 @@ func (c *countingDescriber) DescriptorFor(id datatype.SessionID) (SessionDescrip
 func TestSessionSubjectReadsTheDescriptorOnce(t *testing.T) {
 	t.Parallel()
 	for name, d := range map[string]SessionDescriptor{
-		"CASE":               {AuthMode: contract.AuthModeCASE, Fabric: 1, PeerNodeID: 0x1111, PeerCATs: []uint32{0x0001_0001}, LocalNodeID: 0x2222},
-		"PASE before AddNOC": {AuthMode: contract.AuthModePASE},
-		"PASE adopted":       {AuthMode: contract.AuthModePASE, Fabric: 3, LocalNodeID: 0x3333},
-		"CASE without node":  {AuthMode: contract.AuthModeCASE, Fabric: 1},
+		"CASE":               {AuthMode: datatype.AuthModeCASE, Fabric: 1, PeerNodeID: 0x1111, PeerCATs: []uint32{0x0001_0001}, LocalNodeID: 0x2222},
+		"PASE before AddNOC": {AuthMode: datatype.AuthModePASE},
+		"PASE adopted":       {AuthMode: datatype.AuthModePASE, Fabric: 3, LocalNodeID: 0x3333},
+		"CASE without node":  {AuthMode: datatype.AuthModeCASE, Fabric: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -94,12 +94,12 @@ func TestSessionSubjectReadsTheDescriptorOnce(t *testing.T) {
 	}
 	t.Run("session 0 reads nothing", func(t *testing.T) {
 		t.Parallel()
-		c := &countingDescriber{id: 0, known: true, d: SessionDescriptor{AuthMode: contract.AuthModePASE}}
+		c := &countingDescriber{id: 0, known: true, d: SessionDescriptor{AuthMode: datatype.AuthModePASE}}
 		b := newACLTestBridge(t, &aclStoreFake{})
 		b.mu.Lock()
 		b.sessions = c
 		b.mu.Unlock()
-		if s := b.sessionSubject(0, false); s.AuthMode != contract.AuthModeNone {
+		if s := b.sessionSubject(0, false); s.AuthMode != datatype.AuthModeNone {
 			t.Errorf("sessionSubject(0) = %+v, want the zero subject", s)
 		}
 		if n := c.describes.Load() + c.lookups.Load(); n != 0 {
@@ -121,31 +121,31 @@ func TestSessionSubjectFromTheDescriptor(t *testing.T) {
 		known bool
 		want  contract.Subject
 	}{
-		{"an unknown session", SessionDescriptor{AuthMode: contract.AuthModePASE}, false, zero},
+		{"an unknown session", SessionDescriptor{AuthMode: datatype.AuthModePASE}, false, zero},
 		{"no auth mode", SessionDescriptor{Fabric: 1, PeerNodeID: 0x1111}, true, zero},
-		{"a group auth mode", SessionDescriptor{AuthMode: contract.AuthModeGroup, Fabric: 1, PeerNodeID: 0x1111}, true, zero},
-		{"an internal auth mode", SessionDescriptor{AuthMode: contract.AuthModeInternal, Fabric: 1, PeerNodeID: 0x1111}, true, zero},
-		{"PASE on the unresolvable fabric", SessionDescriptor{AuthMode: contract.AuthModePASE, Fabric: endpointpkg.FabricIndexUnresolvable}, true, zero},
-		{"CASE on the unresolvable fabric", SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: endpointpkg.FabricIndexUnresolvable, PeerNodeID: 0x1111}, true, zero},
-		{"CASE without a fabric", SessionDescriptor{AuthMode: contract.AuthModeCASE, PeerNodeID: 0x1111}, true, zero},
-		{"CASE without a peer node", SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1}, true, zero},
+		{"a group auth mode", SessionDescriptor{AuthMode: datatype.AuthModeGroup, Fabric: 1, PeerNodeID: 0x1111}, true, zero},
+		{"an internal auth mode", SessionDescriptor{AuthMode: datatype.AuthModeInternal, Fabric: 1, PeerNodeID: 0x1111}, true, zero},
+		{"PASE on the unresolvable fabric", SessionDescriptor{AuthMode: datatype.AuthModePASE, Fabric: endpointpkg.FabricIndexUnresolvable}, true, zero},
+		{"CASE on the unresolvable fabric", SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: endpointpkg.FabricIndexUnresolvable, PeerNodeID: 0x1111}, true, zero},
+		{"CASE without a fabric", SessionDescriptor{AuthMode: datatype.AuthModeCASE, PeerNodeID: 0x1111}, true, zero},
+		{"CASE without a peer node", SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: 1}, true, zero},
 		{
 			"PASE before AddNOC",
-			SessionDescriptor{AuthMode: contract.AuthModePASE, LocalNodeID: 0x9999},
+			SessionDescriptor{AuthMode: datatype.AuthModePASE, LocalNodeID: 0x9999},
 			true,
-			contract.Subject{AuthMode: contract.AuthModePASE, FabricFiltered: true},
+			contract.Subject{AuthMode: datatype.AuthModePASE, FabricFiltered: true},
 		},
 		{
 			"PASE adopted onto a fabric",
-			SessionDescriptor{AuthMode: contract.AuthModePASE, Fabric: 3, LocalNodeID: 0x3333},
+			SessionDescriptor{AuthMode: datatype.AuthModePASE, Fabric: 3, LocalNodeID: 0x3333},
 			true,
-			contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 3, LocalNodeID: 0x3333, FabricFiltered: true},
+			contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 3, LocalNodeID: 0x3333, FabricFiltered: true},
 		},
 		{
 			"CASE",
-			SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1, PeerNodeID: 0x1111, PeerCATs: []uint32{0x0001_0001}, LocalNodeID: 0x2222},
+			SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: 1, PeerNodeID: 0x1111, PeerCATs: []uint32{0x0001_0001}, LocalNodeID: 0x2222},
 			true,
-			contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, CATs: []uint32{0x0001_0001}, LocalNodeID: 0x2222, FabricFiltered: true},
+			contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, CATs: []uint32{0x0001_0001}, LocalNodeID: 0x2222, FabricFiltered: true},
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -173,7 +173,7 @@ func TestSessionSubjectWithoutAWiredResolver(t *testing.T) {
 	b.mu.Lock()
 	b.sessions = &OperationalSessionLookup{}
 	b.mu.Unlock()
-	if s := b.sessionSubject(9, false); s.AuthMode != contract.AuthModeNone {
+	if s := b.sessionSubject(9, false); s.AuthMode != datatype.AuthModeNone {
 		t.Errorf("sessionSubject on an unwired adapter = %+v, want the zero subject", s)
 	}
 	if f := b.resolveSessionFabric(9); f != endpointpkg.FabricIndexUnresolvable {
@@ -196,13 +196,13 @@ func TestSessionDescriptorOfAnAdoptedPASEEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := entryDescriptor(e); d.AuthMode != contract.AuthModePASE || d.Fabric != 0 {
+	if d := entryDescriptor(e); d.AuthMode != datatype.AuthModePASE || d.Fabric != 0 {
 		t.Fatalf("before AddNOC: %+v, want PASE without a fabric", d)
 	}
-	if err := mgr.AdoptFabricIndex(e.SessionID, 2); err != nil {
+	if err := mgr.AdoptFabricIndex(e.SessionID(), 2); err != nil {
 		t.Fatal(err)
 	}
-	if d := entryDescriptor(e); d.AuthMode != contract.AuthModePASE || d.Fabric != 2 {
+	if d := entryDescriptor(e); d.AuthMode != datatype.AuthModePASE || d.Fabric != 2 {
 		t.Fatalf("after AddNOC: %+v, want PASE on fabric 2", d)
 	}
 }
@@ -240,10 +240,10 @@ func TestOperationalSessionLookupDescriptorResolver(t *testing.T) {
 	if descriptorResolutionWired(zero) {
 		t.Fatal("the zero adapter reports a wired descriptor resolver")
 	}
-	if d, ok := zero.DescriptorFor(7); ok || d.AuthMode != contract.AuthModeNone {
+	if d, ok := zero.DescriptorFor(7); ok || d.AuthMode != datatype.AuthModeNone {
 		t.Fatalf("zero DescriptorFor(7) = (%+v, %v), want the zero descriptor and false", d, ok)
 	}
-	want := SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 2, PeerNodeID: 0x10}
+	want := SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: 2, PeerNodeID: 0x10}
 	wired := mustSessionLookup(t, noSession, func(id datatype.SessionID) (SessionDescriptor, bool) {
 		return want, id == 7
 	}, SessionResolvers{})
@@ -270,7 +270,7 @@ func TestOperationalSessionLookupDescriptorResolver(t *testing.T) {
 // CASE session, each without a fabric: the AdoptFabric tests' lookup.
 func paseIs5(id datatype.SessionID) (SessionDescriptor, bool) {
 	if id == 5 {
-		return SessionDescriptor{AuthMode: contract.AuthModePASE}, true
+		return SessionDescriptor{AuthMode: datatype.AuthModePASE}, true
 	}
-	return SessionDescriptor{AuthMode: contract.AuthModeCASE}, true
+	return SessionDescriptor{AuthMode: datatype.AuthModeCASE}, true
 }

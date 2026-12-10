@@ -57,6 +57,81 @@ const (
 	CompositionFullFamily Composition = "full-family"
 )
 
+// DeviceClass is a device type's classification as parity/schema.json
+// carries it: "simple", "utility" or "node" for a device type, "base" for
+// the Base device type. "application" and "dynamic" are the two further
+// values the device type validation (endpoint) and script/devicegen
+// handle, which the snapshot at the pin carries for no device type.
+// script/generate_matter_schema.go and
+// script/devicegen state every value of the snapshot as one of these
+// constants and fail on a value they do not know (#125).
+type DeviceClass string
+
+// Device classes.
+const (
+	DeviceClassSimple  DeviceClass = "simple"
+	DeviceClassUtility DeviceClass = "utility"
+	DeviceClassNode    DeviceClass = "node"
+	DeviceClassBase    DeviceClass = "base"
+	// DeviceClassApplication and DeviceClassDynamic: carried by no device
+	// type of the snapshot at the pin (see the type).
+	DeviceClassApplication DeviceClass = "application"
+	DeviceClassDynamic     DeviceClass = "dynamic"
+)
+
+// ClusterClass is a cluster's effective classification as
+// parity/schema.json carries it: "application", "endpoint" (an endpoint
+// utility) or "node" (a node utility). The generator states every value
+// of the snapshot as one of these constants and fails on a value it does
+// not know (#125).
+type ClusterClass string
+
+// Cluster classes.
+const (
+	ClusterClassApplication ClusterClass = "application"
+	ClusterClassEndpoint    ClusterClass = "endpoint"
+	ClusterClassNode        ClusterClass = "node"
+)
+
+// ConformanceOp is the node type of a [Conformance]: matter.js's node type
+// verbatim. The generator states every node of the snapshot as one of
+// these constants and fails on a node type it does not know (#125).
+type ConformanceOp string
+
+// Conformance node types.
+const (
+	ConfMandatory   ConformanceOp = "M"
+	ConfOptional    ConformanceOp = "O"
+	ConfProvisional ConformanceOp = "P"
+	ConfDeprecated  ConformanceOp = "D"
+	ConfDisallowed  ConformanceOp = "X"
+	ConfObsolete    ConformanceOp = "Z"
+	ConfEmpty       ConformanceOp = "empty"
+	ConfDesc        ConformanceOp = "desc"
+	ConfName        ConformanceOp = "name"
+	ConfValue       ConformanceOp = "value"
+	ConfChoice      ConformanceOp = "choice"
+	ConfOtherwise   ConformanceOp = "otherwise"
+	ConfOptionalIf  ConformanceOp = "optionalIf"
+	ConfRevision    ConformanceOp = "revision"
+	ConfNot         ConformanceOp = "!"
+	ConfEq          ConformanceOp = "=="
+	ConfNe          ConformanceOp = "!="
+	ConfOr          ConformanceOp = "|"
+	ConfXor         ConformanceOp = "^"
+	ConfAnd         ConformanceOp = "&"
+	ConfDot         ConformanceOp = "."
+	ConfGt          ConformanceOp = ">"
+	ConfLt          ConformanceOp = "<"
+	ConfGte         ConformanceOp = ">="
+	ConfLte         ConformanceOp = "<="
+)
+
+// Condition is the name of a condition a device type declares. The
+// generator states one constant per name parity/schema.json declares
+// (devicetype_requirements_gen.go).
+type Condition string
+
 // Conformance is a conformance expression as matter.js parses it
 // (Conformance.Ast, packages/model/src/aspects/Conformance.ts): the same
 // tree cluster/spec's Conformance evaluates, kept here as a plain value so
@@ -66,7 +141,7 @@ const (
 type Conformance struct {
 	// Text is the expression as matter.js prints it; set on the root only.
 	Text string
-	Op   string
+	Op   ConformanceOp
 	// Name is the referenced name of a "name" node: a condition or a
 	// feature code.
 	Name string
@@ -168,14 +243,14 @@ type DeviceTypeDefinition struct {
 	// none.
 	ID             datatype.DeviceTypeID
 	Name           string
-	Classification string
+	Classification DeviceClass
 	Revision       uint16
 	Composition    Composition
 	// Base names the device type this one derives from ("OnOffLight" for
 	// DimmableLight); empty when it derives from none.
 	Base string
 	// Conditions are the conditions the device type declares itself.
-	Conditions []string
+	Conditions []Condition
 	// Requirements are the device type's own requirements, in declaration
 	// order — matter.js judges and reports them in that order.
 	Requirements []DeviceTypeRequirement
@@ -254,7 +329,7 @@ func BaseDeviceTypes() []*DeviceTypeDefinition {
 // DeviceTypeConditions returns the conditions a device type declares
 // itself, in declaration order, or nil for an unknown device type; the
 // slice is the caller's own.
-func DeviceTypeConditions(id datatype.DeviceTypeID) []string {
+func DeviceTypeConditions(id datatype.DeviceTypeID) []Condition {
 	dt, ok := deviceTypeDefinitions[id]
 	if !ok {
 		return nil
@@ -270,7 +345,7 @@ func DeviceTypeConditions(id datatype.DeviceTypeID) []string {
 // Mirrors matter.js RequirementResolver.conditionsOf, without its qualified
 // ("Declarer.Condition") keys (packages/model/src/logic/
 // RequirementResolver.ts).
-func DeviceTypeConditionScope(id datatype.DeviceTypeID) []string {
+func DeviceTypeConditionScope(id datatype.DeviceTypeID) []Condition {
 	dt, ok := deviceTypeDefinitions[id]
 	if !ok {
 		return nil
@@ -280,11 +355,11 @@ func DeviceTypeConditionScope(id datatype.DeviceTypeID) []string {
 
 // conditionScopeOf is DeviceTypeConditionScope for a definition (the Base
 // device type included, which has no id).
-func conditionScopeOf(dt *DeviceTypeDefinition) []string {
-	byKey := map[string]string{}
+func conditionScopeOf(dt *DeviceTypeDefinition) []Condition {
+	byKey := map[string]Condition{}
 	var order []string
-	add := func(name string) {
-		key := strings.ToLower(name)
+	add := func(name Condition) {
+		key := strings.ToLower(string(name))
 		if _, seen := byKey[key]; !seen {
 			order = append(order, key)
 		}
@@ -307,7 +382,7 @@ func conditionScopeOf(dt *DeviceTypeDefinition) []string {
 			add(c)
 		}
 	}
-	out := make([]string, 0, len(order))
+	out := make([]Condition, 0, len(order))
 	for _, key := range order {
 		out = append(out, byKey[key])
 	}
@@ -316,7 +391,7 @@ func conditionScopeOf(dt *DeviceTypeDefinition) []string {
 
 // ConditionScopeOf is [DeviceTypeConditionScope] for a definition, so the
 // Base device type (no id) answers too.
-func ConditionScopeOf(dt *DeviceTypeDefinition) []string {
+func ConditionScopeOf(dt *DeviceTypeDefinition) []Condition {
 	if dt == nil {
 		return nil
 	}
@@ -404,11 +479,12 @@ func ClusterFeatureNames(clusterID datatype.ClusterID, featureMap uint32) []stri
 }
 
 // ClusterClassification returns a cluster's effective classification —
-// "application", "endpoint" (an endpoint utility) or "node" (a node
-// utility) — or ("", false) for a cluster the snapshot does not classify.
+// [ClusterClassApplication], [ClusterClassEndpoint] (an endpoint utility)
+// or [ClusterClassNode] (a node utility) — or ("", false) for a cluster the
+// snapshot does not classify.
 //
 // Mirrors matter.js ClusterModel.effectiveClassification (Core § 7.10.8).
-func ClusterClassification(clusterID datatype.ClusterID) (string, bool) {
+func ClusterClassification(clusterID datatype.ClusterID) (ClusterClass, bool) {
 	c, ok := clusterClassifications[clusterID]
 	return c, ok
 }

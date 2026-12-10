@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -198,11 +197,10 @@ func TestMatterJSSchemaStalenessAgainstLiveCheckout(t *testing.T) {
 		pinned, upsts uint16
 	}
 	var drifts []drift
-	ids := make([]uint32, 0, len(schema.ClusterRevisions))
-	for id := range schema.ClusterRevisions {
+	var ids []uint32
+	for id := range schema.Clusters() {
 		ids = append(ids, uint32(id))
 	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 
 	for _, id := range ids {
 		liveRev, present := live[id]
@@ -211,7 +209,7 @@ func TestMatterJSSchemaStalenessAgainstLiveCheckout(t *testing.T) {
 			// inline): it cannot be compared from the element source.
 			continue
 		}
-		if pinnedR := schema.ClusterRevisions[datatype.ClusterID(id)]; liveRev > pinnedR {
+		if pinnedR, _ := schema.ClusterRevision(datatype.ClusterID(id)); liveRev > pinnedR {
 			name, _ := schema.ClusterName(datatype.ClusterID(id))
 			drifts = append(drifts, drift{id: id, name: name, pinned: pinnedR, upsts: liveRev})
 		}

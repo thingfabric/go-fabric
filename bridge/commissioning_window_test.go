@@ -673,7 +673,7 @@ func TestCommissioningWindow_RevokeOverPaseDefersTheClose(t *testing.T) {
 	w.SetPaseSessionCloser(closer)
 
 	after := &im.AfterResponse{}
-	paseCtx := im.WithAfterResponse(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), after)
+	paseCtx := im.WithAfterResponse(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), after)
 	_ = w.RevokeWindow(paseCtx)
 	if n := closer.calls.Load(); n != 0 {
 		t.Fatalf("the PASE session closed before the response (%d calls)", n)
@@ -692,7 +692,7 @@ func TestCommissioningWindow_RevokeOverPaseDefersTheClose(t *testing.T) {
 	if n := closer.calls.Load(); n != 2 {
 		t.Fatalf("a revoke over CASE did not close at once (%d calls)", n)
 	}
-	_ = w.RevokeWindow(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}))
+	_ = w.RevokeWindow(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}))
 	if n := closer.calls.Load(); n != 3 {
 		t.Fatalf("a PASE revoke with nothing to defer to did not close at once (%d calls)", n)
 	}

@@ -38,7 +38,7 @@ func (d *lockoutACL) Invoke(context.Context, contract.Subject, ConcreteCommandPa
 	return InvokeResult{}
 }
 
-func (d *lockoutACL) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
+func (d *lockoutACL) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) StatusCode {
 	if d.emptied {
 		return StatusUnsupportedAccess
 	}
@@ -59,7 +59,7 @@ func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 	appendPath := acl
 	appendPath.ListAppend = true
 	other := ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 
 	d := &lockoutACL{}
 	resp := HandleWrite(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{

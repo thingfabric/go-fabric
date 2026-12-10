@@ -26,7 +26,7 @@ func FloodlightCameraType() *Type { return typeFloodlightCamera.clone() }
 // typeFloodlightCamera holds [FloodlightCameraType]'s cluster requirements.
 var typeFloodlightCamera = Type{
 	ID: FloodlightCameraID, Name: "FloodlightCamera", Revision: FloodlightCameraRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	components: []datatype.DeviceTypeID{OnOffLightID, CameraID},
 }
 

@@ -28,7 +28,7 @@ func TemperatureSensorType() *Type { return typeTemperatureSensor.clone() }
 // typeTemperatureSensor holds [TemperatureSensorType]'s cluster requirements.
 var typeTemperatureSensor = Type{
 	ID: TemperatureSensorID, Name: "TemperatureSensor", Revision: TemperatureSensorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "M",

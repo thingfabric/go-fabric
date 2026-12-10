@@ -56,7 +56,7 @@ func messageID(b byte) []byte { return bytes.Repeat([]byte{b}, 16) }
 
 // fabricCtx is a request from fabric f.
 func msgCtx(f uint8, filtered bool) context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: filtered})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: filtered})
 }
 
 func presentRequest(id []byte, text string) messagesdef.PresentMessagesRequestRequest {

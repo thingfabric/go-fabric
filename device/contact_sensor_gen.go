@@ -28,7 +28,7 @@ func ContactSensorType() *Type { return typeContactSensor.clone() }
 // typeContactSensor holds [ContactSensorType]'s cluster requirements.
 var typeContactSensor = Type{
 	ID: ContactSensorID, Name: "ContactSensor", Revision: ContactSensorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

@@ -64,6 +64,7 @@ import (
 	"flag"
 	"fmt"
 	"go/format"
+	"go/token"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -500,18 +501,18 @@ func writeClustersFile(clusters []snapshotCluster) error {
 	buf.WriteString(fileHeaderTpl)
 
 	// ClusterRevisions
-	buf.WriteString("// ClusterRevisions maps every cluster ID present in the matter.js HEAD\n")
+	buf.WriteString("// clusterRevisions maps every cluster ID present in the matter.js HEAD\n")
 	buf.WriteString("// schema snapshot to its revision number. Generated from\n")
 	buf.WriteString("// parity/schema.json.\n")
-	buf.WriteString("var ClusterRevisions = map[datatype.ClusterID]uint16{\n")
+	buf.WriteString("var clusterRevisions = map[datatype.ClusterID]uint16{\n")
 	for _, c := range clusters {
 		fmt.Fprintf(&buf, "\t0x%04X: %d, // %s\n", c.ID, c.Revision, c.Name)
 	}
 	buf.WriteString("}\n\n")
 
 	// ClusterNames
-	buf.WriteString("// ClusterNames maps every cluster ID to its canonical matter.js name.\n")
-	buf.WriteString("var ClusterNames = map[datatype.ClusterID]string{\n")
+	buf.WriteString("// clusterNames maps every cluster ID to its canonical matter.js name.\n")
+	buf.WriteString("var clusterNames = map[datatype.ClusterID]string{\n")
 	for _, c := range clusters {
 		fmt.Fprintf(&buf, "\t0x%04X: %q,\n", c.ID, c.Name)
 	}
@@ -525,25 +526,25 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	buf.WriteString(fileHeaderTpl)
 
 	// DeviceTypeRevisions
-	buf.WriteString("// DeviceTypeRevisions maps every device-type ID present in the matter.js\n")
+	buf.WriteString("// deviceTypeRevisions maps every device-type ID present in the matter.js\n")
 	buf.WriteString("// HEAD schema snapshot to its revision number. Generated from\n")
 	buf.WriteString("// parity/schema.json.\n")
-	buf.WriteString("var DeviceTypeRevisions = map[datatype.DeviceTypeID]uint16{\n")
+	buf.WriteString("var deviceTypeRevisions = map[datatype.DeviceTypeID]uint16{\n")
 	for _, dt := range dts {
 		fmt.Fprintf(&buf, "\t0x%04X: %d, // %s\n", dt.ID, dt.Revision, dt.Name)
 	}
 	buf.WriteString("}\n\n")
 
 	// DeviceTypeNames
-	buf.WriteString("// DeviceTypeNames maps every device-type ID to its canonical matter.js name.\n")
-	buf.WriteString("var DeviceTypeNames = map[datatype.DeviceTypeID]string{\n")
+	buf.WriteString("// deviceTypeNames maps every device-type ID to its canonical matter.js name.\n")
+	buf.WriteString("var deviceTypeNames = map[datatype.DeviceTypeID]string{\n")
 	for _, dt := range dts {
 		fmt.Fprintf(&buf, "\t0x%04X: %q,\n", dt.ID, dt.Name)
 	}
 	buf.WriteString("}\n\n")
 
 	// DeviceTypeServerClusters
-	buf.WriteString("// DeviceTypeServerClusters maps every device-type ID to the cluster IDs the\n")
+	buf.WriteString("// deviceTypeServerClusters maps every device-type ID to the cluster IDs the\n")
 	buf.WriteString("// Matter Device Library specifies for it as a SERVER cluster, excluding\n")
 	buf.WriteString("// those whose conformance is X (disallowed). A cluster absent from a type's\n")
 	buf.WriteString("// set may not be mounted as a server on an endpoint of that type: the\n")
@@ -554,7 +555,7 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	buf.WriteString("// from another endpoint, not that it may serve it.\n")
 	buf.WriteString("//\n")
 	buf.WriteString("// Generated from parity/schema.json.\n")
-	buf.WriteString("var DeviceTypeServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{\n")
+	buf.WriteString("var deviceTypeServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{\n")
 	for _, dt := range dts {
 		ids := serverClusterIDs(dt)
 		if len(ids) == 0 {
@@ -569,7 +570,7 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	buf.WriteString("}\n\n")
 
 	// DeviceTypeMandatoryServerClusters
-	buf.WriteString("// DeviceTypeMandatoryServerClusters maps every device-type ID to the server\n")
+	buf.WriteString("// deviceTypeMandatoryServerClusters maps every device-type ID to the server\n")
 	buf.WriteString("// clusters the Matter Device Library makes unconditionally mandatory for it\n")
 	buf.WriteString("// (conformance exactly M) — the set matter.js mounts by default for a device\n")
 	buf.WriteString("// type (its `requirements.server.mandatory`). A cluster whose conformance\n")
@@ -577,7 +578,7 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	buf.WriteString("// applies is the projection's decision, not the schema's.\n")
 	buf.WriteString("//\n")
 	buf.WriteString("// Generated from parity/schema.json.\n")
-	buf.WriteString("var DeviceTypeMandatoryServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{\n")
+	buf.WriteString("var deviceTypeMandatoryServerClusters = map[datatype.DeviceTypeID][]datatype.ClusterID{\n")
 	for _, dt := range dts {
 		var ids []snapshotRequirement
 		for _, r := range serverClusterIDs(dt) {
@@ -774,6 +775,25 @@ func readPrivilege(a snapshotAccess) (uint8, error) {
 	}
 }
 
+// privilegeConst names the datatype.Privilege constant of a level
+// writePrivilege or readPrivilege returned (1, 3, 4, 5); the generated
+// tables state the constant, never the number. A level it does not name
+// is an error the caller reports with the element it came from.
+func privilegeConst(p uint8) (string, error) {
+	switch p {
+	case 1:
+		return "datatype.PrivilegeView", nil
+	case 3:
+		return "datatype.PrivilegeOperate", nil
+	case 4:
+		return "datatype.PrivilegeManage", nil
+	case 5:
+		return "datatype.PrivilegeAdminister", nil
+	default:
+		return "", fmt.Errorf("privilege level %d is none the generator derives: want 1, 3, 4 or 5", p)
+	}
+}
+
 func writeAccessFile(clusters []snapshotCluster) error {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
@@ -781,7 +801,7 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// write privilege is above Operate (4 Manage, 5 Administer) to that\n")
 	buf.WriteString("// privilege. Generated from each attribute's effective access in\n")
 	buf.WriteString("// parity/schema.json.\n")
-	buf.WriteString("var attributeWritePrivileges = map[datatype.ClusterID]map[datatype.AttributeID]uint8{\n")
+	buf.WriteString("var attributeWritePrivileges = map[datatype.ClusterID]map[datatype.AttributeID]datatype.Privilege{\n")
 	// The attribute's own effective access, as writeTimedFile reads it: a
 	// derived cluster (BridgedDeviceBasicInformation from BasicInformation,
 	// the mode clusters from ModeBase) lists the attributes it inherits
@@ -800,7 +820,11 @@ func writeAccessFile(clusters []snapshotCluster) error {
 				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
 			}
 			if p > 3 {
-				rows = append(rows, fmt.Sprintf("\t\t0x%04X: %d, // %s %q\n", a.ID, p, a.Name, a.Effective.Access))
+				pc, err := privilegeConst(p)
+				if err != nil {
+					return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
+				}
+				rows = append(rows, fmt.Sprintf("\t\t0x%04X: %s, // %s %q\n", a.ID, pc, a.Name, a.Effective.Access))
 			}
 		}
 		if len(rows) == 0 {
@@ -817,7 +841,7 @@ func writeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// privilege is above View (3 Operate, 4 Manage, 5 Administer) to that\n")
 	buf.WriteString("// privilege. Generated from each attribute's effective access in\n")
 	buf.WriteString("// parity/schema.json, as attributeWritePrivileges is.\n")
-	buf.WriteString("var attributeReadPrivileges = map[datatype.ClusterID]map[datatype.AttributeID]uint8{\n")
+	buf.WriteString("var attributeReadPrivileges = map[datatype.ClusterID]map[datatype.AttributeID]datatype.Privilege{\n")
 	for _, c := range clusters {
 		var rows []string
 		for _, a := range c.Attributes {
@@ -826,7 +850,11 @@ func writeAccessFile(clusters []snapshotCluster) error {
 				return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
 			}
 			if p > 1 {
-				rows = append(rows, fmt.Sprintf("\t\t0x%04X: %d, // %s %q\n", a.ID, p, a.Name, a.Effective.Access))
+				pc, err := privilegeConst(p)
+				if err != nil {
+					return fmt.Errorf("%s (0x%04X) attribute %s (0x%04X): %w", c.Name, c.ID, a.Name, a.ID, err)
+				}
+				rows = append(rows, fmt.Sprintf("\t\t0x%04X: %s, // %s %q\n", a.ID, pc, a.Name, a.Effective.Access))
 			}
 		}
 		if len(rows) == 0 {
@@ -1179,7 +1207,11 @@ func writeFabricScopeFile(snap snapshot) error {
 			if err != nil {
 				return fmt.Errorf("%s (0x%04X) event %s (0x%02X): %w", c.Name, c.ID, e.Name, e.ID, err)
 			}
-			rows = append(rows, fmt.Sprintf("\t\t0x%02X: {%sReadPrivilege: %d}, // %s %q\n", e.ID, sensitive, p, e.Name, acc))
+			pc, err := privilegeConst(p)
+			if err != nil {
+				return fmt.Errorf("%s (0x%04X) event %s (0x%02X): %w", c.Name, c.ID, e.Name, e.ID, err)
+			}
+			rows = append(rows, fmt.Sprintf("\t\t0x%02X: {%sReadPrivilege: %s}, // %s %q\n", e.ID, sensitive, pc, e.Name, acc))
 		}
 		if len(rows) == 0 {
 			continue
@@ -1329,18 +1361,18 @@ func writeInvokeAccessFile(clusters []snapshotCluster) error {
 	buf.WriteString("// elevatedInvokePrivileges lists every request command whose effective\n")
 	buf.WriteString("// invoke privilege (writePriv) in parity/schema.json is above the Operate\n")
 	buf.WriteString("// default: 4 Manage (\"M\") or 5 Administer (\"A\").\n")
-	buf.WriteString("var elevatedInvokePrivileges = map[datatype.ClusterID]map[datatype.CommandID]uint8{\n")
+	buf.WriteString("var elevatedInvokePrivileges = map[datatype.ClusterID]map[datatype.CommandID]datatype.Privilege{\n")
 	for _, cr := range all {
 		if len(cr.priv) == 0 {
 			continue
 		}
 		fmt.Fprintf(&buf, "\t0x%04X: { // %s\n", cr.c.ID, cr.c.Name)
 		for _, r := range cr.priv {
-			name := "PrivilegeManage"
-			if r.priv == 5 {
-				name = "PrivilegeAdminister"
+			pc, err := privilegeConst(r.priv)
+			if err != nil {
+				return fmt.Errorf("%s (0x%04X) command %s (0x%02X): %w", cr.c.Name, cr.c.ID, r.name, r.id, err)
 			}
-			fmt.Fprintf(&buf, "\t\t0x%02X: %s, // %s\n", r.id, name, r.name)
+			fmt.Fprintf(&buf, "\t\t0x%02X: %s, // %s\n", r.id, pc, r.name)
 		}
 		buf.WriteString("\t},\n")
 	}
@@ -1360,6 +1392,19 @@ func writeInvokeAccessFile(clusters []snapshotCluster) error {
 func writeRequirementsFile(snap snapshot) error {
 	var buf bytes.Buffer
 	buf.WriteString(fileHeaderTpl)
+
+	conds, err := conditionConsts(snap)
+	if err != nil {
+		return err
+	}
+	buf.WriteString("// The conditions the snapshot's device types declare, one constant per\n")
+	buf.WriteString("// name, in name order. Generated from each device type's effective\n")
+	buf.WriteString("// conditions in parity/schema.json.\n")
+	buf.WriteString("const (\n")
+	for _, name := range conds {
+		fmt.Fprintf(&buf, "\t%s Condition = %q\n", conditionConst(name), name)
+	}
+	buf.WriteString(")\n\n")
 
 	buf.WriteString("// deviceTypeDefinitions holds every device type of the snapshot as\n")
 	buf.WriteString("// matter.js's device type validation reads it: its requirement tree in\n")
@@ -1426,12 +1471,16 @@ func writeRequirementsFile(snap snapshot) error {
 	buf.WriteString("// clusterClassifications maps every cluster to its effective classification\n")
 	buf.WriteString("// (matter.js ClusterModel.effectiveClassification). Generated from\n")
 	buf.WriteString("// parity/schema.json.\n")
-	buf.WriteString("var clusterClassifications = map[datatype.ClusterID]string{\n")
+	buf.WriteString("var clusterClassifications = map[datatype.ClusterID]ClusterClass{\n")
 	for _, c := range snap.Clusters {
 		if c.Classification == "" {
 			continue
 		}
-		fmt.Fprintf(&buf, "\t0x%04X: %q, // %s\n", c.ID, c.Classification, c.Name)
+		class, ok := clusterClassConst[c.Classification]
+		if !ok {
+			return fmt.Errorf("cluster %s: classification %q is none this generator knows", c.Name, c.Classification)
+		}
+		fmt.Fprintf(&buf, "\t0x%04X: %s, // %s\n", c.ID, class, c.Name)
 	}
 	buf.WriteString("}\n\n")
 
@@ -1458,16 +1507,20 @@ func deviceTypeLiteral(dt snapshotDeviceType, withID bool) (string, error) {
 	if withID {
 		fmt.Fprintf(&b, "ID: 0x%04X, ", dt.ID)
 	}
-	fmt.Fprintf(&b, "Name: %q, Classification: %q, Revision: %d, Composition: %q", dt.Name, dt.Classification, dt.Revision, e.Composition)
+	class, ok := deviceClassConst[dt.Classification]
+	if !ok {
+		return "", fmt.Errorf("classification %q is none this generator knows", dt.Classification)
+	}
+	fmt.Fprintf(&b, "Name: %q, Classification: %s, Revision: %d, Composition: %q", dt.Name, class, dt.Revision, e.Composition)
 	if e.Base != "" {
 		fmt.Fprintf(&b, ", Base: %q", e.Base)
 	}
 	if len(e.Conditions) > 0 {
-		quoted := make([]string, 0, len(e.Conditions))
+		names := make([]string, 0, len(e.Conditions))
 		for _, c := range e.Conditions {
-			quoted = append(quoted, fmt.Sprintf("%q", c))
+			names = append(names, conditionConst(c))
 		}
-		fmt.Fprintf(&b, ",\n\t\tConditions: []string{%s}", strings.Join(quoted, ", "))
+		fmt.Fprintf(&b, ",\n\t\tConditions: []Condition{%s}", strings.Join(names, ", "))
 	}
 	if len(e.Requirements) > 0 {
 		reqs, err := requirementsLiteral(e.Requirements, 2)
@@ -1505,6 +1558,56 @@ var requirementElementConst = map[string]string{
 }
 
 var locationConst = map[string]string{"Root": "LocationRoot", "Self": "LocationSelf", "Descendant": "LocationDescendant"}
+
+// deviceClassConst, clusterClassConst and conformanceOpConst name the
+// schema constant of every value the snapshot may carry; a value missing
+// here fails the generation (#125), so a new value of the snapshot is a
+// decision, not a string that slips through.
+var (
+	deviceClassConst = map[string]string{
+		"simple": "DeviceClassSimple", "utility": "DeviceClassUtility",
+		"node": "DeviceClassNode", "base": "DeviceClassBase",
+		"application": "DeviceClassApplication", "dynamic": "DeviceClassDynamic",
+	}
+	clusterClassConst = map[string]string{
+		"application": "ClusterClassApplication", "endpoint": "ClusterClassEndpoint", "node": "ClusterClassNode",
+	}
+	conformanceOpConst = map[string]string{
+		"M": "ConfMandatory", "O": "ConfOptional", "P": "ConfProvisional", "D": "ConfDeprecated",
+		"X": "ConfDisallowed", "Z": "ConfObsolete", "empty": "ConfEmpty", "desc": "ConfDesc",
+		"name": "ConfName", "value": "ConfValue", "choice": "ConfChoice", "otherwise": "ConfOtherwise",
+		"optionalIf": "ConfOptionalIf", "revision": "ConfRevision", "!": "ConfNot",
+		"==": "ConfEq", "!=": "ConfNe", "|": "ConfOr", "^": "ConfXor", "&": "ConfAnd", ".": "ConfDot",
+		">": "ConfGt", "<": "ConfLt", ">=": "ConfGte", "<=": "ConfLte",
+	}
+)
+
+// conditionConst is the schema constant of a declared condition.
+func conditionConst(name string) string { return "Condition" + name }
+
+// conditionConsts lists every condition the snapshot's device types and
+// Base device types declare, each once, in name order. A name that is no
+// Go identifier fails the generation.
+func conditionConsts(snap snapshot) ([]string, error) {
+	seen := map[string]bool{}
+	var out []string
+	for _, dt := range append(slices.Clone(snap.DeviceTypes), snap.BaseDeviceTypes...) {
+		if dt.Effective == nil {
+			continue
+		}
+		for _, c := range dt.Effective.Conditions {
+			if !token.IsIdentifier(c) {
+				return nil, fmt.Errorf("device type %s: condition %q is no Go identifier", dt.Name, c)
+			}
+			if !seen[c] {
+				seen[c] = true
+				out = append(out, c)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
 
 // requirementLiteral renders one requirement (and its nested ones).
 func requirementLiteral(r snapshotDTRequirement, depth int) (string, error) {
@@ -1609,7 +1712,7 @@ func countRange(value, minRaw, maxRaw json.RawMessage) string {
 
 // schemaConformance renders the fields of one conformance AST node as a
 // schema.Conformance literal body (without the braces). The node types are
-// matter.js's Conformance.Ast types, kept as the Op string.
+// matter.js's Conformance.Ast types, each stated as its ConformanceOp constant.
 func schemaConformance(raw json.RawMessage) (string, error) {
 	var node struct {
 		Type  string          `json:"type"`
@@ -1618,7 +1721,11 @@ func schemaConformance(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(raw, &node); err != nil {
 		return "", err
 	}
-	parts := []string{fmt.Sprintf("Op: %q", node.Type)}
+	op, ok := conformanceOpConst[node.Type]
+	if !ok {
+		return "", fmt.Errorf("unknown conformance node %q", node.Type)
+	}
+	parts := []string{"Op: " + op}
 	child := func(r json.RawMessage) (string, error) {
 		body, err := schemaConformance(r)
 		if err != nil {

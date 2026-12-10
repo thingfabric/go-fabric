@@ -404,7 +404,7 @@ func TestDeviceTypeStructuralConditionClasses(t *testing.T) {
 		&schema.DeviceTypeDefinition{ID: rootID, Name: "RootNode", Classification: "node"},
 		&schema.DeviceTypeDefinition{ID: 0xfff1_0020, Name: "App", Classification: "application"},
 		&schema.DeviceTypeDefinition{
-			ID: 0xfff1_0021, Name: "Dyn", Classification: "dynamic", Conditions: []string{"Wanted"},
+			ID: 0xfff1_0021, Name: "Dyn", Classification: "dynamic", Conditions: []schema.Condition{"Wanted"},
 			Requirements: []schema.DeviceTypeRequirement{self, clusterReq("OnOff", 6, confName("Wanted"))},
 		},
 	)

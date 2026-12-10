@@ -45,7 +45,7 @@ func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *tes
 			mono = time.Second
 		}
 		m.sessions[datatype.SessionID(id)] = &Entry{
-			SessionID: datatype.SessionID(id), fabricIndex: 1, Session: sess,
+			sessionID: datatype.SessionID(id), fabricIndex: 1, session: sess,
 			lastActivity: base, lastActivityMono: mono, createdAt: base,
 		}
 	}
@@ -108,7 +108,7 @@ func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T)
 			mono = 5 * time.Second
 		}
 		m.sessions[datatype.SessionID(id)] = &Entry{
-			SessionID: datatype.SessionID(id), fabricIndex: datatype.FabricIndex(fabric), Session: sess,
+			sessionID: datatype.SessionID(id), fabricIndex: datatype.FabricIndex(fabric), session: sess,
 			lastActivity: base, lastActivityMono: mono, createdAt: base,
 		}
 	}
@@ -126,7 +126,7 @@ func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T)
 	if len(closed) != 1 || closed[0] != fabricOneOldest {
 		t.Fatalf("sessions closed = %v, want [%d]", closed, fabricOneOldest)
 	}
-	if e, err := m.Get(datatype.SessionID(victimIdle)); err != nil || e.Session == nil {
+	if e, err := m.Get(datatype.SessionID(victimIdle)); err != nil || e.session == nil {
 		t.Fatalf("fabric 2's session %d was taken", victimIdle)
 	}
 }

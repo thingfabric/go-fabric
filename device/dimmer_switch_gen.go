@@ -27,7 +27,7 @@ func DimmerSwitchType() *Type { return typeDimmerSwitch.clone() }
 // typeDimmerSwitch holds [DimmerSwitchType]'s cluster requirements.
 var typeDimmerSwitch = Type{
 	ID: DimmerSwitchID, Name: "DimmerSwitch", Revision: DimmerSwitchRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Base: "OnOffLightSwitch",
 	Servers: []ClusterRequirement{
 		{

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -78,7 +79,7 @@ func TestAccessControl_ExtensionAttributeNeverNil_FabricFiltered(t *testing.T) {
 	t.Parallel()
 
 	ac := newAccessControl(t)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
@@ -106,7 +107,7 @@ func TestAccessControl_Extension_WriteAndReadBack(t *testing.T) {
 	t.Parallel()
 
 	ac := newAccessControl(t)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 	data := encodeExtensionTLV(t)
 	entries := []core.AccessControlExtensionEntry{
@@ -144,7 +145,7 @@ func TestAccessControl_Extension_Write_InvalidTLV(t *testing.T) {
 	entries := []core.AccessControlExtensionEntry{
 		{Data: []byte{0x01, 0x02, 0x03}},
 	}
-	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
 		t.Fatalf("MatterWrite Extension with non-TLV Data: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 	}
 }
@@ -167,7 +168,7 @@ func TestAccessControl_Extension_Write_MoreThanOneEntryPerFabric(t *testing.T) {
 	}
 	// matter.js answers ConstraintError ("Extension list must contain a
 	// single entry", AccessControlServer.ts:356-357).
-	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
 		t.Fatalf("MatterWrite Extension with 2 entries: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 	}
 }
@@ -192,7 +193,7 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 	ac.SetMatterEventEmitter(emitter)
 
 	data := encodeExtensionTLV(t)
-	fab1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	fab1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 
 	// First write: 0 -> 1 entry => Added.
 	if _, err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
@@ -266,7 +267,7 @@ func TestAccessControl_Extension_Write_TooLarge(t *testing.T) {
 	}
 	// Data is "max 128" in the model (access-control.element.ts:206), a
 	// constraint error.
-	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
 		t.Fatalf("MatterWrite Extension with 129-byte Data: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 	}
 }
@@ -278,7 +279,7 @@ func TestAccessControl_DropFabric_PurgesEntry(t *testing.T) {
 	t.Parallel()
 
 	ac := newAccessControl(t)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	data := encodeExtensionTLV(t)
 	if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
 		t.Fatalf("MatterWrite Extension: %v", err)
@@ -316,7 +317,7 @@ func TestAccessControl_DropFabric_ReusedFabricIndexDoesNotInheritStaleData(t *te
 	t.Parallel()
 
 	ac := newAccessControl(t)
-	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	if _, err := ac.MatterWrite(ctxA, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}}); err != nil {
 		t.Fatalf("controller A MatterWrite Extension: %v", err)
 	}
@@ -327,7 +328,7 @@ func TestAccessControl_DropFabric_ReusedFabricIndexDoesNotInheritStaleData(t *te
 	}
 
 	// Controller B is commissioned and assigned the same fabric index 1.
-	ctxB := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctxB := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	v, ok := ac.MatterRead(ctxB, 0x0001)
 	if !ok {
 		t.Fatal("controller B MatterReadFiltered Extension: ok=false")
@@ -387,7 +388,7 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 	data := encodeExtensionTLV(t)
 	if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
 		t.Fatalf("MatterWrite Extension: %v", err)
@@ -420,7 +421,7 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 func TestAccessControl_Extension_RejectsAnonymousListMembers(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	badElem := []byte{0x17, 0x10, 0x02, 'h', 'i', 0x18}
 	if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: badElem}}); statusOf(err) != im.StatusConstraintError {
 		t.Fatalf("an anonymous list member: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))

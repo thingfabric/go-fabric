@@ -133,7 +133,7 @@ func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 			return err
 		},
 		"request write of the remaining fabric": func(ctx context.Context, b *Binding) error {
-			_, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), bindingAttrBinding, []TargetStruct{kept})
+			_, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), bindingAttrBinding, []TargetStruct{kept})
 			return err
 		},
 	}
@@ -206,7 +206,7 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 	if err := b.MatterDropFabric(ctx, 3); err == nil {
 		t.Fatal("the install's drop answered nil")
 	}
-	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true}), bindingAttrBinding, []TargetStruct{}); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3, FabricFiltered: true}), bindingAttrBinding, []TargetStruct{}); err != nil {
 		t.Fatal(err)
 	}
 	if held := persistedBinding(t, s).MatterHeldFabrics(); len(held) != 0 {

@@ -26,7 +26,7 @@ func ClosureControllerType() *Type { return typeClosureController.clone() }
 // typeClosureController holds [ClosureControllerType]'s cluster requirements.
 var typeClosureController = Type{
 	ID: ClosureControllerID, Name: "ClosureController", Revision: ClosureControllerRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",

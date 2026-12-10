@@ -60,7 +60,7 @@ func TestIdleReaperSparesASessionWithASubscription(t *testing.T) {
 	if _, err := subs.Subscribe(subscription.SubscribeArgs{
 		FabricIndex:        1,
 		PeerNodeID:         0xA11,
-		SessionID:          held.SessionID,
+		SessionID:          held.SessionID(),
 		MinIntervalFloor:   600, // above the 5-minute idle timeout
 		MaxIntervalCeiling: 3600,
 		AttributePaths:     []im.ConcreteAttributePath{{Endpoint: 1, Cluster: 0x0006, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}},
@@ -73,20 +73,20 @@ func TestIdleReaperSparesASessionWithASubscription(t *testing.T) {
 	// One step is a minute of fake time; the bound is only reached when the
 	// reaper goroutine does not run at all.
 	for range 10_000 {
-		if slices.Contains(snapshot(), control.SessionID) {
+		if slices.Contains(snapshot(), control.SessionID()) {
 			break
 		}
 		clk.Advance(time.Minute)
 		clk.Yield()
 	}
 	got := snapshot()
-	if !slices.Contains(got, control.SessionID) {
+	if !slices.Contains(got, control.SessionID()) {
 		t.Fatalf("the idle session without a subscription was not reaped: closed %v", got)
 	}
-	if slices.Contains(got, held.SessionID) {
-		t.Fatalf("the idle reaper closed session %d, which carries a live subscription", held.SessionID)
+	if slices.Contains(got, held.SessionID()) {
+		t.Fatalf("the idle reaper closed session %d, which carries a live subscription", held.SessionID())
 	}
-	if _, err := sessions.Get(held.SessionID); err != nil {
+	if _, err := sessions.Get(held.SessionID()); err != nil {
 		t.Fatalf("session with a subscription gone after the sweep: %v", err)
 	}
 }

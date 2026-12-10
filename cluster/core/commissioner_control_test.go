@@ -110,7 +110,7 @@ func newCCHarness(t *testing.T, edit func(*CommissionerControlConfig)) *ccHarnes
 
 // caseCtx is a request over CASE from nodeID on fabric 1.
 func caseCtx(nodeID datatype.NodeID) context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: nodeID, FabricFiltered: true})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: nodeID, FabricFiltered: true})
 }
 
 func (h *ccHarness) request(ctx context.Context, id uint64) error {
@@ -139,16 +139,16 @@ func TestCommissionerControlCASEOnly(t *testing.T) {
 	for name, ctx := range map[string]context.Context{
 		"PASE": contract.WithSubject(caseCtx(clientNode), func() contract.Subject {
 			s := contract.SubjectOf(caseCtx(clientNode))
-			s.AuthMode = contract.AuthModePASE
+			s.AuthMode = datatype.AuthModePASE
 			return s
 		}()),
 		"group": contract.WithSubject(caseCtx(clientNode), func() contract.Subject {
 			s := contract.SubjectOf(caseCtx(clientNode))
-			s.AuthMode = contract.AuthModeGroup
+			s.AuthMode = datatype.AuthModeGroup
 			s.Group = contract.GroupSubject{GroupID: 7}
 			return s
 		}()),
-		"no subject": contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}),
+		"no subject": contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}),
 	} {
 		if err := h.request(ctx, goodRequest); statusOf(err) != im.StatusUnsupportedAccess {
 			t.Errorf("%s RequestCommissioningApproval: %v", name, err)
@@ -161,7 +161,7 @@ func TestCommissionerControlCASEOnly(t *testing.T) {
 	for _, timeout := range []uint16{29, 121} {
 		if _, err := h.commission(contract.WithSubject(caseCtx(clientNode), func() contract.Subject {
 			s := contract.SubjectOf(caseCtx(clientNode))
-			s.AuthMode = contract.AuthModePASE
+			s.AuthMode = datatype.AuthModePASE
 			return s
 		}()), goodRequest, timeout); statusOf(err) != im.StatusConstraintError {
 			t.Errorf("timeout %d: %v", timeout, err)
@@ -219,7 +219,7 @@ func TestCommissionerControlApproved(t *testing.T) {
 			"unknown request id": func() error { _, err := h.commission(ctx, badRequest, 30); return err },
 			"another client":     func() error { _, err := h.commission(caseCtx(clientNode+1), goodRequest, 30); return err },
 			"another fabric": func() error {
-				_, err := h.commission(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: clientNode, FabricFiltered: true}), goodRequest, 30)
+				_, err := h.commission(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: clientNode, FabricFiltered: true}), goodRequest, 30)
 				return err
 			},
 		} {

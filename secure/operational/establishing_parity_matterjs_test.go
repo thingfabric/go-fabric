@@ -27,7 +27,7 @@ const establishingPeer uint64 = 0x1234
 // session the peer established, its handshake still running.
 func openEstablishing(t *testing.T, m *Manager, id uint16, peer uint64) *Entry {
 	t.Helper()
-	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, true)
+	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, true, nil)
 	if err != nil {
 		t.Fatalf("open establishing session %#x: %v", id, err)
 	}
@@ -59,7 +59,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		t.Parallel()
 		m, _ := newEstablishingManager(t)
 		establishing := openEstablishing(t, m, 0x0101, establishingPeer)
-		if err := m.Close(establishing.SessionID); err != nil {
+		if err := m.Close(establishing.sessionID); err != nil {
 			t.Fatal(err)
 		}
 		if m.CompleteEstablishment(establishing) {
@@ -82,10 +82,10 @@ func TestSessionManagerEstablishing(t *testing.T) {
 			t.Fatalf("CompleteEstablishment = %v, %v; want true twice", first, second)
 		}
 		// The observers here are the established views.
-		if id, ok := newestOf(m, establishingPeer); !ok || id != establishing.SessionID {
+		if id, ok := newestOf(m, establishingPeer); !ok || id != establishing.sessionID {
 			t.Fatalf("NewestSessionForPeer = %#x, %v; want the established session", id, ok)
 		}
-		if !listed(m, uint16(establishing.SessionID)) {
+		if !listed(m, uint16(establishing.sessionID)) {
 			t.Fatal("the established session is not listed")
 		}
 	})
@@ -96,11 +96,11 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		clk.Advance(time.Millisecond)
 		establishing := openEstablishing(t, m, 0x0101, establishingPeer)
 		establishing.MarkActiveRx() // heard from after older
-		if id, ok := newestOf(m, establishingPeer); !ok || id != older.SessionID {
+		if id, ok := newestOf(m, establishingPeer); !ok || id != older.sessionID {
 			t.Fatalf("NewestSessionForPeer = %#x, %v; want the older established session", id, ok)
 		}
 		m.CompleteEstablishment(establishing)
-		if id, ok := newestOf(m, establishingPeer); !ok || id != establishing.SessionID {
+		if id, ok := newestOf(m, establishingPeer); !ok || id != establishing.sessionID {
 			t.Fatalf("NewestSessionForPeer = %#x, %v; want the session now established", id, ok)
 		}
 	})
@@ -108,14 +108,14 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		t.Parallel()
 		m, _ := newEstablishingManager(t)
 		establishing := openEstablishing(t, m, 0x0101, establishingPeer)
-		if listed(m, uint16(establishing.SessionID)) {
+		if listed(m, uint16(establishing.sessionID)) {
 			t.Fatal("the establishing session is listed")
 		}
-		if got, err := m.Get(establishing.SessionID); err != nil || got != establishing {
+		if got, err := m.Get(establishing.sessionID); err != nil || got != establishing {
 			t.Fatalf("Get = %v, %v; want the establishing session (routing sees it)", got, err)
 		}
 		m.CompleteEstablishment(establishing)
-		if !listed(m, uint16(establishing.SessionID)) {
+		if !listed(m, uint16(establishing.sessionID)) {
 			t.Fatal("the established session is not listed")
 		}
 	})
@@ -125,16 +125,16 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		var reannounced int
 		m.SetReannounceTrigger(func(datatype.FabricIndex) { reannounced++ })
 		establishing := openEstablishing(t, m, 0x0101, establishingPeer)
-		if err := m.Close(establishing.SessionID); err != nil {
+		if err := m.Close(establishing.sessionID); err != nil {
 			t.Fatal(err)
 		}
 		if m.CompleteEstablishment(establishing) {
 			t.Fatal("the failed handshake's session completed its establishment")
 		}
-		if _, err := m.Get(establishing.SessionID); err == nil {
+		if _, err := m.Get(establishing.sessionID); err == nil {
 			t.Fatal("the closed session is still in the table")
 		}
-		if listed(m, uint16(establishing.SessionID)) {
+		if listed(m, uint16(establishing.sessionID)) {
 			t.Fatal("the session whose handshake failed is listed")
 		}
 		// sessions.deleted never fires for it: DeviceAdvertiser does not
@@ -147,7 +147,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		t.Parallel()
 		m, _ := newEstablishingManager(t)
 		established := sessionManagerOpen(t, m, 0x0100, establishingPeer, 0x0100, false)
-		if err := m.Close(established.SessionID); err != nil {
+		if err := m.Close(established.sessionID); err != nil {
 			t.Fatal(err)
 		}
 		if !m.CompleteEstablishment(established) {
@@ -166,7 +166,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		for i := range uint16(2) {
 			ids = append(ids, sessionManagerStamp2(clk, sessionManagerOpen(t, m, 0x0103+i, establishingPeer, datatype.SessionID(0x0103+i), false)))
 		}
-		for _, id := range append(ids, uint16(establishing.SessionID)) {
+		for _, id := range append(ids, uint16(establishing.sessionID)) {
 			if sessionManagerClosing(m, id) {
 				t.Fatalf("session %#x was evicted", id)
 			}
@@ -193,7 +193,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 				t.Fatalf("session %#x was evicted too", 0x0101+i)
 			}
 		}
-		if sessionManagerClosing(m, uint16(establishing.SessionID)) {
+		if sessionManagerClosing(m, uint16(establishing.sessionID)) {
 			t.Fatal("the session that prompted the check was evicted")
 		}
 	})
@@ -202,7 +202,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 // sessionManagerStamp2 is [sessionManagerStamp] returning the session's id.
 func sessionManagerStamp2(clk *clocktest.Fake, e *Entry) uint16 {
 	sessionManagerStamp(clk, e)
-	return uint16(e.SessionID)
+	return uint16(e.sessionID)
 }
 
 // sessionViews is SessionViewsTest.ts's fixture on this table: two CASE
@@ -227,7 +227,7 @@ func TestSessionViews(t *testing.T) {
 	gone := func(m *Manager, pair ...*Entry) []*Entry {
 		var out []*Entry
 		for _, e := range pair {
-			if sessionManagerClosing(m, uint16(e.SessionID)) {
+			if sessionManagerClosing(m, uint16(e.sessionID)) {
 				out = append(out, e)
 			}
 		}
@@ -251,7 +251,7 @@ func TestSessionViews(t *testing.T) {
 		m, _, establishing, established := sessionViews(t)
 		var seen []*Entry
 		for _, e := range []*Entry{establishing, established} {
-			if got, err := m.Get(e.SessionID); err == nil && got == e {
+			if got, err := m.Get(e.sessionID); err == nil && got == e {
 				seen = append(seen, e)
 			}
 		}
@@ -285,7 +285,7 @@ func TestSessionViews(t *testing.T) {
 		m, _, establishing, established := sessionViews(t)
 		var seen []*Entry
 		for _, e := range []*Entry{establishing, established} {
-			if listed(m, uint16(e.SessionID)) {
+			if listed(m, uint16(e.sessionID)) {
 				seen = append(seen, e)
 			}
 		}
@@ -306,7 +306,7 @@ func TestSessionViews(t *testing.T) {
 		m.SetGracefulCloseNotifier(func(sessionID datatype.SessionID, _ *channel.Session) { told = append(told, uint16(sessionID)) })
 		m.CloseAllGraceful(time.Time{})
 		slices.Sort(told)
-		if !slices.Equal(told, []uint16{uint16(establishing.SessionID), uint16(established.SessionID)}) {
+		if !slices.Equal(told, []uint16{uint16(establishing.sessionID), uint16(established.sessionID)}) {
 			t.Fatalf("CloseSession for %#x, want both sessions", told)
 		}
 	})
@@ -319,7 +319,7 @@ func ids(entries []*Entry) []uint16 {
 			out = append(out, 0)
 			continue
 		}
-		out = append(out, uint16(e.SessionID))
+		out = append(out, uint16(e.sessionID))
 	}
 	return out
 }

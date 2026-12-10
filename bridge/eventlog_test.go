@@ -181,15 +181,12 @@ func TestBridge_ReadEvent_ReturnsBufferedEvents(t *testing.T) {
 			t.Fatalf("EventLog has %d records after 3 emits, want 3", len(records))
 		}
 
-		// Also verify HandleReadEventRequest returns them from the ReadRequest.
-		req := im.ReadRequest{
-			EventRequests: []im.ConcreteEventPath{
-				{}, // wildcard
-			},
-		}
-		reports := im.HandleReadEventRequest(req, b.EventLog())
+		// Also verify NewEventReports returns them for a wildcard path, to a
+		// PASE subject.
+		pase := im.EventReadAuthorizer{Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
+		_, reports := im.NewEventReports(ctx, pase, b.EventLog(), []im.ConcreteEventPath{{}}, nil)
 		if len(reports) != 3 {
-			t.Fatalf("HandleReadEventRequest returned %d reports, want 3", len(reports))
+			t.Fatalf("NewEventReports returned %d reports, want 3", len(reports))
 		}
 	})
 }

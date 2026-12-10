@@ -45,8 +45,8 @@ func TestWildcardInvokeTargetGates(t *testing.T) {
 	if schema.IsFabricScopedInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle)) || !schema.IsFabricScopedInvoke(datatype.ClusterID(groups), datatype.CommandID(addGroup)) {
 		t.Fatal("precondition: OnOff.Toggle is not fabric-scoped and Groups.AddGroup is")
 	}
-	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: datatype.FabricIndex(noFabric)})
-	caseSession := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), NodeID: datatype.NodeID(caseSubject)})
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: datatype.FabricIndex(noFabric)})
+	caseSession := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), NodeID: datatype.NodeID(caseSubject)})
 	for _, c := range []struct {
 		name       string
 		ctx        context.Context
@@ -100,7 +100,7 @@ func TestGroupWriteNeedsGroupSubject(t *testing.T) {
 	t.Run("no group subject", func(t *testing.T) {
 		t.Parallel()
 		d := &groupFakeDispatcher{}
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 7})
 		if got := HandleGroupWrite(ctx, d, contract.SubjectOf(ctx), write(concrete)).Status; got != StatusSuccess {
 			t.Errorf("status %v, want SUCCESS", got)
 		}

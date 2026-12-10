@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/wire"
@@ -221,7 +222,7 @@ func (s *server) dispatcher() im.Dispatcher {
 func requestSubject(x *exchange.Exchange, fabricFiltered, timed bool) contract.Subject {
 	sess := x.Session()
 	return contract.Subject{
-		AuthMode:       contract.AuthModeCASE,
+		AuthMode:       datatype.AuthModeCASE,
 		Fabric:         sess.FabricIndex(),
 		NodeID:         sess.PeerNodeID(),
 		CATs:           sess.CaseAuthenticatedTags(),

@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -23,9 +22,9 @@ type fabricPeersLookup struct {
 
 func (l fabricPeersLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	f, ok := l.fabric[id]
-	d := SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(f), LocalNodeID: localNodeOf(l, id)}
+	d := SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(f), LocalNodeID: localNodeOf(l, id)}
 	if _, pase := l.pasePeersLookup[id]; pase {
-		d.AuthMode = contract.AuthModePASE
+		d.AuthMode = datatype.AuthModePASE
 	}
 	return d, ok
 }

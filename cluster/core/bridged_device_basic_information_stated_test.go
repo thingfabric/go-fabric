@@ -40,7 +40,7 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 	if slices.Contains(b.MatterDescribe().Reportable, bdbidef.AttrNodeLabel) {
 		t.Error("NodeLabel reportable although not served")
 	}
-	_, err = b.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), bdbidef.AttrNodeLabel, "kitchen")
+	_, err = b.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), bdbidef.AttrNodeLabel, "kitchen")
 	if statusOf(err) != im.StatusUnsupportedAttribute {
 		t.Errorf("NodeLabel write when not served: %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}

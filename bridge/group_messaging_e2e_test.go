@@ -256,8 +256,8 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 		// Access control: the controller keeps Administer over CASE; group
 		// 0x0101 may Operate.
 		if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{0x0101}},
+			{FabricIndex: gh.fabric, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
+			{FabricIndex: gh.fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Subjects: []uint64{0x0101}},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -337,8 +337,8 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 		// Positive control: once a Group entry covers 0x0202 (an empty
 		// Subjects list matches any group), the same message shape reaches it.
 		if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup},
+			{FabricIndex: gh.fabric, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
+			{FabricIndex: gh.fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -501,7 +501,7 @@ func TestGroupMessageArrivesOverRealMulticast(t *testing.T) {
 	key := bytes.Repeat([]byte{0xA1}, 16)
 	gh.provisionGroup(t, 0x01A1, key, 0x0101, "", gh.lampIDs()...)
 	if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-		{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup},
+		{FabricIndex: gh.fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -627,8 +627,8 @@ func TestGroupWriteReachesASubscriber(t *testing.T) {
 		key := bytes.Repeat([]byte{0xA2}, 16)
 		gh.provisionGroup(t, 0x01A2, key, 0x0102, "Hall", lamps[0])
 		if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{0x0102}},
+			{FabricIndex: gh.fabric, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
+			{FabricIndex: gh.fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Subjects: []uint64{0x0102}},
 		}); err != nil {
 			t.Fatal(err)
 		}

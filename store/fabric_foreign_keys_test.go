@@ -40,7 +40,7 @@ func seedEveryFabricTable(t *testing.T, s *store.Store, f uint8) {
 	ctx := t.Context()
 	for what, err := range map[string]error{
 		"identity":   s.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: datatype.FabricIndex(f), NOC: []byte{f}, PrivateKey: randomSecret(32), IPK: randomSecret(16)}),
-		"acl":        s.ReplaceACL(ctx, datatype.FabricIndex(f), []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}}}),
+		"acl":        s.ReplaceACL(ctx, datatype.FabricIndex(f), []store.ACLEntry{{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{1}}}),
 		"key set":    s.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: datatype.FabricIndex(f), GroupKeySetID: 1, EpochKey0: randomSecret(16), EpochStart0: 1}),
 		"key map":    s.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: datatype.FabricIndex(f), GroupID: 1, GroupKeySetID: 1}),
 		"group":      s.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: datatype.FabricIndex(f), GroupID: 1, Endpoints: []datatype.EndpointNumber{1}}),
@@ -186,7 +186,7 @@ func TestFabricRemovalRollsBackAFailedDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range []uint8{uint8(idx), uint8(pending)} {
-		if err := s.ReplaceACL(ctx, datatype.FabricIndex(f), []store.ACLEntry{{Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE, Subjects: []uint64{1}}}); err != nil {
+		if err := s.ReplaceACL(ctx, datatype.FabricIndex(f), []store.ACLEntry{{Privilege: datatype.PrivilegeView, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{1}}}); err != nil {
 			t.Fatal(err)
 		}
 	}

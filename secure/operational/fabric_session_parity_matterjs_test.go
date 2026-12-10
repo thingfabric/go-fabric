@@ -25,7 +25,7 @@ func TestFabricHasSessionForPeer(t *testing.T) {
 		if !m.hasSessionForPeer(sessionManagerFabric, datatype.NodeID(establishingPeer)) {
 			t.Fatal("no session for the peer while one is established")
 		}
-		if err := m.Close(established.SessionID); err != nil {
+		if err := m.Close(established.sessionID); err != nil {
 			t.Fatal(err)
 		}
 		if m.hasSessionForPeer(sessionManagerFabric, datatype.NodeID(establishingPeer)) {
@@ -43,7 +43,7 @@ func TestFabricHasSessionForPeer(t *testing.T) {
 		if m.hasSessionForPeer(sessionManagerFabric, datatype.NodeID(establishingPeer)) {
 			t.Fatal("a session for the peer while its only session is establishing")
 		}
-		if err := m.Close(establishing.SessionID); err != nil {
+		if err := m.Close(establishing.sessionID); err != nil {
 			t.Fatal(err)
 		}
 		if m.hasSessionForPeer(sessionManagerFabric, datatype.NodeID(establishingPeer)) {
@@ -58,7 +58,7 @@ func TestPeerIndexDropsClosedSessions(t *testing.T) {
 	t.Parallel()
 	m, _ := newEstablishingManager(t)
 	e := sessionManagerOpen(t, m, 0x0100, establishingPeer, 0x0100, false)
-	if err := m.Close(e.SessionID); err != nil {
+	if err := m.Close(e.sessionID); err != nil {
 		t.Fatal(err)
 	}
 	m.mu.RLock()

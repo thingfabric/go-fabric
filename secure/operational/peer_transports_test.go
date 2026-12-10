@@ -3,7 +3,11 @@
 
 package operational
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/secure/sessionparams"
+)
 
 // TestEntryKeepsPeerTransportParameters: the peer's effective transports
 // and TCP message bound from its SessionParameters are kept on the entry
@@ -15,8 +19,103 @@ func TestEntryKeepsPeerTransportParameters(t *testing.T) {
 	if tr, mx := e.PeerTransportParameters(); tr != 0 || mx != 0 {
 		t.Fatalf("fresh entry states %d/%d", tr, mx)
 	}
-	e.SetPeerTransportParameters(1<<2, 64000)
+	e.setPeerParameters(&sessionparams.Parameters{SpecificationVersion: sessionparams.MinTCPSpecificationVersion, SupportedTransports: 1 << 2, MaxTCPMessageSize: 64000})
 	if tr, mx := e.PeerTransportParameters(); tr != 1<<2 || mx != 64000 {
 		t.Fatalf("got %d/%d", tr, mx)
+	}
+}
+
+// TestOpenPathsRecordThePeerParameters (review #162): every open path takes
+// the peer's SessionParameters and the entry it returns — the one already
+// in the table — carries them; a nil set records nothing. The parameters
+// are an argument of the install, not a setter called on an entry other
+// goroutines may already hold.
+func TestOpenPathsRecordThePeerParameters(t *testing.T) {
+	t.Parallel()
+	peer := &sessionparams.Parameters{
+		SessionIdleInterval:    4000,
+		SessionActiveInterval:  900,
+		SessionActiveThreshold: 3000,
+		SpecificationVersion:   sessionparams.MinTCPSpecificationVersion,
+		SupportedTransports:    sessionparams.TransportTCPServer,
+		MaxTCPMessageSize:      32000,
+	}
+	opens := map[string]func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error){
+		"OpenEstablishing": func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error) {
+			return m.OpenEstablishing(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), p)
+		},
+		"OpenFromSigmaAsInitiator": func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error) {
+			return m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), p)
+		},
+		"OpenFromPase": func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error) {
+			return m.OpenFromPase(s, 0, 0, 0x2000, []byte("shared-secret"), p)
+		},
+	}
+	for name, open := range opens {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := NewManager(newMinimalFakeStore())
+			s, err := m.AllocateStake()
+			if err != nil {
+				t.Fatal(err)
+			}
+			e, err := open(m, s, peer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := m.Get(e.SessionID())
+			if err != nil || got != e {
+				t.Fatalf("Get(%d) = %p, %v; want the opened entry", e.SessionID(), got, err)
+			}
+			if idle, active, threshold := got.PeerMRPIntervals(); idle != 4000 || active != 900 || threshold != 3000 {
+				t.Errorf("PeerMRPIntervals = %d/%d/%d, want 4000/900/3000", idle, active, threshold)
+			}
+			if tr, mx := got.PeerTransportParameters(); tr != sessionparams.TransportTCPServer || mx != 32000 {
+				t.Errorf("PeerTransportParameters = %d/%d, want %d/32000", tr, mx, sessionparams.TransportTCPServer)
+			}
+
+			s2, err := m.AllocateStake()
+			if err != nil {
+				t.Fatal(err)
+			}
+			bare, err := open(m, s2, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if idle, active, threshold := bare.PeerMRPIntervals(); idle != 0 || active != 0 || threshold != 0 {
+				t.Errorf("no parameters: PeerMRPIntervals = %d/%d/%d, want zero", idle, active, threshold)
+			}
+			if tr, mx := bare.PeerTransportParameters(); tr != 0 || mx != 0 {
+				t.Errorf("no parameters: PeerTransportParameters = %d/%d, want zero", tr, mx)
+			}
+		})
+	}
+}
+
+// TestEntryAttestationChallengeIsACopy (review #162): the accessor hands
+// out a copy, so a caller cannot rewrite the challenge a later
+// attestation or CSR request is signed over.
+func TestEntryAttestationChallengeIsACopy(t *testing.T) {
+	t.Parallel()
+	m := NewManager(newMinimalFakeStore())
+	s, err := m.AllocateStake()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := m.OpenFromPase(s, 0, 0, 0x2000, []byte("shared-secret"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := e.AttestationChallenge()
+	if len(got) != 16 {
+		t.Fatalf("AttestationChallenge len = %d, want 16", len(got))
+	}
+	want := append([]byte(nil), got...)
+	got[0] ^= 0xff
+	if again := e.AttestationChallenge(); again[0] != want[0] {
+		t.Fatal("writing the returned slice rewrote the entry's challenge")
+	}
+	if (&Entry{}).AttestationChallenge() != nil {
+		t.Fatal("an entry without a challenge returned one")
 	}
 }

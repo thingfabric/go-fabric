@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
 // A freshly-opened Entry counts its peer active from creation: matter.js
@@ -38,17 +39,16 @@ func TestEntry_RetransmitBaseInterval_FreshCountsThePeerActive(t *testing.T) {
 }
 
 // TestEntry_RetransmitBaseInterval_ActiveAfterMarkActiveRx verifies
-// that once the peer's MRP hints are recorded AND the peer has sent a
+// that once the peer's MRP hints are recorded at open AND the peer has sent a
 // message (MarkActiveRx), RetransmitBaseInterval switches to the
 // peer's advertised active interval.
 func TestEntry_RetransmitBaseInterval_ActiveAfterMarkActiveRx(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
-	e, err := openSigmaFresh(m, 1, 10, 20, testKeys())
+	e, err := openSigmaAdvertised(m, 1, 10, 20, testKeys(), &sessionparams.Parameters{SessionIdleInterval: 5000, SessionActiveInterval: 1000, SessionActiveThreshold: 2000})
 	if err != nil {
-		t.Fatalf("OpenFromSigma: %v", err)
+		t.Fatalf("OpenEstablishing: %v", err)
 	}
-	e.SetPeerMRPIntervals(5000, 1000, 2000)
 	e.MarkActiveRx()
 	got := e.RetransmitBaseInterval(time.Now())
 	if got != 1000*time.Millisecond {
@@ -64,11 +64,10 @@ func TestEntry_RetransmitBaseInterval_IdleWithoutRx(t *testing.T) {
 	m, _ := newTestManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
-	e, err := openSigmaFresh(m, 1, 10, 20, testKeys())
+	e, err := openSigmaAdvertised(m, 1, 10, 20, testKeys(), &sessionparams.Parameters{SessionIdleInterval: 5000, SessionActiveInterval: 1000, SessionActiveThreshold: 2000})
 	if err != nil {
-		t.Fatalf("OpenFromSigma: %v", err)
+		t.Fatalf("OpenEstablishing: %v", err)
 	}
-	e.SetPeerMRPIntervals(5000, 1000, 2000)
 	// No MarkActiveRx call; the 2s threshold has passed since creation.
 	clk.Advance(3 * time.Second)
 	got := e.RetransmitBaseInterval(clk.Now())
@@ -88,11 +87,10 @@ func TestEntry_RetransmitBaseInterval_MarkActiveTxDoesNotFlipToActive(t *testing
 	m, _ := newTestManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
-	e, err := openSigmaFresh(m, 1, 10, 20, testKeys())
+	e, err := openSigmaAdvertised(m, 1, 10, 20, testKeys(), &sessionparams.Parameters{SessionIdleInterval: 5000, SessionActiveInterval: 1000, SessionActiveThreshold: 2000})
 	if err != nil {
-		t.Fatalf("OpenFromSigma: %v", err)
+		t.Fatalf("OpenEstablishing: %v", err)
 	}
-	e.SetPeerMRPIntervals(5000, 1000, 2000)
 	clk.Set(clk.Now().Add(3 * time.Second)) // past the 2s threshold since creation
 	e.MarkActiveTx()
 	got := e.RetransmitBaseInterval(clk.Now())

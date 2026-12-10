@@ -212,7 +212,7 @@ func drainReportDataChunks(t *testing.T, peerConn deadlineConn, peerSess *channe
 		}
 		if more && len(answer) > 0 && answer[0].acks != nil {
 			// The StatusResponse's own counter, owed an ack by the bridge.
-			answer[0].b.ackTracker.Owe(datatype.MessageCounter(0x5000+len(reportCounts)), answer[0].sessionID, proto.ExchangeID, proto.Initiator, time.Now())
+			answer[0].b.ackTracker.Owe(mrp.ExchangeKey{SessionID: answer[0].sessionID, ExchangeID: proto.ExchangeID, Initiator: proto.Initiator}, datatype.MessageCounter(0x5000+len(reportCounts)), time.Now())
 		}
 		if more && len(answer) > 0 {
 			answer[0].b.signalStatusResponseRX(answer[0].sessionID, proto.ExchangeID, proto.Initiator, im.StatusSuccess)
@@ -255,7 +255,7 @@ func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 
 		const subID uint32 = 8181
 		b.routing.subTargets.Store(subID, subTarget{
-			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
@@ -304,7 +304,7 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 
 		const subID uint32 = 8282
 		b.routing.subTargets.Store(subID, subTarget{
-			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
@@ -365,7 +365,7 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 		}
 		const subID uint32 = 8383
 		b.routing.subTargets.Store(subID, subTarget{
-			subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 14, sessionID: sessionID, peerInitiator: true,
 		})
@@ -408,7 +408,7 @@ func TestOngoingReportChunkPiggybacksTheStatusResponseAck(t *testing.T) {
 		}
 		const subID uint32 = 8484
 		b.routing.subTargets.Store(subID, subTarget{
-			subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 15, sessionID: sessionID, peerInitiator: true,
 		})

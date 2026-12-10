@@ -26,7 +26,7 @@ func SolarPowerType() *Type { return typeSolarPower.clone() }
 // typeSolarPower holds [SolarPowerType]'s cluster requirements.
 var typeSolarPower = Type{
 	ID: SolarPowerID, Name: "SolarPower", Revision: SolarPowerRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",

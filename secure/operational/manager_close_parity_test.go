@@ -117,14 +117,14 @@ func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 	m.reapIdle(time.Millisecond)
 
 	graceful, closed, encryptOK, reannounce := rec.snapshot()
-	if len(graceful) != 1 || graceful[0] != entry.SessionID {
-		t.Fatalf("graceful notifier calls = %v, want [%d]", graceful, entry.SessionID)
+	if len(graceful) != 1 || graceful[0] != entry.sessionID {
+		t.Fatalf("graceful notifier calls = %v, want [%d]", graceful, entry.sessionID)
 	}
 	if len(encryptOK) != 1 || !encryptOK[0] {
 		t.Errorf("session could not encrypt inside the notifier — keys zeroised too early")
 	}
-	if len(closed) != 1 || closed[0] != entry.SessionID {
-		t.Errorf("onSessionClose calls = %v, want [%d]", closed, entry.SessionID)
+	if len(closed) != 1 || closed[0] != entry.sessionID {
+		t.Errorf("onSessionClose calls = %v, want [%d]", closed, entry.sessionID)
 	}
 	if reannounce != 1 {
 		t.Errorf("reannounce trigger fired %d times, want 1 (peer has no remaining session)", reannounce)
@@ -132,7 +132,7 @@ func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 	if n := m.Active(); n != 0 {
 		t.Errorf("Active() = %d, want 0 after reap", n)
 	}
-	if _, err := entry.Session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := entry.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
 		t.Error("Encrypt after reap succeeded — session keys were not zeroised")
 	}
 }
@@ -167,8 +167,8 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 	m.reapIdle(time.Millisecond)
 
 	graceful, _, _, reannounce := rec.snapshot()
-	if len(graceful) != 1 || graceful[0] != idle.SessionID {
-		t.Fatalf("graceful notifier calls = %v, want [%d]", graceful, idle.SessionID)
+	if len(graceful) != 1 || graceful[0] != idle.sessionID {
+		t.Fatalf("graceful notifier calls = %v, want [%d]", graceful, idle.sessionID)
 	}
 	if reannounce != 0 {
 		t.Errorf("reannounce fired %d times, want 0 — peer still holds a live session", reannounce)
@@ -300,7 +300,7 @@ func TestClose_PeerInitiated_DoesNotEchoGracefulClose(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
-	if err := m.Close(entry.SessionID); err != nil {
+	if err := m.Close(entry.sessionID); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 
@@ -308,8 +308,8 @@ func TestClose_PeerInitiated_DoesNotEchoGracefulClose(t *testing.T) {
 	if len(graceful) != 0 {
 		t.Errorf("graceful notifier fired %v — a peer-initiated close must not echo a CloseSession", graceful)
 	}
-	if len(closed) != 1 || closed[0] != entry.SessionID {
-		t.Errorf("onSessionClose calls = %v, want [%d]", closed, entry.SessionID)
+	if len(closed) != 1 || closed[0] != entry.sessionID {
+		t.Errorf("onSessionClose calls = %v, want [%d]", closed, entry.sessionID)
 	}
 	if reannounce != 1 {
 		t.Errorf("reannounce fired %d times, want 1 (peer fully gone)", reannounce)
@@ -351,7 +351,7 @@ func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 	if len(graceful) != 2 {
 		t.Fatalf("graceful notifier calls = %v, want both sessions", graceful)
 	}
-	want := map[uint16]bool{uint16(first.SessionID): true, uint16(second.SessionID): true}
+	want := map[uint16]bool{uint16(first.sessionID): true, uint16(second.sessionID): true}
 	for _, id := range graceful {
 		if !want[uint16(id)] {
 			t.Errorf("graceful notifier saw unexpected session %d", id)
@@ -400,7 +400,7 @@ func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 	if len(closed) != 1 {
 		t.Errorf("onSessionClose calls = %v, want 1 — local teardown must complete", closed)
 	}
-	if _, err := entry.Session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
+	if _, err := entry.session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
 		t.Error("Encrypt after CloseAllGraceful succeeded — keys were not zeroised")
 	}
 }
@@ -457,12 +457,12 @@ func TestClosePeerLost_ForceClosesWithoutCloseSession(t *testing.T) {
 	if reannounce != 0 {
 		t.Errorf("reannounce fired %d times, want 0 — the later session keeps the peer connected", reannounce)
 	}
-	for _, id := range []uint16{uint16(first.SessionID), uint16(second.SessionID)} {
+	for _, id := range []uint16{uint16(first.sessionID), uint16(second.sessionID)} {
 		if _, err := m.Get(datatype.SessionID(id)); err == nil {
 			t.Errorf("session %d still live after the peer was lost", id)
 		}
 	}
-	for _, id := range []uint16{uint16(later.SessionID), uint16(other.SessionID)} {
+	for _, id := range []uint16{uint16(later.sessionID), uint16(other.sessionID)} {
 		if _, err := m.Get(datatype.SessionID(id)); err != nil {
 			t.Errorf("session %d must survive: %v", id, err)
 		}

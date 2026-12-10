@@ -30,7 +30,7 @@ func DimmablePlugInUnitType() *Type { return typeDimmablePlugInUnit.clone() }
 // typeDimmablePlugInUnit holds [DimmablePlugInUnitType]'s cluster requirements.
 var typeDimmablePlugInUnit = Type{
 	ID: DimmablePlugInUnitID, Name: "DimmablePlugInUnit", Revision: DimmablePlugInUnitRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

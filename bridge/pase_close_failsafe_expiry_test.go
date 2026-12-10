@@ -230,7 +230,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 		w := NewDisarmedWindowForTest()
 		b.AttachCommissioningWindow(w)
 		after := &im.AfterResponse{}
-		ctx := im.WithAfterResponse(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), after)
+		ctx := im.WithAfterResponse(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), after)
 		if err := w.RevokeWindow(ctx); err != nil {
 			t.Fatalf("RevokeWindow: %v", err)
 		}

@@ -30,7 +30,7 @@ func SnapshotCameraType() *Type { return typeSnapshotCamera.clone() }
 // typeSnapshotCamera holds [SnapshotCameraType]'s cluster requirements.
 var typeSnapshotCamera = Type{
 	ID: SnapshotCameraID, Name: "SnapshotCamera", Revision: SnapshotCameraRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",

@@ -31,7 +31,7 @@ func DishwasherType() *Type { return typeDishwasher.clone() }
 // typeDishwasher holds [DishwasherType]'s cluster requirements.
 var typeDishwasher = Type{
 	ID: DishwasherID, Name: "Dishwasher", Revision: DishwasherRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0060, Name: "OperationalState", Conformance: "M",

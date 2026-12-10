@@ -11,7 +11,6 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -32,7 +31,7 @@ func (f fabricResolvingLookup) Lookup(_ datatype.SessionID) (*channel.Session, b
 
 func (f fabricResolvingLookup) DescriptorFor(sessionID datatype.SessionID) (SessionDescriptor, bool) {
 	idx, ok := f.fabricMap[sessionID]
-	return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(idx)}, ok
+	return SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(idx)}, ok
 }
 
 // ─── resolveSessionFabric ────────────────────────────────────────────────────

@@ -17,7 +17,7 @@ import (
 
 func setTrustedOn(t *testing.T, srv *core.TimeSynchronization, fabric datatype.FabricIndex) error {
 	t.Helper()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric})
 	req := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 0x55, Endpoint: 0})}
 	_, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, req)
 	return err

@@ -314,8 +314,8 @@ func aclWriteValue(el tlv.Element, dec *tlv.Decoder, item bool) (im.AttributeVal
 // subject or target.
 func aclEntryFromDef(e acldef.AccessControlEntryStruct) mattercore.AccessControlEntryStruct {
 	out := mattercore.AccessControlEntryStruct{
-		Privilege:   uint8(e.Privilege),
-		AuthMode:    uint8(e.AuthMode),
+		Privilege:   datatype.Privilege(e.Privilege),
+		AuthMode:    datatype.AuthMode(e.AuthMode),
 		FabricIndex: e.FabricIndex,
 	}
 	if !e.Subjects.Null && len(e.Subjects.Value) > 0 {

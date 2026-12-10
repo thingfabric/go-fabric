@@ -125,7 +125,7 @@ func TestFabricScopedInvokeMatchesSnapshot(t *testing.T) {
 // commands answered Operate (review II, R2-P6-acl-1302).
 func TestInvokePrivilegeMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	levels := map[string]uint8{"O": schema.PrivilegeOperate, "M": schema.PrivilegeManage, "A": schema.PrivilegeAdminister}
+	levels := map[string]datatype.Privilege{"O": datatype.PrivilegeOperate, "M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister}
 	elevated := 0
 	for _, r := range snapshotRequestCommands(t) {
 		want, ok := levels[r.writePriv]
@@ -133,7 +133,7 @@ func TestInvokePrivilegeMatchesSnapshot(t *testing.T) {
 			t.Errorf("%s.%s: writePriv %q is not one this test knows", r.clusterName, r.name, r.writePriv)
 			continue
 		}
-		if want > schema.PrivilegeOperate {
+		if want > datatype.PrivilegeOperate {
 			elevated++
 		}
 		if got := schema.InvokePrivilege(r.cluster, r.command); got != want {

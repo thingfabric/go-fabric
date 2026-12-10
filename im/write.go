@@ -354,7 +354,7 @@ type WriteOutcome struct {
 // subject is the requesting subject; the zero value — no subject — is
 // refused at the ACL gate with UnsupportedAccess (checkSubjectACL). A PASE
 // subject bypasses the ACL check by its auth mode
-// ([contract.AuthModePASE]), before AddNOC and after it, mirroring matter.js
+// ([datatype.AuthModePASE]), before AddNOC and after it, mirroring matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:189-191, which
 // keys the implicit Administer grant on the session's auth mode.
 //

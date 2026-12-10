@@ -26,7 +26,7 @@ func OtaRequestorType() *Type { return typeOtaRequestor.clone() }
 // typeOtaRequestor holds [OtaRequestorType]'s cluster requirements.
 var typeOtaRequestor = Type{
 	ID: OtaRequestorID, Name: "OtaRequestor", Revision: OtaRequestorRevision,
-	Classification: "utility", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x002A, Name: "OtaSoftwareUpdateRequestor", Conformance: "M",

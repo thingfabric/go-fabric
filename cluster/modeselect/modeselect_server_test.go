@@ -110,7 +110,7 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 		{
 			name:   "ClusterRevision comes from the generated snapshot",
 			attrID: spec.AttrClusterRevision,
-			want:   schema.ClusterRevisions[msdef.ClusterID],
+			want:   snapshotRevision(msdef.ClusterID),
 		},
 	}
 
@@ -549,11 +549,18 @@ func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 func TestRevisionComesFromTheGeneratedSnapshot(t *testing.T) {
 	t.Parallel()
 
-	want, ok := schema.ClusterRevisions[msdef.ClusterID]
+	want, ok := schema.ClusterRevision(msdef.ClusterID)
 	if !ok {
 		t.Fatalf("cluster %#04x missing from the generated schema", msdef.ClusterID)
 	}
 	if got := modeselect.Revision(); got != want {
 		t.Errorf("Revision() = %d, want %d from the snapshot", got, want)
 	}
+}
+
+// snapshotRevision is the cluster's revision in the generated schema
+// snapshot, 0 for a cluster it does not hold.
+func snapshotRevision(id datatype.ClusterID) uint16 {
+	rev, _ := schema.ClusterRevision(id)
+	return rev
 }

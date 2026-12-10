@@ -32,7 +32,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -409,7 +408,7 @@ func TestUserLabelServerParity(t *testing.T) { //nolint:tparallel // each subtes
 	// LabelList is "RW VM": writing needs Manage (:309).
 	t.Run("refuses a writer with only Operate privilege with UNSUPPORTED_ACCESS", func(t *testing.T) {
 		lp := userLabelPair(t, 0)
-		if err := lp.pair.Grant(parityCtx(t), store.PrivilegeOperate); err != nil {
+		if err := lp.pair.Grant(parityCtx(t), datatype.PrivilegeOperate); err != nil {
 			t.Fatal(err)
 		}
 		expectStatuses(t, statusesOf(lp.replaceAll(t, userLabels(2))), []im.StatusCode{im.StatusUnsupportedAccess})

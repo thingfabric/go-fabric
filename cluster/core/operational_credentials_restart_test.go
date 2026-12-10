@@ -327,7 +327,7 @@ func testRestartRevertsUpdateNOC(t *testing.T, open func(*testing.T) restartStor
 		commitForTest(t, oc) // CommissioningComplete
 		before, _ = inner.GetIdentity(ctx, fi)
 		fab, _ := inner.GetFabric(ctx, fi)
-		fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fi, FabricFiltered: true})
+		fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fi, FabricFiltered: true})
 		nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
 		cs.mu.Lock()
 		start := cs.writes
@@ -519,7 +519,7 @@ func TestOpcreds_LegacyMarkerRolledBackAtStart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fab.FabricIndex, FabricFiltered: true})
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fab.FabricIndex, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
 			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 				t.Fatalf("UpdateNOC: %+v, %v", resp, err)

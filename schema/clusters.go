@@ -9,10 +9,10 @@ package schema
 
 import "thingfabric.dev/go-fabric/datatype"
 
-// ClusterRevisions maps every cluster ID present in the matter.js HEAD
+// clusterRevisions maps every cluster ID present in the matter.js HEAD
 // schema snapshot to its revision number. Generated from
 // parity/schema.json.
-var ClusterRevisions = map[datatype.ClusterID]uint16{
+var clusterRevisions = map[datatype.ClusterID]uint16{
 	0x0003: 6,  // Identify
 	0x0004: 4,  // Groups
 	0x0006: 6,  // OnOff
@@ -150,8 +150,8 @@ var ClusterRevisions = map[datatype.ClusterID]uint16{
 	0x0B07: 1,  // CommodityMetering
 }
 
-// ClusterNames maps every cluster ID to its canonical matter.js name.
-var ClusterNames = map[datatype.ClusterID]string{
+// clusterNames maps every cluster ID to its canonical matter.js name.
+var clusterNames = map[datatype.ClusterID]string{
 	0x0003: "Identify",
 	0x0004: "Groups",
 	0x0006: "OnOff",

@@ -26,7 +26,7 @@ func TestAccessControlFilteredReadSettlesOnceW2B4(t *testing.T) {
 	a.auxOwed = true
 	a.mu.Unlock()
 	src.failing.Store(true)
-	rctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	rctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	for _, attr := range []uint32{
 		uint32(spec.AttrClusterRevision),
 		uint32(spec.AttrFeatureMap),
@@ -51,7 +51,7 @@ func TestAccessControlFailingSourceWarnsOncePerDebtW2B4(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	a, src, h := newAuxACLW2B4(t, &dropACLStore{acl: map[uint8][]store.ACLEntry{}})
-	rctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	rctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 	src.failing.Store(true)
 	a.syncAuxiliary(ctx, true) // a change whose synchronisation fails

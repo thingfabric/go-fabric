@@ -88,7 +88,7 @@ func (p *racePort) refusals() []uint16 {
 // cameraAnswers invokes the camera's Answer on the requestor, as its CASE
 // session to this controller does (psCamera on psFabric).
 func cameraAnswers(r *clustercamera.Requestor, id uint16) error {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(psFabric), NodeID: datatype.NodeID(psCamera)})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(psFabric), NodeID: datatype.NodeID(psCamera)})
 	_, err := r.MatterInvoke(ctx, wrdef.CmdAnswer, wrdef.AnswerRequest{WebRtcSessionId: id, Sdp: psAnswer})
 	return err
 }

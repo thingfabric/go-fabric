@@ -26,7 +26,7 @@ func VideoRemoteControlType() *Type { return typeVideoRemoteControl.clone() }
 // typeVideoRemoteControl holds [VideoRemoteControlType]'s cluster requirements.
 var typeVideoRemoteControl = Type{
 	ID: VideoRemoteControlID, Name: "VideoRemoteControl", Revision: VideoRemoteControlRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",

@@ -58,7 +58,7 @@ func TestBinding_ListIsBounded(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	fabric := func(idx uint8) context.Context {
-		return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(idx), FabricFiltered: true})
+		return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(idx), FabricFiltered: true})
 	}
 	for f := uint8(1); f <= 4; f++ {
 		if _, err := b.MatterWrite(fabric(f), 0x0000, groupTargets(1, bindingFabricShare)); err != nil {
@@ -92,7 +92,7 @@ func TestBinding_AFabricIsHeldToItsShare(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	fabric := func(idx uint8) context.Context {
-		return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(idx), FabricFiltered: true})
+		return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(idx), FabricFiltered: true})
 	}
 	if st := bindingWriteStatus(func() error {
 		_, err := b.MatterWrite(fabric(1), 0x0000, groupTargets(1, bindingTableSize))

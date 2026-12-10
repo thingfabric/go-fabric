@@ -93,7 +93,7 @@ func (r failSafeRig) armAndAddNOC(ctx context.Context, t *testing.T) datatype.Fa
 // of fabric idx and reports whether it answered success.
 func (r failSafeRig) commissioningComplete(ctx context.Context, t *testing.T, idx datatype.FabricIndex) bool {
 	t.Helper()
-	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x04, nil)
+	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x04, nil)
 	if err != nil {
 		return false
 	}
@@ -231,14 +231,14 @@ func TestGencomm_ArmOverADueWindowRollsItBack(t *testing.T) {
 // Administer); this holds for a host that calls the server directly.
 func TestGencomm_AGroupSubjectHoldsNoFailSafe(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
 	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
 	_, _, idx := commissionTestFabric(ctx, t, r.oc)
-	group := contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: idx}
+	group := contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: idx}
 	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, group), 0x04, nil)
 	if err != nil || resp.(core.CommissioningCompleteResponse).ErrorCode != core.CommissioningErrorInvalidAuthentication {
 		t.Fatalf("CommissioningComplete from a group = %+v, %v; want InvalidAuthentication", resp, err)

@@ -36,7 +36,7 @@ func TestOpenFromPaseOverwritesTheKeyBlock(t *testing.T) {
 			if err != nil {
 				return nil, err
 			}
-			return m.OpenFromPase(stake, 0, 0, 0x2222, ke)
+			return m.OpenFromPase(stake, 0, 0, 0x2222, ke, nil)
 		},
 	}
 	for name, fn := range open {
@@ -64,8 +64,8 @@ func TestOpenFromPaseOverwritesTheKeyBlock(t *testing.T) {
 			// What must live on does: the challenge in the entry, and the
 			// two keys in the session — a peer built from the block as it
 			// was reads what the session seals and is read by it.
-			if !bytes.Equal(entry.AttestationChallenge, block.before[32:48]) {
-				t.Errorf("AttestationChallenge = % x, want % x", entry.AttestationChallenge, block.before[32:48])
+			if !bytes.Equal(entry.attestationChallenge, block.before[32:48]) {
+				t.Errorf("AttestationChallenge = % x, want % x", entry.attestationChallenge, block.before[32:48])
 			}
 			peer, err := channel.New(channel.Config{EncryptKey: block.before[0:16], DecryptKey: block.before[16:32]})
 			if err != nil {
@@ -73,7 +73,7 @@ func TestOpenFromPaseOverwritesTheKeyBlock(t *testing.T) {
 			}
 			var hdr message.Header
 			hdr.SessionID = 0x2222
-			out, err := entry.Session.Encrypt(&hdr, 0, []byte("under R2I"))
+			out, err := entry.session.Encrypt(&hdr, 0, []byte("under R2I"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -81,12 +81,12 @@ func TestOpenFromPaseOverwritesTheKeyBlock(t *testing.T) {
 				t.Fatalf("the peer reads %q, %v: the session lost its key with the block", got, err)
 			}
 			var back message.Header
-			back.SessionID = entry.SessionID
+			back.SessionID = entry.sessionID
 			in, err := peer.Encrypt(&back, 0, []byte("under I2R"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, _, err := entry.Session.Decrypt(&back, 0, in.Ciphertext); err != nil || !bytes.Equal(got, []byte("under I2R")) {
+			if got, _, err := entry.session.Decrypt(&back, 0, in.Ciphertext); err != nil || !bytes.Equal(got, []byte("under I2R")) {
 				t.Fatalf("the session reads %q, %v: it lost its key with the block", got, err)
 			}
 		})

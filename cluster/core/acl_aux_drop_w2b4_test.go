@@ -126,8 +126,8 @@ func TestAccessControlFailedSyncKeepsNoDroppedFabricContextW2B4(t *testing.T) {
 	a.mu.Lock()
 	a.auxOwed, a.auxOwedEmit = true, true
 	a.auxOwedCtx = map[datatype.FabricIndex]context.Context{
-		datatype.FabricIndex(f):     contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: true}),
-		datatype.FabricIndex(other): contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(other), FabricFiltered: true}),
+		datatype.FabricIndex(f):     contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: true}),
+		datatype.FabricIndex(other): contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(other), FabricFiltered: true}),
 	}
 	a.mu.Unlock()
 
@@ -173,7 +173,7 @@ func TestAccessControlDropClearsTheBatchDeferredContextW2B4(t *testing.T) {
 
 	a.beginAuxiliaryBatch(ctx)
 	a.mu.Lock()
-	a.auxDeferred = map[datatype.FabricIndex]context.Context{f: contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})}
+	a.auxDeferred = map[datatype.FabricIndex]context.Context{f: contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true})}
 	a.mu.Unlock()
 	st.removeFabric(uint8(f))
 	if err := a.MatterDropFabric(ctx, f); err != nil {
@@ -205,7 +205,7 @@ func TestAccessControlDropBeforeTheSyncsTakeIsSeenW2B4(t *testing.T) {
 
 	a.beginAuxiliaryBatch(ctx)
 	a.mu.Lock()
-	a.auxDeferred = map[datatype.FabricIndex]context.Context{f: contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})}
+	a.auxDeferred = map[datatype.FabricIndex]context.Context{f: contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true})}
 	a.mu.Unlock()
 	src.failing.Store(true)
 
@@ -248,7 +248,7 @@ func TestAccessControlBatchClosedByTheDroppedFabricW2B4(t *testing.T) {
 	const f datatype.FabricIndex = 3
 	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}, fabrics: []datatype.FabricIndex{f}}
 	a, src, _ := newAuxACLW2B4(t, st)
-	req := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})
+	req := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: f, FabricFiltered: true})
 
 	a.beginAuxiliaryBatch(req)
 	a.mu.Lock()

@@ -62,7 +62,7 @@ func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 		}
 		const subID uint32 = 0x1201
 		b.routing.subTargets.Store(subID, subTarget{
-			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // not ACL-gated
+			subject:             contract.Subject{AuthMode: datatype.AuthModePASE}, // not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,

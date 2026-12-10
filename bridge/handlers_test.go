@@ -738,15 +738,15 @@ func TestOperationalSessionLookup_ManagerIntegration(t *testing.T) {
 		if lookupErr != nil {
 			return nil, false
 		}
-		return e.Session, true
+		return e.Session(), true
 	}, noDescriptor, SessionResolvers{})
 
-	sess, ok := l.Lookup(entry.SessionID)
+	sess, ok := l.Lookup(entry.SessionID())
 	if !ok || sess == nil {
-		t.Fatalf("Lookup(%d) = (%v, %v), want non-nil session and true", entry.SessionID, sess, ok)
+		t.Fatalf("Lookup(%d) = (%v, %v), want non-nil session and true", entry.SessionID(), sess, ok)
 	}
 	// Unregistered ID must miss.
-	_, ok = l.Lookup(entry.SessionID + 1)
+	_, ok = l.Lookup(entry.SessionID() + 1)
 	if ok {
 		t.Fatal("Lookup for unregistered ID must return false")
 	}

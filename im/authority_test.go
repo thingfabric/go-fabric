@@ -17,7 +17,7 @@ import (
 type authorityProbe struct {
 	testCapabilities
 
-	granted map[uint8]bool // privilege → CheckACL grants
+	granted map[datatype.Privilege]bool // privilege → CheckACL grants
 }
 
 func (d *authorityProbe) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
@@ -37,7 +37,7 @@ type authorityProbeACL struct {
 	*authorityProbe
 }
 
-func (d authorityProbeACL) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege uint8) StatusCode {
+func (d authorityProbeACL) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege datatype.Privilege) StatusCode {
 	fabric, node := subject.Fabric, subject.NodeID
 	if fabric != 3 || node != 0x77 || endpoint != 0 || cluster != 0x0065 || !d.granted[privilege] {
 		return StatusUnsupportedAccess
@@ -70,11 +70,11 @@ func TestFabricScopedInvokeNeedsAFabric(t *testing.T) {
 		}}})
 		return resp.Responses[0].Status.Status
 	}
-	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	if got := invoke(noFabric, 0x003F, 0x01); got != StatusUnsupportedAccess {
 		t.Errorf("KeySetRead without a fabric: %v, want UnsupportedAccess", got)
 	}
-	if got := invoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2}), 0x003F, 0x01); got == StatusUnsupportedAccess {
+	if got := invoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 2}), 0x003F, 0x01); got == StatusUnsupportedAccess {
 		t.Errorf("KeySetRead with a fabric was refused")
 	}
 	if got := invoke(noFabric, 0x0030, 0x00); got == StatusUnsupportedAccess {
@@ -89,9 +89,9 @@ func TestFabricScopedInvokeNeedsAFabric(t *testing.T) {
 // without an ACL source or outside a command.
 func TestAuthorityAtParityMatterJS(t *testing.T) {
 	t.Parallel()
-	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, NodeID: 0x77})
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3, NodeID: 0x77})
 
-	probe := &authorityProbe{granted: map[uint8]bool{3: true, 5: true}}
+	probe := &authorityProbe{granted: map[datatype.Privilege]bool{3: true, 5: true}}
 	if got := probeInvoke(caseCtx, authorityProbeACL{probe}); got != StatusSuccess {
 		t.Errorf("CASE subject the ACL grants Administer: %v", got)
 	}
@@ -101,14 +101,14 @@ func TestAuthorityAtParityMatterJS(t *testing.T) {
 	}
 	if got := probeInvoke(contract.WithSubject(caseCtx, func() contract.Subject {
 		s := contract.SubjectOf(caseCtx)
-		s.AuthMode = contract.AuthModePASE
+		s.AuthMode = datatype.AuthModePASE
 		return s
 	}()), authorityProbeACL{probe}); got != StatusSuccess {
 		t.Errorf("PASE: %v, want the implicit Administer", got)
 	}
 	// PASE before AddNOC — fabric 0 with the PASE auth mode — holds the
 	// implicit Administer, with and without an ACL source.
-	preAddNOC := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	preAddNOC := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	if got := probeInvoke(preAddNOC, &authorityProbe{}); got != StatusSuccess {
 		t.Errorf("pre-AddNOC PASE without an ACL source: %v, want the implicit Administer", got)
 	}
@@ -119,7 +119,7 @@ func TestAuthorityAtParityMatterJS(t *testing.T) {
 	// on the auth mode alone (matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 at
 	// db91886c), as on the read, subscribe and dispatcher gates.
-	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
+	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})
 	if got := probeInvoke(noFabric, &authorityProbe{}); got != StatusUnsupportedAccess {
 		t.Errorf("fabric 0 without PASE and without an ACL source: %v, want a denial", got)
 	}
@@ -132,7 +132,7 @@ func TestAuthorityAtParityMatterJS(t *testing.T) {
 	if got := AuthorityAt(context.Background(), 0, 0x0065, 1); got != StatusUnsupportedAccess {
 		t.Errorf("outside a command: %v, want a denial", got)
 	}
-	stamped := WithAuthority(context.Background(), func(datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode { return StatusBusy })
+	stamped := WithAuthority(context.Background(), func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) StatusCode { return StatusBusy })
 	if got := AuthorityAt(stamped, 0, 0, 0); got != StatusBusy {
 		t.Errorf("stamped check: %v", got)
 	}

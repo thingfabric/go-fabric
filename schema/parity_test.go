@@ -69,16 +69,24 @@ func TestSchemaCompleteness(t *testing.T) {
 		minDeviceTypes = 60  // matter.js HEAD has 72
 	)
 
-	if got := len(schema.ClusterRevisions); got < minClusters {
-		t.Errorf("ClusterRevisions has %d entries, want at least %d — regenerate schema", got, minClusters)
+	clusters := 0
+	for id := range schema.Clusters() {
+		clusters++
+		if _, ok := schema.ClusterRevision(id); !ok {
+			t.Errorf("cluster 0x%04X has a name but no revision", id)
+		}
 	}
-	if got := len(schema.ClusterNames); got != len(schema.ClusterRevisions) {
-		t.Errorf("ClusterNames (%d) and ClusterRevisions (%d) have different lengths", len(schema.ClusterNames), len(schema.ClusterRevisions))
+	if clusters < minClusters {
+		t.Errorf("the snapshot has %d clusters, want at least %d — regenerate schema", clusters, minClusters)
 	}
-	if got := len(schema.DeviceTypeRevisions); got < minDeviceTypes {
-		t.Errorf("DeviceTypeRevisions has %d entries, want at least %d — regenerate schema", got, minDeviceTypes)
+	deviceTypes := 0
+	for id := range schema.DeviceTypes() {
+		deviceTypes++
+		if _, ok := schema.DeviceTypeRevision(id); !ok {
+			t.Errorf("device type 0x%04X has a name but no revision", id)
+		}
 	}
-	if got := len(schema.DeviceTypeNames); got != len(schema.DeviceTypeRevisions) {
-		t.Errorf("DeviceTypeNames (%d) and DeviceTypeRevisions (%d) have different lengths", len(schema.DeviceTypeNames), len(schema.DeviceTypeRevisions))
+	if deviceTypes < minDeviceTypes {
+		t.Errorf("the snapshot has %d device types, want at least %d — regenerate schema", deviceTypes, minDeviceTypes)
 	}
 }

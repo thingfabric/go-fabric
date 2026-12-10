@@ -31,7 +31,7 @@ func ColorTemperatureLightType() *Type { return typeColorTemperatureLight.clone(
 // typeColorTemperatureLight holds [ColorTemperatureLightType]'s cluster requirements.
 var typeColorTemperatureLight = Type{
 	ID: ColorTemperatureLightID, Name: "ColorTemperatureLight", Revision: ColorTemperatureLightRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Base: "DimmableLight",
 	Servers: []ClusterRequirement{
 		{

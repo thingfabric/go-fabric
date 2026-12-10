@@ -439,7 +439,8 @@ func checkDescriptor(t *testing.T, f *fixture, ep *endpointInfo, wild map[uint32
 		if rev != want {
 			t.Errorf("device type 0x%04X revision %d, schema says %d", dt, rev, want)
 		}
-		for _, cl := range schema.DeviceTypeMandatoryServerClusters[id] {
+		mandatory, _ := schema.DeviceTypeMandatoryServerClusters(id)
+		for _, cl := range mandatory {
 			if !ep.has(uint32(cl)) {
 				name, _ := schema.ClusterName(cl)
 				dtName, _ := schema.DeviceTypeName(id)

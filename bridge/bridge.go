@@ -3249,10 +3249,12 @@ func (b *Bridge) Dispatcher() im.Dispatcher {
 	return b.dispatcher
 }
 
-// EventLog returns the bridge's persistent event buffer. Callers
-// (e.g. the IM ReadRequest handler) query it to answer historical
-// event read requests (Matter §10.6.6, chip-tool `read-event-by-id`).
-// Never nil.
+// EventLog returns the bridge's persistent event buffer. Never nil.
+// Its [im.EventLog.Query] is host-local and checks no access; a peer's
+// Read and a subscription's priming report read the buffer through
+// [im.NewEventReports], which applies the ACL verdict, and the
+// subscription's change reports judge each event with
+// [im.AuthorizeEventReports].
 func (b *Bridge) EventLog() *im.EventLog {
 	return b.eventLog
 }

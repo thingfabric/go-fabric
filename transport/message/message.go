@@ -56,8 +56,13 @@ type SessionType uint8
 
 // SessionType values.
 const (
-	SessionUnsecured SessionType = 0
-	SessionGroup     SessionType = 1
+	// SessionUnicast (type 0) carries every unicast message: the
+	// unsecured session's and every secured PASE or CASE session's alike.
+	// What makes a unicast message unsecured is its session id,
+	// [datatype.UnsecuredSessionID], not its type.
+	SessionUnicast SessionType = 0
+	// SessionGroup (type 1) carries group messages.
+	SessionGroup SessionType = 1
 )
 
 // Header is the decoded form of the Matter unencrypted message
@@ -311,7 +316,7 @@ func SessionOrderKey(datagram []byte) (uint32, bool) {
 	if len(datagram) < 4 {
 		return 0, false
 	}
-	if SessionType(datagram[3]&secFlagSessionTypeMask) != SessionUnsecured {
+	if SessionType(datagram[3]&secFlagSessionTypeMask) != SessionUnicast {
 		return 0, false
 	}
 	sid := binary.LittleEndian.Uint16(datagram[1:3])
@@ -380,7 +385,7 @@ func UnmarshalHeader(buf []byte) (Header, int, error) {
 	// matter.js MessageCodec.ts decodeFixedHeader (reject sessionType not
 	// in {Unicast, Group}; reject the Control bit — Matter 1.x reserves
 	// control messages). Both guards run on the cleartext prefix.
-	if h.SessionType != SessionUnsecured && h.SessionType != SessionGroup {
+	if h.SessionType != SessionUnicast && h.SessionType != SessionGroup {
 		return Header{}, 0, fmt.Errorf("%w: %d", ErrUnsupportedSessionType, h.SessionType)
 	}
 	if secFlags&secFlagControl != 0 {
@@ -388,10 +393,10 @@ func UnmarshalHeader(buf []byte) (Header, int, error) {
 	}
 	// The cross-field rules of matter.js MessageCodec.ts:230-247 at db021da0
 	// (the fixed-header decode), checked before any variable field is read.
-	if h.SessionType == SessionUnsecured && h.DestSize == DestGroup {
+	if h.SessionType == SessionUnicast && h.DestSize == DestGroup {
 		return Header{}, 0, ErrUnicastGroupDestination
 	}
-	if h.SessionType == SessionUnsecured && h.SessionID == datatype.UnsecuredSessionID && h.HasSourceNodeID == (h.DestSize == DestNodeID) {
+	if h.SessionType == SessionUnicast && h.SessionID == datatype.UnsecuredSessionID && h.HasSourceNodeID == (h.DestSize == DestNodeID) {
 		return Header{}, 0, ErrUnsecuredNodeIDs
 	}
 	if h.SessionType == SessionGroup {

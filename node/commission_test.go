@@ -145,7 +145,7 @@ func TestCASEReadsAdministratorACL(t *testing.T) {
 
 // aclEntry encodes one AccessControlEntryStruct for a write (privilege,
 // CASE, one subject, all targets).
-func aclEntry(e *tlv.Encoder, privilege uint8, subject uint64) {
+func aclEntry(e *tlv.Encoder, privilege datatype.Privilege, subject uint64) {
 	e.StartStruct(tlv.AnonymousTag())
 	e.PutUint(tlv.ContextTag(1), uint64(privilege))
 	e.PutUint(tlv.ContextTag(2), authModeCASE)

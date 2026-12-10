@@ -76,22 +76,22 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 		if err != nil || e == nil {
 			return nil, false
 		}
-		return e.Session, true
+		return e.Session(), true
 	}, func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
 		e, err := sessions.Get(id)
-		if err != nil || e == nil || e.Session == nil {
+		if err != nil || e == nil || e.Session() == nil {
 			return bridge.SessionDescriptor{}, false
 		}
-		mode := contract.AuthModeCASE
+		mode := datatype.AuthModeCASE
 		if e.IsPASE() {
-			mode = contract.AuthModePASE
+			mode = datatype.AuthModePASE
 		}
 		return bridge.SessionDescriptor{
 			AuthMode:    mode,
 			Fabric:      e.FabricIndex(),
-			PeerNodeID:  e.Session.PeerNodeID(),
-			PeerCATs:    e.Session.PeerCATs(),
-			LocalNodeID: e.Session.LocalNodeID(),
+			PeerNodeID:  e.Session().PeerNodeID(),
+			PeerCATs:    e.Session().PeerCATs(),
+			LocalNodeID: e.Session().LocalNodeID(),
 		}, true
 	}, bridge.SessionResolvers{})
 	if err != nil {
@@ -132,7 +132,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 		a.SetOnUnfinished(func(datatype.SessionID) { sessions.ReleaseStake(stake) })
 		a.SetOnSessionEstablished(func(secret []byte, peerSessionID datatype.SessionID) error {
 			defer clear(secret)
-			e, err := sessions.OpenFromPase(stake, 0, 0, peerSessionID, secret)
+			e, err := sessions.OpenFromPase(stake, 0, 0, peerSessionID, secret, nil)
 			if err != nil {
 				sessions.ReleaseStake(stake)
 				return err
@@ -140,7 +140,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 			// The bridge closes the PASE sessions when this fail-safe
 			// expires.
 			if err := gcRole.Control().ArmOnPaseSession(life, stake.ID); err != nil {
-				_ = sessions.Close(e.SessionID)
+				_ = sessions.Close(e.SessionID())
 				return err
 			}
 			return nil
@@ -314,12 +314,12 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 				return sessions.CompleteEstablishment(e)
 			})
 			a.SetOnEstablished(func(est sigma.Established) error {
-				e, err := sessions.OpenEstablishing(stake, est.FabricIndex, est.LocalNodeID, est.PeerNodeID, est.PeerSessionID, est.PeerCATs, est.Keys)
+				e, err := sessions.OpenEstablishing(stake, est.FabricIndex, est.LocalNodeID, est.PeerNodeID, est.PeerSessionID, est.PeerCATs, est.Keys, nil)
 				if err != nil {
 					return err
 				}
 				h.mu.Lock()
-				h.entries[e.SessionID] = e
+				h.entries[e.SessionID()] = e
 				h.mu.Unlock()
 				return nil
 			})

@@ -28,7 +28,7 @@ import (
 // one.
 func TestFailedAddNOCAcksOnlyItsOwnOwedEvent(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	inner := newFakeStore()
 	inner.owedID = 1
 	inner.owed = []mstore.OwedFabricEvent{{ID: 1, Kind: mstore.FabricPendingAdd, Fabric: mstore.FabricRecord{FabricIndex: 1}}}

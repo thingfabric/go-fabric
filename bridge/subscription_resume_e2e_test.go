@@ -394,7 +394,7 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 	case mrp.SCOpcodeSigma1:
 		resp := sigma.NewResponder(c.fab.controller, c.fab.verifier, datatype.SessionID(resumeCtrlSIDRun2))
 		resp.SetIdentityResolver(c.fab)
-		sigma2, err := resp.ProcessSigma1(payload)
+		sigma2, err := sigma2Of(resp.ProcessSigma1(payload))
 		if err != nil {
 			c.t.Errorf("controller ProcessSigma1: %v", err)
 			return
@@ -411,23 +411,23 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 		if resp == nil {
 			return
 		}
-		if err := resp.ProcessSigma3(payload); err != nil {
+		est, err := resp.ProcessSigma3(payload)
+		if err != nil {
 			c.t.Errorf("controller ProcessSigma3: %v", err)
 			return
 		}
-		keys, _ := resp.SessionKeys()
 		sess, err := channel.New(channel.Config{
-			EncryptKey:    keys.R2IKey[:],
-			DecryptKey:    keys.I2RKey[:],
+			EncryptKey:    est.Keys.R2IKey[:],
+			DecryptKey:    est.Keys.I2RKey[:],
 			LocalNodeID:   datatype.NodeID(resumeCtrlNode),
-			PeerNodeID:    resp.PeerNodeID(),
-			PeerSessionID: resp.PeerSessionID(),
+			PeerNodeID:    est.PeerNodeID,
+			PeerSessionID: est.PeerSessionID,
 		})
 		if err != nil {
 			c.t.Errorf("controller session: %v", err)
 			return
 		}
-		c.setSession(sess, datatype.SessionID(resumeCtrlSIDRun2), resp.PeerSessionID())
+		c.setSession(sess, datatype.SessionID(resumeCtrlSIDRun2), est.PeerSessionID)
 		ok := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 		c.mu.Lock()
 		c.statusSent = uint32(c.counter + 1)
@@ -560,7 +560,7 @@ func (nopResumptionStore) RemoveResumption(context.Context, datatype.FabricIndex
 // and devices share one network opens it first.
 func startResumeDevice(t *testing.T, n *memnet.Network, st SubscriptionStore, configure func(*Bridge, *operational.Manager)) *resumeDevice {
 	t.Helper()
-	return startResumeDeviceWith(t, n, st, []store.ACLEntry{{FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE}}, nil, configure)
+	return startResumeDeviceWith(t, n, st, []store.ACLEntry{{FabricIndex: resumeFabricIndex, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE}}, nil, configure)
 }
 
 // startResumeDeviceWith is [startResumeDevice] with the fabric's ACL
@@ -581,13 +581,13 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	sessions := operational.NewManager(nopResumptionStore{})
 	br.AttachSessionLookup(mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)
-		if err != nil || e == nil || e.Session == nil {
+		if err != nil || e == nil || e.Session() == nil {
 			return nil, false
 		}
-		return e.Session, true
+		return e.Session(), true
 	}, func(id datatype.SessionID) (SessionDescriptor, bool) {
 		e, err := sessions.Get(id)
-		if err != nil || e == nil || e.Session == nil {
+		if err != nil || e == nil || e.Session() == nil {
 			return SessionDescriptor{}, false
 		}
 		return entryDescriptor(e), true
@@ -661,7 +661,7 @@ func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) Ca
 			Initiator:          ini,
 			CompressedFabricID: fab.cfid,
 			OnEstablished: func(_ context.Context, res sigma.InitiatorResult) error {
-				_, err := sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, datatype.NodeID(resumeDeviceNode), res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys)
+				_, err := sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, datatype.NodeID(resumeDeviceNode), res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, nil)
 				return err
 			},
 			OnAbandoned: func() { sessions.ReleaseStake(stake) },

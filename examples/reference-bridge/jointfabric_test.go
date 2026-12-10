@@ -138,7 +138,7 @@ func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 		}
 	}
 	invoke := func(cmdID datatype.CommandID, req any) im.StatusCode {
-		_, err := ds.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), cmdID, req)
+		_, err := ds.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), cmdID, req)
 		return specserver.StatusOf(err)
 	}
 	if s := invoke(jfdsdef.CmdAddPendingNode, jfdsdef.AddPendingNodeRequest{NodeId: 7, FriendlyName: "member"}); s != im.StatusSuccess {

@@ -75,7 +75,7 @@ func liveSubscription(t *testing.T, b *Bridge, m *subscription.Manager, peer uin
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(peer), FabricFiltered: true}})
+	b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(peer), FabricFiltered: true}})
 	b.activateSubscription(sub, time.Now())
 	return sub.ID
 }
@@ -147,11 +147,11 @@ func TestPersistSubscriptionSkipsUnattributableTargets(t *testing.T) {
 			target  subTarget
 			persist bool
 		}{
-			{"CASE", subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xA1}}, true},
-			{"PASE", subTarget{subject: contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1, NodeID: 0xA1}}, false},
-			{"fabric 0", subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, NodeID: 0xA1}}, false},
-			{"unresolvable fabric", subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: endpoint.FabricIndexUnresolvable, NodeID: 0xA1}}, false},
-			{"subject 0", subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}}, false},
+			{"CASE", subTarget{subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xA1}}, true},
+			{"PASE", subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1, NodeID: 0xA1}}, false},
+			{"fabric 0", subTarget{subject: contract.Subject{AuthMode: datatype.AuthModeCASE, NodeID: 0xA1}}, false},
+			{"unresolvable fabric", subTarget{subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: endpoint.FabricIndexUnresolvable, NodeID: 0xA1}}, false},
+			{"subject 0", subTarget{subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}}, false},
 		} {
 			b, m, st := boundTestBridge(t)
 			sub, err := m.Subscribe(subscription.SubscribeArgs{

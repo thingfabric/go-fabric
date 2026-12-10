@@ -46,7 +46,7 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 			if _, err := st.AddFabric(ctx, mstore.FabricRecord{FabricID: 1, RootPublicKey: []byte{4, 1}}); err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +60,7 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 				free = oc.NOCLockFree()
 			})
 			if tc.fabric != 0 {
-				ctx = contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: tc.fabric})
+				ctx = contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: tc.fabric})
 			}
 			if _, err := oc.MatterInvoke(ctx, tc.cmd, tc.fields); err != nil {
 				t.Logf("%s: %v", tc.name, err)
@@ -81,7 +81,7 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 // II, R2-P6-conc-1005).
 func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
@@ -132,7 +132,7 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 // not match a fabric's fail-safe).
 func TestFabricScopedOpcredsCommandsWithoutFabricAreRefused(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	st := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {

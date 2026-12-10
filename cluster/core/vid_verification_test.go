@@ -62,7 +62,7 @@ func TestSetVidVerificationStatementParityMatterJS(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, fabricIndex := commissionTestFabric(ctx, t, oc)
-	fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
+	fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
 	set := func(c context.Context, req opcredsdef.SetVidVerificationStatementRequest) error {
 		_, err := oc.MatterInvoke(c, 0x0C, req)
 		return err
@@ -129,7 +129,7 @@ func TestSignVidVerificationRequestParityMatterJS(t *testing.T) {
 	_, _, fabricIndex := commissionTestFabric(ctx, t, oc)
 	clientChallenge := bytes.Repeat([]byte{0xC1}, 32)
 	attChallenge := bytes.Repeat([]byte{0xA7}, 16)
-	sctx := core.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), attChallenge)
+	sctx := core.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), attChallenge)
 
 	if _, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: 99, ClientChallenge: clientChallenge}); vidStatusOf(t, err) != im.StatusConstraintError {
 		t.Fatalf("unknown fabric: %v, want ConstraintError", err)

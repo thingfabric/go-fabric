@@ -17,13 +17,13 @@ import (
 // one (B7, owner decision B-O4). The subscription and report gates of the
 // bridge refuse it as im's gates do — even against an ACL entry that
 // grants every CASE subject of the fabric Administer; the node itself
-// (contract.AuthModeInternal) is no peer and is refused the same — and a session the
+// (datatype.AuthModeInternal) is no peer and is refused the same — and a session the
 // bridge cannot name gives no subject at all.
 func TestZeroSubjectIsRefusedByTheBridgeGates(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
-			{FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE},
+			{FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE},
 		}})
 		d := b.Dispatcher()
 		path := accessControlACLPath()
@@ -34,7 +34,7 @@ func TestZeroSubjectIsRefusedByTheBridgeGates(t *testing.T) {
 		for name, s := range map[string]contract.Subject{
 			"zero":               {},
 			"internal":           contract.InternalSubject(),
-			"internal, fabric 1": {AuthMode: contract.AuthModeInternal, Fabric: 1, NodeID: 0x1111, FabricFiltered: true},
+			"internal, fabric 1": {AuthMode: datatype.AuthModeInternal, Fabric: 1, NodeID: 0x1111, FabricFiltered: true},
 		} {
 			ctx := contract.WithSubject(context.Background(), s)
 			if name == "zero" {
@@ -56,12 +56,12 @@ func TestZeroSubjectIsRefusedByTheBridgeGates(t *testing.T) {
 				t.Errorf("%s: eventReadAuthorizer allowed it", name)
 			}
 		}
-		if got := b.sessionSubject(0, true); got.AuthMode != contract.AuthModeNone {
+		if got := b.sessionSubject(0, true); got.AuthMode != datatype.AuthModeNone {
 			t.Errorf("sessionSubject(0) = %+v, want the zero subject", got)
 		}
 
 		// The control: the CASE subject the entry grants reads the path.
-		peer := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
+		peer := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 		if got := b.readAuthorizedResults(peer, d, path); len(got) != 1 {
 			t.Errorf("control: readAuthorizedResults(CASE) = %+v, want the result", got)
 		}
@@ -77,11 +77,11 @@ func TestSessionSubjectNamesCASEOnlyWithAFabricAndANode(t *testing.T) {
 	b.mu.Lock()
 	b.sessions = sessionTable{7: {1, 0x1111}, 8: {0, 0x2222}, 9: {255, 0x3333}, 10: {1, 0}}
 	b.mu.Unlock()
-	if got := b.sessionSubject(7, true); got.AuthMode != contract.AuthModeCASE || got.Fabric != 1 || got.NodeID != 0x1111 || !got.FabricFiltered {
+	if got := b.sessionSubject(7, true); got.AuthMode != datatype.AuthModeCASE || got.Fabric != 1 || got.NodeID != 0x1111 || !got.FabricFiltered {
 		t.Errorf("sessionSubject(7) = %+v, want CASE on fabric 1 for node 0x1111", got)
 	}
 	for _, sid := range []datatype.SessionID{8, 9, 10, 11} {
-		if got := b.sessionSubject(sid, true); got.AuthMode != contract.AuthModeNone || got.Fabric != 0 || got.NodeID != 0 {
+		if got := b.sessionSubject(sid, true); got.AuthMode != datatype.AuthModeNone || got.Fabric != 0 || got.NodeID != 0 {
 			t.Errorf("sessionSubject(%d) = %+v, want the zero subject", sid, got)
 		}
 	}

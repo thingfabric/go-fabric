@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -21,7 +22,7 @@ import (
 // AddNOC stored for it.
 func addNOCLabel(t *testing.T, cfg core.OpcredsConfig) string {
 	t.Helper()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	store := newFakeStore()
 	if cfg.FailSafe == nil {
 		cfg.FailSafe = core.FixedFailSafe(0, false)

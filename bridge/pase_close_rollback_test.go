@@ -88,11 +88,11 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	r.mgr = mgr
 	b.AttachSessionLookup(mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
 		if e, ok := r.open(uint16(id)); ok {
-			return e.Session, true
+			return e.Session(), true
 		}
 		return nil, false
 	}, func(id datatype.SessionID) (SessionDescriptor, bool) {
-		if e, ok := r.open(uint16(id)); ok && e.Session != nil {
+		if e, ok := r.open(uint16(id)); ok && e.Session() != nil {
 			return entryDescriptor(e), true
 		}
 		return SessionDescriptor{}, false
@@ -104,7 +104,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 		t.Fatal(err)
 	}
 	r.paseSession = uint16(paseStake.ID)
-	if _, err := mgr.OpenFromPase(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(r.pasePeerSession), secret); err != nil {
+	if _, err := mgr.OpenFromPase(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(r.pasePeerSession), secret, nil); err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
 	if adopt {

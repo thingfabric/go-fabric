@@ -33,7 +33,7 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 	t.Parallel()
 	open := func(t *testing.T, m *Manager, id uint16) *Entry {
 		t.Helper()
-		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peerIndexPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false)
+		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peerIndexPeer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false, nil)
 		if err != nil {
 			t.Fatalf("open %#x: %v", id, err)
 		}
@@ -47,7 +47,7 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 	}{
 		{"Close", func(t *testing.T, m *Manager, a, _ *Entry) int {
 			t.Helper()
-			if err := m.Close(a.SessionID); err != nil {
+			if err := m.Close(a.sessionID); err != nil {
 				t.Fatal(err)
 			}
 			return 1
@@ -61,7 +61,7 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 			return 0
 		}},
 		{"CloseFabricExcept", func(_ *testing.T, m *Manager, _, b *Entry) int {
-			m.CloseFabricExcept(sessionManagerFabric, b.SessionID)
+			m.CloseFabricExcept(sessionManagerFabric, b.sessionID)
 			return 1
 		}},
 		{"ClosePeerLostBefore", func(_ *testing.T, m *Manager, _, b *Entry) int {
@@ -81,7 +81,7 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 			t.Helper()
 			// Installed establishing: no supersession check reads (and
 			// prunes) the peer's bucket at the install.
-			openEstablishing(t, m, uint16(a.SessionID), peerIndexPeer)
+			openEstablishing(t, m, uint16(a.sessionID), peerIndexPeer)
 			return 2
 		}},
 		{"per-peer cap eviction", func(t *testing.T, m *Manager, _, _ *Entry) int {

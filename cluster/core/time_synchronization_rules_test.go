@@ -284,7 +284,7 @@ func TestTimeSyncSetDefaultNTPRules(t *testing.T) {
 func TestTimeSyncFabricRemoved(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient})
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 3})
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 5, Endpoint: 0})}); err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +308,7 @@ func TestTimeSyncPersistsAcrossRestart(t *testing.T) {
 	st := &tsSettings{}
 	cfg := core.TimeSynchronizationConfig{Features: tzAll, Store: st, NTPServerAvailable: true}
 	srv, _, _ := tsServer(t, cfg)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	for cmd, fields := range map[datatype.CommandID]any{
 		tsdef.CmdSetTrustedTimeSource: tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 9, Endpoint: 1})},
 		tsdef.CmdSetDefaultNtp:        tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::7")},

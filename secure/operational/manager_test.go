@@ -122,11 +122,11 @@ func TestManager_OpenFromSigma_UniqueIDs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OpenFromSigma #%d: %v", i, err)
 		}
-		if seen[uint16(e.SessionID)] {
-			t.Fatalf("Duplicate session ID %d", e.SessionID)
+		if seen[uint16(e.SessionID())] {
+			t.Fatalf("Duplicate session ID %d", e.SessionID())
 		}
-		seen[uint16(e.SessionID)] = true
-		if e.SessionID == 0 {
+		seen[uint16(e.SessionID())] = true
+		if e.SessionID() == 0 {
 			t.Fatal("Session ID 0 is reserved, should not be allocated")
 		}
 	}
@@ -145,12 +145,12 @@ func TestManager_Get_Hit(t *testing.T) {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
 
-	got, err := m.Get(e.SessionID)
+	got, err := m.Get(e.SessionID())
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	if got.SessionID != e.SessionID {
-		t.Errorf("Get returned wrong entry: %d != %d", got.SessionID, e.SessionID)
+	if got.SessionID() != e.SessionID() {
+		t.Errorf("Get returned wrong entry: %d != %d", got.SessionID(), e.SessionID())
 	}
 }
 
@@ -184,11 +184,11 @@ func TestManager_AdoptFabricIndex(t *testing.T) {
 		t.Fatalf("seed FabricIndex = %d, want 0", e.FabricIndex())
 	}
 
-	if err := m.AdoptFabricIndex(e.SessionID, 7); err != nil {
+	if err := m.AdoptFabricIndex(e.SessionID(), 7); err != nil {
 		t.Fatalf("AdoptFabricIndex: %v", err)
 	}
 
-	got, err := m.Get(e.SessionID)
+	got, err := m.Get(e.SessionID())
 	if err != nil {
 		t.Fatalf("Get after Adopt: %v", err)
 	}
@@ -215,11 +215,11 @@ func TestManager_AdoptFabricIndex_Idempotent(t *testing.T) {
 	m, _ := newTestManager()
 	e, _ := openSigmaFresh(m, 2, 1, 100, testKeys())
 	for i := range 3 {
-		if err := m.AdoptFabricIndex(e.SessionID, 2); err != nil {
+		if err := m.AdoptFabricIndex(e.SessionID(), 2); err != nil {
 			t.Fatalf("AdoptFabricIndex iteration %d: %v", i, err)
 		}
 	}
-	got, _ := m.Get(e.SessionID)
+	got, _ := m.Get(e.SessionID())
 	if got.FabricIndex() != 2 {
 		t.Errorf("FabricIndex = %d after idempotent adopts, want 2", got.FabricIndex())
 	}
@@ -231,7 +231,7 @@ func TestManager_Close_Hit(t *testing.T) {
 	keys := testKeys()
 
 	e, _ := openSigmaFresh(m, 1, 100, 200, keys)
-	if err := m.Close(e.SessionID); err != nil {
+	if err := m.Close(e.SessionID()); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 	if m.Active() != 0 {
@@ -255,9 +255,9 @@ func TestManager_Get_AfterClose_Miss(t *testing.T) {
 	keys := testKeys()
 
 	e, _ := openSigmaFresh(m, 1, 10, 20, keys)
-	_ = m.Close(e.SessionID)
+	_ = m.Close(e.SessionID())
 
-	_, err := m.Get(e.SessionID)
+	_, err := m.Get(e.SessionID())
 	if !errors.Is(err, operational.ErrSessionNotFound) {
 		t.Fatalf("expected ErrSessionNotFound after Close, got %v", err)
 	}
@@ -287,8 +287,8 @@ func TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap(t *testing.T) {
 		t.Fatalf("Active() = %d, want %d (every session retained)", m.Active(), operational.MaxSessionsPerPeer)
 	}
 	for _, e := range opened {
-		if _, err := m.Get(e.SessionID); err != nil {
-			t.Fatalf("Get(%d) = %v, want hit — a new CASE must not close the peer's previous sessions", e.SessionID, err)
+		if _, err := m.Get(e.SessionID()); err != nil {
+			t.Fatalf("Get(%d) = %v, want hit — a new CASE must not close the peer's previous sessions", e.SessionID(), err)
 		}
 	}
 
@@ -306,18 +306,18 @@ func TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap(t *testing.T) {
 	if m.Active() != operational.MaxSessionsPerPeer {
 		t.Fatalf("Active() = %d, want %d (least recently active evicted)", m.Active(), operational.MaxSessionsPerPeer)
 	}
-	if _, err := m.Get(opened[1].SessionID); !errors.Is(err, operational.ErrSessionNotFound) {
+	if _, err := m.Get(opened[1].SessionID()); !errors.Is(err, operational.ErrSessionNotFound) {
 		t.Errorf("Get(least recently active) = %v, want ErrSessionNotFound", err)
 	}
 	for i, e := range opened {
 		if i == 1 {
 			continue
 		}
-		if _, err := m.Get(e.SessionID); err != nil {
-			t.Errorf("Get(%d) = %v, want hit (more recently active than the evicted one)", e.SessionID, err)
+		if _, err := m.Get(e.SessionID()); err != nil {
+			t.Errorf("Get(%d) = %v, want hit (more recently active than the evicted one)", e.SessionID(), err)
 		}
 	}
-	if _, err := m.Get(sixth.SessionID); err != nil {
+	if _, err := m.Get(sixth.SessionID()); err != nil {
 		t.Errorf("Get(new) = %v, want hit — the session that prompted the check is never evicted", err)
 	}
 }
@@ -335,7 +335,7 @@ func TestManager_PeerCap_InitiatorSessionsNeverClaimASlot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	initiated, err := m.OpenFromSigmaAsInitiator(stake, 1, 0x100, 0xABCD, 0x300, nil, keys)
+	initiated, err := m.OpenFromSigmaAsInitiator(stake, 1, 0x100, 0xABCD, 0x300, nil, keys, nil)
 	if err != nil {
 		t.Fatalf("OpenFromSigmaAsInitiator: %v", err)
 	}
@@ -347,7 +347,7 @@ func TestManager_PeerCap_InitiatorSessionsNeverClaimASlot(t *testing.T) {
 	if m.Active() != operational.MaxSessionsPerPeer+1 {
 		t.Fatalf("Active() = %d, want %d (cap of responder sessions plus the initiator one)", m.Active(), operational.MaxSessionsPerPeer+1)
 	}
-	if _, err := m.Get(initiated.SessionID); err != nil {
+	if _, err := m.Get(initiated.SessionID()); err != nil {
 		t.Errorf("Get(initiator session) = %v, want hit — never evicted by the peer's cap", err)
 	}
 }
@@ -366,10 +366,10 @@ func TestManager_OpenFromSigma_DifferentPeerKeepsExisting(t *testing.T) {
 	if m.Active() != 2 {
 		t.Fatalf("Active() = %d, want 2", m.Active())
 	}
-	if _, err := m.Get(a.SessionID); err != nil {
+	if _, err := m.Get(a.SessionID()); err != nil {
 		t.Errorf("Get(a) after b: %v", err)
 	}
-	if _, err := m.Get(b.SessionID); err != nil {
+	if _, err := m.Get(b.SessionID()); err != nil {
 		t.Errorf("Get(b): %v", err)
 	}
 }
@@ -387,10 +387,10 @@ func TestManager_OpenFromSigma_DifferentFabricKeepsExisting(t *testing.T) {
 	if m.Active() != 2 {
 		t.Fatalf("Active() = %d, want 2", m.Active())
 	}
-	if _, err := m.Get(f1.SessionID); err != nil {
+	if _, err := m.Get(f1.SessionID()); err != nil {
 		t.Errorf("Get(fabric1): %v", err)
 	}
-	if _, err := m.Get(f2.SessionID); err != nil {
+	if _, err := m.Get(f2.SessionID()); err != nil {
 		t.Errorf("Get(fabric2): %v", err)
 	}
 }
@@ -413,7 +413,7 @@ func TestManager_CloseFabric_OnlyAffectsTargetFabric(t *testing.T) {
 	}
 
 	// The fabric-2 session must still be alive.
-	got, err := m.Get(e2.SessionID)
+	got, err := m.Get(e2.SessionID())
 	if err != nil {
 		t.Fatalf("Get fabric-2 session: %v", err)
 	}
@@ -512,13 +512,13 @@ func TestOpenFromPase_AllocatesSessionID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
-	if e.SessionID == 0 {
+	if e.SessionID() == 0 {
 		t.Fatal("SessionID must be > 0 (0 is reserved for unsecured traffic)")
 	}
 	if e.FabricIndex() != 0 {
 		t.Fatalf("FabricIndex = %d, want 0 for PASE session", e.FabricIndex())
 	}
-	if e.Session == nil {
+	if e.Session() == nil {
 		t.Fatal("Session must not be nil")
 	}
 }
@@ -551,7 +551,7 @@ func TestClosePASESessions_ClosesOnlyPASE(t *testing.T) {
 	}
 	// Adopt a fabric onto the PASE session (as AddNOC does) — it must
 	// still count as PASE for the cleanup.
-	if err := m.AdoptFabricIndex(pase.SessionID, 1); err != nil {
+	if err := m.AdoptFabricIndex(pase.SessionID(), 1); err != nil {
 		t.Fatalf("AdoptFabricIndex: %v", err)
 	}
 
@@ -561,10 +561,10 @@ func TestClosePASESessions_ClosesOnlyPASE(t *testing.T) {
 	if n := m.ClosePASESessions(); n != 1 {
 		t.Errorf("ClosePASESessions closed %d, want 1", n)
 	}
-	if _, err := m.Get(pase.SessionID); err == nil {
+	if _, err := m.Get(pase.SessionID()); err == nil {
 		t.Error("PASE session still present after ClosePASESessions")
 	}
-	if _, err := m.Get(caseEntry.SessionID); err != nil {
+	if _, err := m.Get(caseEntry.SessionID()); err != nil {
 		t.Errorf("CASE session was closed by ClosePASESessions: %v", err)
 	}
 }
@@ -586,8 +586,8 @@ func TestOpenFromPase_AllocatesDistinctIDs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second OpenFromPase: %v", err)
 	}
-	if e1.SessionID == e2.SessionID {
-		t.Fatalf("both calls returned the same SessionID %d", e1.SessionID)
+	if e1.SessionID() == e2.SessionID() {
+		t.Fatalf("both calls returned the same SessionID %d", e1.SessionID())
 	}
 }
 
@@ -604,12 +604,12 @@ func TestOpenFromPase_RegisteredInManager(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
-	got, err := m.Get(e.SessionID)
+	got, err := m.Get(e.SessionID())
 	if err != nil {
-		t.Fatalf("Get(%d): %v", e.SessionID, err)
+		t.Fatalf("Get(%d): %v", e.SessionID(), err)
 	}
-	if got.SessionID != e.SessionID {
-		t.Errorf("Get returned entry with SessionID %d, want %d", got.SessionID, e.SessionID)
+	if got.SessionID() != e.SessionID() {
+		t.Errorf("Get returned entry with SessionID %d, want %d", got.SessionID(), e.SessionID())
 	}
 }
 
@@ -665,7 +665,7 @@ func TestManager_ReleaseID_DoesNotReleaseRealSession(t *testing.T) {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
 	// Releasing a stake whose id holds a real session must be a no-op.
-	m.ReleaseStake(operational.Stake{ID: e.SessionID})
+	m.ReleaseStake(operational.Stake{ID: e.SessionID()})
 	if m.Active() != 1 {
 		t.Fatalf("Active() = %d after ReleaseStake on live session, want 1", m.Active())
 	}
@@ -723,8 +723,8 @@ func TestManager_OpenFromPase_MultipleSessionsActive(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OpenFromPase #%d: %v", i, err)
 		}
-		if e.AttestationChallenge == nil || len(e.AttestationChallenge) != 16 {
-			t.Errorf("#%d: AttestationChallenge len=%d, want 16", i, len(e.AttestationChallenge))
+		if e.AttestationChallenge() == nil || len(e.AttestationChallenge()) != 16 {
+			t.Errorf("#%d: AttestationChallenge len=%d, want 16", i, len(e.AttestationChallenge()))
 		}
 	}
 	if m.Active() != 5 {
@@ -812,7 +812,7 @@ func TestManager_OpenFromSigmaWithID_HonoursPeerCap(t *testing.T) {
 	if m.Active() != operational.MaxSessionsPerPeer {
 		t.Fatalf("Active() = %d, want %d (all retained)", m.Active(), operational.MaxSessionsPerPeer)
 	}
-	if _, err := m.Get(first.SessionID); err != nil {
+	if _, err := m.Get(first.SessionID()); err != nil {
 		t.Fatalf("first session must survive the peer's later sessions: %v", err)
 	}
 
@@ -827,10 +827,10 @@ func TestManager_OpenFromSigmaWithID_HonoursPeerCap(t *testing.T) {
 	if m.Active() != operational.MaxSessionsPerPeer {
 		t.Fatalf("Active() = %d, want %d (least recently active evicted)", m.Active(), operational.MaxSessionsPerPeer)
 	}
-	if _, err := m.Get(first.SessionID); err == nil {
+	if _, err := m.Get(first.SessionID()); err == nil {
 		t.Error("least recently active session must be evicted but Get returned nil error")
 	}
-	if _, err := m.Get(last.SessionID); err != nil {
+	if _, err := m.Get(last.SessionID()); err != nil {
 		t.Errorf("new session must be live: %v", err)
 	}
 }
@@ -876,13 +876,13 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OpenFromSigma: %v", err)
 		}
-		if err := m.Close(e.SessionID); err != nil {
+		if err := m.Close(e.SessionID()); err != nil {
 			t.Fatalf("Close: %v", err)
 		}
 
 		ids := seen(c)
-		if len(ids) != 1 || ids[0] != e.SessionID {
-			t.Fatalf("hook ids = %v, want [%d]", ids, e.SessionID)
+		if len(ids) != 1 || ids[0] != e.SessionID() {
+			t.Fatalf("hook ids = %v, want [%d]", ids, e.SessionID())
 		}
 		if m.Active() != 0 {
 			t.Fatalf("Active() = %d, want 0", m.Active())
@@ -910,8 +910,8 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		}
 
 		ids := seen(c)
-		if len(ids) != 1 || ids[0] != target.SessionID {
-			t.Fatalf("hook ids = %v, want [%d]", ids, target.SessionID)
+		if len(ids) != 1 || ids[0] != target.SessionID() {
+			t.Fatalf("hook ids = %v, want [%d]", ids, target.SessionID())
 		}
 		// Bystander is still alive.
 		if m.Active() != 1 {
@@ -938,11 +938,11 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 			t.Fatalf("hook fires = %d, want 2; ids=%v", len(ids), ids)
 		}
 		got := map[uint16]bool{uint16(ids[0]): true, uint16(ids[1]): true}
-		if !got[uint16(f1a.SessionID)] || !got[uint16(f1b.SessionID)] {
-			t.Fatalf("hook ids = %v, want %d and %d", ids, f1a.SessionID, f1b.SessionID)
+		if !got[uint16(f1a.SessionID())] || !got[uint16(f1b.SessionID())] {
+			t.Fatalf("hook ids = %v, want %d and %d", ids, f1a.SessionID(), f1b.SessionID())
 		}
 		// Fabric-2 session must still be reachable.
-		if _, err := m.Get(f2.SessionID); err != nil {
+		if _, err := m.Get(f2.SessionID()); err != nil {
 			t.Fatalf("fabric-2 session gone: %v", err)
 		}
 		if m.Active() != 1 {
@@ -980,8 +980,8 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		}
 
 		ids := seen(c)
-		if len(ids) != 1 || ids[0] != first.SessionID {
-			t.Fatalf("hook ids = %v, want [%d]", ids, first.SessionID)
+		if len(ids) != 1 || ids[0] != first.SessionID() {
+			t.Fatalf("hook ids = %v, want [%d]", ids, first.SessionID())
 		}
 		if m.Active() != operational.MaxSessionsPerPeer {
 			t.Fatalf("Active() = %d, want %d", m.Active(), operational.MaxSessionsPerPeer)
@@ -1017,8 +1017,8 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		}
 
 		ids := seen(c)
-		if len(ids) != 1 || ids[0] != first.SessionID {
-			t.Fatalf("hook ids = %v, want [%d]", ids, first.SessionID)
+		if len(ids) != 1 || ids[0] != first.SessionID() {
+			t.Fatalf("hook ids = %v, want [%d]", ids, first.SessionID())
 		}
 		if m.Active() != operational.MaxSessionsPerPeer {
 			t.Fatalf("Active() = %d, want %d", m.Active(), operational.MaxSessionsPerPeer)
@@ -1033,7 +1033,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 
 		e, _ := openSigmaFresh(m, 1, 0x10, 0x20, keys)
 		// Must not panic.
-		_ = m.Close(e.SessionID)
+		_ = m.Close(e.SessionID())
 		m.CloseFabric(99)
 		m.ClosePeerLostBefore(1, 0x20, m.RegistrationCount())
 
@@ -1044,7 +1044,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		m.OnSessionClose(nil)
 
 		e2, _ := openSigmaFresh(m, 2, 0x10, 0x30, keys)
-		_ = m.Close(e2.SessionID)
+		_ = m.Close(e2.SessionID())
 		if len(seen(c)) != 0 {
 			t.Fatalf("hook called after cleared: %v", seen(c))
 		}
@@ -1086,25 +1086,25 @@ func TestManager_CloseFabricExcept_PreservesExceptSession(t *testing.T) {
 	}
 
 	// Preserve e20 (the "invoking session"); close e10 and e30.
-	m.CloseFabricExcept(1, e20.SessionID)
+	m.CloseFabricExcept(1, e20.SessionID())
 
 	// e10 and e30 must be gone.
-	if _, err := m.Get(e10.SessionID); err == nil {
+	if _, err := m.Get(e10.SessionID()); err == nil {
 		t.Errorf("Get(e10) = nil error, want ErrSessionNotFound after CloseFabricExcept")
 	}
-	if _, err := m.Get(e30.SessionID); err == nil {
+	if _, err := m.Get(e30.SessionID()); err == nil {
 		t.Errorf("Get(e30) = nil error, want ErrSessionNotFound after CloseFabricExcept")
 	}
 
 	// e20 (the excepted session) must survive.
-	if got, err := m.Get(e20.SessionID); err != nil {
+	if got, err := m.Get(e20.SessionID()); err != nil {
 		t.Errorf("Get(e20) = %v, want hit — excepted session must survive", err)
-	} else if got.SessionID != e20.SessionID {
-		t.Errorf("Get(e20) returned SessionID %d, want %d", got.SessionID, e20.SessionID)
+	} else if got.SessionID() != e20.SessionID() {
+		t.Errorf("Get(e20) returned SessionID %d, want %d", got.SessionID(), e20.SessionID())
 	}
 
 	// The fabric-2 session must be untouched.
-	if got, err := m.Get(ef2.SessionID); err != nil {
+	if got, err := m.Get(ef2.SessionID()); err != nil {
 		t.Errorf("Get(ef2) = %v, want hit — different-fabric session must survive", err)
 	} else if got.FabricIndex() != 2 {
 		t.Errorf("ef2.FabricIndex() = %d, want 2", got.FabricIndex())
@@ -1133,7 +1133,7 @@ func TestManager_CloseFabricExcept_ZeroExcept_ClosesAll(t *testing.T) {
 	if m.Active() != 1 {
 		t.Fatalf("Active() = %d, want 1 (only fabric-2 session survives)", m.Active())
 	}
-	if got, err := m.Get(ef2.SessionID); err != nil {
+	if got, err := m.Get(ef2.SessionID()); err != nil {
 		t.Errorf("Get(ef2) = %v, want hit", err)
 	} else if got.FabricIndex() != 2 {
 		t.Errorf("ef2.FabricIndex() = %d, want 2", got.FabricIndex())
@@ -1182,8 +1182,8 @@ func TestManager_ConcurrentOpenCloseGet(t *testing.T) {
 			if e == nil {
 				return
 			}
-			_, _ = m.Get(e.SessionID)
-			_ = m.Close(e.SessionID)
+			_, _ = m.Get(e.SessionID())
+			_ = m.Close(e.SessionID())
 		}(i)
 	}
 	wg.Wait()
@@ -1208,7 +1208,7 @@ func TestEntry_FabricIndex_RaceAgainstAdopt(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for i := range 500 {
-			entry, gerr := m.Get(e.SessionID)
+			entry, gerr := m.Get(e.SessionID())
 			if gerr != nil {
 				continue
 			}
@@ -1219,7 +1219,7 @@ func TestEntry_FabricIndex_RaceAgainstAdopt(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for i := range 500 {
-			_ = m.AdoptFabricIndex(e.SessionID, datatype.FabricIndex(i%8+1))
+			_ = m.AdoptFabricIndex(e.SessionID(), datatype.FabricIndex(i%8+1))
 		}
 	}()
 	wg.Wait()
@@ -1259,17 +1259,17 @@ func TestOpenFromSigmaWithID_StampsAttestationChallenge(t *testing.T) {
 	}
 
 	// AttestationChallenge must be set and match the input key material.
-	if len(entry.AttestationChallenge) == 0 {
+	if len(entry.AttestationChallenge()) == 0 {
 		t.Fatal("AttestationChallenge is nil/empty")
 	}
 	wantAC := keys.AttestationChallenge[:]
-	if !bytes.Equal(entry.AttestationChallenge, wantAC) {
-		t.Fatalf("AttestationChallenge = %x, want %x", entry.AttestationChallenge, wantAC)
+	if !bytes.Equal(entry.AttestationChallenge(), wantAC) {
+		t.Fatalf("AttestationChallenge = %x, want %x", entry.AttestationChallenge(), wantAC)
 	}
 
 	// Defensive copy: mutating the original keys must not affect the entry.
 	keys.AttestationChallenge[0] ^= 0xFF
-	if bytes.Equal(entry.AttestationChallenge, keys.AttestationChallenge[:]) {
+	if bytes.Equal(entry.AttestationChallenge(), keys.AttestationChallenge[:]) {
 		t.Fatal("AttestationChallenge is aliased to keys — must be a defensive copy")
 	}
 }
@@ -1305,14 +1305,14 @@ func TestOpenFromPaseWithID_UsesPreallocatedSlot(t *testing.T) {
 	}
 	peerSessionID := uint16(0xBEEF)
 
-	entry, err := m.OpenFromPase(preStake, 0, 0, datatype.SessionID(peerSessionID), secret)
+	entry, err := m.OpenFromPase(preStake, 0, 0, datatype.SessionID(peerSessionID), secret, nil)
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
 
 	// The returned entry must use the pre-allocated id.
-	if entry.SessionID != preStake.ID {
-		t.Fatalf("SessionID = %d, want pre-allocated %d", entry.SessionID, preStake.ID)
+	if entry.SessionID() != preStake.ID {
+		t.Fatalf("SessionID = %d, want pre-allocated %d", entry.SessionID(), preStake.ID)
 	}
 
 	// The session must be findable under the pre-allocated id.
@@ -1320,8 +1320,8 @@ func TestOpenFromPaseWithID_UsesPreallocatedSlot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get(%d): %v", preStake.ID, err)
 	}
-	if got.SessionID != preStake.ID {
-		t.Fatalf("Get returned SessionID %d, want %d", got.SessionID, preStake.ID)
+	if got.SessionID() != preStake.ID {
+		t.Fatalf("Get returned SessionID %d, want %d", got.SessionID(), preStake.ID)
 	}
 
 	// PASE sessions are pre-fabric: FabricIndex must be 0.
@@ -1330,8 +1330,8 @@ func TestOpenFromPaseWithID_UsesPreallocatedSlot(t *testing.T) {
 	}
 
 	// AttestationChallenge must be set (16 bytes from HKDF).
-	if len(entry.AttestationChallenge) != 16 {
-		t.Fatalf("AttestationChallenge len = %d, want 16", len(entry.AttestationChallenge))
+	if len(entry.AttestationChallenge()) != 16 {
+		t.Fatalf("AttestationChallenge len = %d, want 16", len(entry.AttestationChallenge()))
 	}
 }
 
@@ -1346,7 +1346,7 @@ func TestOpenFromPaseWithID_EmptySecretRejects(t *testing.T) {
 		t.Fatalf("AllocateStake: %v", err)
 	}
 
-	_, err = m.OpenFromPase(preStake, 0, 0, 0, []byte{})
+	_, err = m.OpenFromPase(preStake, 0, 0, 0, []byte{}, nil)
 	if err == nil {
 		t.Fatal("expected error for empty secret, got nil")
 	}
@@ -1379,7 +1379,7 @@ func TestOpenFromPaseWithID_SecondSessionNotColliding(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AllocateStake (first): %v", err)
 	}
-	_, err = m.OpenFromPase(stake1, 0, 0, 0x1234, secret)
+	_, err = m.OpenFromPase(stake1, 0, 0, 0x1234, secret, nil)
 	if err != nil {
 		t.Fatalf("OpenFromPase (first): %v", err)
 	}
@@ -1394,7 +1394,7 @@ func TestOpenFromPaseWithID_SecondSessionNotColliding(t *testing.T) {
 	}
 
 	secret[0] ^= 0xFF // different secret for second session
-	_, err = m.OpenFromPase(stake2, 0, 0, 0x5678, secret)
+	_, err = m.OpenFromPase(stake2, 0, 0, 0x5678, secret, nil)
 	if err != nil {
 		t.Fatalf("OpenFromPase (second): %v", err)
 	}
@@ -1453,7 +1453,7 @@ func TestManagerGetRejectsReservedButUnestablishedID(t *testing.T) {
 	for i := range secret {
 		secret[i] = byte(i + 3)
 	}
-	if _, err := m.OpenFromPase(stake, 0, 0, 0x1234, secret); err != nil {
+	if _, err := m.OpenFromPase(stake, 0, 0, 0x1234, secret, nil); err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
 	if _, err := m.Get(stake.ID); err != nil {
@@ -1494,12 +1494,12 @@ func TestManager_AttestationChallengeFor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
-	got, ok := m.AttestationChallengeFor(e.SessionID)
-	if !ok || len(got) != 16 || !bytes.Equal(got, e.AttestationChallenge) {
+	got, ok := m.AttestationChallengeFor(e.SessionID())
+	if !ok || len(got) != 16 || !bytes.Equal(got, e.AttestationChallenge()) {
 		t.Fatalf("AttestationChallengeFor = %x, %v; want the session's 16-byte challenge", got, ok)
 	}
 	got[0] ^= 0xFF
-	if again, _ := m.AttestationChallengeFor(e.SessionID); again[0] == got[0] {
+	if again, _ := m.AttestationChallengeFor(e.SessionID()); again[0] == got[0] {
 		t.Fatal("the returned challenge aliases the session's")
 	}
 	if _, ok := m.AttestationChallengeFor(0xFFFE); ok {
@@ -1518,12 +1518,12 @@ func TestManager_AttestationChallengeFor_PASE(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	e, err := m.OpenFromPase(stake, 0, 0, 0x2222, []byte("shared-secret"))
+	e, err := m.OpenFromPase(stake, 0, 0, 0x2222, []byte("shared-secret"), nil)
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
 	got, ok := m.AttestationChallengeFor(stake.ID)
-	if !ok || len(got) != 16 || !bytes.Equal(got, e.AttestationChallenge) {
-		t.Fatalf("AttestationChallengeFor = %x, %v; want the PASE session's 16-byte challenge %x", got, ok, e.AttestationChallenge)
+	if !ok || len(got) != 16 || !bytes.Equal(got, e.AttestationChallenge()) {
+		t.Fatalf("AttestationChallengeFor = %x, %v; want the PASE session's 16-byte challenge %x", got, ok, e.AttestationChallenge())
 	}
 }

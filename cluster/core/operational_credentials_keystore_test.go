@@ -119,7 +119,7 @@ func TestOpcredsKeystore_UpdateNOCExpiryRestoresTheKey(t *testing.T) {
 			commitForTest(t, oc)
 			ks := oc.Keystore()
 			oldPub := nocPublicKey(ctx, t, st, idx)
-			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
 			resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
 			if err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
@@ -159,7 +159,7 @@ func TestOpcredsKeystore_RestartWithAPendingKey(t *testing.T) {
 			_, rootPriv, committed := commissionTestFabric(ctx, t, oc)
 			commitForTest(t, oc)
 			oldPub := nocPublicKey(ctx, t, st, committed)
-			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: committed, FabricFiltered: true})
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: committed, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
 			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 				t.Fatalf("UpdateNOC = %+v, %v", resp, err)
@@ -417,7 +417,7 @@ func TestOpcredsKeystore_HostKeystoreKeepsTheKey(t *testing.T) {
 			if !signsWith(t, ks.Signer(idx), nocPublicKey(ctx, t, st, idx)) {
 				t.Fatal("the committed fabric does not sign through the host keystore")
 			}
-			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
 			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 				t.Fatalf("UpdateNOC = %+v, %v", resp, err)
@@ -472,7 +472,7 @@ func TestOpcredsKeystore_CSRForAnotherTargetDrawsANewPair(t *testing.T) {
 	}
 	_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 	commitForTest(t, oc)
-	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	oc.ReplaceFailSafeForTest(armedFailSafe(idx))
 	oc.ClearPendingState()
 
@@ -553,7 +553,7 @@ func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 				_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 				if update {
 					commitForTest(t, oc)
-					fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+					fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 					nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
 					if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 						t.Fatalf("UpdateNOC = %+v, %v", resp, err)
@@ -662,7 +662,7 @@ func TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore(t *testing.T) 
 	_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 	commitForTest(t, oc)
 	oldNOC := nocPublicKey(ctx, t, st, idx)
-	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
 	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 		t.Fatalf("UpdateNOC = %+v, %v", resp, err)
@@ -735,11 +735,11 @@ func TestOpcredsKeystore_KeyCommittedWithItsRow(t *testing.T) {
 			st.stuck = first
 
 			oc.ReplaceFailSafeForTest(armedFailSafe(first))
-			_, _, second := commissionTestFabric(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: first, FabricFiltered: true}), t, oc)
+			_, _, second := commissionTestFabric(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: first, FabricFiltered: true}), t, oc)
 			ks := oc.Keystore()
 			pub := nocPublicKey(ctx, t, st, second)
 			var commitErr error
-			accessing := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: first, FabricFiltered: true})
+			accessing := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: first, FabricFiltered: true})
 			oc.CommitFailSafe(accessing, func(commit func(context.Context) error) { commitErr = commit(accessing) })
 			if commitErr == nil {
 				t.Fatal("the commit answered success although the second row did not commit")

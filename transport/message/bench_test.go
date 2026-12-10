@@ -35,7 +35,7 @@ func benchSecuredHeaderBytes() []byte {
 		MessageCounter:  0x00A0B0C0,
 		HasSourceNodeID: true,
 		SourceNodeID:    0x00DE000000000001,
-		SessionType:     SessionUnsecured,
+		SessionType:     SessionUnicast,
 	}.marshal()
 }
 
@@ -99,7 +99,7 @@ func BenchmarkMarshalHeader(b *testing.B) {
 		MessageCounter:  0x00A0B0C0,
 		HasSourceNodeID: true,
 		SourceNodeID:    0x00DE000000000001,
-		SessionType:     SessionUnsecured,
+		SessionType:     SessionUnicast,
 	}
 	b.ReportAllocs()
 	b.ResetTimer()

@@ -50,13 +50,13 @@ func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *test
 			return wireArm(ctx, r)
 		}, true},
 		{"ArmFailSafe over CASE of the added fabric", func(ctx context.Context, r failSafeRig, idx uint8) error {
-			return wireArm(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(idx), FabricFiltered: true}), r)
+			return wireArm(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(idx), FabricFiltered: true}), r)
 		}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+				ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 				clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 				st := memstore.New()
 				atRollback, release := make(chan struct{}), make(chan struct{})
@@ -108,7 +108,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *test
 func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 		clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 		st := memstore.New()
 		var hold atomic.Bool
@@ -140,7 +140,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing
 		armed := make(chan struct{})
 		go func() {
 			defer close(armed)
-			resp, armErr = r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+			resp, armErr = r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		}()
 		synctest.Wait()
 		close(release)

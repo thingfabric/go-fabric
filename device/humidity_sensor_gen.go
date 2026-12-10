@@ -27,7 +27,7 @@ func HumiditySensorType() *Type { return typeHumiditySensor.clone() }
 // typeHumiditySensor holds [HumiditySensorType]'s cluster requirements.
 var typeHumiditySensor = Type{
 	ID: HumiditySensorID, Name: "HumiditySensor", Revision: HumiditySensorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

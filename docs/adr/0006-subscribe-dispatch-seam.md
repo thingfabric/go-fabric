@@ -38,6 +38,10 @@ handler. It chains four coherent concerns in one function:
    ack counter refresh (`LookupAndDischarge`), `sendReplyReliable`,
    `TouchLastReport`, final diagnostic log.
 
+*Note, 2026-12-10:* since v0.38 (review #163) `LookupAndDischarge`, here
+and in section 4, is `AckTracker.Discharge(key mrp.ExchangeKey)`; the ADR
+keeps the name it was decided under.
+
 The reassessment (Area 7) identified this as the residual W4 item not
 reached by the ADR 0031 extraction: `handleIMOpcode` was decomposed but
 `handleSubscribeRequest` retained its `gocognit,gocyclo,funlen`

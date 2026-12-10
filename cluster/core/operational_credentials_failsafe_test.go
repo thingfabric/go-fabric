@@ -82,7 +82,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsAllPendingFields(t *testing.T) {
 	oc, _ := opcredsWithFakeStore(t)
 	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	// CSRRequest populates pendingPrivKey + pendingCSRNonce + pendingCSRSessionID.
 	csrNonce := make([]byte, 32)
 	for i := range csrNonce {
@@ -164,7 +164,7 @@ func TestOpcreds_OnFailSafeExpiry_WiredViaGeneralCommissioning(t *testing.T) {
 			oc.OnFailSafeExpiry(ctx, fabricIndex)
 		})
 
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 		// Arm with a 1-second window.
 		_, armErr := gc.MatterInvoke(ctx, 0x00,
 			gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1})

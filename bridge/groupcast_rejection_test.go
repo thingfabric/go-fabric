@@ -87,8 +87,10 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 		// its own address under key set 0x0051, and key set 0x0053 (key Z)
 		// that no group is mapped to.
 		fabric2 := addHarnessFabric(t, gh.store, rejectionFabricID, rejectionCompressedID)
-		admin2 := im.WithAuthority(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric2, NodeID: harnessControllerNodeID, FabricFiltered: true}),
-			func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
+		admin2 := im.WithAuthority(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric2, NodeID: harnessControllerNodeID, FabricFiltered: true}),
+			func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
+				return im.StatusSuccess
+			})
 		keyY := bytes.Repeat([]byte{0x9E}, 16)
 		keyZ := bytes.Repeat([]byte{0xAF}, 16)
 		for _, req := range []groupcastdef.JoinGroupRequest{

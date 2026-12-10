@@ -31,7 +31,7 @@ func ExtendedColorLightType() *Type { return typeExtendedColorLight.clone() }
 // typeExtendedColorLight holds [ExtendedColorLightType]'s cluster requirements.
 var typeExtendedColorLight = Type{
 	ID: ExtendedColorLightID, Name: "ExtendedColorLight", Revision: ExtendedColorLightRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Base: "ColorTemperatureLight",
 	Servers: []ClusterRequirement{
 		{

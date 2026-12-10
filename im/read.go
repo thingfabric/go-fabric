@@ -85,7 +85,7 @@ type ReadRequest struct {
 	EventRequests     []ConcreteEventPath
 	// EventFilters carries per-source minimum-event-number hints per
 	// Matter §10.6.4 EventFilterIB. The bridge skips events with
-	// Number < EventMin in BuildEventReports (EventMin is an inclusive
+	// Number < EventMin in [NewEventReports] (EventMin is an inclusive
 	// lower bound — see [EventLog.Query]).
 	EventFilters       []EventMinimumNumber
 	FabricFiltered     bool
@@ -587,7 +587,7 @@ func (rep AttributeReport) failure() AttributeReport {
 // AddNOC adopted the session onto the new fabric (matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:189-191 keys the
 // implicit Administer grant on the auth mode, not on the fabric), so the
-// bypass is keyed on the subject's auth mode alone ([contract.AuthModePASE]):
+// bypass is keyed on the subject's auth mode alone ([datatype.AuthModePASE]):
 // a request without a fabric that is not PASE, and the zero subject, are
 // refused (checkSubjectACL). Mirrors matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts:238-274
@@ -632,7 +632,7 @@ func DataVersionFiltersFor(filters []DataVersionFilter, localNodeID datatype.Nod
 	return out
 }
 
-// EventFiltersFor returns the one EventFilterIB that applies to the node
+// eventFiltersFor returns the one EventFilterIB that applies to the node
 // whose operational node id on the accessing fabric is localNodeID: the
 // first filter without a NodeID or with NodeID == localNodeID, as a
 // one-element slice, or nil when none applies. The rest are ignored. Pass
@@ -642,7 +642,7 @@ func DataVersionFiltersFor(filters []DataVersionFilter, localNodeID datatype.Nod
 // packages/protocol/src/action/server/EventReadResponse.ts:68-77 (the
 // first matching filter sets #eventMinVersion, then break; nodeId is
 // UNSPECIFIED_NODE_ID without a fabric). Review 2026-11 W2-wire-05.
-func EventFiltersFor(filters []EventMinimumNumber, localNodeID datatype.NodeID) []EventMinimumNumber {
+func eventFiltersFor(filters []EventMinimumNumber, localNodeID datatype.NodeID) []EventMinimumNumber {
 	for _, f := range filters {
 		if !f.HasNodeID || f.NodeID == localNodeID {
 			return []EventMinimumNumber{f}
@@ -653,7 +653,7 @@ func EventFiltersFor(filters []EventMinimumNumber, localNodeID datatype.NodeID) 
 
 // minEventNumberFromFilters returns the event-number floor of filters: the
 // EventMin of the first entry, 0 (no filtering) when filters is empty. The
-// caller selects the entry for this node with [EventFiltersFor]; any event
+// caller selects the entry for this node with eventFiltersFor; any event
 // whose Number is below the floor is already known to the controller
 // (EventMin is an inclusive lower bound — see [EventLog.Query]). Mirrors
 // matter.js EventReadResponse.ts:68-77 (one filter applies) and
@@ -666,7 +666,7 @@ func minEventNumberFromFilters(filters []EventMinimumNumber) datatype.EventNumbe
 	return filters[0].EventMin
 }
 
-// BuildEventReports evaluates paths against log and returns a slice of
+// buildEventReports evaluates paths against log and returns a slice of
 // [EventReport] suitable for embedding into a [ReportData].
 //
 // This is the event-only counterpart of [HandleReadRequest] for
@@ -683,18 +683,15 @@ func minEventNumberFromFilters(filters []EventMinimumNumber) datatype.EventNumbe
 //
 // filters carries the EventFilterIB minimum-event-number constraint for
 // this node (Matter §10.6.9), selected from the request's with
-// [EventFiltersFor]. Pass nil to return all buffered events. The first
+// eventFiltersFor. Pass nil to return all buffered events. The first
 // entry's EventMin is the INCLUSIVE lower bound — events with Number <
 // minNumber are excluded.
 // The returned [EventReport].Timestamp is sourced from
 // [EventRecord].EpochMS (POSIX milliseconds — Matter §10.6.6.1
 // EpochTimestamp, encoded at tag 3), matching the millisecond timestamp
 // the subscribe path emits so the same event reads identically live and
-// out-of-band.
-//
-// Callers that have a [ReadRequest] available should prefer the
-// [HandleReadEventRequest] wrapper.
-func BuildEventReports(paths []ConcreteEventPath, log *EventLog, filters []EventMinimumNumber) []EventReport {
+// out-of-band. [NewEventReports] is its one caller.
+func buildEventReports(paths []ConcreteEventPath, log *EventLog, filters []EventMinimumNumber) []EventReport {
 	if log == nil || len(paths) == 0 {
 		return nil
 	}
@@ -733,7 +730,7 @@ func BuildEventReports(paths []ConcreteEventPath, log *EventLog, filters []Event
 	// independently ascending runs. The wire order must be globally
 	// ascending: matter.js registers the allowed paths first and then
 	// walks the occurrence store exactly once
-	// (packages/protocol/src/action/server/EventReadResponse.ts:334
+	// (packages/protocol/src/action/server/EventReadResponse.ts:335
 	// #readAllowedEvents), so a controller that tracks the last
 	// EventNumber it saw never observes a descending step.
 	slices.SortFunc(out, func(a, b EventReport) int {
@@ -745,11 +742,12 @@ func BuildEventReports(paths []ConcreteEventPath, log *EventLog, filters []Event
 // EventPathsForNode returns the event paths that select this node's
 // events: a path naming another node is left out, the node of a path
 // naming this node (localNodeID, its id on the session's fabric, 0
-// without one) is cleared, a path naming no node is kept. The caller
-// hands the result to [BuildEventReports] and to a subscription's stored
-// paths ([ConcreteEventPath.Matches] does not look at the node), and the
-// request's own paths to [DeniedEventPathStatuses], which answers a
-// concrete path naming another node. Mirrors matter.js
+// without one) is cleared, a path naming no node is kept.
+// [NewEventReports] hands the result to buildEventReports and the
+// request's own paths to deniedEventPathStatuses, which answers a
+// concrete path naming another node; a subscription's stored paths take
+// the result directly ([ConcreteEventPath.Matches] does not look at the
+// node). Mirrors matter.js
 // packages/protocol/src/action/server/EventReadResponse.ts:138-140 and
 // :159-162 at db021da0 (#addWildcard / #addConcrete: a path naming
 // another node registers nothing), the node id per DataResponse.ts:57-62;
@@ -772,24 +770,51 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 	return out
 }
 
-// HandleReadEventRequest evaluates the EventRequests in req against
-// log and returns a slice of EventReports suitable for embedding into a
-// ReportData.
+// NewEventReports is the event half of a Read and of a priming report:
+// the one way to read events out of log for a subject. It runs the steps
+// in a fixed order, each described at its function:
 //
-// This is a thin wrapper around [BuildEventReports] that extracts the
-// EventRequests and EventFilters from the supplied [ReadRequest]. The
-// event-only core logic lives in [BuildEventReports]; this wrapper
-// exists so call sites that already hold a [ReadRequest] (e.g. the
-// read-opcode handler) do not need to unpack the path slice manually.
+//  1. the node: a path naming another node selects no event, the node of
+//     a path naming this node is cleared ([EventPathsForNode]), this
+//     node's id being auth.Subject.LocalNodeID;
+//  2. the filter: the one EventFilterIB that applies to this node
+//     (eventFiltersFor);
+//  3. the build: the log's records the paths select from that floor on,
+//     de-duplicated and in ascending event-number order
+//     (buildEventReports);
+//  4. the ACL verdict: each event at its read privilege, and the
+//     fabric-sensitive drop ([AuthorizeEventReports]);
+//  5. the statuses of the request's concrete paths the subject may not
+//     read, that do not exist or that name another node
+//     (deniedEventPathStatuses).
 //
-// Mirrors matter.js packages/protocol/src/action/server/EventReadResponse.ts
-// (EventReadResponse.process) for the request-level dispatch and
-// matter.js packages/protocol/src/events/OccurrenceManager.ts:250-285 at
-// db91886c (get) for the log query (review II, R2-P6-doc-0703). Passes req.EventFilters to [BuildEventReports]
-// for minimum-event-number gating; the caller selects them for this node
-// with [EventFiltersFor] first.
-func HandleReadEventRequest(req ReadRequest, log *EventLog) []EventReport {
-	return BuildEventReports(req.EventRequests, log, req.EventFilters)
+// paths and filters are the request's own (EventRequests and
+// EventFilters), unmodified. statuses come before events on the wire; a
+// re-established subscription's priming report leaves statuses out. A
+// zero auth reads no event: the ACL verdict grants nothing without a
+// Checker to a subject that is not PASE.
+//
+// Mirrors matter.js
+// packages/protocol/src/action/server/EventReadResponse.ts:63-102 at
+// db91886c (process): the first EventFilterIB for this node sets the
+// floor (:68-77), each path is registered or answered with its status
+// (:84-95), then the allowed events are read (:97-101), statuses before
+// values. Two differences in form: matter.js checks
+// access while it registers a path (#addConcrete :204-207 and :220-225,
+// #addEventForWildcard :305-311) and walks the log once
+// (#readAllowedEvents :335-367 over
+// packages/protocol/src/events/OccurrenceManager.ts:250-285, get),
+// where this function queries the log per path, sorts, and judges each
+// record (review II, R2-P6-doc-0703). One difference in result, without
+// effect at this pin: the fabric-filtered rule for a fabric-scoped event
+// that is not fabric-sensitive (:353-364) is not carried (R2-P6-par-0444).
+func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLog, paths []ConcreteEventPath, filters []EventMinimumNumber) (statuses, events []EventReport) {
+	localNodeID := auth.Subject.LocalNodeID
+	selected := EventPathsForNode(paths, localNodeID)
+	floor := eventFiltersFor(filters, localNodeID)
+	events = AuthorizeEventReports(ctx, auth, buildEventReports(selected, log, floor))
+	statuses = deniedEventPathStatuses(ctx, auth, paths)
+	return statuses, events
 }
 
 // EventReadAuthorizer bundles the accessing subject + ACL checker used to gate
@@ -837,7 +862,7 @@ func (a EventReadAuthorizer) Allows(ctx context.Context, endpoint datatype.Endpo
 }
 
 // allowsAt is Allows at privilege.
-func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege uint8) bool {
+func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege datatype.Privilege) bool {
 	// PASE is the only implicit grant: matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191
 	// keys it on `authMode === Pase && isCommissioning`, never on a
@@ -855,7 +880,7 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 // read and drops fabric-sensitive records that belong to another fabric.
 // Denied paths/records are SILENTLY OMITTED — a wildcard event read discloses
 // only authorized events (Matter §8.4.3.2), never an error status. A PASE
-// subject ([contract.AuthModePASE], also once AddNOC adopted it onto a
+// subject ([datatype.AuthModePASE], also once AddNOC adopted it onto a
 // fabric) passes the ACL gate (a) for every event; a subject that is not
 // PASE reads none without a Checker or an accessing fabric. The
 // fabric-sensitive drop (b) applies to every session.
@@ -1033,7 +1058,7 @@ func DedupAttributePaths(paths []ConcreteAttributePath) []ConcreteAttributePath 
 	return out
 }
 
-// DeniedEventPathStatuses returns an UNSUPPORTED_ACCESS EventStatusIB for
+// deniedEventPathStatuses returns an UNSUPPORTED_ACCESS EventStatusIB for
 // every concrete event path (endpoint, cluster and event named) whose
 // events the subject may not read. A denied concrete path is answered with
 // its status, a denied wildcard is skipped silently — matter.js
@@ -1054,8 +1079,7 @@ func DedupAttributePaths(paths []ConcreteAttributePath) []ConcreteAttributePath 
 // any other check, as
 // matter.js's #addConcrete does (EventReadResponse.ts:159-162 at
 // db91886c); [EventPathsForNode] keeps its events out of the report.
-func DeniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, paths []ConcreteEventPath) []EventReport {
-	const privilegeView uint8 = 1
+func deniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, paths []ConcreteEventPath) []EventReport {
 	localNodeID := auth.Subject.LocalNodeID
 	var out []EventReport
 	for _, p := range paths {
@@ -1066,7 +1090,7 @@ func DeniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, path
 		switch {
 		case p.HasNode && p.Node != localNodeID:
 			status = StatusUnsupportedNode
-		case !auth.allowsAt(ctx, p.Endpoint, p.Cluster, privilegeView):
+		case !auth.allowsAt(ctx, p.Endpoint, p.Cluster, datatype.PrivilegeView):
 			status = StatusUnsupportedAccess
 		case auth.Paths != nil && !auth.Paths.EventPathStatus(p).IsSuccess():
 			status = auth.Paths.EventPathStatus(p)

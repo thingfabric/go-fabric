@@ -263,7 +263,7 @@ func (statusOrderDispatcher) Read(_ context.Context, subject contract.Subject, p
 	}
 }
 
-func (statusOrderDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ uint8) StatusCode {
+func (statusOrderDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.Privilege) StatusCode {
 	if clusterID == 0x0300 {
 		return StatusUnsupportedAccess
 	}
@@ -290,7 +290,7 @@ func TestReadReportsStatusesFirst(t *testing.T) {
 		at(0x0300, 0x0000),
 		{Endpoint: 2, Cluster: 0x0006, HasEndpoint: true, HasCluster: true},
 	}}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	got := HandleReadRequest(ctx, &statusOrderDispatcher{}, contract.SubjectOf(ctx), req).Reports
 	type entry struct {
 		path   ConcreteAttributePath
@@ -361,7 +361,7 @@ func TestReadReportsStatusesFirstReadsEachPathOnce(t *testing.T) {
 		at(0x0300, 0x0000),
 		{Endpoint: 2, Cluster: 0x0006, HasEndpoint: true, HasCluster: true},
 	}}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	d := &checkingStatusOrderDispatcher{}
 	got := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req).Reports
 	want := []struct {

@@ -30,7 +30,7 @@ func OnOffLightType() *Type { return typeOnOffLight.clone() }
 // typeOnOffLight holds [OnOffLightType]'s cluster requirements.
 var typeOnOffLight = Type{
 	ID: OnOffLightID, Name: "OnOffLight", Revision: OnOffLightRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

@@ -6,7 +6,6 @@ package bridge
 import (
 	"log/slog"
 
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -120,7 +119,7 @@ func (b *Bridge) supersedingSubjectMatches(m *subscription.Manager, olderID, new
 		b.logSupersessionRefused(olderID, newerID, "undescribed")
 		return false
 	}
-	if d.AuthMode == contract.AuthModePASE {
+	if d.AuthMode == datatype.AuthModePASE {
 		b.logSupersessionRefused(olderID, newerID, "pase")
 		return false
 	}
@@ -129,7 +128,7 @@ func (b *Bridge) supersedingSubjectMatches(m *subscription.Manager, olderID, new
 		b.logSupersessionRefused(olderID, newerID, "no_fabric")
 		return false
 	}
-	if d.AuthMode != contract.AuthModeCASE || nodeID == 0 {
+	if d.AuthMode != datatype.AuthModeCASE || nodeID == 0 {
 		b.logSupersessionRefused(olderID, newerID, "no_subject")
 		return false
 	}

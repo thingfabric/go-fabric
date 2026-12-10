@@ -27,7 +27,7 @@ func CooktopType() *Type { return typeCooktop.clone() }
 // typeCooktop holds [CooktopType]'s cluster requirements.
 var typeCooktop = Type{
 	ID: CooktopID, Name: "Cooktop", Revision: CooktopRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "M",

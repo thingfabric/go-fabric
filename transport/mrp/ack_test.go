@@ -34,7 +34,7 @@ func TestAckTrackerOweAndPending(t *testing.T) {
 	if tracker.Pending() != 0 {
 		t.Fatalf("Pending() = %d on fresh tracker, want 0", tracker.Pending())
 	}
-	tracker.Owe(100, 0, 1, true, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}, 100, t0)
 	if tracker.Pending() != 1 {
 		t.Fatalf("Pending() = %d after Owe, want 1", tracker.Pending())
 	}
@@ -44,14 +44,14 @@ func TestAckTrackerOweAndPending(t *testing.T) {
 // (entry found), false the second (already removed), and Pending drops to 0.
 func TestAckTrackerDischarge(t *testing.T) {
 	tracker := mrp.NewAckTracker(0)
-	tracker.Owe(100, 0, 1, true, t0)
-	if !tracker.Discharge(0, 1, true) {
+	tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}, 100, t0)
+	if _, ok := tracker.Discharge(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}); !ok {
 		t.Fatal("Discharge(0, 1) = false on first call, want true")
 	}
 	if tracker.Pending() != 0 {
 		t.Fatalf("Pending() = %d after Discharge, want 0", tracker.Pending())
 	}
-	if tracker.Discharge(0, 1, true) {
+	if _, ok := tracker.Discharge(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}); ok {
 		t.Fatal("Discharge(0, 1) = true on second call, want false")
 	}
 }
@@ -61,7 +61,7 @@ func TestAckTrackerDischarge(t *testing.T) {
 func TestAckTrackerDueWithDelay(t *testing.T) {
 	const delay = 100 * time.Millisecond
 	tracker := mrp.NewAckTracker(delay)
-	tracker.Owe(100, 0, 1, true, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}, 100, t0)
 
 	// Before delay — nothing due.
 	before := tracker.Due(t0)
@@ -83,7 +83,7 @@ func TestAckTrackerDueWithDelay(t *testing.T) {
 // the tracker is empty afterwards; a second Due call returns nil.
 func TestAckTrackerDueRemovesEntries(t *testing.T) {
 	tracker := mrp.NewAckTracker(0)
-	tracker.Owe(42, 0, 7, false, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 7, Initiator: false}, 42, t0)
 
 	first := tracker.Due(t0)
 	if len(first) != 1 {
@@ -110,8 +110,8 @@ func TestAckTrackerOweFlushesTheDisplacedObligation(t *testing.T) {
 	for name, counters := range map[string][2]uint32{"newer": {100, 150}, "older": {150, 100}} {
 		t.Run(name, func(t *testing.T) {
 			tracker := mrp.NewAckTracker(delay)
-			tracker.Owe(datatype.MessageCounter(counters[0]), 0, 1, true, t0)
-			tracker.Owe(datatype.MessageCounter(counters[1]), 0, 1, true, t0)
+			tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}, datatype.MessageCounter(counters[0]), t0)
+			tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}, datatype.MessageCounter(counters[1]), t0)
 			if tracker.Pending() != 2 {
 				t.Fatalf("Pending() = %d, want 2 (the displaced one awaits its standalone ack)", tracker.Pending())
 			}
@@ -121,14 +121,14 @@ func TestAckTrackerOweFlushesTheDisplacedObligation(t *testing.T) {
 				t.Fatalf("Due(t0) = %+v, want the displaced counter %d", due, counters[0])
 			}
 			// The exchange still owes the new counter's ack, on its own role only.
-			if !tracker.Owes(0, 1, true) || tracker.Owes(0, 1, false) {
+			if !tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}) || tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: false}) {
 				t.Fatal("Owes: want the newer obligation pending for the initiator role only")
 			}
 			// The new counter is the pending one: a piggyback takes it.
-			if c, ok := tracker.LookupAndDischarge(0, 1, true); !ok || c != datatype.MessageCounter(counters[1]) {
-				t.Fatalf("LookupAndDischarge = %d, %v, want %d", c, ok, counters[1])
+			if c, ok := tracker.Discharge(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}); !ok || c != datatype.MessageCounter(counters[1]) {
+				t.Fatalf("Discharge = %d, %v, want %d", c, ok, counters[1])
 			}
-			if tracker.Pending() != 0 || tracker.Owes(0, 1, true) {
+			if tracker.Pending() != 0 || tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}) {
 				t.Fatalf("Pending() = %d after the piggyback, want 0 and nothing owed", tracker.Pending())
 			}
 		})
@@ -140,8 +140,8 @@ func TestAckTrackerOweFlushesTheDisplacedObligation(t *testing.T) {
 func TestAckTrackerOweSameCounterKeepsTheDeadline(t *testing.T) {
 	const delay = 50 * time.Millisecond
 	tracker := mrp.NewAckTracker(delay)
-	tracker.Owe(150, 0, 1, true, t0)
-	tracker.Owe(150, 0, 1, true, t0.Add(40*time.Millisecond))
+	tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}, 150, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}, 150, t0.Add(40*time.Millisecond))
 	if tracker.Pending() != 1 {
 		t.Fatalf("Pending() = %d, want 1", tracker.Pending())
 	}
@@ -156,8 +156,8 @@ func TestAckTrackerOweSameCounterKeepsTheDeadline(t *testing.T) {
 // round-trip through the tracker.
 func TestAckTrackerMultipleExchangesIndependent(t *testing.T) {
 	tracker := mrp.NewAckTracker(0)
-	tracker.Owe(100, 0, 1, true, t0)
-	tracker.Owe(200, 0, 2, false, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}, 100, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 2, Initiator: false}, 200, t0)
 
 	if tracker.Pending() != 2 {
 		t.Fatalf("Pending() = %d, want 2", tracker.Pending())
@@ -208,29 +208,29 @@ func TestAckTrackerMultipleExchangesIndependent(t *testing.T) {
 func TestAckTrackerSessionScopedExchangeCollision(t *testing.T) {
 	tracker := mrp.NewAckTracker(0)
 	const exch = uint16(5)
-	tracker.Owe(111, 10, datatype.ExchangeID(exch), true, t0)
-	tracker.Owe(222, 20, datatype.ExchangeID(exch), false, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: 10, ExchangeID: datatype.ExchangeID(exch), Initiator: true}, 111, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: 20, ExchangeID: datatype.ExchangeID(exch), Initiator: false}, 222, t0)
 
 	if got := tracker.Pending(); got != 2 {
 		t.Fatalf("Pending() = %d after two sessions on the same exchange, want 2", got)
 	}
 
 	// Discharging session 10's obligation must not touch session 20's.
-	if !tracker.Discharge(10, datatype.ExchangeID(exch), true) {
+	if _, ok := tracker.Discharge(mrp.ExchangeKey{SessionID: 10, ExchangeID: datatype.ExchangeID(exch), Initiator: true}); !ok {
 		t.Fatal("Discharge(10, 5) = false, want true (obligation existed)")
 	}
 	if got := tracker.Pending(); got != 1 {
 		t.Fatalf("Pending() = %d after Discharge(10, 5), want 1 (session 20 must survive)", got)
 	}
 
-	// LookupAndDischarge on the surviving session returns its own counter,
+	// Discharge on the surviving session returns its own counter,
 	// not session 10's (already-discharged) one.
-	counter, ok := tracker.LookupAndDischarge(20, datatype.ExchangeID(exch), false)
+	counter, ok := tracker.Discharge(mrp.ExchangeKey{SessionID: 20, ExchangeID: datatype.ExchangeID(exch), Initiator: false})
 	if !ok {
-		t.Fatal("LookupAndDischarge(20, 5) = (_, false), want (_, true)")
+		t.Fatal("Discharge(20, 5) = (_, false), want (_, true)")
 	}
 	if counter != 222 {
-		t.Errorf("LookupAndDischarge(20, 5) counter = %d, want 222 (session 20's own counter)", counter)
+		t.Errorf("Discharge(20, 5) counter = %d, want 222 (session 20's own counter)", counter)
 	}
 	if got := tracker.Pending(); got != 0 {
 		t.Fatalf("Pending() = %d after both sessions discharged, want 0", got)
@@ -246,14 +246,14 @@ func TestAckTrackerSessionScopedExchangeCollision(t *testing.T) {
 func TestAckTrackerExpediteDue(t *testing.T) {
 	const delay = 200 * time.Millisecond
 	tracker := mrp.NewAckTracker(delay)
-	tracker.Owe(100, 0, 1, true, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}, 100, t0)
 
 	// Grace window has not elapsed yet — nothing due.
 	if got := tracker.Due(t0); len(got) != 0 {
 		t.Fatalf("Due at t0 before ExpediteDue: got %d obligations, want 0", len(got))
 	}
 
-	if !tracker.ExpediteDue(0, 1, true) {
+	if !tracker.ExpediteDue(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}) {
 		t.Fatal("ExpediteDue(0, 1) = false, want true (obligation existed)")
 	}
 
@@ -269,7 +269,7 @@ func TestAckTrackerExpediteDue(t *testing.T) {
 	}
 
 	// Unknown (session, exchange) pair — no obligation to expedite.
-	if tracker.ExpediteDue(0, 999, true) {
+	if tracker.ExpediteDue(mrp.ExchangeKey{SessionID: 0, ExchangeID: 999, Initiator: true}) {
 		t.Error("ExpediteDue(0, 999) = true, want false (no obligation exists)")
 	}
 }
@@ -290,8 +290,8 @@ func TestAckTrackerRoleScopedExchangeCollision(t *testing.T) {
 		sess = uint16(3)
 		exch = uint16(5)
 	)
-	tracker.Owe(111, datatype.SessionID(sess), datatype.ExchangeID(exch), true, t0)  // exchange the bridge opened
-	tracker.Owe(222, datatype.SessionID(sess), datatype.ExchangeID(exch), false, t0) // exchange the peer opened
+	tracker.Owe(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, 111, t0)  // exchange the bridge opened
+	tracker.Owe(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: false}, 222, t0) // exchange the peer opened
 
 	if got := tracker.Pending(); got != 2 {
 		t.Fatalf("Pending() = %d for both roles on one (session, exchange), want 2", got)
@@ -311,13 +311,13 @@ func TestAckTrackerRoleScopedExchangeCollision(t *testing.T) {
 	}
 
 	// Discharging one role must leave the other intact.
-	tracker.Owe(333, datatype.SessionID(sess), datatype.ExchangeID(exch), true, t0)
-	tracker.Owe(444, datatype.SessionID(sess), datatype.ExchangeID(exch), false, t0)
-	if !tracker.Discharge(datatype.SessionID(sess), datatype.ExchangeID(exch), true) {
+	tracker.Owe(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, 333, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: false}, 444, t0)
+	if _, ok := tracker.Discharge(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}); !ok {
 		t.Fatal("Discharge(role=initiator) = false, want true")
 	}
-	counter, ok := tracker.LookupAndDischarge(datatype.SessionID(sess), datatype.ExchangeID(exch), false)
+	counter, ok := tracker.Discharge(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: false})
 	if !ok || counter != 444 {
-		t.Fatalf("LookupAndDischarge(role=responder) = (%d, %v), want (444, true)", counter, ok)
+		t.Fatalf("Discharge(role=responder) = (%d, %v), want (444, true)", counter, ok)
 	}
 }

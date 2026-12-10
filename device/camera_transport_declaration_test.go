@@ -78,7 +78,7 @@ func (transportPorts) UpdateTrigger(context.Context, zmdef.ZoneTriggerControlStr
 func (transportPorts) RemoveTrigger(context.Context, uint16) error { return nil }
 
 func peerContext() context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 }
 
 func codeOf(err error) im.StatusCode {

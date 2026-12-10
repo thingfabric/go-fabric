@@ -35,13 +35,13 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 	t.Parallel()
 	ep3, ep4 := datatype.EndpointNumber(3), datatype.EndpointNumber(4)
 	aux := []contract.ACLEntry{{
-		FabricIndex: 1, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeGroup,
+		FabricIndex: 1, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup,
 		Subjects: []uint64{0x0101}, Targets: []contract.ACLTarget{{Endpoint: &ep3}},
 	}}
 	group := func(id uint16) context.Context {
-		return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.GroupSubject{GroupID: datatype.GroupID(id), HasValidMapping: true, Endpoints: []datatype.EndpointNumber{0, 3, 4}}})
+		return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{GroupID: datatype.GroupID(id), HasValidMapping: true, Endpoints: []datatype.EndpointNumber{0, 3, 4}}})
 	}
-	check := func(stored []contract.ACLEntry, src AuxiliaryACLLister, ctx context.Context, endpoint datatype.EndpointNumber, priv uint8) im.StatusCode {
+	check := func(stored []contract.ACLEntry, src AuxiliaryACLLister, ctx context.Context, endpoint datatype.EndpointNumber, priv datatype.Privilege) im.StatusCode {
 		d := &TopologyDispatcher{topology: &Topology{}}
 		d.SetACLLister(fakeACLLister{entries: stored})
 		d.SetAuxiliaryACL(src)
@@ -58,7 +58,7 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 	for name, tc := range map[string]struct {
 		ctx      context.Context
 		endpoint datatype.EndpointNumber
-		priv     uint8
+		priv     datatype.Privilege
 	}{
 		"another endpoint":       {group(0x0101), ep4, privOperate},
 		"another group":          {group(0x0202), ep3, privOperate},
@@ -73,7 +73,7 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 		t.Errorf("unreadable auxiliary source: %v, want a denial", got)
 	}
 
-	wildcard := []contract.ACLEntry{{FabricIndex: 1, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeGroup}}
+	wildcard := []contract.ACLEntry{{FabricIndex: 1, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup}}
 	if got := check(wildcard, nil, group(0x0101), 0, privOperate); got != im.StatusSuccess {
 		t.Errorf("without the Auxiliary feature a wildcard Group entry reaches endpoint 0: got %v", got)
 	}
@@ -84,7 +84,7 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 		t.Errorf("with the Auxiliary feature a wildcard Group entry still reaches a bridged endpoint: got %v", got)
 	}
 	ep0 := datatype.EndpointNumber(0)
-	explicit := []contract.ACLEntry{{FabricIndex: 1, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeGroup, Targets: []contract.ACLTarget{{Endpoint: &ep0}}}}
+	explicit := []contract.ACLEntry{{FabricIndex: 1, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Targets: []contract.ACLTarget{{Endpoint: &ep0}}}}
 	if got := check(explicit, &fakeAuxACL{}, group(0x0101), 0, privOperate); got != im.StatusSuccess {
 		t.Errorf("an explicit endpoint-0 target is not the wildcard the rule removes: %v", got)
 	}
@@ -100,8 +100,8 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 // it now fails closed.
 func TestCheckACLAuxiliaryFollowsTheAdvertisedFeature(t *testing.T) {
 	t.Parallel()
-	wildcard := []contract.ACLEntry{{FabricIndex: 1, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeGroup}}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{0}}})
+	wildcard := []contract.ACLEntry{{FabricIndex: 1, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup}}
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{0}}})
 	for _, tc := range []struct {
 		featureMap uint32
 		want       im.StatusCode
@@ -122,8 +122,8 @@ func TestCheckACLAuxiliaryFollowsTheAdvertisedFeature(t *testing.T) {
 // the request: a unicast CASE one when ctx carries none.
 func requestSubject(ctx context.Context, fabric datatype.FabricIndex, node datatype.NodeID) contract.Subject {
 	s := contract.SubjectOf(ctx)
-	if s.AuthMode == contract.AuthModeNone {
-		s.AuthMode = contract.AuthModeCASE
+	if s.AuthMode == datatype.AuthModeNone {
+		s.AuthMode = datatype.AuthModeCASE
 	}
 	s.Fabric, s.NodeID = fabric, node
 	return s

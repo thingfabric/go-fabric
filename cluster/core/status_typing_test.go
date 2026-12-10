@@ -35,7 +35,7 @@ func dispatched(t *testing.T, srv contract.ClusterServer, attrID datatype.Attrib
 	cluster := srv.MatterDescribe().ID
 	// A fabric's request: the Groups and ScenesManagement commands are
 	// fabric-scoped and are refused for no fabric before the command is.
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	results := d.Write(ctx, contract.SubjectOf(ctx), im.ConcreteAttributePath{
 		Endpoint: 2, Cluster: cluster, Attribute: attrID,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,

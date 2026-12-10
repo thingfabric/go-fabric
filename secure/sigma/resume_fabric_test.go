@@ -48,9 +48,9 @@ func TestSigma_Resume_RecordOfAnotherFabricWithoutFabricLookupIsAMiss(t *testing
 					responder.SetIdentityResolver(stubIdentityOnlyResolver{identity: respID, verifier: v})
 				}
 
-				result, err := responder.ProcessSigma1WithResume(sigma1Bytes)
+				result, err := responder.ProcessSigma1(sigma1Bytes)
 				if err != nil {
-					t.Fatalf("ProcessSigma1WithResume: %v", err)
+					t.Fatalf("ProcessSigma1: %v", err)
 				}
 				if result.IsResume() != tc.wantResume {
 					t.Fatalf("resumed=%v, want %v", result.IsResume(), tc.wantResume)
@@ -84,9 +84,9 @@ func TestSigma_Resume_RecordOfAnotherFabricWithoutFabricLookupIsAMiss(t *testing
 		responder.SetResumptionStore(store)
 		responder.SetIdentityResolver(stubIdentityOnlyResolver{identity: respID, verifier: v})
 
-		result, err := responder.ProcessSigma1WithResume(sigma1Bytes)
+		result, err := responder.ProcessSigma1(sigma1Bytes)
 		if err != nil {
-			t.Fatalf("ProcessSigma1WithResume: %v", err)
+			t.Fatalf("ProcessSigma1: %v", err)
 		}
 		if result.IsResume() {
 			t.Fatal("a stamped record must not resume under a nil baseline")

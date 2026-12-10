@@ -43,7 +43,7 @@ func (s *dropACLStore) removeFabric(f uint8) {
 }
 
 func dropAdmin(f uint8) store.ACLEntry {
-	return store.ACLEntry{FabricIndex: datatype.FabricIndex(f), Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0x1000 + uint64(f)}}
+	return store.ACLEntry{FabricIndex: datatype.FabricIndex(f), Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0x1000 + uint64(f)}}
 }
 
 // TestAccessControlFabricDropReportsWhatShrank (R4-par-4051): a fabric's

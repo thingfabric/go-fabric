@@ -51,10 +51,10 @@ type goldenDT struct {
 	Classification string `json:"classification"`
 	Revision       uint16 `json:"revision"`
 	Effective      struct {
-		Composition  string      `json:"composition"`
-		Base         string      `json:"base"`
-		Conditions   []string    `json:"conditions"`
-		Requirements []goldenReq `json:"requirements"`
+		Composition  string             `json:"composition"`
+		Base         string             `json:"base"`
+		Conditions   []schema.Condition `json:"conditions"`
+		Requirements []goldenReq        `json:"requirements"`
 	} `json:"effective"`
 }
 
@@ -94,7 +94,7 @@ func TestGeneratedDeviceTypeDefinitionsMatchSnapshot(t *testing.T) {
 
 func compareDT(t *testing.T, want goldenDT, got *schema.DeviceTypeDefinition) {
 	t.Helper()
-	if got.ID != datatype.DeviceTypeID(want.ID) || got.Name != want.Name || got.Classification != want.Classification ||
+	if got.ID != datatype.DeviceTypeID(want.ID) || got.Name != want.Name || string(got.Classification) != want.Classification ||
 		got.Revision != want.Revision || string(got.Composition) != want.Effective.Composition ||
 		got.Base != want.Effective.Base || !slices.Equal(got.Conditions, want.Effective.Conditions) {
 		t.Errorf("%s: header differs: generated %+v", want.Name, *got)
@@ -162,7 +162,7 @@ func sameAST(raw json.RawMessage, c schema.Conformance) error {
 	if err := json.Unmarshal(raw, &node); err != nil {
 		return err
 	}
-	if node.Type != c.Op {
+	if schema.ConformanceOp(node.Type) != c.Op {
 		return fmt.Errorf("op %q, want %q", c.Op, node.Type)
 	}
 	args := func(raws ...json.RawMessage) error {
@@ -227,7 +227,7 @@ func sameAST(raw json.RawMessage, c schema.Conformance) error {
 func TestDeviceTypeConditionScope(t *testing.T) {
 	t.Parallel()
 	root := schema.DeviceTypeConditionScope(0x0016)
-	for _, want := range []string{"CustomNetworkConfig", "GroupcastListenerCond", "Duplicate", "Ethernet"} {
+	for _, want := range []schema.Condition{schema.ConditionCustomNetworkConfig, schema.ConditionGroupcastListenerCond, schema.ConditionDuplicate, schema.ConditionEthernet} {
 		if !slices.Contains(root, want) {
 			t.Errorf("RootNode scope lacks %s: %v", want, root)
 		}
@@ -241,7 +241,7 @@ func TestDeviceTypeConditionScope(t *testing.T) {
 	if schema.DeviceTypeConditionScope(0xFFFF) != nil || schema.ConditionScopeOf(nil) != nil {
 		t.Error("an unknown device type has a condition scope")
 	}
-	if got := schema.DeviceTypeConditions(0x000E); !slices.Equal(got, []string{"FabricSynchronization"}) {
+	if got := schema.DeviceTypeConditions(0x000E); !slices.Equal(got, []schema.Condition{schema.ConditionFabricSynchronization}) {
 		t.Errorf("Aggregator conditions = %v", got)
 	}
 	if schema.DeviceTypeConditions(0xFFFF) != nil {

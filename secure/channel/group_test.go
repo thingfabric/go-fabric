@@ -54,7 +54,7 @@ func TestEncryptGroupRefusals(t *testing.T) {
 	t.Parallel()
 	key := make([]byte, 16)
 	uni := groupHeader(false)
-	uni.SessionType = message.SessionUnsecured
+	uni.SessionType = message.SessionUnicast
 	noGroup := groupHeader(false)
 	noGroup.DestSize = message.DestNone
 	for name, h := range map[string]message.Header{"unicast": uni, "no group id": noGroup} {

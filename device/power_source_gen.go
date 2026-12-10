@@ -26,7 +26,7 @@ func PowerSourceType() *Type { return typePowerSource.clone() }
 // typePowerSource holds [PowerSourceType]'s cluster requirements.
 var typePowerSource = Type{
 	ID: PowerSourceID, Name: "PowerSource", Revision: PowerSourceRevision,
-	Classification: "utility", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x002F, Name: "PowerSource", Conformance: "M",

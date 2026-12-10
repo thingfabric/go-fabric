@@ -27,7 +27,7 @@ func ClosurePanelType() *Type { return typeClosurePanel.clone() }
 // typeClosurePanel holds [ClosurePanelType]'s cluster requirements.
 var typeClosurePanel = Type{
 	ID: ClosurePanelID, Name: "ClosurePanel", Revision: ClosurePanelRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x001D, Name: "Descriptor",

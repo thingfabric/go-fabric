@@ -67,12 +67,12 @@ func TestEventReadParity_FabricSensitiveFilteredToAccessingFabric(t *testing.T) 
 	}{
 		// EventReadResponseTest.ts:142-168: the session is on NO_FABRIC with
 		// Administer — here the PASE session before AddNOC.
-		{"PASE without a fabric: the record of fabric 5 is not disclosed", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: contract.AuthModePASE}}, 0},
-		{"PASE marked in ctx only, without a fabric", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), EventReadAuthorizer{Checker: checker}, 0},
-		{"PASE adopted onto fabric 2: the record of fabric 5 is not disclosed", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2}}, 0},
+		{"PASE without a fabric: the record of fabric 5 is not disclosed", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}, 0},
+		{"PASE marked in ctx only, without a fabric", contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), EventReadAuthorizer{Checker: checker}, 0},
+		{"PASE adopted onto fabric 2: the record of fabric 5 is not disclosed", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 2}}, 0},
 		// EventReadResponseTest.ts:172-219: the accessing fabric owns the record.
-		{"PASE adopted onto fabric 5: its own record", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 5}}, 1},
-		{"CASE on fabric 5: its own record", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 5}}, 1},
+		{"PASE adopted onto fabric 5: its own record", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 5}}, 1},
+		{"CASE on fabric 5: its own record", context.Background(), EventReadAuthorizer{Checker: checker, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 5}}, 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

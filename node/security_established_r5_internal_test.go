@@ -106,8 +106,8 @@ func TestCASEResponderInstallsTheSigma3SessionDespiteAResumeMeanwhile(t *testing
 	if err != nil {
 		t.Fatalf("the Sigma3's session %#x is not installed: %v", res.PeerSessionID, err)
 	}
-	if entry.Session.PeerSessionID() != 0x1001 {
-		t.Errorf("the Sigma3's session stamps peer session %#x, want 0x1001", entry.Session.PeerSessionID())
+	if entry.Session().PeerSessionID() != 0x1001 {
+		t.Errorf("the Sigma3's session stamps peer session %#x, want 0x1001", entry.Session().PeerSessionID())
 	}
 	if !est.complete(res.PeerSessionID, true) {
 		t.Fatal("the Sigma3's session is not established")

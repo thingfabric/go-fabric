@@ -67,13 +67,13 @@ func TestSessionClosedPurgesTheSessionsState(t *testing.T) {
 	if o, td, r := sessionStateCounts(b, datatype.SessionID(closing)); o != 0 || td != 0 || r != 0 {
 		t.Fatalf("closed session still holds %d outbound entries, %d timed deadlines, %d reply routes", o, td, r)
 	}
-	if tracker.Owes(datatype.SessionID(closing), exchangeID, false) {
+	if tracker.Owes(mrp.ExchangeKey{SessionID: datatype.SessionID(closing), ExchangeID: exchangeID, Initiator: false}) {
 		t.Fatal("closed session still owes its ack obligation")
 	}
 	if o, td, r := sessionStateCounts(b, datatype.SessionID(other)); o != 1 || td != 1 || r != 1 {
 		t.Fatalf("other session holds %d outbound entries, %d timed deadlines, %d reply routes; want 1 of each", o, td, r)
 	}
-	if !tracker.Owes(datatype.SessionID(other), exchangeID, false) {
+	if !tracker.Owes(mrp.ExchangeKey{SessionID: datatype.SessionID(other), ExchangeID: exchangeID, Initiator: false}) {
 		t.Fatal("the other session's ack obligation went with the closed one")
 	}
 }

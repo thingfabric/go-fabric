@@ -97,7 +97,7 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 		t.Parallel()
 		// FailsafeTimerTest.ts:45-56: armed for 3 s, re-armed with 0 after 1.5 s.
 		f := newFailsafeTimerFixture(t, 900, 900)
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 		f.arm(ctx, t, 3, 1)
 		f.clk.Advance(1500 * time.Millisecond)
 		f.wantNotExpired(t)
@@ -124,7 +124,7 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 		// would run to 1125 s, the cumulative limit expires it at 900 s. The
 		// first window is the 900 s ceiling, as 1350 s is above it.
 		f := newFailsafeTimerFixture(t, 900, 900)
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 		f.arm(ctx, t, 900, 1)
 		f.clk.Advance(675 * time.Second)
 		f.wantNotExpired(t)
@@ -142,7 +142,7 @@ func TestFailsafeTimerVerifyExpiryHandling(t *testing.T) {
 		// expiry 1.5 s later does not call back. Completion is
 		// CommissioningComplete over the CASE session of the arming fabric.
 		f := newFailsafeTimerFixture(t, 900, 900)
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 		f.arm(ctx, t, 3, 1)
 		f.clk.Advance(1500 * time.Millisecond)
 		f.wantNotExpired(t)

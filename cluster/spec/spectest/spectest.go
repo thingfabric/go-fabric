@@ -375,7 +375,7 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 		}
 		for _, id := range accepted {
 			if c := def.Command(id, spec.Request); c != nil {
-				if got := max(contract.PrivilegeOperate, desc.InvokePrivilege[id]); got != contract.Privilege(c.Access.WritePrivilege()) {
+				if got := max(datatype.PrivilegeOperate, desc.InvokePrivilege[id]); got != datatype.Privilege(c.Access.WritePrivilege()) {
 					tb.Errorf("%s.%s: invoke privilege %d, want %d", def.Name, c.Name, got, c.Access.WritePrivilege())
 				}
 			}
@@ -434,7 +434,7 @@ func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, a
 			continue
 		}
 		if a.Writable() {
-			if got := max(contract.PrivilegeOperate, wp[id]); got != contract.Privilege(a.Access.WritePrivilege()) {
+			if got := max(datatype.PrivilegeOperate, wp[id]); got != datatype.Privilege(a.Access.WritePrivilege()) {
 				tb.Errorf("%s.%s: write privilege %d, want %d", def.Name, a.Name, got, a.Access.WritePrivilege())
 			}
 			continue

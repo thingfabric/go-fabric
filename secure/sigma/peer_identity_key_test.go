@@ -77,7 +77,7 @@ func TestProcessSigma2_VerifierWithoutUsableKey_Rejected(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			sigma2, err := responder.ProcessSigma1(sigma1)
+			sigma2, err := sigma2Of(responder.ProcessSigma1(sigma1))
 			if err != nil {
 				t.Fatal(err)
 			}

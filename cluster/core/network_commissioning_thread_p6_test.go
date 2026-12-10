@@ -60,7 +60,7 @@ func TestThreadConnectOutlivesFailSafe(t *testing.T) {
 		t.Fatal(err)
 	}
 	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 0, armed }, func(v uint64) { crumbs = append(crumbs, v) })
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	if _, err := n.MatterInvoke(ctx, netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: oldXP}); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestThreadSecondConnectIsBusy(t *testing.T) {
 		t.Fatal(err)
 	}
 	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }, nil)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	if _, err := n.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset}); err != nil {
 		t.Fatal(err)
 	}

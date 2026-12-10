@@ -20,22 +20,22 @@ import (
 type testCapabilities struct{}
 
 // CheckACL grants nothing.
-func (testCapabilities) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
+func (testCapabilities) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) StatusCode {
 	return StatusUnsupportedAccess
 }
 
 // MinReadPrivilege is View.
-func (testCapabilities) MinReadPrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) uint8 {
+func (testCapabilities) MinReadPrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) datatype.Privilege {
 	return privilegeView
 }
 
 // MinWritePrivilege is Operate.
-func (testCapabilities) MinWritePrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) uint8 {
+func (testCapabilities) MinWritePrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.AttributeID) datatype.Privilege {
 	return privilegeOperate
 }
 
 // MinInvokePrivilege is Operate.
-func (testCapabilities) MinInvokePrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.CommandID) uint8 {
+func (testCapabilities) MinInvokePrivilege(datatype.EndpointNumber, datatype.ClusterID, datatype.CommandID) datatype.Privilege {
 	return privilegeOperate
 }
 
@@ -61,8 +61,8 @@ func (testCapabilities) CurrentDataVersion(context.Context, datatype.EndpointNum
 }
 
 const (
-	privilegeView    uint8 = 1
-	privilegeOperate uint8 = 3
+	privilegeView    = datatype.PrivilegeView
+	privilegeOperate = datatype.PrivilegeOperate
 )
 
 // TestTestCapabilitiesAnswerAsDocumented holds the fake to its comment

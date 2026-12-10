@@ -614,10 +614,11 @@ type CaseAdapter struct {
 	onSession CaseEstablished
 	// established tracks whether onSession has fired for the
 	// current responder. Apple Home's MRP layer retransmits Sigma3
-	// when our Sigma3-Success StatusReport ACK is in-flight; the
-	// retransmit lands in `Responder.ProcessSigma3` which returns nil
-	// without re-deriving keys (idempotent path). Without this guard
-	// `onSession` would also fire on
+	// when our Sigma3-Success StatusReport ACK is in-flight; with this
+	// flag set the retransmit is acknowledged in
+	// [CaseAdapter.processSigma3] and never reaches the responder (which
+	// would answer [sigma.ErrSigma3Retransmitted] and build no session).
+	// Without this guard `onSession` would also fire on
 	// every retransmit — registering the SAME operational session
 	// multiple times in `OpenEstablishing` and confusing Apple's
 	// session table. Reset on `SetResponder` so a fresh CASE
@@ -1158,7 +1159,7 @@ func (a *CaseAdapter) dropEstablished(est *sigma.Established) {
 	}
 }
 
-// ProcessSigma1 hands the wire payload to [sigma.Responder.ProcessSigma1WithResume].
+// ProcessSigma1 hands the wire payload to [sigma.Responder.ProcessSigma1].
 // When the Sigma1 carries a valid resumptionId + initiatorResumeMic pair AND the
 // responder has a ResumptionStore wired, the fast Sigma2_Resume path is taken:
 // the reply uses opcode SCOpcodeSigma2Resume and the session is established
@@ -1189,7 +1190,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 		// during the step is caught where the step commits, under a.mu.
 		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
 	}
-	result, err := r.ProcessSigma1WithResume(payload)
+	result, err := r.ProcessSigma1(payload)
 	if err != nil {
 		// chip CASESession.cpp sends a SecureChannel StatusReport on every
 		// Sigma failure so the commissioner learns the round was actively
@@ -1201,7 +1202,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 		// InvalidParam).
 		body := secureChannelReport(mrp.GeneralStatusFailure, caseFailureProtocolCode(err))
 		// A refused Sigma1 changes nothing of the responder
-		// ([sigma.Responder.ProcessSigma1WithResume] commits only a
+		// ([sigma.Responder.ProcessSigma1] commits only a
 		// Sigma1 it accepts), so it ends no handshake of this adapter:
 		// an adapter whose handshake is in progress or established its
 		// session stays with its provider, and the handshake's record
@@ -1452,7 +1453,19 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 		a.mu.Unlock()
 		return mrp.HandshakeReply{}, sigma3OfCompleted, taken, nil
 	}
-	est, err := r.ProcessSigma3Established(payload)
+	est, err := r.ProcessSigma3(payload)
+	if errors.Is(err, sigma.ErrSigma3Retransmitted) {
+		// The responder's acceptance of the finishing Sigma3's
+		// retransmission builds no session value — a handshake whose
+		// session was not installed ([CaseAdapter.sigma3PickupFailed]), or a
+		// responder handed over already finished ([CaseAdapter.SetResponder]):
+		// the step establishes nothing, with or without a callback, and the
+		// adapter is not marked established (R5-sec-5101, follow-up N1 of its
+		// Fable diff read).
+		a.mu.Unlock()
+		a.handshakeFailed()
+		return mrp.HandshakeReply{}, sigma3Failed, taken, fmt.Errorf("bridge: Sigma3 step established no session: %w", err)
+	}
 	if err != nil {
 		a.mu.Unlock()
 		// Emit StatusReport(FAILURE, InvalidParameter) so the commissioner
@@ -1467,18 +1480,6 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 	// above and does not re-register the operational session — that
 	// double-registers the same session-id in opMgr and confuses Apple's
 	// session table.
-	//
-	// The responder's acceptance of the finishing Sigma3's retransmission
-	// builds no session value — a handshake whose session was not
-	// installed ([CaseAdapter.sigma3PickupFailed]), or a responder handed
-	// over already finished ([CaseAdapter.SetResponder]): the step
-	// establishes nothing, with or without a callback, and the adapter is
-	// not marked established (R5-sec-5101, follow-up N1 of its Fable diff read).
-	if est == nil {
-		a.mu.Unlock()
-		a.handshakeFailed()
-		return mrp.HandshakeReply{}, sigma3Failed, taken, errors.New("bridge: Sigma3 step established no session (the accepted retransmission of the finishing Sigma3)")
-	}
 	a.established = true
 	sessionID := est.SessionID
 	a.establishedSessionID = sessionID

@@ -188,7 +188,7 @@ func TestInitiatorRefusesASigma2WithoutAResumptionID(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sigma2, err := responder.ProcessSigma1(s1)
+		sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -216,7 +216,7 @@ func TestInitiatorRefusesASigma2WithoutAResumptionID(t *testing.T) {
 				e.PutOctets(tlv.ContextTag(3), plain.Signature)
 			})
 		}
-		s2k, err := hkdfDerive(responder.ECDHSharedSecret(), sigma2Salt(ipk[:], sigma2.ResponderRandom[:], sigma2.ResponderEphPubKey, s1), HKDFInfoSigma2, SessionKeySize)
+		s2k, err := hkdfDerive(responder.ecdhSharedSecretForTest(), sigma2Salt(ipk[:], sigma2.ResponderRandom[:], sigma2.ResponderEphPubKey, s1), HKDFInfoSigma2, SessionKeySize)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -393,7 +393,7 @@ func states(ts []otadef.StateTransitionEvent) []string {
 }
 
 func fabricCtx(f uint8) context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: true})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: true})
 }
 
 // --- tests -------------------------------------------------------------------
@@ -548,7 +548,7 @@ func TestOTARequestor_DefaultProvidersWrite(t *testing.T) {
 	if got := v.(spec.List[otadef.ProviderLocation]); len(got) != 1 || got[0].FabricIndex != 1 || got[0].ProviderNodeId != datatype.NodeID(testProvider) { //nolint:forcetypeassert // test
 		t.Fatalf("fabric 1 reads %+v", got)
 	}
-	all, _ := h.r.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), otadef.AttrDefaultOtaProviders)
+	all, _ := h.r.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), otadef.AttrDefaultOtaProviders)
 	if len(all.(spec.List[otadef.ProviderLocation])) != 2 { //nolint:forcetypeassert // test
 		t.Fatalf("unfiltered read %+v", all)
 	}

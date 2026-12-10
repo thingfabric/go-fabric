@@ -30,7 +30,7 @@ func ThermostatType() *Type { return typeThermostat.clone() }
 // typeThermostat holds [ThermostatType]'s cluster requirements.
 var typeThermostat = Type{
 	ID: ThermostatID, Name: "Thermostat", Revision: ThermostatRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

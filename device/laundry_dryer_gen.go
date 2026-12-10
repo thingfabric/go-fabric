@@ -31,7 +31,7 @@ func LaundryDryerType() *Type { return typeLaundryDryer.clone() }
 // typeLaundryDryer holds [LaundryDryerType]'s cluster requirements.
 var typeLaundryDryer = Type{
 	ID: LaundryDryerID, Name: "LaundryDryer", Revision: LaundryDryerRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0060, Name: "OperationalState", Conformance: "M",

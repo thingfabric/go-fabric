@@ -290,9 +290,9 @@ func TestOperationAndControlModeWrites(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0)); !errors.Is(err, d.setErr) {
 		t.Errorf("host failure: %v", err)
 	}
-	if max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[pumpdef.AttrOperationMode]) != 4 || max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[pumpdef.AttrControlMode]) != 4 ||
-		max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[pumpdef.AttrLifetimeRunningHours]) != 4 || max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[pumpdef.AttrLifetimeEnergyConsumed]) != 4 ||
-		max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[pumpdef.AttrCapacity]) != 3 {
+	if max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[pumpdef.AttrOperationMode]) != 4 || max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[pumpdef.AttrControlMode]) != 4 ||
+		max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[pumpdef.AttrLifetimeRunningHours]) != 4 || max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[pumpdef.AttrLifetimeEnergyConsumed]) != 4 ||
+		max(datatype.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[pumpdef.AttrCapacity]) != 3 {
 		t.Error("the four writable attributes are written with Manage")
 	}
 }

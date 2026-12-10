@@ -92,6 +92,14 @@ var (
 	// material is generated — mirrors matter.js CaseServer.ts:88-90 and
 	// :239 (FabricNotFoundError thrown ahead of createKeyPair).
 	ErrNoSharedTrustRoots = errors.New("sigma: no shared trust roots for the addressed fabric")
+	// ErrSigma3Retransmitted is [Responder.ProcessSigma3]'s answer to the
+	// bytes of the Sigma3 that finished the handshake, received again: the
+	// responder accepts them and changes nothing, and the step establishes
+	// no session — the call that finished the handshake returned it. A
+	// caller only acknowledges the message (MRP) and installs nothing; it
+	// sends no reply — the first Sigma3 was answered with
+	// StatusReport(Success), and that is not sent again.
+	ErrSigma3Retransmitted = errors.New("sigma: the accepted retransmission of the Sigma3 that finished the handshake")
 )
 
 // SessionKeys is the final key material both sides derive after

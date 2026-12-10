@@ -35,7 +35,7 @@ func TestPASERefusesEveryFabricScopedClusterFamily(t *testing.T) {
 	} {
 		// The session carries large messages, so the Large Message gate
 		// before this one lets the WebRTC and push-transport commands by.
-		pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, LargeMessage: true})
+		pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, LargeMessage: true})
 		d := &grantingDispatcher{}
 		resp := HandleInvokeRequest(pase, d, contract.SubjectOf(pase), InvokeRequest{Invokes: []CommandInvocation{{
 			Path: ConcreteCommandPath{Endpoint: 1, Cluster: c.cluster, Command: c.command, HasEndpoint: true, HasCluster: true, HasCommand: true},

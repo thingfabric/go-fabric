@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -196,7 +195,7 @@ type paseResolvingLookup struct {
 // asks the wrapped lookup for every other session.
 func (l paseResolvingLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	if id == datatype.SessionID(l.id) {
-		return SessionDescriptor{AuthMode: contract.AuthModePASE}, true
+		return SessionDescriptor{AuthMode: datatype.AuthModePASE}, true
 	}
 	return describeSessionWith(l.SessionLookup, id)
 }

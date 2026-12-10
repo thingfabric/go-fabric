@@ -22,7 +22,7 @@ import (
 // succeeding initial synchronisation would have it.
 func TestAccessControlFailedInitialSyncEmitsOnlyTheChangedFabric(t *testing.T) {
 	t.Parallel()
-	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xA1})
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xA1})
 	for _, failInitial := range []bool{false, true} {
 		ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 		if err != nil {

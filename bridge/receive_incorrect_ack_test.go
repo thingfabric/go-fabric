@@ -63,7 +63,7 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 		if n := srv.writes(); n != 0 {
 			t.Fatalf("%d writes, want 0: a request with an incorrect acknowledgement was processed", n)
 		}
-		if b.ackTracker.Owes(paseTestSessionID, x, false) {
+		if b.ackTracker.Owes(mrp.ExchangeKey{SessionID: paseTestSessionID, ExchangeID: x, Initiator: false}) {
 			t.Error("the refused request is owed an acknowledgement")
 		}
 		if c, ok := pendingCounterOfExchange(b, paseTestSessionID, x); !ok || c != outstanding {
@@ -210,7 +210,7 @@ func TestHandshakeMessageWithAnIncorrectAckIsRefused(t *testing.T) {
 			t.Fatalf("a Pake1 acknowledging another counter: dispatch %v, want errIncorrectAck", err)
 		}
 		holder.none(300*time.Millisecond, "a Pake1 acknowledging another counter")
-		if r.b.ackTracker.Owes(0, datatype.ExchangeID(xid), false) {
+		if r.b.ackTracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: datatype.ExchangeID(xid), Initiator: false}) {
 			t.Error("the refused Pake1 is owed an acknowledgement")
 		}
 		if got := r.b.outboundReliable.pendingOnHandshake(key); len(got) != 1 || got[0] != counter {

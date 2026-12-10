@@ -36,7 +36,7 @@ func runHandshakeAgainst(t *testing.T, responder *Responder, ipk [16]byte, fabri
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	s2, err := responder.ProcessSigma1(s1)
+	s2, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -44,7 +44,7 @@ func runHandshakeAgainst(t *testing.T, responder *Responder, ipk [16]byte, fabri
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
-	if err := responder.ProcessSigma3(s3); err != nil {
+	if _, err := responder.ProcessSigma3(s3); err != nil {
 		t.Fatalf("ProcessSigma3: %v", err)
 	}
 	return s2
@@ -65,14 +65,14 @@ func TestResponderResetForNewSigma1_ClearsPeerCATs(t *testing.T) {
 	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), ver, 0x2001)
 
 	runHandshakeAgainst(t, responder, ipk, datatype.FabricID(fabricID), 0xAAAA)
-	if got := responder.PeerCATs(); len(got) != 1 || got[0] != 0xABCD0001 {
+	if got := responder.peerCATsForTest(); len(got) != 1 || got[0] != 0xABCD0001 {
 		t.Fatalf("PeerCATs after first handshake = %v, want [ABCD0001]", got)
 	}
 
 	// Second peer on the same responder slot, its NOC carrying no CATs.
 	ver.cats = nil
 	runHandshakeAgainst(t, responder, ipk, datatype.FabricID(fabricID), 0xCCCC)
-	if got := responder.PeerCATs(); got != nil {
+	if got := responder.peerCATsForTest(); got != nil {
 		t.Fatalf("PeerCATs after second handshake = %v, want nil — the previous peer's tags leaked", got)
 	}
 }
@@ -136,10 +136,10 @@ func TestResponderSigma1Replay_KeepsSessionID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	if _, err := responder.ProcessSigma1(s1); err != nil {
+	if _, err := sigma2Of(responder.ProcessSigma1(s1)); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	replay, err := responder.ProcessSigma1(s1)
+	replay, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatalf("ProcessSigma1 replay: %v", err)
 	}
@@ -182,13 +182,13 @@ func TestResponderTakesItsSessionIDForAnAcceptedSigma1Only(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	if _, err := refusing.ProcessSigma1(sigma1); !errors.Is(err, ErrNoSharedTrustRoots) {
+	if _, err := sigma2Of(refusing.ProcessSigma1(sigma1)); !errors.Is(err, ErrNoSharedTrustRoots) {
 		t.Fatalf("a Sigma1 addressing no fabric of the node: %v, want ErrNoSharedTrustRoots", err)
 	}
 
 	responder := NewResponder(newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk), testVerifier{}, 0)
 	responder.SetSessionIDRenewer(renewer)
-	if _, err := responder.ProcessSigma1([]byte{0x15, 0x18}); err == nil {
+	if _, err := sigma2Of(responder.ProcessSigma1([]byte{0x15, 0x18})); err == nil {
 		t.Fatal("a Sigma1 that does not parse was accepted")
 	}
 	if len(renewed) != 0 || responder.SessionID() != 0 {
@@ -198,7 +198,7 @@ func TestResponderTakesItsSessionIDForAnAcceptedSigma1Only(t *testing.T) {
 	if s2 := runHandshakeAgainst(t, responder, ipk, datatype.FabricID(fabricID), 0xAAAA); s2.ResponderSessionID != 0x3001 {
 		t.Fatalf("Sigma2.ResponderSessionID = %#x, want the renewer's 0x3001", s2.ResponderSessionID)
 	}
-	if _, err := responder.ProcessSigma1([]byte{0x15, 0x18}); err == nil {
+	if _, err := sigma2Of(responder.ProcessSigma1([]byte{0x15, 0x18})); err == nil {
 		t.Fatal("a Sigma1 that does not parse was accepted")
 	}
 	if len(renewed) != 1 {

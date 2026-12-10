@@ -31,7 +31,7 @@ func TestEntryIsPASE_SurvivesAdoptFabricIndex(t *testing.T) {
 	if !pase.IsPASE() {
 		t.Fatal("IsPASE() on a fresh PASE session = false, want true")
 	}
-	if err := m.AdoptFabricIndex(pase.SessionID, 2); err != nil {
+	if err := m.AdoptFabricIndex(pase.SessionID(), 2); err != nil {
 		t.Fatalf("AdoptFabricIndex: %v", err)
 	}
 	if pase.FabricIndex() != 2 {

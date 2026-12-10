@@ -29,7 +29,7 @@ func NetworkInfrastructureManagerType() *Type { return typeNetworkInfrastructure
 // typeNetworkInfrastructureManager holds [NetworkInfrastructureManagerType]'s cluster requirements.
 var typeNetworkInfrastructureManager = Type{
 	ID: NetworkInfrastructureManagerID, Name: "NetworkInfrastructureManager", Revision: NetworkInfrastructureManagerRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "M",

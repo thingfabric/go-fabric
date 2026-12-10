@@ -30,7 +30,7 @@ func OnOffPlugInUnitType() *Type { return typeOnOffPlugInUnit.clone() }
 // typeOnOffPlugInUnit holds [OnOffPlugInUnitType]'s cluster requirements.
 var typeOnOffPlugInUnit = Type{
 	ID: OnOffPlugInUnitID, Name: "OnOffPlugInUnit", Revision: OnOffPlugInUnitRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

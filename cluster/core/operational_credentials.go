@@ -1861,18 +1861,18 @@ var opcredsDescription = contract.ClusterDescription{
 		opcredsCmdSignVidVerificationResponse, // 0x0E
 	},
 	Reportable:    []datatype.AttributeID{opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex},
-	ReadPrivilege: map[datatype.AttributeID]contract.Privilege{opcredsAttrNOCs: contract.PrivilegeAdminister},
-	InvokePrivilege: map[datatype.CommandID]contract.Privilege{
-		opcredsCmdAttestationRequest:          contract.PrivilegeAdminister,
-		opcredsCmdCertificateChainRequest:     contract.PrivilegeAdminister,
-		opcredsCmdCSRRequest:                  contract.PrivilegeAdminister,
-		opcredsCmdAddNOC:                      contract.PrivilegeAdminister,
-		opcredsCmdUpdateNOC:                   contract.PrivilegeAdminister,
-		opcredsCmdUpdateFabricLabel:           contract.PrivilegeAdminister,
-		opcredsCmdRemoveFabric:                contract.PrivilegeAdminister,
-		opcredsCmdAddTrustedRootCertificate:   contract.PrivilegeAdminister,
-		opcredsCmdSetVidVerificationStatement: contract.PrivilegeAdminister,
-		opcredsCmdSignVidVerificationRequest:  contract.PrivilegeAdminister,
+	ReadPrivilege: map[datatype.AttributeID]datatype.Privilege{opcredsAttrNOCs: datatype.PrivilegeAdminister},
+	InvokePrivilege: map[datatype.CommandID]datatype.Privilege{
+		opcredsCmdAttestationRequest:          datatype.PrivilegeAdminister,
+		opcredsCmdCertificateChainRequest:     datatype.PrivilegeAdminister,
+		opcredsCmdCSRRequest:                  datatype.PrivilegeAdminister,
+		opcredsCmdAddNOC:                      datatype.PrivilegeAdminister,
+		opcredsCmdUpdateNOC:                   datatype.PrivilegeAdminister,
+		opcredsCmdUpdateFabricLabel:           datatype.PrivilegeAdminister,
+		opcredsCmdRemoveFabric:                datatype.PrivilegeAdminister,
+		opcredsCmdAddTrustedRootCertificate:   datatype.PrivilegeAdminister,
+		opcredsCmdSetVidVerificationStatement: datatype.PrivilegeAdminister,
+		opcredsCmdSignVidVerificationRequest:  datatype.PrivilegeAdminister,
 	},
 }
 
@@ -2574,8 +2574,8 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// add-failed error even though the handshake completed cleanly.
 	defaultACL := []store.ACLEntry{{
 		FabricIndex: idx,
-		Privilege:   store.PrivilegeAdminister,
-		AuthMode:    store.AuthModeCASE,
+		Privilege:   datatype.PrivilegeAdminister,
+		AuthMode:    datatype.AuthModeCASE,
 		Subjects:    []uint64{req.CaseAdminSubject},
 		Targets:     nil, // nil ⇒ all clusters / endpoints / device-types
 		Position:    0,

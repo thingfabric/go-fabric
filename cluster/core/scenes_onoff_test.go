@@ -44,7 +44,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	invokeOnOff := func(cmd datatype.CommandID, fields any) {
 		t.Helper()
 		if _, err := light.MatterInvoke(ctx, cmd, fields); err != nil {

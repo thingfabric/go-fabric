@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
@@ -21,7 +22,7 @@ import (
 // by value and by pointer — and a nil pointer is malformed (InvalidCommand).
 func TestAdmComm_Basic_OpenBasicWindow_FieldShapes(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	for name, fields := range map[string]any{
 		"request":         admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 200},
 		"request pointer": &admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 200},

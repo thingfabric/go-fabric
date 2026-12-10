@@ -90,7 +90,7 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.D
 	servers := ClusterServers(ep)
 	mounted := clusterIDs(servers)
 
-	mandatory, known := schema.DeviceTypeMandatoryServerClusters[deviceType]
+	mandatory, known := schema.DeviceTypeMandatoryServerClusters(deviceType)
 	if !known {
 		t.Fatalf("device type 0x%04X has no mandatory-cluster entry in the snapshot", deviceType)
 	}

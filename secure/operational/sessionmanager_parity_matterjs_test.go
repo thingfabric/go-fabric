@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
 const (
@@ -27,7 +28,7 @@ const (
 // isInitiator picks who established it.
 func sessionManagerOpen(t *testing.T, m *Manager, id uint16, peer uint64, peerSessionID datatype.SessionID, isInitiator bool) *Entry {
 	t.Helper()
-	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), peerSessionID, nil, closeParityKeys(byte(id)), isInitiator, false)
+	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), peerSessionID, nil, closeParityKeys(byte(id)), isInitiator, false, nil)
 	if err != nil {
 		t.Fatalf("open session %#x: %v", id, err)
 	}
@@ -61,7 +62,7 @@ func TestSessionManagerGetNextAvailableSessionID(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := m.openFromPase(firstStake.ID+1, nil, 0, 0, 0x8d4b, []byte{1}); err != nil {
+		if _, err := m.openFromPase(firstStake.ID+1, nil, 0, 0, 0x8d4b, []byte{1}, nil); err != nil {
 			t.Fatal(err)
 		}
 		if nextStake, err := m.AllocateStake(); err != nil || nextStake.ID != firstStake.ID+2 {
@@ -95,9 +96,9 @@ func TestSessionManagerMaybeSessionFor(t *testing.T) {
 		for i := range uint16(6) {
 			e := sessionManagerOpen(t, m, 0x0301+i, peer, datatype.SessionID(0x0031+i), false)
 			sessionManagerStamp(clk, e)
-			theirs = append(theirs, uint16(e.SessionID))
+			theirs = append(theirs, uint16(e.sessionID))
 		}
-		if sessionManagerClosing(m, uint16(ours.SessionID)) {
+		if sessionManagerClosing(m, uint16(ours.sessionID)) {
 			t.Fatal("the session we initiated was evicted")
 		}
 		if !sessionManagerClosing(m, theirs[0]) {
@@ -183,8 +184,11 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 	active, idle := activeMs*time.Millisecond, idleMs*time.Millisecond
 	open := func(t *testing.T, m *Manager, id uint16) *Entry {
 		t.Helper()
-		e := sessionManagerOpen(t, m, id, 0x1234, datatype.SessionID(id), false)
-		e.SetPeerMRPIntervals(idleMs, activeMs, thresholdMs)
+		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), 0x1234, datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false,
+			&sessionparams.Parameters{SessionIdleInterval: idleMs, SessionActiveInterval: activeMs, SessionActiveThreshold: thresholdMs})
+		if err != nil {
+			t.Fatalf("open session %#x: %v", id, err)
+		}
 		return e
 	}
 	t.Run("keeps a peer heard from just now active across a forward step", func(t *testing.T) {

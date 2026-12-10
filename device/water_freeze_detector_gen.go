@@ -28,7 +28,7 @@ func WaterFreezeDetectorType() *Type { return typeWaterFreezeDetector.clone() }
 // typeWaterFreezeDetector holds [WaterFreezeDetectorType]'s cluster requirements.
 var typeWaterFreezeDetector = Type{
 	ID: WaterFreezeDetectorID, Name: "WaterFreezeDetector", Revision: WaterFreezeDetectorRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",

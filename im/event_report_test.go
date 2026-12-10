@@ -655,7 +655,7 @@ func TestReportData_MarshalTLV_WithEventReports_ArrayPresent(t *testing.T) {
 	}
 }
 
-// ---- BuildEventReports ----
+// ---- buildEventReports ----
 
 // TestBuildEventReports_EmptyPaths verifies that an empty path slice
 // produces nil output — no allocation, no panic.
@@ -671,7 +671,7 @@ func TestBuildEventReports_EmptyPaths(t *testing.T) {
 		EventID:  0x01,
 		Payload:  uint8(1),
 	})
-	got := BuildEventReports(nil, log, nil)
+	got := buildEventReports(nil, log, nil)
 	if got != nil {
 		t.Errorf("expected nil for empty paths, got %v", got)
 	}
@@ -700,7 +700,7 @@ func TestBuildEventReports_OneEvent(t *testing.T) {
 			Event: 0x02, HasEvent: true,
 		},
 	}
-	got := BuildEventReports(paths, log, nil)
+	got := buildEventReports(paths, log, nil)
 	if len(got) != 1 {
 		t.Fatalf("expected 1 EventReport, got %d", len(got))
 	}
@@ -748,7 +748,7 @@ func TestBuildEventReports_MultiPathOutputIsGloballyAscending(t *testing.T) {
 		{Endpoint: 1, HasEndpoint: true, Cluster: 0x003B, HasCluster: true, Event: 0x01, HasEvent: true},
 		{Endpoint: 2, HasEndpoint: true, Cluster: 0x003B, HasCluster: true, Event: 0x01, HasEvent: true},
 	}
-	got := BuildEventReports(paths, log, nil)
+	got := buildEventReports(paths, log, nil)
 	if len(got) != 4 {
 		t.Fatalf("expected 4 EventReports, got %d", len(got))
 	}

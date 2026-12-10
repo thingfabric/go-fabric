@@ -24,14 +24,14 @@ func TestNetworkCommissioningArmedForNeedsAPeer(t *testing.T) {
 	for name, s := range map[string]contract.Subject{
 		"the node itself":                   contract.InternalSubject(),
 		"no authentication":                 {},
-		"no authentication naming fabric 1": {AuthMode: contract.AuthModeNone, Fabric: 1},
+		"no authentication naming fabric 1": {AuthMode: datatype.AuthModeNone, Fabric: 1},
 	} {
 		ctx := contract.WithSubject(context.Background(), s)
 		if w.armedFor(ctx) || n.armedFor(ctx) {
 			t.Errorf("%s reads the PASE-armed fail-safe as armed for it", name)
 		}
 	}
-	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	if !w.armedFor(pase) || !n.armedFor(pase) {
 		t.Error("a PASE subject reads the PASE-armed fail-safe as disarmed")
 	}

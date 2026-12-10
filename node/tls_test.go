@@ -70,7 +70,7 @@ func serverOn(ep *endpoint.Endpoint, clusterID datatype.ClusterID) contract.Clus
 
 func invokeOn(t *testing.T, srv contract.ClusterServer, cmd datatype.CommandID, req any) (any, error) {
 	t.Helper()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	return srv.MatterInvoke(ctx, cmd, req)
 }
 

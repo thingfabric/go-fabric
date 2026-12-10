@@ -145,7 +145,7 @@ func TestNodeTermsAndConditionsPersistence(t *testing.T) {
 	cfg.Surface = surface.Policies{Extensions: surface.NewExtensions(termsRow)}
 	n := newNode(t, cfg)
 	gc := n.Root().GeneralCommissioning
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	resp, err := gc.MatterInvoke(ctx, gencommdef.CmdSetTcAcknowledgements, gencommdef.SetTcAcknowledgementsRequest{TcVersion: 1, TcUserResponse: 1})
 	if err != nil || resp.(gencommdef.SetTcAcknowledgementsResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("SetTCAcknowledgements: %v %v", resp, err)

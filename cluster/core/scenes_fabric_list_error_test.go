@@ -22,7 +22,7 @@ import (
 // that reads is served as before.
 func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 	t.Parallel()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	failing, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       mustNew(core.NewScenesState(core.ScenesStateConfig{})),
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return nil, errors.New("store read fault") },

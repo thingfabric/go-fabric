@@ -188,7 +188,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 	// checked (script/fabricscopecheck holds the selection to the
 	// snapshot's ten lists with fabric-sensitive entry fields and six
 	// fabric-sensitive lists).
-	for id := range schema.ClusterNames {
+	for id := range schema.Clusters() {
 		def := spec.Lookup(id)
 		if def == nil {
 			continue
@@ -223,9 +223,11 @@ const fsAdmin datatype.NodeID = 0x0000_0000_0001_B669
 // stamps an invoke (bridge/receive_dispatch.go: the fabric filter of an
 // invoke is unfiltered), with every privilege granted.
 func commandAs(fabric datatype.FabricIndex, ep datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: fsAdmin})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: fsAdmin})
 	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: clusterID, Command: cmdID})
-	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
+	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
+		return im.StatusSuccess
+	})
 }
 
 // invokeGenerated sends req through the generated decoder, as the bridge
@@ -257,7 +259,7 @@ func invokeGenerated(ep datatype.EndpointNumber, srv contract.ClusterServer, def
 var populate = map[string]func(ep datatype.EndpointNumber, srv contract.ClusterServer) error{
 	// AccessControl Extension: fabric 1 writes one.
 	"0x001F/0x0001": func(_ datatype.EndpointNumber, srv contract.ClusterServer) error {
-		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x0001,
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x0001,
 			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}})
 		return err
 	},
@@ -297,7 +299,7 @@ func joinGroupcast(ep datatype.EndpointNumber, srv contract.ClusterServer) error
 // (im.MaskFabricScoped), as an attribute report's encoder applies it.
 func readAs(t *testing.T, d im.Dispatcher, ep datatype.EndpointNumber, srv contract.ClusterServer, attr datatype.AttributeID, filtered bool, fabric datatype.FabricIndex) []byte {
 	t.Helper()
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: filtered})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: filtered})
 	path := im.ConcreteAttributePath{Endpoint: ep, Cluster: srv.MatterDescribe().ID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	results := d.Read(ctx, contract.SubjectOf(ctx), path)
 	if len(results) != 1 || results[0].Status != im.StatusSuccess {

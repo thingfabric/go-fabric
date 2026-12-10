@@ -91,7 +91,7 @@ func TestWildcardInvokeSkipsTimedCommandWithoutTimedRequest(t *testing.T) {
 			return &timedWildcardDispatcher{timedCmd: &ConcreteCommandPath{Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(toggle)}}
 		}},
 	}
-	session := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
+	session := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	for _, tc := range cases {
 		t.Run(tc.name+"/untimed", func(t *testing.T) {
 			t.Parallel()

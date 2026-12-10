@@ -43,7 +43,7 @@ func TestAccessControlReadWithoutSubjectShowsNoEntry(t *testing.T) {
 		t.Fatalf("Acl read without a subject = %+v, want no entry", got)
 	}
 	// Extension: one entry, written on fabric 1.
-	case1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xCAFE, FabricFiltered: true})
+	case1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xCAFE, FabricFiltered: true})
 	if _, err := ac.MatterWrite(case1, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 1}}); err != nil {
 		t.Fatalf("Extension write on fabric 1: %v", err)
 	}

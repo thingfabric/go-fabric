@@ -4,9 +4,12 @@
 package im
 
 import (
+	"context"
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -157,11 +160,11 @@ func TestReadEventFilterArray_DecodesPeerWireLayout(t *testing.T) {
 	}
 }
 
-// TestHandleReadEventRequest_AppliesEventMinFromWire crosses the whole
+// TestNewEventReports_AppliesEventMinFromWire crosses the whole
 // seam the tag numbers sit on: a peer-encoded EventFilterIB with
 // eventMin=40 must make the read return only records with Number >= 40,
 // rather than replaying every buffered event on each reconnect.
-func TestHandleReadEventRequest_AppliesEventMinFromWire(t *testing.T) {
+func TestNewEventReports_AppliesEventMinFromWire(t *testing.T) {
 	t.Parallel()
 	req, err := UnmarshalReadRequestTLV(tlv.NewDecoder(eventFilterWireFixture))
 	if err != nil {
@@ -176,7 +179,11 @@ func TestHandleReadEventRequest_AppliesEventMinFromWire(t *testing.T) {
 		log.AppendRecord(EventRecord{Priority: EventPriorityInfo, Endpoint: 2, Cluster: 0x0045, EventID: 0x00})
 	}
 
-	reports := HandleReadEventRequest(req, log)
+	pase := EventReadAuthorizer{Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
+	statuses, reports := NewEventReports(context.Background(), pase, log, req.EventRequests, req.EventFilters)
+	if len(statuses) != 0 {
+		t.Fatalf("statuses: %+v, want none for a wildcard path", statuses)
+	}
 	if len(reports) != 3 {
 		t.Fatalf("reports: got %d, want 3 (numbers 40..42)", len(reports))
 	}

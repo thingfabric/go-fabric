@@ -108,7 +108,7 @@ func TestRoundTripDerivesMatchingKeys(t *testing.T) {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
 
-	sigma2, err := responder.ProcessSigma1(sigma1Bytes)
+	sigma2, err := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestRoundTripDerivesMatchingKeys(t *testing.T) {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
 
-	if err := responder.ProcessSigma3(sigma3Bytes); err != nil {
+	if _, err := responder.ProcessSigma3(sigma3Bytes); err != nil {
 		t.Fatalf("ProcessSigma3: %v", err)
 	}
 
@@ -126,7 +126,7 @@ func TestRoundTripDerivesMatchingKeys(t *testing.T) {
 	if !ok {
 		t.Fatal("initiator has no session keys after success")
 	}
-	respKeys, ok := responder.SessionKeys()
+	respKeys, ok := responder.sessionKeysForTest()
 	if !ok {
 		t.Fatal("responder has no session keys after success")
 	}
@@ -148,7 +148,7 @@ func TestTamperedSigma2EncryptedRejected(t *testing.T) {
 	initiator := newFixtureInitiator(t, initID, verifier, 1)
 	responder := NewResponder(respID, verifier, 2)
 	sigma1Bytes, _ := initiator.GenerateSigma1()
-	sigma2, _ := responder.ProcessSigma1(sigma1Bytes)
+	sigma2, _ := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	sigma2.Encrypted2[0] ^= 0x01
 	if _, err := initiator.ProcessSigma2Bytes(sigma2.Marshal()); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("err=%v, want ErrUnauthenticated", err)
@@ -166,7 +166,7 @@ func TestTamperedResponderEphPubKeyRejected(t *testing.T) {
 	initiator := newFixtureInitiator(t, initID, verifier, 1)
 	responder := NewResponder(respID, verifier, 2)
 	sigma1Bytes, _ := initiator.GenerateSigma1()
-	sigma2, _ := responder.ProcessSigma1(sigma1Bytes)
+	sigma2, _ := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	// Flip a byte in the X coordinate (offset 1..32 of the
 	// uncompressed encoding).
 	sigma2.ResponderEphPubKey[1] ^= 0x01
@@ -188,13 +188,13 @@ func TestSigma3WithTamperedEncryptedRejected(t *testing.T) {
 	initiator := newFixtureInitiator(t, initID, verifier, 1)
 	responder := NewResponder(respID, verifier, 2)
 	sigma1Bytes, _ := initiator.GenerateSigma1()
-	sigma2, _ := responder.ProcessSigma1(sigma1Bytes)
+	sigma2, _ := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	sigma3Bytes, _ := initiator.ProcessSigma2Bytes(sigma2.Marshal())
 	// Flip a byte well past the TLV header so the envelope parses but
 	// the inner ciphertext fails the AES-CCM tag check.
 	tampIdx := len(sigma3Bytes) - 8
 	sigma3Bytes[tampIdx] ^= 0x01
-	if err := responder.ProcessSigma3(sigma3Bytes); !errors.Is(err, ErrUnauthenticated) {
+	if _, err := responder.ProcessSigma3(sigma3Bytes); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("err=%v, want ErrUnauthenticated", err)
 	}
 }
@@ -216,7 +216,7 @@ func TestSigma1RejectsBadEphPoint(t *testing.T) {
 		DestinationID:      [32]byte{},
 		InitiatorEphPubKey: badEph,
 	}.Marshal()
-	if _, err := responder.ProcessSigma1(bad); !errors.Is(err, ErrInvalidPoint) {
+	if _, err := sigma2Of(responder.ProcessSigma1(bad)); !errors.Is(err, ErrInvalidPoint) {
 		t.Fatalf("err=%v, want ErrInvalidPoint", err)
 	}
 }
@@ -311,7 +311,7 @@ func TestProcessSigma3BeforeSigma1Fails(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	verifier := testVerifier{}
 	responder := NewResponder(respID, verifier, 2)
-	if err := responder.ProcessSigma3(nil); !errors.Is(err, ErrSessionState) {
+	if _, err := responder.ProcessSigma3(nil); !errors.Is(err, ErrSessionState) {
 		t.Fatalf("err=%v, want ErrSessionState", err)
 	}
 }
@@ -411,7 +411,7 @@ func TestProcessSigma1ConcurrentReplayDeterministic(t *testing.T) {
 	for range fanout {
 		go func() {
 			<-start
-			s2, err := responder.ProcessSigma1(sigma1Bytes)
+			s2, err := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 			results <- result{sigma2: s2, err: err}
 		}()
 	}
@@ -445,7 +445,7 @@ func TestProcessSigma1ConcurrentReplayDeterministic(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ProcessSigma2 after concurrent ProcessSigma1: %v", err)
 	}
-	if err := responder.ProcessSigma3(sigma3Bytes); err != nil {
+	if _, err := responder.ProcessSigma3(sigma3Bytes); err != nil {
 		t.Fatalf("ProcessSigma3 after concurrent ProcessSigma1: %v", err)
 	}
 }
@@ -562,7 +562,7 @@ func TestResponder_MultiFabric_PicksByDestinationID(t *testing.T) {
 	respWrongDefault := NewResponder(idB, verifier, 0x2001)
 	respWrongDefault.SetIdentityResolver(resolver)
 
-	if _, err := respWrongDefault.ProcessSigma1(sigma1A); err != nil {
+	if _, err := sigma2Of(respWrongDefault.ProcessSigma1(sigma1A)); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
 	fIdx, nodeID, ok := respWrongDefault.SessionIdentity()
@@ -604,12 +604,12 @@ func TestResponder_MultiFabric_NoMatchIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = resp.ProcessSigma1(sigma1)
+	_, err = sigma2Of(resp.ProcessSigma1(sigma1))
 	if !errors.Is(err, ErrNoSharedTrustRoots) {
 		t.Fatalf("ProcessSigma1 on a resolver miss = %v, want ErrNoSharedTrustRoots", err)
 	}
 	// Nothing was derived: a Sigma3 on this exchange has no handshake to complete.
-	if err := resp.ProcessSigma3(nil); !errors.Is(err, ErrSessionState) {
+	if _, err := resp.ProcessSigma3(nil); !errors.Is(err, ErrSessionState) {
 		t.Fatalf("Sigma3 after a refused Sigma1 = %v, want ErrSessionState", err)
 	}
 }

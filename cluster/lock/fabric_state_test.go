@@ -78,7 +78,7 @@ func TestDropFabricClearsTheRemovedFabricFromUsersAndCredentials(t *testing.T) {
 	auth := newMemoryAuth()
 	srv, _ := newLocal(t, fabricRecords(auth))
 	ctx := withPairFabric()
-	removed := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: removedFabric})
+	removed := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: removedFabric})
 
 	fs, ok := any(srv).(contract.FabricScopedState)
 	if !ok {

@@ -46,7 +46,7 @@ func TestCommissionerReachReadsConcretePaths(t *testing.T) {
 		t.Fatalf("commission the reader: %v", err)
 	}
 	if err := commissioner.Node().Store().ReplaceACL(ctx, 1, []store.ACLEntry{{
-		FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+		FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE,
 		Subjects: []uint64{uint64(c.Fabric().RootNodeID), uint64(pairR.Address.NodeID)},
 	}}); err != nil {
 		t.Fatal(err)

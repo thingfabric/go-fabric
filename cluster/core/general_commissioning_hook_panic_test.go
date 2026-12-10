@@ -43,7 +43,7 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 			_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
 		}},
 		{"starting hook, ArmFailSafe", false, func(ctx context.Context, gc *core.GeneralCommissioning) {
-			_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+			_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		}},
 		{"starting hook, ArmFailSafeFor", false, func(ctx context.Context, gc *core.GeneralCommissioning) {
 			_ = gc.Ctl().ArmFailSafeFor(ctx, 60, fabric)
@@ -52,10 +52,10 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 			_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
 		}},
 		{"expiry hook, ArmFailSafe", true, func(ctx context.Context, gc *core.GeneralCommissioning) {
-			_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+			_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		}},
 		{"expiry hook, CommissioningComplete", true, func(ctx context.Context, gc *core.GeneralCommissioning) {
-			_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x04, nil)
+			_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x04, nil)
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -132,7 +132,7 @@ func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) 
 
 	recovered := func() (p any) {
 		defer func() { p = recover() }()
-		_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x04, nil)
+		_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x04, nil)
 		return nil
 	}()
 	if recovered != nil {

@@ -12,7 +12,7 @@ import (
 )
 
 // The zero contract.Subject is no one (B7, owner decision B-O4), and the
-// node itself (contract.AuthModeInternal) is no peer: every gate of im
+// node itself (datatype.AuthModeInternal) is no peer: every gate of im
 // refuses both, even against a dispatcher whose access check grants
 // everything — the refusal comes before the check is asked. The endpoint
 // dispatcher serves the node itself; these gates are what keeps a request
@@ -23,7 +23,7 @@ import (
 var notPeers = []contract.Subject{
 	{},
 	contract.InternalSubject(),
-	{AuthMode: contract.AuthModeInternal, Fabric: 1, NodeID: 0x1234, FabricFiltered: true},
+	{AuthMode: datatype.AuthModeInternal, Fabric: 1, NodeID: 0x1234, FabricFiltered: true},
 }
 
 func TestZeroSubjectIsRefusedAtTheReadGate(t *testing.T) {
@@ -118,12 +118,12 @@ func TestPASEGrantFollowsTheAuthModeOnly(t *testing.T) {
 	deny := &recordingACL{}
 	path := ConcreteCommandPath{Endpoint: 0, Cluster: 0x003E, Command: 0x0A, HasEndpoint: true, HasCluster: true, HasCommand: true}
 	req := InvokeRequest{Invokes: []CommandInvocation{{Path: path}}}
-	paseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
-	resp := HandleInvokeRequest(paseCtx, deny, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, req)
+	paseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
+	resp := HandleInvokeRequest(paseCtx, deny, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234}, req)
 	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess {
 		t.Errorf("CASE subject in a PASE-stamped context: %+v, want UnsupportedAccess", resp.Responses)
 	}
-	resp = HandleInvokeRequest(context.Background(), deny, contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1}, req)
+	resp = HandleInvokeRequest(context.Background(), deny, contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1}, req)
 	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status == StatusUnsupportedAccess {
 		t.Errorf("PASE subject: %+v, want the command past the access check", resp.Responses)
 	}
@@ -134,7 +134,7 @@ func TestPASEGrantFollowsTheAuthModeOnly(t *testing.T) {
 func TestGroupSubjectReachesTheAccessCheck(t *testing.T) {
 	t.Parallel()
 	d := &recordingACL{grant: true}
-	subject := contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 7, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}}
+	subject := contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 7, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}}
 	HandleGroupInvoke(contract.WithSubject(context.Background(), subject), d, subject, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 2)}}, nil)
 	if len(d.subjects) == 0 {
 		t.Fatal("the access check was not asked")
@@ -154,7 +154,7 @@ type recordingACL struct {
 	subjects []contract.Subject
 }
 
-func (d *recordingACL) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+func (d *recordingACL) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) StatusCode {
 	d.subjects = append(d.subjects, subject)
 	if d.grant {
 		return StatusSuccess

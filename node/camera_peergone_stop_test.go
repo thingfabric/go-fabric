@@ -36,7 +36,7 @@ func TestCameraStopEndsThePeerGoneWait(t *testing.T) {
 	t.Cleanup(releasePort)
 	answered := make(chan error, 1)
 	go func() {
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
 		_, err := g.prov.MatterInvoke(ctx, wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: 2, Sdp: "a"})
 		answered <- err
 	}()
@@ -150,7 +150,7 @@ func TestCameraPeerLossInStopsWindowEndsNothing(t *testing.T) {
 	t.Cleanup(releasePort)
 	answered := make(chan error, 1)
 	go func() {
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
 		_, err := g.prov.MatterInvoke(ctx, wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: 2, Sdp: "a"})
 		answered <- err
 	}()
@@ -220,7 +220,7 @@ func TestCameraPeerLossStopBetweenTheReadsEndsNothing(t *testing.T) {
 	t.Cleanup(releasePort)
 	answered := make(chan error, 1)
 	go func() {
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
 		_, err := g.prov.MatterInvoke(ctx, wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: 2, Sdp: "a"})
 		answered <- err
 	}()

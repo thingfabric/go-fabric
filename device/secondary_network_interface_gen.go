@@ -29,7 +29,7 @@ func SecondaryNetworkInterfaceType() *Type { return typeSecondaryNetworkInterfac
 // typeSecondaryNetworkInterface holds [SecondaryNetworkInterfaceType]'s cluster requirements.
 var typeSecondaryNetworkInterface = Type{
 	ID: SecondaryNetworkInterfaceID, Name: "SecondaryNetworkInterface", Revision: SecondaryNetworkInterfaceRevision,
-	Classification: "utility", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0031, Name: "NetworkCommissioning", Conformance: "M",

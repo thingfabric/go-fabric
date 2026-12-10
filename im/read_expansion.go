@@ -417,7 +417,7 @@ func NewReadReports(ctx context.Context, d Dispatcher, subject contract.Subject,
 	// stays the gate of what is reported.
 	if !r.pase {
 		base := ctx
-		ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
+		ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) StatusCode {
 			return checkSubjectACL(base, r.aclChecker, r.subject, endpoint, clusterID, privilege)
 		})
 	}
@@ -435,7 +435,7 @@ func NewReadReports(ctx context.Context, d Dispatcher, subject contract.Subject,
 // readPrivilege returns the minimum privilege needed to read the given
 // (endpoint, cluster, attribute) triplet, View (1) for an attribute
 // without an elevated requirement ([AttributeReadPrivilegeProvider]).
-func (r *ReadReports) readPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8 {
+func (r *ReadReports) readPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
 	return r.privProvider.MinReadPrivilege(endpoint, clusterID, attrID)
 }
 

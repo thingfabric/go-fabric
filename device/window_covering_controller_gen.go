@@ -27,7 +27,7 @@ func WindowCoveringControllerType() *Type { return typeWindowCoveringController.
 // typeWindowCoveringController holds [WindowCoveringControllerType]'s cluster requirements.
 var typeWindowCoveringController = Type{
 	ID: WindowCoveringControllerID, Name: "WindowCoveringController", Revision: WindowCoveringControllerRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",

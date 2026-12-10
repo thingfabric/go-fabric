@@ -90,7 +90,7 @@ func TestPeerGoneHookCarriesTheCause(t *testing.T) {
 		rec := &peerGoneRecorder{}
 		rec.wire(m)
 		e := sessionManagerOpen(t, m, 0x0100, peerGoneA, 0x0100, false)
-		if err := m.Close(e.SessionID); err != nil {
+		if err := m.Close(e.sessionID); err != nil {
 			t.Fatal(err)
 		}
 		want := []peerGoneCall{{sessionManagerFabric, datatype.NodeID(peerGoneA), PeerGoneClosed}}
@@ -133,7 +133,7 @@ func TestPeerGoneHookCarriesTheCause(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := m.Close(e.SessionID); err != nil {
+		if err := m.Close(e.sessionID); err != nil {
 			t.Fatal(err)
 		}
 		if got := rec.snapshot(); len(got) != 0 {
@@ -154,7 +154,7 @@ func TestPeerGoneHookRunsOutsideTheLock(t *testing.T) {
 	m.SetOnPeerGone(func(_ datatype.FabricIndex, peerNodeID datatype.NodeID, cause PeerGoneCause) {
 		reentered = append(reentered, cause)
 		if peerNodeID == datatype.NodeID(peerGoneA) {
-			_ = m.Close(other.SessionID)
+			_ = m.Close(other.sessionID)
 		}
 	})
 	m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(peerGoneA), m.RegistrationCount())

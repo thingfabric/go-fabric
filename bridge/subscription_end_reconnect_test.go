@@ -67,7 +67,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 			m := subscription.NewManager(subscription.Config{}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
-			b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}})
+			b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}})
 			b.subSendErrorCount.Store(sub.ID, sendErrorRetryLimit)
 			b.reportCounterOwner.Store(reportCounterKey(0x10, 77), &owedReport{subID: sub.ID})
 			b.noteReportUndelivered(0x10, 77)

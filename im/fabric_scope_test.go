@@ -270,7 +270,7 @@ func TestEveryFabricSensitiveEventOfTheModelIsGated(t *testing.T) {
 	if err := json.Unmarshal(parity.SchemaJSON(), &snap); err != nil {
 		t.Fatal(err)
 	}
-	auth := EventReadAuthorizer{Checker: fakeEventACL{allowFabric: 2, maxPriv: 5}, Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}} // the ACL gate passes
+	auth := EventReadAuthorizer{Checker: fakeEventACL{allowFabric: 2, maxPriv: 5}, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2}} // the ACL gate passes
 	sensitive := 0
 	for _, c := range snap.Clusters {
 		for _, e := range c.Events {

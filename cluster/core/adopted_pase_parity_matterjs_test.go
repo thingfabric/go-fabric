@@ -12,6 +12,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,7 +26,7 @@ import (
 
 // adoptedPASE is a PASE session after AddNOC adopted it onto fabric 1.
 func adoptedPASE() contract.Subject {
-	return contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1}
+	return contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 1}
 }
 
 // TestArmFailSafeWhileWindowOpenAsksIsPASE: rule (a) keeps an open
@@ -41,7 +42,7 @@ func TestArmFailSafeWhileWindowOpenAsksIsPASE(t *testing.T) {
 		armed   bool
 	}{
 		{"PASE adopted onto fabric 1", adoptedPASE(), core.CommissioningErrorOK, true},
-		{"CASE of fabric 1", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 7}, core.CommissioningErrorBusyWithOtherAdmin, false},
+		{"CASE of fabric 1", contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 7}, core.CommissioningErrorBusyWithOtherAdmin, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

@@ -54,7 +54,7 @@ func TestOnSessionCloseObserversRunInRegistrationOrderOnEveryPath(t *testing.T) 
 		close closer
 	}{
 		{"Close", false, func(_ *testing.T, m *operational.Manager, _ *clocktest.Fake, e *operational.Entry, _ datatype.NodeID) {
-			_ = m.Close(e.SessionID)
+			_ = m.Close(e.SessionID())
 		}},
 		{"CloseEntry", false, func(_ *testing.T, m *operational.Manager, _ *clocktest.Fake, e *operational.Entry, _ datatype.NodeID) {
 			m.CloseEntry(e)
@@ -82,13 +82,13 @@ func TestOnSessionCloseObserversRunInRegistrationOrderOnEveryPath(t *testing.T) 
 			m.StartReaper(context.Background(), 30*time.Second, 10*time.Second)
 			defer m.StopReaper()
 			for range 10_000 {
-				if _, err := m.Get(e.SessionID); err != nil {
+				if _, err := m.Get(e.SessionID()); err != nil {
 					return
 				}
 				clk.Advance(10 * time.Second)
 				clk.Yield()
 			}
-			t.Fatalf("session %d was not reaped", e.SessionID)
+			t.Fatalf("session %d was not reaped", e.SessionID())
 		}},
 		// The peer opens MaxSessionsPerPeer more sessions, each active
 		// once opened: the last one evicts e, the least recently active.
@@ -112,8 +112,8 @@ func TestOnSessionCloseObserversRunInRegistrationOrderOnEveryPath(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			if stake.ID != e.SessionID {
-				t.Fatalf("AllocateStake took id %d, want e's %d", stake.ID, e.SessionID)
+			if stake.ID != e.SessionID() {
+				t.Fatalf("AllocateStake took id %d, want e's %d", stake.ID, e.SessionID())
 			}
 			m.ReleaseStake(stake)
 		}},
@@ -145,7 +145,7 @@ func TestOnSessionCloseObserversRunInRegistrationOrderOnEveryPath(t *testing.T) 
 				return e
 			}
 			e := open(0x20)
-			tag := string(rune('0' + int(e.SessionID)%10))
+			tag := string(rune('0' + int(e.SessionID())%10))
 			p.close(t, m, clk, e, 0x20)
 			if got, want := log.take(), []string{"a:" + tag, "b:" + tag, "c:" + tag}; !slices.Equal(got, want) {
 				t.Fatalf("observer calls = %v, want %v", got, want)
@@ -154,7 +154,7 @@ func TestOnSessionCloseObserversRunInRegistrationOrderOnEveryPath(t *testing.T) 
 			stopB()
 			stopB()
 			e2 := open(0x21)
-			tag = string(rune('0' + int(e2.SessionID)%10))
+			tag = string(rune('0' + int(e2.SessionID())%10))
 			p.close(t, m, clk, e2, 0x21)
 			if got, want := log.take(), []string{"a:" + tag, "c:" + tag}; !slices.Equal(got, want) {
 				t.Fatalf("after stop: observer calls = %v, want %v", got, want)
@@ -188,7 +188,7 @@ func TestOnSessionClosePanickingObserverLeavesTheCloseComplete(t *testing.T) {
 	if len(got) != 4 {
 		t.Fatalf("observer calls = %v, want a and c for both sessions", got)
 	}
-	for _, id := range []datatype.SessionID{e1.SessionID, e2.SessionID} {
+	for _, id := range []datatype.SessionID{e1.SessionID(), e2.SessionID()} {
 		if _, err := m.Get(id); err == nil {
 			t.Fatalf("session %d still in the table after its close", id)
 		}
@@ -217,16 +217,16 @@ func TestOnSessionCloseObserverMayCallBackIntoTheManager(t *testing.T) {
 		mu.Lock()
 		closed = append(closed, id)
 		mu.Unlock()
-		if id == e1.SessionID {
-			_, _ = m.Get(e2.SessionID)
-			_ = m.Close(e2.SessionID)
+		if id == e1.SessionID() {
+			_, _ = m.Get(e2.SessionID())
+			_ = m.Close(e2.SessionID())
 		}
 	})
 	// A deadlock here hangs the test until the package's -timeout.
-	_ = m.Close(e1.SessionID)
+	_ = m.Close(e1.SessionID())
 	mu.Lock()
 	defer mu.Unlock()
-	if want := []datatype.SessionID{e1.SessionID, e2.SessionID}; !slices.Equal(closed, want) {
+	if want := []datatype.SessionID{e1.SessionID(), e2.SessionID()}; !slices.Equal(closed, want) {
 		t.Fatalf("closed = %v, want %v", closed, want)
 	}
 }

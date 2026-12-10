@@ -263,7 +263,6 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// session's fabric only (review II, R2-P2-alloc-07):
 	// readSubject.LocalNodeID.
 	readSubject := b.sessionSubject(requestHdr.SessionID, req.FabricFiltered)
-	readLocalNodeID := readSubject.LocalNodeID
 	readCtx := contract.WithSubject(ctx, readSubject)
 	// The response is generated chunk by chunk (review II, decision 44):
 	// chunk N+1 is pulled from the reports only once chunk N went out and
@@ -301,18 +300,14 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	var events func() []im.EventReport
 	if len(req.EventRequests) > 0 {
 		events = func() []im.EventReport {
-			auth := b.eventReadAuthorizer(dispatcher, readSubject)
 			// One EventFilterIB applies: the first for this node (matter.js
 			// EventReadResponse.ts:68-77; review 2026-11 W2-wire-05). A
 			// path naming another node reads no event; a concrete one is
-			// answered UNSUPPORTED_NODE by DeniedEventPathStatuses, which
-			// reads the request's own paths (review II, R2-P4-imread-07).
-			eventReq := im.ReadRequest{
-				EventRequests: im.EventPathsForNode(req.EventRequests, readLocalNodeID),
-				EventFilters:  im.EventFiltersFor(req.EventFilters, readLocalNodeID),
-			}
-			evs := append(im.DeniedEventPathStatuses(readCtx, auth, req.EventRequests),
-				im.AuthorizeEventReports(readCtx, auth, im.HandleReadEventRequest(eventReq, b.eventLog))...)
+			// answered UNSUPPORTED_NODE, judged on the request's own paths
+			// (review II, R2-P4-imread-07). [im.NewEventReports] runs
+			// every step, the ACL verdict included (finding #139).
+			evs, allowed := im.NewEventReports(readCtx, b.eventReadAuthorizer(dispatcher, readSubject), b.eventLog, req.EventRequests, req.EventFilters)
+			evs = append(evs, allowed...)
 			if len(evs) > 0 {
 				b.logger.Debug("matter.tx.im.read_event_reports",
 					slog.Int("event_reports", len(evs)))

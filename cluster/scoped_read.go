@@ -14,7 +14,7 @@ import (
 // ScopedReadFailed reports whether a server's fabric-scoped read of
 // attrID that could not answer ends the read of clusterID's attribute:
 // on an Interaction Model request — any subject but the node itself
-// ([contract.SubjectOf], [contract.AuthModeInternal]) — for an attribute whose access is
+// ([contract.SubjectOf], [datatype.AuthModeInternal]) — for an attribute whose access is
 // fabric-scoped ([schema.IsFabricScopedRead]). There the server's read
 // without the request, which sees every fabric's entries whole, must not
 // stand in for it, and [contract.ClusterServer.MatterRead] answers

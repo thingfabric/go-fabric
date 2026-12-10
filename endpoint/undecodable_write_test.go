@@ -24,11 +24,11 @@ func TestUndecodableValueReachesNoServer(t *testing.T) {
 	newDispatcher := func() (*TopologyDispatcher, *appendScopeServer) {
 		srv := &appendScopeServer{}
 		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
-		d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, contract.PrivilegeAdminister, nil), groupEntry(2, contract.PrivilegeOperate, nil, nil)}})
+		d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, datatype.PrivilegeAdminister, nil), groupEntry(2, datatype.PrivilegeOperate, nil, nil)}})
 		return d, srv
 	}
 	path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x2222})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, NodeID: 0x2222})
 
 	d, srv := newDispatcher()
 	if res := d.Write(ctx, contract.SubjectOf(ctx), path, bad); len(res) != 1 || res[0].Status != im.StatusFailure {
@@ -51,7 +51,7 @@ func TestUndecodableValueReachesNoServer(t *testing.T) {
 	d, srv = newDispatcher()
 	wild := path
 	wild.HasEndpoint, wild.Endpoint = false, 0
-	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 2, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}, FabricFiltered: true})
+	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 2, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}, FabricFiltered: true})
 	out := im.HandleGroupWrite(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{{Path: wild, Value: bad}}})
 	if out.Status != im.StatusFailure || len(srv.writes) != 0 {
 		t.Errorf("group: status %v, server writes %d — want FAILURE and none", out.Status, len(srv.writes))

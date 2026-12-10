@@ -41,7 +41,7 @@ func (s attemptSource) Open(context.Context, string) (bdx.Blob, error) {
 
 // attemptCtx is an invoke of testPeer on its CASE session sessionID.
 func attemptCtx(sessionID datatype.SessionID) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: testPeer.FabricIndex, NodeID: testPeer.NodeID})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: testPeer.FabricIndex, NodeID: testPeer.NodeID})
 	return mattercore.WithInvokeSessionID(ctx, sessionID)
 }
 

@@ -431,7 +431,7 @@ type groupPlan struct {
 // aclAdmitsGroup is tc-group-support.ts:146 aclAdmitsGroupStep: commission,
 // then add an ACL entry admitting the group to the existing ones, and the
 // root's Groupcast decides the plan's branch (GroupcastBranch.learn, :371).
-func (g *groupPlan) aclAdmitsGroup(privilege uint8) func(th *goTH) error {
+func (g *groupPlan) aclAdmitsGroup(privilege datatype.Privilege) func(th *goTH) error {
 	return func(th *goTH) error {
 		var err error
 		if g.ctrl, g.node, err = th.commission("dut"); err != nil {

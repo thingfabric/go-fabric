@@ -53,7 +53,7 @@ func (d *fabricScopedRecorder) WriteAuthorized(ctx context.Context, subject cont
 // CheckACL grants: the test is about the fabric scope, the gate after
 // the access check (R2-P6-sec-0560 made a dispatcher without a checker
 // deny).
-func (*fabricScopedRecorder) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
+func (*fabricScopedRecorder) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) StatusCode {
 	return StatusSuccess
 }
 
@@ -115,9 +115,9 @@ func fabricScopedWritableOfSnapshot(t *testing.T) []ConcreteAttributePath {
 }
 
 func fabricScopedCtx(fabricIndex datatype.FabricIndex, pase bool) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabricIndex})
 	if pase {
-		ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }())
+		ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = datatype.AuthModePASE; return s }())
 	}
 	return contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.Timed = false; return s }())
 }

@@ -118,7 +118,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	if len(w.MatterDescribe().AcceptedCommands) != 5 || len(w.MatterDescribe().GeneratedCommands) != 3 {
 		t.Fatalf("commands %v / %v", w.MatterDescribe().AcceptedCommands, w.MatterDescribe().GeneratedCommands)
 	}
-	if max(contract.PrivilegeOperate, w.MatterDescribe().InvokePrivilege[netcommdef.CmdConnectNetwork]) != 5 || w.MatterDescribe().ID != netcommClusterID || w.MatterDataVersion() == 0 || len(w.MatterDescribe().Attributes) == 0 || len(w.MatterDescribe().Reportable) == 0 {
+	if max(datatype.PrivilegeOperate, w.MatterDescribe().InvokePrivilege[netcommdef.CmdConnectNetwork]) != 5 || w.MatterDescribe().ID != netcommClusterID || w.MatterDataVersion() == 0 || len(w.MatterDescribe().Attributes) == 0 || len(w.MatterDescribe().Reportable) == 0 {
 		t.Fatal("privileges or identity")
 	}
 	if _, err := w.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
@@ -135,7 +135,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	if got := specserver.StatusOf(refusedWrite(errors.New("core: read-only"), nil)); got != im.StatusUnsupportedWrite {
 		t.Fatalf("an unjudged refusal answers %v, want UNSUPPORTED_WRITE", got)
 	}
-	if max(contract.PrivilegeView, w.MatterDescribe().ReadPrivilege[netcommAttrNetworks]) != 5 || max(contract.PrivilegeOperate, w.MatterDescribe().WritePrivilege[netcommAttrInterfaceEnabled]) != 5 {
+	if max(datatype.PrivilegeView, w.MatterDescribe().ReadPrivilege[netcommAttrNetworks]) != 5 || max(datatype.PrivilegeOperate, w.MatterDescribe().WritePrivilege[netcommAttrInterfaceEnabled]) != 5 {
 		t.Fatal("attribute privileges")
 	}
 }
@@ -303,7 +303,7 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 // TestWiFiNetworkCommissioningCommands follows a commissioning: add,
 // connect, the list, the breadcrumbs, and the refusals of chip's handlers.
 func TestWiFiNetworkCommissioningCommands(t *testing.T) {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	armed := false
 	var crumbs []uint64
 	w, d := newWiFiNC(t, &armed, &crumbs)
@@ -494,12 +494,12 @@ func TestWiFiNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {
 		{"RemoveNetwork", uint32(netcommdef.CmdRemoveNetwork), netcommdef.RemoveNetworkRequest{NetworkId: []byte("home")}},
 		{"ConnectNetwork", uint32(netcommdef.CmdConnectNetwork), netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")}},
 	} {
-		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 		if _, err := w.MatterInvoke(other, datatype.CommandID(cmd.id), cmd.req); wifiStatusOf(t, err) != im.StatusFailsafeRequired {
 			t.Errorf("%s under fabric 2's window from fabric 1 = %v, want FAILSAFE_REQUIRED", cmd.name, err)
 		}
 	}
-	own := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
+	own := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
 	resp, err := w.MatterInvoke(own, netcommdef.CmdAddOrUpdateWiFiNetwork, add)
 	if err != nil {
 		t.Fatalf("AddOrUpdateWiFiNetwork from the arming fabric: %v", err)

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/failsafetest"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -53,8 +54,8 @@ func TestCommissioningWindow_RevokeExpiresOnlyThePASEFailSafe(t *testing.T) {
 		ctx         context.Context
 		wantExpired bool
 	}{
-		{"armed over PASE", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), true},
-		{"armed over CASE", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), false},
+		{"armed over PASE", contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE}), true},
+		{"armed over CASE", contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true}), false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

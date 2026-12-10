@@ -143,7 +143,7 @@ func TestParityMatterJS_RegisteredClientOfAnotherFabricWithoutSensitiveFields(t 
 		}
 	}
 	own := icddef.MonitoringRegistrationStruct{CheckInNodeId: 0x10, MonitoredSubject: 0x10, ClientType: icddef.ClientTypeEphemeral, FabricIndex: 1}
-	wantWire(t, "unfiltered read by fabric 1", readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), t, s, icddef.AttrRegisteredClients), fabricIndexOnly(2), own)
-	wantWire(t, "unfiltered read without a fabric", readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE}), t, s, icddef.AttrRegisteredClients), fabricIndexOnly(2), fabricIndexOnly(1))
-	wantWire(t, "filtered read by fabric 1", readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), t, s, icddef.AttrRegisteredClients), own)
+	wantWire(t, "unfiltered read by fabric 1", readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), t, s, icddef.AttrRegisteredClients), fabricIndexOnly(2), own)
+	wantWire(t, "unfiltered read without a fabric", readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE}), t, s, icddef.AttrRegisteredClients), fabricIndexOnly(2), fabricIndexOnly(1))
+	wantWire(t, "filtered read by fabric 1", readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true}), t, s, icddef.AttrRegisteredClients), own)
 }

@@ -14,7 +14,7 @@ import (
 
 // Privilege is an access level, numbered as matter.js's AccessLevel
 // (packages/model/src/aspects/Access.ts): View 1, ProxyView 2, Operate 3,
-// Manage 4, Administer 5. The values match schema.PrivilegeOperate & co.
+// Manage 4, Administer 5. The values match datatype.PrivilegeOperate & co.
 type Privilege uint8
 
 // Privilege levels.

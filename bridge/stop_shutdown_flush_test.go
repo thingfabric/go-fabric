@@ -63,7 +63,7 @@ func TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd(t *testing.T) {
 			if err != nil {
 				t.Fatalf("OpenFromPase: %v", err)
 			}
-			sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: datatype.FabricIndex(fabric), PeerNodeID: datatype.NodeID(0xA10 + i), SessionID: entry.SessionID, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
+			sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: datatype.FabricIndex(fabric), PeerNodeID: datatype.NodeID(0xA10 + i), SessionID: entry.SessionID(), MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
 			if err != nil {
 				t.Fatal(err)
 			}

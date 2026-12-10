@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 
@@ -298,10 +299,10 @@ func TestGeneralDiagnosticsServerPayloadTestRequestFitsTheExchange(t *testing.T)
 		count uint16
 		want  im.StatusCode
 	}{
-		{"UDP exchange, response fits", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: udp}), 1120, im.StatusSuccess},
-		{"UDP exchange, payload alone fills the message", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: udp}), udp, im.StatusResourceExhausted},
-		{"UDP exchange, Count 2048", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: udp}), 2048, im.StatusResourceExhausted},
-		{"TCP exchange, Count 2048", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: tcp}), 2048, im.StatusSuccess},
+		{"UDP exchange, response fits", contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, MaxPayload: udp}), 1120, im.StatusSuccess},
+		{"UDP exchange, payload alone fills the message", contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, MaxPayload: udp}), udp, im.StatusResourceExhausted},
+		{"UDP exchange, Count 2048", contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, MaxPayload: udp}), 2048, im.StatusResourceExhausted},
+		{"TCP exchange, Count 2048", contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, MaxPayload: tcp}), 2048, im.StatusSuccess},
 		{"no stamp, at the module's bound", context.Background(), 1100, im.StatusSuccess},
 		{"no stamp, above the module's bound", context.Background(), 1101, im.StatusResourceExhausted},
 	} {

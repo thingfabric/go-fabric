@@ -36,8 +36,8 @@ func BasicVideoPlayerType() *Type { return typeBasicVideoPlayer.clone() }
 // typeBasicVideoPlayer holds [BasicVideoPlayerType]'s cluster requirements.
 var typeBasicVideoPlayer = Type{
 	ID: BasicVideoPlayerID, Name: "BasicVideoPlayer", Revision: BasicVideoPlayerRevision,
-	Classification: "simple", Composition: schema.CompositionTree,
-	Conditions: []string{"PhysicalInputs"},
+	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+	Conditions: []schema.Condition{schema.ConditionPhysicalInputs},
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "M",

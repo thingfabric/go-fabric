@@ -256,7 +256,7 @@ func (b *bqSwitch) writeBinding(t *testing.T, i int, entries ...core.TargetStruc
 		entries = []core.TargetStruct{}
 	}
 	if err := b.dev.Act(func(*node.Node) error {
-		_, err := b.switches[i].Binding().Underlying().MatterWrite(contract.WithSubject(parityCtx(t), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: b.fabric}), bindingdef.AttrBinding, entries)
+		_, err := b.switches[i].Binding().Underlying().MatterWrite(contract.WithSubject(parityCtx(t), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: b.fabric}), bindingdef.AttrBinding, entries)
 		return err
 	}); err != nil {
 		t.Fatalf("Binding write: %v", err)

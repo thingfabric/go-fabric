@@ -109,7 +109,7 @@ func testCertificate(tb testing.TB, serial int64) []byte {
 }
 
 func peer(fabric datatype.FabricIndex) context.Context {
-	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: datatype.NodeID(testPeerNode)})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: datatype.NodeID(testPeerNode)})
 }
 
 func statusOf(err error) im.StatusCode {

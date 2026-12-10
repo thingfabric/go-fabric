@@ -49,10 +49,10 @@ func TestClusterRevision_KnownClusters(t *testing.T) {
 		id   uint32
 		want uint16
 	}{
-		{0x0006, ClusterRevisions[0x0006]}, // OnOff — whatever the snapshot says
-		{0x0028, ClusterRevisions[0x0028]}, // BasicInformation
-		{0x001D, ClusterRevisions[0x001D]}, // Descriptor
-		{0x003E, ClusterRevisions[0x003E]}, // OperationalCredentials
+		{0x0006, clusterRevisions[0x0006]}, // OnOff — whatever the snapshot says
+		{0x0028, clusterRevisions[0x0028]}, // BasicInformation
+		{0x001D, clusterRevisions[0x001D]}, // Descriptor
+		{0x003E, clusterRevisions[0x003E]}, // OperationalCredentials
 	}
 	for _, tc := range cases {
 		t.Run("", func(t *testing.T) {
@@ -164,5 +164,66 @@ func TestDeviceTypeRequiresServerCluster(t *testing.T) {
 		if got := DeviceTypeRequiresServerCluster(c.dt, c.cluster); got != c.want {
 			t.Errorf("DeviceTypeRequiresServerCluster(0x%04X, 0x%04X) = %v, want %v", c.dt, c.cluster, got, c.want)
 		}
+	}
+}
+
+// TestSnapshotAccessorsReturnCopies (#19): the tables are unexported, and a
+// slice an accessor returns is the caller's: changing it changes no table.
+func TestSnapshotAccessorsReturnCopies(t *testing.T) {
+	t.Parallel()
+	const onOffLight datatype.DeviceTypeID = 0x0100
+	for name, get := range map[string]func(datatype.DeviceTypeID) ([]datatype.ClusterID, bool){
+		"DeviceTypeServerClusters":          DeviceTypeServerClusters,
+		"DeviceTypeMandatoryServerClusters": DeviceTypeMandatoryServerClusters,
+	} {
+		ids, ok := get(onOffLight)
+		if !ok || len(ids) == 0 {
+			t.Fatalf("%s(OnOffLight) = %v, %v; want clusters", name, ids, ok)
+		}
+		first := ids[0]
+		ids[0] = 0xFFFF
+		if again, _ := get(onOffLight); again[0] != first {
+			t.Errorf("%s: changing the returned slice changed the table (%#x, want %#x)", name, again[0], first)
+		}
+	}
+	if ids, ok := DeviceTypeServerClusters(0xFFFF_FFFF); ok || ids != nil {
+		t.Errorf("DeviceTypeServerClusters(unknown) = %v, %v; want nil, false", ids, ok)
+	}
+}
+
+// TestSnapshotIteratorsAscendAndCover (#19): Clusters and DeviceTypes yield
+// every entry of their table once, in ascending id order, with its name.
+func TestSnapshotIteratorsAscendAndCover(t *testing.T) {
+	t.Parallel()
+	var prevC datatype.ClusterID
+	n := 0
+	for id, name := range Clusters() {
+		if n > 0 && id <= prevC {
+			t.Fatalf("Clusters yields 0x%04X after 0x%04X", id, prevC)
+		}
+		if want := clusterNames[id]; name != want {
+			t.Errorf("Clusters yields 0x%04X %q, want %q", id, name, want)
+		}
+		prevC, n = id, n+1
+	}
+	if n != len(clusterNames) {
+		t.Errorf("Clusters yields %d clusters, the table holds %d", n, len(clusterNames))
+	}
+	var prevD datatype.DeviceTypeID
+	n = 0
+	for id, name := range DeviceTypes() {
+		if n > 0 && id <= prevD {
+			t.Fatalf("DeviceTypes yields 0x%04X after 0x%04X", id, prevD)
+		}
+		if want := deviceTypeNames[id]; name != want {
+			t.Errorf("DeviceTypes yields 0x%04X %q, want %q", id, name, want)
+		}
+		prevD, n = id, n+1
+	}
+	if n != len(deviceTypeNames) {
+		t.Errorf("DeviceTypes yields %d device types, the table holds %d", n, len(deviceTypeNames))
+	}
+	for range Clusters() {
+		break // an early stop ends the iteration without a panic
 	}
 }

@@ -78,7 +78,7 @@ func (s *requestorACLSite) holding() (out []uint8) {
 			s.t.Fatal(err)
 		}
 		if slices.ContainsFunc(acl, func(e store.ACLEntry) bool {
-			return e.Privilege == store.PrivilegeOperate && e.AuthMode == store.AuthModeCASE && len(e.Subjects) == 0 &&
+			return e.Privilege == datatype.PrivilegeOperate && e.AuthMode == datatype.AuthModeCASE && len(e.Subjects) == 0 &&
 				len(e.Targets) == 1 && e.Targets[0].Cluster != nil && *e.Targets[0].Cluster == wrdef.ClusterID
 		}) {
 			out = append(out, idx)

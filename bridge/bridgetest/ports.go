@@ -7,7 +7,6 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -59,26 +58,26 @@ func AttachRequiredPortsUnenforcedACL(b *bridge.Bridge) (RequiredPorts, error) {
 		if err != nil || e == nil {
 			return nil, false
 		}
-		return e.Session, true
+		return e.Session(), true
 	}, func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
 		// One read of the entry: the fabric is its only part that
 		// changes (AddNOC's adoption, under the entry's lock); the PASE
 		// mark and the session's node ids and CATs are fixed when the
 		// entry and its session are built.
 		e, err := sessions.Get(id)
-		if err != nil || e == nil || e.Session == nil {
+		if err != nil || e == nil || e.Session() == nil {
 			return bridge.SessionDescriptor{}, false
 		}
-		mode := contract.AuthModeCASE
+		mode := datatype.AuthModeCASE
 		if e.IsPASE() {
-			mode = contract.AuthModePASE
+			mode = datatype.AuthModePASE
 		}
 		return bridge.SessionDescriptor{
 			AuthMode:    mode,
 			Fabric:      e.FabricIndex(),
-			PeerNodeID:  e.Session.PeerNodeID(),
-			PeerCATs:    e.Session.PeerCATs(),
-			LocalNodeID: e.Session.LocalNodeID(),
+			PeerNodeID:  e.Session().PeerNodeID(),
+			PeerCATs:    e.Session().PeerCATs(),
+			LocalNodeID: e.Session().LocalNodeID(),
 		}, true
 	}, bridge.SessionResolvers{})
 	if err != nil {

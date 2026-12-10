@@ -74,7 +74,7 @@ func (d *fakeDispatcher) Write(ctx context.Context, subject contract.Subject, p 
 
 // CheckACL grants: the role's ACL is not what these tests are about, and
 // a dispatcher without a checker denies (review II, R2-P6-sec-0560).
-func (*fakeDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
+func (*fakeDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
 	return im.StatusSuccess
 }
 

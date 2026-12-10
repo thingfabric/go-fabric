@@ -48,8 +48,10 @@ func TestDeviceMulticastGroups(t *testing.T) {
 	fabric := fabrics[0].FabricIndex
 	policy := groups.PolicyIanaAddr
 	if err := p.Device.Act(func(n *node.Node) error {
-		admin := im.WithAuthority(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true}),
-			func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
+		admin := im.WithAuthority(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true}),
+			func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
+				return im.StatusSuccess
+			})
 		_, err := n.Root().Groupcast.MatterInvoke(admin, 0x00, groupcastdef.JoinGroupRequest{
 			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy)),
 		})
@@ -97,8 +99,10 @@ func TestDeviceGroupSend(t *testing.T) {
 	fabric := fabrics[0].FabricIndex
 	policy := groups.PolicyIanaAddr
 	if err := p.Device.Act(func(n *node.Node) error {
-		admin := im.WithAuthority(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true}),
-			func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
+		admin := im.WithAuthority(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, NodeID: 112233, FabricFiltered: true}),
+			func(datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) im.StatusCode {
+				return im.StatusSuccess
+			})
 		_, err := n.Root().Groupcast.MatterInvoke(admin, 0x00, groupcastdef.JoinGroupRequest{
 			GroupId: 1, Endpoints: []datatype.EndpointNumber{1}, KeySetId: 1, Key: new(make([]byte, 16)), McastAddrPolicy: new(groupcastdef.MulticastAddrPolicyEnum(policy)),
 		})

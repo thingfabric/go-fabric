@@ -141,7 +141,7 @@ func (r *recScenes) RecallGlobalScene(ctx context.Context, fabric datatype.Fabri
 // OnOff, :62).
 func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 	t.Parallel()
-	fabric1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	fabric1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	type step struct {
 		ctx    context.Context //nolint:containedctx // a row's accessing fabric
 		cmd    datatype.CommandID

@@ -77,8 +77,8 @@ type ClusterDescription struct {
 	SelfReported []datatype.AttributeID
 
 	// ReadPrivilege, WritePrivilege and InvokePrivilege raise the privilege
-	// (Matter §9.10.4.4: [PrivilegeView] 1, [PrivilegeOperate] 3,
-	// [PrivilegeManage] 4, [PrivilegeAdminister] 5) an attribute's read or
+	// (Matter §9.10.4.4: [datatype.PrivilegeView] 1, [datatype.PrivilegeOperate] 3,
+	// [datatype.PrivilegeManage] 4, [datatype.PrivilegeAdminister] 5) an attribute's read or
 	// write, or a command's invoke, needs above the data model's. The
 	// dispatcher takes the data model's privilege of the element as the
 	// floor (schema.AttributeReadPrivilege, AttributeWritePrivilege,
@@ -86,9 +86,9 @@ type ClusterDescription struct {
 	// raise it, never lower it. An element without an entry needs the data
 	// model's privilege — for a cluster outside the model View to read,
 	// Operate to write and to invoke.
-	ReadPrivilege   map[datatype.AttributeID]Privilege
-	WritePrivilege  map[datatype.AttributeID]Privilege
-	InvokePrivilege map[datatype.CommandID]Privilege
+	ReadPrivilege   map[datatype.AttributeID]datatype.Privilege
+	WritePrivilege  map[datatype.AttributeID]datatype.Privilege
+	InvokePrivilege map[datatype.CommandID]datatype.Privilege
 
 	// TimedCommands are request commands that may only be invoked inside a
 	// timed interaction (the "T" access quality); one invoked outside

@@ -9,26 +9,6 @@ import (
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
-// TestResponder_PeerSessionID_BeforeSigma1 verifies that PeerSessionID
-// returns 0 before any Sigma1 has been processed.
-func TestResponder_PeerSessionID_BeforeSigma1(t *testing.T) {
-	t.Parallel()
-	r := &Responder{}
-	if got := r.PeerSessionID(); got != 0 {
-		t.Errorf("PeerSessionID before Sigma1 = %d, want 0", got)
-	}
-}
-
-// TestResponder_PeerNodeID_BeforeSigma1 verifies that PeerNodeID
-// returns 0 before any Sigma1 has been processed.
-func TestResponder_PeerNodeID_BeforeSigma1(t *testing.T) {
-	t.Parallel()
-	r := &Responder{}
-	if got := r.PeerNodeID(); got != 0 {
-		t.Errorf("PeerNodeID before Sigma1 = %d, want 0", got)
-	}
-}
-
 // TestResponder_SetSessionParameters_Nil verifies that nil detaches the
 // parameters a responder held: SessionParameters returns nil afterwards
 // (R2-P5-tassert-05, R2-P6-test-3107).

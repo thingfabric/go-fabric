@@ -158,8 +158,8 @@ func TestApplicationBasic(t *testing.T) {
 	if v := read(t, app, basicdef.AttrVendorName); v != "Example" {
 		t.Errorf("VendorName %v", v)
 	}
-	if max(contract.PrivilegeView, app.MatterDescribe().ReadPrivilege[basicdef.AttrAllowedVendorList]) != 5 {
-		t.Errorf("AllowedVendorList read privilege %d", max(contract.PrivilegeView, app.MatterDescribe().ReadPrivilege[basicdef.AttrAllowedVendorList]))
+	if max(datatype.PrivilegeView, app.MatterDescribe().ReadPrivilege[basicdef.AttrAllowedVendorList]) != 5 {
+		t.Errorf("AllowedVendorList read privilege %d", max(datatype.PrivilegeView, app.MatterDescribe().ReadPrivilege[basicdef.AttrAllowedVendorList]))
 	}
 	if _, err := media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{AllowedVendorList: []datatype.VendorID{}}}); !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("no Application: %v", err)
