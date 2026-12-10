@@ -124,7 +124,9 @@ each missing one, and wraps `bridge.ErrPortMissing`).
 
 **Gives.** The Matter-near level: `endpoint.Assembler`, `endpoint.Spec`,
 `endpoint.Topology`, the endpoint-number store (`endpoint.Store`,
-`endpoint/sqlitestore`). `ComposeNodeLabel` has the facade route `device.ComposeNodeLabel`.
+`endpoint/sqlitestore`, `endpoint/memstore`; a store of the host's numbers
+with `endpoint.AllocateNumber`, answers `endpoint.ErrEndpointsExhausted`
+on a full range and is proved by `endpointtest.RunStore`). `ComposeNodeLabel` has the facade route `device.ComposeNodeLabel`.
 
 **When.** A host that assembles its own topology from its own device model
 — its own `Spec` producer feeding an `endpoint.Assembler` behind

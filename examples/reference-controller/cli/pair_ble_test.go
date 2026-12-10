@@ -10,10 +10,10 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/setup"
@@ -43,14 +43,14 @@ func TestPairBLEWithoutBLEOrNetwork(t *testing.T) {
 	if err := run([]string{"--db", db, "pair", "--ble", "--passcode", "20202021", "--discriminator", "3840", "--wifi-ssid", "lab"}, strings.NewReader(""), &bytes.Buffer{}); !errors.Is(err, errNoBLE) || !strings.Contains(err.Error(), "ble/bluez/cmd/reference-controller") {
 		t.Fatalf("plain build: %v", err)
 	}
-	central := func(context.Context, string) (ble.Central, error) { return bletest.NewCentral(), nil }
+	central := func(context.Context, string) (Central, error) { return &closing{Central: bletest.NewCentral()}, nil }
 	err := Run([]string{"--db", db, "pair", "--ble", "--passcode", "20202021", "--discriminator", "3840"}, strings.NewReader(""), &bytes.Buffer{}, Options{Central: central})
 	if !errors.Is(err, errBLENeedsNetwork) || !strings.Contains(err.Error(), "a device on BLE has no network yet") {
 		t.Fatalf("without a network: %v", err)
 	}
 	refused := errors.New("adapter refused")
 	err = Run([]string{"--db", db, "--listen", "127.0.0.1:0", "pair", "--ble", "--ble-adapter", "hci9", "--passcode", "20202021", "--discriminator", "3840", "--thread-dataset", "0e080000000000010000"}, strings.NewReader(""), &bytes.Buffer{},
-		Options{Central: func(_ context.Context, adapter string) (ble.Central, error) {
+		Options{Central: func(_ context.Context, adapter string) (Central, error) {
 			if adapter != "hci9" {
 				t.Errorf("adapter %q", adapter)
 			}
@@ -72,7 +72,7 @@ func TestPairBluetoothProxyFlag(t *testing.T) {
 	refused := errors.New("proxy refused")
 	var got ProxyFlags
 	err := Run([]string{"--db", db, "--listen", "127.0.0.1:0", "pair", "--bluetooth-proxy", "a.local,KEY", "--bluetooth-proxy", "b.local:6054", "--passcode", "20202021", "--discriminator", "3840", "--thread-dataset", "0e080000000000010000"}, strings.NewReader(""), &bytes.Buffer{},
-		Options{Proxies: func(_ context.Context, flags ProxyFlags, _ *slog.Logger) (ble.Central, error) {
+		Options{Proxies: func(_ context.Context, flags ProxyFlags, _ *slog.Logger) (Central, error) {
 			got = flags
 			return nil, refused
 		}})
@@ -81,7 +81,7 @@ func TestPairBluetoothProxyFlag(t *testing.T) {
 	}
 	// Discovery with keys per device, which implies --ble as well.
 	err = Run([]string{"--db", db, "--listen", "127.0.0.1:0", "pair", "--bluetooth-proxy-discover", "--bluetooth-proxy-key", "kitchen=K1", "--bluetooth-proxy-key", "AA:BB:CC:DD:EE:FF=K2", "--passcode", "20202021", "--discriminator", "3840", "--thread-dataset", "0e080000000000010000"}, strings.NewReader(""), &bytes.Buffer{},
-		Options{Proxies: func(_ context.Context, flags ProxyFlags, _ *slog.Logger) (ble.Central, error) {
+		Options{Proxies: func(_ context.Context, flags ProxyFlags, _ *slog.Logger) (Central, error) {
 			got = flags
 			return nil, refused
 		}})
@@ -90,7 +90,7 @@ func TestPairBluetoothProxyFlag(t *testing.T) {
 	}
 	// Decision 196: plaintext proxies are opt-in, handed on as given.
 	err = Run([]string{"--db", db, "--listen", "127.0.0.1:0", "pair", "--bluetooth-proxy-discover", "--bluetooth-proxy-allow-plaintext", "--passcode", "20202021", "--discriminator", "3840", "--thread-dataset", "0e080000000000010000"}, strings.NewReader(""), &bytes.Buffer{},
-		Options{Proxies: func(_ context.Context, flags ProxyFlags, _ *slog.Logger) (ble.Central, error) {
+		Options{Proxies: func(_ context.Context, flags ProxyFlags, _ *slog.Logger) (Central, error) {
 			got = flags
 			return nil, refused
 		}})
@@ -110,6 +110,15 @@ func TestPairBluetoothProxyFlag(t *testing.T) {
 // an in-memory bletest radio): found by its advertisement, PASE over BTP,
 // the Wi-Fi network steps, then CASE over IP found by DNS-SD, and a read
 // over it.
+// closing is a test central with the Close [Central] asks for; closed
+// records that pair called it (review #44).
+type closing struct {
+	*bletest.Central
+	closed atomic.Bool
+}
+
+func (c *closing) Close() error { c.closed.Store(true); return nil }
+
 func TestPairOverBLE(t *testing.T) {
 	drv := &testWiFi{}
 	p := &bletest.Peripheral{Address: "C0:FF:EE:00:0B:1E", Discriminator: harnessDiscriminator, VendorID: 0xFFF1, ProductID: 0x8001}
@@ -118,7 +127,8 @@ func TestPairOverBLE(t *testing.T) {
 		c.Network.GATT = p.Radio()
 	})
 	tl := newTool(t, h)
-	opts := Options{Central: func(context.Context, string) (ble.Central, error) { return bletest.NewCentral(p), nil }}
+	central := &closing{Central: bletest.NewCentral(p)}
+	opts := Options{Central: func(context.Context, string) (Central, error) { return central, nil }}
 	manual, err := setup.ManualCode(harnessDiscriminator, harnessPasscode)
 	if err != nil {
 		t.Fatal(err)
@@ -129,6 +139,9 @@ func TestPairOverBLE(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "paired node 17185") {
 		t.Fatalf("pair --ble:\n%s", out.String())
+	}
+	if !central.closed.Load() {
+		t.Fatal("pair --ble left the central open")
 	}
 	drv.mu.Lock()
 	connects := drv.connects

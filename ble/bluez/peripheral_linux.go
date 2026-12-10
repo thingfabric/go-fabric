@@ -64,11 +64,9 @@ const (
 	appearanceUnknown = 0xffff
 )
 
-// NewPeripheral is a [contract.GATTPeripheral] on the BlueZ adapter (hci0
+// NewPeripheral is the [Peripheral] on the BlueZ adapter o.Adapter (hci0
 // when empty) over the system bus — the radio a device-side host hands its
-// node (node.Network.GATT). The returned value also has Close, which ends
-// the service's Serve, unregisters a service that is registered but not
-// served, withdraws the advertisement and releases the bus. It needs the
+// node (node.Network.GATT) —, its diagnostics on o.Logger. It needs the
 // system-bus rights the central needs, and bluetoothd's LE advertising
 // manager and GATT server. An indication's confirmation is read from the
 // notify socket (BlueZ 5.80 and later) or taken from C2's Confirm method
@@ -79,13 +77,7 @@ const (
 // subscriptions and the read of BlueZ's objects (which peripheralTimeout
 // bounds as well); it does not bound the peripheral, which lives until its
 // Close. A ctx found ended fails NewPeripheral with ctx's error.
-func NewPeripheral(ctx context.Context, adapter string) (contract.GATTPeripheral, error) {
-	return NewPeripheralWithOptions(ctx, PeripheralOptions{Adapter: adapter})
-}
-
-// NewPeripheralWithOptions is [NewPeripheral] configured by o: the adapter
-// and the logger that receives the peripheral's diagnostics.
-func NewPeripheralWithOptions(ctx context.Context, o PeripheralOptions) (contract.GATTPeripheral, error) {
+func NewPeripheral(ctx context.Context, o PeripheralOptions) (*Peripheral, error) {
 	adapter := o.Adapter
 	if adapter == "" {
 		adapter = DefaultAdapter
@@ -104,7 +96,7 @@ func NewPeripheralWithOptions(ctx context.Context, o PeripheralOptions) (contrac
 		_ = b.Close()
 		return nil, err
 	}
-	return p, nil
+	return &Peripheral{p}, nil
 }
 
 // peripheralConfig is what newPeripheral takes beside the bus: the logger

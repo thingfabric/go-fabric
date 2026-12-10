@@ -221,7 +221,7 @@ func TestBdxMessagesParityMatterJS(t *testing.T) {
 	}
 }
 
-func checkDecoded(t *testing.T, kind bdx.MessageType, decoded any, want messageJSON) {
+func checkDecoded(t *testing.T, kind bdx.MessageType, decoded bdx.Body, want messageJSON) {
 	t.Helper()
 	eq := func(a *uint64, b *jsNumber) bool {
 		if a == nil || b == nil {

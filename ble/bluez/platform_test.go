@@ -5,15 +5,27 @@ package bluez_test
 
 import (
 	"errors"
+	"io"
 	"runtime"
 	"testing"
 
 	"thingfabric.dev/go-fabric/ble/bluez"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller/ble"
+)
+
+// The radios are concrete types on every platform, each a radio and a
+// Closer without an assertion (review #44).
+var (
+	_ ble.Central             = (*bluez.Central)(nil)
+	_ io.Closer               = (*bluez.Central)(nil)
+	_ contract.GATTPeripheral = (*bluez.Peripheral)(nil)
+	_ io.Closer               = (*bluez.Peripheral)(nil)
 )
 
 // TestExportedOnEveryPlatform is a caller that names the package's
-// adapter and sentinels without a build tag: it compiles on every GOOS
-// (review #158). Off Linux the constructors are ErrUnsupported.
+// adapter, sentinels and radios without a build tag: it compiles on every
+// GOOS (review #158, #44). Off Linux the constructors are ErrUnsupported.
 func TestExportedOnEveryPlatform(t *testing.T) {
 	if bluez.DefaultAdapter != "hci0" {
 		t.Fatalf("DefaultAdapter %q", bluez.DefaultAdapter)
@@ -32,7 +44,7 @@ func TestExportedOnEveryPlatform(t *testing.T) {
 	if _, err := bluez.NewCentral(t.Context(), bluez.DefaultAdapter); !errors.Is(err, bluez.ErrUnsupported) {
 		t.Fatalf("NewCentral off Linux = %v, want ErrUnsupported", err)
 	}
-	if _, err := bluez.NewPeripheralWithOptions(t.Context(), bluez.PeripheralOptions{Adapter: bluez.DefaultAdapter}); !errors.Is(err, bluez.ErrUnsupported) {
-		t.Fatalf("NewPeripheralWithOptions off Linux = %v, want ErrUnsupported", err)
+	if _, err := bluez.NewPeripheral(t.Context(), bluez.PeripheralOptions{Adapter: bluez.DefaultAdapter}); !errors.Is(err, bluez.ErrUnsupported) {
+		t.Fatalf("NewPeripheral off Linux = %v, want ErrUnsupported", err)
 	}
 }

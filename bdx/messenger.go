@@ -123,7 +123,7 @@ func (m *Messenger) MaxPayloadSize() int { return m.ex.MaxPayloadSize() }
 // Mirrors BdxMessenger.ts:80-101 (nextMessage). A message of another
 // protocol is dropped as matter.js's exchange drops it
 // (MessageExchange.ts:462-466).
-func (m *Messenger) Next(ctx context.Context, expected ...MessageType) (MessageType, any, error) {
+func (m *Messenger) Next(ctx context.Context, expected ...MessageType) (MessageType, Body, error) {
 	ctx, cancel := context.WithTimeoutCause(ctx, m.timeout, ErrPeerMessageMissing)
 	defer cancel()
 	for {
@@ -292,7 +292,7 @@ func (m *Messenger) ReadBlock(ctx context.Context) (MessageType, Block, error) {
 // a BlockAck before it and holding the query's counter to the one after the
 // acknowledged block (BdxMessenger.ts:212-236). The result is a
 // [CounterOnly] or a [BlockQueryWithSkip].
-func (m *Messenger) ReadBlockQuery(ctx context.Context) (MessageType, any, error) {
+func (m *Messenger) ReadBlockQuery(ctx context.Context) (MessageType, Body, error) {
 	t, v, err := m.Next(ctx, MessageBlockQuery, MessageBlockQueryWithSkip, MessageBlockAck)
 	if err != nil {
 		return 0, nil, err
@@ -319,7 +319,7 @@ func (m *Messenger) ReadBlockQuery(ctx context.Context) (MessageType, any, error
 }
 
 // as returns the decoded message v as a T.
-func as[T any](v any) (T, error) {
+func as[T Body](v Body) (T, error) {
 	t, ok := v.(T)
 	if !ok {
 		var zero T
@@ -328,7 +328,7 @@ func as[T any](v any) (T, error) {
 	return t, nil
 }
 
-func counterOf(v any) uint32 {
+func counterOf(v Body) uint32 {
 	switch q := v.(type) {
 	case CounterOnly:
 		return q.BlockCounter

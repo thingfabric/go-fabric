@@ -21,13 +21,11 @@ radio side and the network side are documented in the operations guide,
 [Wi-Fi provisioning](./operations.md#wi-fi-provisioning).
 
 ```go
-radio, err := bluez.NewPeripheral(ctx, "hci0")
+radio, err := bluez.NewPeripheral(ctx, bluez.PeripheralOptions{Adapter: "hci0"})
 if err != nil {
 	return err
 }
-if c, ok := radio.(io.Closer); ok {
-	defer func() { _ = c.Close() }()
-}
+defer func() { _ = radio.Close() }()
 wifi, err := wpasupplicant.New(ctx, wpasupplicant.Options{Interface: "wlan0"})
 if err != nil {
 	return err

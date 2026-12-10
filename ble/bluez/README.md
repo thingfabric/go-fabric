@@ -3,13 +3,14 @@
 `thingfabric.dev/go-fabric/ble/bluez` speaks BlueZ on the D-Bus system bus,
 in pure Go (no cgo), for both roles of go-fabric:
 
-- **The commissioner's central**: `NewCentral` implements
-  `controller/ble.Central` and `controller/ble.Connection`. With it,
+- **The commissioner's central**: `NewCentral` returns a `*Central`, which
+  implements `controller/ble.Central` (its connections
+  `controller/ble.Connection`). With it,
   `controller/ble.NewScanner`, `controller/ble.Dial` and
   `commissioner.Options.Channel` commission a Wi-Fi or Thread device over BLE
   ([ADR 0024](https://github.com/thingfabric/go-fabric/blob/main/docs/adr/0024-ble-commissioning-in-the-controller.md)).
-- **The node's peripheral**: `NewPeripheral` implements
-  `contract.GATTPeripheral`, the radio a device-side host hands its node
+- **The node's peripheral**: `NewPeripheral` returns a `*Peripheral`, which
+  implements `contract.GATTPeripheral`, the radio a device-side host hands its node
   (`node.Config.Network.GATT`), so an uncommissioned node is commissionable
   over BLE. The node decides when it is on the radio and what it advertises;
   BTP runs in the main module (`transport/btp.Accept`).
@@ -19,26 +20,25 @@ host without BLE never pulls `github.com/godbus/dbus/v5`. The main module
 never imports it.
 
 ```go
-radio, err := bluez.NewPeripheral(ctx, "hci0") // "" is hci0
+radio, err := bluez.NewPeripheral(ctx, bluez.PeripheralOptions{Adapter: "hci0"}) // "" is hci0
 if err != nil {
 	return err
 }
-defer radio.(io.Closer).Close()
+defer radio.Close()
 cfg.Network.GATT = radio // node.Config
 ```
 
-`NewPeripheralWithOptions(ctx, bluez.PeripheralOptions{Adapter: "hci0", Logger: log})`
-adds a logger (nil is `slog.Default()`) for the registrations the peripheral
-repeats on its own — Warn on the first refusal and on each change of the
-error, Info once it held — and for the adapter's `Powered` edges (Warn off,
-Info on).
+`PeripheralOptions.Logger` (nil is `slog.Default()`) receives the
+registrations the peripheral repeats on its own — Warn on the first refusal
+and on each change of the error, Info once it held — and the adapter's
+`Powered` edges (Warn off, Info on).
 
 ```go
 central, err := bluez.NewCentral(ctx, "hci0") // "" is hci0
 if err != nil {
 	return err // an *bluez.Error names the D-Bus error
 }
-defer central.(io.Closer).Close()
+defer central.Close()
 devs, err := ble.NewScanner(central, ble.ScannerOptions{}).Find(ctx, id, 10*time.Second, false)
 …
 ch, err := ble.Dial(ctx, central, devs[0].Peripheral, ble.DialOptions{})

@@ -53,7 +53,7 @@ func TestDialEndsWithAnEndedContext(t *testing.T) {
 	if _, err := NewCentral(ctx, ""); !errors.Is(err, context.Canceled) {
 		t.Fatalf("NewCentral = %v, want context.Canceled", err)
 	}
-	if _, err := NewPeripheral(ctx, ""); !errors.Is(err, context.Canceled) {
+	if _, err := NewPeripheral(ctx, PeripheralOptions{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("NewPeripheral = %v, want context.Canceled", err)
 	}
 }

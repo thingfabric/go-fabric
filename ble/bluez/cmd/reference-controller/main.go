@@ -6,6 +6,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,8 +16,17 @@ import (
 	"thingfabric.dev/go-fabric/examples/reference-controller/cli"
 )
 
+// central is the BlueZ central on adapter.
+func central(ctx context.Context, adapter string) (cli.Central, error) {
+	c, err := bluez.NewCentral(ctx, adapter)
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
 func main() {
-	if err := cli.Run(os.Args[1:], os.Stdin, os.Stdout, cli.Options{Central: bluez.NewCentral}); err != nil {
+	if err := cli.Run(os.Args[1:], os.Stdin, os.Stdout, cli.Options{Central: central}); err != nil {
 		if !errors.Is(err, flag.ErrHelp) {
 			_, _ = fmt.Fprintln(os.Stderr, "reference-controller:", err)
 		}

@@ -9,7 +9,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"sort"
 	"strconv"
@@ -20,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller"
-	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
@@ -255,7 +253,7 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 		}
 		over := ""
 		if useBLE {
-			var central ble.Central
+			var central Central
 			var err error
 			if pf.set() {
 				if central, err = e.proxies(ctx, pf, e.log); err != nil {
@@ -264,9 +262,7 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 			} else if central, err = e.central(ctx, bleAdapter); err != nil {
 				return fmt.Errorf("ble adapter %s: %w", bleAdapter, err)
 			}
-			if c, ok := central.(io.Closer); ok {
-				defer func() { _ = c.Close() }()
-			}
+			defer func() { _ = central.Close() }()
 			opts.BLE, over = central, " over BLE"
 		}
 		n, err := s.ctl.Pair(ctx, pr.code, opts)

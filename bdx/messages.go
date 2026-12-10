@@ -430,26 +430,49 @@ func DecodeBlockQueryWithSkip(b []byte) (BlockQueryWithSkip, error) {
 	return m, r.err
 }
 
+// Body is the decoded payload of a BDX message, what [Decode] and
+// [Messenger.Next] return: an [Init], [SendAccept], [ReceiveAccept],
+// [Block], [CounterOnly] or [BlockQueryWithSkip]. It is sealed — no type
+// outside this package implements it — so a type switch over the six is
+// complete (review #35). The message it came in is a [Message].
+type Body interface{ bdxBody() }
+
+func (Init) bdxBody()               {}
+func (SendAccept) bdxBody()         {}
+func (ReceiveAccept) bdxBody()      {}
+func (Block) bdxBody()              {}
+func (CounterOnly) bdxBody()        {}
+func (BlockQueryWithSkip) bdxBody() {}
+
 // Decode decodes payload as a message of type t into its Go form: [Init],
 // [SendAccept], [ReceiveAccept], [Block], [CounterOnly] or
-// [BlockQueryWithSkip]. Mirrors matter.js BdxMessage.decode
-// (schema/BdxMessage.ts:34-39, the Kinds table :56-67).
-func Decode(t MessageType, payload []byte) (any, error) {
+// [BlockQueryWithSkip]; nil with the error when it does not decode. Mirrors
+// matter.js BdxMessage.decode (schema/BdxMessage.ts:34-39, the Kinds table
+// :56-67).
+func Decode(t MessageType, payload []byte) (Body, error) {
 	switch t {
 	case MessageSendInit, MessageReceiveInit:
-		return DecodeInit(payload)
+		return decoded(DecodeInit(payload))
 	case MessageSendAccept:
-		return DecodeSendAccept(payload)
+		return decoded(DecodeSendAccept(payload))
 	case MessageReceiveAccept:
-		return DecodeReceiveAccept(payload)
+		return decoded(DecodeReceiveAccept(payload))
 	case MessageBlock, MessageBlockEOF:
-		return DecodeBlock(payload)
+		return decoded(DecodeBlock(payload))
 	case MessageBlockQuery, MessageBlockAck, MessageBlockAckEOF:
-		return DecodeCounterOnly(payload)
+		return decoded(DecodeCounterOnly(payload))
 	case MessageBlockQueryWithSkip:
-		return DecodeBlockQueryWithSkip(payload)
+		return decoded(DecodeBlockQueryWithSkip(payload))
 	}
 	return nil, fmt.Errorf("bdx: can not decode unknown BDX message type: %d", uint8(t))
+}
+
+// decoded is a decoder's result as a [Body]: nil when it failed.
+func decoded[B Body](b B, err error) (Body, error) {
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
 }
 
 // appendRange writes a range field; its callers pass wide for a value
