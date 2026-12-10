@@ -1335,9 +1335,6 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 		if est.Resume.Resumed {
 			presented = est.Resume.PresentedResumptionID
 		}
-		// Admitted under the load the handshake answered under: an update
-		// that lands after the stake was taken refuses the install
-		// (review II, R2-P6-sec-2412).
 		// The initiator's Sigma1 SessionParameters size the session's
 		// retransmissions and name its transports (matter.js
 		// CaseServer.ts:352 at db91886c `sessionParameters:
@@ -1348,6 +1345,9 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 			p := est.PeerSessionParams
 			peerParams = &p
 		}
+		// Admitted under the load the handshake answered under: an update
+		// that lands after the stake was taken refuses the install
+		// (review II, R2-P6-sec-2412).
 		gen := held.genOf(fabricIndex)
 		entry, openErr := ids.admitSessionAt(sessions, fabricIndex, gen, func() (*operational.Entry, error) {
 			// The install takes this handshake's stake, not the bare id:

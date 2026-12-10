@@ -3085,7 +3085,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1303,
+    "line": 1299,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
@@ -3197,7 +3197,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 108,
+    "line": 109,
     "citation": "packages/protocol/src/protocol/ExchangeManager.ts:693",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "gracefulClose",
@@ -3206,7 +3206,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 112,
+    "line": 113,
     "citation": "packages/protocol/src/session/NodeSession.ts:368",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "gracefulClose",
@@ -3215,7 +3215,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 115,
+    "line": 116,
     "citation": "NodeSession.ts:305",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerClose",
@@ -3224,7 +3224,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 244,
+    "line": 245,
     "citation": "NodeSession.ts:368",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "gracefulClose",
@@ -3233,7 +3233,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 688,
+    "line": 696,
     "citation": "SessionManager.ts:484",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getPaseSession",
@@ -3242,7 +3242,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 981,
+    "line": 1004,
     "citation": "packages/protocol/src/session/SessionManager.ts:213",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "#nextSessionId",
@@ -3251,7 +3251,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1280,
+    "line": 1303,
     "citation": "packages/protocol/src/session/NodeSession.ts:82",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "attestationKey",
@@ -3260,7 +3260,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1490,
+    "line": 1515,
     "citation": "packages/protocol/src/session/SessionManager.ts:490-508",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getNextAvailableSessionId",
@@ -3269,7 +3269,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1549,
+    "line": 1574,
     "citation": "packages/protocol/src/session/SessionManager.ts:513",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getSession",
@@ -3278,7 +3278,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1614,
+    "line": 1639,
     "citation": "NodeSession.ts:305-309",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerClose",
@@ -3287,7 +3287,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 2109,
+    "line": 2134,
     "citation": "ExchangeManager.ts:693",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "gracefulClose",
@@ -3413,7 +3413,7 @@
   },
   {
     "file": "secure/operational/sessionmanager_parity_matterjs_test.go",
-    "line": 132,
+    "line": 133,
     "citation": "SessionManager.ts:272-277",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "isInitiator",
@@ -3530,7 +3530,7 @@
   },
   {
     "file": "transport/message/message.go",
-    "line": 96,
+    "line": 101,
     "citation": "packages/protocol/src/protocol/ExchangeManager.ts:196-197",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "applicationPayload",
@@ -3548,7 +3548,7 @@
   },
   {
     "file": "transport/mrp/ack.go",
-    "line": 244,
+    "line": 227,
     "citation": "MessageExchange.ts:428-433",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "requiresAck",
