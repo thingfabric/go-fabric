@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	rfa "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
+	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	tma "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -437,4 +438,38 @@ func TestConfigRefusedByTheDefinition(t *testing.T) {
 	if err := srv.MatterClose(context.Background()); err != nil {
 		t.Fatalf("MatterClose: %v", err)
 	}
+}
+
+// TestResetOrigins holds review finding #147: the host's
+// ResetLatchedAlarms reports OriginHostSet, as its sibling SetMask does, and the Reset command OriginCommand.
+func TestResetOrigins(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
+		tb.Helper()
+		srv, err := alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{Features: dwa.FeatureReset, Supported: inflow | drain, Latch: inflow | drain, Mask: inflow | drain, State: inflow | drain})
+		if err != nil {
+			tb.Fatal(err)
+		}
+		return srv
+	},
+		spectest.OriginCase{Name: "ResetLatchedAlarms", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
+			tb.Helper()
+			if err := srv.(*alarmbase.Server).ResetLatchedAlarms(inflow); err != nil {
+				tb.Fatal(err)
+			}
+		}},
+		spectest.OriginCase{Name: "SetMask", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
+			tb.Helper()
+			if err := srv.(*alarmbase.Server).SetMask(inflow); err != nil {
+				tb.Fatal(err)
+			}
+		}},
+		spectest.OriginCase{Name: "Reset", Want: contract.OriginCommand, Act: func(tb testing.TB, srv contract.ClusterServer) {
+			tb.Helper()
+			if _, err := srv.MatterInvoke(ctx, dwa.CmdReset, dwa.ResetRequest{Alarms: dwa.AlarmBitmap(inflow)}); err != nil {
+				tb.Fatal(err)
+			}
+		}},
+	)
 }
