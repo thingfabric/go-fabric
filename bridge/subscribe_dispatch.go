@@ -834,7 +834,8 @@ func (b *Bridge) sendSubscribeResponse(
 	// Do NOT call dischargeOwedAck here. The piggyback ack on the
 	// SubscribeResponse itself fulfils the obligation for the original
 	// SubscribeRequest counter, but the tracker is exchange-keyed:
-	// `tracker.Discharge(exchangeID)` clears ALL pending obligations on
+	// `tracker.Discharge(key)`, with key the exchange's mrp.ExchangeKey,
+	// clears ALL pending obligations on
 	// the exchange, including any registered between sendReplyReliable
 	// constructing the reply and this line — most notably chip-tool's
 	// IM:StatusResponse acking the initial-report chunk (Matter §8.6.2)
