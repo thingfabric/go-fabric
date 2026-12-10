@@ -7,7 +7,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"sync"
 	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -35,16 +34,14 @@ var (
 // Concurrency: Session is safe for concurrent Encrypt / Decrypt; the
 // underlying counter and window are atomically / mutex-protected.
 type Session struct {
-	encKey []byte
-	decKey []byte
-
-	// encCipher / decCipher hold the AES-CCM instances built from
-	// encKey / decKey. atomic.Pointer rather than a plain field so
-	// [Session.Close] can drop the reference while Encrypt / Decrypt
-	// run concurrently: crypto/aes keeps the expanded round-key
-	// schedule inside the cipher (for AES-128 the first round key IS
-	// the key), so zeroising encKey / decKey alone leaves live key
-	// material reachable from a closed session.
+	// encCipher / decCipher hold the AES-CCM instances built from the
+	// session keys, the only place the session keeps them.
+	// atomic.Pointer rather than a plain field so [Session.Close] can
+	// drop the reference while Encrypt / Decrypt run concurrently:
+	// crypto/aes keeps the expanded round-key schedule inside the cipher
+	// (for AES-128 the first round key IS the key), so dropping the
+	// cipher is what makes the key material unreachable from a closed
+	// session.
 	encCipher atomic.Pointer[aesccm.CCM]
 	decCipher atomic.Pointer[aesccm.CCM]
 
@@ -76,17 +73,8 @@ type Session struct {
 	// reported the outbound counter near exhaustion.
 	rolloverNoticed atomic.Bool
 
-	// privacyMu guards lazy derivation of the privacy keys. The keys
-	// are derived on first use and reused for every privacy-flagged
-	// frame for the lifetime of the session.
-	privacyMu      sync.Mutex
-	privacyKey     []byte // outbound (encrypt) privacy key — see Matter §4.4.3.1
-	peerPrivacyKey []byte // inbound (decrypt) privacy key
-
-	// closed gates Encrypt / Decrypt / the privacy-key accessors after
-	// [Session.Close]. atomic.Bool because Close flips it before taking
-	// privacyMu and Encrypt / Decrypt never take that lock, so a plain
-	// bool read from them would race with the Close write.
+	// closed gates Encrypt / Decrypt after [Session.Close]. atomic.Bool
+	// because Encrypt / Decrypt read it without a lock.
 	closed atomic.Bool
 }
 
@@ -144,8 +132,6 @@ func New(cfg Config) (*Session, error) {
 		peerCATs = append(peerCATs, cfg.PeerCATs...)
 	}
 	sess := &Session{
-		encKey:        append([]byte(nil), cfg.EncryptKey...),
-		decKey:        append([]byte(nil), cfg.DecryptKey...),
 		localNodeID:   cfg.LocalNodeID,
 		peerNodeID:    cfg.PeerNodeID,
 		peerCATs:      peerCATs,
@@ -325,12 +311,12 @@ func (s *Session) PeerCATs() []uint32 {
 // Close destroys the session key material and prevents further
 // Encrypt / Decrypt calls. Idempotent.
 //
-// Destroying means both halves: the raw key bytes are zeroised in
-// place, and the AES-CCM instances built from them are dropped. The
-// second half matters because crypto/aes retains the expanded round-key
-// schedule — for AES-128 its first round key is the key itself — so a
-// closed session that still referenced its ciphers would still carry
-// the I2R / R2I keys. Go cannot zeroise memory inside crypto/aes, so
+// The session keeps no copy of the raw key bytes: [New] builds the
+// AES-CCM instances from the caller's keys and holds only those, and
+// Close drops them. crypto/aes retains the expanded round-key schedule —
+// for AES-128 its first round key is the key itself — so a closed
+// session that still referenced its ciphers would still carry the
+// I2R / R2I keys. Go cannot zeroise memory inside crypto/aes, so
 // dropping the reference (making it collectable) is the strongest
 // guarantee available; the pointers are atomic so a concurrent
 // Encrypt / Decrypt observes the drop as [ErrSessionInactive] rather
@@ -339,7 +325,7 @@ func (s *Session) PeerCATs() []uint32 {
 // Close is the LOCAL half of session teardown only. A graceful
 // (locally-initiated) close must notify the peer with a
 // Secure-Channel CloseSession StatusReport BEFORE calling Close —
-// once the keys are zeroised the report can no longer be sealed.
+// once the ciphers are dropped the report can no longer be sealed.
 // The operational manager owns that ordering via its graceful-close
 // notifier; the split mirrors matter.js, where Session.ts:248
 // initiateClose emits gracefulClose while the keys are live and the
@@ -347,27 +333,6 @@ func (s *Session) PeerCATs() []uint32 {
 // #sendCloseSession) before the session state is dropped.
 func (s *Session) Close() {
 	s.closed.Store(true)
-	// Every zeroing pass runs under privacyMu because that is the lock
-	// the privacy-key accessors hold while they read encKey / decKey to
-	// derive from. A reader that observed closed == false gains no
-	// happens-before edge from the atomic store, so wiping the key
-	// bytes outside the lock races the derivation on the receive path.
-	s.privacyMu.Lock()
-	for i := range s.encKey {
-		s.encKey[i] = 0
-	}
-	for i := range s.decKey {
-		s.decKey[i] = 0
-	}
-	for i := range s.privacyKey {
-		s.privacyKey[i] = 0
-	}
-	for i := range s.peerPrivacyKey {
-		s.peerPrivacyKey[i] = 0
-	}
-	s.privacyKey = nil
-	s.peerPrivacyKey = nil
-	s.privacyMu.Unlock()
 	s.encCipher.Store(nil)
 	s.decCipher.Store(nil)
 }

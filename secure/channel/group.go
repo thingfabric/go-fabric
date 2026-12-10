@@ -4,7 +4,6 @@
 package channel
 
 import (
-	"crypto/aes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -95,10 +94,11 @@ func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header me
 //   - :319 mic = the last CRYPTO_AEAD_MIC_LENGTH_BYTES (16) of the
 //     ciphertext;
 //   - :320 privacyNonce = MessagePrivacy.buildNonce(header.sessionId, mic)
-//     — [PrivacyNonce];
+//     — [PrivacyNonce], which [PrivacyKeystream] builds;
 //   - :321 region = headerBytes.slice(4);
 //   - :322 obfuscated = MessagePrivacy.obfuscate(privacyKey, region,
-//     privacyNonce) — [Obfuscate];
+//     privacyNonce) — obfuscate, over the receive path's keystream
+//     ([PrivacyKeystream]);
 //   - :323 the wire header is headerBytes[0:4] followed by the obfuscated
 //     region.
 //
@@ -111,11 +111,7 @@ func ObfuscateGroupHeader(privacyKey []byte, sessionID datatype.SessionID, heade
 		return nil, fmt.Errorf("%w: got %d", ErrPrivacyMICShort, len(ciphertext))
 	}
 	mic := ciphertext[len(ciphertext)-aesccm.TagSize:]
-	privacyNonce, err := PrivacyNonce(sessionID, mic)
-	if err != nil {
-		return nil, err
-	}
-	obfuscated, err := Obfuscate(privacyKey, headerBytes[privacyHeaderOffset:], privacyNonce)
+	obfuscated, err := obfuscate(privacyKey, sessionID, mic, headerBytes[privacyHeaderOffset:])
 	if err != nil {
 		return nil, err
 	}
@@ -137,36 +133,21 @@ func PrivacyNonce(sessionID datatype.SessionID, mic []byte) ([]byte, error) {
 	return append(nonce, mic[privacyMICLength-privacyNonceMICBytes:]...), nil // :45 NONCE_MIC_OFFSET = 16 - 11
 }
 
-// Obfuscate XORs data with the AES-CTR keystream of privacyKey and nonce
-// — AES-CCM with empty AAD, keeping the ciphertext without its tag — and
+// obfuscate XORs data with the privacy keystream of privacyKey, sessionID
+// and mic ([PrivacyKeystream], the one the receive path removes) and
 // returns the result; it both obfuscates and deobfuscates. Mirrors
 // matter.js MessagePrivacy.obfuscate (MessagePrivacy.ts:53-56):
 // crypto.encrypt(privacyKey, data, nonce) sliced to data's length, whose
 // keystream are the CCM counter blocks 0x01 ‖ nonce ‖ i for i = 1, 2, …
 // (L = 2; counter 0 is the tag's).
-func Obfuscate(privacyKey, data, nonce []byte) ([]byte, error) {
-	if len(privacyKey) != PrivacyKeySize {
-		return nil, fmt.Errorf("%w: privacy key got %d", ErrPrivacyKeySource, len(privacyKey))
-	}
-	if len(nonce) != PrivacyNonceSize {
-		return nil, fmt.Errorf("channel: privacy nonce must be %d bytes, got %d", PrivacyNonceSize, len(nonce))
-	}
-	cipher, err := aes.NewCipher(privacyKey)
+func obfuscate(privacyKey []byte, sessionID datatype.SessionID, mic, data []byte) ([]byte, error) {
+	stream, err := PrivacyKeystream(privacyKey, sessionID, mic, len(data))
 	if err != nil {
-		return nil, fmt.Errorf("channel: privacy cipher: %w", err)
+		return nil, err
 	}
-	block := make([]byte, PrivacyKeySize)
-	block[0] = privacyCTRFlags
-	copy(block[1:1+PrivacyNonceSize], nonce)
 	out := make([]byte, len(data))
-	stream := make([]byte, PrivacyKeySize)
-	for off := 0; off < len(data); off += PrivacyKeySize {
-		//nolint:gosec // the header region is at most 20 bytes: two blocks
-		binary.BigEndian.PutUint16(block[PrivacyKeySize-2:], uint16(off/PrivacyKeySize+1))
-		cipher.Encrypt(stream, block)
-		for i := off; i < len(data) && i < off+PrivacyKeySize; i++ {
-			out[i] = data[i] ^ stream[i-off]
-		}
+	for i := range data {
+		out[i] = data[i] ^ stream[i]
 	}
 	return out, nil
 }

@@ -6,7 +6,6 @@ package channel_test
 import (
 	"bytes"
 	"errors"
-	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -261,113 +260,5 @@ func TestApplyPrivacyMask_PartialSlice(t *testing.T) {
 	}
 	if !bytes.Equal(header, want) {
 		t.Fatalf("header=% X, want % X", header, want)
-	}
-}
-
-// TestSession_PrivacyKey_LazilyDerived — PrivacyKey() is stable
-// across two calls (cached) and returns a 16-byte key.
-func TestSession_PrivacyKey_LazilyDerived(t *testing.T) {
-	t.Parallel()
-	aCfg := newPrivacyTestConfig()
-	sess, err := channel.New(aCfg)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	k1, err := sess.PrivacyKey()
-	if err != nil {
-		t.Fatalf("first PrivacyKey: %v", err)
-	}
-	k2, err := sess.PrivacyKey()
-	if err != nil {
-		t.Fatalf("second PrivacyKey: %v", err)
-	}
-	if len(k1) != channel.PrivacyKeySize {
-		t.Fatalf("key length=%d, want %d", len(k1), channel.PrivacyKeySize)
-	}
-	if !bytes.Equal(k1, k2) {
-		t.Fatalf("PrivacyKey not stable: % X vs % X", k1, k2)
-	}
-}
-
-// TestSession_PeerPrivacyKey_DiffersFromOwn — when EncryptKey !=
-// DecryptKey, PrivacyKey() and PeerPrivacyKey() must differ.
-func TestSession_PeerPrivacyKey_DiffersFromOwn(t *testing.T) {
-	t.Parallel()
-	aCfg := newPrivacyTestConfig()
-	// aliceBobConfigs returns EncryptKey != DecryptKey for alice.
-	sess, err := channel.New(aCfg)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	own, err := sess.PrivacyKey()
-	if err != nil {
-		t.Fatalf("PrivacyKey: %v", err)
-	}
-	peer, err := sess.PeerPrivacyKey()
-	if err != nil {
-		t.Fatalf("PeerPrivacyKey: %v", err)
-	}
-	if bytes.Equal(own, peer) {
-		t.Fatal("PrivacyKey and PeerPrivacyKey are identical — keys must differ")
-	}
-}
-
-// TestSession_PrivacyKey_ReturnsErrAfterClose — PrivacyKey() and
-// PeerPrivacyKey() both return ErrSessionInactive after Close().
-func TestSession_PrivacyKey_ReturnsErrAfterClose(t *testing.T) {
-	t.Parallel()
-	aCfg := newPrivacyTestConfig()
-	sess, err := channel.New(aCfg)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	sess.Close()
-	if _, err := sess.PrivacyKey(); !errors.Is(err, channel.ErrSessionInactive) {
-		t.Fatalf("PrivacyKey after Close: err=%v, want ErrSessionInactive", err)
-	}
-	if _, err := sess.PeerPrivacyKey(); !errors.Is(err, channel.ErrSessionInactive) {
-		t.Fatalf("PeerPrivacyKey after Close: err=%v, want ErrSessionInactive", err)
-	}
-}
-
-// TestConcurrentPrivacyKeyDerivationAndClose reproduces the live
-// shape: the operational manager's idle reaper closes a session on its
-// own goroutine while the receive path unmasks a privacy-flagged frame
-// for that same session. Both touch the session key material, so Close
-// must zeroise it under the lock the accessors hold, and the accessors
-// must hand out material the caller can keep reading after they
-// return. Run with `go test -race`.
-func TestConcurrentPrivacyKeyDerivationAndClose(t *testing.T) {
-	t.Parallel()
-	for range 200 {
-		sess, err := channel.New(newPrivacyTestConfig())
-		if err != nil {
-			t.Fatalf("New: %v", err)
-		}
-		// Prime the cache so the racing reader exercises the cached
-		// slice as well as the encKey/decKey derivation source.
-		if _, err := sess.PrivacyKey(); err != nil {
-			t.Fatalf("PrivacyKey: %v", err)
-		}
-
-		var wg sync.WaitGroup
-		wg.Add(3)
-		go func() {
-			defer wg.Done()
-			if k, err := sess.PeerPrivacyKey(); err == nil {
-				_ = bytes.Contains(k, []byte{0xFF})
-			}
-		}()
-		go func() {
-			defer wg.Done()
-			if k, err := sess.PrivacyKey(); err == nil {
-				_ = bytes.Contains(k, []byte{0xFF})
-			}
-		}()
-		go func() {
-			defer wg.Done()
-			sess.Close()
-		}()
-		wg.Wait()
 	}
 }

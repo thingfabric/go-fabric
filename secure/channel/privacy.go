@@ -140,16 +140,18 @@ func PrivacyKeystream(privacyKey []byte, sessionID datatype.SessionID, mic []byt
 	if n > maxPrivacyKeystreamLen {
 		return nil, fmt.Errorf("channel: privacy keystream length %d exceeds %d", n, maxPrivacyKeystreamLen)
 	}
-	tag := mic[len(mic)-privacyMICLength:]
+	nonce, err := PrivacyNonce(sessionID, mic[len(mic)-privacyMICLength:])
+	if err != nil {
+		return nil, err
+	}
 	cipher, err := aes.NewCipher(privacyKey)
 	if err != nil {
 		return nil, fmt.Errorf("channel: privacy cipher: %w", err)
 	}
-	// counter block: 0x01 || SessionID(BE) || MIC[5:16] || counter(BE16).
+	// counter block: 0x01 || nonce (SessionID(BE) || MIC[5:16]) || counter(BE16).
 	block := make([]byte, PrivacyKeySize)
 	block[0] = privacyCTRFlags
-	binary.BigEndian.PutUint16(block[1:3], uint16(sessionID))
-	copy(block[3:1+PrivacyNonceSize], tag[privacyMICLength-privacyNonceMICBytes:])
+	copy(block[1:1+PrivacyNonceSize], nonce)
 	blocks := (n + PrivacyKeySize - 1) / PrivacyKeySize
 	if blocks == 0 {
 		blocks = 1
@@ -191,52 +193,4 @@ func ApplyPrivacyMask(mask, headerSlice []byte) error {
 		headerSlice[i] ^= mask[i]
 	}
 	return nil
-}
-
-// PrivacyKey returns the lazily-derived privacy key for outbound
-// (encrypt) traffic. The key is derived once and cached; each call
-// returns a fresh copy, because callers keep reading the bytes after
-// the lock is released and [Session.Close] zeroises the cached array.
-// Returns an error when the session has been [Session.Close]d.
-//
-// Used by the message-framing layer when a frame's Security Flags
-// carry the Privacy bit (P, bit 7). MRP / Secure Channel control
-// frames do NOT use privacy mode; only application-layer encrypted
-// unicast does, and only when the session was negotiated with the
-// privacy capability.
-func (s *Session) PrivacyKey() ([]byte, error) {
-	s.privacyMu.Lock()
-	defer s.privacyMu.Unlock()
-	if s.closed.Load() {
-		return nil, ErrSessionInactive
-	}
-	if s.privacyKey == nil {
-		k, err := DerivePrivacyKey(s.encKey)
-		if err != nil {
-			return nil, err
-		}
-		s.privacyKey = k
-	}
-	return append([]byte(nil), s.privacyKey...), nil
-}
-
-// PeerPrivacyKey returns the lazily-derived privacy key for inbound
-// (decrypt) traffic. Unidirectional sessions where EncryptKey ==
-// DecryptKey share a single privacy key with [PrivacyKey]; PASE /
-// CASE bidirectional sessions split them. Like [Session.PrivacyKey]
-// it returns a copy of the cached key.
-func (s *Session) PeerPrivacyKey() ([]byte, error) {
-	s.privacyMu.Lock()
-	defer s.privacyMu.Unlock()
-	if s.closed.Load() {
-		return nil, ErrSessionInactive
-	}
-	if s.peerPrivacyKey == nil {
-		k, err := DerivePrivacyKey(s.decKey)
-		if err != nil {
-			return nil, err
-		}
-		s.peerPrivacyKey = k
-	}
-	return append([]byte(nil), s.peerPrivacyKey...), nil
 }
