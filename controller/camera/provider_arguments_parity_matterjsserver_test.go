@@ -161,32 +161,76 @@ func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 	})
 }
 
+// TestProviderICECandidatesParityMatterjsServer is the ice_candidates
+// cases of describe("toProviderCommandFields")
+// (WebRtcProviderArgumentsTest.ts:263-324, matterjs-server at 0bd06f2),
+// held against CheckProviderRequest, the check a host makes when the
+// command arrives (issue 748): the refusal is ErrInvalidArgument with the
+// text the raw route refuses the same request with, and nothing is sent.
+// The cases of an unknown member, a member left out and an sdpMLineIndex
+// past uint16 cannot be stated in the typed ICECandidateStruct; they are
+// the JSON form's (script/testparity/matterjsserver_register.json, left,
+// host-server).
+func TestProviderICECandidatesParityMatterjsServer(t *testing.T) {
+	candidate := func(c string, sdpMid spec.Nullable[string]) wpdef.ICECandidateStruct {
+		return wpdef.ICECandidateStruct{Candidate: c, SdpMid: sdpMid, SdpmLineIndex: spec.ValueOf[uint16](0)}
+	}
+	cases := []struct {
+		name       string
+		candidates []wpdef.ICECandidateStruct
+		refusal    string // "" accepts
+	}{
+		// :263-272: SdpMid is "min 1" with no ceiling.
+		{"refuses an sdpMid below its floor", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.ValueOf(""))}, "iceCandidates[0].sdpMid must be at least 1 characters"},
+		// This module's: the refusal names the entry it holds.
+		{"names the entry the floor refuses", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.ValueOf("0")), candidate("candidate:2", spec.ValueOf(""))}, "iceCandidates[1].sdpMid must be at least 1 characters"},
+		// :273-282: Candidate states neither end, so its length is not
+		// the controller's to judge.
+		{"accepts an empty candidate", []wpdef.ICECandidateStruct{candidate("", spec.ValueOf("0"))}, ""},
+		// A null sdpMid is the struct's own (SdpMid: M, min 1, X — nullable).
+		{"accepts a null sdpMid", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.NullOf[string]())}, ""},
+		// :318-324: the field's minimum.
+		{"refuses the empty ice_candidates list the field's minimum forbids", nil, "iceCandidates takes 1 or more entries"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// The session id is unknown while the session starts: any
+			// value of its type is the model's.
+			req := wpdef.ProvideIceCandidatesRequest{IceCandidates: tc.candidates}
+			err := CheckProviderRequest(req)
+			if tc.refusal == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, ErrInvalidArgument) {
+				t.Fatalf("err = %v, want ErrInvalidArgument", err)
+			}
+			if msg := refusalText(t, err); msg != tc.refusal {
+				t.Errorf("refusal %q, want %q", msg, tc.refusal)
+			}
+			// The raw route refuses the same request in the same words
+			// and sends nothing: one rule set.
+			f := newPSFixture()
+			p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+			req.WebRtcSessionId = 1
+			if err := p.ProvideICECandidates(t.Context(), req); err == nil || err.Error() != tc.refusal {
+				t.Errorf("Provider.ProvideICECandidates = %v, want %q", err, tc.refusal)
+			}
+			if calls := f.callsNow(); len(calls) != 0 {
+				t.Errorf("calls = %q, want none", calls)
+			}
+		})
+	}
+}
+
 // TestProviderArgumentsFieldsParityMatterjsServer is
 // describe("toProviderCommandFields") (WebRtcProviderArgumentsTest.ts:209-462,
 // matterjs-server at 0bd06f2), its cases of the model's bounds and of the
-// controller-owned originating endpoint.
+// controller-owned originating endpoint; its ice_candidates cases are
+// TestProviderICECandidatesParityMatterjsServer's.
 func TestProviderArgumentsFieldsParityMatterjsServer(t *testing.T) {
-	candidates := func(c ...wpdef.ICECandidateStruct) wpdef.ProvideIceCandidatesRequest {
-		return wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: 1, IceCandidates: c}
-	}
-	t.Run("holds a string to the floor its field states, where that is all it states", func(t *testing.T) {
-		// SdpMid is "min 1" with no ceiling.
-		req := candidates(wpdef.ICECandidateStruct{Candidate: "candidate:1", SdpMid: spec.ValueOf(""), SdpmLineIndex: spec.ValueOf[uint16](0)})
-		if msg := providerRefusal(t, cmdProvideIceCandidates, req); msg != "iceCandidates[0].sdpMid must be at least 1 characters" {
-			t.Errorf("refusal %q", msg)
-		}
-		// Candidate states neither end, so its length is not the
-		// controller's to judge; a null sdpMid is the struct's own.
-		req = candidates(wpdef.ICECandidateStruct{Candidate: "", SdpMid: spec.NullOf[string](), SdpmLineIndex: spec.ValueOf[uint16](0)})
-		if _, err := checkRequest(cmdProvideIceCandidates, req, ""); err != nil {
-			t.Errorf("refused %+v: %v", req, err)
-		}
-	})
-	t.Run("refuses the empty ice_candidates list the field's minimum forbids", func(t *testing.T) {
-		if msg := providerRefusal(t, cmdProvideIceCandidates, candidates()); msg != "iceCandidates takes 1 or more entries" {
-			t.Errorf("refusal %q", msg)
-		}
-	})
 	t.Run("drops a client-supplied originatingEndpointId", func(t *testing.T) {
 		f := newPSFixture()
 		p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}

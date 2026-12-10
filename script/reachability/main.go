@@ -891,6 +891,11 @@ func buildReferenceIndex(reachable map[*ssa.Function]bool) *referenceIndex {
 			continue
 		}
 		idx.markType(fn.Signature, seenType)
+		// An instance's signature names no type parameter; its origin's
+		// does, and the constraint is reached with it.
+		if o := fn.Origin(); o != nil {
+			idx.markType(o.Signature, seenType)
+		}
 		for _, p := range fn.Params {
 			idx.markType(p.Type(), seenType)
 		}
@@ -953,6 +958,12 @@ func (idx *referenceIndex) markType(t types.Type, seen map[types.Type]bool) { //
 	case *types.Signature:
 		idx.markType(u.Params(), seen)
 		idx.markType(u.Results(), seen)
+		for tp := range u.TypeParams().TypeParams() {
+			idx.markType(tp, seen)
+		}
+	case *types.TypeParam:
+		// A generic function reaches the constraint of its type parameter.
+		idx.markType(u.Constraint(), seen)
 	case *types.Struct:
 		for field := range u.Fields() {
 			idx.markType(field.Type(), seen)

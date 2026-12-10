@@ -120,6 +120,10 @@ const reachabilityUnreachedRatchet = 19
 // ones no test reaches: the constraint interfaces cluster/spec.Signed,
 // Unsigned and StateReader, and store.Eraser, the method set store.Port
 // embeds.
+// By hand 2 since issue 748: the analyzer reaches a constraint through the
+// generic function a test instantiates, so cluster/spec.Signed and Unsigned
+// are reached and their annotations dropped; StateReader and store.Eraser
+// stay.
 // Generated 0 since the clustergen half of R2-C2-test-2802 (decision R3-3):
 // script/clustergen writes no annotation; the 52 generated types that only
 // it had covered — the empty Feature of a cluster without features and the
@@ -128,7 +132,7 @@ const reachabilityUnreachedRatchet = 19
 // so a generated annotation that returns is a visible change.
 var reachabilityWhitelistRatchet = map[string]int{
 	whitelistClassGenerated:         0,
-	whitelistClassHand:              4,
+	whitelistClassHand:              2,
 	string(autoWhitelistMockPrefix): 15,
 }
 

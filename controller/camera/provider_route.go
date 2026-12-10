@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
@@ -48,7 +47,7 @@ func (s *Service) Provider(node *client.Node, endpoint datatype.EndpointNumber) 
 // ProvideOffer (docs/websockets_api.md:1895 of matterjs-server at
 // 0bd06f2: the server fills in the originating endpoint).
 func (p *Provider) ProvideOffer(ctx context.Context, req wpdef.ProvideOfferRequest) (resp wpdef.ProvideOfferResponse, notices []string, err error) {
-	result, notices, err := p.send(ctx, cmdProvideOffer, req)
+	result, notices, err := providerSend(ctx, p, req)
 	if r, ok := result.(wpdef.ProvideOfferResponse); ok {
 		resp = r
 	}
@@ -62,7 +61,7 @@ func (p *Provider) ProvideOffer(ctx context.Context, req wpdef.ProvideOfferReque
 // field gated on another, so there are no notices. After the service's
 // Close it is [ErrClosed].
 func (p *Provider) SolicitOffer(ctx context.Context, req wpdef.SolicitOfferRequest) (wpdef.SolicitOfferResponse, error) {
-	result, _, err := p.send(ctx, cmdSolicitOffer, req)
+	result, _, err := providerSend(ctx, p, req)
 	resp, _ := result.(wpdef.SolicitOfferResponse)
 	return resp, err
 }
@@ -71,7 +70,7 @@ func (p *Provider) SolicitOffer(ctx context.Context, req wpdef.SolicitOfferReque
 // camera, held to the model first; the session need not be one this
 // controller opened. After the service's Close it is [ErrClosed].
 func (p *Provider) ProvideAnswer(ctx context.Context, req wpdef.ProvideAnswerRequest) error {
-	_, _, err := p.send(ctx, cmdProvideAnswer, req)
+	_, _, err := providerSend(ctx, p, req)
 	return err
 }
 
@@ -80,14 +79,15 @@ func (p *Provider) ProvideAnswer(ctx context.Context, req wpdef.ProvideAnswerReq
 // candidate; a non-null sdpMid of at least one character). After the
 // service's Close it is [ErrClosed].
 func (p *Provider) ProvideICECandidates(ctx context.Context, req wpdef.ProvideIceCandidatesRequest) error {
-	_, _, err := p.send(ctx, cmdProvideIceCandidates, req)
+	_, _, err := providerSend(ctx, p, req)
 	return err
 }
 
-// send holds req to the model of the provider command name and sends it:
-// an offer through the session layer, which establishes and registers its
-// session, the others as they are.
-func (p *Provider) send(ctx context.Context, name string, req spec.Encodable) (result any, notices []string, err error) {
+// providerSend holds req to its command's model (checkProviderRequest,
+// the check [CheckProviderRequest] makes) and sends it: an offer through
+// the session layer, which establishes and registers its session, the
+// others as they are.
+func providerSend[R ProviderRequest](ctx context.Context, p *Provider, req R) (result any, notices []string, err error) {
 	// Close waits for a command that passed this check: an offer it
 	// answers after Close began ends its session (review II,
 	// R2-P2-stop-03).
@@ -95,7 +95,7 @@ func (p *Provider) send(ctx context.Context, name string, req spec.Encodable) (r
 		return nil, nil, ErrClosed
 	}
 	defer p.s.ending.Done()
-	notices, err = checkRequest(name, req, fmt.Sprintf("node 0x%016X endpoint %d", p.t.nodeID, p.t.endpointID))
+	name, notices, err := checkProviderRequest(req, fmt.Sprintf("node 0x%016X endpoint %d", p.t.nodeID, p.t.endpointID))
 	if err != nil {
 		return nil, nil, err
 	}

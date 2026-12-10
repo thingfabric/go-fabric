@@ -18,7 +18,9 @@ import (
 // exported method no test calls is listed as unreached (R2-P6-test-2806),
 // one an unexported type declares included, on the exported type it is
 // promoted into (R2-C2-test-2803), and an annotated identifier a test
-// reaches is listed as a redundant exemption (R2-C2-test-2802).
+// reaches is listed as a redundant exemption (R2-C2-test-2802). A
+// constraint is reached through the generic function a test instantiates
+// (issue 748).
 func TestAnalyzerSeedsInitializersAndListsMethods(t *testing.T) {
 	out := t.TempDir()
 	invPath, sumPath := filepath.Join(out, "inventory.json"), filepath.Join(out, "summary.md")
@@ -41,9 +43,9 @@ func TestAnalyzerSeedsInitializersAndListsMethods(t *testing.T) {
 		t.Errorf("unreached %v, want %v", got, want)
 	}
 	// V, ViaInit, Called, T, T.Called, I, T.NotCalled, Outer,
-	// Outer.Promoted, Annotated.
-	if inv.Summary.TotalExported != 10 || inv.Initializers == 0 {
-		t.Errorf("total_exported %d (want 10), initializers %d", inv.Summary.TotalExported, inv.Initializers)
+	// Outer.Promoted, Annotated, Number, Generic.
+	if inv.Summary.TotalExported != 12 || inv.Initializers == 0 {
+		t.Errorf("total_exported %d (want 12), initializers %d", inv.Summary.TotalExported, inv.Initializers)
 	}
 	redundant := make([]string, 0, len(inv.RedundantAnnotations))
 	for _, e := range inv.RedundantAnnotations {

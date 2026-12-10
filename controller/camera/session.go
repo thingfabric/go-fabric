@@ -213,7 +213,7 @@ func (s *Session) ProvideAnswer(ctx context.Context, sdp string) error {
 		return ErrClosed
 	}
 	req := wpdef.ProvideAnswerRequest{WebRtcSessionId: s.ID, Sdp: sdp}
-	if _, err := checkRequest(cmdProvideAnswer, req, ""); err != nil {
+	if err := CheckProviderRequest(req); err != nil {
 		return err
 	}
 	_, err := s.svc.io.invokeProvider(ctx, s.t, callProvideAnswer, req)
@@ -223,18 +223,16 @@ func (s *Session) ProvideAnswer(ctx context.Context, sdp string) error {
 // ProvideICECandidates sends the host's candidates, in order, in as many
 // ProvideICECandidates as keep each within one Matter message over UDP;
 // every send is made, and the first failure is returned. The candidates
-// are held to the cluster's model first (ICECandidateStruct: a non-null
-// sdpMid of at least one character), as [Provider.ProvideICECandidates]
-// holds them; a refusal matches [ErrInvalidArgument] and sends nothing.
+// are held to the cluster's model first by [CheckProviderRequest] (at
+// least one candidate; ICECandidateStruct: a non-null sdpMid of at least
+// one character), as [Provider.ProvideICECandidates] holds them; a refusal
+// matches [ErrInvalidArgument] and sends nothing.
 // After the service's Close it is [ErrClosed] (review II, R2-P6-api-2207).
 func (s *Session) ProvideICECandidates(ctx context.Context, candidates []wpdef.ICECandidateStruct) error {
 	if s.svc.isClosed() {
 		return ErrClosed
 	}
-	if len(candidates) == 0 {
-		return invalidArguments("ice_candidates names no candidate")
-	}
-	if _, err := checkRequest(cmdProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: candidates}, ""); err != nil {
+	if err := CheckProviderRequest(wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: candidates}); err != nil {
 		return err
 	}
 	return provideCandidates(ctx, candidates, func(ctx context.Context, send []wpdef.ICECandidateStruct) error {
