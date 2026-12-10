@@ -60,20 +60,25 @@ type ServerConfig struct {
 
 // Server is the Interaction Model server the client stack serves on
 // endpoints of its own — matter.js's one InteractionServer on a node that
-// is also a controller: the ClientSubscriptionHandler is installed into
-// it (Peers.ts:594-595, InteractionServer.ts:302-304 at db91886c) and its
-// onNewExchange hands a first ReportData to the client
-// handler and every other first message to the server
-// (InteractionServer.ts:240-249). The client handler is the [Subscriptions]
-// the server is built over: [Server.HandleExchange] hands it every first
-// ReportData. The controller role composes the endpoints (a camera
-// controller's WebRtcTransportRequestor, an OTA provider), builds the
-// server over its registry with [NewServer] and installs it in place of
-// the registry's report-only handler with [Server.Register]; a camera then
-// reaches the requestor over the session the controller opened, as chip's
-// camera-app attaches to the newest live session with its peer
-// (OperationalSessionSetup.cpp:75-96 at 6170af84). It is safe for
-// concurrent use.
+// is also a controller. There Peers installs a ClientSubscriptionHandler
+// through the server's clientHandler setter (Peers.ts:594-595,
+// InteractionServer.ts:302-304 at db91886c). Its onNewExchange hands a
+// first ReportData to that client handler when one is installed and
+// keeps every other first message (InteractionServer.ts:246-250). Here
+// the client handler is the [Subscriptions] the server is built over,
+// and [NewServer] refuses to build one without it, so a first ReportData
+// never stays with the server. Unlike matter.js's, the server serves no
+// SubscribeRequest: it goes to the registry with every other first
+// message the server does not serve and is answered InvalidAction there,
+// the status matter.js gives a message type it does not know
+// (InteractionMessenger.ts:416-420). The controller role composes the
+// endpoints (a camera controller's WebRtcTransportRequestor, an OTA
+// provider), builds the server over its registry with [NewServer] and
+// installs it in place of the registry's report-only handler with
+// [Server.Register]; a camera then reaches the requestor over the
+// session the controller opened, as chip's camera-app attaches to the
+// newest live session with its peer (OperationalSessionSetup.cpp:75-96
+// at 6170af84). It is safe for concurrent use.
 type Server struct {
 	cfg     ServerConfig
 	reports *Subscriptions
@@ -133,9 +138,10 @@ func serves(opcode uint8) bool {
 
 // HandleExchange handles an IM exchange a peer opened with first. A first
 // ReportData goes to the client handler, the server's [Subscriptions]
-// (InteractionServer.ts:240-249), and so does a first message the server
-// does not serve, which the registry answers InvalidAction as without a
-// server; a request the server serves is served.
+// (InteractionServer.ts:246-250 at db91886c). So does a first message the
+// server does not serve — go-fabric's own cut, matter.js's server keeps
+// those — which the registry answers InvalidAction. A request the server
+// serves is served.
 func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 	if !serves(first.Opcode) {
 		s.reports.HandleExchange(x, first)
@@ -176,10 +182,10 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 // InteractionServerMessenger.handleRequest: the message is decoded and
 // dispatched by type, and a request that fails is answered with the status
 // its error carries, FAILURE otherwise
-// (packages/protocol/src/interaction/InteractionMessenger.ts:344, :431-435 at
-// db021da0), sent unless the request asked to suppress its response
-// (:458-460, :317-322; the flag read from a request whose other fields do
-// not decode, :333-342, :153-162); the exchange is closed afterwards. The
+// (packages/protocol/src/interaction/InteractionMessenger.ts:345, :432-436 at
+// db91886c), sent unless the request asked to suppress its response
+// (:459-461, :318-323; the flag read from a request whose other fields do
+// not decode, :334-343, :154-163); the exchange is closed afterwards. The
 // bridge answers an undecodable request the same way
 // (bridge.replyDecodeError); review II, R2-P6-par-0701.
 func (s *Server) handle(ctx context.Context, x *exchange.Exchange, first *exchange.Message) {
@@ -302,7 +308,7 @@ func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) conte
 // read is InteractionServer.handleReadRequest (InteractionServer.ts:335-390):
 // the paths validated (a wildcard cluster is InvalidAction, :133), the
 // report generated and sent as sendDataReport sends it
-// (InteractionMessenger.ts:470-510): chunk by chunk in the session's
+// (InteractionMessenger.ts:471-798 at db91886c): chunk by chunk in the session's
 // payload size, every chunk but the last answered by the peer's
 // StatusResponse before the next is generated — the reports pulled from
 // [im.NewReadReports] through the chunker the device side uses
@@ -345,9 +351,9 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 }
 
 // awaitChunkStatus reads the StatusResponse a peer owes for a chunk that
-// announced more (InteractionMessenger.ts:509-510, sendAndResetReport:
-// each chunk goes out through sendDataReportMessage, which reads the
-// status); a status other than Success, or anything else, ends the report.
+// announced more (InteractionMessenger.ts:510-511 at db91886c,
+// sendAndResetReport :510-517: each chunk goes out through
+// sendDataReportMessage, which reads the status, :800-847); a status other than Success, or anything else, ends the report.
 func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) bool {
 	msg, err := x.Next(ctx, exchange.ReceiveOptions{})
 	if err != nil || msg.Opcode != im.OpcodeStatusResponse {
@@ -357,17 +363,17 @@ func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) boo
 	return err == nil && st.Status == im.StatusSuccess
 }
 
-// write is InteractionServer.handleWriteRequest (InteractionServer.ts:392-452):
-// the timed flag must match the exchange's timed interaction
-// (TimedRequestMismatch, :434), then the writes run and the response goes
+// write is InteractionServer.handleWriteRequest (InteractionServer.ts:392-606
+// at db91886c): the timed flag must match the exchange's timed interaction
+// (TimedRequestMismatch, :436-441), then the writes run and the response goes
 // back unless suppressed. An interaction that ended at a data element
 // ([im.WriteResponse.Status]) is answered with that status in a
 // StatusResponse instead, unless suppressed: matter.js throws it out of
 // AttributeWriteResponse.process
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:59-66 at
-// db021da0) and the messenger answers it
-// (packages/protocol/src/interaction/InteractionMessenger.ts:457-459),
-// sending no status for a request that suppressed its response (:317-322).
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:66-73 at
+// db91886c) and the messenger answers it
+// (packages/protocol/src/interaction/InteractionMessenger.ts:459-461),
+// sending no status for a request that suppressed its response (:318-323).
 //
 // A chunked write (MoreChunkedMessages) is refused whole with FAILURE
 // before any of it is applied: this server answers one WriteRequest per
@@ -497,7 +503,7 @@ func (s *Server) chunkInvokeResponse(resp im.InvokeResponse, budget int, write i
 }
 
 // timedInteraction is handleTimedRequest as the messenger runs it
-// (InteractionMessenger.ts:400-410): the request is answered Success and
+// (InteractionMessenger.ts:401-415 at db91886c): the request is answered Success and
 // the exchange waits for the write or invoke it announces, which must
 // arrive before the timeout — a message after it is answered Timeout, as
 // an expired timed interaction is (InteractionServer.ts:994-997) — and

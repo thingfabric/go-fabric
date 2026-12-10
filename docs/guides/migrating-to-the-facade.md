@@ -486,7 +486,7 @@ stops importing `client/interaction`, `im` and `tlv` this way:
 
 | Before | Route |
 | --- | --- |
-| `interaction.ReadRequest`, `SubscribeRequest`, `WriteRequest`, `WriteOptions`, `InvokeOptions`, `Report`, `AttributeData`, `EventData`, `Subscription`, `Result`, `StatusError` | `client.ReadRequest` (one type with `IncludeKnownVersions` since review wave C), `client.SubscribeRequest`, … — the same names in `controller/client`; in a test the same names in `fabrictest` (`fabrictest.ReadRequest` is `client.ReadRequest`) |
+| `interaction.ReadRequest`, `SubscribeRequest`, `WriteRequest`, `WriteOptions`, `InvokeOptions`, `Report`, `AttributeData`, `EventData`, `Subscription`, `Result`, `StatusError` | `client.ReadRequest` (one type with `IncludeKnownVersions` since review wave C), `client.SubscribeRequest`, … — the same names in `controller/client`; in a test the same names in `fabrictest` (`fabrictest.ReadWith` takes a `client.ReadRequest`) |
 | `im.ConcreteAttributePath{…, HasEndpoint: true, HasCluster: true, HasAttribute: true}`, `im.ConcreteCommandPath`, `im.ConcreteEventPath` | `client.AttributeAt(ep, cluster, attr)`, `client.ClusterAt(ep, cluster)`, `client.CommandAt`, `client.EventAt`; the types are `client.AttributePath`, `CommandPath`, `EventPath` |
 | `handshake.PeerAddress`, `discovery.Device`, `discovery.SupportedTransports`, `peer.Timing`, `sessionparams.Parameters` | `client.PeerAddress`, `client.Device`, `client.SupportedTransports`, `client.Timing`, `client.SessionParameters` |
 | a hand-written `spec.Encodable` over `tlv.Encoder` for a scalar write | `spec.Uint8(20)`, `spec.Int16(2250)`, `spec.Uint(onoffdef.StartUpOnOffToggle)`, `spec.String("x")`, `spec.Null[uint16]()` |

@@ -34,8 +34,11 @@ func (r *Subscriptions) Register(mgr *exchange.Manager) {
 //
 //   - a first message other than a ReportData is not a client operation:
 //     the registry serves no Interaction Model request ([Server] does), so
-//     it is answered InvalidAction as InteractionServerMessenger answers an
-//     unsupported message (InteractionMessenger.ts:416-420);
+//     it is answered InvalidAction. That is go-fabric's own answer —
+//     matter.js installs the handler only into an InteractionServer
+//     (Peers.ts:594-595), which keeps every such message — with the
+//     status InteractionServerMessenger gives a message type it does not
+//     know (InteractionMessenger.ts:416-420);
 //   - while the registry is blocked a report is answered
 //     InvalidSubscription (:33-43);
 //   - a report without a subscription id is answered InvalidSubscription
@@ -47,7 +50,8 @@ func (r *Subscriptions) Register(mgr *exchange.Manager) {
 //     data is assembled and handed to Updated, a later chunk naming no or
 //     another subscription answered InvalidSubscription and ending it
 //     (:131-140, processReports from :170);
-//   - in every case the liveness deadline restarts (:146-149).
+//   - whatever became of the report of a known subscription, its liveness
+//     deadline restarts (:146-149).
 //
 // The chunks are acknowledged as readDataReports does
 // (readDataReports, InteractionMessenger.ts:1025-1062).
@@ -158,8 +162,8 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 		if !rd.MoreChunkedMessages && sub.request.Updated != nil {
 			// A failure of the consumer leaves the report unanswered and
 			// ends its exchange — matter.js's subscription handler lets
-			// updated's rejection out (ClientSubscriptionHandler.ts:130-131
-			// at db021da0).
+			// updated's rejection out (ClientSubscriptionHandler.ts:132-133
+			// at db91886c).
 			return sub.request.Updated(a.report)
 		}
 		return nil

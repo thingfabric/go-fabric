@@ -42,8 +42,8 @@ type SubscribeRequest struct {
 }
 
 // Read reads from the peer and applies the report to the image —
-// ClientNodeInteraction.read (ClientNodeInteraction.ts:91-112): unless
-// IncludeKnownVersions, and when the read has the default subscription's
+// ClientNodeInteraction.read (ClientNodeInteraction.ts:80-99 at db91886c):
+// unless IncludeKnownVersions (:92-94), and when the read has the default subscription's
 // fabric filter (:103-106), the cached versions go along as filters, none
 // for a cluster with a changes-omitted attribute (:107) and none for a
 // cluster the caller filters ([structure.withKnownVersions]). The caller

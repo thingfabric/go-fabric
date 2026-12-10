@@ -118,22 +118,37 @@ func TestNewServerRefusesIncompleteComposition(t *testing.T) {
 }
 
 // TestServerHandsReportsToItsSubscriptions: with the server installed, a
-// first ReportData still reaches the registry — a report for no or an
+// first ReportData still reaches the registry — a report with data for the
+// subscription is acknowledged and handed to Updated, a report for no or an
 // unknown subscription is answered InvalidSubscription by it — and a
-// SubscribeRequest is answered InvalidAction as without a server.
+// SubscribeRequest or a StatusResponse is answered InvalidAction as without
+// a server.
 func TestServerHandsReportsToItsSubscriptions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s, reg, c, _ := handlerRig(t)
 		serve(t, s, reg, interaction.ServerConfig{Dispatcher: &fakeDispatcher{sizes: map[uint32]int{20: 10}}, Qualities: plainQualities{}})
-		subscribed(t, s, c, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}}, 5)
+		updates := make(chan *interaction.Report, 4)
+		subscribed(t, s, c, interaction.SubscribeRequest{
+			Attributes: []im.ConcreteAttributePath{onOff},
+			Updated:    func(r *interaction.Report) error { updates <- r; return nil },
+		}, 5)
+		<-updates // the priming report
 
+		s.push(t, 0x7500, im.OpcodeReportData, pushedReport(t, 5, true, false, false, true))
+		s.ackPushed(t, expectStatus(t, s, im.StatusSuccess))
+		r := <-updates
+		if v, ok := r.Value(1, 6, 0); !ok || !v.El.Bool || r.SubscriptionID != 5 {
+			t.Fatalf("pushed report through the server %+v", r)
+		}
 		s.push(t, 0x7501, im.OpcodeReportData, pushedReport(t, 0, true, false, false, true))
 		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidSubscription))
 		s.push(t, 0x7502, im.OpcodeReportData, pushedReport(t, 99, true, false, false, true))
 		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidSubscription))
 		sub := im.SubscribeRequest{MaxIntervalCeiling: 10, AttributeRequests: []im.ConcreteAttributePath{servedAttr(20)}}
 		s.push(t, 0x7503, im.OpcodeSubscribeRequest, encode(t, func(e *tlv.Encoder) { sub.MarshalTLV(e) }))
+		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidAction))
+		s.push(t, 0x7504, im.OpcodeStatusResponse, statusResponse(t, im.StatusSuccess))
 		s.ackPushed(t, expectStatus(t, s, im.StatusInvalidAction))
 	})
 }

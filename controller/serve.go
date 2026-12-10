@@ -164,7 +164,7 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 	// handler (commissioner.New registered it) and hands the reports on.
 	srv, err := interaction.NewServer(c.subs, interaction.ServerConfig{Dispatcher: s.dispatcher, Qualities: servedQualities{}})
 	if err != nil {
-		return err
+		return fmt.Errorf("controller: serve: %w", err)
 	}
 	srv.Register(c.mgr)
 	c.served = s
