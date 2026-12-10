@@ -129,11 +129,6 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 	// them Subscribe still works but Apple aborts pairing with
 	// HMMTRErrorDomain Code 9 ("no topology / no link layer") ~9 s
 	// after CommissioningComplete.
-	// Apple Home's HMMTRAccessoryPairingStep_BuildingHAPServicesAndCharacteristicsFromCHIP
-	// requires the full BridgedDeviceBasicInformation surface — empty
-	// fields surface as HAPErrorDomain Code 24 ("Failed to rebuild HAP
-	// services of CHIP Accessory") and Apple aborts the pair after the
-	// topology rebuild step.
 	//
 	// The cluster serves what the host stated of the device
 	// ([Endpoint.BridgedBasicInformation], the typed declaration's
@@ -147,6 +142,16 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 	// and ProductLabel are optional ("O", bridged-device-basic-information.element.ts:28,
 	// :39), and validateBasicInfoAttributes sets nothing
 	// (basic-information-validators.ts:29-57).
+	// It reads nothing of the root's BasicInformation either: the one
+	// root access is the ConfigurationVersion bump (:80-87). Which
+	// identifiers a bridged device states — VendorID, ProductID,
+	// ProductName, ProductLabel, SerialNumber — is therefore the host's
+	// decision, not a module default (issue 754, WB-754a). That Apple Home
+	// needs any of them to build a bridged accessory's services is not
+	// verified in this module: no Apple trace shows it. What
+	// matter.js-based bridges state is in
+	// docs/guides/embed-in-a-daemon.md §3.
+	//
 	// One server serves the device for as long as its key is part of the
 	// topology and holds its state: Reachable, the NodeLabel, the
 	// ConfigurationVersion (review E17, finding 133). Mirrors matter.js,
