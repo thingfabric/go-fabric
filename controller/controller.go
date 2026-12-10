@@ -151,8 +151,8 @@ type Config struct {
 	// commissioning succeeded — also when the node's start then failed —
 	// and the device advertised Basic commissioning mode: not for an
 	// Enhanced Commissioning Window, whose code ends with it, not for a
-	// pairing by PairOptions.Address, which sees no advertisement, and
-	// not when PairOptions.Edit replaced the passcode. Off by default: the code is a
+	// pairing by PairOptions.Address, which sees no advertisement. Off by
+	// default: the code is a
 	// secret — with it and a factory reset anyone can commission the
 	// device — and the database then holds one per node.
 	KeepOnboardingCodes bool
@@ -1150,10 +1150,19 @@ type PairOptions struct {
 	// report. It runs on the pairing's goroutines — Pair's, and in a
 	// discovery race each transport's search and each attempt — one call
 	// at a time. Pair waits for it, so it must not block.
-	// It is the commissioner's Options.Progress, which Edit may replace.
 	Progress func(PairingStep)
-	// Edit adjusts the commissioner's options last (a seam).
-	Edit func(*CommissioningOptions)
+	// NodeID is the operational node id the commissioning assigns the
+	// device (commissioner.Options.NodeID); 0 draws a random one no peer
+	// of the fabric has.
+	NodeID datatype.NodeID
+	// RegulatoryLocation and RegulatoryCountryCode are the regulatory
+	// configuration the commissioning sends a device
+	// (commissioner.Options.RegulatoryLocation, RegulatoryCountryCode);
+	// nil and "" are the commissioner's defaults
+	// ([commissioner.DefaultRegulatoryLocation],
+	// [commissioner.DefaultRegulatoryCountryCode]).
+	RegulatoryLocation    *RegulatoryLocation
+	RegulatoryCountryCode string
 	// CommissionTimeout, when positive, bounds the commissioning of a
 	// device once it is reached — from PASE to the commit cut-off, for each
 	// device a search found and for one [PairOptions].Address or
@@ -1195,6 +1204,9 @@ type PairOptions struct {
 	// onboardingCode is the code Pair was called with, set when
 	// Config.KeepOnboardingCodes is on.
 	onboardingCode string
+	// editForTest adjusts the commissioner's options last; only a package
+	// test sets it (export_test.go, WithCommissioningEdit).
+	editForTest func(*CommissioningOptions)
 }
 
 // PairingStep is one report of [PairOptions].Progress: the step's
@@ -1239,8 +1251,7 @@ const (
 // The pairing enters the diagnostic trace ([Controller.DiagnosticEvents]):
 // its start and each failed step (a warning: one discovery transport of a
 // race may fail while another wins), recorded through the Progress hook
-// before opts.Progress runs (an opts.Edit that replaces the commissioner's
-// Progress replaces that recording too), then the paired node, or — when
+// before opts.Progress runs, then the paired node, or — when
 // Pair returns an error — the failed pairing as an error, counted once as
 // pair.failures ([Config].Metrics). [Controller.PairDiscovered] runs the
 // same pipeline for a device a discovery found.
@@ -1292,7 +1303,7 @@ func (c *Controller) Pair(ctx context.Context, code string, opts PairOptions) (*
 // addresses in place of that one. It is the same pipeline as Pair's:
 // "Discovery" 2.1 reported as skipped, the attestation policy of
 // [PairOptions].OnAttestationFailure (the zero value rejects), the
-// network and terms options, Edit, and the diagnostic trace — the
+// network, node id, regulatory and terms options, and the diagnostic trace — the
 // pairing's start ("Pairing started.", with dev's discriminator), each
 // failed step, then the paired node or the failed pairing, counted once
 // as pair.failures ([Config].Metrics). There is no onboarding code, so
@@ -1405,7 +1416,8 @@ func (opts PairOptions) commissionContext(ctx context.Context, clk Clock) (bound
 }
 
 // keptCode is the code to keep for a commissioning with the options o:
-// none when Edit replaced the passcode the code carries.
+// none when the options no longer carry the passcode the code carries
+// (only a package test's seam replaces it, export_test.go).
 func (opts PairOptions) keptCode(o CommissioningOptions, passcode uint32) string {
 	if o.Passcode != passcode {
 		return ""
@@ -1415,19 +1427,20 @@ func (opts PairOptions) keptCode(o CommissioningOptions, passcode uint32) string
 
 // pairOptions are the commissioner's options of a Pair: the passcode,
 // the channel (nil over IP), the network, the terms acknowledgement,
-// progress and the attestation policy (Reject by default), then
-// opts.Edit.
+// the node id, the regulatory configuration, progress and the attestation
+// policy (Reject by default), then a package test's seam (editForTest).
 func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, opts PairOptions, progress func(PairingStep)) CommissioningOptions {
 	o := CommissioningOptions{
-		Passcode: passcode, OnAttestationFailure: opts.OnAttestationFailure,
+		Passcode: passcode, NodeID: opts.NodeID, OnAttestationFailure: opts.OnAttestationFailure,
 		Channel: channel, WiFiNetwork: opts.WiFi, ThreadNetwork: opts.Thread,
+		RegulatoryLocation: opts.RegulatoryLocation, RegulatoryCountryCode: opts.RegulatoryCountryCode,
 		TermsAndConditions: opts.TermsAndConditions, Progress: progress,
 	}
 	if o.OnAttestationFailure.Decide == nil && o.OnAttestationFailure.OnFailure == nil {
 		o.OnAttestationFailure = attestation.Reject()
 	}
-	if opts.Edit != nil {
-		opts.Edit(&o)
+	if opts.editForTest != nil {
+		opts.editForTest(&o)
 	}
 	return o
 }

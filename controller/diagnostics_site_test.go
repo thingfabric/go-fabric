@@ -264,7 +264,7 @@ func TestControllerPairingRaceStepFailure(t *testing.T) {
 	bleFailed := make(chan struct{})
 	var bleFailedOnce sync.Once
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
+		_, err := c.Pair(ctx, manualCode(t, dev), controller.WithCommissioningEdit(controller.PairOptions{
 			BLE: unscannable{bletest.NewCentral()}, WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
 			OnAttestationFailure: attestation.Accept(),
 			Progress: func(st controller.PairingStep) {
@@ -272,24 +272,23 @@ func TestControllerPairingRaceStepFailure(t *testing.T) {
 					bleFailedOnce.Do(func() { close(bleFailed) })
 				}
 			},
-			Edit: func(o *controller.CommissioningOptions) {
-				// The attempt's own hook, called outside the race's
-				// serialised progress: the PASE success comes right
-				// before the claim that decides the race.
-				attempt := o.Progress
-				o.Progress = func(st commissioner.Step) {
-					if st.Name == commissioner.StepPASE && st.Phase == commissioner.StepSucceeded {
-						select {
-						case <-bleFailed:
-						case <-ctx.Done():
-						}
-					}
-					if attempt != nil {
-						attempt(st)
+		}, func(o *controller.CommissioningOptions) {
+			// The attempt's own hook, called outside the race's
+			// serialised progress: the PASE success comes right
+			// before the claim that decides the race.
+			attempt := o.Progress
+			o.Progress = func(st commissioner.Step) {
+				if st.Name == commissioner.StepPASE && st.Phase == commissioner.StepSucceeded {
+					select {
+					case <-bleFailed:
+					case <-ctx.Done():
 					}
 				}
-			},
-		})
+				if attempt != nil {
+					attempt(st)
+				}
+			}
+		}))
 		return err
 	}); err != nil {
 		t.Fatalf("Pair: %v", err)

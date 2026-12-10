@@ -249,7 +249,7 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 		noSubscribe := false
 		opts := controller.PairOptions{
 			AutoSubscribe: &noSubscribe, OnAttestationFailure: s.policy, WiFi: wifi, Thread: thread,
-			Edit: func(o *commissioner.Options) { o.NodeID = nodeID },
+			NodeID: nodeID,
 		}
 		over := ""
 		if useBLE {
