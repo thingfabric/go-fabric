@@ -53,10 +53,11 @@ const defaultLEATTMTU = 23
 const matterServiceDataLength = 8
 
 // NewCentral is a [ble.Central] on the BlueZ adapter (hci0 when empty)
-// over the system bus. ctx bounds the construction — the dial and the
-// read of BlueZ's objects, which objectsTimeout bounds as well — not the
-// central, which lives until its Close; a ctx that ends first fails
-// NewCentral with ctx's error. The returned value also has Close, which
+// over the system bus. ctx is checked before and after the connect to the
+// system bus, which it does not interrupt, and bounds the signal
+// subscriptions and the read of BlueZ's objects (which objectsTimeout
+// bounds as well); it does not bound the central, which lives until its
+// Close. A ctx found ended fails NewCentral with ctx's error. The returned value also has Close, which
 // releases the bus. Reaching org.bluez needs system-bus rights:
 // membership in the bluetooth group on most distributions, or a polkit
 // rule; without them the first call fails with

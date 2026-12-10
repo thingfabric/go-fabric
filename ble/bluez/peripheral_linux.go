@@ -74,10 +74,11 @@ const (
 // notify socket (BlueZ 5.80 and later) or taken from C2's Confirm method
 // (BlueZ up to 5.73) — connectedhomeip's note on the versions between
 // (src/platform/Linux/bluez/BluezConnection.cpp:220-223 at 6170af84)
-// applies here too. ctx bounds the construction — the dial and the read of
-// BlueZ's objects, which peripheralTimeout bounds as well — not the
-// peripheral, which lives until its Close; a ctx that ends first fails
-// NewPeripheral with ctx's error.
+// applies here too. ctx is checked before and after the connect to the
+// system bus, which it does not interrupt, and bounds the signal
+// subscriptions and the read of BlueZ's objects (which peripheralTimeout
+// bounds as well); it does not bound the peripheral, which lives until its
+// Close. A ctx found ended fails NewPeripheral with ctx's error.
 func NewPeripheral(ctx context.Context, adapter string) (contract.GATTPeripheral, error) {
 	return NewPeripheralWithOptions(ctx, PeripheralOptions{Adapter: adapter})
 }

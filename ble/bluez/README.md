@@ -44,9 +44,10 @@ devs, err := ble.NewScanner(central, ble.ScannerOptions{}).Find(ctx, id, 10*time
 ch, err := ble.Dial(ctx, central, devs[0].Peripheral, ble.DialOptions{})
 ```
 
-Both constructors take a `ctx` that bounds the construction — the dial of
-the system bus and the read of BlueZ's objects — not the radio, which lives
-until `Close`. `DefaultAdapter`, `ErrNoAdapter`, `ErrServing` and
+Both constructors take a `ctx`: it is checked before and after the connect
+to the system bus, which it does not interrupt, and bounds the signal
+subscriptions and the read of BlueZ's objects (which has its own five
+seconds as well); it does not bound the radio, which lives until `Close`. `DefaultAdapter`, `ErrNoAdapter`, `ErrServing` and
 `ErrUnsupported` are declared on every platform; off Linux the constructors
 return `ErrUnsupported`.
 

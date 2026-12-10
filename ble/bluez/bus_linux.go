@@ -77,10 +77,10 @@ type systemBus struct {
 
 // dialSystemBus connects to the system bus and subscribes to org.bluez's
 // InterfacesAdded, InterfacesRemoved and PropertiesChanged under the
-// adapter's path. ctx bounds the dial, not the connection: godbus's
-// WithContext would close the connection when ctx ends (conn.go:311 at
-// v5.2.4), so ctx is checked once the socket is up and bounds each
-// AddMatch.
+// adapter's path. ctx does not interrupt the connect itself
+// (ConnectSystemBus takes none, and godbus's WithContext would close the
+// connection when ctx ends, conn.go:311 at v5.2.4): it is checked before
+// and after the connect, and it bounds each AddMatch.
 func dialSystemBus(ctx context.Context, adapterPath dbus.ObjectPath) (*systemBus, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, wrap("connect to the system bus", "", err)
