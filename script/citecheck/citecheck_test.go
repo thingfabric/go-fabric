@@ -201,7 +201,7 @@ import (
 // and with it its OperationalCredentialsServer.ts:247-252 drift row: 398.
 // The B-2 review lifts bridge.go's fabric-close citations to db91886c,
 // which closes its NodeSession.ts initiateForceClose drift row: 397.
-const citecheckDriftRatchet = 397
+const citecheckDriftRatchet = 392
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -329,7 +329,7 @@ const citecheckDriftRatchet = 397
 // (fact-pr-d-w5 §9).
 // 3117 after review wave B, PR B-2: the fabric-close citations of bridge.go
 // (EmitFabricRemoved, CloseFabricSessions*) lifted to the pin (review of B-2, item 4).
-const citecheckOffPinRatchet = 3116
+const citecheckOffPinRatchet = 3112
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

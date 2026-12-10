@@ -1253,10 +1253,11 @@ func (m *Manager) OpenEstablishing(s Stake, fabricIndex datatype.FabricIndex, lo
 // are force-closed (no CloseSession on the wire). Mirrors matter.js
 // packages/protocol/src/session/SessionManager.ts:204-206
 // (MAX_SESSIONS_PER_PEER) and :779-810 (#evictExcessSessionsFor) at
-// b25ed960; a session installed established runs the check at once, as
-// matter.js runs it for a session created without `establishing`
-// (#sessionEstablished, :757-769, on RegisteredSessions.add,
-// :1281-1283).
+// b25ed960. A session installed established runs #sessionEstablished at
+// once (SessionManager.ts:757-769, on the established set's `added`,
+// :336; RegisteredSessions.add :1281-1283, at db91886c) — supersession
+// always, the per-peer cap only for a session the peer established
+// (:764-768); an initiator's session evicts nothing.
 func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys, initiator, establishing bool) (*Entry, error) {
 	encryptKey, decryptKey := keys.R2IKey[:], keys.I2RKey[:]
 	if initiator {
@@ -1323,9 +1324,11 @@ func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex
 	// (Session==nil) that is overwritten here. A LIVE session can hold
 	// the slot too; it goes through the graceful close cascade rather
 	// than being dropped silently. Tell its peer BEFORE zeroising the
-	// keys — matter.js emits gracefulClose (NodeSession.ts:403) while
-	// the session can still encrypt, and the exchange layer ships the
-	// CloseSession StatusReport (ExchangeManager.ts:716-726).
+	// keys — matter.js emits gracefulClose (session/NodeSession.ts:490-492
+	// at db91886c, skipped for a peer-lost session) while the session can
+	// still encrypt, and the exchange layer, subscribed at
+	// protocol/ExchangeManager.ts:767, ships the CloseSession
+	// StatusReport (#sendCloseSession, :790-800).
 	var occupied []*Entry
 	if occupant := m.installEntryLocked(id, entry); occupant != nil {
 		occupied = append(occupied, occupant)
@@ -2136,11 +2139,11 @@ func idleSince(e *Entry, cutoff time.Time) bool {
 // (zero = absent): the one record per peer a CASE client resumes from too
 // (client/handshake.StoreResumption). Called from the CASE responder's
 // completion after every established session. Mirrors matter.js
-// packages/protocol/src/session/case/CaseServer.ts:219
-// `this.#sessions.saveResumptionRecord(cx.resumptionRecord)`; matter.js's
-// responder saves the session parameters with the record
-// (CaseServer.ts:339 at db021da0, `sessionParameters:
-// secureSession.parameters`).
+// packages/protocol/src/session/case/CaseServer.ts:217
+// `this.#sessions.saveResumptionRecord(cx.resumptionRecord)` (the full
+// handshake's save :357); matter.js's responder saves the session
+// parameters with the record (CaseServer.ts:352 at db91886c,
+// `sessionParameters: secureSession.parameters`).
 func (m *Manager) PersistResumption(ctx context.Context, rec store.ResumptionRecord) error {
 	return m.store.UpsertResumption(ctx, rec)
 }

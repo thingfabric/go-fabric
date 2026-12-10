@@ -685,18 +685,10 @@
   },
   {
     "file": "client/handshake/resumption.go",
-    "line": 71,
-    "citation": "session/SessionManager.ts:468-480",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "deleteResumptionRecord",
-    "nearest": 569,
-    "occurrences": 1
-  },
-  {
-    "file": "client/handshake/resumption.go",
     "line": 72,
     "citation": "PeerConnection.ts:681-685",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
+    "at": "db91886c",
     "identifier": "NoSharedTrustRoots",
     "nearest": 751,
     "occurrences": 1
@@ -3111,7 +3103,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1297,
+    "line": 1303,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
@@ -3174,24 +3166,6 @@
     "identifier": "rolloverInfoDifference",
     "nearest": 58,
     "occurrences": 6
-  },
-  {
-    "file": "secure/channel/session.go",
-    "line": 330,
-    "citation": "Session.ts:248",
-    "resolved": "packages/protocol/src/session/Session.ts",
-    "identifier": "initiateClose",
-    "nearest": 304,
-    "occurrences": 2
-  },
-  {
-    "file": "secure/channel/session.go",
-    "line": 332,
-    "citation": "ExchangeManager.ts:716-726",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "#sendCloseSession",
-    "nearest": 767,
-    "occurrences": 2
   },
   {
     "file": "secure/mattercert/certificates_parity_matterjs_test.go",
@@ -3295,7 +3269,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1279,
+    "line": 1280,
     "citation": "packages/protocol/src/session/NodeSession.ts:82",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "attestationKey",
@@ -3304,25 +3278,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1326,
-    "citation": "NodeSession.ts:403",
-    "resolved": "packages/protocol/src/session/NodeSession.ts",
-    "identifier": "gracefulClose",
-    "nearest": 492,
-    "occurrences": 1
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 1328,
-    "citation": "ExchangeManager.ts:716-726",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "CloseSession",
-    "nearest": 767,
-    "occurrences": 0
-  },
-  {
-    "file": "secure/operational/manager.go",
-    "line": 1487,
+    "line": 1490,
     "citation": "packages/protocol/src/session/SessionManager.ts:490-508",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getNextAvailableSessionId",
@@ -3331,7 +3287,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1546,
+    "line": 1549,
     "citation": "packages/protocol/src/session/SessionManager.ts:513",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getSession",
@@ -3340,7 +3296,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1611,
+    "line": 1614,
     "citation": "NodeSession.ts:305-309",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerClose",
@@ -3349,7 +3305,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 2106,
+    "line": 2109,
     "citation": "ExchangeManager.ts:693",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "gracefulClose",
@@ -3466,7 +3422,7 @@
   },
   {
     "file": "secure/operational/manager_test.go",
-    "line": 1233,
+    "line": 1232,
     "citation": "packages/protocol/src/session/NodeSession.ts:82",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "attestationKey",

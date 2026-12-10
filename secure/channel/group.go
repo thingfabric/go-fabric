@@ -89,17 +89,18 @@ func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header me
 
 // ObfuscateGroupHeader applies the privacy enhancement to a sealed group
 // message's header and returns the header as it goes on the wire. Mirrors
-// matter.js GroupSession.encode (GroupSession.ts:319-324) line by line:
+// matter.js GroupSession.encode (GroupSession.ts:320-325 at db91886c)
+// line by line:
 //
-//   - :319 mic = the last CRYPTO_AEAD_MIC_LENGTH_BYTES (16) of the
+//   - :320 mic = the last CRYPTO_AEAD_MIC_LENGTH_BYTES (16) of the
 //     ciphertext;
-//   - :320 privacyNonce = MessagePrivacy.buildNonce(header.sessionId, mic)
+//   - :321 privacyNonce = MessagePrivacy.buildNonce(header.sessionId, mic)
 //     — [PrivacyNonce], which [PrivacyKeystream] builds;
-//   - :321 region = headerBytes.slice(4);
-//   - :322 obfuscated = MessagePrivacy.obfuscate(privacyKey, region,
-//     privacyNonce) — obfuscate, over the receive path's keystream
-//     ([PrivacyKeystream]);
-//   - :323 the wire header is headerBytes[0:4] followed by the obfuscated
+//   - :322 region = headerBytes.slice(4);
+//   - :323 obfuscated = MessagePrivacy.obfuscate(fabric.crypto,
+//     privacyKey, region, privacyNonce) — obfuscate, over the receive
+//     path's keystream ([PrivacyKeystream]);
+//   - :324 the wire header is headerBytes[0:4] followed by the obfuscated
 //     region.
 //
 // The input slices are not modified.

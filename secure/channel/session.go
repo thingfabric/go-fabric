@@ -327,10 +327,12 @@ func (s *Session) PeerCATs() []uint32 {
 // Secure-Channel CloseSession StatusReport BEFORE calling Close —
 // once the ciphers are dropped the report can no longer be sealed.
 // The operational manager owns that ordering via its graceful-close
-// notifier; the split mirrors matter.js, where Session.ts:248
-// initiateClose emits gracefulClose while the keys are live and the
-// exchange layer ships the report (ExchangeManager.ts:716-726
-// #sendCloseSession) before the session state is dropped.
+// notifier; the split mirrors matter.js, where initiateClose
+// (session/Session.ts:304 at db91886c) leads to gracefulClose, emitted
+// in session/NodeSession.ts:490-492 (skipped for a peer-lost session)
+// while the keys are live, and the exchange layer, subscribed at
+// protocol/ExchangeManager.ts:767, ships the report (#sendCloseSession,
+// :790-800) before the session state is dropped.
 func (s *Session) Close() {
 	s.closed.Store(true)
 	s.encCipher.Store(nil)

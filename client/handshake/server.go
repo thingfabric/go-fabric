@@ -641,7 +641,8 @@ func (c *CASEServer) established(ctx context.Context, s *exchange.Session, fabri
 		// Saved in the responder's role, also when resumed from a record
 		// the client saved (R2-P7-sec-01).
 		rec.Initiator = false
-		if err := c.cfg.Resumption.SaveResumptionRecord(ctx, rec); err != nil {
+		// Without ctx's cancellation, as the CASE client saves (WB-7b).
+		if err := c.cfg.Resumption.SaveResumptionRecord(context.WithoutCancel(ctx), rec); err != nil {
 			c.log.Warn("matter.controller.case_server.resumption_save_failed", slog.Any("err", err))
 		}
 	}

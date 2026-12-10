@@ -675,8 +675,9 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	rec, err := r.resumptionStore.GetByID(sigma1.ResumptionID)
 	if err != nil || rec == nil {
 		// Unknown id — or a store lookup that failed — both fall
-		// through to Full Sigma. A lookup failure is deliberately not
-		// distinguished from a miss: the fall-through is always safe
+		// through to Full Sigma; the store logs a failed lookup (node's
+		// resumptionLookup, WB-7d). A lookup failure is deliberately not
+		// distinguished from a miss here: the fall-through is always safe
 		// (the peer completes a Full Sigma handshake), while
 		// propagating would turn a transient store error into a failed
 		// CASE establishment.

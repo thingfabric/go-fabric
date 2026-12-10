@@ -60,15 +60,15 @@ type ResumptionStore interface {
 	// FindByResumptionID returns the record whose resumption id is id;
 	// found is false when the store holds none — matter.js
 	// SessionManager.findResumptionRecordById
-	// (session/SessionManager.ts:880-886 at db021da0), a lookup in
-	// #resumptionRecordsById (:882); the CASE responder looks a resuming
-	// Sigma1 up with it (CaseServer.ts:113-116).
+	// (session/SessionManager.ts:972-978 at db91886c), a lookup in
+	// #resumptionRecordsById (:974); the CASE responder looks a resuming
+	// Sigma1 up with it (CaseServer.ts:115-118 at db91886c).
 	FindByResumptionID(ctx context.Context, id []byte) (rec ResumptionRecord, found bool, err error)
 	// SaveResumptionRecord stores rec, replacing the peer's earlier one.
 	SaveResumptionRecord(ctx context.Context, rec ResumptionRecord) error
 	// DeleteResumptionRecord forgets the record of peer and reports
 	// whether there was one — matter.js SessionManager.deleteResumptionRecord
-	// (session/SessionManager.ts:468-480), for the NoSharedTrustRoots retry
+	// (session/SessionManager.ts:569-577 at db91886c), for the NoSharedTrustRoots retry
 	// (PeerConnection.ts:681-685) and a peer's deletion (Peer.ts:529-541).
 	DeleteResumptionRecord(ctx context.Context, peer exchange.PeerAddress) (bool, error)
 }
