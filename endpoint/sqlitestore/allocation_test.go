@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 )
@@ -26,15 +25,6 @@ func insertRow(t *testing.T, db *sql.DB, key string, id uint16) {
 		`INSERT INTO matter_endpoints (source_key, scope, endpoint_id, device_type) VALUES (?, 'scope', ?, 256)`,
 		key, int64(id)); err != nil {
 		t.Fatalf("insert %s=%d: %v", key, id, err)
-	}
-}
-
-func place(t *testing.T, s *sqlitestore.Store, key string, id uint16) {
-	t.Helper()
-	if _, err := s.UpsertEndpointAssigning(t.Context(), endpoint.Record{
-		Key: endpoint.StringKey(key), Scope: "scope", EndpointID: datatype.EndpointNumber(id), DeviceType: 0x0100,
-	}); err != nil {
-		t.Fatalf("place %s=%d: %v", key, id, err)
 	}
 }
 

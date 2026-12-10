@@ -49,7 +49,7 @@ type packageFloor struct {
 // own and not something to fold into a ratchet.
 var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric", min: 0, unmeasurable: true, why: "module doc only, no statements to cover"},
-	{pkg: "thingfabric.dev/go-fabric/bdx", min: 84},
+	{pkg: "thingfabric.dev/go-fabric/bdx", min: 87},
 	{pkg: "thingfabric.dev/go-fabric/binding", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/bdx/otaimage", min: 86},
 	{pkg: "thingfabric.dev/go-fabric/bridge", min: 92},
@@ -183,8 +183,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/fabrictest", min: 88},
 	{
 		pkg: "thingfabric.dev/go-fabric/endpoint/endpointtest",
-		min: 90,
-		why: "Review II phase 6a wave 3: measured 90.8. Phase 6a post pass: measured 84.8 once TestEveryFabricListsEveryIndex drives EveryFabric (decision 158). Phase 5b wave A2: measured 81.9 once AssertClusterServerContract's own tests drive it; wave W8 (#457): 77.5 once TestFakeStoreErase drives the fake store (54.1 before, review 2026-11 W6-test-13). Test scaffolding: most of it is exercised through the packages that import it, and go credits that coverage to them; the floor holds what its own tests (the device type conformance helper, the fake store) reach",
+		min: 77,
+		why: "Review wave C, PR C-B (#71): measured 78.0 once RunStore, the endpoint.Store contract suite, joined the package — its cases run on every store, and the t.Fatalf branch of each check is reached only by a store that breaks the contract. Review II phase 6a wave 3: measured 90.8. Phase 6a post pass: measured 84.8 once TestEveryFabricListsEveryIndex drives EveryFabric (decision 158). Phase 5b wave A2: measured 81.9 once AssertClusterServerContract's own tests drive it; wave W8 (#457): 77.5 once TestFakeStoreErase drives the fake store (54.1 before, review 2026-11 W6-test-13). Test scaffolding: most of it is exercised through the packages that import it, and go credits that coverage to them; the floor holds what its own tests (the device type conformance helper, the fake store) reach",
 	},
 	{pkg: "thingfabric.dev/go-fabric/endpoint/memstore", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/endpoint/sqlitestore", min: 80},

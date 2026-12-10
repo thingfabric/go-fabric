@@ -16,6 +16,12 @@ import (
 func TestRunStore(t *testing.T) {
 	t.Parallel()
 	open := func(*testing.T) endpoint.Store { return memstore.New() }
-	t.Run("all", func(t *testing.T) { endpointtest.RunStore(t, open) })
-	t.Run("skip", func(t *testing.T) { endpointtest.RunStore(t, open, "exhausted") })
+	t.Run("all", func(t *testing.T) {
+		t.Parallel()
+		endpointtest.RunStore(t, open)
+	})
+	t.Run("skip", func(t *testing.T) {
+		t.Parallel()
+		endpointtest.RunStore(t, open, "exhausted")
+	})
 }

@@ -16,5 +16,8 @@ import (
 // over 30 s on a file, minutes under -race.
 func TestStoreContract(t *testing.T) {
 	t.Parallel()
-	endpointtest.RunStore(t, func(t *testing.T) endpoint.Store { return newStore(t) }, "exhausted")
+	endpointtest.RunStore(t, func(t *testing.T) endpoint.Store {
+		t.Helper()
+		return newStore(t)
+	}, "exhausted")
 }
