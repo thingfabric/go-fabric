@@ -96,8 +96,9 @@ var (
 	// bytes of the Sigma3 that finished the handshake, received again: the
 	// responder accepts them and changes nothing, and the step establishes
 	// no session — the call that finished the handshake returned it. A
-	// caller acknowledges the message as it did the first and installs
-	// nothing.
+	// caller only acknowledges the message (MRP) and installs nothing; it
+	// sends no reply — the first Sigma3 was answered with
+	// StatusReport(Success), and that is not sent again.
 	ErrSigma3Retransmitted = errors.New("sigma: the accepted retransmission of the Sigma3 that finished the handshake")
 )
 

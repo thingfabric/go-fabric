@@ -279,81 +279,55 @@ func TestSigma_Resume_ProcessSigma1Compat(t *testing.T) {
 	}
 }
 
-// TestResponder_ResumptionAccessors_ReturnDefensiveCopies verifies that
-// ECDHSharedSecret() and ResumptionID() expose non-nil, non-aliased copies
-// of the responder's internal state after a successful Sigma1, and
-// mutations of the returned slice must not corrupt the responder's internal
-// fields.
-//
-// These accessors are required so daemon.go's CASE onEstablished callback
-// can call operational.Manager.PersistResumption without reaching into
-// Responder internals. Mirrors matter.js
-// packages/protocol/src/session/case/CaseServer.ts:210 —
-// cx.resumptionRecord.sharedSecret / cx.resumptionRecord.resumptionId.
-func TestResponder_ResumptionAccessors_ReturnDefensiveCopies(t *testing.T) {
+// TestSigma_Resume_EstablishedValueIsNotAliased: the [Established] value a
+// resumption step returns ([Sigma1ProcessResult.Established]) carries the
+// record the peer resumes from next — the session's shared secret and the
+// fresh resumption id Sigma2_Resume issued — as copies. Mutating them
+// leaves the responder's state, the Sigma2_Resume reply and the record the
+// step resumed from unchanged: a host that persists or zeroes the value
+// cannot reach into the responder (R5-sec-5101). The full handshake's
+// value is held to the same property by TestProcessSigma3EstablishedReturnsTheStepsSession.
+func TestSigma_Resume_EstablishedValueIsNotAliased(t *testing.T) {
 	t.Parallel()
-	ipk := fabricIPK()
-	initID := newTestIdentity(t, 0xAAAA, 1, ipk)
-	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
-	v := testVerifier{}
+	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
+	record := &ResumptionRecord{SharedSecret: append([]byte(nil), sharedSecret...), ResumptionID: rid}
+	store := newStubStore()
+	store.put(record)
 
-	initiator := newFixtureInitiator(t, initID, v, 0x1001)
-	responder := NewResponder(respID, v, 0x2001)
-
-	// Before Sigma1 — both accessors must return nil.
-	if got := responder.ecdhSharedSecretForTest(); got != nil {
-		t.Fatalf("ECDHSharedSecret before Sigma1 = %x, want nil", got)
-	}
-	if got := responder.resumptionIDForTest(); got != nil {
-		t.Fatalf("ResumptionID before Sigma1 = %x, want nil", got)
-	}
-
-	s1, err := initiator.GenerateSigma1()
+	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
+	responder.SetResumptionStore(store)
+	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
-		t.Fatalf("GenerateSigma1: %v", err)
-	}
-	if _, err := sigma2Of(responder.ProcessSigma1(s1)); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-
-	// After Sigma1 — both must be non-nil with expected lengths.
-	secret := responder.ecdhSharedSecretForTest()
-	if len(secret) == 0 {
-		t.Fatal("ECDHSharedSecret is empty after ProcessSigma1")
+	if !result.IsResume() || result.Established == nil {
+		t.Fatalf("resume %v, Established %v; want the Sigma2_Resume path with its step value", result.IsResume(), result.Established)
 	}
-	rid := responder.resumptionIDForTest()
-	if len(rid) != ResumptionIDSize {
-		t.Fatalf("ResumptionID length=%d, want %d", len(rid), ResumptionIDSize)
+	est := result.Established
+	issued := result.Sigma2Resume.ResumptionID
+	if !bytes.Equal(est.SharedSecret, sharedSecret) {
+		t.Fatalf("Established.SharedSecret = %x, want the record's secret %x", est.SharedSecret, sharedSecret)
 	}
-
-	// Second call must return a fresh independent copy — same bytes, different pointer.
-	secret2 := responder.ecdhSharedSecretForTest()
-	if &secret[0] == &secret2[0] {
-		t.Fatal("ECDHSharedSecret returned aliased slice on second call")
-	}
-	if !bytes.Equal(secret, secret2) {
-		t.Fatal("ECDHSharedSecret values diverge across calls")
+	if len(est.ResumptionID) != ResumptionIDSize || !bytes.Equal(est.ResumptionID, issued) {
+		t.Fatalf("Established.ResumptionID = %x, want the id Sigma2_Resume issued (%x)", est.ResumptionID, issued)
 	}
 
-	rid2 := responder.resumptionIDForTest()
-	if &rid[0] == &rid2[0] {
-		t.Fatal("ResumptionID returned aliased slice on second call")
-	}
-	if !bytes.Equal(rid, rid2) {
-		t.Fatal("ResumptionID values diverge across calls")
-	}
+	wantSecret := append([]byte(nil), est.SharedSecret...)
+	wantID := append([]byte(nil), est.ResumptionID...)
+	est.SharedSecret[0] ^= 0xFF
+	est.ResumptionID[0] ^= 0xFF
 
-	// Mutating the returned slice must not corrupt the responder.
-	secret[0] ^= 0xFF
-	secretAfterMutation := responder.ecdhSharedSecretForTest()
-	if bytes.Equal(secretAfterMutation, secret) {
-		t.Fatal("ECDHSharedSecret: mutation of returned slice corrupted responder internal state")
+	if got := responder.ecdhSharedSecretForTest(); !bytes.Equal(got, wantSecret) {
+		t.Fatalf("mutating Established.SharedSecret reached the responder: %x, want %x", got, wantSecret)
 	}
-
-	rid[0] ^= 0xFF
-	ridAfterMutation := responder.resumptionIDForTest()
-	if bytes.Equal(ridAfterMutation, rid) {
-		t.Fatal("ResumptionID: mutation of returned slice corrupted responder internal state")
+	if got := responder.resumptionIDForTest(); !bytes.Equal(got, wantID) {
+		t.Fatalf("mutating Established.ResumptionID reached the responder: %x, want %x", got, wantID)
+	}
+	if !bytes.Equal(issued, wantID) {
+		t.Fatalf("mutating Established.ResumptionID reached the Sigma2_Resume reply: %x, want %x", issued, wantID)
+	}
+	if !bytes.Equal(record.SharedSecret, sharedSecret) {
+		t.Fatalf("mutating Established.SharedSecret reached the resumption record: %x, want %x", record.SharedSecret, sharedSecret)
 	}
 }
 
@@ -681,8 +655,8 @@ func TestResumptionSaltUsesLocalResumptionID(t *testing.T) {
 // question that cannot be settled without a live controller: reusing the
 // id risks conflating the peer's old message counters with the new
 // session, renewing it burns an id per MRP retransmit of the resume
-// Sigma1. Today the responder reuses it. [Responder.ResumeInfo] is what
-// makes that choice visible in an operator report instead of only in the
+// Sigma1. Today the responder reuses it. The resumption step's
+// [Established.Resume] ([ResumeInfo]) is what makes that choice visible in an operator report instead of only in the
 // source, so the two ids and the resumption ids it carries are the
 // contract — not an incidental detail.
 func TestSigma_Resume_ResumeInfoRecordsWhatTheFastPathDid(t *testing.T) {

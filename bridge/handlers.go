@@ -614,10 +614,11 @@ type CaseAdapter struct {
 	onSession CaseEstablished
 	// established tracks whether onSession has fired for the
 	// current responder. Apple Home's MRP layer retransmits Sigma3
-	// when our Sigma3-Success StatusReport ACK is in-flight; the
-	// retransmit lands in `Responder.ProcessSigma3` which returns nil
-	// without re-deriving keys (idempotent path). Without this guard
-	// `onSession` would also fire on
+	// when our Sigma3-Success StatusReport ACK is in-flight; with this
+	// flag set the retransmit is acknowledged in
+	// [CaseAdapter.processSigma3] and never reaches the responder (which
+	// would answer [sigma.ErrSigma3Retransmitted] and build no session).
+	// Without this guard `onSession` would also fire on
 	// every retransmit — registering the SAME operational session
 	// multiple times in `OpenEstablishing` and confusing Apple's
 	// session table. Reset on `SetResponder` so a fresh CASE

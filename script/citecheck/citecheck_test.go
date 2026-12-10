@@ -337,7 +337,7 @@ const citecheckDriftRatchet = 390
 // PeerExchangeProvider and ClientInteraction citations in
 // controller/client/interact.go lifted to the pin (Fable read of #758);
 // 3110 with B-3's security-path citations lifted to the pin.
-const citecheckOffPinRatchet = 3110
+const citecheckOffPinRatchet = 3106
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

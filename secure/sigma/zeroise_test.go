@@ -162,7 +162,7 @@ func TestResponderOverwritesSharedSecretAfterFailedSigma3(t *testing.T) {
 		t.Errorf("the shared secret is still readable after the failed Sigma3: % x", shared)
 	}
 	if got := responder.ecdhSharedSecretForTest(); got != nil {
-		t.Fatalf("ECDHSharedSecret after the failed Sigma3: % x", got)
+		t.Fatalf("the responder still holds a shared secret after the failed Sigma3: % x", got)
 	}
 	if _, ok := responder.sessionKeysForTest(); ok {
 		t.Fatal("session keys after the failed Sigma3")

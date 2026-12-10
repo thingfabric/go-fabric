@@ -3449,7 +3449,7 @@
   },
   {
     "file": "secure/sigma/sigma.go",
-    "line": 264,
+    "line": 265,
     "citation": "MRP.ts:129",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "identifier": "retransmissionIntervalOf",

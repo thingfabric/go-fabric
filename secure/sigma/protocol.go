@@ -241,12 +241,12 @@ type Established struct {
 	// for S2K, S3K, the session keys and the resumption KDFs. Together
 	// they make the record the peer resumes from next.
 	//
-	// SharedSecret: Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts:210 —
-	// `cx.resumptionRecord.sharedSecret`.
-	// ResumptionID: Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts:210 —
-	// `cx.resumptionRecord.resumptionId`.
+	// SharedSecret and ResumptionID: Mirrors matter.js
+	// packages/protocol/src/session/case/CaseServer.ts at db91886c — the
+	// full handshake builds the resumption record at :347-354
+	// (sharedSecret :350, resumptionId :351) and stores it at :357; a
+	// resumption issues the fresh resumption id at :214 and stores the
+	// record at :217.
 	ResumptionID []byte
 	SharedSecret []byte
 }
@@ -589,12 +589,12 @@ func (r *Responder) SetIdentityResolver(resolver IdentityResolver) {
 // unreachable` ~16 s later. The cache holds while the handshake is in
 // progress ([Responder.processSigma1Locked]) and is this module's own:
 // matter.js's CASE server keeps no Sigma2 to send again
-// (packages/protocol/src/session/case/CaseServer.ts:102-146 at
-// db021da0); its exchange layer acknowledges a duplicate
-// (packages/protocol/src/protocol/MessageExchange.ts:501-511; the
+// (packages/protocol/src/session/case/CaseServer.ts:104-148 at
+// db91886c); its exchange layer acknowledges a duplicate
+// (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
 // retransmission it sends in the acknowledgement's place is for BDX
-// alone, :580-583), and answers a message whose id the pending reply
-// acknowledges with that reply again (:512-520).
+// alone, :593-596), and answers a message whose id the pending reply
+// acknowledges with that reply again (:525-533).
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts::#resume.
 func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma1ProcessResult, error) {
@@ -816,10 +816,11 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 
 	// Adopt the resumed session's identity so the step's [Established]
 	// value and [Responder.SessionIdentity] describe THIS session, exactly
-	// as they would after a full Sigma3. matter.js CaseServer.ts:171-186
-	// creates the secure session from `peerNodeId`, `peerSessionId:
-	// cx.peerSessionId`, `sharedSecret` and `caseAuthenticatedTags`,
-	// then persists the fresh resumption id (`:212`). Without these the
+	// as they would after a full Sigma3. matter.js CaseServer.ts:177-190
+	// (at db91886c) creates the secure session from `peerNodeId`,
+	// `peerSessionId: cx.peerSessionId`, `sharedSecret` and
+	// `caseAuthenticatedTags`, then persists the fresh resumption id
+	// (`:214`). Without these the
 	// resumed session registers with peerNodeID=0 (every inbound
 	// AES-CCM verify fails, Matter §4.5.1.4 nonce) and peerSessionID=0
 	// (every outbound reply stamps a session id the initiator never
@@ -1135,15 +1136,16 @@ func (r *Responder) establishedLocked() *Established {
 // the handshake the initiator had completed, and Apple's pair timed out
 // 9 s later with `HMMTRErrorDomain Code=9`. A retransmit of the same
 // Sigma3 bytes is accepted and answered with [ErrSigma3Retransmitted]
-// and no session: the caller acknowledges it as it did the first and
-// installs nothing. The convergence is this module's own: matter.js's
-// CASE server reads Sigma3 once
-// (packages/protocol/src/session/case/CaseServer.ts:279 at db021da0),
+// and no session: the caller only acknowledges the message (MRP), sends
+// no reply — the StatusReport(Success) went out for the first Sigma3 and
+// is not sent again — and installs nothing. The convergence is this
+// module's own: matter.js's CASE server reads Sigma3 once
+// (packages/protocol/src/session/case/CaseServer.ts:277 at db91886c),
 // and a retransmission meets its exchange layer, where a duplicate is
-// acknowledged (packages/protocol/src/protocol/MessageExchange.ts:501-511;
+// acknowledged (packages/protocol/src/protocol/MessageExchange.ts:514-524;
 // the retransmission sent in the acknowledgement's place is for BDX
-// alone, :580-583), and a message whose id the pending reply
-// acknowledges gets that reply again (:512-520).
+// alone, :593-596), and a message whose id the pending reply
+// acknowledges gets that reply again (:525-533).
 //
 // Once the handshake finished, only the bytes of the Sigma3 that finished
 // it are accepted again; any other Sigma3 — and every Sigma3 after a

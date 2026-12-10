@@ -206,6 +206,14 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	a.setDetach(func(bool) { detached++ })
 	a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 	reply3, outcome, taken, err := a.processSigma3(s3)
+	// The sentinel branch stands before the general error branch: behind
+	// it, the retransmission would be answered with StatusReport(Failure).
+	// The step sends no message at all — no StatusReport, neither Failure
+	// nor a second Success.
+	if reply3.Opcode == mrp.SCOpcodeStatusReport || len(reply3.Payload) != 0 {
+		t.Fatalf("retransmitted Sigma3 answered with opcode %#x, payload % x; want no message (the sentinel is checked before the error branch)",
+			uint8(reply3.Opcode), reply3.Payload)
+	}
 	op := uint8(reply3.Opcode)
 	if !errors.Is(err, sigma.ErrSigma3Retransmitted) || outcome != sigma3Failed || op != 0 || taken.named {
 		t.Fatalf("retransmitted Sigma3 without a step value: opcode %#x, outcome %d, named %v (session %#x), err %v; want a failed step, no reply, ErrSigma3Retransmitted",
