@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
-	"thingfabric.dev/go-fabric/store"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -458,7 +457,7 @@ func TestManager_PersistAndLookupResumption(t *testing.T) {
 	}
 
 	cats := []uint32{0x0001_0002, 0xABCD_0001}
-	if err := m.PersistResumption(ctx, store.ResumptionRecord{FabricIndex: 1, PeerNodeID: 0xABCD, ResumptionID: rid, SharedSecret: secret, CASEAuthTags: cats}); err != nil {
+	if err := m.PersistResumption(ctx, mstore.ResumptionRecord{FabricIndex: 1, PeerNodeID: 0xABCD, ResumptionID: rid, SharedSecret: secret, CASEAuthTags: cats}); err != nil {
 		t.Fatalf("PersistResumption: %v", err)
 	}
 

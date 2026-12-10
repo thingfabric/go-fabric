@@ -11,29 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
-// newPrivacyTestConfig returns a Config with EncryptKey != DecryptKey
-// so PrivacyKey() and PeerPrivacyKey() can be distinguished. Inlined
-// here (instead of reusing session_test.go's aliceBobConfigs) because
-// this file lives in package channel_test, not channel — the helper
-// would otherwise be unreachable.
-func newPrivacyTestConfig() channel.Config {
-	encKey := []byte{
-		0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
-		0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
-	}
-	decKey := []byte{
-		0xf0, 0xe1, 0xd2, 0xc3, 0xb4, 0xa5, 0x96, 0x87,
-		0x78, 0x69, 0x5a, 0x4b, 0x3c, 0x2d, 0x1e, 0x0f,
-	}
-	return channel.Config{
-		EncryptKey:     encKey,
-		DecryptKey:     decKey,
-		LocalNodeID:    0x1111_2222_3333_4444,
-		PeerNodeID:     0x5555_6666_7777_8888,
-		InitialCounter: 1,
-	}
-}
-
 // TestDerivePrivacyKey_BadLength — 15-byte and 17-byte keys both
 // return ErrPrivacyKeySource.
 func TestDerivePrivacyKey_BadLength(t *testing.T) {

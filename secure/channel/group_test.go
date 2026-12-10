@@ -132,11 +132,13 @@ func TestObfuscateIsTheReceiveKeystream(t *testing.T) {
 func TestObfuscateGroupHeaderFixture(t *testing.T) {
 	t.Parallel()
 	pk := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
-	header := []byte{0x05, 0x00, 0x34, 0x12}
+	header := make([]byte, 0, 24)
+	header = append(header, 0x05, 0x00, 0x34, 0x12)
 	for i := range 20 {
 		header = append(header, byte(i*7))
 	}
-	ct := []byte{0xAA, 0xBB}
+	ct := make([]byte, 0, 2+aesccm.TagSize)
+	ct = append(ct, 0xAA, 0xBB)
 	for i := range aesccm.TagSize {
 		ct = append(ct, byte(0xF0-i))
 	}

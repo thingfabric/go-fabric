@@ -45,8 +45,8 @@ func (v fixtureBoundVerifier) Verify(noc, icac []byte) (sigma.PeerIdentity, erro
 // does not exercise the initiator's binding of the responder's NOC (see
 // [fixtureBoundVerifier]). It is the one initiator there is
 // (sigma.NewPeerInitiator), reaching [fixturePeerNodeID] on id's fabric.
-func newFixtureInitiator(t testing.TB, id *sigma.Identity, verifier sigma.PeerVerifier, sessionID datatype.SessionID) *sigma.Initiator {
-	t.Helper()
+func newFixtureInitiator(tb testing.TB, id *sigma.Identity, verifier sigma.PeerVerifier, sessionID datatype.SessionID) *sigma.Initiator {
+	tb.Helper()
 	i, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 		Identity:      id,
 		Verifier:      fixtureBoundVerifier{inner: verifier, node: fixturePeerNodeID, fabric: id.FabricID},
@@ -55,7 +55,7 @@ func newFixtureInitiator(t testing.TB, id *sigma.Identity, verifier sigma.PeerVe
 		RootPublicKey: fixtureRootPublicKey,
 	})
 	if err != nil {
-		t.Fatalf("NewPeerInitiator: %v", err)
+		tb.Fatalf("NewPeerInitiator: %v", err)
 	}
 	return i
 }
