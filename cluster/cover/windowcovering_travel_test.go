@@ -64,10 +64,15 @@ func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 		}
 		mu.Lock()
 		n := len(reported)
-		last := reported[n-1]
+		first, last := reported[0], reported[n-1]
 		mu.Unlock()
-		if n != 6 || !slices.Contains(last, wcdef.AttrOperationalStatus) {
-			t.Fatalf("reported %d steps (last %v), want 6 ending with OperationalStatus", n, last)
+		// The command's own change (OperationalStatus and the lift target,
+		// review finding #148), then the six steps.
+		if !slices.Equal(first, []datatype.AttributeID{wcdef.AttrOperationalStatus, wcdef.AttrTargetPositionLiftPercent100ths}) {
+			t.Fatalf("the command reported %v, want OperationalStatus and the lift target", first)
+		}
+		if n != 7 || !slices.Contains(last, wcdef.AttrOperationalStatus) {
+			t.Fatalf("reported %d changes (last %v), want the command's and 6 steps ending with OperationalStatus", n, last)
 		}
 
 		// Closing, then a StopMotion mid-way: the lift stays put and the
@@ -149,4 +154,45 @@ func TestTravelFromAPositionTheHostMadeUnknown(t *testing.T) {
 			t.Errorf("the host's position after the travel ended = %v, want 5000 kept", cur)
 		}
 	})
+}
+
+// TestCommandWithoutMoverNotifies holds review finding #148: without a
+// Mover each command's change of the targets, the positions and
+// OperationalStatus reaches the change listeners once, as OriginCommand.
+func TestCommandWithoutMoverNotifies(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	cases := []struct {
+		name     string
+		features uint32
+		cmd      datatype.CommandID
+		fields   any
+		want     []datatype.AttributeID
+	}{
+		{"GoToLiftPercentage position-aware", 0b101, wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 2500}, []datatype.AttributeID{
+			wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercent100ths,
+		}},
+		{"UpOrOpen without position", 0b001, wcdef.CmdUpOrOpen, nil, []datatype.AttributeID{wcdef.AttrOperationalStatus}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			s := mustServer(cover.New(cover.Config{Features: wcdef.Feature(c.features), InitialPositionPercent100ths: 10000}))
+			var mu sync.Mutex
+			var got []contract.Change
+			s.OnAttributeChange(func(ch contract.Change) {
+				mu.Lock()
+				got = append(got, ch)
+				mu.Unlock()
+			})
+			if _, err := s.MatterInvoke(ctx, c.cmd, c.fields); err != nil {
+				t.Fatal(err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(got) != 1 || got[0].Origin != contract.OriginCommand || !slices.Equal(got[0].Attributes, c.want) {
+				t.Fatalf("changes %+v, want one OriginCommand change of %v", got, c.want)
+			}
+		})
+	}
 }

@@ -36,6 +36,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -678,7 +679,8 @@ func (s *WindowCoveringServer) parseCommand(cmdID datatype.CommandID, fields any
 
 // MatterInvoke handles the WindowCovering commands: UpOrOpen, DownOrClose,
 // StopMotion, GoToLiftPercentage (Lift) and GoToTiltPercentage (Tilt).
-// Without a [Mover] they accept the request and update internal state;
+// Without a [Mover] they accept the request and update internal state,
+// reporting what moved to the change listeners as [contract.OriginCommand];
 // they return Success without forwarding anywhere. With one, see
 // [WindowCoveringServer.invokeMover].
 func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
@@ -702,7 +704,71 @@ func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID datatype.
 		return nil, s.invokeMover(ctx, cmdID, c)
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	before := s.observedLocked()
+	s.simulateLocked(c)
+	changed := s.observedLocked().changedSince(before)
+	s.mu.Unlock()
+	// The command's changes reach the listeners once the lock is
+	// released, as MatterWriteCommit's do (review finding #148).
+	s.changes.NotifyFrom(contract.OriginCommand, changed...)
+	return nil, nil
+}
+
+// observed is what a command without a [Mover] may change: each served
+// axis's target and position, and OperationalStatus.
+type observed struct {
+	status uint8
+	axes   [2]observedAxis
+}
+
+type observedAxis struct {
+	served                      bool
+	current, target             uint16
+	currentNull, targetNull     bool
+	attrCurrent, attrPercentage datatype.AttributeID
+	attrTarget                  datatype.AttributeID
+}
+
+// observedLocked snapshots [observed]. Caller holds s.mu.
+func (s *WindowCoveringServer) observedLocked() observed {
+	o := observed{status: s.operationalStatus}
+	for i, a := range []*axis{s.lift, s.tilt} {
+		if a == nil {
+			continue
+		}
+		o.axes[i] = observedAxis{
+			served: true, current: a.current, target: a.target, currentNull: a.currentNull, targetNull: a.targetNull,
+			attrCurrent: a.attrCurrent, attrPercentage: a.attrPercentage, attrTarget: a.attrTarget,
+		}
+	}
+	return o
+}
+
+// changedSince names the attributes that differ from before, ascending.
+func (o observed) changedSince(before observed) []datatype.AttributeID {
+	var changed []datatype.AttributeID
+	if o.status != before.status {
+		changed = append(changed, wcdef.AttrOperationalStatus)
+	}
+	for i, a := range o.axes {
+		b := before.axes[i]
+		if !a.served {
+			continue
+		}
+		if a.target != b.target || a.targetNull != b.targetNull {
+			changed = append(changed, a.attrTarget)
+		}
+		if a.current != b.current || a.currentNull != b.currentNull {
+			changed = append(changed, a.attrCurrent, a.attrPercentage)
+		}
+	}
+	slices.Sort(changed)
+	return changed
+}
+
+// simulateLocked is a command without a [Mover]: the server moves the
+// covering itself. Caller holds s.mu.
+func (s *WindowCoveringServer) simulateLocked(c command) {
 	if c.stop {
 		// matter.js handleStopMovement (:487-504 at db021da0): each
 		// position-aware axis stops where it is, and the target follows the
@@ -720,7 +786,7 @@ func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID datatype.
 		if !anyAware {
 			s.operationalStatus = globalStatus(movementStopped, movementStopped)
 		}
-		return nil, nil
+		return
 	}
 	if c.lift != nil {
 		s.moveToLocked(s.lift, *c.lift)
@@ -728,7 +794,6 @@ func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID datatype.
 	if c.tilt != nil {
 		s.moveToLocked(s.tilt, *c.tilt)
 	}
-	return nil, nil
 }
 
 // invokeMover is MatterInvoke with a [Mover]: the inferred targets are
