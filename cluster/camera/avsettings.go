@@ -424,21 +424,34 @@ func (a *AvSettings) AddMoveCapableVideoStream(videoStreamID uint16, viewport av
 // stream changes nothing and is [ErrStreamNotFound] (:491-523), a viewport
 // the schema refuses the store's error.
 func (a *AvSettings) UpdateMoveCapableVideoStream(videoStreamID uint16, viewport avdef.ViewportStruct) error {
-	if !a.knownVideoStreamID(videoStreamID) {
+	found, err := a.updateStreamFound(contract.OriginHostSet, videoStreamID, viewport)
+	if err == nil && !found {
 		return fmt.Errorf("%w: DPTZ stream %d", ErrStreamNotFound, videoStreamID)
 	}
-	return a.updateStream(contract.OriginHostSet, videoStreamID, viewport)
+	return err
 }
 
+// updateStream sets a stream's viewport; an unknown stream changes nothing.
 func (a *AvSettings) updateStream(origin contract.Origin, videoStreamID uint16, viewport avdef.ViewportStruct) error {
-	return a.change(origin, func() []datatype.AttributeID {
+	_, err := a.updateStreamFound(origin, videoStreamID, viewport)
+	return err
+}
+
+// updateStreamFound is [AvSettings.updateStream], reporting whether the
+// stream was one of DPTZStreams when the edit ran — decided inside the
+// edit, so a concurrent removal cannot slip between the look and the set.
+func (a *AvSettings) updateStreamFound(origin contract.Origin, videoStreamID uint16, viewport avdef.ViewportStruct) (bool, error) {
+	found := false
+	err := a.change(origin, func() []datatype.AttributeID {
 		i := slices.IndexFunc(a.dptzStreams, func(s avdef.DPTZStruct) bool { return s.VideoStreamId == videoStreamID })
 		if i < 0 {
 			return nil
 		}
+		found = true
 		a.dptzStreams[i].Viewport = viewport
 		return []datatype.AttributeID{avdef.AttrDptzStreams}
 	})
+	return found, err
 }
 
 // UpdateMoveCapableVideoStreams sets every stream's viewport, after the

@@ -23,6 +23,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -477,5 +478,32 @@ func TestAvSettingsHostSettersReturnTheirRefusal(t *testing.T) {
 	}
 	if err := a.RemoveMoveCapableVideoStream(1); err != nil {
 		t.Errorf("RemoveMoveCapableVideoStream of a known stream: %v", err)
+	}
+}
+
+// TestUpdateStreamDecidesFoundInTheEdit holds the review of finding #15:
+// UpdateMoveCapableVideoStream decides whether the stream is known inside
+// the edit, as RemoveMoveCapableVideoStream does, so against a concurrent
+// removal it answers nil (it set the viewport) or ErrStreamNotFound (the
+// stream was gone) and never sets a removed stream. The race itself is not
+// forced; the test runs the two against each other under -race.
+func TestUpdateStreamDecidesFoundInTheEdit(t *testing.T) {
+	t.Parallel()
+	a := newAvSettings(t)
+	for range 200 {
+		if err := a.AddMoveCapableVideoStream(1, fullHD); err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		var updateErr error
+		wg.Go(func() { updateErr = a.UpdateMoveCapableVideoStream(1, fullHD) })
+		wg.Go(func() { _ = a.RemoveMoveCapableVideoStream(1) })
+		wg.Wait()
+		if updateErr != nil && !errors.Is(updateErr, camera.ErrStreamNotFound) {
+			t.Fatalf("UpdateMoveCapableVideoStream against a removal: %v", updateErr)
+		}
+		if n := len(a.Streams()); n != 0 {
+			t.Fatalf("%d streams after the removal", n)
+		}
 	}
 }
