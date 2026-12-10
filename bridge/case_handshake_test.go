@@ -223,7 +223,7 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 	// The responder's idempotent-replay cache lets us extract the
 	// Sigma2 struct it just emitted — the initiator consumes structs,
 	// not wire bytes, so this is the bridge between the two halves.
-	sigma2Struct, err := responder.ProcessSigma1(sigma1Bytes)
+	sigma2Struct, err := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	if err != nil {
 		t.Fatalf("Responder.ProcessSigma1 replay: %v", err)
 	}
@@ -294,7 +294,7 @@ func TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce(t *testing.T) {
 	if _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	sigma2Struct, err := responder.ProcessSigma1(sigma1Bytes)
+	sigma2Struct, err := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	if err != nil {
 		t.Fatalf("Responder.ProcessSigma1 replay: %v", err)
 	}
@@ -344,7 +344,7 @@ func TestCaseAdapter_ProcessSigma3_CallbackErrorBubbles(t *testing.T) {
 	if _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	sigma2Struct, err := responder.ProcessSigma1(sigma1Bytes)
+	sigma2Struct, err := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	if err != nil {
 		t.Fatalf("Responder.ProcessSigma1 replay: %v", err)
 	}
@@ -569,7 +569,7 @@ func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 	if _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
 		t.Fatalf("ProcessSigma1 #1: %v", err)
 	}
-	sigma2Struct, _ := responder.ProcessSigma1(sigma1Bytes)
+	sigma2Struct, _ := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	sigma3Bytes, _ := initiator.ProcessSigma2Bytes(sigma2Struct.Marshal())
 	if _, err := a.ProcessSigma3(sigma3Bytes); err != nil {
 		t.Fatalf("ProcessSigma3 #1: %v", err)
@@ -608,8 +608,8 @@ func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 //
 // The callback is the only place that holds every fact about a resume at
 // once — the fabric it landed on, the peer, and the session id it is
-// about to register. It lifts the resumption record off the responder
-// through [CaseAdapter.snapshotResponder]; if the record were only
+// about to register. It reads the resumption record off the step's
+// session value ([sigma.Established.Resume]); if the record were only
 // stamped after the callback returned, the resume would be logged as a
 // full handshake and the one question this observability exists to
 // answer would stay unanswerable.
@@ -624,10 +624,8 @@ func TestCaseAdapter_ProcessSigma1_ResumeInfoReadableInsideOnEstablished(t *test
 
 	a := NewCaseAdapter(responder)
 	var seen sigma.ResumeInfo
-	a.SetOnEstablished(func(sigma.Established) error {
-		if resp := a.snapshotResponder(); resp != nil {
-			seen = resp.ResumeInfo()
-		}
+	a.SetOnEstablished(func(est sigma.Established) error {
+		seen = est.Resume
 		return nil
 	})
 

@@ -43,7 +43,7 @@ func TestInitiatorRejectsSigma2WithForeignTranscriptSignature(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sigma2, err := responder.ProcessSigma1(s1)
+		sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,7 +73,7 @@ func TestInitiatorRejectsSigma2WithForeignTranscriptSignature(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sigma2, err := responder.ProcessSigma1(s1)
+		sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -107,7 +107,7 @@ func TestInitiatorSigma2ResumeOutOfOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sigma2, err := resp1.ProcessSigma1(s1)
+	sigma2, err := sigma2Of(resp1.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,13 +115,13 @@ func TestInitiatorSigma2ResumeOutOfOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := resp1.ProcessSigma3(s3); err != nil {
+	if _, err := resp1.ProcessSigma3(s3); err != nil {
 		t.Fatal(err)
 	}
 	firstRes, _ := first.Result()
-	store := mapResumptionStore{string(resp1.ResumptionID()): {
-		SharedSecret: resp1.ECDHSharedSecret(),
-		ResumptionID: resp1.ResumptionID(),
+	store := mapResumptionStore{string(resp1.resumptionIDForTest()): {
+		SharedSecret: resp1.ecdhSharedSecretForTest(),
+		ResumptionID: resp1.resumptionIDForTest(),
 		FabricIndex:  1,
 		PeerNodeID:   f.device.NodeID,
 	}}
@@ -152,7 +152,7 @@ func TestInitiatorSigma2ResumeOutOfOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		result, err := resp2.ProcessSigma1WithResume(s1b)
+		result, err := resp2.ProcessSigma1(s1b)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -394,7 +394,7 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 	case mrp.SCOpcodeSigma1:
 		resp := sigma.NewResponder(c.fab.controller, c.fab.verifier, datatype.SessionID(resumeCtrlSIDRun2))
 		resp.SetIdentityResolver(c.fab)
-		sigma2, err := resp.ProcessSigma1(payload)
+		sigma2, err := sigma2Of(resp.ProcessSigma1(payload))
 		if err != nil {
 			c.t.Errorf("controller ProcessSigma1: %v", err)
 			return
@@ -411,23 +411,23 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 		if resp == nil {
 			return
 		}
-		if err := resp.ProcessSigma3(payload); err != nil {
+		est, err := resp.ProcessSigma3(payload)
+		if err != nil {
 			c.t.Errorf("controller ProcessSigma3: %v", err)
 			return
 		}
-		keys, _ := resp.SessionKeys()
 		sess, err := channel.New(channel.Config{
-			EncryptKey:    keys.R2IKey[:],
-			DecryptKey:    keys.I2RKey[:],
+			EncryptKey:    est.Keys.R2IKey[:],
+			DecryptKey:    est.Keys.I2RKey[:],
 			LocalNodeID:   datatype.NodeID(resumeCtrlNode),
-			PeerNodeID:    resp.PeerNodeID(),
-			PeerSessionID: resp.PeerSessionID(),
+			PeerNodeID:    est.PeerNodeID,
+			PeerSessionID: est.PeerSessionID,
 		})
 		if err != nil {
 			c.t.Errorf("controller session: %v", err)
 			return
 		}
-		c.setSession(sess, datatype.SessionID(resumeCtrlSIDRun2), resp.PeerSessionID())
+		c.setSession(sess, datatype.SessionID(resumeCtrlSIDRun2), est.PeerSessionID)
 		ok := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 		c.mu.Lock()
 		c.statusSent = uint32(c.counter + 1)

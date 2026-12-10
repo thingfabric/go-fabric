@@ -88,7 +88,7 @@ func fullHandshake(t *testing.T, f peerFixture, r *Responder, sessionID datatype
 	if err != nil {
 		t.Fatal(err)
 	}
-	sigma2, err := r.ProcessSigma1(s1)
+	sigma2, err := sigma2Of(r.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func fullHandshake(t *testing.T, f peerFixture, r *Responder, sessionID datatype
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.ProcessSigma3(s3); err != nil {
+	if _, err := r.ProcessSigma3(s3); err != nil {
 		t.Fatal(err)
 	}
 	return i
@@ -121,11 +121,11 @@ func TestCASESecretsOverwrittenAfterSuccess(t *testing.T) {
 		t.Error("an ephemeral private key is still referenced after the shared secret was derived")
 	}
 	res, ok := initiator.Result()
-	keys, kok := responder.SessionKeys()
+	keys, kok := responder.sessionKeysForTest()
 	if !ok || !kok || !constantTimeKeysEqual(res.Keys, keys) || allZero(keys.I2RKey[:]) {
 		t.Fatal("the session keys did not survive the handshake")
 	}
-	secret := responder.ECDHSharedSecret()
+	secret := responder.ecdhSharedSecretForTest()
 	if len(secret) == 0 || allZero(secret) || !bytes.Equal(secret, res.SharedSecret) {
 		t.Fatalf("the shared secret did not survive the handshake: responder % x, initiator % x", secret, res.SharedSecret)
 	}
@@ -142,7 +142,7 @@ func TestResponderOverwritesSharedSecretAfterFailedSigma3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sigma2, err := responder.ProcessSigma1(s1)
+	sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,16 +155,16 @@ func TestResponderOverwritesSharedSecretAfterFailedSigma3(t *testing.T) {
 		t.Fatal("no shared secret after Sigma1")
 	}
 	s3[len(s3)-8] ^= 0x01
-	if err := responder.ProcessSigma3(s3); !errors.Is(err, ErrUnauthenticated) {
+	if _, err := responder.ProcessSigma3(s3); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("tampered Sigma3: %v, want ErrUnauthenticated", err)
 	}
 	if !allZero(shared) {
 		t.Errorf("the shared secret is still readable after the failed Sigma3: % x", shared)
 	}
-	if got := responder.ECDHSharedSecret(); got != nil {
+	if got := responder.ecdhSharedSecretForTest(); got != nil {
 		t.Fatalf("ECDHSharedSecret after the failed Sigma3: % x", got)
 	}
-	if _, ok := responder.SessionKeys(); ok {
+	if _, ok := responder.sessionKeysForTest(); ok {
 		t.Fatal("session keys after the failed Sigma3")
 	}
 	wantOverwritten(t, *seen, 1, "sharedSecret")
@@ -183,7 +183,7 @@ func TestInitiatorOverwritesSharedSecretAfterFailedSigma2(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sigma2, err := responder.ProcessSigma1(s1)
+	sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestResponderOverwritesSharedSecretWhenSigma1StepFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	seen := holdSecrets(t)
-	if _, err := responder.ProcessSigma1(s1); err == nil {
+	if _, err := sigma2Of(responder.ProcessSigma1(s1)); err == nil {
 		t.Fatal("Sigma1 succeeded with a signer that refuses")
 	}
 	wantOverwritten(t, *seen, 1, "sharedSecret")
@@ -238,7 +238,7 @@ func TestResponderOverwritesSharedSecretOnReset(t *testing.T) {
 	f := newPeerFixture(t)
 	responder := f.responder(0x2222)
 	fullHandshake(t, f, responder, 0x1111)
-	first, taken := responder.shared, responder.ECDHSharedSecret()
+	first, taken := responder.shared, responder.ecdhSharedSecretForTest()
 	if allZero(first) {
 		t.Fatal("no shared secret after the first handshake")
 	}
@@ -249,7 +249,7 @@ func TestResponderOverwritesSharedSecretOnReset(t *testing.T) {
 	if allZero(taken) {
 		t.Fatal("the caller's copy of the first shared secret was overwritten")
 	}
-	if second := responder.ECDHSharedSecret(); len(second) == 0 || allZero(second) || bytes.Equal(second, taken) {
+	if second := responder.ecdhSharedSecretForTest(); len(second) == 0 || allZero(second) || bytes.Equal(second, taken) {
 		t.Fatalf("the second handshake's shared secret: % x", second)
 	}
 }
@@ -263,8 +263,8 @@ func TestResumptionKeysOverwritten(t *testing.T) {
 	first := fullHandshake(t, f, resp1, 0x1111)
 	firstRes, _ := first.Result()
 	storeRec := &ResumptionRecord{
-		SharedSecret: resp1.ECDHSharedSecret(),
-		ResumptionID: resp1.ResumptionID(),
+		SharedSecret: resp1.ecdhSharedSecretForTest(),
+		ResumptionID: resp1.resumptionIDForTest(),
 		FabricIndex:  1,
 		PeerNodeID:   f.device.NodeID,
 	}
@@ -283,7 +283,7 @@ func TestResumptionKeysOverwritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := resp2.ProcessSigma1WithResume(s1)
+	result, err := resp2.ProcessSigma1(s1)
 	if err != nil || !result.IsResume() {
 		t.Fatalf("no resumption: %v", err)
 	}
@@ -298,7 +298,7 @@ func TestResumptionKeysOverwritten(t *testing.T) {
 	if !ok || !constantTimeKeysEqual(res.Keys, result.ResumeKeys) || !bytes.Equal(res.SharedSecret, want) {
 		t.Fatal("the resumed session's keys or shared secret did not survive")
 	}
-	if got := resp2.ECDHSharedSecret(); !bytes.Equal(got, want) {
+	if got := resp2.ecdhSharedSecretForTest(); !bytes.Equal(got, want) {
 		t.Fatalf("the responder's shared secret after the resumption: % x", got)
 	}
 }

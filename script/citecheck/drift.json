@@ -3431,7 +3431,7 @@
   },
   {
     "file": "secure/sigma/protocol.go",
-    "line": 354,
+    "line": 361,
     "citation": "NodeSession.ts:437",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "logNew",
@@ -3440,7 +3440,7 @@
   },
   {
     "file": "secure/sigma/protocol.go",
-    "line": 389,
+    "line": 384,
     "citation": "MRP.ts:129",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "identifier": "retransmissionIntervalOf",
@@ -3449,7 +3449,7 @@
   },
   {
     "file": "secure/sigma/sigma.go",
-    "line": 257,
+    "line": 264,
     "citation": "MRP.ts:129",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "identifier": "retransmissionIntervalOf",

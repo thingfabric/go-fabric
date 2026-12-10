@@ -44,7 +44,7 @@ func runSigma3WithResponderVerifier(t *testing.T, respFabricID datatype.FabricID
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	sigma2, err := responder.ProcessSigma1(sigma1Bytes)
+	sigma2, err := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -52,7 +52,8 @@ func runSigma3WithResponderVerifier(t *testing.T, respFabricID datatype.FabricID
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
-	return responder.ProcessSigma3(sigma3Bytes)
+	_, err = responder.ProcessSigma3(sigma3Bytes)
+	return err
 }
 
 // TestProcessSigma3_FabricIDMatch_Succeeds asserts that an honest

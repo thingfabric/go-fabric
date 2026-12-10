@@ -10,7 +10,8 @@
 - **Date**: 2026-06-15
 - **Related**:
   `secure/sigma/protocol.go`
-  (`ProcessSigma1WithResume`, `tryResume`, `processSigma1Locked`),
+  (`ProcessSigma1`, `tryResume`, `processSigma1Locked`; the entry point
+  was named ProcessSigma1WithResume until review finding #73),
   `secure/sigma/resume_test.go`,
   the analysis items Area 7 [W6]/[P3] in
   [`notes/audits/architecture-analysis-2026-06-15.md`](https://github.com/SukramJ/openccu-loom/blob/main/notes/audits/architecture-analysis-2026-06-15.md) (OpenCCU-Loom)
@@ -35,7 +36,7 @@ Sigma1→Sigma2 path.
 
 **The resume path is already a separate function.** Responder
 resumption lives in `tryResume` (82 lines) behind the resumption-aware
-entry point `ProcessSigma1WithResume`, not inline in
+entry point `ProcessSigma1`, not inline in
 `processSigma1Locked`. `tryResume` is exactly the
 "`processSigma1ResumeLocked`" the analysis asked for — already extracted,
 already independently callable, already carrying its matter.js
@@ -67,7 +68,7 @@ error-wraps.
 ## Decision
 
 No code change. The structural extraction the analysis requested is
-already present (`tryResume` / `ProcessSigma1WithResume`), and the
+already present (`tryResume` / `ProcessSigma1`), and the
 security-relevant resume error paths are already covered by
 `resume_test.go`. This ADR records the investigation and corrects the
 Area 7 [W6] finding (function vs. file size; resumption is not inline in

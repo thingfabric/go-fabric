@@ -72,10 +72,10 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 	for _, withResume := range []bool{false, true} {
 		process := func(r *Responder, payload []byte) error {
 			if withResume {
-				_, err := r.ProcessSigma1WithResume(payload)
+				_, err := r.ProcessSigma1(payload)
 				return err
 			}
-			_, err := r.ProcessSigma1(payload)
+			_, err := sigma2Of(r.ProcessSigma1(payload))
 			return err
 		}
 		begin := func(t *testing.T) (*Responder, *Initiator, Sigma2, []byte, *int, [32]byte) {
@@ -97,7 +97,7 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 				*renewed++
 				return previous + 0x10, true
 			})
-			s2, err := responder.ProcessSigma1(s1)
+			s2, err := sigma2Of(responder.ProcessSigma1(s1))
 			if err != nil {
 				t.Fatalf("ProcessSigma1: %v", err)
 			}
@@ -115,7 +115,7 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 				if *renewed != calls || responder.SessionID() != sessionID {
 					t.Fatalf("the refused Sigma1 moved the session id %#x → %#x (renewer calls %d → %d)", sessionID, responder.SessionID(), calls, *renewed)
 				}
-				again, err := responder.ProcessSigma1(s1)
+				again, err := sigma2Of(responder.ProcessSigma1(s1))
 				if err != nil || !bytes.Equal(again.Marshal(), s2.Marshal()) {
 					t.Fatalf("the handshake's Sigma1 again after the refused one: %v, want the cached Sigma2", err)
 				}
@@ -123,11 +123,11 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := responder.ProcessSigma3(s3); err != nil {
+				if _, err := responder.ProcessSigma3(s3); err != nil {
 					t.Fatalf("the handshake's Sigma3 after the refused Sigma1: %v, want it completed", err)
 				}
 				ik, _ := initiator.SessionKeys()
-				rk, ok := responder.SessionKeys()
+				rk, ok := responder.sessionKeysForTest()
 				if !ok || !constantTimeKeysEqual(ik, rk) {
 					t.Fatal("the keys of the completed handshake do not match the initiator's")
 				}
@@ -140,24 +140,24 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := responder.ProcessSigma3(s3); err != nil {
+				if _, err := responder.ProcessSigma3(s3); err != nil {
 					t.Fatal(err)
 				}
-				keys, _ := responder.SessionKeys()
-				calls, sessionID, peer := *renewed, responder.SessionID(), responder.PeerNodeID()
+				keys, _ := responder.sessionKeysForTest()
+				calls, sessionID, peer := *renewed, responder.SessionID(), responder.peerNodeIDForTest()
 				if err := process(responder, refused.payload); !errors.Is(err, refused.want) {
 					t.Fatalf("the refused Sigma1: %v, want %v", err, refused.want)
 				}
-				got, ok := responder.SessionKeys()
+				got, ok := responder.sessionKeysForTest()
 				if !ok || !constantTimeKeysEqual(got, keys) {
 					t.Fatal("the refused Sigma1 took the finished handshake's session keys")
 				}
-				if *renewed != calls || responder.SessionID() != sessionID || responder.PeerNodeID() != peer {
+				if *renewed != calls || responder.SessionID() != sessionID || responder.peerNodeIDForTest() != peer {
 					t.Fatalf("the refused Sigma1 changed the finished handshake: session id %#x → %#x, peer %#x → %#x, renewer calls %d → %d",
-						sessionID, responder.SessionID(), peer, responder.PeerNodeID(), calls, *renewed)
+						sessionID, responder.SessionID(), peer, responder.peerNodeIDForTest(), calls, *renewed)
 				}
-				if err := responder.ProcessSigma3(s3); err != nil {
-					t.Fatalf("the finished handshake's Sigma3 again after the refused Sigma1: %v, want accepted", err)
+				if _, err := responder.ProcessSigma3(s3); !errors.Is(err, ErrSigma3Retransmitted) {
+					t.Fatalf("the finished handshake's Sigma3 again after the refused Sigma1: %v, want accepted (ErrSigma3Retransmitted)", err)
 				}
 			})
 		}
@@ -179,7 +179,7 @@ func TestFinishedResponderAcceptsOnlyItsOwnSigma3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s2, err := responder.ProcessSigma1(s1)
+	s2, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,22 +187,22 @@ func TestFinishedResponderAcceptsOnlyItsOwnSigma3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := responder.ProcessSigma3(s3); err != nil {
+	if _, err := responder.ProcessSigma3(s3); err != nil {
 		t.Fatal(err)
 	}
-	keys, _ := responder.SessionKeys()
-	peer := responder.PeerNodeID()
+	keys, _ := responder.sessionKeysForTest()
+	peer := responder.peerNodeIDForTest()
 	other := append([]byte(nil), s3...)
 	other[len(other)-1] ^= 0xFF
 	for _, payload := range [][]byte{other, {0x15, 0x18}, nil} {
-		if err := responder.ProcessSigma3(payload); !errors.Is(err, ErrSessionState) {
+		if _, err := responder.ProcessSigma3(payload); !errors.Is(err, ErrSessionState) {
 			t.Fatalf("a Sigma3 of other bytes on the finished responder: %v, want ErrSessionState", err)
 		}
 	}
-	if got, ok := responder.SessionKeys(); !ok || !constantTimeKeysEqual(got, keys) || responder.PeerNodeID() != peer {
+	if got, ok := responder.sessionKeysForTest(); !ok || !constantTimeKeysEqual(got, keys) || responder.peerNodeIDForTest() != peer {
 		t.Fatal("a refused Sigma3 changed the finished handshake")
 	}
-	if err := responder.ProcessSigma3(s3); err != nil {
-		t.Fatalf("the finishing Sigma3 again: %v, want accepted", err)
+	if _, err := responder.ProcessSigma3(s3); !errors.Is(err, ErrSigma3Retransmitted) {
+		t.Fatalf("the finishing Sigma3 again: %v, want accepted (ErrSigma3Retransmitted)", err)
 	}
 }

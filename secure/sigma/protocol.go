@@ -159,7 +159,7 @@ type resolutionCommitter interface {
 }
 
 // Sigma1ProcessResult is the discriminated union returned by
-// [Responder.ProcessSigma1WithResume]. Callers check IsResume to
+// [Responder.ProcessSigma1]. Callers check IsResume to
 // decide which opcode to send.
 type Sigma1ProcessResult struct {
 	// Sigma2 is non-nil when Full Sigma was performed.
@@ -189,26 +189,37 @@ type Sigma1ProcessResult struct {
 }
 
 // Established is the session a handshake step established, built under
-// the responder's lock in that step: the [Responder.ProcessSigma3Established]
+// the responder's lock in that step: the [Responder.ProcessSigma3]
 // call that finished a full handshake, or the
-// [Responder.ProcessSigma1WithResume] call that accepted a resume
+// [Responder.ProcessSigma1] call that accepted a resume
 // ([Sigma1ProcessResult.Established]). The slices are the value's own
-// copies. A caller installs the session from this value rather than from
-// the responder's accessors read afterwards: a later Sigma1 on the same
-// responder — a resume is accepted on a responder that finished its
-// handshake — replaces what the accessors return, and the session would
-// be installed with one handshake's keys under another's identity
-// (review II, R5-sec-5101).
+// copies. It is the one source of the established session: the responder has
+// no accessors for it, because a later Sigma1 on the same responder —
+// a resume is accepted on a responder that finished its handshake —
+// replaces what they would return, and the session would be installed
+// with one handshake's keys under another's identity (review II,
+// R5-sec-5101).
 type Established struct {
 	// Keys are the session keys.
 	Keys SessionKeys
 	// SessionID is the local session id the step announced.
 	SessionID datatype.SessionID
-	// PeerSessionID is the initiator's session id from its Sigma1.
+	// PeerSessionID is the initiator's session id from its Sigma1. CASE
+	// callers route it into [channel.Config.PeerSessionID] so outbound
+	// packets stamp the SessionID the commissioner expects in its lookup
+	// table; without it Apple Home / chip-tool drops every reply on the
+	// encrypted path with `secure session not found`.
 	PeerSessionID datatype.SessionID
 	// PeerNodeID and PeerCATs are the peer's operational node id and CASE
 	// Authenticated Tags: from its NOC for a full handshake, from the
-	// resumption record for a resume.
+	// resumption record for a resume. The Matter AES-CCM nonce per
+	// §4.5.1.4 is `securityFlags || messageCounter || sourceNodeID` and
+	// the peer's outbound nonce uses ITS OWN NodeID, so the peer's
+	// packets verify only with PeerNodeID in
+	// [channel.Config.PeerNodeID]. PeerCATs is nil when the NOC carried
+	// none; CASE callers route it into [channel.Config.PeerCATs] so the
+	// IM dispatcher's ACL gate can match CAT-bearing ACEs (Matter
+	// §9.10.5.6).
 	PeerNodeID datatype.NodeID
 	PeerCATs   []uint32
 	// FabricIndex and LocalNodeID are the identity the handshake ran
@@ -226,8 +237,16 @@ type Established struct {
 	Resume ResumeInfo
 	// ResumptionID is the resumption id this handshake issued (Sigma2's,
 	// or the fresh one Sigma2_Resume carries); SharedSecret is the
-	// session's shared secret. Together they make the record the peer
-	// resumes from next.
+	// session's shared secret, the ECDH-derived value used as HKDF IKM
+	// for S2K, S3K, the session keys and the resumption KDFs. Together
+	// they make the record the peer resumes from next.
+	//
+	// SharedSecret: Mirrors matter.js
+	// packages/protocol/src/session/case/CaseServer.ts:210 —
+	// `cx.resumptionRecord.sharedSecret`.
+	// ResumptionID: Mirrors matter.js
+	// packages/protocol/src/session/case/CaseServer.ts:210 —
+	// `cx.resumptionRecord.resumptionId`.
 	ResumptionID []byte
 	SharedSecret []byte
 }
@@ -322,22 +341,10 @@ type Responder struct {
 	state responderState
 }
 
-// PeerSessionID returns the InitiatorSessionID extracted from the
-// peer's Sigma1. CASE callers route this into
-// [channel.Config.PeerSessionID] so outbound packets stamp the
-// SessionID the commissioner expects in its lookup table; without
-// it Apple Home / chip-tool drops every reply on the encrypted
-// path with `secure session not found`.
-func (r *Responder) PeerSessionID() datatype.SessionID {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.peerSessionID
-}
-
 // ResumeInfo describes the CASE resumption fast path
-// ([Responder.ProcessSigma1WithResume]) for the session a responder
-// currently holds. Resumed is false for a session established through
-// Full Sigma and for a responder that has processed nothing yet.
+// ([Responder.ProcessSigma1]) for the session a handshake step
+// established ([Established.Resume]). Resumed is false for a session
+// established through Full Sigma.
 //
 // It exists because the resume branch is the one part of CASE whose
 // correctness cannot be settled without a live controller. matter.js
@@ -370,18 +377,6 @@ type ResumeInfo struct {
 	SessionIDAfter  datatype.SessionID
 }
 
-// ResumeInfo returns a copy of the resumption record for the session the
-// responder currently holds. Safe to call from a session-established
-// callback: the record is stamped before the fast path returns.
-func (r *Responder) ResumeInfo() ResumeInfo {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	out := r.resume
-	out.PresentedResumptionID = append([]byte(nil), r.resume.PresentedResumptionID...)
-	out.IssuedResumptionID = append([]byte(nil), r.resume.IssuedResumptionID...)
-	return out
-}
-
 // PeerSessionParameters returns the initiator's MRP tuning hints from
 // Sigma1 (tag 5) and whether the initiator supplied any. Session-open
 // callers copy them onto the operational entry so the retransmission
@@ -394,36 +389,6 @@ func (r *Responder) PeerSessionParameters() (sessionparams.Parameters, bool) {
 		return sessionparams.Parameters{}, false
 	}
 	return *r.peerSessionParams, true
-}
-
-// PeerNodeID returns the operational NodeID of the peer extracted
-// from the verified NOC. The Matter AES-CCM nonce per §4.5.1.4 is
-// `securityFlags || messageCounter || sourceNodeID` and the peer's
-// outbound nonce uses ITS OWN NodeID — so to verify those packets
-// we must hand the peer's NodeID into [channel.Config.PeerNodeID].
-// Defaulting it to 0 (the previous behaviour) made every operational
-// inbound from Apple Home fail AES-CCM tag verification with
-// `aesccm: authentication failed`.
-func (r *Responder) PeerNodeID() datatype.NodeID {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.peerNodeID
-}
-
-// PeerCATs returns a copy of the CASE Authenticated Tags lifted out
-// of the peer's NOC subject at Sigma3 verification. Returns nil when
-// the peer's NOC carried no CATs. CASE callers route this into
-// [channel.Config.PeerCATs] so the IM dispatcher's ACL gate can match
-// CAT-bearing ACEs (Matter §9.10.5.6).
-func (r *Responder) PeerCATs() []uint32 {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if len(r.peerCATs) == 0 {
-		return nil
-	}
-	out := make([]uint32, len(r.peerCATs))
-	copy(out, r.peerCATs)
-	return out
 }
 
 // SessionIdentity returns the (FabricIndex, NodeID) the multi-fabric
@@ -476,7 +441,7 @@ func NewResponder(identity *Identity, verifier PeerVerifier, sessionID datatype.
 }
 
 // SetResumptionStore wires the optional resumption-record lookup. When
-// non-nil and Sigma1 carries tags 6+7, [Responder.ProcessSigma1WithResume]
+// non-nil and Sigma1 carries tags 6+7, [Responder.ProcessSigma1]
 // attempts Sigma2_Resume before falling through to Full Sigma.
 func (r *Responder) SetResumptionStore(s ResumptionStore) {
 	r.mu.Lock()
@@ -600,7 +565,8 @@ func (r *Responder) SetIdentityResolver(resolver IdentityResolver) {
 	r.identityResolver = resolver
 }
 
-// ProcessSigma1WithResume is the resumption-aware entry point.
+// ProcessSigma1 consumes the initiator's Sigma1 bytes and produces the
+// reply: Sigma2, or Sigma2_Resume on the resumption fast path.
 // It first attempts the Sigma2_Resume fast path (Matter §4.13.2.4)
 // when Sigma1 carries resumptionId + initiatorResumeMic AND a
 // ResumptionStore is wired; on any miss or MIC failure it falls
@@ -610,8 +576,28 @@ func (r *Responder) SetIdentityResolver(resolver IdentityResolver) {
 // (SCOpcodeSigma2Resume vs SCOpcodeSigma2). After a resume the session
 // is fully established — no Sigma3 is expected.
 //
+// Idempotency of the full handshake: Apple Home retransmits Sigma1 over
+// the post-Commissioning CASE channel (same ExchangeID, same Sigma1 payload) when its
+// MRP-layer has not yet seen our Sigma2 ACK. Without idempotency,
+// allocating fresh ephemeral keys + random + Sigma2 on every
+// retransmit yields a NEW Sigma2 each time — Apple sticks with the
+// FIRST Sigma2 it received, derives session keys against that
+// Sigma2's ephemerals, and ships its Sigma3 with those keys. Our
+// last-generated Responder state then fails to AES-CCM-decrypt the
+// Sigma3 payload (`encrypted payload authentication failed`) and
+// Apple logs `still not subscribed, marking the device as
+// unreachable` ~16 s later. The cache holds while the handshake is in
+// progress ([Responder.processSigma1Locked]) and is this module's own:
+// matter.js's CASE server keeps no Sigma2 to send again
+// (packages/protocol/src/session/case/CaseServer.ts:102-146 at
+// db021da0); its exchange layer acknowledges a duplicate
+// (packages/protocol/src/protocol/MessageExchange.ts:501-511; the
+// retransmission it sends in the acknowledgement's place is for BDX
+// alone, :580-583), and answers a message whose id the pending reply
+// acknowledges with that reply again (:512-520).
+//
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts::#resume.
-func (r *Responder) ProcessSigma1WithResume(sigma1Bytes []byte) (Sigma1ProcessResult, error) {
+func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma1ProcessResult, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -647,8 +633,7 @@ func (r *Responder) ProcessSigma1WithResume(sigma1Bytes []byte) (Sigma1ProcessRe
 		// MIC miss / unknown id → fall through to Full Sigma below.
 	}
 
-	// Full Sigma path. Use processSigma1Locked rather than ProcessSigma1
-	// because we already hold r.mu (sync.Mutex is not re-entrant).
+	// Full Sigma path, under the r.mu this call holds.
 	sigma2, err := r.processSigma1Locked(sigma1Bytes)
 	if err != nil {
 		return Sigma1ProcessResult{}, err
@@ -829,10 +814,9 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	r.peerSessionParams = sigma1.InitiatorSessionParams
 	r.sigma3Digest = nil
 
-	// Adopt the resumed session's identity so the post-resume accessors
-	// (PeerSessionID / PeerNodeID / PeerCATs / SessionIdentity /
-	// ECDHSharedSecret / ResumptionID) describe THIS session, exactly as
-	// they would after a full Sigma3. matter.js CaseServer.ts:171-186
+	// Adopt the resumed session's identity so the step's [Established]
+	// value and [Responder.SessionIdentity] describe THIS session, exactly
+	// as they would after a full Sigma3. matter.js CaseServer.ts:171-186
 	// creates the secure session from `peerNodeId`, `peerSessionId:
 	// cx.peerSessionId`, `sharedSecret` and `caseAuthenticatedTags`,
 	// then persists the fresh resumption id (`:212`). Without these the
@@ -908,38 +892,9 @@ func sealResumeMIC(key []byte, nonceStr string) ([]byte, error) {
 	return sealed, nil
 }
 
-// ProcessSigma1 consumes the initiator's Sigma1 bytes and produces
-// the Sigma2 reply.
-//
-// Idempotency: Apple Home retransmits Sigma1 over the post-Commissioning
-// CASE channel (same ExchangeID, same Sigma1 payload) when its
-// MRP-layer has not yet seen our Sigma2 ACK. Without idempotency,
-// allocating fresh ephemeral keys + random + Sigma2 on every
-// retransmit yields a NEW Sigma2 each time — Apple sticks with the
-// FIRST Sigma2 it received, derives session keys against that
-// Sigma2's ephemerals, and ships its Sigma3 with those keys. Our
-// last-generated Responder state then fails to AES-CCM-decrypt the
-// Sigma3 payload (`encrypted payload authentication failed`) and
-// Apple logs `still not subscribed, marking the device as
-// unreachable` ~16 s later. The cache holds while the handshake is in
-// progress ([Responder.processSigma1Locked]) and is this module's own:
-// matter.js's CASE server keeps no Sigma2 to send again
-// (packages/protocol/src/session/case/CaseServer.ts:102-146 at
-// db021da0); its exchange layer acknowledges a duplicate
-// (packages/protocol/src/protocol/MessageExchange.ts:501-511; the
-// retransmission it sends in the acknowledgement's place is for BDX
-// alone, :580-583), and answers a message whose id the pending reply
-// acknowledges with that reply again (:512-520).
-func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma2, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.processSigma1Locked(sigma1Bytes)
-}
-
-// processSigma1Locked is the lock-already-held variant used by both
-// ProcessSigma1 (which acquires the mutex) and ProcessSigma1WithResume
-// (which holds it across the resume probe + Full-Sigma fallback so the
-// state transition stays atomic against parallel Sigma1 datagrams).
+// processSigma1Locked is the Full Sigma step of [Responder.ProcessSigma1],
+// which holds r.mu across the resume probe and this fallback so the
+// state transition stays atomic against parallel Sigma1 datagrams.
 //
 // A Sigma1 is judged completely on locals — decode, destination id,
 // ephemeral point, the whole Sigma2 and, last, the local session id —
@@ -1145,37 +1100,6 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	return r.sigma2, nil
 }
 
-// ProcessSigma3 verifies the initiator's Sigma3 envelope, validates
-// the operational signature, and finalises the session keys.
-//
-// Idempotency: Apple Home retransmits Sigma3 over MRP when its layer
-// has not yet observed our Sigma3-Success StatusReport ACK. A
-// retransmit lands here with `state == Finished`; returning an error
-// drops the StatusReport reply and Apple's pair times out 9 s later
-// with `HMMTRErrorDomain Code=9`. Treat a retransmit of the same
-// Sigma3 bytes as success — the caller (CaseAdapter.ProcessSigma3)
-// then re-emits the cached StatusReport(Success). The convergence is
-// this module's own: matter.js's CASE server reads Sigma3 once
-// (packages/protocol/src/session/case/CaseServer.ts:279 at db021da0),
-// and a retransmission meets its exchange layer, where a duplicate is
-// acknowledged (packages/protocol/src/protocol/MessageExchange.ts:501-511;
-// the retransmission sent in the acknowledgement's place is for BDX
-// alone, :580-583), and a message whose id the pending reply
-// acknowledges gets that reply again (:512-520).
-//
-// Once the handshake finished, only the bytes of the Sigma3 that finished
-// it are accepted again; any other Sigma3 — and every Sigma3 after a
-// resumption, which had none — is refused with [ErrSessionState] and
-// changes nothing (review II, phase 4 fr-sec).
-//
-// A Sigma3 that does not authenticate is terminal for this handshake:
-// the responder accepts no further Sigma3 until a new Sigma1 restarts
-// it, and commits nothing out of the rejected message.
-func (r *Responder) ProcessSigma3(sigma3Bytes []byte) error {
-	_, err := r.ProcessSigma3Established(sigma3Bytes)
-	return err
-}
-
 // establishedLocked builds the [Established] value of the session the
 // responder holds. Caller holds r.mu, in the step that established it.
 func (r *Responder) establishedLocked() *Established {
@@ -1202,12 +1126,38 @@ func (r *Responder) establishedLocked() *Established {
 	return e
 }
 
-// ProcessSigma3Established is [Responder.ProcessSigma3] that also returns,
-// for the call that finished the handshake, the session it established
-// ([Established]), built under the responder's lock in this step. The
-// accepted retransmission of the finishing Sigma3 returns nil and no
-// error: it establishes nothing.
-func (r *Responder) ProcessSigma3Established(sigma3Bytes []byte) (*Established, error) {
+// ProcessSigma3 verifies the initiator's Sigma3 envelope, validates
+// the operational signature, and finalises the session keys.
+//
+// Idempotency: Apple Home retransmits Sigma3 over MRP when its layer
+// has not yet observed our Sigma3-Success StatusReport ACK. A
+// retransmit lands here with `state == Finished`; refusing it ended
+// the handshake the initiator had completed, and Apple's pair timed out
+// 9 s later with `HMMTRErrorDomain Code=9`. A retransmit of the same
+// Sigma3 bytes is accepted and answered with [ErrSigma3Retransmitted]
+// and no session: the caller acknowledges it as it did the first and
+// installs nothing. The convergence is this module's own: matter.js's
+// CASE server reads Sigma3 once
+// (packages/protocol/src/session/case/CaseServer.ts:279 at db021da0),
+// and a retransmission meets its exchange layer, where a duplicate is
+// acknowledged (packages/protocol/src/protocol/MessageExchange.ts:501-511;
+// the retransmission sent in the acknowledgement's place is for BDX
+// alone, :580-583), and a message whose id the pending reply
+// acknowledges gets that reply again (:512-520).
+//
+// Once the handshake finished, only the bytes of the Sigma3 that finished
+// it are accepted again; any other Sigma3 — and every Sigma3 after a
+// resumption, which had none — is refused with [ErrSessionState] and
+// changes nothing (review II, phase 4 fr-sec).
+//
+// The call that finishes the handshake returns the session it
+// established ([Established]), built under the responder's lock in this
+// step; every other call returns nil with its error.
+//
+// A Sigma3 that does not authenticate is terminal for this handshake:
+// the responder accepts no further Sigma3 until a new Sigma1 restarts
+// it, and commits nothing out of the rejected message.
+func (r *Responder) ProcessSigma3(sigma3Bytes []byte) (*Established, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.state == responderStateFinished {
@@ -1216,7 +1166,7 @@ func (r *Responder) ProcessSigma3Established(sigma3Bytes []byte) (*Established, 
 		if r.sigma3Digest == nil || *r.sigma3Digest != sha256.Sum256(sigma3Bytes) {
 			return nil, fmt.Errorf("%w: a Sigma3 other than the one that finished the handshake", ErrSessionState)
 		}
-		return nil, nil
+		return nil, ErrSigma3Retransmitted
 	}
 	if r.state != responderStateSigma2Sent {
 		return nil, fmt.Errorf("%w: ProcessSigma1 must run first", ErrSessionState)
@@ -1332,56 +1282,6 @@ func (r *Responder) dropSharedLocked() {
 	secretHook("sharedSecret", r.shared)
 	zero(r.shared)
 	r.shared = nil
-}
-
-// SessionKeys returns the derived I2R / R2I / AttestationChallenge.
-// Valid only after [Responder.ProcessSigma3] succeeded.
-func (r *Responder) SessionKeys() (SessionKeys, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.state != responderStateFinished {
-		return SessionKeys{}, false
-	}
-	return r.keys, true
-}
-
-// ECDHSharedSecret returns a defensive copy of the ECDH-derived shared
-// secret produced during Sigma1/2 (the value used as HKDF IKM for S2K,
-// S3K, SessionKeys, and all resumption KDFs). Returns nil before
-// [Responder.ProcessSigma1] has been called.
-//
-// The caller (daemon.go CASE onEstablished) must pass this value to
-// [operational.Manager.PersistResumption] so that returning peers can
-// resume via Sigma2_Resume. Mirrors matter.js
-// packages/protocol/src/session/case/CaseServer.ts:210 —
-// `cx.resumptionRecord.sharedSecret`.
-func (r *Responder) ECDHSharedSecret() []byte {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if len(r.shared) == 0 {
-		return nil
-	}
-	return append([]byte(nil), r.shared...)
-}
-
-// ResumptionID returns a defensive copy of the 16-byte resumption ID
-// the responder placed in TBE2 (Sigma2 tag 4). Returns nil before
-// [Responder.ProcessSigma1] has been called.
-//
-// The caller (daemon.go CASE onEstablished) must pass this value to
-// [operational.Manager.PersistResumption] together with
-// [Responder.ECDHSharedSecret] so that the resumption record is
-// complete and a future Sigma1 carrying this ID can trigger
-// Sigma2_Resume. Mirrors matter.js
-// packages/protocol/src/session/case/CaseServer.ts:210 —
-// `cx.resumptionRecord.resumptionId`.
-func (r *Responder) ResumptionID() []byte {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if len(r.resumptionID) == 0 {
-		return nil
-	}
-	return append([]byte(nil), r.resumptionID...)
 }
 
 // constantTimeKeysEqual is a debugging aid the test code uses to

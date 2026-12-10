@@ -117,9 +117,9 @@ func TestSigma_Resume_RoundTrip(t *testing.T) {
 	responder := NewResponder(respID, v, 0x2001)
 	responder.SetResumptionStore(store)
 
-	result, err := responder.ProcessSigma1WithResume(sigma1Bytes)
+	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
-		t.Fatalf("ProcessSigma1WithResume: %v", err)
+		t.Fatalf("ProcessSigma1: %v", err)
 	}
 	if !result.IsResume() {
 		t.Fatal("expected Sigma2_Resume path but got Full Sigma")
@@ -176,7 +176,7 @@ func TestSigma_Resume_BadMIC_FallsBackToFullSigma(t *testing.T) {
 	responder := NewResponder(respID, v, 0x2001)
 	responder.SetResumptionStore(store)
 
-	result, err := responder.ProcessSigma1WithResume(sigma1Bytes)
+	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatalf("unexpected error on bad MIC (should fall back): %v", err)
 	}
@@ -209,7 +209,7 @@ func TestSigma_Resume_UnknownResumptionID_FallsBackToFullSigma(t *testing.T) {
 	responder := NewResponder(respID, v, 0x2001)
 	responder.SetResumptionStore(store)
 
-	result, err := responder.ProcessSigma1WithResume(sigma1Bytes)
+	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatalf("unexpected error on unknown resumptionID: %v", err)
 	}
@@ -232,7 +232,7 @@ func TestSigma_Resume_NoStore_FallsBackToFullSigma(t *testing.T) {
 	responder := NewResponder(respID, v, 0x2001)
 	// No SetResumptionStore call.
 
-	result, err := responder.ProcessSigma1WithResume(sigma1Bytes)
+	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatalf("unexpected error without store: %v", err)
 	}
@@ -247,7 +247,7 @@ func TestSigma_Resume_NoStore_FallsBackToFullSigma(t *testing.T) {
 // TestSigma_Resume_ProcessSigma1Compat verifies that the legacy
 // ProcessSigma1 (without resume) still produces a valid Sigma2 when
 // called directly, guaranteeing backward compatibility for callers
-// that don't use ProcessSigma1WithResume.
+// that don't use ProcessSigma1.
 func TestSigma_Resume_ProcessSigma1Compat(t *testing.T) {
 	ipk := fabricIPK()
 	initID := newTestIdentity(t, 0xAAAA, 1, ipk)
@@ -261,7 +261,7 @@ func TestSigma_Resume_ProcessSigma1Compat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	s2, err := responder.ProcessSigma1(s1)
+	s2, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -269,11 +269,11 @@ func TestSigma_Resume_ProcessSigma1Compat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
-	if err := responder.ProcessSigma3(s3); err != nil {
+	if _, err := responder.ProcessSigma3(s3); err != nil {
 		t.Fatalf("ProcessSigma3: %v", err)
 	}
 	initKeys, _ := initiator.SessionKeys()
-	respKeys, _ := responder.SessionKeys()
+	respKeys, _ := responder.sessionKeysForTest()
 	if !constantTimeKeysEqual(initKeys, respKeys) {
 		t.Fatal("Full-Sigma key mismatch after compat round-trip")
 	}
@@ -301,10 +301,10 @@ func TestResponder_ResumptionAccessors_ReturnDefensiveCopies(t *testing.T) {
 	responder := NewResponder(respID, v, 0x2001)
 
 	// Before Sigma1 — both accessors must return nil.
-	if got := responder.ECDHSharedSecret(); got != nil {
+	if got := responder.ecdhSharedSecretForTest(); got != nil {
 		t.Fatalf("ECDHSharedSecret before Sigma1 = %x, want nil", got)
 	}
-	if got := responder.ResumptionID(); got != nil {
+	if got := responder.resumptionIDForTest(); got != nil {
 		t.Fatalf("ResumptionID before Sigma1 = %x, want nil", got)
 	}
 
@@ -312,22 +312,22 @@ func TestResponder_ResumptionAccessors_ReturnDefensiveCopies(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	if _, err := responder.ProcessSigma1(s1); err != nil {
+	if _, err := sigma2Of(responder.ProcessSigma1(s1)); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
 
 	// After Sigma1 — both must be non-nil with expected lengths.
-	secret := responder.ECDHSharedSecret()
+	secret := responder.ecdhSharedSecretForTest()
 	if len(secret) == 0 {
 		t.Fatal("ECDHSharedSecret is empty after ProcessSigma1")
 	}
-	rid := responder.ResumptionID()
+	rid := responder.resumptionIDForTest()
 	if len(rid) != ResumptionIDSize {
 		t.Fatalf("ResumptionID length=%d, want %d", len(rid), ResumptionIDSize)
 	}
 
 	// Second call must return a fresh independent copy — same bytes, different pointer.
-	secret2 := responder.ECDHSharedSecret()
+	secret2 := responder.ecdhSharedSecretForTest()
 	if &secret[0] == &secret2[0] {
 		t.Fatal("ECDHSharedSecret returned aliased slice on second call")
 	}
@@ -335,7 +335,7 @@ func TestResponder_ResumptionAccessors_ReturnDefensiveCopies(t *testing.T) {
 		t.Fatal("ECDHSharedSecret values diverge across calls")
 	}
 
-	rid2 := responder.ResumptionID()
+	rid2 := responder.resumptionIDForTest()
 	if &rid[0] == &rid2[0] {
 		t.Fatal("ResumptionID returned aliased slice on second call")
 	}
@@ -345,13 +345,13 @@ func TestResponder_ResumptionAccessors_ReturnDefensiveCopies(t *testing.T) {
 
 	// Mutating the returned slice must not corrupt the responder.
 	secret[0] ^= 0xFF
-	secretAfterMutation := responder.ECDHSharedSecret()
+	secretAfterMutation := responder.ecdhSharedSecretForTest()
 	if bytes.Equal(secretAfterMutation, secret) {
 		t.Fatal("ECDHSharedSecret: mutation of returned slice corrupted responder internal state")
 	}
 
 	rid[0] ^= 0xFF
-	ridAfterMutation := responder.ResumptionID()
+	ridAfterMutation := responder.resumptionIDForTest()
 	if bytes.Equal(ridAfterMutation, rid) {
 		t.Fatal("ResumptionID: mutation of returned slice corrupted responder internal state")
 	}
@@ -386,22 +386,22 @@ func TestSigma_Resume_AdoptsPeerSessionState(t *testing.T) {
 	responder := NewResponder(respID, v, 0x2001)
 	responder.SetResumptionStore(store)
 
-	result, err := responder.ProcessSigma1WithResume(sigma1Bytes)
+	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
-		t.Fatalf("ProcessSigma1WithResume: %v", err)
+		t.Fatalf("ProcessSigma1: %v", err)
 	}
 	if !result.IsResume() {
 		t.Fatal("expected Sigma2_Resume path but got Full Sigma")
 	}
 
 	// buildValidSigma1WithResume hard-codes InitiatorSessionID=0x1234.
-	if got := responder.PeerSessionID(); got != 0x1234 {
+	if got := responder.peerSessionIDForTest(); got != 0x1234 {
 		t.Errorf("PeerSessionID()=%#x, want 0x1234", got)
 	}
-	if got := responder.PeerNodeID(); got != peerNodeID {
+	if got := responder.peerNodeIDForTest(); got != peerNodeID {
 		t.Errorf("PeerNodeID()=%#x, want %#x", got, peerNodeID)
 	}
-	gotCATs := responder.PeerCATs()
+	gotCATs := responder.peerCATsForTest()
 	if len(gotCATs) != len(peerCATs) {
 		t.Fatalf("PeerCATs() length=%d, want %d", len(gotCATs), len(peerCATs))
 	}
@@ -410,11 +410,11 @@ func TestSigma_Resume_AdoptsPeerSessionState(t *testing.T) {
 			t.Errorf("PeerCATs()[%d]=%#x, want %#x", i, gotCATs[i], want)
 		}
 	}
-	if got := responder.ECDHSharedSecret(); !bytes.Equal(got, sharedSecret) {
+	if got := responder.ecdhSharedSecretForTest(); !bytes.Equal(got, sharedSecret) {
 		t.Errorf("ECDHSharedSecret()=%x, want %x", got, sharedSecret)
 	}
 
-	newRID := responder.ResumptionID()
+	newRID := responder.resumptionIDForTest()
 	if !bytes.Equal(newRID, result.Sigma2Resume.ResumptionID) {
 		t.Errorf("ResumptionID()=%x, want %x (Sigma2Resume.ResumptionID)", newRID, result.Sigma2Resume.ResumptionID)
 	}
@@ -422,7 +422,7 @@ func TestSigma_Resume_AdoptsPeerSessionState(t *testing.T) {
 		t.Error("ResumptionID() must be fresh (differ from the peer-presented id)")
 	}
 
-	keys, ok := responder.SessionKeys()
+	keys, ok := responder.sessionKeysForTest()
 	if !ok {
 		t.Fatal("SessionKeys() ok=false after a successful resume")
 	}
@@ -492,9 +492,9 @@ func TestSigma_Resume_FabricIndexResolver_SelectsRecordFabric(t *testing.T) {
 		fabricIndex: wantFabricIndex,
 	})
 
-	result, err := responder.ProcessSigma1WithResume(sigma1Bytes)
+	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
-		t.Fatalf("ProcessSigma1WithResume: %v", err)
+		t.Fatalf("ProcessSigma1: %v", err)
 	}
 	if !result.IsResume() {
 		t.Fatal("expected Sigma2_Resume path but got Full Sigma")
@@ -537,7 +537,7 @@ func TestSigma_Resume_FabricIndexResolver_MissFallsToFullSigma(t *testing.T) {
 		fabricIndex: recordFabricIndex + 1,
 	})
 
-	result, err := responder.ProcessSigma1WithResume(sigma1Bytes)
+	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatalf("unexpected error on FabricIndexResolver miss: %v", err)
 	}
@@ -581,9 +581,9 @@ func TestSigma_Resume_IdentityResolverWithoutFabricLookup_KeepsBaseline(t *testi
 	responder.SetResumptionStore(store)
 	responder.SetIdentityResolver(stubIdentityOnlyResolver{identity: respID, verifier: v})
 
-	result, err := responder.ProcessSigma1WithResume(sigma1Bytes)
+	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
-		t.Fatalf("ProcessSigma1WithResume: %v", err)
+		t.Fatalf("ProcessSigma1: %v", err)
 	}
 	if !result.IsResume() {
 		t.Fatal("expected Sigma2_Resume path but got Full Sigma")
@@ -694,19 +694,19 @@ func TestSigma_Resume_ResumeInfoRecordsWhatTheFastPathDid(t *testing.T) {
 	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
 	responder.SetResumptionStore(store)
 
-	if info := responder.ResumeInfo(); info.Resumed {
+	if info := responder.resumeInfoForTest(); info.Resumed {
 		t.Fatal("a responder that has processed nothing must not report a resume")
 	}
 
-	result, err := responder.ProcessSigma1WithResume(sigma1Bytes)
+	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
-		t.Fatalf("ProcessSigma1WithResume: %v", err)
+		t.Fatalf("ProcessSigma1: %v", err)
 	}
 	if !result.IsResume() {
 		t.Fatal("expected the Sigma2_Resume fast path")
 	}
 
-	info := responder.ResumeInfo()
+	info := responder.resumeInfoForTest()
 	if !info.Resumed {
 		t.Fatal("ResumeInfo.Resumed is false after a Sigma2_Resume — the operator surface cannot tell " +
 			"a resumed session from a full handshake")
@@ -728,7 +728,7 @@ func TestSigma_Resume_ResumeInfoRecordsWhatTheFastPathDid(t *testing.T) {
 	// The accessor must hand out copies: the daemon logs these bytes
 	// while the responder keeps serving the same exchange.
 	info.PresentedResumptionID[0] ^= 0xFF
-	if bytes.Equal(responder.ResumeInfo().PresentedResumptionID, info.PresentedResumptionID) {
+	if bytes.Equal(responder.resumeInfoForTest().PresentedResumptionID, info.PresentedResumptionID) {
 		t.Error("ResumeInfo aliases the responder's resumption id — a caller can corrupt handshake state")
 	}
 }
@@ -748,10 +748,10 @@ func TestSigma_Resume_ResumeInfoClearedByAFullHandshake(t *testing.T) {
 	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, ipk), testVerifier{}, 0x2001)
 	responder.SetResumptionStore(store)
 
-	if _, err := responder.ProcessSigma1WithResume(sigma1Bytes); err != nil {
-		t.Fatalf("ProcessSigma1WithResume: %v", err)
+	if _, err := responder.ProcessSigma1(sigma1Bytes); err != nil {
+		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	if !responder.ResumeInfo().Resumed {
+	if !responder.resumeInfoForTest().Resumed {
 		t.Fatal("precondition: the first Sigma1 must have taken the resume path")
 	}
 
@@ -760,10 +760,10 @@ func TestSigma_Resume_ResumeInfoClearedByAFullHandshake(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	if _, err := responder.ProcessSigma1WithResume(full); err != nil {
-		t.Fatalf("ProcessSigma1WithResume (full): %v", err)
+	if _, err := responder.ProcessSigma1(full); err != nil {
+		t.Fatalf("ProcessSigma1 (full): %v", err)
 	}
-	if info := responder.ResumeInfo(); info.Resumed {
+	if info := responder.resumeInfoForTest(); info.Resumed {
 		t.Errorf("ResumeInfo still reports a resume (%+v) after a full Sigma1 reset the responder", info)
 	}
 }

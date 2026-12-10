@@ -107,7 +107,7 @@ func TestResponder_MultiFabric_SequentialHandshakeIsolation(t *testing.T) {
 		// DestinationID and the sigma1Bytes are always consistent.
 		sigma1Bytes, initEphPriv, _ := buildSigma1ForFabric(t, fabricIdent, rootPub, 0x9000)
 
-		sigma2, err := responder.ProcessSigma1(sigma1Bytes)
+		sigma2, err := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 		if err != nil {
 			t.Fatalf("%s: ProcessSigma1: %v", label, err)
 		}
@@ -164,7 +164,7 @@ func TestResponder_MultiFabric_SequentialHandshakeIsolation(t *testing.T) {
 			t.Fatalf("%s: ProcessSigma2: %v", label, err)
 		}
 
-		if err := responder.ProcessSigma3(sigma3Bytes); err != nil {
+		if _, err := responder.ProcessSigma3(sigma3Bytes); err != nil {
 			t.Fatalf("%s: ProcessSigma3: %v", label, err)
 		}
 
@@ -172,7 +172,7 @@ func TestResponder_MultiFabric_SequentialHandshakeIsolation(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: initiator has no session keys after exchange", label)
 		}
-		respKeys, ok := responder.SessionKeys()
+		respKeys, ok := responder.sessionKeysForTest()
 		if !ok {
 			t.Fatalf("%s: responder has no session keys after exchange", label)
 		}

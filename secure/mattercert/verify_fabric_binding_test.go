@@ -83,7 +83,7 @@ func runCaseWithRealCerts(t *testing.T, responderFabricID, peerFabricID datatype
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	s2, err := responder.ProcessSigma1(s1)
+	s2, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -91,7 +91,8 @@ func runCaseWithRealCerts(t *testing.T, responderFabricID, peerFabricID datatype
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
-	return responder.ProcessSigma3(s3)
+	_, err = responder.ProcessSigma3(s3)
+	return err
 }
 
 // TestVerifier_CaseHandshake_SameFabricAccepted is the control case: a
@@ -162,4 +163,17 @@ func TestVerifier_Verify_ReturnsSubject(t *testing.T) {
 	if _, err := v.Verify([]byte{0x00}, nil); err == nil {
 		t.Error("Verify on undecodable bytes returned nil error")
 	}
+}
+
+// sigma2Of is the full handshake's reply of a [sigma.Responder.ProcessSigma1]
+// step: its Sigma2, or an error when the step failed or took the
+// resumption fast path.
+func sigma2Of(res sigma.Sigma1ProcessResult, err error) (sigma.Sigma2, error) {
+	if err != nil {
+		return sigma.Sigma2{}, err
+	}
+	if res.Sigma2 == nil {
+		return sigma.Sigma2{}, errors.New("test: the Sigma1 took the resumption fast path")
+	}
+	return *res.Sigma2, nil
 }

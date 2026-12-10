@@ -66,7 +66,7 @@ func newTestNOC(t *testing.T, nodeID datatype.NodeID, fabricID datatype.FabricID
 // pass and only the transcript signature rejects the message.
 func forgeSigma3(t *testing.T, r *Responder, ipk [16]byte, sigma1Bytes []byte, sigma2 Sigma2, noc []byte) []byte {
 	t.Helper()
-	s3k, err := hkdfDerive(r.ECDHSharedSecret(), sigma3Salt(ipk[:], sigma1Bytes, sigma2.Marshal()), HKDFInfoSigma3, SessionKeySize)
+	s3k, err := hkdfDerive(r.ecdhSharedSecretForTest(), sigma3Salt(ipk[:], sigma1Bytes, sigma2.Marshal()), HKDFInfoSigma3, SessionKeySize)
 	if err != nil {
 		t.Fatalf("hkdfDerive S3K: %v", err)
 	}
@@ -117,23 +117,23 @@ func TestResponderSigma3SignatureFailureCommitsNoPeerIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	sigma2, err := responder.ProcessSigma1(sigma1Bytes)
+	sigma2, err := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
 
 	forged := forgeSigma3(t, responder, ipk, sigma1Bytes, sigma2, victimNOC)
-	if err := responder.ProcessSigma3(forged); !errors.Is(err, ErrSignatureInvalid) {
+	if _, err := responder.ProcessSigma3(forged); !errors.Is(err, ErrSignatureInvalid) {
 		t.Fatalf("ProcessSigma3(forged) err = %v, want ErrSignatureInvalid — only the transcript signature may reject this Sigma3", err)
 	}
 
-	if got := responder.PeerCATs(); got != nil {
+	if got := responder.peerCATsForTest(); got != nil {
 		t.Errorf("PeerCATs() = %v after a failed Sigma3, want nil — the unauthenticated NOC's tags were committed", got)
 	}
-	if got := responder.PeerNodeID(); got != 0 {
+	if got := responder.peerNodeIDForTest(); got != 0 {
 		t.Errorf("PeerNodeID() = %#x after a failed Sigma3, want 0 — the unauthenticated NOC's subject was committed", got)
 	}
-	if _, ok := responder.SessionKeys(); ok {
+	if _, ok := responder.sessionKeysForTest(); ok {
 		t.Error("SessionKeys() available after a failed Sigma3")
 	}
 }
@@ -167,7 +167,7 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)
 	}
-	sigma2, err := responder.ProcessSigma1(sigma1Bytes)
+	sigma2, err := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
@@ -177,13 +177,13 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 	}
 
 	forged := forgeSigma3(t, responder, ipk, sigma1Bytes, sigma2, victimNOC)
-	if err := responder.ProcessSigma3(forged); !errors.Is(err, ErrSignatureInvalid) {
+	if _, err := responder.ProcessSigma3(forged); !errors.Is(err, ErrSignatureInvalid) {
 		t.Fatalf("ProcessSigma3(forged) err = %v, want ErrSignatureInvalid", err)
 	}
-	if err := responder.ProcessSigma3(honestSigma3); !errors.Is(err, ErrSessionState) {
+	if _, err := responder.ProcessSigma3(honestSigma3); !errors.Is(err, ErrSessionState) {
 		t.Fatalf("second Sigma3 after a failed one: err = %v, want ErrSessionState — the failed handshake stayed open", err)
 	}
-	if got := responder.PeerCATs(); got != nil {
+	if got := responder.peerCATsForTest(); got != nil {
 		t.Errorf("PeerCATs() = %v, want nil", got)
 	}
 
@@ -194,7 +194,7 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 	if err != nil {
 		t.Fatalf("retry GenerateSigma1: %v", err)
 	}
-	retrySigma2, err := responder.ProcessSigma1(retrySigma1)
+	retrySigma2, err := sigma2Of(responder.ProcessSigma1(retrySigma1))
 	if err != nil {
 		t.Fatalf("retry ProcessSigma1: %v", err)
 	}
@@ -202,13 +202,13 @@ func TestResponderSigma3FailureEndsHandshakeUntilNewSigma1(t *testing.T) {
 	if err != nil {
 		t.Fatalf("retry ProcessSigma2: %v", err)
 	}
-	if err := responder.ProcessSigma3(retrySigma3); err != nil {
+	if _, err := responder.ProcessSigma3(retrySigma3); err != nil {
 		t.Fatalf("retry ProcessSigma3: %v", err)
 	}
-	if got := responder.PeerNodeID(); got != 0xAAAA {
+	if got := responder.peerNodeIDForTest(); got != 0xAAAA {
 		t.Errorf("PeerNodeID() = %#x after the retry, want 0xAAAA", got)
 	}
-	if got := responder.PeerCATs(); got != nil {
+	if got := responder.peerCATsForTest(); got != nil {
 		t.Errorf("PeerCATs() = %v after the retry, want nil — the attacker's own NOC carries no tags", got)
 	}
 }

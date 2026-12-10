@@ -169,7 +169,9 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 
 // TestSigma3WithoutStepValueIsNoEstablishment (R5-sec-5101, follow-up N1
 // of its Fable diff read): a responder handed over already finished accepts the
-// finishing Sigma3's retransmission and builds no session value. With no
+// finishing Sigma3's retransmission ([sigma.ErrSigma3Retransmitted]) and
+// builds no session value: the step sends no reply, so the router only
+// acknowledges the message, as it did before the sentinel. With no
 // established-callback installed the step must not report an established
 // session (it named session 0 before) — it fails, the adapter does not
 // read established afterwards, and it ends as a failed handshake ends: it
@@ -191,7 +193,7 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if est, err := responder.ProcessSigma3Established(s3); err != nil || est == nil {
+	if est, err := responder.ProcessSigma3(s3); err != nil || est == nil {
 		t.Fatalf("the finishing Sigma3: est %v, err %v", est, err)
 	}
 
@@ -205,8 +207,8 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 	reply3, outcome, taken, err := a.processSigma3(s3)
 	op := uint8(reply3.Opcode)
-	if err == nil || outcome != sigma3Failed || op != 0 || taken.named {
-		t.Fatalf("retransmitted Sigma3 without a step value: opcode %#x, outcome %d, named %v (session %#x), err %v; want a failed step",
+	if !errors.Is(err, sigma.ErrSigma3Retransmitted) || outcome != sigma3Failed || op != 0 || taken.named {
+		t.Fatalf("retransmitted Sigma3 without a step value: opcode %#x, outcome %d, named %v (session %#x), err %v; want a failed step, no reply, ErrSigma3Retransmitted",
 			op, outcome, taken.named, taken.sessionID, err)
 	}
 	a.mu.RLock()

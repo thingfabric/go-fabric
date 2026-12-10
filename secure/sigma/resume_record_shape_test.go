@@ -65,9 +65,9 @@ func TestResumeRecordOfTheWrongShapeIsAMiss(t *testing.T) {
 		id.FabricIndex = 1
 		r := NewResponder(id, testVerifier{}, 0x2001)
 		r.SetResumptionStore(store)
-		res, err := r.ProcessSigma1WithResume(s1)
+		res, err := r.ProcessSigma1(s1)
 		if err != nil {
-			t.Fatalf("ProcessSigma1WithResume: %v", err)
+			t.Fatalf("ProcessSigma1: %v", err)
 		}
 		if !res.IsResume() && res.Sigma2 == nil {
 			t.Fatal("neither a resume nor a full Sigma2")

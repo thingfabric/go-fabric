@@ -151,7 +151,7 @@ func TestCaseAdapter_Sigma1ReplayDoesNotReopenTheEstablishedGate(t *testing.T) {
 	if err != nil || op1 != mrp.SCOpcodeSigma2 {
 		t.Fatalf("ProcessSigma1: op=%#x err=%v", op1, err)
 	}
-	sigma2Struct, err := responder.ProcessSigma1(sigma1Bytes) // replay: cached Sigma2
+	sigma2Struct, err := sigma2Of(responder.ProcessSigma1(sigma1Bytes)) // replay: cached Sigma2
 	if err != nil {
 		t.Fatalf("responder.ProcessSigma1 replay: %v", err)
 	}

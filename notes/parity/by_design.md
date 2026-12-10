@@ -8094,8 +8094,9 @@ case: Go gives no guarantee against copies (stack growth, values passed by
 value, `math/big`, `crypto/ecdh`, `crypto/aes` key schedules, `crypto/hkdf`,
 `hmac`), stated at `secure/sigma/zero.go` and `spake2.zero`. Two behaviour
 changes the overwriting forces: a failed PASE confirmation is final for the
-`Verifier` and the `Prover`, and `Responder.ECDHSharedSecret` is nil after a
-failed Sigma3. Owner decision 6 (review II, W1-sec-05). Pinned by
+`Verifier` and the `Prover`, and a `Responder` holds no shared secret after a
+failed Sigma3 (its accessor `ECDHSharedSecret` went with review finding #73;
+the secret of an established session is `Established.SharedSecret`). Owner decision 6 (review II, W1-sec-05). Pinned by
 `secure/spake2:TestHandshakeSecretsOverwrittenAfterSuccess`,
 `TestVerifierOverwritesAndEndsAfterFailedConfirmation`,
 `TestProverOverwritesAndEndsAfterFailure`,

@@ -153,7 +153,7 @@ func TestPeerInitiator_FullHandshakeAgainstResponder(t *testing.T) {
 	if len(parsed.ResumptionID) != 0 {
 		t.Fatal("no record held — Sigma1 must not offer resumption")
 	}
-	sigma2, err := responder.ProcessSigma1(s1)
+	sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatalf("responder rejected Sigma1 (destination id?): %v", err)
 	}
@@ -161,14 +161,14 @@ func TestPeerInitiator_FullHandshakeAgainstResponder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := responder.ProcessSigma3(s3); err != nil {
+	if _, err := responder.ProcessSigma3(s3); err != nil {
 		t.Fatal(err)
 	}
 	res, ok := initiator.Result()
 	if !ok {
 		t.Fatal("no result after a finished handshake")
 	}
-	respKeys, _ := responder.SessionKeys()
+	respKeys, _ := responder.sessionKeysForTest()
 	if !constantTimeKeysEqual(res.Keys, respKeys) {
 		t.Fatal("initiator and responder keys differ")
 	}
@@ -181,11 +181,11 @@ func TestPeerInitiator_FullHandshakeAgainstResponder(t *testing.T) {
 	if !bytes.Equal(res.PeerNOC, f.controller.NOC) {
 		t.Fatal("PeerNOC is not the responder's NOC")
 	}
-	if !bytes.Equal(res.SharedSecret, responder.ECDHSharedSecret()) || !bytes.Equal(res.ResumptionID, responder.ResumptionID()) {
+	if !bytes.Equal(res.SharedSecret, responder.ecdhSharedSecretForTest()) || !bytes.Equal(res.ResumptionID, responder.resumptionIDForTest()) {
 		t.Fatal("resumption material differs between initiator and responder")
 	}
-	if responder.PeerNodeID() != f.device.NodeID {
-		t.Fatalf("responder saw peer %#x, want the device", responder.PeerNodeID())
+	if responder.peerNodeIDForTest() != f.device.NodeID {
+		t.Fatalf("responder saw peer %#x, want the device", responder.peerNodeIDForTest())
 	}
 }
 
@@ -198,7 +198,7 @@ func TestPeerInitiator_ResumesWithRecord(t *testing.T) {
 	first := f.initiator(t, 0x1111, nil)
 	resp1 := f.responder(0x2222)
 	s1, _ := first.GenerateSigma1()
-	sigma2, err := resp1.ProcessSigma1(s1)
+	sigma2, err := sigma2Of(resp1.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,14 +206,14 @@ func TestPeerInitiator_ResumesWithRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := resp1.ProcessSigma3(s3); err != nil {
+	if _, err := resp1.ProcessSigma3(s3); err != nil {
 		t.Fatal(err)
 	}
 	firstRes, _ := first.Result()
 
-	store := mapResumptionStore{string(resp1.ResumptionID()): {
-		SharedSecret: resp1.ECDHSharedSecret(),
-		ResumptionID: resp1.ResumptionID(),
+	store := mapResumptionStore{string(resp1.resumptionIDForTest()): {
+		SharedSecret: resp1.ecdhSharedSecretForTest(),
+		ResumptionID: resp1.resumptionIDForTest(),
 		FabricIndex:  1,
 		PeerNodeID:   f.device.NodeID,
 	}}
@@ -230,7 +230,7 @@ func TestPeerInitiator_ResumesWithRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := resp2.ProcessSigma1WithResume(s1b)
+	result, err := resp2.ProcessSigma1(s1b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestPeerInitiator_StaleRecordFallsBackToFullSigma(t *testing.T) {
 	responder := f.responder(0x2222)
 	responder.SetResumptionStore(mapResumptionStore{})
 	s1, _ := initiator.GenerateSigma1()
-	result, err := responder.ProcessSigma1WithResume(s1)
+	result, err := responder.ProcessSigma1(s1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func TestPeerInitiator_StaleRecordFallsBackToFullSigma(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := responder.ProcessSigma3(s3); err != nil {
+	if _, err := responder.ProcessSigma3(s3); err != nil {
 		t.Fatal(err)
 	}
 	if res, _ := initiator.Result(); res.Resumed {
@@ -292,7 +292,7 @@ func TestPeerInitiator_RejectsWrongPeerNode(t *testing.T) {
 	initiator := f.initiator(t, 0x1111, nil)
 	responder := NewResponder(f.controller, f.verifier, 0x2222)
 	s1, _ := initiator.GenerateSigma1()
-	sigma2, err := responder.ProcessSigma1(s1)
+	sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +313,7 @@ func TestPeerInitiator_RejectsWrongFabric(t *testing.T) {
 	initiator := f.initiator(t, 0x1111, nil)
 	responder := NewResponder(f.controller, f.verifier, 0x2222)
 	s1, _ := initiator.GenerateSigma1()
-	sigma2, _ := responder.ProcessSigma1(s1)
+	sigma2, _ := sigma2Of(responder.ProcessSigma1(s1))
 	if _, err := initiator.ProcessSigma2Bytes(sigma2.Marshal()); !errors.Is(err, ErrFabricIDMismatch) {
 		t.Fatalf("err = %v, want ErrFabricIDMismatch", err)
 	}
@@ -393,7 +393,7 @@ func TestPeerVerifier_WrapperKeepsIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sigma2, err := responder.ProcessSigma1(s1)
+	sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,17 +401,17 @@ func TestPeerVerifier_WrapperKeepsIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := responder.ProcessSigma3(s3); err != nil {
+	if _, err := responder.ProcessSigma3(s3); err != nil {
 		t.Fatal(err)
 	}
 	res, _ := initiator.Result()
 	if res.PeerNodeID != f.controller.NodeID || len(res.PeerCATs) != 1 || res.PeerCATs[0] != 0x00010001 {
 		t.Fatalf("initiator result = %+v, want the controller's node id and CATs", res)
 	}
-	if got := responder.PeerNodeID(); got != f.device.NodeID {
+	if got := responder.peerNodeIDForTest(); got != f.device.NodeID {
 		t.Fatalf("responder PeerNodeID = 0x%X, want 0x%X", got, f.device.NodeID)
 	}
-	if cats := responder.PeerCATs(); len(cats) != 1 || cats[0] != 0x00020001 {
+	if cats := responder.peerCATsForTest(); len(cats) != 1 || cats[0] != 0x00020001 {
 		t.Fatalf("responder PeerCATs = %v, want [0x00020001]", cats)
 	}
 }
@@ -461,7 +461,7 @@ func TestHandshake_SignsThroughOpaqueSigners(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sigma2, err := responder.ProcessSigma1(s1)
+	sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,7 +469,7 @@ func TestHandshake_SignsThroughOpaqueSigners(t *testing.T) {
 	if err != nil {
 		t.Fatalf("initiator rejected the signer's Sigma2: %v", err)
 	}
-	if err := responder.ProcessSigma3(s3); err != nil {
+	if _, err := responder.ProcessSigma3(s3); err != nil {
 		t.Fatalf("responder rejected the signer's Sigma3: %v", err)
 	}
 	if devSigner.signs != 1 || ctlSigner.signs != 1 {

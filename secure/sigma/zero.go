@@ -18,9 +18,9 @@ package sigma
 // (packages/protocol/src/session/case/CaseServer.ts:243-285 at db021da0).
 //
 // Two things are not overwritten, because they must live on. The session
-// keys are the handshake's result ([Responder.SessionKeys],
+// keys are the handshake's result ([Established.Keys],
 // [Initiator.Result]). And the shared secret of a finished handshake is
-// the resumption record the caller stores next ([Responder.ECDHSharedSecret],
+// the resumption record the caller stores next ([Established.SharedSecret],
 // [InitiatorResult.SharedSecret]): it stays for as long
 // as the Responder or Initiator is held, and a record handed in through a
 // [ResumptionStore] or [InitiatorConfig] stays its owner's.
