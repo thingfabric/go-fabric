@@ -585,18 +585,15 @@ type ResumptionStore interface {
 	RemoveResumption(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error
 }
 
-// SessionIdleTimeout is the inactivity duration after which an
-// operational session is eligible for eviction by the reaper.
-// Mirrors matter.js packages/protocol/src/session/Session.ts
-// SESSION_IDLE_INTERVAL_MS (default 5000 ms, but the session-
-// eviction poll in go-fabric uses a more conservative 5 minutes
-// to avoid churning short-lived idle windows between Apple Home
-// subscription reports which arrive every 30–60 s).
-//
-// Per Matter §4.13.2.6.1 the spec defines SessionIdleInterval and
-// SessionActiveInterval; our reaper uses a single conservative
-// threshold that covers both subscriber-idle and full-session-idle
-// scenarios without tracking the CASE vs. PASE state machine.
+// SessionIdleTimeout is the inactivity after which the idle reaper
+// ([Manager.StartReaper]) closes an operational session. The reaper is
+// this module's own: matter.js has no idle reaper
+// (BD-Matter-IdleSessionReaper, notes/parity/by_design.md). It is not
+// matter.js's idleInterval, which is the MRP retry interval towards an
+// idle peer (packages/protocol/src/session/SessionIntervals.ts:12-18 at
+// db91886c). Five minutes sits above the subscription heartbeat cap
+// (maxSendInterval, im/subscription/subscription.go), so a subscribed
+// session stays active.
 const SessionIdleTimeout = 5 * time.Minute
 
 // PlaceholderIDTTL is how long a session id staked by
@@ -2104,9 +2101,11 @@ func (m *Manager) Active() int {
 // without a StopReaper in between is a no-op, as for the bridge's
 // per-exchange providers (PerExchangeCaseProvider.StartReaper).
 //
-// Mirrors the session-eviction logic in matter.js
-// packages/protocol/src/session/SessionManager.ts and the
-// SessionInactiveBaseInterval defined in Matter §4.13.2.6.1.
+// Not a mirror: matter.js closes sessions for age only when every
+// session id is taken and when a peer exceeds its per-peer cap
+// (packages/protocol/src/session/SessionManager.ts:610-618, :637-645,
+// :779-810 at db91886c); the idle reaper is this module's addition,
+// BD-Matter-IdleSessionReaper.
 func (m *Manager) StartReaper(ctx context.Context, idleTimeout, poll time.Duration) {
 	m.reaperMu.Lock()
 	defer m.reaperMu.Unlock()
