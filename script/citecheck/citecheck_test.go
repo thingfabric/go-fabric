@@ -205,7 +205,10 @@ import (
 // DefaultSubscription fields into the internal nodeSpec without their
 // NetworkClient citations, which closes their two drift rows; B-3's
 // security-path citations lifted to the pin close five more: 390.
-const citecheckDriftRatchet = 390
+// The C-S2 final citation read lifts transport/mrp/ack.go's
+// MessageExchange.ts:428-433 to :514-523 at the pin, which closes its
+// drift row: 389.
+const citecheckDriftRatchet = 389
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit

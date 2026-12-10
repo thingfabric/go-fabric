@@ -224,8 +224,11 @@ func (t *AckTracker) Discharge(key ExchangeKey) (datatype.MessageCounter, bool) 
 // without waiting out the piggyback grace window. Used on authentic
 // duplicates: the peer is retransmitting precisely because it never
 // saw an ack, so delaying the fresh ack by the grace window invites
-// further retransmits. Mirrors matter.js MessageExchange.ts:428-433
-// (duplicate + requiresAck → sendStandaloneAckForMessage immediately).
+// further retransmits. Mirrors matter.js
+// packages/protocol/src/protocol/MessageExchange.ts:514-523 at db91886c
+// (duplicate + requiresAck → sendStandaloneAckForMessage without delay,
+// :520, unless #kickRetransmissionForLiveness re-sent the pending
+// message, :519 — the caller's part, Bridge.kickForLiveness in bridge).
 // Returns whether an obligation existed.
 func (t *AckTracker) ExpediteDue(key ExchangeKey) bool {
 	t.mu.Lock()

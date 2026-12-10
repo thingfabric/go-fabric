@@ -3547,15 +3547,6 @@
     "occurrences": 1
   },
   {
-    "file": "transport/mrp/ack.go",
-    "line": 227,
-    "citation": "MessageExchange.ts:428-433",
-    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
-    "identifier": "requiresAck",
-    "nearest": 493,
-    "occurrences": 10
-  },
-  {
     "file": "transport/mrp/ack_test.go",
     "line": 243,
     "citation": "MessageExchange.ts:428-433",
