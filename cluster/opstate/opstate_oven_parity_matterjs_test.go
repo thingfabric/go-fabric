@@ -140,6 +140,7 @@ func TestOvenCavityCommands(t *testing.T) {
 	d.srv = srv
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
+	srv.SetEndpoint(1) // events go out on the endpoint the server is mounted on
 	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil)
 	if err != nil || resp.(ovendef.OperationalCommandResponse).CommandResponseState.ErrorStateId != 0 {
 		t.Fatalf("Start: %v %v", resp, err)

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	rvcdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -571,11 +572,12 @@ func TestOperationCompletion(t *testing.T) {
 		t.Errorf("undeclared event: %v", err)
 	}
 	srv = newWasher(t, &device{}, func(c *opstate.Config) { c.Events = []datatype.EventID{opdef.EventOperationCompletion} })
-	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); err != nil {
-		t.Errorf("without an emitter: %v", err)
+	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); !errors.Is(err, specserver.ErrNotMounted) {
+		t.Errorf("without an emitter: %v, want ErrNotMounted", err)
 	}
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
+	srv.SetEndpoint(1) // events go out on the endpoint the server is mounted on
 	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{Code: opstate.ErrorStuck}); !errors.Is(err, opstate.ErrUnknownError) {
 		t.Errorf("RVC code on a washer: %v", err)
 	}
@@ -617,5 +619,54 @@ func TestMatterWriteRefusesEveryWrite(t *testing.T) {
 	changed := len(changedIDs) > 0
 	if changed || err == nil {
 		t.Errorf("MatterWrite = %v, %v; want false and a refusal", changed, err)
+	}
+}
+
+// TestOneEmitPathWhileUnmounted holds review finding #149: both public
+// ways to the OperationCompletion event answer an unmounted server with
+// specserver.ErrNotMounted, and SetOperationalError — a setter — keeps its
+// attributes and drops the event it cannot emit yet, through the same
+// path. Once mounted, all three emit on the server's endpoint.
+func TestOneEmitPathWhileUnmounted(t *testing.T) {
+	t.Parallel()
+	srv := newWasher(t, &device{}, func(c *opstate.Config) { c.Events = []datatype.EventID{opdef.EventOperationCompletion} })
+	rec := &recorder{}
+	srv.SetMatterEventEmitter(rec)
+	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); !errors.Is(err, specserver.ErrNotMounted) {
+		t.Errorf("EmitOperationCompletion unmounted: %v, want ErrNotMounted", err)
+	}
+	if err := srv.EmitEvent(opdef.EventOperationCompletion, opdef.OperationCompletionEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
+		t.Errorf("EmitEvent unmounted: %v, want ErrNotMounted", err)
+	}
+	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToStartOrResume}); err != nil {
+		t.Errorf("SetOperationalError unmounted: %v", err)
+	}
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalState); v != uint8(opstate.StateError) {
+		t.Errorf("OperationalState after the error = %v, want Error", v)
+	}
+	if evs := rec.all(); len(evs) != 0 {
+		t.Errorf("events while unmounted: %+v, want none", evs)
+	}
+	srv.SetEndpoint(4)
+	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorNoError}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.EmitEvent(opdef.EventOperationCompletion, opdef.OperationCompletionEvent{}); err != nil {
+		t.Fatal(err)
+	}
+	evs := rec.all()
+	if len(evs) != 3 || evs[0].event != opdef.EventOperationalError {
+		t.Fatalf("events once mounted: %+v, want OperationalError and two OperationCompletion", evs)
+	}
+	for _, e := range evs {
+		if e.endpoint != 4 {
+			t.Errorf("event %+v not on the mounted endpoint 4", e)
+		}
 	}
 }
