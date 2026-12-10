@@ -30,13 +30,13 @@ func TestRetransmitIntervalFollowsThePeer(t *testing.T) {
 	cfg.Clock = clk
 	n := newMDNSTestNode(t, cfg)
 
-	advertised, err := n.sec.sessions.OpenFromSigma(1, 2, 3, sigma.SessionKeys{})
+	advertised, err := openSigmaFresh(n.sec.sessions, 1, 2, 3, sigma.SessionKeys{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	const idle, active, threshold = 2000 * time.Millisecond, 700 * time.Millisecond, 4000 * time.Millisecond
 	advertised.SetPeerMRPIntervals(uint32(idle/time.Millisecond), uint32(active/time.Millisecond), uint32(threshold/time.Millisecond))
-	silent, err := n.sec.sessions.OpenFromSigma(1, 2, 4, sigma.SessionKeys{})
+	silent, err := openSigmaFresh(n.sec.sessions, 1, 2, 4, sigma.SessionKeys{})
 	if err != nil {
 		t.Fatal(err)
 	}

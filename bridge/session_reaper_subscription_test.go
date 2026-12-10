@@ -49,11 +49,11 @@ func TestIdleReaperSparesASessionWithASubscription(t *testing.T) {
 		return slices.Clone(closed)
 	}
 
-	held, err := sessions.OpenFromPase(0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
+	held, err := openPaseFresh(sessions, 0xB0B, 0xA11, 0x2222, []byte("shared-secret"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	control, err := sessions.OpenFromPase(0xB0C, 0xA12, 0x2223, []byte("shared-secret"))
+	control, err := openPaseFresh(sessions, 0xB0C, 0xA12, 0x2223, []byte("shared-secret"))
 	if err != nil {
 		t.Fatal(err)
 	}

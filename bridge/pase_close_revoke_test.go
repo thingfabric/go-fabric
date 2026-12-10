@@ -56,7 +56,7 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 		peerNodeID    = uint64(2)
 	)
 	secret := []byte("pase-shared-secret")
-	e, err := dev.sessions.OpenFromPase(datatype.NodeID(bridgeNodeID), datatype.NodeID(peerNodeID), peerSessionID, secret)
+	e, err := openPaseFresh(dev.sessions, datatype.NodeID(bridgeNodeID), datatype.NodeID(peerNodeID), peerSessionID, secret)
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}

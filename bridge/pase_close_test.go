@@ -22,7 +22,7 @@ import (
 func paseCloseBridge(t *testing.T) (*Bridge, *operational.Manager, *clocktest.Fake) {
 	t.Helper()
 	mgr := operational.NewManager(nil)
-	e, err := mgr.OpenFromPase(1, 2, 7, []byte("pase-shared-secret"))
+	e, err := openPaseFresh(mgr, 1, 2, 7, []byte("pase-shared-secret"))
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestPASEClosedOnCommissioningCompleteParity(t *testing.T) {
 	}
 	// A new commissioning's PASE session is not this fail-safe context's:
 	// neither the response nor time closes it.
-	if _, err := mgr.OpenFromPase(1, 3, 8, []byte("next-pase-secret")); err != nil {
+	if _, err := openPaseFresh(mgr, 1, 3, 8, []byte("next-pase-secret")); err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
 	after.Run()

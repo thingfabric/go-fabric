@@ -104,8 +104,8 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 		t.Fatal(err)
 	}
 	r.paseSession = uint16(paseStake.ID)
-	if _, err := mgr.OpenFromPaseWithStake(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(r.pasePeerSession), secret); err != nil {
-		t.Fatalf("OpenFromPaseWithStake: %v", err)
+	if _, err := mgr.OpenFromPase(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(r.pasePeerSession), secret); err != nil {
+		t.Fatalf("OpenFromPase: %v", err)
 	}
 	if adopt {
 		if err := mgr.AdoptFabricIndex(datatype.SessionID(r.paseSession), fabric); err != nil {
@@ -132,8 +132,8 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 		t.Fatal(err)
 	}
 	r.caseSession = uint16(caseStake.ID)
-	if _, err := mgr.OpenFromSigmaWithStake(caseStake, fabric, bridgeNodeID, peerNodeID, datatype.SessionID(r.casePeerSession), nil, keys); err != nil {
-		t.Fatalf("OpenFromSigmaWithStake: %v", err)
+	if _, err := openStaked(mgr, caseStake, fabric, bridgeNodeID, peerNodeID, datatype.SessionID(r.casePeerSession), nil, keys); err != nil {
+		t.Fatalf("openStaked: %v", err)
 	}
 	r.casePeer, err = channel.New(channel.Config{
 		EncryptKey: keys.I2RKey[:], DecryptKey: keys.R2IKey[:],

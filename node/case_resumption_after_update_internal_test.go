@@ -153,7 +153,7 @@ func TestAResumptionRecordWithinOneIdentityStays(t *testing.T) {
 	// An update, then a later handshake's record under the new identity;
 	// the earlier handshake's check finds a record that is not its own.
 	fx.updateIdentity(sessions)
-	if err := sessions.PersistResumptionRecord(ctx, rec(2)); err != nil {
+	if err := sessions.PersistResumption(ctx, rec(2)); err != nil {
 		t.Fatal(err)
 	}
 	fx.ids.dropIfReplaced(ctx, gen, rec(1))

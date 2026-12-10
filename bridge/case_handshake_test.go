@@ -275,7 +275,7 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 // idempotent-retransmit guard: Apple Home's MRP layer resends Sigma3
 // when our StatusReport ACK is in flight. The responder treats the
 // second invocation as a no-op success — the adapter MUST NOT fire
-// onEstablished again, otherwise opMgr.OpenFromSigmaWithStake would
+// onEstablished again, otherwise opMgr.openStaked would
 // register the same session id twice.
 func TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce(t *testing.T) {
 	t.Parallel()

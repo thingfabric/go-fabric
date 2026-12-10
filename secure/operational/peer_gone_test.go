@@ -129,7 +129,7 @@ func TestPeerGoneHookCarriesTheCause(t *testing.T) {
 		m := NewManager(nil)
 		rec := &peerGoneRecorder{}
 		rec.wire(m)
-		e, err := m.OpenFromPase(0xB0B, 0, 0x2222, []byte("shared-secret"))
+		e, err := openPaseFresh(m, 0xB0B, 0, 0x2222, []byte("shared-secret"))
 		if err != nil {
 			t.Fatal(err)
 		}

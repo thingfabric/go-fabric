@@ -166,8 +166,8 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		paseSession := paseStake.ID
-		if _, err := mgr.OpenFromPaseWithStake(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(pasePeerSession), secret); err != nil {
-			t.Fatalf("OpenFromPaseWithStake: %v", err)
+		if _, err := mgr.OpenFromPase(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(pasePeerSession), secret); err != nil {
+			t.Fatalf("OpenFromPase: %v", err)
 		}
 		if err := mgr.AdoptFabricIndex(paseSession, fabric); err != nil {
 			t.Fatalf("AdoptFabricIndex: %v", err)
@@ -192,8 +192,8 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		caseSession := caseStake.ID
-		if _, err := mgr.OpenFromSigmaWithStake(caseStake, fabric, bridgeNodeID, peerNodeID, datatype.SessionID(casePeerSession), nil, keys); err != nil {
-			t.Fatalf("OpenFromSigmaWithStake: %v", err)
+		if _, err := openStaked(mgr, caseStake, fabric, bridgeNodeID, peerNodeID, datatype.SessionID(casePeerSession), nil, keys); err != nil {
+			t.Fatalf("openStaked: %v", err)
 		}
 		casePeer, err := channel.New(channel.Config{
 			EncryptKey: keys.I2RKey[:], DecryptKey: keys.R2IKey[:],

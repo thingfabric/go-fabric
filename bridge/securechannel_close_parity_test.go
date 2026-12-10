@@ -385,7 +385,7 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 			peerSessionID datatype.SessionID = 0x4321
 		)
 		secret := []byte("stop-drain-shared-secret")
-		entry, err := opMgr.OpenFromPase(localNodeID, peerNodeID, peerSessionID, secret)
+		entry, err := openPaseFresh(opMgr, localNodeID, peerNodeID, peerSessionID, secret)
 		if err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}

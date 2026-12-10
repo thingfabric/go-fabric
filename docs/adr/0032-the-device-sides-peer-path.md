@@ -164,7 +164,7 @@ note `peer`, Shape 2).
   route, the client stack's server from the session's transport.
 - `secure/operational`: `Entry.LastPeerActivity`,
   `Entry.LastPeerActivityMonotonic`, `Manager.NewestSessionForPeer`,
-  `Manager.PersistResumptionRecord` (the responder's record carries the
+  `Manager.PersistResumption` (the responder's record carries the
   peer's session parameters). `bridge`: `PeerSessionRequirement`,
   `LivePeerSession`, `PeerSession.LastActivityMonotonic`,
   `Bridge.ElementQualities`. `client/exchange`: `BDXExchange`.

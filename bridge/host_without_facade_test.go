@@ -132,7 +132,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 		a.SetOnUnfinished(func(datatype.SessionID) { sessions.ReleaseStake(stake) })
 		a.SetOnSessionEstablished(func(secret []byte, peerSessionID datatype.SessionID) error {
 			defer clear(secret)
-			e, err := sessions.OpenFromPaseWithStake(stake, 0, 0, peerSessionID, secret)
+			e, err := sessions.OpenFromPase(stake, 0, 0, peerSessionID, secret)
 			if err != nil {
 				sessions.ReleaseStake(stake)
 				return err

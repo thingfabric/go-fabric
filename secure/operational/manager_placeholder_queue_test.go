@@ -60,10 +60,10 @@ func TestPASESessionIDsNamesTheEstablishedPASESessionsOnly(t *testing.T) {
 	if _, err := m.AllocateStake(); err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	if _, err := m.OpenFromSigma(1, 0xB0B, 0xA11CE, lifecycleKeys(0x10)); err != nil {
+	if _, err := openSigmaFresh(m, 1, 0xB0B, 0xA11CE, lifecycleKeys(0x10)); err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
-	pase, err := m.OpenFromPase(1, 2, 0, bytes.Repeat([]byte{0x5A}, 32))
+	pase, err := openPaseFresh(m, 1, 2, 0, bytes.Repeat([]byte{0x5A}, 32))
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}

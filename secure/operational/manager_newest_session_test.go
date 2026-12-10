@@ -27,12 +27,12 @@ func TestNewestSessionForPeer_OrdersByLastPeerActivity(t *testing.T) {
 		local  = uint64(0xB0B)
 		peer   = uint64(0xA11CE)
 	)
-	older, err := m.OpenFromSigma(datatype.FabricIndex(fabric), datatype.NodeID(local), datatype.NodeID(peer), lifecycleKeys(0x10))
+	older, err := openSigmaFresh(m, datatype.FabricIndex(fabric), datatype.NodeID(local), datatype.NodeID(peer), lifecycleKeys(0x10))
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
 	clk.Advance(time.Second)
-	newer, err := m.OpenFromSigma(datatype.FabricIndex(fabric), datatype.NodeID(local), datatype.NodeID(peer), lifecycleKeys(0x30))
+	newer, err := openSigmaFresh(m, datatype.FabricIndex(fabric), datatype.NodeID(local), datatype.NodeID(peer), lifecycleKeys(0x30))
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}

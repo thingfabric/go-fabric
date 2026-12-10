@@ -45,7 +45,7 @@ func TestManagerCloseEntryClosesOnlyThatEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	e, err := m.OpenFromSigmaWithStake(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1))
+	e, err := openStaked(m, s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1))
 	if err != nil {
 		t.Fatalf("install: %v", err)
 	}

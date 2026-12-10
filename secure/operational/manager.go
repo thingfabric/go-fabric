@@ -359,7 +359,7 @@ func (m *Manager) fireReannounceIfPeerGone(victims []*Entry, cause PeerGoneCause
 // internal/sessionseam.OpenAt makes), the occupant's observers run inside
 // the establishment order (establishMu), before the new session's
 // supersession, so an observer of that close must not establish a CASE
-// session on this manager (OpenFromSigma, CompleteEstablishment). An
+// session on this manager (OpenFromSigmaAsInitiator, CompleteEstablishment). An
 // observer that panics is logged and contained: the session is already
 // closed, and the observers after it, and the closes after it, still run.
 // A nil fn
@@ -598,7 +598,7 @@ const SessionIdleTimeout = 5 * time.Minute
 
 // PlaceholderIDTTL is how long a session id staked by
 // [Manager.AllocateStake] survives without the handshake that reserved it
-// reaching [Manager.OpenFromSigmaWithStake]. Past it the reaper hands the
+// reaching its install ([Manager.OpenEstablishing] or a sibling). Past it the reaper hands the
 // slot back.
 //
 // matter.js has no equivalent because it stakes nothing:
@@ -948,9 +948,9 @@ var (
 	// ErrSessionNotFound is returned by [Manager.Get] / [Manager.Close]
 	// when no session matches the supplied id.
 	ErrSessionNotFound = errors.New("operational: session not found")
-	// ErrStakeLost is returned by [Manager.OpenFromSigmaWithStake],
-	// [Manager.OpenFromSigmaAsInitiatorWithStake] and
-	// [Manager.OpenFromPaseWithStake] when the [Stake] no
+	// ErrStakeLost is returned by [Manager.OpenEstablishing],
+	// [Manager.OpenFromSigmaAsInitiator] and
+	// [Manager.OpenFromPase] when the [Stake] no
 	// longer holds its id: the handshake released it, the reaper reclaimed
 	// it past [PlaceholderIDTTL], or an allocation at a full table gave the
 	// id to another handshake, which may have established its session
@@ -997,81 +997,6 @@ func randomInitialSessionID() datatype.SessionID {
 	return datatype.SessionID(v%0xFFFE + 1)
 }
 
-// OpenFromSigma constructs a session from the Sigma key-derivation
-// output and registers it under a freshly allocated session id.
-//
-// localNodeID is the bridge's NodeID inside fabricIndex; peerNodeID
-// is the commissioner's node identifier extracted from the verified
-// peer NOC.
-//
-// A new CASE does not close the peer's previous sessions: the peer
-// keeps every session it established until it holds more than
-// [MaxSessionsPerPeer], at which point the least recently active ones
-// are force-closed (no CloseSession on the wire). Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:204-206
-// (MAX_SESSIONS_PER_PEER) and :779-810 (#evictExcessSessionsFor) at
-// b25ed960; the session is installed established, so the check runs at
-// once, as matter.js runs it for a session created without
-// `establishing` (#sessionEstablished, :757-769, on RegisteredSessions.add,
-// :1281-1283).
-func (m *Manager) OpenFromSigma(fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
-	sess, err := channel.New(channel.Config{
-		EncryptKey:  keys.R2IKey[:], // bridge → peer
-		DecryptKey:  keys.I2RKey[:], // peer → bridge
-		LocalNodeID: localNodeID,
-		PeerNodeID:  peerNodeID,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("operational: build session: %w", err)
-	}
-
-	m.establishMu.Lock()
-	m.mu.Lock()
-	id, err := m.allocateIDLocked()
-	if err != nil {
-		m.mu.Unlock()
-		m.establishMu.Unlock()
-		sess.Close()
-		return nil, err
-	}
-	entry := &Entry{
-		SessionID:   id,
-		fabricIndex: fabricIndex,
-		Session:     sess,
-		// As openFromSigma: the Sigma key schedule's third block
-		// (matter.js NodeSession.ts:82).
-		AttestationChallenge: append([]byte(nil), keys.AttestationChallenge[:]...),
-		createdAt:            m.clk().Now(),
-		// The peer counts active from the session's creation: matter.js
-		// NodeSession.ts:121 at db021da0 ("We always set the active timestamp for Secure
-		// sessions"), chip SecureSession.h:349 (mLastPeerActivityTime = now).
-		lastPeerActivity:     m.clk().Now(),
-		lastPeerActivityMono: clock.MonotonicOf(m.clk()),
-		createdAtMono:        clock.MonotonicOf(m.clk()),
-		clock:                m.clk(),
-	}
-	m.registerLocked(entry)
-	m.sessions[id] = entry
-	m.indexPeerLocked(entry)
-	superseded := m.supersededByLocked(entry)
-	excess := m.evictExcessPeerSessionsLocked(entry)
-	m.mu.Unlock()
-	if m.testBeforeSupersede != nil {
-		m.testBeforeSupersede(entry)
-	}
-	// Supersession before the eviction closes anything: matter.js
-	// SessionManager.ts:750-769 at db91886c (#sessionEstablished).
-	m.fireOnSessionSuperseded(superseded, entry)
-	m.establishMu.Unlock()
-	// Force close, no CloseSession: matter.js SessionManager.ts:779-808
-	// at db91886c (#evictExcessSessionsFor, a forced close) skips the
-	// graceful path for the cap because the eviction target is typically
-	// the peer it can no longer reach.
-	closeStaleEntries(excess)
-	m.fireOnSessionClose(excess)
-	return entry, nil
-}
-
 // Stake is a session id [Manager.AllocateStake] reserved for one
 // handshake, and the reservation itself: [Manager.ReleaseStake] frees the
 // id only while it still holds this reservation (review II,
@@ -1085,7 +1010,7 @@ type Stake struct {
 // AllocateStake reserves the next-available session id without
 // constructing a Session under it, and returns the reservation. The caller
 // is responsible for passing the stake back to
-// [Manager.OpenFromSigmaWithStake] (or a sibling install) before the slot
+// [Manager.OpenEstablishing] (or a sibling install) before the slot
 // is reaped — and for releasing it via [Manager.ReleaseStake] if the
 // handshake aborts before reaching key derivation. A handshake that does
 // neither loses the slot to the reaper after [PlaceholderIDTTL].
@@ -1121,7 +1046,7 @@ func (m *Manager) AllocateStake() (Stake, error) {
 	defer m.closeEvicted(evicted)
 	defer m.mu.Unlock()
 	// Stake a placeholder so concurrent allocators do not hand the
-	// same id out twice; OpenFromSigmaWithStake replaces it. The stamp
+	// same id out twice; the stake's install replaces it. The stamp
 	// is what lets the reaper tell an in-flight handshake from one
 	// that was abandoned — see [PlaceholderIDTTL].
 	e := &Entry{SessionID: id, allocatedAt: m.clk().Now(), clock: m.clk()}
@@ -1236,7 +1161,7 @@ func (m *Manager) compactPlaceholdersLocked() {
 const placeholderQueueSlack = 64
 
 // ReleaseStake frees s's id when the handshake that staked it never
-// reached OpenFromSigmaWithStake — only while the id still holds s's
+// reached its install — only while the id still holds s's
 // placeholder: an id an allocation at a full table gave to another
 // handshake since, or one a session holds now, stays as it is.
 func (m *Manager) ReleaseStake(s Stake) {
@@ -1247,9 +1172,12 @@ func (m *Manager) ReleaseStake(s Stake) {
 	m.mu.Unlock()
 }
 
-// OpenFromSigmaWithStake is a variant of [Manager.OpenFromSigma] that
-// registers the new session under the id s reserved (see
-// [Manager.AllocateStake]), in place of s's placeholder.
+// OpenFromSigmaAsInitiator installs a session this node opened as the
+// CASE initiator under the id s reserved (see [Manager.AllocateStake]), in
+// place of s's placeholder: it encrypts with the I2R key and decrypts with
+// R2I. The only initiator in this module re-establishes former
+// subscriptions after a restart (docs/adr/0008); matter.js creates the
+// same session from CaseClient.ts:#doPair with `isInitiator: true`.
 //
 // The install takes the stake, not the bare id: it registers the session
 // only while s still holds its id, and otherwise returns [ErrStakeLost]
@@ -1258,26 +1186,20 @@ func (m *Manager) ReleaseStake(s Stake) {
 // the session it established under the id, stays as it is (review II,
 // N3-findev-1). The zero Stake holds nothing and is refused.
 //
-// peerSessionID is the InitiatorSessionID the commissioner sent in
-// Sigma1 — every outbound encrypted reply must carry this in
-// Header.SessionID so the peer can resolve the session in its own
-// table. Without it Apple Home / chip-tool drops every reply.
+// peerSessionID is the responder's session id from Sigma2 — every
+// outbound encrypted message carries it in Header.SessionID so the peer
+// resolves the session in its own table. peerCATs is the set of CASE
+// Authenticated Tags lifted out of the peer's NOC subject; stored on the
+// session so the IM dispatcher's ACL gate can match CAT-bearing ACEs
+// (Matter §9.10.5.6). Pass nil when the peer NOC carried no CATs.
 //
-// peerCATs is the set of CASE Authenticated Tags lifted out of the
-// peer's NOC subject at Sigma3 verification. Stored on the session
-// so the IM dispatcher's ACL gate can match CAT-bearing ACEs (Matter
-// §9.10.5.6). Pass nil when the peer NOC carried no CATs.
-func (m *Manager) OpenFromSigmaWithStake(s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
-	return m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, false, false)
-}
-
-// OpenFromSigmaAsInitiatorWithStake is [Manager.OpenFromSigmaWithStake]
-// for a session this node opened as the CASE initiator: it encrypts with
-// the I2R key and decrypts with R2I. The only initiator in this module
-// re-establishes former subscriptions after a restart (docs/adr/0008);
-// matter.js creates the same session from CaseClient.ts:#doPair with
-// `isInitiator: true`.
-func (m *Manager) OpenFromSigmaAsInitiatorWithStake(s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
+// A new CASE does not close the peer's previous sessions: see
+// [Manager.openFromSigma] for the per-peer cap.
+//
+// A CASE responder installs its session with [Manager.OpenEstablishing]
+// and [Manager.CompleteEstablishment]; there is no install of an
+// established responder session (review wave B, #75).
+func (m *Manager) OpenFromSigmaAsInitiator(s Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
 	return m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, true, false)
 }
 
@@ -1287,7 +1209,8 @@ func (m *Manager) OpenFromSigmaAsInitiatorWithStake(s Stake, fabricIndex datatyp
 // session listing leaves it out, the per-peer cap neither counts it nor
 // runs for it, and it neither supersedes another session nor is
 // superseded — until [Manager.CompleteEstablishment]. Its arguments are
-// those of [Manager.OpenFromSigmaWithStake]; a stake that no longer holds
+// those of [Manager.OpenFromSigmaAsInitiator], peerSessionID being the
+// InitiatorSessionID the peer sent in Sigma1; a stake that no longer holds
 // its id installs nothing ([ErrStakeLost]). There is no establishing
 // install under a bare id.
 //
@@ -1323,6 +1246,17 @@ func (m *Manager) OpenEstablishing(s Stake, fabricIndex datatype.FabricIndex, lo
 // establishing installs a responder session whose handshake has not
 // completed (see [Entry] establishing; [Manager.OpenEstablishing], the one
 // caller that sets it, carries the matter.js lines).
+//
+// A new CASE does not close the peer's previous sessions: the peer
+// keeps every session it established until it holds more than
+// [MaxSessionsPerPeer], at which point the least recently active ones
+// are force-closed (no CloseSession on the wire). Mirrors matter.js
+// packages/protocol/src/session/SessionManager.ts:204-206
+// (MAX_SESSIONS_PER_PEER) and :779-810 (#evictExcessSessionsFor) at
+// b25ed960; a session installed established runs the check at once, as
+// matter.js runs it for a session created without `establishing`
+// (#sessionEstablished, :757-769, on RegisteredSessions.add,
+// :1281-1283).
 func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys, initiator, establishing bool) (*Entry, error) {
 	encryptKey, decryptKey := keys.R2IKey[:], keys.I2RKey[:]
 	if initiator {
@@ -1420,52 +1354,9 @@ func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex
 	m.fireOnSessionSuperseded(superseded, entry)
 	unorder()
 	// The per-peer cap force-closes without CloseSession — see
-	// OpenFromSigma for the matter.js provenance.
+	// openFromSigma for the matter.js provenance.
 	closeStaleEntries(excess)
 	m.fireOnSessionClose(excess)
-	return entry, nil
-}
-
-// OpenFromPase constructs a PASE session from the Spake2+ shared
-// secret (Ke) and registers it under a freshly allocated session id.
-// PASE keys are derived via HKDF-SHA256(IKM=Ke, salt="", info="SessionKeys", L=48)
-// per Matter §4.13.4.2 — the resulting 48 bytes split into
-// I2RKey (16) || R2IKey (16) || AttestationChallenge (16).
-//
-// PASE sessions never carry a fabric (commissioning happens before
-// the operational fabric exists). The Entry's FabricIndex stays 0
-// to signal that; callers that need to gate fabric-scoped operations
-// must check for FabricIndex==0.
-func (m *Manager) OpenFromPase(localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, sharedSecret []byte) (*Entry, error) {
-	sess, challenge, err := paseSession(localNodeID, peerNodeID, peerSessionID, sharedSecret)
-	if err != nil {
-		return nil, err
-	}
-	m.mu.Lock()
-	id, err := m.allocateIDLocked()
-	if err != nil {
-		m.mu.Unlock()
-		sess.Close()
-		return nil, err
-	}
-	entry := &Entry{
-		SessionID:            id,
-		fabricIndex:          0, // PASE pre-dates the operational fabric
-		Session:              sess,
-		AttestationChallenge: challenge,
-		isPase:               true,
-		createdAt:            m.clk().Now(),
-		// The peer counts active from the session's creation: matter.js
-		// NodeSession.ts:121 at db021da0 ("We always set the active timestamp for Secure
-		// sessions"), chip SecureSession.h:349 (mLastPeerActivityTime = now).
-		lastPeerActivity:     m.clk().Now(),
-		lastPeerActivityMono: clock.MonotonicOf(m.clk()),
-		createdAtMono:        clock.MonotonicOf(m.clk()),
-		clock:                m.clk(),
-	}
-	m.registerLocked(entry)
-	m.sessions[id] = entry
-	m.mu.Unlock()
 	return entry, nil
 }
 
@@ -1514,9 +1405,17 @@ func paseSession(localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype
 // afterwards. Production code never replaces it.
 var secretHook = func(string, []byte) {}
 
-// OpenFromPaseWithStake is a variant of [Manager.OpenFromPase] that
-// registers the new PASE session under the id s reserved (see
-// [Manager.AllocateStake]), in place of s's placeholder.
+// OpenFromPase constructs a PASE session from the Spake2+ shared secret
+// (Ke) and registers it under the id s reserved (see
+// [Manager.AllocateStake]), in place of s's placeholder. PASE keys are
+// derived via HKDF-SHA256(IKM=Ke, salt="", info="SessionKeys", L=48) per
+// Matter §4.13.4.2 — the resulting 48 bytes split into I2RKey (16) ||
+// R2IKey (16) || AttestationChallenge (16).
+//
+// PASE sessions never carry a fabric (commissioning happens before the
+// operational fabric exists). The Entry's FabricIndex stays 0 to signal
+// that; callers that need to gate fabric-scoped operations must check for
+// FabricIndex==0.
 //
 // Use this when the responder session id must be known BEFORE the
 // PBKDFParamResponse is sent — the commissioner echoes it back as
@@ -1527,11 +1426,11 @@ var secretHook = func(string, []byte) {}
 // sessions occupy the lower-numbered slots.
 //
 // The install takes the stake, not the bare id, with the contract of
-// [Manager.OpenFromSigmaWithStake]: it registers the session only while
+// [Manager.OpenFromSigmaAsInitiator]: it registers the session only while
 // s still holds its id, and otherwise returns [ErrStakeLost] and
 // installs nothing; another handshake's stake, or the session it
 // established under the id, stays as it is (review II, decision 159).
-func (m *Manager) OpenFromPaseWithStake(s Stake, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, sharedSecret []byte) (*Entry, error) {
+func (m *Manager) OpenFromPase(s Stake, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, sharedSecret []byte) (*Entry, error) {
 	return m.openFromPase(s.ID, &s, localNodeID, peerNodeID, peerSessionID, sharedSecret)
 }
 
@@ -1603,8 +1502,7 @@ func (m *Manager) installEntryLocked(id datatype.SessionID, entry *Entry) *Entry
 }
 
 // registerLocked gives entry the next registration position. Every keyed
-// insert into the table calls it — [Manager.OpenFromSigma],
-// [Manager.OpenFromPase] and the two that go through
+// insert into the table calls it — the CASE and PASE installs, through
 // [Manager.installEntryLocked] — and nothing else: not the entry's
 // construction (its creation time may precede a registration made
 // meanwhile), not [Manager.CompleteEstablishment] (an establishing
@@ -2228,34 +2126,22 @@ func idleSince(e *Entry, cutoff time.Time) bool {
 	return la.Before(cutoff)
 }
 
-// PersistResumption stores a resumption-id pre-shared secret so a
-// returning peer can resume via Sigma1.ResumptionID. resumptionID
-// must be 16 bytes; sharedSecret must be 32 bytes. peerCATs carries
-// the CASE Authenticated Tags from the peer's verified NOC — the
-// resume path re-grants them without re-validating the NOC, so
-// dropping them here silently strips CAT-scoped ACL privilege from
-// every resumed session. Wired in daemon.go (matter init) and called
-// from both CASE-onEstablished paths after every successful
-// OpenFromSigmaWithStake. Mirrors matter.js
+// PersistResumption stores rec so a returning peer can resume via
+// Sigma1.ResumptionID. rec.ResumptionID must be 16 bytes and
+// rec.SharedSecret 32. rec.CASEAuthTags carries the CASE Authenticated
+// Tags from the peer's verified NOC — the resume path re-grants them
+// without re-validating the NOC, so dropping them here silently strips
+// CAT-scoped ACL privilege from every resumed session. rec.SessionParameters
+// are the peer's session parameters of the session the record resumes
+// (zero = absent): the one record per peer a CASE client resumes from too
+// (client/handshake.StoreResumption). Called from the CASE responder's
+// completion after every established session. Mirrors matter.js
 // packages/protocol/src/session/case/CaseServer.ts:219
-// `this.#sessions.saveResumptionRecord(cx.resumptionRecord)`.
-func (m *Manager) PersistResumption(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, resumptionID, sharedSecret []byte, peerCATs []uint32) error {
-	return m.PersistResumptionRecord(ctx, store.ResumptionRecord{
-		FabricIndex:  fabricIndex,
-		PeerNodeID:   peerNodeID,
-		ResumptionID: resumptionID,
-		SharedSecret: sharedSecret,
-		CASEAuthTags: peerCATs,
-	})
-}
-
-// PersistResumptionRecord stores rec as [Manager.PersistResumption] does,
-// with the peer's session parameters of the session the record resumes
-// (rec.SessionParameters, zero = absent): the one record per peer a CASE
-// client resumes from too (client/handshake.StoreResumption). matter.js's
-// responder saves them with the record (CaseServer.ts:339 at db021da0,
-// `sessionParameters: secureSession.parameters`).
-func (m *Manager) PersistResumptionRecord(ctx context.Context, rec store.ResumptionRecord) error {
+// `this.#sessions.saveResumptionRecord(cx.resumptionRecord)`; matter.js's
+// responder saves the session parameters with the record
+// (CaseServer.ts:339 at db021da0, `sessionParameters:
+// secureSession.parameters`).
+func (m *Manager) PersistResumption(ctx context.Context, rec store.ResumptionRecord) error {
 	return m.store.UpsertResumption(ctx, rec)
 }
 

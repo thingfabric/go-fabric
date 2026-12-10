@@ -38,7 +38,7 @@ func newRegistryObserverRig(t *testing.T) *registryObserverRig {
 // open installs a CASE session and the bridge's route for it.
 func (r *registryObserverRig) open(t *testing.T) datatype.SessionID {
 	t.Helper()
-	e, err := r.mgr.OpenFromSigma(1, 0x10, 0x20, peerLossKeys(t))
+	e, err := openSigmaFresh(r.mgr, 1, 0x10, 0x20, peerLossKeys(t))
 	if err != nil {
 		t.Fatal(err)
 	}

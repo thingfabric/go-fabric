@@ -75,7 +75,7 @@ func sessionEventsNode(t *testing.T) (*Node, *nowHookClock, uint16) {
 	clk := &nowHookClock{}
 	cfg.Clock = clk
 	n := newMDNSTestNode(t, cfg)
-	entry, err := n.sec.sessions.OpenFromSigma(1, 2, 3, sigma.SessionKeys{})
+	entry, err := openSigmaFresh(n.sec.sessions, 1, 2, 3, sigma.SessionKeys{})
 	if err != nil {
 		t.Fatal(err)
 	}

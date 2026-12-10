@@ -407,7 +407,7 @@ func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricInd
 // the update's own sweep (node.fabricUpdated) closes the session. The
 // error is the store's.
 func (c *caseIdentities) persistAdmitted(ctx context.Context, sessions *operational.Manager, gen uint64, rec store.ResumptionRecord) error {
-	if err := sessions.PersistResumptionRecord(ctx, rec); err != nil {
+	if err := sessions.PersistResumption(ctx, rec); err != nil {
 		return err
 	}
 	c.dropIfReplaced(ctx, gen, rec)
@@ -851,7 +851,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 					// The install takes the stake, not the bare id: a stake an
 					// allocation at a full table took over installs nothing
 					// (operational.ErrStakeLost, N3-findev-1).
-					return sessions.OpenFromSigmaAsInitiatorWithStake(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys)
+					return sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys)
 				})
 				if err != nil {
 					return err
@@ -1105,7 +1105,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// The install takes the stake, not the bare id: a stake an
 		// allocation at a full table took over installs nothing
 		// (operational.ErrStakeLost, decision 159).
-		entry, err := sessions.OpenFromPaseWithStake(stake, 0, 0, peerSessionID, sharedSecret)
+		entry, err := sessions.OpenFromPase(stake, 0, 0, peerSessionID, sharedSecret)
 		if err != nil {
 			sessions.ReleaseStake(stake)
 			return err
