@@ -10,6 +10,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
+	"log/slog"
 	"net"
 	"sync/atomic"
 	"testing"
@@ -51,6 +52,11 @@ type responderRig struct {
 	nodeFabric handshake.Fabric
 	nodeStore  *handshake.MemoryResumptionStore
 	ca         *bridgetest.Commissioner
+
+	// findErr, when set, is what the responder's store answers a lookup
+	// by resumption id with; logs holds the responder's log.
+	findErr atomic.Pointer[error]
+	logs    lockedBuffer
 }
 
 // fabricOf is our side of the bridgetest CA's fabric as node nodeID with
@@ -80,7 +86,8 @@ func newResponderRig(t *testing.T) *responderRig {
 	r.serverAddr = r.serverRec.l.LocalAddr()
 	server, err := handshake.NewCASEServer(r.serverMgr, handshake.CASEServerConfig{
 		Fabrics:    handshake.FabricList{fabricOf(t, c, controllerNodeID, 1)},
-		Resumption: savingStore{r.store, r.saved},
+		Resumption: savingStore{r.store, r.saved, &r.findErr},
+		Logger:     slog.New(slog.NewTextHandler(&r.logs, nil)),
 		OnSession: func(s *exchange.Session, fabricIndex datatype.FabricIndex) {
 			if fabricIndex != 1 || s.FabricIndex() != 1 {
 				t.Errorf("OnSession fabric index %d / %d", fabricIndex, s.FabricIndex())
@@ -134,12 +141,22 @@ func (r *responderRig) accepted(t *testing.T) *exchange.Session {
 // saved.
 type savingStore struct {
 	*handshake.MemoryResumptionStore
-	saved chan<- struct{}
+	saved   chan<- struct{}
+	findErr *atomic.Pointer[error]
+}
+
+// FindByResumptionID implements handshake.ResumptionStore: the rig's
+// findErr when set, else the record in memory.
+func (s savingStore) FindByResumptionID(ctx context.Context, id []byte) (handshake.ResumptionRecord, bool, error) {
+	if err := s.findErr.Load(); err != nil {
+		return handshake.ResumptionRecord{}, false, *err
+	}
+	return s.MemoryResumptionStore.FindByResumptionID(ctx, id)
 }
 
 // SaveResumptionRecord implements handshake.ResumptionStore.
-func (s savingStore) SaveResumptionRecord(rec handshake.ResumptionRecord) error {
-	err := s.MemoryResumptionStore.SaveResumptionRecord(rec)
+func (s savingStore) SaveResumptionRecord(ctx context.Context, rec handshake.ResumptionRecord) error {
+	err := s.MemoryResumptionStore.SaveResumptionRecord(ctx, rec)
 	select {
 	case s.saved <- struct{}{}:
 	default:
@@ -201,12 +218,12 @@ func TestCASEServerFullAndResumed(t *testing.T) {
 	}
 	ping(t, r.nodeMgr, client)
 	ping(t, r.serverMgr, server)
-	rec, ok := r.store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
-	nodeRec, _ := r.nodeStore.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID})
+	rec, ok, _ := r.store.FindResumptionRecord(context.Background(), exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
+	nodeRec, _, _ := r.nodeStore.FindResumptionRecord(context.Background(), exchange.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID})
 	if !ok || !bytes.Equal(rec.ResumptionID, nodeRec.ResumptionID) || !bytes.Equal(rec.SharedSecret, nodeRec.SharedSecret) {
 		t.Fatalf("server record %+v (%v) does not match the node's %+v", rec, ok, nodeRec)
 	}
-	if byID, ok := r.store.FindByResumptionID(rec.ResumptionID); !ok || byID.Peer != rec.Peer {
+	if byID, ok, _ := r.store.FindByResumptionID(context.Background(), rec.ResumptionID); !ok || byID.Peer != rec.Peer {
 		t.Fatalf("FindByResumptionID = %+v, %v", byID, ok)
 	}
 	// Each side saves its record in its own role (R2-P7-sec-01): the
@@ -217,10 +234,10 @@ func TestCASEServerFullAndResumed(t *testing.T) {
 	// The resumption below copies each side's record; the role it saves is
 	// its own, not the copied record's — flip both to show it.
 	rec.Initiator, nodeRec.Initiator = true, false
-	if err := r.store.SaveResumptionRecord(rec); err != nil {
+	if err := r.store.SaveResumptionRecord(context.Background(), rec); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.nodeStore.SaveResumptionRecord(nodeRec); err != nil {
+	if err := r.nodeStore.SaveResumptionRecord(context.Background(), nodeRec); err != nil {
 		t.Fatal(err)
 	}
 
@@ -234,8 +251,8 @@ func TestCASEServerFullAndResumed(t *testing.T) {
 	}
 	ping(t, r.nodeMgr, client2)
 	ping(t, r.serverMgr, server2)
-	moved, _ := r.store.FindResumptionRecord(rec.Peer)
-	nodeMoved, _ := r.nodeStore.FindResumptionRecord(nodeRec.Peer)
+	moved, _, _ := r.store.FindResumptionRecord(context.Background(), rec.Peer)
+	nodeMoved, _, _ := r.nodeStore.FindResumptionRecord(context.Background(), nodeRec.Peer)
 	if bytes.Equal(moved.ResumptionID, rec.ResumptionID) || !bytes.Equal(moved.ResumptionID, nodeMoved.ResumptionID) {
 		t.Fatal("the resumed handshake did not move both records to the new resumption id")
 	}
@@ -341,9 +358,9 @@ func TestCASEServerResumeMICFallsBack(t *testing.T) {
 	}
 	r.accepted(t)
 	addr := exchange.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID}
-	rec, _ := r.nodeStore.FindResumptionRecord(addr)
+	rec, _, _ := r.nodeStore.FindResumptionRecord(context.Background(), addr)
 	rec.SharedSecret = bytes.Repeat([]byte{0x5A}, len(rec.SharedSecret))
-	if err := r.nodeStore.SaveResumptionRecord(rec); err != nil {
+	if err := r.nodeStore.SaveResumptionRecord(context.Background(), rec); err != nil {
 		t.Fatal(err)
 	}
 	client, resumed, err := r.open(ctx, r.nodeFabric)

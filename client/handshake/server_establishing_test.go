@@ -138,7 +138,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		if server.IsClosing() {
 			t.Fatal("the session closed")
 		}
-		if _, ok := r.store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID}); !ok {
+		if _, ok, _ := r.store.FindResumptionRecord(context.Background(), exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID}); !ok {
 			t.Fatal("no resumption record saved")
 		}
 	})
@@ -175,7 +175,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		if len(r.sessions) != 0 {
 			t.Fatal("the session was handed over")
 		}
-		if _, ok := r.store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID}); ok {
+		if _, ok, _ := r.store.FindResumptionRecord(context.Background(), exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID}); ok {
 			t.Fatal("a resumption record was saved")
 		}
 	})
@@ -197,7 +197,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		// before the responder saves its record (CaseServer.ts:331, :357 at
 		// b25ed960): the record's id is read off the initiator's, which it
 		// saved on that Success, before its CASE returned.
-		before, ok := r.nodeStore.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID})
+		before, ok, _ := r.nodeStore.FindResumptionRecord(context.Background(), exchange.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID})
 		if !ok {
 			t.Fatal("the initiator saved no resumption record")
 		}
@@ -236,7 +236,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		if !first.IsClosed() || slices.ContainsFunc(r.serverMgr.SessionsFor(nodeAddr), func(s *exchange.Session) bool { return !s.IsClosing() }) {
 			t.Fatal("a session of the torn-down fabric is still open")
 		}
-		after, _ := r.store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
+		after, _, _ := r.store.FindResumptionRecord(context.Background(), exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
 		if !bytes.Equal(after.ResumptionID, before.ResumptionID) {
 			t.Fatal("the refused resumption moved the record")
 		}

@@ -39,7 +39,7 @@ func TestPeerClientFollowsTheFabricHooks(t *testing.T) {
 		if _, err := cs.peers.For(a); err != nil {
 			t.Fatal(err)
 		}
-		if err := cs.resumption.SaveResumptionRecord(handshake.ResumptionRecord{Peer: a, ResumptionID: make([]byte, 16)}); err != nil {
+		if err := cs.resumption.SaveResumptionRecord(context.Background(), handshake.ResumptionRecord{Peer: a, ResumptionID: make([]byte, 16)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -51,7 +51,7 @@ func TestPeerClientFollowsTheFabricHooks(t *testing.T) {
 		t.Error("the removed fabric's peer is still in the peer path's stack")
 	}
 	n.closeClientFabricSessions(ctx, updated.FabricIndex)
-	if _, ok := cs.resumption.FindResumptionRecord(updated); ok {
+	if _, ok, _ := cs.resumption.FindResumptionRecord(context.Background(), updated); ok {
 		t.Error("the updated fabric's resumption record survived UpdateNOC in the peer path's stack")
 	}
 	work := countWork(n.cfg.Clock, "test")

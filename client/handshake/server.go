@@ -398,11 +398,14 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 		}
 	}()
 	// The record the resumption id names, if any (:113-116).
-	var record *ResumptionRecord
-	if len(sigma1.ResumptionID) > 0 && c.cfg.Resumption != nil {
-		if rec, ok := c.cfg.Resumption.FindByResumptionID(sigma1.ResumptionID); ok {
-			record = &rec
+	record, err := lookupResumption(ctx, c.log, "matter.controller.case_server.resumption_lookup_failed", func() (ResumptionRecord, bool, error) {
+		if len(sigma1.ResumptionID) == 0 || c.cfg.Resumption == nil {
+			return ResumptionRecord{}, false, nil
 		}
+		return c.cfg.Resumption.FindByResumptionID(ctx, sigma1.ResumptionID)
+	})
+	if err != nil {
+		return err
 	}
 	us := x.Session()
 	// The initiator's parameters time the unsecured session (:120-123).
@@ -504,7 +507,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, responder
 	}
 	rec := *record
 	rec.ResumptionID = append([]byte(nil), result.Sigma2Resume.ResumptionID...)
-	c.established(s, fabric, rec)
+	c.established(ctx, s, fabric, rec)
 	return nil
 }
 
@@ -577,7 +580,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 	if err := c.completeEstablishmentOf(s, fabric); err != nil {
 		return err
 	}
-	c.established(s, fabric, ResumptionRecord{
+	c.established(ctx, s, fabric, ResumptionRecord{
 		Peer:                  exchange.PeerAddress{FabricIndex: fabric.Identity.FabricIndex, NodeID: peerNodeID},
 		SharedSecret:          responder.ECDHSharedSecret(),
 		ResumptionID:          responder.ResumptionID(),
@@ -630,7 +633,7 @@ func (c *CASEServer) handOver(s *exchange.Session, fabric Fabric) {
 // CaseServer.ts:217 and :357 at b25ed960, a failure only logged as the CASE
 // client logs it (CaseClient.ts:369-381). The session was handed over
 // already ([CASEServer.handOver]).
-func (c *CASEServer) established(s *exchange.Session, fabric Fabric, rec ResumptionRecord) {
+func (c *CASEServer) established(ctx context.Context, s *exchange.Session, fabric Fabric, rec ResumptionRecord) {
 	c.log.Info("matter.controller.case_server.session",
 		slog.Int("session_id", int(s.ID())), slog.Bool("resumed", s.Resumed()),
 		slog.Int("fabric_index", int(fabric.Identity.FabricIndex)), slog.Uint64("node_id", uint64(s.PeerNodeID())))
@@ -638,7 +641,7 @@ func (c *CASEServer) established(s *exchange.Session, fabric Fabric, rec Resumpt
 		// Saved in the responder's role, also when resumed from a record
 		// the client saved (R2-P7-sec-01).
 		rec.Initiator = false
-		if err := c.cfg.Resumption.SaveResumptionRecord(rec); err != nil {
+		if err := c.cfg.Resumption.SaveResumptionRecord(ctx, rec); err != nil {
 			c.log.Warn("matter.controller.case_server.resumption_save_failed", slog.Any("err", err))
 		}
 	}

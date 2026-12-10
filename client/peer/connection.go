@@ -1809,13 +1809,15 @@ func busyDelayOf(err error) (time.Duration, bool) {
 }
 
 // deleteResumptionRecord forgets the peer's resumption record and reports
-// whether there was one (SessionManager.ts:468-480).
+// whether there was one (SessionManager.ts:468-480). It runs on the
+// connection process's context without its cancellation: the record goes
+// also when the process is ending.
 func (c *connection) deleteResumptionRecord() bool {
 	r := c.p.set.ctx.Resumption
 	if r == nil {
 		return false
 	}
-	ok, err := r.DeleteResumptionRecord(c.p.address)
+	ok, err := r.DeleteResumptionRecord(context.WithoutCancel(c.ctx), c.p.address)
 	if err != nil {
 		c.p.log.Error("matter.controller.peer.resumption_delete_failed", slog.Any("err", err))
 	}

@@ -4,6 +4,7 @@
 package peer
 
 import (
+	"context"
 	"net"
 	"testing"
 
@@ -24,19 +25,19 @@ func TestMemoryStore(t *testing.T) {
 		ReportedSessionParameters: &sessionparams.Parameters{SessionIdleInterval: 800},
 	}
 	for _, e := range []Descriptor{d, {Address: exchange.PeerAddress{FabricIndex: 1, NodeID: 3}}, {Address: exchange.PeerAddress{FabricIndex: 2, NodeID: 1}}} {
-		if err := s.SavePeer(e); err != nil {
+		if err := s.SavePeer(context.Background(), e); err != nil {
 			t.Fatal(err)
 		}
 	}
 	d.OperationalAddress.Port = 1 // the store kept a copy
-	got, err := s.LoadPeers(1)
+	got, err := s.LoadPeers(context.Background(), 1)
 	if err != nil || len(got) != 2 || got[0].Address.NodeID != 3 || got[1].OperationalAddress.Port != 5540 {
 		t.Fatalf("LoadPeers = %+v, %v", got, err)
 	}
-	if err := s.DeletePeer(d.Address); err != nil {
+	if err := s.DeletePeer(context.Background(), d.Address); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.LoadPeers(1); len(got) != 1 || s.Saves() != 3 {
+	if got, _ := s.LoadPeers(context.Background(), 1); len(got) != 1 || s.Saves() != 3 {
 		t.Fatalf("after delete %d peers, %d saves", len(got), s.Saves())
 	}
 }
@@ -45,19 +46,19 @@ func TestMemoryResumptionStore(t *testing.T) {
 	t.Parallel()
 	var s handshake.MemoryResumptionStore
 	addr := exchange.PeerAddress{FabricIndex: 1, NodeID: 9}
-	if ok, _ := s.DeleteResumptionRecord(addr); ok {
+	if ok, _ := s.DeleteResumptionRecord(context.Background(), addr); ok {
 		t.Fatal("deleted a record that does not exist")
 	}
-	if err := s.SaveResumptionRecord(handshake.ResumptionRecord{Peer: addr}); err != nil {
+	if err := s.SaveResumptionRecord(context.Background(), handshake.ResumptionRecord{Peer: addr}); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := s.FindResumptionRecord(addr); !ok {
+	if _, ok, _ := s.FindResumptionRecord(context.Background(), addr); !ok {
 		t.Fatal("saved record not found")
 	}
-	if ok, _ := s.DeleteResumptionRecord(addr); !ok {
+	if ok, _ := s.DeleteResumptionRecord(context.Background(), addr); !ok {
 		t.Fatal("record not deleted")
 	}
-	if _, ok := s.FindResumptionRecord(addr); ok {
+	if _, ok, _ := s.FindResumptionRecord(context.Background(), addr); ok {
 		t.Fatal("deleted record found")
 	}
 }
@@ -72,10 +73,10 @@ func TestStoresImplementTheInterfaces(t *testing.T) {
 	t.Parallel()
 	var s Store = &MemoryStore{}
 	var r handshake.ResumptionStore = &handshake.MemoryResumptionStore{}
-	if _, err := s.LoadPeers(1); err != nil {
+	if _, err := s.LoadPeers(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := r.DeleteResumptionRecord(exchange.PeerAddress{}); ok || err != nil {
+	if ok, err := r.DeleteResumptionRecord(context.Background(), exchange.PeerAddress{}); ok || err != nil {
 		t.Fatal("empty store deleted a record")
 	}
 }

@@ -125,7 +125,7 @@ func TestAddKnownPeerMergeAndCoalescedSave(t *testing.T) {
 		if n := h.store.Saves(); n != before+1 {
 			t.Fatal("an unchanged descriptor was saved")
 		}
-		stored, _ := h.store.LoadPeers(1)
+		stored, _ := h.store.LoadPeers(context.Background(), 1)
 		if len(stored) != 1 || stored[0].OperationalAddress.String() != "[fd00::2]:5540" {
 			t.Fatalf("stored %+v", stored)
 		}
@@ -242,8 +242,8 @@ func TestCloseDeleteAndDisconnect(t *testing.T) {
 		h := newHarness(t, nil)
 		s := h.secureSession(t, 0x20, udpAddr("[fd00::1]:5540"))
 		p := h.set.Adopt(s)
-		_ = h.resume.SaveResumptionRecord(handshake.ResumptionRecord{Peer: testAddr})
-		_ = h.store.SavePeer(p.Descriptor())
+		_ = h.resume.SaveResumptionRecord(context.Background(), handshake.ResumptionRecord{Peer: testAddr})
+		_ = h.store.SavePeer(context.Background(), p.Descriptor())
 		h.udp.drain()
 		p.Delete(context.Background())
 		if d := h.udp.next(t); d.to.String() != "[fd00::1]:5540" {
@@ -252,10 +252,10 @@ func TestCloseDeleteAndDisconnect(t *testing.T) {
 		if !s.IsClosed() || h.set.Has(testAddr) {
 			t.Fatal("Close left the session or the peer")
 		}
-		if _, ok := h.resume.FindResumptionRecord(testAddr); ok {
+		if _, ok, _ := h.resume.FindResumptionRecord(context.Background(), testAddr); ok {
 			t.Fatal("Delete kept the resumption record")
 		}
-		if got, _ := h.store.LoadPeers(1); len(got) != 0 {
+		if got, _ := h.store.LoadPeers(context.Background(), 1); len(got) != 0 {
 			t.Fatal("Delete kept the stored descriptor")
 		}
 		p.Close(context.Background()) // idempotent

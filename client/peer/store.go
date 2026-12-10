@@ -4,6 +4,7 @@
 package peer
 
 import (
+	"context"
 	"slices"
 	"sync"
 
@@ -16,13 +17,16 @@ import (
 // (Peer.ts:99-106, :576-580 at db021da0) for the node layer to persist;
 // here the peer calls the store itself. A store error is logged, never fatal, as
 // matter.js logs a rejected save worker (general/src/util/Multiplex.ts:41-47).
+//
+// Every method takes the caller's context first; a store that does I/O
+// bounds it by ctx.
 type Store interface {
 	// LoadPeers returns the descriptors stored for a fabric.
-	LoadPeers(fabricIndex datatype.FabricIndex) ([]Descriptor, error)
+	LoadPeers(ctx context.Context, fabricIndex datatype.FabricIndex) ([]Descriptor, error)
 	// SavePeer stores d, replacing the peer's earlier descriptor.
-	SavePeer(d Descriptor) error
+	SavePeer(ctx context.Context, d Descriptor) error
 	// DeletePeer removes the peer's descriptor.
-	DeletePeer(addr exchange.PeerAddress) error
+	DeletePeer(ctx context.Context, addr exchange.PeerAddress) error
 }
 
 // MemoryStore is a [Store] in memory. The zero value is ready to use; it
@@ -35,7 +39,7 @@ type MemoryStore struct {
 }
 
 // LoadPeers implements [Store], in node id order.
-func (s *MemoryStore) LoadPeers(fabricIndex datatype.FabricIndex) ([]Descriptor, error) {
+func (s *MemoryStore) LoadPeers(_ context.Context, fabricIndex datatype.FabricIndex) ([]Descriptor, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []Descriptor
@@ -57,7 +61,7 @@ func (s *MemoryStore) LoadPeers(fabricIndex datatype.FabricIndex) ([]Descriptor,
 }
 
 // SavePeer implements [Store].
-func (s *MemoryStore) SavePeer(d Descriptor) error {
+func (s *MemoryStore) SavePeer(_ context.Context, d Descriptor) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.peers == nil {
@@ -69,7 +73,7 @@ func (s *MemoryStore) SavePeer(d Descriptor) error {
 }
 
 // DeletePeer implements [Store].
-func (s *MemoryStore) DeletePeer(addr exchange.PeerAddress) error {
+func (s *MemoryStore) DeletePeer(_ context.Context, addr exchange.PeerAddress) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.peers, addr)
