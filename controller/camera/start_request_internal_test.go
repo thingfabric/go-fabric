@@ -104,3 +104,17 @@ func TestStartRequestRefusalsNameGoFields(t *testing.T) {
 		}
 	}
 }
+
+// TestOwner holds review C #161: an owner is named by OwnerOf, and the
+// zero Owner is no owner, not the name "".
+func TestOwner(t *testing.T) {
+	t.Parallel()
+	o := OwnerOf("conn-1")
+	if o.Name() != "conn-1" || o.IsZero() || o.String() != "conn-1" || o != OwnerOf("conn-1") || o == OwnerOf("conn-2") {
+		t.Fatalf("OwnerOf(conn-1) = %+v", o)
+	}
+	var none Owner
+	if !none.IsZero() || none.Name() != "" || none.String() != "(no owner)" || OwnerOf("") != none {
+		t.Fatalf("the zero Owner = %+v", none)
+	}
+}
