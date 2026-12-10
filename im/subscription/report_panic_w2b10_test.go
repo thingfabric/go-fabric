@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // lockedBufferW2B10 is a log sink the report goroutine and the test share.
@@ -67,7 +68,7 @@ func TestReportSenderPanicDropsTheReportNotTheProcessW2B10(t *testing.T) {
 	t0 := time.Now()
 
 	m.OnAttributeChanged(mkPath(1, 0x0006, 0x0000))
-	m.Tick(ctx, t0.Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(2*time.Second))
 
 	line := logs.String()
 	if !strings.Contains(line, "level=ERROR") ||
@@ -81,7 +82,7 @@ func TestReportSenderPanicDropsTheReportNotTheProcessW2B10(t *testing.T) {
 	}
 
 	m.OnAttributeChanged(mkPath(1, 0x0006, 0x0000))
-	m.Tick(ctx, t0.Add(4*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(4*time.Second))
 	mu.Lock()
 	got := calls
 	mu.Unlock()
@@ -138,7 +139,7 @@ func TestFlushSenderPanicDropsTheFlushNotTheProcessW2B10(t *testing.T) {
 	}
 
 	m.OnAttributeChanged(mkPath(1, 0x0006, 0x0000))
-	m.Tick(ctx, time.Now().Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(2*time.Second))
 	mu.Lock()
 	gotFlushes, gotReports := flushes, reports
 	mu.Unlock()

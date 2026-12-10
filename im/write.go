@@ -284,7 +284,7 @@ func readAttributeData(dec *tlv.Decoder, valueReader AttributeValueReader) (Attr
 type WriteResponse struct {
 	Responses []AttributeStatus
 	// Status is not Success when the interaction ended at a data element
-	// with this status ([HandleWriteRequest]): the elements before it were
+	// with this status ([HandleWrite]): the elements before it were
 	// handled and Responses holds their statuses, the elements after it
 	// were not, and the server answers a StatusResponse with Status in
 	// place of the WriteResponse. matter.js throws a StatusResponseError out
@@ -316,8 +316,22 @@ func (wr WriteResponse) MarshalTLV(enc *tlv.Encoder) {
 	_ = enc.EndContainer()
 }
 
-// HandleWriteRequest dispatches a parsed WriteRequest through d and
-// returns the assembled WriteResponse.
+// WriteOutcome is what [HandleWrite] returns: the response for the wire
+// and the dispatcher's results behind it.
+type WriteOutcome struct {
+	// Response is the WriteResponse for the wire.
+	Response WriteResponse
+	// Results are the results the dispatcher returned for the request's
+	// writes, in the order it returned them, each with the status the
+	// response carries for it and the write's verdict
+	// ([WriteResult.Commit]). A path the interaction answered before the
+	// dispatcher was asked — BUSY, an access refusal, a stale
+	// DataVersion — is in Response only.
+	Results []WriteResult
+}
+
+// HandleWrite dispatches a parsed WriteRequest through d and
+// returns the assembled WriteResponse in a [WriteOutcome].
 //
 // DataVersion mismatch check: mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:254-257 at
@@ -343,27 +357,9 @@ func (wr WriteResponse) MarshalTLV(enc *tlv.Encoder) {
 // ([contract.AuthModePASE]), before AddNOC and after it, mirroring matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:189-191, which
 // keys the implicit Administer grant on the session's auth mode.
-func HandleWriteRequest(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) WriteResponse {
-	return HandleWrite(ctx, d, subject, req).Response
-}
-
-// WriteOutcome is what [HandleWrite] returns: the response for the wire
-// and the dispatcher's results behind it.
-type WriteOutcome struct {
-	// Response is the WriteResponse [HandleWriteRequest] returns.
-	Response WriteResponse
-	// Results are the results the dispatcher returned for the request's
-	// writes, in the order it returned them, each with the status the
-	// response carries for it and the write's verdict
-	// ([WriteResult.Commit]). A path the interaction answered before the
-	// dispatcher was asked — BUSY, an access refusal, a stale
-	// DataVersion — is in Response only.
-	Results []WriteResult
-}
-
-// HandleWrite is [HandleWriteRequest] that returns the dispatcher's
-// results with the response: a transport that reports the written
-// attributes to its subscribers, or settles a host's notifications
+//
+// The outcome carries the dispatcher's results with the response: a
+// transport that reports the written attributes to its subscribers, or settles a host's notifications
 // against the write, reads which attributes changed from
 // [WriteResult.Commit].
 func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) WriteOutcome { //nolint:gocyclo,gocognit,funlen // the write interaction's per-path gates in matter.js order
@@ -696,7 +692,7 @@ func (g *valueGate) wrap(inner WriteAuthorizer) WriteAuthorizer {
 	}
 }
 
-// namesStaleDataVersion is the DataVersion gate of [HandleWriteRequest],
+// namesStaleDataVersion is the DataVersion gate of [HandleWrite],
 // whose comment at the call gives its sources: a write to a concrete
 // endpoint that names a DataVersion other than the cluster's current one
 // is refused with DataVersionMismatch — when the dispatcher reads versions
@@ -938,7 +934,7 @@ func (tx *WriteTransaction) Release() { tx.releaseHolds(nil) }
 
 type writeTransactionKey struct{}
 
-// WithWriteTransaction attaches tx to ctx for [HandleWriteRequest].
+// WithWriteTransaction attaches tx to ctx for [HandleWrite].
 func WithWriteTransaction(ctx context.Context, tx *WriteTransaction) context.Context {
 	return context.WithValue(ctx, writeTransactionKey{}, tx)
 }

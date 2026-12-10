@@ -128,8 +128,8 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 			t.Fatal("the former session's close closed the moved subscription")
 		}
 		m.OnAttributeChanged(supersessionPath)
-		m.Tick(ctx, supersessionT0.Add(time.Second))
-		m.Tick(ctx, supersessionT0.Add(time.Second+sub.SendInterval()))
+		m.tick(ctx, supersessionT0.Add(time.Second)).Wait()
+		m.tick(ctx, supersessionT0.Add(time.Second+sub.SendInterval())).Wait()
 		got := rs.reports()
 		if len(got) != 2 || got[0].session != 2 || got[1].session != 2 {
 			t.Fatalf("reports = %+v; want two, both on the newer session", got)
@@ -197,7 +197,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 			owedAgainUncounted(sub, r)
 		}
 		m.OnAttributeChanged(supersessionPath)
-		m.Tick(ctx, supersessionT0.Add(200*time.Millisecond))
+		m.tick(ctx, supersessionT0.Add(200*time.Millisecond)).Wait()
 
 		got := rs.reports()
 		if len(got) != 4 {
@@ -235,7 +235,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 				owedAgainUncounted(sub, r)
 			}
 		}
-		m.Tick(ctx, supersessionT0.Add(sub.SendInterval()))
+		m.tick(ctx, supersessionT0.Add(sub.SendInterval())).Wait()
 		got := rs.reports()
 		if len(got) != 2 || !got[0].report.KeepAlive || !got[1].report.KeepAlive || got[1].session != 2 {
 			t.Fatalf("reports = %+v; want the keep-alive and its resend on session 2", got)
@@ -254,7 +254,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 			}
 		}
 		m.OnAttributeChanged(supersessionPath)
-		m.Tick(ctx, supersessionT0.Add(time.Second))
+		m.tick(ctx, supersessionT0.Add(time.Second)).Wait()
 		if got := rs.reports(); len(got) != 1 {
 			t.Fatalf("%d reports; want 1", len(got))
 		}
@@ -280,10 +280,10 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 				owedAgainUncounted(sub, r)
 			}
 		}
-		number := log.Append(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)})
+		number := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)}).Number
 		m.OnEventFired(EventFiring{Path: im.ConcreteEventPath{Cluster: 0x28, HasEndpoint: true, HasCluster: true, HasEvent: true}, Number: number, Priority: im.EventPriorityInfo})
 		m.OnAttributeChanged(supersessionPath)
-		m.Tick(ctx, supersessionT0.Add(time.Second))
+		m.tick(ctx, supersessionT0.Add(time.Second)).Wait()
 
 		got := rs.reports()
 		if len(got) != 2 {
@@ -321,14 +321,14 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 				sub.RequeueAttributes(r.Paths)
 			}
 		}
-		number := log.Append(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)})
+		number := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 0, Cluster: 0x28, EventID: 0, Payload: uint8(1)}).Number
 		m.OnEventFired(EventFiring{Path: im.ConcreteEventPath{Cluster: 0x28, HasEndpoint: true, HasCluster: true, HasEvent: true}, Number: number, Priority: im.EventPriorityInfo})
 		m.OnAttributeChanged(supersessionPath)
-		m.Tick(ctx, supersessionT0.Add(time.Second))
+		m.tick(ctx, supersessionT0.Add(time.Second)).Wait()
 		if got := rs.reports(); len(got) != 1 {
 			t.Fatalf("%d reports in the failing pass; want 1 (no resend at once on its own session)", len(got))
 		}
-		m.Tick(ctx, supersessionT0.Add(sub.SendInterval()+time.Second))
+		m.tick(ctx, supersessionT0.Add(sub.SendInterval()+time.Second)).Wait()
 		got := rs.reports()
 		if len(got) != 2 {
 			t.Fatalf("%d reports; want the failed one and the next", len(got))

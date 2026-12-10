@@ -208,9 +208,3 @@ func sendDue(ctx context.Context, sub *Subscription, work dueWork, send ReportSe
 	}
 	sub.revokeReport(work)
 }
-
-// Tick is the test surface for [Manager.tick]: it waits for the reports
-// the tick started, so a test observes them deterministically.
-func (m *Manager) Tick(ctx context.Context, now time.Time) {
-	m.tick(ctx, now).Wait()
-}

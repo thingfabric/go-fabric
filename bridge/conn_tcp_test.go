@@ -241,7 +241,7 @@ func TestTCPRequestRepliedOnSameConnWithoutMRP(t *testing.T) {
 	if n := h.ack.Pending(); n != 0 {
 		t.Fatalf("%d acknowledgement obligations registered for a message over TCP", n)
 	}
-	if n := h.bridge.RunAckPumpOnce(time.Now().Add(time.Hour)); n != 0 {
+	if n := h.bridge.runAckPumpOnce(time.Now().Add(time.Hour)); n != 0 {
 		t.Fatalf("ack pump emitted %d standalone acks for TCP traffic", n)
 	}
 	raw, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID)

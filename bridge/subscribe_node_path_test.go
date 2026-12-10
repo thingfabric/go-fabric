@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -90,7 +91,7 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 
 		changed := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		mgr.OnAttributeChanged(changed)
-		mgr.Tick(t.Context(), now.Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(t.Context(), now.Add(2*time.Second))
 		select {
 		case paths := <-reported:
 			if len(paths) != 1 || paths[0] != changed {
@@ -154,7 +155,7 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 
 		other := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		mgr.OnAttributeChanged(other)
-		mgr.Tick(t.Context(), now.Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(t.Context(), now.Add(2*time.Second))
 		select {
 		case paths := <-reported:
 			t.Fatalf("reported %+v: a path naming another node matched a change of this node", paths)
@@ -163,7 +164,7 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 
 		mine := im.ConcreteAttributePath{Endpoint: 2, Cluster: 0x0008, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		mgr.OnAttributeChanged(mine)
-		mgr.Tick(t.Context(), now.Add(4*time.Second))
+		subscriptionseam.Of(mgr).Tick(t.Context(), now.Add(4*time.Second))
 		select {
 		case paths := <-reported:
 			if len(paths) != 1 || paths[0] != mine {

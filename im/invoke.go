@@ -330,11 +330,24 @@ func readCommandData(dec *tlv.Decoder, fieldsReader CommandFieldsReader) ([]Comm
 	}
 }
 
+// readCommandInvocation reads one CommandDataIB after its opener. Its
+// members are taken by tag in any order, and the CommandFields are decoded
+// once the structure has ended, against the final path: the fields reader
+// picks its decoder by the path, so CommandFields ahead of the
+// CommandPath used to be decoded against the zero path (review #107; the
+// attribute side is R2-P6-wire-0505, [readAttributeData]). matter.js takes
+// the fields by id (packages/types/src/tlv/TlvObject.ts:215-233 at
+// db91886c) and keeps CommandFields as raw TLV
+// (packages/types/src/protocol/types/TlvCommandData.ts:18 TlvAny at db91886c),
+// decoded later with the command's schema. The CommandFields member is
+// replayed from a copy of the decoder taken before it.
 func readCommandInvocation(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (CommandInvocation, error) {
 	var inv CommandInvocation
 	hasPath, hasFields := false, false
+	var fieldsAt tlv.Decoder
 	var later laterErrors
 	for {
+		mark := *dec
 		el, err := dec.Next()
 		if err != nil {
 			return CommandInvocation{}, err
@@ -349,16 +362,8 @@ func readCommandInvocation(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (
 			if !hasPath {
 				return CommandInvocation{}, fmt.Errorf("%w: %w", ErrInvalidInvokeRequest, missingField(tagCmdDataPath, "CommandDataIB.CommandPath"))
 			}
-			if !hasFields && fieldsReader != nil {
-				if err := readAbsentFields(fieldsReader, &inv); err != nil {
-					return CommandInvocation{}, err
-				}
-				// Absent fields are not a payload that failed to decode
-				// (R2-C2-wire-0551 is about the latter); the reject stays
-				// the DecodeStatus a server answers with, and a client
-				// discards the response (decision 535).
-				inv.absentFieldsRejected = inv.fieldsReject != nil
-				inv.fieldsReject = nil
+			if err := finishCommandFields(&inv, hasFields, fieldsAt, fieldsReader); err != nil {
+				return CommandInvocation{}, err
 			}
 			return inv, nil
 		}
@@ -377,9 +382,10 @@ func readCommandInvocation(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (
 			inv.Path = p
 			hasPath = true
 		case tagCmdDataFields:
-			hasFields = true
-			if err := readCommandFields(dec, el, fieldsReader, &inv); err != nil {
-				return CommandInvocation{}, err
+			// Read once the structure ends, with the final path.
+			hasFields, fieldsAt = true, mark
+			if err := skipField(dec, el); err != nil {
+				return CommandInvocation{}, fmt.Errorf("%w: drain fields: %w", ErrInvalidInvokeRequest, err)
 			}
 		case tagCmdDataRef:
 			ref, err := uint16Field(el)
@@ -396,6 +402,32 @@ func readCommandInvocation(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (
 			}
 		}
 	}
+}
+
+// finishCommandFields decodes inv's CommandFields once its path is read:
+// replayed from fieldsAt, the decoder taken before the member, when the
+// CommandDataIB carried them ([readCommandInvocation]), else as absent.
+func finishCommandFields(inv *CommandInvocation, hasFields bool, fieldsAt tlv.Decoder, fieldsReader CommandFieldsReader) error {
+	if hasFields {
+		fel, err := fieldsAt.Next()
+		if err != nil {
+			return fmt.Errorf("%w: fields: %w", ErrInvalidInvokeRequest, err)
+		}
+		return readCommandFields(&fieldsAt, fel, fieldsReader, inv)
+	}
+	if fieldsReader == nil {
+		return nil
+	}
+	if err := readAbsentFields(fieldsReader, inv); err != nil {
+		return err
+	}
+	// Absent fields are not a payload that failed to decode
+	// (R2-C2-wire-0551 is about the latter); the reject stays
+	// the DecodeStatus a server answers with, and a client
+	// discards the response (decision 535).
+	inv.absentFieldsRejected = inv.fieldsReject != nil
+	inv.fieldsReject = nil
+	return nil
 }
 
 // readCommandFields reads the CommandFields element el of inv: the
@@ -588,17 +620,13 @@ type InvokeResponseEntry struct {
 //
 // The wire decoder guarantees every command path carries a cluster and a
 // command, so a "wildcard" here is a path without a concrete endpoint.
-func ValidateInvokeBatch(req InvokeRequest) StatusCode {
-	return ValidateInvokeBatchWithin(req, DefaultMaxPathsPerInvoke)
-}
-
-// ValidateInvokeBatchWithin is [ValidateInvokeBatch] with the node's own
-// MaxPathsPerInvoke in place of [DefaultMaxPathsPerInvoke]; maxPaths 0 is
-// the default. Mirrors matter.js
+//
+// maxPaths is the node's own MaxPathsPerInvoke; 0 is
+// [DefaultMaxPathsPerInvoke]. Mirrors matter.js
 // packages/node/src/node/server/InteractionServer.ts:198
 // (`#maxPathsPerInvoke = node.state.basicInformation.maxPathsPerInvoke ??
 // DEFAULT_MAX_PATHS_PER_INVOKE`) and :1017, the limit the node advertises.
-func ValidateInvokeBatchWithin(req InvokeRequest, maxPaths int) StatusCode {
+func ValidateInvokeBatch(req InvokeRequest, maxPaths int) StatusCode {
 	if maxPaths <= 0 {
 		maxPaths = DefaultMaxPathsPerInvoke
 	}

@@ -871,11 +871,31 @@ func (n *Node) announceInstalled(ctx context.Context, fabricIndex datatype.Fabri
 	if !ok {
 		return false
 	}
-	n.br.AnnounceFabric(ctx, fabricIndex, compressedID, nodeID)
+	n.announceFabric(ctx, fabricIndex, compressedID, nodeID)
 	if c, id, still := n.caseIDs.announceIdentity(fabricIndex); !still || c != compressedID || id != nodeID {
-		n.br.WithdrawFabric(ctx, fabricIndex, compressedID, nodeID)
+		n.withdrawFabric(ctx, fabricIndex, compressedID, nodeID)
 	}
 	return true
+}
+
+// announceFabric publishes the operational record of fabricIndex's
+// identity through the bridge. A publish the advertiser refuses is logged
+// and does not fail the caller: the fabric is committed, and DNS-SD is
+// repeated by the next announcement, a failed AddNOC is not (review #2,
+// decision WB-2).
+func (n *Node) announceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedID [8]byte, nodeID datatype.NodeID) {
+	if err := n.br.AnnounceFabric(ctx, fabricIndex, compressedID, nodeID); err != nil {
+		n.logger.Warn("matter.mdns.fabric_publish_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+	}
+}
+
+// withdrawFabric retracts the operational record of an identity
+// fabricIndex held; a withdraw the advertiser refuses is logged, as
+// [Node.announceFabric] logs a publish.
+func (n *Node) withdrawFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedID [8]byte, nodeID datatype.NodeID) {
+	if err := n.br.WithdrawFabric(ctx, fabricIndex, compressedID, nodeID); err != nil {
+		n.logger.Warn("matter.mdns.fabric_withdraw_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+	}
 }
 
 // fabricLeaving is the cluster's OnFabricLeaving hook: the Leave event,
@@ -910,9 +930,9 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	// that started before (review II, Fable P-3).
 	n.forgetClientPeers(ctx, fabricIndex)
 	if hadIdentity {
-		n.br.WithdrawFabric(ctx, fabricIndex, compressedID, nodeID)
+		n.withdrawFabric(ctx, fabricIndex, compressedID, nodeID)
 	}
-	n.br.EmitFabricRemovedContext(ctx, fabricIndex)
+	n.br.EmitFabricRemoved(ctx, fabricIndex)
 	// The removed fabric's fabric-sensitive events leave the log
 	// (FabricScopedDataHandler.ts:114-170 at db91886c).
 	if log := n.br.EventLog(); log != nil {
@@ -1066,7 +1086,7 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 		// kept here, a failed read being one a later read may serve
 		// (judgement; fix-fxo-node Q3, Fable D3).
 		if c, nd, ok := n.caseIDs.forget(fabricIndex); ok {
-			n.br.WithdrawFabric(ctx, fabricIndex, c, nd)
+			n.withdrawFabric(ctx, fabricIndex, c, nd)
 		}
 	}
 	// The identity moved first: a handshake from here on runs under the
@@ -1091,9 +1111,9 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 	}
 	if newCompressed, newNode, ok := n.caseIDs.announceIdentity(fabricIndex); ok && (!hadOld || newCompressed != oldCompressed || newNode != oldNode) {
 		if hadOld {
-			n.br.WithdrawFabric(ctx, fabricIndex, oldCompressed, oldNode)
+			n.withdrawFabric(ctx, fabricIndex, oldCompressed, oldNode)
 		}
-		n.br.AnnounceFabric(ctx, fabricIndex, newCompressed, newNode)
+		n.announceFabric(ctx, fabricIndex, newCompressed, newNode)
 	}
 	n.br.CloseFabricSessionsAfterUpdate(ctx, fabricIndex)
 }

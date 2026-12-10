@@ -157,7 +157,7 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 	}
 	for _, tc := range cases {
 		d := &groupFakeDispatcher{deny: tc.deny}
-		if got := HandleGroupInvokeRequest(groupCtx(tc.members...), d, contract.SubjectOf(groupCtx(tc.members...)), tc.req, tc.timed); got != tc.want {
+		if got := HandleGroupInvoke(groupCtx(tc.members...), d, contract.SubjectOf(groupCtx(tc.members...)), tc.req, tc.timed).Status; got != tc.want {
 			t.Errorf("%s: status %v, want %v", tc.name, got, tc.want)
 		}
 		if !slices.Equal(d.invoked, tc.ran) {
@@ -168,7 +168,7 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 	// The command's own privilege is what the Group subject is checked
 	// for (#wildcardTargetOf: limits.writeLevel).
 	d := &groupFakeDispatcher{}
-	HandleGroupInvokeRequest(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 1)}}, nil)
+	HandleGroupInvoke(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 1)}}, nil)
 	if !slices.Equal(d.acl, []uint8{4}) {
 		t.Errorf("privileges checked = %v, want the command's Manage (4)", d.acl)
 	}
@@ -176,7 +176,7 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 	// No Group subject in the context, or a dispatcher that cannot
 	// authorize a wildcard command: nothing runs.
 	d = &groupFakeDispatcher{}
-	HandleGroupInvokeRequest(context.Background(), d, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7}, InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
+	HandleGroupInvoke(context.Background(), d, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7}, InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
 	if len(d.invoked) != 0 {
 		t.Error("a group invoke without a Group subject ran")
 	}
@@ -211,17 +211,17 @@ func TestGroupInteractionsFailClosed(t *testing.T) {
 	}
 	inner := &groupFakeDispatcher{}
 	d := noACL{AuthorizingInvoker: inner, AuthorizingWriter: inner, Dispatcher: plainDispatcher{}}
-	HandleGroupInvokeRequest(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), toggle, nil)
+	HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), toggle, nil)
 	if len(inner.invoked) != 0 {
 		t.Errorf("ran on %v though the access check grants nothing", inner.invoked)
 	}
-	HandleGroupWriteRequest(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}}}})
+	HandleGroupWrite(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}}}})
 	if len(inner.written) != 0 {
 		t.Errorf("wrote on %v though the access check grants nothing", inner.written)
 	}
 	// A Group subject without a fabric is denied as well.
 	d2 := &groupFakeDispatcher{}
-	HandleGroupInvokeRequest(context.Background(), d2, contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}}, toggle, nil)
+	HandleGroupInvoke(context.Background(), d2, contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}}, toggle, nil)
 	if len(d2.invoked) != 0 {
 		t.Errorf("ran on %v without a fabric", d2.invoked)
 	}
@@ -264,7 +264,7 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 	}
 	for _, tc := range cases {
 		d := &groupFakeDispatcher{deny: tc.deny}
-		if got := HandleGroupWriteRequest(groupCtx(tc.members...), d, contract.SubjectOf(groupCtx(tc.members...)), tc.req); got != tc.want {
+		if got := HandleGroupWrite(groupCtx(tc.members...), d, contract.SubjectOf(groupCtx(tc.members...)), tc.req).Status; got != tc.want {
 			t.Errorf("%s: status %v, want %v", tc.name, got, tc.want)
 		}
 		if !slices.Equal(d.written, tc.wrote) {
@@ -276,7 +276,7 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 			}
 		}
 	}
-	if got := HandleGroupWriteRequest(context.Background(), &groupFakeDispatcher{}, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7, FabricFiltered: true}, WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}); got != StatusSuccess {
+	if got := HandleGroupWrite(context.Background(), &groupFakeDispatcher{}, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7, FabricFiltered: true}, WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}).Status; got != StatusSuccess {
 		t.Errorf("write without a Group subject: %v", got)
 	}
 }
@@ -343,7 +343,7 @@ func TestGroupWriteIsNeverTimed(t *testing.T) {
 	t.Parallel()
 	attr := AttributeWrite{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}}
 	d := &groupFakeDispatcher{}
-	if got := HandleGroupWriteRequest(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}); got != StatusSuccess {
+	if got := HandleGroupWrite(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}).Status; got != StatusSuccess {
 		t.Fatalf("group write: status %v, want Success", got)
 	}
 	if !d.timedStamp.known || d.timedStamp.timed {

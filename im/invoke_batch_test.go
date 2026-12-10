@@ -93,7 +93,7 @@ func TestValidateInvokeBatch(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := ValidateInvokeBatch(tc.req); got != tc.want {
+			if got := ValidateInvokeBatch(tc.req, DefaultMaxPathsPerInvoke); got != tc.want {
 				t.Fatalf("ValidateInvokeBatch = %v, want %v", got, tc.want)
 			}
 		})
@@ -126,10 +126,10 @@ func batchOfN(n int) InvokeRequest {
 // command being otherwise well-formed.
 func TestValidateInvokeBatch_MaxPathsPerInvoke(t *testing.T) {
 	t.Parallel()
-	if got := ValidateInvokeBatch(batchOfN(DefaultMaxPathsPerInvoke)); got != StatusSuccess {
+	if got := ValidateInvokeBatch(batchOfN(DefaultMaxPathsPerInvoke), DefaultMaxPathsPerInvoke); got != StatusSuccess {
 		t.Errorf("batch of %d (at ceiling): got %v, want StatusSuccess", DefaultMaxPathsPerInvoke, got)
 	}
-	if got := ValidateInvokeBatch(batchOfN(DefaultMaxPathsPerInvoke + 1)); got != StatusInvalidAction {
+	if got := ValidateInvokeBatch(batchOfN(DefaultMaxPathsPerInvoke+1), DefaultMaxPathsPerInvoke); got != StatusInvalidAction {
 		t.Errorf("batch of %d (over ceiling): got %v, want StatusInvalidAction", DefaultMaxPathsPerInvoke+1, got)
 	}
 }

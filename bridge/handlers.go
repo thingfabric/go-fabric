@@ -1559,18 +1559,39 @@ func (a *CaseAdapter) ProcessSigma2Resume(_ []byte) (reply mrp.HandshakeReply, e
 // `manager.Get` directly would fail because Get returns
 // `(*Entry, error)`. The adapter unwraps to `(*channel.Session, bool)`.
 //
-// It carries the [SessionDescriptorResolver] [Bridge.Start] requires once
-// its closure is supplied ([OperationalSessionLookup.WithDescriptorResolver]);
-// the method is there unconditionally, so Start asks the adapter whether it
-// is wired ([OperationalSessionLookup.DescriptorResolutionWired]).
+// The [SessionDescriptorResolver] [Bridge.Start] requires is a
+// constructor argument ([NewOperationalSessionLookup]); the optional
+// capabilities are the [SessionResolvers] it is built with, and each
+// answers ok false (or does nothing) when its closure is absent (review
+// #27).
 type OperationalSessionLookup struct {
 	get           func(sessionID datatype.SessionID) (*channel.Session, bool)
 	descriptorFor func(sessionID datatype.SessionID) (SessionDescriptor, bool)
-	intervalFor   func(sessionID datatype.SessionID, now time.Time) (time.Duration, bool)
-	transportsFor func(sessionID datatype.SessionID) (uint16, uint32, bool)
-	scheduleFor   func(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool)
-	markRx        func(sessionID datatype.SessionID)
-	markTx        func(sessionID datatype.SessionID)
+	opt           SessionResolvers
+}
+
+// SessionResolvers are the optional capabilities of an
+// [OperationalSessionLookup]. Each field may be nil: the capability then
+// answers ok false — the bridge falls back as the capability's interface
+// describes — or, for the activity markers, does nothing.
+type SessionResolvers struct {
+	// RetransmitInterval answers [SessionRetransmitIntervalResolver]: the
+	// peer-appropriate MRP base interval of a known session (typically
+	// [operational.Entry.RetransmitBaseInterval]), (0, false) for an
+	// unknown one.
+	RetransmitInterval func(sessionID datatype.SessionID, now time.Time) (time.Duration, bool)
+	// Transport answers [SessionTransportResolver]: the peer's
+	// SupportedTransports bitmap and MaxTcpMessageSize
+	// ([operational.Entry.PeerTransportParameters]).
+	Transport func(sessionID datatype.SessionID) (transports uint16, maxTCPMessageSize uint32, ok bool)
+	// PeerSchedule answers [SessionPeerScheduleResolver]: a known
+	// session's peer MRP schedule ([operational.Entry.PeerMRPSchedule]).
+	PeerSchedule func(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool)
+	// MarkActiveRx and MarkActiveTx are [SessionActivityMarker]: they
+	// resolve the operational entry and call its MarkActiveRx /
+	// MarkActiveTx (an unknown session is a no-op).
+	MarkActiveRx func(sessionID datatype.SessionID)
+	MarkActiveTx func(sessionID datatype.SessionID)
 }
 
 // SessionRetransmitIntervalResolver is an optional capability a
@@ -1602,18 +1623,34 @@ type SessionActivityMarker interface {
 	MarkActiveTx(sessionID datatype.SessionID)
 }
 
-// NewOperationalSessionLookup builds the adapter. The `get` closure
-// typically wraps an [operational.Manager.Get] call:
+// NewOperationalSessionLookup builds the adapter. get turns a session id
+// into its session, typically over [operational.Manager.Get]; descriptorFor
+// is the [SessionDescriptorResolver] [Bridge.Start] requires — it answers a
+// known session's [SessionDescriptor] from one read of its operational
+// entry and (SessionDescriptor{}, false) for an unknown one. Both are
+// required: a nil get is an error wrapping [ErrSessionLookupMissing], a
+// nil descriptorFor one wrapping [ErrSessionDescriptorResolverMissing].
+// opt carries the optional capabilities.
 //
-//	NewOperationalSessionLookup(func(id uint16) (*channel.Session, bool) {
+//	lookup, err := NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
 //	    e, err := mgr.Get(id)
 //	    if err != nil {
 //	        return nil, false
 //	    }
 //	    return e.Session, true
-//	})
-func NewOperationalSessionLookup(get func(sessionID datatype.SessionID) (*channel.Session, bool)) *OperationalSessionLookup {
-	return &OperationalSessionLookup{get: get}
+//	}, describe, bridge.SessionResolvers{Transport: transportsOf})
+func NewOperationalSessionLookup(
+	get func(sessionID datatype.SessionID) (*channel.Session, bool),
+	descriptorFor func(sessionID datatype.SessionID) (SessionDescriptor, bool),
+	opt SessionResolvers,
+) (*OperationalSessionLookup, error) {
+	if get == nil {
+		return nil, fmt.Errorf("bridge: NewOperationalSessionLookup without a session getter: %w", ErrSessionLookupMissing)
+	}
+	if descriptorFor == nil {
+		return nil, fmt.Errorf("bridge: NewOperationalSessionLookup without a descriptor resolver: %w", ErrSessionDescriptorResolverMissing)
+	}
+	return &OperationalSessionLookup{get: get, descriptorFor: descriptorFor, opt: opt}, nil
 }
 
 // Lookup implements [SessionLookup].
@@ -1624,39 +1661,14 @@ func (l *OperationalSessionLookup) Lookup(sessionID datatype.SessionID) (*channe
 	return l.get(sessionID)
 }
 
-// WithRetransmitIntervalResolver wires the optional
-// RetransmitBaseInterval side of the adapter. Pass a closure that
-// resolves the peer-appropriate MRP base interval (typically
-// `operational.Entry.RetransmitBaseInterval`) for known sessions and
-// returns `(0, false)` for unknown ones. Returns the receiver so
-// callers can chain.
-func (l *OperationalSessionLookup) WithRetransmitIntervalResolver(intervalFor func(sessionID datatype.SessionID, now time.Time) (time.Duration, bool)) *OperationalSessionLookup {
-	if l == nil {
-		return nil
-	}
-	l.intervalFor = intervalFor
-	return l
-}
-
-// WithTransportResolver installs the closure [OperationalSessionLookup.TransportParametersFor]
-// answers from: the peer's SupportedTransports bitmap and MaxTcpMessageSize
-// a host keeps on its operational entry ([operational.Entry.PeerTransportParameters]).
-func (l *OperationalSessionLookup) WithTransportResolver(transportsFor func(sessionID datatype.SessionID) (uint16, uint32, bool)) *OperationalSessionLookup {
-	if l == nil {
-		return nil
-	}
-	l.transportsFor = transportsFor
-	return l
-}
-
 // TransportParametersFor implements [SessionTransportResolver]. Returns
-// (0, 0, false) when no resolver closure was supplied or the session is
-// unknown.
+// (0, 0, false) when the adapter was built without
+// [SessionResolvers.Transport] or the session is unknown.
 func (l *OperationalSessionLookup) TransportParametersFor(sessionID datatype.SessionID) (transports uint16, maxTCPMessageSize uint32, ok bool) {
-	if l == nil || l.transportsFor == nil {
+	if l == nil || l.opt.Transport == nil {
 		return 0, 0, false
 	}
-	return l.transportsFor(sessionID)
+	return l.opt.Transport(sessionID)
 }
 
 // SessionPeerScheduleResolver is an optional capability a [SessionLookup]
@@ -1673,65 +1685,40 @@ type SessionPeerScheduleResolver interface {
 	PeerMRPSchedule(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool)
 }
 
-// WithPeerScheduleResolver wires the optional PeerMRPSchedule side of the
-// adapter ([SessionPeerScheduleResolver]). Pass a closure answering a known
-// session's schedule with ok true. Returns the receiver so callers can
-// chain.
-func (l *OperationalSessionLookup) WithPeerScheduleResolver(scheduleFor func(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool)) *OperationalSessionLookup {
-	if l == nil {
-		return nil
-	}
-	l.scheduleFor = scheduleFor
-	return l
-}
-
 // PeerMRPSchedule implements [SessionPeerScheduleResolver]. ok is false
-// when the adapter was built without a schedule closure or the session
-// is unknown.
+// when the adapter was built without [SessionResolvers.PeerSchedule] or
+// the session is unknown.
 func (l *OperationalSessionLookup) PeerMRPSchedule(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool) {
-	if l == nil || l.scheduleFor == nil {
+	if l == nil || l.opt.PeerSchedule == nil {
 		return 0, 0, 0, false, false
 	}
-	return l.scheduleFor(sessionID)
+	return l.opt.PeerSchedule(sessionID)
 }
 
 // RetransmitBaseInterval implements [SessionRetransmitIntervalResolver].
-// Returns (0, false) when the adapter was built without an interval
-// resolver closure.
+// Returns (0, false) when the adapter was built without
+// [SessionResolvers.RetransmitInterval].
 func (l *OperationalSessionLookup) RetransmitBaseInterval(sessionID datatype.SessionID, now time.Time) (time.Duration, bool) {
-	if l == nil || l.intervalFor == nil {
+	if l == nil || l.opt.RetransmitInterval == nil {
 		return 0, false
 	}
-	return l.intervalFor(sessionID, now)
-}
-
-// WithActivityMarkers wires the optional [SessionActivityMarker] side of
-// the adapter. Pass closures that resolve the operational entry and call
-// its MarkActiveRx / MarkActiveTx (unknown sessions are a no-op).
-// Returns the receiver so callers can chain.
-func (l *OperationalSessionLookup) WithActivityMarkers(markRx, markTx func(sessionID datatype.SessionID)) *OperationalSessionLookup {
-	if l == nil {
-		return nil
-	}
-	l.markRx = markRx
-	l.markTx = markTx
-	return l
+	return l.opt.RetransmitInterval(sessionID, now)
 }
 
 // MarkActiveRx implements [SessionActivityMarker]. No-op when the
-// adapter was built without activity-marker closures.
+// adapter was built without [SessionResolvers.MarkActiveRx].
 func (l *OperationalSessionLookup) MarkActiveRx(sessionID datatype.SessionID) {
-	if l == nil || l.markRx == nil {
+	if l == nil || l.opt.MarkActiveRx == nil {
 		return
 	}
-	l.markRx(sessionID)
+	l.opt.MarkActiveRx(sessionID)
 }
 
 // MarkActiveTx implements [SessionActivityMarker]. No-op when the
-// adapter was built without activity-marker closures.
+// adapter was built without [SessionResolvers.MarkActiveTx].
 func (l *OperationalSessionLookup) MarkActiveTx(sessionID datatype.SessionID) {
-	if l == nil || l.markTx == nil {
+	if l == nil || l.opt.MarkActiveTx == nil {
 		return
 	}
-	l.markTx(sessionID)
+	l.opt.MarkActiveTx(sessionID)
 }

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // transitioningServer is a LevelControl-shaped server that reports
@@ -128,7 +129,7 @@ func TestCommandLeavesSelfReportedAttributesToTheServer(t *testing.T) {
 		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: contract.AuthModePASE}, req)
 		b.reportInvokeChanges(context.Background(), d, before)
 
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 		spy.mu.Lock()
 		defer spy.mu.Unlock()
 		if len(spy.calls) != 1 || len(spy.calls[0]) != 1 || spy.calls[0][0] != onLevel {

@@ -17,6 +17,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // TestInvokeDelayReportDataDefersSubscriptions: an InvokeRequest's
@@ -60,13 +61,13 @@ func TestInvokeDelayReportDataDefersSubscriptions(t *testing.T) {
 		b.deferReportsFor(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), deferDispatcher{}, toggle(7))
 		mgr.OnAttributeChanged(path(7))
 		mgr.OnAttributeChanged(path(8))
-		mgr.Tick(context.Background(), start.Add(500*time.Millisecond))
+		subscriptionseam.Of(mgr).Tick(context.Background(), start.Add(500*time.Millisecond))
 		mu.Lock()
 		if reported[held.ID] != 0 || reported[free.ID] != 1 {
 			t.Errorf("at 0.5 s: reports %v, want only the other endpoint's subscription", reported)
 		}
 		mu.Unlock()
-		mgr.Tick(context.Background(), start.Add(1100*time.Millisecond))
+		subscriptionseam.Of(mgr).Tick(context.Background(), start.Add(1100*time.Millisecond))
 		mu.Lock()
 		defer mu.Unlock()
 		if reported[held.ID] != 1 {

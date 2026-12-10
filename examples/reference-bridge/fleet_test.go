@@ -50,6 +50,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -194,7 +195,7 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 			// Drive the engine with a wall-clock offset rather than waiting:
 			// Subscribe stamps lastReport at admission; a tick well past it
 			// drains the dirty paths whatever floor applies.
-			mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+			subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 
 			paths := spy.reported()
 			if len(paths) != 1 {

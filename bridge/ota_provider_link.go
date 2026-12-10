@@ -227,7 +227,9 @@ func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumb
 	if err := ex.Send(ctx, im.InteractionModelProtocolID, im.OpcodeInvokeRequest, payload); err != nil {
 		return nil, err
 	}
-	waitCtx, cancel := clock.WithTimeout(ctx, s.b.clk(), s.b.chunkStatusResponseTimeout(ex.route(), s.link.sessionID))
+	// The response time is the receive's own timer: only it reports the
+	// peer lost (bdx.ErrPeerMessageMissing, review #113).
+	waitCtx, cancel := clock.WithTimeoutCause(ctx, s.b.clk(), s.b.chunkStatusResponseTimeout(ex.route(), s.link.sessionID), bdx.ErrPeerMessageMissing)
 	defer cancel()
 	for {
 		msg, err := ex.Receive(waitCtx)
@@ -859,21 +861,24 @@ func (e *initiatedSecureExchange) isBDX() bool {
 	return e.protocol.Load() == uint32(bdx.ProtocolID)+1
 }
 
-// Receive implements [bdx.Exchange]. When ctx's deadline passes before a
-// message arrived on an exchange this node opened, and the peer never sent
-// one on it, the peer is lost as on a give-up of a message the exchange
-// sent ([Bridge.handleInitiatedPeerLoss]) — over MRP an acknowledged send
-// has counted the acknowledgement, so this reports where no MRP runs. The
-// deadline is the caller's: the response time of a command
-// ([PeerSession.Invoke]), the BDX idle timeout (bdx.Messenger.Next). A
-// cancelled ctx is no evidence of the peer and reports nothing, nor does an
-// exchange the peer opened (responder). A deadline the caller's context
-// inherits from further up is not told apart from the receive's own, where
-// matter.js reports only its own timer; and [initiatedSecureExchange.Send]
-// returns before the acknowledgement, where matter.js's send awaits it
-// (MessageExchange.ts:852 at db91886c), so an inherited deadline shorter
-// than the MRP schedule would report a peer MRP has not given up on. No
-// caller in the module passes one: the deadlines are the receive's own.
+// Receive implements [bdx.Exchange]. When the receive's own response timer
+// ends ctx — its cause is [bdx.ErrPeerMessageMissing] — before a message
+// arrived on an exchange this node opened, and the peer never sent one on
+// it, the peer is lost as on a give-up of a message the exchange sent
+// ([Bridge.handleInitiatedPeerLoss]) — over MRP an acknowledged send has
+// counted the acknowledgement, so this reports where no MRP runs. The own
+// timer is the one the receiver starts for the wait: the response time of
+// a command ([PeerSession.Invoke]), the BDX idle timeout
+// (bdx.Messenger.Next). A deadline ctx inherits from further up, and a
+// cancelled ctx, are no evidence of the peer and report nothing, nor does
+// an exchange the peer opened (responder) — review #113. matter.js reports
+// peer loss by the class of the abort's cause (MessageExchange.ts:886-887
+// at db91886c, causedBy TransientPeerCommunicationError), and its own
+// timer is the one source of that class in nextMessage (:914-916,
+// PeerMessageMissingError); a caller's abort rejects with its own reason
+// and reports nothing unless that reason is of that class or carries
+// one in its cause chain (causedBy, packages/general/src/util/Error.ts:58-81
+// at db91886c: instanceof :63-67, the cause chain :69).
 // Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:882-892 at db91886c
 // (nextMessage: peerLost on a TransientPeerCommunicationError under #reportsPeerLoss),
 // packages/protocol/src/protocol/MessageExchange.ts:670-681 at db91886c
@@ -887,11 +892,10 @@ func (e *initiatedSecureExchange) Receive(ctx context.Context) (bdx.Message, err
 	case <-e.done:
 		return bdx.Message{}, e.closedErr()
 	case <-ctx.Done():
-		err := ctx.Err()
-		if errors.Is(err, context.DeadlineExceeded) && !e.responder && e.received.Load() == 0 {
+		if errors.Is(context.Cause(ctx), bdx.ErrPeerMessageMissing) && !e.responder && e.received.Load() == 0 {
 			e.b.receiveTimedOut(e)
 		}
-		return bdx.Message{}, err
+		return bdx.Message{}, ctx.Err()
 	}
 }
 
@@ -956,7 +960,7 @@ func (e *initiatedSecureExchange) Close() error {
 			e.b.resumption.initiated.CompareAndDelete(key, e)
 		}
 		e.b.expediteDuplicateAck(e.sessionID, e.exchangeID, !e.responder)
-		e.b.RunAckPumpOnce(e.b.clk().Now())
+		e.b.runAckPumpOnce(e.b.clk().Now())
 	})
 	return nil
 }

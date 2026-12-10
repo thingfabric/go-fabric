@@ -146,17 +146,17 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 			e, err := mgr.Get(datatype.SessionID(id))
 			return e, err == nil && e != nil
 		}
-		b.AttachSessionLookup(NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
+		b.AttachSessionLookup(mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
 			if e, ok := get(uint16(id)); ok {
 				return e.Session, true
 			}
 			return nil, false
-		}).WithDescriptorResolver(func(id datatype.SessionID) (SessionDescriptor, bool) {
+		}, func(id datatype.SessionID) (SessionDescriptor, bool) {
 			if e, ok := get(uint16(id)); ok && e.Session != nil {
 				return entryDescriptor(e), true
 			}
 			return SessionDescriptor{}, false
-		}))
+		}, SessionResolvers{}))
 
 		// The commissioning's PASE session, adopted onto the fabric by AddNOC,
 		// and the CASE session CommissioningComplete arrives on.

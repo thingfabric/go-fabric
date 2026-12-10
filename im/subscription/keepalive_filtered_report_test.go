@@ -29,6 +29,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // firstReports ticks the bench once a second up to until and returns the
@@ -126,10 +127,10 @@ func TestKeepAliveAndAReportThatSendsNothing(t *testing.T) {
 		}
 		start := time.Unix(1_800_000_000, 0)
 		sub.TouchLastReport(start)
-		n := log.Append(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: switchCluster, EventID: initialPress})
+		n := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: switchCluster, EventID: initialPress}).Number
 		m.OnEventFired(subscription.EventFiring{Path: press, Number: n, Priority: im.EventPriorityInfo})
 		for now = time.Second; now <= 50*time.Second; now += time.Second {
-			m.Tick(context.Background(), start.Add(now))
+			subscriptionseam.Of(m).Tick(context.Background(), start.Add(now))
 		}
 		if len(keepAlives) != 1 || keepAlives[0] != 48*time.Second {
 			t.Fatalf("keep-alives at %v, want one at 48s", keepAlives)

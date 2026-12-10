@@ -92,7 +92,7 @@ func TestEventDrainThatSendsNothingIsNoReport(t *testing.T) {
 		}
 		t0 := time.Unix(1_800_000_000, 0)
 		sub.TouchLastReport(t0)
-		n := log.Append(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: 0x003B, EventID: 0x01})
+		n := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: 0x003B, EventID: 0x01}).Number
 		m.OnEventFired(EventFiring{Path: eventPath, Number: n, Priority: im.EventPriorityInfo})
 		now := t0.Add(11 * time.Second)
 		if work, due := sub.drainDue(now, log, false); !due || len(work.events) != 1 {

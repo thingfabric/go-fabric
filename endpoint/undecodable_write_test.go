@@ -40,7 +40,7 @@ func TestUndecodableValueReachesNoServer(t *testing.T) {
 
 	d, srv = newDispatcher()
 	good := im.AttributeValue{Value: []ownedEntry{{1, 2}}}
-	wr := im.HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), im.WriteRequest{Writes: []im.AttributeWrite{{Path: path, Value: good}, {Path: path, Value: bad}}})
+	wr := im.HandleWrite(ctx, d, contract.SubjectOf(ctx), im.WriteRequest{Writes: []im.AttributeWrite{{Path: path, Value: good}, {Path: path, Value: bad}}}).Response
 	if wr.Status != im.StatusFailure || len(wr.Responses) != 1 || wr.Responses[0].Status.Status != im.StatusSuccess {
 		t.Errorf("unicast: status %v responses %+v, want FAILURE after the first data's SUCCESS", wr.Status, wr.Responses)
 	}

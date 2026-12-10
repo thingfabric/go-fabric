@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // quietMeterRig is a started bridge with one metering endpoint, on a fake
@@ -83,7 +84,7 @@ func (r *quietMeterRig) version() datatype.DataVersion {
 // report of the rig's path went out.
 func (r *quietMeterRig) reportsPath(t *testing.T) bool {
 	t.Helper()
-	r.mgr.Tick(t.Context(), r.clk.Now())
+	subscriptionseam.Of(r.mgr).Tick(t.Context(), r.clk.Now())
 	for {
 		select {
 		case paths := <-r.reported:

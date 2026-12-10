@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // ---- helpers ----
@@ -488,7 +489,7 @@ func TestOnAttributeChanged_NoMatchingPath_NoEffect(t *testing.T) {
 
 	// First Tick: lastReport is zero so MaxInterval fires immediately as a
 	// keepalive. Drain it so subsequent checks are clean.
-	m.Tick(ctx, t0)
+	subscriptionseam.Of(m).Tick(ctx, t0)
 	for len(ch) > 0 {
 		<-ch
 	}
@@ -497,7 +498,7 @@ func TestOnAttributeChanged_NoMatchingPath_NoEffect(t *testing.T) {
 	m.OnAttributeChanged(mkPath(2, 0x0300, 0x0001))
 
 	// Tick well within MaxIntervalCeiling (60 s): no keepalive, no dirty match.
-	m.Tick(ctx, t0.Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(2*time.Second))
 
 	if len(ch) != 0 {
 		t.Fatalf("got %d reporter calls, want 0 (non-matching path)", len(ch))
@@ -522,7 +523,7 @@ func TestOnAttributeChanged_MatchingPath_MarksDirty(t *testing.T) {
 	ctx := context.Background()
 	t0 := time.Now()
 	// First tick: MinInterval hasn't elapsed (lastReport = zero → elapsed immediately).
-	m.Tick(ctx, t0.Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(2*time.Second))
 
 	select {
 	case call := <-ch:
@@ -556,7 +557,7 @@ func TestWildcardPath_NoEndpoint_MatchesAllEndpoints(t *testing.T) {
 	m.OnAttributeChanged(mkPath(5, 0x0006, 0x0000))
 
 	ctx := context.Background()
-	m.Tick(ctx, time.Now().Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(2*time.Second))
 
 	select {
 	case call := <-ch:
@@ -583,7 +584,7 @@ func TestFullWildcard_MatchesAnyPath(t *testing.T) {
 	m.OnAttributeChanged(mkPath(99, 0xFFFF, 0xAAAA))
 
 	ctx := context.Background()
-	m.Tick(ctx, time.Now().Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(2*time.Second))
 
 	if len(ch) == 0 {
 		t.Fatal("Reporter not called for full-wildcard subscription")
@@ -611,7 +612,7 @@ func TestTick_MinIntervalNotElapsed_DirtyPathsRetained(t *testing.T) {
 	ctx := context.Background()
 	// First Tick sets lastReport (via keepalive because MaxInterval elapsed on a fresh sub).
 	t0 := time.Now()
-	m.Tick(ctx, t0)
+	subscriptionseam.Of(m).Tick(ctx, t0)
 	// Drain the keepalive call if any.
 	for len(ch) > 0 {
 		<-ch
@@ -619,7 +620,7 @@ func TestTick_MinIntervalNotElapsed_DirtyPathsRetained(t *testing.T) {
 
 	// Now mark dirty and tick before MinInterval elapses.
 	m.OnAttributeChanged(subscribedPath)
-	m.Tick(ctx, t0.Add(1*time.Second)) // only 1 s elapsed, floor is 5 s
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(1*time.Second)) // only 1 s elapsed, floor is 5 s
 
 	if len(ch) != 0 {
 		t.Fatalf("Reporter called prematurely: got %d calls, want 0", len(ch))
@@ -647,7 +648,7 @@ func TestTick_MinIntervalElapsed_ReporterCalledWithDirtyPaths(t *testing.T) {
 	t0 := time.Now()
 
 	m.OnAttributeChanged(subscribedPath)
-	m.Tick(ctx, t0.Add(2*time.Second)) // 2 s > MinIntervalFloor(1 s)
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(2*time.Second)) // 2 s > MinIntervalFloor(1 s)
 
 	select {
 	case call := <-ch:
@@ -681,13 +682,13 @@ func TestTick_AfterDirtyReport_PendingDirtyEmpty(t *testing.T) {
 	t0 := time.Now()
 
 	m.OnAttributeChanged(subscribedPath)
-	m.Tick(ctx, t0.Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(2*time.Second))
 
 	// Consume reporter call.
 	<-ch
 
 	// Second Tick shortly after: no new dirty paths, MaxInterval not elapsed → no call.
-	m.Tick(ctx, t0.Add(3*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(3*time.Second))
 	if len(ch) != 0 {
 		t.Fatalf("Reporter called again unexpectedly: %d calls", len(ch))
 	}
@@ -711,7 +712,7 @@ func TestTick_MaxIntervalElapsed_KeepAlive_NilPaths(t *testing.T) {
 
 	ctx := context.Background()
 	// Tick far past MaxIntervalCeiling (5 s), no dirty paths.
-	m.Tick(ctx, time.Now().Add(10*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(10*time.Second))
 
 	select {
 	case call := <-ch:
@@ -754,19 +755,19 @@ func TestTick_Heartbeat_FiresAtSendInterval(t *testing.T) {
 	// — would arrive at chip-tool
 	// before the bridge's initial-report-stream completes and trip
 	// the MRP "Dropping message without piggyback ack" race.
-	m.Tick(ctx, t0)
+	subscriptionseam.Of(m).Tick(ctx, t0)
 	if len(ch) != 0 {
 		t.Errorf("got %d reporter calls at t0, want 0 (lastReport pre-stamped by Subscribe)", len(ch))
 	}
 
 	// Tick at +7 s: under 8 s sendInterval → no keep-alive.
-	m.Tick(ctx, t0.Add(7*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(7*time.Second))
 	if len(ch) != 0 {
 		t.Errorf("got %d reporter calls at t+7s, want 0 (under sendInterval=8s)", len(ch))
 	}
 
 	// Tick at +9 s: sendInterval has elapsed → keep-alive must fire.
-	m.Tick(ctx, t0.Add(9*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(9*time.Second))
 	select {
 	case call := <-ch:
 		if call.paths != nil {
@@ -798,19 +799,19 @@ func TestTick_Heartbeat_HonorsMinIntervalFloor(t *testing.T) {
 	t0 := time.Now()
 
 	// Drain initial keep-alive.
-	m.Tick(ctx, t0)
+	subscriptionseam.Of(m).Tick(ctx, t0)
 	for len(ch) > 0 {
 		<-ch
 	}
 
 	// At +8 s: 8 < floor=10 → no keep-alive.
-	m.Tick(ctx, t0.Add(8*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(8*time.Second))
 	if len(ch) != 0 {
 		t.Errorf("got %d calls at t+8s, want 0 (under floor=10s)", len(ch))
 	}
 
 	// At +11 s: floor has elapsed → keep-alive must fire.
-	m.Tick(ctx, t0.Add(11*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(11*time.Second))
 	if len(ch) != 1 {
 		t.Errorf("got %d calls at t+11s, want 1 (floor=10s elapsed)", len(ch))
 	}
@@ -839,19 +840,19 @@ func TestTick_Heartbeat_CappedAtMaxIntervalCeiling(t *testing.T) {
 	t0 := time.Now()
 
 	// Drain initial.
-	m.Tick(ctx, t0)
+	subscriptionseam.Of(m).Tick(ctx, t0)
 	for len(ch) > 0 {
 		<-ch
 	}
 
 	// At +1 s: under MaxIntervalCeiling=2 → no keep-alive.
-	m.Tick(ctx, t0.Add(1*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(1*time.Second))
 	if len(ch) != 0 {
 		t.Errorf("got %d calls at t+1s, want 0 (under maxInterval=2s)", len(ch))
 	}
 
 	// At +3 s: maxInterval elapsed → keep-alive.
-	m.Tick(ctx, t0.Add(3*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(3*time.Second))
 	if len(ch) != 1 {
 		t.Errorf("got %d calls at t+3s, want 1 (maxInterval=2s elapsed)", len(ch))
 	}
@@ -873,7 +874,7 @@ func TestTick_NilReporter_NoPanic(t *testing.T) {
 
 	ctx := context.Background()
 	// Should not panic even though there is no reporter and MaxInterval elapsed.
-	m.Tick(ctx, time.Now().Add(10*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(10*time.Second))
 }
 
 // ---- Tick on closed subscription ----
@@ -897,7 +898,7 @@ func TestTick_ClosedSubscription_Skipped(t *testing.T) {
 	_ = m.Close(sub.ID)
 
 	m.OnAttributeChanged(subscribedPath)
-	m.Tick(context.Background(), time.Now().Add(10*time.Second))
+	subscriptionseam.Of(m).Tick(context.Background(), time.Now().Add(10*time.Second))
 
 	if len(ch) != 0 {
 		t.Fatalf("Reporter called for closed sub: %d calls", len(ch))
@@ -941,7 +942,7 @@ func TestConcurrent_OnAttributeChanged_Tick_Subscribe_Close(t *testing.T) {
 	for range 4 {
 		wg.Go(func() {
 			for range 20 {
-				m.Tick(ctx, time.Now().Add(5*time.Second))
+				subscriptionseam.Of(m).Tick(ctx, time.Now().Add(5*time.Second))
 			}
 		})
 	}
@@ -1184,7 +1185,7 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	// Fire a Critical event at t0: in the log first, as the bridge does.
 	log := im.NewEventLog()
 	m.SetEventSource(log)
-	num := log.Append(im.EventRecord{Priority: im.EventPriorityCritical, Endpoint: 1, Cluster: 0x0006, EventID: 0x0001})
+	num := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityCritical, Endpoint: 1, Cluster: 0x0006, EventID: 0x0001}).Number
 	m.OnEventFired(subscription.EventFiring{
 		Path:     eventPath,
 		Number:   num,
@@ -1203,20 +1204,20 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	}
 
 	// Tick at t0 + 100 ms — inside the floor neither leaves.
-	m.Tick(ctx, t0.Add(100*time.Millisecond))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(100*time.Millisecond))
 	if ev, at, _ := counts(); ev != 0 || at != 0 {
 		t.Fatalf("inside the floor: eventCalls = %d, reporterCalls = %d, want 0 and 0", ev, at)
 	}
 
 	// When the floor has elapsed (t0 + 3 s > 2 s floor), both leave in one report.
-	m.Tick(ctx, t0.Add(3*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(3*time.Second))
 	if ev, at, took := counts(); ev != 1 || at != 0 || took != 1 {
 		t.Fatalf("after the floor: eventCalls = %d, reporterCalls = %d, paths taken = %d; want one event report carrying the 1 path", ev, at, took)
 	}
 
 	// Nothing is left for a report of its own, a tick or a floor later.
-	m.Tick(ctx, t0.Add(3*time.Second+250*time.Millisecond))
-	m.Tick(ctx, t0.Add(6*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(3*time.Second+250*time.Millisecond))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(6*time.Second))
 	if ev, at, _ := counts(); ev != 1 || at != 0 {
 		t.Fatalf("later: eventCalls = %d, reporterCalls = %d, want still 1 and 0", ev, at)
 	}
@@ -1611,12 +1612,12 @@ func TestPrimingSubscriptionStaysSilent(t *testing.T) {
 	}
 	m.OnAttributeChanged(path)
 	now := time.Now()
-	m.Tick(context.Background(), now.Add(10*time.Second))
+	subscriptionseam.Of(m).Tick(context.Background(), now.Add(10*time.Second))
 	if reports != 0 {
 		t.Fatalf("%d reports while priming, want none", reports)
 	}
 	sub.EndPriming(now.Add(10 * time.Second))
-	m.Tick(context.Background(), now.Add(12*time.Second))
+	subscriptionseam.Of(m).Tick(context.Background(), now.Add(12*time.Second))
 	if reports != 1 {
 		t.Errorf("%d reports after EndPriming, want the queued change", reports)
 	}
@@ -1723,19 +1724,19 @@ func TestOnAttributeChanged_ChangesOmittedNeverReports(t *testing.T) {
 	}
 	ctx := context.Background()
 	t0 := time.Now()
-	m.Tick(ctx, t0)
+	subscriptionseam.Of(m).Tick(ctx, t0)
 	for len(ch) > 0 {
 		<-ch
 	}
 
 	m.OnAttributeChanged(mkPath(0, 0x003F, 0x0000)) // GroupKeyMap "N C"
-	m.Tick(ctx, t0.Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(2*time.Second))
 	if len(ch) != 0 {
 		t.Fatalf("got %d reports after a GroupKeyMap change, want none (changesOmitted)", len(ch))
 	}
 
 	m.OnAttributeChanged(mkPath(0, 0x003F, 0x0001)) // GroupTable, no C
-	m.Tick(ctx, t0.Add(4*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(4*time.Second))
 	if len(ch) != 1 {
 		t.Fatalf("got %d reports after a GroupTable change, want 1", len(ch))
 	}
@@ -1766,9 +1767,9 @@ func TestZeroFloorReportsAChangeRightAfterAReport(t *testing.T) {
 	p := args.AttributePaths[0]
 	start := time.Now()
 	m.OnAttributeChanged(p)
-	m.Tick(context.Background(), start.Add(250*time.Millisecond)) // the previous report
-	m.OnAttributeChanged(p)                                       // a change 150 ms later
-	m.Tick(context.Background(), start.Add(500*time.Millisecond)) // the next tick
+	subscriptionseam.Of(m).Tick(context.Background(), start.Add(250*time.Millisecond)) // the previous report
+	m.OnAttributeChanged(p)                                                            // a change 150 ms later
+	subscriptionseam.Of(m).Tick(context.Background(), start.Add(500*time.Millisecond)) // the next tick
 	mu.Lock()
 	defer mu.Unlock()
 	if len(reports) != 2 {
@@ -1784,7 +1785,7 @@ func TestZeroFloorReportsAChangeRightAfterAReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	held.OnAttributeChanged(p)
-	held.Tick(context.Background(), time.Now().Add(250*time.Millisecond))
+	subscriptionseam.Of(held).Tick(context.Background(), time.Now().Add(250*time.Millisecond))
 }
 
 // TestDeferReports ports matter.js packages/node/test/node/DelayReportDataTest.ts:
@@ -1824,7 +1825,7 @@ func TestDeferReports(t *testing.T) {
 				mu.Lock()
 				now = d
 				mu.Unlock()
-				m.Tick(context.Background(), start.Add(d))
+				subscriptionseam.Of(m).Tick(context.Background(), start.Add(d))
 				mu.Lock()
 				n := len(reports)
 				mu.Unlock()
@@ -1874,10 +1875,10 @@ func TestDeferReports(t *testing.T) {
 	sub.TouchLastReport(start)
 	m.DeferReports(map[datatype.EndpointNumber]bool{9: true}, time.Hour) // endpoint 1 is not selected
 	m.OnAttributeChanged(p)
-	m.Tick(context.Background(), start.Add(100*time.Millisecond))
+	subscriptionseam.Of(m).Tick(context.Background(), start.Add(100*time.Millisecond))
 	m.DeferReports(map[datatype.EndpointNumber]bool{1: true}, time.Hour)
 	m.OnAttributeChanged(p)
-	m.Tick(context.Background(), start.Add(200*time.Millisecond))
+	subscriptionseam.Of(m).Tick(context.Background(), start.Add(200*time.Millisecond))
 	mu.Lock()
 	defer mu.Unlock()
 	if n != 1 {

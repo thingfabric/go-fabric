@@ -47,18 +47,18 @@ func (r *fabricClosingRegistry) closedFabrics() []uint8 {
 	return append([]uint8(nil), r.closed...)
 }
 
-// TestEmitFabricRemovedContextClosesTheFabricsSessions pins matter.js
+// TestEmitFabricRemovedClosesTheFabricsSessions pins matter.js
 // Fabric.remove: a removed fabric's sessions end — inside the RemoveFabric
 // command only once its response is out, outside a command at once
 // (TC-CADMIN-1.15 step 12).
-func TestEmitFabricRemovedContextClosesTheFabricsSessions(t *testing.T) {
+func TestEmitFabricRemovedClosesTheFabricsSessions(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)
 	reg := &fabricClosingRegistry{}
 	b.AttachSessionRegistry(reg)
 
 	after := &im.AfterResponse{}
-	b.EmitFabricRemovedContext(im.WithAfterResponse(context.Background(), after), 2)
+	b.EmitFabricRemoved(im.WithAfterResponse(context.Background(), after), 2)
 	if got := reg.closedFabrics(); len(got) != 0 {
 		t.Fatalf("sessions closed before the response: %v", got)
 	}
@@ -66,7 +66,7 @@ func TestEmitFabricRemovedContextClosesTheFabricsSessions(t *testing.T) {
 	if got := reg.closedFabrics(); len(got) != 1 || got[0] != 2 {
 		t.Fatalf("closed %v after the response, want [2]", got)
 	}
-	b.EmitFabricRemovedContext(context.Background(), 3)
+	b.EmitFabricRemoved(context.Background(), 3)
 	if got := reg.closedFabrics(); len(got) != 2 || got[1] != 3 {
 		t.Fatalf("closed %v outside a command, want fabric 3 at once", got)
 	}
@@ -99,7 +99,7 @@ func TestAddNOCOverPASEAdoptsTheSession(t *testing.T) {
 	b := newUnstartedBridge(t)
 	reg := &adoptingRegistry{}
 	b.AttachSessionRegistry(reg)
-	b.AttachSessionLookup(NewOperationalSessionLookup(nil).WithDescriptorResolver(paseIs5))
+	b.AttachSessionLookup(mustSessionLookup(t, noSession, paseIs5, SessionResolvers{}))
 	if err := b.AttachRootClusters([]contract.ClusterServer{fabricsOperationalCredentials{fabrics: []datatype.FabricIndex{3}}}); err != nil {
 		t.Fatal(err)
 	}

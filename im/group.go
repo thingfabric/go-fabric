@@ -66,12 +66,6 @@ type GroupInvokeReport struct {
 	Dispatched []InvokeResult
 }
 
-// HandleGroupInvokeRequest runs an InvokeRequest that arrived as a group
-// message and returns the status it ended with; see [HandleGroupInvoke].
-func HandleGroupInvokeRequest(ctx context.Context, d GroupDispatcher, subject contract.Subject, req InvokeRequest, timedRequired func(clusterID datatype.ClusterID, commandID datatype.CommandID) bool) StatusCode {
-	return HandleGroupInvoke(ctx, d, subject, req, timedRequired).Status
-}
-
 // HandleGroupInvoke runs an InvokeRequest that arrived as a group
 // message. subject is the message's Group subject ([contract.AuthModeGroup]:
 // its fabric and group); for any other subject — the zero value above all
@@ -169,7 +163,18 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 	return report
 }
 
-// HandleGroupWriteRequest runs a WriteRequest that arrived as a group
+// GroupWriteOutcome is what [HandleGroupWrite] returns: the status of the
+// group interaction and the dispatcher's results behind it.
+type GroupWriteOutcome struct {
+	// Status is the status the group interaction ended with.
+	Status StatusCode
+	// Results are the results the dispatcher returned for the writes it
+	// applied, every member endpoint's, in the order it returned them,
+	// each with the write's verdict ([WriteResult.Commit]).
+	Results []WriteResult
+}
+
+// HandleGroupWrite runs a WriteRequest that arrived as a group
 // message. subject is the message's Group subject, as for
 // [HandleGroupInvoke]; for any other subject nothing is written and the
 // status is Success, as for [HandleGroupInvoke].
@@ -206,24 +211,9 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 // connectedhomeip (owner decision 63): a list a controller chunks into a
 // REPLACE and ADDs, as matter.js's own client does by default, would
 // otherwise be left empty.
-func HandleGroupWriteRequest(ctx context.Context, d GroupDispatcher, subject contract.Subject, req WriteRequest) StatusCode {
-	return HandleGroupWrite(ctx, d, subject, req).Status
-}
-
-// GroupWriteOutcome is what [HandleGroupWrite] returns: the status of the
-// group interaction and the dispatcher's results behind it.
-type GroupWriteOutcome struct {
-	// Status is what [HandleGroupWriteRequest] returns.
-	Status StatusCode
-	// Results are the results the dispatcher returned for the writes it
-	// applied, every member endpoint's, in the order it returned them,
-	// each with the write's verdict ([WriteResult.Commit]).
-	Results []WriteResult
-}
-
-// HandleGroupWrite is [HandleGroupWriteRequest] that returns the
-// dispatcher's results with the status: a group write's changes are
-// reported to subscribers as a unicast write's are ([HandleWrite]) —
+//
+// The outcome carries the dispatcher's results with the status: a group
+// write's changes are reported to subscribers as a unicast write's are ([HandleWrite]) —
 // matter.js writes a group path through the same commit as any other
 // (AttributeWriteResponse.ts:75-78, :125-149, :278-296, :326-361 →
 // :433-435 at db021da0).

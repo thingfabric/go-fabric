@@ -50,7 +50,7 @@ func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 	read := ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}}
 
 	d := &noACLDispatcher{}
-	wr := HandleWriteRequest(caseCtx, d, contract.SubjectOf(caseCtx), write)
+	wr := HandleWrite(caseCtx, d, contract.SubjectOf(caseCtx), write).Response
 	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess {
 		t.Errorf("CASE write: %+v, want UNSUPPORTED_ACCESS", wr)
 	}
@@ -81,7 +81,7 @@ func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 	}
 
 	p := &noACLDispatcher{}
-	if wr := HandleWriteRequest(paseCtx, p, contract.SubjectOf(paseCtx), write); len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess {
+	if wr := HandleWrite(paseCtx, p, contract.SubjectOf(paseCtx), write).Response; len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess {
 		t.Errorf("PASE write: %+v, want SUCCESS", wr)
 	}
 	if ir := HandleInvokeRequest(paseCtx, p, contract.SubjectOf(paseCtx), invoke); len(ir.Responses) != 1 || ir.Responses[0].Status.Status != StatusSuccess {

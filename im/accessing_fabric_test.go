@@ -151,14 +151,14 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 			t.Errorf("fabric %d, not PASE: wildcard Toggle ran on %v, asked the ACL for %v", index, d.invoked, d.checked)
 		}
 		d = &grantingDispatcher{}
-		wr := HandleWriteRequest(cas, d, contract.SubjectOf(cas), WriteRequest{Writes: []AttributeWrite{{
+		wr := HandleWrite(cas, d, contract.SubjectOf(cas), WriteRequest{Writes: []AttributeWrite{{
 			Path: ConcreteAttributePath{Endpoint: 2, Cluster: datatype.ClusterID(onOff), Attribute: datatype.AttributeID(onTime), HasEndpoint: true, HasCluster: true, HasAttribute: true},
-		}}})
+		}}}).Response
 		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.written) != 0 || len(d.checked) != 0 {
 			t.Errorf("fabric %d, not PASE: OnTime write answered %+v, stored %v, asked the ACL for %v", index, wr.Responses, d.written, d.checked)
 		}
 		d = &grantingDispatcher{}
-		HandleWriteRequest(cas, d, contract.SubjectOf(cas), WriteRequest{Writes: []AttributeWrite{{
+		HandleWrite(cas, d, contract.SubjectOf(cas), WriteRequest{Writes: []AttributeWrite{{
 			Path: ConcreteAttributePath{Cluster: datatype.ClusterID(onOff), Attribute: datatype.AttributeID(onTime), HasCluster: true, HasAttribute: true},
 		}}})
 		if len(d.written) != 0 || len(d.checked) != 0 {
@@ -171,9 +171,9 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 
 		// The fabric-scoped write gate (the second wave's, unchanged).
 		d = &grantingDispatcher{}
-		wr = HandleWriteRequest(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{
+		wr = HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{
 			Path: ConcreteAttributePath{Endpoint: 0, Cluster: datatype.ClusterID(groupKeyManagement), Attribute: datatype.AttributeID(groupKeyMap), HasEndpoint: true, HasCluster: true, HasAttribute: true},
-		}}})
+		}}}).Response
 		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.written) != 0 {
 			t.Errorf("fabric %d, PASE: GroupKeyMap write answered %+v and stored %v", index, wr.Responses, d.written)
 		}
@@ -181,7 +181,7 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 		// The group authorizer.
 		d = &grantingDispatcher{}
 		group := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: datatype.FabricIndex(index), Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2, 3}}})
-		HandleGroupInvokeRequest(group, d, contract.SubjectOf(group), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle))}}, nil)
+		HandleGroupInvoke(group, d, contract.SubjectOf(group), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle))}}, nil)
 		if len(d.invoked) != 0 || len(d.checked) != 0 {
 			t.Errorf("fabric %d: group Toggle ran on %v, asked the ACL for %v", index, d.invoked, d.checked)
 		}
@@ -214,22 +214,22 @@ func TestGatesPassAnAccessingFabric(t *testing.T) {
 			t.Errorf("fabric %d, CASE: Toggle answered %+v, ran %v, asked the ACL for %v", index, resp.Responses, d.invoked, d.checked)
 		}
 		d = &grantingDispatcher{}
-		wr := HandleWriteRequest(cas, d, contract.SubjectOf(cas), WriteRequest{Writes: []AttributeWrite{{
+		wr := HandleWrite(cas, d, contract.SubjectOf(cas), WriteRequest{Writes: []AttributeWrite{{
 			Path: ConcreteAttributePath{Endpoint: 2, Cluster: 0x0006, Attribute: 0x4001, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-		}}})
+		}}}).Response
 		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess || len(d.written) != 1 {
 			t.Errorf("fabric %d, CASE: OnTime write answered %+v, stored %v", index, wr.Responses, d.written)
 		}
 		d = &grantingDispatcher{}
-		wr = HandleWriteRequest(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{
+		wr = HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{
 			Path: ConcreteAttributePath{Endpoint: 0, Cluster: 0x003F, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-		}}})
+		}}}).Response
 		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess || len(d.written) != 1 {
 			t.Errorf("fabric %d, PASE after AddNOC: GroupKeyMap write answered %+v, stored %v", index, wr.Responses, d.written)
 		}
 		d = &grantingDispatcher{}
 		group := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: datatype.FabricIndex(index), Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2, 3}}})
-		HandleGroupInvokeRequest(group, d, contract.SubjectOf(group), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(0x0006, 0x02)}}, nil)
+		HandleGroupInvoke(group, d, contract.SubjectOf(group), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(0x0006, 0x02)}}, nil)
 		if len(d.invoked) != 2 {
 			t.Errorf("fabric %d: group Toggle ran on %v, want endpoints 2 and 3", index, d.invoked)
 		}

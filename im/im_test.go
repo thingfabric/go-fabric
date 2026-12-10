@@ -226,7 +226,7 @@ func TestHandleReadRequestFailureProducesStatus(t *testing.T) {
 	}
 }
 
-// TestHandleWriteRequestRoutesValue routes a write through to the
+// TestHandleWriteRequestRoutesValue routes a write (im.HandleWrite) through to the
 // dispatcher and surfaces its status.
 func TestHandleWriteRequestRoutesValue(t *testing.T) {
 	d := &fakeDispatcher{writeStat: StatusSuccess}
@@ -242,7 +242,7 @@ func TestHandleWriteRequestRoutesValue(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
+	wr := HandleWrite(unchecked(), d, contract.SubjectOf(unchecked()), req).Response
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}

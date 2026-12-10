@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
@@ -124,7 +125,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			t0 := time.Now()
 			for i := range sendErrorRetryLimit {
 				m.OnAttributeChanged(attrPath)
-				m.Tick(context.Background(), t0.Add(time.Duration(i+1)*sub.SendInterval()))
+				subscriptionseam.Of(m).Tick(context.Background(), t0.Add(time.Duration(i+1)*sub.SendInterval()))
 			}
 			if n := failures(b, sub.ID); n != sendErrorRetryLimit {
 				t.Fatalf("%d failed updates counted on the former session; want %d", n, sendErrorRetryLimit)
@@ -137,7 +138,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 				t.Fatalf("%d failed updates counted after the move; want 0", n)
 			}
 			m.OnAttributeChanged(attrPath)
-			m.Tick(context.Background(), t0.Add(10*sub.SendInterval()))
+			subscriptionseam.Of(m).Tick(context.Background(), t0.Add(10*sub.SendInterval()))
 			if sub.IsClosed() || failures(b, sub.ID) != 1 {
 				t.Fatalf("after a failure on the newer session: closed %v, %d counted; want open, 1", sub.IsClosed(), failures(b, sub.ID))
 			}
@@ -166,7 +167,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 				}
 			})
 			m.OnAttributeChanged(attrPath)
-			m.Tick(context.Background(), time.Now().Add(time.Second))
+			subscriptionseam.Of(m).Tick(context.Background(), time.Now().Add(time.Second))
 
 			mu.Lock()
 			got := slices.Clone(lookups)
@@ -210,7 +211,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			t0 := time.Now()
 			for i := 0; i < 5 && sent() < 3; i++ {
 				m.OnAttributeChanged(attrPath)
-				m.Tick(context.Background(), t0.Add(time.Duration(i+1)*sub.SendInterval()))
+				subscriptionseam.Of(m).Tick(context.Background(), t0.Add(time.Duration(i+1)*sub.SendInterval()))
 			}
 			mu.Lock()
 			got := slices.Clone(sends)

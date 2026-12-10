@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -179,7 +180,7 @@ func TestServerChangeNotifierIsHeardWithoutASourceNotifier(t *testing.T) {
 		if endpointOf.ClusterDataVersion(datatype.ClusterID(srv.id)) == before {
 			t.Error("the change did not advance the cluster's DataVersion")
 		}
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 		if got := spy.reported(datatype.ClusterID(srv.id)); !slices.Equal(got, []uint32{0}) {
 			t.Errorf("reported attributes %v, want [0]", got)
 		}
@@ -198,7 +199,7 @@ func TestSourceThatIsAServerIsSubscribedOnce(t *testing.T) {
 			t.Fatalf("the source is subscribed %d times, want 1", n)
 		}
 		srv.set(9)
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 		if got := spy.reported(datatype.ClusterID(srv.id)); !slices.Equal(got, []uint32{0}) {
 			t.Errorf("reported attributes %v, want [0]", got)
 		}

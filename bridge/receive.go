@@ -270,7 +270,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 			return nil
 		}
 		b.expediteDuplicateAck(hdr.SessionID, proto.ExchangeID, !proto.Initiator)
-		b.RunAckPumpOnce(b.clk().Now())
+		b.runAckPumpOnce(b.clk().Now())
 		b.logger.Debug("matter.rx.duplicate_acked",
 			slog.String("src", srcString(src)),
 			slog.Int("session_id", int(hdr.SessionID)),
@@ -283,9 +283,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	// exchange whose MessageCounter matches AckCounter (Matter §4.12.3) —
 	// of this exchange only, on a secure session as on the unsecured one
 	// ([outboundReliableTracker.AckOnExchange]).
-	// Applies to both IM and SC datagrams; the SC dispatch also
-	// runs an exchange-id-keyed Discharge for the legacy AckHandler
-	// (those two layers track different obligations). Successful
+	// Applies to both IM and SC datagrams. Successful
 	// ACK also releases the counter→subscription mapping so the
 	// auto-close path can't fire on a since-completed report.
 	if proto.HasAck {
@@ -1005,7 +1003,7 @@ func (b *Bridge) suppressStatus(src net.Addr, requestHdr *message.Header, proto 
 // wired.
 func (b *Bridge) ackUnansweredRequest(requestHdr *message.Header, proto message.ProtocolHeader) {
 	b.expediteDuplicateAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
-	b.RunAckPumpOnce(b.clk().Now())
+	b.runAckPumpOnce(b.clk().Now())
 }
 
 func (b *Bridge) replyTimedStatus(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status im.StatusCode) error {

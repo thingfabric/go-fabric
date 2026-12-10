@@ -62,9 +62,9 @@ func TestWriteParity_DataVersionZeroIsCompared(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			d := &versionedRecorder{version: c.current}
-			wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), WriteRequest{Writes: []AttributeWrite{{
+			wr := HandleWrite(unchecked(), d, contract.SubjectOf(unchecked()), WriteRequest{Writes: []AttributeWrite{{
 				Path: path, Value: AttributeValue{Value: "x"}, DataVersion: datatype.DataVersion(c.named), HasDataVersion: true,
-			}}})
+			}}}).Response
 			if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != c.want {
 				t.Fatalf("responses %+v, want one with %v", wr.Responses, c.want)
 			}

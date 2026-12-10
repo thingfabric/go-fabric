@@ -81,7 +81,7 @@ func TestWildcardInvokeTargetGates(t *testing.T) {
 	}
 }
 
-// TestGroupWriteNeedsGroupSubject pins HandleGroupWriteRequest's guard: a
+// TestGroupWriteNeedsGroupSubject pins HandleGroupWrite's guard: a
 // write whose subject is no group's is answered SUCCESS without judging or
 // writing anything — there is no group to map the path to and no gate to
 // hold. The unsuppressed and timed checks before it still apply (controls
@@ -101,7 +101,7 @@ func TestGroupWriteNeedsGroupSubject(t *testing.T) {
 		t.Parallel()
 		d := &groupFakeDispatcher{}
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7})
-		if got := HandleGroupWriteRequest(ctx, d, contract.SubjectOf(ctx), write(concrete)); got != StatusSuccess {
+		if got := HandleGroupWrite(ctx, d, contract.SubjectOf(ctx), write(concrete)).Status; got != StatusSuccess {
 			t.Errorf("status %v, want SUCCESS", got)
 		}
 		if len(d.written) != 0 || len(d.acl) != 0 {
@@ -120,10 +120,8 @@ func TestGroupHandlersNeedAGroupDispatcher(t *testing.T) {
 		t.Fatal("a plain Dispatcher implements GroupDispatcher")
 	}
 	for name, handler := range map[string]any{
-		"HandleGroupInvokeRequest": HandleGroupInvokeRequest,
-		"HandleGroupInvoke":        HandleGroupInvoke,
-		"HandleGroupWriteRequest":  HandleGroupWriteRequest,
-		"HandleGroupWrite":         HandleGroupWrite,
+		"HandleGroupInvoke": HandleGroupInvoke,
+		"HandleGroupWrite":  HandleGroupWrite,
 	} {
 		if got := reflect.TypeOf(handler).In(1); got != group {
 			t.Errorf("%s takes a %v, want an im.GroupDispatcher", name, got)

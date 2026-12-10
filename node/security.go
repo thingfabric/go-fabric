@@ -361,7 +361,7 @@ var errCASEFabricUpdated = errors.New("node: the CASE session's fabric was updat
 //
 // The identity is checked before and after the open. The removal forgets
 // the identity first and closes the fabric's sessions afterwards
-// (node.fabricRemoved: forget, then the bridge's EmitFabricRemovedContext),
+// (node.fabricRemoved: forget, then the bridge's EmitFabricRemoved),
 // so a removal that lands between the two checks either finds this session
 // open and closes it, or leaves the second check without the identity, and
 // the session is closed here — the session open returned, only while it
@@ -667,7 +667,7 @@ func wireSecurity(
 	// decryption keys, a fabric index and a subject. The fabric and subject
 	// resolvers are what the dispatcher's ACL gate reads; without them every
 	// operational request is evaluated against fabric 0.
-	lookup := bridge.NewOperationalSessionLookup(
+	lookup, err := bridge.NewOperationalSessionLookup(
 		func(id datatype.SessionID) (*channel.Session, bool) {
 			entry, err := sessions.Get(id)
 			if err != nil || entry == nil {
@@ -675,28 +675,33 @@ func wireSecurity(
 			}
 			return entry.Session, true
 		},
-	).WithTransportResolver(func(id datatype.SessionID) (uint16, uint32, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil {
-			return 0, 0, false
-		}
-		tr, mx := e.PeerTransportParameters()
-		return tr, mx, tr != 0 || mx != 0
-	}).WithPeerScheduleResolver(peerScheduleOf(sessions)).
-		WithRetransmitIntervalResolver(retransmitIntervalOf(sessions)).
-		WithDescriptorResolver(sessionDescriptorOf(sessions)).
-		WithActivityMarkers(
-			func(id datatype.SessionID) {
+		sessionDescriptorOf(sessions),
+		bridge.SessionResolvers{
+			Transport: func(id datatype.SessionID) (uint16, uint32, bool) {
+				e, err := sessions.Get(id)
+				if err != nil || e == nil {
+					return 0, 0, false
+				}
+				tr, mx := e.PeerTransportParameters()
+				return tr, mx, tr != 0 || mx != 0
+			},
+			PeerSchedule:       peerScheduleOf(sessions),
+			RetransmitInterval: retransmitIntervalOf(sessions),
+			MarkActiveRx: func(id datatype.SessionID) {
 				if e, err := sessions.Get(id); err == nil && e != nil {
 					e.MarkActiveRx()
 				}
 			},
-			func(id datatype.SessionID) {
+			MarkActiveTx: func(id datatype.SessionID) {
 				if e, err := sessions.Get(id); err == nil && e != nil {
 					e.MarkActiveTx()
 				}
 			},
-		)
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
 	// The required ports are attached before Start, which fixes them; an
 	// attach error here is a facade defect, not a host's.
 	var attachErrs []error

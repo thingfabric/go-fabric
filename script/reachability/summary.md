@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 11462 across 313 test packages, and 395 package initializers.
+Entry points: 11465 across 313 test packages, and 395 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 27788 |
-| Reached by a test | 21380 |
-| Whitelisted | 6389 |
+| Total exported | 27776 |
+| Reached by a test | 21367 |
+| Whitelisted | 6390 |
 | **Unreached** | **19** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -33,7 +33,7 @@ Entry points: 11462 across 313 test packages, and 395 package initializers.
 |---|---|---|---|
 | bdx | ServerSession.InitType | bdx/responder.go | 572 |
 | bdx | ServerSession.Scope | bdx/responder.go | 566 |
-| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3730 |
+| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3735 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 261 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 741 |
 | cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1055 |

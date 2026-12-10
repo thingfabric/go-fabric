@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // TestReassembleRemovingAnEndpointEndsNoSubscription: a Reassemble that
@@ -72,7 +73,7 @@ func TestReassembleRemovingAnEndpointEndsNoSubscription(t *testing.T) {
 		}
 
 		mgr.OnAttributeChanged(onOff(6))
-		mgr.Tick(t.Context(), time.Now().Add(time.Minute))
+		subscriptionseam.Of(mgr).Tick(t.Context(), time.Now().Add(time.Minute))
 		mu.Lock()
 		defer mu.Unlock()
 		if !slices.Contains(reported, onOff(6)) {

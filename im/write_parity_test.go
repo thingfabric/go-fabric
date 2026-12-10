@@ -88,7 +88,7 @@ func TestWriteParity_Handler_Success(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
+	wr := HandleWrite(unchecked(), d, contract.SubjectOf(unchecked()), req).Response
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
@@ -125,7 +125,7 @@ func TestWriteParity_Handler_VersionMatch(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
+	wr := HandleWrite(unchecked(), d, contract.SubjectOf(unchecked()), req).Response
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
@@ -160,7 +160,7 @@ func TestWriteParity_Handler_VersionMismatch(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
+	wr := HandleWrite(unchecked(), d, contract.SubjectOf(unchecked()), req).Response
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
@@ -269,7 +269,7 @@ func TestWriteParity_InvalidMessage_EmptyWriteRequest(t *testing.T) {
 	t.Parallel()
 	d := &fakeDispatcher{}
 	req := WriteRequest{Writes: nil}
-	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
+	wr := HandleWrite(unchecked(), d, contract.SubjectOf(unchecked()), req).Response
 	if len(wr.Responses) != 0 {
 		t.Fatalf("responses=%d for empty write, want 0", len(wr.Responses))
 	}
@@ -317,7 +317,7 @@ func TestWriteParity_DataVersion_WildcardEndpoint_Ignored(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
+	wr := HandleWrite(unchecked(), d, contract.SubjectOf(unchecked()), req).Response
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
@@ -358,7 +358,7 @@ var _ Dispatcher = (*clusterStatusDispatcher)(nil)
 // TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure mirrors
 // matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:387-390 at db021da0
 // (#3988, Matter §7.10.7): when a WriteResult carries HasClusterStatus=true
-// alongside a non-Success global status, HandleWriteRequest MUST clamp the
+// alongside a non-Success global status, HandleWrite MUST clamp the
 // outer Status to StatusFailure while preserving both HasClusterStatus and
 // the ClusterStatus byte.
 func TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure(t *testing.T) {
@@ -380,7 +380,7 @@ func TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure(t *testing.T) {
 			},
 		},
 	}
-	wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
+	wr := HandleWrite(unchecked(), d, contract.SubjectOf(unchecked()), req).Response
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}

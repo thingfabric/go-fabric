@@ -172,12 +172,12 @@ func TestWriteRequestDecodeRefusals(t *testing.T) {
 // TestWriteRequestWithoutClusterOrAttribute: a write whose path names no
 // cluster or no attribute is answered INVALID_ACTION on that path and the
 // request goes on (chip WriteHandler.cpp, "Wildcard path write must specify
-// an attributeId"; see HandleWriteRequest).
+// an attributeId"; see HandleWrite).
 func TestWriteRequestWithoutClusterOrAttribute(t *testing.T) {
 	t.Parallel()
 	d := &labelDispatcher{values: map[uint32]string{}}
 	req := WriteRequest{Writes: []AttributeWrite{{Path: ConcreteAttributePath{Endpoint: 0, HasEndpoint: true}}}}
-	resp := HandleWriteRequest(context.Background(), d, contract.InternalSubject(), req)
+	resp := HandleWrite(context.Background(), d, contract.InternalSubject(), req).Response
 	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusInvalidAction {
 		t.Fatalf("responses %+v, want one INVALID_ACTION", resp.Responses)
 	}

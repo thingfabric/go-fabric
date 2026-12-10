@@ -276,9 +276,9 @@ func (s *Subscription) SendInterval() time.Duration {
 	return s.sendIntervalLocked()
 }
 
-// Close marks the subscription closed; the engine skips it on the
+// close marks the subscription closed; the engine skips it on the
 // next tick and the manager removes it.
-func (s *Subscription) Close() {
+func (s *Subscription) close() {
 	s.mu.Lock()
 	s.closed = true
 	s.pendingDirty = nil

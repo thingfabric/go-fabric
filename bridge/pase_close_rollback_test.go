@@ -86,17 +86,17 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	mgr.SetClock(clk)
 	b.AttachSessionRegistry(mgr)
 	r.mgr = mgr
-	b.AttachSessionLookup(NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
+	b.AttachSessionLookup(mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
 		if e, ok := r.open(uint16(id)); ok {
 			return e.Session, true
 		}
 		return nil, false
-	}).WithDescriptorResolver(func(id datatype.SessionID) (SessionDescriptor, bool) {
+	}, func(id datatype.SessionID) (SessionDescriptor, bool) {
 		if e, ok := r.open(uint16(id)); ok && e.Session != nil {
 			return entryDescriptor(e), true
 		}
 		return SessionDescriptor{}, false
-	}))
+	}, SessionResolvers{}))
 
 	secret := []byte("pase-shared-secret")
 	paseStake, err := mgr.AllocateStake()

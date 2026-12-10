@@ -173,7 +173,7 @@ func TestHandleReadEventRequest_AppliesEventMinFromWire(t *testing.T) {
 	log := NewEventLog()
 	log.SeedNumber(38)
 	for range 4 { // numbers 39, 40, 41, 42
-		log.Append(EventRecord{Priority: EventPriorityInfo, Endpoint: 2, Cluster: 0x0045, EventID: 0x00})
+		log.AppendRecord(EventRecord{Priority: EventPriorityInfo, Endpoint: 2, Cluster: 0x0045, EventID: 0x00})
 	}
 
 	reports := HandleReadEventRequest(req, log)

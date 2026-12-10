@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
@@ -300,14 +301,14 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 				t0 := time.Now()
 				srv.set("")
 				mgr.OnAttributeChanged(path)
-				mgr.Tick(context.Background(), t0.Add(2*time.Second))
+				subscriptionseam.Of(mgr).Tick(context.Background(), t0.Add(2*time.Second))
 				if r := nextSentW625(t, sent, im.OpcodeReportData).report.Reports; len(r) != 1 || r[0].IsStatus {
 					t.Fatalf("report of the good value %+v, want its data", r)
 				}
 
 				srv.set(kind)
 				mgr.OnAttributeChanged(path)
-				mgr.Tick(context.Background(), t0.Add(4*time.Second))
+				subscriptionseam.Of(mgr).Tick(context.Background(), t0.Add(4*time.Second))
 				r := nextSentW625(t, sent, im.OpcodeReportData).report.Reports
 				if len(r) != 1 || !r[0].IsStatus || r[0].Status.Status != im.StatusFailure || r[0].Path.Attribute != 0 {
 					t.Fatalf("ongoing report %+v, want FAILURE for attribute 0", r)
@@ -318,7 +319,7 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 
 				srv.set("")
 				mgr.OnAttributeChanged(path)
-				mgr.Tick(context.Background(), t0.Add(6*time.Second))
+				subscriptionseam.Of(mgr).Tick(context.Background(), t0.Add(6*time.Second))
 				if r := nextSentW625(t, sent, im.OpcodeReportData).report.Reports; len(r) != 1 || r[0].IsStatus {
 					t.Fatalf("report after the failing one %+v, want the good value's data", r)
 				}

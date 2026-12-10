@@ -92,7 +92,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnWrite(t *testing.T) {
 		Value: AttributeValue{Value: uint32(1)},
 	}}}
 
-	wr := HandleWriteRequest(paseAdoptedCtx(2), d, contract.SubjectOf(paseAdoptedCtx(2)), req)
+	wr := HandleWrite(paseAdoptedCtx(2), d, contract.SubjectOf(paseAdoptedCtx(2)), req).Response
 	if len(wr.Responses) != 1 {
 		t.Fatalf("responses=%d, want 1", len(wr.Responses))
 	}
@@ -100,7 +100,7 @@ func TestPASEAdoptedSessionKeepsAdministerOnWrite(t *testing.T) {
 		t.Fatalf("adopted PASE write = %v, want Success", wr.Responses[0].Status.Status)
 	}
 
-	wr = HandleWriteRequest(caseFabricCtx(2), d, contract.SubjectOf(caseFabricCtx(2)), req)
+	wr = HandleWrite(caseFabricCtx(2), d, contract.SubjectOf(caseFabricCtx(2)), req).Response
 	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess {
 		t.Fatalf("CASE node-id 0 write = %+v, want UnsupportedAccess", wr.Responses)
 	}

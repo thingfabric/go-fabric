@@ -19,7 +19,7 @@ func TestEventLog_Append_StampsEpochMilliseconds(t *testing.T) {
 	log := NewEventLog()
 
 	before := uint64(time.Now().UnixMilli()) //nolint:gosec // wall-clock ms is non-negative
-	log.Append(EventRecord{Endpoint: 1, Cluster: 0x0028, EventID: 0x00})
+	log.AppendRecord(EventRecord{Endpoint: 1, Cluster: 0x0028, EventID: 0x00})
 	after := uint64(time.Now().UnixMilli()) //nolint:gosec // wall-clock ms is non-negative
 
 	recs := log.Query(1, 0x0028, 0x00, 0)

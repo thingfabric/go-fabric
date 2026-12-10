@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
@@ -359,7 +360,7 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 		if err := gh.store.RemoveFabric(context.Background(), gh.fabric); err != nil {
 			t.Fatal(err)
 		}
-		gh.bridge.EmitFabricRemoved(gh.fabric)
+		gh.bridge.EmitFabricRemoved(context.Background(), gh.fabric)
 		if got := member.addresses(); len(got) != 0 {
 			t.Fatalf("still joined after fabric removal: %v", got)
 		}
@@ -649,7 +650,7 @@ func TestGroupWriteReachesASubscriber(t *testing.T) {
 		if gh.identifyTime(t, lamps[0]) == 0 {
 			t.Fatal("the group write did not reach the member")
 		}
-		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 		spy.mu.Lock()
 		defer spy.mu.Unlock()
 		var got []im.ConcreteAttributePath

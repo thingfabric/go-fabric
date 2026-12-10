@@ -22,11 +22,11 @@ func TestValidateInvokeBatchWithin(t *testing.T) {
 		{2, StatusSuccess},
 		{0, StatusSuccess},
 	} {
-		if got := ValidateInvokeBatchWithin(batch, tc.maxPaths); got != tc.want {
+		if got := ValidateInvokeBatch(batch, tc.maxPaths); got != tc.want {
 			t.Errorf("two paths within %d: %v, want %v", tc.maxPaths, got, tc.want)
 		}
 	}
-	if got := ValidateInvokeBatch(batch); got != StatusSuccess {
+	if got := ValidateInvokeBatch(batch, DefaultMaxPathsPerInvoke); got != StatusSuccess {
 		t.Errorf("ValidateInvokeBatch: %v, want Success", got)
 	}
 }
