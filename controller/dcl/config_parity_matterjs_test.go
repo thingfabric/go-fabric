@@ -11,7 +11,7 @@ import (
 // (DclConfigTest.ts:24-59).
 func TestDclConfigDclGithubConfig(t *testing.T) {
 	t.Parallel()
-	d := DefaultGitHubConfig
+	d := defaultGitHubConfig
 	for _, tc := range []struct{ name, got, want string }{
 		{"defaults has correct owner", d.Owner, "project-chip"},
 		{"defaults has correct repo", d.Repo, "connectedhomeip"},

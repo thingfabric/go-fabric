@@ -53,7 +53,10 @@ type CertificateOptions struct {
 	// (:1000-1001); this module asks no third party unless told to.
 	FetchGitHubCertificates bool
 	// GitHub is the development-certificate repository; the zero value is
-	// [DefaultGitHubConfig].
+	// matter.js DclGithubConfig.defaults (DclConfig.ts:46-52),
+	// connectedhomeip's development certificates on master, and an empty
+	// APIURL, Owner (with Repo and Branch), CertPath or CDSignerCertPath
+	// takes its default.
 	GitHub GitHubConfig
 	// UpdateInterval is the refresh period; 0 is [DefaultUpdateInterval],
 	// a negative one refreshes never (updateInterval null).
@@ -664,7 +667,7 @@ func (s *CertificateStore) putCDSigner(ctx context.Context, id string, der []byt
 		return
 	}
 	s.storeCertificate(id, der, CertificateMetadata{
-		Subject: c.x509.Subject.CommonName, SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.x509.SerialNumber)),
+		Subject: c.X509.Subject.CommonName, SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.X509.SerialNumber)),
 		VID: datatype.VendorID(vidOrZero(c)), IsProduction: true, Kind: KindCDSigner,
 	}, true)
 	s.saveIndex(ctx)
@@ -687,14 +690,14 @@ func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind 
 			return false, err
 		}
 	}
-	id := hexUpper(c.x509.SubjectKeyId)
+	id := hexUpper(c.X509.SubjectKeyId)
 	// The look-up and the store under one lock: a certificate another
 	// writer stores in between makes this add report false, not true over
 	// a store that kept the other (review II, R2-P6-sec-1902).
 	s.mu.Lock()
 	_, exists := s.index[id]
 	added := !exists && s.storeCertificateLocked(id, der, CertificateMetadata{
-		Subject: c.x509.Subject.CommonName, SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.x509.SerialNumber)),
+		Subject: c.X509.Subject.CommonName, SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.X509.SerialNumber)),
 		VID: datatype.VendorID(vidOrZero(c)), IsRoot: kind == KindPAA, IsProduction: production, Kind: kind,
 	}, false)
 	s.mu.Unlock()
@@ -708,23 +711,23 @@ func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind 
 
 // checkCDSigner is addCertificate's CD signer rule (:843-851 at db021da0).
 func (s *CertificateStore) checkCDSigner(c *trustCert, der []byte) error {
-	skid := c.x509.SubjectKeyId
+	skid := c.X509.SubjectKeyId
 	if !attestation.IsTestCDSigner(skid) {
 		_, err := s.verifyCDSigner(der, skid)
 		return err
 	}
 	test, _ := attestation.KnownCDSigner(skid)
-	if k, err := attestation.P256Key(c.x509); err != nil || !k.Equal(test.PublicKey) {
+	if k, err := attestation.P256Key(c.X509); err != nil || !k.Equal(test.PublicKey) {
 		return errors.New("dcl: certificate has the test CD signer's key identifier but another key")
 	}
 	return nil
 }
 
 func vidOrZero(c *trustCert) uint16 {
-	if c.vendorID == nil {
+	if c.VendorID == nil {
 		return 0
 	}
-	return uint16(*c.vendorID)
+	return uint16(*c.VendorID)
 }
 
 // loadIndex is #loadIndex (:911-947): every stored entry with its DER; an
@@ -1014,7 +1017,7 @@ func (s *CertificateStore) parseAndCheckSkid(der []byte, kind Kind, statedSkid, 
 			slog.String("skid", statedSkid), slog.Any("err", err))
 		return false
 	}
-	if derived := hexUpper(c.x509.SubjectKeyId); derived != statedSkid {
+	if derived := hexUpper(c.X509.SubjectKeyId); derived != statedSkid {
 		s.log.Warn("dcl.certificates.skid_mismatch", slog.String("source", source), slog.String("kind", string(kind)),
 			slog.String("message", fmt.Sprintf("%s: SKID mismatch entry=%s der-derived=%s, skipped", source, statedSkid, derived)))
 		return false
@@ -1141,12 +1144,12 @@ func (s *CertificateStore) fetchGitHubCertificate(ctx context.Context, dir *gith
 		s.log.Info("dcl.certificates.github_certificate_failed", slog.String("file", name), slog.Any("err", err))
 		return
 	}
-	id := hexUpper(c.x509.SubjectKeyId)
+	id := hexUpper(c.X509.SubjectKeyId)
 	if _, ok := s.lookup(id); ok && !force {
 		return
 	}
 	s.storeCertificate(id, der, CertificateMetadata{
-		Subject: strings.Replace(name, ".der", "", 1), SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.x509.SerialNumber)),
+		Subject: strings.Replace(name, ".der", "", 1), SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.X509.SerialNumber)),
 		VID: datatype.VendorID(vidOrZero(c)), IsRoot: kind == KindPAA, IsProduction: false, Kind: kind,
 	}, false)
 }

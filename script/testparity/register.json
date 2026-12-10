@@ -8818,7 +8818,7 @@
         "dcl:TestDclConfig",
         "controller/dcl:TestDclConfigDclGithubConfig"
       ],
-      "reason": "The production and test-net ledger URLs (ProductionURL, TestNetURL, a custom Client.BaseURL) and the GitHub certificate source defaults (DefaultGitHubConfig, a custom GitHubConfig) are ported.",
+      "reason": "The production and test-net ledger URLs (ProductionURL, TestNetURL, a custom Client.BaseURL) and the GitHub certificate source defaults (the unexported defaultGitHubConfig, a custom GitHubConfig) are ported.",
       "snapshotSha": "3875760a2b9106df46a9810f637a864ea490a887"
     },
     {

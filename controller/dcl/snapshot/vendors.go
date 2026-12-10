@@ -4,13 +4,10 @@
 package snapshot
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -140,41 +137,4 @@ func (s *Snapshot) Vendors() []Vendor {
 func (s *Snapshot) Vendor(id datatype.VendorID) (Vendor, bool) {
 	v, ok := s.vendors[id]
 	return v, ok
-}
-
-// FetchVendors writes the ledger's vendor records into dir as
-// [VendorsFile] (`make update-dcl-snapshot`, or its -vendors-only form):
-// DclClient.fetchAllVendors through [dcl.Client.Vendors], every record
-// of schema version 0, in id order, as production entries. It is a review
-// step as [Fetch] is.
-func FetchVendors(ctx context.Context, client *dcl.Client, dir, builtAt string) (int, error) {
-	vendors, err := client.Vendors(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("snapshot: vendors: %w", err)
-	}
-	if len(vendors) == 0 {
-		return 0, errors.New("snapshot: the ledger returned no vendor")
-	}
-	slices.SortFunc(vendors, func(a, b dcl.Vendor) int { return int(a.VendorID) - int(b.VendorID) })
-	seed := vendorSeed{BuiltAt: builtAt, ExpectedCount: len(vendors), Entries: make([]vendorEntry, 0, len(vendors))}
-	for _, v := range vendors {
-		if v.VendorName == "" {
-			continue
-		}
-		id := int(v.VendorID)
-		seed.Entries = append(seed.Entries, vendorEntry{
-			VendorID: &id, VendorName: v.VendorName, CompanyLegalName: v.CompanyLegalName,
-			CompanyPreferredName: v.CompanyPreferredName, VendorLandingPageURL: v.VendorLandingPageURL,
-			Creator: v.Creator, Kind: KindProduction,
-		})
-	}
-	seed.ExpectedCount = len(seed.Entries)
-	b, err := json.MarshalIndent(seed, "", "  ")
-	if err != nil {
-		return 0, err
-	}
-	if err := os.WriteFile(filepath.Join(dir, VendorsFile), append(b, '\n'), 0o644); err != nil { //nolint:gosec // G306: public ledger records in the source tree
-		return 0, err
-	}
-	return len(seed.Entries), nil
 }

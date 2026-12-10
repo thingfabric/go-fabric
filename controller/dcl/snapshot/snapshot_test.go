@@ -61,7 +61,8 @@ func mapFS(t *testing.T, src Source, files map[string][]byte) fstest.MapFS {
 func section(entries ...Entry) Section { return Section{ExpectedCount: len(entries), Entries: entries} }
 
 // TestEmbedded: the committed snapshot loads without a malformed entry,
-// names the production ledger and holds the official CD signers.
+// names the production ledger and holds CD signers (the official set is
+// internal/dclfetch's TestEmbeddedHoldsCDSignerKeyIDs).
 func TestEmbedded(t *testing.T) {
 	s, err := Embedded()
 	if err != nil {
@@ -72,14 +73,8 @@ func TestEmbedded(t *testing.T) {
 	if src.Ledger == "" || src.BuiltAt.IsZero() || paas != src.PAA.ExpectedCount || paas == 0 {
 		t.Fatalf("source %s at %s: %d PAAs of %d", src.Ledger, src.BuiltAt, paas, src.PAA.ExpectedCount)
 	}
-	if cds != len(CDSignerKeyIDs) {
-		t.Fatalf("%d CD signers, want %d", cds, len(CDSignerKeyIDs))
-	}
-	for _, id := range CDSignerKeyIDs {
-		skid, _ := hex.DecodeString(id)
-		if _, ok := s.CDSigner(context.Background(), skid); !ok {
-			t.Errorf("CD signer %s missing", id)
-		}
+	if cds != src.CDSigners.ExpectedCount || cds == 0 {
+		t.Fatalf("%d CD signers of %d", cds, src.CDSigners.ExpectedCount)
 	}
 	for _, e := range src.PAA.Entries {
 		skid, _ := hex.DecodeString(e.SubjectKeyID)

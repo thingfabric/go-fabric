@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package snapshot
+package dclfetch
 
 import (
 	"context"
@@ -11,12 +11,29 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"thingfabric.dev/go-fabric/controller/dcl/snapshot"
 	"thingfabric.dev/go-fabric/dcl"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
+
+var testNow = time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
+
+// cdSignerDER is the CSA "Certification Declaration Signing Key 001" of
+// the committed snapshot data.
+func cdSignerDER(t *testing.T) (der []byte, skid string) {
+	t.Helper()
+	const id = "FE343F959947763B61EE4539131338494FE67D8E"
+	der, err := os.ReadFile(filepath.Join("..", "..", "controller", "dcl", "snapshot", "data", snapshot.CDSignerDir, id+".der"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return der, id
+}
 
 func colons(skid string) string {
 	var parts []string
@@ -27,10 +44,11 @@ func colons(skid string) string {
 }
 
 // TestFetch: Fetch writes the ledger's roots and the named CD signers
-// with a SOURCE that Load reads back; an unusable root is left out.
+// with a SOURCE and a vendor list that snapshot.LoadAt reads back; an
+// unusable root is left out.
 func TestFetch(t *testing.T) {
 	paaSKID := strings.ToUpper(hex.EncodeToString(secattestation.TestPAAFFF1SKID))
-	cdDER, cdSKID, _ := cdSignerDER(t)
+	cdDER, cdSKID := cdSignerDER(t)
 	pemOf := func(der []byte) string {
 		return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 	}
@@ -78,7 +96,7 @@ func TestFetch(t *testing.T) {
 	if src.Ledger != srv.URL || !src.BuiltAt.Equal(testNow) || src.PAA.ExpectedCount != 1 || src.CDSigners.ExpectedCount != 1 {
 		t.Fatalf("source %+v", src)
 	}
-	s, err := load(os.DirFS(dir), testNow)
+	s, err := snapshot.LoadAt(os.DirFS(dir), testNow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,11 +106,33 @@ func TestFetch(t *testing.T) {
 	if v, ok := s.Vendor(0x1234); !ok || v.Name != "Lamps Inc" || v.CompanyLegalName != "Lamps Incorporated" {
 		t.Fatalf("vendor 0x1234: %+v (%v)", v, ok)
 	}
+	if seed := s.VendorSeed(); seed == nil || seed.ExpectedCount != 1 || len(seed.Vendors) != 1 {
+		t.Fatalf("vendor seed %+v", seed)
+	}
 	empty := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"approvedRootCertificates":{"schemaVersion":0,"certs":[]}}`))
 	}))
 	defer empty.Close()
 	if _, err := Fetch(context.Background(), dcl.NewClient(empty.URL), nil, dir, testNow); err == nil {
 		t.Fatal("a ledger without roots wrote a snapshot")
+	}
+}
+
+// TestEmbeddedHoldsCDSignerKeyIDs: the committed snapshot holds exactly
+// the official CD signers Fetch is asked for.
+func TestEmbeddedHoldsCDSignerKeyIDs(t *testing.T) {
+	t.Parallel()
+	s, err := snapshot.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, cds := s.Len(); cds != len(CDSignerKeyIDs) {
+		t.Fatalf("%d CD signers, want %d", cds, len(CDSignerKeyIDs))
+	}
+	for _, id := range CDSignerKeyIDs {
+		skid, _ := hex.DecodeString(id)
+		if _, ok := s.CDSigner(context.Background(), skid); !ok {
+			t.Errorf("CD signer %s missing", id)
+		}
 	}
 }

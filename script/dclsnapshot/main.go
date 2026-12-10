@@ -15,8 +15,8 @@ import (
 	"os"
 	"time"
 
-	"thingfabric.dev/go-fabric/controller/dcl/snapshot"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/dclfetch"
 )
 
 func main() {
@@ -36,14 +36,14 @@ func run() error {
 	client := dcl.NewClient(*ledger)
 	client.Logger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	if *vendorsOnly {
-		n, err := snapshot.FetchVendors(ctx, client, *out, time.Now().UTC().Truncate(time.Second).Format(time.RFC3339))
+		n, err := dclfetch.FetchVendors(ctx, client, *out, time.Now().UTC().Truncate(time.Second).Format(time.RFC3339))
 		if err != nil {
 			return err
 		}
 		fmt.Printf("%s: %d vendors from %s\n", *out, n, *ledger)
 		return nil
 	}
-	src, err := snapshot.Fetch(ctx, client, snapshot.CDSignerKeyIDs, *out, time.Now())
+	src, err := dclfetch.Fetch(ctx, client, dclfetch.CDSignerKeyIDs, *out, time.Now())
 	if err != nil {
 		return err
 	}

@@ -398,7 +398,7 @@ func dclCrlServe(t *testing.T, f *fakeDCL, issuerSKID []byte, points []dclCrlPoi
 			if err != nil {
 				t.Fatal(err)
 			}
-			id := hexUpper(c.x509.SubjectKeyId)
+			id := hexUpper(c.X509.SubjectKeyId)
 			s.storeCertificate(id, tr.der, CertificateMetadata{SubjectKeyID: id, IsProduction: true, Kind: KindCDSigner}, true)
 			continue
 		}

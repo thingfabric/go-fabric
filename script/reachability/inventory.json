@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11439,
-  "initializers": 393,
+  "entry_points": 11443,
+  "initializers": 395,
   "entry_packages": [
     ".",
     "bdx",
@@ -236,6 +236,8 @@
     "internal/chiptool",
     "internal/clockvar",
     "internal/commissionbound",
+    "internal/dclcert",
+    "internal/dclfetch",
     "internal/deepcopy",
     "internal/failsafetest",
     "internal/forward",
@@ -316,9 +318,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27773,
-    "reachable": 21373,
-    "whitelisted": 6381,
+    "total_exported": 27781,
+    "reachable": 21377,
+    "whitelisted": 6385,
     "unreachable": 19
   },
   "by_package": [
@@ -26676,28 +26678,21 @@
       "identifier": "TestEmbedded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/snapshot/snapshot_test.go",
-      "line": 65
-    },
-    {
-      "package": "controller/dcl/snapshot",
-      "identifier": "TestFetch",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/dcl/snapshot/fetch_test.go",
-      "line": 31
+      "line": 66
     },
     {
       "package": "controller/dcl/snapshot",
       "identifier": "TestLoad",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/snapshot/snapshot_test.go",
-      "line": 93
+      "line": 88
     },
     {
       "package": "controller/dcl/snapshot",
       "identifier": "TestSnapshotIsNoRevocationSource",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/snapshot/snapshot_test.go",
-      "line": 164
+      "line": 159
     },
     {
       "package": "controller/internal/updates",
@@ -36351,6 +36346,41 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/commissionbound/commissionbound_test.go",
       "line": 22
+    },
+    {
+      "package": "internal/dclcert",
+      "identifier": "TestCheckTrustStore",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/dclcert/dclcert_test.go",
+      "line": 65
+    },
+    {
+      "package": "internal/dclcert",
+      "identifier": "TestPEMToDER",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/dclcert/dclcert_test.go",
+      "line": 19
+    },
+    {
+      "package": "internal/dclcert",
+      "identifier": "TestParse",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/dclcert/dclcert_test.go",
+      "line": 40
+    },
+    {
+      "package": "internal/dclfetch",
+      "identifier": "TestEmbeddedHoldsCDSignerKeyIDs",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/dclfetch/dclfetch_test.go",
+      "line": 123
+    },
+    {
+      "package": "internal/dclfetch",
+      "identifier": "TestFetch",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/dclfetch/dclfetch_test.go",
+      "line": 49
     },
     {
       "package": "internal/idvalue",
