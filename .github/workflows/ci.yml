@@ -123,9 +123,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: "TEMPORARY #749: loop TestDeviceRestart"
-        continue-on-error: true
-        run: go test -count=30 -run 'TestDeviceRestart' ./fabrictest/
       - name: "TEMPORARY #749: the job's own package set, repeated"
         continue-on-error: true
         run: go test -count=5 ./transport/... ./internal/portbind/ ./mdns/... ./bridge/ ./fabrictest/...
