@@ -11,16 +11,21 @@ import (
 
 	"golang.org/x/net/ipv4"
 	"golang.org/x/net/ipv6"
+
+	"thingfabric.dev/go-fabric/clock"
 )
 
 // multicastQueryConn is the production [QueryConn]: the mDNS groups on
 // every multicast interface, UDP/5353, shared with the advertiser.
 type multicastQueryConn struct {
-	pc4  *ipv4.PacketConn
-	pc6  *ipv6.PacketConn
-	out  chan QueryResponse
-	once sync.Once
-	wg   sync.WaitGroup
+	pc4 *ipv4.PacketConn
+	pc6 *ipv6.PacketConn
+	// iface judges the receiving interface where no control message
+	// reports it (Windows, socket_iface_windows.go, #744).
+	iface ifaceIO
+	out   chan QueryResponse
+	once  sync.Once
+	wg    sync.WaitGroup
 }
 
 func openMulticastQueryConn() (QueryConn, error) {
@@ -75,7 +80,7 @@ func (c *multicastQueryConn) deliver(buf []byte, ifIndex int) {
 func (c *multicastQueryConn) read4() {
 	buf := make([]byte, 9000)
 	for {
-		n, cm, _, err := c.pc4.ReadFrom(buf)
+		n, cm, src, err := c.pc4.ReadFrom(buf)
 		if err != nil {
 			return
 		}
@@ -83,6 +88,7 @@ func (c *multicastQueryConn) read4() {
 		if cm != nil {
 			ifIndex = cm.IfIndex
 		}
+		ifIndex = c.iface.receivedOn(ifIndex, src, clock.System{})
 		c.deliver(buf[:n], ifIndex)
 	}
 }
@@ -90,7 +96,7 @@ func (c *multicastQueryConn) read4() {
 func (c *multicastQueryConn) read6() {
 	buf := make([]byte, 9000)
 	for {
-		n, cm, _, err := c.pc6.ReadFrom(buf)
+		n, cm, src, err := c.pc6.ReadFrom(buf)
 		if err != nil {
 			return
 		}
@@ -98,6 +104,7 @@ func (c *multicastQueryConn) read6() {
 		if cm != nil {
 			ifIndex = cm.IfIndex
 		}
+		ifIndex = c.iface.receivedOn(ifIndex, src, clock.System{})
 		c.deliver(buf[:n], ifIndex)
 	}
 }
