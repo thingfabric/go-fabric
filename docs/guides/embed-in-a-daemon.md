@@ -136,10 +136,10 @@ example states NodeLabel, ProductName, ProductLabel, SerialNumber and
 Reachable (`examples/device-bridge-onoff/src/BridgedDevicesNode.ts:93-99` at
 `db91886c`). home-assistant-matter-hub, a consumer rather than a reference,
 states VendorId (the bridge's own), VendorName, ProductName, ProductLabel,
-SerialNumber and NodeLabel, beside its version attributes
+SerialNumber, NodeLabel and Reachable, beside its version attributes
 (`packages/backend/src/matter/behaviors/basic-information-server.ts:21-45` at
-`bf6af34d`). Neither states ProductId; ProductLabel is the one field both
-state. The v0.37.0 migration note's advice to state ProductId has no
+`bf6af34d`). Neither states ProductId; both state ProductName, ProductLabel,
+SerialNumber, NodeLabel and Reachable. The v0.37.0 migration note's advice to state ProductId has no
 reference behind it. Whether Apple Home needs any of these fields to build
 a bridged accessory's services is not verified (issue 754).
 
@@ -183,7 +183,7 @@ is added and when it is gone:
   at `db91886c`), over the endpoints its application added before
   `start()` (`examples/device-bridge-onoff/src/BridgedDevicesNode.ts:78`,
   `:102`, `:129`); home-assistant-matter-hub awaits its device refresh
-  before `server.start()` (`services/bridges/bridge.ts:74-76` at
+  before `server.start()` (`packages/backend/src/services/bridges/bridge.ts:74-76` at
   `bf6af34d`). The test `TestRestartPrimesPartsListFromTheTreeBuiltBeforeStart`
   in `fabrictest` runs both orders.
 - **A device that appears later** goes through the same `Add`, on a running

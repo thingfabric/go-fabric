@@ -143,7 +143,8 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 	// :39), and validateBasicInfoAttributes sets nothing
 	// (basic-information-validators.ts:29-57).
 	// It reads nothing of the root's BasicInformation either: the one
-	// root access is the ConfigurationVersion bump (:80-87). Which
+	// root access is the ConfigurationVersion bump
+	// (BridgedDeviceBasicInformationServer.ts:80-87). Which
 	// identifiers a bridged device states — VendorID, ProductID,
 	// ProductName, ProductLabel, SerialNumber — is therefore the host's
 	// decision, not a module default (issue 754, WB-754a). That Apple Home
