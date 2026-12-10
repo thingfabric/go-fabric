@@ -122,6 +122,27 @@ The stable key is the unit's serial number, the identity the daemon already
 uses for its MQTT topics. Under it the unit keeps its endpoint number
 across restarts.
 
+**What a bridged device states.** Its BridgedDeviceBasicInformation serves
+what the host states and nothing the module derives: `Options.Name` is the
+NodeLabel, `Options.Vendor` the VendorName, and every other identifier is a
+`bridgeddevicebasicinformationdef.Declare{Initial: …}` beside the device's
+other declarations (VendorId, ProductId, ProductName, ProductLabel,
+SerialNumber). The module adds Reachable and UniqueID of its own. So does
+matter.js: its bridged server backfills UniqueID alone and reads nothing of
+the root's BasicInformation (`BridgedDeviceBasicInformationServer.ts:39-43`,
+`:80-87` at `db91886c`). Which identifiers to state is the host's decision.
+Two matter.js-based bridges show what is stated in practice. matter.js's own
+example states NodeLabel, ProductName, ProductLabel, SerialNumber and
+Reachable (`examples/device-bridge-onoff/src/BridgedDevicesNode.ts:93-99` at
+`db91886c`). home-assistant-matter-hub, a consumer rather than a reference,
+states VendorId (the bridge's own), VendorName, ProductName, ProductLabel,
+SerialNumber, NodeLabel and Reachable, beside its version attributes
+(`packages/backend/src/matter/behaviors/basic-information-server.ts:21-45` at
+`bf6af34d`). Neither states ProductId; both state ProductName, ProductLabel,
+SerialNumber, NodeLabel and Reachable. The v0.37.0 migration note's advice to state ProductId has no
+reference behind it. Whether Apple Home needs any of these fields to build
+a bridged accessory's services is not verified (issue 754).
+
 **v0.10.8 and the battery.** `powersourcedef.Declare` on an ElectricalSensor
 needs `v0.10.9`, which carries this cookbook's facade fix (CHANGELOG
 0.10.9, Added). At v0.10.8 the kit refuses the declaration because
@@ -147,7 +168,24 @@ is added and when it is gone:
 
 - **At start** the daemon adds every device its backend lists
   (`Source.Devices()`) before `Start`, so the first reading finds its
-  endpoint in place.
+  endpoint in place. A host whose device list arrives asynchronously (a
+  WebSocket, a cloud login) waits for that first list and applies it as its
+  first `Batch` before `node.Start` too. `Start` re-establishes the
+  subscriptions the controllers held before a restart, and each one's
+  priming report reads the tree present at that moment: an endpoint added
+  after `Start` reaches the controller as a change of the Aggregator's
+  PartsList, after a priming report that did not name it. A controller such
+  as Apple Home may take that as the accessory removed and added again,
+  losing its room; that consequence is issue 754's inference, not verified
+  against an Apple trace. matter.js has the same order: it re-establishes
+  the former subscriptions when the node comes online
+  (`CommissioningServer.ts:258-262`, `ServerNetworkRuntime.ts:372`, `:424`
+  at `db91886c`), over the endpoints its application added before
+  `start()` (`examples/device-bridge-onoff/src/BridgedDevicesNode.ts:78`,
+  `:102`, `:129`); home-assistant-matter-hub awaits its device refresh
+  before `server.start()` (`packages/backend/src/services/bridges/bridge.ts:74-76` at
+  `bf6af34d`). The test `TestRestartPrimesPartsListFromTheTreeBuiltBeforeStart`
+  in `fabrictest` runs both orders.
 - **A device that appears later** goes through the same `Add`, on a running
   node, which then reassembles. A cloud login can list a unit after the
   start, and a reading can name a unit the node does not serve yet.
@@ -189,10 +227,11 @@ Commit: [`3c05e46`](https://github.com/SukramJ/go-zendure2mqtt/commit/3c05e46ca7
 
 ## 6. Lifecycle and reachability
 
-- **Start before the backend runs, stop after it.** The node starts after
-  the daemon's MQTT link and before the coordinator drives the backend. It
-  stops on shutdown after the backend has stopped and before the MQTT
-  link closes. With `MATTER_ENABLED` set, a failing `node.New` or `Start`
+- **Start after the first device list, before the readings; stop after
+  the backend.** The node starts after the daemon's MQTT link and after
+  the backend's first device list is added (step 4), and before the
+  coordinator drives the backend's readings. It stops on shutdown after
+  the backend has stopped and before the MQTT link closes. With `MATTER_ENABLED` set, a failing `node.New` or `Start`
   is a startup error of the daemon. It never falls back silently to a
   daemon without its Matter side.
 - **`SetReachable`** follows the backend's own word. Each
