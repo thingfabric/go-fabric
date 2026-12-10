@@ -581,13 +581,13 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	sessions := operational.NewManager(nopResumptionStore{})
 	br.AttachSessionLookup(mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)
-		if err != nil || e == nil || e.Session == nil {
+		if err != nil || e == nil || e.Session() == nil {
 			return nil, false
 		}
-		return e.Session, true
+		return e.Session(), true
 	}, func(id datatype.SessionID) (SessionDescriptor, bool) {
 		e, err := sessions.Get(id)
-		if err != nil || e == nil || e.Session == nil {
+		if err != nil || e == nil || e.Session() == nil {
 			return SessionDescriptor{}, false
 		}
 		return entryDescriptor(e), true
@@ -661,7 +661,7 @@ func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) Ca
 			Initiator:          ini,
 			CompressedFabricID: fab.cfid,
 			OnEstablished: func(_ context.Context, res sigma.InitiatorResult) error {
-				_, err := sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, datatype.NodeID(resumeDeviceNode), res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys)
+				_, err := sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, datatype.NodeID(resumeDeviceNode), res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, nil)
 				return err
 			},
 			OnAbandoned: func() { sessions.ReleaseStake(stake) },

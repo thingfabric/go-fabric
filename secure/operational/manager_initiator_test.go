@@ -36,7 +36,7 @@ func TestOpenFromSigmaAsInitiator_TalksToResponderSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	initEntry, err := device.OpenFromSigmaAsInitiator(initStake, 1, deviceNode, datatype.NodeID(controllerNode), respStake.ID, nil, keys)
+	initEntry, err := device.OpenFromSigmaAsInitiator(initStake, 1, deviceNode, datatype.NodeID(controllerNode), respStake.ID, nil, keys, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestOpenFromSigmaAsInitiator_TalksToResponderSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := initEntry.Session.PeerSessionID(); got != respStake.ID {
+	if got := initEntry.Session().PeerSessionID(); got != respStake.ID {
 		t.Fatalf("initiator peer session id = %#x", got)
 	}
 
@@ -64,6 +64,6 @@ func TestOpenFromSigmaAsInitiator_TalksToResponderSession(t *testing.T) {
 			t.Fatalf("got %q, want %q", got, payload)
 		}
 	}
-	roundTrip(initEntry.Session, respEntry.Session, []byte("device → controller"))
-	roundTrip(respEntry.Session, initEntry.Session, []byte("controller → device"))
+	roundTrip(initEntry.Session(), respEntry.Session(), []byte("device → controller"))
+	roundTrip(respEntry.Session(), initEntry.Session(), []byte("controller → device"))
 }

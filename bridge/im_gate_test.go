@@ -17,7 +17,7 @@ func TestClassifyIMOpcode(t *testing.T) {
 	t.Parallel()
 
 	const (
-		unicast = message.SessionUnsecured
+		unicast = message.SessionUnicast
 		group   = message.SessionGroup
 	)
 
@@ -92,7 +92,7 @@ func TestClassifyIMOpcode_Unsecured(t *testing.T) {
 		im.OpcodeTimedRequest, 0x00, 0xFF,
 	}
 	for _, op := range opcodes {
-		if got := classifyIMOpcode(op, message.SessionUnsecured, 0); got != imGateDropUnsecured {
+		if got := classifyIMOpcode(op, message.SessionUnicast, 0); got != imGateDropUnsecured {
 			t.Errorf("classifyIMOpcode(0x%02X, unsecured, 0) = %v, want imGateDropUnsecured", op, got)
 		}
 	}

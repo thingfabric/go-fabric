@@ -37,7 +37,7 @@ func TestPASEClosedOnFailSafeExpiryParity(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}
-		if err := n.Sessions().AdoptFabricIndex(e.SessionID, 1); err != nil {
+		if err := n.Sessions().AdoptFabricIndex(e.SessionID(), 1); err != nil {
 			t.Fatalf("AdoptFabricIndex: %v", err)
 		}
 		if err := node.FailSafeOf(n.Root()).ArmFailSafeFor(context.Background(), 60, 1); err != nil {
@@ -46,7 +46,7 @@ func TestPASEClosedOnFailSafeExpiryParity(t *testing.T) {
 		if got := paseSessions(n); got != 1 {
 			t.Fatalf("PASE sessions under the armed fail-safe = %d, want 1", got)
 		}
-		return n, e.SessionID
+		return n, e.SessionID()
 	}
 	t.Run("outside an interaction", func(t *testing.T) {
 		n, _ := armed(t)

@@ -496,7 +496,7 @@ func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 			exchangeID datatype.ExchangeID     = 77
 			msgCounter datatype.MessageCounter = 1234
 		)
-		tracker.Owe(msgCounter, 0, exchangeID, false, time.Now())
+		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: false}, msgCounter, time.Now())
 		before := sock.writes.Load()
 
 		// Pump should drain the obligation (returns 1) but not send to any peer.
@@ -642,7 +642,7 @@ func TestAckPump_PeerAckLeavesTheAckTheBridgeOwes(t *testing.T) {
 		// StandaloneAck below carries Initiator=false (the peer is responding
 		// on an exchange WE opened), so our role on that exchange is
 		// initiator=true — the obligation is keyed the same way.
-		tracker.Owe(msgCounter, 0, exchangeID, true, time.Now())
+		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: true}, msgCounter, time.Now())
 		if tracker.Pending() != 1 {
 			t.Fatalf("pre-condition: tracker.Pending() = %d, want 1", tracker.Pending())
 		}

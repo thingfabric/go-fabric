@@ -167,7 +167,7 @@ func TestStartRequiresTheSessionDescriptorResolver(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		subject := bridge.SessionSubject(b, e.SessionID)
+		subject := bridge.SessionSubject(b, e.SessionID())
 		if subject.AuthMode != datatype.AuthModeCASE || subject.Fabric != 1 || subject.NodeID != 0x20 {
 			t.Fatalf("subject = %+v, want CASE on fabric 1 for node 0x20", subject)
 		}

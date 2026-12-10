@@ -304,7 +304,7 @@ func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 			t.Fatalf("dispatch Read: %v, want %v", err, errNewExchangeOnClosingSession)
 		}
 		r.assertOpenAndQuiet(t, "after a Read on a new exchange")
-		if r.dev.br.ackTracker.Owes(r.sid, 0x0202, false) || r.dev.br.ackTracker.Owes(r.sid, 0x0202, true) {
+		if r.dev.br.ackTracker.Owes(mrp.ExchangeKey{SessionID: r.sid, ExchangeID: 0x0202, Initiator: false}) || r.dev.br.ackTracker.Owes(mrp.ExchangeKey{SessionID: r.sid, ExchangeID: 0x0202, Initiator: true}) {
 			t.Fatal("an ack is owed for a message on a closing session's new exchange")
 		}
 		// The duplicate of the message handled before is acknowledged.
@@ -346,7 +346,7 @@ func TestRevokeDeferredCloseClosesOnlyTheNamedSession(t *testing.T) {
 		r.ackResponse(t)
 		assertOneCloseSession(t, r.peer.read(t), r.peerSID)
 		assertPASEClosed(t, r.dev.sessions, r.sid)
-		if _, err := r.dev.sessions.Get(newer.SessionID); err != nil {
+		if _, err := r.dev.sessions.Get(newer.SessionID()); err != nil {
 			t.Fatalf("the PASE session established during the deferral: %v, want open", err)
 		}
 		if host.calls != 1 {

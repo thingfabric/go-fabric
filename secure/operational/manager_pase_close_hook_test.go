@@ -61,13 +61,13 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}
-		if err := m.Close(pase.SessionID); err != nil {
+		if err := m.Close(pase.SessionID()); err != nil {
 			t.Fatalf("Close: %v", err)
 		}
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		if len(c.pase) != 1 || datatype.SessionID(c.pase[0]) != pase.SessionID {
-			t.Fatalf("PASE hook ids = %v, want [%d]", c.pase, pase.SessionID)
+		if len(c.pase) != 1 || datatype.SessionID(c.pase[0]) != pase.SessionID() {
+			t.Fatalf("PASE hook ids = %v, want [%d]", c.pase, pase.SessionID())
 		}
 		if len(c.order) != 2 || c.order[0] != "close" || c.order[1] != "pase" {
 			t.Fatalf("hook order = %v, want [close pase]", c.order)
@@ -81,14 +81,14 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}
-		if err := m.AdoptFabricIndex(pase.SessionID, 2); err != nil {
+		if err := m.AdoptFabricIndex(pase.SessionID(), 2); err != nil {
 			t.Fatalf("AdoptFabricIndex: %v", err)
 		}
 		m.CloseFabric(2)
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		if len(c.pase) != 1 || datatype.SessionID(c.pase[0]) != pase.SessionID {
-			t.Fatalf("PASE hook ids after CloseFabric = %v, want [%d]", c.pase, pase.SessionID)
+		if len(c.pase) != 1 || datatype.SessionID(c.pase[0]) != pase.SessionID() {
+			t.Fatalf("PASE hook ids after CloseFabric = %v, want [%d]", c.pase, pase.SessionID())
 		}
 	})
 
@@ -99,7 +99,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OpenFromSigma: %v", err)
 		}
-		if err := m.Close(cs.SessionID); err != nil {
+		if err := m.Close(cs.SessionID()); err != nil {
 			t.Fatalf("Close: %v", err)
 		}
 		m.CloseFabric(2)
@@ -125,7 +125,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 			t.Fatalf("OpenFromPase: %v", err)
 		}
 		if n := m.ClosePASESessions(); n != 1 {
-			t.Fatalf("ClosePASESessions = %d, want 1 (%d)", n, pase.SessionID)
+			t.Fatalf("ClosePASESessions = %d, want 1 (%d)", n, pase.SessionID())
 		}
 		c.mu.Lock()
 		defer c.mu.Unlock()

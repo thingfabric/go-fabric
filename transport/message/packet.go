@@ -57,7 +57,7 @@ func (h Header) MarshalPacket() ([]byte, error) {
 	if h.SessionType == SessionGroup && (h.DestSize != DestGroup || !h.HasSourceNodeID) {
 		return nil, ErrGroupHeader
 	}
-	if h.SessionType == SessionUnsecured && h.DestSize == DestGroup {
+	if h.SessionType == SessionUnicast && h.DestSize == DestGroup {
 		return nil, ErrUnicastGroupDestination
 	}
 	// The unsecured node-id rule (UnmarshalHeader, ErrUnsecuredNodeIDs) is

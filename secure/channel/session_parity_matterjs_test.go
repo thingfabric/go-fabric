@@ -93,7 +93,7 @@ func TestSecureSessionEncrypt(t *testing.T) {
 		s := secureSession(t, 12519906)
 		// NodeSession.encode stamps the peer session id over 0x351d
 		// (NodeSession.ts:219); the Go caller does the same.
-		hdr := message.Header{SessionID: s.PeerSessionID(), SessionType: message.SessionUnsecured} // type 0: unicast
+		hdr := message.Header{SessionID: s.PeerSessionID(), SessionType: message.SessionUnicast} // type 0: unicast
 		ph := message.ProtocolHeader{
 			NeedsAck: true, HasAck: true, AckCounter: 0x00531422,
 			Opcode: 0x05, ExchangeID: 0x048d, ProtocolID: 0x0001,

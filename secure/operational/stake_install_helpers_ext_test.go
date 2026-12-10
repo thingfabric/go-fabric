@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -16,7 +17,7 @@ import (
 // CompleteEstablishment. There is no install of an established responder
 // session (review wave B, #75).
 func openStaked(m *operational.Manager, s operational.Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*operational.Entry, error) {
-	e, err := m.OpenEstablishing(s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
+	e, err := m.OpenEstablishing(s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -46,5 +47,22 @@ func openPaseFresh(m *operational.Manager, localNodeID, peerNodeID datatype.Node
 	if err != nil {
 		return nil, err
 	}
-	return m.OpenFromPase(s, localNodeID, peerNodeID, peerSessionID, sharedSecret)
+	return m.OpenFromPase(s, localNodeID, peerNodeID, peerSessionID, sharedSecret, nil)
+}
+
+// openSigmaAdvertised is openSigmaFresh for a peer that stated the
+// SessionParameters p in its Sigma1.
+func openSigmaAdvertised(m *operational.Manager, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, keys sigma.SessionKeys, p *sessionparams.Parameters) (*operational.Entry, error) {
+	s, err := m.AllocateStake()
+	if err != nil {
+		return nil, err
+	}
+	e, err := m.OpenEstablishing(s, fabricIndex, localNodeID, peerNodeID, 0, nil, keys, p)
+	if err != nil {
+		return nil, err
+	}
+	if !m.CompleteEstablishment(e) {
+		return nil, errNotEstablished
+	}
+	return e, nil
 }

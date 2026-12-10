@@ -39,7 +39,7 @@ import (
 // carried it — and nothing on the exchange waits for the peer's.
 func requireAcknowledgedOnly(t *testing.T, b *Bridge, exchangeID datatype.ExchangeID, what string) {
 	t.Helper()
-	if !b.ackTracker.Owes(0, exchangeID, false) {
+	if !b.ackTracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: false}) {
 		t.Fatalf("%s on exchange %#x: no acknowledgement owed — a reply carried it", what, exchangeID)
 	}
 	if got := pendingOnUnsecuredExchange(b, exchangeID); got != 0 {

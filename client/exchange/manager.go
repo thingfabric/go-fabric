@@ -935,7 +935,7 @@ func (m *Manager) HandleMessage(buf []byte, src route.Route) {
 		m.log.Debug("matter.controller.drop", slog.String("reason", "header"), slog.Any("err", err))
 		return
 	}
-	if hdr.SessionType != message.SessionUnsecured || hdr.Privacy {
+	if hdr.SessionType != message.SessionUnicast || hdr.Privacy {
 		// No group sessions; a unicast message with the privacy flag is
 		// invalid (matter.js hasPrivacyEnhancements, MessageCodec.ts:250-253).
 		m.log.Debug("matter.controller.drop", slog.String("reason", "session type"))

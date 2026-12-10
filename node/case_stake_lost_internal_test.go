@@ -146,11 +146,11 @@ func TestAdmitSessionClosesOnlyTheSessionItOpened(t *testing.T) {
 			return nil, err
 		}
 		fx.ids.forget(1)
-		if err := sessions.Close(e.SessionID); err != nil {
+		if err := sessions.Close(e.SessionID()); err != nil {
 			t.Fatalf("close the installed session: %v", err)
 		}
-		if other, err = sessions.AllocateStake(); err != nil || other.ID != e.SessionID {
-			t.Fatalf("AllocateStake = (%d, %v), want the only free id %d", other.ID, err, e.SessionID)
+		if other, err = sessions.AllocateStake(); err != nil || other.ID != e.SessionID() {
+			t.Fatalf("AllocateStake = (%d, %v), want the only free id %d", other.ID, err, e.SessionID())
 		}
 		return e, nil
 	})

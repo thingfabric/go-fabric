@@ -200,7 +200,7 @@ func (c *completedCase) expectAcknowledgedOnly(t *testing.T, pendingBefore int, 
 // was added to those waiting for the peer's acknowledgement before it.
 func (c *completedCase) expectNoReply(t *testing.T, pendingBefore int, what string) {
 	t.Helper()
-	if !c.r.b.ackTracker.Owes(0, datatype.ExchangeID(completedCaseExchange), false) {
+	if !c.r.b.ackTracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: datatype.ExchangeID(completedCaseExchange), Initiator: false}) {
 		t.Fatalf("%s: no acknowledgement owed — a reply carried it", what)
 	}
 	if got := pendingOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange)); got > pendingBefore {
@@ -221,7 +221,7 @@ func (c *completedCase) expectRefused(t *testing.T, err, want error, pendingBefo
 	if !errors.Is(err, want) {
 		t.Fatalf("%s: dispatch %v, want %v", what, err, want)
 	}
-	if c.r.b.ackTracker.Owes(0, datatype.ExchangeID(completedCaseExchange), false) {
+	if c.r.b.ackTracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: datatype.ExchangeID(completedCaseExchange), Initiator: false}) {
 		t.Fatalf("%s: an acknowledgement is owed for the refused message", what)
 	}
 	if got := pendingOnUnsecuredExchange(c.r.b, datatype.ExchangeID(completedCaseExchange)); got != pendingBefore {

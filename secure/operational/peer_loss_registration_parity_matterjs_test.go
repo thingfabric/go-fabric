@@ -175,7 +175,7 @@ func TestRegistrationAtEveryKeyedInsert(t *testing.T) {
 		t.Fatal(err)
 	}
 	sigmaID := sessionManagerOpen(t, m, 0x0300, registrationPeer, 0x0300, false)
-	paseID, err := m.openFromPase(0x0400, nil, 0, 0, 0x11, []byte{2})
+	paseID, err := m.openFromPase(0x0400, nil, 0, 0, 0x11, []byte{2}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -305,7 +305,8 @@ func TestCASEResumeRecordReplacedOnlyOnceConfirmed(t *testing.T) {
 // pending unit to the newer one under that id. The replaced unit ends as a
 // failed or closed handshake ends ([caseEstablishment.complete]): its
 // presented id goes back, its record's secret copy is cleared, nothing is
-// saved. The re-used id is constructed directly (no wrap of the id space).
+// saved. The re-used id is constructed directly (no wrap of the id space):
+// two zero entries share id 0, the id an Entry holds before it is opened.
 func TestCASEPendingUnitReplacedUnderItsIDReleasesItsClaim(t *testing.T) {
 	t.Parallel()
 	r := newRecordRig(t)
@@ -316,13 +317,13 @@ func TestCASEPendingUnitReplacedUnderItsIDReleasesItsClaim(t *testing.T) {
 	}
 	secret := bytes.Repeat([]byte{0x33}, 32)
 	older := &pendingCASE{
-		entry:     &operational.Entry{SessionID: 0x2001},
+		entry:     &operational.Entry{},
 		rec:       store.ResumptionRecord{FabricIndex: 1, PeerNodeID: r.fx.peer.NodeID, ResumptionID: bytes.Repeat([]byte{0x11}, 16), SharedSecret: secret},
 		hasRec:    true,
 		presented: presented,
 	}
 	est.put(older)
-	est.put(&pendingCASE{entry: &operational.Entry{SessionID: 0x2001}})
+	est.put(&pendingCASE{entry: &operational.Entry{}})
 	if !r.fx.ids.claims.claim(presented) {
 		t.Fatal("the replaced unit's presented id is still claimed")
 	}

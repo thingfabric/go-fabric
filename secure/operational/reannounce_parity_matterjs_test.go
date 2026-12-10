@@ -35,7 +35,7 @@ func TestDeviceAdvertiserSessionDeletedHandler(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := m.Close(entry.SessionID); err != nil {
+		if err := m.Close(entry.sessionID); err != nil {
 			t.Fatal(err)
 		}
 		if n := fired.Load(); n != 1 {

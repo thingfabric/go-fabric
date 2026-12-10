@@ -158,8 +158,8 @@ func NewAckTracker(delay time.Duration) *AckTracker {
 	}
 }
 
-// Owe records an obligation to ACK ackCounter on the (session,
-// exchange) pair. An obligation already pending for the same counter is
+// Owe records an obligation to ACK ackCounter on the exchange key. An
+// obligation already pending for the same counter is
 // kept with its DueAt, so a duplicate does not slide the deadline. One
 // pending for a different counter is not covered by the new ack — an MRP
 // ack names a single counter (chip ReliableMessageMgr.cpp:339-342
@@ -170,8 +170,7 @@ func NewAckTracker(delay time.Duration) *AckTracker {
 // ReliableMessageContext.cpp:158-171 ("forcing tx of solitary ack") and
 // matter.js MessageExchange.ts:555-559 at db021da0, which send the
 // pending ack standalone before taking the new one.
-func (t *AckTracker) Owe(ackCounter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, now time.Time) {
-	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
+func (t *AckTracker) Owe(key ExchangeKey, ackCounter datatype.MessageCounter, now time.Time) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	prev, ok := t.pending[key]
@@ -184,38 +183,23 @@ func (t *AckTracker) Owe(ackCounter datatype.MessageCounter, sessionID datatype.
 	}
 	t.pending[key] = AckObligation{
 		AckCounter: ackCounter,
-		SessionID:  sessionID,
-		ExchangeID: exchangeID,
-		Initiator:  initiator,
+		SessionID:  key.SessionID,
+		ExchangeID: key.ExchangeID,
+		Initiator:  key.Initiator,
 		DueAt:      now.Add(t.delay),
 	}
 }
 
-// Discharge removes the pending obligation for the (session, exchange,
-// role) triple. Returns true when an obligation existed (so the caller
-// can decide whether to skip a redundant standalone-ACK emission).
-// Called by the dispatcher when an outbound message piggybacks the ACK
-// or when the exchange is torn down. initiator is the LOCAL side's role
-// on the exchange — the same value [AckTracker.Owe] was given.
-func (t *AckTracker) Discharge(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) bool {
-	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	_, ok := t.pending[key]
-	if !ok {
-		return false
-	}
-	delete(t.pending, key)
-	return true
-}
-
-// LookupAndDischarge returns the latest pending ack-counter for the
-// (session, exchange) pair and clears the obligation in one atomic
-// step. Returns (counter, true) when an obligation existed;
-// (0, false) otherwise.
+// Discharge removes the pending obligation for the exchange key and
+// returns the ack counter it held, in one atomic step: (counter, true)
+// when an obligation existed, (0, false) otherwise. key.Initiator is the
+// LOCAL side's role on the exchange — the same value [AckTracker.Owe] was
+// given. An obligation a newer one displaced is not pending any more and
+// stays with [AckTracker.Due].
 //
-// Used by reply-construction paths that want to piggyback the most
-// recent inbound counter — not just the trigger message's. The
+// Called when an outbound message piggybacks the ACK, when the exchange
+// is torn down, and by reply-construction paths that want to piggyback
+// the most recent inbound counter — not just the trigger message's. The
 // Subscribe-Initial flow registers an obligation on the
 // SubscribeRequest counter, but chip-tool's commissioner then sends
 // an IM:StatusResponse acking the initial-report mid-flow; the
@@ -224,8 +208,7 @@ func (t *AckTracker) Discharge(sessionID datatype.SessionID, exchangeID datatype
 // chip-tool's ReliableMessaging drops the reply with
 // `Dropping message without piggyback ack when we are waiting for
 // an ack` and the subscription times out.
-func (t *AckTracker) LookupAndDischarge(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) (datatype.MessageCounter, bool) {
-	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
+func (t *AckTracker) Discharge(key ExchangeKey) (datatype.MessageCounter, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	obl, ok := t.pending[key]
@@ -236,16 +219,15 @@ func (t *AckTracker) LookupAndDischarge(sessionID datatype.SessionID, exchangeID
 	return obl.AckCounter, true
 }
 
-// ExpediteDue makes the pending obligation for the (session, exchange)
-// pair immediately due, so the next pump pass emits its StandaloneAck
+// ExpediteDue makes the pending obligation for the exchange key
+// immediately due, so the next pump pass emits its StandaloneAck
 // without waiting out the piggyback grace window. Used on authentic
 // duplicates: the peer is retransmitting precisely because it never
 // saw an ack, so delaying the fresh ack by the grace window invites
 // further retransmits. Mirrors matter.js MessageExchange.ts:428-433
 // (duplicate + requiresAck → sendStandaloneAckForMessage immediately).
 // Returns whether an obligation existed.
-func (t *AckTracker) ExpediteDue(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) bool {
-	key := ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
+func (t *AckTracker) ExpediteDue(key ExchangeKey) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	obl, ok := t.pending[key]
@@ -257,13 +239,13 @@ func (t *AckTracker) ExpediteDue(sessionID datatype.SessionID, exchangeID dataty
 	return true
 }
 
-// Owes reports whether an obligation is pending for the (session,
-// exchange, role) triple — a displaced one handed out by [AckTracker.Due]
+// Owes reports whether an obligation is pending for the exchange key —
+// a displaced one handed out by [AckTracker.Due]
 // leaves the newer one it gave way to pending.
-func (t *AckTracker) Owes(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool) bool {
+func (t *AckTracker) Owes(key ExchangeKey) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	_, ok := t.pending[ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}]
+	_, ok := t.pending[key]
 	return ok
 }
 

@@ -178,7 +178,7 @@ func TestReplyRouteSurvivesAnArrivalRacingItsRelease(t *testing.T) {
 			close(start)
 			<-done
 			<-done
-			if tracker.Owes(0, exchangeID, false) && routesOfExchange(b, 0, exchangeID) == 0 {
+			if tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: false}) && routesOfExchange(b, 0, exchangeID) == 0 {
 				t.Fatalf("iteration %d: an obligation is owed on the exchange and its reply route is gone", i)
 			}
 			// Leave nothing behind for the next round.

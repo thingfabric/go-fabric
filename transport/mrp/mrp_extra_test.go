@@ -86,24 +86,24 @@ func TestAckTrackerNewAckTrackerNegativeDelay(t *testing.T) {
 		t.Fatal("NewAckTracker(-1) returned nil")
 	}
 	// Verify it behaves as a 0-delay tracker: obligation is immediately due.
-	tracker.Owe(100, 0, 1, true, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 1, Initiator: true}, 100, t0)
 	due := tracker.Due(t0)
 	if len(due) != 1 {
 		t.Fatalf("Due at t0 with 0-delay: len=%d, want 1", len(due))
 	}
 }
 
-// TestLookupAndDischargePresent verifies that LookupAndDischarge returns
+// TestDischargeReturnsTheCounter verifies that Discharge returns
 // (counter, true) for a present obligation and clears it atomically.
-func TestLookupAndDischargePresent(t *testing.T) {
+func TestDischargeReturnsTheCounter(t *testing.T) {
 	t.Parallel()
 
 	tracker := mrp.NewAckTracker(0)
-	tracker.Owe(42, 0, 7, false, t0)
+	tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: 7, Initiator: false}, 42, t0)
 
-	counter, ok := tracker.LookupAndDischarge(0, 7, false)
+	counter, ok := tracker.Discharge(mrp.ExchangeKey{SessionID: 0, ExchangeID: 7, Initiator: false})
 	if !ok {
-		t.Fatal("LookupAndDischarge should return true for present obligation")
+		t.Fatal("Discharge should return true for present obligation")
 	}
 	if counter != 42 {
 		t.Fatalf("counter=%d, want 42", counter)
@@ -113,15 +113,15 @@ func TestLookupAndDischargePresent(t *testing.T) {
 	}
 }
 
-// TestLookupAndDischargeAbsent verifies that LookupAndDischarge returns
+// TestDischargeAbsent verifies that Discharge returns
 // (0, false) when no obligation exists for the exchange.
-func TestLookupAndDischargeAbsent(t *testing.T) {
+func TestDischargeAbsent(t *testing.T) {
 	t.Parallel()
 
 	tracker := mrp.NewAckTracker(0)
-	counter, ok := tracker.LookupAndDischarge(0, 99, false)
+	counter, ok := tracker.Discharge(mrp.ExchangeKey{SessionID: 0, ExchangeID: 99, Initiator: false})
 	if ok {
-		t.Fatal("LookupAndDischarge should return false for absent obligation")
+		t.Fatal("Discharge should return false for absent obligation")
 	}
 	if counter != 0 {
 		t.Fatalf("counter=%d, want 0 for absent exchange", counter)

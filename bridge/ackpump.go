@@ -205,15 +205,16 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 	}
 	// The route and the obligation are recorded in one step, so a release
 	// of the route sees both or neither (exchangeRouting.ackRouteMu).
+	//
+	// Keyed on (session, exchange, our role): exchange IDs are only
+	// unique per session AND per side, so two controllers sharing an
+	// exchange ID — or a peer-opened exchange colliding with a
+	// bridge-opened one — must not overwrite each other's reply
+	// route. Mirrors matter.js ExchangeManager.ts:340 (session-scoped
+	// resolution) and :138 (role folded into the exchange key).
+	key := mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
 	b.routing.ackRouteMu.Lock()
 	if !isNilRoute(src) {
-		// Keyed on (session, exchange, our role): exchange IDs are only
-		// unique per session AND per side, so two controllers sharing an
-		// exchange ID — or a peer-opened exchange colliding with a
-		// bridge-opened one — must not overwrite each other's reply
-		// route. Mirrors matter.js ExchangeManager.ts:340 (session-scoped
-		// resolution) and :138 (role folded into the exchange key).
-		key := mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
 		target := exchangeReplyTarget{
 			src:                 src,
 			hasPeerSourceNodeID: hdr.HasSourceNodeID,
@@ -227,7 +228,7 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 		// this one and keeps needing the route until the pump took it.
 		displaced := false
 		if prev, ok := b.replyRoute(key); ok {
-			owes := tracker.Owes(hdr.SessionID, proto.ExchangeID, !proto.Initiator)
+			owes := tracker.Owes(key)
 			if hdr.SessionID == 0 && prev.initiator() != target.initiator() && (prev.displaced || owes) {
 				// The unsecured session's exchange ids are each
 				// initiator's own: another initiator's message on an
@@ -261,7 +262,7 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 	// src/messaging/ExchangeContext.cpp:384; matter.js states the role rule
 	// at packages/protocol/src/protocol/MessageExchange.ts:218-233), leaving
 	// the peer to retransmit until its cap fires.
-	tracker.Owe(hdr.MessageCounter, hdr.SessionID, proto.ExchangeID, !proto.Initiator, b.clk().Now())
+	tracker.Owe(key, hdr.MessageCounter, b.clk().Now())
 	b.routing.ackRouteMu.Unlock()
 	b.wakeAckPump()
 }
@@ -282,7 +283,7 @@ func (b *Bridge) replyRoute(key mrp.ExchangeKey) (exchangeReplyTarget, bool) {
 // exchangeRouting.ackRouteMu, so an arriving obligation is either seen
 // whole or stores its route afterwards.
 func (b *Bridge) releaseReplyRouteLocked(tracker *mrp.AckTracker, key mrp.ExchangeKey) {
-	if tracker.Owes(key.SessionID, key.ExchangeID, key.Initiator) {
+	if tracker.Owes(key) {
 		return
 	}
 	if target, ok := b.replyRoute(key); ok && target.displaced {
@@ -320,7 +321,7 @@ func (b *Bridge) refreshAckCounter(requestHdr *message.Header, exchangeID dataty
 
 // takeOwedAck returns the ack counter the bridge owes on the (session,
 // exchange, role) triple and discharges the obligation, for a message
-// that is about to piggyback it ([mrp.AckTracker.LookupAndDischarge]).
+// that is about to piggyback it ([mrp.AckTracker.Discharge]).
 // The exchange's reply route goes with the obligation — it exists for
 // the pump's standalone ack and nothing is owed any more — unless a
 // newer obligation arrived in between, or an older one this one displaced
@@ -341,8 +342,9 @@ func (b *Bridge) takeOwedAck(sessionID datatype.SessionID, exchangeID datatype.E
 	}
 	b.routing.ackRouteMu.Lock()
 	defer b.routing.ackRouteMu.Unlock()
-	counter, ok := tracker.LookupAndDischarge(sessionID, exchangeID, initiator)
-	b.releaseReplyRouteLocked(tracker, mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator})
+	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
+	counter, ok := tracker.Discharge(key)
+	b.releaseReplyRouteLocked(tracker, key)
 	return counter, ok
 }
 
@@ -362,8 +364,9 @@ func (b *Bridge) dischargeOwedAck(sessionID datatype.SessionID, exchangeID datat
 	}
 	b.routing.ackRouteMu.Lock()
 	defer b.routing.ackRouteMu.Unlock()
-	tracker.Discharge(sessionID, exchangeID, initiator)
-	b.releaseReplyRouteLocked(tracker, mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator})
+	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator}
+	tracker.Discharge(key)
+	b.releaseReplyRouteLocked(tracker, key)
 }
 
 // dischargeOwedHandshakeAck is [Bridge.dischargeOwedAck] for a handshake
@@ -384,7 +387,7 @@ func (b *Bridge) dischargeOwedHandshakeAck(key HandshakeKey, initiator bool) {
 	if target, ok := b.replyRoute(route); ok && target.initiator() != key.InitiatorNodeID {
 		return
 	}
-	tracker.Discharge(0, key.ExchangeID, initiator)
+	tracker.Discharge(route)
 	b.releaseReplyRouteLocked(tracker, route)
 }
 
@@ -410,7 +413,7 @@ func (b *Bridge) expediteDuplicateAck(sessionID datatype.SessionID, exchangeID d
 	if tracker == nil {
 		return
 	}
-	tracker.ExpediteDue(sessionID, exchangeID, initiator)
+	tracker.ExpediteDue(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: initiator})
 }
 
 // kickForLiveness runs the liveness kick for a duplicate the peer sent on
@@ -813,7 +816,7 @@ func (b *Bridge) emitDueAcks(tracker *mrp.AckTracker, now time.Time) int {
 			continue
 		}
 		key := mrp.ExchangeKey{SessionID: obl.SessionID, ExchangeID: obl.ExchangeID, Initiator: obl.Initiator}
-		if !tracker.Owes(obl.SessionID, obl.ExchangeID, obl.Initiator) {
+		if !tracker.Owes(key) {
 			b.routing.exchangeSrcs.Delete(key)
 			continue
 		}

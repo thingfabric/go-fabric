@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -30,12 +31,22 @@ func TestRetransmitIntervalFollowsThePeer(t *testing.T) {
 	cfg.Clock = clk
 	n := newMDNSTestNode(t, cfg)
 
-	advertised, err := openSigmaFresh(n.sec.sessions, 1, 2, 3, sigma.SessionKeys{})
+	const idle, active, threshold = 2000 * time.Millisecond, 700 * time.Millisecond, 4000 * time.Millisecond
+	stake, err := n.sec.sessions.AllocateStake()
 	if err != nil {
 		t.Fatal(err)
 	}
-	const idle, active, threshold = 2000 * time.Millisecond, 700 * time.Millisecond, 4000 * time.Millisecond
-	advertised.SetPeerMRPIntervals(uint32(idle/time.Millisecond), uint32(active/time.Millisecond), uint32(threshold/time.Millisecond))
+	advertised, err := n.sec.sessions.OpenEstablishing(stake, 1, 2, 3, 0, nil, sigma.SessionKeys{}, &sessionparams.Parameters{
+		SessionIdleInterval:    uint32(idle / time.Millisecond),
+		SessionActiveInterval:  uint32(active / time.Millisecond),
+		SessionActiveThreshold: uint16(threshold / time.Millisecond),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !n.sec.sessions.CompleteEstablishment(advertised) {
+		t.Fatal("the advertised session was not established")
+	}
 	silent, err := openSigmaFresh(n.sec.sessions, 1, 2, 4, sigma.SessionKeys{})
 	if err != nil {
 		t.Fatal(err)
@@ -50,18 +61,18 @@ func TestRetransmitIntervalFollowsThePeer(t *testing.T) {
 		return d
 	}
 	// The session opens on a message heard from the peer: active.
-	if got := interval(uint16(advertised.SessionID)); got != active {
+	if got := interval(uint16(advertised.SessionID())); got != active {
 		t.Errorf("an active peer's base interval is %v, want its advertised active %v", got, active)
 	}
 	clk.Advance(threshold + time.Second)
-	if got := interval(uint16(advertised.SessionID)); got != idle {
+	if got := interval(uint16(advertised.SessionID())); got != idle {
 		t.Errorf("an idle peer's base interval is %v, want its advertised idle %v", got, idle)
 	}
 	advertised.MarkActiveRx()
-	if got := interval(uint16(advertised.SessionID)); got != active {
+	if got := interval(uint16(advertised.SessionID())); got != active {
 		t.Errorf("a peer heard again: %v, want its advertised active %v", got, active)
 	}
-	if got := interval(uint16(silent.SessionID)); got != mrp.SessionIdleIntervalDefault {
+	if got := interval(uint16(silent.SessionID())); got != mrp.SessionIdleIntervalDefault {
 		t.Errorf("a peer that advertised nothing: %v, want the default %v", got, mrp.SessionIdleIntervalDefault)
 	}
 	if _, ok := n.sec.lookup.RetransmitBaseInterval(0xfffe, clk.Now()); ok {

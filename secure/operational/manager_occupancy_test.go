@@ -106,8 +106,8 @@ func TestSessionIDsForPeer_ListsOnlyThatPeersLiveSessions(t *testing.T) {
 	}
 
 	got := m.SessionIDsForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peerA))
-	if len(got) != 1 || got[0] != a.SessionID {
-		t.Fatalf("SessionIDsForPeer(%d, %#x) = %v, want [%d]", fabric, peerA, got, a.SessionID)
+	if len(got) != 1 || got[0] != a.sessionID {
+		t.Fatalf("SessionIDsForPeer(%d, %#x) = %v, want [%d]", fabric, peerA, got, a.sessionID)
 	}
 	if ids := m.SessionIDsForPeer(datatype.FabricIndex(otherFI), datatype.NodeID(peerA)); len(ids) != 0 {
 		t.Errorf("SessionIDsForPeer on the wrong fabric returned %v — a session is scoped to its fabric", ids)

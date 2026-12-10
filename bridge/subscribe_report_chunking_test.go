@@ -212,7 +212,7 @@ func drainReportDataChunks(t *testing.T, peerConn deadlineConn, peerSess *channe
 		}
 		if more && len(answer) > 0 && answer[0].acks != nil {
 			// The StatusResponse's own counter, owed an ack by the bridge.
-			answer[0].b.ackTracker.Owe(datatype.MessageCounter(0x5000+len(reportCounts)), answer[0].sessionID, proto.ExchangeID, proto.Initiator, time.Now())
+			answer[0].b.ackTracker.Owe(mrp.ExchangeKey{SessionID: answer[0].sessionID, ExchangeID: proto.ExchangeID, Initiator: proto.Initiator}, datatype.MessageCounter(0x5000+len(reportCounts)), time.Now())
 		}
 		if more && len(answer) > 0 {
 			answer[0].b.signalStatusResponseRX(answer[0].sessionID, proto.ExchangeID, proto.Initiator, im.StatusSuccess)

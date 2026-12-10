@@ -40,15 +40,15 @@ func TestDefaultOTAManagerJudgesBySessionActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	opened := clk.Now()
-	if at, ok := mcfg.SessionActivity(e.SessionID); !ok || !at.Equal(opened) {
+	if at, ok := mcfg.SessionActivity(e.SessionID()); !ok || !at.Equal(opened) {
 		t.Errorf("activity of a fresh session: %v, %v; want %v, true", at, ok, opened)
 	}
 	clk.Advance(5 * time.Second)
 	e.MarkActiveRx()
-	if at, ok := mcfg.SessionActivity(e.SessionID); !ok || !at.Equal(clk.Now()) {
+	if at, ok := mcfg.SessionActivity(e.SessionID()); !ok || !at.Equal(clk.Now()) {
 		t.Errorf("activity after the peer sent: %v, %v; want %v, true", at, ok, clk.Now())
 	}
-	if _, ok := mcfg.SessionActivity(e.SessionID + 1); ok {
+	if _, ok := mcfg.SessionActivity(e.SessionID() + 1); ok {
 		t.Error("a session the node does not hold has activity")
 	}
 }

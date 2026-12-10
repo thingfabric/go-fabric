@@ -59,7 +59,7 @@ func TestAttachRequiredPortsUnenforcedACLResolvesItsSessions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return e.SessionID
+		return e.SessionID()
 	}
 	older, newer, otherPeer := open(peer), open(peer), open(other)
 	pase, err := openPaseFresh(ports.Sessions, 0, 0, 0x4000, make([]byte, 32))
@@ -75,7 +75,7 @@ func TestAttachRequiredPortsUnenforcedACLResolvesItsSessions(t *testing.T) {
 		name string
 		to   datatype.SessionID
 	}{
-		{"a PASE session", pase.SessionID},
+		{"a PASE session", pase.SessionID()},
 		{"another peer's session", otherPeer},
 	} {
 		b.SessionSuperseded(older, c.to)

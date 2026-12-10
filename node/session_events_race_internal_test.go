@@ -79,7 +79,7 @@ func sessionEventsNode(t *testing.T) (*Node, *nowHookClock, uint16) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return n, clk, uint16(entry.SessionID)
+	return n, clk, uint16(entry.SessionID())
 }
 
 // TestSessionClosedWhileOpenedRecordsItLeavesNoOpenSession: a session that

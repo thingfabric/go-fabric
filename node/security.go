@@ -673,7 +673,7 @@ func wireSecurity(
 			if err != nil || entry == nil {
 				return nil, false
 			}
-			return entry.Session, true
+			return entry.Session(), true
 		},
 		sessionDescriptorOf(sessions),
 		bridge.SessionResolvers{
@@ -857,17 +857,15 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 					// The install takes the stake, not the bare id: a stake an
 					// allocation at a full table took over installs nothing
 					// (operational.ErrStakeLost, N3-findev-1).
-					return sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys)
+					// The responder's SessionParameters, when sent, are
+					// recorded on the entry before it enters the table.
+					return sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, res.PeerSessionParams)
 				})
 				if err != nil {
 					return err
 				}
-				if p := res.PeerSessionParams; p != nil {
-					entry.SetPeerMRPIntervals(p.SessionIdleInterval, p.SessionActiveInterval, uint32(p.SessionActiveThreshold))
-					entry.SetPeerTransportParameters(p.EffectiveTransports(), p.EffectiveMaxTCPMessageSize())
-				}
 				if onOpened != nil {
-					onOpened(entry.SessionID)
+					onOpened(entry.SessionID())
 				}
 				// This handshake is an initiator's, yet the record is
 				// saved without the role (Initiator false) on purpose: the
@@ -909,7 +907,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 func sessionDescriptorOf(sessions *operational.Manager) func(datatype.SessionID) (bridge.SessionDescriptor, bool) {
 	return func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
 		e, err := sessions.Get(id)
-		if err != nil || e == nil || e.Session == nil {
+		if err != nil || e == nil || e.Session() == nil {
 			return bridge.SessionDescriptor{}, false
 		}
 		mode := datatype.AuthModeCASE
@@ -919,9 +917,9 @@ func sessionDescriptorOf(sessions *operational.Manager) func(datatype.SessionID)
 		return bridge.SessionDescriptor{
 			AuthMode:    mode,
 			Fabric:      e.FabricIndex(),
-			PeerNodeID:  e.Session.PeerNodeID(),
-			PeerCATs:    e.Session.PeerCATs(),
-			LocalNodeID: e.Session.LocalNodeID(),
+			PeerNodeID:  e.Session().PeerNodeID(),
+			PeerCATs:    e.Session().PeerCATs(),
+			LocalNodeID: e.Session().LocalNodeID(),
 		}, true
 	}
 }
@@ -1111,17 +1109,15 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// The install takes the stake, not the bare id: a stake an
 		// allocation at a full table took over installs nothing
 		// (operational.ErrStakeLost, decision 159).
-		entry, err := sessions.OpenFromPase(stake, 0, 0, peerSessionID, sharedSecret)
-		if err != nil {
-			sessions.ReleaseStake(stake)
-			return err
-		}
+		//
 		// The commissioner's SessionParameters size the session's
 		// retransmissions and name its transports — matter.js
 		// PaseServer.ts:155-157 `session.timingParameters = initiatorSessionParams`.
-		if p := adapter.PeerSessionParams(); p != nil {
-			entry.SetPeerMRPIntervals(p.SessionIdleInterval, p.SessionActiveInterval, uint32(p.SessionActiveThreshold))
-			entry.SetPeerTransportParameters(p.EffectiveTransports(), p.EffectiveMaxTCPMessageSize())
+		// They are recorded on the entry before it enters the table.
+		entry, err := sessions.OpenFromPase(stake, 0, 0, peerSessionID, sharedSecret, adapter.PeerSessionParams())
+		if err != nil {
+			sessions.ReleaseStake(stake)
+			return err
 		}
 		// Matter §11.10.5.2 floor: arm a fail-safe if the commissioner has
 		// not, so an abandoned attempt still rolls back. A session whose
@@ -1342,6 +1338,16 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 		// Admitted under the load the handshake answered under: an update
 		// that lands after the stake was taken refuses the install
 		// (review II, R2-P6-sec-2412).
+		// The initiator's Sigma1 SessionParameters size the session's
+		// retransmissions and name its transports (matter.js
+		// CaseServer.ts:352 at db91886c `sessionParameters:
+		// secureSession.parameters`); they are recorded on the entry
+		// before it enters the table.
+		var peerParams *sessionparams.Parameters
+		if est.PeerSessionParamsOK {
+			p := est.PeerSessionParams
+			peerParams = &p
+		}
 		gen := held.genOf(fabricIndex)
 		entry, openErr := ids.admitSessionAt(sessions, fabricIndex, gen, func() (*operational.Entry, error) {
 			// The install takes this handshake's stake, not the bare id:
@@ -1354,21 +1360,12 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 			// Establishing: the pickers, the listing and the per-peer cap
 			// leave it out until the adapter reports the handshake
 			// completed ([caseEstablishment.complete]).
-			return sessions.OpenEstablishing(stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
+			return sessions.OpenEstablishing(stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, peerParams)
 		})
 		if openErr != nil {
 			held.release(effectiveID)
 			ids.claims.release(presented)
 			return openErr
-		}
-		// The initiator's Sigma1 SessionParameters size the session's
-		// retransmissions and name its transports (matter.js
-		// CaseServer.ts:352 at db91886c `sessionParameters:
-		// secureSession.parameters`).
-		if est.PeerSessionParamsOK {
-			p := est.PeerSessionParams
-			entry.SetPeerMRPIntervals(p.SessionIdleInterval, p.SessionActiveInterval, uint32(p.SessionActiveThreshold))
-			entry.SetPeerTransportParameters(p.EffectiveTransports(), p.EffectiveMaxTCPMessageSize())
 		}
 		// The record the peer resumes from next time: the id this
 		// handshake issued (Sigma2's, or the fresh one Sigma2_Resume
@@ -1401,7 +1398,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 		// completed handshake establishes it, and case.session_established
 		// is logged there (caseEstablishment.complete; owner decision 353).
 		logger.Debug("case.session_establishing",
-			slog.Int("session_id", int(entry.SessionID)),
+			slog.Int("session_id", int(entry.SessionID())),
 			slog.Int("fabric_index", int(fabricIndex)),
 			slog.Uint64("node_id", uint64(peerNodeID)))
 		return nil
@@ -1516,16 +1513,16 @@ func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed boo
 	// one meaning of "established" for state and log (owner decision 353).
 	if s.logger != nil {
 		var peer datatype.NodeID
-		if entry.Session != nil {
-			peer = entry.Session.PeerNodeID()
+		if entry.Session() != nil {
+			peer = entry.Session().PeerNodeID()
 		}
 		s.logger.Info("case.session_established",
-			slog.Int("session_id", int(entry.SessionID)),
+			slog.Int("session_id", int(entry.SessionID())),
 			slog.Int("fabric_index", int(entry.FabricIndex())),
 			slog.Uint64("node_id", uint64(peer)))
 	}
 	if s.onOpened != nil {
-		s.onOpened(entry.SessionID)
+		s.onOpened(entry.SessionID())
 	}
 	s.save(p)
 	return true
@@ -1560,8 +1557,8 @@ func (s *caseEstablishment) put(p *pendingCASE) {
 	if s.entries == nil {
 		s.entries = map[datatype.SessionID]*pendingCASE{}
 	}
-	replaced := s.entries[p.entry.SessionID]
-	s.entries[p.entry.SessionID] = p
+	replaced := s.entries[p.entry.SessionID()]
+	s.entries[p.entry.SessionID()] = p
 	s.mu.Unlock()
 	if replaced != nil && replaced != p {
 		replaced.discard(&s.ids.claims)

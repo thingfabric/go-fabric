@@ -23,7 +23,7 @@ import (
 // The reply route of an exchange (routing.exchangeSrcs) exists for the
 // ack pump: it is where the standalone ack of an owed obligation goes.
 // dischargeOwedAck and the pump release it with the obligation. The
-// paths that piggyback the owed ack through LookupAndDischarge did not
+// paths that piggyback the owed ack through Discharge did not
 // (review II, W1-conc-08): a route they left behind stayed until its
 // session was evicted — one per Subscribe exchange, whose
 // SubscribeResponse is the last reliable message and is answered by a
@@ -167,7 +167,7 @@ func TestSubscribeExchangeLeavesNoReplyRoute(t *testing.T) {
 		if err := <-done; err != nil {
 			t.Fatalf("dispatch of the SubscribeRequest: %v", err)
 		}
-		if b.ackTracker.Owes(sessionID, exchangeID, false) {
+		if b.ackTracker.Owes(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID, Initiator: false}) {
 			t.Fatal("an ack is still owed on the Subscribe exchange; the test needs it piggybacked")
 		}
 		if n := routesOfExchange(b, sessionID, exchangeID); n != 0 {

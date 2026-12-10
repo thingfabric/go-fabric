@@ -23,13 +23,13 @@ type stakeInstall struct {
 
 var stakeInstalls = []stakeInstall{
 	{"OpenEstablishing", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
-		return m.OpenEstablishing(s, 1, 0x10, peer, 0x2000, nil, keys)
+		return m.OpenEstablishing(s, 1, 0x10, peer, 0x2000, nil, keys, nil)
 	}},
 	{"OpenFromSigmaAsInitiator", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
-		return m.OpenFromSigmaAsInitiator(s, 1, 0x10, peer, 0x2000, nil, keys)
+		return m.OpenFromSigmaAsInitiator(s, 1, 0x10, peer, 0x2000, nil, keys, nil)
 	}},
 	{"OpenFromPase", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
-		return m.OpenFromPase(s, 0x10, peer, 0x2000, keys.I2RKey[:])
+		return m.OpenFromPase(s, 0x10, peer, 0x2000, keys.I2RKey[:], nil)
 	}},
 }
 
@@ -211,8 +211,8 @@ func TestOpenWithAStakeInstallsInPlaceOfItsPlaceholder(t *testing.T) {
 			if err != nil {
 				t.Fatalf("install: %v", err)
 			}
-			if e.SessionID != s.ID {
-				t.Fatalf("installed under %d, want the stake's id %d", e.SessionID, s.ID)
+			if e.sessionID != s.ID {
+				t.Fatalf("installed under %d, want the stake's id %d", e.sessionID, s.ID)
 			}
 			if got, err := m.Get(s.ID); err != nil || got != e {
 				t.Fatalf("Get(%d) = (%p, %v), want %p", s.ID, got, err, e)

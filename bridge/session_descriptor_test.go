@@ -27,9 +27,9 @@ func entryDescriptor(e *operational.Entry) SessionDescriptor {
 	return SessionDescriptor{
 		AuthMode:    mode,
 		Fabric:      e.FabricIndex(),
-		PeerNodeID:  e.Session.PeerNodeID(),
-		PeerCATs:    e.Session.PeerCATs(),
-		LocalNodeID: e.Session.LocalNodeID(),
+		PeerNodeID:  e.Session().PeerNodeID(),
+		PeerCATs:    e.Session().PeerCATs(),
+		LocalNodeID: e.Session().LocalNodeID(),
 	}
 }
 
@@ -199,7 +199,7 @@ func TestSessionDescriptorOfAnAdoptedPASEEntry(t *testing.T) {
 	if d := entryDescriptor(e); d.AuthMode != datatype.AuthModePASE || d.Fabric != 0 {
 		t.Fatalf("before AddNOC: %+v, want PASE without a fabric", d)
 	}
-	if err := mgr.AdoptFabricIndex(e.SessionID, 2); err != nil {
+	if err := mgr.AdoptFabricIndex(e.SessionID(), 2); err != nil {
 		t.Fatal(err)
 	}
 	if d := entryDescriptor(e); d.AuthMode != datatype.AuthModePASE || d.Fabric != 2 {

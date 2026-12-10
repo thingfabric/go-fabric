@@ -21,12 +21,12 @@ func TestOpenEstablishingAndComplete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	e, err := m.OpenEstablishing(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1))
+	e, err := m.OpenEstablishing(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), nil)
 	if err != nil {
 		t.Fatalf("OpenEstablishing: %v", err)
 	}
-	if e.SessionID != s.ID {
-		t.Fatalf("OpenEstablishing installed under %#x, want the stake's id %#x", e.SessionID, s.ID)
+	if e.sessionID != s.ID {
+		t.Fatalf("OpenEstablishing installed under %#x, want the stake's id %#x", e.sessionID, s.ID)
 	}
 	m.mu.Lock()
 	establishing := e.establishing
@@ -34,7 +34,7 @@ func TestOpenEstablishingAndComplete(t *testing.T) {
 	if !establishing {
 		t.Fatal("OpenEstablishing's install is not establishing")
 	}
-	if slices.ContainsFunc(m.Sessions(), func(i SessionInfo) bool { return i.SessionID == e.SessionID }) {
+	if slices.ContainsFunc(m.Sessions(), func(i SessionInfo) bool { return i.SessionID == e.sessionID }) {
 		t.Fatal("an establishing session is listed")
 	}
 	if !m.CompleteEstablishment(e) {
@@ -46,7 +46,7 @@ func TestOpenEstablishingAndComplete(t *testing.T) {
 	if establishing {
 		t.Fatal("the entry is still establishing after its completion")
 	}
-	if !slices.ContainsFunc(m.Sessions(), func(i SessionInfo) bool { return i.SessionID == e.SessionID }) {
+	if !slices.ContainsFunc(m.Sessions(), func(i SessionInfo) bool { return i.SessionID == e.sessionID }) {
 		t.Fatal("the established session is not listed")
 	}
 
@@ -55,7 +55,7 @@ func TestOpenEstablishingAndComplete(t *testing.T) {
 		t.Fatalf("AllocateStake: %v", err)
 	}
 	m.ReleaseStake(lost)
-	if _, err := m.OpenEstablishing(lost, 1, 0x10, 0x21, 0x2001, nil, closeParityKeys(2)); !errors.Is(err, ErrStakeLost) {
+	if _, err := m.OpenEstablishing(lost, 1, 0x10, 0x21, 0x2001, nil, closeParityKeys(2), nil); !errors.Is(err, ErrStakeLost) {
 		t.Fatalf("OpenEstablishing under a released stake: %v, want ErrStakeLost", err)
 	}
 
@@ -63,7 +63,7 @@ func TestOpenEstablishingAndComplete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	c, err := m.OpenEstablishing(closing, 1, 0x10, 0x22, 0x2002, nil, closeParityKeys(3))
+	c, err := m.OpenEstablishing(closing, 1, 0x10, 0x22, 0x2002, nil, closeParityKeys(3), nil)
 	if err != nil {
 		t.Fatalf("OpenEstablishing: %v", err)
 	}

@@ -36,19 +36,19 @@ func TestNewestSessionForPeer_OrdersByLastPeerActivity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
-	if older.SessionID == newer.SessionID {
+	if older.sessionID == newer.sessionID {
 		t.Fatal("two sessions share an id")
 	}
 	// Opened last, newer is the newest so far.
-	if id, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), nil); !ok || id != newer.SessionID {
-		t.Fatalf("NewestSessionForPeer = %d, %v; want the session opened last (%d)", id, ok, newer.SessionID)
+	if id, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), nil); !ok || id != newer.sessionID {
+		t.Fatalf("NewestSessionForPeer = %d, %v; want the session opened last (%d)", id, ok, newer.sessionID)
 	}
 	// The peer sends on the older session: that one is now the newest,
 	// whatever its id.
 	clk.Advance(time.Second)
 	older.MarkActiveRx()
-	if id, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), nil); !ok || id != older.SessionID {
-		t.Fatalf("NewestSessionForPeer = %d, %v; want the session the peer sent on last (%d)", id, ok, older.SessionID)
+	if id, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), nil); !ok || id != older.sessionID {
+		t.Fatalf("NewestSessionForPeer = %d, %v; want the session the peer sent on last (%d)", id, ok, older.sessionID)
 	}
 	if got, want := older.LastPeerActivity(), clk.Now(); !got.Equal(want) {
 		t.Errorf("LastPeerActivity = %v, want %v", got, want)
@@ -56,13 +56,13 @@ func TestNewestSessionForPeer_OrdersByLastPeerActivity(t *testing.T) {
 	// Our own send on newer does not move the peer's activity.
 	clk.Advance(time.Second)
 	newer.MarkActiveTx()
-	if id, _ := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), nil); id != older.SessionID {
-		t.Fatalf("a send of ours moved the order: NewestSessionForPeer = %d, want %d", id, older.SessionID)
+	if id, _ := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), nil); id != older.sessionID {
+		t.Fatalf("a send of ours moved the order: NewestSessionForPeer = %d, want %d", id, older.sessionID)
 	}
 	// usable filters: refusing the newest yields the next.
-	id, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), func(id datatype.SessionID) bool { return id != older.SessionID })
-	if !ok || id != newer.SessionID {
-		t.Fatalf("NewestSessionForPeer with the newest refused = %d, %v; want %d", id, ok, newer.SessionID)
+	id, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), func(id datatype.SessionID) bool { return id != older.sessionID })
+	if !ok || id != newer.sessionID {
+		t.Fatalf("NewestSessionForPeer with the newest refused = %d, %v; want %d", id, ok, newer.sessionID)
 	}
 	if _, ok := m.NewestSessionForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peer), func(datatype.SessionID) bool { return false }); ok {
 		t.Error("NewestSessionForPeer reported a session usable refused")
@@ -78,7 +78,7 @@ func TestNewestSessionForPeer_OrdersByLastPeerActivity(t *testing.T) {
 		asked = append(asked, uint16(id))
 		return true
 	})
-	if !ok || id != older.SessionID || len(asked) != 1 || datatype.SessionID(asked[0]) != older.SessionID {
-		t.Fatalf("NewestSessionForPeer = %d, %v after asking %v; want %d after asking it alone", id, ok, asked, older.SessionID)
+	if !ok || id != older.sessionID || len(asked) != 1 || datatype.SessionID(asked[0]) != older.sessionID {
+		t.Fatalf("NewestSessionForPeer = %d, %v after asking %v; want %d after asking it alone", id, ok, asked, older.sessionID)
 	}
 }

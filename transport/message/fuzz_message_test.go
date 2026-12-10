@@ -31,7 +31,7 @@ func FuzzUnmarshalHeader(f *testing.F) {
 	// Known-good: the exact wire shapes the package's own round-trip
 	// tests pin — unsecured, unicast with source + dest, group dest, and
 	// a privacy-flagged header carrying a message extension.
-	f.Add(Header{SessionID: 0, MessageCounter: 0xCAFEBABE, SessionType: SessionUnsecured, HasSourceNodeID: true, SourceNodeID: 0x0102030405060708}.marshal())
+	f.Add(Header{SessionID: 0, MessageCounter: 0xCAFEBABE, SessionType: SessionUnicast, HasSourceNodeID: true, SourceNodeID: 0x0102030405060708}.marshal())
 	f.Add(Header{
 		SessionID: 0x1234, MessageCounter: 42,
 		HasSourceNodeID: true, SourceNodeID: 0x0011223344556677,
@@ -67,10 +67,10 @@ func FuzzUnmarshalHeader(f *testing.F) {
 		}
 		// What it accepts keeps matter.js's cross-field rules
 		// (MessageCodec.ts:230-247 at db021da0).
-		if h.SessionType == SessionUnsecured && h.DestSize == DestGroup {
+		if h.SessionType == SessionUnicast && h.DestSize == DestGroup {
 			t.Fatalf("accepted a unicast header with a group destination: %+v", h)
 		}
-		if h.SessionType == SessionUnsecured && h.SessionID == 0 && h.HasSourceNodeID == (h.DestSize == DestNodeID) {
+		if h.SessionType == SessionUnicast && h.SessionID == 0 && h.HasSourceNodeID == (h.DestSize == DestNodeID) {
 			t.Fatalf("accepted an unsecured header with both or neither node id: %+v", h)
 		}
 		if h.SessionType == SessionGroup && (h.DestSize != DestGroup || !h.HasSourceNodeID) {
@@ -136,7 +136,7 @@ func FuzzUnmarshalProtocolHeader(f *testing.F) {
 // source node id and group id (matter.js MessageCodec.ts:481-504).
 func FuzzMarshalPacket(f *testing.F) {
 	f.Add(uint16(0x1234), uint32(7), true, uint64(0x1122334455667788), uint8(DestGroup), uint64(0), uint16(0x0101), uint8(SessionGroup), true, false)
-	f.Add(uint16(1), uint32(1), false, uint64(0), uint8(DestNodeID), uint64(9), uint16(0), uint8(SessionUnsecured), false, false)
+	f.Add(uint16(1), uint32(1), false, uint64(0), uint8(DestNodeID), uint64(9), uint16(0), uint8(SessionUnicast), false, false)
 	f.Add(uint16(1), uint32(1), true, uint64(1), uint8(DestNone), uint64(0), uint16(0), uint8(SessionGroup), true, false)
 	f.Add(uint16(1), uint32(1), true, uint64(1), uint8(DestGroup), uint64(0), uint16(2), uint8(SessionGroup), true, true)
 
@@ -157,12 +157,12 @@ func FuzzMarshalPacket(f *testing.F) {
 		}
 		// An unsecured message carries exactly one node id; the decoder
 		// drops the others (matter.js MessageCodec.ts:234-239 at db021da0).
-		unsecuredNodeIDs := h.SessionType == SessionUnsecured && h.SessionID == 0 &&
+		unsecuredNodeIDs := h.SessionType == SessionUnicast && h.SessionID == 0 &&
 			h.HasSourceNodeID == (h.DestSize == DestNodeID)
 		b, err := h.MarshalPacket()
 		if err != nil {
 			groupBroken := h.SessionType == SessionGroup && (h.DestSize != DestGroup || !h.HasSourceNodeID)
-			unicastGroup := h.SessionType == SessionUnsecured && h.DestSize == DestGroup
+			unicastGroup := h.SessionType == SessionUnicast && h.DestSize == DestGroup
 			reserved := h.DestSize > DestGroup
 			if !ext && !groupBroken && !unicastGroup && !reserved && !unsecuredNodeIDs {
 				t.Fatalf("refused a valid header %+v: %v", h, err)

@@ -148,11 +148,11 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		}
 		b.AttachSessionLookup(mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
 			if e, ok := get(uint16(id)); ok {
-				return e.Session, true
+				return e.Session(), true
 			}
 			return nil, false
 		}, func(id datatype.SessionID) (SessionDescriptor, bool) {
-			if e, ok := get(uint16(id)); ok && e.Session != nil {
+			if e, ok := get(uint16(id)); ok && e.Session() != nil {
 				return entryDescriptor(e), true
 			}
 			return SessionDescriptor{}, false
@@ -166,7 +166,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		paseSession := paseStake.ID
-		if _, err := mgr.OpenFromPase(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(pasePeerSession), secret); err != nil {
+		if _, err := mgr.OpenFromPase(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(pasePeerSession), secret, nil); err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}
 		if err := mgr.AdoptFabricIndex(paseSession, fabric); err != nil {

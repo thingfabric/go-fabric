@@ -185,22 +185,22 @@ func TestRejectSubscribeStatusDischargesTheOwedAckW2B2b(t *testing.T) {
 		hdr := &message.Header{SessionID: 0, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
 
-		tracker.Owe(7, 0, exchange, false, time.Now())
+		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}, 7, time.Now())
 		if err := b.rejectSubscribeStatus(&connRoute{conn: &fakeConn{}}, hdr, proto, "test", im.StatusInvalidAction); err != nil {
 			t.Fatalf("rejectSubscribeStatus: %v", err)
 		}
-		if tracker.Owes(0, exchange, false) {
+		if tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}) {
 			t.Error("the acknowledgement owed for the request is still owed after its refusal went out")
 		}
 
 		// No route: the refusal is not sent, the error is returned and the
 		// acknowledgement stays owed.
-		tracker.Owe(8, 0, exchange+1, false, time.Now())
+		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange + 1, Initiator: false}, 8, time.Now())
 		proto.ExchangeID = exchange + 1
 		if err := b.rejectSubscribeStatus(&connRoute{}, hdr, proto, "test", im.StatusInvalidAction); err == nil {
 			t.Error("a refusal with no route to the peer returned no error")
 		}
-		if !tracker.Owes(0, exchange+1, false) {
+		if !tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange + 1, Initiator: false}) {
 			t.Error("an unsent refusal discharged the owed acknowledgement")
 		}
 	})

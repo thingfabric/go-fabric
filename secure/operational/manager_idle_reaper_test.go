@@ -89,18 +89,18 @@ func TestStartReaper_EvictsIdleSessionGracefully(t *testing.T) {
 	entry := openReaperSession(t, m, 0xB0B)
 	entry.MarkActiveRx() // traffic once, then silence
 
-	advanceUntilClosed(t, clk, rec, entry.SessionID, nil)
+	advanceUntilClosed(t, clk, rec, entry.sessionID, nil)
 	if n := m.Active(); n != 0 {
 		t.Fatalf("Active() = %d, want 0 — reaper did not evict the idle session", n)
 	}
 	// The graceful notifier runs before the close cascade (reapIdle), so
 	// both are recorded once the close hook fired.
 	graceful, closed, _, _ := rec.snapshot()
-	if len(graceful) != 1 || graceful[0] != entry.SessionID {
-		t.Errorf("graceful notifier calls = %v, want [%d]", graceful, entry.SessionID)
+	if len(graceful) != 1 || graceful[0] != entry.sessionID {
+		t.Errorf("graceful notifier calls = %v, want [%d]", graceful, entry.sessionID)
 	}
-	if len(closed) != 1 || closed[0] != entry.SessionID {
-		t.Errorf("onSessionClose calls = %v, want [%d]", closed, entry.SessionID)
+	if len(closed) != 1 || closed[0] != entry.sessionID {
+		t.Errorf("onSessionClose calls = %v, want [%d]", closed, entry.sessionID)
 	}
 	if clk.Now().Before(time.UnixMilli(1_700_000_000_000).Add(reaperTestIdle)) {
 		t.Errorf("reaped at %v, before the idle timeout", clk.Now())
@@ -124,8 +124,8 @@ func TestStartReaper_ActiveSessionSurvivesSweeps(t *testing.T) {
 	for i := range 3 {
 		control := openReaperSession(t, m, 0xC00+uint64(i))
 		control.MarkActiveRx()
-		advanceUntilClosed(t, clk, rec, control.SessionID, active.MarkActiveRx)
-		if _, closed, _, _ := rec.snapshot(); slices.Contains(closed, active.SessionID) {
+		advanceUntilClosed(t, clk, rec, control.sessionID, active.MarkActiveRx)
+		if _, closed, _, _ := rec.snapshot(); slices.Contains(closed, active.sessionID) {
 			t.Fatalf("round %d: the reaper evicted the active session", i)
 		}
 	}
@@ -134,7 +134,7 @@ func TestStartReaper_ActiveSessionSurvivesSweeps(t *testing.T) {
 	}
 
 	// Silence: the session must now age out.
-	advanceUntilClosed(t, clk, rec, active.SessionID, nil)
+	advanceUntilClosed(t, clk, rec, active.sessionID, nil)
 	if n := m.Active(); n != 0 {
 		t.Fatalf("Active() = %d after traffic stopped, want 0", n)
 	}
@@ -171,8 +171,8 @@ func TestReapIdleTakesANeverUsedSessionAfterTheTimeout(t *testing.T) {
 		t.Fatalf("Active() = %d one idle timeout after creation, want 0 — a never-used session must be reaped", n)
 	}
 	graceful, closed, _, _ := rec.snapshot()
-	if !slices.Contains(graceful, never.SessionID) || !slices.Contains(closed, never.SessionID) {
-		t.Errorf("close hooks (graceful %v / closed %v) did not fire for session %d", graceful, closed, never.SessionID)
+	if !slices.Contains(graceful, never.sessionID) || !slices.Contains(closed, never.sessionID) {
+		t.Errorf("close hooks (graceful %v / closed %v) did not fire for session %d", graceful, closed, never.sessionID)
 	}
 }
 
@@ -228,29 +228,29 @@ func TestReapIdleAsksTheExemptionOutsideTheLock(t *testing.T) {
 		if _, err := m.Get(id); err != nil { // re-enters the manager
 			t.Errorf("Get(%d) inside the exemption: %v", id, err)
 		}
-		return id == spared.SessionID
+		return id == spared.sessionID
 	})
 
 	clk.Advance(reaperTestIdle + time.Second)
 	m.reapIdle(reaperTestIdle)
-	if !slices.Contains(asked, spared.SessionID) || !slices.Contains(asked, reaped.SessionID) {
+	if !slices.Contains(asked, spared.sessionID) || !slices.Contains(asked, reaped.sessionID) {
 		t.Fatalf("exemption asked for %v, want both idle sessions", asked)
 	}
-	if _, err := m.Get(spared.SessionID); err != nil {
+	if _, err := m.Get(spared.sessionID); err != nil {
 		t.Fatalf("the exempt session was reaped: %v", err)
 	}
-	if _, err := m.Get(reaped.SessionID); err == nil {
+	if _, err := m.Get(reaped.sessionID); err == nil {
 		t.Fatal("the idle session the exemption did not spare survived")
 	}
 	_, closed, _, _ := rec.snapshot()
-	if !slices.Equal(closed, []datatype.SessionID{reaped.SessionID}) {
-		t.Fatalf("close hook fired for %v, want [%d]", closed, reaped.SessionID)
+	if !slices.Equal(closed, []datatype.SessionID{reaped.sessionID}) {
+		t.Fatalf("close hook fired for %v, want [%d]", closed, reaped.sessionID)
 	}
 
 	// Without the exemption the next sweep takes it.
 	m.SetReapExemption(nil)
 	m.reapIdle(reaperTestIdle)
-	if _, err := m.Get(spared.SessionID); err == nil {
+	if _, err := m.Get(spared.sessionID); err == nil {
 		t.Fatal("the idle session survived a sweep without the exemption")
 	}
 }

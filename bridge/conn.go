@@ -613,7 +613,7 @@ func (b *Bridge) dropSessionReplyRoutes(tracker *mrp.AckTracker, sessionID datat
 			return true
 		}
 		if tracker != nil {
-			tracker.Discharge(key.SessionID, key.ExchangeID, key.Initiator)
+			tracker.Discharge(key)
 		}
 		b.routing.exchangeSrcs.Delete(k)
 		return true
