@@ -290,7 +290,7 @@ func TestNodeRecord(t *testing.T) {
 	values, _ := fullRecord().encode()
 	_ = st.SaveEntries(t.Context(), "peer1", map[store.SettingKey]entryFields{entryRecord: values})
 	logs := &logRecorder{}
-	n, err := New(context.Background(), Config{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
+	n, err := NewNode(context.Background(), NodeConfig{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +309,7 @@ func TestNodeRecord(t *testing.T) {
 			t.Errorf("no %s", want)
 		}
 	}
-	again, err := New(context.Background(), Config{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
+	again, err := NewNode(context.Background(), NodeConfig{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestNodeRecord(t *testing.T) {
 	}
 	// A malformed stored record fails the load.
 	_ = st.SaveEntries(t.Context(), "bad", map[store.SettingKey]entryFields{entryRecord: {recHostname: {0xFF}}})
-	if _, err := New(context.Background(), Config{ID: "bad", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})}); err == nil {
+	if _, err := NewNode(context.Background(), NodeConfig{ID: "bad", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})}); err == nil {
 		t.Fatal("a malformed record loaded")
 	}
 	if err := n.Erase(t.Context()); err != nil || n.IsCommissioned() || n.Record().Hostname != "" {

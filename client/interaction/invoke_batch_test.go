@@ -27,7 +27,7 @@ type batchResult struct {
 func TestInvokeBatchOneExchange(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
-	c := interaction.New(s.mgr, s.session, nil)
+	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	cmds := []interaction.CommandRequest{
 		{Path: armPath, Fields: gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60}},
 		{Path: armPath},
@@ -68,7 +68,7 @@ func TestInvokeBatchOneExchange(t *testing.T) {
 func TestInvokeBatchRefusals(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
-	c := interaction.New(s.mgr, s.session, nil)
+	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	if _, err := c.InvokeBatch(context.Background(), nil, 1, interaction.InvokeOptions{}); !errors.Is(err, interaction.ErrNoCommands) {
 		t.Fatalf("no command: %v", err)
 	}

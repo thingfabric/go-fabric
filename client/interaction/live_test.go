@@ -203,7 +203,7 @@ func TestLiveWrite(t *testing.T) {
 		var r *interaction.Report
 		if err := lv.run(ctx, func(ctx context.Context) error {
 			var err error
-			r, err = lv.c.Read(ctx, label)
+			r, err = lv.c.Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{label}})
 			return err
 		}); err != nil {
 			t.Fatal(err)

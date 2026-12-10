@@ -145,7 +145,7 @@ type DiscoverOptions struct {
 func (c *Controller) DiscoverWith(ctx context.Context, id DiscoveryIdentifier, timeout time.Duration, opts DiscoverOptions) ([]client.Device, error) {
 	st, ok := c.open()
 	if !ok || st.names == nil {
-		return nil, errClosed
+		return nil, ErrClosed
 	}
 	if timeout <= 0 {
 		timeout = DefaultDiscoveryTimeout

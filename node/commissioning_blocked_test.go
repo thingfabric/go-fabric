@@ -99,7 +99,7 @@ func TestCommissioningBlockedRefusesAdministrator(t *testing.T) {
 	}
 
 	// The paired controller still reads.
-	if _, err := ix.Read(ctx, im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005, HasEndpoint: true, HasCluster: true, HasAttribute: true}); err != nil {
+	if _, err := ix.Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005, HasEndpoint: true, HasCluster: true, HasAttribute: true}}}); err != nil {
 		t.Errorf("Read by the paired controller while blocked: %v", err)
 	}
 

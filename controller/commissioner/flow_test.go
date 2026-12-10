@@ -145,7 +145,7 @@ func newLossyTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool)
 	}
 	c := &Commissioner{ctx: Context{Exchanges: mgr, Attestation: attestation.Unchecked(), Clock: clock, Rand: rand.Reader, Logger: discard()}, log: discard()}
 	loc := DefaultRegulatoryLocation
-	f = newFlow(c, interaction.New(mgr, s, discard()), Options{Fabric: fabric, RegulatoryLocation: &loc, RegulatoryCountryCode: "XX"},
+	f = newFlow(c, interaction.Bind(interaction.SessionProvider(mgr, s), interaction.Config{Logger: discard()}), Options{Fabric: fabric, RegulatoryLocation: &loc, RegulatoryCountryCode: "XX"},
 		fabric.AddressOf(0x55), s.AttestationChallenge(),
 		func(context.Context, exchange.PeerAddress, bool) (*interaction.Interaction, error) { return nil, nil })
 	return f, clock

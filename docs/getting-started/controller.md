@@ -946,7 +946,7 @@ every product's check succeeded, while the updates found for the others are
 still returned), `QueuedUpdates` shows the queue and `AvailableUpdates`
 the updates the checks found. Once the controller's
 `Close` has begun, the five that change or check return the controller's
-closed error (wrapping `controller.ErrConfiguration`) and change nothing.
+`controller.ErrClosed` and change nothing.
 The provider is the controller itself: the
 OTA provider server sits at `controller.OTAProviderEndpoint` of the
 controller's own endpoint tree, served as RootNodeID over the sessions the

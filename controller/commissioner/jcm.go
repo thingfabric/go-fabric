@@ -102,7 +102,7 @@ func jcmReadPaths() []im.ConcreteAttributePath {
 // OnTrustVerificationComplete :503-520).
 func (f *flow) jointFabricTrustVerification(ctx context.Context) (stepResult, error) {
 	ia := f.interaction()
-	report, err := ia.ReadWith(ctx, interaction.ReadRequest{Attributes: jcmReadPaths(), NoFabricFilter: true})
+	report, err := ia.Read(ctx, interaction.ReadRequest{Attributes: jcmReadPaths(), NoFabricFilter: true})
 	if err != nil {
 		return 0, f.channelLoss(ia, err)
 	}

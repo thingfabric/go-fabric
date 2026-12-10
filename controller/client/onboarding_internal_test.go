@@ -33,7 +33,7 @@ const (
 func onboardingNode(t *testing.T, st Store, mode uint8) (*Node, *bytes.Buffer) {
 	t.Helper()
 	var logs bytes.Buffer
-	n, err := New(context.Background(), Config{
+	n, err := NewNode(context.Background(), NodeConfig{
 		ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}),
 		Logger: slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})

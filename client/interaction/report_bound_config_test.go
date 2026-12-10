@@ -24,7 +24,7 @@ func readPastBound(t *testing.T, s *scripted, c *interaction.Interaction) (sent,
 	done := make(chan error, 1)
 	path := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0050, Attribute: 0}
 	go func() {
-		_, err := c.Read(context.Background(), path)
+		_, err := c.Read(context.Background(), interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{path}})
 		done <- err
 	}()
 	value := bytes.Repeat([]byte{0xA5}, 1000)

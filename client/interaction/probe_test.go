@@ -37,7 +37,7 @@ func TestProbe(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			s := newScripted(t)
-			c := interaction.New(s.mgr, s.session, nil)
+			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			done := probeAsync(context.Background(), c, interaction.ProbeOptions{AddressOverride: route.FromUDPAddr(alternate), SuppressPeerLoss: true})
 			req := s.next(t)
 			rr, err := im.UnmarshalReadRequestTLV(tlv.NewDecoder(req.payload))
@@ -67,7 +67,7 @@ func TestProbe(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			s := newScripted(t)
-			c := interaction.New(s.mgr, s.session, nil)
+			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			done := probeAsync(context.Background(), c, interaction.ProbeOptions{AddressOverride: route.FromUDPAddr(alternate), SuppressPeerLoss: true, MaxRetransmissions: 2})
 			var result bool
 			for finished := false; !finished; {
@@ -99,7 +99,7 @@ func TestProbe(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			s := newScripted(t)
-			c := interaction.New(s.mgr, s.session, nil)
+			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
 			if c.Probe(ctx, interaction.ProbeOptions{}) {

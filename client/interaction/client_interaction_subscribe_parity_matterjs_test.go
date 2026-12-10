@@ -57,7 +57,7 @@ func TestClientInteractionSubscribeAbortedParity(t *testing.T) {
 		}()
 		await(t, closed)
 		// Closed: a new interaction is refused with the close reason.
-		if _, err := c.Read(context.Background(), onOff); !errors.Is(err, interaction.ErrClosed) {
+		if _, err := c.Read(context.Background(), interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{onOff}}); !errors.Is(err, interaction.ErrClosed) {
 			t.Fatalf("read after Close: %v, want ErrClosed", err)
 		}
 	})
@@ -132,7 +132,7 @@ func TestClientInteractionSubscribeClosedWhileProcessingParity(t *testing.T) {
 		probe, stop := context.WithCancel(context.Background())
 		stop()
 		synctest.Wait() // Close runs until it waits on the owed report
-		if _, err := c.Read(probe, onOff); !errors.Is(err, interaction.ErrClosed) {
+		if _, err := c.Read(probe, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{onOff}}); !errors.Is(err, interaction.ErrClosed) {
 			t.Fatalf("read after Close: %v, want ErrClosed", err)
 		}
 		close(proceed)

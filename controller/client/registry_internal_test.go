@@ -331,3 +331,33 @@ func TestRegistryErase(t *testing.T) {
 		t.Fatalf("stored %v", ids)
 	}
 }
+
+// TestRegistryBuildsWholeNodes (go-fabric#169): a node exists only as a
+// registry's, so every node it builds — restored and new — has its owner,
+// the registry's image quota and an ICD client; the template's fields
+// reach it and the per-node ones are the registry's.
+func TestRegistryBuildsWholeNodes(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	h.seed(t, "peer1", commissionedRecord(0x10), settings{})
+	const quota = 4096
+	r := h.registry(t, func(cfg *RegistryConfig) {
+		cfg.MaxImageBytesPerNode = quota
+		cfg.Node.EventHistory = 7
+	})
+	fresh, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []*Node{r.Get("peer1"), fresh} {
+		if n.owner != r || n.icd == nil {
+			t.Fatalf("node %q: owner %p (registry %p), ICD client %v", n.ID(), n.owner, r, n.icd)
+		}
+		if got := n.s.quota(); got != quota {
+			t.Fatalf("node %q: image quota %d, want %d", n.ID(), got, quota)
+		}
+		if n.cfg.EventHistory != 7 || n.cfg.Store != Store(h.store) {
+			t.Fatalf("node %q: event history %d, store %T", n.ID(), n.cfg.EventHistory, n.cfg.Store)
+		}
+	}
+}

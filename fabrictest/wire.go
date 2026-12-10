@@ -95,7 +95,7 @@ func Read(ctx context.Context, p *Pair, path client.AttributePath) (client.Attri
 // and filters — and returns the whole report.
 func ReadWith(ctx context.Context, p *Pair, req client.ReadPaths) (*client.Report, error) {
 	return runFor(ctx, p, func(ctx context.Context) (*client.Report, error) {
-		return p.interaction.ReadWith(ctx, req)
+		return p.interaction.Read(ctx, req)
 	})
 }
 

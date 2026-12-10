@@ -65,7 +65,7 @@ func storeRows(t *testing.T, st client.Store) map[string]string {
 func loadQuota(t *testing.T, st client.Store, quota int) (*client.Node, *warnLog) {
 	t.Helper()
 	logs := &warnLog{}
-	n, err := client.NewWithImageQuota(client.Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)}, quota)
+	n, err := client.NewNode(context.Background(), client.NodeConfig{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs), MaxImageBytes: quota})
 	if err != nil {
 		t.Fatal(err)
 	}

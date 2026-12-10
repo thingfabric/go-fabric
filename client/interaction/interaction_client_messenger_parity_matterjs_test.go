@@ -55,7 +55,7 @@ func icmTopTags(t *testing.T, payload []byte) []uint32 {
 func icmReadAsync(c *interaction.Interaction, paths ...im.ConcreteAttributePath) <-chan error {
 	ch := make(chan error, 1)
 	go func() {
-		_, err := c.Read(context.Background(), paths...)
+		_, err := c.Read(context.Background(), interaction.ReadRequest{Attributes: paths})
 		ch <- err
 	}()
 	return ch
@@ -71,7 +71,7 @@ func TestInteractionClientMessengerRead(t *testing.T) {
 	t.Run("reads attributes", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := icmReadAsync(c, im.ConcreteAttributePath{})
 		req := s.next(t)
 		if req.proto.Opcode != im.OpcodeReadRequest || len(req.payload) >= exchange.MaxPayloadSize {
@@ -96,7 +96,7 @@ func TestInteractionClientMessengerRead(t *testing.T) {
 		t.Run(fmt.Sprintf("throws a received error when the peer answers a read with a StatusResponse %d", status), func(t *testing.T) {
 			t.Parallel()
 			s := newScripted(t)
-			c := interaction.New(s.mgr, s.session, nil)
+			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			done := icmReadAsync(c, im.ConcreteAttributePath{})
 			s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, status))
 			var se *interaction.StatusError
@@ -231,7 +231,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 	t.Run("sends a write that fits one message unchanged, with MoreChunkedMessages encoded as false", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := writeAsync(c, []interaction.WriteRequest{icmWrite(1, icmOctets(icmEntry)), icmWrite(2, icmOctets(icmEntry))}, interaction.WriteOptions{})
 		req := s.next(t)
 		// TimedRequest false (1), WriteRequests (2), MoreChunkedMessages
@@ -260,7 +260,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 		// InteractionClientMessengerTest.ts:602-610 at db91886c (#5069):
 		// with omitFalseFlags the WriteRequest carries neither flag.
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := writeAsync(c, []interaction.WriteRequest{icmWrite(1, icmOctets(icmEntry))}, interaction.WriteOptions{OmitFalseFlags: true})
 		req := s.next(t)
 		if tags := icmTopTags(t, req.payload); !slices.Equal(tags, []uint32{2, 3, 0xFF}) {
@@ -305,7 +305,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 			writes = append(writes, interaction.WriteRequest{Path: attrPath(1, 0x1234, datatype.AttributeID(i)), Value: interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}})})
 		}
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		icmRefused(t, s, writeAsync(c, writes, interaction.WriteOptions{Timed: true}))
 	})
 
@@ -313,7 +313,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 		t.Run("refuses to chunk a write with "+flag, func(t *testing.T) {
 			t.Parallel()
 			s := newScripted(t)
-			c := interaction.New(s.mgr, s.session, nil)
+			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			writes := make([]interaction.WriteRequest, 0, 10)
 			for i := range 10 {
 				writes = append(writes, icmWrite(datatype.AttributeID(i), icmOctets(icmEntry)))
@@ -326,7 +326,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 	t.Run("refuses a whole list at a wildcard path that does not fit one message", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		w := icmWrite(1, icmOctetList(8))
 		w.Path.HasEndpoint = false
 		// The messenger's whole-list IB: Write chunks no list here.
@@ -336,7 +336,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 	t.Run("refuses a single value that does not fit one message", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		large := icmWrite(1, icmOctets(bytes.Repeat([]byte{0xab}, 1300)))
 		icmRefused(t, s, writeAsync(c, []interaction.WriteRequest{large}, interaction.WriteOptions{}))
 	})
@@ -346,7 +346,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 		// versionedList(2) (:733-741): a REPLACE with the empty list and two
 		// ADDs, every IB at DataVersion 7; Go builds it from the list value.
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		w := icmWrite(1, icmOctetList(2))
 		version := datatype.DataVersion(7)
 		w.DataVersion = &version

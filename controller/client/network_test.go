@@ -212,7 +212,7 @@ func TestDefaultSubscription(t *testing.T) {
 		ctx := context.Background()
 		st := &client.MemoryStore{}
 		hl := newHookLog()
-		sn := newScriptedNode(t, client.Config{ID: "peer1", Store: st, AutoSubscribe: true, NewlyCommissioned: true}, hl.observe)
+		sn := newScriptedNode(t, client.NodeConfig{ID: "peer1", Store: st, AutoSubscribe: true, NewlyCommissioned: true}, hl.observe)
 		var mu sync.Mutex
 		var observed []interaction.SubscribeRequest
 		client.ObserveRequests(sn.node, func(r interaction.SubscribeRequest) {
@@ -311,7 +311,7 @@ func TestDefaultSubscription(t *testing.T) {
 		// The next node on the store: autoSubscribe persisted, a bootstrap read
 		// with the cached versions and the event minimum first.
 		hl2 := newHookLog()
-		sn2 := newScriptedNode(t, client.Config{ID: "peer1", Store: st}, hl2.observe)
+		sn2 := newScriptedNode(t, client.NodeConfig{ID: "peer1", Store: st}, hl2.observe)
 		if err := sn2.node.Start(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -335,7 +335,7 @@ func TestIncludeKnownVersions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		ctx := context.Background()
-		sn := newScriptedNode(t, client.Config{ID: "peer1"})
+		sn := newScriptedNode(t, client.NodeConfig{ID: "peer1"})
 		wildcard := interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{}}}
 		read := func(req client.ReadRequest) im.ReadRequest {
 			t.Helper()
@@ -405,7 +405,7 @@ func TestWriteAndInvokeForward(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		ctx := context.Background()
-		sn := newScriptedNode(t, client.Config{ID: "peer1"})
+		sn := newScriptedNode(t, client.NodeConfig{ID: "peer1"})
 		path := attrPath(0, basicinfo.ClusterID, basicinfo.AttrNodeLabel)
 		wrote := make(chan error, 1)
 		go func() {
@@ -450,7 +450,7 @@ func TestSustainedHostSubscriptionKeepsEventFilters(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		ctx := context.Background()
-		sn := newScriptedNode(t, client.Config{ID: "peer1", Store: &client.MemoryStore{}})
+		sn := newScriptedNode(t, client.NodeConfig{ID: "peer1", Store: &client.MemoryStore{}})
 		client.DeliverEvent(sn.node, interaction.EventData{Number: 41}) // the node-wide cursor at 41
 		var mu sync.Mutex
 		var observed []interaction.SubscribeRequest
@@ -558,7 +558,7 @@ func TestStopDuringInitialReadEstablishesNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		ctx := context.Background()
-		sn := newScriptedNode(t, client.Config{ID: "peer1", Store: &client.MemoryStore{}, AutoSubscribe: true, NewlyCommissioned: true})
+		sn := newScriptedNode(t, client.NodeConfig{ID: "peer1", Store: &client.MemoryStore{}, AutoSubscribe: true, NewlyCommissioned: true})
 		started := make(chan error, 1)
 		go func() { started <- sn.node.Start(ctx) }()
 		read := sn.next(t)

@@ -544,7 +544,7 @@ func (n *Node) bootstrapRead(ctx context.Context, req SubscribePaths, emitEvents
 	if err != nil {
 		return err
 	}
-	rep, err := ia.ReadWith(ctx, r)
+	rep, err := ia.Read(ctx, r)
 	if err != nil {
 		return err
 	}

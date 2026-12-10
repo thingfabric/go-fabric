@@ -89,7 +89,7 @@ func rootAttr(cluster datatype.ClusterID, attr datatype.AttributeID) im.Concrete
 func TestAgainstTheNode(t *testing.T) {
 	t.Parallel()
 	m, s := paseTo(t, startNode(t))
-	c := interaction.New(m, s, nil)
+	c := interaction.Bind(interaction.SessionProvider(m, s), interaction.Config{})
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -108,7 +108,7 @@ func TestAgainstTheNode(t *testing.T) {
 		t.Fatalf("unknown command: %v", err)
 	}
 
-	report, err := c.Read(ctx, rootAttr(basicinfo.ClusterID, basicinfo.AttrVendorId), rootAttr(basicinfo.ClusterID, basicinfo.AttrProductName))
+	report, err := c.Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{rootAttr(basicinfo.ClusterID, basicinfo.AttrVendorId), rootAttr(basicinfo.ClusterID, basicinfo.AttrProductName)}})
 	if err != nil {
 		t.Fatalf("Read: %v", err)
 	}
@@ -122,7 +122,7 @@ func TestAgainstTheNode(t *testing.T) {
 		t.Fatalf("ProductName %q (%v)", v, err)
 	}
 
-	all, err := c.Read(ctx, im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true})
+	all, err := c.Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{Endpoint: 0, HasEndpoint: true}}})
 	if err != nil {
 		t.Fatalf("wildcard Read: %v", err)
 	}

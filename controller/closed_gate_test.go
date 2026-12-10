@@ -32,17 +32,21 @@ func TestMethodsAfterClose(t *testing.T) {
 
 	// The methods that return an error: the closed error.
 	addr := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
-	if _, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{Address: addr}); !errors.Is(err, controller.ErrConfiguration) {
-		t.Errorf("Pair(Address) after Close = %v, want ErrConfiguration", err)
+	if _, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{Address: addr}); !errors.Is(err, controller.ErrClosed) {
+		t.Errorf("Pair(Address) after Close = %v, want ErrClosed", err)
 	}
-	if _, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{}); !errors.Is(err, controller.ErrConfiguration) {
-		t.Errorf("Pair after Close = %v, want ErrConfiguration", err)
+	if _, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{}); !errors.Is(err, controller.ErrClosed) {
+		t.Errorf("Pair after Close = %v, want ErrClosed", err)
 	}
-	if _, err := c.Discover(ctx, discovery.Identifier{}, time.Second); !errors.Is(err, controller.ErrConfiguration) {
-		t.Errorf("Discover after Close = %v, want ErrConfiguration", err)
+	if _, err := c.Discover(ctx, discovery.Identifier{}, time.Second); !errors.Is(err, controller.ErrClosed) {
+		t.Errorf("Discover after Close = %v, want ErrClosed", err)
 	}
-	if svc, err := c.VendorInfo(ctx); svc != nil || !errors.Is(err, controller.ErrConfiguration) {
-		t.Errorf("VendorInfo after Close = %v, %v, want nil, ErrConfiguration", svc, err)
+	if svc, err := c.VendorInfo(ctx); svc != nil || !errors.Is(err, controller.ErrClosed) {
+		t.Errorf("VendorInfo after Close = %v, %v, want nil, ErrClosed", svc, err)
+	}
+	// go-fabric#152: closed is not a configuration the host got wrong.
+	if _, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{}); errors.Is(err, controller.ErrConfiguration) {
+		t.Errorf("Pair after Close = %v, is ErrConfiguration; ErrClosed must stand alone", err)
 	}
 
 	// The methods without an error: the zero result.

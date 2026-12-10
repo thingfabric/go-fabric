@@ -35,7 +35,7 @@ func (r timePeerReader) ReadPeerAttributes(ctx context.Context, fabricIndex data
 	if err != nil {
 		return nil, err
 	}
-	rep, err := ia.ReadWith(ctx, interaction.ReadRequest{Attributes: paths})
+	rep, err := ia.Read(ctx, interaction.ReadRequest{Attributes: paths})
 	if err != nil {
 		return nil, fmt.Errorf("node: read of %d:%#x: %w", fabricIndex, nodeID, err)
 	}

@@ -103,7 +103,7 @@ func (s *Session) Read(ctx context.Context, paths ...im.ConcreteAttributePath) (
 	if s.closed() {
 		return nil, ErrSessionClosed
 	}
-	r, err := s.ix.Read(ctx, paths...)
+	r, err := s.ix.Read(ctx, interaction.ReadRequest{Attributes: paths})
 	if err != nil {
 		return nil, s.failure(err)
 	}

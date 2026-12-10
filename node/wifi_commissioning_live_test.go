@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
@@ -80,7 +81,7 @@ func checkWiFiCommissioned(ctx context.Context, t *testing.T, f *ccFabric, res c
 	}
 	ia := f.com.Interaction(f.set.Get(res.Address))
 	path := im.ConcreteAttributePath{Endpoint: 0, Cluster: netcommdef.ClusterID, Attribute: netcommdef.AttrNetworks, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	report, err := ia.Read(ctx, path)
+	report, err := ia.Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{path}})
 	if err != nil {
 		t.Fatalf("Read over CASE: %v", err)
 	}

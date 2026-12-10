@@ -22,7 +22,7 @@ func TestNewlyCommissionedReadIsMadeAgainAfterAFailure(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		ctx := context.Background()
-		sn := newScriptedNode(t, client.Config{ID: "peer1", Store: &client.MemoryStore{}, AutoSubscribe: true, NewlyCommissioned: true})
+		sn := newScriptedNode(t, client.NodeConfig{ID: "peer1", Store: &client.MemoryStore{}, AutoSubscribe: true, NewlyCommissioned: true})
 		started := make(chan error, 1)
 		go func() { started <- sn.node.Start(ctx) }()
 		read := sn.next(t)

@@ -62,7 +62,7 @@ func TestCloseDoesNotWaitForAVendorInfoBuild(t *testing.T) {
 	// hung here to its timeout.
 	_ = c.Close(ctx)
 	answer()
-	if err := <-first; !errors.Is(err, controller.ErrConfiguration) {
-		t.Fatalf("the first VendorInfo after Close = %v, want ErrConfiguration", err)
+	if err := <-first; !errors.Is(err, controller.ErrClosed) {
+		t.Fatalf("the first VendorInfo after Close = %v, want ErrClosed", err)
 	}
 }

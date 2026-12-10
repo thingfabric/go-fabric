@@ -40,14 +40,14 @@ type DCLConfig struct {
 // call meanwhile waits for that one, within its own; a failed refresh is
 // logged and leaves the seeded and static vendors. Close closes it
 // without waiting for a first refresh in flight; once Close has begun it
-// builds none and returns an error wrapping [ErrConfiguration], and one
+// builds none and returns [ErrClosed], and one
 // that finishes after is closed.
 func (c *Controller) VendorInfo(ctx context.Context) (*VendorInfoService, error) {
 	for {
 		c.vendorMu.Lock()
 		if _, ok := c.open(); !ok {
 			c.vendorMu.Unlock()
-			return nil, errClosed
+			return nil, ErrClosed
 		}
 		if c.vendorInfo != nil {
 			svc := c.vendorInfo
@@ -80,7 +80,7 @@ func (c *Controller) VendorInfo(ctx context.Context) (*VendorInfoService, error)
 	// one built while Close began is closed here, not kept.
 	if _, ok := c.open(); !ok {
 		svc.Close()
-		return nil, errClosed
+		return nil, ErrClosed
 	}
 	c.vendorInfo = svc
 	return svc, nil
