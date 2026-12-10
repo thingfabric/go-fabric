@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11465,
+  "entry_points": 11463,
   "initializers": 395,
   "entry_packages": [
     ".",
@@ -318,9 +318,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27776,
-    "reachable": 21367,
-    "whitelisted": 6390,
+    "total_exported": 27765,
+    "reachable": 21358,
+    "whitelisted": 6388,
     "unreachable": 19
   },
   "by_package": [
@@ -509,7 +509,7 @@
       "package": "secure/sigma",
       "identifier": "Initiator.PeerNodeID",
       "file": "secure/sigma/initiator.go",
-      "line": 169,
+      "line": 150,
       "kind": "method"
     },
     {
@@ -1996,7 +1996,7 @@
       "identifier": "TestCaseAdapter_ProcessSigma1_ResumeInfoReadableInsideOnEstablished",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/case_handshake_test.go",
-      "line": 621
+      "line": 616
     },
     {
       "package": "bridge",
@@ -11754,7 +11754,7 @@
       "identifier": "TestCompareForHost",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_test.go",
-      "line": 116
+      "line": 117
     },
     {
       "package": "client/peer",
@@ -12097,14 +12097,14 @@
       "identifier": "TestMemoryResumptionStore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/store_test.go",
-      "line": 44
+      "line": 45
     },
     {
       "package": "client/peer",
       "identifier": "TestMemoryStore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/store_test.go",
-      "line": 16
+      "line": 17
     },
     {
       "package": "client/peer",
@@ -12237,14 +12237,14 @@
       "identifier": "TestOperationalHostLearned",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_test.go",
-      "line": 143
+      "line": 144
     },
     {
       "package": "client/peer",
       "identifier": "TestOrderForPeer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_test.go",
-      "line": 174
+      "line": 175
     },
     {
       "package": "client/peer",
@@ -12454,7 +12454,7 @@
       "identifier": "TestPendingAddAdoptsTheHost",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_test.go",
-      "line": 195
+      "line": 196
     },
     {
       "package": "client/peer",
@@ -12489,42 +12489,42 @@
       "identifier": "TestProvenHostAbsentFallbackNotRetired",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_residuals_test.go",
-      "line": 142
+      "line": 143
     },
     {
       "package": "client/peer",
       "identifier": "TestProvenHostAbsentTriesTheOperationalAddressFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_residuals_test.go",
-      "line": 59
+      "line": 60
     },
     {
       "package": "client/peer",
       "identifier": "TestProvenHostLearnedFromDiscovery",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_residuals_test.go",
-      "line": 19
+      "line": 20
     },
     {
       "package": "client/peer",
       "identifier": "TestProvenHostNewAddressFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_residuals_test.go",
-      "line": 111
+      "line": 112
     },
     {
       "package": "client/peer",
       "identifier": "TestProvenHostPreemptsTheStagger",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_test.go",
-      "line": 85
+      "line": 86
     },
     {
       "package": "client/peer",
       "identifier": "TestProvenHostRanksFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_test.go",
-      "line": 39
+      "line": 40
     },
     {
       "package": "client/peer",
@@ -12559,7 +12559,7 @@
       "identifier": "TestSaveKeepsTheNewestDescriptor",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/save_order_test.go",
-      "line": 35
+      "line": 36
     },
     {
       "package": "client/peer",
@@ -12615,14 +12615,14 @@
       "identifier": "TestShiftRanksTheFallbackFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_residuals_test.go",
-      "line": 182
+      "line": 183
     },
     {
       "package": "client/peer",
       "identifier": "TestStoresImplementTheInterfaces",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/store_test.go",
-      "line": 71
+      "line": 72
     },
     {
       "package": "client/peer",
@@ -39359,13 +39359,6 @@
     },
     {
       "package": "secure/channel",
-      "identifier": "TestCloseZeroesPrivacyKeyAfterDerivation",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "secure/channel/privacy_extra_test.go",
-      "line": 14
-    },
-    {
-      "package": "secure/channel",
       "identifier": "TestConcurrentEncryptAndClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/channel/session_test.go",
@@ -39397,28 +39390,28 @@
       "identifier": "TestDerivePrivacyKeyDeterministic",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/channel/privacy_extra_test.go",
-      "line": 53
+      "line": 21
     },
     {
       "package": "secure/channel",
       "identifier": "TestDerivePrivacyKeyWrongLength",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/channel/privacy_extra_test.go",
-      "line": 43
+      "line": 11
     },
     {
       "package": "secure/channel",
       "identifier": "TestEncryptGroupOpensWithTheReceiveNonce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/channel/group_test.go",
-      "line": 29
+      "line": 30
     },
     {
       "package": "secure/channel",
       "identifier": "TestEncryptGroupRefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/channel/group_test.go",
-      "line": 52
+      "line": 53
     },
     {
       "package": "secure/channel",
@@ -39471,38 +39464,31 @@
     },
     {
       "package": "secure/channel",
+      "identifier": "TestObfuscateGroupHeaderFixture",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/channel/group_test.go",
+      "line": 132
+    },
+    {
+      "package": "secure/channel",
       "identifier": "TestObfuscateIsTheReceiveKeystream",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/channel/group_test.go",
-      "line": 78
+      "line": 79
     },
     {
       "package": "secure/channel",
       "identifier": "TestObfuscateRefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/channel/group_test.go",
-      "line": 143
-    },
-    {
-      "package": "secure/channel",
-      "identifier": "TestPeerPrivacyKeyClosedSession",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "secure/channel/privacy_extra_test.go",
-      "line": 93
-    },
-    {
-      "package": "secure/channel",
-      "identifier": "TestPrivacyKeyClosedSession",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "secure/channel/privacy_extra_test.go",
-      "line": 80
+      "line": 183
     },
     {
       "package": "secure/channel",
       "identifier": "TestPrivacyNonceLayout",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/channel/group_test.go",
-      "line": 126
+      "line": 166
     },
     {
       "package": "secure/channel",
