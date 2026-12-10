@@ -10,7 +10,6 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
-	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -137,14 +136,15 @@ func TestChunkStatusResponseTimeoutSumsThePeersSchedule(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lookup := NewOperationalSessionLookup(func(datatype.SessionID) (*channel.Session, bool) { return nil, false }).
-			WithRetransmitIntervalResolver(func(datatype.SessionID, time.Time) (time.Duration, bool) { return active, true })
-		if withSchedule {
-			lookup = lookup.WithPeerScheduleResolver(func(datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
-				return idle, active, threshold, true, true
-			})
+		opt := SessionResolvers{
+			RetransmitInterval: func(datatype.SessionID, time.Time) (time.Duration, bool) { return active, true },
 		}
-		b.AttachSessionLookup(lookup)
+		if withSchedule {
+			opt.PeerSchedule = func(datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
+				return idle, active, threshold, true, true
+			}
+		}
+		b.AttachSessionLookup(mustSessionLookup(t, noSession, noDescriptor, opt))
 		return b.chunkStatusResponseTimeout(nil, 1)
 	}
 	got, onBase := bound(true), bound(false)

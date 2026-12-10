@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
@@ -32,7 +33,7 @@ func TestSendInterval_LongMaxIntervalStillBeatsSessionIdleTimeout(t *testing.T) 
 	}
 
 	t0 := time.Now()
-	m.Tick(context.Background(), t0.Add(operational.SessionIdleTimeout/2))
+	subscriptionseam.Of(m).Tick(context.Background(), t0.Add(operational.SessionIdleTimeout/2))
 	select {
 	case <-ch:
 	default:

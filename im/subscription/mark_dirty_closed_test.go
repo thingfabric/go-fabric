@@ -26,7 +26,7 @@ func TestMarkDirtyAfterCloseIsIgnored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sub.Close()
+	sub.close()
 	sub.markDirty(path)
 	sub.mu.Lock()
 	defer sub.mu.Unlock()

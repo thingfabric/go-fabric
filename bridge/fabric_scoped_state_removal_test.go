@@ -53,7 +53,7 @@ func TestFabricRemovalDropsFabricScopedState(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		srv := &fabricStateServer{notifyingServer: newNotifyingServer(0x0201)}
 		h, _ := newSourceHarness(t, fabricStateSource{srv: srv})
-		h.bridge.EmitFabricRemoved(3)
+		h.bridge.EmitFabricRemoved(context.Background(), 3)
 		srv.mu.Lock()
 		defer srv.mu.Unlock()
 		if !slices.Equal(srv.dropped, []uint8{3}) {

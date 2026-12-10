@@ -7,9 +7,9 @@ package bridge
 // 862ad75f: removing a fabric ends its sessions.
 //
 // matter.js calls Fabric.delete(currentExchange); the Go removal inside the
-// RemoveFabric command is Bridge.EmitFabricRemovedContext, the session
+// RemoveFabric command is Bridge.EmitFabricRemoved, the session
 // registry being the operational manager. The CloseSession each other
-// session is told with is TestEmitFabricRemovedContext_InvokingSessionLast's.
+// session is told with is TestEmitFabricRemoved_InvokingSessionLast's.
 
 import (
 	"context"
@@ -44,7 +44,7 @@ func TestFabricRemoveFromSession(t *testing.T) {
 
 			after := &im.AfterResponse{}
 			ctx := mattercore.WithInvokeSessionID(im.WithAfterResponse(context.Background(), after), datatype.SessionID(session2))
-			dev.br.EmitFabricRemovedContext(ctx, resumeFabricIndex)
+			dev.br.EmitFabricRemoved(ctx, resumeFabricIndex)
 
 			if _, err := dev.sessions.Get(datatype.SessionID(session1)); !errors.Is(err, operational.ErrSessionNotFound) {
 				t.Errorf("session 1: %v, want deleted", err)

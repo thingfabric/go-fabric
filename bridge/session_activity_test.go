@@ -241,18 +241,17 @@ func TestSendReplyOpts_EncryptFailureDoesNotMarkTx(t *testing.T) {
 }
 
 // TestOperationalSessionLookup_ActivityMarkers pins the adapter half: the
-// WithActivityMarkers closures receive the session id, and an adapter built
+// SessionResolvers.MarkActiveRx and MarkActiveTx closures receive the session id, and an adapter built
 // without them degrades to a no-op (the capability type-assertion in
 // [Bridge.notifySessionActivity] still matches, so the methods themselves
 // must be nil-safe).
 func TestOperationalSessionLookup_ActivityMarkers(t *testing.T) {
 	t.Parallel()
 	var gotRx, gotTx []uint16
-	l := NewOperationalSessionLookup(func(datatype.SessionID) (*channel.Session, bool) { return nil, false }).
-		WithActivityMarkers(
-			func(id datatype.SessionID) { gotRx = append(gotRx, uint16(id)) },
-			func(id datatype.SessionID) { gotTx = append(gotTx, uint16(id)) },
-		)
+	l := mustSessionLookup(t, noSession, noDescriptor, SessionResolvers{
+		MarkActiveRx: func(id datatype.SessionID) { gotRx = append(gotRx, uint16(id)) },
+		MarkActiveTx: func(id datatype.SessionID) { gotTx = append(gotTx, uint16(id)) },
+	})
 	l.MarkActiveRx(7)
 	l.MarkActiveTx(9)
 	if len(gotRx) != 1 || gotRx[0] != 7 {
@@ -262,7 +261,7 @@ func TestOperationalSessionLookup_ActivityMarkers(t *testing.T) {
 		t.Errorf("tx closure calls = %v, want [9]", gotTx)
 	}
 
-	bare := NewOperationalSessionLookup(func(datatype.SessionID) (*channel.Session, bool) { return nil, false })
+	bare := mustSessionLookup(t, noSession, noDescriptor, SessionResolvers{})
 	bare.MarkActiveRx(1) // must not panic
 	bare.MarkActiveTx(1) // must not panic
 }

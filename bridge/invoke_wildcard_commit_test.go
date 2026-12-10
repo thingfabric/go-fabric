@@ -14,6 +14,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // wildcardInvoker is invokeChangeDispatcher on endpoint 7 that also runs
@@ -94,7 +95,7 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 				if d.breadcrumb != 1 {
 					t.Fatalf("the command ran %d times", d.breadcrumb)
 				}
-				mgr.Tick(ctx, time.Now().Add(2*time.Second))
+				subscriptionseam.Of(mgr).Tick(ctx, time.Now().Add(2*time.Second))
 				spy.mu.Lock()
 				calls := len(spy.calls)
 				spy.mu.Unlock()

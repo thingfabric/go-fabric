@@ -46,10 +46,9 @@ var (
 // and reports how many StandaloneAck datagrams it emitted.
 //
 // This is the whole tick: the due StandaloneAcks, the outbound-reliable
-// retransmits, and the timed-deadline sweep. bridge.Bridge.RunAckPumpOnce
-// covers only the first of the three, so a test that needs a retransmit to
-// fire deterministically had to start the real pump goroutine and wait for
-// its 50 ms ticker instead.
+// retransmits, and the timed-deadline sweep, so a test that needs a
+// retransmit to fire deterministically does not start the real pump
+// goroutine and wait for its 50 ms ticker.
 //
 // It runs the same code the pump goroutine runs, and resolves the trackers
 // per call rather than once at pump start, so a tracker attached after

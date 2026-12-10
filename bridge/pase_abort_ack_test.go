@@ -48,7 +48,7 @@ func TestPASEAbortReportIsAcknowledged(t *testing.T) {
 		reportCounter := commissioner.counter
 		// The rig attaches its AckTracker after Start, so no pump runs: one
 		// pass past the tracker's grace window stands in for it.
-		r.b.RunAckPumpOnce(r.b.clk().Now().Add(time.Second))
+		r.b.runAckPumpOnce(r.b.clk().Now().Add(time.Second))
 
 		buf := make([]byte, 1500)
 		for {

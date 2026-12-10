@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -89,8 +90,8 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			r := setup(t, 75)
 			t0 := time.Now()
 			r.m.OnAttributeChanged(attrPath)
-			r.m.Tick(context.Background(), t0)
-			r.m.Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			if len(r.paths) != 2 {
@@ -108,8 +109,8 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			r := setup(t, 76)
 			t0 := time.Now()
 			r.b.EmitEvent(1, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityInfo))
-			r.m.Tick(context.Background(), t0)
-			r.m.Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			if len(r.events) != 2 {
@@ -128,10 +129,10 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			t0 := time.Now()
 			r.m.OnAttributeChanged(attrPath)
 			r.b.EmitEvent(1, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityInfo))
-			r.m.Tick(context.Background(), t0)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
 			// The failed report took the path with its event; both are owed
 			// again and leave together in the retry.
-			r.m.Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
 			// What the failed retry owes again, read through a flush.
 			var owedEvents []im.EventReport
 			var owedPaths []im.ConcreteAttributePath
@@ -443,7 +444,7 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 		// subscription whose report is in flight.
 		now := time.Now()
 		for i := range 3 {
-			r.dev.subs.Tick(context.Background(), now.Add(time.Duration(i+1)*10*time.Second))
+			subscriptionseam.Of(r.dev.subs).Tick(context.Background(), now.Add(time.Duration(i+1)*10*time.Second))
 		}
 		if n := r.inFlight(); n != 0 {
 			t.Fatalf("%d reports sent while the first waits for its StatusResponse, want none", n)
@@ -452,7 +453,7 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 		if second := r.pending(t); second == first {
 			t.Fatal("no next report after the StatusResponse")
 		}
-		r.dev.subs.Tick(context.Background(), now.Add(time.Minute))
+		subscriptionseam.Of(r.dev.subs).Tick(context.Background(), now.Add(time.Minute))
 		if n := r.inFlight(); n != 1 {
 			t.Fatalf("%d reports after the answer, want the changes in one", n)
 		}

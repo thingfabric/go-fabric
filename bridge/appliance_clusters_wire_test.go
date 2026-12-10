@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -400,7 +401,7 @@ func TestOperationalStateChangesReachASubscriber(t *testing.T) {
 		tick := time.Now()
 		dirty := func() []datatype.AttributeID {
 			tick = tick.Add(2 * time.Second)
-			mgr.Tick(context.Background(), tick)
+			subscriptionseam.Of(mgr).Tick(context.Background(), tick)
 			spy.mu.Lock()
 			defer spy.mu.Unlock()
 			var out []datatype.AttributeID

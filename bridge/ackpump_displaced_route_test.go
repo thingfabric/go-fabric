@@ -76,8 +76,8 @@ func TestDisplacedAckIsSentAfterItsSuccessorWasPiggybacked(t *testing.T) {
 				b.owedInboundAck(peerAddr, buildMsgHdr(datatype.MessageCounter(second)), proto)
 				piggyback(b)
 
-				if n := b.RunAckPumpOnce(time.Now()); n != 1 {
-					t.Fatalf("RunAckPumpOnce = %d obligations, want the displaced one", n)
+				if n := b.runAckPumpOnce(time.Now()); n != 1 {
+					t.Fatalf("runAckPumpOnce = %d obligations, want the displaced one", n)
 				}
 				if err := peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond)); err != nil {
 					t.Fatal(err)
@@ -118,8 +118,8 @@ func TestDisplacedAcksOfOnePassAreAllSent(t *testing.T) {
 		for _, counter := range []uint32{10, 11, 12} {
 			b.owedInboundAck(peerAddr, buildMsgHdr(datatype.MessageCounter(counter)), proto)
 		}
-		if n := b.RunAckPumpOnce(time.Now()); n != 3 {
-			t.Fatalf("RunAckPumpOnce = %d obligations, want 3", n)
+		if n := b.runAckPumpOnce(time.Now()); n != 3 {
+			t.Fatalf("runAckPumpOnce = %d obligations, want 3", n)
 		}
 		got := map[uint32]bool{}
 		for range 3 {

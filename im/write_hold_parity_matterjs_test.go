@@ -10,7 +10,7 @@
 //
 // matter.js drives InteractionServer.handleWriteRequest with mocked
 // messengers whose sendWriteResponse / readNextWriteRequest callbacks run
-// the competing exchange; the port drives HandleWriteRequest once per
+// the competing exchange; the port drives HandleWrite once per
 // message, one WriteTransaction per exchange over one WriteHolds (what the
 // bridge keeps per exchange, bridge/exchange_routing.go), and runs the
 // competing write from the dispatcher's write hook where matter.js runs it
@@ -92,7 +92,7 @@ func (x holdExchange) write(more bool, writes ...holdWrite) []StatusCode {
 	for _, w := range writes {
 		req.Writes = append(req.Writes, AttributeWrite{Path: w.path, Value: AttributeValue{Value: w.value}})
 	}
-	resp := HandleWriteRequest(WithWriteTransaction(unchecked(), x.tx), x.d, contract.SubjectOf(WithWriteTransaction(unchecked(), x.tx)), req)
+	resp := HandleWrite(WithWriteTransaction(unchecked(), x.tx), x.d, contract.SubjectOf(WithWriteTransaction(unchecked(), x.tx)), req).Response
 	out := make([]StatusCode, 0, len(resp.Responses))
 	for _, r := range resp.Responses {
 		out = append(out, r.Status.Status)

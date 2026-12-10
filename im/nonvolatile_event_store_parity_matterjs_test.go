@@ -19,10 +19,10 @@ func TestNonvolatileEventStoreClear(t *testing.T) {
 		t.Parallel()
 		s := &esStorage{}
 		l := esStart(s, 0)
-		l.Append(esOccurrence())
+		l.AppendRecord(esOccurrence())
 		l.DropBuffered()
-		last := l.Append(esOccurrence())
-		if n := esStart(s, 0).Append(esOccurrence()); n <= last {
+		last := l.AppendRecord(esOccurrence()).Number
+		if n := esStart(s, 0).AppendRecord(esOccurrence()).Number; n <= last {
 			t.Fatalf("after a restart %d, want > %d", n, last)
 		}
 	})

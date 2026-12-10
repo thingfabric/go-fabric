@@ -155,7 +155,7 @@ func TestWriteFabricScopedAttributeNeedsAccessingFabric(t *testing.T) {
 			t.Run(fmt.Sprintf("0x%04X/0x%04X/%s", p.Cluster, p.Attribute, s.name), func(t *testing.T) {
 				t.Parallel()
 				d := &fabricScopedRecorder{}
-				resp := HandleWriteRequest(fabricScopedCtx(s.fabricIndex, s.pase), d, contract.SubjectOf(fabricScopedCtx(s.fabricIndex, s.pase)), WriteRequest{Writes: []AttributeWrite{{Path: p}}})
+				resp := HandleWrite(fabricScopedCtx(s.fabricIndex, s.pase), d, contract.SubjectOf(fabricScopedCtx(s.fabricIndex, s.pase)), WriteRequest{Writes: []AttributeWrite{{Path: p}}}).Response
 				if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != s.want {
 					t.Fatalf("responses = %+v, want one %v", resp.Responses, s.want)
 				}
@@ -180,7 +180,7 @@ func TestWriteFabricScopedGateOrder(t *testing.T) {
 		t.Parallel()
 		for _, missing := range []StatusCode{StatusUnsupportedEndpoint, StatusUnsupportedCluster, StatusUnsupportedAttribute} {
 			d := &fabricScopedRecorder{missing: missing}
-			resp := HandleWriteRequest(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: acl}}})
+			resp := HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: acl}}}).Response
 			if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != missing {
 				t.Fatalf("responses = %+v, want one %v", resp.Responses, missing)
 			}
@@ -190,7 +190,7 @@ func TestWriteFabricScopedGateOrder(t *testing.T) {
 	t.Run("the accessing fabric is judged before the DataVersion", func(t *testing.T) {
 		t.Parallel()
 		d := &fabricScopedRecorder{version: 7}
-		resp := HandleWriteRequest(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: acl, DataVersion: 3, HasDataVersion: true}}})
+		resp := HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: acl, DataVersion: 3, HasDataVersion: true}}}).Response
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess {
 			t.Fatalf("responses = %+v, want one UnsupportedAccess", resp.Responses)
 		}
@@ -201,7 +201,7 @@ func TestWriteFabricScopedGateOrder(t *testing.T) {
 		d := &fabricScopedRecorder{}
 		wild := acl
 		wild.HasEndpoint = false
-		resp := HandleWriteRequest(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: wild}}})
+		resp := HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: wild}}}).Response
 		if len(resp.Responses) != 0 || len(d.written) != 0 {
 			t.Fatalf("responses = %+v, written = %v, want neither", resp.Responses, d.written)
 		}
@@ -213,7 +213,7 @@ func TestWriteFabricScopedGateOrder(t *testing.T) {
 		breadcrumb := ConcreteAttributePath{Cluster: 0x0030, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		wild := breadcrumb
 		wild.HasEndpoint = false
-		resp := HandleWriteRequest(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: breadcrumb}, {Path: wild}}})
+		resp := HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: breadcrumb}, {Path: wild}}}).Response
 		if len(resp.Responses) != 2 || resp.Responses[0].Status.Status != StatusSuccess || resp.Responses[1].Status.Status != StatusSuccess {
 			t.Fatalf("responses = %+v, want two Success", resp.Responses)
 		}

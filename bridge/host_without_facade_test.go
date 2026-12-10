@@ -71,13 +71,13 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 
 	b.AttachACLLister(endpoint.UnenforcedACL{})
 	sessions := r.sessions
-	b.AttachSessionLookup(bridge.NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
+	lookup, err := bridge.NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return nil, false
 		}
 		return e.Session, true
-	}).WithDescriptorResolver(func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
+	}, func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session == nil {
 			return bridge.SessionDescriptor{}, false
@@ -93,7 +93,11 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 			PeerCATs:    e.Session.PeerCATs(),
 			LocalNodeID: e.Session.LocalNodeID(),
 		}, true
-	}))
+	}, bridge.SessionResolvers{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.AttachSessionLookup(lookup)
 	b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
 	// The subscription manager, whose sessions' subscriptions end with the
 	// session: registered before the attach, its observer runs before the

@@ -550,7 +550,7 @@ func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
 	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != StatusUnsupportedAccess {
 		t.Errorf("read without fabric = %+v, want one UnsupportedAccess status", rd.Reports)
 	}
-	wr := HandleWriteRequest(noFabric, d, contract.SubjectOf(noFabric), WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: true}}}})
+	wr := HandleWrite(noFabric, d, contract.SubjectOf(noFabric), WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: true}}}}).Response
 	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess {
 		t.Errorf("write without fabric = %+v, want one UnsupportedAccess status", wr.Responses)
 	}
@@ -569,7 +569,7 @@ func TestIMACLFailsClosedWithoutFabric(t *testing.T) {
 	if rd := HandleReadRequest(pase, d, contract.SubjectOf(pase), ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}}); len(rd.Reports) != 1 || rd.Reports[0].IsStatus {
 		t.Errorf("read over PASE = %+v, want the value", rd.Reports)
 	}
-	if wr := HandleWriteRequest(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: true}}}}); len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess {
+	if wr := HandleWrite(pase, d, contract.SubjectOf(pase), WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: true}}}}).Response; len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess {
 		t.Errorf("write over PASE = %+v, want Success", wr.Responses)
 	}
 }

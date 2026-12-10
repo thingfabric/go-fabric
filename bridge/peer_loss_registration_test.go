@@ -167,9 +167,11 @@ func TestPeerLossCapabilityOrder(t *testing.T) {
 // the peer lost only while the peer sent nothing on the exchange. The
 // suppressing-session cases (:151-170) are not ported: no session of the
 // device side suppresses peer loss (coordinator decision C-4). An expired
-// deadline is matter.js's `timeout: Millis(0)`; the cases below the two
-// add what the bridge distinguishes: a cancellation is no timeout, and an
-// exchange the peer opened never reports.
+// own timer is matter.js's `timeout: Millis(0)` — a deadline whose cause is
+// bdx.ErrPeerMessageMissing; the cases below the two add what the bridge
+// distinguishes: a deadline inherited from further up and a cancellation
+// are no own timeout (review #113), and an exchange the peer opened never
+// reports.
 func TestInitiatedExchangeReceivePeerLoss(t *testing.T) {
 	t.Parallel()
 	const sid = datatype.SessionID(0x0E20)
@@ -192,7 +194,7 @@ func TestInitiatedExchangeReceivePeerLoss(t *testing.T) {
 	}
 	expired := func(t *testing.T) context.Context {
 		t.Helper()
-		ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
+		ctx, cancel := context.WithDeadlineCause(context.Background(), time.Unix(0, 0), bdx.ErrPeerMessageMissing)
 		t.Cleanup(cancel)
 		return ctx
 	}
@@ -227,11 +229,11 @@ func TestInitiatedExchangeReceivePeerLoss(t *testing.T) {
 	})
 	t.Run("a deadline on the injected clock declares peer lost", func(t *testing.T) {
 		t.Parallel()
-		// PeerSession.Invoke's wait: clock.WithTimeout on the bridge's
-		// clock, here a fake one, expires with DeadlineExceeded.
+		// PeerSession.Invoke's wait: clock.WithTimeoutCause on the
+		// bridge's clock, here a fake one, expires with DeadlineExceeded.
 		reg, ex := open(t)
 		fake := clocktest.New(time.UnixMilli(1_700_000_000_000))
-		ctx, cancel := clock.WithTimeout(context.Background(), fake, 3*time.Second)
+		ctx, cancel := clock.WithTimeoutCause(context.Background(), fake, 3*time.Second, bdx.ErrPeerMessageMissing)
 		defer cancel()
 		fake.Advance(3 * time.Second)
 		if _, err := ex.Receive(ctx); !errors.Is(err, context.DeadlineExceeded) {
@@ -239,6 +241,39 @@ func TestInitiatedExchangeReceivePeerLoss(t *testing.T) {
 		}
 		if !lost(reg) {
 			t.Fatal("peer not declared lost")
+		}
+	})
+	t.Run("an inherited shorter deadline declares nothing", func(t *testing.T) {
+		t.Parallel()
+		// The caller's context carries a deadline shorter than the
+		// receive's own response timer, and it passes first: the receive
+		// times out, and the peer is not lost — no session closes (review
+		// #113; matter.js reports only an abort whose cause is a peer
+		// error, MessageExchange.ts:886-887 at db91886c).
+		reg, ex := open(t)
+		fake := clocktest.New(time.UnixMilli(1_700_000_000_000))
+		parent, cancelParent := clock.WithTimeout(context.Background(), fake, time.Second)
+		defer cancelParent()
+		ctx, cancel := clock.WithTimeoutCause(parent, fake, 3*time.Second, bdx.ErrPeerMessageMissing)
+		defer cancel()
+		fake.Advance(time.Second)
+		if _, err := ex.Receive(ctx); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("Receive = %v, want DeadlineExceeded", err)
+		}
+		if lost(reg) {
+			t.Fatal("peer declared lost on a deadline inherited from further up")
+		}
+	})
+	t.Run("a plain deadline declares nothing", func(t *testing.T) {
+		t.Parallel()
+		reg, ex := open(t)
+		ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
+		defer cancel()
+		if _, err := ex.Receive(ctx); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("Receive = %v, want DeadlineExceeded", err)
+		}
+		if lost(reg) {
+			t.Fatal("peer declared lost on a deadline that is not the receive's own")
 		}
 	})
 	t.Run("a cancelled receive declares nothing", func(t *testing.T) {

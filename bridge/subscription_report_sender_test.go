@@ -22,6 +22,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 func TestAttachedManagerReportsWithoutAFurtherHook(t *testing.T) {
@@ -72,7 +73,7 @@ func TestAttachedManagerReportsWithoutAFurtherHook(t *testing.T) {
 		ticked := make(chan struct{})
 		go func() {
 			defer close(ticked)
-			m.Tick(context.Background(), t0.Add(time.Second))
+			subscriptionseam.Of(m).Tick(context.Background(), t0.Add(time.Second))
 		}()
 		got, ok := readReportData(t, peerConn, peerSess, 5*time.Second)
 		if !ok {

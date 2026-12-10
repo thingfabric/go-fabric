@@ -43,10 +43,10 @@ func TestWriteTransactionsShareHolds(t *testing.T) {
 	var r exchangeRouting
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	write := func(tx *im.WriteTransaction, more bool) im.StatusCode {
-		resp := im.HandleWriteRequest(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
+		resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
 			MoreChunkedMessages: more,
 			Writes:              []im.AttributeWrite{{Path: nodeLabel, Value: im.AttributeValue{Value: "x"}}},
-		})
+		}).Response
 		if len(resp.Responses) != 1 {
 			t.Fatalf("responses %+v, want one", resp.Responses)
 		}
@@ -77,10 +77,10 @@ func TestEndWriteChunkKeepsAnOpenWritesHolds(t *testing.T) {
 	var r exchangeRouting
 	nodeLabel := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	write := func(tx *im.WriteTransaction, more bool) im.StatusCode {
-		resp := im.HandleWriteRequest(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
+		resp := im.HandleWrite(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
 			MoreChunkedMessages: more,
 			Writes:              []im.AttributeWrite{{Path: nodeLabel, Value: im.AttributeValue{Value: "x"}}},
-		})
+		}).Response
 		return resp.Responses[0].Status.Status
 	}
 	now := time.Now()

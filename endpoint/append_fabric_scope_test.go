@@ -129,7 +129,7 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 		d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, contract.PrivilegeAdminister, nil)}})
 		replace := path
 		replace.ListAppend = false
-		resp := im.HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), im.WriteRequest{Writes: []im.AttributeWrite{writeOf(replace, item), writeOf(path, item)}})
+		resp := im.HandleWrite(ctx, d, contract.SubjectOf(ctx), im.WriteRequest{Writes: []im.AttributeWrite{writeOf(replace, item), writeOf(path, item)}}).Response
 		if len(resp.Responses) != 2 || resp.Responses[0].Status.Status != im.StatusSuccess {
 			t.Fatalf("responses %+v, want the REPLACE applied and the ADD answered", resp.Responses)
 		}

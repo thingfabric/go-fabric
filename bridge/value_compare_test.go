@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // freshStructServer answers attribute 0 with a struct allocated per read,
@@ -116,7 +117,7 @@ func TestInvokeChangesCompareByValue(t *testing.T) {
 			before := b.snapshotInvokedClusters(ctx, d, req)
 			_ = im.HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), req)
 			b.reportInvokeChanges(ctx, d, before)
-			mgr.Tick(ctx, time.Now().Add(2*time.Second))
+			subscriptionseam.Of(mgr).Tick(ctx, time.Now().Add(2*time.Second))
 			spy.mu.Lock()
 			defer spy.mu.Unlock()
 			n := len(spy.calls)

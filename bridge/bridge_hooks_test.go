@@ -32,7 +32,7 @@ func TestBridge_EmitFabricRemoved_CallsHook(t *testing.T) {
 	b := newTestBridge(t)
 	var got atomic.Uint32
 	b.SetOnFabricRemoved(func(idx datatype.FabricIndex) { got.Store(uint32(idx)) })
-	b.EmitFabricRemoved(5)
+	b.EmitFabricRemoved(t.Context(), 5)
 	if got.Load() != 5 {
 		t.Errorf("EmitFabricRemoved(5): hook received %d", got.Load())
 	}
@@ -42,7 +42,7 @@ func TestBridge_EmitFabricRemoved_NilHook_NoPanic(t *testing.T) {
 	t.Parallel()
 	b := newTestBridge(t)
 	b.SetOnFabricRemoved(nil)
-	b.EmitFabricRemoved(2) // must not panic
+	b.EmitFabricRemoved(t.Context(), 2) // must not panic
 }
 
 // ─── SetOnReassembled ────────────────────────────────────────────────────────

@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
@@ -97,7 +98,7 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			m, sub, next, t0 := rig(t, 81, im.ConcreteEventPath{})
-			m.Tick(context.Background(), t0.Add(sub.SendInterval()))
+			subscriptionseam.Of(m).Tick(context.Background(), t0.Add(sub.SendInterval()))
 			next("the keep-alive at the send interval")
 		})
 	})
@@ -108,10 +109,10 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 			m, sub, next, t0 := rig(t, 82, im.ConcreteEventPath{IsUrgent: true})
 			// The floor ends: the urgent event's report is due, and goes out
 			// empty for this subscriber.
-			m.Tick(context.Background(), t0.Add(time.Second))
+			subscriptionseam.Of(m).Tick(context.Background(), t0.Add(time.Second))
 			next("the urgent event's report, empty")
 			// The keep-alive follows a send interval after it.
-			m.Tick(context.Background(), t0.Add(time.Second).Add(sub.SendInterval()))
+			subscriptionseam.Of(m).Tick(context.Background(), t0.Add(time.Second).Add(sub.SendInterval()))
 			next("the keep-alive a send interval after the empty report")
 		})
 	})

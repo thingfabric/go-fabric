@@ -50,16 +50,17 @@ func AttachRequiredPortsUnenforcedACL(b *bridge.Bridge) (RequiredPorts, error) {
 	if b == nil {
 		return RequiredPorts{}, ErrNoBridge
 	}
-	errs := []error{b.AttachACLLister(endpoint.UnenforcedACL{})}
+	errs := make([]error, 0, 6)
+	errs = append(errs, b.AttachACLLister(endpoint.UnenforcedACL{}))
 	sessions := operational.NewManager(nil)
 	sessions.SetClock(b.Clock())
-	errs = append(errs, b.AttachSessionLookup(bridge.NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
+	lookup, err := bridge.NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return nil, false
 		}
 		return e.Session, true
-	}).WithDescriptorResolver(func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
+	}, func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
 		// One read of the entry: the fabric is its only part that
 		// changes (AddNOC's adoption, under the entry's lock); the PASE
 		// mark and the session's node ids and CATs are fixed when the
@@ -79,7 +80,11 @@ func AttachRequiredPortsUnenforcedACL(b *bridge.Bridge) (RequiredPorts, error) {
 			PeerCATs:    e.Session.PeerCATs(),
 			LocalNodeID: e.Session.LocalNodeID(),
 		}, true
-	})), b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)))
+	}, bridge.SessionResolvers{})
+	if err != nil {
+		return RequiredPorts{}, err
+	}
+	errs = append(errs, b.AttachSessionLookup(lookup), b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)))
 	subs := subscription.NewManager(subscription.Config{Clock: b.Clock()}, nil)
 	errs = append(errs, b.AttachSubscriptionManager(subs))
 	sessions.OnSessionClose(subs.CloseSession)

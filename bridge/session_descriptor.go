@@ -64,59 +64,15 @@ type SessionDescriptor struct {
 //
 // Returning (_, false) says "session not known": a request on it has no
 // subject and is refused, never treated as a session without a fabric.
-// An [OperationalSessionLookup] has it once
-// [OperationalSessionLookup.WithDescriptorResolver] supplied the closure
-// ([OperationalSessionLookup.DescriptorResolutionWired]).
+// An [OperationalSessionLookup] has it from its constructor
+// ([NewOperationalSessionLookup]).
 type SessionDescriptorResolver interface {
 	DescriptorFor(sessionID datatype.SessionID) (SessionDescriptor, bool)
 }
 
-// DescriptorResolutionReporter is the capability of a
-// [SessionDescriptorResolver] that carries DescriptorFor unconditionally
-// to say whether it can answer: [OperationalSessionLookup] reports whether
-// [OperationalSessionLookup.WithDescriptorResolver] supplied its closure.
-// [Bridge.Start] refuses a lookup that reports false
-// ([ErrSessionDescriptorResolverMissing]). A resolver without it is taken
-// at its word; a wrapper of an OperationalSessionLookup forwards it, or an
-// unwired adapter behind it passes Start and refuses every request as
-// from no one — fail-closed, but at run time instead of at Start.
-type DescriptorResolutionReporter interface {
-	DescriptorResolutionWired() bool
-}
-
-var _ DescriptorResolutionReporter = (*OperationalSessionLookup)(nil)
-
-// WithDescriptorResolver wires the DescriptorFor side of the adapter,
-// which [Bridge.Start] requires ([ErrSessionDescriptorResolverMissing]).
-// Pass a closure that answers a known session's [SessionDescriptor] from
-// one read of its operational entry and `(SessionDescriptor{}, false)`
-// for an unknown one. Returns the receiver so callers can chain.
-func (l *OperationalSessionLookup) WithDescriptorResolver(descriptorFor func(sessionID datatype.SessionID) (SessionDescriptor, bool)) *OperationalSessionLookup {
-	if l == nil {
-		return nil
-	}
-	l.descriptorFor = descriptorFor
-	return l
-}
-
-// DescriptorResolutionWired implements [DescriptorResolutionReporter]: it
-// reports whether a descriptor-resolver closure was supplied
-// ([OperationalSessionLookup.WithDescriptorResolver]).
-//
-// Implementing [SessionDescriptorResolver] is not the same as being able
-// to resolve: this adapter carries the method unconditionally, so a type
-// assertion says nothing about whether WithDescriptorResolver was ever
-// called. Without it every DescriptorFor answers (_, false), and every
-// request is refused as from no one — fail-closed, but every request.
-// [Bridge.Start] asks this question instead of asking the type system and
-// refuses an unwired adapter ([ErrSessionDescriptorResolverMissing]).
-func (l *OperationalSessionLookup) DescriptorResolutionWired() bool {
-	return l != nil && l.descriptorFor != nil
-}
-
 // DescriptorFor implements [SessionDescriptorResolver]. Returns
-// (SessionDescriptor{}, false) when the adapter was built without a
-// descriptor-resolver closure or the session is unknown.
+// (SessionDescriptor{}, false) for an unknown session and for an adapter
+// not built by [NewOperationalSessionLookup].
 func (l *OperationalSessionLookup) DescriptorFor(sessionID datatype.SessionID) (SessionDescriptor, bool) {
 	if l == nil || l.descriptorFor == nil {
 		return SessionDescriptor{}, false
@@ -125,18 +81,15 @@ func (l *OperationalSessionLookup) DescriptorFor(sessionID datatype.SessionID) (
 }
 
 // descriptorResolutionWired reports whether sessions resolves a session's
-// descriptor: it implements [SessionDescriptorResolver], and an adapter
-// that reports its wiring
-// ([OperationalSessionLookup.DescriptorResolutionWired]) has the closure
-// behind it.
+// descriptor: it implements [SessionDescriptorResolver]. An
+// [OperationalSessionLookup] has the resolver from its constructor; one
+// not built by it (a zero value) has none and is refused as well.
 func descriptorResolutionWired(sessions SessionLookup) bool {
-	if _, ok := sessions.(SessionDescriptorResolver); !ok {
-		return false
+	if l, ok := sessions.(*OperationalSessionLookup); ok {
+		return l != nil && l.descriptorFor != nil
 	}
-	if r, reports := sessions.(DescriptorResolutionReporter); reports {
-		return r.DescriptorResolutionWired()
-	}
-	return true
+	_, ok := sessions.(SessionDescriptorResolver)
+	return ok
 }
 
 // describeSessionWith is one [SessionDescriptorResolver.DescriptorFor]

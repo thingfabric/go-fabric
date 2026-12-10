@@ -28,6 +28,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // ---- Case 1 ---------------------------------------------------------------
@@ -53,13 +54,13 @@ func TestHandlerParity_SendInterval_HalfUnder60s_Uses80Percent(t *testing.T) {
 	t0 := time.Now()
 
 	// No keepalive should fire at +47 s (sendInterval=48 s not yet elapsed).
-	m.Tick(ctx, t0.Add(47*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(47*time.Second))
 	if len(ch) != 0 {
 		t.Errorf("got %d keepalive calls at t+47s, want 0 (sendInterval=48s not elapsed)", len(ch))
 	}
 
 	// Keepalive must fire at +49 s.
-	m.Tick(ctx, t0.Add(49*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(49*time.Second))
 	select {
 	case call := <-ch:
 		if call.paths != nil {
@@ -93,19 +94,19 @@ func TestHandlerParity_SendInterval_ClampedToMinIntervalFloor(t *testing.T) {
 	t0 := time.Now()
 
 	// Drain first tick.
-	m.Tick(ctx, t0)
+	subscriptionseam.Of(m).Tick(ctx, t0)
 	for len(ch) > 0 {
 		<-ch
 	}
 
 	// At +18 s: under floor-clamped sendInterval=20 s → no keepalive.
-	m.Tick(ctx, t0.Add(18*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(18*time.Second))
 	if len(ch) != 0 {
 		t.Errorf("got %d calls at t+18s, want 0 (floor-clamped sendInterval=20s)", len(ch))
 	}
 
 	// At +21 s: floor elapsed → keepalive fires.
-	m.Tick(ctx, t0.Add(21*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(21*time.Second))
 	if len(ch) != 1 {
 		t.Errorf("got %d calls at t+21s, want 1 (floor-clamped sendInterval=20s elapsed)", len(ch))
 	}
@@ -136,19 +137,19 @@ func TestHandlerParity_SendInterval_CfgCeilingCaps_PublisherWins(t *testing.T) {
 	t0 := time.Now()
 
 	// Drain first tick.
-	m.Tick(ctx, t0)
+	subscriptionseam.Of(m).Tick(ctx, t0)
 	for len(ch) > 0 {
 		<-ch
 	}
 
 	// At +23 s: sendInterval=0.8×30=24 s not yet elapsed.
-	m.Tick(ctx, t0.Add(23*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(23*time.Second))
 	if len(ch) != 0 {
 		t.Errorf("got %d calls at t+23s, want 0 (sendInterval=24s not elapsed)", len(ch))
 	}
 
 	// At +25 s: sendInterval elapsed → keepalive.
-	m.Tick(ctx, t0.Add(25*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(25*time.Second))
 	if len(ch) != 1 {
 		t.Errorf("got %d calls at t+25s, want 1 (sendInterval=24s elapsed)", len(ch))
 	}
@@ -228,7 +229,7 @@ func TestHandlerParity_Close_WhileDirty_StillMarksClosed(t *testing.T) {
 	m.OnAttributeChanged(subscribedPath)
 	ctx := context.Background()
 	// Drive Tick so reporter fires.
-	m.Tick(ctx, time.Now().Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(2*time.Second))
 
 	// Close during or after the reporter call — must not panic, must mark closed.
 	if err := m.Close(sub.ID); err != nil && !errors.Is(err, subscription.ErrNotFound) {
@@ -275,7 +276,7 @@ func TestHandlerParity_Activate_PendingDirtyBeforeFirstTick_EmittedAfterFloor(t 
 	t0 := time.Now()
 
 	// Tick at +2 s — MinIntervalFloor(1 s) elapsed → dirty report fires.
-	m.Tick(ctx, t0.Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(2*time.Second))
 
 	select {
 	case call := <-ch:
@@ -317,7 +318,7 @@ func TestHandlerParity_DirtyMarkDeduplication_MultipleChanges_SinglePath(t *test
 	m.OnAttributeChanged(subscribedPath)
 
 	ctx := context.Background()
-	m.Tick(ctx, time.Now().Add(2*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(2*time.Second))
 
 	select {
 	case call := <-ch:
@@ -372,7 +373,7 @@ func TestHandlerParity_ClosedSubscription_MarkDirtyIsNoop(t *testing.T) {
 	m.OnAttributeChanged(subscribedPath)
 
 	ctx := context.Background()
-	m.Tick(ctx, time.Now().Add(10*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, time.Now().Add(10*time.Second))
 
 	if len(ch) != 0 {
 		t.Fatalf("reporter called %d time(s) after close, want 0", len(ch))
@@ -515,7 +516,7 @@ func TestHandlerParity_PrepareDataUpdate_SecondChangeWithinFloor_Deferred(t *tes
 
 	// First change + Tick at t0+6s → first report fires (floor=5s elapsed).
 	m.OnAttributeChanged(subscribedPath)
-	m.Tick(ctx, t0.Add(6*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(6*time.Second))
 	if len(ch) == 0 {
 		t.Fatal("first report not fired at t+6s")
 	}
@@ -525,13 +526,13 @@ func TestHandlerParity_PrepareDataUpdate_SecondChangeWithinFloor_Deferred(t *tes
 	m.OnAttributeChanged(subscribedPath)
 
 	// Tick at t0+8s: only 2s after first report, floor=5s not elapsed → no call.
-	m.Tick(ctx, t0.Add(8*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(8*time.Second))
 	if len(ch) != 0 {
 		t.Errorf("got %d calls at t+8s (2s after last report), want 0 (floor=5s)", len(ch))
 	}
 
 	// Tick at t0+12s: floor elapsed → second report fires.
-	m.Tick(ctx, t0.Add(12*time.Second))
+	subscriptionseam.Of(m).Tick(ctx, t0.Add(12*time.Second))
 	if len(ch) != 1 {
 		t.Errorf("got %d calls at t+12s, want 1 (second dirty after floor)", len(ch))
 	}

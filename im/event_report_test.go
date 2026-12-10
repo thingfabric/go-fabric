@@ -664,7 +664,7 @@ func TestReportData_MarshalTLV_WithEventReports_ArrayPresent(t *testing.T) {
 func TestBuildEventReports_EmptyPaths(t *testing.T) {
 	t.Parallel()
 	log := NewEventLog()
-	log.Append(EventRecord{
+	log.AppendRecord(EventRecord{
 		Priority: EventPriorityInfo,
 		Endpoint: 1,
 		Cluster:  0x003B,
@@ -685,13 +685,13 @@ func TestBuildEventReports_EmptyPaths(t *testing.T) {
 func TestBuildEventReports_OneEvent(t *testing.T) {
 	t.Parallel()
 	log := NewEventLog()
-	num := log.Append(EventRecord{
+	num := log.AppendRecord(EventRecord{
 		Priority: EventPriorityCritical,
 		Endpoint: 3,
 		Cluster:  0x003B,
 		EventID:  0x02,
 		Payload:  "switch-press",
-	})
+	}).Number
 
 	paths := []ConcreteEventPath{
 		{
@@ -735,7 +735,7 @@ func TestBuildEventReports_MultiPathOutputIsGloballyAscending(t *testing.T) {
 	// Interleave the two endpoints so a per-path query cannot
 	// accidentally produce ascending output.
 	for _, ep := range []uint16{1, 2, 1, 2} {
-		log.Append(EventRecord{
+		log.AppendRecord(EventRecord{
 			Priority: EventPriorityInfo,
 			Endpoint: datatype.EndpointNumber(ep),
 			Cluster:  0x003B,

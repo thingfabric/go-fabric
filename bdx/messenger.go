@@ -40,7 +40,10 @@ type Exchange interface {
 	// Send sends payload with protocolID and opcode on the exchange.
 	Send(ctx context.Context, protocolID uint16, opcode uint8, payload []byte) error
 	// Receive returns the next message the peer sent on the exchange,
-	// waiting until ctx ends.
+	// waiting until ctx ends. A ctx whose context.Cause is
+	// [ErrPeerMessageMissing] ended on the wait's own response timer, the
+	// one an implementation may read as evidence that the peer is lost; a
+	// deadline inherited from further up, or a cancellation, is not.
 	Receive(ctx context.Context) (Message, error)
 	// MaxPayloadSize is the largest message payload the exchange carries
 	// (matter.js MessageExchange.maxPayloadSize: the channel's maximum
@@ -80,6 +83,15 @@ type ReceiveNotifier interface {
 // StatusReport.
 var ErrUnexpectedMessage = errors.New("bdx: unexpected message")
 
+// ErrPeerMessageMissing is the cause ([context.Cause]) of a receive's own
+// response timer: the peer sent no message on the exchange before the
+// wait for it ran out. The receiver sets it on the timer it starts for
+// the wait ([Messenger.Next]'s idle timeout), so an [Exchange] tells it
+// from a deadline its caller inherited. Mirrors matter.js
+// packages/protocol/src/protocol/MessageExchange.ts:910-917 at db91886c
+// (#nextMessage: only its own timeout throws PeerMessageMissingError).
+var ErrPeerMessageMissing = errors.New("bdx: no message from the peer before the receive's own timeout")
+
 // Messenger exchanges BDX messages over one [Exchange].
 //
 // Mirrors matter.js packages/protocol/src/bdx/BdxMessenger.ts.
@@ -112,7 +124,7 @@ func (m *Messenger) MaxPayloadSize() int { return m.ex.MaxPayloadSize() }
 // protocol is dropped as matter.js's exchange drops it
 // (MessageExchange.ts:462-466).
 func (m *Messenger) Next(ctx context.Context, expected ...MessageType) (MessageType, any, error) {
-	ctx, cancel := context.WithTimeout(ctx, m.timeout)
+	ctx, cancel := context.WithTimeoutCause(ctx, m.timeout, ErrPeerMessageMissing)
 	defer cancel()
 	for {
 		msg, err := m.ex.Receive(ctx)

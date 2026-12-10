@@ -250,7 +250,7 @@ func (m *Manager) finishClose(victims []*Subscription, terminated bool) {
 	changed := m.onSessionChanged
 	m.mu.RUnlock()
 	for _, sub := range victims {
-		sub.Close()
+		sub.close()
 		if hook != nil {
 			hook(sub.ID)
 		}

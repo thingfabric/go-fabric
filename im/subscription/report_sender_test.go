@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // sentReport is one call of a recording [subscription.ReportSender].
@@ -51,7 +52,7 @@ func (r *recordingSender) tick(m *subscription.Manager, at time.Duration) {
 	r.mu.Lock()
 	r.now = r.t0.Add(at)
 	r.mu.Unlock()
-	m.Tick(context.Background(), r.t0.Add(at))
+	subscriptionseam.Of(m).Tick(context.Background(), r.t0.Add(at))
 }
 
 func (r *recordingSender) take() []sentReport {

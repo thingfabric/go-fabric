@@ -579,19 +579,19 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	mustAttachRoot(t, br, append([]contract.ClusterServer{ac}, extra...))
 	br.AttachACLLister(core.StoredACL{Store: acl})
 	sessions := operational.NewManager(nopResumptionStore{})
-	br.AttachSessionLookup(NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
+	br.AttachSessionLookup(mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session == nil {
 			return nil, false
 		}
 		return e.Session, true
-	}).WithDescriptorResolver(func(id datatype.SessionID) (SessionDescriptor, bool) {
+	}, func(id datatype.SessionID) (SessionDescriptor, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session == nil {
 			return SessionDescriptor{}, false
 		}
 		return entryDescriptor(e), true
-	}))
+	}, SessionResolvers{}))
 	subs := subscription.NewManager(subscription.Config{TickInterval: 20 * time.Millisecond}, nil)
 	br.AttachSubscriptionManager(subs)
 	sessions.OnSessionClose(subs.CloseSession)
@@ -968,7 +968,7 @@ func TestSubscriptionResumption_FabricRemovalForgetsRows(t *testing.T) {
 		ctrl.setBridge(run1.addr(t))
 		_ = subscribeOverCASE(t, run1, ctrl)
 		settle(t, "persist", func() bool { return len(st.ids()) == 1 })
-		run1.br.EmitFabricRemoved(resumeFabricIndex)
+		run1.br.EmitFabricRemoved(context.Background(), resumeFabricIndex)
 		if got := st.ids(); len(got) != 0 {
 			t.Fatalf("fabric removed, store still holds %v", got)
 		}

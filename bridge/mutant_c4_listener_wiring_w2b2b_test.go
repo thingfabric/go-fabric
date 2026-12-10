@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -261,7 +262,7 @@ func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 	}
 
 	b.reportServerChange(mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginControllerWrite}, true)
-	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+	subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 	if got := spy.reported(cluster); !slices.Equal(got, []uint32{0}) {
 		t.Errorf("a controller's write outside a write hold reported %v, want [0]", got)
 	}

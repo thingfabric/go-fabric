@@ -25,7 +25,7 @@ type AttributeValue struct {
 }
 
 // DataVersionReader is the part of a [Dispatcher] that supports
-// DataVersion-conditional writes: [HandleWriteRequest] calls
+// DataVersion-conditional writes: [HandleWrite] calls
 // CurrentDataVersion before applying each write that carries a DataVersion
 // field.
 //
@@ -105,7 +105,7 @@ type AttributeReadPrivilegeProvider interface {
 // AttributeWritePrivilegeProvider is the part of a [Dispatcher] that
 // signals that a specific (endpoint, cluster, attribute)
 // path requires a higher write privilege than the default Operate (3).
-// [HandleWriteRequest] calls this before the per-write ACL check so
+// [HandleWrite] calls this before the per-write ACL check so
 // elevated-privilege attributes (e.g. AccessControl.ACL / Extension which
 // require Administer, or BasicInformation.NodeLabel which requires Manage)
 // cannot be written by a merely-Operate subject. Mirrors the writeAccess
@@ -132,7 +132,7 @@ type AttributeWritePrivilegeProvider interface {
 type WriteAuthorizer func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode
 
 // AuthorizingWriter is an optional interface a [Dispatcher] may implement
-// so [HandleWriteRequest] can gate every location a wildcard-endpoint
+// so [HandleWrite] can gate every location a wildcard-endpoint
 // write expands to BEFORE the value is applied. Post-hoc filtering of the
 // returned results is not sufficient: a write mutates cluster state (and
 // drives device commands) inside the expansion loop.

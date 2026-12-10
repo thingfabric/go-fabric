@@ -37,7 +37,7 @@ func TestPrimedEventsAreNotReportedAgain(t *testing.T) {
 		return m, log, sub
 	}
 	emit := func(m *Manager, log *im.EventLog) datatype.EventNumber {
-		n := log.Append(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: 0x003B, EventID: 0x01})
+		n := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityInfo, Endpoint: 1, Cluster: 0x003B, EventID: 0x01}).Number
 		m.OnEventFired(EventFiring{Path: path, Number: n, Priority: im.EventPriorityInfo})
 		return n
 	}

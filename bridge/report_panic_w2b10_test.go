@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -130,7 +131,7 @@ func TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10(t *testing.T) {
 		t0 := time.Now()
 		srv.bad.Store(true)
 		mgr.OnAttributeChanged(path)
-		mgr.Tick(context.Background(), t0.Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), t0.Add(2*time.Second))
 		if strings.Contains(logs.String(), "im.subscription.report_panic") {
 			t.Fatalf("the report panicked; log = %q", logs.String())
 		}
@@ -144,7 +145,7 @@ func TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10(t *testing.T) {
 		// The value encodes again: the next change reports.
 		srv.bad.Store(false)
 		mgr.OnAttributeChanged(path)
-		mgr.Tick(context.Background(), t0.Add(4*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), t0.Add(4*time.Second))
 		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
 			t.Fatalf("reply after the failing report = 0x%02X, want ReportData", op)
 		}

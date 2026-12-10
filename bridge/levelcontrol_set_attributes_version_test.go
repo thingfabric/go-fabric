@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 )
 
 // TestLevelControlSetAttributesAdvancesOnce: one host SetAttributes that
@@ -83,7 +84,7 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 				clk.Advance(cluster.QuietMinimumInterval)
 				step("the throttle's report after it", 1)
 
-				mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+				subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 				spy.mu.Lock()
 				var reported []im.ConcreteAttributePath
 				for _, call := range spy.calls {

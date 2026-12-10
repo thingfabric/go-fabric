@@ -4,8 +4,8 @@
 package bridge
 
 // White-box tests for the SecureChannel router:
-// dispatchSecureChannel, the three handler interfaces (PaseHandler,
-// CaseHandler, AckHandler), and the three Attach* methods.
+// dispatchSecureChannel, the handler interfaces (PaseHandler,
+// CaseHandler), and their Attach* methods.
 // Lives in package bridge (not bridge_test) to access unexported symbols.
 // Helpers from receive_test.go (newStartedBridge, loopbackSrc) are
 // available because they share the same compilation unit.
@@ -82,22 +82,6 @@ func (h *recordingCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, erro
 func (h *recordingCaseHandler) ProcessSigma2Resume(_ []byte) (mrp.HandshakeReply, error) {
 	h.sigma2ResumeCalls.Add(1)
 	return mrp.HandshakeReply{Opcode: h.sigma2ResumeRespCode, Payload: h.sigma2ResumeResp}, h.sigma2ResumeErr
-}
-
-// recordingAckHandler implements AckHandler and records every Discharge call,
-// including the SessionID half of the key so tests can assert the router
-// forwards both halves (not just the ExchangeID) to the handler.
-type recordingAckHandler struct {
-	discharges     atomic.Int32
-	lastSessionID  atomic.Uint32
-	lastExchangeID atomic.Uint32
-}
-
-func (h *recordingAckHandler) Discharge(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, _ bool) bool {
-	h.discharges.Add(1)
-	h.lastSessionID.Store(uint32(sessionID))
-	h.lastExchangeID.Store(uint32(exchangeID))
-	return true
 }
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -400,65 +384,19 @@ func TestDispatchSC_PaseHandlerErrorPropagates(t *testing.T) {
 	})
 }
 
-// ─── Ack discharge (3) ────────────────────────────────────────────────────────
+// ─── StandaloneAck (1) ────────────────────────────────────────────────────────
 
-// TestDispatchSC_AckDischargedOnHasAck verifies that when proto.HasAck==true the
-// AckHandler.Discharge is called exactly once with the datagram's (SessionID,
-// ExchangeID) pair.
-func TestDispatchSC_AckDischargedOnHasAck(t *testing.T) {
+// TestDispatchSC_StandaloneAckIsAbsorbed verifies that a StandaloneAck
+// datagram reaches no handler and returns nil: the peer's acknowledgement
+// is the outbound reliability tracker's (receive.go), not a port's
+// (review #58: the AckHandler port had no caller and is removed).
+func TestDispatchSC_StandaloneAckIsAbsorbed(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		// Wire a pase handler so Pake1 doesn't return an error before reaching ack.
-		b.attachSharedPaseHandler(&recordingPaseHandler{})
-		ack := &recordingAckHandler{}
-		b.AttachAckHandler(ack)
-		proto := scProto(mrp.SCOpcodePake1, 7, true, 42)
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-		if got := ack.discharges.Load(); got != 1 {
-			t.Errorf("discharges: want 1, got %d", got)
-		}
-		if got := ack.lastSessionID.Load(); got != 0 {
-			t.Errorf("lastSessionID: want 0 (scHdr's SessionID), got %d", got)
-		}
-		if got := ack.lastExchangeID.Load(); got != 7 {
-			t.Errorf("lastExchangeID: want 7, got %d", got)
-		}
-	})
-}
-
-// TestDispatchSC_AckNotDischargedWithoutHasAck verifies that when
-// proto.HasAck==false the AckHandler.Discharge is never called.
-func TestDispatchSC_AckNotDischargedWithoutHasAck(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
-		b.attachSharedPaseHandler(&recordingPaseHandler{})
-		ack := &recordingAckHandler{}
-		b.AttachAckHandler(ack)
-		proto := scProto(mrp.SCOpcodePake1, 7, false, 0)
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-		if got := ack.discharges.Load(); got != 0 {
-			t.Errorf("discharges: want 0, got %d", got)
-		}
-	})
-}
-
-// TestDispatchSC_StandaloneAckDischarges verifies that a StandaloneAck datagram
-// with HasAck==true triggers Discharge and returns nil.
-func TestDispatchSC_StandaloneAckDischarges(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
-		ack := &recordingAckHandler{}
-		b.AttachAckHandler(ack)
 		proto := scProto(mrp.StandaloneAckOpcode, 3, true, 55)
-		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-		if err != nil {
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil); err != nil {
 			t.Errorf("expected nil for StandaloneAck, got %v", err)
-		}
-		if got := ack.discharges.Load(); got != 1 {
-			t.Errorf("discharges: want 1, got %d", got)
 		}
 	})
 }
@@ -496,29 +434,6 @@ func TestAttachCaseHandlerProvider_NilReverts(t *testing.T) {
 		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
 		if !errors.Is(err, ErrCaseHandlerMissing) {
 			t.Errorf("want ErrCaseHandlerMissing after nil revert, got %v", err)
-		}
-	})
-}
-
-// TestAttachAckHandler_NilReverts verifies that attaching an ack handler then
-// reverting via AttachAckHandler(nil) causes subsequent ack-carrying datagrams
-// to be silently absorbed without panicking (noop Discharge returns false).
-func TestAttachAckHandler_NilReverts(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
-		handler := &recordingAckHandler{}
-		b.AttachAckHandler(handler)
-		b.AttachAckHandler(nil)
-		// Wire a pase handler so the test does not fail on ErrPaseHandlerMissing
-		// before we reach the ack path.
-		b.attachSharedPaseHandler(&recordingPaseHandler{})
-		proto := scProto(mrp.SCOpcodePake1, 5, true, 77)
-		// Must not panic; return value may be nil or error from pase handler.
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-		// The real handler was reverted — its counter must remain zero.
-		if got := handler.discharges.Load(); got != 0 {
-			t.Errorf("real ack handler discharge called after nil revert: got %d", got)
 		}
 	})
 }

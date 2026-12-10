@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -63,7 +64,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 		if err := b.sendSubscribeResponse(src, hdr, proto, req, subID, primed); err != nil {
 			t.Fatalf("sendSubscribeResponse: %v", err)
 		}
-		mgr.Tick(context.Background(), b.clk().Now().Add(2*time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), b.clk().Now().Add(2*time.Second))
 		mu.Lock()
 		defer mu.Unlock()
 		for _, ev := range later {
@@ -159,7 +160,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 			t.Fatal(err)
 		}
 		// Past the send interval the engine reports whatever is owed.
-		mgr.Tick(context.Background(), b.clk().Now().Add(sub.SendInterval()+time.Second))
+		subscriptionseam.Of(mgr).Tick(context.Background(), b.clk().Now().Add(sub.SendInterval()+time.Second))
 		mu.Lock()
 		defer mu.Unlock()
 		for _, ev := range later {
