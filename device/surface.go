@@ -150,7 +150,7 @@ func candidatesOf(t *Type, s *settings, key string) []surface.Element {
 			origin = surface.ProvenanceDeviceType
 		}
 		out = append(out, surface.Element{
-			Endpoint: key, Cluster: uint32(r.ID), Kind: surface.KindCluster, ID: uint32(r.ID),
+			Endpoint: key, Cluster: r.ID, Kind: surface.KindCluster, ID: uint32(r.ID),
 			Provenance: origin, Mandatory: r.Mandatory,
 		})
 		if _, host := s.servers[r.ID]; host || r.Definition == nil {
@@ -163,7 +163,7 @@ func candidatesOf(t *Type, s *settings, key string) []surface.Element {
 	for _, id := range s.serverOrder {
 		if _, listed := t.Server(id); !listed {
 			out = append(out, surface.Element{
-				Endpoint: key, Cluster: uint32(id), Kind: surface.KindCluster, ID: uint32(id),
+				Endpoint: key, Cluster: id, Kind: surface.KindCluster, ID: uint32(id),
 				Provenance: surface.ProvenanceHostDeclared,
 			})
 		}
@@ -216,7 +216,7 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 	for x := features; x != 0; x &= x - 1 {
 		bit := uint32(1) << bits.TrailingZeros32(x)
 		el := surface.Element{
-			Endpoint: key, Cluster: uint32(r.ID), Kind: surface.KindFeature, ID: bit, Provenance: surface.ProvenanceHostDeclared,
+			Endpoint: key, Cluster: r.ID, Kind: surface.KindFeature, ID: bit, Provenance: surface.ProvenanceHostDeclared,
 			Reference: surface.Reference{Ahead: ahead.Row(surface.KindFeature, bit)},
 		}
 		switch {
@@ -243,7 +243,7 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 			continue
 		}
 		elements[elementID{kind, e.ID}] = surface.Element{
-			Endpoint: key, Cluster: uint32(r.ID), Kind: kind, ID: e.ID, Provenance: surface.ProvenanceDeviceType, Mandatory: true,
+			Endpoint: key, Cluster: r.ID, Kind: kind, ID: e.ID, Provenance: surface.ProvenanceDeviceType, Mandatory: true,
 		}
 	}
 	declared := func(kind surface.Kind, ids []uint32) {
@@ -251,7 +251,7 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 			if _, ok := elements[elementID{kind, id}]; ok {
 				continue
 			}
-			el := surface.Element{Endpoint: key, Cluster: uint32(r.ID), Kind: kind, ID: id, Provenance: surface.ProvenanceHostDeclared}
+			el := surface.Element{Endpoint: key, Cluster: r.ID, Kind: kind, ID: id, Provenance: surface.ProvenanceHostDeclared}
 			if c, ok := conformanceOf(def, kind, id); ok && c.Applicability(ctx) == spec.ApplicabilityMandatory {
 				el.Provenance, el.Mandatory = surface.ProvenanceClusterMandatory, true
 			}
@@ -332,18 +332,18 @@ func cutOf(candidates, kept []surface.Element) surfaceCut {
 			if c.features == nil {
 				c.features = map[datatype.ClusterID]uint32{}
 			}
-			c.features[datatype.ClusterID(e.Cluster)] |= e.ID
+			c.features[e.Cluster] |= e.ID
 		case surface.KindAttribute, surface.KindCommand, surface.KindEvent:
 			if c.elements == nil {
 				c.elements = map[datatype.ClusterID]map[surface.Kind]map[uint32]bool{}
 			}
-			if c.elements[datatype.ClusterID(e.Cluster)] == nil {
-				c.elements[datatype.ClusterID(e.Cluster)] = map[surface.Kind]map[uint32]bool{}
+			if c.elements[e.Cluster] == nil {
+				c.elements[e.Cluster] = map[surface.Kind]map[uint32]bool{}
 			}
-			if c.elements[datatype.ClusterID(e.Cluster)][e.Kind] == nil {
-				c.elements[datatype.ClusterID(e.Cluster)][e.Kind] = map[uint32]bool{}
+			if c.elements[e.Cluster][e.Kind] == nil {
+				c.elements[e.Cluster][e.Kind] = map[uint32]bool{}
 			}
-			c.elements[datatype.ClusterID(e.Cluster)][e.Kind][e.ID] = true
+			c.elements[e.Cluster][e.Kind][e.ID] = true
 		default:
 			// A device type is mandatory: the chain keeps it.
 		}

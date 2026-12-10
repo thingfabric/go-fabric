@@ -1,0 +1,362 @@
+{
+  "assembled": false,
+  "changed": [
+    {
+      "after": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "at": "2026-12-10T12:00:00Z",
+      "before": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "changes": [
+        {
+          "after": "revision 3, revision 2",
+          "after_state": {
+            "list": "",
+            "positions": [],
+            "present": true,
+            "revisions": [
+              3,
+              2
+            ]
+          },
+          "before": "revision 3",
+          "before_state": {
+            "list": "",
+            "positions": [],
+            "present": true,
+            "revisions": [
+              3
+            ]
+          },
+          "cluster": "0x00000000",
+          "endpoint": "light",
+          "id": "0x0100",
+          "kind": "device-type"
+        },
+        {
+          "after": "position 0",
+          "after_state": {
+            "list": "",
+            "positions": [
+              0
+            ],
+            "present": true,
+            "revisions": []
+          },
+          "before": "position 1",
+          "before_state": {
+            "list": "",
+            "positions": [
+              1
+            ],
+            "present": true,
+            "revisions": []
+          },
+          "cluster": "0x00000000",
+          "endpoint": "light",
+          "id": "0x0013",
+          "kind": "device-type"
+        },
+        {
+          "after": "",
+          "after_state": {
+            "list": "",
+            "positions": [],
+            "present": false,
+            "revisions": []
+          },
+          "before": "revision 6",
+          "before_state": {
+            "list": "",
+            "positions": [],
+            "present": true,
+            "revisions": [
+              6
+            ]
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00000006",
+          "kind": "cluster"
+        },
+        {
+          "after": "set",
+          "after_state": {
+            "list": "",
+            "positions": [],
+            "present": true,
+            "revisions": []
+          },
+          "before": "",
+          "before_state": {
+            "list": "",
+            "positions": [],
+            "present": false,
+            "revisions": []
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00000002",
+          "kind": "feature"
+        },
+        {
+          "after": "served",
+          "after_state": {
+            "list": "",
+            "positions": [],
+            "present": true,
+            "revisions": []
+          },
+          "before": "",
+          "before_state": {
+            "list": "",
+            "positions": [],
+            "present": false,
+            "revisions": []
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00004001",
+          "kind": "attribute"
+        },
+        {
+          "after": "",
+          "after_state": {
+            "list": "",
+            "positions": [],
+            "present": false,
+            "revisions": []
+          },
+          "before": "accepted",
+          "before_state": {
+            "list": "accepted",
+            "positions": [],
+            "present": true,
+            "revisions": []
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00000002",
+          "kind": "command"
+        },
+        {
+          "after": "generated",
+          "after_state": {
+            "list": "generated",
+            "positions": [],
+            "present": true,
+            "revisions": []
+          },
+          "before": "",
+          "before_state": {
+            "list": "",
+            "positions": [],
+            "present": false,
+            "revisions": []
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00000005",
+          "kind": "command"
+        },
+        {
+          "after": "",
+          "after_state": {
+            "list": "",
+            "positions": [],
+            "present": false,
+            "revisions": []
+          },
+          "before": "served",
+          "before_state": {
+            "list": "",
+            "positions": [],
+            "present": true,
+            "revisions": []
+          },
+          "cluster": "0x00000006",
+          "endpoint": "light",
+          "id": "0x00000001",
+          "kind": "event"
+        }
+      ],
+      "endpoint": "light"
+    }
+  ],
+  "decisions": [
+    {
+      "cluster": "0x00000000",
+      "endpoint": "light",
+      "id": "0x0100",
+      "kind": "device-type",
+      "mandatory": true,
+      "origin": "device-type",
+      "policy": "",
+      "reason": "",
+      "reason_code": "",
+      "reason_detail": "",
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000201",
+      "endpoint": "light",
+      "id": "0x00000080",
+      "kind": "feature",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "reference",
+      "reason": "ahead-of-matter.js row BD-X is not enabled (surface.Policies.Extensions)",
+      "reason_code": "extension-not-enabled",
+      "reason_detail": "BD-X",
+      "reference": "BD-X",
+      "verdict": "refuse"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00000001",
+      "kind": "feature",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "level",
+      "reason": "absent at level 1.4.2",
+      "reason_code": "absent-at-level",
+      "reason_detail": "1.4.2",
+      "reference": "",
+      "verdict": "remove"
+    },
+    {
+      "cluster": "0x00000000",
+      "endpoint": "light",
+      "id": "0x0100",
+      "kind": "device-type",
+      "mandatory": true,
+      "origin": "device-type",
+      "policy": "level",
+      "reason": "withheld: absent at level 1.4.2",
+      "reason_code": "withheld",
+      "reason_detail": "1.4.2",
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00000001",
+      "kind": "feature",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "level",
+      "reason": "kept: feature selection invalid at pin without it",
+      "reason_code": "feature-set-invalid",
+      "reason_detail": "",
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00004000",
+      "kind": "attribute",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "level",
+      "reason": "kept: surface-change signal (concept v11 D.9)",
+      "reason_code": "surface-change-signal",
+      "reason_detail": "",
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00004000",
+      "kind": "attribute",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "level",
+      "reason": "kept: server-internal, not level-controlled",
+      "reason_code": "server-internal",
+      "reason_detail": "",
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00004000",
+      "kind": "attribute",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "profile:a",
+      "reason": "removed by profile a: r1 (s1)",
+      "reason_code": "profile-remove",
+      "reason_detail": "a: r1 (s1)",
+      "reference": "",
+      "verdict": "remove"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00004000",
+      "kind": "attribute",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "profile:b",
+      "reason": "warning (Reported) profile b: r2 (s2)",
+      "reason_code": "profile-warn",
+      "reason_detail": "warning (Reported) profile b: r2 (s2)",
+      "reference": "",
+      "verdict": "warn"
+    },
+    {
+      "cluster": "0x00000000",
+      "endpoint": "light",
+      "id": "0x0100",
+      "kind": "device-type",
+      "mandatory": true,
+      "origin": "device-type",
+      "policy": "level",
+      "reason": "kept: mandatory at pin (absent at level 1.4.2)",
+      "reason_code": "mandatory-at-pin",
+      "reason_detail": "absent at level 1.4.2",
+      "reference": "",
+      "verdict": "keep"
+    },
+    {
+      "cluster": "0x00000006",
+      "endpoint": "light",
+      "id": "0x00004000",
+      "kind": "attribute",
+      "mandatory": false,
+      "origin": "host-declared",
+      "policy": "host",
+      "reason": "flagged",
+      "reason_code": "custom",
+      "reason_detail": "flagged",
+      "reference": "",
+      "verdict": "warn"
+    }
+  ],
+  "effective": {
+    "endpoints": [],
+    "root": {
+      "clusters": [],
+      "deviceTypes": [],
+      "key": ""
+    }
+  },
+  "extensions": [],
+  "level": "1.4.2",
+  "level_origin": "profile a, b",
+  "level_origin_kind": "profile",
+  "level_origin_profiles": [
+    "a",
+    "b"
+  ],
+  "policies": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "profiles": [
+    "a",
+    "b"
+  ],
+  "withheld": []
+}

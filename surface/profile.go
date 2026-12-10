@@ -63,7 +63,7 @@ func (e Effect) String() string { return enumName(effectNames, e) }
 // zero value — a level rule's — matches nothing.
 type ElementPattern struct {
 	Kind    Kind
-	Cluster uint32
+	Cluster datatype.ClusterID
 	ID      uint32
 }
 
@@ -83,7 +83,7 @@ func (p ElementPattern) String() string {
 	case KindDeviceType:
 		return fmt.Sprintf("device-type 0x%04X", p.ID)
 	case KindFeature:
-		for _, f := range schema.ClusterFeatures(datatype.ClusterID(p.Cluster)) {
+		for _, f := range schema.ClusterFeatures(p.Cluster) {
 			if f.Bit < 32 && uint32(1)<<f.Bit == p.ID {
 				return fmt.Sprintf("cluster 0x%04X feature %s", p.Cluster, f.Name)
 			}
@@ -202,17 +202,63 @@ func (p Policies) profileLevel() (level schema.Level, from []string, ok bool) {
 	return level, from, true
 }
 
-// LevelOrigin names where [Policies.EffectiveLevel] comes from:
-// "explicit" for [Policies].Level, "profile <name>[, <name>…]" for the
-// selected profiles that set it, "pin" otherwise.
-func (p Policies) LevelOrigin() string {
+// LevelOriginKind is where a report's level comes from ([LevelOrigin]).
+type LevelOriginKind uint8
+
+// Level origins. The zero value is the pin's level.
+const (
+	// LevelOriginPin: neither [Policies].Level nor a selected profile sets
+	// the level; it is the pin's.
+	LevelOriginPin LevelOriginKind = iota
+	// LevelOriginExplicit: [Policies].Level sets it.
+	LevelOriginExplicit
+	// LevelOriginProfiles: the selected profiles [LevelOrigin].Profiles
+	// set it.
+	LevelOriginProfiles
+)
+
+var levelOriginNames = map[LevelOriginKind]string{
+	LevelOriginPin: "pin", LevelOriginExplicit: "explicit", LevelOriginProfiles: "profile",
+}
+
+// String returns the kind's name ("pin", "explicit", "profile").
+func (k LevelOriginKind) String() string { return enumName(levelOriginNames, k) }
+
+// MarshalText implements [encoding.TextMarshaler].
+func (k LevelOriginKind) MarshalText() ([]byte, error) { return marshalEnum(levelOriginNames, k) }
+
+// UnmarshalText implements [encoding.TextUnmarshaler].
+func (k *LevelOriginKind) UnmarshalText(b []byte) error { return unmarshalEnum(levelOriginNames, k, b) }
+
+// LevelOrigin is where a report's level comes from. The zero value is the
+// pin's level.
+type LevelOrigin struct {
+	Kind LevelOriginKind
+	// Profiles are, for [LevelOriginProfiles], the selected profiles that
+	// set the level, sorted; nil otherwise.
+	Profiles []string
+}
+
+// String renders o for display: "pin", "explicit" or "profile <name>[,
+// <name>…]". A reader branches on [LevelOrigin].Kind, never on this text.
+func (o LevelOrigin) String() string {
+	if o.Kind == LevelOriginProfiles {
+		return "profile " + strings.Join(o.Profiles, ", ")
+	}
+	return o.Kind.String()
+}
+
+// LevelOrigin returns where [Policies.EffectiveLevel] comes from:
+// [LevelOriginExplicit] for [Policies].Level, [LevelOriginProfiles] with
+// the selected profiles that set it, [LevelOriginPin] otherwise.
+func (p Policies) LevelOrigin() LevelOrigin {
 	if p.Level != "" {
-		return "explicit"
+		return LevelOrigin{Kind: LevelOriginExplicit}
 	}
 	if l, from, ok := p.profileLevel(); ok && l != "" {
-		return "profile " + strings.Join(from, ", ")
+		return LevelOrigin{Kind: LevelOriginProfiles, Profiles: from}
 	}
-	return "pin"
+	return LevelOrigin{}
 }
 
 // validateProfiles rejects an unknown profile name ([ErrUnknownProfile],
@@ -257,21 +303,21 @@ type profilePolicy struct{ profile Profile }
 
 func (p profilePolicy) Name() string { return profilePolicyPrefix + p.profile.Name }
 
-func (p profilePolicy) Judge(el Element) (v Verdict, reason string) {
+func (p profilePolicy) Judge(el Element) (v Verdict, reason Reason) {
 	var warns []string
 	for _, r := range p.profile.Rules {
 		if r.Effect == EffectLevel || !r.Element.Matches(el) {
 			continue
 		}
 		if r.Effect == EffectRemove && r.Confidence == Reproduced {
-			return Remove, fmt.Sprintf("removed by profile %s: %s (%s)", p.profile.Name, r.Reason, r.Source)
+			return Remove, Reason{Code: ReasonProfileRemove, Detail: fmt.Sprintf("%s: %s (%s)", p.profile.Name, r.Reason, r.Source)}
 		}
 		warns = append(warns, fmt.Sprintf("warning (%s) profile %s: %s (%s)", r.Confidence, p.profile.Name, r.Reason, r.Source))
 	}
 	if len(warns) == 0 {
-		return Keep, ""
+		return Keep, Reason{}
 	}
-	return Warn, strings.Join(warns, "; ")
+	return Warn, Reason{Code: ReasonProfileWarn, Detail: strings.Join(warns, "; ")}
 }
 
 // describe is the profile's rules in the digest's form, for a profile the

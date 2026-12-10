@@ -11,6 +11,8 @@ import (
 	"math/bits"
 	"slices"
 	"strings"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Surface is the served surface of a node: the root endpoint and every
@@ -216,32 +218,113 @@ func sorted(ids []uint32) []id32 {
 
 // Change is one difference between two surfaces ([Diff]): the element of
 // kind Kind with ID on cluster Cluster of the endpoint with key Endpoint,
-// as it reads before and after. An absent element reads "".
+// as it is before and after. An absent element is the zero [State].
 //
-// What Before and After say per kind: a device type and a cluster its
-// revision ("revision 4"); a feature, ID its one-bit mask, "set"; an
-// attribute and an event "served"; a command "accepted" or "generated",
-// one Change per list.
+// What Before and After hold per kind: a device type the revisions of its
+// entries in DeviceTypeList order, or — when only their order moved —
+// their positions; a cluster its revision; a feature (ID its one-bit
+// mask), an attribute and an event only that it is present; a command the
+// list it is in, one Change per list.
 type Change struct {
 	Endpoint      string
-	Cluster       uint32
+	Cluster       datatype.ClusterID
 	Kind          Kind
 	ID            uint32
-	Before, After string
+	Before, After State
 }
 
-// String renders c for a log line or a test failure.
+// State is how one side of a [Change] has its element. The zero value is
+// an absent element.
+type State struct {
+	// Present reports that the element is there.
+	Present bool
+	// Revisions are a device type's entries' revisions in DeviceTypeList
+	// order (two for an id listed twice) or a cluster's ClusterRevision;
+	// nil for another kind and when Positions are set.
+	Revisions []uint16
+	// Positions are the positions in DeviceTypeList of a device type's
+	// entries when only their order moved; nil otherwise.
+	Positions []int
+	// List is the list a command is in; 0 for another kind.
+	List CommandList
+}
+
+// CommandList is the list of a cluster a command [Change] is about.
+type CommandList uint8
+
+// Command lists. The zero value is no list.
+const (
+	// ListAccepted is the AcceptedCommandList.
+	ListAccepted CommandList = iota + 1
+	// ListGenerated is the GeneratedCommandList.
+	ListGenerated
+)
+
+var commandListNames = map[CommandList]string{0: "", ListAccepted: "accepted", ListGenerated: "generated"}
+
+// String returns the list's name ("accepted", "generated"; "" for none).
+func (l CommandList) String() string { return enumName(commandListNames, l) }
+
+// MarshalText implements [encoding.TextMarshaler].
+func (l CommandList) MarshalText() ([]byte, error) { return marshalEnum(commandListNames, l) }
+
+// UnmarshalText implements [encoding.TextUnmarshaler].
+func (l *CommandList) UnmarshalText(b []byte) error { return unmarshalEnum(commandListNames, l, b) }
+
+// String renders c for a log line, a test failure or a page: the element,
+// then each side as text — "" for an absent element, "revision 4" (or
+// "revision 3, revision 2" for an id listed twice), "position 0", "set"
+// for a feature, "served" for an attribute and an event, "accepted" or
+// "generated" for a command. A reader branches on the [State], never on
+// this text.
 func (c Change) String() string {
-	return fmt.Sprintf("%s: %q → %q", Element{Endpoint: c.Endpoint, Cluster: c.Cluster, Kind: c.Kind, ID: c.ID}, c.Before, c.After)
+	return fmt.Sprintf("%s: %q → %q", Element{Endpoint: c.Endpoint, Cluster: c.Cluster, Kind: c.Kind, ID: c.ID}, c.text(c.Before), c.text(c.After))
+}
+
+// text renders one side of c, as [Change.String] says.
+func (c Change) text(s State) string {
+	switch {
+	case !s.Present:
+		return ""
+	case s.Positions != nil:
+		return positions(s.Positions)
+	case s.Revisions != nil:
+		return revisions(s.Revisions)
+	case s.List != 0:
+		return s.List.String()
+	case c.Kind == KindFeature:
+		return "set"
+	default:
+		return "served"
+	}
+}
+
+// clone returns a deep copy of s.
+func (s State) clone() State {
+	s.Revisions = slices.Clone(s.Revisions)
+	s.Positions = slices.Clone(s.Positions)
+	return s
+}
+
+// cloneChanges returns a deep copy of cs.
+func cloneChanges(cs []Change) []Change {
+	if cs == nil {
+		return nil
+	}
+	out := make([]Change, len(cs))
+	for i := range cs {
+		out[i] = cs[i]
+		out[i].Before, out[i].After = cs[i].Before.clone(), cs[i].After.clone()
+	}
+	return out
 }
 
 // Diff returns every difference from a to b, endpoint by endpoint in key
 // order (the root first), then device types, then clusters by ID; an empty
 // slice when a controller could not tell them apart. Endpoint numbers are
 // no difference. A device type is one Change per id: its entries'
-// revisions ("revision 3", or "revision 3, revision 2" for an id listed
-// twice) when they differ, else its positions in the DeviceTypeList
-// ("position 0") when only the order moved. An endpoint or a cluster that only one side has is one
+// revisions when they differ, else its positions in the DeviceTypeList
+// when only the order moved ([State]). An endpoint or a cluster that only one side has is one
 // Change per device type or one per cluster, not one per element.
 func Diff(a, b Surface) []Change {
 	out := []Change{}
@@ -272,7 +355,18 @@ func byKey(eps []Endpoint) map[string]Endpoint {
 	return m
 }
 
-func revision(r uint16) string { return fmt.Sprintf("revision %d", r) }
+// revisions renders a device type's entries' revisions or a cluster's
+// revision: "revision 3", or "revision 3, revision 2" for a duplicated id.
+func revisions(rs []uint16) string {
+	parts := make([]string, len(rs))
+	for n, r := range rs {
+		parts[n] = fmt.Sprintf("revision %d", r)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// revision is the state of a present cluster of revision r.
+func revision(r uint16) State { return State{Present: true, Revisions: []uint16{r}} }
 
 // deviceTypeEntries is, per device-type id, the revisions of its entries
 // in a DeviceTypeList and their positions, in list order.
@@ -293,16 +387,6 @@ func deviceTypesByID(dts []DeviceTypeRef) map[uint32]*deviceTypeEntries {
 		e.positions = append(e.positions, n)
 	}
 	return m
-}
-
-// revisions renders the revisions of one id's entries: "revision 3", or
-// "revision 3, revision 2" for a duplicated id.
-func revisions(rs []uint16) string {
-	parts := make([]string, len(rs))
-	for n, r := range rs {
-		parts[n] = revision(r)
-	}
-	return strings.Join(parts, ", ")
 }
 
 func positions(ps []int) string {
@@ -331,13 +415,14 @@ func diffEndpoint(out []Change, a, b Endpoint) []Change {
 			if slices.Equal(ea.positions, eb.positions) {
 				continue
 			}
-			ch.Before, ch.After = positions(ea.positions), positions(eb.positions)
+			ch.Before = State{Present: true, Positions: ea.positions}
+			ch.After = State{Present: true, Positions: eb.positions}
 		default:
 			if inA {
-				ch.Before = revisions(ea.revisions)
+				ch.Before = State{Present: true, Revisions: ea.revisions}
 			}
 			if inB {
-				ch.After = revisions(eb.revisions)
+				ch.After = State{Present: true, Revisions: eb.revisions}
 			}
 		}
 		out = append(out, ch)
@@ -357,35 +442,36 @@ func diffEndpoint(out []Change, a, b Endpoint) []Change {
 		case inA && inB:
 			out = diffCluster(out, key, ca, cb)
 		case inA:
-			out = append(out, Change{Endpoint: key, Cluster: id, Kind: KindCluster, ID: id, Before: revision(ca.Revision)})
+			out = append(out, Change{Endpoint: key, Cluster: datatype.ClusterID(id), Kind: KindCluster, ID: id, Before: revision(ca.Revision)})
 		default:
-			out = append(out, Change{Endpoint: key, Cluster: id, Kind: KindCluster, ID: id, After: revision(cb.Revision)})
+			out = append(out, Change{Endpoint: key, Cluster: datatype.ClusterID(id), Kind: KindCluster, ID: id, After: revision(cb.Revision)})
 		}
 	}
 	return out
 }
 
 func diffCluster(out []Change, key string, a, b Cluster) []Change {
+	cluster := datatype.ClusterID(a.ID)
 	if a.Revision != b.Revision {
-		out = append(out, Change{Endpoint: key, Cluster: a.ID, Kind: KindCluster, ID: a.ID, Before: revision(a.Revision), After: revision(b.Revision)})
+		out = append(out, Change{Endpoint: key, Cluster: cluster, Kind: KindCluster, ID: a.ID, Before: revision(a.Revision), After: revision(b.Revision)})
 	}
 	for x := a.FeatureMap ^ b.FeatureMap; x != 0; x &= x - 1 {
 		bit := uint32(1) << bits.TrailingZeros32(x)
-		ch := Change{Endpoint: key, Cluster: a.ID, Kind: KindFeature, ID: bit}
+		ch := Change{Endpoint: key, Cluster: cluster, Kind: KindFeature, ID: bit}
 		if a.FeatureMap&bit != 0 {
-			ch.Before = "set"
+			ch.Before = State{Present: true}
 		} else {
-			ch.After = "set"
+			ch.After = State{Present: true}
 		}
 		out = append(out, ch)
 	}
-	out = diffList(out, key, a.ID, KindAttribute, "served", a.Attributes, b.Attributes)
-	out = diffList(out, key, a.ID, KindCommand, "accepted", a.Accepted, b.Accepted)
-	out = diffList(out, key, a.ID, KindCommand, "generated", a.Generated, b.Generated)
-	return diffList(out, key, a.ID, KindEvent, "served", a.Events, b.Events)
+	out = diffList(out, key, cluster, KindAttribute, State{Present: true}, a.Attributes, b.Attributes)
+	out = diffList(out, key, cluster, KindCommand, State{Present: true, List: ListAccepted}, a.Accepted, b.Accepted)
+	out = diffList(out, key, cluster, KindCommand, State{Present: true, List: ListGenerated}, a.Generated, b.Generated)
+	return diffList(out, key, cluster, KindEvent, State{Present: true}, a.Events, b.Events)
 }
 
-func diffList(out []Change, key string, cluster uint32, kind Kind, present string, a, b []uint32) []Change {
+func diffList(out []Change, key string, cluster datatype.ClusterID, kind Kind, present State, a, b []uint32) []Change {
 	inA := map[uint32]struct{}{}
 	for _, id := range a {
 		inA[id] = struct{}{}

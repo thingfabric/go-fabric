@@ -105,7 +105,7 @@ func TestProfileWarnRow(t *testing.T) {
 			rows = append(rows, d)
 		}
 	}
-	if len(rows) != 1 || rows[0].Element != msch || rows[0].Policy != "profile:apple-home" || rows[0].Verdict != surface.Warn || rows[0].Reason != want {
+	if len(rows) != 1 || rows[0].Element != msch || rows[0].Policy != "profile:apple-home" || rows[0].Verdict != surface.Warn || rows[0].Reason.String() != want {
 		t.Fatalf("decisions %+v", rows)
 	}
 }
@@ -141,13 +141,13 @@ func TestProfileRemoveRule(t *testing.T) {
 			byElement[d.Element] = d
 		}
 	}
-	if d := byElement[cands[3]]; d.Verdict != surface.Remove || d.Reason != "removed by profile synthetic: r2 (s2)" {
+	if d := byElement[cands[3]]; d.Verdict != surface.Remove || d.Reason.String() != "removed by profile synthetic: r2 (s2)" {
 		t.Errorf("optional feature: %+v", d)
 	}
-	if d := byElement[cands[2]]; d.Verdict != surface.Keep || d.Reason != "kept: mandatory at pin (removed by profile synthetic: r1 (s1))" {
+	if d := byElement[cands[2]]; d.Verdict != surface.Keep || d.Reason.String() != "kept: mandatory at pin (removed by profile synthetic: r1 (s1))" {
 		t.Errorf("mandatory feature: %+v", d)
 	}
-	if d := byElement[cands[4]]; d.Verdict != surface.Warn || d.Reason != "warning (Reported) profile synthetic: r3 (s3)" {
+	if d := byElement[cands[4]]; d.Verdict != surface.Warn || d.Reason.String() != "warning (Reported) profile synthetic: r3 (s3)" {
 		t.Errorf("Reported remove: %+v", d)
 	}
 }
@@ -160,15 +160,15 @@ func TestProfileLevel(t *testing.T) {
 	b := surface.Profile{Name: "b", Level: mid}
 	plain := surface.Profile{Name: "plain"}
 
-	if p := (surface.Policies{}); p.EffectiveLevel() != pin || p.LevelOrigin() != "pin" {
+	if p := (surface.Policies{}); p.EffectiveLevel() != pin || p.LevelOrigin().String() != "pin" {
 		t.Fatalf("zero: %s %s", p.EffectiveLevel(), p.LevelOrigin())
 	}
 	p := surfacetest.WithProfiles(surface.Policies{}, a, plain)
-	if p.Validate() != nil || p.EffectiveLevel() != low || p.LevelOrigin() != "profile a" {
+	if p.Validate() != nil || p.EffectiveLevel() != low || p.LevelOrigin().String() != "profile a" {
 		t.Fatalf("one profile: %v %s %s", p.Validate(), p.EffectiveLevel(), p.LevelOrigin())
 	}
 	p = surfacetest.WithProfiles(surface.Policies{}, a, a2)
-	if p.Validate() != nil || p.EffectiveLevel() != low || p.LevelOrigin() != "profile a, a2" {
+	if p.Validate() != nil || p.EffectiveLevel() != low || p.LevelOrigin().String() != "profile a, a2" {
 		t.Fatalf("two agreeing: %v %s %s", p.Validate(), p.EffectiveLevel(), p.LevelOrigin())
 	}
 	p = surfacetest.WithProfiles(surface.Policies{}, a, b)
@@ -179,11 +179,11 @@ func TestProfileLevel(t *testing.T) {
 	if _, _, err := surface.Evaluate(candidates(), p); !errors.Is(err, surface.ErrProfileLevelConflict) {
 		t.Fatalf("Evaluate under a conflict: %v", err)
 	}
-	if p.EffectiveLevel() != pin || p.LevelOrigin() != "pin" {
+	if p.EffectiveLevel() != pin || p.LevelOrigin().String() != "pin" {
 		t.Fatalf("conflict level: %s %s", p.EffectiveLevel(), p.LevelOrigin())
 	}
 	p = surfacetest.WithProfiles(surface.Policies{Level: pin}, a, b)
-	if p.Validate() != nil || p.EffectiveLevel() != pin || p.LevelOrigin() != "explicit" {
+	if p.Validate() != nil || p.EffectiveLevel() != pin || p.LevelOrigin().String() != "explicit" {
 		t.Fatalf("explicit wins: %v %s %s", p.Validate(), p.EffectiveLevel(), p.LevelOrigin())
 	}
 	bad := surfacetest.WithProfiles(surface.Policies{}, surface.Profile{Name: "bad", Level: "0.9"})
@@ -191,7 +191,7 @@ func TestProfileLevel(t *testing.T) {
 		t.Fatalf("a profile's unknown level: %v", err)
 	}
 	rep := surfacetest.WithProfiles(surface.Policies{}, a).Report()
-	if rep.Level != low || rep.LevelOrigin != "profile a" || !slices.Equal(rep.Profiles, []string{"a"}) {
+	if rep.Level != low || rep.LevelOrigin.String() != "profile a" || !slices.Equal(rep.Profiles, []string{"a"}) {
 		t.Fatalf("report head: %+v", rep)
 	}
 }
@@ -242,7 +242,7 @@ func TestProfilesDigest(t *testing.T) {
 
 func TestReportProfilesJSON(t *testing.T) {
 	r := surface.Policies{Profiles: []string{"apple-home"}}.Report()
-	if r.LevelOrigin != "pin" || !slices.Equal(r.Profiles, []string{"apple-home"}) {
+	if r.LevelOrigin.String() != "pin" || !slices.Equal(r.Profiles, []string{"apple-home"}) {
 		t.Fatalf("head %+v", r)
 	}
 	b, err := json.Marshal(r)
@@ -253,7 +253,7 @@ func TestReportProfilesJSON(t *testing.T) {
 		t.Fatalf("%s", b)
 	}
 	var back surface.Report
-	if err := json.Unmarshal(b, &back); err != nil || !reflect.DeepEqual(back.Profiles, r.Profiles) || back.LevelOrigin != "pin" {
+	if err := json.Unmarshal(b, &back); err != nil || !reflect.DeepEqual(back.Profiles, r.Profiles) || back.LevelOrigin.String() != "pin" {
 		t.Fatalf("round trip %+v %v", back, err)
 	}
 	c := r.Clone()

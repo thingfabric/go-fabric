@@ -30,7 +30,7 @@ import (
 )
 
 // onOffID is the OnOff cluster (on-off.element.ts, 0x0006).
-const onOffID uint32 = 0x0006
+const onOffID datatype.ClusterID = 0x0006
 
 // assembleAll is [assemble] returning the assembler's error.
 func assembleAll(devices []*Device) (*endpoint.Topology, error) {
@@ -139,11 +139,11 @@ func TestSurfaceEqualsTheWire(t *testing.T) {
 		devices = append(devices, d)
 	}
 	// A device with a feature selection and an optional element declared.
-	r, _ := OnOffLightType().Server(datatype.ClusterID(onOffID))
+	r, _ := OnOffLightType().Server(onOffID)
 	base, bit := optionalFeature(t, r)
 	cid, attr := optionalAttribute(t)
 	declared, err := New(context.Background(), OnOffLightType(), testOptions("declared"),
-		withFeatures(datatype.ClusterID(onOffID), base|bit), withElements(cid, specserver.Selection{Attributes: []datatype.AttributeID{attr}}))
+		withFeatures(onOffID, base|bit), withElements(cid, specserver.Selection{Attributes: []datatype.AttributeID{attr}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,14 +254,14 @@ func optionalAttribute(t *testing.T) (cid datatype.ClusterID, attr datatype.Attr
 }
 
 func TestSurfaceRemoveFeature(t *testing.T) {
-	r, ok := OnOffLightType().Server(datatype.ClusterID(onOffID))
+	r, ok := OnOffLightType().Server(onOffID)
 	if !ok {
 		t.Fatal("OnOffLight lists no OnOff")
 	}
 	base, bit := optionalFeature(t, r)
 	opts := testOptions("light")
 	// Without a policy the host's selection is served (the control).
-	plain, err := New(context.Background(), OnOffLightType(), opts, withFeatures(datatype.ClusterID(onOffID), base|bit))
+	plain, err := New(context.Background(), OnOffLightType(), opts, withFeatures(onOffID, base|bit))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestSurfaceRemoveFeature(t *testing.T) {
 	}
 	policies := surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: onOffID, ID: bit})}}
 	opts.Surface = policies
-	d, err := New(context.Background(), OnOffLightType(), opts, withFeatures(datatype.ClusterID(onOffID), base|bit))
+	d, err := New(context.Background(), OnOffLightType(), opts, withFeatures(onOffID, base|bit))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +281,7 @@ func TestSurfaceRemoveFeature(t *testing.T) {
 	if rep.Policies != policies.Digest() {
 		t.Fatal("the report does not carry the device's policies")
 	}
-	if c := clusterOf(rep, onOffID); c.FeatureMap != base {
+	if c := clusterOf(rep, uint32(onOffID)); c.FeatureMap != base {
 		t.Fatalf("effective FeatureMap 0x%X", c.FeatureMap)
 	}
 	found := false
@@ -296,7 +296,7 @@ func TestSurfaceRemoveFeature(t *testing.T) {
 }
 
 func TestSurfaceMandatoryFeatureKept(t *testing.T) {
-	r, _ := OnOffLightType().Server(datatype.ClusterID(onOffID))
+	r, _ := OnOffLightType().Server(onOffID)
 	if r.Features == 0 {
 		t.Fatal("OnOffLight mandates no OnOff feature; the test needs one")
 	}
@@ -315,7 +315,7 @@ func TestSurfaceMandatoryFeatureKept(t *testing.T) {
 			continue
 		}
 		if dec.Verdict != surface.Keep || dec.Provenance != surface.ProvenanceDeviceType || !dec.Mandatory ||
-			!strings.HasPrefix(dec.Reason, "kept: mandatory at pin (surfacetest.Remove") {
+			!strings.HasPrefix(dec.Reason.String(), "kept: mandatory at pin (surfacetest.Remove") {
 			t.Fatalf("decision %+v", dec)
 		}
 		return
@@ -334,7 +334,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 		t.Fatalf("the declared attribute 0x%04X is not served (control)", attr)
 	}
 	opts := testOptions("light")
-	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindAttribute, surfacetest.Match{Cluster: uint32(cid), ID: uint32(attr)})}}
+	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindAttribute, surfacetest.Match{Cluster: cid, ID: uint32(attr)})}}
 	d, err := New(context.Background(), OnOffLightType(), opts, decl)
 	if err != nil {
 		t.Fatal(err)
@@ -373,7 +373,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 
 func TestSurfaceRefuse(t *testing.T) {
 	opts := testOptions("light")
-	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Refuse(surface.KindCluster, surfacetest.Match{ID: onOffID})}}
+	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Refuse(surface.KindCluster, surfacetest.Match{ID: uint32(onOffID)})}}
 	_, err := New(context.Background(), OnOffLightType(), opts)
 	if !errors.Is(err, surface.ErrRefused) {
 		t.Fatalf("err = %v, want ErrRefused", err)
@@ -406,7 +406,7 @@ func TestSurfaceReportComplete(t *testing.T) {
 			}
 			seen[dec.Element] = true
 		}
-		has := func(kind surface.Kind, cid, id uint32) bool {
+		has := func(kind surface.Kind, cid datatype.ClusterID, id uint32) bool {
 			for e := range seen {
 				if e.Kind == kind && e.Cluster == cid && e.ID == id {
 					return true
@@ -418,14 +418,14 @@ func TestSurfaceReportComplete(t *testing.T) {
 			t.Errorf("%s: no device type row", typ.Name)
 		}
 		for _, c := range rep.Effective.Endpoints[0].Clusters {
-			if !has(surface.KindCluster, c.ID, c.ID) {
+			if !has(surface.KindCluster, datatype.ClusterID(c.ID), c.ID) {
 				t.Errorf("%s: no row for cluster 0x%04X", typ.Name, c.ID)
 			}
 			if r, listed := typ.Server(datatype.ClusterID(c.ID)); !listed || r.Definition == nil {
 				continue
 			}
 			for x := c.FeatureMap; x != 0; x &= x - 1 {
-				if bit := uint32(1) << bits.TrailingZeros32(x); !has(surface.KindFeature, c.ID, bit) {
+				if bit := uint32(1) << bits.TrailingZeros32(x); !has(surface.KindFeature, datatype.ClusterID(c.ID), bit) {
 					t.Errorf("%s: no row for feature 0x%X of 0x%04X", typ.Name, bit, c.ID)
 				}
 			}
@@ -452,7 +452,7 @@ func TestSurfaceNumberOnceAssembled(t *testing.T) {
 
 func featureMapOf(t *testing.T, d *Device) uint32 {
 	t.Helper()
-	v, ok := d.Server(datatype.ClusterID(onOffID)).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
+	v, ok := d.Server(onOffID).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("no FeatureMap")
 	}
@@ -521,7 +521,7 @@ func TestSurfaceTypeMandatedElementDeclared(t *testing.T) {
 				}
 				n := 0
 				for _, dec := range d.Surface().Decisions {
-					if dec.Kind == surface.KindAttribute && datatype.ClusterID(dec.Cluster) == r.ID && dec.ID == e.ID {
+					if dec.Kind == surface.KindAttribute && dec.Cluster == r.ID && dec.ID == e.ID {
 						n++
 						if dec.Provenance != surface.ProvenanceDeviceType || !dec.Mandatory {
 							t.Errorf("%s 0x%04X/0x%04X: %+v", typ.Name, r.ID, e.ID, dec)

@@ -69,7 +69,7 @@ func TestNodeRootAtALevel(t *testing.T) {
 	var found bool
 	for _, d := range low.Decisions {
 		if d.Kind == surface.KindCluster && d.Endpoint == "" && d.Policy == "level" {
-			if d.ID != groupcastID || d.Verdict != surface.Keep || d.Reason != "kept: mandatory at pin (absent at level 1.4.2)" || !d.Mandatory {
+			if d.ID != groupcastID || d.Verdict != surface.Keep || d.Reason.String() != "kept: mandatory at pin (absent at level 1.4.2)" || !d.Mandatory {
 				t.Errorf("root cluster decision %+v", d)
 			}
 			found = true
@@ -130,7 +130,7 @@ func TestAddRecordsAWithheldDevice(t *testing.T) {
 func TestNodeServerInternalAtALevel(t *testing.T) {
 	rep := surfaceNode(t, surface.Policies{Level: "1.4"}).Surface()
 	for _, d := range rep.Decisions {
-		if d.Reason != surface.ReasonServerInternal {
+		if d.Reason.Code != surface.ReasonServerInternal {
 			continue
 		}
 		if d.Policy != "level" || d.Verdict != surface.Keep || (d.Endpoint != "" && d.Endpoint != node.AggregatorSurfaceKey) {

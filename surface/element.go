@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -90,7 +91,7 @@ type Element struct {
 	// Endpoint is the endpoint's rendered StableKey; "" for the root.
 	Endpoint string
 	// Cluster is the cluster id; 0 for a device type.
-	Cluster uint32
+	Cluster datatype.ClusterID
 	Kind    Kind
 	// ID is the device type id, the cluster id, the feature's one-bit
 	// mask, or the attribute, command or event id.

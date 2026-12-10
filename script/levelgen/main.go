@@ -40,9 +40,10 @@ const (
 	pinPath   = "parity/schema.json"
 	goPath    = "schema/levels_gen.go"
 	docPath   = "docs/reference/spec-levels.md"
-	// InternalReason is the level policy's reason for an effective element
-	// absent at the level that no candidate decided (surface package).
-	internalReason = "kept: server-internal, not level-controlled"
+	// internalReason is the code of the level policy's reason for an
+	// effective element absent at the level that no candidate decided
+	// (surface.ReasonServerInternal, the report's reason_code).
+	internalReason = "server-internal"
 )
 
 func main() {
@@ -185,13 +186,13 @@ func dumpLevel(dir, bin, level string) ([]byte, error) {
 func ParseInternal(b []byte) ([]leveltable.Internal, error) {
 	var rep struct {
 		Decisions []struct {
-			Cluster  string `json:"cluster"`
-			Endpoint string `json:"endpoint"`
-			ID       string `json:"id"`
-			Kind     string `json:"kind"`
-			Policy   string `json:"policy"`
-			Reason   string `json:"reason"`
-			Verdict  string `json:"verdict"`
+			Cluster    string `json:"cluster"`
+			Endpoint   string `json:"endpoint"`
+			ID         string `json:"id"`
+			Kind       string `json:"kind"`
+			Policy     string `json:"policy"`
+			ReasonCode string `json:"reason_code"`
+			Verdict    string `json:"verdict"`
 		} `json:"decisions"`
 	}
 	if err := json.Unmarshal(b, &rep); err != nil {
@@ -199,7 +200,7 @@ func ParseInternal(b []byte) ([]leveltable.Internal, error) {
 	}
 	var out []leveltable.Internal
 	for _, d := range rep.Decisions {
-		if d.Policy != "level" || d.Verdict != "keep" || d.Reason != internalReason {
+		if d.Policy != "level" || d.Verdict != "keep" || d.ReasonCode != internalReason {
 			continue
 		}
 		c, err := hexID(d.Cluster)

@@ -35,7 +35,7 @@ func TestNodeProfile(t *testing.T) {
 	r, _ := device.OnOffLightType().Server(onoffdef.ClusterID)
 	mandated := r.Features & -r.Features
 	prof := surface.Profile{Name: "synthetic", Rules: []surface.ProfileRule{
-		{Element: surface.ElementPattern{Kind: surface.KindFeature, Cluster: uint32(onoffdef.ClusterID), ID: mandated}, Effect: surface.EffectRemove, Confidence: surface.Reproduced, Source: "s1", Reason: "r1"},
+		{Element: surface.ElementPattern{Kind: surface.KindFeature, Cluster: onoffdef.ClusterID, ID: mandated}, Effect: surface.EffectRemove, Confidence: surface.Reproduced, Source: "s1", Reason: "r1"},
 		{Element: surface.ElementPattern{Kind: surface.KindDeviceType, ID: uint32(device.OnOffLightType().ID)}, Effect: surface.EffectWarn, Confidence: surface.Reported, Source: "s2", Reason: "r2"},
 	}}
 	p := surfacetest.WithProfiles(surface.Policies{}, prof)
@@ -47,13 +47,13 @@ func TestNodeProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	rep := n.Surface()
-	if rep.Policies != p.Digest() || !slices.Equal(rep.Profiles, []string{"synthetic"}) || rep.LevelOrigin != "pin" {
+	if rep.Policies != p.Digest() || !slices.Equal(rep.Profiles, []string{"synthetic"}) || rep.LevelOrigin.String() != "pin" {
 		t.Fatalf("report head %v %s", rep.Profiles, rep.LevelOrigin)
 	}
 	got := map[surface.Kind]string{}
 	for _, d := range rep.Decisions {
 		if d.Policy == "profile:synthetic" && d.Endpoint == "lamp" && (d.Verdict == surface.Keep || d.Verdict == surface.Warn) {
-			got[d.Kind] = d.Reason
+			got[d.Kind] = d.Reason.String()
 		}
 	}
 	if got[surface.KindFeature] != "kept: mandatory at pin (removed by profile synthetic: r1 (s1))" ||

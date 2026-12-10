@@ -137,12 +137,13 @@ Kept, mandatory at the pin: none.
 
 | Cluster | Element | Rule |
 | --- | --- | --- |
-| BridgedDeviceBasicInformation `0x0039` | attribute ConfigurationVersion `0x0018` | never removed by the level: "kept: surface-change signal (concept v11 D.9)" |
+| BridgedDeviceBasicInformation `0x0039` | attribute ConfigurationVersion `0x0018` | never removed by the level: reason `surface-change-signal` ("kept: surface-change signal (concept v11 D.9)") |
 
 ## Server-internal elements the level does not control
 
 A hand-written server chooses some optional elements itself; the level cannot remove
-them yet and keeps them with the reason "kept: server-internal, not level-controlled".
+them yet and keeps them with the reason `server-internal` ("kept: server-internal, not
+level-controlled").
 Measured on the reference daemon's composition (`examples/reference-bridge
 --dump-surface --spec-level <level>`), with the endpoints that serve each.
 

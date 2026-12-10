@@ -9,7 +9,6 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/surface/surfacetest"
 )
@@ -19,7 +18,7 @@ import (
 // type-mandated one with the rewritten reason; a warn rule keeps an
 // element with its warning row.
 func TestSurfaceProfile(t *testing.T) {
-	r, _ := OnOffLightType().Server(datatype.ClusterID(onOffID))
+	r, _ := OnOffLightType().Server(onOffID)
 	base, bit := optionalFeature(t, r)
 	mandated := uint32(1) << bits.TrailingZeros32(r.Features)
 	feature := func(id uint32) surface.ElementPattern {
@@ -33,7 +32,7 @@ func TestSurfaceProfile(t *testing.T) {
 	policies := surfacetest.WithProfiles(surface.Policies{}, prof)
 	opts := testOptions("light")
 	opts.Surface = policies
-	d, err := New(context.Background(), OnOffLightType(), opts, withFeatures(datatype.ClusterID(onOffID), base|bit))
+	d, err := New(context.Background(), OnOffLightType(), opts, withFeatures(onOffID, base|bit))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +40,7 @@ func TestSurfaceProfile(t *testing.T) {
 		t.Fatalf("FeatureMap 0x%X, want 0x%X: without 0x%X, with the mandated 0x%X", fm, base, bit, mandated)
 	}
 	rep := d.Surface()
-	if rep.Policies != policies.Digest() || !slices.Equal(rep.Profiles, []string{"synthetic"}) || rep.LevelOrigin != "pin" {
+	if rep.Policies != policies.Digest() || !slices.Equal(rep.Profiles, []string{"synthetic"}) || rep.LevelOrigin.String() != "pin" {
 		t.Fatalf("report head %x %v %s", rep.Policies, rep.Profiles, rep.LevelOrigin)
 	}
 	want := map[surface.Kind]map[uint32]struct {
@@ -62,7 +61,7 @@ func TestSurfaceProfile(t *testing.T) {
 			continue
 		}
 		w, ok := want[dec.Kind][dec.ID]
-		if !ok || dec.Verdict != w.verdict || dec.Reason != w.reason {
+		if !ok || dec.Verdict != w.verdict || dec.Reason.String() != w.reason {
 			t.Errorf("decision %+v", dec)
 		}
 		n++

@@ -44,10 +44,16 @@ func TestReportChangedAndAssembledJSON(t *testing.T) {
 	if !back.Assembled || !reflect.DeepEqual(back.Changed, r.Changed) {
 		t.Fatalf("round trip: %+v", back.Changed)
 	}
+	r.Changed[0].Changes = append(r.Changed[0].Changes, surface.Change{
+		Endpoint: "x", Cluster: 6, Kind: surface.KindCluster, ID: 6,
+		Before: surface.State{Present: true, Revisions: []uint16{5}}, After: surface.State{Present: true, Revisions: []uint16{6}},
+	})
 	c := r.Clone()
-	c.Changed[0].Changes[0].After = "changed"
-	if r.Changed[0].Changes[0].After == "changed" || !c.Assembled {
-		t.Fatal("Report.Clone shares the changes or drops Assembled")
+	last := len(c.Changed[0].Changes) - 1
+	c.Changed[0].Changes[0].Endpoint = "changed"
+	c.Changed[0].Changes[last].After.Revisions[0] = 99
+	if r.Changed[0].Changes[0].Endpoint == "changed" || r.Changed[0].Changes[last].After.Revisions[0] == 99 || !c.Assembled {
+		t.Fatal("Report.Clone shares the changes or their states, or drops Assembled")
 	}
 	for _, bad := range []string{
 		`{"policies":"` + strings.Repeat("0", 64) + `","changed":[{"before":"zz","after":""}]}`,
@@ -68,13 +74,13 @@ func TestServerInternalKeepsTheSurfaceChangeSignal(t *testing.T) {
 	t.Parallel()
 	ep := surface.Endpoint{Key: "b", Clusters: []surface.Cluster{{ID: 0x0039, Attributes: []uint32{0x0005, 0x0011, 0x0018}}}}
 	got := (surface.Policies{Level: "1.4.1"}).ServerInternal(ep, nil)
-	reasons := map[uint32]string{}
+	reasons := map[uint32]surface.Reason{}
 	for _, d := range got {
 		if d.Kind == surface.KindAttribute {
 			reasons[d.ID] = d.Reason
 		}
 	}
-	if reasons[0x0018] != surface.ReasonSurfaceChangeSignal {
+	if reasons[0x0018].Code != surface.ReasonSurfaceChangeSignal {
 		t.Fatalf("ConfigurationVersion at 1.4.1: %q (decisions %v)", reasons[0x0018], got)
 	}
 	if _, ok := reasons[0x0005]; ok {

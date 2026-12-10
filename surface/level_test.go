@@ -111,13 +111,13 @@ func TestLevelPolicyRemovesKeepsAndNamesTheLevel(t *testing.T) {
 			t.Errorf("%s kept = %v", el, in)
 		}
 	}
-	if d, ok := decisionOf(ds, cands[3], "level"); !ok || d.Verdict != surface.Remove || d.Reason != "absent at level 1.4.1" {
+	if d, ok := decisionOf(ds, cands[3], "level"); !ok || d.Verdict != surface.Remove || d.Reason.String() != "absent at level 1.4.1" {
 		t.Errorf("optional feature: %+v", d)
 	}
-	if d, ok := decisionOf(ds, cands[5], "level"); !ok || d.Verdict != surface.Keep || d.Reason != "kept: mandatory at pin (absent at level 1.4.1)" {
+	if d, ok := decisionOf(ds, cands[5], "level"); !ok || d.Verdict != surface.Keep || d.Reason.String() != "kept: mandatory at pin (absent at level 1.4.1)" {
 		t.Errorf("mandatory attribute: %+v", d)
 	}
-	if d, ok := decisionOf(ds, cands[8], "level"); !ok || d.Verdict != surface.Keep || d.Reason != surface.ReasonSurfaceChangeSignal {
+	if d, ok := decisionOf(ds, cands[8], "level"); !ok || d.Verdict != surface.Keep || d.Reason.Code != surface.ReasonSurfaceChangeSignal {
 		t.Errorf("ConfigurationVersion on BridgedDeviceBasicInformation: %+v", d)
 	}
 	if _, ok := decisionOf(ds, cands[10], "level"); ok {
@@ -154,7 +154,7 @@ func TestLevelPolicyWithholds(t *testing.T) {
 	if w.Report.Level != "1.4.2" || len(w.Report.Withheld) != 2 || len(w.Report.Decisions) != len(ds) {
 		t.Errorf("report %+v", w.Report)
 	}
-	if d, ok := decisionOf(ds, cands[0], "level"); !ok || d.Reason != "withheld: absent at level 1.4.2" {
+	if d, ok := decisionOf(ds, cands[0], "level"); !ok || d.Reason.String() != "withheld: absent at level 1.4.2" {
 		t.Errorf("device type decision %+v", d)
 	}
 	if !strings.Contains(err.Error(), `endpoint "t"`) || !strings.Contains(err.Error(), "1.4.2") {
@@ -166,7 +166,7 @@ func TestLevelPolicyWithholds(t *testing.T) {
 	if err != nil || len(kept) != 1 {
 		t.Fatalf("root: kept %v, %v", kept, err)
 	}
-	if d, _ := decisionOf(ds, root, "level"); d.Reason != "kept: mandatory at pin (absent at level 1.4)" {
+	if d, _ := decisionOf(ds, root, "level"); d.Reason.String() != "kept: mandatory at pin (absent at level 1.4)" {
 		t.Errorf("root decision %+v", d)
 	}
 	// A refusal wins over a withhold.
@@ -192,7 +192,7 @@ func TestLevelPolicyFeatureSet(t *testing.T) {
 	if !slices.Equal(kept, []surface.Element{heat}) {
 		t.Fatalf("kept %v, want HEAT", kept)
 	}
-	if d, _ := decisionOf(ds, heat, "level"); d.Reason != surface.ReasonFeatureSetInvalid {
+	if d, _ := decisionOf(ds, heat, "level"); d.Reason.Code != surface.ReasonFeatureSetInvalid {
 		t.Errorf("HEAT %+v", d)
 	}
 	// A selection no re-adding repairs withholds: feature A of a
@@ -225,7 +225,7 @@ func TestServerInternal(t *testing.T) {
 	got := (surface.Policies{Level: "1.4.2"}).ServerInternal(ep, decided)
 	names := make([]string, 0, len(got))
 	for _, d := range got {
-		if d.Policy != "level" || d.Verdict != surface.Keep || d.Reason != surface.ReasonServerInternal {
+		if d.Policy != "level" || d.Verdict != surface.Keep || d.Reason.Code != surface.ReasonServerInternal {
 			t.Errorf("decision %+v", d)
 		}
 		names = append(names, d.Kind.String())

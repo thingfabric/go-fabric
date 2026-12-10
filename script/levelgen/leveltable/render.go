@@ -21,7 +21,7 @@ const (
 // Internal is one effective element of the reference daemon's composition
 // at a level that the level does not know and no candidate decided: a
 // hand-written server's own choice, which the level policy keeps with the
-// reason "kept: server-internal, not level-controlled".
+// reason surface.ReasonServerInternal.
 type Internal struct {
 	Endpoint string
 	Cluster  uint32
@@ -63,12 +63,13 @@ func Doc(files []File, pin Pin, internal map[string][]Internal) []byte {
 
 	b.WriteString("## The hand exception (concept v11 D.9)\n\n")
 	b.WriteString("| Cluster | Element | Rule |\n| --- | --- | --- |\n")
-	fmt.Fprintf(&b, "| %s `0x%04X` | attribute ConfigurationVersion `0x%04X` | never removed by the level: \"kept: surface-change signal (concept v11 D.9)\" |\n\n",
+	fmt.Fprintf(&b, "| %s `0x%04X` | attribute ConfigurationVersion `0x%04X` | never removed by the level: reason `surface-change-signal` (\"kept: surface-change signal (concept v11 D.9)\") |\n\n",
 		pin.ClusterNames[D9Cluster], D9Cluster, D9Attribute)
 
 	b.WriteString("## Server-internal elements the level does not control\n\n")
 	b.WriteString("A hand-written server chooses some optional elements itself; the level cannot remove\n")
-	b.WriteString("them yet and keeps them with the reason \"kept: server-internal, not level-controlled\".\n")
+	b.WriteString("them yet and keeps them with the reason `server-internal` (\"kept: server-internal, not\n")
+	b.WriteString("level-controlled\").\n")
 	b.WriteString("Measured on the reference daemon's composition (`examples/reference-bridge\n")
 	b.WriteString("--dump-surface --spec-level <level>`), with the endpoints that serve each.\n\n")
 	for i := range files[:len(files)-1] {

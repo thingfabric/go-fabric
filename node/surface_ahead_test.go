@@ -18,7 +18,6 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -153,7 +152,7 @@ func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
 		t.Fatalf("root decisions %+v, want one per feature", rep.Decisions)
 	}
 	for _, d := range featureDecisions(rep.Decisions) {
-		if d.Endpoint != "" || datatype.ClusterID(d.Cluster) != tsdef.ClusterID || d.Kind != surface.KindFeature ||
+		if d.Endpoint != "" || d.Cluster != tsdef.ClusterID || d.Kind != surface.KindFeature ||
 			d.Reference.Ahead != timeSyncRow || d.Verdict != surface.Keep || d.Mandatory || d.Provenance != surface.ProvenanceHostDeclared {
 			t.Errorf("decision %+v", d)
 		}
@@ -179,7 +178,7 @@ func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
 func TestNodeAheadCustomRemove(t *testing.T) {
 	p := surface.Policies{
 		Extensions: surface.NewExtensions(timeSyncRow),
-		Custom:     []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: uint32(tsdef.ClusterID), ID: uint32(tsdef.FeatureNtpServer)})},
+		Custom:     []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: tsdef.ClusterID, ID: uint32(tsdef.FeatureNtpServer)})},
 	}
 	ts := &node.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone | tsdef.FeatureNtpServer}
 	n, err := aheadNode(t, ts, p)

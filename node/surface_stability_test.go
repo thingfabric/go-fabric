@@ -223,11 +223,11 @@ func TestSurfaceChangeAcrossARestart(t *testing.T) {
 	}
 	kinds := map[surface.Kind]bool{}
 	for _, ch := range c.Changes {
-		if ch.Endpoint != "thermo" || datatype.ClusterID(ch.Cluster) != thermostatdef.ClusterID {
+		if ch.Endpoint != "thermo" || ch.Cluster != thermostatdef.ClusterID {
 			t.Errorf("a change outside the thermostat cluster: %s", ch)
 		}
 		kinds[ch.Kind] = true
-		if ch.Kind == surface.KindFeature && (ch.ID != uint32(msch) || ch.After != "set") {
+		if ch.Kind == surface.KindFeature && (ch.ID != uint32(msch) || !ch.After.Present || ch.Before.Present) {
 			t.Errorf("feature change %s, want MSCH set", ch)
 		}
 	}
@@ -412,8 +412,8 @@ func TestSurfaceBridgedConfigurationVersionAtAnOlderLevel(t *testing.T) {
 		}
 		kept := false
 		for _, d := range rep.Decisions {
-			if d.Endpoint == "light" && datatype.ClusterID(d.Cluster) == bdbi && d.Kind == surface.KindAttribute && d.ID == configurationVersion {
-				kept = d.Policy == "level" && d.Verdict == surface.Keep && d.Reason == surface.ReasonSurfaceChangeSignal
+			if d.Endpoint == "light" && d.Cluster == bdbi && d.Kind == surface.KindAttribute && d.ID == configurationVersion {
+				kept = d.Policy == "level" && d.Verdict == surface.Keep && d.Reason.Code == surface.ReasonSurfaceChangeSignal
 			}
 		}
 		if want := level != ""; kept != want {

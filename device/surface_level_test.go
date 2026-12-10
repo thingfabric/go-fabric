@@ -43,7 +43,7 @@ func TestLevelRemovesAnOptionalFeature(t *testing.T) {
 	var found bool
 	for _, d := range rb.Decisions {
 		if d.Kind == surface.KindFeature && d.ID == tevt && d.Policy == "level" {
-			found = d.Verdict == surface.Remove && d.Reason == "absent at level 1.5.1" && d.Levels != 0
+			found = d.Verdict == surface.Remove && d.Reason.String() == "absent at level 1.5.1" && d.Levels != 0
 		}
 	}
 	if !found {
@@ -102,7 +102,7 @@ func TestLevelServerInternal(t *testing.T) {
 	}
 	rep := d.Surface()
 	for _, x := range rep.Decisions {
-		if x.Reason != surface.ReasonServerInternal {
+		if x.Reason.Code != surface.ReasonServerInternal {
 			continue
 		}
 		if x.Policy != "level" || x.Levels.Has("1.4") || x.Endpoint != "t" {
