@@ -18,7 +18,8 @@ package datatype
 // raises an element's requirement with max and caps it with min — and over
 // View 1, Operate 3, Manage 4 and Administer 5 that order is the chain of
 // the set above. ProxyView is no requirement level: one stated as a
-// requirement is met by a ProxyView entry alone, never by Administer.
+// requirement is met among entries by a ProxyView entry alone, never by
+// an Administer entry.
 //
 // It is the one privilege type of the module: an access control entry
 // grants one, the generated schema tables and a cluster description raise
