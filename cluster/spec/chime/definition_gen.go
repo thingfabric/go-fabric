@@ -16,6 +16,7 @@ package chime
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -67,8 +68,8 @@ func (v *ChimeSoundStruct) DecodeTLV(n spec.Node) error {
 
 // ChimeSoundStructDef describes ChimeSoundStruct.
 var ChimeSoundStructDef = &spec.Struct{Name: "ChimeSoundStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ChimeId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 48", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 48}}},
+	{ID: 0, Name: "ChimeId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 48", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 48}}},
 }}
 
 // PlayChimeSoundRequest is the PlayChimeSound command payload.
@@ -144,33 +145,33 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrInstalledChimeSounds, Name: "InstalledChimeSounds",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChimeSoundStruct", Kind: spec.KindStruct, Struct: ChimeSoundStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "1 to 255", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 255}},
 			Decode:      decodeAttrInstalledChimeSounds,
 		},
 		{
 			ID: AttrSelectedChime, Name: "SelectedChime",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrEnabled, Name: "Enabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 	},
 	Commands: []spec.Command{
 		{
 			ID: CmdPlayChimeSound, Name: "PlayChimeSound", Direction: spec.Request,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ChimeId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "[Rev >= v2]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}}}},
+				{ID: 0, Name: "ChimeId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "[Rev >= v2]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}}}},
 			},
 			Decode: decodePlayChimeSoundRequest,
 		},
@@ -178,10 +179,10 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventChimeStartedPlaying, Name: "ChimeStartedPlaying", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "Rev >= v2", Op: spec.ConfRevision, Rev: 2},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ChimeId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ChimeId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeChimeStartedPlayingEvent,
 		},

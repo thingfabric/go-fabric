@@ -336,13 +336,13 @@ func (a *AvSettings) commandChange(edit func() []datatype.AttributeID) error {
 // (CameraAvSettingsUserLevelManagementLogic.cpp:409-454).
 func (a *AvSettings) setPosition(pan, tilt *int16, zoom *uint8) bool {
 	changed := false
-	if pan != nil && a.HasFeature("MPAN") {
+	if pan != nil && a.HasFeature(avdef.FeatureMechanicalPan) {
 		a.position.Pan, changed = ptr(*pan), true
 	}
-	if tilt != nil && a.HasFeature("MTILT") {
+	if tilt != nil && a.HasFeature(avdef.FeatureMechanicalTilt) {
 		a.position.Tilt, changed = ptr(*tilt), true
 	}
-	if zoom != nil && a.HasFeature("MZOOM") {
+	if zoom != nil && a.HasFeature(avdef.FeatureMechanicalZoom) {
 		a.position.Zoom, changed = ptr(*zoom), true
 	}
 	return changed
@@ -356,10 +356,11 @@ func (a *AvSettings) setPosition(pan, tilt *int16, zoom *uint8) bool {
 func (a *AvSettings) SetPosition(pan, tilt *int16, zoom *uint8) error {
 	for _, v := range []struct {
 		set     bool
-		feature string
-	}{{pan != nil, "MPAN"}, {tilt != nil, "MTILT"}, {zoom != nil, "MZOOM"}} {
+		feature avdef.Feature
+		name    string
+	}{{pan != nil, avdef.FeatureMechanicalPan, "MPAN"}, {tilt != nil, avdef.FeatureMechanicalTilt, "MTILT"}, {zoom != nil, avdef.FeatureMechanicalZoom, "MZOOM"}} {
 		if v.set && !a.HasFeature(v.feature) {
-			return fmt.Errorf("%w: camera: a position without %s", specserver.ErrNotServed, v.feature)
+			return fmt.Errorf("%w: camera: a position without %s", specserver.ErrNotServed, v.name)
 		}
 	}
 	return a.change(contract.OriginHostSet, func() []datatype.AttributeID {
@@ -576,7 +577,7 @@ func (a *AvSettings) mptzSetPosition(ctx context.Context, fields any) (any, erro
 	panMin, panMax, tiltMin, tiltMax, zoomMax, moving := a.panMin, a.panMax, a.tiltMin, a.tiltMax, a.zoomMax, a.movement == avdef.PhysicalMovementMoving
 	a.mu.Unlock()
 	if req.Pan != nil { // :733-746
-		if !a.HasFeature("MPAN") {
+		if !a.HasFeature(avdef.FeatureMechanicalPan) {
 			return nil, avStatus(im.StatusInvalidCommand, "Pan without MechanicalPan")
 		}
 		if *req.Pan > panMax || *req.Pan < panMin {
@@ -584,7 +585,7 @@ func (a *AvSettings) mptzSetPosition(ctx context.Context, fields any) (any, erro
 		}
 	}
 	if req.Tilt != nil { // :748-761
-		if !a.HasFeature("MTILT") {
+		if !a.HasFeature(avdef.FeatureMechanicalTilt) {
 			return nil, avStatus(im.StatusInvalidCommand, "Tilt without MechanicalTilt")
 		}
 		if *req.Tilt > tiltMax || *req.Tilt < tiltMin {
@@ -592,7 +593,7 @@ func (a *AvSettings) mptzSetPosition(ctx context.Context, fields any) (any, erro
 		}
 	}
 	if req.Zoom != nil { // :763-777
-		if !a.HasFeature("MZOOM") {
+		if !a.HasFeature(avdef.FeatureMechanicalZoom) {
 			return nil, avStatus(im.StatusInvalidCommand, "Zoom without MechanicalZoom")
 		}
 		if *req.Zoom > zoomMax || *req.Zoom < ZoomMinValue {
@@ -630,7 +631,7 @@ func (a *AvSettings) mptzRelativeMove(ctx context.Context, fields any) (any, err
 	var newPan, newTilt *int16
 	var newZoom *uint8
 	if req.PanDelta != nil { // :833-862
-		if !a.HasFeature("MPAN") {
+		if !a.HasFeature(avdef.FeatureMechanicalPan) {
 			return nil, avStatus(im.StatusInvalidCommand, "PanDelta without MechanicalPan")
 		}
 		d, span := int(*req.PanDelta), panMax-panMin
@@ -640,7 +641,7 @@ func (a *AvSettings) mptzRelativeMove(ctx context.Context, fields any) (any, err
 		newPan = ptr(int16(min(max(int(deref(pos.Pan))+d, panMin), panMax))) //nolint:gosec // held to the int16 limits
 	}
 	if req.TiltDelta != nil { // :864-894
-		if !a.HasFeature("MTILT") {
+		if !a.HasFeature(avdef.FeatureMechanicalTilt) {
 			return nil, avStatus(im.StatusInvalidCommand, "TiltDelta without MechanicalTilt")
 		}
 		d, span := int(*req.TiltDelta), tiltMax-tiltMin
@@ -650,7 +651,7 @@ func (a *AvSettings) mptzRelativeMove(ctx context.Context, fields any) (any, err
 		newTilt = ptr(int16(min(max(int(deref(pos.Tilt))+d, tiltMin), tiltMax))) //nolint:gosec // held to the int16 limits
 	}
 	if req.ZoomDelta != nil { // :896-928
-		if !a.HasFeature("MZOOM") {
+		if !a.HasFeature(avdef.FeatureMechanicalZoom) {
 			return nil, avStatus(im.StatusInvalidCommand, "ZoomDelta without MechanicalZoom")
 		}
 		d, span := int(*req.ZoomDelta), zoomMax-1

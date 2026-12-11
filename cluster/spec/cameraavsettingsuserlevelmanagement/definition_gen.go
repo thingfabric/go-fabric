@@ -16,6 +16,7 @@ package cameraavsettingsuserlevelmanagement
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -63,6 +64,12 @@ const (
 	FeatureMechanicalPresets Feature = 1 << 4 // MPRESETS, [MPAN | MTILT | MZOOM]
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the CameraAvSettingsUserLevelManagement cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // DPTZStruct is the DPTZStruct struct.
 type DPTZStruct struct {
 	VideoStreamId uint16         // 0: CameraAvStreamManagement.VideoStreamID, M
@@ -87,8 +94,8 @@ func (v *DPTZStruct) DecodeTLV(n spec.Node) error {
 
 // DPTZStructDef describes DPTZStruct.
 var DPTZStructDef = &spec.Struct{Name: "DPTZStruct", Fields: []spec.Field{
-	{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Viewport", Type: spec.Type{Name: "ViewportStruct", Kind: spec.KindStruct, Struct: ViewportStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Viewport", Type: spec.Type{Name: "ViewportStruct", Kind: spec.KindStruct, Struct: ViewportStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ViewportStruct is the ViewportStruct struct.
@@ -121,10 +128,10 @@ func (v *ViewportStruct) DecodeTLV(n spec.Node) error {
 
 // ViewportStructDef describes ViewportStruct.
 var ViewportStructDef = &spec.Struct{Name: "ViewportStruct", Fields: []spec.Field{
-	{ID: 0, Name: "X1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Y1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "X2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "Y2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "X1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Y1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "X2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "Y2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // MPTZPresetStruct is the MPTZPresetStruct struct.
@@ -163,9 +170,9 @@ func (v MPTZPresetStruct) Clone() MPTZPresetStruct {
 
 // MPTZPresetStructDef describes MPTZPresetStruct.
 var MPTZPresetStructDef = &spec.Struct{Name: "MPTZPresetStruct", Fields: []spec.Field{
-	{ID: 0, Name: "PresetId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxPresets", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxPresets"}}},
-	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 2, Name: "Settings", Type: spec.Type{Name: "MPTZStruct", Kind: spec.KindStruct, Struct: MPTZStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "PresetId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxPresets", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxPresets"}}},
+	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+	{ID: 2, Name: "Settings", Type: spec.Type{Name: "MPTZStruct", Kind: spec.KindStruct, Struct: MPTZStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // MPTZStruct is the MPTZStruct struct.
@@ -224,9 +231,9 @@ func (v MPTZStruct) Clone() MPTZStruct {
 
 // MPTZStructDef describes MPTZStruct.
 var MPTZStructDef = &spec.Struct{Name: "MPTZStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Pan", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "MPAN", Op: spec.ConfName, Name: "MPAN"}, Constraint: spec.Constraint{Text: "panMin to panMax", Min: &spec.Bound{Ref: "panMin"}, Max: &spec.Bound{Ref: "panMax"}}},
-	{ID: 1, Name: "Tilt", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "MTILT", Op: spec.ConfName, Name: "MTILT"}, Constraint: spec.Constraint{Text: "tiltMin to tiltMax", Min: &spec.Bound{Ref: "tiltMin"}, Max: &spec.Bound{Ref: "tiltMax"}}},
-	{ID: 2, Name: "Zoom", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "MZOOM", Op: spec.ConfName, Name: "MZOOM"}, Constraint: spec.Constraint{Text: "1 to zoomMax", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "zoomMax"}}},
+	{ID: 0, Name: "Pan", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "MPAN", Op: schema.ConfName, Name: "MPAN"}, Constraint: spec.Constraint{Text: "panMin to panMax", Min: &spec.Bound{Ref: "panMin"}, Max: &spec.Bound{Ref: "panMax"}}},
+	{ID: 1, Name: "Tilt", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "MTILT", Op: schema.ConfName, Name: "MTILT"}, Constraint: spec.Constraint{Text: "tiltMin to tiltMax", Min: &spec.Bound{Ref: "tiltMin"}, Max: &spec.Bound{Ref: "tiltMax"}}},
+	{ID: 2, Name: "Zoom", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "MZOOM", Op: schema.ConfName, Name: "MZOOM"}, Constraint: spec.Constraint{Text: "1 to zoomMax", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "zoomMax"}}},
 }}
 
 // PhysicalMovementEnum is the PhysicalMovementEnum enum8.
@@ -240,8 +247,8 @@ const (
 
 // PhysicalMovementEnumDef describes PhysicalMovementEnum.
 var PhysicalMovementEnumDef = &spec.Enum{Name: "PhysicalMovementEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Idle", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Moving", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Idle", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Moving", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // MptzSetPositionRequest is the MptzSetPosition command payload.
@@ -552,33 +559,33 @@ func decodeAttrDptzStreams(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "DPTZ", Title: "DigitalPtz", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "MPAN", Title: "MechanicalPan", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "MTILT", Title: "MechanicalTilt", Bit: 2, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "MZOOM", Title: "MechanicalZoom", Bit: 3, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "MPRESETS", Title: "MechanicalPresets", Bit: 4, Conformance: spec.Conformance{Text: "[MPAN | MTILT | MZOOM]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MPAN"}, {Op: spec.ConfName, Name: "MTILT"}}}, {Op: spec.ConfName, Name: "MZOOM"}}}}}},
+		{Name: "DPTZ", Title: "DigitalPtz", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "MPAN", Title: "MechanicalPan", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "MTILT", Title: "MechanicalTilt", Bit: 2, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "MZOOM", Title: "MechanicalZoom", Bit: 3, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "MPRESETS", Title: "MechanicalPresets", Bit: 4, Conformance: spec.Conformance{Text: "[MPAN | MTILT | MZOOM]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MPAN"}, {Op: schema.ConfName, Name: "MTILT"}}}, {Op: schema.ConfName, Name: "MZOOM"}}}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMptzPosition, Name: "MptzPosition",
 			Type:        spec.Type{Name: "MPTZStruct", Kind: spec.KindStruct, Struct: MPTZStructDef},
-			Conformance: spec.Conformance{Text: "MPAN | MTILT | MZOOM", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MPAN"}, {Op: spec.ConfName, Name: "MTILT"}}}, {Op: spec.ConfName, Name: "MZOOM"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MPAN | MTILT | MZOOM", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MPAN"}, {Op: schema.ConfName, Name: "MTILT"}}}, {Op: schema.ConfName, Name: "MZOOM"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Decode:      decodeAttrMptzPosition,
 		},
 		{
 			ID: AttrMaxPresets, Name: "MaxPresets",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "MPRESETS", Op: spec.ConfName, Name: "MPRESETS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MPRESETS", Op: schema.ConfName, Name: "MPRESETS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrMptzPresets, Name: "MptzPresets",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MPTZPresetStruct", Kind: spec.KindStruct, Struct: MPTZPresetStructDef}}},
-			Conformance: spec.Conformance{Text: "MPRESETS", Op: spec.ConfName, Name: "MPRESETS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MPRESETS", Op: schema.ConfName, Name: "MPRESETS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max maxPresets", Max: &spec.Bound{Ref: "maxPresets"}},
 			Decode:      decodeAttrMptzPresets,
@@ -586,130 +593,130 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrDptzStreams, Name: "DptzStreams",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DPTZStruct", Kind: spec.KindStruct, Struct: DPTZStructDef}}},
-			Conformance: spec.Conformance{Text: "DPTZ", Op: spec.ConfName, Name: "DPTZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "DPTZ", Op: schema.ConfName, Name: "DPTZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Decode:      decodeAttrDptzStreams,
 		},
 		{
 			ID: AttrZoomMax, Name: "ZoomMax",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "MZOOM", Op: spec.ConfName, Name: "MZOOM"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MZOOM", Op: schema.ConfName, Name: "MZOOM"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "2 to 100", Min: &spec.Bound{Int: 2}, Max: &spec.Bound{Int: 100}},
 		},
 		{
 			ID: AttrTiltMin, Name: "TiltMin",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "MTILT", Op: spec.ConfName, Name: "MTILT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MTILT", Op: schema.ConfName, Name: "MTILT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "-180 to 0", Min: &spec.Bound{Int: -180}, Max: &spec.Bound{Int: 0}},
 		},
 		{
 			ID: AttrTiltMax, Name: "TiltMax",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "MTILT", Op: spec.ConfName, Name: "MTILT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MTILT", Op: schema.ConfName, Name: "MTILT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "1 to 180", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 180}},
 		},
 		{
 			ID: AttrPanMin, Name: "PanMin",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "MPAN", Op: spec.ConfName, Name: "MPAN"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MPAN", Op: schema.ConfName, Name: "MPAN"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "-180 to 0", Min: &spec.Bound{Int: -180}, Max: &spec.Bound{Int: 0}},
 		},
 		{
 			ID: AttrPanMax, Name: "PanMax",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "MPAN", Op: spec.ConfName, Name: "MPAN"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MPAN", Op: schema.ConfName, Name: "MPAN"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "1 to 180", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 180}},
 		},
 		{
 			ID: AttrMovementState, Name: "MovementState",
 			Type:        spec.Type{Name: "PhysicalMovementEnum", Kind: spec.KindEnum, Bits: 8, Enum: PhysicalMovementEnumDef},
-			Conformance: spec.Conformance{Text: "MPAN | MTILT | MZOOM", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MPAN"}, {Op: spec.ConfName, Name: "MTILT"}}}, {Op: spec.ConfName, Name: "MZOOM"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MPAN | MTILT | MZOOM", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MPAN"}, {Op: schema.ConfName, Name: "MTILT"}}}, {Op: schema.ConfName, Name: "MZOOM"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 	},
 	Commands: []spec.Command{
 		{
 			ID: CmdMptzSetPosition, Name: "MptzSetPosition", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "MPAN | MTILT | MZOOM", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MPAN"}, {Op: spec.ConfName, Name: "MTILT"}}}, {Op: spec.ConfName, Name: "MZOOM"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "MPAN | MTILT | MZOOM", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MPAN"}, {Op: schema.ConfName, Name: "MTILT"}}}, {Op: schema.ConfName, Name: "MZOOM"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Pan", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[MPAN].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MPAN"}}}}}, Constraint: spec.Constraint{Text: "panMin to panMax", Min: &spec.Bound{Ref: "panMin"}, Max: &spec.Bound{Ref: "panMax"}}},
-				{ID: 1, Name: "Tilt", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[MTILT].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MTILT"}}}}}, Constraint: spec.Constraint{Text: "tiltMin to tiltMax", Min: &spec.Bound{Ref: "tiltMin"}, Max: &spec.Bound{Ref: "tiltMax"}}},
-				{ID: 2, Name: "Zoom", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "[MZOOM].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MZOOM"}}}}}, Constraint: spec.Constraint{Text: "1 to zoomMax", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "zoomMax"}}},
+				{ID: 0, Name: "Pan", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[MPAN].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MPAN"}}}}}, Constraint: spec.Constraint{Text: "panMin to panMax", Min: &spec.Bound{Ref: "panMin"}, Max: &spec.Bound{Ref: "panMax"}}},
+				{ID: 1, Name: "Tilt", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[MTILT].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MTILT"}}}}}, Constraint: spec.Constraint{Text: "tiltMin to tiltMax", Min: &spec.Bound{Ref: "tiltMin"}, Max: &spec.Bound{Ref: "tiltMax"}}},
+				{ID: 2, Name: "Zoom", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "[MZOOM].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MZOOM"}}}}}, Constraint: spec.Constraint{Text: "1 to zoomMax", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "zoomMax"}}},
 			},
 			Decode: decodeMptzSetPositionRequest,
 		},
 		{
 			ID: CmdMptzRelativeMove, Name: "MptzRelativeMove", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "MPAN | MTILT | MZOOM", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MPAN"}, {Op: spec.ConfName, Name: "MTILT"}}}, {Op: spec.ConfName, Name: "MZOOM"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "MPAN | MTILT | MZOOM", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MPAN"}, {Op: schema.ConfName, Name: "MTILT"}}}, {Op: schema.ConfName, Name: "MZOOM"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PanDelta", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[MPAN].c+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MPAN"}}}}}, Constraint: spec.Constraint{Text: "-1 * (panMax - panMin) to panMax - panMin", Min: &spec.Bound{Expr: "{\"type\":\"*\",\"lhs\":-1,\"rhs\":{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"panMax\"},\"rhs\":{\"type\":\"reference\",\"name\":\"panMin\"}}}"}, Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"panMax\"},\"rhs\":{\"type\":\"reference\",\"name\":\"panMin\"}}"}}, Default: float64(0)},
-				{ID: 1, Name: "TiltDelta", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[MTILT].c+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MTILT"}}}}}, Constraint: spec.Constraint{Text: "-1 * (tiltMax - tiltMin) to tiltMax - tiltMin", Min: &spec.Bound{Expr: "{\"type\":\"*\",\"lhs\":-1,\"rhs\":{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"tiltMax\"},\"rhs\":{\"type\":\"reference\",\"name\":\"tiltMin\"}}}"}, Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"tiltMax\"},\"rhs\":{\"type\":\"reference\",\"name\":\"tiltMin\"}}"}}, Default: float64(0)},
-				{ID: 2, Name: "ZoomDelta", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: spec.Conformance{Text: "[MZOOM].c+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MZOOM"}}}}}, Constraint: spec.Constraint{Text: "-1 * (zoomMax - 1) to zoomMax - 1", Min: &spec.Bound{Expr: "{\"type\":\"*\",\"lhs\":-1,\"rhs\":{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"zoomMax\"},\"rhs\":1}}"}, Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"zoomMax\"},\"rhs\":1}"}}, Default: float64(0)},
+				{ID: 0, Name: "PanDelta", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[MPAN].c+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MPAN"}}}}}, Constraint: spec.Constraint{Text: "-1 * (panMax - panMin) to panMax - panMin", Min: &spec.Bound{Expr: "{\"type\":\"*\",\"lhs\":-1,\"rhs\":{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"panMax\"},\"rhs\":{\"type\":\"reference\",\"name\":\"panMin\"}}}"}, Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"panMax\"},\"rhs\":{\"type\":\"reference\",\"name\":\"panMin\"}}"}}, Default: float64(0)},
+				{ID: 1, Name: "TiltDelta", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[MTILT].c+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MTILT"}}}}}, Constraint: spec.Constraint{Text: "-1 * (tiltMax - tiltMin) to tiltMax - tiltMin", Min: &spec.Bound{Expr: "{\"type\":\"*\",\"lhs\":-1,\"rhs\":{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"tiltMax\"},\"rhs\":{\"type\":\"reference\",\"name\":\"tiltMin\"}}}"}, Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"tiltMax\"},\"rhs\":{\"type\":\"reference\",\"name\":\"tiltMin\"}}"}}, Default: float64(0)},
+				{ID: 2, Name: "ZoomDelta", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: spec.Conformance{Text: "[MZOOM].c+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MZOOM"}}}}}, Constraint: spec.Constraint{Text: "-1 * (zoomMax - 1) to zoomMax - 1", Min: &spec.Bound{Expr: "{\"type\":\"*\",\"lhs\":-1,\"rhs\":{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"zoomMax\"},\"rhs\":1}}"}, Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"zoomMax\"},\"rhs\":1}"}}, Default: float64(0)},
 			},
 			Decode: decodeMptzRelativeMoveRequest,
 		},
 		{
 			ID: CmdMptzMoveToPreset, Name: "MptzMoveToPreset", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "MPRESETS", Op: spec.ConfName, Name: "MPRESETS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "MPRESETS", Op: schema.ConfName, Name: "MPRESETS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PresetId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxPresets", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxPresets"}}},
+				{ID: 0, Name: "PresetId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxPresets", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxPresets"}}},
 			},
 			Decode: decodeMptzMoveToPresetRequest,
 		},
 		{
 			ID: CmdMptzSavePreset, Name: "MptzSavePreset", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "MPRESETS", Op: spec.ConfName, Name: "MPRESETS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "MPRESETS", Op: schema.ConfName, Name: "MPRESETS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PresetId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "1 to maxPresets", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxPresets"}}},
-				{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+				{ID: 0, Name: "PresetId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "1 to maxPresets", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxPresets"}}},
+				{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 			},
 			Decode: decodeMptzSavePresetRequest,
 		},
 		{
 			ID: CmdMptzRemovePreset, Name: "MptzRemovePreset", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "MPRESETS", Op: spec.ConfName, Name: "MPRESETS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "MPRESETS", Op: schema.ConfName, Name: "MPRESETS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PresetId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxPresets", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxPresets"}}},
+				{ID: 0, Name: "PresetId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxPresets", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxPresets"}}},
 			},
 			Decode: decodeMptzRemovePresetRequest,
 		},
 		{
 			ID: CmdDptzSetViewport, Name: "DptzSetViewport", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "DPTZ", Op: spec.ConfName, Name: "DPTZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "DPTZ", Op: schema.ConfName, Name: "DPTZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "Viewport", Type: spec.Type{Name: "ViewportStruct", Kind: spec.KindStruct, Struct: ViewportStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Viewport", Type: spec.Type{Name: "ViewportStruct", Kind: spec.KindStruct, Struct: ViewportStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeDptzSetViewportRequest,
 		},
 		{
 			ID: CmdDptzRelativeMove, Name: "DptzRelativeMove", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "[DPTZ]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "DPTZ"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "[DPTZ]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "DPTZ"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "DeltaX", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "O.d+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}, Default: float64(0)},
-				{ID: 2, Name: "DeltaY", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "O.d+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}, Default: float64(0)},
-				{ID: 3, Name: "ZoomDelta", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: spec.Conformance{Text: "O.d+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "-100 to 100", Min: &spec.Bound{Int: -100}, Max: &spec.Bound{Int: 100}}, Default: float64(0)},
+				{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "DeltaX", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "O.d+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Default: float64(0)},
+				{ID: 2, Name: "DeltaY", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "O.d+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Default: float64(0)},
+				{ID: 3, Name: "ZoomDelta", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: spec.Conformance{Text: "O.d+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "-100 to 100", Min: &spec.Bound{Int: -100}, Max: &spec.Bound{Int: 100}}, Default: float64(0)},
 			},
 			Decode: decodeDptzRelativeMoveRequest,
 		},

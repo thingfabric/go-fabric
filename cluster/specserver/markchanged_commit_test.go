@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestMarkChangedInsideAWriteJoinsItsCommit holds MarkChanged to the
@@ -83,12 +84,12 @@ func TestMarkChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 func TestMarkQuietChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 	t.Parallel()
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
-	m := spec.Conformance{Text: "M", Op: spec.ConfMandatory}
+	m := spec.Conformance{Text: "M", Op: schema.ConfMandatory}
 	def := &spec.Cluster{
 		ID: 0xFFF1FC0D, Name: "QuietProbe", Revision: 1,
 		Attributes: []spec.Attribute{
-			{ID: 0, Name: "Written", Type: u8, Conformance: m, Access: spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate}},
-			{ID: 1, Name: "Computed", Type: u8, Conformance: m, Access: spec.Access{RW: "R", Read: spec.PrivilegeView}, Quality: spec.Quality{Quieter: true}, QuietInterval: time.Second},
+			{ID: 0, Name: "Written", Type: u8, Conformance: m, Access: spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate}},
+			{ID: 1, Name: "Computed", Type: u8, Conformance: m, Access: spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView}, Quality: spec.Quality{Quieter: true}, QuietInterval: time.Second},
 		},
 	}
 	sink := &funcSink{}

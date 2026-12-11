@@ -369,7 +369,7 @@ func delegateError(what string, err error) error {
 }
 
 // hasAlarms reports VIS or AUD.
-func (s *Server) hasAlarms() bool { return s.HasFeature("VIS") || s.HasFeature("AUD") }
+func (s *Server) hasAlarms() bool { return s.HasFeature(def.FeatureVisual) || s.HasFeature(def.FeatureAudible) }
 
 // sensitivitySink carries out a controller's CurrentSensitivityLevel write
 // after the definition's checks: chip's SetCurrentSensitivityLevel
@@ -407,7 +407,7 @@ func (k sensitivitySink) MatterWriteAttribute(ctx context.Context, _ datatype.At
 // SetCurrentSensitivityLevel records a level the device changed itself;
 // it is refused at or above SupportedSensitivityLevels (.cpp:324).
 func (s *Server) SetCurrentSensitivityLevel(level uint8) error {
-	if !s.HasFeature("SENSLVL") {
+	if !s.HasFeature(def.FeatureSensitivityLevel) {
 		return fmt.Errorf("%w: no SENSLVL", ErrInvalidConfig)
 	}
 	if level >= s.supported {
@@ -701,7 +701,7 @@ func (s *Server) setSensorFault(tx *specserver.Tx, fault def.SensorFaultBitmap) 
 func (s *Server) alarmsStateChanged() {
 	s.mu.Lock()
 	ev := def.AlarmsStateChangedEvent{AlarmsActive: s.active}
-	if s.HasFeature("SPRS") {
+	if s.HasFeature(def.FeatureAlarmSuppress) {
 		suppressed := s.suppressed
 		ev.AlarmsSuppressed = &suppressed
 	}

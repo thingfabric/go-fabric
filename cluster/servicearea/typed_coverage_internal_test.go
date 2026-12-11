@@ -55,7 +55,7 @@ func TestMatterWriteRunsTheVetoOnAWritableAttribute(t *testing.T) {
 
 	s := definitionWith(t, func(attrs []spec.Attribute) {
 		a := attrIn(attrs, uint32(sa.AttrSelectedAreas))
-		a.Access = spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate}
+		a.Access = spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate}
 	})
 	veto := errors.New("vetoed")
 	var seen uint32

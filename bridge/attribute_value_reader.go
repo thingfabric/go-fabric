@@ -259,7 +259,7 @@ func generatedAttributeValue(def *spec.Cluster, attrID datatype.AttributeID, el 
 		// Never a panic on wire input: the caller checks, this guards it.
 		return im.AttributeValue{}, fmt.Errorf("bridge: %s attribute 0x%04X has no generated decoder", def.Name, attrID)
 	}
-	if attr.Access.Fabric == "F" {
+	if attr.Access.Fabric == spec.FabricScoped {
 		stampFabricPlaceholder(&n)
 	}
 	v, derr := attr.Decode(n)

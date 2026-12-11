@@ -16,6 +16,7 @@ package timesynchronization
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -73,6 +74,12 @@ const (
 	FeatureTimeSyncClient Feature = 1 << 3 // TSC, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the TimeSynchronization cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // DSTOffsetStruct is the DSTOffsetStruct struct.
 type DSTOffsetStruct struct {
 	Offset        int32                 // 0: int32, M, desc
@@ -100,9 +107,9 @@ func (v *DSTOffsetStruct) DecodeTLV(n spec.Node) error {
 
 // DSTOffsetStructDef describes DSTOffsetStruct.
 var DSTOffsetStructDef = &spec.Struct{Name: "DSTOffsetStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Offset", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 1, Name: "ValidStarting", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "ValidUntil", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "Offset", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 1, Name: "ValidStarting", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "ValidUntil", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // FabricScopedTrustedTimeSourceStruct is the FabricScopedTrustedTimeSourceStruct struct.
@@ -129,8 +136,8 @@ func (v *FabricScopedTrustedTimeSourceStruct) DecodeTLV(n spec.Node) error {
 
 // FabricScopedTrustedTimeSourceStructDef describes FabricScopedTrustedTimeSourceStruct.
 var FabricScopedTrustedTimeSourceStructDef = &spec.Struct{Name: "FabricScopedTrustedTimeSourceStruct", Fields: []spec.Field{
-	{ID: 0, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // GranularityEnum is the GranularityEnum enum8.
@@ -147,11 +154,11 @@ const (
 
 // GranularityEnumDef describes GranularityEnum.
 var GranularityEnumDef = &spec.Enum{Name: "GranularityEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NoTimeGranularity", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "MinutesGranularity", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "SecondsGranularity", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "MillisecondsGranularity", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "MicrosecondsGranularity", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "NoTimeGranularity", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "MinutesGranularity", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "SecondsGranularity", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "MillisecondsGranularity", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "MicrosecondsGranularity", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
@@ -164,7 +171,7 @@ const (
 
 // StatusCodeEnumDef describes StatusCodeEnum.
 var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 2, Name: "TimeNotAccepted", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 2, Name: "TimeNotAccepted", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TimeSourceEnum is the TimeSourceEnum enum8.
@@ -193,23 +200,23 @@ const (
 
 // TimeSourceEnumDef describes TimeSourceEnum.
 var TimeSourceEnumDef = &spec.Enum{Name: "TimeSourceEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "None", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Admin", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "NodeTimeCluster", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "NonMatterSntp", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "NonMatterNtp", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "MatterSntp", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 7, Name: "MatterNtp", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 8, Name: "MixedNtp", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 9, Name: "NonMatterSntpnts", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 10, Name: "NonMatterNtpnts", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 11, Name: "MatterSntpnts", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 12, Name: "MatterNtpnts", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 13, Name: "MixedNtpnts", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 14, Name: "CloudSource", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 15, Name: "Ptp", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 16, Name: "Gnss", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "None", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Admin", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "NodeTimeCluster", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "NonMatterSntp", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "NonMatterNtp", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "MatterSntp", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "MatterNtp", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "MixedNtp", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "NonMatterSntpnts", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "NonMatterNtpnts", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 11, Name: "MatterSntpnts", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 12, Name: "MatterNtpnts", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 13, Name: "MixedNtpnts", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 14, Name: "CloudSource", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 15, Name: "Ptp", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 16, Name: "Gnss", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TimeZoneDatabaseEnum is the TimeZoneDatabaseEnum enum8.
@@ -224,9 +231,9 @@ const (
 
 // TimeZoneDatabaseEnumDef describes TimeZoneDatabaseEnum.
 var TimeZoneDatabaseEnumDef = &spec.Enum{Name: "TimeZoneDatabaseEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Full", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Partial", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "None", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Full", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Partial", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "None", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TimeZoneStruct is the TimeZoneStruct struct.
@@ -271,9 +278,9 @@ func (v TimeZoneStruct) Clone() TimeZoneStruct {
 
 // TimeZoneStructDef describes TimeZoneStruct.
 var TimeZoneStructDef = &spec.Struct{Name: "TimeZoneStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Offset", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "-43200 to 50400", Min: &spec.Bound{Int: -43200}, Max: &spec.Bound{Int: 50400}}},
-	{ID: 1, Name: "ValidAt", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "0 to 64", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 64}}},
+	{ID: 0, Name: "Offset", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-43200 to 50400", Min: &spec.Bound{Int: -43200}, Max: &spec.Bound{Int: 50400}}},
+	{ID: 1, Name: "ValidAt", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "0 to 64", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 64}}},
 }}
 
 // TrustedTimeSourceStruct is the TrustedTimeSourceStruct struct.
@@ -303,9 +310,9 @@ func (v *TrustedTimeSourceStruct) DecodeTLV(n spec.Node) error {
 
 // TrustedTimeSourceStructDef describes TrustedTimeSourceStruct.
 var TrustedTimeSourceStructDef = &spec.Struct{Name: "TrustedTimeSourceStruct", Fields: []spec.Field{
-	{ID: 0, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // SetUtcTimeRequest is the SetUtcTime command payload.
@@ -639,41 +646,41 @@ func decodeAttrDstOffset(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "TZ", Title: "TimeZone", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "NTPC", Title: "NtpClient", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "NTPS", Title: "NtpServer", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "TSC", Title: "TimeSyncClient", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "TZ", Title: "TimeZone", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "NTPC", Title: "NtpClient", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "NTPS", Title: "NtpServer", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "TSC", Title: "TimeSyncClient", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrUtcTime, Name: "UtcTime",
 			Type:        spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Default:     spec.NullDefault{},
 		},
 		{
 			ID: AttrGranularity, Name: "Granularity",
 			Type:        spec.Type{Name: "GranularityEnum", Kind: spec.KindEnum, Bits: 8, Enum: GranularityEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrTimeSource, Name: "TimeSource",
 			Type:        spec.Type{Name: "TimeSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: TimeSourceEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrTrustedTimeSource, Name: "TrustedTimeSource",
 			Type:        spec.Type{Name: "TrustedTimeSourceStruct", Kind: spec.KindStruct, Struct: TrustedTimeSourceStructDef},
-			Conformance: spec.Conformance{Text: "TSC", Op: spec.ConfName, Name: "TSC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TSC", Op: schema.ConfName, Name: "TSC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Default:     spec.NullDefault{},
 			Decode:      decodeAttrTrustedTimeSource,
@@ -681,8 +688,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrDefaultNtp, Name: "DefaultNtp",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "NTPC", Op: spec.ConfName, Name: "NTPC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "NTPC", Op: schema.ConfName, Name: "NTPC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}},
 			Default:     spec.NullDefault{},
@@ -690,8 +697,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrTimeZone, Name: "TimeZone",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeZoneStruct", Kind: spec.KindStruct, Struct: TimeZoneStructDef}}},
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "1 to 2", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 2}},
 			Default:     spec.UnresolvedDefault{Kind: "list"},
@@ -700,8 +707,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrDstOffset, Name: "DstOffset",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DSTOffsetStruct", Kind: spec.KindStruct, Struct: DSTOffsetStructDef}}},
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Default:     spec.EmptyListDefault{},
 			Decode:      decodeAttrDstOffset,
@@ -709,47 +716,47 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrLocalTime, Name: "LocalTime",
 			Type:        spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Default:     spec.NullDefault{},
 		},
 		{
 			ID: AttrTimeZoneDatabase, Name: "TimeZoneDatabase",
 			Type:        spec.Type{Name: "TimeZoneDatabaseEnum", Kind: spec.KindEnum, Bits: 8, Enum: TimeZoneDatabaseEnumDef},
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Default:     float64(2),
 		},
 		{
 			ID: AttrNtpServerAvailable, Name: "NtpServerAvailable",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "NTPS", Op: spec.ConfName, Name: "NTPS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "NTPS", Op: schema.ConfName, Name: "NTPS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     false,
 		},
 		{
 			ID: AttrTimeZoneListMaxSize, Name: "TimeZoneListMaxSize",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 2", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 2}},
 		},
 		{
 			ID: AttrDstOffsetListMaxSize, Name: "DstOffsetListMaxSize",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
 		},
 		{
 			ID: AttrSupportsDnsResolve, Name: "SupportsDnsResolve",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "NTPC", Op: spec.ConfName, Name: "NTPC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "NTPC", Op: schema.ConfName, Name: "NTPC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Default:     false,
 		},
@@ -758,61 +765,61 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSetUtcTime, Name: "SetUtcTime", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "UtcTime", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Default: float64(0)},
-				{ID: 1, Name: "Granularity", Type: spec.Type{Name: "GranularityEnum", Kind: spec.KindEnum, Bits: 8, Enum: GranularityEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Default: float64(0)},
-				{ID: 2, Name: "TimeSource", Type: spec.Type{Name: "TimeSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: TimeSourceEnumDef}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Default: float64(0)},
+				{ID: 0, Name: "UtcTime", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+				{ID: 1, Name: "Granularity", Type: spec.Type{Name: "GranularityEnum", Kind: spec.KindEnum, Bits: 8, Enum: GranularityEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+				{ID: 2, Name: "TimeSource", Type: spec.Type{Name: "TimeSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: TimeSourceEnumDef}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Default: float64(0)},
 			},
 			Decode: decodeSetUtcTimeRequest,
 		},
 		{
 			ID: CmdSetTrustedTimeSource, Name: "SetTrustedTimeSource", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "TSC", Op: spec.ConfName, Name: "TSC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "TSC", Op: schema.ConfName, Name: "TSC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TrustedTimeSource", Type: spec.Type{Name: "FabricScopedTrustedTimeSourceStruct", Kind: spec.KindStruct, Struct: FabricScopedTrustedTimeSourceStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "TrustedTimeSource", Type: spec.Type{Name: "FabricScopedTrustedTimeSourceStruct", Kind: spec.KindStruct, Struct: FabricScopedTrustedTimeSourceStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeSetTrustedTimeSourceRequest,
 		},
 		{
 			ID: CmdSetTimeZone, Name: "SetTimeZone", Direction: spec.Request,
 			Response:    "SetTimeZoneResponse",
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TimeZone", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeZoneStruct", Kind: spec.KindStruct, Struct: TimeZoneStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 2", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 2}}},
+				{ID: 0, Name: "TimeZone", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeZoneStruct", Kind: spec.KindStruct, Struct: TimeZoneStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 2", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 2}}},
 			},
 			Decode: decodeSetTimeZoneRequest,
 		},
 		{
 			ID: CmdSetTimeZoneResponse, Name: "SetTimeZoneResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "DstOffsetRequired", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Default: true},
+				{ID: 0, Name: "DstOffsetRequired", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: true},
 			},
 			Decode: decodeSetTimeZoneResponse,
 		},
 		{
 			ID: CmdSetDstOffset, Name: "SetDstOffset", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "DstOffset", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DSTOffsetStruct", Kind: spec.KindStruct, Struct: DSTOffsetStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "DstOffset", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DSTOffsetStruct", Kind: spec.KindStruct, Struct: DSTOffsetStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSetDstOffsetRequest,
 		},
 		{
 			ID: CmdSetDefaultNtp, Name: "SetDefaultNtp", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "NTPC", Op: spec.ConfName, Name: "NTPC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister},
+			Conformance: spec.Conformance{Text: "NTPC", Op: schema.ConfName, Name: "NTPC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "DefaultNtp", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
+				{ID: 0, Name: "DefaultNtp", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
 			},
 			Decode: decodeSetDefaultNtpRequest,
 		},
@@ -820,39 +827,39 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventDstTableEmpty, Name: "DstTableEmpty", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeDstTableEmptyEvent,
 		},
 		{
 			ID: EventDstStatus, Name: "DstStatus", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "DstOffsetActive", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "DstOffsetActive", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeDstStatusEvent,
 		},
 		{
 			ID: EventTimeZoneStatus, Name: "TimeZoneStatus", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "TZ", Op: spec.ConfName, Name: "TZ"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Offset", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "-43200 to 50400", Min: &spec.Bound{Int: -43200}, Max: &spec.Bound{Int: 50400}}},
-				{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "0 to 64", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 64}}},
+				{ID: 0, Name: "Offset", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-43200 to 50400", Min: &spec.Bound{Int: -43200}, Max: &spec.Bound{Int: 50400}}},
+				{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "0 to 64", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 64}}},
 			},
 			Decode: decodeTimeZoneStatusEvent,
 		},
 		{
 			ID: EventTimeFailure, Name: "TimeFailure", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeTimeFailureEvent,
 		},
 		{
 			ID: EventMissingTrustedTimeSource, Name: "MissingTrustedTimeSource", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "TSC", Op: spec.ConfName, Name: "TSC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TSC", Op: schema.ConfName, Name: "TSC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeMissingTrustedTimeSourceEvent,
 		},
 	},

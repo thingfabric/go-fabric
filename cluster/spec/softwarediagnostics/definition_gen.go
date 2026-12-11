@@ -16,6 +16,7 @@ package softwarediagnostics
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -51,6 +52,12 @@ type Feature uint32
 const (
 	FeatureWatermarks Feature = 1 << 0 // WTRMRK, O
 )
+
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the SoftwareDiagnostics cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 
 // ThreadMetricsStruct is the ThreadMetricsStruct struct.
 type ThreadMetricsStruct struct {
@@ -121,11 +128,11 @@ func (v ThreadMetricsStruct) Clone() ThreadMetricsStruct {
 
 // ThreadMetricsStructDef describes ThreadMetricsStruct.
 var ThreadMetricsStructDef = &spec.Struct{Name: "ThreadMetricsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Id", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
-	{ID: 2, Name: "StackFreeCurrent", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{ID: 3, Name: "StackFreeMinimum", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{ID: 4, Name: "StackSize", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{ID: 0, Name: "Id", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
+	{ID: 2, Name: "StackFreeCurrent", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 3, Name: "StackFreeMinimum", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 4, Name: "StackSize", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // ResetWatermarksRequest is the ResetWatermarks command payload.
@@ -213,14 +220,14 @@ func decodeAttrThreadMetrics(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "WTRMRK", Title: "Watermarks", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "WTRMRK", Title: "Watermarks", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrThreadMetrics, Name: "ThreadMetrics",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ThreadMetricsStruct", Kind: spec.KindStruct, Struct: ThreadMetricsStructDef}}},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 			Constraint:  spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}},
 			Decode:      decodeAttrThreadMetrics,
@@ -228,22 +235,22 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentHeapFree, Name: "CurrentHeapFree",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 		},
 		{
 			ID: AttrCurrentHeapUsed, Name: "CurrentHeapUsed",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 		},
 		{
 			ID: AttrCurrentHeapHighWatermark, Name: "CurrentHeapHighWatermark",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "WTRMRK", Op: spec.ConfName, Name: "WTRMRK"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "WTRMRK", Op: schema.ConfName, Name: "WTRMRK"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 		},
 	},
@@ -251,20 +258,20 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdResetWatermarks, Name: "ResetWatermarks", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "WTRMRK", Op: spec.ConfName, Name: "WTRMRK"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "WTRMRK", Op: schema.ConfName, Name: "WTRMRK"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Decode:      decodeResetWatermarksRequest,
 		},
 	},
 	Events: []spec.Event{
 		{
 			ID: EventSoftwareFault, Name: "SoftwareFault", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Id", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Default: float64(0)},
-				{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
-				{ID: 2, Name: "FaultRecording", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 1024", Max: &spec.Bound{Int: 1024}}},
+				{ID: 0, Name: "Id", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+				{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
+				{ID: 2, Name: "FaultRecording", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 1024", Max: &spec.Bound{Int: 1024}}},
 			},
 			Decode: decodeSoftwareFaultEvent,
 		},

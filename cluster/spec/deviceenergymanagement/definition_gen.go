@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -74,6 +75,12 @@ const (
 	FeatureConstraintBasedAdjustment Feature = 1 << 6 // CON, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the DeviceEnergyManagement cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AdjustmentCauseEnum is the AdjustmentCauseEnum enum8.
 type AdjustmentCauseEnum uint8
 
@@ -85,8 +92,8 @@ const (
 
 // AdjustmentCauseEnumDef describes AdjustmentCauseEnum.
 var AdjustmentCauseEnumDef = &spec.Enum{Name: "AdjustmentCauseEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "LocalOptimization", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "GridOptimization", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "LocalOptimization", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "GridOptimization", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // CauseEnum is the CauseEnum enum8.
@@ -103,11 +110,11 @@ const (
 
 // CauseEnumDef describes CauseEnum.
 var CauseEnumDef = &spec.Enum{Name: "CauseEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NormalCompletion", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Offline", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Fault", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "UserOptOut", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Cancelled", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "NormalCompletion", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Offline", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Fault", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "UserOptOut", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Cancelled", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ConstraintsStruct is the ConstraintsStruct struct.
@@ -172,11 +179,11 @@ func (v ConstraintsStruct) Clone() ConstraintsStruct {
 
 // ConstraintsStructDef describes ConstraintsStruct.
 var ConstraintsStructDef = &spec.Struct{Name: "ConstraintsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 1, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 86400", Max: &spec.Bound{Int: 86400}}},
-	{ID: 2, Name: "NominalPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: spec.ConfName, Name: "PFR"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 3, Name: "MaximumEnergy", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: spec.ConfName, Name: "PFR"}},
-	{ID: 4, Name: "LoadControl", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: spec.Conformance{Text: "SFR", Op: spec.ConfName, Name: "SFR"}},
+	{ID: 0, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 1, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 86400", Max: &spec.Bound{Int: 86400}}},
+	{ID: 2, Name: "NominalPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: schema.ConfName, Name: "PFR"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 3, Name: "MaximumEnergy", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: schema.ConfName, Name: "PFR"}},
+	{ID: 4, Name: "LoadControl", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: spec.Conformance{Text: "SFR", Op: schema.ConfName, Name: "SFR"}},
 }}
 
 // CostStruct is the CostStruct struct.
@@ -224,10 +231,10 @@ func (v CostStruct) Clone() CostStruct {
 
 // CostStructDef describes CostStruct.
 var CostStructDef = &spec.Struct{Name: "CostStruct", Fields: []spec.Field{
-	{ID: 0, Name: "CostType", Type: spec.Type{Name: "CostTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CostTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Value", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "DecimalPoints", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "Currency", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 999", Max: &spec.Bound{Int: 999}}, Default: float64(0)},
+	{ID: 0, Name: "CostType", Type: spec.Type{Name: "CostTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CostTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Value", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "DecimalPoints", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "Currency", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 999", Max: &spec.Bound{Int: 999}}, Default: float64(0)},
 }}
 
 // CostTypeEnum is the CostTypeEnum enum8.
@@ -243,10 +250,10 @@ const (
 
 // CostTypeEnumDef describes CostTypeEnum.
 var CostTypeEnumDef = &spec.Enum{Name: "CostTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Financial", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "GhgEmissions", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Comfort", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Temperature", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Financial", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "GhgEmissions", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Comfort", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Temperature", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ESAStateEnum is the ESAStateEnum enum8.
@@ -263,11 +270,11 @@ const (
 
 // ESAStateEnumDef describes ESAStateEnum.
 var ESAStateEnumDef = &spec.Enum{Name: "ESAStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Offline", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Online", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Fault", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "PowerAdjustActive", Conformance: spec.Conformance{Text: "PA", Op: spec.ConfName, Name: "PA"}},
-	{Value: 4, Name: "Paused", Conformance: spec.Conformance{Text: "PAU", Op: spec.ConfName, Name: "PAU"}},
+	{Value: 0, Name: "Offline", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Online", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Fault", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "PowerAdjustActive", Conformance: spec.Conformance{Text: "PA", Op: schema.ConfName, Name: "PA"}},
+	{Value: 4, Name: "Paused", Conformance: spec.Conformance{Text: "PAU", Op: schema.ConfName, Name: "PAU"}},
 }}
 
 // ESATypeEnum is the ESATypeEnum enum8.
@@ -294,21 +301,21 @@ const (
 
 // ESATypeEnumDef describes ESATypeEnum.
 var ESATypeEnumDef = &spec.Enum{Name: "ESATypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Evse", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 1, Name: "SpaceHeating", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 2, Name: "WaterHeating", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 3, Name: "SpaceCooling", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 4, Name: "SpaceHeatingCooling", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 5, Name: "BatteryStorage", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 6, Name: "SolarPv", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 7, Name: "FridgeFreezer", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 8, Name: "WashingMachine", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 9, Name: "Dishwasher", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 10, Name: "Cooking", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 11, Name: "HomeWaterPump", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 12, Name: "IrrigationWaterPump", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 13, Name: "PoolPump", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 255, Name: "Other", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Value: 0, Name: "Evse", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 1, Name: "SpaceHeating", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "WaterHeating", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "SpaceCooling", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 4, Name: "SpaceHeatingCooling", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 5, Name: "BatteryStorage", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 6, Name: "SolarPv", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 7, Name: "FridgeFreezer", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 8, Name: "WashingMachine", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 9, Name: "Dishwasher", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 10, Name: "Cooking", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 11, Name: "HomeWaterPump", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 12, Name: "IrrigationWaterPump", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 13, Name: "PoolPump", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 255, Name: "Other", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // ForecastStruct is the ForecastStruct struct.
@@ -388,15 +395,15 @@ func (v ForecastStruct) Clone() ForecastStruct {
 
 // ForecastStructDef describes ForecastStruct.
 var ForecastStructDef = &spec.Struct{Name: "ForecastStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ForecastId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "ActiveSlotNumber", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 2, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "EndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 4, Name: "EarliestStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "STA", Op: spec.ConfName, Name: "STA"}, Quality: spec.Quality{Nullable: true}},
-	{ID: 5, Name: "LatestEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "STA", Op: spec.ConfName, Name: "STA"}},
-	{ID: 6, Name: "IsPausable", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 7, Name: "Slots", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SlotStruct", Kind: spec.KindStruct, Struct: SlotStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
-	{ID: 8, Name: "ForecastUpdateReason", Type: spec.Type{Name: "ForecastUpdateReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: ForecastUpdateReasonEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "ForecastId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "ActiveSlotNumber", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 2, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "EndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 4, Name: "EarliestStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "STA", Op: schema.ConfName, Name: "STA"}, Quality: spec.Quality{Nullable: true}},
+	{ID: 5, Name: "LatestEndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "STA", Op: schema.ConfName, Name: "STA"}},
+	{ID: 6, Name: "IsPausable", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 7, Name: "Slots", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SlotStruct", Kind: spec.KindStruct, Struct: SlotStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
+	{ID: 8, Name: "ForecastUpdateReason", Type: spec.Type{Name: "ForecastUpdateReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: ForecastUpdateReasonEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // SlotStruct is the SlotStruct struct.
@@ -579,24 +586,24 @@ func (v SlotStruct) Clone() SlotStruct {
 
 // SlotStructDef describes SlotStruct.
 var SlotStructDef = &spec.Struct{Name: "SlotStruct", Fields: []spec.Field{
-	{ID: 0, Name: "MinDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "MaxDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "DefaultDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "ElapsedSlotTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 4, Name: "RemainingSlotTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 5, Name: "SlotIsPausable", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "PAU", Op: spec.ConfName, Name: "PAU"}},
-	{ID: 6, Name: "MinPauseDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "PAU", Op: spec.ConfName, Name: "PAU"}},
-	{ID: 7, Name: "MaxPauseDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "PAU", Op: spec.ConfName, Name: "PAU"}},
-	{ID: 8, Name: "ManufacturerEsaState", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "SFR", Op: spec.ConfName, Name: "SFR"}},
-	{ID: 9, Name: "NominalPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: spec.ConfName, Name: "PFR"}},
-	{ID: 10, Name: "MinPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: spec.ConfName, Name: "PFR"}},
-	{ID: 11, Name: "MaxPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: spec.ConfName, Name: "PFR"}},
-	{ID: 12, Name: "NominalEnergy", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: spec.ConfName, Name: "PFR"}},
-	{ID: 13, Name: "Costs", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CostStruct", Kind: spec.KindStruct, Struct: CostStructDef}}}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 5", Max: &spec.Bound{Int: 5}}},
-	{ID: 14, Name: "MinPowerAdjustment", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "FA & PFR", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "FA"}, {Op: spec.ConfName, Name: "PFR"}}}},
-	{ID: 15, Name: "MaxPowerAdjustment", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "FA & PFR", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "FA"}, {Op: spec.ConfName, Name: "PFR"}}}},
-	{ID: 16, Name: "MinDurationAdjustment", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "FA", Op: spec.ConfName, Name: "FA"}},
-	{ID: 17, Name: "MaxDurationAdjustment", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "FA", Op: spec.ConfName, Name: "FA"}},
+	{ID: 0, Name: "MinDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "MaxDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "DefaultDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "ElapsedSlotTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 4, Name: "RemainingSlotTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 5, Name: "SlotIsPausable", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "PAU", Op: schema.ConfName, Name: "PAU"}},
+	{ID: 6, Name: "MinPauseDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "PAU", Op: schema.ConfName, Name: "PAU"}},
+	{ID: 7, Name: "MaxPauseDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "PAU", Op: schema.ConfName, Name: "PAU"}},
+	{ID: 8, Name: "ManufacturerEsaState", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "SFR", Op: schema.ConfName, Name: "SFR"}},
+	{ID: 9, Name: "NominalPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: schema.ConfName, Name: "PFR"}},
+	{ID: 10, Name: "MinPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: schema.ConfName, Name: "PFR"}},
+	{ID: 11, Name: "MaxPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: schema.ConfName, Name: "PFR"}},
+	{ID: 12, Name: "NominalEnergy", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: schema.ConfName, Name: "PFR"}},
+	{ID: 13, Name: "Costs", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CostStruct", Kind: spec.KindStruct, Struct: CostStructDef}}}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 5", Max: &spec.Bound{Int: 5}}},
+	{ID: 14, Name: "MinPowerAdjustment", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "FA & PFR", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "FA"}, {Op: schema.ConfName, Name: "PFR"}}}},
+	{ID: 15, Name: "MaxPowerAdjustment", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "FA & PFR", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "FA"}, {Op: schema.ConfName, Name: "PFR"}}}},
+	{ID: 16, Name: "MinDurationAdjustment", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "FA", Op: schema.ConfName, Name: "FA"}},
+	{ID: 17, Name: "MaxDurationAdjustment", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "FA", Op: schema.ConfName, Name: "FA"}},
 }}
 
 // ForecastUpdateReasonEnum is the ForecastUpdateReasonEnum enum8.
@@ -611,9 +618,9 @@ const (
 
 // ForecastUpdateReasonEnumDef describes ForecastUpdateReasonEnum.
 var ForecastUpdateReasonEnumDef = &spec.Enum{Name: "ForecastUpdateReasonEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "InternalOptimization", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "LocalOptimization", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "GridOptimization", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "InternalOptimization", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "LocalOptimization", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "GridOptimization", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // OptOutStateEnum is the OptOutStateEnum enum8.
@@ -629,10 +636,10 @@ const (
 
 // OptOutStateEnumDef describes OptOutStateEnum.
 var OptOutStateEnumDef = &spec.Enum{Name: "OptOutStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NoOptOut", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "LocalOptOut", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "GridOptOut", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "OptOut", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "NoOptOut", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "LocalOptOut", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "GridOptOut", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "OptOut", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // PowerAdjustCapabilityStruct is the PowerAdjustCapabilityStruct struct.
@@ -675,8 +682,8 @@ func (v PowerAdjustCapabilityStruct) Clone() PowerAdjustCapabilityStruct {
 
 // PowerAdjustCapabilityStructDef describes PowerAdjustCapabilityStruct.
 var PowerAdjustCapabilityStructDef = &spec.Struct{Name: "PowerAdjustCapabilityStruct", Fields: []spec.Field{
-	{ID: 0, Name: "PowerAdjustCapability", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "PowerAdjustStruct", Kind: spec.KindStruct, Struct: PowerAdjustStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
-	{ID: 1, Name: "Cause", Type: spec.Type{Name: "PowerAdjustReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: PowerAdjustReasonEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "PowerAdjustCapability", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "PowerAdjustStruct", Kind: spec.KindStruct, Struct: PowerAdjustStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
+	{ID: 1, Name: "Cause", Type: spec.Type{Name: "PowerAdjustReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: PowerAdjustReasonEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // PowerAdjustStruct is the PowerAdjustStruct struct.
@@ -709,10 +716,10 @@ func (v *PowerAdjustStruct) DecodeTLV(n spec.Node) error {
 
 // PowerAdjustStructDef describes PowerAdjustStruct.
 var PowerAdjustStructDef = &spec.Struct{Name: "PowerAdjustStruct", Fields: []spec.Field{
-	{ID: 0, Name: "MinPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "MaxPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min minPower", Min: &spec.Bound{Ref: "minPower"}}},
-	{ID: 2, Name: "MinDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "MaxDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min minDuration", Min: &spec.Bound{Ref: "minDuration"}}},
+	{ID: 0, Name: "MinPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "MaxPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min minPower", Min: &spec.Bound{Ref: "minPower"}}},
+	{ID: 2, Name: "MinDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "MaxDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min minDuration", Min: &spec.Bound{Ref: "minDuration"}}},
 }}
 
 // PowerAdjustReasonEnum is the PowerAdjustReasonEnum enum8.
@@ -727,9 +734,9 @@ const (
 
 // PowerAdjustReasonEnumDef describes PowerAdjustReasonEnum.
 var PowerAdjustReasonEnumDef = &spec.Enum{Name: "PowerAdjustReasonEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NoAdjustment", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "LocalOptimizationAdjustment", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "GridOptimizationAdjustment", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "NoAdjustment", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "LocalOptimizationAdjustment", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "GridOptimizationAdjustment", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // SlotAdjustmentStruct is the SlotAdjustmentStruct struct.
@@ -774,9 +781,9 @@ func (v SlotAdjustmentStruct) Clone() SlotAdjustmentStruct {
 
 // SlotAdjustmentStructDef describes SlotAdjustmentStruct.
 var SlotAdjustmentStructDef = &spec.Struct{Name: "SlotAdjustmentStruct", Fields: []spec.Field{
-	{ID: 0, Name: "SlotIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 1, Name: "NominalPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: spec.ConfName, Name: "PFR"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 2, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 0, Name: "SlotIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 1, Name: "NominalPower", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "PFR", Op: schema.ConfName, Name: "PFR"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 2, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 }}
 
 // PowerAdjustRequestRequest is the PowerAdjustRequest command payload.
@@ -1105,54 +1112,54 @@ func decodeAttrForecast(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PA", Title: "PowerAdjustment", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "PFR", Title: "PowerForecastReporting", Bit: 1, Conformance: spec.Conformance{Text: "[!PA].a, STA | PAU | FA | CON, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PA"}}}}}}}, {Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "STA"}, {Op: spec.ConfName, Name: "PAU"}}}, {Op: spec.ConfName, Name: "FA"}}}, {Op: spec.ConfName, Name: "CON"}}}, {Op: spec.ConfOptional}}}},
-		{Name: "SFR", Title: "StateForecastReporting", Bit: 2, Conformance: spec.Conformance{Text: "[!PA].a", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PA"}}}}}}}},
-		{Name: "STA", Title: "StartTimeAdjustment", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "PAU", Title: "Pausable", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "FA", Title: "ForecastAdjustment", Bit: 5, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "CON", Title: "ConstraintBasedAdjustment", Bit: 6, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "PA", Title: "PowerAdjustment", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "PFR", Title: "PowerForecastReporting", Bit: 1, Conformance: spec.Conformance{Text: "[!PA].a, STA | PAU | FA | CON, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PA"}}}}}}}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "STA"}, {Op: schema.ConfName, Name: "PAU"}}}, {Op: schema.ConfName, Name: "FA"}}}, {Op: schema.ConfName, Name: "CON"}}}, {Op: schema.ConfOptional}}}},
+		{Name: "SFR", Title: "StateForecastReporting", Bit: 2, Conformance: spec.Conformance{Text: "[!PA].a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PA"}}}}}}}},
+		{Name: "STA", Title: "StartTimeAdjustment", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "PAU", Title: "Pausable", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "FA", Title: "ForecastAdjustment", Bit: 5, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "CON", Title: "ConstraintBasedAdjustment", Bit: 6, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrEsaType, Name: "EsaType",
 			Type:        spec.Type{Name: "ESATypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ESATypeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrEsaCanGenerate, Name: "EsaCanGenerate",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrEsaState, Name: "EsaState",
 			Type:        spec.Type{Name: "ESAStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ESAStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrAbsMinPower, Name: "AbsMinPower",
 			Type:        spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrAbsMaxPower, Name: "AbsMaxPower",
 			Type:        spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "min absMinPower", Min: &spec.Bound{Ref: "absMinPower"}},
 		},
 		{
 			ID: AttrPowerAdjustmentCapability, Name: "PowerAdjustmentCapability",
 			Type:          spec.Type{Name: "PowerAdjustCapabilityStruct", Kind: spec.KindStruct, Struct: PowerAdjustCapabilityStructDef},
-			Conformance:   spec.Conformance{Text: "PA", Op: spec.ConfName, Name: "PA"},
-			Access:        spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance:   spec.Conformance{Text: "PA", Op: schema.ConfName, Name: "PA"},
+			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
 			QuietInterval: time.Second,
 			Decode:        decodeAttrPowerAdjustmentCapability,
@@ -1160,8 +1167,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrForecast, Name: "Forecast",
 			Type:          spec.Type{Name: "ForecastStruct", Kind: spec.KindStruct, Struct: ForecastStructDef},
-			Conformance:   spec.Conformance{Text: "PFR | SFR", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PFR"}, {Op: spec.ConfName, Name: "SFR"}}},
-			Access:        spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance:   spec.Conformance{Text: "PFR | SFR", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PFR"}, {Op: schema.ConfName, Name: "SFR"}}},
+			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
 			QuietInterval: time.Second,
 			Decode:        decodeAttrForecast,
@@ -1169,8 +1176,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrOptOutState, Name: "OptOutState",
 			Type:        spec.Type{Name: "OptOutStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: OptOutStateEnumDef},
-			Conformance: spec.Conformance{Text: "PA | STA | PAU | FA | CON", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PA"}, {Op: spec.ConfName, Name: "STA"}}}, {Op: spec.ConfName, Name: "PAU"}}}, {Op: spec.ConfName, Name: "FA"}}}, {Op: spec.ConfName, Name: "CON"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PA | STA | PAU | FA | CON", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PA"}, {Op: schema.ConfName, Name: "STA"}}}, {Op: schema.ConfName, Name: "PAU"}}}, {Op: schema.ConfName, Name: "FA"}}}, {Op: schema.ConfName, Name: "CON"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 	},
@@ -1178,112 +1185,112 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdPowerAdjustRequest, Name: "PowerAdjustRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "PA", Op: spec.ConfName, Name: "PA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "PA", Op: schema.ConfName, Name: "PA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Power", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 2, Name: "Cause", Type: spec.Type{Name: "AdjustmentCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AdjustmentCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Power", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "Cause", Type: spec.Type{Name: "AdjustmentCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AdjustmentCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodePowerAdjustRequestRequest,
 		},
 		{
 			ID: CmdCancelPowerAdjustRequest, Name: "CancelPowerAdjustRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "PA", Op: spec.ConfName, Name: "PA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "PA", Op: schema.ConfName, Name: "PA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeCancelPowerAdjustRequestRequest,
 		},
 		{
 			ID: CmdStartTimeAdjustRequest, Name: "StartTimeAdjustRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "STA", Op: spec.ConfName, Name: "STA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "STA", Op: schema.ConfName, Name: "STA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "RequestedStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "Cause", Type: spec.Type{Name: "AdjustmentCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AdjustmentCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "RequestedStartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "Cause", Type: spec.Type{Name: "AdjustmentCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AdjustmentCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeStartTimeAdjustRequestRequest,
 		},
 		{
 			ID: CmdPauseRequest, Name: "PauseRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "PAU", Op: spec.ConfName, Name: "PAU"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "PAU", Op: schema.ConfName, Name: "PAU"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "Cause", Type: spec.Type{Name: "AdjustmentCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AdjustmentCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "Cause", Type: spec.Type{Name: "AdjustmentCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AdjustmentCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodePauseRequestRequest,
 		},
 		{
 			ID: CmdResumeRequest, Name: "ResumeRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "PAU", Op: spec.ConfName, Name: "PAU"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "PAU", Op: schema.ConfName, Name: "PAU"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeResumeRequestRequest,
 		},
 		{
 			ID: CmdModifyForecastRequest, Name: "ModifyForecastRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "FA", Op: spec.ConfName, Name: "FA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "FA", Op: schema.ConfName, Name: "FA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ForecastId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "SlotAdjustments", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SlotAdjustmentStruct", Kind: spec.KindStruct, Struct: SlotAdjustmentStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
-				{ID: 2, Name: "Cause", Type: spec.Type{Name: "AdjustmentCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AdjustmentCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ForecastId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "SlotAdjustments", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SlotAdjustmentStruct", Kind: spec.KindStruct, Struct: SlotAdjustmentStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
+				{ID: 2, Name: "Cause", Type: spec.Type{Name: "AdjustmentCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AdjustmentCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeModifyForecastRequestRequest,
 		},
 		{
 			ID: CmdRequestConstraintBasedForecast, Name: "RequestConstraintBasedForecast", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "CON", Op: spec.ConfName, Name: "CON"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "CON", Op: schema.ConfName, Name: "CON"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Constraints", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ConstraintsStruct", Kind: spec.KindStruct, Struct: ConstraintsStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
-				{ID: 1, Name: "Cause", Type: spec.Type{Name: "AdjustmentCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AdjustmentCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Constraints", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ConstraintsStruct", Kind: spec.KindStruct, Struct: ConstraintsStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
+				{ID: 1, Name: "Cause", Type: spec.Type{Name: "AdjustmentCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AdjustmentCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRequestConstraintBasedForecastRequest,
 		},
 		{
 			ID: CmdCancelRequest, Name: "CancelRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "STA | FA | CON", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "STA"}, {Op: spec.ConfName, Name: "FA"}}}, {Op: spec.ConfName, Name: "CON"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "STA | FA | CON", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "STA"}, {Op: schema.ConfName, Name: "FA"}}}, {Op: schema.ConfName, Name: "CON"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeCancelRequestRequest,
 		},
 	},
 	Events: []spec.Event{
 		{
 			ID: EventPowerAdjustStart, Name: "PowerAdjustStart", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "PA", Op: spec.ConfName, Name: "PA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PA", Op: schema.ConfName, Name: "PA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodePowerAdjustStartEvent,
 		},
 		{
 			ID: EventPowerAdjustEnd, Name: "PowerAdjustEnd", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "PA", Op: spec.ConfName, Name: "PA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PA", Op: schema.ConfName, Name: "PA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Cause", Type: spec.Type{Name: "CauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: CauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "EnergyUse", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Cause", Type: spec.Type{Name: "CauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: CauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "EnergyUse", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodePowerAdjustEndEvent,
 		},
 		{
 			ID: EventPaused, Name: "Paused", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "PAU", Op: spec.ConfName, Name: "PAU"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PAU", Op: schema.ConfName, Name: "PAU"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodePausedEvent,
 		},
 		{
 			ID: EventResumed, Name: "Resumed", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "PAU", Op: spec.ConfName, Name: "PAU"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PAU", Op: schema.ConfName, Name: "PAU"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Cause", Type: spec.Type{Name: "CauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: CauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Cause", Type: spec.Type{Name: "CauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: CauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeResumedEvent,
 		},

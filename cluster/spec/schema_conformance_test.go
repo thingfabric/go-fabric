@@ -26,7 +26,7 @@ func TestConformanceFromSchema(t *testing.T) {
 		{Op: "O"},
 	}}
 	c := spec.ConformanceFromSchema(in)
-	if c.Text != in.Text || c.Op != spec.ConfOtherwise || len(c.Args) != 3 || c.Args[1].Choice == nil || !c.Args[1].Choice.OrMore {
+	if c.Text != in.Text || c.Op != schema.ConfOtherwise || len(c.Args) != 3 || c.Args[1].Choice == nil || !c.Args[1].Choice.OrMore {
 		t.Fatalf("converted = %+v", c)
 	}
 	known := set("TimeSyncWithClientCond", "TlsCertificatesCond", "TlsClientCond")

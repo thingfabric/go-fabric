@@ -16,6 +16,7 @@ package threadborderroutermanagement
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -52,6 +53,12 @@ type Feature uint32
 const (
 	FeaturePanChange Feature = 1 << 0 // PC, O
 )
+
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the ThreadBorderRouterManagement cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 
 // GetActiveDatasetRequestRequest is the GetActiveDatasetRequest command payload.
 type GetActiveDatasetRequestRequest struct{}
@@ -223,49 +230,49 @@ func decodeSetPendingDatasetRequestRequest(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PC", Title: "PanChange", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "PC", Title: "PanChange", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrBorderRouterName, Name: "BorderRouterName",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "1 to 63", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 63}},
 		},
 		{
 			ID: AttrBorderAgentId, Name: "BorderAgentId",
 			Type:        spec.Type{Name: "octstr", Kind: spec.KindBytes},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}},
 		},
 		{
 			ID: AttrThreadVersion, Name: "ThreadVersion",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrInterfaceEnabled, Name: "InterfaceEnabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrActiveDatasetTimestamp, Name: "ActiveDatasetTimestamp",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 		},
 		{
 			ID: AttrPendingDatasetTimestamp, Name: "PendingDatasetTimestamp",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 		},
 	},
@@ -273,44 +280,44 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdGetActiveDatasetRequest, Name: "GetActiveDatasetRequest", Direction: spec.Request,
 			Response:    "DatasetResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Decode:      decodeGetActiveDatasetRequestRequest,
 		},
 		{
 			ID: CmdGetPendingDatasetRequest, Name: "GetPendingDatasetRequest", Direction: spec.Request,
 			Response:    "DatasetResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Decode:      decodeGetPendingDatasetRequestRequest,
 		},
 		{
 			ID: CmdDatasetResponse, Name: "DatasetResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Dataset", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Secret: true},
+				{ID: 0, Name: "Dataset", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Secret: true},
 			},
 			Decode: decodeDatasetResponse,
 		},
 		{
 			ID: CmdSetActiveDatasetRequest, Name: "SetActiveDatasetRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Timed: true},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActiveDataset", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Secret: true},
-				{ID: 1, Name: "Breadcrumb", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "ActiveDataset", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Secret: true},
+				{ID: 1, Name: "Breadcrumb", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeSetActiveDatasetRequestRequest,
 		},
 		{
 			ID: CmdSetPendingDatasetRequest, Name: "SetPendingDatasetRequest", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "PC", Op: spec.ConfName, Name: "PC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Timed: true},
+			Conformance: spec.Conformance{Text: "PC", Op: schema.ConfName, Name: "PC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PendingDataset", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Secret: true},
+				{ID: 0, Name: "PendingDataset", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Secret: true},
 			},
 			Decode: decodeSetPendingDatasetRequestRequest,
 		},

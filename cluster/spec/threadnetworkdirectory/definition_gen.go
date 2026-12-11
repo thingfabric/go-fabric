@@ -16,6 +16,7 @@ package threadnetworkdirectory
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -87,10 +88,10 @@ func (v ThreadNetworkStruct) Clone() ThreadNetworkStruct {
 
 // ThreadNetworkStructDef describes ThreadNetworkStruct.
 var ThreadNetworkStructDef = &spec.Struct{Name: "ThreadNetworkStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ExtendedPanId", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "8", Value: &spec.Bound{Int: 8}}},
-	{ID: 1, Name: "NetworkName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
-	{ID: 2, Name: "Channel", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "ActiveTimestamp", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "ExtendedPanId", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "8", Value: &spec.Bound{Int: 8}}},
+	{ID: 1, Name: "NetworkName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
+	{ID: 2, Name: "Channel", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "ActiveTimestamp", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // AddNetworkRequest is the AddNetwork command payload.
@@ -266,16 +267,16 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrPreferredExtendedPanId, Name: "PreferredExtendedPanId",
 			Type:        spec.Type{Name: "octstr", Kind: spec.KindBytes},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "8", Value: &spec.Bound{Int: 8}},
 		},
 		{
 			ID: AttrThreadNetworks, Name: "ThreadNetworks",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ThreadNetworkStruct", Kind: spec.KindStruct, Struct: ThreadNetworkStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max threadNetworkTableSize", Max: &spec.Bound{Ref: "threadNetworkTableSize"}},
 			Decode:      decodeAttrThreadNetworks,
@@ -283,8 +284,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrThreadNetworkTableSize, Name: "ThreadNetworkTableSize",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
@@ -293,39 +294,39 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdAddNetwork, Name: "AddNetwork", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Timed: true},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "OperationalDataset", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Secret: true},
+				{ID: 0, Name: "OperationalDataset", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Secret: true},
 			},
 			Decode: decodeAddNetworkRequest,
 		},
 		{
 			ID: CmdRemoveNetwork, Name: "RemoveNetwork", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Timed: true},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ExtendedPanId", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "8", Value: &spec.Bound{Int: 8}}},
+				{ID: 0, Name: "ExtendedPanId", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "8", Value: &spec.Bound{Int: 8}}},
 			},
 			Decode: decodeRemoveNetworkRequest,
 		},
 		{
 			ID: CmdGetOperationalDataset, Name: "GetOperationalDataset", Direction: spec.Request,
 			Response:    "OperationalDatasetResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ExtendedPanId", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "8", Value: &spec.Bound{Int: 8}}},
+				{ID: 0, Name: "ExtendedPanId", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "8", Value: &spec.Bound{Int: 8}}},
 			},
 			Decode: decodeGetOperationalDatasetRequest,
 		},
 		{
 			ID: CmdOperationalDatasetResponse, Name: "OperationalDatasetResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "OperationalDataset", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Secret: true},
+				{ID: 0, Name: "OperationalDataset", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Secret: true},
 			},
 			Decode: decodeOperationalDatasetResponse,
 		},

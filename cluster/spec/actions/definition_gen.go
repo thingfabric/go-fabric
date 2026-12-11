@@ -16,6 +16,7 @@ package actions
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -66,8 +67,8 @@ const (
 
 // ActionErrorEnumDef describes ActionErrorEnum.
 var ActionErrorEnumDef = &spec.Enum{Name: "ActionErrorEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Interrupted", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Interrupted", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ActionStateEnum is the ActionStateEnum enum8.
@@ -83,10 +84,10 @@ const (
 
 // ActionStateEnumDef describes ActionStateEnum.
 var ActionStateEnumDef = &spec.Enum{Name: "ActionStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Inactive", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Active", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Paused", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Disabled", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Inactive", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Active", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Paused", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Disabled", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ActionStruct is the ActionStruct struct.
@@ -125,12 +126,12 @@ func (v *ActionStruct) DecodeTLV(n spec.Node) error {
 
 // ActionStructDef describes ActionStruct.
 var ActionStructDef = &spec.Struct{Name: "ActionStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128{32}", Max: &spec.Bound{Int: 128}, CpMax: 32}},
-	{ID: 2, Name: "Type", Type: spec.Type{Name: "ActionTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "EndpointListId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 4, Name: "SupportedCommands", Type: spec.Type{Name: "CommandBits", Kind: spec.KindBitmap, Bits: 16, Bitmap: CommandBitsDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 4095", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 4095}}},
-	{ID: 5, Name: "State", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128{32}", Max: &spec.Bound{Int: 128}, CpMax: 32}},
+	{ID: 2, Name: "Type", Type: spec.Type{Name: "ActionTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "EndpointListId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 4, Name: "SupportedCommands", Type: spec.Type{Name: "CommandBits", Kind: spec.KindBitmap, Bits: 16, Bitmap: CommandBitsDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 4095", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 4095}}},
+	{ID: 5, Name: "State", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ActionTypeEnum is the ActionTypeEnum enum8.
@@ -149,13 +150,13 @@ const (
 
 // ActionTypeEnumDef describes ActionTypeEnum.
 var ActionTypeEnumDef = &spec.Enum{Name: "ActionTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Other", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Scene", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Sequence", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Automation", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Exception", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "Notification", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "Alarm", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Other", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Scene", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Sequence", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Automation", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Exception", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Notification", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "Alarm", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // CommandBits is the CommandBits map16.
@@ -239,10 +240,10 @@ func (v EndpointListStruct) Clone() EndpointListStruct {
 
 // EndpointListStructDef describes EndpointListStruct.
 var EndpointListStructDef = &spec.Struct{Name: "EndpointListStruct", Fields: []spec.Field{
-	{ID: 0, Name: "EndpointListId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128{32}", Max: &spec.Bound{Int: 128}, CpMax: 32}},
-	{ID: 2, Name: "Type", Type: spec.Type{Name: "EndpointListTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: EndpointListTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "Endpoints", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
+	{ID: 0, Name: "EndpointListId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128{32}", Max: &spec.Bound{Int: 128}, CpMax: 32}},
+	{ID: 2, Name: "Type", Type: spec.Type{Name: "EndpointListTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: EndpointListTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "Endpoints", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 }}
 
 // EndpointListTypeEnum is the EndpointListTypeEnum enum8.
@@ -257,9 +258,9 @@ const (
 
 // EndpointListTypeEnumDef describes EndpointListTypeEnum.
 var EndpointListTypeEnumDef = &spec.Enum{Name: "EndpointListTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Other", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Room", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Zone", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Other", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Room", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Zone", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // InstantActionRequest is the InstantAction command payload.
@@ -847,8 +848,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrActionList, Name: "ActionList",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ActionStruct", Kind: spec.KindStruct, Struct: ActionStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}},
 			Default:     spec.EmptyListDefault{},
 			Decode:      decodeAttrActionList,
@@ -856,8 +857,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrEndpointLists, Name: "EndpointLists",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "EndpointListStruct", Kind: spec.KindStruct, Struct: EndpointListStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}},
 			Default:     spec.EmptyListDefault{},
 			Decode:      decodeAttrEndpointLists,
@@ -865,8 +866,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSetupUrl, Name: "SetupUrl",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 512", Max: &spec.Bound{Int: 512}},
 		},
 	},
@@ -874,137 +875,137 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdInstantAction, Name: "InstantAction", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeInstantActionRequest,
 		},
 		{
 			ID: CmdInstantActionWithTransition, Name: "InstantActionWithTransition", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeInstantActionWithTransitionRequest,
 		},
 		{
 			ID: CmdStartAction, Name: "StartAction", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeStartActionRequest,
 		},
 		{
 			ID: CmdStartActionWithDuration, Name: "StartActionWithDuration", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-				{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeStartActionWithDurationRequest,
 		},
 		{
 			ID: CmdStopAction, Name: "StopAction", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeStopActionRequest,
 		},
 		{
 			ID: CmdPauseAction, Name: "PauseAction", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodePauseActionRequest,
 		},
 		{
 			ID: CmdPauseActionWithDuration, Name: "PauseActionWithDuration", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-				{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodePauseActionWithDurationRequest,
 		},
 		{
 			ID: CmdResumeAction, Name: "ResumeAction", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeResumeActionRequest,
 		},
 		{
 			ID: CmdEnableAction, Name: "EnableAction", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeEnableActionRequest,
 		},
 		{
 			ID: CmdEnableActionWithDuration, Name: "EnableActionWithDuration", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-				{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeEnableActionWithDurationRequest,
 		},
 		{
 			ID: CmdDisableAction, Name: "DisableAction", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeDisableActionRequest,
 		},
 		{
 			ID: CmdDisableActionWithDuration, Name: "DisableActionWithDuration", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-				{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeDisableActionWithDurationRequest,
 		},
@@ -1012,24 +1013,24 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventStateChanged, Name: "StateChanged", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "NewState", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "NewState", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeStateChangedEvent,
 		},
 		{
 			ID: EventActionFailed, Name: "ActionFailed", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "NewState", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 3, Name: "Error", Type: spec.Type{Name: "ActionErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionErrorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "NewState", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "Error", Type: spec.Type{Name: "ActionErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionErrorEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeActionFailedEvent,
 		},

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -233,11 +234,11 @@ func TestStructureBridge(t *testing.T) {
 		t.Fatalf("tree %s", got)
 	}
 	root := n.Endpoint(0)
-	if _, ok := root.DeviceRevision(); ok || root.Name() != "RootNode" || root.Classification() != "node" || !root.Installed() {
+	if _, ok := root.DeviceRevision(); ok || root.Name() != "RootNode" || root.Classification() != schema.DeviceClassNode || !root.Installed() {
 		t.Fatal("root")
 	}
 	plug := n.Endpoint(2)
-	if rev, ok := plug.DeviceRevision(); !ok || rev != 1 || plug.Name() != "OnOffPlugInUnit" || plug.Classification() != "simple" {
+	if rev, ok := plug.DeviceRevision(); !ok || rev != 1 || plug.Name() != "OnOffPlugInUnit" || plug.Classification() != schema.DeviceClassSimple {
 		t.Fatalf("plug %s %d", plug.Name(), rev)
 	}
 	if c := plug.Cluster(onoff.ClusterID); c == nil || c.Definition() == nil || !c.Supports(onoff.AttrOnOff) || len(plug.Clusters()) != 3 {

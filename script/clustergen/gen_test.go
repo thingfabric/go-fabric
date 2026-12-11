@@ -324,7 +324,7 @@ func TestLiterals(t *testing.T) {
 	if got := accessText(&access{RW: "RW", Fabric: "F", ReadPriv: "V", WritePriv: "M", Timed: true}); got != "RW F VM T" {
 		t.Errorf("accessText %q", got)
 	}
-	if got := accessLiteral(&access{Fabric: "S", Timed: true}); got != `spec.Access{Fabric: "S", Timed: true}` {
+	if got := accessLiteral(&access{Fabric: "S", Timed: true}); got != "spec.Access{Fabric: spec.FabricSensitive, Timed: true}" {
 		t.Errorf("accessLiteral %q", got)
 	}
 	if confLiteral(nil) != "spec.Conformance{}" || confText(nil) != "O" || confComment(nil) != "" || confField(nil) != "" {

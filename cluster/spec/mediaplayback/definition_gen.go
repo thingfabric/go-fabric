@@ -16,6 +16,7 @@ package mediaplayback
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -77,6 +78,12 @@ const (
 	FeatureAudioAdvance  Feature = 1 << 4 // AA, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the MediaPlayback cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // CharacteristicEnum is the CharacteristicEnum enum8.
 type CharacteristicEnum uint8
 
@@ -104,24 +111,24 @@ const (
 
 // CharacteristicEnumDef describes CharacteristicEnum.
 var CharacteristicEnumDef = &spec.Enum{Name: "CharacteristicEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "ForcedSubtitles", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "DescribesVideo", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "EasyToRead", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "FrameBased", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "MainProgram", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "OriginalContent", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "VoiceOverTranslation", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 7, Name: "Caption", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 8, Name: "Subtitle", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 9, Name: "Alternate", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 10, Name: "Supplementary", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 11, Name: "Commentary", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 12, Name: "DubbedTranslation", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 13, Name: "Description", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 14, Name: "Metadata", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 15, Name: "EnhancedAudioIntelligibility", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 16, Name: "Emergency", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 17, Name: "Karaoke", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "ForcedSubtitles", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "DescribesVideo", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "EasyToRead", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "FrameBased", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "MainProgram", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "OriginalContent", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "VoiceOverTranslation", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "Caption", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "Subtitle", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "Alternate", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "Supplementary", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 11, Name: "Commentary", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 12, Name: "DubbedTranslation", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 13, Name: "Description", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 14, Name: "Metadata", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 15, Name: "EnhancedAudioIntelligibility", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 16, Name: "Emergency", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 17, Name: "Karaoke", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // PlaybackPositionStruct is the PlaybackPositionStruct struct.
@@ -148,8 +155,8 @@ func (v *PlaybackPositionStruct) DecodeTLV(n spec.Node) error {
 
 // PlaybackPositionStructDef describes PlaybackPositionStruct.
 var PlaybackPositionStructDef = &spec.Struct{Name: "PlaybackPositionStruct", Fields: []spec.Field{
-	{ID: 0, Name: "UpdatedAt", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Position", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "UpdatedAt", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Position", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // PlaybackStateEnum is the PlaybackStateEnum enum8.
@@ -165,10 +172,10 @@ const (
 
 // PlaybackStateEnumDef describes PlaybackStateEnum.
 var PlaybackStateEnumDef = &spec.Enum{Name: "PlaybackStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Playing", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Paused", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "NotPlaying", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Buffering", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Playing", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Paused", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "NotPlaying", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Buffering", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // StatusEnum is the StatusEnum enum8.
@@ -186,12 +193,12 @@ const (
 
 // StatusEnumDef describes StatusEnum.
 var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Success", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "InvalidStateForCommand", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "NotAllowed", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "NotActive", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "SpeedOutOfRange", Conformance: spec.Conformance{Text: "VS", Op: spec.ConfName, Name: "VS"}},
-	{Value: 5, Name: "SeekOutOfRange", Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"}},
+	{Value: 0, Name: "Success", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "InvalidStateForCommand", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "NotAllowed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "NotActive", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "SpeedOutOfRange", Conformance: spec.Conformance{Text: "VS", Op: schema.ConfName, Name: "VS"}},
+	{Value: 5, Name: "SeekOutOfRange", Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}},
 }}
 
 // TrackAttributesStruct is the TrackAttributesStruct struct.
@@ -250,9 +257,9 @@ func (v TrackAttributesStruct) Clone() TrackAttributesStruct {
 
 // TrackAttributesStructDef describes TrackAttributesStruct.
 var TrackAttributesStructDef = &spec.Struct{Name: "TrackAttributesStruct", Fields: []spec.Field{
-	{ID: 0, Name: "LanguageCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 1, Name: "Characteristics", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CharacteristicEnum", Kind: spec.KindEnum, Bits: 8, Enum: CharacteristicEnumDef}}}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-	{ID: 2, Name: "DisplayName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}, Default: spec.NullDefault{}},
+	{ID: 0, Name: "LanguageCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+	{ID: 1, Name: "Characteristics", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CharacteristicEnum", Kind: spec.KindEnum, Bits: 8, Enum: CharacteristicEnumDef}}}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+	{ID: 2, Name: "DisplayName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}, Default: spec.NullDefault{}},
 }}
 
 // TrackStruct is the TrackStruct struct.
@@ -288,8 +295,8 @@ func (v TrackStruct) Clone() TrackStruct {
 
 // TrackStructDef describes TrackStruct.
 var TrackStructDef = &spec.Struct{Name: "TrackStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Id", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 1, Name: "TrackAttributes", Type: spec.Type{Name: "TrackAttributesStruct", Kind: spec.KindStruct, Struct: TrackAttributesStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "Id", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+	{ID: 1, Name: "TrackAttributes", Type: spec.Type{Name: "TrackAttributesStruct", Kind: spec.KindStruct, Struct: TrackAttributesStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // PlayRequest is the Play command payload.
@@ -802,25 +809,25 @@ func decodeAttrAvailableTextTracks(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "AS", Title: "AdvancedSeek", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "VS", Title: "VariableSpeed", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "TT", Title: "TextTracks", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "AT", Title: "AudioTracks", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "AA", Title: "AudioAdvance", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "AS", Title: "AdvancedSeek", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "VS", Title: "VariableSpeed", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "TT", Title: "TextTracks", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "AT", Title: "AudioTracks", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "AA", Title: "AudioAdvance", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrCurrentState, Name: "CurrentState",
 			Type:        spec.Type{Name: "PlaybackStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: PlaybackStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrStartTime, Name: "StartTime",
 			Type:        spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -828,8 +835,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrDuration, Name: "Duration",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -837,8 +844,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSampledPosition, Name: "SampledPosition",
 			Type:        spec.Type{Name: "PlaybackPositionStruct", Kind: spec.KindStruct, Struct: PlaybackPositionStructDef},
-			Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -847,16 +854,16 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrPlaybackSpeed, Name: "PlaybackSpeed",
 			Type:        spec.Type{Name: "single", Kind: spec.KindFloat32},
-			Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrSeekRangeEnd, Name: "SeekRangeEnd",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -864,8 +871,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSeekRangeStart, Name: "SeekRangeStart",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -873,8 +880,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrActiveAudioTrack, Name: "ActiveAudioTrack",
 			Type:        spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: TrackStructDef},
-			Conformance: spec.Conformance{Text: "AT", Op: spec.ConfName, Name: "AT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "AT", Op: schema.ConfName, Name: "AT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -883,8 +890,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrAvailableAudioTracks, Name: "AvailableAudioTracks",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: TrackStructDef}}},
-			Conformance: spec.Conformance{Text: "AT", Op: spec.ConfName, Name: "AT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "AT", Op: schema.ConfName, Name: "AT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -893,8 +900,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrActiveTextTrack, Name: "ActiveTextTrack",
 			Type:        spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: TrackStructDef},
-			Conformance: spec.Conformance{Text: "TT", Op: spec.ConfName, Name: "TT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TT", Op: schema.ConfName, Name: "TT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -903,8 +910,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrAvailableTextTracks, Name: "AvailableTextTracks",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: TrackStructDef}}},
-			Conformance: spec.Conformance{Text: "TT", Op: spec.ConfName, Name: "TT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TT", Op: schema.ConfName, Name: "TT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -915,149 +922,149 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdPlay, Name: "Play", Direction: spec.Request,
 			Response:    "PlaybackResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodePlayRequest,
 		},
 		{
 			ID: CmdPause, Name: "Pause", Direction: spec.Request,
 			Response:    "PlaybackResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodePauseRequest,
 		},
 		{
 			ID: CmdStop, Name: "Stop", Direction: spec.Request,
 			Response:    "PlaybackResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeStopRequest,
 		},
 		{
 			ID: CmdStartOver, Name: "StartOver", Direction: spec.Request,
 			Response:    "PlaybackResponse",
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeStartOverRequest,
 		},
 		{
 			ID: CmdPrevious, Name: "Previous", Direction: spec.Request,
 			Response:    "PlaybackResponse",
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodePreviousRequest,
 		},
 		{
 			ID: CmdNext, Name: "Next", Direction: spec.Request,
 			Response:    "PlaybackResponse",
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeNextRequest,
 		},
 		{
 			ID: CmdRewind, Name: "Rewind", Direction: spec.Request,
 			Response:    "PlaybackResponse",
-			Conformance: spec.Conformance{Text: "VS", Op: spec.ConfName, Name: "VS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "VS", Op: schema.ConfName, Name: "VS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "AA", Op: spec.ConfName, Name: "AA"}, Default: false},
+				{ID: 0, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "AA", Op: schema.ConfName, Name: "AA"}, Default: false},
 			},
 			Decode: decodeRewindRequest,
 		},
 		{
 			ID: CmdFastForward, Name: "FastForward", Direction: spec.Request,
 			Response:    "PlaybackResponse",
-			Conformance: spec.Conformance{Text: "VS", Op: spec.ConfName, Name: "VS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "VS", Op: schema.ConfName, Name: "VS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "AA", Op: spec.ConfName, Name: "AA"}, Default: false},
+				{ID: 0, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "AA", Op: schema.ConfName, Name: "AA"}, Default: false},
 			},
 			Decode: decodeFastForwardRequest,
 		},
 		{
 			ID: CmdSkipForward, Name: "SkipForward", Direction: spec.Request,
 			Response:    "PlaybackResponse",
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "DeltaPositionMilliseconds", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "DeltaPositionMilliseconds", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSkipForwardRequest,
 		},
 		{
 			ID: CmdSkipBackward, Name: "SkipBackward", Direction: spec.Request,
 			Response:    "PlaybackResponse",
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "DeltaPositionMilliseconds", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "DeltaPositionMilliseconds", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSkipBackwardRequest,
 		},
 		{
 			ID: CmdPlaybackResponse, Name: "PlaybackResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodePlaybackResponse,
 		},
 		{
 			ID: CmdSeek, Name: "Seek", Direction: spec.Request,
 			Response:    "PlaybackResponse",
-			Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Position", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Position", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSeekRequest,
 		},
 		{
 			ID: CmdActivateAudioTrack, Name: "ActivateAudioTrack", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "AT", Op: spec.ConfName, Name: "AT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "AT", Op: schema.ConfName, Name: "AT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TrackId", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-				{ID: 1, Name: "AudioOutputIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "AT", Op: spec.ConfName, Name: "AT"}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "TrackId", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+				{ID: 1, Name: "AudioOutputIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "AT", Op: schema.ConfName, Name: "AT"}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeActivateAudioTrackRequest,
 		},
 		{
 			ID: CmdActivateTextTrack, Name: "ActivateTextTrack", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "TT", Op: spec.ConfName, Name: "TT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "TT", Op: schema.ConfName, Name: "TT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TrackId", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+				{ID: 0, Name: "TrackId", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 			},
 			Decode: decodeActivateTextTrackRequest,
 		},
 		{
 			ID: CmdDeactivateTextTrack, Name: "DeactivateTextTrack", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "TT", Op: spec.ConfName, Name: "TT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "TT", Op: schema.ConfName, Name: "TT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeDeactivateTextTrackRequest,
 		},
 	},
 	Events: []spec.Event{
 		{
 			ID: EventStateChanged, Name: "StateChanged", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CurrentState", Type: spec.Type{Name: "PlaybackStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: PlaybackStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "StartTime", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 3, Name: "SampledPosition", Type: spec.Type{Name: "PlaybackPositionStruct", Kind: spec.KindStruct, Struct: PlaybackPositionStructDef}, Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 4, Name: "PlaybackSpeed", Type: spec.Type{Name: "single", Kind: spec.KindFloat32}, Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 5, Name: "SeekRangeEnd", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 6, Name: "SeekRangeStart", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "AS", Op: spec.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 7, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 900", Max: &spec.Bound{Int: 900}}},
-				{ID: 8, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "AA", Op: spec.ConfName, Name: "AA"}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: false},
+				{ID: 0, Name: "CurrentState", Type: spec.Type{Name: "PlaybackStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: PlaybackStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "StartTime", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "SampledPosition", Type: spec.Type{Name: "PlaybackPositionStruct", Kind: spec.KindStruct, Struct: PlaybackPositionStructDef}, Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "PlaybackSpeed", Type: spec.Type{Name: "single", Kind: spec.KindFloat32}, Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 5, Name: "SeekRangeEnd", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 6, Name: "SeekRangeStart", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 7, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 900", Max: &spec.Bound{Int: 900}}},
+				{ID: 8, Name: "AudioAdvanceUnmuted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "AA", Op: schema.ConfName, Name: "AA"}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: false},
 			},
 			Decode: decodeStateChangedEvent,
 		},

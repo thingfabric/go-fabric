@@ -8,16 +8,17 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/internal/valuejson"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // encodeField is a struct field of every kind the fallbacks cover, plus an
 // optional member that is not nullable and one that is.
 func encodeField() *spec.Field {
 	inner := &spec.Struct{Fields: []spec.Field{
-		{ID: 0, Name: "Depth", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: spec.ConfMandatory}},
+		{ID: 0, Name: "Depth", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
 	}}
-	m := spec.Conformance{Op: spec.ConfMandatory}
-	o := spec.Conformance{Op: spec.ConfOptional}
+	m := spec.Conformance{Op: schema.ConfMandatory}
+	o := spec.Conformance{Op: schema.ConfOptional}
 	return &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{
 		{ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: m},
 		{ID: 1, Name: "On", Type: spec.Type{Kind: spec.KindBool}, Conformance: m},
@@ -89,12 +90,12 @@ func TestEncodeWithoutFill(t *testing.T) {
 // stated null default is null.
 func TestEncodeEnumHasNoFallback(t *testing.T) {
 	t.Parallel()
-	enum := spec.Field{ID: 0, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8}, Conformance: spec.Conformance{Op: spec.ConfMandatory}}
+	enum := spec.Field{ID: 0, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}}
 	f := &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{
 		enum,
-		{ID: 1, Name: "Sub", Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{enum}}}, Conformance: spec.Conformance{Op: spec.ConfMandatory}},
-		{ID: 2, Name: "Untyped", Type: spec.Type{Kind: spec.KindStruct}, Conformance: spec.Conformance{Op: spec.ConfMandatory}},
-		{ID: 3, Name: "Flags", Type: spec.Type{Kind: spec.KindBitmap, Bits: 8}, Conformance: spec.Conformance{Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+		{ID: 1, Name: "Sub", Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: []spec.Field{enum}}}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
+		{ID: 2, Name: "Untyped", Type: spec.Type{Kind: spec.KindStruct}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
+		{ID: 3, Name: "Flags", Type: spec.Type{Kind: spec.KindBitmap, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 	}}}}
 	if _, err := valuejson.Encode(f, []byte(`{}`), true); err == nil {
 		t.Fatal("an enum without a fallback was filled")

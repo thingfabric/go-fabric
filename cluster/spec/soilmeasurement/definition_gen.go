@@ -16,6 +16,7 @@ package soilmeasurement
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -83,11 +84,11 @@ func (v MeasurementAccuracyStruct) Clone() MeasurementAccuracyStruct {
 
 // MeasurementAccuracyStructDef describes MeasurementAccuracyStruct.
 var MeasurementAccuracyStructDef = &spec.Struct{Name: "MeasurementAccuracyStruct", Fields: []spec.Field{
-	{ID: 0, Name: "MeasurementType", Type: spec.Type{Name: "MeasurementTypeEnum", Kind: spec.KindEnum, Bits: 16, Enum: MeasurementTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Measured", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "MinMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
-	{ID: 3, Name: "MaxMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
-	{ID: 4, Name: "AccuracyRanges", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MeasurementAccuracyRangeStruct", Kind: spec.KindStruct, Struct: MeasurementAccuracyRangeStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 0, Name: "MeasurementType", Type: spec.Type{Name: "MeasurementTypeEnum", Kind: spec.KindEnum, Bits: 16, Enum: MeasurementTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Measured", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "MinMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
+	{ID: 3, Name: "MaxMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
+	{ID: 4, Name: "AccuracyRanges", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MeasurementAccuracyRangeStruct", Kind: spec.KindStruct, Struct: MeasurementAccuracyRangeStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
 
 // MeasurementTypeEnum is the MeasurementTypeEnum enum16.
@@ -117,24 +118,24 @@ const (
 
 // MeasurementTypeEnumDef describes MeasurementTypeEnum.
 var MeasurementTypeEnumDef = &spec.Enum{Name: "MeasurementTypeEnum", Bits: 16, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Voltage", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "ActiveCurrent", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "ReactiveCurrent", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "ApparentCurrent", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "ActivePower", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "ReactivePower", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 7, Name: "ApparentPower", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 8, Name: "RmsVoltage", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 9, Name: "RmsCurrent", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 10, Name: "RmsPower", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 11, Name: "Frequency", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 12, Name: "PowerFactor", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 13, Name: "NeutralCurrent", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 14, Name: "ElectricalEnergy", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 15, Name: "ReactiveEnergy", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 16, Name: "ApparentEnergy", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 17, Name: "SoilMoisture", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Voltage", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "ActiveCurrent", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "ReactiveCurrent", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "ApparentCurrent", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "ActivePower", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "ReactivePower", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "ApparentPower", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "RmsVoltage", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "RmsCurrent", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "RmsPower", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 11, Name: "Frequency", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 12, Name: "PowerFactor", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 13, Name: "NeutralCurrent", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 14, Name: "ElectricalEnergy", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 15, Name: "ReactiveEnergy", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 16, Name: "ApparentEnergy", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 17, Name: "SoilMoisture", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // MeasurementAccuracyRangeStruct is the MeasurementAccuracyRangeStruct struct.
@@ -229,14 +230,14 @@ func (v MeasurementAccuracyRangeStruct) Clone() MeasurementAccuracyRangeStruct {
 
 // MeasurementAccuracyRangeStructDef describes MeasurementAccuracyRangeStruct.
 var MeasurementAccuracyRangeStructDef = &spec.Struct{Name: "MeasurementAccuracyRangeStruct", Fields: []spec.Field{
-	{ID: 0, Name: "RangeMin", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
-	{ID: 1, Name: "RangeMax", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
-	{ID: 2, Name: "PercentMax", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}}},
-	{ID: 3, Name: "PercentMin", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "[PercentMax]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PercentMax"}}}, Constraint: spec.Constraint{Text: "max percentTypical", Max: &spec.Bound{Ref: "percentTypical"}}},
-	{ID: 4, Name: "PercentTypical", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "[PercentMin]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PercentMin"}}}, Constraint: spec.Constraint{Text: "percentMin to percentMax", Min: &spec.Bound{Ref: "percentMin"}, Max: &spec.Bound{Ref: "percentMax"}}},
-	{ID: 5, Name: "FixedMax", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "max (2^62) - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"^\",\"lhs\":2,\"rhs\":62},\"rhs\":1}"}}},
-	{ID: 6, Name: "FixedMin", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "[FixedMax]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "FixedMax"}}}, Constraint: spec.Constraint{Text: "max fixedMax", Max: &spec.Bound{Ref: "fixedMax"}}},
-	{ID: 7, Name: "FixedTypical", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "[FixedMin]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "FixedMin"}}}, Constraint: spec.Constraint{Text: "fixedMin to fixedMax", Min: &spec.Bound{Ref: "fixedMin"}, Max: &spec.Bound{Ref: "fixedMax"}}},
+	{ID: 0, Name: "RangeMin", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
+	{ID: 1, Name: "RangeMax", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":-2,\"rhs\":62}"}, Max: &spec.Bound{Expr: "{\"type\":\"^\",\"lhs\":2,\"rhs\":62}"}}},
+	{ID: 2, Name: "PercentMax", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}}},
+	{ID: 3, Name: "PercentMin", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "[PercentMax]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PercentMax"}}}, Constraint: spec.Constraint{Text: "max percentTypical", Max: &spec.Bound{Ref: "percentTypical"}}},
+	{ID: 4, Name: "PercentTypical", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "[PercentMin]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PercentMin"}}}, Constraint: spec.Constraint{Text: "percentMin to percentMax", Min: &spec.Bound{Ref: "percentMin"}, Max: &spec.Bound{Ref: "percentMax"}}},
+	{ID: 5, Name: "FixedMax", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "max (2^62) - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"^\",\"lhs\":2,\"rhs\":62},\"rhs\":1}"}}},
+	{ID: 6, Name: "FixedMin", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "[FixedMax]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "FixedMax"}}}, Constraint: spec.Constraint{Text: "max fixedMax", Max: &spec.Bound{Ref: "fixedMax"}}},
+	{ID: 7, Name: "FixedTypical", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "[FixedMin]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "FixedMin"}}}, Constraint: spec.Constraint{Text: "fixedMin to fixedMax", Min: &spec.Bound{Ref: "fixedMin"}, Max: &spec.Bound{Ref: "fixedMax"}}},
 }}
 
 func decodeAttrSoilMoistureMeasurementLimits(n spec.Node) (any, error) {
@@ -250,16 +251,16 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSoilMoistureMeasurementLimits, Name: "SoilMoistureMeasurementLimits",
 			Type:        spec.Type{Name: "MeasurementAccuracyStruct", Kind: spec.KindStruct, Struct: MeasurementAccuracyStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Decode:      decodeAttrSoilMoistureMeasurementLimits,
 		},
 		{
 			ID: AttrSoilMoistureMeasuredValue, Name: "SoilMoistureMeasuredValue",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "soilMoistureMeasurementLimits.minMeasuredValue to soilMoistureMeasurementLimits.maxMeasuredValue", Min: &spec.Bound{Expr: "{\"type\":\".\",\"lhs\":{\"type\":\"reference\",\"name\":\"soilMoistureMeasurementLimits\"},\"rhs\":{\"type\":\"reference\",\"name\":\"minMeasuredValue\"}}"}, Max: &spec.Bound{Expr: "{\"type\":\".\",\"lhs\":{\"type\":\"reference\",\"name\":\"soilMoistureMeasurementLimits\"},\"rhs\":{\"type\":\"reference\",\"name\":\"maxMeasuredValue\"}}"}},
 		},

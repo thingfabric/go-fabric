@@ -44,7 +44,7 @@ func FabricSensitiveLists(def *spec.Cluster) []FabricSensitiveList {
 	var out []FabricSensitiveList
 	for i := range def.Attributes {
 		a := &def.Attributes[i]
-		if a.Access.Fabric == "" || a.Type.Kind != spec.KindList || a.Type.Entry == nil {
+		if a.Access.Fabric == spec.FabricUnaware || a.Type.Kind != spec.KindList || a.Type.Entry == nil {
 			continue
 		}
 		st := a.Type.Entry.Type.Struct
@@ -57,7 +57,7 @@ func FabricSensitiveLists(def *spec.Cluster) []FabricSensitiveList {
 				sensitive = append(sensitive, st.Fields[j])
 			}
 		}
-		if len(sensitive) > 0 || a.Access.Fabric == "S" {
+		if len(sensitive) > 0 || a.Access.Fabric == spec.FabricSensitive {
 			out = append(out, FabricSensitiveList{Cluster: def, Attribute: a, Sensitive: sensitive})
 		}
 	}
@@ -114,7 +114,7 @@ func CheckWithheld(tb testing.TB, l FabricSensitiveList, own, remote []byte, own
 			tb.Errorf("%s: fabric-filtered read by fabric %d lists an entry of fabric %d (%v): % X", l, owner, f, ok, encodeNode(e))
 			return 0
 		}
-		if l.Attribute.Access.Fabric != "S" {
+		if l.Attribute.Access.Fabric != spec.FabricSensitive {
 			want = append(want, withoutFields(e, l.Sensitive))
 		}
 	}
@@ -128,7 +128,7 @@ func CheckWithheld(tb testing.TB, l FabricSensitiveList, own, remote []byte, own
 		if reader != 0 && f == reader {
 			continue
 		}
-		if l.Attribute.Access.Fabric == "S" && f != owner {
+		if l.Attribute.Access.Fabric == spec.FabricSensitive && f != owner {
 			// A fabric-sensitive list lists the reader's entries alone,
 			// whether or not the entry carries a sensitive field (the
 			// owner's are counted below).

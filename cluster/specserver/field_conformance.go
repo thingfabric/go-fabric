@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/im"
 )
@@ -303,15 +304,15 @@ func (c *confCompiler) createNameReference(name string) confNode {
 // compile is conformance-compiler.ts:233-310.
 func (c *confCompiler) compile(ast spec.Conformance) confNode {
 	switch ast.Op {
-	case "", spec.ConfEmpty, spec.ConfDesc, spec.ConfProvisional, spec.ConfDeprecated, spec.ConfOptional:
+	case "", schema.ConfEmpty, schema.ConfDesc, schema.ConfProvisional, schema.ConfDeprecated, schema.ConfOptional:
 		return confNode{code: codeOptional}
-	case spec.ConfChoice:
+	case schema.ConfChoice:
 		return c.createChoice(ast)
-	case spec.ConfOtherwise:
+	case schema.ConfOtherwise:
 		return c.createGroup(ast.Args)
-	case spec.ConfName:
+	case schema.ConfName:
 		return c.createName(ast.Name)
-	case spec.ConfRevision:
+	case schema.ConfRevision:
 		rev := int(c.inst.def.Revision)
 		if rev == 0 {
 			rev = 1
@@ -320,21 +321,21 @@ func (c *confCompiler) compile(ast spec.Conformance) confNode {
 			return conformantNode
 		}
 		return nonconformantNode
-	case spec.ConfOptionalIf:
+	case schema.ConfOptionalIf:
 		return c.createOptionalIf(arg(ast))
-	case spec.ConfValue:
+	case schema.ConfValue:
 		return confNode{code: codeValue, value: literalOf(ast.Value)}
-	case spec.ConfDisallowed, spec.ConfObsolete:
+	case schema.ConfDisallowed, schema.ConfObsolete:
 		return confNode{code: codeDisallowed}
-	case spec.ConfMandatory:
+	case schema.ConfMandatory:
 		return conformantNode
-	case spec.ConfDot:
+	case schema.ConfDot:
 		return c.createDotAccess(lhsOf(ast), rhsOf(ast))
-	case spec.ConfAnd, spec.ConfOr, spec.ConfXor:
+	case schema.ConfAnd, schema.ConfOr, schema.ConfXor:
 		return c.createLogicalBinaryOp(ast.Op, lhsOf(ast), rhsOf(ast))
-	case spec.ConfEq, spec.ConfNe, spec.ConfGt, spec.ConfLt, spec.ConfGte, spec.ConfLte:
+	case schema.ConfEq, schema.ConfNe, schema.ConfGt, schema.ConfLt, schema.ConfGte, schema.ConfLte:
 		return c.createComparisonOp(ast.Op, lhsOf(ast), rhsOf(ast))
-	case spec.ConfNot:
+	case schema.ConfNot:
 		return createLogicalInversion(c.compile(arg(ast)))
 	default:
 		return confNode{code: codeOptional}
@@ -375,7 +376,7 @@ func (c *confCompiler) createChoice(ast spec.Conformance) confNode {
 // createGroup is conformance-compiler.ts:364-421: the first member that is
 // not nonconformant decides; a trailing "D" is dropped.
 func (c *confCompiler) createGroup(param []spec.Conformance) confNode {
-	if n := len(param); n > 0 && param[n-1].Op == spec.ConfDeprecated {
+	if n := len(param); n > 0 && param[n-1].Op == schema.ConfDeprecated {
 		param = param[:n-1]
 	}
 	var reduced []confNode
@@ -432,11 +433,11 @@ func (c *confCompiler) createName(name string) confNode {
 // createDotAccess is conformance-compiler.ts:461-512.
 func (c *confCompiler) createDotAccess(lhs, rhs spec.Conformance) confNode {
 	left := c.compile(lhs)
-	if rhs.Op != spec.ConfName {
+	if rhs.Op != schema.ConfName {
 		return confNode{code: codeValue}
 	}
 	property := rhs.Name
-	if left.code == codeConformant && lhs.Op == spec.ConfName {
+	if left.code == codeConformant && lhs.Op == schema.ConfName {
 		left = c.createNameReference(lhs.Name)
 	}
 	access := func(v confValue) confNode {
@@ -509,7 +510,7 @@ func createLogicalInversion(n confNode) confNode {
 }
 
 // createLogicalBinaryOp is conformance-compiler.ts:583-669.
-func (c *confCompiler) createLogicalBinaryOp(op spec.ConformanceOp, lhs, rhs spec.Conformance) confNode {
+func (c *confCompiler) createLogicalBinaryOp(op schema.ConformanceOp, lhs, rhs spec.Conformance) confNode {
 	l := createBooleanTest(c.compile(lhs))
 	r := createBooleanTest(c.compile(rhs))
 	dynamic := func(fn func(a, b bool) bool) confNode {
@@ -521,7 +522,7 @@ func (c *confCompiler) createLogicalBinaryOp(op spec.ConformanceOp, lhs, rhs spe
 		}}
 	}
 	switch op {
-	case spec.ConfAnd:
+	case schema.ConfAnd:
 		switch {
 		case l.static():
 			if asBoolean(l) {
@@ -535,7 +536,7 @@ func (c *confCompiler) createLogicalBinaryOp(op spec.ConformanceOp, lhs, rhs spe
 			return nonconformantNode
 		}
 		return dynamic(func(a, b bool) bool { return a && b })
-	case spec.ConfOr:
+	case schema.ConfOr:
 		switch {
 		case l.static():
 			if asBoolean(l) {
@@ -569,10 +570,10 @@ func (c *confCompiler) createLogicalBinaryOp(op spec.ConformanceOp, lhs, rhs spe
 // createComparisonOp is conformance-compiler.ts:671-710: where the
 // left-hand side names an enum sibling, a name on the right-hand side is
 // a member of that enum.
-func (c *confCompiler) createComparisonOp(op spec.ConformanceOp, lhs, rhs spec.Conformance) confNode {
+func (c *confCompiler) createComparisonOp(op schema.ConformanceOp, lhs, rhs spec.Conformance) confNode {
 	saved := c.nameRef
 	defer func() { c.nameRef = saved }()
-	if lhs.Op == spec.ConfName && c.fields != nil {
+	if lhs.Op == schema.ConfName && c.fields != nil {
 		for fi := range c.fields.Fields {
 			f := &c.fields.Fields[fi]
 			if !sameName(f.Name, lhs.Name) || f.Type.Kind != spec.KindEnum || f.Type.Enum == nil {
@@ -613,7 +614,7 @@ func (c *confCompiler) createComparisonOp(op spec.ConformanceOp, lhs, rhs spec.C
 
 // performComparison is conformance-util.ts:183-209: conformant when both
 // sides are defined, not null, and the operator holds.
-func performComparison(op spec.ConformanceOp, l, r confNode) confNode {
+func performComparison(op schema.ConformanceOp, l, r confNode) confNode {
 	if l.code != codeValue || r.code != codeValue {
 		return nonconformantNode
 	}
@@ -629,31 +630,31 @@ func performComparison(op spec.ConformanceOp, l, r confNode) confNode {
 
 // compareValues applies op to two values: numbers by value whatever their
 // Go width, other values by equality.
-func compareValues(op spec.ConformanceOp, a, b any) bool {
+func compareValues(op schema.ConformanceOp, a, b any) bool {
 	x, xok := numberOf(a)
 	y, yok := numberOf(b)
 	if xok && yok {
 		switch op {
-		case spec.ConfEq:
+		case schema.ConfEq:
 			return x == y
-		case spec.ConfNe:
+		case schema.ConfNe:
 			return x != y
-		case spec.ConfGt:
+		case schema.ConfGt:
 			return x > y
-		case spec.ConfLt:
+		case schema.ConfLt:
 			return x < y
-		case spec.ConfGte:
+		case schema.ConfGte:
 			return x >= y
-		case spec.ConfLte:
+		case schema.ConfLte:
 			return x <= y
 		default:
 			return false
 		}
 	}
 	switch op {
-	case spec.ConfEq:
+	case schema.ConfEq:
 		return reflect.DeepEqual(a, b)
-	case spec.ConfNe:
+	case schema.ConfNe:
 		return !reflect.DeepEqual(a, b)
 	default:
 		return false
@@ -785,7 +786,7 @@ func (i *Elements) withEnumMembers(where string, f *spec.Field, c *confCompiler,
 		node       confNode
 	}
 	compileMember := func(conf spec.Conformance) confNode {
-		if conf.Op == spec.ConfChoice {
+		if conf.Op == schema.ConfChoice {
 			conf = arg(conf)
 		}
 		return c.compile(conf)
@@ -869,7 +870,7 @@ func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, s
 	loc := &confLocation{siblings: rv, fields: s, choices: map[string]*confChoice{}, scope: scope}
 	for fi := range s.Fields {
 		f := &s.Fields[fi]
-		if f.Conformance.Op != spec.ConfDeprecated || f.Type.Kind != spec.KindAny || f.Type.Name != "" {
+		if f.Conformance.Op != schema.ConfDeprecated || f.Type.Kind != spec.KindAny || f.Type.Name != "" {
 			if validate := i.fieldValidator(where, s, f, scope.enums); validate != nil {
 				if err := scope.reject(validate(fieldValueOf(fieldOfStruct(rv, f.Name)), loc)); err != nil {
 					return err

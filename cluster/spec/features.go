@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Global attribute ids every server answers (Matter Core §7.13).
@@ -144,18 +145,18 @@ func CheckFeatures(def *Cluster, features uint32) error {
 // whenever STA, PAU, FA or CON is set, a selection matter.js accepts and
 // chip's TC-DEM-2.6 runs (--featureSet 0x7C).
 func featureApplicability(c Conformance, ctx FeatureContext) Applicability {
-	if c.Op != ConfOtherwise {
+	if c.Op != schema.ConfOtherwise {
 		return assessOuter(c, ctx, false)
 	}
 	provisional := false
 	for i, node := range c.Args {
-		if node.Op == ConfProvisional {
+		if node.Op == schema.ConfProvisional {
 			provisional = true
 			continue
 		}
 		// A trailing "D" announces a future deprecation; the terms before
 		// it decide.
-		if node.Op == ConfDeprecated && i == len(c.Args)-1 {
+		if node.Op == schema.ConfDeprecated && i == len(c.Args)-1 {
 			continue
 		}
 		applies, demands := featureEntry(node, ctx)
@@ -183,17 +184,17 @@ func featureApplicability(c Conformance, ctx FeatureContext) Applicability {
 // the like always apply.
 func featureEntry(node Conformance, ctx FeatureContext) (applies, demands Applicability) {
 	switch node.Op {
-	case ConfChoice:
+	case schema.ConfChoice:
 		return featureEntry(arg(node), ctx)
-	case ConfOptionalIf:
+	case schema.ConfOptionalIf:
 		return assessInner(arg(node), ctx), ApplicabilityOptional
-	case ConfOptional, ConfEmpty, "", ConfProvisional:
+	case schema.ConfOptional, schema.ConfEmpty, "", schema.ConfProvisional:
 		return ApplicabilityMandatory, ApplicabilityOptional
-	case ConfMandatory:
+	case schema.ConfMandatory:
 		return ApplicabilityMandatory, ApplicabilityMandatory
-	case ConfDisallowed, ConfDeprecated, ConfObsolete:
+	case schema.ConfDisallowed, schema.ConfDeprecated, schema.ConfObsolete:
 		return ApplicabilityMandatory, ApplicabilityNone
-	case ConfDesc, ConfRevision:
+	case schema.ConfDesc, schema.ConfRevision:
 		return ApplicabilityConditional, ApplicabilityConditional
 	default:
 		return assessInner(node, ctx), ApplicabilityMandatory
@@ -253,5 +254,5 @@ func EnumSupported(e *Enum, v uint64, ctx FeatureContext) bool {
 // memberSupported is whether an enum member of conformance c may be a
 // value under ctx.
 func memberSupported(c Conformance, ctx FeatureContext) bool {
-	return c.Op == ConfDeprecated || c.Applicability(ctx) != ApplicabilityNone
+	return c.Op == schema.ConfDeprecated || c.Applicability(ctx) != ApplicabilityNone
 }

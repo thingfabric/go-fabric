@@ -16,6 +16,7 @@ package laundrydryercontrols
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Cluster identity.
@@ -44,10 +45,10 @@ const (
 
 // DrynessLevelEnumDef describes DrynessLevelEnum.
 var DrynessLevelEnumDef = &spec.Enum{Name: "DrynessLevelEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Extra", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Max", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Extra", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Max", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // Definition is the LaundryDryerControls cluster definition.
@@ -57,15 +58,15 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSupportedDrynessLevels, Name: "SupportedDrynessLevels",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DrynessLevelEnum", Kind: spec.KindEnum, Bits: 8, Enum: DrynessLevelEnumDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "1 to 4", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 4}},
 		},
 		{
 			ID: AttrSelectedDrynessLevel, Name: "SelectedDrynessLevel",
 			Type:        spec.Type{Name: "DrynessLevelEnum", Kind: spec.KindEnum, Bits: 8, Enum: DrynessLevelEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},

@@ -13,6 +13,7 @@ import (
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -21,8 +22,8 @@ import (
 // definition's decoder, as a generated or hand-written definition states
 // it.
 var listAppendCluster = func() *spec.Cluster {
-	rw := spec.Access{RW: "RW"}
-	m := spec.Conformance{Text: "M", Op: spec.ConfMandatory}
+	rw := spec.Access{RW: spec.RWReadWrite}
+	m := spec.Conformance{Text: "M", Op: schema.ConfMandatory}
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	octets := spec.Type{Name: "octstr", Kind: spec.KindBytes}
 	return &spec.Cluster{ID: 0xFFF1FC11, Name: "ListAppend", Revision: 1, Attributes: []spec.Attribute{

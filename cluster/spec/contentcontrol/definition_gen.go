@@ -16,6 +16,7 @@ package contentcontrol
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -83,6 +84,12 @@ const (
 	FeatureBlockContentTimeWindow Feature = 1 << 7 // BTW, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the ContentControl cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AppInfoStruct is the AppInfoStruct struct.
 type AppInfoStruct struct {
 	CatalogVendorId uint16 // 0: uint16, M
@@ -107,8 +114,8 @@ func (v *AppInfoStruct) DecodeTLV(n spec.Node) error {
 
 // AppInfoStructDef describes AppInfoStruct.
 var AppInfoStructDef = &spec.Struct{Name: "AppInfoStruct", Fields: []spec.Field{
-	{ID: 0, Name: "CatalogVendorId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "ApplicationId", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "CatalogVendorId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "ApplicationId", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // BlockChannelStruct is the BlockChannelStruct struct.
@@ -156,10 +163,10 @@ func (v BlockChannelStruct) Clone() BlockChannelStruct {
 
 // BlockChannelStructDef describes BlockChannelStruct.
 var BlockChannelStructDef = &spec.Struct{Name: "BlockChannelStruct", Fields: []spec.Field{
-	{ID: 0, Name: "BlockChannelIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 1, Name: "MajorNumber", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "MinorNumber", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "Identifier", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{ID: 0, Name: "BlockChannelIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 1, Name: "MajorNumber", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "MinorNumber", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "Identifier", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // DayOfWeekBitmap is the DayOfWeekBitmap map8.
@@ -226,8 +233,8 @@ func (v RatingNameStruct) Clone() RatingNameStruct {
 
 // RatingNameStructDef describes RatingNameStruct.
 var RatingNameStructDef = &spec.Struct{Name: "RatingNameStruct", Fields: []spec.Field{
-	{ID: 0, Name: "RatingName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
-	{ID: 1, Name: "RatingNameDesc", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+	{ID: 0, Name: "RatingName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
+	{ID: 1, Name: "RatingNameDesc", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
@@ -291,10 +298,10 @@ func (v *TimePeriodStruct) DecodeTLV(n spec.Node) error {
 
 // TimePeriodStructDef describes TimePeriodStruct.
 var TimePeriodStructDef = &spec.Struct{Name: "TimePeriodStruct", Fields: []spec.Field{
-	{ID: 0, Name: "StartHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 23", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 23}}},
-	{ID: 1, Name: "StartMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 59", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 59}}},
-	{ID: 2, Name: "EndHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 23", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 23}}},
-	{ID: 3, Name: "EndMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 59", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 59}}},
+	{ID: 0, Name: "StartHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 23", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 23}}},
+	{ID: 1, Name: "StartMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 59", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 59}}},
+	{ID: 2, Name: "EndHour", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 23", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 23}}},
+	{ID: 3, Name: "EndMinute", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 59", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 59}}},
 }}
 
 // TimeWindowStruct is the TimeWindowStruct struct.
@@ -340,9 +347,9 @@ func (v TimeWindowStruct) Clone() TimeWindowStruct {
 
 // TimeWindowStructDef describes TimeWindowStruct.
 var TimeWindowStructDef = &spec.Struct{Name: "TimeWindowStruct", Fields: []spec.Field{
-	{ID: 0, Name: "TimeWindowIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 1, Name: "DayOfWeek", Type: spec.Type{Name: "DayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: DayOfWeekBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 2, Name: "TimePeriod", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimePeriodStruct", Kind: spec.KindStruct, Struct: TimePeriodStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 0, Name: "TimeWindowIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 1, Name: "DayOfWeek", Type: spec.Type{Name: "DayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: DayOfWeekBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 2, Name: "TimePeriod", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimePeriodStruct", Kind: spec.KindStruct, Struct: TimePeriodStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 }}
 
 // UpdatePinRequest is the UpdatePin command payload.
@@ -877,89 +884,89 @@ func decodeAttrBlockContentTimeWindow(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "ST", Title: "ScreenTime", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "PM", Title: "PinManagement", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "BU", Title: "BlockUnrated", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "OCR", Title: "OnDemandContentRating", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "SCR", Title: "ScheduledContentRating", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "BC", Title: "BlockChannels", Bit: 5, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "BA", Title: "BlockApplications", Bit: 6, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "BTW", Title: "BlockContentTimeWindow", Bit: 7, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "ST", Title: "ScreenTime", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "PM", Title: "PinManagement", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "BU", Title: "BlockUnrated", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "OCR", Title: "OnDemandContentRating", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "SCR", Title: "ScheduledContentRating", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "BC", Title: "BlockChannels", Bit: 5, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "BA", Title: "BlockApplications", Bit: 6, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "BTW", Title: "BlockContentTimeWindow", Bit: 7, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrEnabled, Name: "Enabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrOnDemandRatings, Name: "OnDemandRatings",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RatingNameStruct", Kind: spec.KindStruct, Struct: RatingNameStructDef}}},
-			Conformance: spec.Conformance{Text: "OCR", Op: spec.ConfName, Name: "OCR"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "OCR", Op: schema.ConfName, Name: "OCR"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAttrOnDemandRatings,
 		},
 		{
 			ID: AttrOnDemandRatingThreshold, Name: "OnDemandRatingThreshold",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "OCR", Op: spec.ConfName, Name: "OCR"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "OCR", Op: schema.ConfName, Name: "OCR"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}},
 		},
 		{
 			ID: AttrScheduledContentRatings, Name: "ScheduledContentRatings",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RatingNameStruct", Kind: spec.KindStruct, Struct: RatingNameStructDef}}},
-			Conformance: spec.Conformance{Text: "SCR", Op: spec.ConfName, Name: "SCR"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "SCR", Op: schema.ConfName, Name: "SCR"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAttrScheduledContentRatings,
 		},
 		{
 			ID: AttrScheduledContentRatingThreshold, Name: "ScheduledContentRatingThreshold",
 			Type:        spec.Type{Name: "string", Kind: spec.KindString},
-			Conformance: spec.Conformance{Text: "SCR", Op: spec.ConfName, Name: "SCR"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "SCR", Op: schema.ConfName, Name: "SCR"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}},
 		},
 		{
 			ID: AttrScreenDailyTime, Name: "ScreenDailyTime",
 			Type:        spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "ST", Op: spec.ConfName, Name: "ST"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "ST", Op: schema.ConfName, Name: "ST"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 86400", Max: &spec.Bound{Int: 86400}},
 		},
 		{
 			ID: AttrRemainingScreenTime, Name: "RemainingScreenTime",
 			Type:        spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "ST", Op: spec.ConfName, Name: "ST"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "ST", Op: schema.ConfName, Name: "ST"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 86400", Max: &spec.Bound{Int: 86400}},
 		},
 		{
 			ID: AttrBlockUnrated, Name: "BlockUnrated",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "BU", Op: spec.ConfName, Name: "BU"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "BU", Op: schema.ConfName, Name: "BU"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrBlockChannelList, Name: "BlockChannelList",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BlockChannelStruct", Kind: spec.KindStruct, Struct: BlockChannelStructDef}}},
-			Conformance: spec.Conformance{Text: "BC", Op: spec.ConfName, Name: "BC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "BC", Op: schema.ConfName, Name: "BC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAttrBlockChannelList,
 		},
 		{
 			ID: AttrBlockApplicationList, Name: "BlockApplicationList",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AppInfoStruct", Kind: spec.KindStruct, Struct: AppInfoStructDef}}},
-			Conformance: spec.Conformance{Text: "BA", Op: spec.ConfName, Name: "BA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "BA", Op: schema.ConfName, Name: "BA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAttrBlockApplicationList,
 		},
 		{
 			ID: AttrBlockContentTimeWindow, Name: "BlockContentTimeWindow",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeWindowStruct", Kind: spec.KindStruct, Struct: TimeWindowStructDef}}},
-			Conformance: spec.Conformance{Text: "BTW", Op: spec.ConfName, Name: "BTW"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "BTW", Op: schema.ConfName, Name: "BTW"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}},
 			Decode:      decodeAttrBlockContentTimeWindow,
 		},
@@ -968,156 +975,156 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdUpdatePin, Name: "UpdatePin", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "PM", Op: spec.ConfName, Name: "PM"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Timed: true},
+			Conformance: spec.Conformance{Text: "PM", Op: schema.ConfName, Name: "PM"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "OldPin", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 6", Max: &spec.Bound{Int: 6}}, Secret: true},
-				{ID: 1, Name: "NewPin", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 6", Max: &spec.Bound{Int: 6}}, Secret: true},
+				{ID: 0, Name: "OldPin", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 6", Max: &spec.Bound{Int: 6}}, Secret: true},
+				{ID: 1, Name: "NewPin", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 6", Max: &spec.Bound{Int: 6}}, Secret: true},
 			},
 			Decode: decodeUpdatePinRequest,
 		},
 		{
 			ID: CmdResetPin, Name: "ResetPin", Direction: spec.Request,
 			Response:    "ResetPinResponse",
-			Conformance: spec.Conformance{Text: "PM", Op: spec.ConfName, Name: "PM"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeAdminister, Write: spec.PrivilegeAdminister, Timed: true},
+			Conformance: spec.Conformance{Text: "PM", Op: schema.ConfName, Name: "PM"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Timed: true},
 			Decode:      decodeResetPinRequest,
 		},
 		{
 			ID: CmdResetPinResponse, Name: "ResetPinResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "PM", Op: spec.ConfName, Name: "PM"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "PM", Op: schema.ConfName, Name: "PM"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PinCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 6", Max: &spec.Bound{Int: 6}}, Secret: true},
+				{ID: 0, Name: "PinCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 6", Max: &spec.Bound{Int: 6}}, Secret: true},
 			},
 			Decode: decodeResetPinResponse,
 		},
 		{
 			ID: CmdEnable, Name: "Enable", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Timed: true},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Timed: true},
 			Decode:      decodeEnableRequest,
 		},
 		{
 			ID: CmdDisable, Name: "Disable", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Timed: true},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Timed: true},
 			Decode:      decodeDisableRequest,
 		},
 		{
 			ID: CmdAddBonusTime, Name: "AddBonusTime", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "ST", Op: spec.ConfName, Name: "ST"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "ST", Op: schema.ConfName, Name: "ST"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PinCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 6", Max: &spec.Bound{Int: 6}}, Secret: true},
-				{ID: 1, Name: "BonusTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: float64(300)},
+				{ID: 0, Name: "PinCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 6", Max: &spec.Bound{Int: 6}}, Secret: true},
+				{ID: 1, Name: "BonusTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: float64(300)},
 			},
 			Decode: decodeAddBonusTimeRequest,
 		},
 		{
 			ID: CmdSetScreenDailyTime, Name: "SetScreenDailyTime", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "ST", Op: spec.ConfName, Name: "ST"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "ST", Op: schema.ConfName, Name: "ST"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ScreenTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 86400", Max: &spec.Bound{Int: 86400}}},
+				{ID: 0, Name: "ScreenTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 86400", Max: &spec.Bound{Int: 86400}}},
 			},
 			Decode: decodeSetScreenDailyTimeRequest,
 		},
 		{
 			ID: CmdBlockUnratedContent, Name: "BlockUnratedContent", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "BU", Op: spec.ConfName, Name: "BU"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "BU", Op: schema.ConfName, Name: "BU"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Decode:      decodeBlockUnratedContentRequest,
 		},
 		{
 			ID: CmdUnblockUnratedContent, Name: "UnblockUnratedContent", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "BU", Op: spec.ConfName, Name: "BU"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "BU", Op: schema.ConfName, Name: "BU"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Decode:      decodeUnblockUnratedContentRequest,
 		},
 		{
 			ID: CmdSetOnDemandRatingThreshold, Name: "SetOnDemandRatingThreshold", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "OCR", Op: spec.ConfName, Name: "OCR"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "OCR", Op: schema.ConfName, Name: "OCR"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Rating", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
+				{ID: 0, Name: "Rating", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
 			},
 			Decode: decodeSetOnDemandRatingThresholdRequest,
 		},
 		{
 			ID: CmdSetScheduledContentRatingThreshold, Name: "SetScheduledContentRatingThreshold", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "SCR", Op: spec.ConfName, Name: "SCR"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "SCR", Op: schema.ConfName, Name: "SCR"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Rating", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
+				{ID: 0, Name: "Rating", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
 			},
 			Decode: decodeSetScheduledContentRatingThresholdRequest,
 		},
 		{
 			ID: CmdAddBlockChannels, Name: "AddBlockChannels", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "BC", Op: spec.ConfName, Name: "BC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "BC", Op: schema.ConfName, Name: "BC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Channels", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BlockChannelStruct", Kind: spec.KindStruct, Struct: BlockChannelStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Channels", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BlockChannelStruct", Kind: spec.KindStruct, Struct: BlockChannelStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAddBlockChannelsRequest,
 		},
 		{
 			ID: CmdRemoveBlockChannels, Name: "RemoveBlockChannels", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "BC", Op: spec.ConfName, Name: "BC"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "BC", Op: schema.ConfName, Name: "BC"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ChannelIndexes", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ChannelIndexes", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRemoveBlockChannelsRequest,
 		},
 		{
 			ID: CmdAddBlockApplications, Name: "AddBlockApplications", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "BA", Op: spec.ConfName, Name: "BA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "BA", Op: schema.ConfName, Name: "BA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Applications", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AppInfoStruct", Kind: spec.KindStruct, Struct: AppInfoStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Applications", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AppInfoStruct", Kind: spec.KindStruct, Struct: AppInfoStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAddBlockApplicationsRequest,
 		},
 		{
 			ID: CmdRemoveBlockApplications, Name: "RemoveBlockApplications", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "BA", Op: spec.ConfName, Name: "BA"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "BA", Op: schema.ConfName, Name: "BA"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Applications", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AppInfoStruct", Kind: spec.KindStruct, Struct: AppInfoStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Applications", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AppInfoStruct", Kind: spec.KindStruct, Struct: AppInfoStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRemoveBlockApplicationsRequest,
 		},
 		{
 			ID: CmdSetBlockContentTimeWindow, Name: "SetBlockContentTimeWindow", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "BTW", Op: spec.ConfName, Name: "BTW"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "BTW", Op: schema.ConfName, Name: "BTW"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TimeWindow", Type: spec.Type{Name: "TimeWindowStruct", Kind: spec.KindStruct, Struct: TimeWindowStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "TimeWindow", Type: spec.Type{Name: "TimeWindowStruct", Kind: spec.KindStruct, Struct: TimeWindowStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSetBlockContentTimeWindowRequest,
 		},
 		{
 			ID: CmdRemoveBlockContentTimeWindow, Name: "RemoveBlockContentTimeWindow", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "BTW", Op: spec.ConfName, Name: "BTW"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "BTW", Op: schema.ConfName, Name: "BTW"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TimeWindowIndexes", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "TimeWindowIndexes", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRemoveBlockContentTimeWindowRequest,
 		},
@@ -1125,14 +1132,14 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventRemainingScreenTimeExpired, Name: "RemainingScreenTimeExpired", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "ST", Op: spec.ConfName, Name: "ST"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "ST", Op: schema.ConfName, Name: "ST"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeRemainingScreenTimeExpiredEvent,
 		},
 		{
 			ID: EventEnteringBlockContentTimeWindow, Name: "EnteringBlockContentTimeWindow", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "BTW", Op: spec.ConfName, Name: "BTW"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "BTW", Op: schema.ConfName, Name: "BTW"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeEnteringBlockContentTimeWindowEvent,
 		},
 	},

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 type peerReq struct {
@@ -31,13 +32,13 @@ func TestInvokeHeldResolvesSiblingAttributes(t *testing.T) {
 	def := &spec.Cluster{
 		ID: 0xFFF1_FC3A, Name: "Peers", Revision: 1,
 		Attributes: []spec.Attribute{{
-			ID: 0, Name: "Limit", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfMandatory),
+			ID: 0, Name: "Limit", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory),
 		}},
 		Commands: []spec.Command{{
-			ID: 0, Name: "Op", Direction: spec.Request, Decode: decodesAs[peerReq](), Response: "status", Conformance: op(spec.ConfMandatory),
-			Access: spec.Access{Write: spec.PrivilegeOperate}, Check: spec.RequestCheck{Refusal: im.StatusInvalidCommand},
+			ID: 0, Name: "Op", Direction: spec.Request, Decode: decodesAs[peerReq](), Response: "status", Conformance: op(schema.ConfMandatory),
+			Access: spec.Access{Write: datatype.PrivilegeOperate}, Check: spec.RequestCheck{Refusal: im.StatusInvalidCommand},
 			Fields: []spec.Field{{
-				ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfMandatory),
+				ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory),
 				Constraint: spec.Constraint{Text: "max Limit", Max: &spec.Bound{Ref: "Limit"}},
 			}},
 		}},

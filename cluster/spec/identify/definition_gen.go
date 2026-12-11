@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -55,12 +56,12 @@ const (
 
 // EffectIdentifierEnumDef describes EffectIdentifierEnum.
 var EffectIdentifierEnumDef = &spec.Enum{Name: "EffectIdentifierEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Blink", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Breathe", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Okay", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 11, Name: "ChannelChange", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 254, Name: "FinishEffect", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 255, Name: "StopEffect", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Blink", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Breathe", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Okay", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 11, Name: "ChannelChange", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 254, Name: "FinishEffect", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 255, Name: "StopEffect", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // EffectVariantEnum is the EffectVariantEnum enum8.
@@ -73,7 +74,7 @@ const (
 
 // EffectVariantEnumDef describes EffectVariantEnum.
 var EffectVariantEnumDef = &spec.Enum{Name: "EffectVariantEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Default", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Default", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // IdentifyTypeEnum is the IdentifyTypeEnum enum8.
@@ -91,12 +92,12 @@ const (
 
 // IdentifyTypeEnumDef describes IdentifyTypeEnum.
 var IdentifyTypeEnumDef = &spec.Enum{Name: "IdentifyTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "None", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "LightOutput", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "VisibleIndicator", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "AudibleBeep", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Display", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "Actuator", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "None", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "LightOutput", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "VisibleIndicator", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "AudibleBeep", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Display", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Actuator", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // IdentifyRequest is the Identify command payload.
@@ -155,16 +156,16 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrIdentifyTime, Name: "IdentifyTime",
 			Type:          spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance:   spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:        spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance:   spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:        spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:       spec.Quality{Quieter: true},
 			QuietInterval: time.Second,
 		},
 		{
 			ID: AttrIdentifyType, Name: "IdentifyType",
 			Type:        spec.Type{Name: "IdentifyTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: IdentifyTypeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 	},
@@ -172,21 +173,21 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdIdentify, Name: "Identify", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "IdentifyTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "IdentifyTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeIdentifyRequest,
 		},
 		{
 			ID: CmdTriggerEffect, Name: "TriggerEffect", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EffectIdentifier", Type: spec.Type{Name: "EffectIdentifierEnum", Kind: spec.KindEnum, Bits: 8, Enum: EffectIdentifierEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Relaxed: "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:162-166 at db91886c"},
-				{ID: 1, Name: "EffectVariant", Type: spec.Type{Name: "EffectVariantEnum", Kind: spec.KindEnum, Bits: 8, Enum: EffectVariantEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Relaxed: "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:162-166 at db91886c"},
+				{ID: 0, Name: "EffectIdentifier", Type: spec.Type{Name: "EffectIdentifierEnum", Kind: spec.KindEnum, Bits: 8, Enum: EffectIdentifierEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Relaxed: "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:162-166 at db91886c"},
+				{ID: 1, Name: "EffectVariant", Type: spec.Type{Name: "EffectVariantEnum", Kind: spec.KindEnum, Bits: 8, Enum: EffectVariantEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Relaxed: "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:162-166 at db91886c"},
 			},
 			Decode: decodeTriggerEffectRequest,
 		},

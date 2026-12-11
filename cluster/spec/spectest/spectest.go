@@ -31,10 +31,16 @@ import (
 // Ptr returns a pointer to v: the value of an optional generated field.
 func Ptr[T any](v T) *T { return &v }
 
-var privileges = map[string]spec.Privilege{
-	"V": spec.PrivilegeView, "P": spec.PrivilegeProxyView, "O": spec.PrivilegeOperate,
-	"M": spec.PrivilegeManage, "A": spec.PrivilegeAdminister,
+var privileges = map[string]datatype.Privilege{
+	"V": datatype.PrivilegeView, "P": datatype.PrivilegeProxyView, "O": datatype.PrivilegeOperate,
+	"M": datatype.PrivilegeManage, "A": datatype.PrivilegeAdminister,
 }
+
+// rws and fabrics are the spec constants of the snapshot's access letters.
+var (
+	rws     = map[string]spec.RW{"R": spec.RWRead, "W": spec.RWWrite, "RW": spec.RWReadWrite, "R[W]": spec.RWReadOptionalWrite}
+	fabrics = map[string]spec.FabricAccess{"F": spec.FabricScoped, "S": spec.FabricSensitive}
+)
 
 var qualities = []struct {
 	key string
@@ -185,8 +191,8 @@ func checkEffective(tb testing.TB, what string, eff *paritytest.Effective, c spe
 	var want spec.Access
 	if eff.Access != nil {
 		want = spec.Access{
-			RW: eff.Access.RW, Read: privileges[eff.Access.ReadPriv], Write: privileges[eff.Access.WritePriv],
-			Fabric: eff.Access.Fabric, Timed: eff.Access.Timed,
+			RW: rws[eff.Access.RW], Read: privileges[eff.Access.ReadPriv], Write: privileges[eff.Access.WritePriv],
+			Fabric: fabrics[eff.Access.Fabric], Timed: eff.Access.Timed,
 		}
 	}
 	if a != want {
@@ -375,7 +381,7 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 		}
 		for _, id := range accepted {
 			if c := def.Command(id, spec.Request); c != nil {
-				if got := max(datatype.PrivilegeOperate, desc.InvokePrivilege[id]); got != datatype.Privilege(c.Access.WritePrivilege()) {
+				if got := max(datatype.PrivilegeOperate, desc.InvokePrivilege[id]); got != c.Access.WritePrivilege() {
 					tb.Errorf("%s.%s: invoke privilege %d, want %d", def.Name, c.Name, got, c.Access.WritePrivilege())
 				}
 			}
@@ -434,7 +440,7 @@ func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, a
 			continue
 		}
 		if a.Writable() {
-			if got := max(datatype.PrivilegeOperate, wp[id]); got != datatype.Privilege(a.Access.WritePrivilege()) {
+			if got := max(datatype.PrivilegeOperate, wp[id]); got != a.Access.WritePrivilege() {
 				tb.Errorf("%s.%s: write privilege %d, want %d", def.Name, a.Name, got, a.Access.WritePrivilege())
 			}
 			continue

@@ -16,6 +16,7 @@ import (
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -246,9 +247,9 @@ func TestTlvObjectParityMatterJS(t *testing.T) {
 		}
 	})
 	withFabric := &spec.Field{Name: "Object", Type: spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Name: "Object", Fields: []spec.Field{
-		{ID: 1, Name: "MandatoryField", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfMandatory)},
-		{ID: 2, Name: "OptionalField", Type: spec.Type{Kind: spec.KindString}, Conformance: op(spec.ConfOptional)},
-		{ID: 254, Name: "FabricIndex", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfMandatory)},
+		{ID: 1, Name: "MandatoryField", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory)},
+		{ID: 2, Name: "OptionalField", Type: spec.Type{Kind: spec.KindString}, Conformance: op(schema.ConfOptional)},
+		{ID: 254, Name: "FabricIndex", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory)},
 	}}}}
 	wire := func(n spec.Node) string {
 		enc := tlv.NewEncoder()

@@ -270,7 +270,7 @@ func (s *TemperatureControlServer) invoke(ctx context.Context, _ datatype.Comman
 	if !ok {
 		return nil, invalidCommand(fmt.Sprintf("thermo: SetTemperature fields %T", fields))
 	}
-	number := s.HasFeature("TN")
+	number := s.HasFeature(tc.FeatureTemperatureNumber)
 	// Only the own feature's field is read; the other is ignored, as chip's
 	// HandleSetTemperature does (TemperatureControlCluster.cpp:174-217).
 	if number {

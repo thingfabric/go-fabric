@@ -118,23 +118,23 @@ func NewLaundryWasherControls(cfg WasherConfig) (*WasherServer, error) {
 	}
 	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	values := map[datatype.AttributeID]any{}
-	if s.HasFeature("SPIN") {
+	if s.HasFeature(lwc.FeatureSpin) {
 		values[lwc.AttrSpinSpeeds] = slices.Clone(s.speeds)
 		values[lwc.AttrSpinSpeedCurrent] = nullable(cfg.SpinSpeedCurrent)
 	}
-	if s.HasFeature("RINSE") {
+	if s.HasFeature(lwc.FeatureRinse) {
 		values[lwc.AttrSupportedRinses] = uintList[lwc.NumberOfRinsesEnum](slices.Clone(s.rinses))
 		values[lwc.AttrNumberOfRinses] = cfg.NumberOfRinses
 	}
 	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrLaundryValue, err)
 	}
-	if s.HasFeature("SPIN") {
+	if s.HasFeature(lwc.FeatureSpin) {
 		if err := s.checkSpin(cfg.SpinSpeedCurrent); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrLaundryValue, err)
 		}
 	}
-	if s.HasFeature("RINSE") {
+	if s.HasFeature(lwc.FeatureRinse) {
 		if err := s.checkRinses(cfg.NumberOfRinses); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrLaundryValue, err)
 		}
@@ -240,7 +240,7 @@ func (s *WasherServer) NumberOfRinses() lwc.NumberOfRinsesEnum {
 // SetSpinSpeedCurrent records a spin speed the device took (SPIN), checked
 // as a controller's write is.
 func (s *WasherServer) SetSpinSpeedCurrent(spin *uint8) error {
-	if !s.HasFeature("SPIN") {
+	if !s.HasFeature(lwc.FeatureSpin) {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "laundrywashercontrols: SpinSpeedCurrent needs SPIN")
 	}
 	if err := s.checkSpin(spin); err != nil {
@@ -252,7 +252,7 @@ func (s *WasherServer) SetSpinSpeedCurrent(spin *uint8) error {
 // SetNumberOfRinses records a rinse count the device took (RINSE), checked
 // as a controller's write is.
 func (s *WasherServer) SetNumberOfRinses(r lwc.NumberOfRinsesEnum) error {
-	if !s.HasFeature("RINSE") {
+	if !s.HasFeature(lwc.FeatureRinse) {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "laundrywashercontrols: NumberOfRinses needs RINSE")
 	}
 	if err := s.checkRinses(r); err != nil {

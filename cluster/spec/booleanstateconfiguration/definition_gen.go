@@ -16,6 +16,7 @@ package booleanstateconfiguration
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -62,6 +63,12 @@ const (
 	FeatureFaultEvents      Feature = 1 << 4 // FAULTEV, [Rev >= v2]
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the BooleanStateConfiguration cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AlarmModeBitmap is the AlarmModeBitmap map8.
 type AlarmModeBitmap uint8
 
@@ -73,8 +80,8 @@ const (
 
 // AlarmModeBitmapDef describes AlarmModeBitmap.
 var AlarmModeBitmapDef = &spec.Bitmap{Name: "AlarmModeBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "Visual", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "VIS", Op: spec.ConfName, Name: "VIS"}},
-	{Name: "Audible", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "AUD", Op: spec.ConfName, Name: "AUD"}},
+	{Name: "Visual", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "VIS", Op: schema.ConfName, Name: "VIS"}},
+	{Name: "Audible", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "AUD", Op: schema.ConfName, Name: "AUD"}},
 }}
 
 // SensorFaultBitmap is the SensorFaultBitmap map16.
@@ -87,7 +94,7 @@ const (
 
 // SensorFaultBitmapDef describes SensorFaultBitmap.
 var SensorFaultBitmapDef = &spec.Bitmap{Name: "SensorFaultBitmap", Bits: 16, Members: []spec.BitmapMember{
-	{Name: "GeneralFault", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Name: "GeneralFault", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // SuppressAlarmRequest is the SuppressAlarm command payload.
@@ -202,68 +209,68 @@ func decodeSensorFaultEvent(n spec.Node) (any, error) { return spec.DecodeStruct
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "VIS", Title: "Visual", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "AUD", Title: "Audible", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "SPRS", Title: "AlarmSuppress", Bit: 2, Conformance: spec.Conformance{Text: "[VIS | AUD]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VIS"}, {Op: spec.ConfName, Name: "AUD"}}}}}},
-		{Name: "SENSLVL", Title: "SensitivityLevel", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "FAULTEV", Title: "FaultEvents", Bit: 4, Conformance: spec.Conformance{Text: "[Rev >= v2]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}}}},
+		{Name: "VIS", Title: "Visual", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "AUD", Title: "Audible", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "SPRS", Title: "AlarmSuppress", Bit: 2, Conformance: spec.Conformance{Text: "[VIS | AUD]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VIS"}, {Op: schema.ConfName, Name: "AUD"}}}}}},
+		{Name: "SENSLVL", Title: "SensitivityLevel", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "FAULTEV", Title: "FaultEvents", Bit: 4, Conformance: spec.Conformance{Text: "[Rev >= v2]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrCurrentSensitivityLevel, Name: "CurrentSensitivityLevel",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "SENSLVL", Op: spec.ConfName, Name: "SENSLVL"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "SENSLVL", Op: schema.ConfName, Name: "SENSLVL"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max supportedSensitivityLevels - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"supportedSensitivityLevels\"},\"rhs\":1}"}},
 		},
 		{
 			ID: AttrSupportedSensitivityLevels, Name: "SupportedSensitivityLevels",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "SENSLVL", Op: spec.ConfName, Name: "SENSLVL"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "SENSLVL", Op: schema.ConfName, Name: "SENSLVL"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "2 to 10", Min: &spec.Bound{Int: 2}, Max: &spec.Bound{Int: 10}},
 		},
 		{
 			ID: AttrDefaultSensitivityLevel, Name: "DefaultSensitivityLevel",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "[SENSLVL]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "SENSLVL"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[SENSLVL]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SENSLVL"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max supportedSensitivityLevels - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"supportedSensitivityLevels\"},\"rhs\":1}"}},
 		},
 		{
 			ID: AttrAlarmsActive, Name: "AlarmsActive",
 			Type:        spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef},
-			Conformance: spec.Conformance{Text: "VIS | AUD", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VIS"}, {Op: spec.ConfName, Name: "AUD"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "VIS | AUD", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VIS"}, {Op: schema.ConfName, Name: "AUD"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrAlarmsSuppressed, Name: "AlarmsSuppressed",
 			Type:        spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef},
-			Conformance: spec.Conformance{Text: "SPRS", Op: spec.ConfName, Name: "SPRS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "SPRS", Op: schema.ConfName, Name: "SPRS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrAlarmsEnabled, Name: "AlarmsEnabled",
 			Type:        spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef},
-			Conformance: spec.Conformance{Text: "[VIS | AUD]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VIS"}, {Op: spec.ConfName, Name: "AUD"}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "[VIS | AUD]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VIS"}, {Op: schema.ConfName, Name: "AUD"}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrAlarmsSupported, Name: "AlarmsSupported",
 			Type:        spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef},
-			Conformance: spec.Conformance{Text: "VIS | AUD", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VIS"}, {Op: spec.ConfName, Name: "AUD"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "VIS | AUD", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VIS"}, {Op: schema.ConfName, Name: "AUD"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrSensorFault, Name: "SensorFault",
 			Type:        spec.Type{Name: "SensorFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: SensorFaultBitmapDef},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     float64(0),
 		},
 	},
@@ -271,20 +278,20 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSuppressAlarm, Name: "SuppressAlarm", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "SPRS", Op: spec.ConfName, Name: "SPRS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "SPRS", Op: schema.ConfName, Name: "SPRS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmsToSuppress", Type: spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "AlarmsToSuppress", Type: spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSuppressAlarmRequest,
 		},
 		{
 			ID: CmdEnableDisableAlarm, Name: "EnableDisableAlarm", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "VIS | AUD", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VIS"}, {Op: spec.ConfName, Name: "AUD"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "VIS | AUD", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VIS"}, {Op: schema.ConfName, Name: "AUD"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmsToEnableDisable", Type: spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "AlarmsToEnableDisable", Type: spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeEnableDisableAlarmRequest,
 		},
@@ -292,20 +299,20 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventAlarmsStateChanged, Name: "AlarmsStateChanged", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "VIS | AUD", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "VIS"}, {Op: spec.ConfName, Name: "AUD"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "VIS | AUD", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "VIS"}, {Op: schema.ConfName, Name: "AUD"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AlarmsActive", Type: spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "AlarmsSuppressed", Type: spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef}, Conformance: spec.Conformance{Text: "SPRS", Op: spec.ConfName, Name: "SPRS"}},
+				{ID: 0, Name: "AlarmsActive", Type: spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "AlarmsSuppressed", Type: spec.Type{Name: "AlarmModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: AlarmModeBitmapDef}, Conformance: spec.Conformance{Text: "SPRS", Op: schema.ConfName, Name: "SPRS"}},
 			},
 			Decode: decodeAlarmsStateChangedEvent,
 		},
 		{
 			ID: EventSensorFault, Name: "SensorFault", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "FAULTEV, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfName, Name: "FAULTEV"}, {Op: spec.ConfOptional}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "FAULTEV, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "FAULTEV"}, {Op: schema.ConfOptional}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SensorFault", Type: spec.Type{Name: "SensorFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: SensorFaultBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "SensorFault", Type: spec.Type{Name: "SensorFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: SensorFaultBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSensorFaultEvent,
 		},

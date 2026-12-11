@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestHostHandlerResponseCheckedEverywhere: the same host handler, whose
@@ -27,13 +28,13 @@ func TestHostHandlerResponseCheckedEverywhere(t *testing.T) {
 		ID: 0xFFF1FC0A, Name: "HostResp", Revision: 1,
 		Commands: []spec.Command{
 			{
-				ID: 1, Name: "Req", Direction: spec.Request, Decode: decodesAs[ctReq](), Response: "Resp", Conformance: op(spec.ConfMandatory),
-				Fields: []spec.Field{{ID: 0, Name: "Enable", Type: spec.Type{Kind: spec.KindBool}, Conformance: op(spec.ConfOptional)}},
+				ID: 1, Name: "Req", Direction: spec.Request, Decode: decodesAs[ctReq](), Response: "Resp", Conformance: op(schema.ConfMandatory),
+				Fields: []spec.Field{{ID: 0, Name: "Enable", Type: spec.Type{Kind: spec.KindBool}, Conformance: op(schema.ConfOptional)}},
 			},
 			{
-				ID: 1, Name: "Resp", Direction: spec.Response, Decode: decodesAs[ctResp](), Conformance: op(spec.ConfMandatory),
+				ID: 1, Name: "Resp", Direction: spec.Response, Decode: decodesAs[ctResp](), Conformance: op(schema.ConfMandatory),
 				Fields: []spec.Field{{ID: 0, Name: "Result", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{
-					Text: "Req.Enable", Op: spec.ConfDot, Args: []spec.Conformance{name("Req"), name("Enable")},
+					Text: "Req.Enable", Op: schema.ConfDot, Args: []spec.Conformance{name("Req"), name("Enable")},
 				}}},
 			},
 		},

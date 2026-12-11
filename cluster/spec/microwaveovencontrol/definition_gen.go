@@ -16,6 +16,7 @@ package microwaveovencontrol
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -54,6 +55,12 @@ const (
 	FeaturePowerInWatts      Feature = 1 << 1 // WATTS, P, O.a
 	FeaturePowerNumberLimits Feature = 1 << 2 // PWRLMTS, [PWRNUM]
 )
+
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the MicrowaveOvenControl cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 
 // SetCookingParametersRequest is the SetCookingParameters command payload.
 type SetCookingParametersRequest struct {
@@ -160,77 +167,77 @@ func decodeAddMoreTimeRequest(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PWRNUM", Title: "PowerAsNumber", Bit: 0, Conformance: spec.Conformance{Text: "O.a", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "WATTS", Title: "PowerInWatts", Bit: 1, Conformance: spec.Conformance{Text: "P, O.a", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}}}},
-		{Name: "PWRLMTS", Title: "PowerNumberLimits", Bit: 2, Conformance: spec.Conformance{Text: "[PWRNUM]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PWRNUM"}}}},
+		{Name: "PWRNUM", Title: "PowerAsNumber", Bit: 0, Conformance: spec.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "WATTS", Title: "PowerInWatts", Bit: 1, Conformance: spec.Conformance{Text: "P, O.a", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}}}},
+		{Name: "PWRLMTS", Title: "PowerNumberLimits", Bit: 2, Conformance: spec.Conformance{Text: "[PWRNUM]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PWRNUM"}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrCookTime, Name: "CookTime",
 			Type:        spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "1 to maxCookTime", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxCookTime"}},
 		},
 		{
 			ID: AttrMaxCookTime, Name: "MaxCookTime",
 			Type:        spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 86400", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 86400}},
 		},
 		{
 			ID: AttrPowerSetting, Name: "PowerSetting",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "PWRNUM", Op: spec.ConfName, Name: "PWRNUM"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PWRNUM", Op: schema.ConfName, Name: "PWRNUM"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrMinPower, Name: "MinPower",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "PWRLMTS", Op: spec.ConfName, Name: "PWRLMTS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PWRLMTS", Op: schema.ConfName, Name: "PWRLMTS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 99", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 99}},
 		},
 		{
 			ID: AttrMaxPower, Name: "MaxPower",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "PWRLMTS", Op: spec.ConfName, Name: "PWRLMTS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PWRLMTS", Op: schema.ConfName, Name: "PWRLMTS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "minPower + 1 to 100", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"minPower\"},\"rhs\":1}"}, Max: &spec.Bound{Int: 100}},
 		},
 		{
 			ID: AttrPowerStep, Name: "PowerStep",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "PWRLMTS", Op: spec.ConfName, Name: "PWRLMTS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PWRLMTS", Op: schema.ConfName, Name: "PWRLMTS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrSupportedWatts, Name: "SupportedWatts",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}}},
-			Conformance: spec.Conformance{Text: "P, WATTS", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfName, Name: "WATTS"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, WATTS", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "WATTS"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 10", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10}},
 		},
 		{
 			ID: AttrSelectedWattIndex, Name: "SelectedWattIndex",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "P, WATTS", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfName, Name: "WATTS"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, WATTS", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "WATTS"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrWattRating, Name: "WattRating",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 	},
@@ -238,24 +245,24 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSetCookingParameters, Name: "SetCookingParameters", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CookMode", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O.b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "CookTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O.b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to maxCookTime", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxCookTime"}}, Default: float64(30)},
-				{ID: 2, Name: "PowerSetting", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "[PWRNUM].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PWRNUM"}}}}}, Constraint: spec.Constraint{Text: "minPower to maxPower", Min: &spec.Bound{Ref: "minPower"}, Max: &spec.Bound{Ref: "maxPower"}}, Default: spec.UnresolvedDefault{Kind: "reference", Name: "MaxPower"}},
-				{ID: 3, Name: "WattSettingIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "[WATTS].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "WATTS"}}}}}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 4, Name: "StartAfterSetting", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Default: false},
+				{ID: 0, Name: "CookMode", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "CookTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to maxCookTime", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxCookTime"}}, Default: float64(30)},
+				{ID: 2, Name: "PowerSetting", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "[PWRNUM].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PWRNUM"}}}}}, Constraint: spec.Constraint{Text: "minPower to maxPower", Min: &spec.Bound{Ref: "minPower"}, Max: &spec.Bound{Ref: "maxPower"}}, Default: spec.UnresolvedDefault{Kind: "reference", Name: "MaxPower"}},
+				{ID: 3, Name: "WattSettingIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "[WATTS].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WATTS"}}}}}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "StartAfterSetting", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Default: false},
 			},
 			Decode: decodeSetCookingParametersRequest,
 		},
 		{
 			ID: CmdAddMoreTime, Name: "AddMoreTime", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TimeToAdd", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxCookTime", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxCookTime"}}},
+				{ID: 0, Name: "TimeToAdd", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxCookTime", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxCookTime"}}},
 			},
 			Decode: decodeAddMoreTimeRequest,
 		},

@@ -11,7 +11,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parity with matter.js
@@ -46,7 +48,7 @@ func bitConformanceCluster(t *testing.T) *spec.Cluster {
 	}}
 	return &spec.Cluster{
 		ID: 0xFFF1_FC03, Name: "Test", Revision: 1,
-		Features: []spec.Feature{{Name: "LT", Title: "Latching", Bit: 0, Conformance: op(spec.ConfOptional)}},
+		Features: []spec.Feature{{Name: "LT", Title: "Latching", Bit: 0, Conformance: op(schema.ConfOptional)}},
 		Attributes: []spec.Attribute{
 			rw(0, "Modes", spec.Type{Kind: spec.KindBitmap, Bits: 16, Bitmap: modes}, spec.Quality{}, spec.Constraint{}),
 		},
@@ -179,12 +181,12 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		def := &spec.Cluster{
 			ID: 0xFFF1_FC05, Name: "Test", Revision: 1,
 			Features: []spec.Feature{
-				{Name: "LT", Title: "Latching", Bit: 0, Conformance: op(spec.ConfOptional)},
-				{Name: "RL", Title: "RemoteLatching", Bit: 1, Conformance: op(spec.ConfOptional)},
+				{Name: "LT", Title: "Latching", Bit: 0, Conformance: op(schema.ConfOptional)},
+				{Name: "RL", Title: "RemoteLatching", Bit: 1, Conformance: op(schema.ConfOptional)},
 			},
 			Attributes: []spec.Attribute{
-				{ID: 0xFFFC, Name: "FeatureMap", Type: typ, Conformance: op(spec.ConfMandatory), Access: spec.Access{RW: "R"}},
-				{ID: 0, Name: "Copy", Type: typ, Conformance: op(spec.ConfMandatory), Access: spec.Access{RW: "R"}},
+				{ID: 0xFFFC, Name: "FeatureMap", Type: typ, Conformance: op(schema.ConfMandatory), Access: spec.Access{RW: spec.RWRead}},
+				{ID: 0, Name: "Copy", Type: typ, Conformance: op(schema.ConfMandatory), Access: spec.Access{RW: spec.RWRead}},
 			},
 		}
 		inst := mustInstance(t, def, 1<<1)
@@ -227,9 +229,9 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 	// "obsolete elements" (:337-379): an obsolete (Z) attribute is not
 	// served, an obsolete enum value is not supported.
 	obsolete := mustInstance(t, &spec.Cluster{ID: 0xFFF1_FC07, Name: "Test", Revision: 1, Attributes: []spec.Attribute{
-		{ID: 0, Name: "Legacy", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfObsolete), Access: spec.Access{RW: "RW", Write: spec.PrivilegeOperate}},
+		{ID: 0, Name: "Legacy", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfObsolete), Access: spec.Access{RW: spec.RWReadWrite, Write: datatype.PrivilegeOperate}},
 		rw(1, "Mode", spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: &spec.Enum{Name: "Mode", Bits: 8, Values: []spec.EnumValue{
-			{Value: 0, Name: "On", Conformance: op(spec.ConfObsolete)}, {Value: 1, Name: "Off"},
+			{Value: 0, Name: "On", Conformance: op(schema.ConfObsolete)}, {Value: 1, Name: "Off"},
 		}}}, spec.Quality{}, spec.Constraint{}),
 	}}, 0)
 	t.Run("rejects an obsolete attribute on a server write", func(t *testing.T) { // :360-363
@@ -259,7 +261,7 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 	})
 	uint8Cluster := &spec.Cluster{
 		ID: 0xFFF1_FC08, Name: "Test", Revision: 1,
-		Features: []spec.Feature{{Name: "FT", Title: "Feature", Bit: 0, Conformance: op(spec.ConfOptional)}},
+		Features: []spec.Feature{{Name: "FT", Title: "Feature", Bit: 0, Conformance: op(schema.ConfOptional)}},
 		Attributes: []spec.Attribute{
 			rw(0, "Foo", spec.Type{Kind: spec.KindUint, Bits: 8}, spec.Quality{}, spec.Constraint{}),
 			rw(1, "Bounded", spec.Type{Kind: spec.KindUint, Bits: 8}, spec.Quality{}, spec.Constraint{Text: "0 to 10", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 10}}),

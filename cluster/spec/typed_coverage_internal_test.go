@@ -3,7 +3,11 @@
 
 package spec
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/schema"
+)
 
 // coverageFeatures is a FeatureContext over named features.
 type coverageFeatures map[string]bool // defined name → supported
@@ -17,28 +21,28 @@ func TestFeatureApplicabilityOfAnOtherwiseList(t *testing.T) {
 	t.Parallel()
 
 	ctx := coverageFeatures{"A": true, "B": false}
-	named := func(n string) Conformance { return Conformance{Op: ConfName, Name: n} }
-	otherwise := func(args ...Conformance) Conformance { return Conformance{Op: ConfOtherwise, Args: args} }
+	named := func(n string) Conformance { return Conformance{Op: schema.ConfName, Name: n} }
+	otherwise := func(args ...Conformance) Conformance { return Conformance{Op: schema.ConfOtherwise, Args: args} }
 	cases := []struct {
 		name string
 		c    Conformance
 		want Applicability
 	}{
-		{"not an otherwise list", Conformance{Op: ConfMandatory}, ApplicabilityMandatory},
+		{"not an otherwise list", Conformance{Op: schema.ConfMandatory}, ApplicabilityMandatory},
 		{"a feature that holds", otherwise(named("A")), ApplicabilityMandatory},
-		{"a feature that does not hold, then mandatory", otherwise(named("B"), Conformance{Op: ConfMandatory}), ApplicabilityMandatory},
-		{"provisional makes a mandatory entry optional", otherwise(Conformance{Op: ConfProvisional}, Conformance{Op: ConfMandatory}), ApplicabilityOptional},
-		{"provisional alone governs nothing", otherwise(Conformance{Op: ConfProvisional}), ApplicabilityNone},
-		{"a trailing deprecation is skipped", otherwise(Conformance{Op: ConfDeprecated}), ApplicabilityNone},
-		{"a deprecation before another entry decides", otherwise(Conformance{Op: ConfDeprecated}, Conformance{Op: ConfMandatory}), ApplicabilityNone},
-		{"a revision condition is not decidable", otherwise(Conformance{Op: ConfRevision}), ApplicabilityConditional},
-		{"a described condition is not decidable", otherwise(Conformance{Op: ConfDesc}), ApplicabilityConditional},
-		{"a choice is its member", otherwise(Conformance{Op: ConfChoice, Args: []Conformance{{Op: ConfOptional}}}), ApplicabilityOptional},
-		{"a bracketed condition that holds", otherwise(Conformance{Op: ConfOptionalIf, Args: []Conformance{named("A")}}), ApplicabilityOptional},
-		{"a bracketed condition that does not, then optional", otherwise(Conformance{Op: ConfOptionalIf, Args: []Conformance{named("B")}}, Conformance{Op: ConfOptional}), ApplicabilityOptional},
-		{"disallowed", otherwise(Conformance{Op: ConfDisallowed}), ApplicabilityNone},
-		{"obsolete", otherwise(Conformance{Op: ConfObsolete}), ApplicabilityNone},
-		{"empty", otherwise(Conformance{Op: ConfEmpty}), ApplicabilityOptional},
+		{"a feature that does not hold, then mandatory", otherwise(named("B"), Conformance{Op: schema.ConfMandatory}), ApplicabilityMandatory},
+		{"provisional makes a mandatory entry optional", otherwise(Conformance{Op: schema.ConfProvisional}, Conformance{Op: schema.ConfMandatory}), ApplicabilityOptional},
+		{"provisional alone governs nothing", otherwise(Conformance{Op: schema.ConfProvisional}), ApplicabilityNone},
+		{"a trailing deprecation is skipped", otherwise(Conformance{Op: schema.ConfDeprecated}), ApplicabilityNone},
+		{"a deprecation before another entry decides", otherwise(Conformance{Op: schema.ConfDeprecated}, Conformance{Op: schema.ConfMandatory}), ApplicabilityNone},
+		{"a revision condition is not decidable", otherwise(Conformance{Op: schema.ConfRevision}), ApplicabilityConditional},
+		{"a described condition is not decidable", otherwise(Conformance{Op: schema.ConfDesc}), ApplicabilityConditional},
+		{"a choice is its member", otherwise(Conformance{Op: schema.ConfChoice, Args: []Conformance{{Op: schema.ConfOptional}}}), ApplicabilityOptional},
+		{"a bracketed condition that holds", otherwise(Conformance{Op: schema.ConfOptionalIf, Args: []Conformance{named("A")}}), ApplicabilityOptional},
+		{"a bracketed condition that does not, then optional", otherwise(Conformance{Op: schema.ConfOptionalIf, Args: []Conformance{named("B")}}, Conformance{Op: schema.ConfOptional}), ApplicabilityOptional},
+		{"disallowed", otherwise(Conformance{Op: schema.ConfDisallowed}), ApplicabilityNone},
+		{"obsolete", otherwise(Conformance{Op: schema.ConfObsolete}), ApplicabilityNone},
+		{"empty", otherwise(Conformance{Op: schema.ConfEmpty}), ApplicabilityOptional},
 	}
 	for _, c := range cases {
 		if got := featureApplicability(c.c, ctx); got != c.want {

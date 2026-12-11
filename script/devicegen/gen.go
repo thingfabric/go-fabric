@@ -9,10 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"go/format"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+
+	"thingfabric.dev/go-fabric/script/schemaconst"
 )
 
 // descriptorClusterID is the Descriptor cluster (matter.js
@@ -745,32 +749,57 @@ func quoteList(ss []string) string {
 // writeTypeFacts writes a Type literal's classification, composition, base
 // and declared conditions, each as its schema constant (#125).
 func writeTypeFacts(w *bytes.Buffer, dt *deviceType) error {
-	class, ok := deviceClassConst[dt.Classification]
+	consts, err := schemaConsts()
+	if err != nil {
+		return err
+	}
+	class, ok := consts.deviceClass[dt.Classification]
 	if !ok {
 		return fmt.Errorf("device type %s: classification %q is none this generator knows", dt.Name, dt.Classification)
 	}
-	fmt.Fprintf(w, "\tClassification: %s, Composition: %s,\n", class, compositionConst(dt.Effective.Composition))
+	fmt.Fprintf(w, "\tClassification: schema.%s, Composition: %s,\n", class, compositionConst(dt.Effective.Composition))
 	if dt.Effective.Base != "" {
 		fmt.Fprintf(w, "\tBase: %q,\n", dt.Effective.Base)
 	}
 	if len(dt.Effective.Conditions) > 0 {
 		conds := make([]string, len(dt.Effective.Conditions))
 		for i, c := range dt.Effective.Conditions {
-			conds[i] = "schema.Condition" + c
+			name, ok := consts.condition[c]
+			if !ok {
+				return fmt.Errorf("device type %s: condition %q has no schema.Condition constant", dt.Name, c)
+			}
+			conds[i] = "schema." + name
 		}
 		fmt.Fprintf(w, "\tConditions: []schema.Condition{%s},\n", strings.Join(conds, ", "))
 	}
 	return nil
 }
 
-// deviceClassConst names the schema constant of every device type
-// classification the generator knows; a classification missing here fails
-// the generation (#125). The set is schema.DeviceClass's.
-var deviceClassConst = map[string]string{
-	"simple": "schema.DeviceClassSimple", "utility": "schema.DeviceClassUtility",
-	"node": "schema.DeviceClassNode", "base": "schema.DeviceClassBase",
-	"application": "schema.DeviceClassApplication", "dynamic": "schema.DeviceClassDynamic",
+// schemaTables are the schema constants a device file names, keyed by the
+// snapshot value: the DeviceClass constants (schema/devicetype_requirements.go)
+// and the Condition constants script/generate_matter_schema.go states
+// (schema/devicetype_requirements_gen.go). They are read from those files,
+// so this generator keeps no table of its own (wave C, N2) and a value
+// without a constant fails the generation (#125).
+type schemaTables struct {
+	deviceClass, condition map[string]string
 }
+
+// schemaConsts reads [schemaTables] once, from this module's schema package.
+var schemaConsts = sync.OnceValues(func() (schemaTables, error) {
+	root, err := moduleRoot()
+	if err != nil {
+		return schemaTables{}, err
+	}
+	var t schemaTables
+	if t.deviceClass, err = schemaconst.Of(filepath.Join(root, "schema", "devicetype_requirements.go"), "DeviceClass"); err != nil {
+		return schemaTables{}, err
+	}
+	if t.condition, err = schemaconst.Of(filepath.Join(root, "schema", "devicetype_requirements_gen.go"), "Condition"); err != nil {
+		return schemaTables{}, err
+	}
+	return t, nil
+})
 
 func compositionConst(c string) string {
 	if c == "full-family" {

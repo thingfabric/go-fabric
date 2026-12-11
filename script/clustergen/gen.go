@@ -9,10 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+
+	"thingfabric.dev/go-fabric/script/schemaconst"
 )
 
 // globalAttributeFloor is the lowest global attribute id; the globals are
@@ -744,6 +748,14 @@ func (g *generator) source() ([]byte, error) {
 			w.p("\t%s Feature = 1 << %d // %s, %s", id, *f.Bit, f.Name, confText(f.Effective.Conformance))
 		}
 		w.p(")")
+		w.p("")
+		// #40: the feature a server asks about is the typed constant
+		// (spec.FeatureBit), never a name.
+		w.p("// FeatureMask implements spec.FeatureBit.")
+		w.p("func (f Feature) FeatureMask() uint32 { return uint32(f) }")
+		w.p("")
+		w.p("// FeatureCluster implements spec.FeatureBit: the %s cluster.", c.Name)
+		w.p("func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }")
 		w.p("")
 	}
 
@@ -1548,8 +1560,31 @@ func (g *generator) fieldLiteral(f *fieldInfo) string {
 }
 
 var privilegeLiteral = map[string]string{
-	"V": "spec.PrivilegeView", "P": "spec.PrivilegeProxyView", "O": "spec.PrivilegeOperate",
-	"M": "spec.PrivilegeManage", "A": "spec.PrivilegeAdminister",
+	"V": "datatype.PrivilegeView", "P": "datatype.PrivilegeProxyView", "O": "datatype.PrivilegeOperate",
+	"M": "datatype.PrivilegeManage", "A": "datatype.PrivilegeAdminister",
+}
+
+// rwLiteral and fabricLiteral are the spec.RW and spec.FabricAccess
+// constants of the snapshot's "rw" and "fabric" letters (#40).
+var (
+	rwLiteral = map[string]string{
+		"R": "spec.RWRead", "W": "spec.RWWrite", "RW": "spec.RWReadWrite", "R[W]": "spec.RWReadOptionalWrite",
+	}
+	fabricLiteral = map[string]string{"F": "spec.FabricScoped", "S": "spec.FabricSensitive"}
+)
+
+// accessConst is the constant of a stated access letter, "" for none; a
+// letter the table does not know fails the generation ([renderError]), as
+// an unknown privilege does.
+func accessConst(table map[string]string, what, letter string) string {
+	if letter == "" {
+		return ""
+	}
+	c, ok := table[letter]
+	if !ok {
+		panic(renderError{fmt.Errorf("access %s %q is not one this generator knows", what, letter)})
+	}
+	return c
 }
 
 // privilegeOf is a privilege letter's literal, "" for none. A letter it
@@ -1572,8 +1607,8 @@ func accessLiteral(a *access) string {
 		return ""
 	}
 	var parts []string
-	if a.RW != "" {
-		parts = append(parts, fmt.Sprintf("RW: %q", a.RW))
+	if rw := accessConst(rwLiteral, "rw", a.RW); rw != "" {
+		parts = append(parts, "RW: "+rw)
 	}
 	if p := privilegeOf(a.ReadPriv); p != "" {
 		parts = append(parts, "Read: "+p)
@@ -1581,8 +1616,8 @@ func accessLiteral(a *access) string {
 	if p := privilegeOf(a.WritePriv); p != "" {
 		parts = append(parts, "Write: "+p)
 	}
-	if a.Fabric != "" {
-		parts = append(parts, fmt.Sprintf("Fabric: %q", a.Fabric))
+	if f := accessConst(fabricLiteral, "fabric", a.Fabric); f != "" {
+		parts = append(parts, "Fabric: "+f)
 	}
 	if a.Timed {
 		parts = append(parts, "Timed: true")
@@ -1986,14 +2021,17 @@ func within(where string) {
 	panic(r)
 }
 
-var opLiteral = map[string]string{
-	"M": "spec.ConfMandatory", "O": "spec.ConfOptional", "P": "spec.ConfProvisional", "D": "spec.ConfDeprecated",
-	"X": "spec.ConfDisallowed", "Z": "spec.ConfObsolete", "empty": "spec.ConfEmpty", "desc": "spec.ConfDesc",
-	"name": "spec.ConfName", "value": "spec.ConfValue", "choice": "spec.ConfChoice", "otherwise": "spec.ConfOtherwise",
-	"optionalIf": "spec.ConfOptionalIf", "revision": "spec.ConfRevision", "!": "spec.ConfNot", "==": "spec.ConfEq",
-	"!=": "spec.ConfNe", "|": "spec.ConfOr", "^": "spec.ConfXor", "&": "spec.ConfAnd", ".": "spec.ConfDot",
-	">": "spec.ConfGt", "<": "spec.ConfLt", ">=": "spec.ConfGte", "<=": "spec.ConfLte",
-}
+// conformanceOps are schema.ConformanceOp's constants keyed by the
+// snapshot's node type, read from the constants themselves
+// (schema/devicetype_requirements.go) so no second table restates them
+// (wave C, N1); a node type without a constant fails the generation.
+var conformanceOps = sync.OnceValues(func() (map[string]string, error) {
+	root, err := moduleRoot()
+	if err != nil {
+		return nil, err
+	}
+	return schemaconst.Of(filepath.Join(root, "schema", "devicetype_requirements.go"), "ConformanceOp")
+})
 
 // astLiteral renders the fields of one AST node (without the braces).
 //
@@ -2006,11 +2044,15 @@ func astLiteral(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(raw, &node); err != nil {
 		return "", err
 	}
-	op, ok := opLiteral[node.Type]
+	ops, err := conformanceOps()
+	if err != nil {
+		return "", err
+	}
+	op, ok := ops[node.Type]
 	if !ok {
 		return "", fmt.Errorf("unknown conformance node %q", node.Type)
 	}
-	parts := []string{"Op: " + op}
+	parts := []string{"Op: schema." + op}
 	child := func(r json.RawMessage) (string, error) {
 		body, err := astLiteral(r)
 		if err != nil {

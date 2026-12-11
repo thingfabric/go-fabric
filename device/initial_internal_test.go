@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestRefusedAtInitKinds walks every branch of refusedAtInit's rule with
@@ -19,7 +20,7 @@ import (
 // or list when its constraint leaves out 0.
 func TestRefusedAtInitKinds(t *testing.T) {
 	t.Parallel()
-	mandatory := spec.Conformance{Op: spec.ConfMandatory}
+	mandatory := spec.Conformance{Op: schema.ConfMandatory}
 	structOf := func(fields ...spec.Field) spec.Type {
 		return spec.Type{Kind: spec.KindStruct, Struct: &spec.Struct{Fields: fields}}
 	}
@@ -42,7 +43,7 @@ func TestRefusedAtInitKinds(t *testing.T) {
 		{"struct, mandatory child without a default", structOf(spec.Field{Name: "a", Conformance: mandatory}), spec.Quality{}, spec.Constraint{}, nil, true},
 		{"struct, mandatory child with a default", structOf(spec.Field{Name: "a", Conformance: mandatory, Default: float64(0)}), spec.Quality{}, spec.Constraint{}, nil, false},
 		{"struct, nullable mandatory child", structOf(spec.Field{Name: "a", Conformance: mandatory, Quality: spec.Quality{Nullable: true}}), spec.Quality{}, spec.Constraint{}, nil, false},
-		{"struct, optional child", structOf(spec.Field{Name: "a", Conformance: spec.Conformance{Op: spec.ConfOptional}}), spec.Quality{}, spec.Constraint{}, nil, false},
+		{"struct, optional child", structOf(spec.Field{Name: "a", Conformance: spec.Conformance{Op: schema.ConfOptional}}), spec.Quality{}, spec.Constraint{}, nil, false},
 		{"struct, list child that admits []", structOf(spec.Field{Name: "a", Conformance: mandatory, Type: spec.Type{Kind: spec.KindList}}), spec.Quality{}, spec.Constraint{}, nil, false},
 		{"struct, list child of min 1", structOf(spec.Field{Name: "a", Conformance: mandatory, Type: spec.Type{Kind: spec.KindList}, Constraint: min1}), spec.Quality{}, spec.Constraint{}, nil, true},
 		{"struct, nested struct built from defaults", structOf(spec.Field{Name: "a", Conformance: mandatory, Type: structOf(spec.Field{Name: "b", Conformance: mandatory, Default: float64(0)})}), spec.Quality{}, spec.Constraint{}, nil, false},

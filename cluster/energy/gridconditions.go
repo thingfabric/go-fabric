@@ -152,7 +152,7 @@ func (s *GridConditionsServer) SetForecastConditions(forecast []egc.ElectricalGr
 // setForecastConditions is [GridConditionsServer.SetForecastConditions] as
 // a part of the host set tx collects; nil outside one.
 func (s *GridConditionsServer) setForecastConditions(tx *specserver.Tx, forecast []egc.ElectricalGridConditionsStruct) error {
-	if !s.HasFeature("FORE") {
+	if !s.HasFeature(egc.FeatureForecasting) {
 		return errors.New("energy: ElectricalGridConditions: ForecastConditions needs the Forecasting feature")
 	}
 	return s.set(tx, egc.AttrForecastConditions, append([]egc.ElectricalGridConditionsStruct{}, forecast...))

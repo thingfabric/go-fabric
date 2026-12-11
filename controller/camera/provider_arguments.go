@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -221,20 +222,20 @@ type fieldContract struct {
 // at 0bd06f2.
 func nullComparedNames(c spec.Conformance, into *[]string) {
 	switch c.Op {
-	case spec.ConfOtherwise:
+	case schema.ConfOtherwise:
 		for _, clause := range c.Args {
 			nullComparedNames(clause, into)
 		}
-	case spec.ConfChoice, spec.ConfOptionalIf:
+	case schema.ConfChoice, schema.ConfOptionalIf:
 		if len(c.Args) > 0 {
 			nullComparedNames(c.Args[0], into)
 		}
-	case spec.ConfAnd:
+	case schema.ConfAnd:
 		for _, side := range c.Args {
 			nullComparedNames(side, into)
 		}
-	case spec.ConfEq:
-		if len(c.Args) == 2 && c.Args[0].Op == spec.ConfName && c.Args[1].Op == spec.ConfValue && c.Args[1].Value == "null" {
+	case schema.ConfEq:
+		if len(c.Args) == 2 && c.Args[0].Op == schema.ConfName && c.Args[1].Op == schema.ConfValue && c.Args[1].Value == "null" {
 			if name := c.Args[0].Name; !slices.Contains(*into, name) {
 				*into = append(*into, name)
 			}
@@ -248,14 +249,14 @@ func nullComparedNames(c spec.Conformance, into *[]string) {
 // of matter.js at db91886c).
 func isMandatory(c spec.Conformance) bool {
 	switch c.Op {
-	case spec.ConfMandatory:
+	case schema.ConfMandatory:
 		return true
-	case spec.ConfOtherwise:
+	case schema.ConfOtherwise:
 		for _, clause := range c.Args {
 			switch clause.Op {
-			case spec.ConfProvisional:
+			case schema.ConfProvisional:
 				return false
-			case spec.ConfMandatory:
+			case schema.ConfMandatory:
 				return true
 			default:
 			}

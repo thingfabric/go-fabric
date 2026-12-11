@@ -923,7 +923,7 @@ func (s *EvseServer) sessionIDLocked() uint32 {
 func (s *EvseServer) energyTransferStartedLocked() {
 	ev := evse.EnergyTransferStartedEvent{SessionId: s.sessionIDLocked(), State: s.State(), MaximumCurrent: s.MaximumChargeCurrent()}
 	s.importedAtTransfer = s.meterLocked(false)
-	if s.HasFeature("V2X") {
+	if s.HasFeature(evse.FeatureV2X) {
 		s.exportedAtTransfer = s.meterLocked(true)
 		discharge := s.actualDischarge
 		ev.MaximumDischargeCurrent = &discharge
@@ -940,7 +940,7 @@ func (s *EvseServer) energyTransferStoppedLocked(reason evse.EnergyTransferStopp
 		SessionId: s.sessionIDLocked(), State: s.State(), Reason: reason,
 		EnergyTransferred: s.meterLocked(false) - s.importedAtTransfer,
 	}
-	if s.HasFeature("V2X") {
+	if s.HasFeature(evse.FeatureV2X) {
 		discharged := s.exportedAtTransfer - s.meterLocked(true)
 		ev.EnergyDischarged = &discharged
 	}
@@ -1205,7 +1205,7 @@ func (s *EvseServer) startDiagnostics(_ context.Context, _ any) (any, error) {
 // validateTargets is ValidateTargets (EvseCluster.cpp:509-572).
 func (s *EvseServer) validateTargets(schedules []evse.ChargingTargetScheduleStruct) error {
 	var days uint8
-	soc := s.HasFeature("SOC")
+	soc := s.HasFeature(evse.FeatureSoCReporting)
 	for _, sch := range schedules {
 		mask := uint8(sch.DayOfWeekForSequence) & evseDayOfWeekMask // :518
 		if mask == 0 {                                              // :521-522

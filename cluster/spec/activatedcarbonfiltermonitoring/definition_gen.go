@@ -16,6 +16,7 @@ package activatedcarbonfiltermonitoring
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -51,6 +52,12 @@ const (
 	FeatureReplacementProductList Feature = 1 << 2 // REP, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the ActivatedCarbonFilterMonitoring cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // ChangeIndicationEnum is the ChangeIndicationEnum enum8.
 type ChangeIndicationEnum uint8
 
@@ -63,9 +70,9 @@ const (
 
 // ChangeIndicationEnumDef describes ChangeIndicationEnum.
 var ChangeIndicationEnumDef = &spec.Enum{Name: "ChangeIndicationEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Ok", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Warning", Conformance: spec.Conformance{Text: "WRN", Op: spec.ConfName, Name: "WRN"}},
-	{Value: 2, Name: "Critical", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Ok", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Warning", Conformance: spec.Conformance{Text: "WRN", Op: schema.ConfName, Name: "WRN"}},
+	{Value: 2, Name: "Critical", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // DegradationDirectionEnum is the DegradationDirectionEnum enum8.
@@ -79,8 +86,8 @@ const (
 
 // DegradationDirectionEnumDef describes DegradationDirectionEnum.
 var DegradationDirectionEnumDef = &spec.Enum{Name: "DegradationDirectionEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Up", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Down", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Up", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Down", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ProductIdentifierTypeEnum is the ProductIdentifierTypeEnum enum8.
@@ -97,11 +104,11 @@ const (
 
 // ProductIdentifierTypeEnumDef describes ProductIdentifierTypeEnum.
 var ProductIdentifierTypeEnumDef = &spec.Enum{Name: "ProductIdentifierTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Upc", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Gtin8", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Ean", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Gtin14", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Oem", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Upc", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Gtin8", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Ean", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Gtin14", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Oem", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ReplacementProductStruct is the ReplacementProductStruct struct.
@@ -128,8 +135,8 @@ func (v *ReplacementProductStruct) DecodeTLV(n spec.Node) error {
 
 // ReplacementProductStructDef describes ReplacementProductStruct.
 var ReplacementProductStructDef = &spec.Struct{Name: "ReplacementProductStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ProductIdentifierType", Type: spec.Type{Name: "ProductIdentifierTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ProductIdentifierTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 1, Name: "ProductIdentifierValue", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 20", Max: &spec.Bound{Int: 20}}},
+	{ID: 0, Name: "ProductIdentifierType", Type: spec.Type{Name: "ProductIdentifierTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ProductIdentifierTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 1, Name: "ProductIdentifierValue", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 20", Max: &spec.Bound{Int: 20}}},
 }}
 
 // ResetConditionRequest is the ResetCondition command payload.
@@ -160,51 +167,51 @@ var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Base: "ResourceMonitoring",
 	Features: []spec.Feature{
-		{Name: "CON", Title: "Condition", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "WRN", Title: "Warning", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "REP", Title: "ReplacementProductList", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "CON", Title: "Condition", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "WRN", Title: "Warning", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "REP", Title: "ReplacementProductList", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrCondition, Name: "Condition",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "CON", Op: spec.ConfName, Name: "CON"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "CON", Op: schema.ConfName, Name: "CON"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}},
 		},
 		{
 			ID: AttrDegradationDirection, Name: "DegradationDirection",
 			Type:        spec.Type{Name: "DegradationDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: DegradationDirectionEnumDef},
-			Conformance: spec.Conformance{Text: "CON", Op: spec.ConfName, Name: "CON"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "CON", Op: schema.ConfName, Name: "CON"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrChangeIndication, Name: "ChangeIndication",
 			Type:        spec.Type{Name: "ChangeIndicationEnum", Kind: spec.KindEnum, Bits: 8, Enum: ChangeIndicationEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrInPlaceIndicator, Name: "InPlaceIndicator",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrLastChangedTime, Name: "LastChangedTime",
 			Type:        spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Default:     spec.NullDefault{},
 		},
 		{
 			ID: AttrReplacementProductList, Name: "ReplacementProductList",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ReplacementProductStruct", Kind: spec.KindStruct, Struct: ReplacementProductStructDef}}},
-			Conformance: spec.Conformance{Text: "REP", Op: spec.ConfName, Name: "REP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "REP", Op: schema.ConfName, Name: "REP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 5", Max: &spec.Bound{Int: 5}},
 			Decode:      decodeAttrReplacementProductList,
@@ -214,8 +221,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdResetCondition, Name: "ResetCondition", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeResetConditionRequest,
 		},
 	},

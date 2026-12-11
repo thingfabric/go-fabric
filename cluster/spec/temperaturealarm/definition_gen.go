@@ -16,6 +16,7 @@ package temperaturealarm
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -70,6 +71,12 @@ const (
 	FeatureUnderCriticalAdjustable Feature = 1 << 29 // UCRIADJ, [UNDER]
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the TemperatureAlarm cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AlarmBitmap is the AlarmBitmap map32.
 type AlarmBitmap uint32
 
@@ -85,12 +92,12 @@ const (
 
 // AlarmBitmapDef describes AlarmBitmap.
 var AlarmBitmapDef = &spec.Bitmap{Name: "AlarmBitmap", Bits: 32, Members: []spec.BitmapMember{
-	{Name: "CriticalOverTemperatureAlarm", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "MajorOverTemperatureAlarm", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "MinorOverTemperatureAlarm", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "MinorUnderTemperatureAlarm", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "MajorUnderTemperatureAlarm", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "CriticalUnderTemperatureAlarm", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Name: "CriticalOverTemperatureAlarm", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "MajorOverTemperatureAlarm", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "MinorOverTemperatureAlarm", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "MinorUnderTemperatureAlarm", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "MajorUnderTemperatureAlarm", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "CriticalUnderTemperatureAlarm", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ResetRequest is the Reset command payload.
@@ -260,85 +267,85 @@ var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Base: "AlarmBase",
 	Features: []spec.Feature{
-		{Name: "RESET", Title: "Reset", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "OVER", Title: "OverTemperature", Bit: 20, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "UNDER", Title: "UnderTemperature", Bit: 21, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "MAJOR", Title: "MajorThreshold", Bit: 22, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "MINOR", Title: "MinorThreshold", Bit: 23, Conformance: spec.Conformance{Text: "[MAJOR]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "MAJOR"}}}},
-		{Name: "OCRIADJ", Title: "OverCriticalAdjustable", Bit: 24, Conformance: spec.Conformance{Text: "[OVER]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OVER"}}}},
-		{Name: "OMAJADJ", Title: "OverMajorAdjustable", Bit: 25, Conformance: spec.Conformance{Text: "[OVER & MAJOR]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OVER"}, {Op: spec.ConfName, Name: "MAJOR"}}}}}},
-		{Name: "OMINADJ", Title: "OverMinorAdjustable", Bit: 26, Conformance: spec.Conformance{Text: "[OVER & MINOR]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OVER"}, {Op: spec.ConfName, Name: "MINOR"}}}}}},
-		{Name: "UMINADJ", Title: "UnderMinorAdjustable", Bit: 27, Conformance: spec.Conformance{Text: "[UNDER & MINOR]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "UNDER"}, {Op: spec.ConfName, Name: "MINOR"}}}}}},
-		{Name: "UMAJADJ", Title: "UnderMajorAdjustable", Bit: 28, Conformance: spec.Conformance{Text: "[UNDER & MAJOR]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "UNDER"}, {Op: spec.ConfName, Name: "MAJOR"}}}}}},
-		{Name: "UCRIADJ", Title: "UnderCriticalAdjustable", Bit: 29, Conformance: spec.Conformance{Text: "[UNDER]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "UNDER"}}}},
+		{Name: "RESET", Title: "Reset", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "OVER", Title: "OverTemperature", Bit: 20, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "UNDER", Title: "UnderTemperature", Bit: 21, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "MAJOR", Title: "MajorThreshold", Bit: 22, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "MINOR", Title: "MinorThreshold", Bit: 23, Conformance: spec.Conformance{Text: "[MAJOR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MAJOR"}}}},
+		{Name: "OCRIADJ", Title: "OverCriticalAdjustable", Bit: 24, Conformance: spec.Conformance{Text: "[OVER]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OVER"}}}},
+		{Name: "OMAJADJ", Title: "OverMajorAdjustable", Bit: 25, Conformance: spec.Conformance{Text: "[OVER & MAJOR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OVER"}, {Op: schema.ConfName, Name: "MAJOR"}}}}}},
+		{Name: "OMINADJ", Title: "OverMinorAdjustable", Bit: 26, Conformance: spec.Conformance{Text: "[OVER & MINOR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OVER"}, {Op: schema.ConfName, Name: "MINOR"}}}}}},
+		{Name: "UMINADJ", Title: "UnderMinorAdjustable", Bit: 27, Conformance: spec.Conformance{Text: "[UNDER & MINOR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "UNDER"}, {Op: schema.ConfName, Name: "MINOR"}}}}}},
+		{Name: "UMAJADJ", Title: "UnderMajorAdjustable", Bit: 28, Conformance: spec.Conformance{Text: "[UNDER & MAJOR]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "UNDER"}, {Op: schema.ConfName, Name: "MAJOR"}}}}}},
+		{Name: "UCRIADJ", Title: "UnderCriticalAdjustable", Bit: 29, Conformance: spec.Conformance{Text: "[UNDER]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "UNDER"}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMask, Name: "Mask",
 			Type:        spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrLatch, Name: "Latch",
 			Type:        spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef},
-			Conformance: spec.Conformance{Text: "RESET", Op: spec.ConfName, Name: "RESET"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "RESET", Op: schema.ConfName, Name: "RESET"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrState, Name: "State",
 			Type:        spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrSupported, Name: "Supported",
 			Type:        spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrCriticalOverTemperatureThreshold, Name: "CriticalOverTemperatureThreshold",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "OVER", Op: spec.ConfName, Name: "OVER"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "OVER", Op: schema.ConfName, Name: "OVER"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "min maxOf(criticalUnderTemperatureThreshold, majorOverTemperatureThreshold, minorOverTemperatureThreshold) + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"maxOf\",\"args\":[{\"type\":\"reference\",\"name\":\"criticalUnderTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"majorOverTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorOverTemperatureThreshold\"}]},\"rhs\":1}"}},
 		},
 		{
 			ID: AttrMajorOverTemperatureThreshold, Name: "MajorOverTemperatureThreshold",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "OVER & MAJOR", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OVER"}, {Op: spec.ConfName, Name: "MAJOR"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "OVER & MAJOR", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OVER"}, {Op: schema.ConfName, Name: "MAJOR"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "min maxOf(majorUnderTemperatureThreshold, minorOverTemperatureThreshold) + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"maxOf\",\"args\":[{\"type\":\"reference\",\"name\":\"majorUnderTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorOverTemperatureThreshold\"}]},\"rhs\":1}"}},
 		},
 		{
 			ID: AttrMinorOverTemperatureThreshold, Name: "MinorOverTemperatureThreshold",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "OVER & MINOR", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OVER"}, {Op: spec.ConfName, Name: "MINOR"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "OVER & MINOR", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OVER"}, {Op: schema.ConfName, Name: "MINOR"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "min minorUnderTemperatureThreshold + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"minorUnderTemperatureThreshold\"},\"rhs\":1}"}},
 		},
 		{
 			ID: AttrMinorUnderTemperatureThreshold, Name: "MinorUnderTemperatureThreshold",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "UNDER & MINOR", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "UNDER"}, {Op: spec.ConfName, Name: "MINOR"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "UNDER & MINOR", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "UNDER"}, {Op: schema.ConfName, Name: "MINOR"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max minorOverTemperatureThreshold - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"minorOverTemperatureThreshold\"},\"rhs\":1}"}},
 		},
 		{
 			ID: AttrMajorUnderTemperatureThreshold, Name: "MajorUnderTemperatureThreshold",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "UNDER & MAJOR", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "UNDER"}, {Op: spec.ConfName, Name: "MAJOR"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "UNDER & MAJOR", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "UNDER"}, {Op: schema.ConfName, Name: "MAJOR"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max minOf(majorOverTemperatureThreshold, minorUnderTemperatureThreshold) - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"minOf\",\"args\":[{\"type\":\"reference\",\"name\":\"majorOverTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorUnderTemperatureThreshold\"}]},\"rhs\":1}"}},
 		},
 		{
 			ID: AttrCriticalUnderTemperatureThreshold, Name: "CriticalUnderTemperatureThreshold",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "UNDER", Op: spec.ConfName, Name: "UNDER"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "UNDER", Op: schema.ConfName, Name: "UNDER"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max minOf(criticalOverTemperatureThreshold, majorUnderTemperatureThreshold, minorUnderTemperatureThreshold) - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"minOf\",\"args\":[{\"type\":\"reference\",\"name\":\"criticalOverTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"majorUnderTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorUnderTemperatureThreshold\"}]},\"rhs\":1}"}},
 		},
 	},
@@ -346,35 +353,35 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdReset, Name: "Reset", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "RESET", Op: spec.ConfName, Name: "RESET"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "RESET", Op: schema.ConfName, Name: "RESET"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Alarms", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Alarms", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeResetRequest,
 		},
 		{
 			ID: CmdModifyEnabledAlarms, Name: "ModifyEnabledAlarms", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Mask", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Mask", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeModifyEnabledAlarmsRequest,
 		},
 		{
 			ID: CmdSetTemperatureAlarmThresholds, Name: "SetTemperatureAlarmThresholds", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "OCRIADJ | OMAJADJ | OMINADJ | UMINADJ | UMAJADJ | UCRIADJ", Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OCRIADJ"}, {Op: spec.ConfName, Name: "OMAJADJ"}}}, {Op: spec.ConfName, Name: "OMINADJ"}}}, {Op: spec.ConfName, Name: "UMINADJ"}}}, {Op: spec.ConfName, Name: "UMAJADJ"}}}, {Op: spec.ConfName, Name: "UCRIADJ"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "OCRIADJ | OMAJADJ | OMINADJ | UMINADJ | UMAJADJ | UCRIADJ", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OCRIADJ"}, {Op: schema.ConfName, Name: "OMAJADJ"}}}, {Op: schema.ConfName, Name: "OMINADJ"}}}, {Op: schema.ConfName, Name: "UMINADJ"}}}, {Op: schema.ConfName, Name: "UMAJADJ"}}}, {Op: schema.ConfName, Name: "UCRIADJ"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CriticalOverTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[OCRIADJ].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OCRIADJ"}}}}}, Constraint: spec.Constraint{Text: "min maxOf(criticalUnderTemperatureThreshold, majorOverTemperatureThreshold, minorOverTemperatureThreshold) + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"maxOf\",\"args\":[{\"type\":\"reference\",\"name\":\"criticalUnderTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"majorOverTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorOverTemperatureThreshold\"}]},\"rhs\":1}"}}},
-				{ID: 1, Name: "MajorOverTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[OMAJADJ].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OMAJADJ"}}}}}, Constraint: spec.Constraint{Text: "min maxOf(majorUnderTemperatureThreshold, minorOverTemperatureThreshold) + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"maxOf\",\"args\":[{\"type\":\"reference\",\"name\":\"majorUnderTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorOverTemperatureThreshold\"}]},\"rhs\":1}"}}},
-				{ID: 2, Name: "MinorOverTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[OMINADJ].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OMINADJ"}}}}}, Constraint: spec.Constraint{Text: "min minorUnderTemperatureThreshold + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"minorUnderTemperatureThreshold\"},\"rhs\":1}"}}, Default: float64(32765)},
-				{ID: 3, Name: "MinorUnderTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[UMINADJ].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "UMINADJ"}}}}}, Constraint: spec.Constraint{Text: "max minorOverTemperatureThreshold - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"minorOverTemperatureThreshold\"},\"rhs\":1}"}}, Default: float64(-27314)},
-				{ID: 4, Name: "MajorUnderTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[UMAJADJ].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "UMAJADJ"}}}}}, Constraint: spec.Constraint{Text: "max minOf(majorOverTemperatureThreshold, minorUnderTemperatureThreshold) - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"minOf\",\"args\":[{\"type\":\"reference\",\"name\":\"majorOverTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorUnderTemperatureThreshold\"}]},\"rhs\":1}"}}},
-				{ID: 5, Name: "CriticalUnderTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[UCRIADJ].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "UCRIADJ"}}}}}, Constraint: spec.Constraint{Text: "max minOf(criticalOverTemperatureThreshold, majorUnderTemperatureThreshold, minorUnderTemperatureThreshold) - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"minOf\",\"args\":[{\"type\":\"reference\",\"name\":\"criticalOverTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"majorUnderTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorUnderTemperatureThreshold\"}]},\"rhs\":1}"}}},
+				{ID: 0, Name: "CriticalOverTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[OCRIADJ].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OCRIADJ"}}}}}, Constraint: spec.Constraint{Text: "min maxOf(criticalUnderTemperatureThreshold, majorOverTemperatureThreshold, minorOverTemperatureThreshold) + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"maxOf\",\"args\":[{\"type\":\"reference\",\"name\":\"criticalUnderTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"majorOverTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorOverTemperatureThreshold\"}]},\"rhs\":1}"}}},
+				{ID: 1, Name: "MajorOverTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[OMAJADJ].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OMAJADJ"}}}}}, Constraint: spec.Constraint{Text: "min maxOf(majorUnderTemperatureThreshold, minorOverTemperatureThreshold) + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"maxOf\",\"args\":[{\"type\":\"reference\",\"name\":\"majorUnderTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorOverTemperatureThreshold\"}]},\"rhs\":1}"}}},
+				{ID: 2, Name: "MinorOverTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[OMINADJ].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OMINADJ"}}}}}, Constraint: spec.Constraint{Text: "min minorUnderTemperatureThreshold + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"minorUnderTemperatureThreshold\"},\"rhs\":1}"}}, Default: float64(32765)},
+				{ID: 3, Name: "MinorUnderTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[UMINADJ].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "UMINADJ"}}}}}, Constraint: spec.Constraint{Text: "max minorOverTemperatureThreshold - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"minorOverTemperatureThreshold\"},\"rhs\":1}"}}, Default: float64(-27314)},
+				{ID: 4, Name: "MajorUnderTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[UMAJADJ].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "UMAJADJ"}}}}}, Constraint: spec.Constraint{Text: "max minOf(majorOverTemperatureThreshold, minorUnderTemperatureThreshold) - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"minOf\",\"args\":[{\"type\":\"reference\",\"name\":\"majorOverTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorUnderTemperatureThreshold\"}]},\"rhs\":1}"}}},
+				{ID: 5, Name: "CriticalUnderTemperatureThreshold", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[UCRIADJ].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "UCRIADJ"}}}}}, Constraint: spec.Constraint{Text: "max minOf(criticalOverTemperatureThreshold, majorUnderTemperatureThreshold, minorUnderTemperatureThreshold) - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"minOf\",\"args\":[{\"type\":\"reference\",\"name\":\"criticalOverTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"majorUnderTemperatureThreshold\"},{\"type\":\"reference\",\"name\":\"minorUnderTemperatureThreshold\"}]},\"rhs\":1}"}}},
 			},
 			Decode: decodeSetTemperatureAlarmThresholdsRequest,
 		},
@@ -382,13 +389,13 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventNotify, Name: "Notify", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Active", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "Inactive", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "State", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 3, Name: "Mask", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Active", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Inactive", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "State", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "Mask", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeNotifyEvent,
 		},

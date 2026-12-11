@@ -16,6 +16,7 @@ package generaldiagnostics
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -66,6 +67,12 @@ const (
 	FeatureDataModelTest Feature = 1 << 0 // DMTEST, desc
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the GeneralDiagnostics cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // BootReasonEnum is the BootReasonEnum enum8.
 type BootReasonEnum uint8
 
@@ -82,13 +89,13 @@ const (
 
 // BootReasonEnumDef describes BootReasonEnum.
 var BootReasonEnumDef = &spec.Enum{Name: "BootReasonEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "PowerOnReboot", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "BrownOutReset", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "SoftwareWatchdogReset", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "HardwareWatchdogReset", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "SoftwareUpdateCompleted", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "SoftwareReset", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "PowerOnReboot", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "BrownOutReset", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "SoftwareWatchdogReset", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "HardwareWatchdogReset", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "SoftwareUpdateCompleted", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "SoftwareReset", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // DeviceLoadStruct is the DeviceLoadStruct struct.
@@ -124,11 +131,11 @@ func (v *DeviceLoadStruct) DecodeTLV(n spec.Node) error {
 
 // DeviceLoadStructDef describes DeviceLoadStruct.
 var DeviceLoadStructDef = &spec.Struct{Name: "DeviceLoadStruct", Fields: []spec.Field{
-	{ID: 0, Name: "CurrentSubscriptions", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "CurrentSubscriptionsForFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "TotalSubscriptionsEstablished", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "TotalInteractionModelMessagesSent", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 4, Name: "TotalInteractionModelMessagesReceived", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "CurrentSubscriptions", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "CurrentSubscriptionsForFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "TotalSubscriptionsEstablished", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "TotalInteractionModelMessagesSent", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 4, Name: "TotalInteractionModelMessagesReceived", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // HardwareFaultEnum is the HardwareFaultEnum enum8.
@@ -151,17 +158,17 @@ const (
 
 // HardwareFaultEnumDef describes HardwareFaultEnum.
 var HardwareFaultEnumDef = &spec.Enum{Name: "HardwareFaultEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Radio", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 2, Name: "Sensor", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 3, Name: "ResettableOverTemp", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 4, Name: "NonResettableOverTemp", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 5, Name: "PowerSource", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 6, Name: "VisualDisplayFault", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 7, Name: "AudioOutputFault", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 8, Name: "UserInterfaceFault", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 9, Name: "NonVolatileMemoryError", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 10, Name: "TamperDetected", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Radio", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "Sensor", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "ResettableOverTemp", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 4, Name: "NonResettableOverTemp", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 5, Name: "PowerSource", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 6, Name: "VisualDisplayFault", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 7, Name: "AudioOutputFault", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 8, Name: "UserInterfaceFault", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 9, Name: "NonVolatileMemoryError", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 10, Name: "TamperDetected", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // InterfaceTypeEnum is the InterfaceTypeEnum enum8.
@@ -178,11 +185,11 @@ const (
 
 // InterfaceTypeEnumDef describes InterfaceTypeEnum.
 var InterfaceTypeEnumDef = &spec.Enum{Name: "InterfaceTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "WiFi", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 2, Name: "Ethernet", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 3, Name: "Cellular", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 4, Name: "Thread", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "WiFi", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "Ethernet", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "Cellular", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 4, Name: "Thread", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // NetworkFaultEnum is the NetworkFaultEnum enum8.
@@ -198,10 +205,10 @@ const (
 
 // NetworkFaultEnumDef describes NetworkFaultEnum.
 var NetworkFaultEnumDef = &spec.Enum{Name: "NetworkFaultEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "HardwareFailure", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 2, Name: "NetworkJammed", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 3, Name: "ConnectionFailed", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "HardwareFailure", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "NetworkJammed", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "ConnectionFailed", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // NetworkInterface is the NetworkInterface struct.
@@ -296,14 +303,14 @@ func (v NetworkInterface) Clone() NetworkInterface {
 
 // NetworkInterfaceDef describes NetworkInterface.
 var NetworkInterfaceDef = &spec.Struct{Name: "NetworkInterface", Fields: []spec.Field{
-	{ID: 0, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 1, Name: "IsOperational", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "OffPremiseServicesReachableIPv4", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-	{ID: 3, Name: "OffPremiseServicesReachableIPv6", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-	{ID: 4, Name: "HardwareAddress", Type: spec.Type{Name: "hwadr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "6, 8", Parts: []spec.Constraint{{Text: "6", Value: &spec.Bound{Int: 6}}, {Text: "8", Value: &spec.Bound{Int: 8}}}}},
-	{ID: 5, Name: "IPv4Addresses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ipv4adr", Kind: spec.KindBytes}, Constraint: spec.Constraint{Text: "4", Value: &spec.Bound{Int: 4}}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
-	{ID: 6, Name: "IPv6Addresses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ipv6adr", Kind: spec.KindBytes}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
-	{ID: 7, Name: "Type", Type: spec.Type{Name: "InterfaceTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: InterfaceTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+	{ID: 1, Name: "IsOperational", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "OffPremiseServicesReachableIPv4", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+	{ID: 3, Name: "OffPremiseServicesReachableIPv6", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+	{ID: 4, Name: "HardwareAddress", Type: spec.Type{Name: "hwadr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "6, 8", Parts: []spec.Constraint{{Text: "6", Value: &spec.Bound{Int: 6}}, {Text: "8", Value: &spec.Bound{Int: 8}}}}},
+	{ID: 5, Name: "IPv4Addresses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ipv4adr", Kind: spec.KindBytes}, Constraint: spec.Constraint{Text: "4", Value: &spec.Bound{Int: 4}}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
+	{ID: 6, Name: "IPv6Addresses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ipv6adr", Kind: spec.KindBytes}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
+	{ID: 7, Name: "Type", Type: spec.Type{Name: "InterfaceTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: InterfaceTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // RadioFaultEnum is the RadioFaultEnum enum8.
@@ -322,13 +329,13 @@ const (
 
 // RadioFaultEnumDef describes RadioFaultEnum.
 var RadioFaultEnumDef = &spec.Enum{Name: "RadioFaultEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "WiFiFault", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 2, Name: "CellularFault", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 3, Name: "ThreadFault", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 4, Name: "NfcFault", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 5, Name: "BleFault", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 6, Name: "EthernetFault", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "WiFiFault", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "CellularFault", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "ThreadFault", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 4, Name: "NfcFault", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 5, Name: "BleFault", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 6, Name: "EthernetFault", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // TestEventTriggerRequest is the TestEventTrigger command payload.
@@ -695,82 +702,82 @@ func decodeAttrDeviceLoadStatus(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "DMTEST", Title: "DataModelTest", Bit: 0, Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc}},
+		{Name: "DMTEST", Title: "DataModelTest", Bit: 0, Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrNetworkInterfaces, Name: "NetworkInterfaces",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkInterface", Kind: spec.KindStruct, Struct: NetworkInterfaceDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}},
 			Decode:      decodeAttrNetworkInterfaces,
 		},
 		{
 			ID: AttrRebootCount, Name: "RebootCount",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrUpTime, Name: "UpTime",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 		},
 		{
 			ID: AttrTotalOperationalHours, Name: "TotalOperationalHours",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true, ChangesOmitted: true},
 		},
 		{
 			ID: AttrBootReason, Name: "BootReason",
 			Type:        spec.Type{Name: "BootReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: BootReasonEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrActiveHardwareFaults, Name: "ActiveHardwareFaults",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "HardwareFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: HardwareFaultEnumDef}}},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 11", Max: &spec.Bound{Int: 11}},
 		},
 		{
 			ID: AttrActiveRadioFaults, Name: "ActiveRadioFaults",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RadioFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: RadioFaultEnumDef}}},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}},
 		},
 		{
 			ID: AttrActiveNetworkFaults, Name: "ActiveNetworkFaults",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkFaultEnumDef}}},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}},
 		},
 		{
 			ID: AttrTestEventTriggersEnabled, Name: "TestEventTriggersEnabled",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrDoNotUse, Name: "DoNotUse",
 			Type:        spec.Type{Name: "", Kind: spec.KindAny},
-			Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 		},
 		{
 			ID: AttrDeviceLoadStatus, Name: "DeviceLoadStatus",
 			Type:        spec.Type{Name: "DeviceLoadStruct", Kind: spec.KindStruct, Struct: DeviceLoadStructDef},
-			Conformance: spec.Conformance{Text: "Rev >= v3", Op: spec.ConfRevision, Rev: 3},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "Rev >= v3", Op: schema.ConfRevision, Rev: 3},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 			Decode:      decodeAttrDeviceLoadStatus,
 		},
@@ -779,49 +786,49 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdTestEventTrigger, Name: "TestEventTrigger", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EnableKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
-				{ID: 1, Name: "EventTrigger", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "EnableKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
+				{ID: 1, Name: "EventTrigger", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeTestEventTriggerRequest,
 		},
 		{
 			ID: CmdTimeSnapshot, Name: "TimeSnapshot", Direction: spec.Request,
 			Response:    "TimeSnapshotResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeTimeSnapshotRequest,
 		},
 		{
 			ID: CmdTimeSnapshotResponse, Name: "TimeSnapshotResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SystemTimeMs", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "PosixTimeMs", Type: spec.Type{Name: "posix-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+				{ID: 0, Name: "SystemTimeMs", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "PosixTimeMs", Type: spec.Type{Name: "posix-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 			},
 			Decode: decodeTimeSnapshotResponse,
 		},
 		{
 			ID: CmdPayloadTestRequest, Name: "PayloadTestRequest", Direction: spec.Request,
 			Response:    "PayloadTestResponse",
-			Conformance: spec.Conformance{Text: "DMTEST", Op: spec.ConfName, Name: "DMTEST"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "DMTEST", Op: schema.ConfName, Name: "DMTEST"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EnableKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
-				{ID: 1, Name: "Value", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "Count", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 2048", Max: &spec.Bound{Int: 2048}}},
+				{ID: 0, Name: "EnableKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
+				{ID: 1, Name: "Value", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "Count", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 2048", Max: &spec.Bound{Int: 2048}}},
 			},
 			Decode: decodePayloadTestRequestRequest,
 		},
 		{
 			ID: CmdPayloadTestResponse, Name: "PayloadTestResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "DMTEST", Op: spec.ConfName, Name: "DMTEST"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "DMTEST", Op: schema.ConfName, Name: "DMTEST"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Payload", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 2048", Max: &spec.Bound{Int: 2048}}},
+				{ID: 0, Name: "Payload", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 2048", Max: &spec.Bound{Int: 2048}}},
 			},
 			Decode: decodePayloadTestResponse,
 		},
@@ -829,40 +836,40 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventHardwareFaultChange, Name: "HardwareFaultChange", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "HardwareFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: HardwareFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 11", Max: &spec.Bound{Int: 11}}},
-				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "HardwareFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: HardwareFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 11", Max: &spec.Bound{Int: 11}}},
+				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "HardwareFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: HardwareFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 11", Max: &spec.Bound{Int: 11}}},
+				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "HardwareFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: HardwareFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 11", Max: &spec.Bound{Int: 11}}},
 			},
 			Decode: decodeHardwareFaultChangeEvent,
 		},
 		{
 			ID: EventRadioFaultChange, Name: "RadioFaultChange", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RadioFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: RadioFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
-				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RadioFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: RadioFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
+				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RadioFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: RadioFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
+				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RadioFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: RadioFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
 			},
 			Decode: decodeRadioFaultChangeEvent,
 		},
 		{
 			ID: EventNetworkFaultChange, Name: "NetworkFaultChange", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
-				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
+				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
+				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkFaultEnumDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
 			},
 			Decode: decodeNetworkFaultChangeEvent,
 		},
 		{
 			ID: EventBootReason, Name: "BootReason", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "BootReason", Type: spec.Type{Name: "BootReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: BootReasonEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "BootReason", Type: spec.Type{Name: "BootReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: BootReasonEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeBootReasonEvent,
 		},

@@ -325,7 +325,7 @@ func (e *demoEvse) findNextTarget(dayMap uint8, minutesNow uint16, allowPast boo
 // computation did not use.
 func (e *demoEvse) requiredEnergy(soc **uint8, added **int64) int64 {
 	if *soc != nil {
-		if e.evse.HasFeature("SOC") {
+		if e.evse.HasFeature(evse.FeatureSoCReporting) {
 			vehicle, capacity := e.evse.StateOfCharge(), e.evse.BatteryCapacity()
 			if vehicle != nil && capacity != nil { // :217-230
 				*added = nil

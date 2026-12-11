@@ -11,6 +11,7 @@ import (
 	cddef "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parity with matter.js
@@ -39,7 +40,7 @@ func withSiblings(def *spec.Cluster, siblings ...spec.Attribute) *spec.Cluster {
 		if s.Type.Kind == 0 {
 			s.Type = spec.Type{Kind: spec.KindUint, Bits: 16}
 		}
-		s.Conformance, s.Access, s.Quality.Nullable = op(spec.ConfMandatory), spec.Access{RW: "R"}, true
+		s.Conformance, s.Access, s.Quality.Nullable = op(schema.ConfMandatory), spec.Access{RW: spec.RWRead}, true
 		def.Attributes = append(def.Attributes, s)
 	}
 	return def

@@ -358,7 +358,7 @@ func TestRequirementLost(t *testing.T) {
 // only, and a client cluster's mandated feature.
 func TestSyntheticElements(t *testing.T) {
 	t.Parallel()
-	raw := `{"deviceTypes":[{"id":4096,"name":"T","classification":"utility","revision":1,"effective":{"composition":"full-family","base":"B","conditions":["K"],"requirements":[
+	raw := `{"deviceTypes":[{"id":4096,"name":"T","classification":"utility","revision":1,"effective":{"composition":"full-family","base":"B","conditions":["Active"],"requirements":[
 		{"element":"serverCluster","name":"C","id":1,"conformance":{"text":"O","ast":{"type":"O"}},"referent":{"id":1,"name":"C"},"requirements":[
 			{"element":"attribute","name":"A","conformance":{"text":"O","ast":{"type":"O"}}},
 			{"element":"attribute","name":"B","default":5},
@@ -390,7 +390,7 @@ func TestSyntheticElements(t *testing.T) {
 		`Name: "E", ID: 0x0004, Presence: PresenceMandatory}`,
 		`0x4, FeatureNames: []string{"F"}`,
 		`Composition: schema.CompositionFullFamily`,
-		`Conditions: []schema.Condition{schema.ConditionK}`,
+		`Conditions: []schema.Condition{schema.ConditionActive}`,
 		`ID: 0x001D, Name: "Descriptor"`,
 		`Definition: cdef.Definition`,
 		`func (d *T) C() *cdef.Server { return cdef.WrapOn(d.Server(0x0001), d.queue) }`,

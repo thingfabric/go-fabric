@@ -139,10 +139,10 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 		return nil, fmt.Errorf("%w: CookTime %d above MaxCookTime %d", ErrMicrowaveValue, cookTime, cfg.MaxCookTime)
 	}
 	values := map[datatype.AttributeID]any{mwo.AttrMaxCookTime: cfg.MaxCookTime, mwo.AttrCookTime: cookTime}
-	if s.HasFeature("PWRLMTS") {
+	if s.HasFeature(mwo.FeaturePowerNumberLimits) {
 		values[mwo.AttrMinPower], values[mwo.AttrMaxPower], values[mwo.AttrPowerStep] = cfg.MinPower, cfg.MaxPower, cfg.PowerStep
 	}
-	if s.HasFeature("WATTS") {
+	if s.HasFeature(mwo.FeaturePowerInWatts) {
 		// Startup refuses an empty list (MicrowaveOvenControlCluster.cpp:67-72).
 		if len(cfg.SupportedWatts) == 0 || int(cfg.SelectedWattIndex) >= len(cfg.SupportedWatts) {
 			return nil, fmt.Errorf("%w: %d supported watts, index %d", ErrMicrowaveValue, len(cfg.SupportedWatts), cfg.SelectedWattIndex)
@@ -156,7 +156,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrMicrowaveValue, err)
 	}
-	if s.HasFeature("PWRNUM") {
+	if s.HasFeature(mwo.FeaturePowerAsNumber) {
 		power := cfg.PowerSetting
 		if power == 0 {
 			// The cluster holds no start value: PowerSetting is the
@@ -233,7 +233,7 @@ func (s *MicrowaveServer) SetCookTime(seconds uint32) error {
 // SetPowerSetting records a PowerSetting the device changed (PWRNUM),
 // checked as SetCookingParameters checks a requested one.
 func (s *MicrowaveServer) SetPowerSetting(power uint8) error {
-	if !s.HasFeature("PWRNUM") {
+	if !s.HasFeature(mwo.FeaturePowerAsNumber) {
 		return fmt.Errorf("%w: PowerSetting needs PWRNUM", ErrMicrowaveValue)
 	}
 	if err := s.checkPower(power); err != nil {
@@ -245,7 +245,7 @@ func (s *MicrowaveServer) SetPowerSetting(power uint8) error {
 // SetSelectedWattIndex records a SelectedWattIndex the device changed
 // (WATTS), an index into SupportedWatts.
 func (s *MicrowaveServer) SetSelectedWattIndex(index uint8) error {
-	if !s.HasFeature("WATTS") {
+	if !s.HasFeature(mwo.FeaturePowerInWatts) {
 		return fmt.Errorf("%w: SelectedWattIndex needs WATTS", ErrMicrowaveValue)
 	}
 	if index > s.maxWattIndex() {
@@ -257,7 +257,7 @@ func (s *MicrowaveServer) SetSelectedWattIndex(index uint8) error {
 // powerLimits are chip's: the defaults, or the PWRLMTS attributes
 // (MicrowaveOvenControlCluster.cpp:235-249).
 func (s *MicrowaveServer) powerLimits() (minPower, maxPower, step uint8) {
-	if !s.HasFeature("PWRLMTS") {
+	if !s.HasFeature(mwo.FeaturePowerNumberLimits) {
 		return DefaultMinPower, DefaultMaxPower, DefaultPowerStep
 	}
 	return s.uint8Value(mwo.AttrMinPower), s.uint8Value(mwo.AttrMaxPower), s.uint8Value(mwo.AttrPowerStep)
@@ -322,7 +322,7 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 	}
 	var power, watt *uint8
 	values := map[datatype.AttributeID]any{mwo.AttrCookTime: cookTime}
-	if s.HasFeature("PWRNUM") {
+	if s.HasFeature(mwo.FeaturePowerAsNumber) {
 		// No WattSettingIndex (:239-242); PowerSetting defaults to the
 		// maximum and is checked against the limits (:251-260).
 		if req.WattSettingIndex != nil {

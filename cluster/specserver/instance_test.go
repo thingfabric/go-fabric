@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // testCluster exercises every resolution rule: a mandatory, an optional, a
@@ -23,31 +24,31 @@ import (
 var testCluster = &spec.Cluster{
 	ID: 0xFFF1_FC01, Name: "Test", Revision: 3,
 	Features: []spec.Feature{
-		{Name: "AA", Title: "Alpha", Bit: 0, Conformance: spec.Conformance{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(spec.ConfOptional)}}},
-		{Name: "BB", Title: "Beta", Bit: 1, Conformance: spec.Conformance{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(spec.ConfOptional)}}},
-		{Name: "CC", Title: "Gamma", Bit: 2, Conformance: op(spec.ConfOptionalIf, name("AA"))},
-		{Name: "DD", Title: "Delta", Bit: 3, Conformance: op(spec.ConfDisallowed)},
-		{Name: "EE", Title: "Epsilon", Bit: 4, Conformance: spec.Conformance{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(spec.ConfOptional)}}},
-		{Name: "FF", Title: "Zeta", Bit: 5, Conformance: spec.Conformance{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(spec.ConfOptional)}}},
+		{Name: "AA", Title: "Alpha", Bit: 0, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
+		{Name: "BB", Title: "Beta", Bit: 1, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
+		{Name: "CC", Title: "Gamma", Bit: 2, Conformance: op(schema.ConfOptionalIf, name("AA"))},
+		{Name: "DD", Title: "Delta", Bit: 3, Conformance: op(schema.ConfDisallowed)},
+		{Name: "EE", Title: "Epsilon", Bit: 4, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
+		{Name: "FF", Title: "Zeta", Bit: 5, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1}, Args: []spec.Conformance{op(schema.ConfOptional)}}},
 	},
 	Attributes: []spec.Attribute{
-		{ID: 0, Name: "Mandatory", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfMandatory), Access: spec.Access{RW: "R", Read: spec.PrivilegeView}},
-		{ID: 1, Name: "Optional", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfOptional), Access: spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage}},
+		{ID: 0, Name: "Mandatory", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory), Access: spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView}},
+		{ID: 1, Name: "Optional", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfOptional), Access: spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage}},
 		{ID: 2, Name: "Gated", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: name("CC"), Quality: spec.Quality{Fixed: true}},
-		{ID: 3, Name: "Disallowed", Conformance: op(spec.ConfDisallowed)},
+		{ID: 3, Name: "Disallowed", Conformance: op(schema.ConfDisallowed)},
 	},
 	Commands: []spec.Command{
-		{ID: 0, Name: "Go", Direction: spec.Request, Response: "GoResponse", Conformance: op(spec.ConfMandatory), Access: spec.Access{Write: spec.PrivilegeAdminister, Timed: true}},
-		{ID: 1, Name: "GoResponse", Direction: spec.Response, Conformance: op(spec.ConfMandatory)},
-		{ID: 2, Name: "Maybe", Direction: spec.Request, Response: "GoResponse", Conformance: op(spec.ConfOptional)},
-		{ID: 3, Name: "Stop", Direction: spec.Request, Response: "status", Conformance: op(spec.ConfOptional)},
-		{ID: 4, Name: "Never", Direction: spec.Request, Conformance: op(spec.ConfDisallowed)},
-		{ID: 5, Name: "Unanswered", Direction: spec.Request, Response: "Missing", Conformance: op(spec.ConfOptional)},
+		{ID: 0, Name: "Go", Direction: spec.Request, Response: "GoResponse", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeAdminister, Timed: true}},
+		{ID: 1, Name: "GoResponse", Direction: spec.Response, Conformance: op(schema.ConfMandatory)},
+		{ID: 2, Name: "Maybe", Direction: spec.Request, Response: "GoResponse", Conformance: op(schema.ConfOptional)},
+		{ID: 3, Name: "Stop", Direction: spec.Request, Response: "status", Conformance: op(schema.ConfOptional)},
+		{ID: 4, Name: "Never", Direction: spec.Request, Conformance: op(schema.ConfDisallowed)},
+		{ID: 5, Name: "Unanswered", Direction: spec.Request, Response: "Missing", Conformance: op(schema.ConfOptional)},
 	},
 	Events: []spec.Event{
-		{ID: 0, Name: "Always", Priority: spec.PriorityCritical, Conformance: op(spec.ConfMandatory)},
-		{ID: 1, Name: "Sometimes", Priority: spec.PriorityDebug, Conformance: op(spec.ConfOptional)},
-		{ID: 2, Name: "Gone", Conformance: op(spec.ConfDeprecated)},
+		{ID: 0, Name: "Always", Priority: spec.PriorityCritical, Conformance: op(schema.ConfMandatory)},
+		{ID: 1, Name: "Sometimes", Priority: spec.PriorityDebug, Conformance: op(schema.ConfOptional)},
+		{ID: 2, Name: "Gone", Conformance: op(schema.ConfDeprecated)},
 	},
 }
 
@@ -83,8 +84,11 @@ func TestNewResolvesElements(t *testing.T) {
 	if inst.MatterDescribe().ID != 0xFFF1_FC01 || inst.Revision() != 3 || inst.FeatureMap() != 0b010101 || inst.Definition() != testCluster {
 		t.Error("identity")
 	}
-	if !inst.HasFeature("AA") || !inst.HasFeature("Gamma") || inst.HasFeature("BB") || inst.HasFeature("nope") {
+	if !inst.HasFeature(testFeature(1<<0)) || !inst.HasFeature(testFeature(1<<2)) || inst.HasFeature(testFeature(1<<1)) || inst.HasFeature(testFeature(1<<6)) {
 		t.Error("HasFeature")
+	}
+	if inst.HasFeature(otherFeature(1 << 0)) {
+		t.Error("HasFeature: another cluster's feature is selected")
 	}
 	if v, ok := inst.ReadGlobal(spec.AttrFeatureMap); !ok || v != uint32(0b010101) {
 		t.Errorf("FeatureMap %v", v)
@@ -175,3 +179,15 @@ func TestGeneratedPump(t *testing.T) {
 		t.Error("DryRunning is critical")
 	}
 }
+
+// testFeature is testCluster's Feature type, as a generated package states
+// one ([spec.FeatureBit]); otherFeature is another cluster's.
+type (
+	testFeature  uint32
+	otherFeature uint32
+)
+
+func (f testFeature) FeatureMask() uint32               { return uint32(f) }
+func (testFeature) FeatureCluster() datatype.ClusterID  { return testCluster.ID }
+func (f otherFeature) FeatureMask() uint32              { return uint32(f) }
+func (otherFeature) FeatureCluster() datatype.ClusterID { return 0xFFF1_FC02 }

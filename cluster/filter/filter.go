@@ -344,7 +344,7 @@ func (s *Server) resetCondition(ctx context.Context, _ any) (any, error) {
 		return nil, fmt.Errorf("filter: ResetCondition: %w", err)
 	}
 	st := s.State()
-	if s.HasFeature("CON") {
+	if s.HasFeature(hepa.FeatureCondition) || s.HasFeature(carbon.FeatureCondition) { // the cluster this server serves
 		st.Condition = 100
 		if s.cfg.DegradationDirection == hepa.DegradationDirectionUp {
 			st.Condition = 0

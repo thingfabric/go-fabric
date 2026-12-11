@@ -16,6 +16,7 @@ package refrigeratoralarm
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -53,6 +54,12 @@ const (
 	FeatureReset Feature = 1 << 0 // RESET, X
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the RefrigeratorAlarm cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AlarmBitmap is the AlarmBitmap map32.
 type AlarmBitmap uint32
 
@@ -63,7 +70,7 @@ const (
 
 // AlarmBitmapDef describes AlarmBitmap.
 var AlarmBitmapDef = &spec.Bitmap{Name: "AlarmBitmap", Bits: 32, Members: []spec.BitmapMember{
-	{Name: "DoorOpen", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Name: "DoorOpen", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ResetRequest is the Reset command payload.
@@ -145,33 +152,33 @@ var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Base: "AlarmBase",
 	Features: []spec.Feature{
-		{Name: "RESET", Title: "Reset", Bit: 0, Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed}},
+		{Name: "RESET", Title: "Reset", Bit: 0, Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMask, Name: "Mask",
 			Type:        spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrLatch, Name: "Latch",
 			Type:        spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef},
-			Conformance: spec.Conformance{Text: "RESET", Op: spec.ConfName, Name: "RESET"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "RESET", Op: schema.ConfName, Name: "RESET"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrState, Name: "State",
 			Type:        spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrSupported, Name: "Supported",
 			Type:        spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 	},
@@ -179,20 +186,20 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdReset, Name: "Reset", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "RESET", Op: spec.ConfName, Name: "RESET"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "RESET", Op: schema.ConfName, Name: "RESET"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Alarms", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Alarms", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeResetRequest,
 		},
 		{
 			ID: CmdModifyEnabledAlarms, Name: "ModifyEnabledAlarms", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "X", Op: spec.ConfDisallowed},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Mask", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Mask", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeModifyEnabledAlarmsRequest,
 		},
@@ -200,13 +207,13 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventNotify, Name: "Notify", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Active", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "Inactive", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "State", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 3, Name: "Mask", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Active", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Inactive", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "State", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "Mask", Type: spec.Type{Name: "AlarmBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: AlarmBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeNotifyEvent,
 		},

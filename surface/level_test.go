@@ -200,8 +200,8 @@ func TestLevelPolicyFeatureSet(t *testing.T) {
 	const id = 0xFFF1_FC01
 	if spec.Lookup(id) == nil { // a second run (-count) keeps the first's: Register panics on a duplicate
 		spec.Register(&spec.Cluster{ID: id, Name: "Synthetic", Features: []spec.Feature{
-			{Name: "A", Bit: 0, Conformance: spec.Conformance{Op: spec.ConfMandatory}},
-			{Name: "B", Bit: 1, Conformance: spec.Conformance{Op: spec.ConfOptional}},
+			{Name: "A", Bit: 0, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
+			{Name: "B", Bit: 1, Conformance: spec.Conformance{Op: schema.ConfOptional}},
 		}})
 	}
 	b := surface.Element{Endpoint: "s", Cluster: id, Kind: surface.KindFeature, ID: 0x2, Provenance: surface.ProvenanceHostDeclared, Levels: recent}

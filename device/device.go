@@ -688,7 +688,7 @@ func defaultSelection(r *ClusterRequirement) uint32 {
 func clusterMandatedFeatures(def *spec.Cluster) uint32 {
 	var mask uint32
 	for i := range def.Features {
-		if def.Features[i].Conformance.Op == spec.ConfMandatory {
+		if def.Features[i].Conformance.Op == schema.ConfMandatory {
 			mask |= def.Features[i].Mask()
 		}
 	}

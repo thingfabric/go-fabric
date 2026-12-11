@@ -16,6 +16,7 @@ package waterheatermanagement
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -57,6 +58,12 @@ const (
 	FeatureTankPercent      Feature = 1 << 1 // TP, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the WaterHeaterManagement cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // BoostStateEnum is the BoostStateEnum enum8.
 type BoostStateEnum uint8
 
@@ -68,8 +75,8 @@ const (
 
 // BoostStateEnumDef describes BoostStateEnum.
 var BoostStateEnumDef = &spec.Enum{Name: "BoostStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Inactive", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Active", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Inactive", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Active", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // WaterHeaterBoostInfoStruct is the WaterHeaterBoostInfoStruct struct.
@@ -151,12 +158,12 @@ func (v WaterHeaterBoostInfoStruct) Clone() WaterHeaterBoostInfoStruct {
 
 // WaterHeaterBoostInfoStructDef describes WaterHeaterBoostInfoStruct.
 var WaterHeaterBoostInfoStructDef = &spec.Struct{Name: "WaterHeaterBoostInfoStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 1, Name: "OneShot", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[!TP], [TP].a-", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfNot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TP"}}}}}, {Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: true}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TP"}}}}}}}, Default: false},
-	{ID: 2, Name: "EmergencyBoost", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Default: false},
-	{ID: 3, Name: "TemporarySetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 4, Name: "TargetPercentage", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "TargetReheat, [TP]", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TargetReheat"}, {Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TP"}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
-	{ID: 5, Name: "TargetReheat", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "[TP].a-", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: true}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TP"}}}}}, Constraint: spec.Constraint{Text: "max targetPercentage", Max: &spec.Bound{Ref: "targetPercentage"}}},
+	{ID: 0, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 1, Name: "OneShot", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[!TP], [TP].a-", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TP"}}}}}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: true}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TP"}}}}}}}, Default: false},
+	{ID: 2, Name: "EmergencyBoost", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Default: false},
+	{ID: 3, Name: "TemporarySetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 4, Name: "TargetPercentage", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "TargetReheat, [TP]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TargetReheat"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TP"}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
+	{ID: 5, Name: "TargetReheat", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "[TP].a-", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: true}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TP"}}}}}, Constraint: spec.Constraint{Text: "max targetPercentage", Max: &spec.Bound{Ref: "targetPercentage"}}},
 }}
 
 // WaterHeaterHeatSourceBitmap is the WaterHeaterHeatSourceBitmap map8.
@@ -173,11 +180,11 @@ const (
 
 // WaterHeaterHeatSourceBitmapDef describes WaterHeaterHeatSourceBitmap.
 var WaterHeaterHeatSourceBitmapDef = &spec.Bitmap{Name: "WaterHeaterHeatSourceBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "ImmersionElement1", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "ImmersionElement2", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "HeatPump", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Boiler", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Other", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Name: "ImmersionElement1", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ImmersionElement2", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "HeatPump", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Boiler", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Other", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // BoostRequest is the Boost command payload.
@@ -276,83 +283,83 @@ func decodeBoostEndedEvent(n spec.Node) (any, error) { return spec.DecodeStruct[
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "EM", Title: "EnergyManagement", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "TP", Title: "TankPercent", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "EM", Title: "EnergyManagement", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "TP", Title: "TankPercent", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrHeaterTypes, Name: "HeaterTypes",
 			Type:        spec.Type{Name: "WaterHeaterHeatSourceBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: WaterHeaterHeatSourceBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrHeatDemand, Name: "HeatDemand",
 			Type:        spec.Type{Name: "WaterHeaterHeatSourceBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: WaterHeaterHeatSourceBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrTankVolume, Name: "TankVolume",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "EM", Op: spec.ConfName, Name: "EM"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "EM", Op: schema.ConfName, Name: "EM"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrEstimatedHeatRequired, Name: "EstimatedHeatRequired",
 			Type:        spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64},
-			Conformance: spec.Conformance{Text: "EM", Op: spec.ConfName, Name: "EM"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "EM", Op: schema.ConfName, Name: "EM"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}},
 		},
 		{
 			ID: AttrTankPercentage, Name: "TankPercentage",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "TP", Op: spec.ConfName, Name: "TP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TP", Op: schema.ConfName, Name: "TP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}},
 		},
 		{
 			ID: AttrBoostState, Name: "BoostState",
 			Type:        spec.Type{Name: "BoostStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: BoostStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 	},
 	Commands: []spec.Command{
 		{
 			ID: CmdBoost, Name: "Boost", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "BoostInfo", Type: spec.Type{Name: "WaterHeaterBoostInfoStruct", Kind: spec.KindStruct, Struct: WaterHeaterBoostInfoStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "BoostInfo", Type: spec.Type{Name: "WaterHeaterBoostInfoStruct", Kind: spec.KindStruct, Struct: WaterHeaterBoostInfoStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeBoostRequest,
 		},
 		{
 			ID: CmdCancelBoost, Name: "CancelBoost", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Decode:      decodeCancelBoostRequest,
 		},
 	},
 	Events: []spec.Event{
 		{
 			ID: EventBoostStarted, Name: "BoostStarted", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "BoostInfo", Type: spec.Type{Name: "WaterHeaterBoostInfoStruct", Kind: spec.KindStruct, Struct: WaterHeaterBoostInfoStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "BoostInfo", Type: spec.Type{Name: "WaterHeaterBoostInfoStruct", Kind: spec.KindStruct, Struct: WaterHeaterBoostInfoStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeBoostStartedEvent,
 		},
 		{
 			ID: EventBoostEnded, Name: "BoostEnded", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeBoostEndedEvent,
 		},
 	},

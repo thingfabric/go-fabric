@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 type handReq struct {
@@ -26,14 +27,14 @@ type handReq struct {
 // states a refusal for a request it does not fit, command 1 states none.
 func handCluster() *spec.Cluster {
 	fields := []spec.Field{
-		{ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfMandatory), Constraint: spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}}},
-		{ID: 1, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: modeEnum}, Conformance: op(spec.ConfMandatory)},
+		{ID: 0, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory), Constraint: spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}}},
+		{ID: 1, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: modeEnum}, Conformance: op(schema.ConfMandatory)},
 	}
 	return &spec.Cluster{
 		ID: 0xFFF1_FC0B, Name: "Hand", Revision: 1,
 		Commands: []spec.Command{
-			{ID: 0, Name: "Checked", Direction: spec.Request, Decode: decodesAs[handReq](), Response: "status", Conformance: op(spec.ConfMandatory), Access: spec.Access{Write: spec.PrivilegeOperate}, Fields: fields, Check: spec.RequestCheck{Refusal: im.StatusConstraintError}},
-			{ID: 1, Name: "Logged", Direction: spec.Request, Decode: decodesAs[handReq](), Response: "status", Conformance: op(spec.ConfMandatory), Access: spec.Access{Write: spec.PrivilegeOperate}, Fields: fields},
+			{ID: 0, Name: "Checked", Direction: spec.Request, Decode: decodesAs[handReq](), Response: "status", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeOperate}, Fields: fields, Check: spec.RequestCheck{Refusal: im.StatusConstraintError}},
+			{ID: 1, Name: "Logged", Direction: spec.Request, Decode: decodesAs[handReq](), Response: "status", Conformance: op(schema.ConfMandatory), Access: spec.Access{Write: datatype.PrivilegeOperate}, Fields: fields},
 		},
 	}
 }

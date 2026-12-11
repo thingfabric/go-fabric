@@ -48,11 +48,6 @@ func TestPrivilegeAndAuthModeValues(t *testing.T) {
 	}
 }
 
-// pendingPrivilegeTypes are the declarations of a second Privilege type
-// that a later pull request removes: cluster/spec's model type falls in
-// review wave C, PR C-G1 (the generator reads it). The list only shrinks.
-var pendingPrivilegeTypes = []string{"cluster/spec/model.go"}
-
 // TestOnePrivilegeAndAuthModeType (#33): the module declares one Privilege
 // and one AuthMode type, this package's. A second declaration — a contract,
 // store or schema copy with its own numbering — is the finding again.
@@ -108,11 +103,7 @@ func TestOnePrivilegeAndAuthModeType(t *testing.T) {
 	if got, want := found["AuthMode"], []string{"datatype/access.go"}; !slices.Equal(got, want) {
 		t.Errorf("type AuthMode declared in %v, want %v", got, want)
 	}
-	want := append([]string{"datatype/access.go"}, pendingPrivilegeTypes...)
-	got := found["Privilege"]
-	slices.Sort(got)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Errorf("type Privilege declared in %v, want %v (datatype's, and the pending removals)", got, want)
+	if got, want := found["Privilege"], []string{"datatype/access.go"}; !slices.Equal(got, want) {
+		t.Errorf("type Privilege declared in %v, want %v", got, want)
 	}
 }

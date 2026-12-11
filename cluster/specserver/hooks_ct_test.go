@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // The unit cases of brief CT's hooks beside their ports: MarkChanged's
@@ -94,13 +95,13 @@ func TestResponseFieldPresence(t *testing.T) {
 		ID: 0xFFF1FC09, Name: "Resp", Revision: 1,
 		Commands: []spec.Command{
 			{
-				ID: 1, Name: "Req", Direction: spec.Request, Decode: decodesAs[ctReq](), Response: "Resp", Conformance: op(spec.ConfMandatory),
-				Fields: []spec.Field{{ID: 0, Name: "Enable", Type: spec.Type{Kind: spec.KindBool}, Conformance: op(spec.ConfMandatory)}},
+				ID: 1, Name: "Req", Direction: spec.Request, Decode: decodesAs[ctReq](), Response: "Resp", Conformance: op(schema.ConfMandatory),
+				Fields: []spec.Field{{ID: 0, Name: "Enable", Type: spec.Type{Kind: spec.KindBool}, Conformance: op(schema.ConfMandatory)}},
 			},
 			{
-				ID: 1, Name: "Resp", Direction: spec.Response, Decode: decodesAs[ctResp](), Conformance: op(spec.ConfMandatory),
+				ID: 1, Name: "Resp", Direction: spec.Response, Decode: decodesAs[ctResp](), Conformance: op(schema.ConfMandatory),
 				Fields: []spec.Field{{ID: 0, Name: "Result", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{
-					Text: "Req.Enable", Op: spec.ConfDot, Args: []spec.Conformance{name("Req"), name("Enable")},
+					Text: "Req.Enable", Op: schema.ConfDot, Args: []spec.Conformance{name("Req"), name("Enable")},
 				}}},
 			},
 		},
@@ -150,12 +151,12 @@ type ctNullable struct {
 func TestStoredDefaultsOfNullsAndLists(t *testing.T) {
 	t.Parallel()
 	s := &spec.Struct{Name: "N", Fields: []spec.Field{
-		{ID: 0, Name: "Mandatory", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfMandatory), Quality: spec.Quality{Nullable: true}},
-		{ID: 1, Name: "Stated", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfMandatory), Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-		{ID: 2, Name: "List", Type: spec.Type{Kind: spec.KindList}, Conformance: op(spec.ConfMandatory), Default: spec.EmptyListDefault{}},
-		{ID: 3, Name: "Plain", Type: spec.Type{Kind: spec.KindList}, Conformance: op(spec.ConfOptional), Default: spec.EmptyListDefault{}},
+		{ID: 0, Name: "Mandatory", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory), Quality: spec.Quality{Nullable: true}},
+		{ID: 1, Name: "Stated", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory), Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+		{ID: 2, Name: "List", Type: spec.Type{Kind: spec.KindList}, Conformance: op(schema.ConfMandatory), Default: spec.EmptyListDefault{}},
+		{ID: 3, Name: "Plain", Type: spec.Type{Kind: spec.KindList}, Conformance: op(schema.ConfOptional), Default: spec.EmptyListDefault{}},
 	}}
-	def := &spec.Cluster{ID: 0xFFF1FC0A, Name: "N", Revision: 1, Attributes: []spec.Attribute{{ID: 0, Name: "V", Conformance: op(spec.ConfMandatory), Type: spec.Type{Kind: spec.KindStruct, Struct: s}}}}
+	def := &spec.Cluster{ID: 0xFFF1FC0A, Name: "N", Revision: 1, Attributes: []spec.Attribute{{ID: 0, Name: "V", Conformance: op(schema.ConfMandatory), Type: spec.Type{Kind: spec.KindStruct, Struct: s}}}}
 	inst, err := specserver.NewElements(def, specserver.Selection{})
 	if err != nil {
 		t.Fatal(err)

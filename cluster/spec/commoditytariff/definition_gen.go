@@ -16,6 +16,7 @@ package commoditytariff
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -70,6 +71,12 @@ const (
 	FeatureRandomization  Feature = 1 << 5 // RNDM, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the CommodityTariff cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AuxiliaryLoadSettingEnum is the AuxiliaryLoadSettingEnum enum8.
 type AuxiliaryLoadSettingEnum uint8
 
@@ -82,9 +89,9 @@ const (
 
 // AuxiliaryLoadSettingEnumDef describes AuxiliaryLoadSettingEnum.
 var AuxiliaryLoadSettingEnumDef = &spec.Enum{Name: "AuxiliaryLoadSettingEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Off", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "On", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "None", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Off", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "On", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "None", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // AuxiliaryLoadSwitchesSettingsStruct is the AuxiliaryLoadSwitchesSettingsStruct struct.
@@ -124,7 +131,7 @@ func (v AuxiliaryLoadSwitchesSettingsStruct) Clone() AuxiliaryLoadSwitchesSettin
 
 // AuxiliaryLoadSwitchesSettingsStructDef describes AuxiliaryLoadSwitchesSettingsStruct.
 var AuxiliaryLoadSwitchesSettingsStructDef = &spec.Struct{Name: "AuxiliaryLoadSwitchesSettingsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "SwitchStates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AuxiliaryLoadSwitchSettingsStruct", Kind: spec.KindStruct, Struct: AuxiliaryLoadSwitchSettingsStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
+	{ID: 0, Name: "SwitchStates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AuxiliaryLoadSwitchSettingsStruct", Kind: spec.KindStruct, Struct: AuxiliaryLoadSwitchSettingsStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
 }}
 
 // AuxiliaryLoadSwitchSettingsStruct is the AuxiliaryLoadSwitchSettingsStruct struct.
@@ -151,8 +158,8 @@ func (v *AuxiliaryLoadSwitchSettingsStruct) DecodeTLV(n spec.Node) error {
 
 // AuxiliaryLoadSwitchSettingsStructDef describes AuxiliaryLoadSwitchSettingsStruct.
 var AuxiliaryLoadSwitchSettingsStructDef = &spec.Struct{Name: "AuxiliaryLoadSwitchSettingsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Number", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "RequiredState", Type: spec.Type{Name: "AuxiliaryLoadSettingEnum", Kind: spec.KindEnum, Bits: 8, Enum: AuxiliaryLoadSettingEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "Number", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "RequiredState", Type: spec.Type{Name: "AuxiliaryLoadSettingEnum", Kind: spec.KindEnum, Bits: 8, Enum: AuxiliaryLoadSettingEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // BlockModeEnum is the BlockModeEnum enum8.
@@ -167,9 +174,9 @@ const (
 
 // BlockModeEnumDef describes BlockModeEnum.
 var BlockModeEnumDef = &spec.Enum{Name: "BlockModeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NoBlock", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Combined", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Individual", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "NoBlock", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Combined", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Individual", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // CalendarPeriodStruct is the CalendarPeriodStruct struct.
@@ -212,8 +219,8 @@ func (v CalendarPeriodStruct) Clone() CalendarPeriodStruct {
 
 // CalendarPeriodStructDef describes CalendarPeriodStruct.
 var CalendarPeriodStructDef = &spec.Struct{Name: "CalendarPeriodStruct", Fields: []spec.Field{
-	{ID: 0, Name: "StartDate", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min startDate", Min: &spec.Bound{Ref: "startDate"}}},
-	{ID: 1, Name: "DayPatternIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 7", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 7}}},
+	{ID: 0, Name: "StartDate", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min startDate", Min: &spec.Bound{Ref: "startDate"}}},
+	{ID: 1, Name: "DayPatternIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 7", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 7}}},
 }}
 
 // DayEntryRandomizationTypeEnum is the DayEntryRandomizationTypeEnum enum8.
@@ -230,11 +237,11 @@ const (
 
 // DayEntryRandomizationTypeEnumDef describes DayEntryRandomizationTypeEnum.
 var DayEntryRandomizationTypeEnumDef = &spec.Enum{Name: "DayEntryRandomizationTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "None", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Fixed", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Random", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "RandomPositive", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "RandomNegative", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "None", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Fixed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Random", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "RandomPositive", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "RandomNegative", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // DayEntryStruct is the DayEntryStruct struct.
@@ -299,11 +306,11 @@ func (v DayEntryStruct) Clone() DayEntryStruct {
 
 // DayEntryStructDef describes DayEntryStruct.
 var DayEntryStructDef = &spec.Struct{Name: "DayEntryStruct", Fields: []spec.Field{
-	{ID: 0, Name: "DayEntryId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "StartTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1499", Max: &spec.Bound{Int: 1499}}},
-	{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 1500 - startTime", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":1500,\"rhs\":{\"type\":\"reference\",\"name\":\"startTime\"}}"}}},
-	{ID: 3, Name: "RandomizationOffset", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[RNDM]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "RNDM"}}}},
-	{ID: 4, Name: "RandomizationType", Type: spec.Type{Name: "DayEntryRandomizationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DayEntryRandomizationTypeEnumDef}, Conformance: spec.Conformance{Text: "[RNDM]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "RNDM"}}}, Default: float64(0)},
+	{ID: 0, Name: "DayEntryId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "StartTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1499", Max: &spec.Bound{Int: 1499}}},
+	{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 1500 - startTime", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":1500,\"rhs\":{\"type\":\"reference\",\"name\":\"startTime\"}}"}}},
+	{ID: 3, Name: "RandomizationOffset", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "[RNDM]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "RNDM"}}}},
+	{ID: 4, Name: "RandomizationType", Type: spec.Type{Name: "DayEntryRandomizationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DayEntryRandomizationTypeEnumDef}, Conformance: spec.Conformance{Text: "[RNDM]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "RNDM"}}}, Default: float64(0)},
 }}
 
 // DayPatternDayOfWeekBitmap is the DayPatternDayOfWeekBitmap map8.
@@ -322,13 +329,13 @@ const (
 
 // DayPatternDayOfWeekBitmapDef describes DayPatternDayOfWeekBitmap.
 var DayPatternDayOfWeekBitmapDef = &spec.Bitmap{Name: "DayPatternDayOfWeekBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "Sunday", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Monday", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Tuesday", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Wednesday", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Thursday", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Friday", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Name: "Saturday", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Name: "Sunday", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Monday", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Tuesday", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Wednesday", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Thursday", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Friday", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Saturday", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // DayPatternStruct is the DayPatternStruct struct.
@@ -374,9 +381,9 @@ func (v DayPatternStruct) Clone() DayPatternStruct {
 
 // DayPatternStructDef describes DayPatternStruct.
 var DayPatternStructDef = &spec.Struct{Name: "DayPatternStruct", Fields: []spec.Field{
-	{ID: 0, Name: "DayPatternId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "DaysOfWeek", Type: spec.Type{Name: "DayPatternDayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: DayPatternDayOfWeekBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "DayEntryIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 96", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 96}}},
+	{ID: 0, Name: "DayPatternId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "DaysOfWeek", Type: spec.Type{Name: "DayPatternDayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: DayPatternDayOfWeekBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "DayEntryIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 96", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 96}}},
 }}
 
 // DayStruct is the DayStruct struct.
@@ -422,9 +429,9 @@ func (v DayStruct) Clone() DayStruct {
 
 // DayStructDef describes DayStruct.
 var DayStructDef = &spec.Struct{Name: "DayStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Date", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "DayType", Type: spec.Type{Name: "DayTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DayTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "DayEntryIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 96", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 96}}},
+	{ID: 0, Name: "Date", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "DayType", Type: spec.Type{Name: "DayTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DayTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "DayEntryIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 96", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 96}}},
 }}
 
 // DayTypeEnum is the DayTypeEnum enum8.
@@ -440,10 +447,10 @@ const (
 
 // DayTypeEnumDef describes DayTypeEnum.
 var DayTypeEnumDef = &spec.Enum{Name: "DayTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Standard", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Holiday", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Dynamic", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Event", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Standard", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Holiday", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Dynamic", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Event", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // PeakPeriodSeverityEnum is the PeakPeriodSeverityEnum enum8.
@@ -459,10 +466,10 @@ const (
 
 // PeakPeriodSeverityEnumDef describes PeakPeriodSeverityEnum.
 var PeakPeriodSeverityEnumDef = &spec.Enum{Name: "PeakPeriodSeverityEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unused", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Medium", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "High", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Unused", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Low", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Medium", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "High", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // PeakPeriodStruct is the PeakPeriodStruct struct.
@@ -489,8 +496,8 @@ func (v *PeakPeriodStruct) DecodeTLV(n spec.Node) error {
 
 // PeakPeriodStructDef describes PeakPeriodStruct.
 var PeakPeriodStructDef = &spec.Struct{Name: "PeakPeriodStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Severity", Type: spec.Type{Name: "PeakPeriodSeverityEnum", Kind: spec.KindEnum, Bits: 8, Enum: PeakPeriodSeverityEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "PeakPeriod", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 0, Name: "Severity", Type: spec.Type{Name: "PeakPeriodSeverityEnum", Kind: spec.KindEnum, Bits: 8, Enum: PeakPeriodSeverityEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "PeakPeriod", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
 
 // TariffComponentStruct is the TariffComponentStruct struct.
@@ -595,15 +602,15 @@ func (v TariffComponentStruct) Clone() TariffComponentStruct {
 
 // TariffComponentStructDef describes TariffComponentStruct.
 var TariffComponentStructDef = &spec.Struct{Name: "TariffComponentStruct", Fields: []spec.Field{
-	{ID: 0, Name: "TariffComponentId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Price", Type: spec.Type{Name: "TariffPriceStruct", Kind: spec.KindStruct, Struct: TariffPriceStructDef}, Conformance: spec.Conformance{Text: "[PRICE].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PRICE"}}}}}, Quality: spec.Quality{Nullable: true}},
-	{ID: 2, Name: "FriendlyCredit", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[FCRED].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "FCRED"}}}}}},
-	{ID: 3, Name: "AuxiliaryLoad", Type: spec.Type{Name: "AuxiliaryLoadSwitchSettingsStruct", Kind: spec.KindStruct, Struct: AuxiliaryLoadSwitchSettingsStructDef}, Conformance: spec.Conformance{Text: "[AUXLD].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "AUXLD"}}}}}},
-	{ID: 4, Name: "PeakPeriod", Type: spec.Type{Name: "PeakPeriodStruct", Kind: spec.KindStruct, Struct: PeakPeriodStructDef}, Conformance: spec.Conformance{Text: "[PEAKP].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PEAKP"}}}}}},
-	{ID: 5, Name: "PowerThreshold", Type: spec.Type{Name: "PowerThresholdStruct", Kind: spec.KindStruct, Struct: PowerThresholdStructDef}, Conformance: spec.Conformance{Text: "[PWRTHLD].b+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "PWRTHLD"}}}}}},
-	{ID: 6, Name: "Threshold", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 7, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
-	{ID: 8, Name: "Predicted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+	{ID: 0, Name: "TariffComponentId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Price", Type: spec.Type{Name: "TariffPriceStruct", Kind: spec.KindStruct, Struct: TariffPriceStructDef}, Conformance: spec.Conformance{Text: "[PRICE].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PRICE"}}}}}, Quality: spec.Quality{Nullable: true}},
+	{ID: 2, Name: "FriendlyCredit", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "[FCRED].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "FCRED"}}}}}},
+	{ID: 3, Name: "AuxiliaryLoad", Type: spec.Type{Name: "AuxiliaryLoadSwitchSettingsStruct", Kind: spec.KindStruct, Struct: AuxiliaryLoadSwitchSettingsStructDef}, Conformance: spec.Conformance{Text: "[AUXLD].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUXLD"}}}}}},
+	{ID: 4, Name: "PeakPeriod", Type: spec.Type{Name: "PeakPeriodStruct", Kind: spec.KindStruct, Struct: PeakPeriodStructDef}, Conformance: spec.Conformance{Text: "[PEAKP].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PEAKP"}}}}}},
+	{ID: 5, Name: "PowerThreshold", Type: spec.Type{Name: "PowerThresholdStruct", Kind: spec.KindStruct, Struct: PowerThresholdStructDef}, Conformance: spec.Conformance{Text: "[PWRTHLD].b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PWRTHLD"}}}}}},
+	{ID: 6, Name: "Threshold", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 7, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
+	{ID: 8, Name: "Predicted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // TariffPriceStruct is the TariffPriceStruct struct.
@@ -655,9 +662,9 @@ func (v TariffPriceStruct) Clone() TariffPriceStruct {
 
 // TariffPriceStructDef describes TariffPriceStruct.
 var TariffPriceStructDef = &spec.Struct{Name: "TariffPriceStruct", Fields: []spec.Field{
-	{ID: 0, Name: "PriceType", Type: spec.Type{Name: "TariffPriceTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TariffPriceTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Price", Type: spec.Type{Name: "money", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "O.c+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{ID: 2, Name: "PriceLevel", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "O.c+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
+	{ID: 0, Name: "PriceType", Type: spec.Type{Name: "TariffPriceTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TariffPriceTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Price", Type: spec.Type{Name: "money", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "O.c+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{ID: 2, Name: "PriceLevel", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "O.c+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
 }}
 
 // TariffPriceTypeEnum is the TariffPriceTypeEnum enum8.
@@ -674,11 +681,11 @@ const (
 
 // TariffPriceTypeEnumDef describes TariffPriceTypeEnum.
 var TariffPriceTypeEnumDef = &spec.Enum{Name: "TariffPriceTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Standard", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Critical", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Virtual", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Incentive", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "IncentiveSignal", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Standard", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Critical", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Virtual", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Incentive", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "IncentiveSignal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // PowerThresholdStruct is the PowerThresholdStruct struct.
@@ -730,9 +737,9 @@ func (v PowerThresholdStruct) Clone() PowerThresholdStruct {
 
 // PowerThresholdStructDef describes PowerThresholdStruct.
 var PowerThresholdStructDef = &spec.Struct{Name: "PowerThresholdStruct", Fields: []spec.Field{
-	{ID: 0, Name: "PowerThreshold", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "O.b", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{ID: 1, Name: "ApparentPowerThreshold", Type: spec.Type{Name: "power-mVA", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "O.b", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{ID: 2, Name: "PowerThresholdSource", Type: spec.Type{Name: "PowerThresholdSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: PowerThresholdSourceEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "PowerThreshold", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "O.b", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{ID: 1, Name: "ApparentPowerThreshold", Type: spec.Type{Name: "power-mVA", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "O.b", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{ID: 2, Name: "PowerThresholdSource", Type: spec.Type{Name: "PowerThresholdSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: PowerThresholdSourceEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // PowerThresholdSourceEnum is the PowerThresholdSourceEnum enum8.
@@ -747,9 +754,9 @@ const (
 
 // PowerThresholdSourceEnumDef describes PowerThresholdSourceEnum.
 var PowerThresholdSourceEnumDef = &spec.Enum{Name: "PowerThresholdSourceEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Contract", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Regulator", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Equipment", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Contract", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Regulator", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Equipment", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TariffInformationStruct is the TariffInformationStruct struct.
@@ -797,10 +804,10 @@ func (v TariffInformationStruct) Clone() TariffInformationStruct {
 
 // TariffInformationStructDef describes TariffInformationStruct.
 var TariffInformationStructDef = &spec.Struct{Name: "TariffInformationStruct", Fields: []spec.Field{
-	{ID: 0, Name: "TariffLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
-	{ID: 1, Name: "ProviderName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
-	{ID: 2, Name: "Currency", Type: spec.Type{Name: "currency", Kind: spec.KindStruct, Struct: CurrencyDef}, Conformance: spec.Conformance{Text: "PRICE", Op: spec.ConfName, Name: "PRICE"}, Quality: spec.Quality{Nullable: true}},
-	{ID: 3, Name: "BlockMode", Type: spec.Type{Name: "BlockModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: BlockModeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "TariffLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
+	{ID: 1, Name: "ProviderName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
+	{ID: 2, Name: "Currency", Type: spec.Type{Name: "currency", Kind: spec.KindStruct, Struct: CurrencyDef}, Conformance: spec.Conformance{Text: "PRICE", Op: schema.ConfName, Name: "PRICE"}, Quality: spec.Quality{Nullable: true}},
+	{ID: 3, Name: "BlockMode", Type: spec.Type{Name: "BlockModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: BlockModeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // Currency is the currency struct.
@@ -827,8 +834,8 @@ func (v *Currency) DecodeTLV(n spec.Node) error {
 
 // CurrencyDef describes currency.
 var CurrencyDef = &spec.Struct{Name: "currency", Fields: []spec.Field{
-	{ID: 0, Name: "Currency", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 999", Max: &spec.Bound{Int: 999}}},
-	{ID: 1, Name: "DecimalPoints", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "Currency", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 999", Max: &spec.Bound{Int: 999}}},
+	{ID: 1, Name: "DecimalPoints", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // TariffPeriodStruct is the TariffPeriodStruct struct.
@@ -882,9 +889,9 @@ func (v TariffPeriodStruct) Clone() TariffPeriodStruct {
 
 // TariffPeriodStructDef describes TariffPeriodStruct.
 var TariffPeriodStructDef = &spec.Struct{Name: "TariffPeriodStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
-	{ID: 1, Name: "DayEntryIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 20", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 20}}},
-	{ID: 2, Name: "TariffComponentIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 20", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 20}}},
+	{ID: 0, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
+	{ID: 1, Name: "DayEntryIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 20", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 20}}},
+	{ID: 2, Name: "TariffComponentIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 20", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 20}}},
 }}
 
 // TariffUnitEnum is the TariffUnitEnum enum8.
@@ -898,8 +905,8 @@ const (
 
 // TariffUnitEnumDef describes TariffUnitEnum.
 var TariffUnitEnumDef = &spec.Enum{Name: "TariffUnitEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "KWh", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "KVAh", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "KWh", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "KVAh", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // GetTariffComponentRequest is the GetTariffComponent command payload.
@@ -1139,42 +1146,42 @@ func decodeAttrNextTariffComponents(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PRICE", Title: "Pricing", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "FCRED", Title: "FriendlyCredit", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "AUXLD", Title: "AuxiliaryLoad", Bit: 2, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "PEAKP", Title: "PeakPeriod", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "PWRTHLD", Title: "PowerThreshold", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "RNDM", Title: "Randomization", Bit: 5, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "PRICE", Title: "Pricing", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "FCRED", Title: "FriendlyCredit", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "AUXLD", Title: "AuxiliaryLoad", Bit: 2, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "PEAKP", Title: "PeakPeriod", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "PWRTHLD", Title: "PowerThreshold", Bit: 4, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "RNDM", Title: "Randomization", Bit: 5, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrTariffInfo, Name: "TariffInfo",
 			Type:        spec.Type{Name: "TariffInformationStruct", Kind: spec.KindStruct, Struct: TariffInformationStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Decode:      decodeAttrTariffInfo,
 		},
 		{
 			ID: AttrTariffUnit, Name: "TariffUnit",
 			Type:        spec.Type{Name: "TariffUnitEnum", Kind: spec.KindEnum, Bits: 8, Enum: TariffUnitEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrStartDate, Name: "StartDate",
 			Type:        spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrDayEntries, Name: "DayEntries",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DayEntryStruct", Kind: spec.KindStruct, Struct: DayEntryStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 672", Max: &spec.Bound{Int: 672}},
 			Decode:      decodeAttrDayEntries,
@@ -1182,8 +1189,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrDayPatterns, Name: "DayPatterns",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DayPatternStruct", Kind: spec.KindStruct, Struct: DayPatternStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 28", Max: &spec.Bound{Int: 28}},
 			Decode:      decodeAttrDayPatterns,
@@ -1191,8 +1198,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCalendarPeriods, Name: "CalendarPeriods",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CalendarPeriodStruct", Kind: spec.KindStruct, Struct: CalendarPeriodStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "1 to 4", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 4}},
 			Decode:      decodeAttrCalendarPeriods,
@@ -1200,8 +1207,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrIndividualDays, Name: "IndividualDays",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DayStruct", Kind: spec.KindStruct, Struct: DayStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 50", Max: &spec.Bound{Int: 50}},
 			Decode:      decodeAttrIndividualDays,
@@ -1209,54 +1216,54 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentDay, Name: "CurrentDay",
 			Type:        spec.Type{Name: "DayStruct", Kind: spec.KindStruct, Struct: DayStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Decode:      decodeAttrCurrentDay,
 		},
 		{
 			ID: AttrNextDay, Name: "NextDay",
 			Type:        spec.Type{Name: "DayStruct", Kind: spec.KindStruct, Struct: DayStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Decode:      decodeAttrNextDay,
 		},
 		{
 			ID: AttrCurrentDayEntry, Name: "CurrentDayEntry",
 			Type:        spec.Type{Name: "DayEntryStruct", Kind: spec.KindStruct, Struct: DayEntryStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Decode:      decodeAttrCurrentDayEntry,
 		},
 		{
 			ID: AttrCurrentDayEntryDate, Name: "CurrentDayEntryDate",
 			Type:        spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrNextDayEntry, Name: "NextDayEntry",
 			Type:        spec.Type{Name: "DayEntryStruct", Kind: spec.KindStruct, Struct: DayEntryStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Decode:      decodeAttrNextDayEntry,
 		},
 		{
 			ID: AttrNextDayEntryDate, Name: "NextDayEntryDate",
 			Type:        spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrTariffComponents, Name: "TariffComponents",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TariffComponentStruct", Kind: spec.KindStruct, Struct: TariffComponentStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "1 to 672", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 672}},
 			Decode:      decodeAttrTariffComponents,
@@ -1264,8 +1271,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrTariffPeriods, Name: "TariffPeriods",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TariffPeriodStruct", Kind: spec.KindStruct, Struct: TariffPeriodStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "1 to 672", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 672}},
 			Decode:      decodeAttrTariffPeriods,
@@ -1273,8 +1280,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentTariffComponents, Name: "CurrentTariffComponents",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TariffComponentStruct", Kind: spec.KindStruct, Struct: TariffComponentStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 20", Max: &spec.Bound{Int: 20}},
 			Decode:      decodeAttrCurrentTariffComponents,
@@ -1282,8 +1289,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrNextTariffComponents, Name: "NextTariffComponents",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TariffComponentStruct", Kind: spec.KindStruct, Struct: TariffComponentStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 20", Max: &spec.Bound{Int: 20}},
 			Decode:      decodeAttrNextTariffComponents,
@@ -1291,16 +1298,16 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrDefaultRandomizationOffset, Name: "DefaultRandomizationOffset",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "RNDM", Op: spec.ConfName, Name: "RNDM"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "RNDM", Op: schema.ConfName, Name: "RNDM"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrDefaultRandomizationType, Name: "DefaultRandomizationType",
 			Type:        spec.Type{Name: "DayEntryRandomizationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DayEntryRandomizationTypeEnumDef},
-			Conformance: spec.Conformance{Text: "RNDM", Op: spec.ConfName, Name: "RNDM"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "RNDM", Op: schema.ConfName, Name: "RNDM"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 	},
@@ -1308,40 +1315,40 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdGetTariffComponent, Name: "GetTariffComponent", Direction: spec.Request,
 			Response:    "GetTariffComponentResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TariffComponentId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "TariffComponentId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeGetTariffComponentRequest,
 		},
 		{
 			ID: CmdGetTariffComponentResponse, Name: "GetTariffComponentResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
-				{ID: 1, Name: "DayEntryIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 96", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 96}}},
-				{ID: 2, Name: "TariffComponent", Type: spec.Type{Name: "TariffComponentStruct", Kind: spec.KindStruct, Struct: TariffComponentStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
+				{ID: 1, Name: "DayEntryIds", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 96", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 96}}},
+				{ID: 2, Name: "TariffComponent", Type: spec.Type{Name: "TariffComponentStruct", Kind: spec.KindStruct, Struct: TariffComponentStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeGetTariffComponentResponse,
 		},
 		{
 			ID: CmdGetDayEntry, Name: "GetDayEntry", Direction: spec.Request,
 			Response:    "GetDayEntryResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "DayEntryId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "DayEntryId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeGetDayEntryRequest,
 		},
 		{
 			ID: CmdGetDayEntryResponse, Name: "GetDayEntryResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "DayEntry", Type: spec.Type{Name: "DayEntryStruct", Kind: spec.KindStruct, Struct: DayEntryStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "DayEntry", Type: spec.Type{Name: "DayEntryStruct", Kind: spec.KindStruct, Struct: DayEntryStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeGetDayEntryResponse,
 		},

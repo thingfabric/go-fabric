@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -56,11 +57,11 @@ func writeHand(enc *tlv.Encoder, tag tlv.Tag, v any) {
 func TestCheckResponseAsWritten(t *testing.T) {
 	t.Parallel()
 	respCmd := spec.Command{
-		ID: 1, Name: "Resp", Direction: spec.Response, Conformance: op(spec.ConfMandatory),
+		ID: 1, Name: "Resp", Direction: spec.Response, Conformance: op(schema.ConfMandatory),
 		Fields: []spec.Field{
-			{ID: 0, Name: "Code", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfMandatory)},
+			{ID: 0, Name: "Code", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfMandatory)},
 			{ID: 1, Name: "Detail", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{
-				Text: "Req.Enable", Op: spec.ConfDot, Args: []spec.Conformance{name("Req"), name("Enable")},
+				Text: "Req.Enable", Op: schema.ConfDot, Args: []spec.Conformance{name("Req"), name("Enable")},
 			}},
 		},
 		Decode: func(n spec.Node) (any, error) {
@@ -74,8 +75,8 @@ func TestCheckResponseAsWritten(t *testing.T) {
 	}
 	def := &spec.Cluster{ID: 0xFFF1FC0F, Name: "Written", Revision: 1, Commands: []spec.Command{
 		{
-			ID: 1, Name: "Req", Direction: spec.Request, Response: "Resp", Conformance: op(spec.ConfMandatory), Decode: decodesAs[ctReq](),
-			Fields: []spec.Field{{ID: 0, Name: "Enable", Type: spec.Type{Kind: spec.KindBool}, Conformance: op(spec.ConfOptional)}},
+			ID: 1, Name: "Req", Direction: spec.Request, Response: "Resp", Conformance: op(schema.ConfMandatory), Decode: decodesAs[ctReq](),
+			Fields: []spec.Field{{ID: 0, Name: "Enable", Type: spec.Type{Kind: spec.KindBool}, Conformance: op(schema.ConfOptional)}},
 		},
 		respCmd,
 	}}

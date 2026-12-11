@@ -28,6 +28,7 @@ import (
 	tstatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // widgetFlags is WidgetStruct's map8 Flags (ValuePatcherTest.ts:51-58).
@@ -52,18 +53,18 @@ type strayWidget struct {
 const featureEXT = 1 << 0
 
 var widgetStruct = &spec.Struct{Name: "WidgetStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Id", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: op(spec.ConfMandatory)},
-	{ID: 1, Name: "Extra", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: op(spec.ConfOptionalIf, name("EXT")), Default: float64(4)},
+	{ID: 0, Name: "Id", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: op(schema.ConfMandatory)},
+	{ID: 1, Name: "Extra", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: op(schema.ConfOptionalIf, name("EXT")), Default: float64(4)},
 	{ID: 2, Name: "Required", Type: spec.Type{Kind: spec.KindUint, Bits: 16}, Conformance: name("EXT"), Default: float64(7)},
-	{ID: 4, Name: "Flags", Type: spec.Type{Kind: spec.KindBitmap, Bits: 8, Bitmap: &spec.Bitmap{Name: "Flags", Bits: 8, Members: []spec.BitmapMember{{Name: "Marked", Bit: 0, Width: 1}}}}, Conformance: op(spec.ConfMandatory), Default: float64(1)},
-	{ID: 3, Name: "Tags", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Kind: spec.KindUint, Bits: 16}}}, Conformance: op(spec.ConfMandatory), Default: spec.EmptyListDefault{}},
+	{ID: 4, Name: "Flags", Type: spec.Type{Kind: spec.KindBitmap, Bits: 8, Bitmap: &spec.Bitmap{Name: "Flags", Bits: 8, Members: []spec.BitmapMember{{Name: "Marked", Bit: 0, Width: 1}}}}, Conformance: op(schema.ConfMandatory), Default: float64(1)},
+	{ID: 3, Name: "Tags", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Kind: spec.KindUint, Bits: 16}}}, Conformance: op(schema.ConfMandatory), Default: spec.EmptyListDefault{}},
 }}
 
 var widgetsCluster = &spec.Cluster{
 	ID: 0xfff1fc01, Name: "Widgets", Revision: 1,
-	Features: []spec.Feature{{Name: "EXT", Title: "Extras", Bit: 0, Conformance: op(spec.ConfOptional)}},
+	Features: []spec.Feature{{Name: "EXT", Title: "Extras", Bit: 0, Conformance: op(schema.ConfOptional)}},
 	Attributes: []spec.Attribute{{
-		ID: 0, Name: "Widgets", Conformance: op(spec.ConfMandatory),
+		ID: 0, Name: "Widgets", Conformance: op(schema.ConfMandatory),
 		Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WidgetStruct", Kind: spec.KindStruct, Struct: widgetStruct}}},
 	}},
 }

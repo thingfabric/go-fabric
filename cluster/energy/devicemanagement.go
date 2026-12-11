@@ -940,7 +940,7 @@ func (s *DeviceEnergyManagementServer) modifyForecastRequest(ctx context.Context
 	if f == nil { // :628-633
 		return nil, demFailure("Forecast is null")
 	}
-	pfr := s.HasFeature("PFR")
+	pfr := s.HasFeature(dem.FeaturePowerForecastReporting)
 	for _, a := range r.SlotAdjustments {
 		if int(a.SlotIndex) >= len(f.Slots) { // :642-646
 			return nil, demFailure("bad slot index %d", a.SlotIndex)
@@ -1006,7 +1006,7 @@ func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx contex
 		if c.StartTime < now { // :713-716
 			return nil, demConstraint("constraint StartTime %d before now %d", c.StartTime, now)
 		}
-		if s.HasFeature("PFR") { // :718-742
+		if s.HasFeature(dem.FeaturePowerForecastReporting) { // :718-742
 			if c.NominalPower == nil {
 				return nil, spec.Errorf(im.StatusInvalidCommand, "energy: constraint without NominalPower")
 			}
@@ -1017,7 +1017,7 @@ func (s *DeviceEnergyManagementServer) requestConstraintBasedForecast(ctx contex
 				return nil, spec.Errorf(im.StatusInvalidCommand, "energy: constraint without MaximumEnergy")
 			}
 		}
-		if s.HasFeature("SFR") { // :744-757
+		if s.HasFeature(dem.FeatureStateForecastReporting) { // :744-757
 			if c.LoadControl == nil {
 				return nil, spec.Errorf(im.StatusInvalidCommand, "energy: constraint without LoadControl")
 			}

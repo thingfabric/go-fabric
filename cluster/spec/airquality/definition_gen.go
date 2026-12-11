@@ -16,6 +16,7 @@ package airquality
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Cluster identity.
@@ -41,6 +42,12 @@ const (
 	FeatureExtremelyPoor Feature = 1 << 3 // XPOOR, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the AirQuality cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AirQualityEnum is the AirQualityEnum enum8.
 type AirQualityEnum uint8
 
@@ -57,30 +64,30 @@ const (
 
 // AirQualityEnumDef describes AirQualityEnum.
 var AirQualityEnumDef = &spec.Enum{Name: "AirQualityEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Good", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Fair", Conformance: spec.Conformance{Text: "FAIR", Op: spec.ConfName, Name: "FAIR"}},
-	{Value: 3, Name: "Moderate", Conformance: spec.Conformance{Text: "MOD", Op: spec.ConfName, Name: "MOD"}},
-	{Value: 4, Name: "Poor", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "VeryPoor", Conformance: spec.Conformance{Text: "VPOOR", Op: spec.ConfName, Name: "VPOOR"}},
-	{Value: 6, Name: "ExtremelyPoor", Conformance: spec.Conformance{Text: "XPOOR", Op: spec.ConfName, Name: "XPOOR"}},
+	{Value: 0, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Good", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Fair", Conformance: spec.Conformance{Text: "FAIR", Op: schema.ConfName, Name: "FAIR"}},
+	{Value: 3, Name: "Moderate", Conformance: spec.Conformance{Text: "MOD", Op: schema.ConfName, Name: "MOD"}},
+	{Value: 4, Name: "Poor", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "VeryPoor", Conformance: spec.Conformance{Text: "VPOOR", Op: schema.ConfName, Name: "VPOOR"}},
+	{Value: 6, Name: "ExtremelyPoor", Conformance: spec.Conformance{Text: "XPOOR", Op: schema.ConfName, Name: "XPOOR"}},
 }}
 
 // Definition is the AirQuality cluster definition.
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "FAIR", Title: "Fair", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "MOD", Title: "Moderate", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "VPOOR", Title: "VeryPoor", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "XPOOR", Title: "ExtremelyPoor", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "FAIR", Title: "Fair", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "MOD", Title: "Moderate", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "VPOOR", Title: "VeryPoor", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "XPOOR", Title: "ExtremelyPoor", Bit: 3, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrAirQuality, Name: "AirQuality",
 			Type:        spec.Type{Name: "AirQualityEnum", Kind: spec.KindEnum, Bits: 8, Enum: AirQualityEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 	},

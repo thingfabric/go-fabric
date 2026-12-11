@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -67,7 +68,7 @@ func synthStruct(enc *tlv.Encoder, tag tlv.Tag, fields []spec.Field) {
 	enc.StartStruct(tag)
 	for fi := range fields {
 		f := &fields[fi]
-		if f.Conformance.Op != spec.ConfMandatory {
+		if f.Conformance.Op != schema.ConfMandatory {
 			continue
 		}
 		synthValue(enc, tlv.ContextTag(uint8(f.ID)), f)

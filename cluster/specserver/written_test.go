@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bscdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
@@ -81,13 +82,13 @@ type conformedRecord struct {
 func conformedCluster() *spec.Cluster {
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	rec := &spec.Struct{Name: "Rec", Fields: []spec.Field{
-		{ID: 0, Name: "A", Type: u8, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-		{ID: 1, Name: "B", Type: u8, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{ID: 0, Name: "A", Type: u8, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+		{ID: 1, Name: "B", Type: u8, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	}}
 	return &spec.Cluster{ID: 0xFFF1FC02, Name: "Conformed", Revision: 1, Attributes: []spec.Attribute{{
 		ID: 0, Name: "Record", Type: spec.Type{Name: "Rec", Kind: spec.KindStruct, Struct: rec},
-		Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-		Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+		Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+		Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 	}}}
 }
 

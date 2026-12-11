@@ -12,56 +12,108 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// Privilege is an access level, numbered as matter.js's AccessLevel
-// (packages/model/src/aspects/Access.ts): View 1, ProxyView 2, Operate 3,
-// Manage 4, Administer 5. The values match datatype.PrivilegeOperate & co.
-type Privilege uint8
+// RW is an element's stated read and write access, the snapshot's "rw".
+// The zero value states none.
+type RW uint8
 
-// Privilege levels.
+// The read and write accesses.
 const (
-	PrivilegeView       Privilege = 1
-	PrivilegeProxyView  Privilege = 2
-	PrivilegeOperate    Privilege = 3
-	PrivilegeManage     Privilege = 4
-	PrivilegeAdminister Privilege = 5
+	// RWUnstated states no access.
+	RWUnstated RW = iota
+	// RWRead is read-only ("R").
+	RWRead
+	// RWWrite is write-only ("W").
+	RWWrite
+	// RWReadWrite reads and writes ("RW").
+	RWReadWrite
+	// RWReadOptionalWrite reads and may write ("R[W]").
+	RWReadOptionalWrite
 )
+
+// String is the access as the snapshot states it: "R", "W", "RW", "R[W]",
+// "" for none.
+func (r RW) String() string {
+	switch r {
+	case RWRead:
+		return "R"
+	case RWWrite:
+		return "W"
+	case RWReadWrite:
+		return "RW"
+	case RWReadOptionalWrite:
+		return "R[W]"
+	default:
+		return ""
+	}
+}
+
+// FabricAccess is an element's fabric scoping, the snapshot's "fabric".
+// The zero value is fabric-unaware.
+type FabricAccess uint8
+
+// The fabric scopings.
+const (
+	// FabricUnaware is an element without fabric scoping.
+	FabricUnaware FabricAccess = iota
+	// FabricScoped is fabric-scoped ("F").
+	FabricScoped
+	// FabricSensitive is fabric-sensitive ("S").
+	FabricSensitive
+)
+
+// String is the scoping as the snapshot states it: "F", "S", "" for
+// fabric-unaware.
+func (f FabricAccess) String() string {
+	switch f {
+	case FabricScoped:
+		return "F"
+	case FabricSensitive:
+		return "S"
+	default:
+		return ""
+	}
+}
+
+// IsScoped reports whether the element is fabric-scoped or
+// fabric-sensitive: either one scopes it to a fabric.
+func (f FabricAccess) IsScoped() bool { return f == FabricScoped || f == FabricSensitive }
 
 // Access is an element's effective access, the fields of matter.js's
 // Access aspect. A zero privilege means the element states none; the
 // readers below apply matter.js's defaults (AccessControl.ts: View to
 // read, Operate to write or invoke).
 type Access struct {
-	// RW is "R", "W", "RW" or "R[W]" (optional write); empty when unstated.
-	RW string
+	// RW is the stated read and write access, RWUnstated when unstated.
+	RW RW
 	// Read and Write are the stated read and write (invoke) privileges.
-	Read, Write Privilege
-	// Fabric is "F" (fabric-scoped) or "S" (fabric-sensitive), empty when
-	// the element is fabric-unaware.
-	Fabric string
+	Read, Write datatype.Privilege
+	// Fabric is the fabric scoping, FabricUnaware when the element is
+	// fabric-unaware.
+	Fabric FabricAccess
 	// Timed requires a timed interaction ("T").
 	Timed bool
 }
 
 // Readable mirrors Access.readable: everything but write-only.
-func (a Access) Readable() bool { return a.RW != "W" }
+func (a Access) Readable() bool { return a.RW != RWWrite }
 
 // Writable mirrors Access.writable: "W", "RW" and "R[W]".
-func (a Access) Writable() bool { return a.RW != "" && a.RW != "R" }
+func (a Access) Writable() bool { return a.RW != RWUnstated && a.RW != RWRead }
 
 // ReadPrivilege is the privilege a read needs: the stated one, View when
 // none is stated (AccessControl.ts readLevel).
-func (a Access) ReadPrivilege() Privilege {
+func (a Access) ReadPrivilege() datatype.Privilege {
 	if a.Read == 0 {
-		return PrivilegeView
+		return datatype.PrivilegeView
 	}
 	return a.Read
 }
 
 // WritePrivilege is the privilege a write or an invoke needs: the stated
 // one, Operate when none is stated (AccessControl.ts writeLevel).
-func (a Access) WritePrivilege() Privilege {
+func (a Access) WritePrivilege() datatype.Privilege {
 	if a.Write == 0 {
-		return PrivilegeOperate
+		return datatype.PrivilegeOperate
 	}
 	return a.Write
 }
@@ -432,6 +484,17 @@ type Feature struct {
 
 // Mask is the feature's FeatureMap bit.
 func (f Feature) Mask() uint32 { return 1 << f.Bit }
+
+// FeatureBit is a generated cluster's Feature type (onoff.Feature and
+// every other package's): one or more FeatureMap bits of that cluster. A
+// question about a cluster's feature selection takes one, so the feature
+// is named by the generated constant, not by a string.
+type FeatureBit interface {
+	// FeatureMask is the FeatureMap bits.
+	FeatureMask() uint32
+	// FeatureCluster is the cluster the bits belong to.
+	FeatureCluster() datatype.ClusterID
+}
 
 // Cluster is a generated cluster definition.
 type Cluster struct {

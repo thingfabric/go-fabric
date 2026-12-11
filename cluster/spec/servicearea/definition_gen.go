@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -56,6 +57,12 @@ const (
 	FeatureMaps               Feature = 1 << 2 // MAPS, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the ServiceArea cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AreaInfoStruct is the AreaInfoStruct struct.
 type AreaInfoStruct struct {
 	LocationInfo spec.Nullable[Locationdesc]       // 0: locationdesc, M, X
@@ -80,8 +87,8 @@ func (v *AreaInfoStruct) DecodeTLV(n spec.Node) error {
 
 // AreaInfoStructDef describes AreaInfoStruct.
 var AreaInfoStructDef = &spec.Struct{Name: "AreaInfoStruct", Fields: []spec.Field{
-	{ID: 0, Name: "LocationInfo", Type: spec.Type{Name: "locationdesc", Kind: spec.KindStruct, Struct: LocationdescDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 1, Name: "LandmarkInfo", Type: spec.Type{Name: "LandmarkInfoStruct", Kind: spec.KindStruct, Struct: LandmarkInfoStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "LocationInfo", Type: spec.Type{Name: "locationdesc", Kind: spec.KindStruct, Struct: LocationdescDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 1, Name: "LandmarkInfo", Type: spec.Type{Name: "LandmarkInfoStruct", Kind: spec.KindStruct, Struct: LandmarkInfoStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // Locationdesc is the locationdesc struct.
@@ -111,9 +118,9 @@ func (v *Locationdesc) DecodeTLV(n spec.Node) error {
 
 // LocationdescDef describes locationdesc.
 var LocationdescDef = &spec.Struct{Name: "locationdesc", Fields: []spec.Field{
-	{ID: 0, Name: "LocationName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
-	{ID: 1, Name: "FloorNumber", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 2, Name: "AreaType", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "LocationName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
+	{ID: 1, Name: "FloorNumber", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 2, Name: "AreaType", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // LandmarkInfoStruct is the LandmarkInfoStruct struct.
@@ -140,8 +147,8 @@ func (v *LandmarkInfoStruct) DecodeTLV(n spec.Node) error {
 
 // LandmarkInfoStructDef describes LandmarkInfoStruct.
 var LandmarkInfoStructDef = &spec.Struct{Name: "LandmarkInfoStruct", Fields: []spec.Field{
-	{ID: 0, Name: "LandmarkTag", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "RelativePositionTag", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "LandmarkTag", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "RelativePositionTag", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // AreaStruct is the AreaStruct struct.
@@ -171,9 +178,9 @@ func (v *AreaStruct) DecodeTLV(n spec.Node) error {
 
 // AreaStructDef describes AreaStruct.
 var AreaStructDef = &spec.Struct{Name: "AreaStruct", Fields: []spec.Field{
-	{ID: 0, Name: "AreaId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "MapId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 2, Name: "AreaInfo", Type: spec.Type{Name: "AreaInfoStruct", Kind: spec.KindStruct, Struct: AreaInfoStructDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{ID: 0, Name: "AreaId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "MapId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 2, Name: "AreaInfo", Type: spec.Type{Name: "AreaInfoStruct", Kind: spec.KindStruct, Struct: AreaInfoStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // MapStruct is the MapStruct struct.
@@ -200,8 +207,8 @@ func (v *MapStruct) DecodeTLV(n spec.Node) error {
 
 // MapStructDef describes MapStruct.
 var MapStructDef = &spec.Struct{Name: "MapStruct", Fields: []spec.Field{
-	{ID: 0, Name: "MapId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+	{ID: 0, Name: "MapId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
 
 // OperationalStatusEnum is the OperationalStatusEnum enum8.
@@ -217,10 +224,10 @@ const (
 
 // OperationalStatusEnumDef describes OperationalStatusEnum.
 var OperationalStatusEnumDef = &spec.Enum{Name: "OperationalStatusEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Pending", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Operating", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Skipped", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Completed", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Pending", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Operating", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Skipped", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Completed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ProgressStruct is the ProgressStruct struct.
@@ -275,10 +282,10 @@ func (v ProgressStruct) Clone() ProgressStruct {
 
 // ProgressStructDef describes ProgressStruct.
 var ProgressStructDef = &spec.Struct{Name: "ProgressStruct", Fields: []spec.Field{
-	{ID: 0, Name: "AreaId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "Status", Type: spec.Type{Name: "OperationalStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "TotalOperationalTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Quality: spec.Quality{Nullable: true}},
-	{ID: 3, Name: "EstimatedTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "AreaId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Status", Type: spec.Type{Name: "OperationalStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "TotalOperationalTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
+	{ID: 3, Name: "EstimatedTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // SelectAreasStatus is the SelectAreasStatus enum8.
@@ -294,10 +301,10 @@ const (
 
 // SelectAreasStatusDef describes SelectAreasStatus.
 var SelectAreasStatusDef = &spec.Enum{Name: "SelectAreasStatus", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Success", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "UnsupportedArea", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "InvalidInMode", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "InvalidSet", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Success", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "UnsupportedArea", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "InvalidInMode", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "InvalidSet", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // SkipAreaStatus is the SkipAreaStatus enum8.
@@ -313,10 +320,10 @@ const (
 
 // SkipAreaStatusDef describes SkipAreaStatus.
 var SkipAreaStatusDef = &spec.Enum{Name: "SkipAreaStatus", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Success", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "InvalidAreaList", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "InvalidInMode", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "InvalidSkippedArea", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Success", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "InvalidAreaList", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "InvalidInMode", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "InvalidSkippedArea", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // SelectAreasRequest is the SelectAreas command payload.
@@ -458,40 +465,40 @@ func decodeAttrProgress(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "SELRUN", Title: "SelectWhileRunning", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "PROG", Title: "ProgressReporting", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "MAPS", Title: "Maps", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "SELRUN", Title: "SelectWhileRunning", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "PROG", Title: "ProgressReporting", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "MAPS", Title: "Maps", Bit: 2, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrSupportedAreas, Name: "SupportedAreas",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AreaStruct", Kind: spec.KindStruct, Struct: AreaStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}},
 			Decode:      decodeAttrSupportedAreas,
 		},
 		{
 			ID: AttrSupportedMaps, Name: "SupportedMaps",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MapStruct", Kind: spec.KindStruct, Struct: MapStructDef}}},
-			Conformance: spec.Conformance{Text: "MAPS", Op: spec.ConfName, Name: "MAPS"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "MAPS", Op: schema.ConfName, Name: "MAPS"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}},
 			Decode:      decodeAttrSupportedMaps,
 		},
 		{
 			ID: AttrSelectedAreas, Name: "SelectedAreas",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.EmptyListDefault{},
 		},
 		{
 			ID: AttrCurrentArea, Name: "CurrentArea",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "desc", Op: spec.ConfDesc},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     spec.NullDefault{},
@@ -499,8 +506,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrEstimatedEndTime, Name: "EstimatedEndTime",
 			Type:          spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32},
-			Conformance:   spec.Conformance{Text: "[CurrentArea]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "CurrentArea"}}},
-			Access:        spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance:   spec.Conformance{Text: "[CurrentArea]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "CurrentArea"}}},
+			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
 			Default:       spec.NullDefault{},
 			QuietInterval: time.Second,
@@ -508,8 +515,8 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrProgress, Name: "Progress",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProgressStruct", Kind: spec.KindStruct, Struct: ProgressStructDef}}},
-			Conformance: spec.Conformance{Text: "PROG", Op: spec.ConfName, Name: "PROG"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PROG", Op: schema.ConfName, Name: "PROG"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}},
 			Default:     spec.EmptyListDefault{},
 			Decode:      decodeAttrProgress,
@@ -519,40 +526,40 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSelectAreas, Name: "SelectAreas", Direction: spec.Request,
 			Response:    "SelectAreasResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NewAreas", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "NewAreas", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeSelectAreasRequest,
 		},
 		{
 			ID: CmdSelectAreasResponse, Name: "SelectAreasResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "SelectAreasStatus", Kind: spec.KindEnum, Bits: 8, Enum: SelectAreasStatusDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "StatusText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "SelectAreasStatus", Kind: spec.KindEnum, Bits: 8, Enum: SelectAreasStatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "StatusText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 			},
 			Decode: decodeSelectAreasResponse,
 		},
 		{
 			ID: CmdSkipArea, Name: "SkipArea", Direction: spec.Request,
 			Response:    "SkipAreaResponse",
-			Conformance: spec.Conformance{Text: "[CurrentArea | Progress]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "CurrentArea"}, {Op: spec.ConfName, Name: "Progress"}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "[CurrentArea | Progress]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "CurrentArea"}, {Op: schema.ConfName, Name: "Progress"}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SkippedArea", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "SkippedArea", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeSkipAreaRequest,
 		},
 		{
 			ID: CmdSkipAreaResponse, Name: "SkipAreaResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "SkipArea", Op: spec.ConfName, Name: "SkipArea"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "SkipArea", Op: schema.ConfName, Name: "SkipArea"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "SkipAreaStatus", Kind: spec.KindEnum, Bits: 8, Enum: SkipAreaStatusDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "StatusText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "SkipAreaStatus", Kind: spec.KindEnum, Bits: 8, Enum: SkipAreaStatusDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "StatusText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 			},
 			Decode: decodeSkipAreaResponse,
 		},

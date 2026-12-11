@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var (
@@ -28,22 +29,22 @@ type features map[string]bool // defined name → supported
 func (f features) Defined(name string) bool   { _, ok := f[name]; return ok }
 func (f features) Supported(name string) bool { return f[name] }
 
-func name(n string) spec.Conformance { return spec.Conformance{Op: spec.ConfName, Name: n} }
+func name(n string) spec.Conformance { return spec.Conformance{Op: schema.ConfName, Name: n} }
 
-func op(o spec.ConformanceOp, args ...spec.Conformance) spec.Conformance {
+func op(o schema.ConformanceOp, args ...spec.Conformance) spec.Conformance {
 	return spec.Conformance{Op: o, Args: args}
 }
 
 func rw(id datatype.AttributeID, n string, t spec.Type, q spec.Quality, c spec.Constraint) spec.Attribute {
 	return spec.Attribute{
-		ID: id, Name: n, Type: t, Conformance: op(spec.ConfMandatory),
-		Access: spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate}, Quality: q, Constraint: c,
+		ID: id, Name: n, Type: t, Conformance: op(schema.ConfMandatory),
+		Access: spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate}, Quality: q, Constraint: c,
 	}
 }
 
 var writeCluster = &spec.Cluster{
 	ID: 0xFFF1_FC02, Name: "Write", Revision: 1,
-	Features: []spec.Feature{{Name: "TB", Title: "Turbo", Bit: 0, Conformance: op(spec.ConfOptional)}},
+	Features: []spec.Feature{{Name: "TB", Title: "Turbo", Bit: 0, Conformance: op(schema.ConfOptional)}},
 	Attributes: []spec.Attribute{
 		rw(0, "Level", spec.Type{Kind: spec.KindUint, Bits: 8}, spec.Quality{}, spec.Constraint{Text: "1 to 200", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 200}}),
 		rw(1, "Hours", spec.Type{Kind: spec.KindUint, Bits: 24}, spec.Quality{Nullable: true}, spec.Constraint{}),
@@ -59,12 +60,12 @@ var writeCluster = &spec.Cluster{
 			{Value: &spec.Bound{Int: 0}}, {Min: &spec.Bound{Int: 5}, Max: &spec.Bound{Int: 6}},
 		}}),
 		rw(11, "Computed", spec.Type{Kind: spec.KindUint, Bits: 8}, spec.Quality{}, spec.Constraint{Text: "max x - 1", Max: &spec.Bound{Expr: "x - 1"}}),
-		{ID: 12, Name: "MinScale", Type: spec.Type{Kind: spec.KindFloat32}, Conformance: op(spec.ConfMandatory), Access: spec.Access{RW: "R"}},
-		{ID: 13, Name: "MaxScale", Type: spec.Type{Kind: spec.KindFloat32}, Conformance: op(spec.ConfMandatory), Access: spec.Access{RW: "R"}},
+		{ID: 12, Name: "MinScale", Type: spec.Type{Kind: spec.KindFloat32}, Conformance: op(schema.ConfMandatory), Access: spec.Access{RW: spec.RWRead}},
+		{ID: 13, Name: "MaxScale", Type: spec.Type{Kind: spec.KindFloat32}, Conformance: op(schema.ConfMandatory), Access: spec.Access{RW: spec.RWRead}},
 		rw(14, "Fixed", spec.Type{Kind: spec.KindUint, Bits: 8}, spec.Quality{Fixed: true}, spec.Constraint{}),
 		rw(15, "Wide", spec.Type{Kind: spec.KindUint, Bits: 64}, spec.Quality{}, spec.Constraint{}),
 		rw(16, "Signed", spec.Type{Kind: spec.KindInt, Bits: 64}, spec.Quality{}, spec.Constraint{}),
-		{ID: 17, Name: "Unserved", Conformance: op(spec.ConfOptional), Access: spec.Access{RW: "RW"}},
+		{ID: 17, Name: "Unserved", Conformance: op(schema.ConfOptional), Access: spec.Access{RW: spec.RWReadWrite}},
 		rw(18, "Bounded", spec.Type{Kind: spec.KindUint, Bits: 8}, spec.Quality{}, spec.Constraint{Text: "max unknownPeer", Max: &spec.Bound{Ref: "unknownPeer"}}),
 	},
 }

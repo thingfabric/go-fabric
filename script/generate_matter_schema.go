@@ -71,6 +71,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"thingfabric.dev/go-fabric/script/schemaconst"
 )
 
 // Paths are module-relative; main resolves them against the module root so the
@@ -362,13 +364,18 @@ func main() {
 	// default is this module.
 	rootFlag := flag.String("root", "", "the tree to read parity/schema.json from and write schema/ into (default: this module)")
 	flag.Parse()
+	modRoot, err := moduleRoot()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%v\n", err)
+		os.Exit(1)
+	}
+	if err := loadSchemaConsts(modRoot); err != nil {
+		fmt.Fprintf(os.Stderr, "schema constants: %v\n", err)
+		os.Exit(1)
+	}
 	root := *rootFlag
 	if root == "" {
-		var err error
-		if root, err = moduleRoot(); err != nil {
-			fmt.Fprintf(os.Stderr, "%v\n", err)
-			os.Exit(1)
-		}
+		root = modRoot
 	}
 	if err := os.Chdir(root); err != nil {
 		fmt.Fprintf(os.Stderr, "chdir %s: %v\n", root, err)
@@ -1560,34 +1567,48 @@ var requirementElementConst = map[string]string{
 var locationConst = map[string]string{"Root": "LocationRoot", "Self": "LocationSelf", "Descendant": "LocationDescendant"}
 
 // deviceClassConst, clusterClassConst and conformanceOpConst name the
-// schema constant of every value the snapshot may carry; a value missing
-// here fails the generation (#125), so a new value of the snapshot is a
-// decision, not a string that slips through.
-var (
-	deviceClassConst = map[string]string{
-		"simple": "DeviceClassSimple", "utility": "DeviceClassUtility",
-		"node": "DeviceClassNode", "base": "DeviceClassBase",
-		"application": "DeviceClassApplication", "dynamic": "DeviceClassDynamic",
+// schema constant of every value the snapshot may carry, read from the
+// constants themselves in this module's schema/devicetype_requirements.go
+// ([loadSchemaConsts]): a value missing there fails the generation (#125),
+// so a new value of the snapshot is a decision, not a string that slips
+// through, and no second table restates the constants (wave C, N1/N2).
+var deviceClassConst, clusterClassConst, conformanceOpConst map[string]string
+
+// schemaConstsFile is the hand-written schema file that declares them.
+const schemaConstsFile = "schema/devicetype_requirements.go"
+
+// loadSchemaConsts reads the three tables from the module at modRoot.
+func loadSchemaConsts(modRoot string) error {
+	path := filepath.Join(modRoot, schemaConstsFile)
+	var err error
+	if deviceClassConst, err = schemaconst.Of(path, "DeviceClass"); err != nil {
+		return err
 	}
-	clusterClassConst = map[string]string{
-		"application": "ClusterClassApplication", "endpoint": "ClusterClassEndpoint", "node": "ClusterClassNode",
+	if clusterClassConst, err = schemaconst.Of(path, "ClusterClass"); err != nil {
+		return err
 	}
-	conformanceOpConst = map[string]string{
-		"M": "ConfMandatory", "O": "ConfOptional", "P": "ConfProvisional", "D": "ConfDeprecated",
-		"X": "ConfDisallowed", "Z": "ConfObsolete", "empty": "ConfEmpty", "desc": "ConfDesc",
-		"name": "ConfName", "value": "ConfValue", "choice": "ConfChoice", "otherwise": "ConfOtherwise",
-		"optionalIf": "ConfOptionalIf", "revision": "ConfRevision", "!": "ConfNot",
-		"==": "ConfEq", "!=": "ConfNe", "|": "ConfOr", "^": "ConfXor", "&": "ConfAnd", ".": "ConfDot",
-		">": "ConfGt", "<": "ConfLt", ">=": "ConfGte", "<=": "ConfLte",
+	if conformanceOpConst, err = schemaconst.Of(path, "ConformanceOp"); err != nil {
+		return err
 	}
-)
+	schemaDeclared, err = schemaconst.Declared(filepath.Join(modRoot, schemaDir), func(file string) bool {
+		return file == filepath.Base(requirementFile)
+	})
+	return err
+}
+
+// schemaDeclared are the top-level identifiers of package schema outside
+// the file the condition constants go to: a condition constant must not
+// take one of them (wave C, N3).
+var schemaDeclared map[string]bool
 
 // conditionConst is the schema constant of a declared condition.
 func conditionConst(name string) string { return "Condition" + name }
 
 // conditionConsts lists every condition the snapshot's device types and
 // Base device types declare, each once, in name order. A name that is no
-// Go identifier fails the generation.
+// Go identifier fails the generation, as does one whose constant would
+// take an identifier package schema already declares ("ScopeOf" would be
+// ConditionScopeOf, a function there).
 func conditionConsts(snap snapshot) ([]string, error) {
 	seen := map[string]bool{}
 	var out []string
@@ -1598,6 +1619,9 @@ func conditionConsts(snap snapshot) ([]string, error) {
 		for _, c := range dt.Effective.Conditions {
 			if !token.IsIdentifier(c) {
 				return nil, fmt.Errorf("device type %s: condition %q is no Go identifier", dt.Name, c)
+			}
+			if schemaDeclared[conditionConst(c)] {
+				return nil, fmt.Errorf("device type %s: condition %q: package schema already declares %s", dt.Name, c, conditionConst(c))
 			}
 			if !seen[c] {
 				seen[c] = true

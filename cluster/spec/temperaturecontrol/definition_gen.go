@@ -16,6 +16,7 @@ package temperaturecontrol
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -50,6 +51,12 @@ const (
 	FeatureTemperatureLevel  Feature = 1 << 1 // TL, O.a
 	FeatureTemperatureStep   Feature = 1 << 2 // STEP, [TN]
 )
+
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the TemperatureControl cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 
 // SetTemperatureRequest is the SetTemperature command payload.
 type SetTemperatureRequest struct {
@@ -103,54 +110,54 @@ func decodeSetTemperatureRequest(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "TN", Title: "TemperatureNumber", Bit: 0, Conformance: spec.Conformance{Text: "O.a", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "TL", Title: "TemperatureLevel", Bit: 1, Conformance: spec.Conformance{Text: "O.a", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-		{Name: "STEP", Title: "TemperatureStep", Bit: 2, Conformance: spec.Conformance{Text: "[TN]", Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "TN"}}}},
+		{Name: "TN", Title: "TemperatureNumber", Bit: 0, Conformance: spec.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "TL", Title: "TemperatureLevel", Bit: 1, Conformance: spec.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "STEP", Title: "TemperatureStep", Bit: 2, Conformance: spec.Conformance{Text: "[TN]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TN"}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrTemperatureSetpoint, Name: "TemperatureSetpoint",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "TN", Op: spec.ConfName, Name: "TN"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TN", Op: schema.ConfName, Name: "TN"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "minTemperature to maxTemperature", Min: &spec.Bound{Ref: "minTemperature"}, Max: &spec.Bound{Ref: "maxTemperature"}},
 		},
 		{
 			ID: AttrMinTemperature, Name: "MinTemperature",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "TN", Op: spec.ConfName, Name: "TN"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TN", Op: schema.ConfName, Name: "TN"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max maxTemperature - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"maxTemperature\"},\"rhs\":1}"}},
 		},
 		{
 			ID: AttrMaxTemperature, Name: "MaxTemperature",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "TN", Op: spec.ConfName, Name: "TN"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TN", Op: schema.ConfName, Name: "TN"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrStep, Name: "Step",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "STEP", Op: spec.ConfName, Name: "STEP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "STEP", Op: schema.ConfName, Name: "STEP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to maxTemperature - minTemperature", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"maxTemperature\"},\"rhs\":{\"type\":\"reference\",\"name\":\"minTemperature\"}}"}},
 		},
 		{
 			ID: AttrSelectedTemperatureLevel, Name: "SelectedTemperatureLevel",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "TL", Op: spec.ConfName, Name: "TL"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TL", Op: schema.ConfName, Name: "TL"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 31", Max: &spec.Bound{Int: 31}},
 		},
 		{
 			ID: AttrSupportedTemperatureLevels, Name: "SupportedTemperatureLevels",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}}},
-			Conformance: spec.Conformance{Text: "TL", Op: spec.ConfName, Name: "TL"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TL", Op: schema.ConfName, Name: "TL"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 32[max 16]", Max: &spec.Bound{Int: 32}, Entry: &spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
 		},
 	},
@@ -158,11 +165,11 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSetTemperature, Name: "SetTemperature", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TargetTemperature", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "TN", Op: spec.ConfName, Name: "TN"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "TargetTemperatureLevel", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "TL", Op: spec.ConfName, Name: "TL"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "TargetTemperature", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "TN", Op: schema.ConfName, Name: "TN"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "TargetTemperatureLevel", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "TL", Op: schema.ConfName, Name: "TL"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeSetTemperatureRequest,
 		},

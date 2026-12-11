@@ -16,6 +16,7 @@ package unitlocalization
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Cluster identity.
@@ -39,6 +40,12 @@ const (
 	FeatureTemperatureUnit Feature = 1 << 0 // TEMP, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the UnitLocalization cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // TempUnitEnum is the TempUnitEnum enum8.
 type TempUnitEnum uint8
 
@@ -51,31 +58,31 @@ const (
 
 // TempUnitEnumDef describes TempUnitEnum.
 var TempUnitEnumDef = &spec.Enum{Name: "TempUnitEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Fahrenheit", Conformance: spec.Conformance{Text: "O.a2+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 2, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 1, Name: "Celsius", Conformance: spec.Conformance{Text: "O.a2+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 2, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
-	{Value: 2, Name: "Kelvin", Conformance: spec.Conformance{Text: "O.a2+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 2, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}},
+	{Value: 0, Name: "Fahrenheit", Conformance: spec.Conformance{Text: "O.a2+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 2, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 1, Name: "Celsius", Conformance: spec.Conformance{Text: "O.a2+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 2, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+	{Value: 2, Name: "Kelvin", Conformance: spec.Conformance{Text: "O.a2+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 2, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
 }}
 
 // Definition is the UnitLocalization cluster definition.
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "TEMP", Title: "TemperatureUnit", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "TEMP", Title: "TemperatureUnit", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrTemperatureUnit, Name: "TemperatureUnit",
 			Type:        spec.Type{Name: "TempUnitEnum", Kind: spec.KindEnum, Bits: 8, Enum: TempUnitEnumDef},
-			Conformance: spec.Conformance{Text: "TEMP", Op: spec.ConfName, Name: "TEMP"},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "TEMP", Op: schema.ConfName, Name: "TEMP"},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "in supportedTemperatureUnits", In: "supportedTemperatureUnits"},
 		},
 		{
 			ID: AttrSupportedTemperatureUnits, Name: "SupportedTemperatureUnits",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TempUnitEnum", Kind: spec.KindEnum, Bits: 8, Enum: TempUnitEnumDef}}},
-			Conformance: spec.Conformance{Text: "TEMP", Op: spec.ConfName, Name: "TEMP"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "TEMP", Op: schema.ConfName, Name: "TEMP"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "2 to 3", Min: &spec.Bound{Int: 2}, Max: &spec.Bound{Int: 3}},
 		},

@@ -16,6 +16,7 @@ package webrtctransportprovider
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -49,6 +50,12 @@ type Feature uint32
 const (
 	FeatureMetadata Feature = 1 << 0 // METADATA, P, O
 )
+
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the WebRtcTransportProvider cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 
 // WebRTCSessionStruct is the WebRTCSessionStruct struct.
 type WebRTCSessionStruct struct {
@@ -148,16 +155,16 @@ func (v WebRTCSessionStruct) Clone() WebRTCSessionStruct {
 
 // WebRTCSessionStructDef describes WebRTCSessionStruct.
 var WebRTCSessionStructDef = &spec.Struct{Name: "WebRTCSessionStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Id", Type: spec.Type{Name: "WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "PeerNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "PeerEndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 4, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
-	{ID: 5, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
-	{ID: 6, Name: "MetadataEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 7, Name: "VideoStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
-	{ID: 8, Name: "AudioStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "O.a+", Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
-	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+	{ID: 0, Name: "Id", Type: spec.Type{Name: "WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "PeerNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "PeerEndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 4, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+	{ID: 5, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+	{ID: 6, Name: "MetadataEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 7, Name: "VideoStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
+	{ID: 8, Name: "AudioStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
+	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
 
 // StreamUsageEnum is the StreamUsageEnum enum8.
@@ -173,10 +180,10 @@ const (
 
 // StreamUsageEnumDef describes StreamUsageEnum.
 var StreamUsageEnumDef = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Internal", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "Recording", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 2, Name: "Analysis", Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-	{Value: 3, Name: "LiveView", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Internal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Recording", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 2, Name: "Analysis", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 3, Name: "LiveView", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ICEServerStruct is the ICEServerStruct struct.
@@ -246,10 +253,10 @@ func (v ICEServerStruct) Clone() ICEServerStruct {
 
 // ICEServerStructDef describes ICEServerStruct.
 var ICEServerStructDef = &spec.Struct{Name: "ICEServerStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Urls", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10[max 2000]", Max: &spec.Bound{Int: 10}, Entry: &spec.Constraint{Text: "max 2000", Max: &spec.Bound{Int: 2000}}}},
-	{ID: 1, Name: "Username", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 508", Max: &spec.Bound{Int: 508}}},
-	{ID: 2, Name: "Credential", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 512", Max: &spec.Bound{Int: 512}}, Secret: true},
-	{ID: 3, Name: "Caid", Type: spec.Type{Name: "TlsCertificateManagement.TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
+	{ID: 0, Name: "Urls", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10[max 2000]", Max: &spec.Bound{Int: 10}, Entry: &spec.Constraint{Text: "max 2000", Max: &spec.Bound{Int: 2000}}}},
+	{ID: 1, Name: "Username", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 508", Max: &spec.Bound{Int: 508}}},
+	{ID: 2, Name: "Credential", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 512", Max: &spec.Bound{Int: 512}}, Secret: true},
+	{ID: 3, Name: "Caid", Type: spec.Type{Name: "TlsCertificateManagement.TLSCAID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 }}
 
 // ICECandidateStruct is the ICECandidateStruct struct.
@@ -279,9 +286,9 @@ func (v *ICECandidateStruct) DecodeTLV(n spec.Node) error {
 
 // ICECandidateStructDef describes ICECandidateStruct.
 var ICECandidateStructDef = &spec.Struct{Name: "ICECandidateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Candidate", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 1, Name: "SdpMid", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 2, Name: "SdpmLineIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 0, Name: "Candidate", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "SdpMid", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 2, Name: "SdpmLineIndex", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
 
 // WebRTCEndReasonEnum is the WebRTCEndReasonEnum enum8.
@@ -306,19 +313,19 @@ const (
 
 // WebRTCEndReasonEnumDef describes WebRTCEndReasonEnum.
 var WebRTCEndReasonEnumDef = &spec.Enum{Name: "WebRTCEndReasonEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "IceFailed", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "IceTimeout", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "UserHangup", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "UserBusy", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Replaced", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "NoUserMedia", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "InviteTimeout", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 7, Name: "AnsweredElsewhere", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 8, Name: "OutOfResources", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 9, Name: "MediaTimeout", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 10, Name: "LowPower", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 11, Name: "PrivacyMode", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 12, Name: "UnknownReason", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "IceFailed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "IceTimeout", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "UserHangup", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "UserBusy", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Replaced", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "NoUserMedia", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "InviteTimeout", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "AnsweredElsewhere", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "OutOfResources", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "MediaTimeout", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 10, Name: "LowPower", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 11, Name: "PrivacyMode", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 12, Name: "UnknownReason", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // SolicitOfferRequest is the SolicitOffer command payload.
@@ -813,14 +820,14 @@ func decodeAttrCurrentSessions(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "METADATA", Title: "Metadata", Bit: 0, Conformance: spec.Conformance{Text: "P, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOptional}}}},
+		{Name: "METADATA", Title: "Metadata", Bit: 0, Conformance: spec.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrCurrentSessions, Name: "CurrentSessions",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionStruct", Kind: spec.KindStruct, Struct: WebRTCSessionStructDef}, FabricSensitive: true}},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeManage, Write: spec.PrivilegeManage, Fabric: "S"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricSensitive},
 			Decode:      decodeAttrCurrentSessions,
 		},
 	},
@@ -828,94 +835,94 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdSolicitOffer, Name: "SolicitOffer", Direction: spec.Request,
 			Response:    "SolicitOfferResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "OriginatingEndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
-				{ID: 3, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
-				{ID: 4, Name: "IceServers", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.ICEServerStruct", Kind: spec.KindStruct, Struct: ICEServerStructDef}}}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
-				{ID: 5, Name: "IceTransportPolicy", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
-				{ID: 6, Name: "MetadataEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "METADATA", Op: spec.ConfName, Name: "METADATA"}},
-				{ID: 8, Name: "VideoStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "[Rev >= v2].b+, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}}}}}, {Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
-				{ID: 9, Name: "AudioStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "[Rev >= v2].b+, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}}}}}, {Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
+				{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "OriginatingEndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+				{ID: 3, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+				{ID: 4, Name: "IceServers", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.ICEServerStruct", Kind: spec.KindStruct, Struct: ICEServerStructDef}}}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
+				{ID: 5, Name: "IceTransportPolicy", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
+				{ID: 6, Name: "MetadataEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "METADATA", Op: schema.ConfName, Name: "METADATA"}},
+				{ID: 8, Name: "VideoStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "[Rev >= v2].b+, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}}}}}, {Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
+				{ID: 9, Name: "AudioStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "[Rev >= v2].b+, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}}}}}, {Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
 			},
 			Decode: decodeSolicitOfferRequest,
 		},
 		{
 			ID: CmdSolicitOfferResponse, Name: "SolicitOfferResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "DeferredOffer", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "SolicitOffer.VideoStreamID, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfDot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "SolicitOffer"}, {Op: spec.ConfName, Name: "VideoStreamID"}}}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
-				{ID: 3, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "SolicitOffer.AudioStreamID, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfDot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "SolicitOffer"}, {Op: spec.ConfName, Name: "AudioStreamID"}}}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "DeferredOffer", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "SolicitOffer.VideoStreamID, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfDot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SolicitOffer"}, {Op: schema.ConfName, Name: "VideoStreamID"}}}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+				{ID: 3, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "SolicitOffer.AudioStreamID, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfDot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SolicitOffer"}, {Op: schema.ConfName, Name: "AudioStreamID"}}}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeSolicitOfferResponse,
 		},
 		{
 			ID: CmdProvideOffer, Name: "ProvideOffer", Direction: spec.Request,
 			Response:    "ProvideOfferResponse",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 1, Name: "Sdp", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 2, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "WebRTCSessionID == null, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "WebRTCSessionID"}, {Op: spec.ConfValue, Value: "null"}}}, {Op: spec.ConfOptional}}}},
-				{ID: 3, Name: "OriginatingEndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "WebRTCSessionID == null, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "WebRTCSessionID"}, {Op: spec.ConfValue, Value: "null"}}}, {Op: spec.ConfOptional}}}},
-				{ID: 4, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
-				{ID: 5, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfOptional}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
-				{ID: 6, Name: "IceServers", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.ICEServerStruct", Kind: spec.KindStruct, Struct: ICEServerStructDef}}}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
-				{ID: 7, Name: "IceTransportPolicy", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
-				{ID: 8, Name: "MetadataEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "METADATA & WebRTCSessionID == null", Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "METADATA"}, {Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "WebRTCSessionID"}, {Op: spec.ConfValue, Value: "null"}}}}}},
-				{ID: 10, Name: "VideoStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "[Rev >= v2 & WebRTCSessionID == null].d+, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}, {Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "WebRTCSessionID"}, {Op: spec.ConfValue, Value: "null"}}}}}}}}}, {Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
-				{ID: 11, Name: "AudioStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "[Rev >= v2 & WebRTCSessionID == null].d+, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfRevision, Rev: 2}, {Op: spec.ConfEq, Args: []spec.Conformance{{Op: spec.ConfName, Name: "WebRTCSessionID"}, {Op: spec.ConfValue, Value: "null"}}}}}}}}}, {Op: spec.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
+				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 1, Name: "Sdp", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: spec.Conformance{Text: "WebRTCSessionID == null, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WebRTCSessionID"}, {Op: schema.ConfValue, Value: "null"}}}, {Op: schema.ConfOptional}}}},
+				{ID: 3, Name: "OriginatingEndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "WebRTCSessionID == null, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WebRTCSessionID"}, {Op: schema.ConfValue, Value: "null"}}}, {Op: schema.ConfOptional}}}},
+				{ID: 4, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+				{ID: 5, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+				{ID: 6, Name: "IceServers", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.ICEServerStruct", Kind: spec.KindStruct, Struct: ICEServerStructDef}}}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}},
+				{ID: 7, Name: "IceTransportPolicy", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
+				{ID: 8, Name: "MetadataEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "METADATA & WebRTCSessionID == null", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "METADATA"}, {Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WebRTCSessionID"}, {Op: schema.ConfValue, Value: "null"}}}}}},
+				{ID: 10, Name: "VideoStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "[Rev >= v2 & WebRTCSessionID == null].d+, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}, {Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WebRTCSessionID"}, {Op: schema.ConfValue, Value: "null"}}}}}}}}}, {Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
+				{ID: 11, Name: "AudioStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}}}, Conformance: spec.Conformance{Text: "[Rev >= v2 & WebRTCSessionID == null].d+, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "d", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 2}, {Op: schema.ConfEq, Args: []spec.Conformance{{Op: schema.ConfName, Name: "WebRTCSessionID"}, {Op: schema.ConfValue, Value: "null"}}}}}}}}}, {Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
 			},
 			Decode: decodeProvideOfferRequest,
 		},
 		{
 			ID: CmdProvideOfferResponse, Name: "ProvideOfferResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "ProvideOffer.VideoStreamID, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfDot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "ProvideOffer"}, {Op: spec.ConfName, Name: "VideoStreamID"}}}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
-				{ID: 2, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "ProvideOffer.AudioStreamID, D", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfDot, Args: []spec.Conformance{{Op: spec.ConfName, Name: "ProvideOffer"}, {Op: spec.ConfName, Name: "AudioStreamID"}}}, {Op: spec.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "ProvideOffer.VideoStreamID, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfDot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ProvideOffer"}, {Op: schema.ConfName, Name: "VideoStreamID"}}}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
+				{ID: 2, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "ProvideOffer.AudioStreamID, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfDot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ProvideOffer"}, {Op: schema.ConfName, Name: "AudioStreamID"}}}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeProvideOfferResponse,
 		},
 		{
 			ID: CmdProvideAnswer, Name: "ProvideAnswer", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "Sdp", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Sdp", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeProvideAnswerRequest,
 		},
 		{
 			ID: CmdProvideIceCandidates, Name: "ProvideIceCandidates", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "IceCandidates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.ICECandidateStruct", Kind: spec.KindStruct, Struct: ICECandidateStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "IceCandidates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WebRtcTransportDefinitions.ICECandidateStruct", Kind: spec.KindStruct, Struct: ICECandidateStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 			},
 			Decode: decodeProvideIceCandidatesRequest,
 		},
 		{
 			ID: CmdEndSession, Name: "EndSession", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate, Fabric: "F"},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "Reason", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCEndReasonEnum", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "WebRtcSessionId", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCSessionID", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Reason", Type: spec.Type{Name: "WebRtcTransportDefinitions.WebRTCEndReasonEnum", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeEndSessionRequest,
 		},

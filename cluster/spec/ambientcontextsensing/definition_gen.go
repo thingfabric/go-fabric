@@ -16,6 +16,7 @@ package ambientcontextsensing
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -59,6 +60,12 @@ const (
 	FeatureSoundIdentification  Feature = 1 << 3 // AUD, P, O.a+
 	FeaturePredictedActivity    Feature = 1 << 4 // PRED, P, O
 )
+
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the AmbientContextSensing cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 
 // AmbientContextTypeStruct is the AmbientContextTypeStruct struct.
 type AmbientContextTypeStruct struct {
@@ -105,7 +112,7 @@ func (v AmbientContextTypeStruct) Clone() AmbientContextTypeStruct {
 
 // AmbientContextTypeStructDef describes AmbientContextTypeStruct.
 var AmbientContextTypeStructDef = &spec.Struct{Name: "AmbientContextTypeStruct", Fields: []spec.Field{
-	{ID: 0, Name: "AmbientContextSensed", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}}}, Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max 2", Max: &spec.Bound{Int: 2}}},
+	{ID: 0, Name: "AmbientContextSensed", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}}}, Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max 2", Max: &spec.Bound{Int: 2}}},
 }}
 
 // Semtag is the semtag struct.
@@ -153,10 +160,10 @@ func (v Semtag) Clone() Semtag {
 
 // SemtagDef describes semtag.
 var SemtagDef = &spec.Struct{Name: "semtag", Fields: []spec.Field{
-	{ID: 0, Name: "MfgCode", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-	{ID: 1, Name: "NamespaceId", Type: spec.Type{Name: "namespace", Kind: spec.KindEnum, Bits: 8, Enum: NamespaceDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 2, Name: "Tag", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{ID: 3, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}, Default: spec.NullDefault{}},
+	{ID: 0, Name: "MfgCode", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+	{ID: 1, Name: "NamespaceId", Type: spec.Type{Name: "namespace", Kind: spec.KindEnum, Bits: 8, Enum: NamespaceDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "Tag", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}, Default: spec.NullDefault{}},
 }}
 
 // Namespace is the namespace enum8.
@@ -282,9 +289,9 @@ func (v HoldTimeLimitsStruct) Clone() HoldTimeLimitsStruct {
 
 // HoldTimeLimitsStructDef describes HoldTimeLimitsStruct.
 var HoldTimeLimitsStructDef = &spec.Struct{Name: "HoldTimeLimitsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "HoldTimeMin", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 1, Name: "HoldTimeMax", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min maxOf(holdTimeMin, 10)", Min: &spec.Bound{Expr: "{\"type\":\"maxOf\",\"args\":[{\"type\":\"reference\",\"name\":\"holdTimeMin\"},10]}"}}},
-	{ID: 2, Name: "HoldTimeDefault", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}, Constraint: spec.Constraint{Text: "holdTimeMin to holdTimeMax", Min: &spec.Bound{Ref: "holdTimeMin"}, Max: &spec.Bound{Ref: "holdTimeMax"}}},
+	{ID: 0, Name: "HoldTimeMin", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 1, Name: "HoldTimeMax", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min maxOf(holdTimeMin, 10)", Min: &spec.Bound{Expr: "{\"type\":\"maxOf\",\"args\":[{\"type\":\"reference\",\"name\":\"holdTimeMin\"},10]}"}}},
+	{ID: 2, Name: "HoldTimeDefault", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "holdTimeMin to holdTimeMax", Min: &spec.Bound{Ref: "holdTimeMin"}, Max: &spec.Bound{Ref: "holdTimeMax"}}},
 }}
 
 // ObjectCountConfigStruct is the ObjectCountConfigStruct struct.
@@ -333,8 +340,8 @@ func (v ObjectCountConfigStruct) Clone() ObjectCountConfigStruct {
 
 // ObjectCountConfigStructDef describes ObjectCountConfigStruct.
 var ObjectCountConfigStructDef = &spec.Struct{Name: "ObjectCountConfigStruct", Fields: []spec.Field{
-	{ID: 0, Name: "CountingObject", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}, Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}},
-	{ID: 1, Name: "ObjectCountThreshold", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 0, Name: "CountingObject", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}, Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
+	{ID: 1, Name: "ObjectCountThreshold", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
 
 // PredictedActivityStruct is the PredictedActivityStruct struct.
@@ -432,12 +439,12 @@ func (v PredictedActivityStruct) Clone() PredictedActivityStruct {
 
 // PredictedActivityStructDef describes PredictedActivityStruct.
 var PredictedActivityStructDef = &spec.Struct{Name: "PredictedActivityStruct", Fields: []spec.Field{
-	{ID: 0, Name: "StartTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max endTimestamp - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"endTimestamp\"},\"rhs\":1}"}}},
-	{ID: 1, Name: "EndTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min startTimestamp + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"startTimestamp\"},\"rhs\":1}"}}},
-	{ID: 2, Name: "AmbientContextType", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}}}, Conformance: spec.Conformance{Text: "P, HA | OI | AUD", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "HA"}, {Op: spec.ConfName, Name: "OI"}}}, {Op: spec.ConfName, Name: "AUD"}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
-	{ID: 3, Name: "CrowdDetected", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "P, OC", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfName, Name: "OC"}}}},
-	{ID: 4, Name: "CrowdCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "P, [OC]", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OC"}}}}}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
-	{ID: 5, Name: "Confidence", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
+	{ID: 0, Name: "StartTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max endTimestamp - 1", Max: &spec.Bound{Expr: "{\"type\":\"-\",\"lhs\":{\"type\":\"reference\",\"name\":\"endTimestamp\"},\"rhs\":1}"}}},
+	{ID: 1, Name: "EndTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "min startTimestamp + 1", Min: &spec.Bound{Expr: "{\"type\":\"+\",\"lhs\":{\"type\":\"reference\",\"name\":\"startTimestamp\"},\"rhs\":1}"}}},
+	{ID: 2, Name: "AmbientContextType", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}}}, Conformance: spec.Conformance{Text: "P, HA | OI | AUD", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "AUD"}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
+	{ID: 3, Name: "CrowdDetected", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "P, OC", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "OC"}}}},
+	{ID: 4, Name: "CrowdCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "P, [OC]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OC"}}}}}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
+	{ID: 5, Name: "Confidence", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
 }}
 
 // AmbientContextDetectStartedEvent is the AmbientContextDetectStarted event payload.
@@ -573,98 +580,98 @@ func decodeAttrPredictedActivity(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "HA", Title: "HumanActivity", Bit: 0, Conformance: spec.Conformance{Text: "P, O.a+", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}}}},
-		{Name: "OC", Title: "ObjectCounting", Bit: 1, Conformance: spec.Conformance{Text: "P, O.a+", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}}}},
-		{Name: "OI", Title: "ObjectIdentification", Bit: 2, Conformance: spec.Conformance{Text: "P, O.a+", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}}}},
-		{Name: "AUD", Title: "SoundIdentification", Bit: 3, Conformance: spec.Conformance{Text: "P, O.a+", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}}}},
-		{Name: "PRED", Title: "PredictedActivity", Bit: 4, Conformance: spec.Conformance{Text: "P, O", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOptional}}}},
+		{Name: "HA", Title: "HumanActivity", Bit: 0, Conformance: spec.Conformance{Text: "P, O.a+", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}}}},
+		{Name: "OC", Title: "ObjectCounting", Bit: 1, Conformance: spec.Conformance{Text: "P, O.a+", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}}}},
+		{Name: "OI", Title: "ObjectIdentification", Bit: 2, Conformance: spec.Conformance{Text: "P, O.a+", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}}}},
+		{Name: "AUD", Title: "SoundIdentification", Bit: 3, Conformance: spec.Conformance{Text: "P, O.a+", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}}}},
+		{Name: "PRED", Title: "PredictedActivity", Bit: 4, Conformance: spec.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrHumanActivityDetected, Name: "HumanActivityDetected",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "P, HA", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfName, Name: "HA"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, HA", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "HA"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrObjectIdentified, Name: "ObjectIdentified",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "P, OI", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfName, Name: "OI"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, OI", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "OI"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrAudioContextDetected, Name: "AudioContextDetected",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "P, AUD", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfName, Name: "AUD"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, AUD", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "AUD"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrAmbientContextType, Name: "AmbientContextType",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AmbientContextTypeStruct", Kind: spec.KindStruct, Struct: AmbientContextTypeStructDef}}},
-			Conformance: spec.Conformance{Text: "P, HA | OI | AUD", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "HA"}, {Op: spec.ConfName, Name: "OI"}}}, {Op: spec.ConfName, Name: "AUD"}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, HA | OI | AUD", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "AUD"}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "1 to simultaneousDetectionLimit", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "simultaneousDetectionLimit"}},
 			Decode:      decodeAttrAmbientContextType,
 		},
 		{
 			ID: AttrAmbientContextTypeSupported, Name: "AmbientContextTypeSupported",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "semtag", Kind: spec.KindStruct, Struct: SemtagDef}}},
-			Conformance: spec.Conformance{Text: "P, HA | OI | AUD", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "HA"}, {Op: spec.ConfName, Name: "OI"}}}, {Op: spec.ConfName, Name: "AUD"}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, HA | OI | AUD", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "AUD"}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 50", Max: &spec.Bound{Int: 50}},
 			Decode:      decodeAttrAmbientContextTypeSupported,
 		},
 		{
 			ID: AttrObjectCountThresholdReached, Name: "ObjectCountThresholdReached",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "P, OC & OI", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OC"}, {Op: spec.ConfName, Name: "OI"}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, OC & OI", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrObjectCountConfig, Name: "ObjectCountConfig",
 			Type:        spec.Type{Name: "ObjectCountConfigStruct", Kind: spec.KindStruct, Struct: ObjectCountConfigStructDef},
-			Conformance: spec.Conformance{Text: "P, OC & OI", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OC"}, {Op: spec.ConfName, Name: "OI"}}}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "P, OC & OI", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Decode:      decodeAttrObjectCountConfig,
 		},
 		{
 			ID: AttrObjectCount, Name: "ObjectCount",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "P, [OC & OI]", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OC"}, {Op: spec.ConfName, Name: "OI"}}}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, [OC & OI]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrSimultaneousDetectionLimit, Name: "SimultaneousDetectionLimit",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 10", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10}},
 		},
 		{
 			ID: AttrHoldTime, Name: "HoldTime",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}},
-			Access:      spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeManage},
+			Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}},
+			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "holdTimeLimits.holdTimeMin to holdTimeLimits.holdTimeMax", Min: &spec.Bound{Expr: "{\"type\":\".\",\"lhs\":{\"type\":\"reference\",\"name\":\"holdTimeLimits\"},\"rhs\":{\"type\":\"reference\",\"name\":\"holdTimeMin\"}}"}, Max: &spec.Bound{Expr: "{\"type\":\".\",\"lhs\":{\"type\":\"reference\",\"name\":\"holdTimeLimits\"},\"rhs\":{\"type\":\"reference\",\"name\":\"holdTimeMax\"}}"}},
 		},
 		{
 			ID: AttrHoldTimeLimits, Name: "HoldTimeLimits",
 			Type:        spec.Type{Name: "HoldTimeLimitsStruct", Kind: spec.KindStruct, Struct: HoldTimeLimitsStructDef},
-			Conformance: spec.Conformance{Text: "P, M", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfMandatory}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Decode:      decodeAttrHoldTimeLimits,
 		},
 		{
 			ID: AttrPredictedActivity, Name: "PredictedActivity",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "PredictedActivityStruct", Kind: spec.KindStruct, Struct: PredictedActivityStructDef}}},
-			Conformance: spec.Conformance{Text: "P, PRED", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfName, Name: "PRED"}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, PRED", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "PRED"}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 20", Max: &spec.Bound{Int: 20}},
 			Decode:      decodeAttrPredictedActivity,
 		},
@@ -672,22 +679,22 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventAmbientContextDetectStarted, Name: "AmbientContextDetectStarted", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "P, HA | OI | AUD | OC & OI", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "HA"}, {Op: spec.ConfName, Name: "OI"}}}, {Op: spec.ConfName, Name: "AUD"}}}, {Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OC"}, {Op: spec.ConfName, Name: "OI"}}}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, HA | OI | AUD | OC & OI", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "AUD"}}}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AmbientContextDetected", Type: spec.Type{Name: "AmbientContextTypeStruct", Kind: spec.KindStruct, Struct: AmbientContextTypeStructDef}, Conformance: spec.Conformance{Text: "P, HA | OI | OC | AUD", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "HA"}, {Op: spec.ConfName, Name: "OI"}}}, {Op: spec.ConfName, Name: "OC"}}}, {Op: spec.ConfName, Name: "AUD"}}}}}},
-				{ID: 1, Name: "ObjectCountThresholdReached", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "P, OC & OI", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OC"}, {Op: spec.ConfName, Name: "OI"}}}}}},
-				{ID: 2, Name: "ObjectCount", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "P, [OC & OI]", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOptionalIf, Args: []spec.Conformance{{Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OC"}, {Op: spec.ConfName, Name: "OI"}}}}}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}, Default: spec.NullDefault{}},
+				{ID: 0, Name: "AmbientContextDetected", Type: spec.Type{Name: "AmbientContextTypeStruct", Kind: spec.KindStruct, Struct: AmbientContextTypeStructDef}, Conformance: spec.Conformance{Text: "P, HA | OI | OC | AUD", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "OC"}}}, {Op: schema.ConfName, Name: "AUD"}}}}}},
+				{ID: 1, Name: "ObjectCountThresholdReached", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "P, OC & OI", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}}},
+				{ID: 2, Name: "ObjectCount", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "P, [OC & OI]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}, Default: spec.NullDefault{}},
 			},
 			Decode: decodeAmbientContextDetectStartedEvent,
 		},
 		{
 			ID: EventAmbientContextDetectEnded, Name: "AmbientContextDetectEnded", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "P, HA | OI | AUD | OC & OI", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfOr, Args: []spec.Conformance{{Op: spec.ConfName, Name: "HA"}, {Op: spec.ConfName, Name: "OI"}}}, {Op: spec.ConfName, Name: "AUD"}}}, {Op: spec.ConfAnd, Args: []spec.Conformance{{Op: spec.ConfName, Name: "OC"}, {Op: spec.ConfName, Name: "OI"}}}}}}},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "P, HA | OI | AUD | OC & OI", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HA"}, {Op: schema.ConfName, Name: "OI"}}}, {Op: schema.ConfName, Name: "AUD"}}}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OC"}, {Op: schema.ConfName, Name: "OI"}}}}}}},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EventStartTimePos", Type: spec.Type{Name: "posix-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "P, O.a", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}}}},
-				{ID: 1, Name: "EventStartTimeSys", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "P, O.a", Op: spec.ConfOtherwise, Args: []spec.Conformance{{Op: spec.ConfProvisional}, {Op: spec.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: spec.ConfOptional}}}}}},
+				{ID: 0, Name: "EventStartTimePos", Type: spec.Type{Name: "posix-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "P, O.a", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}}}},
+				{ID: 1, Name: "EventStartTimeSys", Type: spec.Type{Name: "systime-ms", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "P, O.a", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}}}},
 			},
 			Decode: decodeAmbientContextDetectEndedEvent,
 		},

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -91,7 +92,7 @@ func (i *Elements) writtenResponse(req, resp *spec.Command, response any, write 
 		}
 	}
 	for fi := range resp.Fields {
-		if f := &resp.Fields[fi]; f.Conformance.Op == spec.ConfMandatory && !present[f.ID] {
+		if f := &resp.Fields[fi]; f.Conformance.Op == schema.ConfMandatory && !present[f.ID] {
 			return reflect.Value{}, false, spec.Errorf(im.StatusFailure, "%s: response validation failed for %s: %s.%s: mandatory field missing from the written response %T",
 				i.def.Name, req.Name, resp.Name, f.Name, response)
 		}

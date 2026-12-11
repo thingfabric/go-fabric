@@ -4,6 +4,7 @@
 package specserver
 
 import (
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -22,10 +23,10 @@ import (
 // snapshot states the same scope.
 func (i *Elements) fabricScope(attrID datatype.AttributeID) (contract.FabricScope, bool) {
 	a := i.def.Attribute(attrID)
-	if a == nil || !a.Access.Readable() || (a.Access.Fabric != "F" && a.Access.Fabric != "S") {
+	if a == nil || !a.Access.Readable() || (a.Access.Fabric != spec.FabricScoped && a.Access.Fabric != spec.FabricSensitive) {
 		return contract.FabricScope{}, false
 	}
-	scope := contract.FabricScope{Sensitive: a.Access.Fabric == "S"}
+	scope := contract.FabricScope{Sensitive: a.Access.Fabric == spec.FabricSensitive}
 	if e := a.Type.Entry; e != nil && e.Type.Struct != nil {
 		for i := range e.Type.Struct.Fields {
 			if f := &e.Type.Struct.Fields[i]; f.FabricSensitive {

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 type listReq struct {
@@ -34,14 +35,14 @@ func TestCheckRequestShapes(t *testing.T) {
 	def := &spec.Cluster{
 		ID: 0xFFF1_FC0C, Name: "Shapes", Revision: 1,
 		Commands: []spec.Command{{
-			ID: 0, Name: "Op", Direction: spec.Request, Decode: decodesAs[listReq](), Response: "status", Conformance: op(spec.ConfMandatory),
-			Access: spec.Access{Write: spec.PrivilegeOperate}, Check: spec.RequestCheck{Refusal: im.StatusInvalidCommand},
+			ID: 0, Name: "Op", Direction: spec.Request, Decode: decodesAs[listReq](), Response: "status", Conformance: op(schema.ConfMandatory),
+			Access: spec.Access{Write: datatype.PrivilegeOperate}, Check: spec.RequestCheck{Refusal: im.StatusInvalidCommand},
 			Fields: []spec.Field{
 				{
-					ID: 0, Name: "Op", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: opEnum}, Conformance: op(spec.ConfMandatory),
+					ID: 0, Name: "Op", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: opEnum}, Conformance: op(schema.ConfMandatory),
 					Constraint: spec.Constraint{Text: "add, modify", Parts: []spec.Constraint{{Value: &spec.Bound{Ref: "add"}}, {Value: &spec.Bound{Ref: "modify"}}}},
 				},
-				{ID: 1, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(spec.ConfOptional), Quality: spec.Quality{Nullable: true}},
+				{ID: 1, Name: "Level", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: op(schema.ConfOptional), Quality: spec.Quality{Nullable: true}},
 			},
 		}},
 	}

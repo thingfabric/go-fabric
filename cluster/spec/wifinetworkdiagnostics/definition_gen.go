@@ -16,6 +16,7 @@ package wifinetworkdiagnostics
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -64,6 +65,12 @@ const (
 	FeatureErrorCounts  Feature = 1 << 1 // ERRCNT, O
 )
 
+// FeatureMask implements spec.FeatureBit.
+func (f Feature) FeatureMask() uint32 { return uint32(f) }
+
+// FeatureCluster implements spec.FeatureBit: the WiFiNetworkDiagnostics cluster.
+func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
+
 // AssociationFailureCauseEnum is the AssociationFailureCauseEnum enum8.
 type AssociationFailureCauseEnum uint8
 
@@ -77,10 +84,10 @@ const (
 
 // AssociationFailureCauseEnumDef describes AssociationFailureCauseEnum.
 var AssociationFailureCauseEnumDef = &spec.Enum{Name: "AssociationFailureCauseEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "AssociationFailed", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "AuthenticationFailed", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "SsidNotFound", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Unknown", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "AssociationFailed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "AuthenticationFailed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "SsidNotFound", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ConnectionStatusEnum is the ConnectionStatusEnum enum8.
@@ -94,8 +101,8 @@ const (
 
 // ConnectionStatusEnumDef describes ConnectionStatusEnum.
 var ConnectionStatusEnumDef = &spec.Enum{Name: "ConnectionStatusEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Connected", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "NotConnected", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Connected", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "NotConnected", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // SecurityTypeEnum is the SecurityTypeEnum enum8.
@@ -113,12 +120,12 @@ const (
 
 // SecurityTypeEnumDef describes SecurityTypeEnum.
 var SecurityTypeEnumDef = &spec.Enum{Name: "SecurityTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "None", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "Wep", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "Wpa", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Wpa2", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "Wpa3", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "Unspecified", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "None", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Wep", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Wpa", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Wpa2", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Wpa3", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // WiFiVersionEnum is the WiFiVersionEnum enum8.
@@ -137,13 +144,13 @@ const (
 
 // WiFiVersionEnumDef describes WiFiVersionEnum.
 var WiFiVersionEnumDef = &spec.Enum{Name: "WiFiVersionEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "A", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 1, Name: "B", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 2, Name: "G", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 3, Name: "N", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 4, Name: "Ac", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 5, Name: "Ax", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-	{Value: 6, Name: "Ah", Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+	{Value: 0, Name: "A", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "B", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "G", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "N", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Ac", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Ax", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "Ah", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ResetCountsRequest is the ResetCounts command payload.
@@ -238,15 +245,15 @@ func decodeConnectionStatusEvent(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PKTCNT", Title: "PacketCounts", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
-		{Name: "ERRCNT", Title: "ErrorCounts", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional}},
+		{Name: "PKTCNT", Title: "PacketCounts", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "ERRCNT", Title: "ErrorCounts", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrBssid, Name: "Bssid",
 			Type:        spec.Type{Name: "octstr", Kind: spec.KindBytes},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "6", Value: &spec.Bound{Int: 6}},
 			Default:     spec.NullDefault{},
@@ -254,32 +261,32 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSecurityType, Name: "SecurityType",
 			Type:        spec.Type{Name: "SecurityTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SecurityTypeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Default:     spec.NullDefault{},
 		},
 		{
 			ID: AttrWiFiVersion, Name: "WiFiVersion",
 			Type:        spec.Type{Name: "WiFiVersionEnum", Kind: spec.KindEnum, Bits: 8, Enum: WiFiVersionEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Default:     spec.NullDefault{},
 		},
 		{
 			ID: AttrChannelNumber, Name: "ChannelNumber",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Default:     spec.NullDefault{},
 		},
 		{
 			ID: AttrRssi, Name: "Rssi",
 			Type:        spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Constraint:  spec.Constraint{Text: "-120 to 0", Min: &spec.Bound{Int: -120}, Max: &spec.Bound{Int: 0}},
 			Default:     spec.NullDefault{},
@@ -287,64 +294,64 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrBeaconLostCount, Name: "BeaconLostCount",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "ERRCNT", Op: spec.ConfName, Name: "ERRCNT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrBeaconRxCount, Name: "BeaconRxCount",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "PKTCNT", Op: spec.ConfName, Name: "PKTCNT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrPacketMulticastRxCount, Name: "PacketMulticastRxCount",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "PKTCNT", Op: spec.ConfName, Name: "PKTCNT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrPacketMulticastTxCount, Name: "PacketMulticastTxCount",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "PKTCNT", Op: spec.ConfName, Name: "PKTCNT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrPacketUnicastRxCount, Name: "PacketUnicastRxCount",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "PKTCNT", Op: spec.ConfName, Name: "PKTCNT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrPacketUnicastTxCount, Name: "PacketUnicastTxCount",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "PKTCNT", Op: spec.ConfName, Name: "PKTCNT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrCurrentMaxRate, Name: "CurrentMaxRate",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrOverrunCount, Name: "OverrunCount",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "ERRCNT", Op: spec.ConfName, Name: "ERRCNT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Default:     float64(0),
 		},
@@ -353,37 +360,37 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdResetCounts, Name: "ResetCounts", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "ERRCNT", Op: spec.ConfName, Name: "ERRCNT"},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeOperate, Write: spec.PrivilegeOperate},
+			Conformance: spec.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeResetCountsRequest,
 		},
 	},
 	Events: []spec.Event{
 		{
 			ID: EventDisconnection, Name: "Disconnection", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ReasonCode", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ReasonCode", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeDisconnectionEvent,
 		},
 		{
 			ID: EventAssociationFailure, Name: "AssociationFailure", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AssociationFailureCause", Type: spec.Type{Name: "AssociationFailureCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AssociationFailureCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
-				{ID: 1, Name: "Status", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "AssociationFailureCause", Type: spec.Type{Name: "AssociationFailureCauseEnum", Kind: spec.KindEnum, Bits: 8, Enum: AssociationFailureCauseEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Status", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAssociationFailureEvent,
 		},
 		{
 			ID: EventConnectionStatus, Name: "ConnectionStatus", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: spec.ConfOptional},
-			Access:      spec.Access{RW: "R", Read: spec.PrivilegeView},
+			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ConnectionStatus", Type: spec.Type{Name: "ConnectionStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: ConnectionStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}},
+				{ID: 0, Name: "ConnectionStatus", Type: spec.Type{Name: "ConnectionStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: ConnectionStatusEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeConnectionStatusEvent,
 		},

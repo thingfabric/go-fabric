@@ -11,6 +11,8 @@ import (
 	pushav "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	zm "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestConformanceNamesAnEnumMemberAsMatterJS holds a field conformance
@@ -37,12 +39,12 @@ func TestConformanceNamesAnEnumMemberAsMatterJS(t *testing.T) {
 		t.Errorf("a TwoDCART zone without its TwoDCartesianZone: %v, want ErrConformance (the field is mandatory)", err)
 	}
 
-	rw := spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate}
+	rw := spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate}
 	probe, err := specserver.NewElements(&spec.Cluster{
 		ID: 0xFFF1FC0C, Name: "ContainerProbe", Revision: 1,
 		Attributes: []spec.Attribute{{
 			ID: 0, Name: "Options", Type: spec.Type{Name: "ContainerOptionsStruct", Kind: spec.KindStruct, Struct: pushav.ContainerOptionsStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Access: rw,
+			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Access: rw,
 		}},
 	}, specserver.Selection{})
 	if err != nil {
