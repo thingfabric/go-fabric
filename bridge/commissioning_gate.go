@@ -22,13 +22,17 @@ import (
 // methods. The commissioning window stays a port slot of the Bridge
 // (commissioningWindow); attemptWindow is its copy for the attempt count.
 //
-// failedAttemptsMu guards failedAttemptsWindow, in the lock order
+// mu guards paseLockoutUntil, paseLockoutStreak, paseClosing and
+// paseDeferred with each entry's timers. It is a leaf lock, taken alone or
+// under the Bridge's mu (lock order b.mu → mu, never the reverse): nothing
+// of the Bridge, no port and no session registry is called under it; a
+// timer handed in is stored, and stopped by the caller after mu is
+// released. failedAttemptsMu guards failedAttemptsWindow, in the lock order
 // failedAttemptsMu → the window's mu (read); nothing holding the window's
-// mu takes it. The atomics stand alone. paseLockoutUntil,
-// paseLockoutStreak, paseClosing and paseDeferred (with each entry's
-// timers) are guarded by the Bridge's mu, which the callers of the methods
-// that touch them hold.
+// mu takes it, and mu and failedAttemptsMu are never held together. The
+// atomics stand alone.
 type commissioningGate struct {
+	mu sync.Mutex
 	// failedAttempts counts the failed commissioning attempts — PASE
 	// pairings that failed, fail-safes that ended without commissioning in
 	// the window they were armed in — so the bridge closes the window at
@@ -60,7 +64,7 @@ type commissioningGate struct {
 	// The cooldown is what makes the refusal recoverable — an
 	// uncommissioned bridge keeps its configured-passcode acceptor armed
 	// with no window open, so a permanent latch would let any LAN host
-	// disable pairing for the daemon's lifetime. Guarded by b.mu; a zero
+	// disable pairing for the daemon's lifetime. Guarded by mu; a zero
 	// paseLockoutUntil means "never locked out". See
 	// [Bridge.recordFailedAttempt] and [Bridge.paseLockedOut].
 	paseLockoutUntil  time.Time
@@ -79,12 +83,12 @@ type commissioningGate struct {
 	// paseClosing names the PASE sessions whose close the bridge has
 	// scheduled and not yet run ([Bridge.paseSessionsCloser]): they are
 	// closing, and do not keep a new PASE exchange out
-	// ([Bridge.paseSessionExists]). Guarded by b.mu.
+	// ([Bridge.paseSessionExists]). Guarded by mu.
 	paseClosing map[datatype.SessionID]struct{}
 	// paseDeferred holds the graceful close of each revoked PASE session
 	// that waits for the session to become idle
 	// ([Bridge.closePASESessionsOnRevoke]); paseDeferredN counts it for the
-	// receive path's fast check. Guarded by b.mu.
+	// receive path's fast check. Guarded by mu.
 	paseDeferred  map[datatype.SessionID]*paseDeferredClose
 	paseDeferredN atomic.Int32
 	// sessionTurns counts the handler turns running per secure session
@@ -125,9 +129,10 @@ func (g *commissioningGate) countAttempt() int32 {
 
 // engageLockout refuses PASE for a cooldown from now that doubles with each
 // lockout of the streak, up to [paseLockoutMaxCooldown], starts the count
-// over and returns the cooldown ([Bridge.engagePaseLockout]). The caller
-// holds the Bridge's mu.
+// over and returns the cooldown ([Bridge.engagePaseLockout]).
 func (g *commissioningGate) engageLockout(now time.Time) time.Duration {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	g.paseLockoutStreak++
 	cooldown := paseLockoutCooldown
 	for range g.paseLockoutStreak - 1 {
@@ -143,16 +148,21 @@ func (g *commissioningGate) engageLockout(now time.Time) time.Duration {
 }
 
 // lockoutUntil returns the end of the lockout, zero when none was engaged
-// ([Bridge.paseLockedOut]). The caller holds the Bridge's mu.
-func (g *commissioningGate) lockoutUntil() time.Time { return g.paseLockoutUntil }
+// ([Bridge.paseLockedOut]).
+func (g *commissioningGate) lockoutUntil() time.Time {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.paseLockoutUntil
+}
 
 // clearCount starts the count of failed attempts over.
 func (g *commissioningGate) clearCount() { g.failedAttempts.Store(0) }
 
 // clearLockout clears the lockout and its streak unless an in-force lockout
-// is being preserved ([Bridge.resetPaseFailures]). The caller holds the
-// Bridge's mu.
+// is being preserved ([Bridge.resetPaseFailures]).
 func (g *commissioningGate) clearLockout() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	// An in-force lockout survives the internal restore the brute-force cap
 	// itself triggers (see [Bridge.recordFailedAttempt]): clearing it there
 	// would unlock PASE the instant it locked. Every other caller — a fresh
@@ -196,9 +206,10 @@ func (g *commissioningGate) failSafeEndCounts() bool {
 	return false
 }
 
-// markClosing names ids closing ([Bridge.paseSessionsCloser]). The caller
-// holds the Bridge's mu.
+// markClosing names ids closing ([Bridge.paseSessionsCloser]).
 func (g *commissioningGate) markClosing(ids []datatype.SessionID) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	if g.paseClosing == nil {
 		g.paseClosing = make(map[datatype.SessionID]struct{})
 	}
@@ -207,17 +218,20 @@ func (g *commissioningGate) markClosing(ids []datatype.SessionID) {
 	}
 }
 
-// unmarkClosing forgets that ids are closing. The caller holds the
-// Bridge's mu.
+// unmarkClosing forgets that ids are closing.
 func (g *commissioningGate) unmarkClosing(ids ...datatype.SessionID) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	for _, id := range ids {
 		delete(g.paseClosing, id)
 	}
 }
 
 // anyNotClosing reports whether one of ids is not closing
-// ([Bridge.paseSessionExists]). The caller holds the Bridge's mu.
+// ([Bridge.paseSessionExists]).
 func (g *commissioningGate) anyNotClosing(ids []datatype.SessionID) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	for _, id := range ids {
 		if _, closing := g.paseClosing[id]; !closing {
 			return true
@@ -227,9 +241,10 @@ func (g *commissioningGate) anyNotClosing(ids []datatype.SessionID) bool {
 }
 
 // markDeferred marks each of ids closing with a deferred close and returns
-// those it marked ([Bridge.markPASECloses]). The caller holds the Bridge's
-// mu.
+// those it marked ([Bridge.markPASECloses]).
 func (g *commissioningGate) markDeferred(ids []datatype.SessionID) []datatype.SessionID {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	if g.paseClosing == nil {
 		g.paseClosing = make(map[datatype.SessionID]struct{})
 	}
@@ -252,9 +267,10 @@ func (g *commissioningGate) markDeferred(ids []datatype.SessionID) []datatype.Se
 	return marked
 }
 
-// deferredIDs returns the sessions with a deferred close. The caller holds
-// the Bridge's mu.
+// deferredIDs returns the sessions with a deferred close.
 func (g *commissioningGate) deferredIDs() []datatype.SessionID {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	ids := make([]datatype.SessionID, 0, len(g.paseDeferred))
 	for id := range g.paseDeferred {
 		ids = append(ids, id)
@@ -265,17 +281,20 @@ func (g *commissioningGate) deferredIDs() []datatype.SessionID {
 // noneDeferred is the receive path's fast check: no close is deferred.
 func (g *commissioningGate) noneDeferred() bool { return g.paseDeferredN.Load() == 0 }
 
-// deferred reports whether sessionID's close is deferred. The caller holds
-// the Bridge's mu.
+// deferred reports whether sessionID's close is deferred.
 func (g *commissioningGate) deferred(sessionID datatype.SessionID) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	_, ok := g.paseDeferred[sessionID]
 	return ok
 }
 
 // setDeferralCap gives sessionID's deferred close its cap timer t unless
 // it has one or is gone, and reports whether it took t
-// ([Bridge.closePASESessionsOnRevoke]). The caller holds the Bridge's mu.
+// ([Bridge.closePASESessionsOnRevoke]).
 func (g *commissioningGate) setDeferralCap(sessionID datatype.SessionID, t clock.Timer) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	if st := g.paseDeferred[sessionID]; st != nil && st.cap == nil {
 		st.cap = t
 		return true
@@ -285,8 +304,10 @@ func (g *commissioningGate) setDeferralCap(sessionID datatype.SessionID, t clock
 
 // swapTimedRecheck gives sessionID's deferred close its timed re-check t
 // and returns the one it replaces; found is false when the close is gone
-// ([Bridge.recheckPASEClose]). The caller holds the Bridge's mu.
+// ([Bridge.recheckPASEClose]).
 func (g *commissioningGate) swapTimedRecheck(sessionID datatype.SessionID, t clock.Timer) (prev clock.Timer, found bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	st := g.paseDeferred[sessionID]
 	if st == nil {
 		return nil, false
@@ -296,8 +317,10 @@ func (g *commissioningGate) swapTimedRecheck(sessionID datatype.SessionID, t clo
 }
 
 // takeDeferred removes sessionID's deferred close and returns it, nil when
-// there is none ([Bridge.takePASEClose]). The caller holds the Bridge's mu.
+// there is none ([Bridge.takePASEClose]).
 func (g *commissioningGate) takeDeferred(sessionID datatype.SessionID) *paseDeferredClose {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	st := g.paseDeferred[sessionID]
 	if st != nil {
 		delete(g.paseDeferred, sessionID)

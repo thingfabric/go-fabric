@@ -1083,8 +1083,6 @@ func (b *Bridge) paseSessionExists() bool {
 	if len(ids) == 0 {
 		return false
 	}
-	b.mu.RLock()
-	defer b.mu.RUnlock()
 	return b.gate.anyNotClosing(ids)
 }
 
@@ -1276,8 +1274,6 @@ func (b *Bridge) recordFailedAttempt(reason failedAttempt) {
 // counter — is what keeps PASE closed, and the next budget must be a
 // full [paseMaxErrors] once it expires.
 func (b *Bridge) engagePaseLockout() time.Duration {
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	return b.gate.engageLockout(b.clk().Now())
 }
 
@@ -1293,9 +1289,7 @@ func (b *Bridge) engagePaseLockout() time.Duration {
 // fresh acceptor (opening a pairing window) clears it immediately, which
 // is the operator-visible way back.
 func (b *Bridge) paseLockedOut() bool {
-	b.mu.RLock()
 	until := b.gate.lockoutUntil()
-	b.mu.RUnlock()
 	return !until.IsZero() && b.clk().Now().Before(until)
 }
 
@@ -1312,9 +1306,7 @@ func (b *Bridge) paseLockedOut() bool {
 // engaged — see [Bridge.recordFailedAttempt].
 func (b *Bridge) resetPaseFailures() {
 	b.gate.clearCount()
-	b.mu.Lock()
 	b.gate.clearLockout()
-	b.mu.Unlock()
 }
 
 // handlePase + handleCase share the handler-invocation + reply-send

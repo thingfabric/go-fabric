@@ -35,7 +35,8 @@ import (
 const paseCloseDeferralCap = 60 * time.Second
 
 // paseDeferredClose is the graceful close of one revoked PASE session that
-// waits for the session to become idle. Guarded by the bridge's mu.
+// waits for the session to become idle. Guarded by the gate's mu
+// ([commissioningGate]).
 type paseDeferredClose struct {
 	// cap runs the close at [paseCloseDeferralCap].
 	cap clock.Timer
@@ -101,9 +102,7 @@ func (b *Bridge) closePASESessionsOnRevoke(ctx context.Context) {
 	}
 	for _, id := range ids {
 		capTimer := b.clk().AfterFunc(paseCloseDeferralCap, func() { b.finishPASEClose(id, "deferral_cap") })
-		b.mu.Lock()
 		took := b.gate.setDeferralCap(id, capTimer)
-		b.mu.Unlock()
 		if !took {
 			capTimer.Stop()
 		}
@@ -116,8 +115,6 @@ func (b *Bridge) closePASESessionsOnRevoke(ctx context.Context) {
 // can list the same session before either marks it — is that revoke's, and
 // is left out.
 func (b *Bridge) markPASECloses(ids []datatype.SessionID) []datatype.SessionID {
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	return b.gate.markDeferred(ids)
 }
 
@@ -125,9 +122,7 @@ func (b *Bridge) markPASECloses(ids []datatype.SessionID) []datatype.SessionID {
 // bridge stops, and its shutdown closes the sessions itself
 // ([Bridge.Stop]).
 func (b *Bridge) dropPASECloses() {
-	b.mu.RLock()
 	ids := b.gate.deferredIDs()
-	b.mu.RUnlock()
 	for _, id := range ids {
 		b.dropPASEClose(id)
 	}
@@ -139,8 +134,6 @@ func (b *Bridge) paseCloseDeferred(sessionID datatype.SessionID) bool {
 	if sessionID == 0 || b.gate.noneDeferred() {
 		return false
 	}
-	b.mu.RLock()
-	defer b.mu.RUnlock()
 	return b.gate.deferred(sessionID)
 }
 
@@ -196,9 +189,7 @@ func (b *Bridge) recheckPASEClose(sessionID datatype.SessionID) {
 	}
 	wait := timedUntil.Sub(b.clk().Now()) + time.Millisecond
 	t := b.clk().AfterFunc(wait, func() { b.recheckPASEClose(sessionID) })
-	b.mu.Lock()
 	prev, found := b.gate.swapTimedRecheck(sessionID, t)
-	b.mu.Unlock()
 	if prev != nil {
 		prev.Stop()
 	}
@@ -210,9 +201,7 @@ func (b *Bridge) recheckPASEClose(sessionID datatype.SessionID) {
 // takePASEClose removes sessionID's deferred close and returns it; nil when
 // there is none (finished already, or never deferred).
 func (b *Bridge) takePASEClose(sessionID datatype.SessionID) *paseDeferredClose {
-	b.mu.Lock()
 	st := b.gate.takeDeferred(sessionID)
-	b.mu.Unlock()
 	if st == nil {
 		return nil
 	}
@@ -242,9 +231,7 @@ func (b *Bridge) finishPASEClose(sessionID datatype.SessionID, reason string) {
 	if reg != nil {
 		_ = reg.Close(sessionID) // gone already: nothing to clear
 	}
-	b.mu.Lock()
 	b.gate.unmarkClosing(sessionID)
-	b.mu.Unlock()
 }
 
 // dropPASEClose forgets sessionID's deferred close and stops its timers:
@@ -254,9 +241,7 @@ func (b *Bridge) dropPASEClose(sessionID datatype.SessionID) {
 	if b.takePASEClose(sessionID) == nil {
 		return
 	}
-	b.mu.Lock()
 	b.gate.unmarkClosing(sessionID)
-	b.mu.Unlock()
 }
 
 // enterSessionTurn counts a handler turn on the secure session sessionID:
