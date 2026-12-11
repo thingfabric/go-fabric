@@ -407,13 +407,13 @@ func EncodeElement(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
 	v.EncodeTLV(scratch, tlv.AnonymousTag())
 	b, err := scratch.Bytes()
 	if err == nil && len(b) == 0 {
-		err = errors.New("no element")
+		err = errors.New("spec: no element")
 	}
 	if err == nil {
 		dec := tlv.NewDecoder(b)
 		if _, err = ReadElement(dec); err == nil {
 			if _, next := dec.Next(); next == nil {
-				err = errors.New("more than one element")
+				err = errors.New("spec: more than one element")
 			}
 		}
 	}

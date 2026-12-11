@@ -1077,7 +1077,7 @@
   },
   {
     "file": "client/interaction/write_test.go",
-    "line": 281,
+    "line": 287,
     "citation": "InteractionMessenger.ts:1333",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "maxPayloadSize",
@@ -2678,7 +2678,7 @@
   },
   {
     "file": "groups/request_chunk_test.go",
-    "line": 30,
+    "line": 31,
     "citation": "Write.ts:155-177",
     "resolved": "packages/protocol/src/action/request/Write.ts",
     "at": "db021da0",
