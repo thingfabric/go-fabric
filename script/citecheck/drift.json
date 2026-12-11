@@ -1077,7 +1077,7 @@
   },
   {
     "file": "client/interaction/write_test.go",
-    "line": 278,
+    "line": 281,
     "citation": "InteractionMessenger.ts:1333",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "maxPayloadSize",
@@ -1649,7 +1649,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_hold_parity_matterjs_test.go",
-    "line": 83,
+    "line": 84,
     "citation": "ThermostatServer.ts:365-369",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "temperatureSetpointHoldDuration",
@@ -1658,7 +1658,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_hold_parity_matterjs_test.go",
-    "line": 240,
+    "line": 241,
     "citation": "ThermostatServer.ts:381-386",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#handleTemperatureSetpointHoldChange",
@@ -3010,7 +3010,7 @@
   },
   {
     "file": "node/node_test.go",
-    "line": 823,
+    "line": 824,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",

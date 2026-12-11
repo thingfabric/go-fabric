@@ -46,59 +46,9 @@ func (g *generator) renderConfigFills(table []configFill) (*output, error) {
 			return nil, fmt.Errorf("configs: %s twice", cf.fn)
 		}
 		seen[cf.fn] = true
-		if len(cf.clusters) == 0 || len(cf.fields) == 0 {
-			return nil, fmt.Errorf("configs: %s names no cluster or no field", cf.fn)
+		if err := g.renderConfigFill(&body, cf, imports); err != nil {
+			return nil, err
 		}
-		if cf.imp != "" {
-			imports[cf.imp] = cf.alias
-		}
-		type take struct{ field, attr string }
-		perCluster := make([][]take, len(cf.clusters))
-		defs := make([]string, len(cf.clusters))
-		for i, name := range cf.clusters {
-			c := g.clusterByName(name)
-			if c == nil {
-				return nil, fmt.Errorf("configs: %s: no cluster %s in the snapshot", cf.fn, name)
-			}
-			pkg := packageName(c.Name)
-			if !g.defs[pkg] {
-				return nil, fmt.Errorf("configs: %s: cluster %s has no committed package", cf.fn, name)
-			}
-			defs[i] = pkg + "def"
-			imports["thingfabric.dev/go-fabric/cluster/spec/"+pkg] = defs[i]
-			for _, f := range cf.fields {
-				field, attr, _ := strings.Cut(f, "=")
-				if attr == "" {
-					attr = field
-				}
-				a := attributeNamed(c, attr)
-				if a == nil {
-					return nil, fmt.Errorf("configs: %s: field %s names no attribute of %s", cf.fn, field, name)
-				}
-				perCluster[i] = append(perCluster[i], take{field, exportName(a.Name)})
-			}
-		}
-		clusters := strings.Join(cf.clusters, ", ")
-		fmt.Fprintf(&body, "\n// %s fills the fields of cfg the %s attributes name\n", cf.fn, clusters)
-		body.WriteString("// from initial, each converted to its field's type, and removes each\n")
-		body.WriteString("// attribute it took ([take]).\n")
-		if len(cf.clusters) == 1 {
-			fmt.Fprintf(&body, "func %s(cfg *%s, initial map[datatype.AttributeID]any) {\n", cf.fn, cf.typ)
-			for _, t := range perCluster[0] {
-				fmt.Fprintf(&body, "\ttake(initial, %s.Attr%s, &cfg.%s)\n", defs[0], t.attr, t.field)
-			}
-			body.WriteString("}\n")
-			continue
-		}
-		fmt.Fprintf(&body, "func %s(cfg *%s, cluster datatype.ClusterID, initial map[datatype.AttributeID]any) {\n", cf.fn, cf.typ)
-		body.WriteString("\tswitch cluster {\n")
-		for i := range cf.clusters {
-			fmt.Fprintf(&body, "\tcase %s.ClusterID:\n", defs[i])
-			for _, t := range perCluster[i] {
-				fmt.Fprintf(&body, "\t\ttake(initial, %s.Attr%s, &cfg.%s)\n", defs[i], t.attr, t.field)
-			}
-		}
-		body.WriteString("\t}\n}\n")
 	}
 	var w bytes.Buffer
 	w.WriteString("// SPDX-License-Identifier: Apache-2.0\n// Copyright (C) 2026 SukramJ.\n\n")
@@ -123,6 +73,66 @@ func (g *generator) renderConfigFills(table []configFill) (*output, error) {
 		return nil, fmt.Errorf("configfill: %w\n%s", err, w.String())
 	}
 	return &output{File: "configfill_gen.go", Source: out}, nil
+}
+
+// renderConfigFill writes cf's fill function to body and adds the
+// packages it names to imports; an entry the snapshot does not back is an
+// error.
+func (g *generator) renderConfigFill(body *bytes.Buffer, cf configFill, imports map[string]string) error {
+	if len(cf.clusters) == 0 || len(cf.fields) == 0 {
+		return fmt.Errorf("configs: %s names no cluster or no field", cf.fn)
+	}
+	if cf.imp != "" {
+		imports[cf.imp] = cf.alias
+	}
+	type take struct{ field, attr string }
+	perCluster := make([][]take, len(cf.clusters))
+	defs := make([]string, len(cf.clusters))
+	for i, name := range cf.clusters {
+		c := g.clusterByName(name)
+		if c == nil {
+			return fmt.Errorf("configs: %s: no cluster %s in the snapshot", cf.fn, name)
+		}
+		pkg := packageName(c.Name)
+		if !g.defs[pkg] {
+			return fmt.Errorf("configs: %s: cluster %s has no committed package", cf.fn, name)
+		}
+		defs[i] = pkg + "def"
+		imports["thingfabric.dev/go-fabric/cluster/spec/"+pkg] = defs[i]
+		for _, f := range cf.fields {
+			field, attr, _ := strings.Cut(f, "=")
+			if attr == "" {
+				attr = field
+			}
+			a := attributeNamed(c, attr)
+			if a == nil {
+				return fmt.Errorf("configs: %s: field %s names no attribute of %s", cf.fn, field, name)
+			}
+			perCluster[i] = append(perCluster[i], take{field, exportName(a.Name)})
+		}
+	}
+	clusters := strings.Join(cf.clusters, ", ")
+	fmt.Fprintf(body, "\n// %s fills the fields of cfg the %s attributes name\n", cf.fn, clusters)
+	body.WriteString("// from initial, each converted to its field's type, and removes each\n")
+	body.WriteString("// attribute it took ([take]).\n")
+	if len(cf.clusters) == 1 {
+		fmt.Fprintf(body, "func %s(cfg *%s, initial map[datatype.AttributeID]any) {\n", cf.fn, cf.typ)
+		for _, t := range perCluster[0] {
+			fmt.Fprintf(body, "\ttake(initial, %s.Attr%s, &cfg.%s)\n", defs[0], t.attr, t.field)
+		}
+		body.WriteString("}\n")
+		return nil
+	}
+	fmt.Fprintf(body, "func %s(cfg *%s, cluster datatype.ClusterID, initial map[datatype.AttributeID]any) {\n", cf.fn, cf.typ)
+	body.WriteString("\tswitch cluster {\n")
+	for i := range cf.clusters {
+		fmt.Fprintf(body, "\tcase %s.ClusterID:\n", defs[i])
+		for _, t := range perCluster[i] {
+			fmt.Fprintf(body, "\t\ttake(initial, %s.Attr%s, &cfg.%s)\n", defs[i], t.attr, t.field)
+		}
+	}
+	body.WriteString("\t}\n}\n")
+	return nil
 }
 
 // clusterByName is the snapshot's cluster of the name, nil for none.

@@ -146,16 +146,6 @@ func equalValue(a, b reflect.Value) bool {
 	}
 }
 
-// StateHoldsPatch reports, as test errors, every field patch sets that
-// state does not hold: for each non-nil pointer field of the generated
-// Patch patch, the generated State state's field of the same name equals
-// the value it points to — the State's pointer field (a nullable
-// attribute) by the value it points to, and a Patch's spec.Nullable by
-// the State's nil pointer for the null and the value it points to for a
-// value. A generated typed test reads a
-// patch's stored values into a State ([spec.StateReader]) and holds the
-// State to the patch with it, so a value FromAttributeValues reads but
-// does not store is caught (review II, R2-C2-test-2701).
 // isNullable reports whether t is a spec.Nullable.
 func isNullable(t reflect.Type) bool {
 	return t.Kind() == reflect.Struct && t.PkgPath() == nullablePkg && strings.HasPrefix(t.Name(), "Nullable[")
@@ -164,6 +154,15 @@ func isNullable(t reflect.Type) bool {
 // nullablePkg is the package spec.Nullable is declared in.
 var nullablePkg = reflect.TypeFor[spec.Nullable[bool]]().PkgPath()
 
+// StateHoldsPatch reports, as test errors, every field patch sets that
+// state does not hold: for each non-nil pointer field of the generated
+// Patch patch, the generated State state's field of the same name equals
+// the value it points to — the State's pointer field (a nullable
+// attribute) by the value it points to, and a Patch's spec.Nullable by
+// the State's nil pointer for the null and the value it points to for a
+// value. A generated typed test reads a patch's stored values into a State ([spec.StateReader]) and holds the
+// State to the patch with it, so a value FromAttributeValues reads but
+// does not store is caught (review II, R2-C2-test-2701).
 func StateHoldsPatch(tb testing.TB, state, patch any) {
 	tb.Helper()
 	s, p := reflect.ValueOf(state), reflect.ValueOf(patch)

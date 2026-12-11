@@ -44,6 +44,8 @@ type Typed interface {
 }
 
 // wrapper implements [Typed] for the generated server that embeds w.
+//
+//nolint:unused // called through Typed by bind; the linter does not follow the promotion into the generated servers
 func (w *Wrapper) wrapper() *Wrapper { return w }
 
 func init() { wrapseam.Bind = bind }
