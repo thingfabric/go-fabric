@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11504,
+  "entry_points": 11520,
   "initializers": 398,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28002,
-    "reachable": 21559,
-    "whitelisted": 6424,
+    "total_exported": 28009,
+    "reachable": 21564,
+    "whitelisted": 6426,
     "unreachable": 19
   },
   "by_package": [
@@ -38991,6 +38991,13 @@
     },
     {
       "package": "node",
+      "identifier": "TestSnapshotStoreHoldsOffStop",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/snapshot_internal_test.go",
+      "line": 23
+    },
+    {
+      "package": "node",
       "identifier": "TestStartAndFactoryResetBoundedByContext",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/lifecycle_bound_internal_test.go",
@@ -42397,6 +42404,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/seal_upgrade_steps_internal_test.go",
       "line": 106
+    },
+    {
+      "package": "store",
+      "identifier": "TestWriteSnapshotFailures",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/snapshot_internal_test.go",
+      "line": 16
     },
     {
       "package": "store/memstore",
