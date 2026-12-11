@@ -55,7 +55,7 @@ func (k Kind) String() string {
 type Resolution struct {
 	Kind Kind
 	// Entry is the binding entry.
-	Entry mattercore.TargetStruct
+	Entry bindingdef.TargetStruct
 	// SourceEndpoint is the endpoint whose Binding server holds the entry.
 	SourceEndpoint datatype.EndpointNumber
 	// Peer is the bound node's peer (KindClient).
@@ -160,7 +160,7 @@ var ErrNoTopology = errors.New("binding: a Manager needs a Topology")
 // (#isRegisteredGroup compares items, :543-548); seq orders a wake.
 type item struct {
 	source datatype.EndpointNumber
-	entry  mattercore.TargetStruct
+	entry  bindingdef.TargetStruct
 	key    string
 	seq    uint64
 }
@@ -408,10 +408,10 @@ func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding
 		// BindingServer registers the added entries, then unregisters
 		// the removed ones (:136-148).
 		for _, e := range added {
-			m.Register(endpoint, mattercore.TargetFromDef(e))
+			m.Register(endpoint, e)
 		}
 		for _, e := range removed {
-			m.Unregister(endpoint, mattercore.TargetFromDef(e))
+			m.Unregister(endpoint, e)
 		}
 	})
 	m.attached[endpoint] = attachment{b: b, stop: stop}
@@ -424,7 +424,7 @@ func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding
 		m.post(func() { m.disposeServer(endpoint) })
 	}
 	for _, e := range b.Entries() {
-		m.Register(endpoint, mattercore.TargetFromDef(e))
+		m.Register(endpoint, e)
 	}
 }
 
@@ -462,11 +462,11 @@ func (m *Manager) Attached() []datatype.EndpointNumber {
 // 119-129), which records a group entry as registered at once and
 // resolves it later. An entry already registered under its key is left
 // alone.
-func (m *Manager) Register(sourceEndpoint datatype.EndpointNumber, entry mattercore.TargetStruct) {
+func (m *Manager) Register(sourceEndpoint datatype.EndpointNumber, entry bindingdef.TargetStruct) {
 	m.mu.Lock()
 	m.seq++
-	it := &item{source: sourceEndpoint, entry: entry, key: entry.Key(), seq: m.seq}
-	if entry.HasGroup() && !entry.HasNode() && !m.closing {
+	it := &item{source: sourceEndpoint, entry: entry, key: mattercore.BindingKey(entry), seq: m.seq}
+	if entry.Group != nil && entry.Node == nil && !m.closing {
 		k := regKey{source: sourceEndpoint, key: it.key}
 		if m.registered[k] == nil {
 			m.registered[k] = it
@@ -509,8 +509,8 @@ func (m *Manager) forgetRegisteredLocked(source datatype.EndpointNumber) {
 // Unregister forgets entry of the Binding server on sourceEndpoint in the
 // background, emitting removed when it was established — matter.js
 // BindingManager.unregister (BindingManager.ts:147-157).
-func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry mattercore.TargetStruct) {
-	key := entry.Key()
+func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry bindingdef.TargetStruct) {
+	key := mattercore.BindingKey(entry)
 	// The group entry is no longer registered from now on, also for a
 	// resolution under way (BindingManager.ts:131-136).
 	m.mu.Lock()

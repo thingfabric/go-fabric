@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -65,20 +67,20 @@ func TestBindingReadWithoutSubjectShowsNoEntry(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	local := contract.WithSubject(context.Background(), contract.InternalSubject())
-	if _, err := b.MatterWrite(local, 0x0000, []core.TargetStruct{
-		{Node: 1, Endpoint: 2, Cluster: 0x0006, FabricIndex: 1},
-		{Node: 3, Endpoint: 4, Cluster: 0x0006, FabricIndex: 2},
+	if _, err := b.MatterWrite(local, 0x0000, []bindingdef.TargetStruct{
+		{Node: new(datatype.NodeID(1)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(0x0006)), FabricIndex: 1},
+		{Node: new(datatype.NodeID(3)), Endpoint: new(datatype.EndpointNumber(4)), Cluster: new(datatype.ClusterID(0x0006)), FabricIndex: 2},
 	}); err != nil {
 		t.Fatalf("local MatterWrite: %v", err)
 	}
-	if v, ok := b.MatterRead(local, 0x0000); !ok || len(v.([]core.TargetStruct)) != 2 {
+	if v, ok := b.MatterRead(local, 0x0000); !ok || len(v.([]bindingdef.TargetStruct)) != 2 {
 		t.Fatalf("local Binding read = %v (%v), want both entries", v, ok)
 	}
 	v, ok := b.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("Binding read without a subject: ok=false, want an empty list")
 	}
-	if got := v.([]core.TargetStruct); len(got) != 0 {
+	if got := v.([]bindingdef.TargetStruct); len(got) != 0 {
 		t.Fatalf("Binding read without a subject = %+v, want no entry", got)
 	}
 }

@@ -8,9 +8,10 @@ import (
 	"sync"
 	"testing"
 
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -44,7 +45,7 @@ func TestBinding_ReadInitiallyEmpty(t *testing.T) {
 	if !ok {
 		t.Fatal("Binding attr: ok=false")
 	}
-	list := v.([]core.TargetStruct)
+	list := v.([]bindingdef.TargetStruct)
 	if len(list) != 0 {
 		t.Fatalf("initial binding list len=%d, want 0", len(list))
 	}
@@ -54,9 +55,9 @@ func TestBinding_WriteSetsList(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	targets := []core.TargetStruct{
-		{Node: 1, Endpoint: 2, Cluster: 0x0006, FabricIndex: 1},
-		{Node: 3, Group: 4, FabricIndex: 1},
+	targets := []bindingdef.TargetStruct{
+		{Node: new(datatype.NodeID(1)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(0x0006)), FabricIndex: 1},
+		{Node: new(datatype.NodeID(3)), Group: new(datatype.GroupID(4)), FabricIndex: 1},
 	}
 	if _, err := b.MatterWrite(ctx, 0x0000, targets); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
@@ -65,11 +66,11 @@ func TestBinding_WriteSetsList(t *testing.T) {
 	if !ok {
 		t.Fatal("read after write: ok=false")
 	}
-	list := v.([]core.TargetStruct)
+	list := v.([]bindingdef.TargetStruct)
 	if len(list) != 2 {
 		t.Fatalf("binding list len=%d, want 2", len(list))
 	}
-	if list[0].Node != 1 || list[1].Group != 4 {
+	if *list[0].Node != 1 || *list[1].Group != 4 {
 		t.Fatalf("unexpected binding values: %+v", list)
 	}
 }
@@ -86,7 +87,7 @@ func TestBinding_WriteWrongType(t *testing.T) {
 func TestBinding_WriteUnknownAttribute(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xBEEF, []core.TargetStruct{})
+	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xBEEF, []bindingdef.TargetStruct{})
 	if specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
 		t.Fatalf("unknown attribute: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
 	}
@@ -96,16 +97,16 @@ func TestBinding_ReadReturnsDefensiveCopy(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	targets := []core.TargetStruct{{Node: 99, FabricIndex: 1}}
+	targets := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(99)), FabricIndex: 1}}
 	if _, err := b.MatterWrite(ctx, 0x0000, targets); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}
 	v1, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
-	list1 := v1.([]core.TargetStruct)
-	list1[0].Node = 0xDEAD
+	list1 := v1.([]bindingdef.TargetStruct)
+	*list1[0].Node = 0xDEAD
 	v2, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
-	list2 := v2.([]core.TargetStruct)
-	if list2[0].Node == 0xDEAD {
+	list2 := v2.([]bindingdef.TargetStruct)
+	if *list2[0].Node == 0xDEAD {
 		t.Fatal("mutation of returned slice affected internal state")
 	}
 }
@@ -133,7 +134,7 @@ func TestBinding_ConcurrentReadWrite(t *testing.T) {
 	for i := range goroutines {
 		go func(i int) {
 			defer wg.Done()
-			targets := []core.TargetStruct{{Node: datatype.NodeID(i), FabricIndex: 1}} //nolint:gosec // G115: i is a small goroutine index bounded by test parallelism count
+			targets := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(i)), FabricIndex: 1}} //nolint:gosec // G115: i is a small goroutine index bounded by test parallelism count
 			_, _ = b.MatterWrite(ctx, 0x0000, targets)
 		}(i)
 		go func() {

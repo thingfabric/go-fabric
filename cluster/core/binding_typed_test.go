@@ -6,13 +6,15 @@ package core_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/core"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -32,21 +34,21 @@ func TestTypedBindingServer(t *testing.T) {
 	var changes []string
 	stop := b.OnChange(func(fabric datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
 		for _, a := range added {
-			changes = append(changes, "+"+core.TargetFromDef(a).Key())
+			changes = append(changes, "+"+core.BindingKey(a))
 		}
 		for _, r := range removed {
-			changes = append(changes, "-"+core.TargetFromDef(r).Key())
+			changes = append(changes, "-"+core.BindingKey(r))
 		}
 	})
 	defer stop()
 
 	// The host's own change: stored and told, every fabric's entries as
 	// given.
-	set := []core.TargetStruct{{Node: 7, Endpoint: 1, FabricIndex: 1}, {Group: 3, FabricIndex: 2}}
+	set := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(7)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 1}, {Group: new(datatype.GroupID(3)), FabricIndex: 2}}
 	if err := b.SetAttributes(specbase.Values{bindingdef.AttrBinding: set}); err != nil {
 		t.Fatal(err)
 	}
-	if got := coreEntries(b); !slices.Equal(got, set) {
+	if got := coreEntries(b); !reflect.DeepEqual(got, set) {
 		t.Errorf("entries %+v", got)
 	}
 	if !slices.Equal(changes, []string{"+1/7//1/", "+2//3//"}) {
@@ -78,11 +80,11 @@ func TestTypedBindingServer(t *testing.T) {
 	// A controller write on fabric 1: the veto sees the entries as they
 	// would be stored, the fabric stamped, and refuses one.
 	refusal := spec.Errorf(im.StatusConstraintError, "the host refuses node 9")
-	var seen [][]core.TargetStruct
+	var seen [][]bindingdef.TargetStruct
 	b.SetBeforeWrite(func(_ context.Context, attrID datatype.AttributeID, value any) error {
-		list, _ := value.([]core.TargetStruct)
+		list, _ := value.([]bindingdef.TargetStruct)
 		seen = append(seen, list)
-		if attrID == bindingdef.AttrBinding && len(list) > 0 && list[0].Node == 9 {
+		if attrID == bindingdef.AttrBinding && len(list) > 0 && list[0].Node != nil && *list[0].Node == 9 {
 			return refusal
 		}
 		return nil
@@ -92,18 +94,18 @@ func TestTypedBindingServer(t *testing.T) {
 	if _, err := b.MatterWrite(ctx, bindingdef.AttrBinding, write); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
-	if got := coreEntries(b); !slices.Equal(got, set) {
+	if got := coreEntries(b); !reflect.DeepEqual(got, set) {
 		t.Errorf("a vetoed write stored %+v", got)
 	}
 	write[0].Node = new(datatype.NodeID(8))
 	if _, err := b.MatterWrite(ctx, bindingdef.AttrBinding, write); err != nil {
 		t.Fatal(err)
 	}
-	if len(seen) != 2 || seen[0][0].FabricIndex != 1 || seen[1][0].Node != 8 {
+	if len(seen) != 2 || seen[0][0].FabricIndex != 1 || *seen[1][0].Node != 8 {
 		t.Errorf("the veto saw %+v", seen)
 	}
-	want := []core.TargetStruct{{Group: 3, FabricIndex: 2}, {Node: 8, Endpoint: 2, FabricIndex: 1}}
-	if got := coreEntries(b); !slices.Equal(got, want) {
+	want := []bindingdef.TargetStruct{{Group: new(datatype.GroupID(3)), FabricIndex: 2}, {Node: new(datatype.NodeID(8)), Endpoint: new(datatype.EndpointNumber(2)), FabricIndex: 1}}
+	if got := coreEntries(b); !reflect.DeepEqual(got, want) {
 		t.Errorf("entries after the write %+v, want %+v", got, want)
 	}
 }

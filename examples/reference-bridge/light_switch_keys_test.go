@@ -23,37 +23,30 @@ import (
 
 // TestLightSwitchEntryKeys: a binding entry's key names every field that
 // makes it a distinct target, an absent field as "" (entryKey,
-// LightSwitchTestInstance.ts:65-68 at db91886c), and the server's
-// generated entry and the node's resolved entry key alike.
+// LightSwitchTestInstance.ts:65-68 at db91886c).
 func TestLightSwitchEntryKeys(t *testing.T) {
 	t.Parallel()
 	node, ep, cl := datatype.NodeID(5), datatype.EndpointNumber(0), datatype.ClusterID(6)
 	group := datatype.GroupID(0x1234)
 	cases := []struct {
 		name string
-		res  mattercore.TargetStruct
 		def  bindingdef.TargetStruct
 		want string
 	}{
 		{
 			"node with endpoint 0 and cluster",
-			mattercore.TargetStruct{FabricIndex: 1, Node: node, Endpoint: ep, EndpointPresent: true, Cluster: cl},
 			bindingdef.TargetStruct{FabricIndex: 1, Node: &node, Endpoint: &ep, Cluster: &cl},
 			"1/5//0/6",
 		},
 		{
 			"group alone",
-			mattercore.TargetStruct{FabricIndex: 2, Group: group},
 			bindingdef.TargetStruct{FabricIndex: 2, Group: &group},
 			"2//4660//",
 		},
 	}
 	for _, c := range cases {
-		if got := entryKey(c.res); got != c.want {
+		if got := entryKey(c.def); got != c.want {
 			t.Errorf("%s: entryKey = %q, want %q", c.name, got, c.want)
-		}
-		if got := defEntryKey(c.def); got != c.want {
-			t.Errorf("%s: defEntryKey = %q, want %q", c.name, got, c.want)
 		}
 	}
 }
@@ -87,8 +80,8 @@ func TestLightSwitchSendRefusals(t *testing.T) {
 	}
 	b.SetFabricSource(endpointtest.EveryFabric) // the node hands the store's list (decision 158)
 	fabricCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
-	entry := mattercore.TargetStruct{Node: 0x99, Endpoint: 1, FabricIndex: 1}
-	if _, err := b.MatterWrite(im.WithListAppendWrite(fabricCtx), bindingdef.AttrBinding, []mattercore.TargetStruct{entry}); err != nil {
+	entry := bindingdef.TargetStruct{Node: new(datatype.NodeID(0x99)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 1}
+	if _, err := b.MatterWrite(im.WithListAppendWrite(fabricCtx), bindingdef.AttrBinding, []bindingdef.TargetStruct{entry}); err != nil {
 		t.Fatal(err)
 	}
 	sw.mu.Lock()

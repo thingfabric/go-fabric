@@ -14,6 +14,8 @@ import (
 	"errors"
 	"testing"
 
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
@@ -293,8 +295,8 @@ func TestDefaultAttributeValueWriter_GroupInfoMapStructSlice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_TargetStructSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.TargetStruct{
-		{Node: 0x1234, Group: 0, Endpoint: 1, Cluster: 0x0006, FabricIndex: 1},
+	v := []bindingdef.TargetStruct{
+		{Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(0x0006)), FabricIndex: 1},
 		{FabricIndex: 2}, // all optional fields zero
 	}
 	verifyNonEmpty(t, "[]TargetStruct", callAttributeWriter(im.AttributeValue{Value: v}))

@@ -6,7 +6,6 @@ package endpoint
 import (
 	"testing"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -19,7 +18,7 @@ import (
 // server's own entry type, in which a zero Node, Group, Endpoint or Cluster
 // stands for a field the entry lacks. The check of the written value
 // against the definition (owner decision 64) reads the entry in its
-// definition form ([mattercore.TargetStruct.DefinitionForm]): a node entry
+// definition form ([bindingdef.TargetStruct.DefinitionForm]): a node entry
 // is not refused for a Group "0", a group entry not for an Endpoint it does
 // not carry. TC-BIND-2.1 steps 5 and 9 and TC-BIND-2.3 step 10 of the Go
 // certification cases write exactly these.
@@ -35,12 +34,12 @@ func TestBindingEntryAppendedOverTheWireIsApplied(t *testing.T) {
 
 	// One interaction, as a controller chunks a list write: the REPLACE
 	// with the empty list, then the ADDs.
-	write := func(what string, entries ...mattercore.TargetStruct) []im.StatusCode {
+	write := func(what string, entries ...bindingdef.TargetStruct) []im.StatusCode {
 		t.Helper()
 		writes := make([]im.AttributeWrite, 0, 1+len(entries))
-		writes = append(writes, writeOf(list, []mattercore.TargetStruct{}))
+		writes = append(writes, writeOf(list, []bindingdef.TargetStruct{}))
 		for _, e := range entries {
-			writes = append(writes, writeOf(item, []mattercore.TargetStruct{e}))
+			writes = append(writes, writeOf(item, []bindingdef.TargetStruct{e}))
 		}
 		resp := im.HandleWrite(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: writes}).Response
 		if len(resp.Responses) != len(writes) {
@@ -54,16 +53,16 @@ func TestBindingEntryAppendedOverTheWireIsApplied(t *testing.T) {
 	}
 	// What the definition refuses is still refused: a group entry that
 	// names an endpoint (Group's conformance is "!Endpoint").
-	if st := write("a group with an endpoint", mattercore.TargetStruct{Group: 7, Endpoint: 2}); st[0] != im.StatusSuccess || st[1] == im.StatusSuccess {
+	if st := write("a group with an endpoint", bindingdef.TargetStruct{Group: new(datatype.GroupID(7)), Endpoint: new(datatype.EndpointNumber(2))}); st[0] != im.StatusSuccess || st[1] == im.StatusSuccess {
 		t.Errorf("a group entry that names an endpoint: statuses %v, want the REPLACE applied and the ADD refused", st)
 	}
 	if n := len(srv.Entries()); n != 0 {
 		t.Errorf("the refused entry is in the list: %d entries", n)
 	}
-	appended := []mattercore.TargetStruct{
-		{Node: 12498508630697887223, Endpoint: 2, Cluster: 6}, // a node, an endpoint and a cluster
-		{Node: 0x1122334455667788, EndpointPresent: true},     // a node and endpoint 0
-		{Group: 7}, // a group
+	appended := []bindingdef.TargetStruct{
+		{Node: new(datatype.NodeID(12498508630697887223)), Endpoint: new(datatype.EndpointNumber(2)), Cluster: new(datatype.ClusterID(6))}, // a node, an endpoint and a cluster
+		{Node: new(datatype.NodeID(0x1122334455667788)), Endpoint: new(datatype.EndpointNumber(0))},                                        // a node and endpoint 0
+		{Group: new(datatype.GroupID(7))}, // a group
 	}
 	for i, st := range write("three entries", appended...) {
 		if st != im.StatusSuccess {

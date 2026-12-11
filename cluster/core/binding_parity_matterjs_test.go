@@ -23,6 +23,8 @@ import (
 	"testing"
 	"time"
 
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -93,10 +95,10 @@ func TestBindingServerParityMatterJS(t *testing.T) {
 		}
 		t.Cleanup(m.Close)
 		b := sourcedBinding()
-		stored := []core.TargetStruct{{FabricIndex: 1, Node: 100, Endpoint: 1}}
+		stored := []bindingdef.TargetStruct{{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(1))}}
 		if err := b.Persist(core.BindingConfig{
-			Load: func() ([]core.TargetStruct, error) { return slices.Clone(stored), nil },
-			Save: func([]core.TargetStruct) error { return nil },
+			Load: func() ([]bindingdef.TargetStruct, error) { return slices.Clone(stored), nil },
+			Save: func([]bindingdef.TargetStruct) error { return nil },
 		}); err != nil {
 			t.Fatal(err)
 		}

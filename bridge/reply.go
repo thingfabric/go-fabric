@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -1058,23 +1059,24 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 			_ = enc.EndContainer()
 		}
 		_ = enc.EndContainer()
-	case []mattercore.TargetStruct:
+	case []bindingdef.TargetStruct:
 		// Binding.Binding (Matter §9.6.5.1). list of struct{ Node u64,
-		// Group u16, Endpoint u16, Cluster u32, FabricIndex u8 }.
+		// Group u16, Endpoint u16, Cluster u32, FabricIndex u8 }, each
+		// optional field at its fixed width and only when present.
 		enc.StartArray(tag)
 		for _, t := range x {
 			enc.StartStruct(tlv.AnonymousTag())
-			if t.Node != 0 {
-				enc.PutUint64(tlv.ContextTag(1), uint64(t.Node))
+			if t.Node != nil {
+				enc.PutUint64(tlv.ContextTag(1), uint64(*t.Node))
 			}
-			if t.Group != 0 {
-				enc.PutUint16(tlv.ContextTag(2), uint16(t.Group))
+			if t.Group != nil {
+				enc.PutUint16(tlv.ContextTag(2), uint16(*t.Group))
 			}
-			if t.HasEndpoint() {
-				enc.PutUint16(tlv.ContextTag(3), uint16(t.Endpoint))
+			if t.Endpoint != nil {
+				enc.PutUint16(tlv.ContextTag(3), uint16(*t.Endpoint))
 			}
-			if t.HasCluster() {
-				enc.PutUint32(tlv.ContextTag(4), uint32(t.Cluster))
+			if t.Cluster != nil {
+				enc.PutUint32(tlv.ContextTag(4), uint32(*t.Cluster))
 			}
 			enc.PutUint(tlv.ContextTag(254), uint64(t.FabricIndex))
 			_ = enc.EndContainer()

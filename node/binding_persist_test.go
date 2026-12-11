@@ -7,7 +7,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"slices"
+	"reflect"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -56,13 +56,13 @@ func TestNodeBindingPersisted(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	entries := []mattercore.TargetStruct{
-		{Node: 2, Endpoint: 3, Cluster: 6, FabricIndex: 1},
-		{Group: 0x0101, FabricIndex: 1},
-		{Node: 4, Endpoint: 1, FabricIndex: 2},
+	entries := []bindingdef.TargetStruct{
+		{Node: new(datatype.NodeID(2)), Endpoint: new(datatype.EndpointNumber(3)), Cluster: new(datatype.ClusterID(6)), FabricIndex: 1},
+		{Group: new(datatype.GroupID(0x0101)), FabricIndex: 1},
+		{Node: new(datatype.NodeID(4)), Endpoint: new(datatype.EndpointNumber(1)), FabricIndex: 2},
 		// Endpoint 0 and cluster 0 (Identify) named explicitly survive
-		// the restart (core.TargetStruct's presence flags).
-		{Node: 5, Endpoint: 0, EndpointPresent: true, Cluster: 0, ClusterPresent: true, FabricIndex: 2},
+		// the restart (bindingdef.TargetStruct's presence flags).
+		{Node: new(datatype.NodeID(5)), Endpoint: new(datatype.EndpointNumber(0)), Cluster: new(datatype.ClusterID(0)), FabricIndex: 2},
 	}
 	if _, err := b.MatterWrite(ctx, bindingdef.AttrBinding, entries); err != nil {
 		t.Fatal(err)
@@ -72,7 +72,7 @@ func TestNodeBindingPersisted(t *testing.T) {
 	}
 
 	n, b = boot()
-	if got := coreEntries(b); !slices.Equal(got, entries) {
+	if got := coreEntries(b); !reflect.DeepEqual(got, entries) {
 		t.Fatalf("restored %+v, want %+v", got, entries)
 	}
 	node.RemoveFabricBindings(n, 1)
@@ -81,7 +81,7 @@ func TestNodeBindingPersisted(t *testing.T) {
 	}
 
 	_, b = boot()
-	if got := coreEntries(b); !slices.Equal(got, entries[2:]) {
+	if got := coreEntries(b); !reflect.DeepEqual(got, entries[2:]) {
 		t.Fatalf("after RemoveFabric restored %+v, want %+v", got, entries[2:])
 	}
 }

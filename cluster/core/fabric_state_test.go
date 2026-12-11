@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -21,11 +23,11 @@ import (
 func TestBindingDropFabricReportsTheSaveError(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	stored := []core.TargetStruct{{Node: 2, FabricIndex: 1}, {Node: 3, FabricIndex: 2}}
+	stored := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(2)), FabricIndex: 1}, {Node: new(datatype.NodeID(3)), FabricIndex: 2}}
 	refused := errors.New("disk full")
 	if err := b.Persist(core.BindingConfig{
-		Load: func() ([]core.TargetStruct, error) { return stored, nil },
-		Save: func([]core.TargetStruct) error { return refused },
+		Load: func() ([]bindingdef.TargetStruct, error) { return stored, nil },
+		Save: func([]bindingdef.TargetStruct) error { return refused },
 	}); err != nil {
 		t.Fatal(err)
 	}
