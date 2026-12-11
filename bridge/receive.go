@@ -590,9 +590,9 @@ func (b *Bridge) unsecuredExchangeLive(key HandshakeKey) bool {
 	if b.sigma1RecordHeld(key) {
 		return true
 	}
+	pase := b.sc.paseClaimLive(key, b.clk().Now())
 	b.mu.RLock()
 	tracker := b.outboundReliable
-	pase := b.sc.paseClaimLive(key, b.clk().Now())
 	b.mu.RUnlock()
 	if pase {
 		return true

@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fakeSCHost is an [scHost] on a fake clock that records the deadlines
@@ -52,5 +53,46 @@ func TestSCRouterDeadlineCallsTheHost(t *testing.T) {
 	h.clock.Advance(3 * time.Second)
 	if len(h.expired) != 1 || h.expired[0].key != key || h.expired[0].rec.seq != 2 {
 		t.Fatalf("expired deadlines %+v, want the replacing record's (seq 2) alone", h.expired)
+	}
+}
+
+// TestSCRouterHostCallbacksOutsideTheLocks: a record's deadline calls the
+// host with the router's lock free — a host that re-enters the Bridge for
+// writing completes — and the router's claim and record paths complete
+// while the Bridge's write lock is contended.
+func TestSCRouterHostCallbacksOutsideTheLocks(t *testing.T) {
+	t.Parallel()
+	b := newUnstartedBridge(t)
+	h := &fakeSCHost{clock: clocktest.New(time.Unix(1_700_000_000, 0))}
+	var reentered int
+	h.during = func() {
+		if !b.sc.lockFree() {
+			t.Error("deadline expiry called the host with the router's lock held")
+		}
+		b.mu.Lock() // a host that re-enters the bridge
+		reentered++
+		b.mu.Unlock()
+	}
+	underWriterPressure(t, b, func() {
+		for i := range 50 {
+			key := scKey(datatype.ExchangeID(i + 1))
+			b.AttachPaseHandlerProvider(nil)
+			if got := b.claimPase(key); got != paseClaimTaken {
+				t.Fatalf("claimPase = %v, want taken", got)
+			}
+			_ = b.firstBusyOfClaim()
+			b.releasePaseInFlight(key)
+			hash := [32]byte{byte(i), 1}
+			if replay, _ := b.markSigma1Replied(key, hash); replay {
+				t.Fatal("a fresh Sigma1 read as a replay")
+			}
+			b.sc.beganHandshake(h, key, hash, false, nil, false, time.Second)
+			b.sc.sigma3Handled(h, key, sigma3Established)
+			h.clock.Advance(unsecuredEntryLifetime + time.Second)
+			b.forgetSigma1Replied(key)
+		}
+	})
+	if len(h.expired) != 50 || reentered != 50 {
+		t.Fatalf("%d deadlines reached the host, %d re-entered the bridge, want 50", len(h.expired), reentered)
 	}
 }

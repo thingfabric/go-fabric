@@ -170,8 +170,6 @@ func (b *Bridge) AttachPaseHandlerProvider(p PaseHandlerProvider) {
 	// window its own PASE brute-force budget and a free
 	// single-active-PASE slot.
 	b.resetPaseFailures()
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.sc.attachPase(p)
 }
 
@@ -179,9 +177,7 @@ func (b *Bridge) AttachPaseHandlerProvider(p PaseHandlerProvider) {
 // provider's for key; without a provider, or when it returns nil, the noop
 // handler, which refuses ([ErrPaseHandlerMissing]).
 func (b *Bridge) resolvePaseHandler(key HandshakeKey) PaseHandler {
-	b.mu.RLock()
 	provider := b.sc.paseHandlerProvider()
-	b.mu.RUnlock()
 	if provider != nil {
 		if h := provider(key); h != nil {
 			return h
@@ -303,9 +299,7 @@ var errSigma1OverCompleted = fmt.Errorf("bridge: a Sigma1 on the key of a handsh
 // (packages/protocol/src/securechannel/SecureChannelProtocol.ts:146-147
 // at db021da0).
 func (b *Bridge) resolveCaseContinuation(key HandshakeKey) (h CaseHandler, begun bool) {
-	b.mu.RLock()
 	begun = b.sc.sigma1Held(key)
-	b.mu.RUnlock()
 	if !begun {
 		return nil, false
 	}
@@ -319,9 +313,7 @@ func (b *Bridge) resolveCaseContinuation(key HandshakeKey) (h CaseHandler, begun
 // only a PbkdfParamRequest that opens an exchange to its PASE server
 // (SecureChannelProtocol.ts:122-130 at db91886c).
 func (b *Bridge) resolvePaseContinuation(key HandshakeKey) (h PaseHandler, begun bool) {
-	b.mu.RLock()
 	begun = b.sc.paseClaimLive(key, b.clk().Now())
-	b.mu.RUnlock()
 	if !begun {
 		return nil, false
 	}
@@ -335,8 +327,9 @@ func (b *Bridge) resolvePaseContinuation(key HandshakeKey) (h PaseHandler, begun
 // attached, is not in that state: an unattached PASE port stays the
 // fail-closed noop, and an attached provider runs the handshake.
 func (b *Bridge) paseWindowClosed() bool {
+	provider := b.sc.paseHandlerProvider()
 	b.mu.RLock()
-	provider, win := b.sc.paseHandlerProvider(), b.commissioningWindow
+	win := b.commissioningWindow
 	b.mu.RUnlock()
 	if provider != nil || win == nil {
 		return false
@@ -378,8 +371,9 @@ const paseWindowSettleBound = 2 * time.Second
 // It reports whether it waited: the caller then reads the window-closed
 // and PASE-session gates again ([Bridge.paseWindowAndSessionGates]).
 func (b *Bridge) awaitPaseAcceptorOfOpening() (waited bool) {
+	attached := b.sc.paseHandlerProvider() != nil
 	b.mu.RLock()
-	win, attached := b.commissioningWindow, b.sc.paseHandlerProvider() != nil
+	win := b.commissioningWindow
 	b.mu.RUnlock()
 	if win == nil || attached || !win.IsOpen() || !win.claimSettleWait() {
 		return false
@@ -999,9 +993,7 @@ const (
 // every error of the pairing it accepted (:94-110); review II,
 // R2-P6-sec-0304.
 func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
-	b.mu.Lock()
 	claim, expired, held := b.sc.claimPase(key, b.clk().Now())
-	b.mu.Unlock()
 	if claim != paseClaimTaken {
 		return claim
 	}
@@ -1011,7 +1003,7 @@ func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
 		// acknowledged, spent or [unsecuredEntryLifetime] old (owner decision
 		// 173) — unless the same initiator takes the slot again on the same
 		// exchange: its old replies would read as the new handshake's.
-		// Outside b.mu — the tracker resolves a session's interval through
+		// Outside the locks — the tracker resolves a session's interval through
 		// the bridge.
 		if expired == key {
 			b.abandonHandshakeReplies(expired)
@@ -1031,8 +1023,6 @@ func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
 // diagnostics ring, and marks it so: the ring records one busy event per
 // claim, whatever the rate of the refused requests. R3-bound-3451.
 func (b *Bridge) firstBusyOfClaim() bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	return b.sc.firstBusyOfClaim()
 }
 
@@ -1106,8 +1096,6 @@ func (b *Bridge) paseSessionExists() bool {
 // paseHandshakeOfAnother reports whether the single-active-PASE slot is
 // held, within [pasePairingTimeout], by a handshake other than key's.
 func (b *Bridge) paseHandshakeOfAnother(key HandshakeKey) bool {
-	b.mu.RLock()
-	defer b.mu.RUnlock()
 	return b.sc.paseClaimOfAnother(key, b.clk().Now())
 }
 
@@ -1202,8 +1190,6 @@ func failureReport(reply mrp.HandshakeReply) bool {
 // handshake key. A claim held by a DIFFERENT handshake — another exchange,
 // or another initiator on the same exchange id — stays untouched.
 func (b *Bridge) releasePaseInFlight(key HandshakeKey) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.sc.releasePase(key)
 }
 
@@ -1738,8 +1724,8 @@ func endsAwaitedResume(opcode mrp.SCOpcode) bool {
 // still holds; nil without a provider, without that record, or when the
 // provider's handler is not a [CaseAdapter].
 func (b *Bridge) awaitingResumeAdapter(key HandshakeKey) *CaseAdapter {
-	b.mu.RLock()
 	held := b.sc.sigma1Held(key)
+	b.mu.RLock()
 	provider := b.caseProvider
 	b.mu.RUnlock()
 	if provider == nil || !held {
@@ -1985,8 +1971,6 @@ func handshakePeerTimingOf(handler any, rxAt time.Time) *handshakePeerTiming {
 // under its one key (Apple's multicast above) and stay a replay of that key
 // (review II, R2-P6-sec-0301).
 func (b *Bridge) markSigma1Replied(key HandshakeKey, hash [32]byte) (replay, overRecord bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	return b.sc.markSigma1(key, hash)
 }
 
@@ -2010,8 +1994,6 @@ func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecor
 	if !overConn {
 		d += unsecuredEntryLifetime
 	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	return b.sc.beganHandshake(b, key, hash, overRecord, adapter, overConn, d)
 }
 
@@ -2046,9 +2028,7 @@ func (b *Bridge) endUnrecordedHandshake(key HandshakeKey, adapter *CaseAdapter, 
 // DeviceAdvertiser.ts:80 (the operational advertisement).
 // Returns how many it ended. Review II, R2-P6-sec-2412.
 func (b *Bridge) abortFabricHandshakes(fabricIndex datatype.FabricIndex) int {
-	b.mu.RLock()
 	candidates := b.sc.pendingWithAdapter()
-	b.mu.RUnlock()
 	ended := 0
 	for _, c := range candidates {
 		// The adapter the record's Sigma1 ran on, never what the provider
@@ -2072,8 +2052,6 @@ func (b *Bridge) abortFabricHandshakes(fabricIndex datatype.FabricIndex) int {
 // over the record of another handshake: the record stays as it was, without
 // the mark of that Sigma1 ([Bridge.markSigma1Replied]).
 func (b *Bridge) sigma1BeganNothingOverRecord(key HandshakeKey, hash [32]byte) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.sc.unmarkJudged(key, hash)
 }
 
@@ -2082,9 +2060,7 @@ func (b *Bridge) sigma1BeganNothingOverRecord(key HandshakeKey, hash [32]byte) {
 // and ends their handshakes as evicted ones end
 // ([Bridge.ForgetSigma1Replied]).
 func (b *Bridge) boundSigma1Records(key HandshakeKey) {
-	b.mu.Lock()
 	evicted := b.sc.evictPast(maxCaseHandshakes, key)
-	b.mu.Unlock()
 	for _, k := range evicted {
 		b.releaseCASEHandshakeEverywhere(k)
 		b.abandonHandshakeReplies(k)
@@ -2238,8 +2214,6 @@ func sigma1Began(reply mrp.HandshakeReply, err error) bool {
 // is. A resumption completes a handshake at its Sigma1
 // ([Bridge.handleSigma1]) and records it here too.
 func (b *Bridge) sigma3Handled(key HandshakeKey, outcome sigma3Outcome) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.sc.sigma3Handled(b, key, outcome)
 }
 
@@ -2251,8 +2225,6 @@ func (b *Bridge) sigma3Handled(key HandshakeKey, outcome sigma3Outcome) {
 // provider's eviction of its adapter ([Bridge.ForgetSigma1Replied]), and
 // past [maxCaseHandshakes] ([Bridge.boundSigma1Records]).
 func (b *Bridge) sigma1RecordHeld(key HandshakeKey) bool {
-	b.mu.RLock()
-	defer b.mu.RUnlock()
 	return b.sc.sigma1Held(key)
 }
 
@@ -2277,9 +2249,7 @@ func (b *Bridge) sigma1RecordHeld(key HandshakeKey) bool {
 func (b *Bridge) unsecuredReplyGivenUp(key HandshakeKey, lastInterval time.Duration) {
 	b.endAwaitedResume(key)
 	wait := b.caseSigma3Wait(false) - lastInterval
-	b.mu.Lock()
 	rec, end := b.sc.replyGivenUp(b, key, wait)
-	b.mu.Unlock()
 	if end {
 		b.endSigma1Record(key, rec)
 		return
@@ -2304,9 +2274,7 @@ func (b *Bridge) unsecuredReplyAcknowledged(key HandshakeKey) {
 		b.armResumeDeadline(a, key, false, false)
 	}
 	d := b.caseSigma3Wait(false)
-	b.mu.Lock()
 	b.sc.sigma2Acked(b, key, d)
-	b.mu.Unlock()
 	b.endSigma1RecordIfOver(key)
 }
 
@@ -2320,8 +2288,6 @@ const sigma1RecordRecheck = time.Second
 // rearmSigma1Deadline arms the deadline of key's record seq again, d from
 // now, unless the record changed since.
 func (b *Bridge) rearmSigma1Deadline(key HandshakeKey, seq uint64, d time.Duration) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.sc.rearm(b, key, seq, d)
 }
 
@@ -2344,9 +2310,7 @@ func stopSigma1Deadline(rec *sigma1Record) {
 // Success, whose own deadline ends that wait and the record with it
 // ([Bridge.armResumeDeadline]).
 func (b *Bridge) sigma1DeadlineExpired(key HandshakeKey, seq uint64) {
-	b.mu.RLock()
 	rec, ok := b.sc.record(key)
-	b.mu.RUnlock()
 	if !ok || rec.seq != seq {
 		return
 	}
@@ -2385,8 +2349,8 @@ func (b *Bridge) sigma1DeadlineExpired(key HandshakeKey, seq uint64) {
 // :97-100, packages/protocol/src/protocol/MessageExchange.ts:706, :799,
 // packages/protocol/src/session/Session.ts:368-370 at db91886c).
 func (b *Bridge) endSigma1RecordIfOver(key HandshakeKey) {
-	b.mu.RLock()
 	rec, ok := b.sc.record(key)
+	b.mu.RLock()
 	tracker := b.outboundReliable
 	b.mu.RUnlock()
 	if !ok || !rec.completed {
@@ -2416,9 +2380,7 @@ func (b *Bridge) endSigma1RecordIfOver(key HandshakeKey) {
 // ([Bridge.ForgetSigma1Replied]): the record is gone, and a by-key forget
 // could reach the record a fresh adapter of the key began since.
 func (b *Bridge) endSigma1Record(key HandshakeKey, rec sigma1Record) bool {
-	b.mu.Lock()
 	cur, ended := b.sc.endIfUnchanged(key, rec)
-	b.mu.Unlock()
 	if !ended {
 		return false
 	}
@@ -2440,17 +2402,13 @@ func (b *Bridge) endSigma1Record(key HandshakeKey, rec sigma1Record) bool {
 // session at its own deadline, which ends the record then
 // ([Bridge.armResumeDeadline]); only the record's deadline stops.
 func (b *Bridge) endSigma1RecordsForStop() {
-	b.mu.RLock()
 	candidates := b.sc.records()
-	b.mu.RUnlock()
 	for _, c := range candidates {
 		if !c.rec.completed || c.rec.adapter == nil || !c.rec.adapter.awaitsResume(c.key) {
 			b.endSigma1Record(c.key, c.rec)
 			continue
 		}
-		b.mu.Lock()
 		b.sc.stopDeadline(c.key, c.rec.seq)
-		b.mu.Unlock()
 	}
 }
 
@@ -2521,8 +2479,6 @@ func (b *Bridge) caseSigma3Wait(overConn bool) time.Duration {
 // handshakeCompleted reports whether the record of the handshake key names
 // says it completed.
 func (b *Bridge) handshakeCompleted(key HandshakeKey) bool {
-	b.mu.RLock()
-	defer b.mu.RUnlock()
 	return b.sc.completed(key)
 }
 
@@ -2644,8 +2600,6 @@ func processSigma3With(h CaseHandler, payload []byte, step *sigma3Step) (reply m
 // exchange-id rollover (uint16 wraps in long-lived daemons) must not see
 // a stale hash.
 func (b *Bridge) forgetSigma1Replied(key HandshakeKey) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.sc.deleteRecord(key)
 }
 
@@ -2666,9 +2620,7 @@ func (b *Bridge) forgetSigma1Replied(key HandshakeKey) {
 // resolved for key after it let the evicted one go, which this eviction
 // does not end.
 func (b *Bridge) ForgetSigma1Replied(key HandshakeKey) {
-	b.mu.Lock()
 	forgotten := b.sc.forgetUnlessHeld(key)
-	b.mu.Unlock()
 	if !forgotten {
 		return
 	}
@@ -2904,9 +2856,7 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 		return false
 	}
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
-	b.mu.Lock()
 	ours := b.sc.paseClaimNamed(key)
-	b.mu.Unlock()
 	if !ours {
 		return false
 	}

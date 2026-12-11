@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11564,
+  "entry_points": 11565,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28355,
+    "total_exported": 28356,
     "reachable": 21881,
-    "whitelisted": 6455,
+    "whitelisted": 6456,
     "unreachable": 19
   },
   "by_package": [
@@ -7907,7 +7907,14 @@
       "identifier": "TestSCRouterDeadlineCallsTheHost",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/sc_router_test.go",
-      "line": 34
+      "line": 35
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestSCRouterHostCallbacksOutsideTheLocks",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/sc_router_test.go",
+      "line": 63
     },
     {
       "package": "bridge",
