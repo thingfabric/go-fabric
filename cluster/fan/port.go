@@ -6,8 +6,8 @@ package fan
 import (
 	"context"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
-	"thingfabric.dev/go-fabric/datatype"
 )
 
 // portSource is the host port in the generated types — fandef.StateSource
@@ -50,24 +50,13 @@ func (s portSource) FanState() fanState {
 }
 
 // ApplyFanSettings implements [source]: the settings as a Patch, a
-// null setting in Null.
+// null setting as its spec.NullOf.
 func (s portSource) ApplyFanSettings(ctx context.Context, set settings) error {
-	p := fandef.Patch{FanMode: set.FanMode}
-	setting := func(v *setting, attr datatype.AttributeID) *uint8 {
-		switch {
-		case v == nil:
-			return nil
-		case v.Null:
-			p.Null = append(p.Null, attr)
-			return nil
-		default:
-			value := v.Value
-			return &value
-		}
-	}
-	p.PercentSetting = setting(set.PercentSetting, fandef.AttrPercentSetting)
-	p.SpeedSetting = setting(set.SpeedSetting, fandef.AttrSpeedSetting)
-	return s.p.ApplyFanSettings(ctx, p)
+	return s.p.ApplyFanSettings(ctx, fandef.Patch{
+		FanMode:        set.FanMode,
+		PercentSetting: (*spec.Nullable[uint8])(set.PercentSetting),
+		SpeedSetting:   (*spec.Nullable[uint8])(set.SpeedSetting),
+	})
 }
 
 // SetRockSetting implements [rockSetter].

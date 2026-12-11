@@ -167,11 +167,11 @@ func (f *fanSource) ApplyFanSettings(_ context.Context, p fandef.Patch) error {
 	if p.FanMode != nil {
 		f.st.FanMode = *p.FanMode
 	}
-	if p.PercentSetting != nil {
-		f.st.PercentSetting = p.PercentSetting
+	if p.PercentSetting != nil && !p.PercentSetting.Null {
+		f.st.PercentSetting = &p.PercentSetting.Value
 	}
-	if p.SpeedSetting != nil {
-		f.st.SpeedSetting = p.SpeedSetting
+	if p.SpeedSetting != nil && !p.SpeedSetting.Null {
+		f.st.SpeedSetting = &p.SpeedSetting.Value
 	}
 	if p.RockSetting != nil {
 		f.st.RockSetting = *p.RockSetting

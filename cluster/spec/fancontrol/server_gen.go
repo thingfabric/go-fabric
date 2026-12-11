@@ -58,21 +58,21 @@ func (st State) Clone() State {
 
 // Patch is a change to the FanControl state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	FanMode          *FanModeEnum           // attribute 0x0000
-	FanModeSequence  *FanModeSequenceEnum   // attribute 0x0001
-	PercentSetting   *uint8                 // attribute 0x0002
-	PercentCurrent   *uint8                 // attribute 0x0003
-	SpeedMax         *uint8                 // attribute 0x0004
-	SpeedSetting     *uint8                 // attribute 0x0005
-	SpeedCurrent     *uint8                 // attribute 0x0006
-	RockSupport      *RockBitmap            // attribute 0x0007
-	RockSetting      *RockBitmap            // attribute 0x0008
-	WindSupport      *WindBitmap            // attribute 0x0009
-	WindSetting      *WindBitmap            // attribute 0x000A
-	AirflowDirection *AirflowDirectionEnum  // attribute 0x000B
-	Null             []datatype.AttributeID // attribute ids set to null
+	FanMode          *FanModeEnum          // attribute 0x0000
+	FanModeSequence  *FanModeSequenceEnum  // attribute 0x0001
+	PercentSetting   *spec.Nullable[uint8] // attribute 0x0002
+	PercentCurrent   *uint8                // attribute 0x0003
+	SpeedMax         *uint8                // attribute 0x0004
+	SpeedSetting     *spec.Nullable[uint8] // attribute 0x0005
+	SpeedCurrent     *uint8                // attribute 0x0006
+	RockSupport      *RockBitmap           // attribute 0x0007
+	RockSetting      *RockBitmap           // attribute 0x0008
+	WindSupport      *WindBitmap           // attribute 0x0009
+	WindSetting      *WindBitmap           // attribute 0x000A
+	AirflowDirection *AirflowDirectionEnum // attribute 0x000B
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -130,7 +130,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.FanMode != nil {
@@ -140,7 +140,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrFanModeSequence] = *p.FanModeSequence
 	}
 	if p.PercentSetting != nil {
-		v[AttrPercentSetting] = *p.PercentSetting
+		if p.PercentSetting.Null {
+			v[AttrPercentSetting] = nil
+		} else {
+			v[AttrPercentSetting] = p.PercentSetting.Value
+		}
 	}
 	if p.PercentCurrent != nil {
 		v[AttrPercentCurrent] = *p.PercentCurrent
@@ -149,7 +153,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrSpeedMax] = *p.SpeedMax
 	}
 	if p.SpeedSetting != nil {
-		v[AttrSpeedSetting] = *p.SpeedSetting
+		if p.SpeedSetting.Null {
+			v[AttrSpeedSetting] = nil
+		} else {
+			v[AttrSpeedSetting] = p.SpeedSetting.Value
+		}
 	}
 	if p.SpeedCurrent != nil {
 		v[AttrSpeedCurrent] = *p.SpeedCurrent
@@ -168,9 +176,6 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	}
 	if p.AirflowDirection != nil {
 		v[AttrAirflowDirection] = *p.AirflowDirection
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -277,6 +282,22 @@ type Stepper interface {
 	Step(ctx context.Context, req StepRequest) error
 }
 
+// Commands selects optional commands of the FanControl cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	Step bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.Step {
+		ids = append(ids, CmdStep)
+	}
+	return ids
+}
+
 // Declare is the declaration of the FanControl cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -299,7 +320,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -328,7 +349,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleStep != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdStep)
 		decl.Attach = d.attach

@@ -83,10 +83,12 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		PreferredExtendedPanId: new([]byte),
+		PreferredExtendedPanId: new(spec.Nullable[[]byte]),
 		ThreadNetworks:         new([]ThreadNetworkStruct),
 		ThreadNetworkTableSize: new(uint8),
-		Null:                   []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{PreferredExtendedPanId: spectest.Ptr(spec.NullOf[[]byte]())}).AttributeValues()[AttrPreferredExtendedPanId]; !ok || v != nil {
+		t.Errorf("the null of PreferredExtendedPanId is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -96,7 +98,7 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		PreferredExtendedPanId: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1}),
+		PreferredExtendedPanId: spectest.Ptr(spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1})),
 		ThreadNetworks:         spectest.Ptr([]ThreadNetworkStruct{ThreadNetworkStruct{ExtendedPanId: []byte{1, 1, 1, 1, 1, 1, 1, 1}, NetworkName: "x", Channel: uint16(1), ActiveTimestamp: uint64(1)}}),
 		ThreadNetworkTableSize: spectest.Ptr(uint8(1)),
 	}
@@ -115,8 +117,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 3 {
 		t.Errorf("StateFrom(nil): %v absent, want all 3", absent)
 	}
-	if len(values) != 4 {
-		t.Errorf("a patch of every field sets %d values, want 4", len(values))
+	if len(values) != 3 {
+		t.Errorf("a patch of every field sets %d values, want 3", len(values))
 	}
 	if _, ok := values[AttrThreadNetworks].(spec.List[ThreadNetworkStruct]); !ok {
 		t.Errorf("ThreadNetworks is stored as %T, want its spec.List", values[AttrThreadNetworks])
@@ -161,7 +163,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdAddNetwork}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{AddNetwork: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdAddNetwork {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

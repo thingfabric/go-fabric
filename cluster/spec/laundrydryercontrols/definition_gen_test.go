@@ -65,8 +65,10 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		SupportedDrynessLevels: new([]DrynessLevelEnum),
-		SelectedDrynessLevel:   new(DrynessLevelEnum),
-		Null:                   []datatype.AttributeID{0xFFFFFFFF},
+		SelectedDrynessLevel:   new(spec.Nullable[DrynessLevelEnum]),
+	}
+	if v, ok := (Patch{SelectedDrynessLevel: spectest.Ptr(spec.NullOf[DrynessLevelEnum]())}).AttributeValues()[AttrSelectedDrynessLevel]; !ok || v != nil {
+		t.Errorf("the null of SelectedDrynessLevel is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -77,7 +79,7 @@ func TestTypedServer(t *testing.T) {
 	// device reads from the same stored values.
 	sample := Patch{
 		SupportedDrynessLevels: spectest.Ptr([]DrynessLevelEnum{DrynessLevelEnum(0)}),
-		SelectedDrynessLevel:   spectest.Ptr(DrynessLevelEnum(0)),
+		SelectedDrynessLevel:   spectest.Ptr(spec.ValueOf(DrynessLevelEnum(0))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -94,8 +96,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 2 {
 		t.Errorf("StateFrom(nil): %v absent, want all 2", absent)
 	}
-	if len(values) != 3 {
-		t.Errorf("a patch of every field sets %d values, want 3", len(values))
+	if len(values) != 2 {
+		t.Errorf("a patch of every field sets %d values, want 2", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {

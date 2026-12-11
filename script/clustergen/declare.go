@@ -527,6 +527,7 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 		w.p("}")
 		w.p("")
 	}
+	g.elementSets(w, cmds)
 	w.p("// Declare is the declaration of the %s cluster on a device:", c.Name)
 	w.p("// device.New<Type> and device.FromSpec take it, and every field is")
 	w.p("// optional — the zero value mounts the cluster (an optional one too)")
@@ -552,12 +553,12 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 		w.p("\t// (no kit server for the selection), a command declared here")
 		w.p("\t// without its Handle field is refused when the device is built")
 		w.p("\t// (device.New), not left out of AcceptedCommandList unannounced.")
-		w.p("\tCommands []datatype.CommandID")
+		w.p("\tCommands Commands")
 	}
 	if len(g.hullEvents()) > 0 {
 		w.p("\t// Events are optional events the server emits beyond the ones the")
 		w.p("\t// selection mandates (Server.Record<Event>).")
-		w.p("\tEvents []datatype.EventID")
+		w.p("\tEvents Events")
 	}
 	w.p("\t// OnWrite vetoes a controller's write before it is stored")
 	w.p("\t// (Server.OnWrite); it runs inline.")
@@ -613,10 +614,10 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 		w.p("\tdecl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures")
 	}
 	if len(cmds) > 0 {
-		w.p("\tdecl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)")
+		w.p("\tdecl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)")
 	}
 	if len(g.hullEvents()) > 0 {
-		w.p("\tdecl.Elements.Events = append(decl.Elements.Events, d.Events...)")
+		w.p("\tdecl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)")
 	}
 	if _, ok := transitionClusters[c.Name]; ok {
 		w.p("\tdecl.Transitions = d.Transitions")
@@ -652,6 +653,58 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 	}
 	w.p("\treturn errors.Join(errs...)")
 	w.p("}")
+}
+
+// elementSets renders Commands and Events, the optional commands and
+// events a Declare selects: one field per request command and per event
+// of the definition, so an id of another cluster, or none at all, is not
+// representable (review finding #46).
+func (g *generator) elementSets(w *writer, cmds []hullCommand) {
+	c := g.c
+	if len(cmds) > 0 {
+		w.p("// Commands selects optional commands of the %s cluster a Declare", c.Name)
+		w.p("// accepts beyond the ones its selection mandates: one field per request")
+		w.p("// command of [Definition].")
+		w.p("type Commands struct {")
+		for _, hc := range cmds {
+			w.p("\t%s bool", strings.TrimPrefix(hc.cmdID, "Cmd"))
+		}
+		w.p("}")
+		w.p("")
+		w.p("// ids returns the commands c selects, in the definition's order.")
+		w.p("func (c Commands) ids() []datatype.CommandID {")
+		w.p("\tvar ids []datatype.CommandID")
+		for _, hc := range cmds {
+			w.p("\tif c.%s {", strings.TrimPrefix(hc.cmdID, "Cmd"))
+			w.p("\t\tids = append(ids, %s)", hc.cmdID)
+			w.p("\t}")
+		}
+		w.p("\treturn ids")
+		w.p("}")
+		w.p("")
+	}
+	if evs := g.hullEvents(); len(evs) > 0 {
+		w.p("// Events selects optional events of the %s cluster a Declare emits", c.Name)
+		w.p("// beyond the ones its selection mandates: one field per event of")
+		w.p("// [Definition].")
+		w.p("type Events struct {")
+		for _, he := range evs {
+			w.p("\t%s bool", strings.TrimPrefix(he.eventID, "Event"))
+		}
+		w.p("}")
+		w.p("")
+		w.p("// ids returns the events e selects, in the definition's order.")
+		w.p("func (e Events) ids() []datatype.EventID {")
+		w.p("\tvar ids []datatype.EventID")
+		for _, he := range evs {
+			w.p("\tif e.%s {", strings.TrimPrefix(he.eventID, "Event"))
+			w.p("\t\tids = append(ids, %s)", he.eventID)
+			w.p("\t}")
+		}
+		w.p("\treturn ids")
+		w.p("}")
+		w.p("")
+	}
 }
 
 // mergePorts adds the port sets of table (declared in file) into dst; a

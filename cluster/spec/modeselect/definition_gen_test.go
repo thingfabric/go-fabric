@@ -81,12 +81,14 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		Description:       new(string),
-		StandardNamespace: new(Namespace),
+		StandardNamespace: new(spec.Nullable[Namespace]),
 		SupportedModes:    new([]ModeOptionStruct),
 		CurrentMode:       new(uint8),
-		StartUpMode:       new(uint8),
-		OnMode:            new(uint8),
-		Null:              []datatype.AttributeID{0xFFFFFFFF},
+		StartUpMode:       new(spec.Nullable[uint8]),
+		OnMode:            new(spec.Nullable[uint8]),
+	}
+	if v, ok := (Patch{StandardNamespace: spectest.Ptr(spec.NullOf[Namespace]())}).AttributeValues()[AttrStandardNamespace]; !ok || v != nil {
+		t.Errorf("the null of StandardNamespace is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -97,11 +99,11 @@ func TestTypedServer(t *testing.T) {
 	// device reads from the same stored values.
 	sample := Patch{
 		Description:       spectest.Ptr("x"),
-		StandardNamespace: spectest.Ptr(Namespace(1)),
+		StandardNamespace: spectest.Ptr(spec.ValueOf(Namespace(1))),
 		SupportedModes:    spectest.Ptr([]ModeOptionStruct{ModeOptionStruct{Label: "x", Mode: uint8(1), SemanticTags: []SemanticTagStruct{SemanticTagStruct{MfgCode: datatype.VendorID(1), Value: uint16(1)}}}}),
 		CurrentMode:       spectest.Ptr(uint8(1)),
-		StartUpMode:       spectest.Ptr(uint8(1)),
-		OnMode:            spectest.Ptr(uint8(1)),
+		StartUpMode:       spectest.Ptr(spec.ValueOf(uint8(1))),
+		OnMode:            spectest.Ptr(spec.ValueOf(uint8(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -118,8 +120,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 6 {
 		t.Errorf("StateFrom(nil): %v absent, want all 6", absent)
 	}
-	if len(values) != 7 {
-		t.Errorf("a patch of every field sets %d values, want 7", len(values))
+	if len(values) != 6 {
+		t.Errorf("a patch of every field sets %d values, want 6", len(values))
 	}
 	if _, ok := values[AttrSupportedModes].(spec.List[ModeOptionStruct]); !ok {
 		t.Errorf("SupportedModes is stored as %T, want its spec.List", values[AttrSupportedModes])
@@ -158,7 +160,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdChangeToMode}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{ChangeToMode: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdChangeToMode {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

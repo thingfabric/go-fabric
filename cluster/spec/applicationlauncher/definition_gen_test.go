@@ -88,8 +88,10 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		CatalogList: new([]uint16),
-		CurrentApp:  new(ApplicationEPStruct),
-		Null:        []datatype.AttributeID{0xFFFFFFFF},
+		CurrentApp:  new(spec.Nullable[ApplicationEPStruct]),
+	}
+	if v, ok := (Patch{CurrentApp: spectest.Ptr(spec.NullOf[ApplicationEPStruct]())}).AttributeValues()[AttrCurrentApp]; !ok || v != nil {
+		t.Errorf("the null of CurrentApp is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -100,7 +102,7 @@ func TestTypedServer(t *testing.T) {
 	// device reads from the same stored values.
 	sample := Patch{
 		CatalogList: spectest.Ptr([]uint16{uint16(1)}),
-		CurrentApp:  spectest.Ptr(ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(datatype.EndpointNumber(1))}),
+		CurrentApp:  spectest.Ptr(spec.ValueOf(ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(datatype.EndpointNumber(1))})),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -117,8 +119,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 2 {
 		t.Errorf("StateFrom(nil): %v absent, want all 2", absent)
 	}
-	if len(values) != 3 {
-		t.Errorf("a patch of every field sets %d values, want 3", len(values))
+	if len(values) != 2 {
+		t.Errorf("a patch of every field sets %d values, want 2", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -162,7 +164,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdLaunchApp}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{LaunchApp: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdLaunchApp {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

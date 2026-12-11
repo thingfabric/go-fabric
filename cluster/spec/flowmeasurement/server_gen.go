@@ -57,13 +57,13 @@ func (st State) Clone() State {
 
 // Patch is a change to the FlowMeasurement state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	MeasuredValue    *uint16                // attribute 0x0000
-	MinMeasuredValue *uint16                // attribute 0x0001
-	MaxMeasuredValue *uint16                // attribute 0x0002
+	MeasuredValue    *spec.Nullable[uint16] // attribute 0x0000
+	MinMeasuredValue *spec.Nullable[uint16] // attribute 0x0001
+	MaxMeasuredValue *spec.Nullable[uint16] // attribute 0x0002
 	Tolerance        *uint16                // attribute 0x0003
-	Null             []datatype.AttributeID // attribute ids set to null
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -97,23 +97,32 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.MeasuredValue != nil {
-		v[AttrMeasuredValue] = *p.MeasuredValue
+		if p.MeasuredValue.Null {
+			v[AttrMeasuredValue] = nil
+		} else {
+			v[AttrMeasuredValue] = p.MeasuredValue.Value
+		}
 	}
 	if p.MinMeasuredValue != nil {
-		v[AttrMinMeasuredValue] = *p.MinMeasuredValue
+		if p.MinMeasuredValue.Null {
+			v[AttrMinMeasuredValue] = nil
+		} else {
+			v[AttrMinMeasuredValue] = p.MinMeasuredValue.Value
+		}
 	}
 	if p.MaxMeasuredValue != nil {
-		v[AttrMaxMeasuredValue] = *p.MaxMeasuredValue
+		if p.MaxMeasuredValue.Null {
+			v[AttrMaxMeasuredValue] = nil
+		} else {
+			v[AttrMaxMeasuredValue] = p.MaxMeasuredValue.Value
+		}
 	}
 	if p.Tolerance != nil {
 		v[AttrTolerance] = *p.Tolerance
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }

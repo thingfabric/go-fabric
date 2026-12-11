@@ -83,18 +83,20 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		OpenDuration:        new(uint32),
-		DefaultOpenDuration: new(uint32),
-		AutoCloseTime:       new(uint64),
-		RemainingDuration:   new(uint32),
-		CurrentState:        new(ValveStateEnum),
-		TargetState:         new(ValveStateEnum),
-		CurrentLevel:        new(uint8),
-		TargetLevel:         new(uint8),
+		OpenDuration:        new(spec.Nullable[uint32]),
+		DefaultOpenDuration: new(spec.Nullable[uint32]),
+		AutoCloseTime:       new(spec.Nullable[uint64]),
+		RemainingDuration:   new(spec.Nullable[uint32]),
+		CurrentState:        new(spec.Nullable[ValveStateEnum]),
+		TargetState:         new(spec.Nullable[ValveStateEnum]),
+		CurrentLevel:        new(spec.Nullable[uint8]),
+		TargetLevel:         new(spec.Nullable[uint8]),
 		DefaultOpenLevel:    new(uint8),
 		ValveFault:          new(ValveFaultBitmap),
 		LevelStep:           new(uint8),
-		Null:                []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{OpenDuration: spectest.Ptr(spec.NullOf[uint32]())}).AttributeValues()[AttrOpenDuration]; !ok || v != nil {
+		t.Errorf("the null of OpenDuration is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -104,14 +106,14 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		OpenDuration:        spectest.Ptr(uint32(1)),
-		DefaultOpenDuration: spectest.Ptr(uint32(1)),
-		AutoCloseTime:       spectest.Ptr(uint64(1)),
-		RemainingDuration:   spectest.Ptr(uint32(1)),
-		CurrentState:        spectest.Ptr(ValveStateEnum(0)),
-		TargetState:         spectest.Ptr(ValveStateEnum(0)),
-		CurrentLevel:        spectest.Ptr(uint8(1)),
-		TargetLevel:         spectest.Ptr(uint8(1)),
+		OpenDuration:        spectest.Ptr(spec.ValueOf(uint32(1))),
+		DefaultOpenDuration: spectest.Ptr(spec.ValueOf(uint32(1))),
+		AutoCloseTime:       spectest.Ptr(spec.ValueOf(uint64(1))),
+		RemainingDuration:   spectest.Ptr(spec.ValueOf(uint32(1))),
+		CurrentState:        spectest.Ptr(spec.ValueOf(ValveStateEnum(0))),
+		TargetState:         spectest.Ptr(spec.ValueOf(ValveStateEnum(0))),
+		CurrentLevel:        spectest.Ptr(spec.ValueOf(uint8(1))),
+		TargetLevel:         spectest.Ptr(spec.ValueOf(uint8(1))),
 		DefaultOpenLevel:    spectest.Ptr(uint8(1)),
 		ValveFault:          spectest.Ptr(ValveFaultBitmap(1 << 0)),
 		LevelStep:           spectest.Ptr(uint8(1)),
@@ -131,8 +133,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 11 {
 		t.Errorf("StateFrom(nil): %v absent, want all 11", absent)
 	}
-	if len(values) != 12 {
-		t.Errorf("a patch of every field sets %d values, want 12", len(values))
+	if len(values) != 11 {
+		t.Errorf("a patch of every field sets %d values, want 11", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -181,10 +183,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdOpen}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{Open: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdOpen {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventValveStateChanged}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{ValveStateChanged: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventValveStateChanged {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

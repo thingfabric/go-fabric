@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/fan"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -73,10 +74,10 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 	if len(p.patches) != len(writes) {
 		t.Fatalf("the port saw %d patches, want %d: %+v", len(p.patches), len(writes), p.patches)
 	}
-	if auto := p.patches[0]; auto.FanMode == nil || len(auto.Null) == 0 {
+	if auto := p.patches[0]; auto.FanMode == nil || auto.PercentSetting == nil || !auto.PercentSetting.Null {
 		t.Errorf("FanMode Auto as %+v, want the mode and the nulled settings", auto)
 	}
-	if pct := p.patches[1]; pct.PercentSetting == nil || *pct.PercentSetting != 40 {
+	if pct := p.patches[1]; pct.PercentSetting == nil || *pct.PercentSetting != spec.ValueOf(uint8(40)) {
 		t.Errorf("PercentSetting 40 as %+v", pct)
 	}
 	if p.patches[2].RockSetting == nil || p.patches[3].WindSetting == nil || p.patches[4].AirflowDirection == nil {

@@ -42,11 +42,11 @@ func (st State) Clone() State {
 
 // Patch is a change to the SoilMeasurement state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
 	SoilMoistureMeasurementLimits *MeasurementAccuracyStruct // attribute 0x0000
-	SoilMoistureMeasuredValue     *uint8                     // attribute 0x0001
-	Null                          []datatype.AttributeID     // attribute ids set to null
+	SoilMoistureMeasuredValue     *spec.Nullable[uint8]      // attribute 0x0001
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -74,17 +74,18 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.SoilMoistureMeasurementLimits != nil {
 		v[AttrSoilMoistureMeasurementLimits] = *p.SoilMoistureMeasurementLimits
 	}
 	if p.SoilMoistureMeasuredValue != nil {
-		v[AttrSoilMoistureMeasuredValue] = *p.SoilMoistureMeasuredValue
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.SoilMoistureMeasuredValue.Null {
+			v[AttrSoilMoistureMeasuredValue] = nil
+		} else {
+			v[AttrSoilMoistureMeasuredValue] = p.SoilMoistureMeasuredValue.Value
+		}
 	}
 	return v
 }

@@ -71,18 +71,20 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		MeasuredValue:              new(float32),
-		MinMeasuredValue:           new(float32),
-		MaxMeasuredValue:           new(float32),
-		PeakMeasuredValue:          new(float32),
+		MeasuredValue:              new(spec.Nullable[float32]),
+		MinMeasuredValue:           new(spec.Nullable[float32]),
+		MaxMeasuredValue:           new(spec.Nullable[float32]),
+		PeakMeasuredValue:          new(spec.Nullable[float32]),
 		PeakMeasuredValueWindow:    new(uint32),
-		AverageMeasuredValue:       new(float32),
+		AverageMeasuredValue:       new(spec.Nullable[float32]),
 		AverageMeasuredValueWindow: new(uint32),
 		Uncertainty:                new(float32),
 		MeasurementUnit:            new(MeasurementUnitEnum),
 		MeasurementMedium:          new(MeasurementMediumEnum),
 		LevelValue:                 new(LevelValueEnum),
-		Null:                       []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{MeasuredValue: spectest.Ptr(spec.NullOf[float32]())}).AttributeValues()[AttrMeasuredValue]; !ok || v != nil {
+		t.Errorf("the null of MeasuredValue is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -92,12 +94,12 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		MeasuredValue:              spectest.Ptr(float32(1.5)),
-		MinMeasuredValue:           spectest.Ptr(float32(1.5)),
-		MaxMeasuredValue:           spectest.Ptr(float32(1.5)),
-		PeakMeasuredValue:          spectest.Ptr(float32(1.5)),
+		MeasuredValue:              spectest.Ptr(spec.ValueOf(float32(1.5))),
+		MinMeasuredValue:           spectest.Ptr(spec.ValueOf(float32(1.5))),
+		MaxMeasuredValue:           spectest.Ptr(spec.ValueOf(float32(1.5))),
+		PeakMeasuredValue:          spectest.Ptr(spec.ValueOf(float32(1.5))),
 		PeakMeasuredValueWindow:    spectest.Ptr(uint32(1)),
-		AverageMeasuredValue:       spectest.Ptr(float32(1.5)),
+		AverageMeasuredValue:       spectest.Ptr(spec.ValueOf(float32(1.5))),
 		AverageMeasuredValueWindow: spectest.Ptr(uint32(1)),
 		Uncertainty:                spectest.Ptr(float32(1.5)),
 		MeasurementUnit:            spectest.Ptr(MeasurementUnitEnum(0)),
@@ -119,8 +121,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 11 {
 		t.Errorf("StateFrom(nil): %v absent, want all 11", absent)
 	}
-	if len(values) != 12 {
-		t.Errorf("a patch of every field sets %d values, want 12", len(values))
+	if len(values) != 11 {
+		t.Errorf("a patch of every field sets %d values, want 11", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {

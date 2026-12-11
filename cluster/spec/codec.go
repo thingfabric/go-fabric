@@ -368,6 +368,17 @@ func NullOf[T any]() Nullable[T] { return Nullable[T]{Null: true} }
 // ValueOf returns a non-null T.
 func ValueOf[T any](v T) Nullable[T] { return Nullable[T]{Value: v} }
 
+// NullableOf returns the Nullable of a value held behind a pointer, as a
+// generated State holds a nullable attribute: the null for nil, the value
+// p points to otherwise — so a State's field sets a Patch's,
+// new(spec.NullableOf(state.Field)).
+func NullableOf[T any](p *T) Nullable[T] {
+	if p == nil {
+		return NullOf[T]()
+	}
+	return ValueOf(*p)
+}
+
 // DecodeNullable decodes a nullable value: TLV null, or what d decodes.
 func DecodeNullable[T any](d Decoder[T]) Decoder[Nullable[T]] {
 	return func(n Node) (Nullable[T], error) {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	colorcontroldef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/device"
@@ -114,7 +115,7 @@ func (s *dimmer) lightingDeclarations() []device.Declaration {
 		color.Features = extendedColorFeatures
 		color.ColorWriter = lampColorWriter{name: s.name}
 		rx, ry, gx, gy, ri := primaryRedX, primaryRedY, primaryGreenX, primaryGreenY, primaryRedIntensity
-		color.Initial.Primary1X, color.Initial.Primary1Y, color.Initial.Primary1Intensity = &rx, &ry, &ri
+		color.Initial.Primary1X, color.Initial.Primary1Y, color.Initial.Primary1Intensity = &rx, &ry, new(spec.ValueOf(ri))
 		color.Initial.Primary2X, color.Initial.Primary2Y = &gx, &gy
 	}
 	return []device.Declaration{levelcontroldef.Declare{LevelSource: s, Transitions: true}, color}

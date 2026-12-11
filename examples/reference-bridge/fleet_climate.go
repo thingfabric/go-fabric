@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -98,8 +97,8 @@ func (f *demoFan) ApplyFanSettings(_ context.Context, s fandef.Patch) error {
 			st.SpeedSetting = &speed
 		}
 	}
-	st.PercentSetting = settingOf(st.PercentSetting, s.PercentSetting, fandef.AttrPercentSetting, s.Null)
-	st.SpeedSetting = settingOf(st.SpeedSetting, s.SpeedSetting, fandef.AttrSpeedSetting, s.Null)
+	st.PercentSetting = settingOf(st.PercentSetting, s.PercentSetting)
+	st.SpeedSetting = settingOf(st.SpeedSetting, s.SpeedSetting)
 	// A percentage or speed with no mode decided by the rules lands on the
 	// named speed the device associates with it.
 	if s.FanMode == nil && st.PercentSetting != nil && *st.PercentSetting > 0 {
@@ -118,17 +117,17 @@ func (f *demoFan) ApplyFanSettings(_ context.Context, s fandef.Patch) error {
 	return nil
 }
 
-// settingOf is the setting after a patch: null when the patch names the
-// attribute in Null, the patched value when it sets one, else unchanged.
-func settingOf(cur, v *uint8, attr datatype.AttributeID, null []datatype.AttributeID) *uint8 {
+// settingOf is the setting after a patch: null when the patch sets the
+// null, the patched value when it sets one, else unchanged.
+func settingOf(cur *uint8, v *spec.Nullable[uint8]) *uint8 {
 	switch {
-	case slices.Contains(null, attr):
-		return nil
-	case v != nil:
-		out := *v
-		return &out
-	default:
+	case v == nil:
 		return cur
+	case v.Null:
+		return nil
+	default:
+		out := v.Value
+		return &out
 	}
 }
 
@@ -263,7 +262,7 @@ func (t *demoThermostat) device(opts device.Options) (*device.Thermostat, error)
 		Features:    thermostatdef.FeatureHeating | thermostatdef.FeatureCooling | thermostatdef.FeaturePresets,
 		PresetStore: t.presets,
 		Initial: thermostatdef.Patch{
-			NumberOfPresets: &count, PresetTypes: &presetTypes, Presets: &presets, LocalTemperature: &room,
+			NumberOfPresets: &count, PresetTypes: &presetTypes, Presets: &presets, LocalTemperature: new(spec.ValueOf(room)),
 			TemperatureSetpointHold: &hold, ThermostatRunningState: &idle,
 		},
 	}
@@ -322,8 +321,8 @@ func (t *demoThermostat) declareSchedules(decl *thermostatdef.Declare) {
 	two := uint8(2)
 	active := weekdaysHandle
 	decl.Initial.ScheduleTypes, decl.Initial.NumberOfSchedules = &types, &two
-	decl.Initial.NumberOfScheduleTransitions, decl.Initial.NumberOfScheduleTransitionPerDay = &total, &perDay
-	decl.Initial.Schedules, decl.Initial.ActiveScheduleHandle = &schedules, &active
+	decl.Initial.NumberOfScheduleTransitions, decl.Initial.NumberOfScheduleTransitionPerDay = &total, new(spec.ValueOf(perDay))
+	decl.Initial.Schedules, decl.Initial.ActiveScheduleHandle = &schedules, new(spec.ValueOf(active))
 	decl.SchedulePort = t
 }
 
@@ -347,7 +346,7 @@ func (t *demoThermostat) reportTemperature(centi int16) {
 	srv := t.srv
 	t.mu.Unlock()
 	if srv != nil {
-		if err := srv.Set(thermostatdef.Patch{LocalTemperature: &centi}); err != nil {
+		if err := srv.Set(thermostatdef.Patch{LocalTemperature: new(spec.ValueOf(centi))}); err != nil {
 			slog.Warn("thermostat.temperature", slog.String("device", t.name), slog.Any("err", err))
 		}
 	}
@@ -391,10 +390,10 @@ func (p *demoPump) declarations() []device.Declaration {
 		pumpdef.Declare{
 			Features:    pumpdef.FeatureConstantSpeed,
 			StateSource: p,
-			Events:      []datatype.EventID{pumpdef.EventDryRunning, pumpdef.EventPumpBlocked},
+			Events:      pumpdef.Events{DryRunning: true, PumpBlocked: true},
 			Initial: pumpdef.Patch{
-				MaxPressure: &maxPressure, MaxSpeed: &maxSpeed, MaxFlow: &maxFlow,
-				MinConstSpeed: &minSpeed, MaxConstSpeed: &maxConstSpeed,
+				MaxPressure: new(spec.ValueOf(maxPressure)), MaxSpeed: new(spec.ValueOf(maxSpeed)), MaxFlow: new(spec.ValueOf(maxFlow)),
+				MinConstSpeed: new(spec.ValueOf(minSpeed)), MaxConstSpeed: new(spec.ValueOf(maxConstSpeed)),
 				PumpStatus: &status, // served (OptionalPumpStatus); the source reports it
 			},
 		},
@@ -508,22 +507,22 @@ func (p *demoAirPurifier) declarations() []device.Declaration {
 		p.declaration(),
 		hepadef.Declare{
 			Features: hepadef.FeatureCondition | hepadef.FeatureWarning | hepadef.FeatureReplacementProductList,
-			Commands: []datatype.CommandID{hepadef.CmdResetCondition},
+			Commands: hepadef.Commands{ResetCondition: true},
 			Resetter: filterReset{name: p.name + " HEPA filter"},
 			Initial: hepadef.Patch{
 				Condition: &condition, DegradationDirection: &hepaDown, ChangeIndication: &hepaWarning,
 				InPlaceIndicator: &inPlace, ReplacementProductList: &hepaProducts,
-				Null: []datatype.AttributeID{hepadef.AttrLastChangedTime},
+				LastChangedTime: new(spec.NullOf[uint32]()),
 			},
 		},
 		acfdef.Declare{
 			Features: acfdef.FeatureCondition | acfdef.FeatureReplacementProductList,
-			Commands: []datatype.CommandID{acfdef.CmdResetCondition},
+			Commands: acfdef.Commands{ResetCondition: true},
 			Resetter: filterReset{name: p.name + " carbon filter"},
 			Initial: acfdef.Patch{
 				Condition: &condition, DegradationDirection: &carbonDown, ChangeIndication: &carbonCritical,
 				InPlaceIndicator: &inPlace, ReplacementProductList: &carbonProducts,
-				Null: []datatype.AttributeID{acfdef.AttrLastChangedTime},
+				LastChangedTime: new(spec.NullOf[uint32]()),
 			},
 		},
 	}

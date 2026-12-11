@@ -107,7 +107,7 @@ func portCases() (cases []struct {
 			}
 			return newWith(LaundryWasherType(), testOptions("ops"), opdef.Declare{
 				CommandHandler: fakeOps[opdef.ErrorStateStruct]{},
-				Commands:       []datatype.CommandID{opdef.CmdPause, opdef.CmdResume},
+				Commands:       opdef.Commands{Pause: true, Resume: true},
 				Initial:        opdef.Patch{OperationalStateList: opStates(mk, 0, 1, 2, 3)},
 			})
 		}, (*opstate.Server)(nil)},

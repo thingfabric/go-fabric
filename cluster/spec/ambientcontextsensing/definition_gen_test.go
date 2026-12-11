@@ -190,7 +190,7 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventAmbientContextDetectStarted}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{AmbientContextDetectStarted: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventAmbientContextDetectStarted {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

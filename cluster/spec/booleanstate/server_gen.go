@@ -59,7 +59,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.StateValue != nil {
@@ -152,6 +152,22 @@ func (s *Server) RecordStateChange(data StateChangeEvent) error {
 	return em.EmitEvent(EventStateChange, data)
 }
 
+// Events selects optional events of the BooleanState cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	StateChange bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.StateChange {
+		ids = append(ids, EventStateChange)
+	}
+	return ids
+}
+
 // Declare is the declaration of the BooleanState cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -169,7 +185,7 @@ type Declare struct {
 	NoFeatures bool
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -191,7 +207,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.NoFeatures && d.Features != 0 {
 		decl.Attach = func(contract.ClusterServer) error {
 			return errors.New(Name + ": Declare sets both NoFeatures and Features")

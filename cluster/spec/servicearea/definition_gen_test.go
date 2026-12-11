@@ -98,10 +98,12 @@ func TestTypedServer(t *testing.T) {
 		SupportedAreas:   new([]AreaStruct),
 		SupportedMaps:    new([]MapStruct),
 		SelectedAreas:    new([]uint32),
-		CurrentArea:      new(uint32),
-		EstimatedEndTime: new(uint32),
+		CurrentArea:      new(spec.Nullable[uint32]),
+		EstimatedEndTime: new(spec.Nullable[uint32]),
 		Progress:         new([]ProgressStruct),
-		Null:             []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{CurrentArea: spectest.Ptr(spec.NullOf[uint32]())}).AttributeValues()[AttrCurrentArea]; !ok || v != nil {
+		t.Errorf("the null of CurrentArea is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -114,8 +116,8 @@ func TestTypedServer(t *testing.T) {
 		SupportedAreas:   spectest.Ptr([]AreaStruct{AreaStruct{AreaId: uint32(1), MapId: spec.ValueOf(uint32(1)), AreaInfo: AreaInfoStruct{LocationInfo: spec.ValueOf(Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}), LandmarkInfo: spec.ValueOf(LandmarkInfoStruct{LandmarkTag: uint8(1), RelativePositionTag: spec.ValueOf(uint8(1))})}}}),
 		SupportedMaps:    spectest.Ptr([]MapStruct{MapStruct{MapId: uint32(1), Name: "x"}}),
 		SelectedAreas:    spectest.Ptr([]uint32{uint32(1)}),
-		CurrentArea:      spectest.Ptr(uint32(1)),
-		EstimatedEndTime: spectest.Ptr(uint32(1)),
+		CurrentArea:      spectest.Ptr(spec.ValueOf(uint32(1))),
+		EstimatedEndTime: spectest.Ptr(spec.ValueOf(uint32(1))),
 		Progress:         spectest.Ptr([]ProgressStruct{ProgressStruct{AreaId: uint32(1), Status: OperationalStatusEnum(0), TotalOperationalTime: spectest.Ptr(spec.ValueOf(uint32(1))), EstimatedTime: spectest.Ptr(spec.ValueOf(uint32(1)))}}),
 	}
 	stored := sample.AttributeValues()
@@ -133,8 +135,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 6 {
 		t.Errorf("StateFrom(nil): %v absent, want all 6", absent)
 	}
-	if len(values) != 7 {
-		t.Errorf("a patch of every field sets %d values, want 7", len(values))
+	if len(values) != 6 {
+		t.Errorf("a patch of every field sets %d values, want 6", len(values))
 	}
 	if _, ok := values[AttrSupportedAreas].(spec.List[AreaStruct]); !ok {
 		t.Errorf("SupportedAreas is stored as %T, want its spec.List", values[AttrSupportedAreas])
@@ -188,7 +190,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdSelectAreas}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{SelectAreas: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdSelectAreas {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

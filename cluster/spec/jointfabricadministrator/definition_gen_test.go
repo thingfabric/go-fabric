@@ -87,8 +87,10 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		AdministratorFabricIndex: new(datatype.FabricIndex),
-		Null:                     []datatype.AttributeID{0xFFFFFFFF},
+		AdministratorFabricIndex: new(spec.Nullable[datatype.FabricIndex]),
+	}
+	if v, ok := (Patch{AdministratorFabricIndex: spectest.Ptr(spec.NullOf[datatype.FabricIndex]())}).AttributeValues()[AttrAdministratorFabricIndex]; !ok || v != nil {
+		t.Errorf("the null of AdministratorFabricIndex is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -98,7 +100,7 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		AdministratorFabricIndex: spectest.Ptr(datatype.FabricIndex(1)),
+		AdministratorFabricIndex: spectest.Ptr(spec.ValueOf(datatype.FabricIndex(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -115,8 +117,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 1 {
 		t.Errorf("StateFrom(nil): %v absent, want all 1", absent)
 	}
-	if len(values) != 2 {
-		t.Errorf("a patch of every field sets %d values, want 2", len(values))
+	if len(values) != 1 {
+		t.Errorf("a patch of every field sets %d values, want 1", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -176,7 +178,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdIcaccsrRequest}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{IcaccsrRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdIcaccsrRequest {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

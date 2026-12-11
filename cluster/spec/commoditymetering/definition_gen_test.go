@@ -73,11 +73,13 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		MeteredQuantity:          new([]MeteredQuantityStruct),
-		MeteredQuantityTimestamp: new(uint32),
-		TariffUnit:               new(TariffUnitEnum),
-		MaximumMeteredQuantities: new(uint16),
-		Null:                     []datatype.AttributeID{0xFFFFFFFF},
+		MeteredQuantity:          new(spec.Nullable[[]MeteredQuantityStruct]),
+		MeteredQuantityTimestamp: new(spec.Nullable[uint32]),
+		TariffUnit:               new(spec.Nullable[TariffUnitEnum]),
+		MaximumMeteredQuantities: new(spec.Nullable[uint16]),
+	}
+	if v, ok := (Patch{MeteredQuantity: spectest.Ptr(spec.NullOf[[]MeteredQuantityStruct]())}).AttributeValues()[AttrMeteredQuantity]; !ok || v != nil {
+		t.Errorf("the null of MeteredQuantity is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -87,10 +89,10 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		MeteredQuantity:          spectest.Ptr([]MeteredQuantityStruct{MeteredQuantityStruct{TariffComponentIds: []uint32{uint32(1)}, Quantity: int64(1)}}),
-		MeteredQuantityTimestamp: spectest.Ptr(uint32(1)),
-		TariffUnit:               spectest.Ptr(TariffUnitEnum(0)),
-		MaximumMeteredQuantities: spectest.Ptr(uint16(1)),
+		MeteredQuantity:          spectest.Ptr(spec.ValueOf([]MeteredQuantityStruct{MeteredQuantityStruct{TariffComponentIds: []uint32{uint32(1)}, Quantity: int64(1)}})),
+		MeteredQuantityTimestamp: spectest.Ptr(spec.ValueOf(uint32(1))),
+		TariffUnit:               spectest.Ptr(spec.ValueOf(TariffUnitEnum(0))),
+		MaximumMeteredQuantities: spectest.Ptr(spec.ValueOf(uint16(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -107,8 +109,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 4 {
 		t.Errorf("StateFrom(nil): %v absent, want all 4", absent)
 	}
-	if len(values) != 5 {
-		t.Errorf("a patch of every field sets %d values, want 5", len(values))
+	if len(values) != 4 {
+		t.Errorf("a patch of every field sets %d values, want 4", len(values))
 	}
 	if _, ok := values[AttrMeteredQuantity].(spec.List[MeteredQuantityStruct]); !ok {
 		t.Errorf("MeteredQuantity is stored as %T, want its spec.List", values[AttrMeteredQuantity])

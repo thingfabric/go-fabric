@@ -67,15 +67,15 @@ func (st State) Clone() State {
 
 // Patch is a change to the ClosureControl state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	CountdownTime       *uint32                    // attribute 0x0000
-	MainState           *MainStateEnum             // attribute 0x0001
-	CurrentErrorList    *[]ClosureErrorEnum        // attribute 0x0002
-	OverallCurrentState *OverallCurrentStateStruct // attribute 0x0003
-	OverallTargetState  *OverallTargetStateStruct  // attribute 0x0004
-	LatchControlModes   *LatchControlModesBitmap   // attribute 0x0005
-	Null                []datatype.AttributeID     // attribute ids set to null
+	CountdownTime       *spec.Nullable[uint32]                    // attribute 0x0000
+	MainState           *MainStateEnum                            // attribute 0x0001
+	CurrentErrorList    *[]ClosureErrorEnum                       // attribute 0x0002
+	OverallCurrentState *spec.Nullable[OverallCurrentStateStruct] // attribute 0x0003
+	OverallTargetState  *spec.Nullable[OverallTargetStateStruct]  // attribute 0x0004
+	LatchControlModes   *LatchControlModesBitmap                  // attribute 0x0005
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -115,11 +115,15 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.CountdownTime != nil {
-		v[AttrCountdownTime] = *p.CountdownTime
+		if p.CountdownTime.Null {
+			v[AttrCountdownTime] = nil
+		} else {
+			v[AttrCountdownTime] = p.CountdownTime.Value
+		}
 	}
 	if p.MainState != nil {
 		v[AttrMainState] = *p.MainState
@@ -128,16 +132,21 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrCurrentErrorList] = *p.CurrentErrorList
 	}
 	if p.OverallCurrentState != nil {
-		v[AttrOverallCurrentState] = *p.OverallCurrentState
+		if p.OverallCurrentState.Null {
+			v[AttrOverallCurrentState] = nil
+		} else {
+			v[AttrOverallCurrentState] = p.OverallCurrentState.Value
+		}
 	}
 	if p.OverallTargetState != nil {
-		v[AttrOverallTargetState] = *p.OverallTargetState
+		if p.OverallTargetState.Null {
+			v[AttrOverallTargetState] = nil
+		} else {
+			v[AttrOverallTargetState] = p.OverallTargetState.Value
+		}
 	}
 	if p.LatchControlModes != nil {
 		v[AttrLatchControlModes] = *p.LatchControlModes
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -353,6 +362,58 @@ type Calibrator interface {
 	Calibrate(ctx context.Context) error
 }
 
+// Commands selects optional commands of the ClosureControl cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	Stop      bool
+	MoveTo    bool
+	Calibrate bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.Stop {
+		ids = append(ids, CmdStop)
+	}
+	if c.MoveTo {
+		ids = append(ids, CmdMoveTo)
+	}
+	if c.Calibrate {
+		ids = append(ids, CmdCalibrate)
+	}
+	return ids
+}
+
+// Events selects optional events of the ClosureControl cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	OperationalError   bool
+	MovementCompleted  bool
+	EngageStateChanged bool
+	SecureStateChanged bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.OperationalError {
+		ids = append(ids, EventOperationalError)
+	}
+	if e.MovementCompleted {
+		ids = append(ids, EventMovementCompleted)
+	}
+	if e.EngageStateChanged {
+		ids = append(ids, EventEngageStateChanged)
+	}
+	if e.SecureStateChanged {
+		ids = append(ids, EventSecureStateChanged)
+	}
+	return ids
+}
+
 // Declare is the declaration of the ClosureControl cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -375,10 +436,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -411,8 +472,8 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleStop != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdStop)
 		decl.Attach = d.attach

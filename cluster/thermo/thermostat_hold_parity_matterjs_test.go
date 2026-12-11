@@ -319,7 +319,7 @@ func TestTypedSetOfHoldAndRunningState(t *testing.T) {
 	minutes := uint16(45)
 	cooling := tdef.RelayStateCool | tdef.RelayStateFan
 	if err := typed.Set(tdef.Patch{
-		TemperatureSetpointHold: &on, TemperatureSetpointHoldDuration: &minutes, ThermostatRunningState: &cooling,
+		TemperatureSetpointHold: &on, TemperatureSetpointHoldDuration: new(spec.ValueOf(minutes)), ThermostatRunningState: &cooling,
 	}); err != nil {
 		t.Fatal(err)
 	}

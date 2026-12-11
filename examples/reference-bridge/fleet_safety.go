@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
@@ -286,7 +287,7 @@ func (b *demoBlind) device(opts device.Options) (*device.WindowCovering, error) 
 	d, err := device.NewWindowCovering(context.Background(), opts, wcdef.Declare{
 		Features:    wcdef.FeatureLift | wcdef.FeaturePositionAwareLift,
 		Transitions: true,
-		Initial:     wcdef.Patch{Type: &kind, EndProductType: &product, CurrentPositionLiftPercent100ths: &position},
+		Initial:     wcdef.Patch{Type: &kind, EndProductType: &product, CurrentPositionLiftPercent100ths: new(spec.ValueOf(position))},
 	})
 	if err != nil {
 		return nil, err

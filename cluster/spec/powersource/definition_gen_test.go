@@ -93,17 +93,17 @@ func TestTypedServer(t *testing.T) {
 		Status:                      new(PowerSourceStatusEnum),
 		Order:                       new(uint8),
 		Description:                 new(string),
-		WiredAssessedInputVoltage:   new(uint32),
-		WiredAssessedInputFrequency: new(uint16),
+		WiredAssessedInputVoltage:   new(spec.Nullable[uint32]),
+		WiredAssessedInputFrequency: new(spec.Nullable[uint16]),
 		WiredCurrentType:            new(WiredCurrentTypeEnum),
-		WiredAssessedCurrent:        new(uint32),
+		WiredAssessedCurrent:        new(spec.Nullable[uint32]),
 		WiredNominalVoltage:         new(uint32),
 		WiredMaximumCurrent:         new(uint32),
 		WiredPresent:                new(bool),
 		ActiveWiredFaults:           new([]WiredFaultEnum),
-		BatVoltage:                  new(uint32),
-		BatPercentRemaining:         new(uint8),
-		BatTimeRemaining:            new(uint32),
+		BatVoltage:                  new(spec.Nullable[uint32]),
+		BatPercentRemaining:         new(spec.Nullable[uint8]),
+		BatTimeRemaining:            new(spec.Nullable[uint32]),
 		BatChargeLevel:              new(BatChargeLevelEnum),
 		BatReplacementNeeded:        new(bool),
 		BatReplaceability:           new(BatReplaceabilityEnum),
@@ -117,12 +117,14 @@ func TestTypedServer(t *testing.T) {
 		BatCapacity:                 new(uint32),
 		BatQuantity:                 new(uint8),
 		BatChargeState:              new(BatChargeStateEnum),
-		BatTimeToFullCharge:         new(uint32),
+		BatTimeToFullCharge:         new(spec.Nullable[uint32]),
 		BatFunctionalWhileCharging:  new(bool),
-		BatChargingCurrent:          new(uint32),
+		BatChargingCurrent:          new(spec.Nullable[uint32]),
 		ActiveBatChargeFaults:       new([]BatChargeFaultEnum),
 		EndpointList:                new([]datatype.EndpointNumber),
-		Null:                        []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{WiredAssessedInputVoltage: spectest.Ptr(spec.NullOf[uint32]())}).AttributeValues()[AttrWiredAssessedInputVoltage]; !ok || v != nil {
+		t.Errorf("the null of WiredAssessedInputVoltage is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -135,17 +137,17 @@ func TestTypedServer(t *testing.T) {
 		Status:                      spectest.Ptr(PowerSourceStatusEnum(0)),
 		Order:                       spectest.Ptr(uint8(1)),
 		Description:                 spectest.Ptr("x"),
-		WiredAssessedInputVoltage:   spectest.Ptr(uint32(1)),
-		WiredAssessedInputFrequency: spectest.Ptr(uint16(1)),
+		WiredAssessedInputVoltage:   spectest.Ptr(spec.ValueOf(uint32(1))),
+		WiredAssessedInputFrequency: spectest.Ptr(spec.ValueOf(uint16(1))),
 		WiredCurrentType:            spectest.Ptr(WiredCurrentTypeEnum(0)),
-		WiredAssessedCurrent:        spectest.Ptr(uint32(1)),
+		WiredAssessedCurrent:        spectest.Ptr(spec.ValueOf(uint32(1))),
 		WiredNominalVoltage:         spectest.Ptr(uint32(1)),
 		WiredMaximumCurrent:         spectest.Ptr(uint32(1)),
 		WiredPresent:                spectest.Ptr(true),
 		ActiveWiredFaults:           spectest.Ptr([]WiredFaultEnum{WiredFaultEnum(0)}),
-		BatVoltage:                  spectest.Ptr(uint32(1)),
-		BatPercentRemaining:         spectest.Ptr(uint8(1)),
-		BatTimeRemaining:            spectest.Ptr(uint32(1)),
+		BatVoltage:                  spectest.Ptr(spec.ValueOf(uint32(1))),
+		BatPercentRemaining:         spectest.Ptr(spec.ValueOf(uint8(1))),
+		BatTimeRemaining:            spectest.Ptr(spec.ValueOf(uint32(1))),
 		BatChargeLevel:              spectest.Ptr(BatChargeLevelEnum(0)),
 		BatReplacementNeeded:        spectest.Ptr(true),
 		BatReplaceability:           spectest.Ptr(BatReplaceabilityEnum(0)),
@@ -159,9 +161,9 @@ func TestTypedServer(t *testing.T) {
 		BatCapacity:                 spectest.Ptr(uint32(1)),
 		BatQuantity:                 spectest.Ptr(uint8(1)),
 		BatChargeState:              spectest.Ptr(BatChargeStateEnum(0)),
-		BatTimeToFullCharge:         spectest.Ptr(uint32(1)),
+		BatTimeToFullCharge:         spectest.Ptr(spec.ValueOf(uint32(1))),
 		BatFunctionalWhileCharging:  spectest.Ptr(true),
-		BatChargingCurrent:          spectest.Ptr(uint32(1)),
+		BatChargingCurrent:          spectest.Ptr(spec.ValueOf(uint32(1))),
 		ActiveBatChargeFaults:       spectest.Ptr([]BatChargeFaultEnum{BatChargeFaultEnum(0)}),
 		EndpointList:                spectest.Ptr([]datatype.EndpointNumber{datatype.EndpointNumber(1)}),
 	}
@@ -180,8 +182,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 32 {
 		t.Errorf("StateFrom(nil): %v absent, want all 32", absent)
 	}
-	if len(values) != 33 {
-		t.Errorf("a patch of every field sets %d values, want 33", len(values))
+	if len(values) != 32 {
+		t.Errorf("a patch of every field sets %d values, want 32", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -219,7 +221,7 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventWiredFaultChange}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{WiredFaultChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventWiredFaultChange {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

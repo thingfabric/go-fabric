@@ -65,21 +65,21 @@ func (st State) Clone() State {
 
 // Patch is a change to the ClosureDimension state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	CurrentState         *DimensionStateStruct     // attribute 0x0000
-	TargetState          *DimensionStateStruct     // attribute 0x0001
-	Resolution           *uint16                   // attribute 0x0002
-	StepValue            *uint16                   // attribute 0x0003
-	Unit                 *ClosureUnitEnum          // attribute 0x0004
-	UnitRange            *UnitRangeStruct          // attribute 0x0005
-	LimitRange           *RangePercent100thsStruct // attribute 0x0006
-	TranslationDirection *TranslationDirectionEnum // attribute 0x0007
-	RotationAxis         *RotationAxisEnum         // attribute 0x0008
-	Overflow             *OverflowEnum             // attribute 0x0009
-	ModulationType       *ModulationTypeEnum       // attribute 0x000A
-	LatchControlModes    *LatchControlModesBitmap  // attribute 0x000B
-	Null                 []datatype.AttributeID    // attribute ids set to null
+	CurrentState         *spec.Nullable[DimensionStateStruct] // attribute 0x0000
+	TargetState          *spec.Nullable[DimensionStateStruct] // attribute 0x0001
+	Resolution           *uint16                              // attribute 0x0002
+	StepValue            *uint16                              // attribute 0x0003
+	Unit                 *ClosureUnitEnum                     // attribute 0x0004
+	UnitRange            *spec.Nullable[UnitRangeStruct]      // attribute 0x0005
+	LimitRange           *RangePercent100thsStruct            // attribute 0x0006
+	TranslationDirection *TranslationDirectionEnum            // attribute 0x0007
+	RotationAxis         *RotationAxisEnum                    // attribute 0x0008
+	Overflow             *OverflowEnum                        // attribute 0x0009
+	ModulationType       *ModulationTypeEnum                  // attribute 0x000A
+	LatchControlModes    *LatchControlModesBitmap             // attribute 0x000B
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -137,14 +137,22 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.CurrentState != nil {
-		v[AttrCurrentState] = *p.CurrentState
+		if p.CurrentState.Null {
+			v[AttrCurrentState] = nil
+		} else {
+			v[AttrCurrentState] = p.CurrentState.Value
+		}
 	}
 	if p.TargetState != nil {
-		v[AttrTargetState] = *p.TargetState
+		if p.TargetState.Null {
+			v[AttrTargetState] = nil
+		} else {
+			v[AttrTargetState] = p.TargetState.Value
+		}
 	}
 	if p.Resolution != nil {
 		v[AttrResolution] = *p.Resolution
@@ -156,7 +164,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrUnit] = *p.Unit
 	}
 	if p.UnitRange != nil {
-		v[AttrUnitRange] = *p.UnitRange
+		if p.UnitRange.Null {
+			v[AttrUnitRange] = nil
+		} else {
+			v[AttrUnitRange] = p.UnitRange.Value
+		}
 	}
 	if p.LimitRange != nil {
 		v[AttrLimitRange] = *p.LimitRange
@@ -175,9 +187,6 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	}
 	if p.LatchControlModes != nil {
 		v[AttrLatchControlModes] = *p.LatchControlModes
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -284,6 +293,26 @@ type DimensionHandler interface {
 	Step(ctx context.Context, direction StepDirectionEnum, numberOfSteps uint16, speed *ThreeLevelAutoEnum) error
 }
 
+// Commands selects optional commands of the ClosureDimension cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	SetTarget bool
+	Step      bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.SetTarget {
+		ids = append(ids, CmdSetTarget)
+	}
+	if c.Step {
+		ids = append(ids, CmdStep)
+	}
+	return ids
+}
+
 // Declare is the declaration of the ClosureDimension cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -306,7 +335,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -336,7 +365,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleSetTarget != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdSetTarget)
 		decl.Attach = d.attach

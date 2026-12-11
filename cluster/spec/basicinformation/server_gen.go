@@ -175,7 +175,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.DataModelRevision != nil {
@@ -373,6 +373,34 @@ func (s *Server) RecordReachableChanged(data ReachableChangedEvent) error {
 	return em.EmitEvent(EventReachableChanged, data)
 }
 
+// Events selects optional events of the BasicInformation cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	StartUp          bool
+	ShutDown         bool
+	Leave            bool
+	ReachableChanged bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.StartUp {
+		ids = append(ids, EventStartUp)
+	}
+	if e.ShutDown {
+		ids = append(ids, EventShutDown)
+	}
+	if e.Leave {
+		ids = append(ids, EventLeave)
+	}
+	if e.ReachableChanged {
+		ids = append(ids, EventReachableChanged)
+	}
+	return ids
+}
+
 // Declare is the declaration of the BasicInformation cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -384,7 +412,7 @@ type Declare struct {
 	Initial Patch
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -405,7 +433,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	return decl
 }
 

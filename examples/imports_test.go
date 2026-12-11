@@ -20,10 +20,13 @@ const module = "thingfabric.dev/go-fabric/"
 
 // allowed are the module packages each small example may import: the
 // facade (node, device, contract), the controller role and its client
-// view, and the generated cluster definitions (cluster/spec/<name>).
+// view, the generated cluster definitions (cluster/spec/<name>), and
+// cluster/spec itself for the one nullable form of their Patch and
+// struct fields (spec.Nullable, spec.ValueOf, spec.NullOf; review
+// finding #46).
 var allowed = map[string][]string{
-	"quickstart-device":     {"node", "device", "contract", "cluster/spec/*"},
-	"host-view":             {"node", "device", "contract", "cluster/spec/*"},
+	"quickstart-device":     {"node", "device", "contract", "cluster/spec", "cluster/spec/*"},
+	"host-view":             {"node", "device", "contract", "cluster/spec", "cluster/spec/*"},
 	"quickstart-controller": {"controller", "controller/client", "controller/attestation", "cluster/spec/*"},
 }
 

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -57,7 +58,7 @@ func TestTypedOnOffServer(t *testing.T) {
 	if len(changed) != 1 || !slices.Contains(changed[0], onoffdef.AttrOnOff) || len(sink.calls) != 0 {
 		t.Errorf("changes %v, sink %v", changed, sink.calls)
 	}
-	if err := s.Set(onoffdef.Patch{OffWaitTime: new(uint16(1)), StartUpOnOff: new(onoffdef.StartUpOnOffEnum(9))}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.Set(onoffdef.Patch{OffWaitTime: new(uint16(1)), StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffEnum(9)))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("an out-of-range StartUpOnOff: %v", err)
 	}
 	if st := s.Get(); st.OffWaitTime != 0 {

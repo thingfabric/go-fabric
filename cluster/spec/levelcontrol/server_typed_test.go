@@ -50,7 +50,7 @@ func TestTypedSetGetOnChanged(t *testing.T) {
 	})
 	defer unsubscribe()
 
-	if err := s.Set(levelcontroldef.Patch{CurrentLevel: ptr(uint8(128)), OnLevel: ptr(uint8(100))}); err != nil {
+	if err := s.Set(levelcontroldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(128))), OnLevel: ptr(spec.ValueOf(uint8(100)))}); err != nil {
 		t.Fatal(err)
 	}
 	st := s.Get()
@@ -65,14 +65,14 @@ func TestTypedSetGetOnChanged(t *testing.T) {
 	}
 
 	// OnLevel outside "minLevel to maxLevel": neither value is stored.
-	if err := s.Set(levelcontroldef.Patch{CurrentLevel: ptr(uint8(50)), OnLevel: ptr(uint8(250))}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.Set(levelcontroldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(50))), OnLevel: ptr(spec.ValueOf(uint8(250)))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a patch outside the constraint: %v", err)
 	}
 	if got := s.Get(); *got.CurrentLevel != 128 || *got.OnLevel != 100 || len(changes) != 1 {
 		t.Errorf("a refused patch stored %+v (%d changes)", got, len(changes))
 	}
 
-	if err := s.Set(levelcontroldef.Patch{Null: []datatype.AttributeID{levelcontroldef.AttrOnLevel}}); err != nil {
+	if err := s.Set(levelcontroldef.Patch{OnLevel: new(spec.NullOf[uint8]())}); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.Get(); got.OnLevel != nil {
@@ -189,7 +189,7 @@ func TestTypedOverTheSelfHeldServer(t *testing.T) {
 	if got := s.Get(); got.MinLevel != 10 || got.MaxLevel != 200 {
 		t.Errorf("Get through MatterRead: %+v", got)
 	}
-	if err := s.Set(levelcontroldef.Patch{OnLevel: ptr(uint8(20))}); !errors.Is(err, specserver.ErrNotSettable) {
+	if err := s.Set(levelcontroldef.Patch{OnLevel: ptr(spec.ValueOf(uint8(20)))}); !errors.Is(err, specserver.ErrNotSettable) {
 		t.Errorf("Set: %v", err)
 	}
 	if err := s.HandleMoveToLevel(nil); !errors.Is(err, specserver.ErrNoHandlers) {

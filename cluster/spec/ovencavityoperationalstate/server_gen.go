@@ -78,15 +78,15 @@ func (st State) Clone() State {
 
 // Patch is a change to the OvenCavityOperationalState state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	PhaseList            *[]string                                  // attribute 0x0000
-	CurrentPhase         *uint8                                     // attribute 0x0001
-	CountdownTime        *uint32                                    // attribute 0x0002
+	PhaseList            *spec.Nullable[[]string]                   // attribute 0x0000
+	CurrentPhase         *spec.Nullable[uint8]                      // attribute 0x0001
+	CountdownTime        *spec.Nullable[uint32]                     // attribute 0x0002
 	OperationalStateList *[]operationalstate.OperationalStateStruct // attribute 0x0003
 	OperationalState     *operationalstate.OperationalStateEnum     // attribute 0x0004
 	OperationalError     *operationalstate.ErrorStateStruct         // attribute 0x0005
-	Null                 []datatype.AttributeID                     // attribute ids set to null
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -126,17 +126,29 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.PhaseList != nil {
-		v[AttrPhaseList] = *p.PhaseList
+		if p.PhaseList.Null {
+			v[AttrPhaseList] = nil
+		} else {
+			v[AttrPhaseList] = p.PhaseList.Value
+		}
 	}
 	if p.CurrentPhase != nil {
-		v[AttrCurrentPhase] = *p.CurrentPhase
+		if p.CurrentPhase.Null {
+			v[AttrCurrentPhase] = nil
+		} else {
+			v[AttrCurrentPhase] = p.CurrentPhase.Value
+		}
 	}
 	if p.CountdownTime != nil {
-		v[AttrCountdownTime] = *p.CountdownTime
+		if p.CountdownTime.Null {
+			v[AttrCountdownTime] = nil
+		} else {
+			v[AttrCountdownTime] = p.CountdownTime.Value
+		}
 	}
 	if p.OperationalStateList != nil {
 		v[AttrOperationalStateList] = spec.List[operationalstate.OperationalStateStruct](*p.OperationalStateList)
@@ -146,9 +158,6 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	}
 	if p.OperationalError != nil {
 		v[AttrOperationalError] = *p.OperationalError
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -299,6 +308,54 @@ type CommandHandler interface {
 	Start(ctx context.Context) (operationalstate.ErrorStateStruct, error)
 }
 
+// Commands selects optional commands of the OvenCavityOperationalState cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	Pause  bool
+	Stop   bool
+	Start  bool
+	Resume bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.Pause {
+		ids = append(ids, CmdPause)
+	}
+	if c.Stop {
+		ids = append(ids, CmdStop)
+	}
+	if c.Start {
+		ids = append(ids, CmdStart)
+	}
+	if c.Resume {
+		ids = append(ids, CmdResume)
+	}
+	return ids
+}
+
+// Events selects optional events of the OvenCavityOperationalState cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	OperationalError    bool
+	OperationCompletion bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.OperationalError {
+		ids = append(ids, EventOperationalError)
+	}
+	if e.OperationCompletion {
+		ids = append(ids, EventOperationCompletion)
+	}
+	return ids
+}
+
 // Declare is the declaration of the OvenCavityOperationalState cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -315,10 +372,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -353,8 +410,8 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandlePause != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdPause)
 		decl.Attach = d.attach

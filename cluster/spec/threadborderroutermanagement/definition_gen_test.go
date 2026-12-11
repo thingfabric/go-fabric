@@ -89,9 +89,11 @@ func TestTypedServer(t *testing.T) {
 		BorderAgentId:           new([]byte),
 		ThreadVersion:           new(uint16),
 		InterfaceEnabled:        new(bool),
-		ActiveDatasetTimestamp:  new(uint64),
-		PendingDatasetTimestamp: new(uint64),
-		Null:                    []datatype.AttributeID{0xFFFFFFFF},
+		ActiveDatasetTimestamp:  new(spec.Nullable[uint64]),
+		PendingDatasetTimestamp: new(spec.Nullable[uint64]),
+	}
+	if v, ok := (Patch{ActiveDatasetTimestamp: spectest.Ptr(spec.NullOf[uint64]())}).AttributeValues()[AttrActiveDatasetTimestamp]; !ok || v != nil {
+		t.Errorf("the null of ActiveDatasetTimestamp is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -105,8 +107,8 @@ func TestTypedServer(t *testing.T) {
 		BorderAgentId:           spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}),
 		ThreadVersion:           spectest.Ptr(uint16(1)),
 		InterfaceEnabled:        spectest.Ptr(true),
-		ActiveDatasetTimestamp:  spectest.Ptr(uint64(1)),
-		PendingDatasetTimestamp: spectest.Ptr(uint64(1)),
+		ActiveDatasetTimestamp:  spectest.Ptr(spec.ValueOf(uint64(1))),
+		PendingDatasetTimestamp: spectest.Ptr(spec.ValueOf(uint64(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -123,8 +125,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 6 {
 		t.Errorf("StateFrom(nil): %v absent, want all 6", absent)
 	}
-	if len(values) != 7 {
-		t.Errorf("a patch of every field sets %d values, want 7", len(values))
+	if len(values) != 6 {
+		t.Errorf("a patch of every field sets %d values, want 6", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -180,7 +182,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 4 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdGetActiveDatasetRequest}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{GetActiveDatasetRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdGetActiveDatasetRequest {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

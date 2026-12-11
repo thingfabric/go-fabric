@@ -182,7 +182,7 @@ func generate(snap *snapshot, name string) (out *output, err error) {
 	if c.Base != "" && slices.Contains(committed, c.Base) {
 		g.base = snap.cluster(c.Base)
 	}
-	for _, id := range []string{"ClusterID", "Name", "Revision", "Definition", "Feature", "State", "Patch", "Server", "Wrap", "WrapOn", "Declare"} {
+	for _, id := range []string{"ClusterID", "Name", "Revision", "Definition", "Feature", "State", "Patch", "Server", "Declare", "Commands", "Events"} {
 		g.used[id] = "package identifier"
 	}
 	if err := g.collect(); err != nil {

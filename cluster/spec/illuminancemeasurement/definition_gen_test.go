@@ -64,12 +64,14 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		MeasuredValue:    new(uint16),
-		MinMeasuredValue: new(uint16),
-		MaxMeasuredValue: new(uint16),
+		MeasuredValue:    new(spec.Nullable[uint16]),
+		MinMeasuredValue: new(spec.Nullable[uint16]),
+		MaxMeasuredValue: new(spec.Nullable[uint16]),
 		Tolerance:        new(uint16),
-		LightSensorType:  new(LightSensorTypeEnum),
-		Null:             []datatype.AttributeID{0xFFFFFFFF},
+		LightSensorType:  new(spec.Nullable[LightSensorTypeEnum]),
+	}
+	if v, ok := (Patch{MeasuredValue: spectest.Ptr(spec.NullOf[uint16]())}).AttributeValues()[AttrMeasuredValue]; !ok || v != nil {
+		t.Errorf("the null of MeasuredValue is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -79,11 +81,11 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		MeasuredValue:    spectest.Ptr(uint16(1)),
-		MinMeasuredValue: spectest.Ptr(uint16(1)),
-		MaxMeasuredValue: spectest.Ptr(uint16(1)),
+		MeasuredValue:    spectest.Ptr(spec.ValueOf(uint16(1))),
+		MinMeasuredValue: spectest.Ptr(spec.ValueOf(uint16(1))),
+		MaxMeasuredValue: spectest.Ptr(spec.ValueOf(uint16(1))),
 		Tolerance:        spectest.Ptr(uint16(1)),
-		LightSensorType:  spectest.Ptr(LightSensorTypeEnum(0)),
+		LightSensorType:  spectest.Ptr(spec.ValueOf(LightSensorTypeEnum(0))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -100,8 +102,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 5 {
 		t.Errorf("StateFrom(nil): %v absent, want all 5", absent)
 	}
-	if len(values) != 6 {
-		t.Errorf("a patch of every field sets %d values, want 6", len(values))
+	if len(values) != 5 {
+		t.Errorf("a patch of every field sets %d values, want 5", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {

@@ -90,17 +90,19 @@ func TestTypedServer(t *testing.T) {
 		NumberOfActuationsLift:           new(uint16),
 		NumberOfActuationsTilt:           new(uint16),
 		ConfigStatus:                     new(ConfigStatusBitmap),
-		CurrentPositionLiftPercentage:    new(uint8),
-		CurrentPositionTiltPercentage:    new(uint8),
+		CurrentPositionLiftPercentage:    new(spec.Nullable[uint8]),
+		CurrentPositionTiltPercentage:    new(spec.Nullable[uint8]),
 		OperationalStatus:                new(OperationalStatusBitmap),
-		TargetPositionLiftPercent100ths:  new(uint16),
-		TargetPositionTiltPercent100ths:  new(uint16),
+		TargetPositionLiftPercent100ths:  new(spec.Nullable[uint16]),
+		TargetPositionTiltPercent100ths:  new(spec.Nullable[uint16]),
 		EndProductType:                   new(EndProductTypeEnum),
-		CurrentPositionLiftPercent100ths: new(uint16),
-		CurrentPositionTiltPercent100ths: new(uint16),
+		CurrentPositionLiftPercent100ths: new(spec.Nullable[uint16]),
+		CurrentPositionTiltPercent100ths: new(spec.Nullable[uint16]),
 		Mode:                             new(ModeBitmap),
 		SafetyStatus:                     new(SafetyStatusBitmap),
-		Null:                             []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{CurrentPositionLiftPercentage: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrCurrentPositionLiftPercentage]; !ok || v != nil {
+		t.Errorf("the null of CurrentPositionLiftPercentage is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -114,14 +116,14 @@ func TestTypedServer(t *testing.T) {
 		NumberOfActuationsLift:           spectest.Ptr(uint16(1)),
 		NumberOfActuationsTilt:           spectest.Ptr(uint16(1)),
 		ConfigStatus:                     spectest.Ptr(ConfigStatusBitmap(1 << 0)),
-		CurrentPositionLiftPercentage:    spectest.Ptr(uint8(1)),
-		CurrentPositionTiltPercentage:    spectest.Ptr(uint8(1)),
+		CurrentPositionLiftPercentage:    spectest.Ptr(spec.ValueOf(uint8(1))),
+		CurrentPositionTiltPercentage:    spectest.Ptr(spec.ValueOf(uint8(1))),
 		OperationalStatus:                spectest.Ptr(OperationalStatusBitmap(1 << 0)),
-		TargetPositionLiftPercent100ths:  spectest.Ptr(uint16(1)),
-		TargetPositionTiltPercent100ths:  spectest.Ptr(uint16(1)),
+		TargetPositionLiftPercent100ths:  spectest.Ptr(spec.ValueOf(uint16(1))),
+		TargetPositionTiltPercent100ths:  spectest.Ptr(spec.ValueOf(uint16(1))),
 		EndProductType:                   spectest.Ptr(EndProductTypeEnum(0)),
-		CurrentPositionLiftPercent100ths: spectest.Ptr(uint16(1)),
-		CurrentPositionTiltPercent100ths: spectest.Ptr(uint16(1)),
+		CurrentPositionLiftPercent100ths: spectest.Ptr(spec.ValueOf(uint16(1))),
+		CurrentPositionTiltPercent100ths: spectest.Ptr(spec.ValueOf(uint16(1))),
 		Mode:                             spectest.Ptr(ModeBitmap(1 << 0)),
 		SafetyStatus:                     spectest.Ptr(SafetyStatusBitmap(1 << 0)),
 	}
@@ -140,8 +142,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 14 {
 		t.Errorf("StateFrom(nil): %v absent, want all 14", absent)
 	}
-	if len(values) != 15 {
-		t.Errorf("a patch of every field sets %d values, want 15", len(values))
+	if len(values) != 14 {
+		t.Errorf("a patch of every field sets %d values, want 14", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -193,7 +195,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdUpOrOpen}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{UpOrOpen: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdUpOrOpen {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

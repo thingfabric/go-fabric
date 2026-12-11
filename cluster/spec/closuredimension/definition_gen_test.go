@@ -94,19 +94,21 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		CurrentState:         new(DimensionStateStruct),
-		TargetState:          new(DimensionStateStruct),
+		CurrentState:         new(spec.Nullable[DimensionStateStruct]),
+		TargetState:          new(spec.Nullable[DimensionStateStruct]),
 		Resolution:           new(uint16),
 		StepValue:            new(uint16),
 		Unit:                 new(ClosureUnitEnum),
-		UnitRange:            new(UnitRangeStruct),
+		UnitRange:            new(spec.Nullable[UnitRangeStruct]),
 		LimitRange:           new(RangePercent100thsStruct),
 		TranslationDirection: new(TranslationDirectionEnum),
 		RotationAxis:         new(RotationAxisEnum),
 		Overflow:             new(OverflowEnum),
 		ModulationType:       new(ModulationTypeEnum),
 		LatchControlModes:    new(LatchControlModesBitmap),
-		Null:                 []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{CurrentState: spectest.Ptr(spec.NullOf[DimensionStateStruct]())}).AttributeValues()[AttrCurrentState]; !ok || v != nil {
+		t.Errorf("the null of CurrentState is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -116,12 +118,12 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		CurrentState:         spectest.Ptr(DimensionStateStruct{Position: spectest.Ptr(spec.ValueOf(uint16(1))), Latch: spectest.Ptr(spec.ValueOf(true)), Speed: spectest.Ptr(ThreeLevelAutoEnum(0))}),
-		TargetState:          spectest.Ptr(DimensionStateStruct{Position: spectest.Ptr(spec.ValueOf(uint16(1))), Latch: spectest.Ptr(spec.ValueOf(true)), Speed: spectest.Ptr(ThreeLevelAutoEnum(0))}),
+		CurrentState:         spectest.Ptr(spec.ValueOf(DimensionStateStruct{Position: spectest.Ptr(spec.ValueOf(uint16(1))), Latch: spectest.Ptr(spec.ValueOf(true)), Speed: spectest.Ptr(ThreeLevelAutoEnum(0))})),
+		TargetState:          spectest.Ptr(spec.ValueOf(DimensionStateStruct{Position: spectest.Ptr(spec.ValueOf(uint16(1))), Latch: spectest.Ptr(spec.ValueOf(true)), Speed: spectest.Ptr(ThreeLevelAutoEnum(0))})),
 		Resolution:           spectest.Ptr(uint16(1)),
 		StepValue:            spectest.Ptr(uint16(1)),
 		Unit:                 spectest.Ptr(ClosureUnitEnum(0)),
-		UnitRange:            spectest.Ptr(UnitRangeStruct{Min: int16(1), Max: int16(1)}),
+		UnitRange:            spectest.Ptr(spec.ValueOf(UnitRangeStruct{Min: int16(1), Max: int16(1)})),
 		LimitRange:           spectest.Ptr(RangePercent100thsStruct{Min: uint16(1), Max: uint16(1)}),
 		TranslationDirection: spectest.Ptr(TranslationDirectionEnum(0)),
 		RotationAxis:         spectest.Ptr(RotationAxisEnum(0)),
@@ -144,8 +146,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 12 {
 		t.Errorf("StateFrom(nil): %v absent, want all 12", absent)
 	}
-	if len(values) != 13 {
-		t.Errorf("a patch of every field sets %d values, want 13", len(values))
+	if len(values) != 12 {
+		t.Errorf("a patch of every field sets %d values, want 12", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -185,7 +187,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdSetTarget}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{SetTarget: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdSetTarget {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

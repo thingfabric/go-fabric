@@ -88,23 +88,23 @@ func (st State) Clone() State {
 
 // Patch is a change to the WindowCovering state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
 	Type                             *TypeEnum                // attribute 0x0000
 	NumberOfActuationsLift           *uint16                  // attribute 0x0005
 	NumberOfActuationsTilt           *uint16                  // attribute 0x0006
 	ConfigStatus                     *ConfigStatusBitmap      // attribute 0x0007
-	CurrentPositionLiftPercentage    *uint8                   // attribute 0x0008
-	CurrentPositionTiltPercentage    *uint8                   // attribute 0x0009
+	CurrentPositionLiftPercentage    *spec.Nullable[uint8]    // attribute 0x0008
+	CurrentPositionTiltPercentage    *spec.Nullable[uint8]    // attribute 0x0009
 	OperationalStatus                *OperationalStatusBitmap // attribute 0x000A
-	TargetPositionLiftPercent100ths  *uint16                  // attribute 0x000B
-	TargetPositionTiltPercent100ths  *uint16                  // attribute 0x000C
+	TargetPositionLiftPercent100ths  *spec.Nullable[uint16]   // attribute 0x000B
+	TargetPositionTiltPercent100ths  *spec.Nullable[uint16]   // attribute 0x000C
 	EndProductType                   *EndProductTypeEnum      // attribute 0x000D
-	CurrentPositionLiftPercent100ths *uint16                  // attribute 0x000E
-	CurrentPositionTiltPercent100ths *uint16                  // attribute 0x000F
+	CurrentPositionLiftPercent100ths *spec.Nullable[uint16]   // attribute 0x000E
+	CurrentPositionTiltPercent100ths *spec.Nullable[uint16]   // attribute 0x000F
 	Mode                             *ModeBitmap              // attribute 0x0017
 	SafetyStatus                     *SafetyStatusBitmap      // attribute 0x001A
-	Null                             []datatype.AttributeID   // attribute ids set to null
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -168,7 +168,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.Type != nil {
@@ -184,37 +184,58 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrConfigStatus] = *p.ConfigStatus
 	}
 	if p.CurrentPositionLiftPercentage != nil {
-		v[AttrCurrentPositionLiftPercentage] = *p.CurrentPositionLiftPercentage
+		if p.CurrentPositionLiftPercentage.Null {
+			v[AttrCurrentPositionLiftPercentage] = nil
+		} else {
+			v[AttrCurrentPositionLiftPercentage] = p.CurrentPositionLiftPercentage.Value
+		}
 	}
 	if p.CurrentPositionTiltPercentage != nil {
-		v[AttrCurrentPositionTiltPercentage] = *p.CurrentPositionTiltPercentage
+		if p.CurrentPositionTiltPercentage.Null {
+			v[AttrCurrentPositionTiltPercentage] = nil
+		} else {
+			v[AttrCurrentPositionTiltPercentage] = p.CurrentPositionTiltPercentage.Value
+		}
 	}
 	if p.OperationalStatus != nil {
 		v[AttrOperationalStatus] = *p.OperationalStatus
 	}
 	if p.TargetPositionLiftPercent100ths != nil {
-		v[AttrTargetPositionLiftPercent100ths] = *p.TargetPositionLiftPercent100ths
+		if p.TargetPositionLiftPercent100ths.Null {
+			v[AttrTargetPositionLiftPercent100ths] = nil
+		} else {
+			v[AttrTargetPositionLiftPercent100ths] = p.TargetPositionLiftPercent100ths.Value
+		}
 	}
 	if p.TargetPositionTiltPercent100ths != nil {
-		v[AttrTargetPositionTiltPercent100ths] = *p.TargetPositionTiltPercent100ths
+		if p.TargetPositionTiltPercent100ths.Null {
+			v[AttrTargetPositionTiltPercent100ths] = nil
+		} else {
+			v[AttrTargetPositionTiltPercent100ths] = p.TargetPositionTiltPercent100ths.Value
+		}
 	}
 	if p.EndProductType != nil {
 		v[AttrEndProductType] = *p.EndProductType
 	}
 	if p.CurrentPositionLiftPercent100ths != nil {
-		v[AttrCurrentPositionLiftPercent100ths] = *p.CurrentPositionLiftPercent100ths
+		if p.CurrentPositionLiftPercent100ths.Null {
+			v[AttrCurrentPositionLiftPercent100ths] = nil
+		} else {
+			v[AttrCurrentPositionLiftPercent100ths] = p.CurrentPositionLiftPercent100ths.Value
+		}
 	}
 	if p.CurrentPositionTiltPercent100ths != nil {
-		v[AttrCurrentPositionTiltPercent100ths] = *p.CurrentPositionTiltPercent100ths
+		if p.CurrentPositionTiltPercent100ths.Null {
+			v[AttrCurrentPositionTiltPercent100ths] = nil
+		} else {
+			v[AttrCurrentPositionTiltPercent100ths] = p.CurrentPositionTiltPercent100ths.Value
+		}
 	}
 	if p.Mode != nil {
 		v[AttrMode] = *p.Mode
 	}
 	if p.SafetyStatus != nil {
 		v[AttrSafetyStatus] = *p.SafetyStatus
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -346,6 +367,38 @@ type Mover interface {
 	Stop(ctx context.Context) error
 }
 
+// Commands selects optional commands of the WindowCovering cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	UpOrOpen           bool
+	DownOrClose        bool
+	StopMotion         bool
+	GoToLiftPercentage bool
+	GoToTiltPercentage bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.UpOrOpen {
+		ids = append(ids, CmdUpOrOpen)
+	}
+	if c.DownOrClose {
+		ids = append(ids, CmdDownOrClose)
+	}
+	if c.StopMotion {
+		ids = append(ids, CmdStopMotion)
+	}
+	if c.GoToLiftPercentage {
+		ids = append(ids, CmdGoToLiftPercentage)
+	}
+	if c.GoToTiltPercentage {
+		ids = append(ids, CmdGoToTiltPercentage)
+	}
+	return ids
+}
+
 // Declare is the declaration of the WindowCovering cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -368,7 +421,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -413,7 +466,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	decl.Transitions = d.Transitions
 	if d.HandleUpOrOpen != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdUpOrOpen)

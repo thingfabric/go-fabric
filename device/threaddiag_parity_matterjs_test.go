@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	tndef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -46,7 +47,7 @@ func TestParityMatterJS_ThreadNetworkDiagnosticsProvisional(t *testing.T) {
 	t.Run("are present once the application supplies a value", func(t *testing.T) {
 		t.Parallel()
 		ids := threadDiagAttributes(t, "tnd-supplied", tndef.Declare{
-			Initial: tndef.Patch{Null: []datatype.AttributeID{tndef.AttrExtAddress, tndef.AttrRloc16}},
+			Initial: tndef.Patch{ExtAddress: new(spec.NullOf[uint64]()), Rloc16: new(spec.NullOf[uint16]())},
 		})
 		if !slices.Contains(ids, tndef.AttrExtAddress) || !slices.Contains(ids, tndef.AttrRloc16) {
 			t.Errorf("AttributeList %v misses ExtAddress or Rloc16", ids)

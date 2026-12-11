@@ -6,6 +6,7 @@ package spectest
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -149,10 +150,20 @@ func equalValue(a, b reflect.Value) bool {
 // state does not hold: for each non-nil pointer field of the generated
 // Patch patch, the generated State state's field of the same name equals
 // the value it points to — the State's pointer field (a nullable
-// attribute) by the value it points to. A generated typed test reads a
+// attribute) by the value it points to, and a Patch's spec.Nullable by
+// the State's nil pointer for the null and the value it points to for a
+// value. A generated typed test reads a
 // patch's stored values into a State ([spec.StateReader]) and holds the
 // State to the patch with it, so a value FromAttributeValues reads but
 // does not store is caught (review II, R2-C2-test-2701).
+// isNullable reports whether t is a spec.Nullable.
+func isNullable(t reflect.Type) bool {
+	return t.Kind() == reflect.Struct && t.PkgPath() == nullablePkg && strings.HasPrefix(t.Name(), "Nullable[")
+}
+
+// nullablePkg is the package spec.Nullable is declared in.
+var nullablePkg = reflect.TypeFor[spec.Nullable[bool]]().PkgPath()
+
 func StateHoldsPatch(tb testing.TB, state, patch any) {
 	tb.Helper()
 	s, p := reflect.ValueOf(state), reflect.ValueOf(patch)
@@ -173,7 +184,20 @@ func StateHoldsPatch(tb testing.TB, state, patch any) {
 		}
 		want := pv.Elem()
 		got := sv
-		if sv.Kind() == reflect.Pointer && sv.Type() == pv.Type() {
+		if isNullable(want.Type()) && sv.Kind() == reflect.Pointer {
+			if want.FieldByName("Null").Bool() {
+				if !sv.IsNil() {
+					tb.Errorf("%s = %+v, want null", f.Name, sv.Elem().Interface())
+				}
+				continue
+			}
+			want = want.FieldByName("Value")
+			if sv.IsNil() {
+				tb.Errorf("%s = null, want %+v", f.Name, want.Interface())
+				continue
+			}
+			got = sv.Elem()
+		} else if sv.Kind() == reflect.Pointer && sv.Type() == pv.Type() {
 			if sv.IsNil() {
 				tb.Errorf("%s = nil, want %+v", f.Name, want.Interface())
 				continue

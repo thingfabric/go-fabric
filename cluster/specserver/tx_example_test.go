@@ -6,6 +6,7 @@ package specserver_test
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -22,7 +23,7 @@ func (f filterMonitor) setCondition(tx *specserver.Tx, condition uint8) error {
 }
 
 func (f filterMonitor) setChangedAt(tx *specserver.Tx, at uint32) error {
-	return tx.SetAttributes(contract.OriginHostSet, hepa.Patch{LastChangedTime: &at})
+	return tx.SetAttributes(contract.OriginHostSet, hepa.Patch{LastChangedTime: new(spec.ValueOf(at))})
 }
 
 // Replaced is the host's one set: the filter was replaced at at — both

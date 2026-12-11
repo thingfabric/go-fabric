@@ -65,7 +65,7 @@ func TestControlTyped(t *testing.T) {
 	stopped := closuredef.MainStateStopped
 	if err := typed.Set(closuredef.Patch{
 		MainState:           &stopped,
-		OverallCurrentState: &closuredef.OverallCurrentStateStruct{Position: &spec.Nullable[closuredef.CurrentPositionEnum]{Value: closed}},
+		OverallCurrentState: new(spec.ValueOf(closuredef.OverallCurrentStateStruct{Position: &spec.Nullable[closuredef.CurrentPositionEnum]{Value: closed}})),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestControlTyped(t *testing.T) {
 		t.Errorf("Set of an empty error list: %v", err)
 	}
 	target := closuredef.OverallTargetStateStruct{}
-	if err := typed.Set(closuredef.Patch{OverallTargetState: &target}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := typed.Set(closuredef.Patch{OverallTargetState: new(spec.ValueOf(target))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of OverallTargetState: %v, want ErrNotHeld", err)
 	}
 	srv.SetEndpoint(1) // Record<Event> emits on the endpoint the server is mounted on
@@ -149,7 +149,7 @@ func TestDimensionChangesOrigin(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			st := cd.DimensionStateStruct{Position: pos(0), Latch: latch(true)}
-			if err := cd.Wrap(srv).Set(cd.Patch{CurrentState: &st}); err != nil {
+			if err := cd.Wrap(srv).Set(cd.Patch{CurrentState: new(spec.ValueOf(st))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -177,18 +177,18 @@ func TestDimensionTyped(t *testing.T) {
 	st := cd.DimensionStateStruct{Position: pos(2000), Latch: latch(false)}
 	units := cd.UnitRangeStruct{Min: 0, Max: 5000}
 	limits := cd.RangePercent100thsStruct{Min: 1000, Max: 9000}
-	if err := typed.Set(cd.Patch{TargetState: &st, UnitRange: &units, LimitRange: &limits}); err != nil {
+	if err := typed.Set(cd.Patch{TargetState: new(spec.ValueOf(st)), UnitRange: new(spec.ValueOf(units)), LimitRange: &limits}); err != nil {
 		t.Fatal(err)
 	}
 	got := typed.Get()
 	if got.TargetState.Position.Value != 2000 || got.UnitRange.Max != 5000 || got.LimitRange.Min != 1000 {
 		t.Errorf("state after the Set: %+v", got)
 	}
-	if err := typed.Set(cd.Patch{Null: []datatype.AttributeID{cd.AttrCurrentState}}); err != nil {
+	if err := typed.Set(cd.Patch{CurrentState: new(spec.NullOf[cd.DimensionStateStruct]())}); err != nil {
 		t.Errorf("Set CurrentState null: %v", err)
 	}
 	bad := cd.RangePercent100thsStruct{Min: 9000, Max: 1000}
-	if err := typed.Set(cd.Patch{LimitRange: &bad, TargetState: &st}); err == nil {
+	if err := typed.Set(cd.Patch{LimitRange: &bad, TargetState: new(spec.ValueOf(st))}); err == nil {
 		t.Error("a LimitRange with Min above Max was set")
 	}
 	res := uint16(5)

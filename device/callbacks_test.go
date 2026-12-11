@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
@@ -89,7 +90,9 @@ func TestOnChangedReportsTheOrigin(t *testing.T) {
 	if err := fabrictest.Write(ctx, pair, attrPath(ep, lvldef.ClusterID, lvldef.AttrOnLevel), uintValue(10)); err != nil {
 		t.Fatal(err)
 	}
-	if err := pair.Device.Act(func(*node.Node) error { return light.LevelControl().Set(lvldef.Patch{OnLevel: new(uint8(20))}) }); err != nil {
+	if err := pair.Device.Act(func(*node.Node) error {
+		return light.LevelControl().Set(lvldef.Patch{OnLevel: new(spec.ValueOf(uint8(20)))})
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := level.get(), []contract.Origin{contract.OriginControllerWrite, contract.OriginHostSet}; !slices.Equal(got, want) {

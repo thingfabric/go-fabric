@@ -143,22 +143,22 @@ func (st State) Clone() State {
 
 // Patch is a change to the WiFiNetworkDiagnostics state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	Bssid                  *[]byte                // attribute 0x0000
-	SecurityType           *SecurityTypeEnum      // attribute 0x0001
-	WiFiVersion            *WiFiVersionEnum       // attribute 0x0002
-	ChannelNumber          *uint16                // attribute 0x0003
-	Rssi                   *int8                  // attribute 0x0004
-	BeaconLostCount        *uint32                // attribute 0x0005
-	BeaconRxCount          *uint32                // attribute 0x0006
-	PacketMulticastRxCount *uint32                // attribute 0x0007
-	PacketMulticastTxCount *uint32                // attribute 0x0008
-	PacketUnicastRxCount   *uint32                // attribute 0x0009
-	PacketUnicastTxCount   *uint32                // attribute 0x000A
-	CurrentMaxRate         *uint64                // attribute 0x000B
-	OverrunCount           *uint64                // attribute 0x000C
-	Null                   []datatype.AttributeID // attribute ids set to null
+	Bssid                  *spec.Nullable[[]byte]           // attribute 0x0000
+	SecurityType           *spec.Nullable[SecurityTypeEnum] // attribute 0x0001
+	WiFiVersion            *spec.Nullable[WiFiVersionEnum]  // attribute 0x0002
+	ChannelNumber          *spec.Nullable[uint16]           // attribute 0x0003
+	Rssi                   *spec.Nullable[int8]             // attribute 0x0004
+	BeaconLostCount        *spec.Nullable[uint32]           // attribute 0x0005
+	BeaconRxCount          *spec.Nullable[uint32]           // attribute 0x0006
+	PacketMulticastRxCount *spec.Nullable[uint32]           // attribute 0x0007
+	PacketMulticastTxCount *spec.Nullable[uint32]           // attribute 0x0008
+	PacketUnicastRxCount   *spec.Nullable[uint32]           // attribute 0x0009
+	PacketUnicastTxCount   *spec.Nullable[uint32]           // attribute 0x000A
+	CurrentMaxRate         *spec.Nullable[uint64]           // attribute 0x000B
+	OverrunCount           *spec.Nullable[uint64]           // attribute 0x000C
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -219,50 +219,99 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.Bssid != nil {
-		v[AttrBssid] = *p.Bssid
+		if p.Bssid.Null {
+			v[AttrBssid] = nil
+		} else {
+			v[AttrBssid] = p.Bssid.Value
+		}
 	}
 	if p.SecurityType != nil {
-		v[AttrSecurityType] = *p.SecurityType
+		if p.SecurityType.Null {
+			v[AttrSecurityType] = nil
+		} else {
+			v[AttrSecurityType] = p.SecurityType.Value
+		}
 	}
 	if p.WiFiVersion != nil {
-		v[AttrWiFiVersion] = *p.WiFiVersion
+		if p.WiFiVersion.Null {
+			v[AttrWiFiVersion] = nil
+		} else {
+			v[AttrWiFiVersion] = p.WiFiVersion.Value
+		}
 	}
 	if p.ChannelNumber != nil {
-		v[AttrChannelNumber] = *p.ChannelNumber
+		if p.ChannelNumber.Null {
+			v[AttrChannelNumber] = nil
+		} else {
+			v[AttrChannelNumber] = p.ChannelNumber.Value
+		}
 	}
 	if p.Rssi != nil {
-		v[AttrRssi] = *p.Rssi
+		if p.Rssi.Null {
+			v[AttrRssi] = nil
+		} else {
+			v[AttrRssi] = p.Rssi.Value
+		}
 	}
 	if p.BeaconLostCount != nil {
-		v[AttrBeaconLostCount] = *p.BeaconLostCount
+		if p.BeaconLostCount.Null {
+			v[AttrBeaconLostCount] = nil
+		} else {
+			v[AttrBeaconLostCount] = p.BeaconLostCount.Value
+		}
 	}
 	if p.BeaconRxCount != nil {
-		v[AttrBeaconRxCount] = *p.BeaconRxCount
+		if p.BeaconRxCount.Null {
+			v[AttrBeaconRxCount] = nil
+		} else {
+			v[AttrBeaconRxCount] = p.BeaconRxCount.Value
+		}
 	}
 	if p.PacketMulticastRxCount != nil {
-		v[AttrPacketMulticastRxCount] = *p.PacketMulticastRxCount
+		if p.PacketMulticastRxCount.Null {
+			v[AttrPacketMulticastRxCount] = nil
+		} else {
+			v[AttrPacketMulticastRxCount] = p.PacketMulticastRxCount.Value
+		}
 	}
 	if p.PacketMulticastTxCount != nil {
-		v[AttrPacketMulticastTxCount] = *p.PacketMulticastTxCount
+		if p.PacketMulticastTxCount.Null {
+			v[AttrPacketMulticastTxCount] = nil
+		} else {
+			v[AttrPacketMulticastTxCount] = p.PacketMulticastTxCount.Value
+		}
 	}
 	if p.PacketUnicastRxCount != nil {
-		v[AttrPacketUnicastRxCount] = *p.PacketUnicastRxCount
+		if p.PacketUnicastRxCount.Null {
+			v[AttrPacketUnicastRxCount] = nil
+		} else {
+			v[AttrPacketUnicastRxCount] = p.PacketUnicastRxCount.Value
+		}
 	}
 	if p.PacketUnicastTxCount != nil {
-		v[AttrPacketUnicastTxCount] = *p.PacketUnicastTxCount
+		if p.PacketUnicastTxCount.Null {
+			v[AttrPacketUnicastTxCount] = nil
+		} else {
+			v[AttrPacketUnicastTxCount] = p.PacketUnicastTxCount.Value
+		}
 	}
 	if p.CurrentMaxRate != nil {
-		v[AttrCurrentMaxRate] = *p.CurrentMaxRate
+		if p.CurrentMaxRate.Null {
+			v[AttrCurrentMaxRate] = nil
+		} else {
+			v[AttrCurrentMaxRate] = p.CurrentMaxRate.Value
+		}
 	}
 	if p.OverrunCount != nil {
-		v[AttrOverrunCount] = *p.OverrunCount
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.OverrunCount.Null {
+			v[AttrOverrunCount] = nil
+		} else {
+			v[AttrOverrunCount] = p.OverrunCount.Value
+		}
 	}
 	return v
 }
@@ -384,6 +433,46 @@ func (s *Server) RecordConnectionStatus(data ConnectionStatusEvent) error {
 	return em.EmitEvent(EventConnectionStatus, data)
 }
 
+// Commands selects optional commands of the WiFiNetworkDiagnostics cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	ResetCounts bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.ResetCounts {
+		ids = append(ids, CmdResetCounts)
+	}
+	return ids
+}
+
+// Events selects optional events of the WiFiNetworkDiagnostics cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	Disconnection      bool
+	AssociationFailure bool
+	ConnectionStatus   bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.Disconnection {
+		ids = append(ids, EventDisconnection)
+	}
+	if e.AssociationFailure {
+		ids = append(ids, EventAssociationFailure)
+	}
+	if e.ConnectionStatus {
+		ids = append(ids, EventConnectionStatus)
+	}
+	return ids
+}
+
 // Declare is the declaration of the WiFiNetworkDiagnostics cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -406,10 +495,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -434,8 +523,8 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleResetCounts != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdResetCounts)
 		decl.Attach = d.attach

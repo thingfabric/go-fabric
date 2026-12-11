@@ -81,11 +81,8 @@ type fanState struct {
 }
 
 // setting is a resolved PercentSetting or SpeedSetting: a value, or the
-// attribute's null.
-type setting struct {
-	Null  bool
-	Value uint8
-}
+// attribute's null — the Patch's spec.Nullable, by conversion.
+type setting spec.Nullable[uint8]
 
 // settings is what one FanMode, PercentSetting or SpeedSetting write — or
 // one Step — resolves to under the coupling rules. A nil field is one

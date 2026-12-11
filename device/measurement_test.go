@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	tmdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -33,7 +34,7 @@ func TestAMeasurementIsDeclaredAndSet(t *testing.T) {
 	t.Parallel()
 	lo, hi := int16(-4000), int16(12500)
 	d, err := NewTemperatureSensor(context.Background(), testOptions("t"), tmdef.Declare{
-		Initial: tmdef.Patch{MinMeasuredValue: &lo, MaxMeasuredValue: &hi},
+		Initial: tmdef.Patch{MinMeasuredValue: new(spec.ValueOf(lo)), MaxMeasuredValue: new(spec.ValueOf(hi))},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +43,7 @@ func TestAMeasurementIsDeclaredAndSet(t *testing.T) {
 	var origin contract.Origin
 	temp.OnChanged(func(_ tmdef.State, c contract.Change) { origin = c.Origin })
 	reading := int16(2150)
-	if err := temp.Set(tmdef.Patch{MeasuredValue: &reading}); err != nil {
+	if err := temp.Set(tmdef.Patch{MeasuredValue: new(spec.ValueOf(reading))}); err != nil {
 		t.Fatal(err)
 	}
 	if origin != contract.OriginHostSet {

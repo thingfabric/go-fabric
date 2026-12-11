@@ -84,17 +84,19 @@ func TestTypedServer(t *testing.T) {
 	full := Patch{
 		FanMode:          new(FanModeEnum),
 		FanModeSequence:  new(FanModeSequenceEnum),
-		PercentSetting:   new(uint8),
+		PercentSetting:   new(spec.Nullable[uint8]),
 		PercentCurrent:   new(uint8),
 		SpeedMax:         new(uint8),
-		SpeedSetting:     new(uint8),
+		SpeedSetting:     new(spec.Nullable[uint8]),
 		SpeedCurrent:     new(uint8),
 		RockSupport:      new(RockBitmap),
 		RockSetting:      new(RockBitmap),
 		WindSupport:      new(WindBitmap),
 		WindSetting:      new(WindBitmap),
 		AirflowDirection: new(AirflowDirectionEnum),
-		Null:             []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{PercentSetting: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrPercentSetting]; !ok || v != nil {
+		t.Errorf("the null of PercentSetting is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -106,10 +108,10 @@ func TestTypedServer(t *testing.T) {
 	sample := Patch{
 		FanMode:          spectest.Ptr(FanModeEnum(0)),
 		FanModeSequence:  spectest.Ptr(FanModeSequenceEnum(0)),
-		PercentSetting:   spectest.Ptr(uint8(1)),
+		PercentSetting:   spectest.Ptr(spec.ValueOf(uint8(1))),
 		PercentCurrent:   spectest.Ptr(uint8(1)),
 		SpeedMax:         spectest.Ptr(uint8(1)),
-		SpeedSetting:     spectest.Ptr(uint8(1)),
+		SpeedSetting:     spectest.Ptr(spec.ValueOf(uint8(1))),
 		SpeedCurrent:     spectest.Ptr(uint8(1)),
 		RockSupport:      spectest.Ptr(RockBitmap(1 << 0)),
 		RockSetting:      spectest.Ptr(RockBitmap(1 << 0)),
@@ -132,8 +134,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 12 {
 		t.Errorf("StateFrom(nil): %v absent, want all 12", absent)
 	}
-	if len(values) != 13 {
-		t.Errorf("a patch of every field sets %d values, want 13", len(values))
+	if len(values) != 12 {
+		t.Errorf("a patch of every field sets %d values, want 12", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -170,7 +172,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdStep}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{Step: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdStep {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

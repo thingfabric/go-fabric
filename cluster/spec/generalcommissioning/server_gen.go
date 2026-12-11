@@ -67,22 +67,22 @@ func (st State) Clone() State {
 
 // Patch is a change to the GeneralCommissioning state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	Breadcrumb                   *uint64                     // attribute 0x0000
-	BasicCommissioningInfo       *BasicCommissioningInfo     // attribute 0x0001
-	RegulatoryConfig             *RegulatoryLocationTypeEnum // attribute 0x0002
-	LocationCapability           *RegulatoryLocationTypeEnum // attribute 0x0003
-	SupportsConcurrentConnection *bool                       // attribute 0x0004
-	TcAcceptedVersion            *uint16                     // attribute 0x0005
-	TcMinRequiredVersion         *uint16                     // attribute 0x0006
-	TcAcknowledgements           *uint16                     // attribute 0x0007
-	TcAcknowledgementsRequired   *bool                       // attribute 0x0008
-	TcUpdateDeadline             *uint32                     // attribute 0x0009
-	RecoveryIdentifier           *[]byte                     // attribute 0x000A
-	NetworkRecoveryReason        *NetworkRecoveryReasonEnum  // attribute 0x000B
-	IsCommissioningWithoutPower  *bool                       // attribute 0x000C
-	Null                         []datatype.AttributeID      // attribute ids set to null
+	Breadcrumb                   *uint64                                   // attribute 0x0000
+	BasicCommissioningInfo       *BasicCommissioningInfo                   // attribute 0x0001
+	RegulatoryConfig             *RegulatoryLocationTypeEnum               // attribute 0x0002
+	LocationCapability           *RegulatoryLocationTypeEnum               // attribute 0x0003
+	SupportsConcurrentConnection *bool                                     // attribute 0x0004
+	TcAcceptedVersion            *uint16                                   // attribute 0x0005
+	TcMinRequiredVersion         *uint16                                   // attribute 0x0006
+	TcAcknowledgements           *uint16                                   // attribute 0x0007
+	TcAcknowledgementsRequired   *bool                                     // attribute 0x0008
+	TcUpdateDeadline             *spec.Nullable[uint32]                    // attribute 0x0009
+	RecoveryIdentifier           *[]byte                                   // attribute 0x000A
+	NetworkRecoveryReason        *spec.Nullable[NetworkRecoveryReasonEnum] // attribute 0x000B
+	IsCommissioningWithoutPower  *bool                                     // attribute 0x000C
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -143,7 +143,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.Breadcrumb != nil {
@@ -174,19 +174,24 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrTcAcknowledgementsRequired] = *p.TcAcknowledgementsRequired
 	}
 	if p.TcUpdateDeadline != nil {
-		v[AttrTcUpdateDeadline] = *p.TcUpdateDeadline
+		if p.TcUpdateDeadline.Null {
+			v[AttrTcUpdateDeadline] = nil
+		} else {
+			v[AttrTcUpdateDeadline] = p.TcUpdateDeadline.Value
+		}
 	}
 	if p.RecoveryIdentifier != nil {
 		v[AttrRecoveryIdentifier] = *p.RecoveryIdentifier
 	}
 	if p.NetworkRecoveryReason != nil {
-		v[AttrNetworkRecoveryReason] = *p.NetworkRecoveryReason
+		if p.NetworkRecoveryReason.Null {
+			v[AttrNetworkRecoveryReason] = nil
+		} else {
+			v[AttrNetworkRecoveryReason] = p.NetworkRecoveryReason.Value
+		}
 	}
 	if p.IsCommissioningWithoutPower != nil {
 		v[AttrIsCommissioningWithoutPower] = *p.IsCommissioningWithoutPower
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -299,6 +304,34 @@ func (s *Server) HandleSetTcAcknowledgements(fn func(ctx context.Context, req Se
 	return specserver.Handle(s.Underlying(), CmdSetTcAcknowledgements, fn)
 }
 
+// Commands selects optional commands of the GeneralCommissioning cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	ArmFailSafe           bool
+	SetRegulatoryConfig   bool
+	CommissioningComplete bool
+	SetTcAcknowledgements bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.ArmFailSafe {
+		ids = append(ids, CmdArmFailSafe)
+	}
+	if c.SetRegulatoryConfig {
+		ids = append(ids, CmdSetRegulatoryConfig)
+	}
+	if c.CommissioningComplete {
+		ids = append(ids, CmdCommissioningComplete)
+	}
+	if c.SetTcAcknowledgements {
+		ids = append(ids, CmdSetTcAcknowledgements)
+	}
+	return ids
+}
+
 // Declare is the declaration of the GeneralCommissioning cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -321,7 +354,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -355,7 +388,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleArmFailSafe != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdArmFailSafe)
 		decl.Attach = d.attach

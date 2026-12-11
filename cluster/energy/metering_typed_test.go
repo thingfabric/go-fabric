@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/energy"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
@@ -23,17 +24,17 @@ func TestTypedCommodityMeteringServer(t *testing.T) {
 	}
 	s := commtr.Wrap(srv)
 	one := []commtr.MeteredQuantityStruct{{TariffComponentIds: []uint32{1}, Quantity: 5}}
-	if err := s.Set(commtr.Patch{MeteredQuantity: &one}); !errors.Is(err, energy.ErrMeteringNoMaximum) {
+	if err := s.Set(commtr.Patch{MeteredQuantity: new(spec.ValueOf(one))}); !errors.Is(err, energy.ErrMeteringNoMaximum) {
 		t.Errorf("without a maximum: %v", err)
 	}
-	if err := s.Set(commtr.Patch{MaximumMeteredQuantities: typedPtr(uint16(1)), MeteredQuantity: &one}); err != nil {
+	if err := s.Set(commtr.Patch{MaximumMeteredQuantities: typedPtr(spec.ValueOf(uint16(1))), MeteredQuantity: new(spec.ValueOf(one))}); err != nil {
 		t.Fatal(err)
 	}
 	if st := s.Get(); st.MaximumMeteredQuantities == nil || *st.MaximumMeteredQuantities != 1 || st.MeteredQuantity == nil || len(*st.MeteredQuantity) != 1 {
 		t.Errorf("state %+v", st)
 	}
 	two := []commtr.MeteredQuantityStruct{one[0], one[0]}
-	if err := s.Set(commtr.Patch{MeteredQuantity: &two}); !errors.Is(err, energy.ErrMeteringListLength) {
+	if err := s.Set(commtr.Patch{MeteredQuantity: new(spec.ValueOf(two))}); !errors.Is(err, energy.ErrMeteringListLength) {
 		t.Errorf("two quantities, maximum 1: %v", err)
 	}
 	if err := srv.Handle(0, nil); !errors.Is(err, specserver.ErrNotAccepted) {

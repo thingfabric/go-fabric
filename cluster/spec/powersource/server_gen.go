@@ -152,22 +152,23 @@ func (st State) Clone() State {
 
 // Patch is a change to the PowerSource state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
 	Status                      *PowerSourceStatusEnum     // attribute 0x0000
 	Order                       *uint8                     // attribute 0x0001
 	Description                 *string                    // attribute 0x0002
-	WiredAssessedInputVoltage   *uint32                    // attribute 0x0003
-	WiredAssessedInputFrequency *uint16                    // attribute 0x0004
+	WiredAssessedInputVoltage   *spec.Nullable[uint32]     // attribute 0x0003
+	WiredAssessedInputFrequency *spec.Nullable[uint16]     // attribute 0x0004
 	WiredCurrentType            *WiredCurrentTypeEnum      // attribute 0x0005
-	WiredAssessedCurrent        *uint32                    // attribute 0x0006
+	WiredAssessedCurrent        *spec.Nullable[uint32]     // attribute 0x0006
 	WiredNominalVoltage         *uint32                    // attribute 0x0007
 	WiredMaximumCurrent         *uint32                    // attribute 0x0008
 	WiredPresent                *bool                      // attribute 0x0009
 	ActiveWiredFaults           *[]WiredFaultEnum          // attribute 0x000A
-	BatVoltage                  *uint32                    // attribute 0x000B
-	BatPercentRemaining         *uint8                     // attribute 0x000C
-	BatTimeRemaining            *uint32                    // attribute 0x000D
+	BatVoltage                  *spec.Nullable[uint32]     // attribute 0x000B
+	BatPercentRemaining         *spec.Nullable[uint8]      // attribute 0x000C
+	BatTimeRemaining            *spec.Nullable[uint32]     // attribute 0x000D
 	BatChargeLevel              *BatChargeLevelEnum        // attribute 0x000E
 	BatReplacementNeeded        *bool                      // attribute 0x000F
 	BatReplaceability           *BatReplaceabilityEnum     // attribute 0x0010
@@ -181,12 +182,11 @@ type Patch struct {
 	BatCapacity                 *uint32                    // attribute 0x0018
 	BatQuantity                 *uint8                     // attribute 0x0019
 	BatChargeState              *BatChargeStateEnum        // attribute 0x001A
-	BatTimeToFullCharge         *uint32                    // attribute 0x001B
+	BatTimeToFullCharge         *spec.Nullable[uint32]     // attribute 0x001B
 	BatFunctionalWhileCharging  *bool                      // attribute 0x001C
-	BatChargingCurrent          *uint32                    // attribute 0x001D
+	BatChargingCurrent          *spec.Nullable[uint32]     // attribute 0x001D
 	ActiveBatChargeFaults       *[]BatChargeFaultEnum      // attribute 0x001E
 	EndpointList                *[]datatype.EndpointNumber // attribute 0x001F
-	Null                        []datatype.AttributeID     // attribute ids set to null
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -304,7 +304,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.Status != nil {
@@ -317,16 +317,28 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrDescription] = *p.Description
 	}
 	if p.WiredAssessedInputVoltage != nil {
-		v[AttrWiredAssessedInputVoltage] = *p.WiredAssessedInputVoltage
+		if p.WiredAssessedInputVoltage.Null {
+			v[AttrWiredAssessedInputVoltage] = nil
+		} else {
+			v[AttrWiredAssessedInputVoltage] = p.WiredAssessedInputVoltage.Value
+		}
 	}
 	if p.WiredAssessedInputFrequency != nil {
-		v[AttrWiredAssessedInputFrequency] = *p.WiredAssessedInputFrequency
+		if p.WiredAssessedInputFrequency.Null {
+			v[AttrWiredAssessedInputFrequency] = nil
+		} else {
+			v[AttrWiredAssessedInputFrequency] = p.WiredAssessedInputFrequency.Value
+		}
 	}
 	if p.WiredCurrentType != nil {
 		v[AttrWiredCurrentType] = *p.WiredCurrentType
 	}
 	if p.WiredAssessedCurrent != nil {
-		v[AttrWiredAssessedCurrent] = *p.WiredAssessedCurrent
+		if p.WiredAssessedCurrent.Null {
+			v[AttrWiredAssessedCurrent] = nil
+		} else {
+			v[AttrWiredAssessedCurrent] = p.WiredAssessedCurrent.Value
+		}
 	}
 	if p.WiredNominalVoltage != nil {
 		v[AttrWiredNominalVoltage] = *p.WiredNominalVoltage
@@ -341,13 +353,25 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrActiveWiredFaults] = *p.ActiveWiredFaults
 	}
 	if p.BatVoltage != nil {
-		v[AttrBatVoltage] = *p.BatVoltage
+		if p.BatVoltage.Null {
+			v[AttrBatVoltage] = nil
+		} else {
+			v[AttrBatVoltage] = p.BatVoltage.Value
+		}
 	}
 	if p.BatPercentRemaining != nil {
-		v[AttrBatPercentRemaining] = *p.BatPercentRemaining
+		if p.BatPercentRemaining.Null {
+			v[AttrBatPercentRemaining] = nil
+		} else {
+			v[AttrBatPercentRemaining] = p.BatPercentRemaining.Value
+		}
 	}
 	if p.BatTimeRemaining != nil {
-		v[AttrBatTimeRemaining] = *p.BatTimeRemaining
+		if p.BatTimeRemaining.Null {
+			v[AttrBatTimeRemaining] = nil
+		} else {
+			v[AttrBatTimeRemaining] = p.BatTimeRemaining.Value
+		}
 	}
 	if p.BatChargeLevel != nil {
 		v[AttrBatChargeLevel] = *p.BatChargeLevel
@@ -389,22 +413,27 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrBatChargeState] = *p.BatChargeState
 	}
 	if p.BatTimeToFullCharge != nil {
-		v[AttrBatTimeToFullCharge] = *p.BatTimeToFullCharge
+		if p.BatTimeToFullCharge.Null {
+			v[AttrBatTimeToFullCharge] = nil
+		} else {
+			v[AttrBatTimeToFullCharge] = p.BatTimeToFullCharge.Value
+		}
 	}
 	if p.BatFunctionalWhileCharging != nil {
 		v[AttrBatFunctionalWhileCharging] = *p.BatFunctionalWhileCharging
 	}
 	if p.BatChargingCurrent != nil {
-		v[AttrBatChargingCurrent] = *p.BatChargingCurrent
+		if p.BatChargingCurrent.Null {
+			v[AttrBatChargingCurrent] = nil
+		} else {
+			v[AttrBatChargingCurrent] = p.BatChargingCurrent.Value
+		}
 	}
 	if p.ActiveBatChargeFaults != nil {
 		v[AttrActiveBatChargeFaults] = *p.ActiveBatChargeFaults
 	}
 	if p.EndpointList != nil {
 		v[AttrEndpointList] = *p.EndpointList
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -517,6 +546,30 @@ func (s *Server) RecordBatChargeFaultChange(data BatChargeFaultChangeEvent) erro
 	return em.EmitEvent(EventBatChargeFaultChange, data)
 }
 
+// Events selects optional events of the PowerSource cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	WiredFaultChange     bool
+	BatFaultChange       bool
+	BatChargeFaultChange bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.WiredFaultChange {
+		ids = append(ids, EventWiredFaultChange)
+	}
+	if e.BatFaultChange {
+		ids = append(ids, EventBatFaultChange)
+	}
+	if e.BatChargeFaultChange {
+		ids = append(ids, EventBatChargeFaultChange)
+	}
+	return ids
+}
+
 // Declare is the declaration of the PowerSource cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -534,7 +587,7 @@ type Declare struct {
 	NoFeatures bool
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -556,7 +609,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.NoFeatures && d.Features != 0 {
 		decl.Attach = func(contract.ClusterServer) error {
 			return errors.New(Name + ": Declare sets both NoFeatures and Features")

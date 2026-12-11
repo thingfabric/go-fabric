@@ -108,13 +108,15 @@ func TestTypedServer(t *testing.T) {
 		ScanMaxTimeSeconds:      new(uint8),
 		ConnectMaxTimeSeconds:   new(uint8),
 		InterfaceEnabled:        new(bool),
-		LastNetworkingStatus:    new(NetworkCommissioningStatusEnum),
-		LastNetworkId:           new([]byte),
-		LastConnectErrorValue:   new(int32),
+		LastNetworkingStatus:    new(spec.Nullable[NetworkCommissioningStatusEnum]),
+		LastNetworkId:           new(spec.Nullable[[]byte]),
+		LastConnectErrorValue:   new(spec.Nullable[int32]),
 		SupportedWiFiBands:      new([]WiFiBandEnum),
 		SupportedThreadFeatures: new(ThreadCapabilitiesBitmap),
 		ThreadVersion:           new(uint16),
-		Null:                    []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{LastNetworkingStatus: spectest.Ptr(spec.NullOf[NetworkCommissioningStatusEnum]())}).AttributeValues()[AttrLastNetworkingStatus]; !ok || v != nil {
+		t.Errorf("the null of LastNetworkingStatus is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -129,9 +131,9 @@ func TestTypedServer(t *testing.T) {
 		ScanMaxTimeSeconds:      spectest.Ptr(uint8(1)),
 		ConnectMaxTimeSeconds:   spectest.Ptr(uint8(1)),
 		InterfaceEnabled:        spectest.Ptr(true),
-		LastNetworkingStatus:    spectest.Ptr(NetworkCommissioningStatusEnum(0)),
-		LastNetworkId:           spectest.Ptr([]byte{1}),
-		LastConnectErrorValue:   spectest.Ptr(int32(1)),
+		LastNetworkingStatus:    spectest.Ptr(spec.ValueOf(NetworkCommissioningStatusEnum(0))),
+		LastNetworkId:           spectest.Ptr(spec.ValueOf([]byte{1})),
+		LastConnectErrorValue:   spectest.Ptr(spec.ValueOf(int32(1))),
 		SupportedWiFiBands:      spectest.Ptr([]WiFiBandEnum{WiFiBandEnum(0)}),
 		SupportedThreadFeatures: spectest.Ptr(ThreadCapabilitiesBitmap(1 << 0)),
 		ThreadVersion:           spectest.Ptr(uint16(1)),
@@ -151,8 +153,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 11 {
 		t.Errorf("StateFrom(nil): %v absent, want all 11", absent)
 	}
-	if len(values) != 12 {
-		t.Errorf("a patch of every field sets %d values, want 12", len(values))
+	if len(values) != 11 {
+		t.Errorf("a patch of every field sets %d values, want 11", len(values))
 	}
 	if _, ok := values[AttrNetworks].(spec.List[NetworkInfoStruct]); !ok {
 		t.Errorf("Networks is stored as %T, want its spec.List", values[AttrNetworks])
@@ -234,7 +236,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdScanNetworks}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{ScanNetworks: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdScanNetworks {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

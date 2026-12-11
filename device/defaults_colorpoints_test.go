@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/light"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -25,7 +26,7 @@ func TestColorControlDefaultServesColorPoints(t *testing.T) {
 	d, err := NewExtendedColorLight(context.Background(), testOptions("colorpoints"), ccdef.Declare{
 		Features: ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		Initial: ccdef.Patch{
-			Primary1X: &x1, Primary1Y: &y1, Primary1Intensity: &in, Primary2X: &x2, Primary2Y: &y2,
+			Primary1X: &x1, Primary1Y: &y1, Primary1Intensity: new(spec.ValueOf(in)), Primary2X: &x2, Primary2Y: &y2,
 			WhitePointX: &wx, WhitePointY: &wy, ColorPointRx: &x1, ColorPointRy: &y1,
 		},
 	})

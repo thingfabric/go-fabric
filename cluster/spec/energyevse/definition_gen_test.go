@@ -106,30 +106,32 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		State:                    new(StateEnum),
+		State:                    new(spec.Nullable[StateEnum]),
 		SupplyState:              new(SupplyStateEnum),
 		FaultState:               new(FaultStateEnum),
-		ChargingEnabledUntil:     new(uint32),
-		DischargingEnabledUntil:  new(uint32),
+		ChargingEnabledUntil:     new(spec.Nullable[uint32]),
+		DischargingEnabledUntil:  new(spec.Nullable[uint32]),
 		CircuitCapacity:          new(int64),
 		MinimumChargeCurrent:     new(int64),
 		MaximumChargeCurrent:     new(int64),
 		MaximumDischargeCurrent:  new(int64),
 		UserMaximumChargeCurrent: new(int64),
 		RandomizationDelayWindow: new(uint32),
-		NextChargeStartTime:      new(uint32),
-		NextChargeTargetTime:     new(uint32),
-		NextChargeRequiredEnergy: new(int64),
-		NextChargeTargetSoC:      new(uint8),
-		ApproximateEvEfficiency:  new(uint16),
-		StateOfCharge:            new(uint8),
-		BatteryCapacity:          new(int64),
-		VehicleId:                new(string),
-		SessionId:                new(uint32),
-		SessionDuration:          new(uint32),
-		SessionEnergyCharged:     new(int64),
-		SessionEnergyDischarged:  new(int64),
-		Null:                     []datatype.AttributeID{0xFFFFFFFF},
+		NextChargeStartTime:      new(spec.Nullable[uint32]),
+		NextChargeTargetTime:     new(spec.Nullable[uint32]),
+		NextChargeRequiredEnergy: new(spec.Nullable[int64]),
+		NextChargeTargetSoC:      new(spec.Nullable[uint8]),
+		ApproximateEvEfficiency:  new(spec.Nullable[uint16]),
+		StateOfCharge:            new(spec.Nullable[uint8]),
+		BatteryCapacity:          new(spec.Nullable[int64]),
+		VehicleId:                new(spec.Nullable[string]),
+		SessionId:                new(spec.Nullable[uint32]),
+		SessionDuration:          new(spec.Nullable[uint32]),
+		SessionEnergyCharged:     new(spec.Nullable[int64]),
+		SessionEnergyDischarged:  new(spec.Nullable[int64]),
+	}
+	if v, ok := (Patch{State: spectest.Ptr(spec.NullOf[StateEnum]())}).AttributeValues()[AttrState]; !ok || v != nil {
+		t.Errorf("the null of State is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -139,29 +141,29 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		State:                    spectest.Ptr(StateEnum(0)),
+		State:                    spectest.Ptr(spec.ValueOf(StateEnum(0))),
 		SupplyState:              spectest.Ptr(SupplyStateEnum(0)),
 		FaultState:               spectest.Ptr(FaultStateEnum(0)),
-		ChargingEnabledUntil:     spectest.Ptr(uint32(1)),
-		DischargingEnabledUntil:  spectest.Ptr(uint32(1)),
+		ChargingEnabledUntil:     spectest.Ptr(spec.ValueOf(uint32(1))),
+		DischargingEnabledUntil:  spectest.Ptr(spec.ValueOf(uint32(1))),
 		CircuitCapacity:          spectest.Ptr(int64(1)),
 		MinimumChargeCurrent:     spectest.Ptr(int64(1)),
 		MaximumChargeCurrent:     spectest.Ptr(int64(1)),
 		MaximumDischargeCurrent:  spectest.Ptr(int64(1)),
 		UserMaximumChargeCurrent: spectest.Ptr(int64(1)),
 		RandomizationDelayWindow: spectest.Ptr(uint32(1)),
-		NextChargeStartTime:      spectest.Ptr(uint32(1)),
-		NextChargeTargetTime:     spectest.Ptr(uint32(1)),
-		NextChargeRequiredEnergy: spectest.Ptr(int64(1)),
-		NextChargeTargetSoC:      spectest.Ptr(uint8(1)),
-		ApproximateEvEfficiency:  spectest.Ptr(uint16(1)),
-		StateOfCharge:            spectest.Ptr(uint8(1)),
-		BatteryCapacity:          spectest.Ptr(int64(1)),
-		VehicleId:                spectest.Ptr("x"),
-		SessionId:                spectest.Ptr(uint32(1)),
-		SessionDuration:          spectest.Ptr(uint32(1)),
-		SessionEnergyCharged:     spectest.Ptr(int64(1)),
-		SessionEnergyDischarged:  spectest.Ptr(int64(1)),
+		NextChargeStartTime:      spectest.Ptr(spec.ValueOf(uint32(1))),
+		NextChargeTargetTime:     spectest.Ptr(spec.ValueOf(uint32(1))),
+		NextChargeRequiredEnergy: spectest.Ptr(spec.ValueOf(int64(1))),
+		NextChargeTargetSoC:      spectest.Ptr(spec.ValueOf(uint8(1))),
+		ApproximateEvEfficiency:  spectest.Ptr(spec.ValueOf(uint16(1))),
+		StateOfCharge:            spectest.Ptr(spec.ValueOf(uint8(1))),
+		BatteryCapacity:          spectest.Ptr(spec.ValueOf(int64(1))),
+		VehicleId:                spectest.Ptr(spec.ValueOf("x")),
+		SessionId:                spectest.Ptr(spec.ValueOf(uint32(1))),
+		SessionDuration:          spectest.Ptr(spec.ValueOf(uint32(1))),
+		SessionEnergyCharged:     spectest.Ptr(spec.ValueOf(int64(1))),
+		SessionEnergyDischarged:  spectest.Ptr(spec.ValueOf(int64(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -178,8 +180,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 23 {
 		t.Errorf("StateFrom(nil): %v absent, want all 23", absent)
 	}
-	if len(values) != 24 {
-		t.Errorf("a patch of every field sets %d values, want 24", len(values))
+	if len(values) != 23 {
+		t.Errorf("a patch of every field sets %d values, want 23", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -263,10 +265,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 7 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdDisable}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{Disable: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdDisable {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventEvConnected}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{EvConnected: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventEvConnected {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

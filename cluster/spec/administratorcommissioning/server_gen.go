@@ -49,12 +49,12 @@ func (st State) Clone() State {
 
 // Patch is a change to the AdministratorCommissioning state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	WindowStatus     *CommissioningWindowStatusEnum // attribute 0x0000
-	AdminFabricIndex *datatype.FabricIndex          // attribute 0x0001
-	AdminVendorId    *datatype.VendorID             // attribute 0x0002
-	Null             []datatype.AttributeID         // attribute ids set to null
+	WindowStatus     *CommissioningWindowStatusEnum       // attribute 0x0000
+	AdminFabricIndex *spec.Nullable[datatype.FabricIndex] // attribute 0x0001
+	AdminVendorId    *spec.Nullable[datatype.VendorID]    // attribute 0x0002
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -85,20 +85,25 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.WindowStatus != nil {
 		v[AttrWindowStatus] = *p.WindowStatus
 	}
 	if p.AdminFabricIndex != nil {
-		v[AttrAdminFabricIndex] = *p.AdminFabricIndex
+		if p.AdminFabricIndex.Null {
+			v[AttrAdminFabricIndex] = nil
+		} else {
+			v[AttrAdminFabricIndex] = p.AdminFabricIndex.Value
+		}
 	}
 	if p.AdminVendorId != nil {
-		v[AttrAdminVendorId] = *p.AdminVendorId
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.AdminVendorId.Null {
+			v[AttrAdminVendorId] = nil
+		} else {
+			v[AttrAdminVendorId] = p.AdminVendorId.Value
+		}
 	}
 	return v
 }
@@ -202,6 +207,30 @@ func (s *Server) HandleRevokeCommissioning(fn func(ctx context.Context, req Revo
 	return specserver.Handle(s.Underlying(), CmdRevokeCommissioning, fn)
 }
 
+// Commands selects optional commands of the AdministratorCommissioning cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	OpenCommissioningWindow      bool
+	OpenBasicCommissioningWindow bool
+	RevokeCommissioning          bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.OpenCommissioningWindow {
+		ids = append(ids, CmdOpenCommissioningWindow)
+	}
+	if c.OpenBasicCommissioningWindow {
+		ids = append(ids, CmdOpenBasicCommissioningWindow)
+	}
+	if c.RevokeCommissioning {
+		ids = append(ids, CmdRevokeCommissioning)
+	}
+	return ids
+}
+
 // Declare is the declaration of the AdministratorCommissioning cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -224,7 +253,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -255,7 +284,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleOpenCommissioningWindow != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdOpenCommissioningWindow)
 		decl.Attach = d.attach

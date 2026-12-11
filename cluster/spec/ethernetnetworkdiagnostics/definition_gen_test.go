@@ -76,16 +76,18 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		PhyRate:        new(PHYRateEnum),
-		FullDuplex:     new(bool),
+		PhyRate:        new(spec.Nullable[PHYRateEnum]),
+		FullDuplex:     new(spec.Nullable[bool]),
 		PacketRxCount:  new(uint64),
 		PacketTxCount:  new(uint64),
 		TxErrCount:     new(uint64),
 		CollisionCount: new(uint64),
 		OverrunCount:   new(uint64),
-		CarrierDetect:  new(bool),
+		CarrierDetect:  new(spec.Nullable[bool]),
 		TimeSinceReset: new(uint64),
-		Null:           []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{PhyRate: spectest.Ptr(spec.NullOf[PHYRateEnum]())}).AttributeValues()[AttrPhyRate]; !ok || v != nil {
+		t.Errorf("the null of PhyRate is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -95,14 +97,14 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		PhyRate:        spectest.Ptr(PHYRateEnum(0)),
-		FullDuplex:     spectest.Ptr(true),
+		PhyRate:        spectest.Ptr(spec.ValueOf(PHYRateEnum(0))),
+		FullDuplex:     spectest.Ptr(spec.ValueOf(true)),
 		PacketRxCount:  spectest.Ptr(uint64(1)),
 		PacketTxCount:  spectest.Ptr(uint64(1)),
 		TxErrCount:     spectest.Ptr(uint64(1)),
 		CollisionCount: spectest.Ptr(uint64(1)),
 		OverrunCount:   spectest.Ptr(uint64(1)),
-		CarrierDetect:  spectest.Ptr(true),
+		CarrierDetect:  spectest.Ptr(spec.ValueOf(true)),
 		TimeSinceReset: spectest.Ptr(uint64(1)),
 	}
 	stored := sample.AttributeValues()
@@ -120,8 +122,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 9 {
 		t.Errorf("StateFrom(nil): %v absent, want all 9", absent)
 	}
-	if len(values) != 10 {
-		t.Errorf("a patch of every field sets %d values, want 10", len(values))
+	if len(values) != 9 {
+		t.Errorf("a patch of every field sets %d values, want 9", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -156,7 +158,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdResetCounts}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{ResetCounts: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdResetCounts {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

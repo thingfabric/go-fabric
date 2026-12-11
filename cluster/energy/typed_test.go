@@ -38,7 +38,7 @@ func TestTypedCommodityPriceServer(t *testing.T) {
 	defer s.OnChanged(func(cp.State, contract.Change) { changes++ })()
 
 	price := cp.CommodityPriceStruct{PeriodStart: 10, PeriodEnd: spec.NullOf[uint32](), Price: typedPtr(int64(25))}
-	if err := s.Set(cp.Patch{CurrentPrice: &price, TariffUnit: typedPtr(cp.TariffUnitKVAh)}); err != nil {
+	if err := s.Set(cp.Patch{CurrentPrice: new(spec.ValueOf(price)), TariffUnit: typedPtr(cp.TariffUnitKVAh)}); err != nil {
 		t.Fatal(err)
 	}
 	if got := srv.CurrentPrice(); got == nil || *got.Price != 25 || s.Get().TariffUnit != cp.TariffUnitKVAh || changes == 0 {
@@ -48,7 +48,7 @@ func TestTypedCommodityPriceServer(t *testing.T) {
 		t.Errorf("events %+v", evs)
 	}
 	// Neither Price nor PriceLevel: refused, the TariffUnit with it.
-	if err := s.Set(cp.Patch{CurrentPrice: &cp.CommodityPriceStruct{PeriodEnd: spec.NullOf[uint32]()}, TariffUnit: typedPtr(cp.TariffUnitKWh)}); err == nil || s.Get().TariffUnit != cp.TariffUnitKVAh {
+	if err := s.Set(cp.Patch{CurrentPrice: new(spec.ValueOf(cp.CommodityPriceStruct{PeriodEnd: spec.NullOf[uint32]()})), TariffUnit: typedPtr(cp.TariffUnitKWh)}); err == nil || s.Get().TariffUnit != cp.TariffUnitKVAh {
 		t.Errorf("a refused patch: %v, TariffUnit %v", err, s.Get().TariffUnit)
 	}
 
@@ -87,7 +87,7 @@ func TestTypedGridConditionsServer(t *testing.T) {
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
 	s := egc.Wrap(srv)
 	c := egc.ElectricalGridConditionsStruct{PeriodStart: 1, PeriodEnd: spec.NullOf[uint32](), GridCarbonLevel: egc.ThreeLevelHigh}
-	if err := s.Set(egc.Patch{CurrentConditions: &c, LocalGenerationAvailable: typedPtr(true)}); err != nil {
+	if err := s.Set(egc.Patch{CurrentConditions: new(spec.ValueOf(c)), LocalGenerationAvailable: typedPtr(spec.ValueOf(true))}); err != nil {
 		t.Fatal(err)
 	}
 	if st := s.Get(); st.LocalGenerationAvailable == nil || !*st.LocalGenerationAvailable || st.CurrentConditions == nil {
@@ -98,7 +98,7 @@ func TestTypedGridConditionsServer(t *testing.T) {
 	}
 	bad := c
 	bad.LocalCarbonLevel = 7
-	if err := s.Set(egc.Patch{CurrentConditions: &bad}); err == nil {
+	if err := s.Set(egc.Patch{CurrentConditions: new(spec.ValueOf(bad))}); err == nil {
 		t.Error("a carbon level outside the enum was set")
 	}
 	if err := srv.Handle(0, nil); !errors.Is(err, specserver.ErrNotAccepted) {

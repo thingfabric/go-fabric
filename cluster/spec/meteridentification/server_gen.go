@@ -72,14 +72,14 @@ func (st State) Clone() State {
 
 // Patch is a change to the MeterIdentification state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	MeterType         *MeterTypeEnum         // attribute 0x0000
-	PointOfDelivery   *string                // attribute 0x0001
-	MeterSerialNumber *string                // attribute 0x0002
-	ProtocolVersion   *string                // attribute 0x0003
-	PowerThreshold    *PowerThresholdStruct  // attribute 0x0004
-	Null              []datatype.AttributeID // attribute ids set to null
+	MeterType         *spec.Nullable[MeterTypeEnum]        // attribute 0x0000
+	PointOfDelivery   *spec.Nullable[string]               // attribute 0x0001
+	MeterSerialNumber *spec.Nullable[string]               // attribute 0x0002
+	ProtocolVersion   *spec.Nullable[string]               // attribute 0x0003
+	PowerThreshold    *spec.Nullable[PowerThresholdStruct] // attribute 0x0004
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -116,26 +116,43 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.MeterType != nil {
-		v[AttrMeterType] = *p.MeterType
+		if p.MeterType.Null {
+			v[AttrMeterType] = nil
+		} else {
+			v[AttrMeterType] = p.MeterType.Value
+		}
 	}
 	if p.PointOfDelivery != nil {
-		v[AttrPointOfDelivery] = *p.PointOfDelivery
+		if p.PointOfDelivery.Null {
+			v[AttrPointOfDelivery] = nil
+		} else {
+			v[AttrPointOfDelivery] = p.PointOfDelivery.Value
+		}
 	}
 	if p.MeterSerialNumber != nil {
-		v[AttrMeterSerialNumber] = *p.MeterSerialNumber
+		if p.MeterSerialNumber.Null {
+			v[AttrMeterSerialNumber] = nil
+		} else {
+			v[AttrMeterSerialNumber] = p.MeterSerialNumber.Value
+		}
 	}
 	if p.ProtocolVersion != nil {
-		v[AttrProtocolVersion] = *p.ProtocolVersion
+		if p.ProtocolVersion.Null {
+			v[AttrProtocolVersion] = nil
+		} else {
+			v[AttrProtocolVersion] = p.ProtocolVersion.Value
+		}
 	}
 	if p.PowerThreshold != nil {
-		v[AttrPowerThreshold] = *p.PowerThreshold
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.PowerThreshold.Null {
+			v[AttrPowerThreshold] = nil
+		} else {
+			v[AttrPowerThreshold] = p.PowerThreshold.Value
+		}
 	}
 	return v
 }

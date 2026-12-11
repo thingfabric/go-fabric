@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/media"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
 	launcherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
@@ -173,7 +174,7 @@ func TestChangesOrigin(t *testing.T) {
 			})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
-				return channeldef.Wrap(srv).Set(channeldef.Patch{CurrentChannel: &list[1]})
+				return channeldef.Wrap(srv).Set(channeldef.Patch{CurrentChannel: new(spec.ValueOf(list[1]))})
 			})},
 			spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: invokeOK(channeldef.CmdSkipChannel, channeldef.SkipChannelRequest{Count: 1})},
 			refusedWrite(channeldef.AttrChannelList, []channeldef.ChannelInfoStruct{}),

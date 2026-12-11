@@ -54,7 +54,7 @@ func TestTypedReadsConsumer(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Hall light"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(true)}},
-		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(uint8(10))}})
+		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(10)))}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestTypedReadsConsumer(t *testing.T) {
 		thermostatdef.Declare{
 			Features: thermostatdef.FeatureHeating,
 			Initial: thermostatdef.Patch{
-				LocalTemperature:        new(int16(1950)),
+				LocalTemperature:        new(spec.ValueOf(int16(1950))),
 				OccupiedHeatingSetpoint: new(int16(2000)),
 			},
 			Sink: heat,
@@ -126,7 +126,7 @@ func TestTypedReadsConsumer(t *testing.T) {
 	// in the generated types.
 	if err := dev.Act(func(*node.Node) error {
 		return errors.Join(light.OnOff().Set(onoffdef.Patch{OnOff: new(false)}),
-			light.LevelControl().Set(levelcontroldef.Patch{CurrentLevel: new(uint8(20))}))
+			light.LevelControl().Set(levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(20)))}))
 	}); err != nil {
 		t.Fatal(err)
 	}

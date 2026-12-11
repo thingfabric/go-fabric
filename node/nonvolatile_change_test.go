@@ -336,7 +336,7 @@ func TestNonVolatileHostRootServerIsTheHosts(t *testing.T) {
 		t.Helper()
 		srv, err := specserver.New(fancontroldef.Definition, specserver.Selection{}, specserver.Config{Initial: fancontroldef.Patch{
 			FanMode: new(fancontroldef.FanModeEnum), FanModeSequence: new(fancontroldef.FanModeSequenceEnum),
-			PercentCurrent: new(uint8), Null: []datatype.AttributeID{fancontroldef.AttrPercentSetting},
+			PercentCurrent: new(uint8), PercentSetting: new(spec.NullOf[uint8]()),
 		}.AttributeValues()})
 		if err != nil {
 			t.Fatal(err)

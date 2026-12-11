@@ -39,7 +39,7 @@ func TestTypedFanServer(t *testing.T) {
 	if err := s.Set(fandef.Patch{FanMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set FanMode: %v, want ErrNotHeld", err)
 	}
-	if err := s.Set(fandef.Patch{PercentSetting: u8(150)}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.Set(fandef.Patch{PercentSetting: new(spec.NullableOf(u8(150)))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("Set PercentSetting 150: %v, want ErrInvalidValue", err)
 	}
 	if err := s.Set(fandef.Patch{}); err != nil {

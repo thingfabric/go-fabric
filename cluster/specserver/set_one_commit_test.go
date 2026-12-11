@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -69,7 +70,7 @@ func TestTxIsOneCommit(t *testing.T) {
 	if got, _ := told(); len(got) != 0 {
 		t.Errorf("a Set collected in the host set was told before the close: %v", got)
 	}
-	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{LastChangedTime: new(uint32(5))}); err != nil {
+	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{LastChangedTime: new(spec.ValueOf(uint32(5)))}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.MarkChanged(hepa.AttrChangeIndication); err != nil {

@@ -79,10 +79,12 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		LocalGenerationAvailable: new(bool),
-		CurrentConditions:        new(ElectricalGridConditionsStruct),
+		LocalGenerationAvailable: new(spec.Nullable[bool]),
+		CurrentConditions:        new(spec.Nullable[ElectricalGridConditionsStruct]),
 		ForecastConditions:       new([]ElectricalGridConditionsStruct),
-		Null:                     []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{LocalGenerationAvailable: spectest.Ptr(spec.NullOf[bool]())}).AttributeValues()[AttrLocalGenerationAvailable]; !ok || v != nil {
+		t.Errorf("the null of LocalGenerationAvailable is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -92,8 +94,8 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		LocalGenerationAvailable: spectest.Ptr(true),
-		CurrentConditions:        spectest.Ptr(ElectricalGridConditionsStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), GridCarbonIntensity: int16(1), GridCarbonLevel: ThreeLevelEnum(0), LocalCarbonIntensity: int16(1), LocalCarbonLevel: ThreeLevelEnum(0)}),
+		LocalGenerationAvailable: spectest.Ptr(spec.ValueOf(true)),
+		CurrentConditions:        spectest.Ptr(spec.ValueOf(ElectricalGridConditionsStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), GridCarbonIntensity: int16(1), GridCarbonLevel: ThreeLevelEnum(0), LocalCarbonIntensity: int16(1), LocalCarbonLevel: ThreeLevelEnum(0)})),
 		ForecastConditions:       spectest.Ptr([]ElectricalGridConditionsStruct{ElectricalGridConditionsStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), GridCarbonIntensity: int16(1), GridCarbonLevel: ThreeLevelEnum(0), LocalCarbonIntensity: int16(1), LocalCarbonLevel: ThreeLevelEnum(0)}}),
 	}
 	stored := sample.AttributeValues()
@@ -111,8 +113,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 3 {
 		t.Errorf("StateFrom(nil): %v absent, want all 3", absent)
 	}
-	if len(values) != 4 {
-		t.Errorf("a patch of every field sets %d values, want 4", len(values))
+	if len(values) != 3 {
+		t.Errorf("a patch of every field sets %d values, want 3", len(values))
 	}
 	if _, ok := values[AttrForecastConditions].(spec.List[ElectricalGridConditionsStruct]); !ok {
 		t.Errorf("ForecastConditions is stored as %T, want its spec.List", values[AttrForecastConditions])
@@ -145,7 +147,7 @@ func TestTypedServer(t *testing.T) {
 	if err := decl.Attach(srv); err != nil {
 		t.Error(err)
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventCurrentConditionsChanged}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{CurrentConditionsChanged: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventCurrentConditionsChanged {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

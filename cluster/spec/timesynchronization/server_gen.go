@@ -91,22 +91,22 @@ func (st State) Clone() State {
 
 // Patch is a change to the TimeSynchronization state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	UtcTime              *uint64                  // attribute 0x0000
-	Granularity          *GranularityEnum         // attribute 0x0001
-	TimeSource           *TimeSourceEnum          // attribute 0x0002
-	TrustedTimeSource    *TrustedTimeSourceStruct // attribute 0x0003
-	DefaultNtp           *string                  // attribute 0x0004
-	TimeZone             *[]TimeZoneStruct        // attribute 0x0005
-	DstOffset            *[]DSTOffsetStruct       // attribute 0x0006
-	LocalTime            *uint64                  // attribute 0x0007
-	TimeZoneDatabase     *TimeZoneDatabaseEnum    // attribute 0x0008
-	NtpServerAvailable   *bool                    // attribute 0x0009
-	TimeZoneListMaxSize  *uint8                   // attribute 0x000A
-	DstOffsetListMaxSize *uint8                   // attribute 0x000B
-	SupportsDnsResolve   *bool                    // attribute 0x000C
-	Null                 []datatype.AttributeID   // attribute ids set to null
+	UtcTime              *spec.Nullable[uint64]                  // attribute 0x0000
+	Granularity          *GranularityEnum                        // attribute 0x0001
+	TimeSource           *TimeSourceEnum                         // attribute 0x0002
+	TrustedTimeSource    *spec.Nullable[TrustedTimeSourceStruct] // attribute 0x0003
+	DefaultNtp           *spec.Nullable[string]                  // attribute 0x0004
+	TimeZone             *[]TimeZoneStruct                       // attribute 0x0005
+	DstOffset            *[]DSTOffsetStruct                      // attribute 0x0006
+	LocalTime            *spec.Nullable[uint64]                  // attribute 0x0007
+	TimeZoneDatabase     *TimeZoneDatabaseEnum                   // attribute 0x0008
+	NtpServerAvailable   *bool                                   // attribute 0x0009
+	TimeZoneListMaxSize  *uint8                                  // attribute 0x000A
+	DstOffsetListMaxSize *uint8                                  // attribute 0x000B
+	SupportsDnsResolve   *bool                                   // attribute 0x000C
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -167,11 +167,15 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.UtcTime != nil {
-		v[AttrUtcTime] = *p.UtcTime
+		if p.UtcTime.Null {
+			v[AttrUtcTime] = nil
+		} else {
+			v[AttrUtcTime] = p.UtcTime.Value
+		}
 	}
 	if p.Granularity != nil {
 		v[AttrGranularity] = *p.Granularity
@@ -180,10 +184,18 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrTimeSource] = *p.TimeSource
 	}
 	if p.TrustedTimeSource != nil {
-		v[AttrTrustedTimeSource] = *p.TrustedTimeSource
+		if p.TrustedTimeSource.Null {
+			v[AttrTrustedTimeSource] = nil
+		} else {
+			v[AttrTrustedTimeSource] = p.TrustedTimeSource.Value
+		}
 	}
 	if p.DefaultNtp != nil {
-		v[AttrDefaultNtp] = *p.DefaultNtp
+		if p.DefaultNtp.Null {
+			v[AttrDefaultNtp] = nil
+		} else {
+			v[AttrDefaultNtp] = p.DefaultNtp.Value
+		}
 	}
 	if p.TimeZone != nil {
 		v[AttrTimeZone] = spec.List[TimeZoneStruct](*p.TimeZone)
@@ -192,7 +204,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrDstOffset] = spec.List[DSTOffsetStruct](*p.DstOffset)
 	}
 	if p.LocalTime != nil {
-		v[AttrLocalTime] = *p.LocalTime
+		if p.LocalTime.Null {
+			v[AttrLocalTime] = nil
+		} else {
+			v[AttrLocalTime] = p.LocalTime.Value
+		}
 	}
 	if p.TimeZoneDatabase != nil {
 		v[AttrTimeZoneDatabase] = *p.TimeZoneDatabase
@@ -208,9 +224,6 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	}
 	if p.SupportsDnsResolve != nil {
 		v[AttrSupportsDnsResolve] = *p.SupportsDnsResolve
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -392,6 +405,70 @@ func (s *Server) RecordMissingTrustedTimeSource(data MissingTrustedTimeSourceEve
 	return em.EmitEvent(EventMissingTrustedTimeSource, data)
 }
 
+// Commands selects optional commands of the TimeSynchronization cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	SetUtcTime           bool
+	SetTrustedTimeSource bool
+	SetTimeZone          bool
+	SetDstOffset         bool
+	SetDefaultNtp        bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.SetUtcTime {
+		ids = append(ids, CmdSetUtcTime)
+	}
+	if c.SetTrustedTimeSource {
+		ids = append(ids, CmdSetTrustedTimeSource)
+	}
+	if c.SetTimeZone {
+		ids = append(ids, CmdSetTimeZone)
+	}
+	if c.SetDstOffset {
+		ids = append(ids, CmdSetDstOffset)
+	}
+	if c.SetDefaultNtp {
+		ids = append(ids, CmdSetDefaultNtp)
+	}
+	return ids
+}
+
+// Events selects optional events of the TimeSynchronization cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	DstTableEmpty            bool
+	DstStatus                bool
+	TimeZoneStatus           bool
+	TimeFailure              bool
+	MissingTrustedTimeSource bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.DstTableEmpty {
+		ids = append(ids, EventDstTableEmpty)
+	}
+	if e.DstStatus {
+		ids = append(ids, EventDstStatus)
+	}
+	if e.TimeZoneStatus {
+		ids = append(ids, EventTimeZoneStatus)
+	}
+	if e.TimeFailure {
+		ids = append(ids, EventTimeFailure)
+	}
+	if e.MissingTrustedTimeSource {
+		ids = append(ids, EventMissingTrustedTimeSource)
+	}
+	return ids
+}
+
 // Declare is the declaration of the TimeSynchronization cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -414,10 +491,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -454,8 +531,8 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleSetUtcTime != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdSetUtcTime)
 		decl.Attach = d.attach

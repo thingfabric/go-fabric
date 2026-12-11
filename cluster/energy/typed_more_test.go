@@ -40,7 +40,7 @@ func TestTypedCommodityPriceSetRules(t *testing.T) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	eur := cp.Currency{Currency: 978, DecimalPoints: 2}
-	if err := s.Set(cp.Patch{Currency: &eur}); err != nil {
+	if err := s.Set(cp.Patch{Currency: new(spec.ValueOf(eur))}); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.Get().Currency; got == nil || got.Currency != 978 {
@@ -52,7 +52,7 @@ func TestTypedCommodityPriceSetRules(t *testing.T) {
 	if err := srv.SetAttributes(specbase.Values{cp.AttrCurrency: nil}); err != nil || s.Get().Currency != nil {
 		t.Errorf("null Currency: %v, %+v", err, s.Get().Currency)
 	}
-	if err := s.Set(cp.Patch{Currency: &cp.Currency{Currency: 1000}}); err == nil {
+	if err := s.Set(cp.Patch{Currency: new(spec.ValueOf(cp.Currency{Currency: 1000}))}); err == nil {
 		t.Error("a Currency above 999 was set")
 	}
 
@@ -123,11 +123,11 @@ func TestTypedCommodityMeteringRules(t *testing.T) {
 		t.Errorf("a null MeteredQuantity: %v", err)
 	}
 	long := []commtr.MeteredQuantityStruct{{TariffComponentIds: make([]uint32, 130), Quantity: 1}}
-	if err := commtr.Wrap(srv).Set(commtr.Patch{MeteredQuantity: &long}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := commtr.Wrap(srv).Set(commtr.Patch{MeteredQuantity: new(spec.ValueOf(long))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("130 tariff component ids: %v", err)
 	}
 	full := []commtr.MeteredQuantityStruct{{TariffComponentIds: make([]uint32, 128), Quantity: 1}}
-	if err := commtr.Wrap(srv).Set(commtr.Patch{MeteredQuantity: &full}); err != nil {
+	if err := commtr.Wrap(srv).Set(commtr.Patch{MeteredQuantity: new(spec.ValueOf(full))}); err != nil {
 		t.Fatal(err)
 	}
 	if q := commtr.Wrap(srv).Get().MeteredQuantity; q == nil || len(*q) != 1 || len((*q)[0].TariffComponentIds) != 128 {

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	bscdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
@@ -116,7 +117,7 @@ const (
 func temperatureDeclaration(celsius float64) device.Declaration {
 	v := int16(scaled(celsius, 100, int64(temperatureMin), int64(temperatureMax))) //nolint:gosec // clamped to int16
 	lo, hi, tolerance := temperatureMin, temperatureMax, uint16(0)
-	return tmdef.Declare{Initial: tmdef.Patch{MeasuredValue: &v, MinMeasuredValue: &lo, MaxMeasuredValue: &hi, Tolerance: &tolerance}}
+	return tmdef.Declare{Initial: tmdef.Patch{MeasuredValue: new(spec.ValueOf(v)), MinMeasuredValue: new(spec.ValueOf(lo)), MaxMeasuredValue: new(spec.ValueOf(hi)), Tolerance: &tolerance}}
 }
 
 // humidity is a RelativeHumidityMeasurement value of r (% RH × 100).
@@ -128,13 +129,13 @@ func flow(r float64) uint16 { return uint16(scaled(r, 10, 0, int64(flowMax))) } 
 // humidityDeclaration is a RelativeHumidityMeasurement starting at r.
 func (r *demoReading) humidityDeclaration() device.Declaration {
 	v, lo, hi, tolerance := humidity(r.reading()), uint16(0), humidityMax, uint16(0)
-	return rhdef.Declare{Initial: rhdef.Patch{MeasuredValue: &v, MinMeasuredValue: &lo, MaxMeasuredValue: &hi, Tolerance: &tolerance}}
+	return rhdef.Declare{Initial: rhdef.Patch{MeasuredValue: new(spec.ValueOf(v)), MinMeasuredValue: new(spec.ValueOf(lo)), MaxMeasuredValue: new(spec.ValueOf(hi)), Tolerance: &tolerance}}
 }
 
 // flowDeclaration is a FlowMeasurement starting at r.
 func (r *demoReading) flowDeclaration() device.Declaration {
 	v, lo, hi, tolerance := flow(r.reading()), uint16(0), flowMax, uint16(0)
-	return fmdef.Declare{Initial: fmdef.Patch{MeasuredValue: &v, MinMeasuredValue: &lo, MaxMeasuredValue: &hi, Tolerance: &tolerance}}
+	return fmdef.Declare{Initial: fmdef.Patch{MeasuredValue: new(spec.ValueOf(v)), MinMeasuredValue: new(spec.ValueOf(lo)), MaxMeasuredValue: new(spec.ValueOf(hi)), Tolerance: &tolerance}}
 }
 
 // humiditySensor builds the HumiditySensor the reading drives.
@@ -146,7 +147,7 @@ func (r *demoReading) humiditySensor(opts device.Options) (*device.HumiditySenso
 	srv := d.RelativeHumidityMeasurement()
 	r.bind(func(v float64) error {
 		h := humidity(v)
-		return srv.Set(rhdef.Patch{MeasuredValue: &h})
+		return srv.Set(rhdef.Patch{MeasuredValue: new(spec.ValueOf(h))})
 	})
 	return d, nil
 }
@@ -160,7 +161,7 @@ func (r *demoReading) flowSensor(opts device.Options) (*device.FlowSensor, error
 	srv := d.FlowMeasurement()
 	r.bind(func(v float64) error {
 		f := flow(v)
-		return srv.Set(fmdef.Patch{MeasuredValue: &f})
+		return srv.Set(fmdef.Patch{MeasuredValue: new(spec.ValueOf(f))})
 	})
 	return d, nil
 }
@@ -445,7 +446,7 @@ func (a *demoAirQualitySensor) declarations() ([]device.Declaration, error) {
 		quality = aqdef.AirQualityGood
 	}
 	co2Level := co2def.LevelValueLow
-	v := func(f float32) *float32 { return &f }
+	v := func(f float32) *spec.Nullable[float32] { return new(spec.ValueOf(f)) }
 	lo, hi := v(concentrationMin), v(concentrationMax)
 	return []device.Declaration{
 		aqdef.Declare{
@@ -551,7 +552,7 @@ func (s *demoSoilSensor) device(opts device.Options) (*device.SoilSensor, error)
 	value := s.value
 	s.mu.RUnlock()
 	d, err := device.NewSoilSensor(context.Background(), opts, soildef.Declare{
-		Initial: soildef.Patch{SoilMoistureMeasurementLimits: &limits, SoilMoistureMeasuredValue: value},
+		Initial: soildef.Patch{SoilMoistureMeasurementLimits: &limits, SoilMoistureMeasuredValue: new(spec.NullableOf(value))},
 	})
 	if err != nil {
 		return withheldOr(d, err)
@@ -576,9 +577,8 @@ func (s *demoSoilSensor) reportFromDevice(value *uint8) {
 	s.value = value
 	srv := s.srv
 	s.mu.Unlock()
-	patch := soildef.Patch{SoilMoistureMeasuredValue: value}
+	patch := soildef.Patch{SoilMoistureMeasuredValue: new(spec.NullableOf(value))}
 	if value == nil {
-		patch.Null = []datatype.AttributeID{soildef.AttrSoilMoistureMeasuredValue}
 		slog.Info("sensor.reported", slog.String("device", s.name), slog.String("value", "null"))
 	} else {
 		slog.Info("sensor.reported", slog.String("device", s.name), slog.Int("value", int(*value)))
@@ -669,7 +669,7 @@ func batteryDeclaration(percent float64) device.Declaration {
 	halves := uint8(scaled(percent, 2, 0, 200)) //nolint:gosec // clamped to uint8
 	level, needed, replace := psdef.BatChargeLevelOk, false, psdef.BatReplaceabilityUserReplaceable
 	return psdef.Declare{Features: psdef.FeatureBattery, Initial: psdef.Patch{
-		Status: &status, Order: &order, Description: &description, BatPercentRemaining: &halves,
+		Status: &status, Order: &order, Description: &description, BatPercentRemaining: new(spec.ValueOf(halves)),
 		BatChargeLevel: &level, BatReplacementNeeded: &needed, BatReplaceability: &replace, EndpointList: &[]datatype.EndpointNumber{},
 	}}
 }

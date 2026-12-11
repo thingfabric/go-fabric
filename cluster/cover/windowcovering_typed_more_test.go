@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -49,7 +50,7 @@ func TestWindowCoveringTypedSetRules(t *testing.T) {
 	}
 
 	// Tilt is not served by a lift-only covering.
-	if err := s.Set(wcdef.Patch{CurrentPositionTiltPercent100ths: ptrOf(uint16(10))}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := s.Set(wcdef.Patch{CurrentPositionTiltPercent100ths: ptrOf(spec.ValueOf(uint16(10)))}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved tilt position: %v, want ErrNotServed", err)
 	}
 

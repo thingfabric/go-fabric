@@ -85,9 +85,11 @@ func TestTypedServer(t *testing.T) {
 	full := Patch{
 		SupportedModes: new([]ModeOptionStruct),
 		CurrentMode:    new(uint8),
-		StartUpMode:    new(uint8),
-		OnMode:         new(uint8),
-		Null:           []datatype.AttributeID{0xFFFFFFFF},
+		StartUpMode:    new(spec.Nullable[uint8]),
+		OnMode:         new(spec.Nullable[uint8]),
+	}
+	if v, ok := (Patch{StartUpMode: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrStartUpMode]; !ok || v != nil {
+		t.Errorf("the null of StartUpMode is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -99,8 +101,8 @@ func TestTypedServer(t *testing.T) {
 	sample := Patch{
 		SupportedModes: spectest.Ptr([]ModeOptionStruct{ModeOptionStruct{Label: "x", Mode: uint8(1), ModeTags: []ModeTagStruct{ModeTagStruct{MfgCode: spectest.Ptr(datatype.VendorID(1)), Value: ModeTag(0)}}}, ModeOptionStruct{Label: "x", Mode: uint8(1), ModeTags: []ModeTagStruct{ModeTagStruct{MfgCode: spectest.Ptr(datatype.VendorID(1)), Value: ModeTag(0)}}}}),
 		CurrentMode:    spectest.Ptr(uint8(1)),
-		StartUpMode:    spectest.Ptr(uint8(1)),
-		OnMode:         spectest.Ptr(uint8(1)),
+		StartUpMode:    spectest.Ptr(spec.ValueOf(uint8(1))),
+		OnMode:         spectest.Ptr(spec.ValueOf(uint8(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -117,8 +119,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 4 {
 		t.Errorf("StateFrom(nil): %v absent, want all 4", absent)
 	}
-	if len(values) != 5 {
-		t.Errorf("a patch of every field sets %d values, want 5", len(values))
+	if len(values) != 4 {
+		t.Errorf("a patch of every field sets %d values, want 4", len(values))
 	}
 	if _, ok := values[AttrSupportedModes].(spec.List[ModeOptionStruct]); !ok {
 		t.Errorf("SupportedModes is stored as %T, want its spec.List", values[AttrSupportedModes])
@@ -161,7 +163,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdChangeToMode}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{ChangeToMode: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdChangeToMode {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

@@ -120,7 +120,7 @@ func TestDotQualifiedConstraintParity(t *testing.T) {
 						MeasurementType: soil.MeasurementTypeSoilMoisture, Measured: true, MinMeasuredValue: 20, MaxMeasuredValue: 80,
 						AccuracyRanges: []soil.MeasurementAccuracyRangeStruct{{RangeMin: 20, RangeMax: 80, PercentMax: &pct}},
 					},
-					SoilMoistureMeasuredValue: new(uint8(50)),
+					SoilMoistureMeasuredValue: new(spec.ValueOf(uint8(50))),
 				}})
 			if err != nil {
 				t.Fatal(err)

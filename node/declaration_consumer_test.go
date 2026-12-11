@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -51,7 +52,7 @@ func newConsumerDevices(onControl func(consumerEvent)) (*consumerDevices, error)
 	d.Light, err = device.NewDimmableLight(context.Background(),
 		device.Options{StableKey: endpoint.StringKey("light:1"), Name: "Kitchen light", Vendor: "G1"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
-		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(uint8(1))}},
+		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(1)))}},
 	)
 	if err != nil {
 		return nil, err
@@ -85,7 +86,7 @@ func (d *consumerDevices) tickLight() error {
 	d.level = d.level%254 + 1
 	lvl := d.level
 	d.mu.Unlock()
-	return d.Light.LevelControl().Set(levelcontroldef.Patch{CurrentLevel: &lvl})
+	return d.Light.LevelControl().Set(levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(lvl))})
 }
 
 // flipSensor toggles the contact.

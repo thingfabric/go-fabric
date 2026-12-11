@@ -59,12 +59,12 @@ func (st State) Clone() State {
 
 // Patch is a change to the Channel state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	ChannelList    *[]ChannelInfoStruct   // attribute 0x0000
-	Lineup         *LineupInfoStruct      // attribute 0x0001
-	CurrentChannel *ChannelInfoStruct     // attribute 0x0002
-	Null           []datatype.AttributeID // attribute ids set to null
+	ChannelList    *[]ChannelInfoStruct              // attribute 0x0000
+	Lineup         *spec.Nullable[LineupInfoStruct]  // attribute 0x0001
+	CurrentChannel *spec.Nullable[ChannelInfoStruct] // attribute 0x0002
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -95,20 +95,25 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.ChannelList != nil {
 		v[AttrChannelList] = spec.List[ChannelInfoStruct](*p.ChannelList)
 	}
 	if p.Lineup != nil {
-		v[AttrLineup] = *p.Lineup
+		if p.Lineup.Null {
+			v[AttrLineup] = nil
+		} else {
+			v[AttrLineup] = p.Lineup.Value
+		}
 	}
 	if p.CurrentChannel != nil {
-		v[AttrCurrentChannel] = *p.CurrentChannel
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.CurrentChannel.Null {
+			v[AttrCurrentChannel] = nil
+		} else {
+			v[AttrCurrentChannel] = p.CurrentChannel.Value
+		}
 	}
 	return v
 }
@@ -264,6 +269,42 @@ type Channels interface {
 	SkipChannel(ctx context.Context, st *State, req SkipChannelRequest) error
 }
 
+// Commands selects optional commands of the Channel cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	ChangeChannel         bool
+	ChangeChannelByNumber bool
+	SkipChannel           bool
+	GetProgramGuide       bool
+	RecordProgram         bool
+	CancelRecordProgram   bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.ChangeChannel {
+		ids = append(ids, CmdChangeChannel)
+	}
+	if c.ChangeChannelByNumber {
+		ids = append(ids, CmdChangeChannelByNumber)
+	}
+	if c.SkipChannel {
+		ids = append(ids, CmdSkipChannel)
+	}
+	if c.GetProgramGuide {
+		ids = append(ids, CmdGetProgramGuide)
+	}
+	if c.RecordProgram {
+		ids = append(ids, CmdRecordProgram)
+	}
+	if c.CancelRecordProgram {
+		ids = append(ids, CmdCancelRecordProgram)
+	}
+	return ids
+}
+
 // Declare is the declaration of the Channel cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -286,7 +327,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -328,7 +369,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleChangeChannel != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdChangeChannel)
 		decl.Attach = d.attach

@@ -87,7 +87,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.ActionList != nil {
@@ -306,6 +306,86 @@ func (s *Server) RecordActionFailed(data ActionFailedEvent) error {
 	return em.EmitEvent(EventActionFailed, data)
 }
 
+// Commands selects optional commands of the Actions cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	InstantAction               bool
+	InstantActionWithTransition bool
+	StartAction                 bool
+	StartActionWithDuration     bool
+	StopAction                  bool
+	PauseAction                 bool
+	PauseActionWithDuration     bool
+	ResumeAction                bool
+	EnableAction                bool
+	EnableActionWithDuration    bool
+	DisableAction               bool
+	DisableActionWithDuration   bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.InstantAction {
+		ids = append(ids, CmdInstantAction)
+	}
+	if c.InstantActionWithTransition {
+		ids = append(ids, CmdInstantActionWithTransition)
+	}
+	if c.StartAction {
+		ids = append(ids, CmdStartAction)
+	}
+	if c.StartActionWithDuration {
+		ids = append(ids, CmdStartActionWithDuration)
+	}
+	if c.StopAction {
+		ids = append(ids, CmdStopAction)
+	}
+	if c.PauseAction {
+		ids = append(ids, CmdPauseAction)
+	}
+	if c.PauseActionWithDuration {
+		ids = append(ids, CmdPauseActionWithDuration)
+	}
+	if c.ResumeAction {
+		ids = append(ids, CmdResumeAction)
+	}
+	if c.EnableAction {
+		ids = append(ids, CmdEnableAction)
+	}
+	if c.EnableActionWithDuration {
+		ids = append(ids, CmdEnableActionWithDuration)
+	}
+	if c.DisableAction {
+		ids = append(ids, CmdDisableAction)
+	}
+	if c.DisableActionWithDuration {
+		ids = append(ids, CmdDisableActionWithDuration)
+	}
+	return ids
+}
+
+// Events selects optional events of the Actions cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	StateChanged bool
+	ActionFailed bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.StateChanged {
+		ids = append(ids, EventStateChanged)
+	}
+	if e.ActionFailed {
+		ids = append(ids, EventActionFailed)
+	}
+	return ids
+}
+
 // Declare is the declaration of the Actions cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -322,10 +402,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -382,8 +462,8 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleInstantAction != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdInstantAction)
 		decl.Attach = d.attach

@@ -79,12 +79,14 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		MeterType:         new(MeterTypeEnum),
-		PointOfDelivery:   new(string),
-		MeterSerialNumber: new(string),
-		ProtocolVersion:   new(string),
-		PowerThreshold:    new(PowerThresholdStruct),
-		Null:              []datatype.AttributeID{0xFFFFFFFF},
+		MeterType:         new(spec.Nullable[MeterTypeEnum]),
+		PointOfDelivery:   new(spec.Nullable[string]),
+		MeterSerialNumber: new(spec.Nullable[string]),
+		ProtocolVersion:   new(spec.Nullable[string]),
+		PowerThreshold:    new(spec.Nullable[PowerThresholdStruct]),
+	}
+	if v, ok := (Patch{MeterType: spectest.Ptr(spec.NullOf[MeterTypeEnum]())}).AttributeValues()[AttrMeterType]; !ok || v != nil {
+		t.Errorf("the null of MeterType is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -94,11 +96,11 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		MeterType:         spectest.Ptr(MeterTypeEnum(0)),
-		PointOfDelivery:   spectest.Ptr("x"),
-		MeterSerialNumber: spectest.Ptr("x"),
-		ProtocolVersion:   spectest.Ptr("x"),
-		PowerThreshold:    spectest.Ptr(PowerThresholdStruct{PowerThreshold: spectest.Ptr(int64(1)), ApparentPowerThreshold: spectest.Ptr(int64(1)), PowerThresholdSource: spec.ValueOf(PowerThresholdSourceEnum(0))}),
+		MeterType:         spectest.Ptr(spec.ValueOf(MeterTypeEnum(0))),
+		PointOfDelivery:   spectest.Ptr(spec.ValueOf("x")),
+		MeterSerialNumber: spectest.Ptr(spec.ValueOf("x")),
+		ProtocolVersion:   spectest.Ptr(spec.ValueOf("x")),
+		PowerThreshold:    spectest.Ptr(spec.ValueOf(PowerThresholdStruct{PowerThreshold: spectest.Ptr(int64(1)), ApparentPowerThreshold: spectest.Ptr(int64(1)), PowerThresholdSource: spec.ValueOf(PowerThresholdSourceEnum(0))})),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -115,8 +117,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 5 {
 		t.Errorf("StateFrom(nil): %v absent, want all 5", absent)
 	}
-	if len(values) != 6 {
-		t.Errorf("a patch of every field sets %d values, want 6", len(values))
+	if len(values) != 5 {
+		t.Errorf("a patch of every field sets %d values, want 5", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {

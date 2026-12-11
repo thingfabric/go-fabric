@@ -213,7 +213,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.AnchorRootCa != nil {
@@ -624,6 +624,98 @@ type DatastoreStore interface {
 	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
+// Commands selects optional commands of the JointFabricDatastore cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	AddKeySet                        bool
+	UpdateKeySet                     bool
+	RemoveKeySet                     bool
+	AddGroup                         bool
+	UpdateGroup                      bool
+	RemoveGroup                      bool
+	AddAdmin                         bool
+	UpdateAdmin                      bool
+	RemoveAdmin                      bool
+	AddPendingNode                   bool
+	RefreshNode                      bool
+	UpdateNode                       bool
+	RemoveNode                       bool
+	UpdateEndpointForNode            bool
+	AddGroupIdToEndpointForNode      bool
+	RemoveGroupIdFromEndpointForNode bool
+	AddBindingToEndpointForNode      bool
+	RemoveBindingFromEndpointForNode bool
+	AddAclToNode                     bool
+	RemoveAclFromNode                bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.AddKeySet {
+		ids = append(ids, CmdAddKeySet)
+	}
+	if c.UpdateKeySet {
+		ids = append(ids, CmdUpdateKeySet)
+	}
+	if c.RemoveKeySet {
+		ids = append(ids, CmdRemoveKeySet)
+	}
+	if c.AddGroup {
+		ids = append(ids, CmdAddGroup)
+	}
+	if c.UpdateGroup {
+		ids = append(ids, CmdUpdateGroup)
+	}
+	if c.RemoveGroup {
+		ids = append(ids, CmdRemoveGroup)
+	}
+	if c.AddAdmin {
+		ids = append(ids, CmdAddAdmin)
+	}
+	if c.UpdateAdmin {
+		ids = append(ids, CmdUpdateAdmin)
+	}
+	if c.RemoveAdmin {
+		ids = append(ids, CmdRemoveAdmin)
+	}
+	if c.AddPendingNode {
+		ids = append(ids, CmdAddPendingNode)
+	}
+	if c.RefreshNode {
+		ids = append(ids, CmdRefreshNode)
+	}
+	if c.UpdateNode {
+		ids = append(ids, CmdUpdateNode)
+	}
+	if c.RemoveNode {
+		ids = append(ids, CmdRemoveNode)
+	}
+	if c.UpdateEndpointForNode {
+		ids = append(ids, CmdUpdateEndpointForNode)
+	}
+	if c.AddGroupIdToEndpointForNode {
+		ids = append(ids, CmdAddGroupIdToEndpointForNode)
+	}
+	if c.RemoveGroupIdFromEndpointForNode {
+		ids = append(ids, CmdRemoveGroupIdFromEndpointForNode)
+	}
+	if c.AddBindingToEndpointForNode {
+		ids = append(ids, CmdAddBindingToEndpointForNode)
+	}
+	if c.RemoveBindingFromEndpointForNode {
+		ids = append(ids, CmdRemoveBindingFromEndpointForNode)
+	}
+	if c.AddAclToNode {
+		ids = append(ids, CmdAddAclToNode)
+	}
+	if c.RemoveAclFromNode {
+		ids = append(ids, CmdRemoveAclFromNode)
+	}
+	return ids
+}
+
 // Declare is the declaration of the JointFabricDatastore cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -640,7 +732,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -725,7 +817,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleAddKeySet != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdAddKeySet)
 		decl.Attach = d.attach

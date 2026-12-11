@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/energy"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
@@ -70,17 +71,17 @@ func TestCommodityTariffOrigins(t *testing.T) {
 			tb.Helper()
 			tariff := sample2()
 			err := ct.Wrap(srv).Set(ct.Patch{
-				TariffInfo:                 tariff.TariffInfo,
-				TariffUnit:                 tariff.TariffUnit,
-				StartDate:                  tariff.StartDate,
-				DefaultRandomizationOffset: tariff.DefaultRandomizationOffset,
-				DefaultRandomizationType:   tariff.DefaultRandomizationType,
-				DayEntries:                 &tariff.DayEntries,
-				DayPatterns:                &tariff.DayPatterns,
-				TariffComponents:           &tariff.TariffComponents,
-				TariffPeriods:              &tariff.TariffPeriods,
-				IndividualDays:             &tariff.IndividualDays,
-				CalendarPeriods:            &tariff.CalendarPeriods,
+				TariffInfo:                 new(spec.NullableOf(tariff.TariffInfo)),
+				TariffUnit:                 new(spec.NullableOf(tariff.TariffUnit)),
+				StartDate:                  new(spec.NullableOf(tariff.StartDate)),
+				DefaultRandomizationOffset: new(spec.NullableOf(tariff.DefaultRandomizationOffset)),
+				DefaultRandomizationType:   new(spec.NullableOf(tariff.DefaultRandomizationType)),
+				DayEntries:                 new(spec.ValueOf(tariff.DayEntries)),
+				DayPatterns:                new(spec.ValueOf(tariff.DayPatterns)),
+				TariffComponents:           new(spec.ValueOf(tariff.TariffComponents)),
+				TariffPeriods:              new(spec.ValueOf(tariff.TariffPeriods)),
+				IndividualDays:             new(spec.ValueOf(tariff.IndividualDays)),
+				CalendarPeriods:            new(spec.ValueOf(tariff.CalendarPeriods)),
 			})
 			if err != nil {
 				tb.Fatal(err)

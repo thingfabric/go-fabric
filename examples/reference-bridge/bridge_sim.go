@@ -254,7 +254,7 @@ func (s *demoBridgeSim) warm() error {
 			v = *cur
 		}
 		v += bridgeSimOneDegree
-		errs = append(errs, srv.Set(tmdef.Patch{MeasuredValue: &v}))
+		errs = append(errs, srv.Set(tmdef.Patch{MeasuredValue: new(spec.ValueOf(v))}))
 	}
 	return errors.Join(errs...)
 }

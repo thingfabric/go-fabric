@@ -44,14 +44,14 @@ func (st State) Clone() State {
 
 // Patch is a change to the OnOff state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	OnOff              *bool                  // attribute 0x0000
-	GlobalSceneControl *bool                  // attribute 0x4000
-	OnTime             *uint16                // attribute 0x4001
-	OffWaitTime        *uint16                // attribute 0x4002
-	StartUpOnOff       *StartUpOnOffEnum      // attribute 0x4003
-	Null               []datatype.AttributeID // attribute ids set to null
+	OnOff              *bool                            // attribute 0x0000
+	GlobalSceneControl *bool                            // attribute 0x4000
+	OnTime             *uint16                          // attribute 0x4001
+	OffWaitTime        *uint16                          // attribute 0x4002
+	StartUpOnOff       *spec.Nullable[StartUpOnOffEnum] // attribute 0x4003
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -88,7 +88,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.OnOff != nil {
@@ -104,10 +104,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrOffWaitTime] = *p.OffWaitTime
 	}
 	if p.StartUpOnOff != nil {
-		v[AttrStartUpOnOff] = *p.StartUpOnOff
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.StartUpOnOff.Null {
+			v[AttrStartUpOnOff] = nil
+		} else {
+			v[AttrStartUpOnOff] = p.StartUpOnOff.Value
+		}
 	}
 	return v
 }
@@ -246,6 +247,42 @@ type Sink interface {
 	SetOnOff(ctx context.Context, on bool) error
 }
 
+// Commands selects optional commands of the OnOff cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	Off                     bool
+	On                      bool
+	Toggle                  bool
+	OffWithEffect           bool
+	OnWithRecallGlobalScene bool
+	OnWithTimedOff          bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.Off {
+		ids = append(ids, CmdOff)
+	}
+	if c.On {
+		ids = append(ids, CmdOn)
+	}
+	if c.Toggle {
+		ids = append(ids, CmdToggle)
+	}
+	if c.OffWithEffect {
+		ids = append(ids, CmdOffWithEffect)
+	}
+	if c.OnWithRecallGlobalScene {
+		ids = append(ids, CmdOnWithRecallGlobalScene)
+	}
+	if c.OnWithTimedOff {
+		ids = append(ids, CmdOnWithTimedOff)
+	}
+	return ids
+}
+
 // Declare is the declaration of the OnOff cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -268,7 +305,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -310,7 +347,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleOff != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdOff)
 		decl.Attach = d.attach

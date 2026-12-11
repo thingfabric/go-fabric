@@ -114,36 +114,36 @@ func TestTypedServer(t *testing.T) {
 		ColorTemperatureMireds:          new(uint16),
 		ColorMode:                       new(ColorModeEnum),
 		Options:                         new(OptionsBitmap),
-		NumberOfPrimaries:               new(uint8),
+		NumberOfPrimaries:               new(spec.Nullable[uint8]),
 		Primary1X:                       new(uint16),
 		Primary1Y:                       new(uint16),
-		Primary1Intensity:               new(uint8),
+		Primary1Intensity:               new(spec.Nullable[uint8]),
 		Primary2X:                       new(uint16),
 		Primary2Y:                       new(uint16),
-		Primary2Intensity:               new(uint8),
+		Primary2Intensity:               new(spec.Nullable[uint8]),
 		Primary3X:                       new(uint16),
 		Primary3Y:                       new(uint16),
-		Primary3Intensity:               new(uint8),
+		Primary3Intensity:               new(spec.Nullable[uint8]),
 		Primary4X:                       new(uint16),
 		Primary4Y:                       new(uint16),
-		Primary4Intensity:               new(uint8),
+		Primary4Intensity:               new(spec.Nullable[uint8]),
 		Primary5X:                       new(uint16),
 		Primary5Y:                       new(uint16),
-		Primary5Intensity:               new(uint8),
+		Primary5Intensity:               new(spec.Nullable[uint8]),
 		Primary6X:                       new(uint16),
 		Primary6Y:                       new(uint16),
-		Primary6Intensity:               new(uint8),
+		Primary6Intensity:               new(spec.Nullable[uint8]),
 		WhitePointX:                     new(uint16),
 		WhitePointY:                     new(uint16),
 		ColorPointRx:                    new(uint16),
 		ColorPointRy:                    new(uint16),
-		ColorPointRIntensity:            new(uint8),
+		ColorPointRIntensity:            new(spec.Nullable[uint8]),
 		ColorPointGx:                    new(uint16),
 		ColorPointGy:                    new(uint16),
-		ColorPointGIntensity:            new(uint8),
+		ColorPointGIntensity:            new(spec.Nullable[uint8]),
 		ColorPointBx:                    new(uint16),
 		ColorPointBy:                    new(uint16),
-		ColorPointBIntensity:            new(uint8),
+		ColorPointBIntensity:            new(spec.Nullable[uint8]),
 		EnhancedCurrentHue:              new(uint16),
 		EnhancedColorMode:               new(EnhancedColorModeEnum),
 		ColorLoopActive:                 new(uint8),
@@ -155,8 +155,10 @@ func TestTypedServer(t *testing.T) {
 		ColorTempPhysicalMinMireds:      new(uint16),
 		ColorTempPhysicalMaxMireds:      new(uint16),
 		CoupleColorTempToLevelMinMireds: new(uint16),
-		StartUpColorTemperatureMireds:   new(uint16),
-		Null:                            []datatype.AttributeID{0xFFFFFFFF},
+		StartUpColorTemperatureMireds:   new(spec.Nullable[uint16]),
+	}
+	if v, ok := (Patch{NumberOfPrimaries: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrNumberOfPrimaries]; !ok || v != nil {
+		t.Errorf("the null of NumberOfPrimaries is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -176,36 +178,36 @@ func TestTypedServer(t *testing.T) {
 		ColorTemperatureMireds:          spectest.Ptr(uint16(1)),
 		ColorMode:                       spectest.Ptr(ColorModeEnum(0)),
 		Options:                         spectest.Ptr(OptionsBitmap(1 << 0)),
-		NumberOfPrimaries:               spectest.Ptr(uint8(1)),
+		NumberOfPrimaries:               spectest.Ptr(spec.ValueOf(uint8(1))),
 		Primary1X:                       spectest.Ptr(uint16(1)),
 		Primary1Y:                       spectest.Ptr(uint16(1)),
-		Primary1Intensity:               spectest.Ptr(uint8(1)),
+		Primary1Intensity:               spectest.Ptr(spec.ValueOf(uint8(1))),
 		Primary2X:                       spectest.Ptr(uint16(1)),
 		Primary2Y:                       spectest.Ptr(uint16(1)),
-		Primary2Intensity:               spectest.Ptr(uint8(1)),
+		Primary2Intensity:               spectest.Ptr(spec.ValueOf(uint8(1))),
 		Primary3X:                       spectest.Ptr(uint16(1)),
 		Primary3Y:                       spectest.Ptr(uint16(1)),
-		Primary3Intensity:               spectest.Ptr(uint8(1)),
+		Primary3Intensity:               spectest.Ptr(spec.ValueOf(uint8(1))),
 		Primary4X:                       spectest.Ptr(uint16(1)),
 		Primary4Y:                       spectest.Ptr(uint16(1)),
-		Primary4Intensity:               spectest.Ptr(uint8(1)),
+		Primary4Intensity:               spectest.Ptr(spec.ValueOf(uint8(1))),
 		Primary5X:                       spectest.Ptr(uint16(1)),
 		Primary5Y:                       spectest.Ptr(uint16(1)),
-		Primary5Intensity:               spectest.Ptr(uint8(1)),
+		Primary5Intensity:               spectest.Ptr(spec.ValueOf(uint8(1))),
 		Primary6X:                       spectest.Ptr(uint16(1)),
 		Primary6Y:                       spectest.Ptr(uint16(1)),
-		Primary6Intensity:               spectest.Ptr(uint8(1)),
+		Primary6Intensity:               spectest.Ptr(spec.ValueOf(uint8(1))),
 		WhitePointX:                     spectest.Ptr(uint16(1)),
 		WhitePointY:                     spectest.Ptr(uint16(1)),
 		ColorPointRx:                    spectest.Ptr(uint16(1)),
 		ColorPointRy:                    spectest.Ptr(uint16(1)),
-		ColorPointRIntensity:            spectest.Ptr(uint8(1)),
+		ColorPointRIntensity:            spectest.Ptr(spec.ValueOf(uint8(1))),
 		ColorPointGx:                    spectest.Ptr(uint16(1)),
 		ColorPointGy:                    spectest.Ptr(uint16(1)),
-		ColorPointGIntensity:            spectest.Ptr(uint8(1)),
+		ColorPointGIntensity:            spectest.Ptr(spec.ValueOf(uint8(1))),
 		ColorPointBx:                    spectest.Ptr(uint16(1)),
 		ColorPointBy:                    spectest.Ptr(uint16(1)),
-		ColorPointBIntensity:            spectest.Ptr(uint8(1)),
+		ColorPointBIntensity:            spectest.Ptr(spec.ValueOf(uint8(1))),
 		EnhancedCurrentHue:              spectest.Ptr(uint16(1)),
 		EnhancedColorMode:               spectest.Ptr(EnhancedColorModeEnum(0)),
 		ColorLoopActive:                 spectest.Ptr(uint8(1)),
@@ -217,7 +219,7 @@ func TestTypedServer(t *testing.T) {
 		ColorTempPhysicalMinMireds:      spectest.Ptr(uint16(1)),
 		ColorTempPhysicalMaxMireds:      spectest.Ptr(uint16(1)),
 		CoupleColorTempToLevelMinMireds: spectest.Ptr(uint16(1)),
-		StartUpColorTemperatureMireds:   spectest.Ptr(uint16(1)),
+		StartUpColorTemperatureMireds:   spectest.Ptr(spec.ValueOf(uint16(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -234,8 +236,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 52 {
 		t.Errorf("StateFrom(nil): %v absent, want all 52", absent)
 	}
-	if len(values) != 53 {
-		t.Errorf("a patch of every field sets %d values, want 53", len(values))
+	if len(values) != 52 {
+		t.Errorf("a patch of every field sets %d values, want 52", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -344,7 +346,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 19 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdMoveToHue}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{MoveToHue: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdMoveToHue {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

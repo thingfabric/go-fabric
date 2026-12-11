@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -51,7 +52,7 @@ func TestWriteAdvancesDataVersionOnce(t *testing.T) {
 	thermo, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey("thermo"), Name: "Living room"},
 		thermostatdef.Declare{
 			Features: thermostatdef.FeatureHeating,
-			Initial:  thermostatdef.Patch{LocalTemperature: new(int16(1950)), OccupiedHeatingSetpoint: new(int16(2000))},
+			Initial:  thermostatdef.Patch{LocalTemperature: new(spec.ValueOf(int16(1950))), OccupiedHeatingSetpoint: new(int16(2000))},
 			Sink:     &heating{},
 		})
 	if err != nil {

@@ -94,10 +94,12 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		TariffUnit:    new(TariffUnitEnum),
-		Currency:      new(Currency),
-		CurrentPrice:  new(CommodityPriceStruct),
+		Currency:      new(spec.Nullable[Currency]),
+		CurrentPrice:  new(spec.Nullable[CommodityPriceStruct]),
 		PriceForecast: new([]CommodityPriceStruct),
-		Null:          []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{Currency: spectest.Ptr(spec.NullOf[Currency]())}).AttributeValues()[AttrCurrency]; !ok || v != nil {
+		t.Errorf("the null of Currency is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -108,8 +110,8 @@ func TestTypedServer(t *testing.T) {
 	// device reads from the same stored values.
 	sample := Patch{
 		TariffUnit:    spectest.Ptr(TariffUnitEnum(0)),
-		Currency:      spectest.Ptr(Currency{Currency: uint16(1), DecimalPoints: uint8(1)}),
-		CurrentPrice:  spectest.Ptr(CommodityPriceStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1)), Description: spectest.Ptr("x"), Components: spectest.Ptr([]CommodityPriceComponentStruct{CommodityPriceComponentStruct{Price: int64(1), Source: TariffPriceTypeEnum(0), Description: spectest.Ptr("x"), TariffComponentId: spectest.Ptr(uint32(1))}})}),
+		Currency:      spectest.Ptr(spec.ValueOf(Currency{Currency: uint16(1), DecimalPoints: uint8(1)})),
+		CurrentPrice:  spectest.Ptr(spec.ValueOf(CommodityPriceStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1)), Description: spectest.Ptr("x"), Components: spectest.Ptr([]CommodityPriceComponentStruct{CommodityPriceComponentStruct{Price: int64(1), Source: TariffPriceTypeEnum(0), Description: spectest.Ptr("x"), TariffComponentId: spectest.Ptr(uint32(1))}})})),
 		PriceForecast: spectest.Ptr([]CommodityPriceStruct{CommodityPriceStruct{PeriodStart: uint32(1), PeriodEnd: spec.ValueOf(uint32(1)), Price: spectest.Ptr(int64(1)), PriceLevel: spectest.Ptr(int16(1)), Description: spectest.Ptr("x"), Components: spectest.Ptr([]CommodityPriceComponentStruct{CommodityPriceComponentStruct{Price: int64(1), Source: TariffPriceTypeEnum(0), Description: spectest.Ptr("x"), TariffComponentId: spectest.Ptr(uint32(1))}})}}),
 	}
 	stored := sample.AttributeValues()
@@ -127,8 +129,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 4 {
 		t.Errorf("StateFrom(nil): %v absent, want all 4", absent)
 	}
-	if len(values) != 5 {
-		t.Errorf("a patch of every field sets %d values, want 5", len(values))
+	if len(values) != 4 {
+		t.Errorf("a patch of every field sets %d values, want 4", len(values))
 	}
 	if _, ok := values[AttrPriceForecast].(spec.List[CommodityPriceStruct]); !ok {
 		t.Errorf("PriceForecast is stored as %T, want its spec.List", values[AttrPriceForecast])
@@ -183,10 +185,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 2 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdGetDetailedPriceRequest}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{GetDetailedPriceRequest: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdGetDetailedPriceRequest {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventPriceChange}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{PriceChange: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventPriceChange {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

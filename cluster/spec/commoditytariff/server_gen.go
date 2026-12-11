@@ -257,28 +257,28 @@ func (st State) Clone() State {
 
 // Patch is a change to the CommodityTariff state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	TariffInfo                 *TariffInformationStruct       // attribute 0x0000
-	TariffUnit                 *TariffUnitEnum                // attribute 0x0001
-	StartDate                  *uint32                        // attribute 0x0002
-	DayEntries                 *[]DayEntryStruct              // attribute 0x0003
-	DayPatterns                *[]DayPatternStruct            // attribute 0x0004
-	CalendarPeriods            *[]CalendarPeriodStruct        // attribute 0x0005
-	IndividualDays             *[]DayStruct                   // attribute 0x0006
-	CurrentDay                 *DayStruct                     // attribute 0x0007
-	NextDay                    *DayStruct                     // attribute 0x0008
-	CurrentDayEntry            *DayEntryStruct                // attribute 0x0009
-	CurrentDayEntryDate        *uint32                        // attribute 0x000A
-	NextDayEntry               *DayEntryStruct                // attribute 0x000B
-	NextDayEntryDate           *uint32                        // attribute 0x000C
-	TariffComponents           *[]TariffComponentStruct       // attribute 0x000D
-	TariffPeriods              *[]TariffPeriodStruct          // attribute 0x000E
-	CurrentTariffComponents    *[]TariffComponentStruct       // attribute 0x000F
-	NextTariffComponents       *[]TariffComponentStruct       // attribute 0x0010
-	DefaultRandomizationOffset *int16                         // attribute 0x0011
-	DefaultRandomizationType   *DayEntryRandomizationTypeEnum // attribute 0x0012
-	Null                       []datatype.AttributeID         // attribute ids set to null
+	TariffInfo                 *spec.Nullable[TariffInformationStruct]       // attribute 0x0000
+	TariffUnit                 *spec.Nullable[TariffUnitEnum]                // attribute 0x0001
+	StartDate                  *spec.Nullable[uint32]                        // attribute 0x0002
+	DayEntries                 *spec.Nullable[[]DayEntryStruct]              // attribute 0x0003
+	DayPatterns                *spec.Nullable[[]DayPatternStruct]            // attribute 0x0004
+	CalendarPeriods            *spec.Nullable[[]CalendarPeriodStruct]        // attribute 0x0005
+	IndividualDays             *spec.Nullable[[]DayStruct]                   // attribute 0x0006
+	CurrentDay                 *spec.Nullable[DayStruct]                     // attribute 0x0007
+	NextDay                    *spec.Nullable[DayStruct]                     // attribute 0x0008
+	CurrentDayEntry            *spec.Nullable[DayEntryStruct]                // attribute 0x0009
+	CurrentDayEntryDate        *spec.Nullable[uint32]                        // attribute 0x000A
+	NextDayEntry               *spec.Nullable[DayEntryStruct]                // attribute 0x000B
+	NextDayEntryDate           *spec.Nullable[uint32]                        // attribute 0x000C
+	TariffComponents           *spec.Nullable[[]TariffComponentStruct]       // attribute 0x000D
+	TariffPeriods              *spec.Nullable[[]TariffPeriodStruct]          // attribute 0x000E
+	CurrentTariffComponents    *spec.Nullable[[]TariffComponentStruct]       // attribute 0x000F
+	NextTariffComponents       *spec.Nullable[[]TariffComponentStruct]       // attribute 0x0010
+	DefaultRandomizationOffset *spec.Nullable[int16]                         // attribute 0x0011
+	DefaultRandomizationType   *spec.Nullable[DayEntryRandomizationTypeEnum] // attribute 0x0012
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -357,68 +357,141 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.TariffInfo != nil {
-		v[AttrTariffInfo] = *p.TariffInfo
+		if p.TariffInfo.Null {
+			v[AttrTariffInfo] = nil
+		} else {
+			v[AttrTariffInfo] = p.TariffInfo.Value
+		}
 	}
 	if p.TariffUnit != nil {
-		v[AttrTariffUnit] = *p.TariffUnit
+		if p.TariffUnit.Null {
+			v[AttrTariffUnit] = nil
+		} else {
+			v[AttrTariffUnit] = p.TariffUnit.Value
+		}
 	}
 	if p.StartDate != nil {
-		v[AttrStartDate] = *p.StartDate
+		if p.StartDate.Null {
+			v[AttrStartDate] = nil
+		} else {
+			v[AttrStartDate] = p.StartDate.Value
+		}
 	}
 	if p.DayEntries != nil {
-		v[AttrDayEntries] = spec.List[DayEntryStruct](*p.DayEntries)
+		if p.DayEntries.Null {
+			v[AttrDayEntries] = nil
+		} else {
+			v[AttrDayEntries] = spec.List[DayEntryStruct](p.DayEntries.Value)
+		}
 	}
 	if p.DayPatterns != nil {
-		v[AttrDayPatterns] = spec.List[DayPatternStruct](*p.DayPatterns)
+		if p.DayPatterns.Null {
+			v[AttrDayPatterns] = nil
+		} else {
+			v[AttrDayPatterns] = spec.List[DayPatternStruct](p.DayPatterns.Value)
+		}
 	}
 	if p.CalendarPeriods != nil {
-		v[AttrCalendarPeriods] = spec.List[CalendarPeriodStruct](*p.CalendarPeriods)
+		if p.CalendarPeriods.Null {
+			v[AttrCalendarPeriods] = nil
+		} else {
+			v[AttrCalendarPeriods] = spec.List[CalendarPeriodStruct](p.CalendarPeriods.Value)
+		}
 	}
 	if p.IndividualDays != nil {
-		v[AttrIndividualDays] = spec.List[DayStruct](*p.IndividualDays)
+		if p.IndividualDays.Null {
+			v[AttrIndividualDays] = nil
+		} else {
+			v[AttrIndividualDays] = spec.List[DayStruct](p.IndividualDays.Value)
+		}
 	}
 	if p.CurrentDay != nil {
-		v[AttrCurrentDay] = *p.CurrentDay
+		if p.CurrentDay.Null {
+			v[AttrCurrentDay] = nil
+		} else {
+			v[AttrCurrentDay] = p.CurrentDay.Value
+		}
 	}
 	if p.NextDay != nil {
-		v[AttrNextDay] = *p.NextDay
+		if p.NextDay.Null {
+			v[AttrNextDay] = nil
+		} else {
+			v[AttrNextDay] = p.NextDay.Value
+		}
 	}
 	if p.CurrentDayEntry != nil {
-		v[AttrCurrentDayEntry] = *p.CurrentDayEntry
+		if p.CurrentDayEntry.Null {
+			v[AttrCurrentDayEntry] = nil
+		} else {
+			v[AttrCurrentDayEntry] = p.CurrentDayEntry.Value
+		}
 	}
 	if p.CurrentDayEntryDate != nil {
-		v[AttrCurrentDayEntryDate] = *p.CurrentDayEntryDate
+		if p.CurrentDayEntryDate.Null {
+			v[AttrCurrentDayEntryDate] = nil
+		} else {
+			v[AttrCurrentDayEntryDate] = p.CurrentDayEntryDate.Value
+		}
 	}
 	if p.NextDayEntry != nil {
-		v[AttrNextDayEntry] = *p.NextDayEntry
+		if p.NextDayEntry.Null {
+			v[AttrNextDayEntry] = nil
+		} else {
+			v[AttrNextDayEntry] = p.NextDayEntry.Value
+		}
 	}
 	if p.NextDayEntryDate != nil {
-		v[AttrNextDayEntryDate] = *p.NextDayEntryDate
+		if p.NextDayEntryDate.Null {
+			v[AttrNextDayEntryDate] = nil
+		} else {
+			v[AttrNextDayEntryDate] = p.NextDayEntryDate.Value
+		}
 	}
 	if p.TariffComponents != nil {
-		v[AttrTariffComponents] = spec.List[TariffComponentStruct](*p.TariffComponents)
+		if p.TariffComponents.Null {
+			v[AttrTariffComponents] = nil
+		} else {
+			v[AttrTariffComponents] = spec.List[TariffComponentStruct](p.TariffComponents.Value)
+		}
 	}
 	if p.TariffPeriods != nil {
-		v[AttrTariffPeriods] = spec.List[TariffPeriodStruct](*p.TariffPeriods)
+		if p.TariffPeriods.Null {
+			v[AttrTariffPeriods] = nil
+		} else {
+			v[AttrTariffPeriods] = spec.List[TariffPeriodStruct](p.TariffPeriods.Value)
+		}
 	}
 	if p.CurrentTariffComponents != nil {
-		v[AttrCurrentTariffComponents] = spec.List[TariffComponentStruct](*p.CurrentTariffComponents)
+		if p.CurrentTariffComponents.Null {
+			v[AttrCurrentTariffComponents] = nil
+		} else {
+			v[AttrCurrentTariffComponents] = spec.List[TariffComponentStruct](p.CurrentTariffComponents.Value)
+		}
 	}
 	if p.NextTariffComponents != nil {
-		v[AttrNextTariffComponents] = spec.List[TariffComponentStruct](*p.NextTariffComponents)
+		if p.NextTariffComponents.Null {
+			v[AttrNextTariffComponents] = nil
+		} else {
+			v[AttrNextTariffComponents] = spec.List[TariffComponentStruct](p.NextTariffComponents.Value)
+		}
 	}
 	if p.DefaultRandomizationOffset != nil {
-		v[AttrDefaultRandomizationOffset] = *p.DefaultRandomizationOffset
+		if p.DefaultRandomizationOffset.Null {
+			v[AttrDefaultRandomizationOffset] = nil
+		} else {
+			v[AttrDefaultRandomizationOffset] = p.DefaultRandomizationOffset.Value
+		}
 	}
 	if p.DefaultRandomizationType != nil {
-		v[AttrDefaultRandomizationType] = *p.DefaultRandomizationType
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.DefaultRandomizationType.Null {
+			v[AttrDefaultRandomizationType] = nil
+		} else {
+			v[AttrDefaultRandomizationType] = p.DefaultRandomizationType.Value
+		}
 	}
 	return v
 }
@@ -542,6 +615,26 @@ type TimeSource interface {
 	Now() time.Time
 }
 
+// Commands selects optional commands of the CommodityTariff cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	GetTariffComponent bool
+	GetDayEntry        bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.GetTariffComponent {
+		ids = append(ids, CmdGetTariffComponent)
+	}
+	if c.GetDayEntry {
+		ids = append(ids, CmdGetDayEntry)
+	}
+	return ids
+}
+
 // Declare is the declaration of the CommodityTariff cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -564,7 +657,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -594,7 +687,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleGetTariffComponent != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdGetTariffComponent)
 		decl.Attach = d.attach

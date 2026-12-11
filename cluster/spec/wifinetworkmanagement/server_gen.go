@@ -55,11 +55,11 @@ func (st State) Clone() State {
 
 // Patch is a change to the WiFiNetworkManagement state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	Ssid                *[]byte                // attribute 0x0000
-	PassphraseSurrogate *uint64                // attribute 0x0001
-	Null                []datatype.AttributeID // attribute ids set to null
+	Ssid                *spec.Nullable[[]byte] // attribute 0x0000
+	PassphraseSurrogate *spec.Nullable[uint64] // attribute 0x0001
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -87,17 +87,22 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.Ssid != nil {
-		v[AttrSsid] = *p.Ssid
+		if p.Ssid.Null {
+			v[AttrSsid] = nil
+		} else {
+			v[AttrSsid] = p.Ssid.Value
+		}
 	}
 	if p.PassphraseSurrogate != nil {
-		v[AttrPassphraseSurrogate] = *p.PassphraseSurrogate
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.PassphraseSurrogate.Null {
+			v[AttrPassphraseSurrogate] = nil
+		} else {
+			v[AttrPassphraseSurrogate] = p.PassphraseSurrogate.Value
+		}
 	}
 	return v
 }
@@ -206,6 +211,22 @@ func (s *Server) Host() Host {
 	return h
 }
 
+// Commands selects optional commands of the WiFiNetworkManagement cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	NetworkPassphraseRequest bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.NetworkPassphraseRequest {
+		ids = append(ids, CmdNetworkPassphraseRequest)
+	}
+	return ids
+}
+
 // Declare is the declaration of the WiFiNetworkManagement cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -222,7 +243,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -246,7 +267,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleNetworkPassphraseRequest != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdNetworkPassphraseRequest)
 		decl.Attach = d.attach

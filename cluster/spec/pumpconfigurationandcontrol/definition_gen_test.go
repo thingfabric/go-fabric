@@ -94,31 +94,33 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		MaxPressure:            new(int16),
-		MaxSpeed:               new(uint16),
-		MaxFlow:                new(uint16),
-		MinConstPressure:       new(int16),
-		MaxConstPressure:       new(int16),
-		MinCompPressure:        new(int16),
-		MaxCompPressure:        new(int16),
-		MinConstSpeed:          new(uint16),
-		MaxConstSpeed:          new(uint16),
-		MinConstFlow:           new(uint16),
-		MaxConstFlow:           new(uint16),
-		MinConstTemp:           new(int16),
-		MaxConstTemp:           new(int16),
+		MaxPressure:            new(spec.Nullable[int16]),
+		MaxSpeed:               new(spec.Nullable[uint16]),
+		MaxFlow:                new(spec.Nullable[uint16]),
+		MinConstPressure:       new(spec.Nullable[int16]),
+		MaxConstPressure:       new(spec.Nullable[int16]),
+		MinCompPressure:        new(spec.Nullable[int16]),
+		MaxCompPressure:        new(spec.Nullable[int16]),
+		MinConstSpeed:          new(spec.Nullable[uint16]),
+		MaxConstSpeed:          new(spec.Nullable[uint16]),
+		MinConstFlow:           new(spec.Nullable[uint16]),
+		MaxConstFlow:           new(spec.Nullable[uint16]),
+		MinConstTemp:           new(spec.Nullable[int16]),
+		MaxConstTemp:           new(spec.Nullable[int16]),
 		PumpStatus:             new(PumpStatusBitmap),
 		EffectiveOperationMode: new(OperationModeEnum),
 		EffectiveControlMode:   new(ControlModeEnum),
-		Capacity:               new(int16),
-		Speed:                  new(uint16),
-		LifetimeRunningHours:   new(uint32),
-		Power:                  new(uint32),
-		LifetimeEnergyConsumed: new(uint32),
+		Capacity:               new(spec.Nullable[int16]),
+		Speed:                  new(spec.Nullable[uint16]),
+		LifetimeRunningHours:   new(spec.Nullable[uint32]),
+		Power:                  new(spec.Nullable[uint32]),
+		LifetimeEnergyConsumed: new(spec.Nullable[uint32]),
 		OperationMode:          new(OperationModeEnum),
 		ControlMode:            new(ControlModeEnum),
 		AlarmMask:              new(uint16),
-		Null:                   []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{MaxPressure: spectest.Ptr(spec.NullOf[int16]())}).AttributeValues()[AttrMaxPressure]; !ok || v != nil {
+		t.Errorf("the null of MaxPressure is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -128,27 +130,27 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		MaxPressure:            spectest.Ptr(int16(1)),
-		MaxSpeed:               spectest.Ptr(uint16(1)),
-		MaxFlow:                spectest.Ptr(uint16(1)),
-		MinConstPressure:       spectest.Ptr(int16(1)),
-		MaxConstPressure:       spectest.Ptr(int16(1)),
-		MinCompPressure:        spectest.Ptr(int16(1)),
-		MaxCompPressure:        spectest.Ptr(int16(1)),
-		MinConstSpeed:          spectest.Ptr(uint16(1)),
-		MaxConstSpeed:          spectest.Ptr(uint16(1)),
-		MinConstFlow:           spectest.Ptr(uint16(1)),
-		MaxConstFlow:           spectest.Ptr(uint16(1)),
-		MinConstTemp:           spectest.Ptr(int16(1)),
-		MaxConstTemp:           spectest.Ptr(int16(1)),
+		MaxPressure:            spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxSpeed:               spectest.Ptr(spec.ValueOf(uint16(1))),
+		MaxFlow:                spectest.Ptr(spec.ValueOf(uint16(1))),
+		MinConstPressure:       spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxConstPressure:       spectest.Ptr(spec.ValueOf(int16(1))),
+		MinCompPressure:        spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxCompPressure:        spectest.Ptr(spec.ValueOf(int16(1))),
+		MinConstSpeed:          spectest.Ptr(spec.ValueOf(uint16(1))),
+		MaxConstSpeed:          spectest.Ptr(spec.ValueOf(uint16(1))),
+		MinConstFlow:           spectest.Ptr(spec.ValueOf(uint16(1))),
+		MaxConstFlow:           spectest.Ptr(spec.ValueOf(uint16(1))),
+		MinConstTemp:           spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxConstTemp:           spectest.Ptr(spec.ValueOf(int16(1))),
 		PumpStatus:             spectest.Ptr(PumpStatusBitmap(1 << 0)),
 		EffectiveOperationMode: spectest.Ptr(OperationModeEnum(0)),
 		EffectiveControlMode:   spectest.Ptr(ControlModeEnum(0)),
-		Capacity:               spectest.Ptr(int16(1)),
-		Speed:                  spectest.Ptr(uint16(1)),
-		LifetimeRunningHours:   spectest.Ptr(uint32(1)),
-		Power:                  spectest.Ptr(uint32(1)),
-		LifetimeEnergyConsumed: spectest.Ptr(uint32(1)),
+		Capacity:               spectest.Ptr(spec.ValueOf(int16(1))),
+		Speed:                  spectest.Ptr(spec.ValueOf(uint16(1))),
+		LifetimeRunningHours:   spectest.Ptr(spec.ValueOf(uint32(1))),
+		Power:                  spectest.Ptr(spec.ValueOf(uint32(1))),
+		LifetimeEnergyConsumed: spectest.Ptr(spec.ValueOf(uint32(1))),
 		OperationMode:          spectest.Ptr(OperationModeEnum(0)),
 		ControlMode:            spectest.Ptr(ControlModeEnum(0)),
 		AlarmMask:              spectest.Ptr(uint16(1)),
@@ -168,8 +170,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 24 {
 		t.Errorf("StateFrom(nil): %v absent, want all 24", absent)
 	}
-	if len(values) != 25 {
-		t.Errorf("a patch of every field sets %d values, want 25", len(values))
+	if len(values) != 24 {
+		t.Errorf("a patch of every field sets %d values, want 24", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -264,7 +266,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error(err)
 	}
 	var _ StateSource = d.StateSource
-	if decl := (Declare{Events: []datatype.EventID{EventSupplyVoltageLow}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{SupplyVoltageLow: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventSupplyVoltageLow {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

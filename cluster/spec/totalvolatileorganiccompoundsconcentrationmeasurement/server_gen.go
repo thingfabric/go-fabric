@@ -78,20 +78,20 @@ func (st State) Clone() State {
 
 // Patch is a change to the TotalVolatileOrganicCompoundsConcentrationMeasurement state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	MeasuredValue              *float32               // attribute 0x0000
-	MinMeasuredValue           *float32               // attribute 0x0001
-	MaxMeasuredValue           *float32               // attribute 0x0002
-	PeakMeasuredValue          *float32               // attribute 0x0003
-	PeakMeasuredValueWindow    *uint32                // attribute 0x0004
-	AverageMeasuredValue       *float32               // attribute 0x0005
-	AverageMeasuredValueWindow *uint32                // attribute 0x0006
-	Uncertainty                *float32               // attribute 0x0007
-	MeasurementUnit            *MeasurementUnitEnum   // attribute 0x0008
-	MeasurementMedium          *MeasurementMediumEnum // attribute 0x0009
-	LevelValue                 *LevelValueEnum        // attribute 0x000A
-	Null                       []datatype.AttributeID // attribute ids set to null
+	MeasuredValue              *spec.Nullable[float32] // attribute 0x0000
+	MinMeasuredValue           *spec.Nullable[float32] // attribute 0x0001
+	MaxMeasuredValue           *spec.Nullable[float32] // attribute 0x0002
+	PeakMeasuredValue          *spec.Nullable[float32] // attribute 0x0003
+	PeakMeasuredValueWindow    *uint32                 // attribute 0x0004
+	AverageMeasuredValue       *spec.Nullable[float32] // attribute 0x0005
+	AverageMeasuredValueWindow *uint32                 // attribute 0x0006
+	Uncertainty                *float32                // attribute 0x0007
+	MeasurementUnit            *MeasurementUnitEnum    // attribute 0x0008
+	MeasurementMedium          *MeasurementMediumEnum  // attribute 0x0009
+	LevelValue                 *LevelValueEnum         // attribute 0x000A
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -146,26 +146,46 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.MeasuredValue != nil {
-		v[AttrMeasuredValue] = *p.MeasuredValue
+		if p.MeasuredValue.Null {
+			v[AttrMeasuredValue] = nil
+		} else {
+			v[AttrMeasuredValue] = p.MeasuredValue.Value
+		}
 	}
 	if p.MinMeasuredValue != nil {
-		v[AttrMinMeasuredValue] = *p.MinMeasuredValue
+		if p.MinMeasuredValue.Null {
+			v[AttrMinMeasuredValue] = nil
+		} else {
+			v[AttrMinMeasuredValue] = p.MinMeasuredValue.Value
+		}
 	}
 	if p.MaxMeasuredValue != nil {
-		v[AttrMaxMeasuredValue] = *p.MaxMeasuredValue
+		if p.MaxMeasuredValue.Null {
+			v[AttrMaxMeasuredValue] = nil
+		} else {
+			v[AttrMaxMeasuredValue] = p.MaxMeasuredValue.Value
+		}
 	}
 	if p.PeakMeasuredValue != nil {
-		v[AttrPeakMeasuredValue] = *p.PeakMeasuredValue
+		if p.PeakMeasuredValue.Null {
+			v[AttrPeakMeasuredValue] = nil
+		} else {
+			v[AttrPeakMeasuredValue] = p.PeakMeasuredValue.Value
+		}
 	}
 	if p.PeakMeasuredValueWindow != nil {
 		v[AttrPeakMeasuredValueWindow] = *p.PeakMeasuredValueWindow
 	}
 	if p.AverageMeasuredValue != nil {
-		v[AttrAverageMeasuredValue] = *p.AverageMeasuredValue
+		if p.AverageMeasuredValue.Null {
+			v[AttrAverageMeasuredValue] = nil
+		} else {
+			v[AttrAverageMeasuredValue] = p.AverageMeasuredValue.Value
+		}
 	}
 	if p.AverageMeasuredValueWindow != nil {
 		v[AttrAverageMeasuredValueWindow] = *p.AverageMeasuredValueWindow
@@ -181,9 +201,6 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	}
 	if p.LevelValue != nil {
 		v[AttrLevelValue] = *p.LevelValue
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }

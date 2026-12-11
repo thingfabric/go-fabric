@@ -57,12 +57,12 @@ func (st State) Clone() State {
 
 // Patch is a change to the ElectricalGridConditions state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	LocalGenerationAvailable *bool                             // attribute 0x0000
-	CurrentConditions        *ElectricalGridConditionsStruct   // attribute 0x0001
-	ForecastConditions       *[]ElectricalGridConditionsStruct // attribute 0x0002
-	Null                     []datatype.AttributeID            // attribute ids set to null
+	LocalGenerationAvailable *spec.Nullable[bool]                           // attribute 0x0000
+	CurrentConditions        *spec.Nullable[ElectricalGridConditionsStruct] // attribute 0x0001
+	ForecastConditions       *[]ElectricalGridConditionsStruct              // attribute 0x0002
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -93,20 +93,25 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.LocalGenerationAvailable != nil {
-		v[AttrLocalGenerationAvailable] = *p.LocalGenerationAvailable
+		if p.LocalGenerationAvailable.Null {
+			v[AttrLocalGenerationAvailable] = nil
+		} else {
+			v[AttrLocalGenerationAvailable] = p.LocalGenerationAvailable.Value
+		}
 	}
 	if p.CurrentConditions != nil {
-		v[AttrCurrentConditions] = *p.CurrentConditions
+		if p.CurrentConditions.Null {
+			v[AttrCurrentConditions] = nil
+		} else {
+			v[AttrCurrentConditions] = p.CurrentConditions.Value
+		}
 	}
 	if p.ForecastConditions != nil {
 		v[AttrForecastConditions] = spec.List[ElectricalGridConditionsStruct](*p.ForecastConditions)
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -195,6 +200,22 @@ func (s *Server) RecordCurrentConditionsChanged(data CurrentConditionsChangedEve
 	return em.EmitEvent(EventCurrentConditionsChanged, data)
 }
 
+// Events selects optional events of the ElectricalGridConditions cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	CurrentConditionsChanged bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.CurrentConditionsChanged {
+		ids = append(ids, EventCurrentConditionsChanged)
+	}
+	return ids
+}
+
 // Declare is the declaration of the ElectricalGridConditions cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -212,7 +233,7 @@ type Declare struct {
 	NoFeatures bool
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -234,7 +255,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.NoFeatures && d.Features != 0 {
 		decl.Attach = func(contract.ClusterServer) error {
 			return errors.New(Name + ": Declare sets both NoFeatures and Features")

@@ -99,20 +99,20 @@ func (st State) Clone() State {
 
 // Patch is a change to the ValveConfigurationAndControl state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	OpenDuration        *uint32                // attribute 0x0000
-	DefaultOpenDuration *uint32                // attribute 0x0001
-	AutoCloseTime       *uint64                // attribute 0x0002
-	RemainingDuration   *uint32                // attribute 0x0003
-	CurrentState        *ValveStateEnum        // attribute 0x0004
-	TargetState         *ValveStateEnum        // attribute 0x0005
-	CurrentLevel        *uint8                 // attribute 0x0006
-	TargetLevel         *uint8                 // attribute 0x0007
-	DefaultOpenLevel    *uint8                 // attribute 0x0008
-	ValveFault          *ValveFaultBitmap      // attribute 0x0009
-	LevelStep           *uint8                 // attribute 0x000A
-	Null                []datatype.AttributeID // attribute ids set to null
+	OpenDuration        *spec.Nullable[uint32]         // attribute 0x0000
+	DefaultOpenDuration *spec.Nullable[uint32]         // attribute 0x0001
+	AutoCloseTime       *spec.Nullable[uint64]         // attribute 0x0002
+	RemainingDuration   *spec.Nullable[uint32]         // attribute 0x0003
+	CurrentState        *spec.Nullable[ValveStateEnum] // attribute 0x0004
+	TargetState         *spec.Nullable[ValveStateEnum] // attribute 0x0005
+	CurrentLevel        *spec.Nullable[uint8]          // attribute 0x0006
+	TargetLevel         *spec.Nullable[uint8]          // attribute 0x0007
+	DefaultOpenLevel    *uint8                         // attribute 0x0008
+	ValveFault          *ValveFaultBitmap              // attribute 0x0009
+	LevelStep           *uint8                         // attribute 0x000A
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -167,32 +167,64 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.OpenDuration != nil {
-		v[AttrOpenDuration] = *p.OpenDuration
+		if p.OpenDuration.Null {
+			v[AttrOpenDuration] = nil
+		} else {
+			v[AttrOpenDuration] = p.OpenDuration.Value
+		}
 	}
 	if p.DefaultOpenDuration != nil {
-		v[AttrDefaultOpenDuration] = *p.DefaultOpenDuration
+		if p.DefaultOpenDuration.Null {
+			v[AttrDefaultOpenDuration] = nil
+		} else {
+			v[AttrDefaultOpenDuration] = p.DefaultOpenDuration.Value
+		}
 	}
 	if p.AutoCloseTime != nil {
-		v[AttrAutoCloseTime] = *p.AutoCloseTime
+		if p.AutoCloseTime.Null {
+			v[AttrAutoCloseTime] = nil
+		} else {
+			v[AttrAutoCloseTime] = p.AutoCloseTime.Value
+		}
 	}
 	if p.RemainingDuration != nil {
-		v[AttrRemainingDuration] = *p.RemainingDuration
+		if p.RemainingDuration.Null {
+			v[AttrRemainingDuration] = nil
+		} else {
+			v[AttrRemainingDuration] = p.RemainingDuration.Value
+		}
 	}
 	if p.CurrentState != nil {
-		v[AttrCurrentState] = *p.CurrentState
+		if p.CurrentState.Null {
+			v[AttrCurrentState] = nil
+		} else {
+			v[AttrCurrentState] = p.CurrentState.Value
+		}
 	}
 	if p.TargetState != nil {
-		v[AttrTargetState] = *p.TargetState
+		if p.TargetState.Null {
+			v[AttrTargetState] = nil
+		} else {
+			v[AttrTargetState] = p.TargetState.Value
+		}
 	}
 	if p.CurrentLevel != nil {
-		v[AttrCurrentLevel] = *p.CurrentLevel
+		if p.CurrentLevel.Null {
+			v[AttrCurrentLevel] = nil
+		} else {
+			v[AttrCurrentLevel] = p.CurrentLevel.Value
+		}
 	}
 	if p.TargetLevel != nil {
-		v[AttrTargetLevel] = *p.TargetLevel
+		if p.TargetLevel.Null {
+			v[AttrTargetLevel] = nil
+		} else {
+			v[AttrTargetLevel] = p.TargetLevel.Value
+		}
 	}
 	if p.DefaultOpenLevel != nil {
 		v[AttrDefaultOpenLevel] = *p.DefaultOpenLevel
@@ -202,9 +234,6 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	}
 	if p.LevelStep != nil {
 		v[AttrLevelStep] = *p.LevelStep
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -382,6 +411,46 @@ type DefaultOpenLevelSource interface {
 	SetDefaultOpenLevel(ctx context.Context, percent uint8) error
 }
 
+// Commands selects optional commands of the ValveConfigurationAndControl cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	Open  bool
+	Close bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.Open {
+		ids = append(ids, CmdOpen)
+	}
+	if c.Close {
+		ids = append(ids, CmdClose)
+	}
+	return ids
+}
+
+// Events selects optional events of the ValveConfigurationAndControl cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	ValveStateChanged bool
+	ValveFault        bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.ValveStateChanged {
+		ids = append(ids, EventValveStateChanged)
+	}
+	if e.ValveFault {
+		ids = append(ids, EventValveFault)
+	}
+	return ids
+}
+
 // Declare is the declaration of the ValveConfigurationAndControl cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -404,10 +473,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -437,8 +506,8 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleOpen != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdOpen)
 		decl.Attach = d.attach

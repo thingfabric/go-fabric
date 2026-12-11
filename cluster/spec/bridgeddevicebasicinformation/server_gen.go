@@ -176,7 +176,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.DataModelRevision != nil {
@@ -395,6 +395,54 @@ func (s *Server) RecordActiveChanged(data ActiveChangedEvent) error {
 	return em.EmitEvent(EventActiveChanged, data)
 }
 
+// Commands selects optional commands of the BridgedDeviceBasicInformation cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	KeepActive bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.KeepActive {
+		ids = append(ids, CmdKeepActive)
+	}
+	return ids
+}
+
+// Events selects optional events of the BridgedDeviceBasicInformation cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	StartUp          bool
+	ShutDown         bool
+	Leave            bool
+	ReachableChanged bool
+	ActiveChanged    bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.StartUp {
+		ids = append(ids, EventStartUp)
+	}
+	if e.ShutDown {
+		ids = append(ids, EventShutDown)
+	}
+	if e.Leave {
+		ids = append(ids, EventLeave)
+	}
+	if e.ReachableChanged {
+		ids = append(ids, EventReachableChanged)
+	}
+	if e.ActiveChanged {
+		ids = append(ids, EventActiveChanged)
+	}
+	return ids
+}
+
 // Declare is the declaration of the BridgedDeviceBasicInformation cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -417,10 +465,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -445,8 +493,8 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleKeepActive != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdKeepActive)
 		decl.Attach = d.attach

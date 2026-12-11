@@ -88,13 +88,15 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		PhaseList:            new([]string),
-		CurrentPhase:         new(uint8),
-		CountdownTime:        new(uint32),
+		PhaseList:            new(spec.Nullable[[]string]),
+		CurrentPhase:         new(spec.Nullable[uint8]),
+		CountdownTime:        new(spec.Nullable[uint32]),
 		OperationalStateList: new([]OperationalStateStruct),
 		OperationalState:     new(OperationalStateEnum),
 		OperationalError:     new(ErrorStateStruct),
-		Null:                 []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{PhaseList: spectest.Ptr(spec.NullOf[[]string]())}).AttributeValues()[AttrPhaseList]; !ok || v != nil {
+		t.Errorf("the null of PhaseList is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -104,9 +106,9 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		PhaseList:            spectest.Ptr([]string{"x"}),
-		CurrentPhase:         spectest.Ptr(uint8(1)),
-		CountdownTime:        spectest.Ptr(uint32(1)),
+		PhaseList:            spectest.Ptr(spec.ValueOf([]string{"x"})),
+		CurrentPhase:         spectest.Ptr(spec.ValueOf(uint8(1))),
+		CountdownTime:        spectest.Ptr(spec.ValueOf(uint32(1))),
 		OperationalStateList: spectest.Ptr([]OperationalStateStruct{OperationalStateStruct{OperationalStateId: OperationalStateEnum(0), OperationalStateLabel: spectest.Ptr("x")}}),
 		OperationalState:     spectest.Ptr(OperationalStateEnum(0)),
 		OperationalError:     spectest.Ptr(ErrorStateStruct{ErrorStateId: ErrorStateEnum(0), ErrorStateLabel: spectest.Ptr("x"), ErrorStateDetails: spectest.Ptr("x")}),
@@ -126,8 +128,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 6 {
 		t.Errorf("StateFrom(nil): %v absent, want all 6", absent)
 	}
-	if len(values) != 7 {
-		t.Errorf("a patch of every field sets %d values, want 7", len(values))
+	if len(values) != 6 {
+		t.Errorf("a patch of every field sets %d values, want 6", len(values))
 	}
 	if _, ok := values[AttrOperationalStateList].(spec.List[OperationalStateStruct]); !ok {
 		t.Errorf("OperationalStateList is stored as %T, want its spec.List", values[AttrOperationalStateList])
@@ -205,10 +207,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdPause}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{Pause: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdPause {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventOperationalError}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{OperationalError: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventOperationalError {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

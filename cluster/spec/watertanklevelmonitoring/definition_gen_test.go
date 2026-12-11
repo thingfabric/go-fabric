@@ -84,9 +84,11 @@ func TestTypedServer(t *testing.T) {
 		DegradationDirection:   new(DegradationDirectionEnum),
 		ChangeIndication:       new(ChangeIndicationEnum),
 		InPlaceIndicator:       new(bool),
-		LastChangedTime:        new(uint32),
+		LastChangedTime:        new(spec.Nullable[uint32]),
 		ReplacementProductList: new([]ReplacementProductStruct),
-		Null:                   []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{LastChangedTime: spectest.Ptr(spec.NullOf[uint32]())}).AttributeValues()[AttrLastChangedTime]; !ok || v != nil {
+		t.Errorf("the null of LastChangedTime is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -100,7 +102,7 @@ func TestTypedServer(t *testing.T) {
 		DegradationDirection:   spectest.Ptr(DegradationDirectionEnum(0)),
 		ChangeIndication:       spectest.Ptr(ChangeIndicationEnum(0)),
 		InPlaceIndicator:       spectest.Ptr(true),
-		LastChangedTime:        spectest.Ptr(uint32(1)),
+		LastChangedTime:        spectest.Ptr(spec.ValueOf(uint32(1))),
 		ReplacementProductList: spectest.Ptr([]ReplacementProductStruct{ReplacementProductStruct{ProductIdentifierType: ProductIdentifierTypeEnum(0), ProductIdentifierValue: "x"}}),
 	}
 	stored := sample.AttributeValues()
@@ -118,8 +120,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 6 {
 		t.Errorf("StateFrom(nil): %v absent, want all 6", absent)
 	}
-	if len(values) != 7 {
-		t.Errorf("a patch of every field sets %d values, want 7", len(values))
+	if len(values) != 6 {
+		t.Errorf("a patch of every field sets %d values, want 6", len(values))
 	}
 	if _, ok := values[AttrReplacementProductList].(spec.List[ReplacementProductStruct]); !ok {
 		t.Errorf("ReplacementProductList is stored as %T, want its spec.List", values[AttrReplacementProductList])
@@ -157,7 +159,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdResetCondition}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{ResetCondition: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdResetCondition {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

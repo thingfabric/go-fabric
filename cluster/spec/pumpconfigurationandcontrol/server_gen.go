@@ -182,33 +182,33 @@ func (st State) Clone() State {
 
 // Patch is a change to the PumpConfigurationAndControl state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	MaxPressure            *int16                 // attribute 0x0000
-	MaxSpeed               *uint16                // attribute 0x0001
-	MaxFlow                *uint16                // attribute 0x0002
-	MinConstPressure       *int16                 // attribute 0x0003
-	MaxConstPressure       *int16                 // attribute 0x0004
-	MinCompPressure        *int16                 // attribute 0x0005
-	MaxCompPressure        *int16                 // attribute 0x0006
-	MinConstSpeed          *uint16                // attribute 0x0007
-	MaxConstSpeed          *uint16                // attribute 0x0008
-	MinConstFlow           *uint16                // attribute 0x0009
-	MaxConstFlow           *uint16                // attribute 0x000A
-	MinConstTemp           *int16                 // attribute 0x000B
-	MaxConstTemp           *int16                 // attribute 0x000C
+	MaxPressure            *spec.Nullable[int16]  // attribute 0x0000
+	MaxSpeed               *spec.Nullable[uint16] // attribute 0x0001
+	MaxFlow                *spec.Nullable[uint16] // attribute 0x0002
+	MinConstPressure       *spec.Nullable[int16]  // attribute 0x0003
+	MaxConstPressure       *spec.Nullable[int16]  // attribute 0x0004
+	MinCompPressure        *spec.Nullable[int16]  // attribute 0x0005
+	MaxCompPressure        *spec.Nullable[int16]  // attribute 0x0006
+	MinConstSpeed          *spec.Nullable[uint16] // attribute 0x0007
+	MaxConstSpeed          *spec.Nullable[uint16] // attribute 0x0008
+	MinConstFlow           *spec.Nullable[uint16] // attribute 0x0009
+	MaxConstFlow           *spec.Nullable[uint16] // attribute 0x000A
+	MinConstTemp           *spec.Nullable[int16]  // attribute 0x000B
+	MaxConstTemp           *spec.Nullable[int16]  // attribute 0x000C
 	PumpStatus             *PumpStatusBitmap      // attribute 0x0010
 	EffectiveOperationMode *OperationModeEnum     // attribute 0x0011
 	EffectiveControlMode   *ControlModeEnum       // attribute 0x0012
-	Capacity               *int16                 // attribute 0x0013
-	Speed                  *uint16                // attribute 0x0014
-	LifetimeRunningHours   *uint32                // attribute 0x0015
-	Power                  *uint32                // attribute 0x0016
-	LifetimeEnergyConsumed *uint32                // attribute 0x0017
+	Capacity               *spec.Nullable[int16]  // attribute 0x0013
+	Speed                  *spec.Nullable[uint16] // attribute 0x0014
+	LifetimeRunningHours   *spec.Nullable[uint32] // attribute 0x0015
+	Power                  *spec.Nullable[uint32] // attribute 0x0016
+	LifetimeEnergyConsumed *spec.Nullable[uint32] // attribute 0x0017
 	OperationMode          *OperationModeEnum     // attribute 0x0020
 	ControlMode            *ControlModeEnum       // attribute 0x0021
 	AlarmMask              *uint16                // attribute 0x0022
-	Null                   []datatype.AttributeID // attribute ids set to null
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -302,47 +302,99 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.MaxPressure != nil {
-		v[AttrMaxPressure] = *p.MaxPressure
+		if p.MaxPressure.Null {
+			v[AttrMaxPressure] = nil
+		} else {
+			v[AttrMaxPressure] = p.MaxPressure.Value
+		}
 	}
 	if p.MaxSpeed != nil {
-		v[AttrMaxSpeed] = *p.MaxSpeed
+		if p.MaxSpeed.Null {
+			v[AttrMaxSpeed] = nil
+		} else {
+			v[AttrMaxSpeed] = p.MaxSpeed.Value
+		}
 	}
 	if p.MaxFlow != nil {
-		v[AttrMaxFlow] = *p.MaxFlow
+		if p.MaxFlow.Null {
+			v[AttrMaxFlow] = nil
+		} else {
+			v[AttrMaxFlow] = p.MaxFlow.Value
+		}
 	}
 	if p.MinConstPressure != nil {
-		v[AttrMinConstPressure] = *p.MinConstPressure
+		if p.MinConstPressure.Null {
+			v[AttrMinConstPressure] = nil
+		} else {
+			v[AttrMinConstPressure] = p.MinConstPressure.Value
+		}
 	}
 	if p.MaxConstPressure != nil {
-		v[AttrMaxConstPressure] = *p.MaxConstPressure
+		if p.MaxConstPressure.Null {
+			v[AttrMaxConstPressure] = nil
+		} else {
+			v[AttrMaxConstPressure] = p.MaxConstPressure.Value
+		}
 	}
 	if p.MinCompPressure != nil {
-		v[AttrMinCompPressure] = *p.MinCompPressure
+		if p.MinCompPressure.Null {
+			v[AttrMinCompPressure] = nil
+		} else {
+			v[AttrMinCompPressure] = p.MinCompPressure.Value
+		}
 	}
 	if p.MaxCompPressure != nil {
-		v[AttrMaxCompPressure] = *p.MaxCompPressure
+		if p.MaxCompPressure.Null {
+			v[AttrMaxCompPressure] = nil
+		} else {
+			v[AttrMaxCompPressure] = p.MaxCompPressure.Value
+		}
 	}
 	if p.MinConstSpeed != nil {
-		v[AttrMinConstSpeed] = *p.MinConstSpeed
+		if p.MinConstSpeed.Null {
+			v[AttrMinConstSpeed] = nil
+		} else {
+			v[AttrMinConstSpeed] = p.MinConstSpeed.Value
+		}
 	}
 	if p.MaxConstSpeed != nil {
-		v[AttrMaxConstSpeed] = *p.MaxConstSpeed
+		if p.MaxConstSpeed.Null {
+			v[AttrMaxConstSpeed] = nil
+		} else {
+			v[AttrMaxConstSpeed] = p.MaxConstSpeed.Value
+		}
 	}
 	if p.MinConstFlow != nil {
-		v[AttrMinConstFlow] = *p.MinConstFlow
+		if p.MinConstFlow.Null {
+			v[AttrMinConstFlow] = nil
+		} else {
+			v[AttrMinConstFlow] = p.MinConstFlow.Value
+		}
 	}
 	if p.MaxConstFlow != nil {
-		v[AttrMaxConstFlow] = *p.MaxConstFlow
+		if p.MaxConstFlow.Null {
+			v[AttrMaxConstFlow] = nil
+		} else {
+			v[AttrMaxConstFlow] = p.MaxConstFlow.Value
+		}
 	}
 	if p.MinConstTemp != nil {
-		v[AttrMinConstTemp] = *p.MinConstTemp
+		if p.MinConstTemp.Null {
+			v[AttrMinConstTemp] = nil
+		} else {
+			v[AttrMinConstTemp] = p.MinConstTemp.Value
+		}
 	}
 	if p.MaxConstTemp != nil {
-		v[AttrMaxConstTemp] = *p.MaxConstTemp
+		if p.MaxConstTemp.Null {
+			v[AttrMaxConstTemp] = nil
+		} else {
+			v[AttrMaxConstTemp] = p.MaxConstTemp.Value
+		}
 	}
 	if p.PumpStatus != nil {
 		v[AttrPumpStatus] = *p.PumpStatus
@@ -354,19 +406,39 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrEffectiveControlMode] = *p.EffectiveControlMode
 	}
 	if p.Capacity != nil {
-		v[AttrCapacity] = *p.Capacity
+		if p.Capacity.Null {
+			v[AttrCapacity] = nil
+		} else {
+			v[AttrCapacity] = p.Capacity.Value
+		}
 	}
 	if p.Speed != nil {
-		v[AttrSpeed] = *p.Speed
+		if p.Speed.Null {
+			v[AttrSpeed] = nil
+		} else {
+			v[AttrSpeed] = p.Speed.Value
+		}
 	}
 	if p.LifetimeRunningHours != nil {
-		v[AttrLifetimeRunningHours] = *p.LifetimeRunningHours
+		if p.LifetimeRunningHours.Null {
+			v[AttrLifetimeRunningHours] = nil
+		} else {
+			v[AttrLifetimeRunningHours] = p.LifetimeRunningHours.Value
+		}
 	}
 	if p.Power != nil {
-		v[AttrPower] = *p.Power
+		if p.Power.Null {
+			v[AttrPower] = nil
+		} else {
+			v[AttrPower] = p.Power.Value
+		}
 	}
 	if p.LifetimeEnergyConsumed != nil {
-		v[AttrLifetimeEnergyConsumed] = *p.LifetimeEnergyConsumed
+		if p.LifetimeEnergyConsumed.Null {
+			v[AttrLifetimeEnergyConsumed] = nil
+		} else {
+			v[AttrLifetimeEnergyConsumed] = p.LifetimeEnergyConsumed.Value
+		}
 	}
 	if p.OperationMode != nil {
 		v[AttrOperationMode] = *p.OperationMode
@@ -376,9 +448,6 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	}
 	if p.AlarmMask != nil {
 		v[AttrAlarmMask] = *p.AlarmMask
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -691,6 +760,86 @@ type StateSource interface {
 	SetOperationMode(ctx context.Context, mode OperationModeEnum) error
 }
 
+// Events selects optional events of the PumpConfigurationAndControl cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	SupplyVoltageLow          bool
+	SupplyVoltageHigh         bool
+	PowerMissingPhase         bool
+	SystemPressureLow         bool
+	SystemPressureHigh        bool
+	DryRunning                bool
+	MotorTemperatureHigh      bool
+	PumpMotorFatalFailure     bool
+	ElectronicTemperatureHigh bool
+	PumpBlocked               bool
+	SensorFailure             bool
+	ElectronicNonFatalFailure bool
+	ElectronicFatalFailure    bool
+	GeneralFault              bool
+	Leakage                   bool
+	AirDetection              bool
+	TurbineOperation          bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.SupplyVoltageLow {
+		ids = append(ids, EventSupplyVoltageLow)
+	}
+	if e.SupplyVoltageHigh {
+		ids = append(ids, EventSupplyVoltageHigh)
+	}
+	if e.PowerMissingPhase {
+		ids = append(ids, EventPowerMissingPhase)
+	}
+	if e.SystemPressureLow {
+		ids = append(ids, EventSystemPressureLow)
+	}
+	if e.SystemPressureHigh {
+		ids = append(ids, EventSystemPressureHigh)
+	}
+	if e.DryRunning {
+		ids = append(ids, EventDryRunning)
+	}
+	if e.MotorTemperatureHigh {
+		ids = append(ids, EventMotorTemperatureHigh)
+	}
+	if e.PumpMotorFatalFailure {
+		ids = append(ids, EventPumpMotorFatalFailure)
+	}
+	if e.ElectronicTemperatureHigh {
+		ids = append(ids, EventElectronicTemperatureHigh)
+	}
+	if e.PumpBlocked {
+		ids = append(ids, EventPumpBlocked)
+	}
+	if e.SensorFailure {
+		ids = append(ids, EventSensorFailure)
+	}
+	if e.ElectronicNonFatalFailure {
+		ids = append(ids, EventElectronicNonFatalFailure)
+	}
+	if e.ElectronicFatalFailure {
+		ids = append(ids, EventElectronicFatalFailure)
+	}
+	if e.GeneralFault {
+		ids = append(ids, EventGeneralFault)
+	}
+	if e.Leakage {
+		ids = append(ids, EventLeakage)
+	}
+	if e.AirDetection {
+		ids = append(ids, EventAirDetection)
+	}
+	if e.TurbineOperation {
+		ids = append(ids, EventTurbineOperation)
+	}
+	return ids
+}
+
 // Declare is the declaration of the PumpConfigurationAndControl cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -708,7 +857,7 @@ type Declare struct {
 	NoFeatures bool
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -732,7 +881,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.NoFeatures && d.Features != 0 {
 		decl.Attach = func(contract.ClusterServer) error {
 			return errors.New(Name + ": Declare sets both NoFeatures and Features")

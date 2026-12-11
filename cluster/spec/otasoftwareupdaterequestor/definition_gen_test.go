@@ -81,8 +81,10 @@ func TestTypedServer(t *testing.T) {
 	full := Patch{
 		UpdatePossible:      new(bool),
 		UpdateState:         new(UpdateStateEnum),
-		UpdateStateProgress: new(uint8),
-		Null:                []datatype.AttributeID{0xFFFFFFFF},
+		UpdateStateProgress: new(spec.Nullable[uint8]),
+	}
+	if v, ok := (Patch{UpdateStateProgress: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrUpdateStateProgress]; !ok || v != nil {
+		t.Errorf("the null of UpdateStateProgress is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -94,7 +96,7 @@ func TestTypedServer(t *testing.T) {
 	sample := Patch{
 		UpdatePossible:      spectest.Ptr(true),
 		UpdateState:         spectest.Ptr(UpdateStateEnum(0)),
-		UpdateStateProgress: spectest.Ptr(uint8(1)),
+		UpdateStateProgress: spectest.Ptr(spec.ValueOf(uint8(1))),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -111,8 +113,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 3 {
 		t.Errorf("StateFrom(nil): %v absent, want all 3", absent)
 	}
-	if len(values) != 4 {
-		t.Errorf("a patch of every field sets %d values, want 4", len(values))
+	if len(values) != 3 {
+		t.Errorf("a patch of every field sets %d values, want 3", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {
@@ -154,10 +156,10 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdAnnounceOtaProvider}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{AnnounceOtaProvider: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdAnnounceOtaProvider {
 		t.Error("Declare: an optional command not among the elements")
 	}
-	if decl := (Declare{Events: []datatype.EventID{EventStateTransition}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {
+	if decl := (Declare{Events: Events{StateTransition: true}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 || decl.Elements.Events[0] != EventStateTransition {
 		t.Error("Declare: an optional event not among the elements")
 	}
 }

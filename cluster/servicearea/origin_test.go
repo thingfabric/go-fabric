@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
@@ -24,7 +25,7 @@ func TestServiceAreaOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := sa.Wrap(srv).Set(sa.Patch{CurrentArea: ptr(uint32(7))}); err != nil {
+			if err := sa.Wrap(srv).Set(sa.Patch{CurrentArea: ptr(spec.ValueOf(uint32(7)))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},

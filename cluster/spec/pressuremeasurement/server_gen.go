@@ -83,18 +83,18 @@ func (st State) Clone() State {
 
 // Patch is a change to the PressureMeasurement state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	MeasuredValue    *int16                 // attribute 0x0000
-	MinMeasuredValue *int16                 // attribute 0x0001
-	MaxMeasuredValue *int16                 // attribute 0x0002
-	Tolerance        *uint16                // attribute 0x0003
-	ScaledValue      *int16                 // attribute 0x0010
-	MinScaledValue   *int16                 // attribute 0x0011
-	MaxScaledValue   *int16                 // attribute 0x0012
-	ScaledTolerance  *uint16                // attribute 0x0013
-	Scale            *int8                  // attribute 0x0014
-	Null             []datatype.AttributeID // attribute ids set to null
+	MeasuredValue    *spec.Nullable[int16] // attribute 0x0000
+	MinMeasuredValue *spec.Nullable[int16] // attribute 0x0001
+	MaxMeasuredValue *spec.Nullable[int16] // attribute 0x0002
+	Tolerance        *uint16               // attribute 0x0003
+	ScaledValue      *spec.Nullable[int16] // attribute 0x0010
+	MinScaledValue   *spec.Nullable[int16] // attribute 0x0011
+	MaxScaledValue   *spec.Nullable[int16] // attribute 0x0012
+	ScaledTolerance  *uint16               // attribute 0x0013
+	Scale            *int8                 // attribute 0x0014
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -143,38 +143,59 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.MeasuredValue != nil {
-		v[AttrMeasuredValue] = *p.MeasuredValue
+		if p.MeasuredValue.Null {
+			v[AttrMeasuredValue] = nil
+		} else {
+			v[AttrMeasuredValue] = p.MeasuredValue.Value
+		}
 	}
 	if p.MinMeasuredValue != nil {
-		v[AttrMinMeasuredValue] = *p.MinMeasuredValue
+		if p.MinMeasuredValue.Null {
+			v[AttrMinMeasuredValue] = nil
+		} else {
+			v[AttrMinMeasuredValue] = p.MinMeasuredValue.Value
+		}
 	}
 	if p.MaxMeasuredValue != nil {
-		v[AttrMaxMeasuredValue] = *p.MaxMeasuredValue
+		if p.MaxMeasuredValue.Null {
+			v[AttrMaxMeasuredValue] = nil
+		} else {
+			v[AttrMaxMeasuredValue] = p.MaxMeasuredValue.Value
+		}
 	}
 	if p.Tolerance != nil {
 		v[AttrTolerance] = *p.Tolerance
 	}
 	if p.ScaledValue != nil {
-		v[AttrScaledValue] = *p.ScaledValue
+		if p.ScaledValue.Null {
+			v[AttrScaledValue] = nil
+		} else {
+			v[AttrScaledValue] = p.ScaledValue.Value
+		}
 	}
 	if p.MinScaledValue != nil {
-		v[AttrMinScaledValue] = *p.MinScaledValue
+		if p.MinScaledValue.Null {
+			v[AttrMinScaledValue] = nil
+		} else {
+			v[AttrMinScaledValue] = p.MinScaledValue.Value
+		}
 	}
 	if p.MaxScaledValue != nil {
-		v[AttrMaxScaledValue] = *p.MaxScaledValue
+		if p.MaxScaledValue.Null {
+			v[AttrMaxScaledValue] = nil
+		} else {
+			v[AttrMaxScaledValue] = p.MaxScaledValue.Value
+		}
 	}
 	if p.ScaledTolerance != nil {
 		v[AttrScaledTolerance] = *p.ScaledTolerance
 	}
 	if p.Scale != nil {
 		v[AttrScale] = *p.Scale
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }

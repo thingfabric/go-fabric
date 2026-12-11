@@ -161,7 +161,8 @@ func (st State) Clone() State {
 
 // Patch is a change to the ColorControl state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
 	CurrentHue                      *uint8                   // attribute 0x0000
 	CurrentSaturation               *uint8                   // attribute 0x0001
@@ -173,36 +174,36 @@ type Patch struct {
 	ColorTemperatureMireds          *uint16                  // attribute 0x0007
 	ColorMode                       *ColorModeEnum           // attribute 0x0008
 	Options                         *OptionsBitmap           // attribute 0x000F
-	NumberOfPrimaries               *uint8                   // attribute 0x0010
+	NumberOfPrimaries               *spec.Nullable[uint8]    // attribute 0x0010
 	Primary1X                       *uint16                  // attribute 0x0011
 	Primary1Y                       *uint16                  // attribute 0x0012
-	Primary1Intensity               *uint8                   // attribute 0x0013
+	Primary1Intensity               *spec.Nullable[uint8]    // attribute 0x0013
 	Primary2X                       *uint16                  // attribute 0x0015
 	Primary2Y                       *uint16                  // attribute 0x0016
-	Primary2Intensity               *uint8                   // attribute 0x0017
+	Primary2Intensity               *spec.Nullable[uint8]    // attribute 0x0017
 	Primary3X                       *uint16                  // attribute 0x0019
 	Primary3Y                       *uint16                  // attribute 0x001A
-	Primary3Intensity               *uint8                   // attribute 0x001B
+	Primary3Intensity               *spec.Nullable[uint8]    // attribute 0x001B
 	Primary4X                       *uint16                  // attribute 0x0020
 	Primary4Y                       *uint16                  // attribute 0x0021
-	Primary4Intensity               *uint8                   // attribute 0x0022
+	Primary4Intensity               *spec.Nullable[uint8]    // attribute 0x0022
 	Primary5X                       *uint16                  // attribute 0x0024
 	Primary5Y                       *uint16                  // attribute 0x0025
-	Primary5Intensity               *uint8                   // attribute 0x0026
+	Primary5Intensity               *spec.Nullable[uint8]    // attribute 0x0026
 	Primary6X                       *uint16                  // attribute 0x0028
 	Primary6Y                       *uint16                  // attribute 0x0029
-	Primary6Intensity               *uint8                   // attribute 0x002A
+	Primary6Intensity               *spec.Nullable[uint8]    // attribute 0x002A
 	WhitePointX                     *uint16                  // attribute 0x0030
 	WhitePointY                     *uint16                  // attribute 0x0031
 	ColorPointRx                    *uint16                  // attribute 0x0032
 	ColorPointRy                    *uint16                  // attribute 0x0033
-	ColorPointRIntensity            *uint8                   // attribute 0x0034
+	ColorPointRIntensity            *spec.Nullable[uint8]    // attribute 0x0034
 	ColorPointGx                    *uint16                  // attribute 0x0036
 	ColorPointGy                    *uint16                  // attribute 0x0037
-	ColorPointGIntensity            *uint8                   // attribute 0x0038
+	ColorPointGIntensity            *spec.Nullable[uint8]    // attribute 0x0038
 	ColorPointBx                    *uint16                  // attribute 0x003A
 	ColorPointBy                    *uint16                  // attribute 0x003B
-	ColorPointBIntensity            *uint8                   // attribute 0x003C
+	ColorPointBIntensity            *spec.Nullable[uint8]    // attribute 0x003C
 	EnhancedCurrentHue              *uint16                  // attribute 0x4000
 	EnhancedColorMode               *EnhancedColorModeEnum   // attribute 0x4001
 	ColorLoopActive                 *uint8                   // attribute 0x4002
@@ -214,8 +215,7 @@ type Patch struct {
 	ColorTempPhysicalMinMireds      *uint16                  // attribute 0x400B
 	ColorTempPhysicalMaxMireds      *uint16                  // attribute 0x400C
 	CoupleColorTempToLevelMinMireds *uint16                  // attribute 0x400D
-	StartUpColorTemperatureMireds   *uint16                  // attribute 0x4010
-	Null                            []datatype.AttributeID   // attribute ids set to null
+	StartUpColorTemperatureMireds   *spec.Nullable[uint16]   // attribute 0x4010
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -393,7 +393,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.CurrentHue != nil {
@@ -427,7 +427,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrOptions] = *p.Options
 	}
 	if p.NumberOfPrimaries != nil {
-		v[AttrNumberOfPrimaries] = *p.NumberOfPrimaries
+		if p.NumberOfPrimaries.Null {
+			v[AttrNumberOfPrimaries] = nil
+		} else {
+			v[AttrNumberOfPrimaries] = p.NumberOfPrimaries.Value
+		}
 	}
 	if p.Primary1X != nil {
 		v[AttrPrimary1X] = *p.Primary1X
@@ -436,7 +440,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrPrimary1Y] = *p.Primary1Y
 	}
 	if p.Primary1Intensity != nil {
-		v[AttrPrimary1Intensity] = *p.Primary1Intensity
+		if p.Primary1Intensity.Null {
+			v[AttrPrimary1Intensity] = nil
+		} else {
+			v[AttrPrimary1Intensity] = p.Primary1Intensity.Value
+		}
 	}
 	if p.Primary2X != nil {
 		v[AttrPrimary2X] = *p.Primary2X
@@ -445,7 +453,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrPrimary2Y] = *p.Primary2Y
 	}
 	if p.Primary2Intensity != nil {
-		v[AttrPrimary2Intensity] = *p.Primary2Intensity
+		if p.Primary2Intensity.Null {
+			v[AttrPrimary2Intensity] = nil
+		} else {
+			v[AttrPrimary2Intensity] = p.Primary2Intensity.Value
+		}
 	}
 	if p.Primary3X != nil {
 		v[AttrPrimary3X] = *p.Primary3X
@@ -454,7 +466,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrPrimary3Y] = *p.Primary3Y
 	}
 	if p.Primary3Intensity != nil {
-		v[AttrPrimary3Intensity] = *p.Primary3Intensity
+		if p.Primary3Intensity.Null {
+			v[AttrPrimary3Intensity] = nil
+		} else {
+			v[AttrPrimary3Intensity] = p.Primary3Intensity.Value
+		}
 	}
 	if p.Primary4X != nil {
 		v[AttrPrimary4X] = *p.Primary4X
@@ -463,7 +479,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrPrimary4Y] = *p.Primary4Y
 	}
 	if p.Primary4Intensity != nil {
-		v[AttrPrimary4Intensity] = *p.Primary4Intensity
+		if p.Primary4Intensity.Null {
+			v[AttrPrimary4Intensity] = nil
+		} else {
+			v[AttrPrimary4Intensity] = p.Primary4Intensity.Value
+		}
 	}
 	if p.Primary5X != nil {
 		v[AttrPrimary5X] = *p.Primary5X
@@ -472,7 +492,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrPrimary5Y] = *p.Primary5Y
 	}
 	if p.Primary5Intensity != nil {
-		v[AttrPrimary5Intensity] = *p.Primary5Intensity
+		if p.Primary5Intensity.Null {
+			v[AttrPrimary5Intensity] = nil
+		} else {
+			v[AttrPrimary5Intensity] = p.Primary5Intensity.Value
+		}
 	}
 	if p.Primary6X != nil {
 		v[AttrPrimary6X] = *p.Primary6X
@@ -481,7 +505,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrPrimary6Y] = *p.Primary6Y
 	}
 	if p.Primary6Intensity != nil {
-		v[AttrPrimary6Intensity] = *p.Primary6Intensity
+		if p.Primary6Intensity.Null {
+			v[AttrPrimary6Intensity] = nil
+		} else {
+			v[AttrPrimary6Intensity] = p.Primary6Intensity.Value
+		}
 	}
 	if p.WhitePointX != nil {
 		v[AttrWhitePointX] = *p.WhitePointX
@@ -496,7 +524,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrColorPointRy] = *p.ColorPointRy
 	}
 	if p.ColorPointRIntensity != nil {
-		v[AttrColorPointRIntensity] = *p.ColorPointRIntensity
+		if p.ColorPointRIntensity.Null {
+			v[AttrColorPointRIntensity] = nil
+		} else {
+			v[AttrColorPointRIntensity] = p.ColorPointRIntensity.Value
+		}
 	}
 	if p.ColorPointGx != nil {
 		v[AttrColorPointGx] = *p.ColorPointGx
@@ -505,7 +537,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrColorPointGy] = *p.ColorPointGy
 	}
 	if p.ColorPointGIntensity != nil {
-		v[AttrColorPointGIntensity] = *p.ColorPointGIntensity
+		if p.ColorPointGIntensity.Null {
+			v[AttrColorPointGIntensity] = nil
+		} else {
+			v[AttrColorPointGIntensity] = p.ColorPointGIntensity.Value
+		}
 	}
 	if p.ColorPointBx != nil {
 		v[AttrColorPointBx] = *p.ColorPointBx
@@ -514,7 +550,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrColorPointBy] = *p.ColorPointBy
 	}
 	if p.ColorPointBIntensity != nil {
-		v[AttrColorPointBIntensity] = *p.ColorPointBIntensity
+		if p.ColorPointBIntensity.Null {
+			v[AttrColorPointBIntensity] = nil
+		} else {
+			v[AttrColorPointBIntensity] = p.ColorPointBIntensity.Value
+		}
 	}
 	if p.EnhancedCurrentHue != nil {
 		v[AttrEnhancedCurrentHue] = *p.EnhancedCurrentHue
@@ -550,10 +590,11 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrCoupleColorTempToLevelMinMireds] = *p.CoupleColorTempToLevelMinMireds
 	}
 	if p.StartUpColorTemperatureMireds != nil {
-		v[AttrStartUpColorTemperatureMireds] = *p.StartUpColorTemperatureMireds
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.StartUpColorTemperatureMireds.Null {
+			v[AttrStartUpColorTemperatureMireds] = nil
+		} else {
+			v[AttrStartUpColorTemperatureMireds] = p.StartUpColorTemperatureMireds.Value
+		}
 	}
 	return v
 }
@@ -828,6 +869,94 @@ type ColorWriter interface {
 	SetColor(ctx context.Context, c Color) error
 }
 
+// Commands selects optional commands of the ColorControl cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	MoveToHue                      bool
+	MoveHue                        bool
+	StepHue                        bool
+	MoveToSaturation               bool
+	MoveSaturation                 bool
+	StepSaturation                 bool
+	MoveToHueAndSaturation         bool
+	MoveToColor                    bool
+	MoveColor                      bool
+	StepColor                      bool
+	MoveToColorTemperature         bool
+	EnhancedMoveToHue              bool
+	EnhancedMoveHue                bool
+	EnhancedStepHue                bool
+	EnhancedMoveToHueAndSaturation bool
+	ColorLoopSet                   bool
+	StopMoveStep                   bool
+	MoveColorTemperature           bool
+	StepColorTemperature           bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.MoveToHue {
+		ids = append(ids, CmdMoveToHue)
+	}
+	if c.MoveHue {
+		ids = append(ids, CmdMoveHue)
+	}
+	if c.StepHue {
+		ids = append(ids, CmdStepHue)
+	}
+	if c.MoveToSaturation {
+		ids = append(ids, CmdMoveToSaturation)
+	}
+	if c.MoveSaturation {
+		ids = append(ids, CmdMoveSaturation)
+	}
+	if c.StepSaturation {
+		ids = append(ids, CmdStepSaturation)
+	}
+	if c.MoveToHueAndSaturation {
+		ids = append(ids, CmdMoveToHueAndSaturation)
+	}
+	if c.MoveToColor {
+		ids = append(ids, CmdMoveToColor)
+	}
+	if c.MoveColor {
+		ids = append(ids, CmdMoveColor)
+	}
+	if c.StepColor {
+		ids = append(ids, CmdStepColor)
+	}
+	if c.MoveToColorTemperature {
+		ids = append(ids, CmdMoveToColorTemperature)
+	}
+	if c.EnhancedMoveToHue {
+		ids = append(ids, CmdEnhancedMoveToHue)
+	}
+	if c.EnhancedMoveHue {
+		ids = append(ids, CmdEnhancedMoveHue)
+	}
+	if c.EnhancedStepHue {
+		ids = append(ids, CmdEnhancedStepHue)
+	}
+	if c.EnhancedMoveToHueAndSaturation {
+		ids = append(ids, CmdEnhancedMoveToHueAndSaturation)
+	}
+	if c.ColorLoopSet {
+		ids = append(ids, CmdColorLoopSet)
+	}
+	if c.StopMoveStep {
+		ids = append(ids, CmdStopMoveStep)
+	}
+	if c.MoveColorTemperature {
+		ids = append(ids, CmdMoveColorTemperature)
+	}
+	if c.StepColorTemperature {
+		ids = append(ids, CmdStepColorTemperature)
+	}
+	return ids
+}
+
 // Declare is the declaration of the ColorControl cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -850,7 +979,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -936,7 +1065,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	decl.Transitions = d.Transitions
 	if d.HandleMoveToHue != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdMoveToHue)

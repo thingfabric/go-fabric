@@ -89,20 +89,20 @@ func (st State) Clone() State {
 
 // Patch is a change to the NetworkCommissioning state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	MaxNetworks             *uint8                          // attribute 0x0000
-	Networks                *[]NetworkInfoStruct            // attribute 0x0001
-	ScanMaxTimeSeconds      *uint8                          // attribute 0x0002
-	ConnectMaxTimeSeconds   *uint8                          // attribute 0x0003
-	InterfaceEnabled        *bool                           // attribute 0x0004
-	LastNetworkingStatus    *NetworkCommissioningStatusEnum // attribute 0x0005
-	LastNetworkId           *[]byte                         // attribute 0x0006
-	LastConnectErrorValue   *int32                          // attribute 0x0007
-	SupportedWiFiBands      *[]WiFiBandEnum                 // attribute 0x0008
-	SupportedThreadFeatures *ThreadCapabilitiesBitmap       // attribute 0x0009
-	ThreadVersion           *uint16                         // attribute 0x000A
-	Null                    []datatype.AttributeID          // attribute ids set to null
+	MaxNetworks             *uint8                                         // attribute 0x0000
+	Networks                *[]NetworkInfoStruct                           // attribute 0x0001
+	ScanMaxTimeSeconds      *uint8                                         // attribute 0x0002
+	ConnectMaxTimeSeconds   *uint8                                         // attribute 0x0003
+	InterfaceEnabled        *bool                                          // attribute 0x0004
+	LastNetworkingStatus    *spec.Nullable[NetworkCommissioningStatusEnum] // attribute 0x0005
+	LastNetworkId           *spec.Nullable[[]byte]                         // attribute 0x0006
+	LastConnectErrorValue   *spec.Nullable[int32]                          // attribute 0x0007
+	SupportedWiFiBands      *[]WiFiBandEnum                                // attribute 0x0008
+	SupportedThreadFeatures *ThreadCapabilitiesBitmap                      // attribute 0x0009
+	ThreadVersion           *uint16                                        // attribute 0x000A
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -157,7 +157,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.MaxNetworks != nil {
@@ -176,13 +176,25 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrInterfaceEnabled] = *p.InterfaceEnabled
 	}
 	if p.LastNetworkingStatus != nil {
-		v[AttrLastNetworkingStatus] = *p.LastNetworkingStatus
+		if p.LastNetworkingStatus.Null {
+			v[AttrLastNetworkingStatus] = nil
+		} else {
+			v[AttrLastNetworkingStatus] = p.LastNetworkingStatus.Value
+		}
 	}
 	if p.LastNetworkId != nil {
-		v[AttrLastNetworkId] = *p.LastNetworkId
+		if p.LastNetworkId.Null {
+			v[AttrLastNetworkId] = nil
+		} else {
+			v[AttrLastNetworkId] = p.LastNetworkId.Value
+		}
 	}
 	if p.LastConnectErrorValue != nil {
-		v[AttrLastConnectErrorValue] = *p.LastConnectErrorValue
+		if p.LastConnectErrorValue.Null {
+			v[AttrLastConnectErrorValue] = nil
+		} else {
+			v[AttrLastConnectErrorValue] = p.LastConnectErrorValue.Value
+		}
 	}
 	if p.SupportedWiFiBands != nil {
 		v[AttrSupportedWiFiBands] = *p.SupportedWiFiBands
@@ -192,9 +204,6 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	}
 	if p.ThreadVersion != nil {
 		v[AttrThreadVersion] = *p.ThreadVersion
-	}
-	for _, id := range p.Null {
-		v[id] = nil
 	}
 	return v
 }
@@ -325,6 +334,42 @@ func (s *Server) HandleReorderNetwork(fn func(ctx context.Context, req ReorderNe
 	return specserver.Handle(s.Underlying(), CmdReorderNetwork, fn)
 }
 
+// Commands selects optional commands of the NetworkCommissioning cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	ScanNetworks             bool
+	AddOrUpdateWiFiNetwork   bool
+	AddOrUpdateThreadNetwork bool
+	RemoveNetwork            bool
+	ConnectNetwork           bool
+	ReorderNetwork           bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.ScanNetworks {
+		ids = append(ids, CmdScanNetworks)
+	}
+	if c.AddOrUpdateWiFiNetwork {
+		ids = append(ids, CmdAddOrUpdateWiFiNetwork)
+	}
+	if c.AddOrUpdateThreadNetwork {
+		ids = append(ids, CmdAddOrUpdateThreadNetwork)
+	}
+	if c.RemoveNetwork {
+		ids = append(ids, CmdRemoveNetwork)
+	}
+	if c.ConnectNetwork {
+		ids = append(ids, CmdConnectNetwork)
+	}
+	if c.ReorderNetwork {
+		ids = append(ids, CmdReorderNetwork)
+	}
+	return ids
+}
+
 // Declare is the declaration of the NetworkCommissioning cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -347,7 +392,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -387,7 +432,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleScanNetworks != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdScanNetworks)
 		decl.Attach = d.attach

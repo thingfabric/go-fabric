@@ -165,7 +165,7 @@ func TestTypedSetOfSchedules(t *testing.T) {
 	list := []tdef.ScheduleStruct{builtInSchedule(0x07)}
 	list[0].Transitions[0].TransitionTime = 60
 	active := []byte{0x07}
-	if err := typed.Set(tdef.Patch{Schedules: &list, ActiveScheduleHandle: &active}); err != nil {
+	if err := typed.Set(tdef.Patch{Schedules: &list, ActiveScheduleHandle: new(spec.ValueOf(active))}); err != nil {
 		t.Fatal(err)
 	}
 	st := typed.Get()

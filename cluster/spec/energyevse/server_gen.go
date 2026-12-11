@@ -160,32 +160,32 @@ func (st State) Clone() State {
 
 // Patch is a change to the EnergyEvse state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	State                    *StateEnum             // attribute 0x0000
-	SupplyState              *SupplyStateEnum       // attribute 0x0001
-	FaultState               *FaultStateEnum        // attribute 0x0002
-	ChargingEnabledUntil     *uint32                // attribute 0x0003
-	DischargingEnabledUntil  *uint32                // attribute 0x0004
-	CircuitCapacity          *int64                 // attribute 0x0005
-	MinimumChargeCurrent     *int64                 // attribute 0x0006
-	MaximumChargeCurrent     *int64                 // attribute 0x0007
-	MaximumDischargeCurrent  *int64                 // attribute 0x0008
-	UserMaximumChargeCurrent *int64                 // attribute 0x0009
-	RandomizationDelayWindow *uint32                // attribute 0x000A
-	NextChargeStartTime      *uint32                // attribute 0x0023
-	NextChargeTargetTime     *uint32                // attribute 0x0024
-	NextChargeRequiredEnergy *int64                 // attribute 0x0025
-	NextChargeTargetSoC      *uint8                 // attribute 0x0026
-	ApproximateEvEfficiency  *uint16                // attribute 0x0027
-	StateOfCharge            *uint8                 // attribute 0x0030
-	BatteryCapacity          *int64                 // attribute 0x0031
-	VehicleId                *string                // attribute 0x0032
-	SessionId                *uint32                // attribute 0x0040
-	SessionDuration          *uint32                // attribute 0x0041
-	SessionEnergyCharged     *int64                 // attribute 0x0042
-	SessionEnergyDischarged  *int64                 // attribute 0x0043
-	Null                     []datatype.AttributeID // attribute ids set to null
+	State                    *spec.Nullable[StateEnum] // attribute 0x0000
+	SupplyState              *SupplyStateEnum          // attribute 0x0001
+	FaultState               *FaultStateEnum           // attribute 0x0002
+	ChargingEnabledUntil     *spec.Nullable[uint32]    // attribute 0x0003
+	DischargingEnabledUntil  *spec.Nullable[uint32]    // attribute 0x0004
+	CircuitCapacity          *int64                    // attribute 0x0005
+	MinimumChargeCurrent     *int64                    // attribute 0x0006
+	MaximumChargeCurrent     *int64                    // attribute 0x0007
+	MaximumDischargeCurrent  *int64                    // attribute 0x0008
+	UserMaximumChargeCurrent *int64                    // attribute 0x0009
+	RandomizationDelayWindow *uint32                   // attribute 0x000A
+	NextChargeStartTime      *spec.Nullable[uint32]    // attribute 0x0023
+	NextChargeTargetTime     *spec.Nullable[uint32]    // attribute 0x0024
+	NextChargeRequiredEnergy *spec.Nullable[int64]     // attribute 0x0025
+	NextChargeTargetSoC      *spec.Nullable[uint8]     // attribute 0x0026
+	ApproximateEvEfficiency  *spec.Nullable[uint16]    // attribute 0x0027
+	StateOfCharge            *spec.Nullable[uint8]     // attribute 0x0030
+	BatteryCapacity          *spec.Nullable[int64]     // attribute 0x0031
+	VehicleId                *spec.Nullable[string]    // attribute 0x0032
+	SessionId                *spec.Nullable[uint32]    // attribute 0x0040
+	SessionDuration          *spec.Nullable[uint32]    // attribute 0x0041
+	SessionEnergyCharged     *spec.Nullable[int64]     // attribute 0x0042
+	SessionEnergyDischarged  *spec.Nullable[int64]     // attribute 0x0043
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -276,11 +276,15 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.State != nil {
-		v[AttrState] = *p.State
+		if p.State.Null {
+			v[AttrState] = nil
+		} else {
+			v[AttrState] = p.State.Value
+		}
 	}
 	if p.SupplyState != nil {
 		v[AttrSupplyState] = *p.SupplyState
@@ -289,10 +293,18 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrFaultState] = *p.FaultState
 	}
 	if p.ChargingEnabledUntil != nil {
-		v[AttrChargingEnabledUntil] = *p.ChargingEnabledUntil
+		if p.ChargingEnabledUntil.Null {
+			v[AttrChargingEnabledUntil] = nil
+		} else {
+			v[AttrChargingEnabledUntil] = p.ChargingEnabledUntil.Value
+		}
 	}
 	if p.DischargingEnabledUntil != nil {
-		v[AttrDischargingEnabledUntil] = *p.DischargingEnabledUntil
+		if p.DischargingEnabledUntil.Null {
+			v[AttrDischargingEnabledUntil] = nil
+		} else {
+			v[AttrDischargingEnabledUntil] = p.DischargingEnabledUntil.Value
+		}
 	}
 	if p.CircuitCapacity != nil {
 		v[AttrCircuitCapacity] = *p.CircuitCapacity
@@ -313,43 +325,88 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrRandomizationDelayWindow] = *p.RandomizationDelayWindow
 	}
 	if p.NextChargeStartTime != nil {
-		v[AttrNextChargeStartTime] = *p.NextChargeStartTime
+		if p.NextChargeStartTime.Null {
+			v[AttrNextChargeStartTime] = nil
+		} else {
+			v[AttrNextChargeStartTime] = p.NextChargeStartTime.Value
+		}
 	}
 	if p.NextChargeTargetTime != nil {
-		v[AttrNextChargeTargetTime] = *p.NextChargeTargetTime
+		if p.NextChargeTargetTime.Null {
+			v[AttrNextChargeTargetTime] = nil
+		} else {
+			v[AttrNextChargeTargetTime] = p.NextChargeTargetTime.Value
+		}
 	}
 	if p.NextChargeRequiredEnergy != nil {
-		v[AttrNextChargeRequiredEnergy] = *p.NextChargeRequiredEnergy
+		if p.NextChargeRequiredEnergy.Null {
+			v[AttrNextChargeRequiredEnergy] = nil
+		} else {
+			v[AttrNextChargeRequiredEnergy] = p.NextChargeRequiredEnergy.Value
+		}
 	}
 	if p.NextChargeTargetSoC != nil {
-		v[AttrNextChargeTargetSoC] = *p.NextChargeTargetSoC
+		if p.NextChargeTargetSoC.Null {
+			v[AttrNextChargeTargetSoC] = nil
+		} else {
+			v[AttrNextChargeTargetSoC] = p.NextChargeTargetSoC.Value
+		}
 	}
 	if p.ApproximateEvEfficiency != nil {
-		v[AttrApproximateEvEfficiency] = *p.ApproximateEvEfficiency
+		if p.ApproximateEvEfficiency.Null {
+			v[AttrApproximateEvEfficiency] = nil
+		} else {
+			v[AttrApproximateEvEfficiency] = p.ApproximateEvEfficiency.Value
+		}
 	}
 	if p.StateOfCharge != nil {
-		v[AttrStateOfCharge] = *p.StateOfCharge
+		if p.StateOfCharge.Null {
+			v[AttrStateOfCharge] = nil
+		} else {
+			v[AttrStateOfCharge] = p.StateOfCharge.Value
+		}
 	}
 	if p.BatteryCapacity != nil {
-		v[AttrBatteryCapacity] = *p.BatteryCapacity
+		if p.BatteryCapacity.Null {
+			v[AttrBatteryCapacity] = nil
+		} else {
+			v[AttrBatteryCapacity] = p.BatteryCapacity.Value
+		}
 	}
 	if p.VehicleId != nil {
-		v[AttrVehicleId] = *p.VehicleId
+		if p.VehicleId.Null {
+			v[AttrVehicleId] = nil
+		} else {
+			v[AttrVehicleId] = p.VehicleId.Value
+		}
 	}
 	if p.SessionId != nil {
-		v[AttrSessionId] = *p.SessionId
+		if p.SessionId.Null {
+			v[AttrSessionId] = nil
+		} else {
+			v[AttrSessionId] = p.SessionId.Value
+		}
 	}
 	if p.SessionDuration != nil {
-		v[AttrSessionDuration] = *p.SessionDuration
+		if p.SessionDuration.Null {
+			v[AttrSessionDuration] = nil
+		} else {
+			v[AttrSessionDuration] = p.SessionDuration.Value
+		}
 	}
 	if p.SessionEnergyCharged != nil {
-		v[AttrSessionEnergyCharged] = *p.SessionEnergyCharged
+		if p.SessionEnergyCharged.Null {
+			v[AttrSessionEnergyCharged] = nil
+		} else {
+			v[AttrSessionEnergyCharged] = p.SessionEnergyCharged.Value
+		}
 	}
 	if p.SessionEnergyDischarged != nil {
-		v[AttrSessionEnergyDischarged] = *p.SessionEnergyDischarged
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.SessionEnergyDischarged.Null {
+			v[AttrSessionEnergyDischarged] = nil
+		} else {
+			v[AttrSessionEnergyDischarged] = p.SessionEnergyDischarged.Value
+		}
 	}
 	return v
 }
@@ -620,6 +677,82 @@ func (s *Server) Host() Host {
 	return h
 }
 
+// Commands selects optional commands of the EnergyEvse cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	Disable           bool
+	EnableCharging    bool
+	EnableDischarging bool
+	StartDiagnostics  bool
+	SetTargets        bool
+	GetTargets        bool
+	ClearTargets      bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.Disable {
+		ids = append(ids, CmdDisable)
+	}
+	if c.EnableCharging {
+		ids = append(ids, CmdEnableCharging)
+	}
+	if c.EnableDischarging {
+		ids = append(ids, CmdEnableDischarging)
+	}
+	if c.StartDiagnostics {
+		ids = append(ids, CmdStartDiagnostics)
+	}
+	if c.SetTargets {
+		ids = append(ids, CmdSetTargets)
+	}
+	if c.GetTargets {
+		ids = append(ids, CmdGetTargets)
+	}
+	if c.ClearTargets {
+		ids = append(ids, CmdClearTargets)
+	}
+	return ids
+}
+
+// Events selects optional events of the EnergyEvse cluster a Declare emits
+// beyond the ones its selection mandates: one field per event of
+// [Definition].
+type Events struct {
+	EvConnected           bool
+	EvNotDetected         bool
+	EnergyTransferStarted bool
+	EnergyTransferStopped bool
+	Fault                 bool
+	Rfid                  bool
+}
+
+// ids returns the events e selects, in the definition's order.
+func (e Events) ids() []datatype.EventID {
+	var ids []datatype.EventID
+	if e.EvConnected {
+		ids = append(ids, EventEvConnected)
+	}
+	if e.EvNotDetected {
+		ids = append(ids, EventEvNotDetected)
+	}
+	if e.EnergyTransferStarted {
+		ids = append(ids, EventEnergyTransferStarted)
+	}
+	if e.EnergyTransferStopped {
+		ids = append(ids, EventEnergyTransferStopped)
+	}
+	if e.Fault {
+		ids = append(ids, EventFault)
+	}
+	if e.Rfid {
+		ids = append(ids, EventRfid)
+	}
+	return ids
+}
+
 // Declare is the declaration of the EnergyEvse cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -642,10 +775,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []datatype.EventID
+	Events Events
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -688,8 +821,8 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
-	decl.Elements.Events = append(decl.Elements.Events, d.Events...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
+	decl.Elements.Events = append(decl.Elements.Events, d.Events.ids()...)
 	if d.HandleDisable != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdDisable)
 		decl.Attach = d.attach

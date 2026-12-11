@@ -123,7 +123,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.MptzPosition != nil {
@@ -356,6 +356,46 @@ type DigitalPTZ interface {
 	DptzRelativeMove(ctx context.Context, req DptzRelativeMoveRequest) (ViewportStruct, error)
 }
 
+// Commands selects optional commands of the CameraAvSettingsUserLevelManagement cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	MptzSetPosition  bool
+	MptzRelativeMove bool
+	MptzMoveToPreset bool
+	MptzSavePreset   bool
+	MptzRemovePreset bool
+	DptzSetViewport  bool
+	DptzRelativeMove bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.MptzSetPosition {
+		ids = append(ids, CmdMptzSetPosition)
+	}
+	if c.MptzRelativeMove {
+		ids = append(ids, CmdMptzRelativeMove)
+	}
+	if c.MptzMoveToPreset {
+		ids = append(ids, CmdMptzMoveToPreset)
+	}
+	if c.MptzSavePreset {
+		ids = append(ids, CmdMptzSavePreset)
+	}
+	if c.MptzRemovePreset {
+		ids = append(ids, CmdMptzRemovePreset)
+	}
+	if c.DptzSetViewport {
+		ids = append(ids, CmdDptzSetViewport)
+	}
+	if c.DptzRelativeMove {
+		ids = append(ids, CmdDptzRelativeMove)
+	}
+	return ids
+}
+
 // Declare is the declaration of the CameraAvSettingsUserLevelManagement cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -378,7 +418,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -425,7 +465,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleMptzSetPosition != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdMptzSetPosition)
 		decl.Attach = d.attach

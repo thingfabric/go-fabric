@@ -61,15 +61,15 @@ func (st State) Clone() State {
 
 // Patch is a change to the ThreadBorderRouterManagement state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
 	BorderRouterName        *string                // attribute 0x0000
 	BorderAgentId           *[]byte                // attribute 0x0001
 	ThreadVersion           *uint16                // attribute 0x0002
 	InterfaceEnabled        *bool                  // attribute 0x0003
-	ActiveDatasetTimestamp  *uint64                // attribute 0x0004
-	PendingDatasetTimestamp *uint64                // attribute 0x0005
-	Null                    []datatype.AttributeID // attribute ids set to null
+	ActiveDatasetTimestamp  *spec.Nullable[uint64] // attribute 0x0004
+	PendingDatasetTimestamp *spec.Nullable[uint64] // attribute 0x0005
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -109,7 +109,7 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.BorderRouterName != nil {
@@ -125,13 +125,18 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrInterfaceEnabled] = *p.InterfaceEnabled
 	}
 	if p.ActiveDatasetTimestamp != nil {
-		v[AttrActiveDatasetTimestamp] = *p.ActiveDatasetTimestamp
+		if p.ActiveDatasetTimestamp.Null {
+			v[AttrActiveDatasetTimestamp] = nil
+		} else {
+			v[AttrActiveDatasetTimestamp] = p.ActiveDatasetTimestamp.Value
+		}
 	}
 	if p.PendingDatasetTimestamp != nil {
-		v[AttrPendingDatasetTimestamp] = *p.PendingDatasetTimestamp
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.PendingDatasetTimestamp.Null {
+			v[AttrPendingDatasetTimestamp] = nil
+		} else {
+			v[AttrPendingDatasetTimestamp] = p.PendingDatasetTimestamp.Value
+		}
 	}
 	return v
 }
@@ -285,6 +290,34 @@ type BorderRouter interface {
 	Diagnostics(ctx context.Context) (thread.NodeDiagnostics, error)
 }
 
+// Commands selects optional commands of the ThreadBorderRouterManagement cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	GetActiveDatasetRequest  bool
+	GetPendingDatasetRequest bool
+	SetActiveDatasetRequest  bool
+	SetPendingDatasetRequest bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.GetActiveDatasetRequest {
+		ids = append(ids, CmdGetActiveDatasetRequest)
+	}
+	if c.GetPendingDatasetRequest {
+		ids = append(ids, CmdGetPendingDatasetRequest)
+	}
+	if c.SetActiveDatasetRequest {
+		ids = append(ids, CmdSetActiveDatasetRequest)
+	}
+	if c.SetPendingDatasetRequest {
+		ids = append(ids, CmdSetPendingDatasetRequest)
+	}
+	return ids
+}
+
 // Declare is the declaration of the ThreadBorderRouterManagement cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -307,7 +340,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -343,7 +376,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleGetActiveDatasetRequest != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdGetActiveDatasetRequest)
 		decl.Attach = d.attach

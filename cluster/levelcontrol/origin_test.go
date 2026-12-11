@@ -49,14 +49,14 @@ func TestHeldLevelControlOrigins(t *testing.T) {
 		tb.Helper()
 		onOff = &typedOnOff{}
 		typed, srv := heldServer(t, onOff)
-		if err := typed.Set(lvldef.Patch{CurrentLevel: ptr(uint8(10)), OnLevel: ptr(uint8(77))}); err != nil {
+		if err := typed.Set(lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(10))), OnLevel: ptr(spec.ValueOf(uint8(77)))}); err != nil {
 			tb.Fatal(err)
 		}
 		return srv
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{lvldef.AttrCurrentLevel}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := lvldef.Wrap(srv).Set(lvldef.Patch{CurrentLevel: ptr(uint8(20))}); err != nil {
+			if err := lvldef.Wrap(srv).Set(lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(20)))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},

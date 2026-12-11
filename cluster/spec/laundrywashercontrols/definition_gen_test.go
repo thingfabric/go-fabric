@@ -70,10 +70,12 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		SpinSpeeds:       new([]string),
-		SpinSpeedCurrent: new(uint8),
+		SpinSpeedCurrent: new(spec.Nullable[uint8]),
 		NumberOfRinses:   new(NumberOfRinsesEnum),
 		SupportedRinses:  new([]NumberOfRinsesEnum),
-		Null:             []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{SpinSpeedCurrent: spectest.Ptr(spec.NullOf[uint8]())}).AttributeValues()[AttrSpinSpeedCurrent]; !ok || v != nil {
+		t.Errorf("the null of SpinSpeedCurrent is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -84,7 +86,7 @@ func TestTypedServer(t *testing.T) {
 	// device reads from the same stored values.
 	sample := Patch{
 		SpinSpeeds:       spectest.Ptr([]string{"x"}),
-		SpinSpeedCurrent: spectest.Ptr(uint8(1)),
+		SpinSpeedCurrent: spectest.Ptr(spec.ValueOf(uint8(1))),
 		NumberOfRinses:   spectest.Ptr(NumberOfRinsesEnum(0)),
 		SupportedRinses:  spectest.Ptr([]NumberOfRinsesEnum{NumberOfRinsesEnum(0)}),
 	}
@@ -103,8 +105,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 4 {
 		t.Errorf("StateFrom(nil): %v absent, want all 4", absent)
 	}
-	if len(values) != 5 {
-		t.Errorf("a patch of every field sets %d values, want 5", len(values))
+	if len(values) != 4 {
+		t.Errorf("a patch of every field sets %d values, want 4", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {

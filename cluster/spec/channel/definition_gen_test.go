@@ -110,9 +110,11 @@ func TestTypedServer(t *testing.T) {
 	_ = s.Get()
 	full := Patch{
 		ChannelList:    new([]ChannelInfoStruct),
-		Lineup:         new(LineupInfoStruct),
-		CurrentChannel: new(ChannelInfoStruct),
-		Null:           []datatype.AttributeID{0xFFFFFFFF},
+		Lineup:         new(spec.Nullable[LineupInfoStruct]),
+		CurrentChannel: new(spec.Nullable[ChannelInfoStruct]),
+	}
+	if v, ok := (Patch{Lineup: spectest.Ptr(spec.NullOf[LineupInfoStruct]())}).AttributeValues()[AttrLineup]; !ok || v != nil {
+		t.Errorf("the null of Lineup is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -123,8 +125,8 @@ func TestTypedServer(t *testing.T) {
 	// device reads from the same stored values.
 	sample := Patch{
 		ChannelList:    spectest.Ptr([]ChannelInfoStruct{ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}}),
-		Lineup:         spectest.Ptr(LineupInfoStruct{OperatorName: "x", LineupName: spectest.Ptr("x"), PostalCode: spectest.Ptr("x"), LineupInfoType: LineupInfoTypeEnum(0)}),
-		CurrentChannel: spectest.Ptr(ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))}),
+		Lineup:         spectest.Ptr(spec.ValueOf(LineupInfoStruct{OperatorName: "x", LineupName: spectest.Ptr("x"), PostalCode: spectest.Ptr("x"), LineupInfoType: LineupInfoTypeEnum(0)})),
+		CurrentChannel: spectest.Ptr(spec.ValueOf(ChannelInfoStruct{MajorNumber: uint16(1), MinorNumber: uint16(1), Name: spectest.Ptr("x"), CallSign: spectest.Ptr("x"), AffiliateCallSign: spectest.Ptr("x"), Identifier: spectest.Ptr("x"), Type: spectest.Ptr(ChannelTypeEnum(0))})),
 	}
 	stored := sample.AttributeValues()
 	var device State
@@ -141,8 +143,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 3 {
 		t.Errorf("StateFrom(nil): %v absent, want all 3", absent)
 	}
-	if len(values) != 4 {
-		t.Errorf("a patch of every field sets %d values, want 4", len(values))
+	if len(values) != 3 {
+		t.Errorf("a patch of every field sets %d values, want 3", len(values))
 	}
 	if _, ok := values[AttrChannelList].(spec.List[ChannelInfoStruct]); !ok {
 		t.Errorf("ChannelList is stored as %T, want its spec.List", values[AttrChannelList])
@@ -209,7 +211,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 6 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []datatype.CommandID{CmdChangeChannel}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: Commands{ChangeChannel: true}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 || decl.Elements.Commands[0] != CmdChangeChannel {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

@@ -89,9 +89,10 @@ func (st State) Clone() State {
 
 // Patch is a change to the LevelControl state: each non-nil field is set, the
 // others are left as they are.
-// Null lists the nullable attributes the patch sets to null.
+// A nullable attribute's field is a spec.Nullable: spec.NullOf sets the
+// attribute to null, spec.ValueOf to a value.
 type Patch struct {
-	CurrentLevel        *uint8                 // attribute 0x0000
+	CurrentLevel        *spec.Nullable[uint8]  // attribute 0x0000
 	RemainingTime       *uint16                // attribute 0x0001
 	MinLevel            *uint8                 // attribute 0x0002
 	MaxLevel            *uint8                 // attribute 0x0003
@@ -100,12 +101,11 @@ type Patch struct {
 	MaxFrequency        *uint16                // attribute 0x0006
 	Options             *OptionsBitmap         // attribute 0x000F
 	OnOffTransitionTime *uint16                // attribute 0x0010
-	OnLevel             *uint8                 // attribute 0x0011
-	OnTransitionTime    *uint16                // attribute 0x0012
-	OffTransitionTime   *uint16                // attribute 0x0013
-	DefaultMoveRate     *uint8                 // attribute 0x0014
-	StartUpCurrentLevel *uint8                 // attribute 0x4000
-	Null                []datatype.AttributeID // attribute ids set to null
+	OnLevel             *spec.Nullable[uint8]  // attribute 0x0011
+	OnTransitionTime    *spec.Nullable[uint16] // attribute 0x0012
+	OffTransitionTime   *spec.Nullable[uint16] // attribute 0x0013
+	DefaultMoveRate     *spec.Nullable[uint8]  // attribute 0x0014
+	StartUpCurrentLevel *spec.Nullable[uint8]  // attribute 0x4000
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
@@ -169,11 +169,15 @@ func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) 
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
-// spec.List — and nil for each id in Null.
+// spec.List, the null of a nullable attribute as nil.
 func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 	v := map[datatype.AttributeID]any{}
 	if p.CurrentLevel != nil {
-		v[AttrCurrentLevel] = *p.CurrentLevel
+		if p.CurrentLevel.Null {
+			v[AttrCurrentLevel] = nil
+		} else {
+			v[AttrCurrentLevel] = p.CurrentLevel.Value
+		}
 	}
 	if p.RemainingTime != nil {
 		v[AttrRemainingTime] = *p.RemainingTime
@@ -200,22 +204,39 @@ func (p Patch) AttributeValues() map[datatype.AttributeID]any {
 		v[AttrOnOffTransitionTime] = *p.OnOffTransitionTime
 	}
 	if p.OnLevel != nil {
-		v[AttrOnLevel] = *p.OnLevel
+		if p.OnLevel.Null {
+			v[AttrOnLevel] = nil
+		} else {
+			v[AttrOnLevel] = p.OnLevel.Value
+		}
 	}
 	if p.OnTransitionTime != nil {
-		v[AttrOnTransitionTime] = *p.OnTransitionTime
+		if p.OnTransitionTime.Null {
+			v[AttrOnTransitionTime] = nil
+		} else {
+			v[AttrOnTransitionTime] = p.OnTransitionTime.Value
+		}
 	}
 	if p.OffTransitionTime != nil {
-		v[AttrOffTransitionTime] = *p.OffTransitionTime
+		if p.OffTransitionTime.Null {
+			v[AttrOffTransitionTime] = nil
+		} else {
+			v[AttrOffTransitionTime] = p.OffTransitionTime.Value
+		}
 	}
 	if p.DefaultMoveRate != nil {
-		v[AttrDefaultMoveRate] = *p.DefaultMoveRate
+		if p.DefaultMoveRate.Null {
+			v[AttrDefaultMoveRate] = nil
+		} else {
+			v[AttrDefaultMoveRate] = p.DefaultMoveRate.Value
+		}
 	}
 	if p.StartUpCurrentLevel != nil {
-		v[AttrStartUpCurrentLevel] = *p.StartUpCurrentLevel
-	}
-	for _, id := range p.Null {
-		v[id] = nil
+		if p.StartUpCurrentLevel.Null {
+			v[AttrStartUpCurrentLevel] = nil
+		} else {
+			v[AttrStartUpCurrentLevel] = p.StartUpCurrentLevel.Value
+		}
 	}
 	return v
 }
@@ -472,6 +493,54 @@ type NativePersister interface {
 	PersistLevel(ctx context.Context, options OptionsBitmap, onLevel *uint8) error
 }
 
+// Commands selects optional commands of the LevelControl cluster a Declare
+// accepts beyond the ones its selection mandates: one field per request
+// command of [Definition].
+type Commands struct {
+	MoveToLevel            bool
+	Move                   bool
+	Step                   bool
+	Stop                   bool
+	MoveToLevelWithOnOff   bool
+	MoveWithOnOff          bool
+	StepWithOnOff          bool
+	StopWithOnOff          bool
+	MoveToClosestFrequency bool
+}
+
+// ids returns the commands c selects, in the definition's order.
+func (c Commands) ids() []datatype.CommandID {
+	var ids []datatype.CommandID
+	if c.MoveToLevel {
+		ids = append(ids, CmdMoveToLevel)
+	}
+	if c.Move {
+		ids = append(ids, CmdMove)
+	}
+	if c.Step {
+		ids = append(ids, CmdStep)
+	}
+	if c.Stop {
+		ids = append(ids, CmdStop)
+	}
+	if c.MoveToLevelWithOnOff {
+		ids = append(ids, CmdMoveToLevelWithOnOff)
+	}
+	if c.MoveWithOnOff {
+		ids = append(ids, CmdMoveWithOnOff)
+	}
+	if c.StepWithOnOff {
+		ids = append(ids, CmdStepWithOnOff)
+	}
+	if c.StopWithOnOff {
+		ids = append(ids, CmdStopWithOnOff)
+	}
+	if c.MoveToClosestFrequency {
+		ids = append(ids, CmdMoveToClosestFrequency)
+	}
+	return ids
+}
+
 // Declare is the declaration of the LevelControl cluster on a device:
 // device.New<Type> and device.FromSpec take it, and every field is
 // optional — the zero value mounts the cluster (an optional one too)
@@ -494,7 +563,7 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []datatype.CommandID
+	Commands Commands
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
 	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
@@ -555,7 +624,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 		decl.Attach = d.attach
 	}
 	decl.Features, decl.HasFeatures = uint32(d.Features), d.Features != 0 || d.NoFeatures
-	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands...)
+	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	decl.Transitions = d.Transitions
 	if d.HandleMoveToLevel != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdMoveToLevel)

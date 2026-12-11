@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -45,7 +46,7 @@ func TestThermostatTypedSetGetOnChanged(t *testing.T) {
 	// cooling setpoint to keep the 2.0 °C deadband, as a write's does.
 	if err := s.Set(tdef.Patch{
 		OccupiedHeatingSetpoint: ptrOf(int16(2500)),
-		LocalTemperature:        ptrOf(int16(2150)),
+		LocalTemperature:        ptrOf(spec.ValueOf(int16(2150))),
 		SystemMode:              ptrOf(tdef.SystemModeHeat),
 	}); err != nil {
 		t.Fatal(err)
@@ -59,7 +60,7 @@ func TestThermostatTypedSetGetOnChanged(t *testing.T) {
 	if len(changes) != 1 || !slices.Equal(changes[0], want) {
 		t.Errorf("changes %v, want [%v]", changes, want)
 	}
-	if err := s.Set(tdef.Patch{Null: []datatype.AttributeID{tdef.AttrLocalTemperature}}); err != nil {
+	if err := s.Set(tdef.Patch{LocalTemperature: new(spec.NullOf[int16]())}); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.Get(); got.LocalTemperature != nil {
@@ -156,7 +157,7 @@ func TestThermostatTypedSetPresets(t *testing.T) {
 	// patch's LocalTemperature is not stored.
 	if err := s.Set(tdef.Patch{
 		Presets:          ptrOf([]tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))}),
-		LocalTemperature: ptrOf(int16(2150)),
+		LocalTemperature: ptrOf(spec.ValueOf(int16(2150))),
 	}); specserver.StatusOf(err) != im.StatusNotFound {
 		t.Fatalf("a preset with an unknown handle: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusNotFound)
 	}
@@ -164,7 +165,7 @@ func TestThermostatTypedSetPresets(t *testing.T) {
 		t.Fatalf("a refused patch stored %+v / %v", st.Presets, st.LocalTemperature)
 	}
 
-	if err := s.Set(tdef.Patch{Presets: ptrOf([]tdef.PresetStruct{newPreset()}), LocalTemperature: ptrOf(int16(2150))}); err != nil {
+	if err := s.Set(tdef.Patch{Presets: ptrOf([]tdef.PresetStruct{newPreset()}), LocalTemperature: ptrOf(spec.ValueOf(int16(2150)))}); err != nil {
 		t.Fatal(err)
 	}
 	st := s.Get()
@@ -172,7 +173,7 @@ func TestThermostatTypedSetPresets(t *testing.T) {
 		t.Fatalf("presets %+v, LocalTemperature %v", st.Presets, st.LocalTemperature)
 	}
 	handle := st.Presets[0].PresetHandle.Value
-	if err := s.Set(tdef.Patch{ActivePresetHandle: &handle}); err != nil {
+	if err := s.Set(tdef.Patch{ActivePresetHandle: new(spec.ValueOf(handle))}); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.Get().ActivePresetHandle; got == nil || !slices.Equal(*got, handle) {

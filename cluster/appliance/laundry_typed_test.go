@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/appliance"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -35,13 +36,13 @@ func TestTypedLaundryWasherControls(t *testing.T) {
 	s := lwc.Wrap(srv)
 	changes := 0
 	defer s.OnChanged(func(lwc.State, contract.Change) { changes++ })()
-	if err := s.Set(lwc.Patch{SpinSpeedCurrent: ptrTo(uint8(2)), NumberOfRinses: ptrTo(lwc.NumberOfRinsesExtra)}); err != nil {
+	if err := s.Set(lwc.Patch{SpinSpeedCurrent: ptrTo(spec.ValueOf(uint8(2))), NumberOfRinses: ptrTo(lwc.NumberOfRinsesExtra)}); err != nil {
 		t.Fatal(err)
 	}
 	if st := s.Get(); st.SpinSpeedCurrent == nil || *st.SpinSpeedCurrent != 2 || st.NumberOfRinses != lwc.NumberOfRinsesExtra || changes != 1 {
 		t.Errorf("state %+v, %d changes", st, changes)
 	}
-	if err := s.Set(lwc.Patch{SpinSpeedCurrent: ptrTo(uint8(3))}); err == nil {
+	if err := s.Set(lwc.Patch{SpinSpeedCurrent: ptrTo(spec.ValueOf(uint8(3)))}); err == nil {
 		t.Error("a spin speed outside SpinSpeeds was set")
 	}
 	if err := s.Set(lwc.Patch{SpinSpeeds: &[]string{"1"}}); !errors.Is(err, specserver.ErrNotHeld) {
@@ -71,13 +72,13 @@ func TestTypedLaundryDryerControls(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := ldc.Wrap(srv)
-	if err := s.Set(ldc.Patch{SelectedDrynessLevel: ptrTo(ldc.DrynessLevelExtra)}); err != nil {
+	if err := s.Set(ldc.Patch{SelectedDrynessLevel: ptrTo(spec.ValueOf(ldc.DrynessLevelExtra))}); err != nil {
 		t.Fatal(err)
 	}
 	if st := s.Get(); st.SelectedDrynessLevel == nil || *st.SelectedDrynessLevel != ldc.DrynessLevelExtra {
 		t.Errorf("state %+v", st)
 	}
-	if err := s.Set(ldc.Patch{SelectedDrynessLevel: ptrTo(ldc.DrynessLevelNormal)}); err == nil {
+	if err := s.Set(ldc.Patch{SelectedDrynessLevel: ptrTo(spec.ValueOf(ldc.DrynessLevelNormal))}); err == nil {
 		t.Error("an unsupported dryness level was set")
 	}
 	if err := s.Set(ldc.Patch{SupportedDrynessLevels: &[]ldc.DrynessLevelEnum{ldc.DrynessLevelLow}}); !errors.Is(err, specserver.ErrNotHeld) {

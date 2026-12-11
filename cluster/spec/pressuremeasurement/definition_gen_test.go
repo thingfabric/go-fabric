@@ -68,16 +68,18 @@ func TestTypedServer(t *testing.T) {
 	}
 	_ = s.Get()
 	full := Patch{
-		MeasuredValue:    new(int16),
-		MinMeasuredValue: new(int16),
-		MaxMeasuredValue: new(int16),
+		MeasuredValue:    new(spec.Nullable[int16]),
+		MinMeasuredValue: new(spec.Nullable[int16]),
+		MaxMeasuredValue: new(spec.Nullable[int16]),
 		Tolerance:        new(uint16),
-		ScaledValue:      new(int16),
-		MinScaledValue:   new(int16),
-		MaxScaledValue:   new(int16),
+		ScaledValue:      new(spec.Nullable[int16]),
+		MinScaledValue:   new(spec.Nullable[int16]),
+		MaxScaledValue:   new(spec.Nullable[int16]),
 		ScaledTolerance:  new(uint16),
 		Scale:            new(int8),
-		Null:             []datatype.AttributeID{0xFFFFFFFF},
+	}
+	if v, ok := (Patch{MeasuredValue: spectest.Ptr(spec.NullOf[int16]())}).AttributeValues()[AttrMeasuredValue]; !ok || v != nil {
+		t.Errorf("the null of MeasuredValue is stored as %v (%v), want nil", v, ok)
 	}
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
@@ -87,13 +89,13 @@ func TestTypedServer(t *testing.T) {
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		MeasuredValue:    spectest.Ptr(int16(1)),
-		MinMeasuredValue: spectest.Ptr(int16(1)),
-		MaxMeasuredValue: spectest.Ptr(int16(1)),
+		MeasuredValue:    spectest.Ptr(spec.ValueOf(int16(1))),
+		MinMeasuredValue: spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxMeasuredValue: spectest.Ptr(spec.ValueOf(int16(1))),
 		Tolerance:        spectest.Ptr(uint16(1)),
-		ScaledValue:      spectest.Ptr(int16(1)),
-		MinScaledValue:   spectest.Ptr(int16(1)),
-		MaxScaledValue:   spectest.Ptr(int16(1)),
+		ScaledValue:      spectest.Ptr(spec.ValueOf(int16(1))),
+		MinScaledValue:   spectest.Ptr(spec.ValueOf(int16(1))),
+		MaxScaledValue:   spectest.Ptr(spec.ValueOf(int16(1))),
 		ScaledTolerance:  spectest.Ptr(uint16(1)),
 		Scale:            spectest.Ptr(int8(1)),
 	}
@@ -112,8 +114,8 @@ func TestTypedServer(t *testing.T) {
 	if _, absent := StateFrom(nil); len(absent) != 9 {
 		t.Errorf("StateFrom(nil): %v absent, want all 9", absent)
 	}
-	if len(values) != 10 {
-		t.Errorf("a patch of every field sets %d values, want 10", len(values))
+	if len(values) != 9 {
+		t.Errorf("a patch of every field sets %d values, want 9", len(values))
 	}
 	s.OnChanged(func(State, contract.Change) {})()
 	if s.MarkChanged() == nil {

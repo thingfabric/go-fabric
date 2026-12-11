@@ -76,7 +76,7 @@ func TestKitDefaultsOverTheWire(t *testing.T) {
 	// controller: the light dimmed at the wall, the door opened.
 	if err := pair.Device.Act(func(*node.Node) error {
 		level, open := uint8(40), true
-		if err := light.LevelControl().Set(lvldef.Patch{CurrentLevel: &level}); err != nil {
+		if err := light.LevelControl().Set(lvldef.Patch{CurrentLevel: new(spec.ValueOf(level))}); err != nil {
 			return err
 		}
 		return sensor.BooleanState().Set(booleanstatedef.Patch{StateValue: &open})
