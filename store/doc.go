@@ -102,5 +102,9 @@
 // (wal_checkpoint(TRUNCATE)), so the erased bytes, and those of rows
 // deleted before it, remain in none of the database file, its -wal and its
 // -shm. Copies outside those files — flash wear-levelling, file-system
-// snapshots, backups — are beyond what the store can promise.
+// snapshots, backups — are beyond what the store can promise; the one copy
+// the store writes itself, [Snapshot] (a consistent copy of the running
+// database for a hot backup), is the database rebuilt without its free
+// pages, so it holds none of the bytes erased or deleted before it; once
+// written it is such a copy, and a later Erase does not reach it.
 package store
