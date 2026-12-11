@@ -276,6 +276,13 @@ func RoundTripCommand(tb testing.TB, def *spec.Cluster, cmdID datatype.CommandID
 	}
 	roundTripVia(tb, def.Name+"."+cmd.Name, cmd.Decode, v)
 	if dir != spec.Response {
+		// A request that names its command (every generated one,
+		// [spec.RequestPayload]) names this one.
+		if r, ok := v.(spec.RequestPayload); ok {
+			if clusterID, id := r.RequestCommand(); clusterID != def.ID || id != cmdID {
+				tb.Errorf("%T names request 0x%04X/0x%02X, want 0x%04X/0x%02X", v, clusterID, id, def.ID, cmdID)
+			}
+		}
 		return
 	}
 	r, ok := v.(spec.ResponsePayload)

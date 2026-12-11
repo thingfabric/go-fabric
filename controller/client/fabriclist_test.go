@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
 )
@@ -78,6 +79,38 @@ func TestUpdateFabricScopedList(t *testing.T) {
 	})
 	if !errors.Is(err, client.ErrNoList) || called {
 		t.Errorf("no list: %v (update called %v), want ErrNoList without update", err, called)
+	}
+
+	// An entry the device refuses is the write's error: a PASE entry is no
+	// ACL entry a client may write.
+	pase := operate
+	pase.AuthMode = acldef.AccessControlEntryAuthModePase
+	if err := client.UpdateFabricScopedList(ctx, n, acl, func(es []acldef.AccessControlEntryStruct) ([]acldef.AccessControlEntryStruct, error) {
+		return append(es, pase), nil
+	}); err == nil {
+		t.Error("a refused entry wrote without an error")
+	}
+	if got := read(); len(got) != 2 {
+		t.Errorf("ACL after the refused write %+v, want it unchanged", got)
+	}
+
+	// Entries that do not decode as T write nothing: the ACL read as
+	// Binding targets (its Subjects list is no Endpoint).
+	if err := client.UpdateFabricScopedList(ctx, n, acl, func(es []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+		t.Error("update called with entries that did not decode")
+		return es, nil
+	}); err == nil {
+		t.Error("ACL entries decoded as Binding targets")
+	}
+
+	// A read that fails writes nothing.
+	gone, stop := context.WithCancel(ctx)
+	stop()
+	if err := client.UpdateFabricScopedList(gone, n, acl, func(es []acldef.AccessControlEntryStruct) ([]acldef.AccessControlEntryStruct, error) {
+		t.Error("update called after a failed read")
+		return es, nil
+	}); err == nil {
+		t.Error("a cancelled read updated the list")
 	}
 }
 
