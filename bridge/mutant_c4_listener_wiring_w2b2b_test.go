@@ -196,8 +196,8 @@ func TestDetachOfAnOvertakenGenerationKeepsTheListenersW2B2b(t *testing.T) {
 	b := unstartedBridgeW2B2b(t)
 	ran := 0
 	b.mu.Lock()
-	b.listenerGeneration = 5
-	b.measurementUnsubscribers = []func(){func() { ran++ }}
+	b.wiring.setListenerGeneration(5)
+	b.wiring.setMeasurementUnsubscribers([]func(){func() { ran++ }})
 	b.mu.Unlock()
 
 	b.detachListenersOfGeneration(4)

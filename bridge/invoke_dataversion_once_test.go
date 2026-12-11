@@ -176,9 +176,9 @@ func TestCommandWhoseReadPanicsEndsItsCommit(t *testing.T) {
 			defer func() { _ = recover() }() // transport/udp's safeDispatch
 			h.invoke(0, cluster, 0, nil)
 		}()
-		h.bridge.invokeCommits.mu.Lock()
-		open := len(h.bridge.invokeCommits.open)
-		h.bridge.invokeCommits.mu.Unlock()
+		h.bridge.wiring.commitTable().mu.Lock()
+		open := len(h.bridge.wiring.commitTable().open)
+		h.bridge.wiring.commitTable().mu.Unlock()
 		if open != 0 {
 			t.Fatalf("%d commit(s) open after the command ended", open)
 		}

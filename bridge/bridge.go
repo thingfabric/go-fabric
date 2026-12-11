@@ -613,54 +613,14 @@ type Bridge struct {
 	// a state component with its own lock.
 	groups groupMembership
 
-	// measurementUnsubscribers holds the unsubscribe closures returned
-	// by [contract.ChangeNotifier.OnMatterValueChanged] for
-	// every bridged endpoint whose source pushes value changes. Called
-	// and cleared at each reassemble + when a fresh subscription manager
-	// is attached, then re-populated — and called at Stop — by
-	// [Bridge.rewireMeasurementListeners], outside b.mu. Without
-	// re-wiring on reassemble the listeners would either leak (no
-	// cleanup) or point at stale topology entries (cleanup but no
-	// re-bind).
-	measurementUnsubscribers []func()
-	// rewireMu runs the wirings of the host's value listeners one after
-	// the other ([Bridge.rewireMeasurementListeners]); rewireQueuedForTest,
-	// set by this package's tests only, is called when a wiring waits for
-	// another.
-	rewireMu            sync.Mutex
-	rewireQueuedForTest func()
-	// listenerWiring is the wiring measurementUnsubscribers detach: its
-	// memory of the notifiers' last values, which a controller's write
-	// brings up to date ([Bridge.settleWrite]).
-	listenerWiring *listenerSet
-	// quietParked holds the quiet paths a torn-down wiring parked for the
-	// next one to take up ([Bridge.parkQuietPath]); guarded by quietMu, a
-	// leaf lock.
-	quietMu     sync.Mutex
-	quietParked map[im.ConcreteAttributePath]*quietPath
-	// listenerGeneration counts the wirings of the host's notifiers; a
-	// wiring that finds it moved while it registered was overtaken and
-	// detaches what it registered ([Bridge.rewireMeasurementListeners]).
-	listenerGeneration uint64
-	// listenerManager is the subscription manager the latest wiring read
-	// ([Bridge.rewireMeasurementListeners]); Start wires again when the
-	// manager attached since its initial assembly is another one.
-	listenerManager *subscription.Manager
-	// switchUnsubscribers holds the unsubscribe closures returned by a
-	// gesture source's WireMatterSwitchHandler (contract.SwitchGestureSource)
-	// and by a position source's WireMatterSwitchPositions
-	// (contract.SwitchPositionSource) for every
-	// bridged GenericSwitch endpoint. Drained at the start of each reassemble:
-	// the wiring registers update hooks on the underlying press DP(s),
-	// and without teardown the hooks would accumulate across
-	// reassembles — every physical press would then emit one duplicate
-	// Matter event per prior topology rebuild.
-	switchUnsubscribers []func()
-	handlerCtx          context.Context // cancelled at Stop so in-flight IM handlers unwind
-	serveCancel         context.CancelFunc
-	serveDone           chan struct{}
-	pumpCancel          context.CancelFunc // optional; nil when no AckTracker wired
-	pumpDone            chan struct{}
+	// wiring is the wiring of the host's change notifiers to the
+	// subscriptions ([changeWiring]), a state component.
+	wiring      changeWiring
+	handlerCtx  context.Context // cancelled at Stop so in-flight IM handlers unwind
+	serveCancel context.CancelFunc
+	serveDone   chan struct{}
+	pumpCancel  context.CancelFunc // optional; nil when no AckTracker wired
+	pumpDone    chan struct{}
 	// ackPump is the running ACK pump's ticker state (runAckPump), nil
 	// while no pump runs; wakeAckPump re-arms an idle one.
 	ackPump atomic.Pointer[ackPumpTicker]
@@ -844,16 +804,6 @@ type Bridge struct {
 	// — see [unsecuredWindowTable]. Mirrors matter.js UnsecuredSession's
 	// MessageReceptionState.
 	unsecuredWindows unsecuredWindowTable
-
-	// invokeCommits holds the changes cluster servers report while a
-	// command runs against their cluster, so the command advances the
-	// cluster's DataVersion once ([invokeCommitTable]).
-	invokeCommits invokeCommitTable
-
-	// writeHolds holds the changes a host's notifier reports while a
-	// controller's write is applied to their endpoint, so the write
-	// advances each cluster's DataVersion once ([writeHoldTable]).
-	writeHolds writeHoldTable
 
 	// commissioningInstanceName remembers the mDNS instance name the
 	// bridge published via [Bridge.AnnounceCommissioning] so the
@@ -1327,7 +1277,7 @@ func (b *Bridge) Start(ctx context.Context) error {
 	// left the wiring to it; the initial assembly wired the manager it
 	// saw then (review II, R2-P2-dr-req-05). An attach from here on finds
 	// the run started and wires by itself.
-	rewire, run := b.subManager != b.listenerManager, b.runGen
+	rewire, run := b.subManager != b.wiring.manager(), b.runGen
 	// Spawn the ACK pump only when an AckTracker has been wired
 	// (daemon's [Bridge.AttachAckTracker] call). Test setups that
 	// skip the wiring leave the pump dormant, which is fine — the
@@ -1732,8 +1682,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	dispatcher.SetACLLister(pinnableACL(b.aclLister))
 	dispatcher.SetAuxiliaryACL(b.auxACL)
 	b.dispatcher = dispatcher
-	staleSwitchUnsubs := b.switchUnsubscribers
-	b.switchUnsubscribers = switchUnsubs
+	staleSwitchUnsubs := b.wiring.swapSwitchUnsubscribers(switchUnsubs)
 	hook := b.onReassembled
 	b.mu.Unlock()
 	// The topology is served: its assembly's commit runs now, before the
@@ -2015,7 +1964,7 @@ type matterEndpointReceiver = contract.EndpointReceiver
 // name the same parameter type (an interface re-declared here could never
 // be satisfied, and no press would reach a commissioner — no compile
 // error, no runtime error). The returned closure is retained in
-// [Bridge.switchUnsubscribers] and drained on the next reassemble.
+// [changeWiring.switchUnsubscribers] and drained on the next reassemble.
 type matterSwitchSubscribable = contract.SwitchGestureSource
 
 // matterSwitchPositionReporter is [contract.SwitchPositionSource], for the

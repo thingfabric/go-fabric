@@ -110,7 +110,7 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 		// the first goes on once the second finished or waits for it.
 		second := make(chan struct{})
 		queued := make(chan struct{}, 1)
-		r.b.rewireQueuedForTest = func() { queued <- struct{}{} }
+		r.b.wiring.setRewireQueuedHook(func() { queued <- struct{}{} })
 		g.gmu.Lock()
 		g.onRegister = func() {
 			go func() {

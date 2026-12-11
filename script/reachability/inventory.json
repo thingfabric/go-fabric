@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11555,
+  "entry_points": 11556,
   "initializers": 399,
   "entry_packages": [
     ".",
@@ -321,9 +321,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28347,
+    "total_exported": 28348,
     "reachable": 21881,
-    "whitelisted": 6447,
+    "whitelisted": 6448,
     "unreachable": 19
   },
   "by_package": [
@@ -407,7 +407,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3652,
+      "line": 3601,
       "kind": "method"
     },
     {
@@ -1558,28 +1558,28 @@
       "identifier": "TestBridgeComponentStateGuardReportsForeignAccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 61
+      "line": 62
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeComponentStateIsPrivate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 50
+      "line": 51
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeFieldCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 105
+      "line": 106
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeFileLines",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 126
+      "line": 127
     },
     {
       "package": "bridge",
@@ -2322,6 +2322,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fields_reader_range_test.go",
       "line": 88
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestChangeWiringHostCallbacksOutsideTheLocks",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/change_wiring_test.go",
+      "line": 15
     },
     {
       "package": "bridge",

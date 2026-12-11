@@ -134,10 +134,10 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 			step("a controller's write", 3)
 
 			key := invokedCluster{ep.ID, ccdef.ClusterID}
-			h.bridge.invokeCommits.begin(key)
+			h.bridge.wiring.commitTable().begin(key)
 			srv.ChangedFrom(contract.OriginCommand, ccdef.AttrCurrentHue)
 			step("a change while a command runs", 3)
-			held, advance := h.bridge.invokeCommits.end(key)
+			held, advance := h.bridge.wiring.commitTable().end(key)
 			if len(held) != 0 || !advance {
 				t.Fatalf("the command's commit holds %v, advance %v; want nothing reported and the advance owed", held, advance)
 			}

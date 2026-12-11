@@ -2289,11 +2289,20 @@ func (b *Bridge) subscriptionManagerLocked() *subscription.Manager {
 // Apple Home flags bridged sensors as "not responding" once the
 // initial ReportData expires.
 //
-// Mirrors matter.js's reactor wiring (e.g. ThermostatServer.ts:480-483 at
-// db021da0, `reactTo(...measuredValue$Changed, handler)`) translated to Go:
-// the cluster server is a struct, not a behavior with attached
-// observables, so the source notifies and the bridge looks up the
-// reportable paths via [endpoint.ReportablePaths].
+// The path a change takes to the subscriptions follows matter.js's chain:
+// the behavior backing filters a committed change and broadcasts it
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:168-173),
+// the protocol service turns the property names into attribute ids and
+// emits them on the node-wide attrsChanged observable
+// (packages/node/src/node/integration/ProtocolService.ts:129-139), and
+// a ServerSubscription that has attribute paths attaches itself to
+// that observable
+// (packages/node/src/node/server/ServerSubscription.ts:752-756), all at
+// db91886c. Translated to Go: the cluster server is a struct, not a
+// behavior with attached observables, so the source notifies, the bridge
+// looks up the reportable paths via [endpoint.ReportablePaths] and hands
+// them to the subscription manager (OnAttributeChanged), which finds the
+// subscriptions whose paths cover them.
 //
 // The bridge runs this through [Bridge.rewireMeasurementListeners] on
 // every reassemble (topology may add or remove bridged endpoints) and
@@ -2476,21 +2485,21 @@ func (l *listenerSet) add(unsub func()) {
 // closure: the second wiring would wait for the first on the same
 // goroutine (contract.ChangeNotifier; Fable's read of sub round 2, R-1).
 func (b *Bridge) rewireMeasurementListeners() (generation uint64) {
-	if !b.rewireMu.TryLock() {
-		if hook := b.rewireQueuedForTest; hook != nil {
+	if !b.wiring.rewireMu.TryLock() {
+		if hook := b.wiring.rewireQueuedForTest; hook != nil {
 			hook()
 		}
-		b.rewireMu.Lock()
+		b.wiring.rewireMu.Lock()
 	}
-	defer b.rewireMu.Unlock()
+	defer b.wiring.rewireMu.Unlock()
 	b.mu.Lock()
-	stale := b.measurementUnsubscribers
-	b.measurementUnsubscribers = nil
-	b.listenerWiring = nil
-	b.listenerGeneration++
-	generation = b.listenerGeneration
+	stale := b.wiring.measurementUnsubscribers
+	b.wiring.measurementUnsubscribers = nil
+	b.wiring.listenerWiring = nil
+	b.wiring.listenerGeneration++
+	generation = b.wiring.listenerGeneration
 	mgr, topology := b.subManager, b.topology
-	b.listenerManager = mgr
+	b.wiring.listenerManager = mgr
 	b.mu.Unlock()
 	runUnsubscribers(stale)
 	if mgr == nil || topology == nil {
@@ -2499,10 +2508,10 @@ func (b *Bridge) rewireMeasurementListeners() (generation uint64) {
 	set := b.wireMeasurementListeners(mgr, topology)
 	unsubs := set.unsubs
 	b.mu.Lock()
-	overtaken := b.listenerGeneration != generation
+	overtaken := b.wiring.listenerGeneration != generation
 	if !overtaken {
-		b.measurementUnsubscribers = unsubs
-		b.listenerWiring = set
+		b.wiring.measurementUnsubscribers = unsubs
+		b.wiring.listenerWiring = set
 	}
 	b.mu.Unlock()
 	if overtaken {
@@ -2517,14 +2526,14 @@ func (b *Bridge) rewireMeasurementListeners() (generation uint64) {
 // what is installed now.
 func (b *Bridge) detachListenersOfGeneration(generation uint64) {
 	b.mu.Lock()
-	if b.listenerGeneration != generation {
+	if b.wiring.listenerGeneration != generation {
 		b.mu.Unlock()
 		return
 	}
-	unsubs := b.measurementUnsubscribers
-	b.measurementUnsubscribers = nil
-	b.listenerWiring = nil
-	b.listenerGeneration++
+	unsubs := b.wiring.measurementUnsubscribers
+	b.wiring.measurementUnsubscribers = nil
+	b.wiring.listenerWiring = nil
+	b.wiring.listenerGeneration++
 	b.mu.Unlock()
 	runUnsubscribers(unsubs)
 }
@@ -2536,12 +2545,12 @@ func (b *Bridge) detachListenersOfGeneration(generation uint64) {
 // bridge lock held.
 func (b *Bridge) detachHostListeners() {
 	b.mu.Lock()
-	measurements := b.measurementUnsubscribers
-	switches := b.switchUnsubscribers
-	b.measurementUnsubscribers = nil
-	b.listenerWiring = nil
-	b.switchUnsubscribers = nil
-	b.listenerGeneration++ // a wiring still registering detaches itself
+	measurements := b.wiring.measurementUnsubscribers
+	switches := b.wiring.switchUnsubscribers
+	b.wiring.measurementUnsubscribers = nil
+	b.wiring.listenerWiring = nil
+	b.wiring.switchUnsubscribers = nil
+	b.wiring.listenerGeneration++ // a wiring still registering detaches itself
 	b.mu.Unlock()
 	runUnsubscribers(measurements)
 	runUnsubscribers(switches)
@@ -2591,13 +2600,13 @@ func (b *Bridge) wireRootNotifiers(set *listenerSet, mgr *subscription.Manager, 
 		set.add(notifier.OnMatterValueChanged(func() {
 			// A command running against the cluster advances the
 			// version once when it ends (invokeCommitTable).
-			if b.invokeCommits.hold(root.ID, clusterID, attrs) {
+			if b.wiring.invokeCommits.hold(root.ID, clusterID, attrs) {
 				return
 			}
 			// A controller's write being applied to the root settles
 			// them when it ends (writeHoldTable): one commit, one
 			// advance (review II, R2-P5-write-03).
-			if len(paths) > 0 && len(b.writeHolds.holdPaths(root, mgr, paths)) == 0 {
+			if len(paths) > 0 && len(b.wiring.writeHolds.holdPaths(root, mgr, paths)) == 0 {
 				return
 			}
 			// The version first, so the report carries the post-change
@@ -2701,7 +2710,7 @@ func (b *Bridge) reportServerChange(mgr *subscription.Manager, ep *endpointpkg.E
 	// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457,
 	// :1319 at db021da0), so no report carries the written value under the
 	// version from before the write (review II, F-db021da0-59).
-	if change.Origin != contract.OriginControllerWrite && (b.invokeCommits.hold(ep.ID, clusterID, attrIDs) || b.holdWritten(mgr, ep, clusterID, attrIDs, !advance)) ||
+	if change.Origin != contract.OriginControllerWrite && (b.wiring.invokeCommits.hold(ep.ID, clusterID, attrIDs) || b.holdWritten(mgr, ep, clusterID, attrIDs, !advance)) ||
 		change.Origin == contract.OriginControllerWrite && b.holdWritten(mgr, ep, clusterID, attrIDs, true) {
 		if hook := b.onAttributeChange.Load(); hook != nil {
 			(*hook)(ep.ID, clusterID, change)
@@ -2737,13 +2746,13 @@ func (b *Bridge) reportServerChange(mgr *subscription.Manager, ep *endpointpkg.E
 // for it.
 func (b *Bridge) holdWritten(mgr *subscription.Manager, ep *endpointpkg.Endpoint, cluster datatype.ClusterID, attrs []datatype.AttributeID, markOnly bool) bool {
 	if markOnly {
-		return b.writeHolds.holdMarks(ep, mgr, cluster, attrs)
+		return b.wiring.writeHolds.holdMarks(ep, mgr, cluster, attrs)
 	}
 	paths := make([]im.ConcreteAttributePath, len(attrs))
 	for i, a := range attrs {
 		paths[i] = attributeOf(ep.ID, cluster, a)
 	}
-	return len(b.writeHolds.holdPaths(ep, mgr, paths)) == 0
+	return len(b.wiring.writeHolds.holdPaths(ep, mgr, paths)) == 0
 }
 
 // quieterChanged advances the DataVersion of a cluster whose server
@@ -2774,7 +2783,7 @@ func (b *Bridge) quieterChanged(ep *endpointpkg.Endpoint, clusterID datatype.Clu
 	if len(change.Attributes) == 0 || change.Origin == contract.OriginControllerWrite {
 		return
 	}
-	if b.invokeCommits.advanceAtEnd(ep.ID, clusterID) {
+	if b.wiring.invokeCommits.advanceAtEnd(ep.ID, clusterID) {
 		return
 	}
 	if settle != nil && !settle(change.Attributes) {
@@ -2783,7 +2792,7 @@ func (b *Bridge) quieterChanged(ep *endpointpkg.Endpoint, clusterID datatype.Clu
 	// A controller's write being applied to the endpoint settles the
 	// advance when it ends (writeHoldTable); the report waits for the
 	// throttle as before.
-	if b.writeHolds.holdAdvance(ep, clusterID, change.Attributes) {
+	if b.wiring.writeHolds.holdAdvance(ep, clusterID, change.Attributes) {
 		return
 	}
 	ep.BumpDataVersionOf(clusterID)
@@ -2913,12 +2922,12 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 		// A command running against a cluster advances its version
 		// once when it ends (invokeCommitTable): its paths are held.
 		changed = slices.DeleteFunc(changed, func(p im.ConcreteAttributePath) bool {
-			return b.invokeCommits.hold(epID, p.Cluster, []datatype.AttributeID{p.Attribute})
+			return b.wiring.invokeCommits.hold(epID, p.Cluster, []datatype.AttributeID{p.Attribute})
 		})
 		// A controller's write being applied to the endpoint settles
 		// them when it ends (writeHoldTable): the memory holds the new
 		// values already.
-		changed = b.writeHolds.holdPaths(ep, mgr, changed)
+		changed = b.wiring.writeHolds.holdPaths(ep, mgr, changed)
 		bumped := make(map[datatype.ClusterID]struct{}, 1)
 		for _, p := range changed {
 			if _, done := bumped[p.Cluster]; !done {
@@ -2934,9 +2943,9 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 			// once when it ends; the report still waits for the throttle,
 			// so the commit owes the advance alone (advanceAtEnd), not a
 			// mark that would pass the throttle (review II, N4-x3-1).
-			if b.invokeCommits.isOpen(epID, qp.path.Cluster) {
+			if b.wiring.invokeCommits.isOpen(epID, qp.path.Cluster) {
 				inCommit := map[datatype.ClusterID]struct{}{qp.path.Cluster: {}}
-				if qp.check(inCommit) && !b.invokeCommits.advanceAtEnd(epID, qp.path.Cluster) {
+				if qp.check(inCommit) && !b.wiring.invokeCommits.advanceAtEnd(epID, qp.path.Cluster) {
 					// The commit ended meanwhile: the change is its own.
 					if _, done := bumped[qp.path.Cluster]; !done {
 						ep.BumpClusterDataVersion(qp.path.Cluster)
@@ -2945,7 +2954,7 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 				}
 				continue
 			}
-			if !b.writeHolds.holdQuiet(epID, qp) {
+			if !b.wiring.writeHolds.holdQuiet(epID, qp) {
 				qp.check(bumped)
 			}
 		}
@@ -3145,13 +3154,13 @@ func (qp *quietPath) reported() {
 // stopped.
 func (b *Bridge) parkQuietPath(qp *quietPath) {
 	qp.park()
-	b.quietMu.Lock()
-	prev := b.quietParked[qp.path]
-	if b.quietParked == nil {
-		b.quietParked = make(map[im.ConcreteAttributePath]*quietPath)
+	b.wiring.quietMu.Lock()
+	prev := b.wiring.quietParked[qp.path]
+	if b.wiring.quietParked == nil {
+		b.wiring.quietParked = make(map[im.ConcreteAttributePath]*quietPath)
 	}
-	b.quietParked[qp.path] = qp
-	b.quietMu.Unlock()
+	b.wiring.quietParked[qp.path] = qp
+	b.wiring.quietMu.Unlock()
 	if prev != nil && prev != qp {
 		prev.q.Stop()
 	}
@@ -3159,10 +3168,10 @@ func (b *Bridge) parkQuietPath(qp *quietPath) {
 
 // reclaimQuietPath takes the quietPath parked for p, nil when none is.
 func (b *Bridge) reclaimQuietPath(p im.ConcreteAttributePath) *quietPath {
-	b.quietMu.Lock()
-	defer b.quietMu.Unlock()
-	qp := b.quietParked[p]
-	delete(b.quietParked, p)
+	b.wiring.quietMu.Lock()
+	defer b.wiring.quietMu.Unlock()
+	qp := b.wiring.quietParked[p]
+	delete(b.wiring.quietParked, p)
 	return qp
 }
 
@@ -3170,10 +3179,10 @@ func (b *Bridge) reclaimQuietPath(p im.ConcreteAttributePath) *quietPath {
 // forgets it: a wiring that did not take one up serves its path no more,
 // and a change the throttle held back is dropped with the path.
 func (b *Bridge) dropParkedQuietPaths() {
-	b.quietMu.Lock()
-	parked := b.quietParked
-	b.quietParked = nil
-	b.quietMu.Unlock()
+	b.wiring.quietMu.Lock()
+	parked := b.wiring.quietParked
+	b.wiring.quietParked = nil
+	b.wiring.quietMu.Unlock()
 	for _, qp := range parked {
 		qp.q.Stop()
 	}

@@ -24,6 +24,7 @@ import (
 // files listed here. Tests reach a component's state through unexported
 // methods in a listed _test.go file, never by a field access.
 var bridgeComponentFiles = map[string][]string{
+	"changeWiring":    {"change_wiring.go", "change_wiring_access_test.go", "subscribe.go", "write_hold.go"},
 	"groupMembership": {"group_membership.go", "group_membership_access_test.go"},
 	"reporter":        {"reporter.go", "reporter_access_test.go", "subscribe.go", "supersession.go"},
 	"sessionRoutes":   {"session_routes.go", "session_routes_access_test.go"},
@@ -33,11 +34,11 @@ var bridgeComponentFiles = map[string][]string{
 // measured. The decomposition moves fields into components; a change that
 // lowers the count lowers the ratchet in the same commit, and no change
 // raises it without a decision recorded in ADR 0005.
-const bridgeFieldCountRatchet = 103
+const bridgeFieldCountRatchet = 93
 
 // bridgeFileLinesRatchet is the line count of the largest non-test file
 // of this package, measured; held as bridgeFieldCountRatchet is.
-const bridgeFileLinesRatchet = 3657
+const bridgeFileLinesRatchet = 3606
 
 // TestBridgeComponentStateIsPrivate is the standing guard of ADR 0005's
 // ownership rule: the fields of a component type are touched only in the

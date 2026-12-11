@@ -44,15 +44,15 @@ func TestHeldChangeAdvancesOncePerAttributeData(t *testing.T) {
 			{"in another attribute data of the message", false, 1},
 		} {
 			scope := writeScope{endpoints: []datatype.EndpointNumber{0}}
-			b.writeHolds.begin(scope)
-			first := b.writeHolds.beginAttributeData(written)
+			b.wiring.holdTable().begin(scope)
+			first := b.wiring.holdTable().beginAttributeData(written)
 			if tc.inWrite {
-				b.writeHolds.holdPaths(ep, mgr, []im.ConcreteAttributePath{other})
+				b.wiring.holdTable().holdPaths(ep, mgr, []im.ConcreteAttributePath{other})
 			}
-			b.writeHolds.noteAttributeData(first, ok)
-			b.writeHolds.beginAttributeData(written)
+			b.wiring.holdTable().noteAttributeData(first, ok)
+			b.wiring.holdTable().beginAttributeData(written)
 			if !tc.inWrite {
-				b.writeHolds.holdPaths(ep, mgr, []im.ConcreteAttributePath{other})
+				b.wiring.holdTable().holdPaths(ep, mgr, []im.ConcreteAttributePath{other})
 			}
 			before := ep.ClusterDataVersion(datatype.ClusterID(cluster))
 			b.settleWrite(scope, recordOf(ok))
@@ -84,14 +84,14 @@ func TestHoldOutsideAnAttributeDataFollowsTheRecord(t *testing.T) {
 		scope := writeScope{endpoints: []datatype.EndpointNumber{0}}
 
 		// A unicast write numbers its attribute data.
-		b.writeHolds.begin(scope)
-		n := b.writeHolds.beginAttributeData(written)
-		b.writeHolds.noteAttributeData(n, ok)
+		b.wiring.holdTable().begin(scope)
+		n := b.wiring.holdTable().beginAttributeData(written)
+		b.wiring.holdTable().noteAttributeData(n, ok)
 		b.settleWrite(scope, recordOf(ok))
 
 		// A group write numbers none.
-		b.writeHolds.begin(scope)
-		b.writeHolds.holdPaths(ep, mgr, []im.ConcreteAttributePath{other})
+		b.wiring.holdTable().begin(scope)
+		b.wiring.holdTable().holdPaths(ep, mgr, []im.ConcreteAttributePath{other})
 		before := ep.ClusterDataVersion(datatype.ClusterID(cluster))
 		b.settleWrite(scope, recordOf(ok))
 		if got := ep.ClusterDataVersion(datatype.ClusterID(cluster)) - before; got != 0 {
@@ -138,13 +138,13 @@ func TestQuieterHeldInTwoAttributeDataAdvancesOnce(t *testing.T) {
 		scope := writeScope{endpoints: []datatype.EndpointNumber{epID}}
 		written := attributeOf(epID, r.path.Cluster, epmVoltage)
 		ok := []im.WriteResult{{Path: written, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
-		r.b.writeHolds.begin(scope)
-		first := r.b.writeHolds.beginAttributeData(written)
+		r.b.wiring.holdTable().begin(scope)
+		first := r.b.wiring.holdTable().beginAttributeData(written)
 		r.src.setPower(10) // held in the attribute data that changed the cluster
-		r.b.writeHolds.noteAttributeData(first, ok)
-		second := r.b.writeHolds.beginAttributeData(written)
+		r.b.wiring.holdTable().noteAttributeData(first, ok)
+		second := r.b.wiring.holdTable().beginAttributeData(written)
 		r.src.setPower(20) // held again in one that did not
-		r.b.writeHolds.noteAttributeData(second, nil)
+		r.b.wiring.holdTable().noteAttributeData(second, nil)
 		v0 := r.version()
 		r.b.settleWrite(scope, recordOf(ok))
 		if got := r.version() - v0; got != 1 {
@@ -217,13 +217,13 @@ func TestUnattributedHeldChangeAdvancesOnce(t *testing.T) {
 		ok := []im.WriteResult{{Path: written, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{written.Attribute}}}}
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		scopeA, scopeB := writeScope{endpoints: []datatype.EndpointNumber{0}}, writeScope{endpoints: []datatype.EndpointNumber{0}}
-		b.writeHolds.begin(scopeA)
-		b.writeHolds.begin(scopeB)
-		pa := b.writeHolds.beginAttributeData(written)
-		pb := b.writeHolds.beginAttributeData(written)
-		b.writeHolds.holdPaths(ep, mgr, []im.ConcreteAttributePath{other})
-		b.writeHolds.noteAttributeData(pb, ok)
-		b.writeHolds.noteAttributeData(pa, ok)
+		b.wiring.holdTable().begin(scopeA)
+		b.wiring.holdTable().begin(scopeB)
+		pa := b.wiring.holdTable().beginAttributeData(written)
+		pb := b.wiring.holdTable().beginAttributeData(written)
+		b.wiring.holdTable().holdPaths(ep, mgr, []im.ConcreteAttributePath{other})
+		b.wiring.holdTable().noteAttributeData(pb, ok)
+		b.wiring.holdTable().noteAttributeData(pa, ok)
 		b.settleWrite(scopeB, recordOf(ok))
 		before := ep.ClusterDataVersion(datatype.ClusterID(cluster))
 		b.settleWrite(scopeA, recordOf(ok))
