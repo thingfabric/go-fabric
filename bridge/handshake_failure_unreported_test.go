@@ -134,12 +134,12 @@ func paseFailsAtPake3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	if acked {
 		r.ackLastReply(t, datatype.ExchangeID(x), mrp.SCOpcodePake2)
 	}
-	before := r.b.failedAttempts.Load()
+	before := r.b.gate.attempts()
 	hdr, proto = r.request(mrp.SCOpcodePake3, datatype.ExchangeID(x))
 	if err := r.b.dispatchPase(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err == nil {
 		t.Fatal("dispatchPase accepted a refused Pake3")
 	}
-	if got := r.b.failedAttempts.Load() - before; got != 1 {
+	if got := r.b.gate.attempts() - before; got != 1 {
 		t.Errorf("PASE failures counted for the refused Pake3 = %d, want 1", got)
 	}
 	if _, begun := r.b.resolvePaseContinuation(handshakeKeyOf(hdr, datatype.ExchangeID(x))); begun {

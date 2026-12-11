@@ -407,7 +407,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3548,
+      "line": 3491,
       "kind": "method"
     },
     {
@@ -1558,28 +1558,28 @@
       "identifier": "TestBridgeComponentStateGuardReportsForeignAccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 63
+      "line": 64
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeComponentStateIsPrivate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 52
+      "line": 53
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeFieldCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 107
+      "line": 108
     },
     {
       "package": "bridge",
       "identifier": "TestBridgeFileLines",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_components_guard_test.go",
-      "line": 128
+      "line": 129
     },
     {
       "package": "bridge",

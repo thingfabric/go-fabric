@@ -82,7 +82,7 @@ func TestAttachThatLosesToTheSameWindowAndStartKeepsItsWiring(t *testing.T) {
 	// The call waits in setSessionOwner: its check before the lock passed.
 	b.mu.Lock()
 	b.commissioningWindow = w
-	b.attemptWindow.Store(w)
+	b.gate.setAttemptWindow(w)
 	b.mu.Unlock()
 	b.startClaim.Store(true)
 	w.mu.RUnlock()

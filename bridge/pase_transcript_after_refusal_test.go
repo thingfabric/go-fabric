@@ -70,7 +70,7 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 				for _, s := range tc.refusal {
 					_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(s.opcode, datatype.ExchangeID(exchangeID), false, 0), s.payload)
 				}
-				if got := b.failedAttempts.Load(); got != 1 {
+				if got := b.gate.attempts(); got != 1 {
 					t.Fatalf("failedAttempts = %d after the refusal, want 1", got)
 				}
 				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, datatype.ExchangeID(exchangeID), false, 0), goodPake1)

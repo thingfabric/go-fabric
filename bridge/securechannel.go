@@ -1085,12 +1085,7 @@ func (b *Bridge) paseSessionExists() bool {
 	}
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	for _, id := range ids {
-		if _, closing := b.paseClosing[id]; !closing {
-			return true
-		}
-	}
-	return false
+	return b.gate.anyNotClosing(ids)
 }
 
 // paseHandshakeOfAnother reports whether the single-active-PASE slot is
@@ -1222,22 +1217,7 @@ func (b *Bridge) recordFailedAttempt(reason failedAttempt) {
 	if reason == attemptPASEPairing {
 		b.count(contract.MetricPASEFailures)
 	}
-	b.failedAttemptsMu.Lock()
-	// The generation is read under failedAttemptsMu, so attempts racing a
-	// window open are ordered with the read: the count starts again once,
-	// not once per interleaving. Lock order failedAttemptsMu → w.mu (read);
-	// nothing holding w.mu takes failedAttemptsMu.
-	var generation uint64
-	if w := b.attemptWindow.Load(); w != nil {
-		generation, _ = w.windowGeneration()
-	}
-	if generation != b.failedAttemptsWindow {
-		// A window opened since the last attempt: its count starts at 0.
-		b.failedAttemptsWindow = generation
-		b.failedAttempts.Store(0)
-	}
-	n := b.failedAttempts.Add(1)
-	b.failedAttemptsMu.Unlock()
+	n := b.gate.countAttempt()
 	if b.logger != nil {
 		b.logger.Info("matter.commissioning.attempt_failed",
 			slog.Int("attempt", int(n)),
@@ -1280,9 +1260,9 @@ func (b *Bridge) recordFailedAttempt(reason failedAttempt) {
 		// streak stuck at 0. Preserve the in-force lockout across the internal
 		// restore; a genuine operator-initiated window open takes a different
 		// path and still starts clean.
-		b.preserveLockoutOnReset.Store(true)
+		b.gate.preserveLockout(true)
 		win.EndCommissioning()
-		b.preserveLockoutOnReset.Store(false)
+		b.gate.preserveLockout(false)
 	}
 }
 
@@ -1298,18 +1278,7 @@ func (b *Bridge) recordFailedAttempt(reason failedAttempt) {
 func (b *Bridge) engagePaseLockout() time.Duration {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.paseLockoutStreak++
-	cooldown := paseLockoutCooldown
-	for range b.paseLockoutStreak - 1 {
-		if cooldown >= paseLockoutMaxCooldown {
-			break
-		}
-		cooldown *= 2
-	}
-	cooldown = min(cooldown, paseLockoutMaxCooldown)
-	b.paseLockoutUntil = b.clk().Now().Add(cooldown)
-	b.failedAttempts.Store(0)
-	return cooldown
+	return b.gate.engageLockout(b.clk().Now())
 }
 
 // paseLockedOut reports whether PASE is currently refused because the
@@ -1325,7 +1294,7 @@ func (b *Bridge) engagePaseLockout() time.Duration {
 // is the operator-visible way back.
 func (b *Bridge) paseLockedOut() bool {
 	b.mu.RLock()
-	until := b.paseLockoutUntil
+	until := b.gate.lockoutUntil()
 	b.mu.RUnlock()
 	return !until.IsZero() && b.clk().Now().Before(until)
 }
@@ -1342,17 +1311,9 @@ func (b *Bridge) paseLockedOut() bool {
 // streak are kept. Otherwise the lockout would be cleared the instant it was
 // engaged — see [Bridge.recordFailedAttempt].
 func (b *Bridge) resetPaseFailures() {
-	b.failedAttempts.Store(0)
+	b.gate.clearCount()
 	b.mu.Lock()
-	// An in-force lockout survives the internal restore the brute-force cap
-	// itself triggers (see [Bridge.recordFailedAttempt]): clearing it there
-	// would unlock PASE the instant it locked. Every other caller — a fresh
-	// operator-initiated window open — leaves preserveLockoutOnReset clear
-	// and gets a clean budget.
-	if !b.preserveLockoutOnReset.Load() {
-		b.paseLockoutUntil = time.Time{}
-		b.paseLockoutStreak = 0
-	}
+	b.gate.clearLockout()
 	b.mu.Unlock()
 }
 

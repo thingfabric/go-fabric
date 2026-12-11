@@ -102,12 +102,11 @@ func (b *Bridge) closePASESessionsOnRevoke(ctx context.Context) {
 	for _, id := range ids {
 		capTimer := b.clk().AfterFunc(paseCloseDeferralCap, func() { b.finishPASEClose(id, "deferral_cap") })
 		b.mu.Lock()
-		if st := b.paseDeferred[id]; st != nil && st.cap == nil {
-			st.cap = capTimer
-		} else {
+		took := b.gate.setDeferralCap(id, capTimer)
+		b.mu.Unlock()
+		if !took {
 			capTimer.Stop()
 		}
-		b.mu.Unlock()
 		b.recheckPASEClose(id)
 	}
 }
@@ -119,26 +118,7 @@ func (b *Bridge) closePASESessionsOnRevoke(ctx context.Context) {
 func (b *Bridge) markPASECloses(ids []datatype.SessionID) []datatype.SessionID {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.paseClosing == nil {
-		b.paseClosing = make(map[datatype.SessionID]struct{})
-	}
-	if b.paseDeferred == nil {
-		b.paseDeferred = make(map[datatype.SessionID]*paseDeferredClose)
-	}
-	marked := ids[:0:0]
-	for _, id := range ids {
-		// paseClosing holds every deferred id and every id a force close
-		// waits to close (the fail-safe's rollback, CommissioningComplete):
-		// a closing session is not closed again (Session.ts:305-307 at db91886c).
-		if _, closing := b.paseClosing[id]; closing {
-			continue
-		}
-		b.paseClosing[id] = struct{}{}
-		b.paseDeferred[id] = &paseDeferredClose{}
-		b.paseDeferredN.Add(1)
-		marked = append(marked, id)
-	}
-	return marked
+	return b.gate.markDeferred(ids)
 }
 
 // dropPASECloses forgets every deferred close and stops its timers: the
@@ -146,10 +126,7 @@ func (b *Bridge) markPASECloses(ids []datatype.SessionID) []datatype.SessionID {
 // ([Bridge.Stop]).
 func (b *Bridge) dropPASECloses() {
 	b.mu.RLock()
-	ids := make([]datatype.SessionID, 0, len(b.paseDeferred))
-	for id := range b.paseDeferred {
-		ids = append(ids, id)
-	}
+	ids := b.gate.deferredIDs()
 	b.mu.RUnlock()
 	for _, id := range ids {
 		b.dropPASEClose(id)
@@ -159,13 +136,12 @@ func (b *Bridge) dropPASECloses() {
 // paseCloseDeferred reports whether sessionID is a PASE session whose
 // graceful close waits for it to become idle.
 func (b *Bridge) paseCloseDeferred(sessionID datatype.SessionID) bool {
-	if sessionID == 0 || b.paseDeferredN.Load() == 0 {
+	if sessionID == 0 || b.gate.noneDeferred() {
 		return false
 	}
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	_, ok := b.paseDeferred[sessionID]
-	return ok
+	return b.gate.deferred(sessionID)
 }
 
 // paseSessionActive reports whether sessionID has an exchange in flight, the
@@ -221,16 +197,12 @@ func (b *Bridge) recheckPASEClose(sessionID datatype.SessionID) {
 	wait := timedUntil.Sub(b.clk().Now()) + time.Millisecond
 	t := b.clk().AfterFunc(wait, func() { b.recheckPASEClose(sessionID) })
 	b.mu.Lock()
-	st := b.paseDeferred[sessionID]
-	var prev clock.Timer
-	if st != nil {
-		prev, st.timed = st.timed, t
-	}
+	prev, found := b.gate.swapTimedRecheck(sessionID, t)
 	b.mu.Unlock()
 	if prev != nil {
 		prev.Stop()
 	}
-	if st == nil {
+	if !found {
 		t.Stop()
 	}
 }
@@ -239,11 +211,7 @@ func (b *Bridge) recheckPASEClose(sessionID datatype.SessionID) {
 // there is none (finished already, or never deferred).
 func (b *Bridge) takePASEClose(sessionID datatype.SessionID) *paseDeferredClose {
 	b.mu.Lock()
-	st := b.paseDeferred[sessionID]
-	if st != nil {
-		delete(b.paseDeferred, sessionID)
-		b.paseDeferredN.Add(-1)
-	}
+	st := b.gate.takeDeferred(sessionID)
 	b.mu.Unlock()
 	if st == nil {
 		return nil
@@ -275,7 +243,7 @@ func (b *Bridge) finishPASEClose(sessionID datatype.SessionID, reason string) {
 		_ = reg.Close(sessionID) // gone already: nothing to clear
 	}
 	b.mu.Lock()
-	delete(b.paseClosing, sessionID)
+	b.gate.unmarkClosing(sessionID)
 	b.mu.Unlock()
 }
 
@@ -287,7 +255,7 @@ func (b *Bridge) dropPASEClose(sessionID datatype.SessionID) {
 		return
 	}
 	b.mu.Lock()
-	delete(b.paseClosing, sessionID)
+	b.gate.unmarkClosing(sessionID)
 	b.mu.Unlock()
 }
 
@@ -301,11 +269,7 @@ func (b *Bridge) enterSessionTurn(sessionID datatype.SessionID) *atomic.Int32 {
 	if sessionID == 0 {
 		return nil
 	}
-	v, ok := b.sessionTurns.Load(sessionID)
-	if !ok {
-		v, _ = b.sessionTurns.LoadOrStore(sessionID, new(atomic.Int32))
-	}
-	turn, _ := v.(*atomic.Int32)
+	turn := b.gate.turnCounter(sessionID)
 	turn.Add(1)
 	return turn
 }
@@ -323,18 +287,13 @@ func (b *Bridge) exitSessionTurn(sessionID datatype.SessionID, turn *atomic.Int3
 
 // sessionTurnsOf is the number of handler turns running on sessionID.
 func (b *Bridge) sessionTurnsOf(sessionID datatype.SessionID) int32 {
-	v, ok := b.sessionTurns.Load(sessionID)
-	if !ok {
-		return 0
-	}
-	turn, _ := v.(*atomic.Int32)
-	return turn.Load()
+	return b.gate.turnsOf(sessionID)
 }
 
 // forgetSessionTurns drops sessionID's turn counter: the session closed.
 // A turn still running on it ends on the counter it holds.
 func (b *Bridge) forgetSessionTurns(sessionID datatype.SessionID) {
-	b.sessionTurns.Delete(sessionID)
+	b.gate.forgetTurns(sessionID)
 }
 
 // errNewExchangeOnClosingSession is what the receive path returns for a

@@ -155,7 +155,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 		for range paseMaxErrors - 1 {
 			drive()
 		}
-		if got := b.failedAttempts.Load(); got != int32(paseMaxErrors-1) {
+		if got := b.gate.attempts(); got != int32(paseMaxErrors-1) {
 			t.Fatalf("failedAttempts = %d after %d wrong-passcode attempts, want %d — each wrong-passcode Pake3 must reach recordFailedAttempt", got, paseMaxErrors-1, paseMaxErrors-1)
 		}
 		if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {

@@ -369,11 +369,11 @@ func TestRevokeMarksASessionOnce(t *testing.T) {
 		if got := b.markPASECloses([]datatype.SessionID{r.sid}); len(got) != 0 {
 			t.Fatalf("second mark %v, want none: the first revoke's", got)
 		}
-		if n := b.paseDeferredN.Load(); n != 1 {
+		if n := b.gate.deferredCount(); n != 1 {
 			t.Fatalf("deferred count %d, want 1", n)
 		}
 		b.finishPASEClose(r.sid, "idle")
-		if n := b.paseDeferredN.Load(); n != 0 {
+		if n := b.gate.deferredCount(); n != 0 {
 			t.Fatalf("deferred count %d after the close, want 0", n)
 		}
 		assertOneCloseSession(t, r.peer.read(t), r.peerSID)
@@ -399,7 +399,7 @@ func TestStopEndsDeferredPASECloses(t *testing.T) {
 		if err := dev.br.Stop(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		if dev.br.paseCloseDeferred(sid) || dev.br.paseDeferredN.Load() != 0 {
+		if dev.br.paseCloseDeferred(sid) || dev.br.gate.deferredCount() != 0 {
 			t.Fatal("a deferred close outlived Stop")
 		}
 		for _, d := range fake.Armed() {
@@ -428,7 +428,7 @@ func TestRevokeLeavesAForceClosingPASESessionAlone(t *testing.T) {
 		if got := b.markPASECloses([]datatype.SessionID{r.sid}); len(got) != 0 {
 			t.Fatalf("the revoke marked %v, a session already force-closing", got)
 		}
-		if b.paseCloseDeferred(r.sid) || b.paseDeferredN.Load() != 0 {
+		if b.paseCloseDeferred(r.sid) || b.gate.deferredCount() != 0 {
 			t.Fatal("a deferred close was recorded for a force-closing session")
 		}
 		closeNow()

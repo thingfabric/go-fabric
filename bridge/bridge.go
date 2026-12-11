@@ -674,71 +674,14 @@ type Bridge struct {
 	// Wired via [AttachCommissioningWindow].
 	commissioningWindow *CommissioningWindow
 
-	// failedAttempts counts the failed commissioning attempts — PASE
-	// pairings that failed, fail-safes that ended without commissioning in
-	// the window they were armed in — so the bridge closes the window at
-	// [paseMaxErrors], as matter.js counts a window's failedAttempts
-	// (packages/protocol/src/protocol/DeviceCommissioner.ts:181-199 at
-	// db91886c). Reset when a window opens (failedAttemptsWindow), when a
-	// new PASE acceptor is installed and when the cap fires. See
-	// [Bridge.recordFailedAttempt].
-	failedAttempts atomic.Int32
-	// failedAttemptsMu guards failedAttemptsWindow: the generation of the
-	// window the count belongs to ([CommissioningWindow.windowGeneration]).
-	failedAttemptsMu     sync.Mutex
-	failedAttemptsWindow uint64
-	// attemptWindow is commissioningWindow for the attempt count, read
-	// without b.mu: the fail-safe's start is recorded, and the window asked
-	// for, under the GeneralCommissioning server's lock
-	// (contract.CommissioningSessions).
-	attemptWindow atomic.Pointer[CommissioningWindow]
-	// failSafeWindow is the generation of the window open when the fail-safe
-	// in force started, 0 when none was open (or the server closed); its end
-	// counts as a failed attempt iff that window is still open
-	// ([Bridge.failSafeSessionsClosed]).
-	failSafeWindow atomic.Uint64
+	// gate is the commissioning gate's state ([commissioningGate]): the
+	// failed-attempt count and the PASE lockout, and the closes of the PASE
+	// sessions the bridge schedules; a state component.
+	gate commissioningGate
 	// stopAdminEntry removes the bridge's admin-entry registration on the
 	// root's OperationalCredentials (rootAdminEntryLink); guarded by mu.
 	stopAdminEntry func()
 
-	// paseLockoutUntil / paseLockoutStreak implement the timed half of
-	// the brute-force cap: reaching [paseMaxErrors] refuses PASE until
-	// paseLockoutUntil, and each further lockout without an operator
-	// intervention doubles the cooldown up to [paseLockoutMaxCooldown].
-	// The cooldown is what makes the refusal recoverable — an
-	// uncommissioned bridge keeps its configured-passcode acceptor armed
-	// with no window open, so a permanent latch would let any LAN host
-	// disable pairing for the daemon's lifetime. Guarded by b.mu; a zero
-	// paseLockoutUntil means "never locked out". See
-	// [Bridge.recordFailedAttempt] and [Bridge.paseLockedOut].
-	paseLockoutUntil  time.Time
-	paseLockoutStreak int
-
-	// preserveLockoutOnReset makes [Bridge.resetPaseFailures] keep an
-	// in-force lockout instead of clearing it. It is raised only while
-	// [Bridge.recordFailedAttempt] drives the cap's own RevokeWindow — that
-	// revoke runs the window's restore closure synchronously, which
-	// re-attaches the configured PASE acceptor and would otherwise clear
-	// the lockout microseconds after it was engaged (the guessing then
-	// continues at full rate). An operator-initiated fresh window open
-	// leaves the flag clear and still starts with a clean budget.
-	preserveLockoutOnReset atomic.Bool
-
-	// paseClosing names the PASE sessions whose close the bridge has
-	// scheduled and not yet run ([Bridge.paseSessionsCloser]): they are
-	// closing, and do not keep a new PASE exchange out
-	// ([Bridge.paseSessionExists]). Guarded by b.mu.
-	paseClosing map[datatype.SessionID]struct{}
-	// paseDeferred holds the graceful close of each revoked PASE session
-	// that waits for the session to become idle
-	// ([Bridge.closePASESessionsOnRevoke]); paseDeferredN counts it for the
-	// receive path's fast check. Guarded by b.mu.
-	paseDeferred  map[datatype.SessionID]*paseDeferredClose
-	paseDeferredN atomic.Int32
-	// sessionTurns counts the handler turns running per secure session
-	// ([Bridge.enterSessionTurn]): session id → *atomic.Int32, the entry
-	// dropped when the session closes ([Bridge.SessionClosed]).
-	sessionTurns sessionMap
 	// advertiserClosed: [Bridge.Stop] withdrew the advertiser's records and
 	// closed it ([Bridge.closeAdvertiser]); a second Stop does not again.
 	// Guarded by b.mu.
@@ -2343,7 +2286,7 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 		err = ErrCommissioningWindowAttached
 	default:
 		b.commissioningWindow = w
-		b.attemptWindow.Store(w)
+		b.gate.setAttemptWindow(w)
 		b.mu.Unlock()
 		return nil
 	}

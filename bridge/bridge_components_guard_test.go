@@ -24,18 +24,19 @@ import (
 // files listed here. Tests reach a component's state through unexported
 // methods in a listed _test.go file, never by a field access.
 var bridgeComponentFiles = map[string][]string{
-	"changeWiring":    {"change_wiring.go", "change_wiring_access_test.go", "subscribe.go", "write_hold.go"},
-	"groupMembership": {"group_membership.go", "group_membership_access_test.go"},
-	"reporter":        {"reporter.go", "reporter_access_test.go", "subscribe.go", "supersession.go"},
-	"scRouter":        {"sc_router.go", "sc_router_access_test.go"},
-	"sessionRoutes":   {"session_routes.go", "session_routes_access_test.go"},
+	"commissioningGate": {"commissioning_gate.go", "commissioning_gate_access_test.go"},
+	"changeWiring":      {"change_wiring.go", "change_wiring_access_test.go", "subscribe.go", "write_hold.go"},
+	"groupMembership":   {"group_membership.go", "group_membership_access_test.go"},
+	"reporter":          {"reporter.go", "reporter_access_test.go", "subscribe.go", "supersession.go"},
+	"scRouter":          {"sc_router.go", "sc_router_access_test.go"},
+	"sessionRoutes":     {"session_routes.go", "session_routes_access_test.go"},
 }
 
 // bridgeFieldCountRatchet is the number of fields of the Bridge struct,
 // measured. The decomposition moves fields into components; a change that
 // lowers the count lowers the ratchet in the same commit, and no change
 // raises it without a decision recorded in ADR 0005.
-const bridgeFieldCountRatchet = 88
+const bridgeFieldCountRatchet = 77
 
 // bridgeFileLinesRatchet is the line count of the largest non-test file
 // of this package, measured; held as bridgeFieldCountRatchet is.

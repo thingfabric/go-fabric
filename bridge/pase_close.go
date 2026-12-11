@@ -56,12 +56,8 @@ const generalCommissioningClusterID datatype.ClusterID = 0x0030
 // that path at all.
 func (b *Bridge) failSafeSessionsClosed(ctx context.Context) []datatype.SessionID {
 	closed := b.closePASESessions(ctx, nil)
-	if armedIn := b.failSafeWindow.Swap(0); armedIn != 0 {
-		if w := b.attemptWindow.Load(); w != nil {
-			if generation, open := w.windowGeneration(); open && generation == armedIn {
-				b.recordFailedAttempt(attemptFailSafeEnded)
-			}
-		}
+	if b.gate.failSafeEndCounts() {
+		b.recordFailedAttempt(attemptFailSafeEnded)
 	}
 	return closed
 }
@@ -74,15 +70,7 @@ func (b *Bridge) failSafeSessionsClosed(ctx context.Context) []datatype.SessionI
 // fail-safe at shutdown (DeviceCommissioner.ts:361-374 at db91886c). It runs
 // under the server's lock and takes no lock of the bridge's.
 func (b *Bridge) trackFailSafeAttempt(_ context.Context, started bool) {
-	var armedIn uint64
-	if started {
-		if w := b.attemptWindow.Load(); w != nil {
-			if generation, open := w.windowGeneration(); open {
-				armedIn = generation
-			}
-		}
-	}
-	b.failSafeWindow.Store(armedIn)
+	b.gate.trackFailSafe(started)
 }
 
 // rootGeneralCommissioning returns the servers of GeneralCommissioning
@@ -134,7 +122,7 @@ func (p commissioningSessions) TrackFailSafeAttempt(ctx context.Context, started
 // CommissioningComplete, as matter.js DeviceCommissioner does on
 // failsafeContext.commissioned (DeviceCommissioner.ts:164 at db91886c).
 func (p commissioningSessions) EndCommissioning() {
-	if w := p.b.attemptWindow.Load(); w != nil {
+	if w := p.b.gate.attemptWin(); w != nil {
 		w.EndCommissioning()
 	}
 }
@@ -146,7 +134,7 @@ func (p commissioningSessions) EndCommissioning() {
 // db91886c; introduced by 9397828d, #4602). It reads the window
 // without the bridge's lock: the server asks under its own.
 func (p commissioningSessions) CommissioningWindowOpen() bool {
-	w := p.b.attemptWindow.Load()
+	w := p.b.gate.attemptWin()
 	return w != nil && w.IsOpen()
 }
 
@@ -346,21 +334,14 @@ func (b *Bridge) paseSessionsCloser() (closeNow func(), ids []datatype.SessionID
 	// Named for closing, the sessions are closing: no new PASE exchange
 	// waits for the response their close follows ([Bridge.paseSessionExists]).
 	b.mu.Lock()
-	if b.paseClosing == nil {
-		b.paseClosing = make(map[datatype.SessionID]struct{})
-	}
-	for _, id := range ids {
-		b.paseClosing[id] = struct{}{}
-	}
+	b.gate.markClosing(ids)
 	b.mu.Unlock()
 	return func() {
 		for _, id := range ids {
 			_ = reg.Close(id) // gone already: nothing to clear
 		}
 		b.mu.Lock()
-		for _, id := range ids {
-			delete(b.paseClosing, id)
-		}
+		b.gate.unmarkClosing(ids...)
 		b.mu.Unlock()
 	}, ids
 }
