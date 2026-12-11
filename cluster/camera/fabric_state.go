@@ -64,7 +64,7 @@ func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex datatype.Fa
 	for _, id := range ids {
 		// UnknownReason: no other value of the enum names the fabric's
 		// removal.
-		if err := p.port.EndSession(ctx, id, uint8(wpdef.WebRTCEndReasonUnknownReason)); err != nil {
+		if err := p.port.EndSession(ctx, id, wpdef.WebRTCEndReasonUnknownReason); err != nil {
 			errs = append(errs, fmt.Errorf("camera: EndSession %d of removed fabric %d: %w", id, fabricIndex, err))
 		}
 		if err := p.removeSession(contract.OriginUnknown, id); err != nil {
@@ -113,7 +113,7 @@ func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.F
 	}
 	if r.port != nil {
 		for _, s := range gone {
-			r.port.End(ctx, s, uint8(wrdef.WebRTCEndReasonUnknownReason))
+			r.port.End(ctx, s, wrdef.WebRTCEndReasonUnknownReason)
 		}
 	}
 	return nil

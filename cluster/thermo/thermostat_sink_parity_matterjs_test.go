@@ -37,10 +37,10 @@ type recordingThermoSink struct {
 	err   error
 }
 
-func (r *recordingThermoSink) SetSystemMode(_ context.Context, mode uint8) error {
+func (r *recordingThermoSink) SetSystemMode(_ context.Context, mode tdef.SystemModeEnum) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.calls = append(r.calls, sinkCall{systemMode: true, mode: mode})
+	r.calls = append(r.calls, sinkCall{systemMode: true, mode: uint8(mode)})
 	return r.err
 }
 
@@ -51,10 +51,10 @@ func (r *recordingThermoSink) SetSetpoint(_ context.Context, attrID datatype.Att
 	return r.err
 }
 
-func (r *recordingThermoSink) SetTemperatureSetpointHold(_ context.Context, hold uint8) error {
+func (r *recordingThermoSink) SetTemperatureSetpointHold(_ context.Context, hold tdef.TemperatureSetpointHoldEnum) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.calls = append(r.calls, sinkCall{hold: true, holdValue: hold})
+	r.calls = append(r.calls, sinkCall{hold: true, holdValue: uint8(hold)})
 	return r.err
 }
 

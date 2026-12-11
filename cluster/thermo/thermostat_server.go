@@ -308,7 +308,7 @@ type ThermostatConfig struct {
 // invokeMover).
 type Sink interface {
 	// SetSystemMode is a SystemMode write the definition admitted.
-	SetSystemMode(ctx context.Context, mode uint8) error
+	SetSystemMode(ctx context.Context, mode tdef.SystemModeEnum) error
 	// SetSetpoint is a change of OccupiedHeatingSetpoint or
 	// OccupiedCoolingSetpoint — with OCC also UnoccupiedHeatingSetpoint or
 	// UnoccupiedCoolingSetpoint — (attrID) to value, with companions: the
@@ -333,7 +333,7 @@ type Sink interface {
 	// definition admitted (0 SetpointHoldOff, 1 SetpointHoldOn), on a
 	// server that serves the hold. A value equal to the stored one is no
 	// change and does not call it.
-	SetTemperatureSetpointHold(ctx context.Context, hold uint8) error
+	SetTemperatureSetpointHold(ctx context.Context, hold tdef.TemperatureSetpointHoldEnum) error
 }
 
 // DefaultThermostatConfig returns a heating+cooling thermostat config with
@@ -1269,7 +1269,7 @@ func (s *ThermostatServer) writeSystemMode(ctx context.Context, v uint8) (change
 		return false, nil
 	}
 	if s.sink != nil {
-		if err := s.sink.SetSystemMode(ctx, v); err != nil {
+		if err := s.sink.SetSystemMode(ctx, tdef.SystemModeEnum(v)); err != nil {
 			return false, sinkError(fmt.Sprintf("SystemMode %d", v), err)
 		}
 	}
@@ -1303,7 +1303,7 @@ func (s *ThermostatServer) writeHold(ctx context.Context, v uint8) (changed bool
 		return false, nil
 	}
 	if s.sink != nil {
-		if err := s.sink.SetTemperatureSetpointHold(ctx, v); err != nil {
+		if err := s.sink.SetTemperatureSetpointHold(ctx, tdef.TemperatureSetpointHoldEnum(v)); err != nil {
 			return false, sinkError(fmt.Sprintf("TemperatureSetpointHold %d", v), err)
 		}
 	}

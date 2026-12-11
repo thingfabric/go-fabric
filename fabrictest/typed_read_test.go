@@ -24,13 +24,15 @@ import (
 // nullSink takes the thermostat's admitted setpoint changes.
 type nullSink struct{}
 
-func (nullSink) SetSystemMode(context.Context, uint8) error { return nil }
+func (nullSink) SetSystemMode(context.Context, thermostatdef.SystemModeEnum) error { return nil }
 
 func (nullSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []thermostatdef.SetpointChange) error {
 	return nil
 }
 
-func (nullSink) SetTemperatureSetpointHold(context.Context, uint8) error { return nil }
+func (nullSink) SetTemperatureSetpointHold(context.Context, thermostatdef.TemperatureSetpointHoldEnum) error {
+	return nil
+}
 
 // TestTypedReadOverTheWire reads whole clusters of two bridged devices
 // over the wire and holds each generated StateFrom against the State the

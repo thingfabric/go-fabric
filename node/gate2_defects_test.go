@@ -363,9 +363,11 @@ type heating struct {
 	seen []int16
 }
 
-func (h *heating) SetSystemMode(context.Context, uint8) error { return nil }
+func (h *heating) SetSystemMode(context.Context, thermostatdef.SystemModeEnum) error { return nil }
 
-func (*heating) SetTemperatureSetpointHold(context.Context, uint8) error { return nil }
+func (*heating) SetTemperatureSetpointHold(context.Context, thermostatdef.TemperatureSetpointHoldEnum) error {
+	return nil
+}
 
 func (h *heating) SetSetpoint(_ context.Context, attrID datatype.AttributeID, value int16, _ []thermostatdef.SetpointChange) error {
 	h.mu.Lock()

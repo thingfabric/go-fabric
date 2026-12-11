@@ -31,7 +31,9 @@ func (p *offerCountingPort) Offer(context.Context, wrdef.WebRTCSessionStruct, wr
 func (*offerCountingPort) Answer(context.Context, wrdef.WebRTCSessionStruct, string) {}
 func (*offerCountingPort) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
 }
-func (*offerCountingPort) End(context.Context, wrdef.WebRTCSessionStruct, uint8) {}
+
+func (*offerCountingPort) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCEndReasonEnum) {
+}
 
 // TestRequestorSignalOverUDPIsNeverHeld: the WebRtcTransportRequestor's
 // signalling commands carry the Large Message quality

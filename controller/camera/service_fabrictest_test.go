@@ -430,7 +430,7 @@ func sessionListed(n *client.Node, ep datatype.EndpointNumber, id uint16) bool {
 	return false
 }
 
-func endedWith(p *cameratest.Port, id uint16, reason uint8) bool {
+func endedWith(p *cameratest.Port, id uint16, reason wpdef.WebRTCEndReasonEnum) bool {
 	r, ok := p.Ended(id)
 	return ok && r == reason
 }

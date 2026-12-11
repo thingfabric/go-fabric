@@ -369,7 +369,9 @@ func delegateError(what string, err error) error {
 }
 
 // hasAlarms reports VIS or AUD.
-func (s *Server) hasAlarms() bool { return s.HasFeature(def.FeatureVisual) || s.HasFeature(def.FeatureAudible) }
+func (s *Server) hasAlarms() bool {
+	return s.HasFeature(def.FeatureVisual) || s.HasFeature(def.FeatureAudible)
+}
 
 // sensitivitySink carries out a controller's CurrentSensitivityLevel write
 // after the definition's checks: chip's SetCurrentSensitivityLevel

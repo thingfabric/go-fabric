@@ -27,16 +27,16 @@ type holdSink struct {
 	err   error
 }
 
-func (*holdSink) SetSystemMode(context.Context, uint8) error { return nil }
+func (*holdSink) SetSystemMode(context.Context, thermostatdef.SystemModeEnum) error { return nil }
 
 func (*holdSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []thermostatdef.SetpointChange) error {
 	return nil
 }
 
-func (h *holdSink) SetTemperatureSetpointHold(_ context.Context, hold uint8) error {
+func (h *holdSink) SetTemperatureSetpointHold(_ context.Context, hold thermostatdef.TemperatureSetpointHoldEnum) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.holds = append(h.holds, hold)
+	h.holds = append(h.holds, uint8(hold))
 	return h.err
 }
 

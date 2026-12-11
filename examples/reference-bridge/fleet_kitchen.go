@@ -176,14 +176,14 @@ func (d *demoDishwasher) device(opts device.Options) (*device.Dishwasher, error)
 
 // ModifyEnabledAlarms implements [dwadef.Delegate]: the dishwasher
 // monitors whatever the controller enables.
-func (d *demoDishwasher) ModifyEnabledAlarms(_ context.Context, mask uint32) error {
+func (d *demoDishwasher) ModifyEnabledAlarms(_ context.Context, mask dwadef.AlarmBitmap) error {
 	slog.Info("dishwasher.alarm_mask", slog.String("device", d.name), slog.Uint64("mask", uint64(mask)))
 	return nil
 }
 
 // ResetAlarms implements [dwadef.Delegate]: the dishwasher clears the
 // fault conditions it was asked to.
-func (d *demoDishwasher) ResetAlarms(_ context.Context, alarms uint32) error {
+func (d *demoDishwasher) ResetAlarms(_ context.Context, alarms dwadef.AlarmBitmap) error {
 	slog.Info("dishwasher.alarm_reset", slog.String("device", d.name), slog.Uint64("alarms", uint64(alarms)))
 	return nil
 }

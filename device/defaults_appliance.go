@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"slices"
@@ -93,18 +94,39 @@ func alarmDelegateOf(ports any) alarmbase.Delegate {
 	switch d := ports.(type) {
 	case dwadef.Declare:
 		if d.Delegate != nil {
-			return d.Delegate
+			return alarmDelegate[dwadef.AlarmBitmap]{d.Delegate}
 		}
 	case rfadef.Declare:
 		if d.Delegate != nil {
-			return d.Delegate
+			return alarmDelegate[rfadef.AlarmBitmap]{d.Delegate}
 		}
 	case tadef.Declare:
 		if d.Delegate != nil {
-			return d.Delegate
+			return alarmDelegate[tadef.AlarmBitmap]{d.Delegate}
 		}
 	}
 	return nil
+}
+
+// alarmPort is an AlarmBase derivation's declared Delegate, over the
+// derivation's own generated AlarmBitmap B.
+type alarmPort[B ~uint32] interface {
+	ModifyEnabledAlarms(ctx context.Context, mask B) error
+	ResetAlarms(ctx context.Context, alarms B) error
+}
+
+// alarmDelegate is an alarmPort as the [alarmbase.Delegate] the one engine
+// asks for all three derivations.
+type alarmDelegate[B ~uint32] struct{ p alarmPort[B] }
+
+// ModifyEnabledAlarms implements [alarmbase.Delegate].
+func (d alarmDelegate[B]) ModifyEnabledAlarms(ctx context.Context, mask uint32) error {
+	return d.p.ModifyEnabledAlarms(ctx, B(mask))
+}
+
+// ResetAlarms implements [alarmbase.Delegate].
+func (d alarmDelegate[B]) ResetAlarms(ctx context.Context, alarms uint32) error {
+	return d.p.ResetAlarms(ctx, B(alarms))
 }
 
 // newBooleanStateConfigurationServer is the module's

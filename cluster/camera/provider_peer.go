@@ -158,7 +158,7 @@ func (p *Provider) IceCandidates(ctx context.Context, sessionID uint16, candidat
 // read. Where the requestor cannot be reached, chip's
 // OnDeviceConnectionFailure (:1014-1019) only logs and keeps the session;
 // this one removes it — a divergence from chip (decision 663).
-func (p *Provider) End(ctx context.Context, sessionID uint16, reason uint8) error {
+func (p *Provider) End(ctx context.Context, sessionID uint16, reason wpdef.WebRTCEndReasonEnum) error {
 	peers, session, found := p.target(sessionID)
 	if !found {
 		return targetErr(peers, sessionID)
@@ -174,7 +174,7 @@ func (p *Provider) End(ctx context.Context, sessionID uint16, reason uint8) erro
 	if peers == nil {
 		serr = ErrNoPeerConnector
 	} else {
-		serr = p.send(ctx, peers, session, wrdef.CmdEnd, wrdef.EndRequest{WebRtcSessionId: sessionID, Reason: reason})
+		serr = p.send(ctx, peers, session, wrdef.CmdEnd, wrdef.EndRequest{WebRtcSessionId: sessionID, Reason: uint8(reason)})
 	}
 	if rerr == nil {
 		return serr

@@ -269,7 +269,7 @@ type ProviderPort interface {
 	ProvideOffer(ctx context.Context, args OfferArgs) (session WebRTCSessionStruct, err error)
 	ProvideAnswer(ctx context.Context, sessionID uint16, sdp string) error
 	ProvideIceCandidates(ctx context.Context, sessionID uint16, candidates []ICECandidateStruct) error
-	EndSession(ctx context.Context, sessionID uint16, reason uint8) error
+	EndSession(ctx context.Context, sessionID uint16, reason WebRTCEndReasonEnum) error
 }
 
 // Declare is the declaration of the WebRtcTransportProvider cluster on a device:

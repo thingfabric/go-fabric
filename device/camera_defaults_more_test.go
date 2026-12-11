@@ -23,7 +23,7 @@ func (requestorPort) Offer(context.Context, wrdef.WebRTCSessionStruct, wrdef.Off
 func (requestorPort) Answer(context.Context, wrdef.WebRTCSessionStruct, string)            {}
 func (requestorPort) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
 }
-func (requestorPort) End(context.Context, wrdef.WebRTCSessionStruct, uint8) {}
+func (requestorPort) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCEndReasonEnum) {}
 
 // TestCameraDefaultsFromTheDeclaration: the declared RequestorPort reaches
 // the kit's requestor, the Chime's Initial Enabled is honoured, a

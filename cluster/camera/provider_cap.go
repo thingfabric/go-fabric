@@ -259,7 +259,7 @@ func (p *Provider) evict(ctx context.Context, victim wpdef.WebRTCSessionStruct) 
 		slog.Int("webrtc_session_id", int(victim.Id)), slog.Int("fabric_index", int(victim.FabricIndex)),
 		slog.Uint64("node_id", uint64(victim.PeerNodeId)),
 	}
-	if perr := p.port.EndSession(ctx, victim.Id, endReasonOutOfResources); perr != nil {
+	if perr := p.port.EndSession(ctx, victim.Id, wpdef.WebRTCEndReasonOutOfResources); perr != nil {
 		log.Warn("camera.provider.evict.port_failed", append(attrs, slog.Any("err", perr))...)
 	}
 	p.mu.Lock()

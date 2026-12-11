@@ -99,7 +99,7 @@ func newCoolOnlyServer() *thermo.ThermostatServer {
 // systemMode$Changing does.
 type refusingThermostatSink struct{}
 
-func (refusingThermostatSink) SetSystemMode(context.Context, uint8) error {
+func (refusingThermostatSink) SetSystemMode(context.Context, tdef.SystemModeEnum) error {
 	return errors.New("device refused")
 }
 
@@ -107,7 +107,7 @@ func (refusingThermostatSink) SetSetpoint(context.Context, datatype.AttributeID,
 	return errors.New("device refused")
 }
 
-func (refusingThermostatSink) SetTemperatureSetpointHold(context.Context, uint8) error {
+func (refusingThermostatSink) SetTemperatureSetpointHold(context.Context, tdef.TemperatureSetpointHoldEnum) error {
 	return errors.New("device refused")
 }
 

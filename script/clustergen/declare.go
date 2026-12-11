@@ -346,9 +346,9 @@ var ports = map[string]portSet{
 				"FAILURE without one, and stores nothing (cluster/thermo Sink).",
 			},
 			methods: []string{
-				"SetSystemMode(ctx context.Context, mode uint8) error",
+				"SetSystemMode(ctx context.Context, mode SystemModeEnum) error",
 				"SetSetpoint(ctx context.Context, attrID datatype.AttributeID, value int16, companions []SetpointChange) error",
-				"SetTemperatureSetpointHold(ctx context.Context, hold uint8) error",
+				"SetTemperatureSetpointHold(ctx context.Context, hold TemperatureSetpointHoldEnum) error",
 			},
 		}, {
 			name: "PresetStore",

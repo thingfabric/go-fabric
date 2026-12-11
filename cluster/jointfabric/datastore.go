@@ -305,6 +305,7 @@ var (
 	_ contract.FabricScopedState       = (*Datastore)(nil)
 	_ contract.Lifecycle               = (*Datastore)(nil)
 	_ specserver.CommandRegistrar      = (*Datastore)(nil)
+	_ dsdef.Host                       = (*Datastore)(nil)
 )
 
 // NewDatastore builds a JointFabricDatastore server; with a Store the
@@ -910,9 +911,9 @@ func (d *Datastore) SetFriendlyName(ctx context.Context, name string) error {
 }
 
 // SetStatus sets the datastore's status (:358-363).
-func (d *Datastore) SetStatus(ctx context.Context, state dsdef.DatastoreStateEnum, updateTimestamp uint32, failureCode uint8) error {
+func (d *Datastore) SetStatus(ctx context.Context, state dsdef.DatastoreStateEnum, updateTimestamp uint32, failureCode dsdef.Status) error {
 	return d.update(ctx, func() error {
-		d.t.Status = dsdef.DatastoreStatusEntryStruct{State: state, UpdateTimestamp: updateTimestamp, FailureCode: dsdef.Status(failureCode)}
+		d.t.Status = dsdef.DatastoreStatusEntryStruct{State: state, UpdateTimestamp: updateTimestamp, FailureCode: failureCode}
 		d.markLocked(dsdef.AttrStatus)
 		return nil
 	})

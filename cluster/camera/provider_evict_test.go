@@ -53,10 +53,10 @@ type evictPort struct {
 	endErr error
 }
 
-func (e *evictPort) EndSession(_ context.Context, id uint16, reason uint8) error {
+func (e *evictPort) EndSession(_ context.Context, id uint16, reason wpdef.WebRTCEndReasonEnum) error {
 	e.endMu.Lock()
 	defer e.endMu.Unlock()
-	e.ends = append(e.ends, portEnd{id, reason})
+	e.ends = append(e.ends, portEnd{id, uint8(reason)})
 	return e.endErr
 }
 

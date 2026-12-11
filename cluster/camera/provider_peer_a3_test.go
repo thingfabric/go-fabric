@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
-	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -74,7 +73,7 @@ func TestProviderEndRemovesBeforeTheSendA3(t *testing.T) {
 				t.Fatal(err)
 			}
 			done := make(chan error, 1)
-			go func() { done <- p.End(context.Background(), 5, uint8(wrdef.WebRTCEndReasonPrivacyMode)) }()
+			go func() { done <- p.End(context.Background(), 5, wpdef.WebRTCEndReasonPrivacyMode) }()
 			<-peers.entered
 			if n := len(p.Sessions()); n != 0 {
 				close(peers.release)

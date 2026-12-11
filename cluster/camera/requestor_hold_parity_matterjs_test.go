@@ -366,7 +366,7 @@ func (p *offerProbe) Offer(context.Context, wrdef.WebRTCSessionStruct, wrdef.Off
 func (*offerProbe) Answer(context.Context, wrdef.WebRTCSessionStruct, string) {}
 func (*offerProbe) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
 }
-func (*offerProbe) End(context.Context, wrdef.WebRTCSessionStruct, uint8) {}
+func (*offerProbe) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCEndReasonEnum) {}
 
 // blockNextChange makes the requestor's next change notification wait
 // until the returned release, so the change holds the requestor's table

@@ -71,7 +71,7 @@ func (p *pgPort) ProvideIceCandidates(context.Context, uint16, []wpdef.ICECandid
 	return nil
 }
 
-func (p *pgPort) EndSession(_ context.Context, id uint16, _ uint8) error {
+func (p *pgPort) EndSession(_ context.Context, id uint16, _ wpdef.WebRTCEndReasonEnum) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.ended = append(p.ended, id)

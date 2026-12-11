@@ -244,7 +244,7 @@ type RequestorPort interface {
 	Offer(ctx context.Context, session WebRTCSessionStruct, req OfferRequest)
 	Answer(ctx context.Context, session WebRTCSessionStruct, sdp string)
 	IceCandidates(ctx context.Context, session WebRTCSessionStruct, candidates []ICECandidateStruct)
-	End(ctx context.Context, session WebRTCSessionStruct, reason uint8)
+	End(ctx context.Context, session WebRTCSessionStruct, reason WebRTCEndReasonEnum)
 }
 
 // RequestorRefusals is an optional interface of a [RequestorPort]:

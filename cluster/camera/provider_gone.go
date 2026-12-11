@@ -46,7 +46,7 @@ import (
 // viewer idle on Matter keeps its sessions, and the host ends a session
 // whose peer connection failed with [Provider.RemoveSession] or
 // [Provider.End].
-func (p *Provider) EndLostPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, reason uint8, gone func() bool) (ended int, ran bool, err error) {
+func (p *Provider) EndLostPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, reason wpdef.WebRTCEndReasonEnum, gone func() bool) (ended int, ran bool, err error) {
 	if p.op.LockContext(ctx) != nil {
 		return 0, false, nil
 	}

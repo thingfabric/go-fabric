@@ -19,7 +19,7 @@ import (
 
 // unknownReason is WebRTCEndReasonEnum UnknownReason, the reason the node
 // ends a lost peer's sessions with.
-const unknownReason = uint8(wpdef.WebRTCEndReasonUnknownReason)
+const unknownReason = wpdef.WebRTCEndReasonUnknownReason
 
 // goneSessions is the table of the PeerGone tests: peer A (7) holds two
 // sessions on fabric 1 and one on fabric 2, peer B (8) one on fabric 1.
@@ -116,7 +116,7 @@ func (b *blockingAnswerPort) ProvideAnswer(ctx context.Context, id uint16, sdp s
 	return b.mockProvider.ProvideAnswer(ctx, id, sdp)
 }
 
-func (b *blockingAnswerPort) EndSession(ctx context.Context, id uint16, reason uint8) error {
+func (b *blockingAnswerPort) EndSession(ctx context.Context, id uint16, reason wpdef.WebRTCEndReasonEnum) error {
 	if b.answering.Load() {
 		b.overlap.Store(true)
 	}
@@ -402,7 +402,7 @@ type hookEndPort struct {
 	onEnd func(id uint16)
 }
 
-func (h *hookEndPort) EndSession(ctx context.Context, id uint16, reason uint8) error {
+func (h *hookEndPort) EndSession(ctx context.Context, id uint16, reason wpdef.WebRTCEndReasonEnum) error {
 	h.onEnd(id)
 	return h.mockProvider.EndSession(ctx, id, reason)
 }
@@ -509,7 +509,7 @@ type reuseIDPort struct {
 	onEnd func(id uint16)
 }
 
-func (r *reuseIDPort) EndSession(ctx context.Context, id uint16, reason uint8) error {
+func (r *reuseIDPort) EndSession(ctx context.Context, id uint16, reason wpdef.WebRTCEndReasonEnum) error {
 	err := r.mockProvider.EndSession(ctx, id, reason)
 	if r.onEnd != nil {
 		r.onEnd(id)

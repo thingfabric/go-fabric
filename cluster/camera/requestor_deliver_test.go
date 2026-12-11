@@ -56,7 +56,10 @@ func (p *gatedPort) Offer(context.Context, wrdef.WebRTCSessionStruct, wrdef.Offe
 func (*gatedPort) Answer(context.Context, wrdef.WebRTCSessionStruct, string) {}
 func (*gatedPort) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
 }
-func (p *gatedPort) End(context.Context, wrdef.WebRTCSessionStruct, uint8) { p.add("end") }
+
+func (p *gatedPort) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCEndReasonEnum) {
+	p.add("end")
+}
 
 func TestRequestorEndWaitsForSignalAtPort(t *testing.T) {
 	session := func(id uint16) wrdef.WebRTCSessionStruct {

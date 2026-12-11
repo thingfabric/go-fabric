@@ -27,7 +27,7 @@ type heatingSink struct {
 	setpoint int16
 }
 
-func (h *heatingSink) SetSystemMode(context.Context, uint8) error { return nil }
+func (h *heatingSink) SetSystemMode(context.Context, thermostatdef.SystemModeEnum) error { return nil }
 
 func (h *heatingSink) SetSetpoint(_ context.Context, _ datatype.AttributeID, value int16, _ []thermostatdef.SetpointChange) error {
 	h.mu.Lock()
@@ -36,7 +36,9 @@ func (h *heatingSink) SetSetpoint(_ context.Context, _ datatype.AttributeID, val
 	return nil
 }
 
-func (*heatingSink) SetTemperatureSetpointHold(context.Context, uint8) error { return nil }
+func (*heatingSink) SetTemperatureSetpointHold(context.Context, thermostatdef.TemperatureSetpointHoldEnum) error {
+	return nil
+}
 
 // TestTypedReadsConsumer is the gate-2 consumer's controller program
 // (notes/briefs/reports/G2-consumer/controller_test.go.txt) on the typed

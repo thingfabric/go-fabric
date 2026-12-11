@@ -216,8 +216,8 @@ func (s *Server) Host() Host {
 // status, FAILURE without one.
 // Without one every command is accepted (cluster/alarmbase).
 type Delegate interface {
-	ModifyEnabledAlarms(ctx context.Context, mask uint32) error
-	ResetAlarms(ctx context.Context, alarms uint32) error
+	ModifyEnabledAlarms(ctx context.Context, mask AlarmBitmap) error
+	ResetAlarms(ctx context.Context, alarms AlarmBitmap) error
 }
 
 // Declare is the declaration of the DishwasherAlarm cluster on a device:

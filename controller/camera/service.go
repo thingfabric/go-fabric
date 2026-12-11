@@ -594,7 +594,7 @@ func (s *Service) onSignal(sig controller.CameraSignal) {
 	}
 	if sig.Kind == controller.CameraSignalEnd {
 		s.ps.sessionEnded(s.ps.key(t, sig.Session.Id))
-		s.m.sessions.peerEnded(t.nodeID, t.endpointID, sig.Session.Id, sig.Reason, true)
+		s.m.sessions.peerEnded(t.nodeID, t.endpointID, sig.Session.Id, uint8(sig.Reason), true)
 	}
 }
 

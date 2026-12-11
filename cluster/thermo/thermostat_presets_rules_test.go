@@ -159,7 +159,7 @@ type sinkRecorder struct {
 	err   error
 }
 
-func (s *sinkRecorder) SetSystemMode(context.Context, uint8) error { return s.err }
+func (s *sinkRecorder) SetSystemMode(context.Context, tdef.SystemModeEnum) error { return s.err }
 
 func (s *sinkRecorder) SetSetpoint(_ context.Context, attrID datatype.AttributeID, _ int16, companions []tdef.SetpointChange) error {
 	s.calls = append(s.calls, uint32(attrID))
@@ -169,7 +169,7 @@ func (s *sinkRecorder) SetSetpoint(_ context.Context, attrID datatype.AttributeI
 	return s.err
 }
 
-func (s *sinkRecorder) SetTemperatureSetpointHold(context.Context, uint8) error {
+func (s *sinkRecorder) SetTemperatureSetpointHold(context.Context, tdef.TemperatureSetpointHoldEnum) error {
 	s.calls = append(s.calls, uint32(tdef.AttrTemperatureSetpointHold))
 	return s.err
 }

@@ -15,13 +15,15 @@ import (
 // nullSink is a Thermostat Sink that takes every change.
 type nullSink struct{}
 
-func (nullSink) SetSystemMode(context.Context, uint8) error { return nil }
+func (nullSink) SetSystemMode(context.Context, thermostatdef.SystemModeEnum) error { return nil }
 
 func (nullSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []thermostatdef.SetpointChange) error {
 	return nil
 }
 
-func (nullSink) SetTemperatureSetpointHold(context.Context, uint8) error { return nil }
+func (nullSink) SetTemperatureSetpointHold(context.Context, thermostatdef.TemperatureSetpointHoldEnum) error {
+	return nil
+}
 
 // TestHoldsAttribute: the device holds an attribute of a server it built
 // itself unless a declared host port takes the attribute's writes; a host

@@ -455,8 +455,8 @@ var alarmDelegate = portSet{ports: []portDecl{{
 		"Without one every command is accepted (cluster/alarmbase).",
 	},
 	methods: []string{
-		"ModifyEnabledAlarms(ctx context.Context, mask uint32) error",
-		"ResetAlarms(ctx context.Context, alarms uint32) error",
+		"ModifyEnabledAlarms(ctx context.Context, mask AlarmBitmap) error",
+		"ResetAlarms(ctx context.Context, alarms AlarmBitmap) error",
 	},
 }}}
 
