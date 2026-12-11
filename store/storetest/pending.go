@@ -139,9 +139,9 @@ func fabricsUpdateRollback(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.UpdateFabricCredentials(ctx, idx, c))
 	wantEqual(t, "the fabric after the update", stateOf(ctx, t, p, idx), applied(before, c, store.FabricPendingUpdate))
 
-	must(t, p.UpdateFabricVendorID(ctx, idx, 0x4321))
+	must(t, p.UpdateFabricVendorVerification(ctx, idx, vendorUpdate(0x4321)))
 	must(t, p.UpdateFabricNodeID(ctx, idx, 0x99))
-	must(t, p.UpdateFabricVIDVerification(ctx, idx, []byte{9}, []byte{9}))
+	must(t, p.UpdateFabricVendorVerification(ctx, idx, vidUpdate([]byte{9}, []byte{9})))
 	if got, _ := p.GetFabric(ctx, idx); got.Pending != store.FabricPendingUpdate || got.VendorID != 0x4321 {
 		t.Fatalf("the live writes during the update: %+v", got)
 	}
@@ -162,8 +162,8 @@ func fabricsUpdateRollback(ctx context.Context, t *testing.T, p store.Port) {
 	c = store.FabricCredentials{NOC: []byte{4}, ICAC: []byte{5}, PrivateKey: []byte{6}, NodeID: 7}
 	must(t, p.UpdateFabricCredentials(ctx, plain, c))
 	wantEqual(t, "the plain fabric after the update", stateOf(ctx, t, p, plain), applied(before, c, store.FabricPendingUpdate))
-	must(t, p.UpdateFabricVendorID(ctx, plain, 8))
-	must(t, p.UpdateFabricVIDVerification(ctx, plain, []byte{9}, []byte{10}))
+	must(t, p.UpdateFabricVendorVerification(ctx, plain, vendorUpdate(8)))
+	must(t, p.UpdateFabricVendorVerification(ctx, plain, vidUpdate([]byte{9}, []byte{10})))
 	state, err = p.RollbackFabric(ctx, plain)
 	wantState(t, "RollbackFabric of the plain fabric's update", state, store.FabricPendingUpdate, err)
 	wantEqual(t, "the plain fabric after the rollback", stateOf(ctx, t, p, plain), before)
@@ -236,8 +236,8 @@ func fabricsUpdateWritesWhatItChanges(ctx context.Context, t *testing.T, p store
 	// A vendor id and VID data written inside the update's fail-safe stay
 	// with its commit and leave with its rollback.
 	must(t, p.UpdateFabricCredentials(ctx, idx, newCredentials(2)))
-	must(t, p.UpdateFabricVendorID(ctx, idx, 0x1357))
-	must(t, p.UpdateFabricVIDVerification(ctx, idx, []byte{0xAB}, nil))
+	must(t, p.UpdateFabricVendorVerification(ctx, idx, vendorUpdate(0x1357)))
+	must(t, p.UpdateFabricVendorVerification(ctx, idx, vidUpdate([]byte{0xAB}, nil)))
 	state, err := p.RollbackFabric(ctx, idx)
 	wantState(t, "RollbackFabric of the second update", state, store.FabricPendingUpdate, err)
 	wantEqual(t, "the fabric after the second update's rollback", stateOf(ctx, t, p, idx), want)

@@ -39,8 +39,6 @@ import (
 // and the SQLite one implement it.
 type rowBacking interface {
 	core.StoreFacade
-	UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error
-	UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error
 	UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c mstore.FabricCredentials) error
 	CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.FabricPending, error)
@@ -172,13 +170,6 @@ func (s *rowStore) UpsertGroupKeySet(ctx context.Context, rec mstore.GroupKeySet
 	return s.rowBacking.UpsertGroupKeySet(ctx, rec)
 }
 
-func (s *rowStore) RemoveGroupKeysByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
-	if err := s.check("RemoveGroupKeysByFabric", true); err != nil {
-		return err
-	}
-	return s.rowBacking.RemoveGroupKeysByFabric(ctx, fabricIndex)
-}
-
 func (s *rowStore) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if err := s.check("RemoveFabric", true); err != nil {
 		return err
@@ -193,25 +184,11 @@ func (s *rowStore) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.
 	return s.rowBacking.UpdateFabricNodeID(ctx, fabricIndex, nodeID)
 }
 
-func (s *rowStore) UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error {
-	if err := s.check("UpdateFabricVendorID", true); err != nil {
-		return err
-	}
-	return s.rowBacking.UpdateFabricVendorID(ctx, fabricIndex, vendorID)
-}
-
 func (s *rowStore) UpdateFabricVendorVerification(ctx context.Context, fabricIndex datatype.FabricIndex, u mstore.FabricVendorUpdate) error {
 	if err := s.check("UpdateFabricVendorVerification", true); err != nil {
 		return err
 	}
 	return s.rowBacking.UpdateFabricVendorVerification(ctx, fabricIndex, u)
-}
-
-func (s *rowStore) UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error {
-	if err := s.check("UpdateFabricVIDVerification", true); err != nil {
-		return err
-	}
-	return s.rowBacking.UpdateFabricVIDVerification(ctx, fabricIndex, statement, vvsc)
 }
 
 func (s *rowStore) UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c mstore.FabricCredentials) error {

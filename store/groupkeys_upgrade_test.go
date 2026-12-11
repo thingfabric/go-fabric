@@ -64,11 +64,11 @@ func TestRemoveGroupKeySet_DropsOnlyItsMappings(t *testing.T) {
 	if got, _ := s.ListGroupKeyMappings(ctx, 2); len(got) != 1 {
 		t.Errorf("fabric 2 lost its mapping: %+v", got)
 	}
-	if err := s.RemoveGroupKeysByFabric(ctx, 1); err != nil {
+	if err := s.RemoveFabric(ctx, 1); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.ListGroupKeyMappings(ctx, 1); len(got) != 0 {
-		t.Errorf("RemoveGroupKeysByFabric left mappings %+v", got)
+		t.Errorf("RemoveFabric left mappings %+v", got)
 	}
 }
 
@@ -195,8 +195,8 @@ CREATE TABLE matter_group_key_map_rebuild (x INTEGER);`); err != nil {
 }
 
 // TestRemoveGroupKeys_StatementFailure covers the in-transaction failure
-// branch of the two removals: without the key map table the first DELETE
-// fails and nothing is committed.
+// branch of the removal: without the key map table the first DELETE fails
+// and nothing is committed.
 func TestRemoveGroupKeys_StatementFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -212,15 +212,12 @@ func TestRemoveGroupKeys_StatementFailure(t *testing.T) {
 	if err := s.RemoveGroupKeySet(ctx, 1, 3); err == nil {
 		t.Error("RemoveGroupKeySet without the key map table: want error")
 	}
-	if err := s.RemoveGroupKeysByFabric(ctx, 1); err == nil {
-		t.Error("RemoveGroupKeysByFabric without the key map table: want error")
-	}
 	if _, err := s.GetGroupKeySet(ctx, 1, 3); err != nil {
 		t.Errorf("the failed removal committed the key set deletion: %v", err)
 	}
 	closed := closedStore(t)
-	if err := closed.RemoveGroupKeysByFabric(ctx, 1); err == nil {
-		t.Error("RemoveGroupKeysByFabric on a closed database: want error")
+	if err := closed.RemoveGroupKeySet(ctx, 1, 3); err == nil {
+		t.Error("RemoveGroupKeySet on a closed database: want error")
 	}
 }
 

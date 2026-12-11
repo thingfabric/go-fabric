@@ -289,22 +289,9 @@ func (s *Store) UpdateFabricLabel(_ context.Context, fabricIndex datatype.Fabric
 	return s.updateFabric(fabricIndex, func(f *store.FabricRecord) { f.Label = label })
 }
 
-// UpdateFabricVendorID implements [store.Fabrics].
-func (s *Store) UpdateFabricVendorID(_ context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error {
-	return s.updateFabric(fabricIndex, func(f *store.FabricRecord) { f.VendorID = vendorID })
-}
-
 // UpdateFabricNodeID implements [store.Fabrics].
 func (s *Store) UpdateFabricNodeID(_ context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	return s.updateFabric(fabricIndex, func(f *store.FabricRecord) { f.NodeID = nodeID })
-}
-
-// UpdateFabricVIDVerification implements [store.Fabrics]: the live values
-// only; a pending update's prior values stay.
-func (s *Store) UpdateFabricVIDVerification(_ context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error {
-	return s.updateFabric(fabricIndex, func(f *store.FabricRecord) {
-		f.VIDVerificationStatement, f.VVSC = cloneNoneIfEmpty(statement), cloneNoneIfEmpty(vvsc)
-	})
 }
 
 // UpdateFabricVendorVerification implements [store.Fabrics]: both parts
@@ -624,15 +611,6 @@ func (s *Store) RemoveGroupKeySet(_ context.Context, fabricIndex datatype.Fabric
 		return m.GroupKeySetID == groupKeySetID
 	})
 	delete(s.keySets[fabricIndex], groupKeySetID)
-	return nil
-}
-
-// RemoveGroupKeysByFabric implements [store.GroupKeys].
-func (s *Store) RemoveGroupKeysByFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.keyMap, fabricIndex)
-	delete(s.keySets, fabricIndex)
 	return nil
 }
 

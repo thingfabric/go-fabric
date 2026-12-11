@@ -34,7 +34,6 @@ type restartStore interface {
 	core.StoreFacade
 	GetSetting(ctx context.Context, key mstore.SettingKey) (string, bool, error)
 	SetSetting(ctx context.Context, key mstore.SettingKey, value string) error
-	UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error
 	ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]mstore.ACLEntry, error)
 	ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]mstore.GroupKeySet, error)
 }
@@ -99,10 +98,6 @@ func (c *crashingStore) UpdateFabricNodeID(ctx context.Context, fabricIndex data
 	return c.write(func() error { return c.restartStore.UpdateFabricNodeID(ctx, fabricIndex, nodeID) })
 }
 
-func (c *crashingStore) UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error {
-	return c.write(func() error { return c.restartStore.UpdateFabricVendorID(ctx, fabricIndex, vendorID) })
-}
-
 func (c *crashingStore) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return c.write(func() error { return c.restartStore.RemoveFabric(ctx, fabricIndex) })
 }
@@ -123,8 +118,8 @@ func (c *crashingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex
 	return c.write(func() error { return c.restartStore.UpdateFabricCredentials(ctx, fabricIndex, cr) })
 }
 
-func (c *crashingStore) UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error {
-	return c.write(func() error { return c.restartStore.UpdateFabricVIDVerification(ctx, fabricIndex, statement, vvsc) })
+func (c *crashingStore) UpdateFabricVendorVerification(ctx context.Context, fabricIndex datatype.FabricIndex, u mstore.FabricVendorUpdate) error {
+	return c.write(func() error { return c.restartStore.UpdateFabricVendorVerification(ctx, fabricIndex, u) })
 }
 
 func (c *crashingStore) CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
@@ -143,10 +138,6 @@ func (c *crashingStore) RollbackFabric(ctx context.Context, fabricIndex datatype
 
 func (c *crashingStore) SetSettings(ctx context.Context, values map[mstore.SettingKey]string) error {
 	return c.write(func() error { return c.restartStore.SetSettings(ctx, values) })
-}
-
-func (c *crashingStore) RemoveGroupKeysByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
-	return c.write(func() error { return c.restartStore.RemoveGroupKeysByFabric(ctx, fabricIndex) })
 }
 
 // restartOpcreds is the node coming back up: a new server over what the
@@ -538,6 +529,83 @@ func TestOpcreds_LegacyMarkerRolledBackAtStart(t *testing.T) {
 			}
 			if v, _, _ := st.GetSetting(ctx, mstore.Setting(updateKey)); v != "" {
 				t.Fatalf("the start left the legacy marker %s", v)
+			}
+		})
+	}
+}
+
+// vendorWriteStore records each UpdateFabricVendorVerification and refuses
+// the first when refuse is set.
+type vendorWriteStore struct {
+	restartStore
+	refuse bool
+	calls  []mstore.FabricVendorUpdate
+}
+
+func (s *vendorWriteStore) UpdateFabricVendorVerification(ctx context.Context, fabricIndex datatype.FabricIndex, u mstore.FabricVendorUpdate) error {
+	s.calls = append(s.calls, u)
+	if s.refuse {
+		s.refuse = false
+		return errors.New("vendor write refused")
+	}
+	return s.restartStore.UpdateFabricVendorVerification(ctx, fabricIndex, u)
+}
+
+// TestOpcreds_LegacyUpdateRestoreWritesVendorAndVIDAtOnce (review finding
+// #143): the restore of a legacy UpdateNOC marker writes the vendor id and
+// the VID verification data in one write, both or neither. A refused write
+// fails the start and leaves the marker; the next start writes both.
+func TestOpcreds_LegacyUpdateRestoreWritesVendorAndVIDAtOnce(t *testing.T) {
+	t.Parallel()
+	const updateKey = "operational_credentials.pending_noc_update"
+	for name, open := range restartStores {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			inner := open(t)
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: inner, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _, idx := commissionTestFabric(ctx, t, oc)
+			commitForTest(t, oc)
+			fab, err := inner.GetFabric(ctx, idx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			id, err := inner.GetIdentity(ctx, idx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, err := json.Marshal(legacyMarker{
+				Op: "update", FabricIndex: idx, FabricID: fab.FabricID, RootPublicKey: fab.RootPublicKey,
+				NOC: id.NOC, ICAC: id.ICAC, PrivateKey: id.PrivateKey, IPK: id.IPK,
+				NodeID: fab.NodeID, VendorID: 0xFFF2,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := inner.SetSetting(ctx, mstore.SecretSetting(updateKey), string(b)); err != nil {
+				t.Fatal(err)
+			}
+			st := &vendorWriteStore{restartStore: inner, refuse: true}
+			if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: core.FixedFailSafe(0, false)}); err == nil {
+				t.Fatal("the start with a refused vendor write succeeded")
+			}
+			if got, _ := inner.GetFabric(ctx, idx); got.VendorID != fab.VendorID {
+				t.Fatalf("a refused restore changed the vendor id to 0x%04X", got.VendorID)
+			}
+			restartOpcreds(t, st)
+			if len(st.calls) != 2 {
+				t.Fatalf("%d vendor writes, want one per start", len(st.calls))
+			}
+			for i, u := range st.calls {
+				if u.VendorID == nil || *u.VendorID != 0xFFF2 || !u.SetVIDData {
+					t.Fatalf("vendor write %d = %+v, want the vendor id and the VID data at once", i, u)
+				}
+			}
+			if got, _ := inner.GetFabric(ctx, idx); got.VendorID != 0xFFF2 {
+				t.Fatalf("after the second start: vendor id 0x%04X, want 0xFFF2", got.VendorID)
 			}
 		})
 	}

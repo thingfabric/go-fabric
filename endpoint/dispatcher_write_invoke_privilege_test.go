@@ -90,18 +90,6 @@ func (stubOpCredsStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ 
 
 func (stubOpCredsStore) UpsertGroupKeySet(_ context.Context, _ store.GroupKeySet) error { return nil }
 
-func (stubOpCredsStore) RemoveGroupKeysByFabric(_ context.Context, _ datatype.FabricIndex) error {
-	return nil
-}
-
-func (stubOpCredsStore) UpdateFabricVendorID(context.Context, datatype.FabricIndex, datatype.VendorID) error {
-	return nil
-}
-
-func (stubOpCredsStore) UpdateFabricVIDVerification(context.Context, datatype.FabricIndex, []byte, []byte) error {
-	return nil
-}
-
 func (stubOpCredsStore) UpdateFabricCredentials(context.Context, datatype.FabricIndex, store.FabricCredentials) error {
 	return nil
 }

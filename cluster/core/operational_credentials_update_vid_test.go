@@ -51,8 +51,9 @@ func TestOpcreds_UpdateNOCKeepsAVendorIDWrittenDuringIt(t *testing.T) {
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
 			const written = 0x1357
 			during := func() {
-				if err := st.UpdateFabricVendorID(ctx, idx, written); err != nil {
-					t.Errorf("UpdateFabricVendorID: %v", err)
+				vendor := datatype.VendorID(written)
+				if err := st.UpdateFabricVendorVerification(ctx, idx, mstore.FabricVendorUpdate{VendorID: &vendor}); err != nil {
+					t.Errorf("UpdateFabricVendorVerification: %v", err)
 				}
 			}
 			st.during.Store(&during)

@@ -282,7 +282,7 @@ func fabricsRoundTrip(ctx context.Context, t *testing.T, p store.Port) {
 	wantEqual(t, "GetFabric(1)", got, want)
 
 	must(t, p.UpdateFabricLabel(ctx, 1, "renamed"))
-	must(t, p.UpdateFabricVendorID(ctx, 1, 0x1234))
+	must(t, p.UpdateFabricVendorVerification(ctx, 1, vendorUpdate(0x1234)))
 	must(t, p.UpdateFabricNodeID(ctx, 1, 0xABCD))
 	want.Label, want.VendorID, want.NodeID = "renamed", 0x1234, 0xABCD
 	got, err = p.GetFabric(ctx, 1)
@@ -306,12 +306,11 @@ func fabricsRoundTrip(ctx context.Context, t *testing.T, p store.Port) {
 
 func fabricsNotFound(ctx context.Context, t *testing.T, p store.Port) {
 	for name, err := range map[string]error{
-		"GetFabric":                   func() error { _, err := p.GetFabric(ctx, 7); return err }(),
-		"UpdateFabricLabel":           p.UpdateFabricLabel(ctx, 7, "x"),
-		"UpdateFabricVendorID":        p.UpdateFabricVendorID(ctx, 7, 1),
-		"UpdateFabricNodeID":          p.UpdateFabricNodeID(ctx, 7, 1),
-		"UpdateFabricVIDVerification": p.UpdateFabricVIDVerification(ctx, 7, []byte{1}, nil),
-		"RemoveFabric":                p.RemoveFabric(ctx, 7),
+		"GetFabric":                      func() error { _, err := p.GetFabric(ctx, 7); return err }(),
+		"UpdateFabricLabel":              p.UpdateFabricLabel(ctx, 7, "x"),
+		"UpdateFabricNodeID":             p.UpdateFabricNodeID(ctx, 7, 1),
+		"UpdateFabricVendorVerification": p.UpdateFabricVendorVerification(ctx, 7, vidUpdate([]byte{1}, nil)),
+		"RemoveFabric":                   p.RemoveFabric(ctx, 7),
 	} {
 		if !errors.Is(err, store.ErrFabricNotFound) {
 			t.Errorf("%s on a missing fabric = %v, want ErrFabricNotFound", name, err)
@@ -420,7 +419,7 @@ func fabricsVIDVerification(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, err)
 	statement, vvsc := bytes.Repeat([]byte{7}, 85), []byte{1, 2, 3}
 	for _, f := range []datatype.FabricIndex{idx, pending} {
-		must(t, p.UpdateFabricVIDVerification(ctx, f, statement, vvsc))
+		must(t, p.UpdateFabricVendorVerification(ctx, f, vidUpdate(statement, vvsc)))
 	}
 	got, err := p.GetFabric(ctx, idx)
 	must(t, err)
@@ -430,7 +429,7 @@ func fabricsVIDVerification(ctx context.Context, t *testing.T, p store.Port) {
 	if got, _ := p.GetFabric(ctx, pending); got.Pending != store.FabricPendingAdd || !bytes.Equal(got.VVSC, vvsc) {
 		t.Fatalf("the pending add after the VID write = %+v", got)
 	}
-	must(t, p.UpdateFabricVIDVerification(ctx, idx, []byte{}, nil))
+	must(t, p.UpdateFabricVendorVerification(ctx, idx, vidUpdate([]byte{}, nil)))
 	got, err = p.GetFabric(ctx, idx)
 	must(t, err)
 	if got.VIDVerificationStatement != nil || got.VVSC != nil {
@@ -573,16 +572,6 @@ func groupKeysCase(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.RemoveGroupKeyMapping(ctx, f, 0x30))
 	if maps, err = p.ListGroupKeyMappings(ctx, f); err != nil || len(maps) != 0 {
 		t.Fatalf("ListGroupKeyMappings after RemoveGroupKeyMapping = %+v, %v", maps, err)
-	}
-
-	must(t, p.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: 1, GroupKeySetID: 2}))
-	must(t, p.RemoveGroupKeysByFabric(ctx, f))
-	sets, err := p.ListGroupKeySets(ctx, f)
-	must(t, err)
-	maps, err = p.ListGroupKeyMappings(ctx, f)
-	must(t, err)
-	if len(sets) != 0 || len(maps) != 0 {
-		t.Fatalf("after RemoveGroupKeysByFabric: sets %+v, maps %+v", sets, maps)
 	}
 }
 
@@ -1251,11 +1240,11 @@ func copiesResumption(ctx context.Context, t *testing.T, p store.Port, idx datat
 }
 
 // copiesVIDCase: the VID data of a fabric, written by AddFabric or
-// UpdateFabricVIDVerification and read back, is copied both ways.
+// UpdateFabricVendorVerification and read back, is copied both ways.
 func copiesVIDCase(ctx context.Context, t *testing.T, p store.Port) {
 	idx := addFabric(ctx, t, p, 1)
 	statement, vvsc := []byte{1, 2}, []byte{3, 4}
-	must(t, p.UpdateFabricVIDVerification(ctx, idx, statement, vvsc))
+	must(t, p.UpdateFabricVendorVerification(ctx, idx, vidUpdate(statement, vvsc)))
 	statement[0], vvsc[0] = 0xEE, 0xEE
 	got, err := p.GetFabric(ctx, idx)
 	must(t, err)
@@ -1436,4 +1425,16 @@ func keyLengthsCase(ctx context.Context, t *testing.T, p store.Port) {
 	}); err == nil {
 		t.Error("UpsertResumption with a 31-byte secret succeeded")
 	}
+}
+
+// vendorUpdate is the [store.FabricVendorUpdate] that writes the vendor id
+// alone.
+func vendorUpdate(v datatype.VendorID) store.FabricVendorUpdate {
+	return store.FabricVendorUpdate{VendorID: &v}
+}
+
+// vidUpdate is the [store.FabricVendorUpdate] that writes the VID
+// verification data alone.
+func vidUpdate(statement, vvsc []byte) store.FabricVendorUpdate {
+	return store.FabricVendorUpdate{SetVIDData: true, Statement: statement, VVSC: vvsc}
 }

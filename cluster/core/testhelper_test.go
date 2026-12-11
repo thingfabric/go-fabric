@@ -94,30 +94,6 @@ func (f *fakeStore) SetSettings(_ context.Context, values map[mstore.SettingKey]
 	return nil
 }
 
-func (f *fakeStore) UpdateFabricVendorID(_ context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	r, ok := f.fabrics[fabricIndex]
-	if !ok {
-		return mstore.ErrFabricNotFound
-	}
-	r.VendorID = vendorID
-	f.fabrics[fabricIndex] = r
-	return nil
-}
-
-func (f *fakeStore) UpdateFabricVIDVerification(_ context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	r, ok := f.fabrics[fabricIndex]
-	if !ok {
-		return mstore.ErrFabricNotFound
-	}
-	r.VIDVerificationStatement, r.VVSC = noneIfEmpty(statement), noneIfEmpty(vvsc)
-	f.fabrics[fabricIndex] = r
-	return nil
-}
-
 func noneIfEmpty(b []byte) []byte {
 	if len(b) == 0 {
 		return nil
@@ -302,22 +278,6 @@ func (f *fakeStore) RemoveFabric(_ context.Context, fabricIndex datatype.FabricI
 	for k := range f.gcast {
 		if k[0] == uint64(fabricIndex) {
 			delete(f.gcast, k)
-		}
-	}
-	return nil
-}
-
-func (f *fakeStore) RemoveGroupKeysByFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for k := range f.groupKeys {
-		if k[0] == uint64(fabricIndex) {
-			delete(f.groupKeys, k)
-		}
-	}
-	for k := range f.groupMaps {
-		if k[0] == uint64(fabricIndex) {
-			delete(f.groupMaps, k)
 		}
 	}
 	return nil

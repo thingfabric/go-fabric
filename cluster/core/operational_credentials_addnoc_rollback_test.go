@@ -47,11 +47,10 @@ func (s *upsertIdentityFailStore) UpsertIdentity(_ context.Context, _ mstore.Ide
 // fails during ReplaceACL, all group-key-set rows written for the pending
 // fabric (specifically the IPK epoch-key in KeySetID=0) are removed.
 //
-// Without the explicit RemoveGroupKeysByFabric call in the rollback path,
-// the group-key rows for the failed fabric index persist in non-SQL store
-// implementations (those that have no FK CASCADE), polluting the group-key
-// table with orphaned key material tied to a fabric that never completed
-// commissioning.
+// The rollback removes the fabric, and the removal takes the fabric's
+// group-key rows with it in every store — the cascade the store.Fabrics
+// port requires (review finding #143) — so no orphaned key material stays
+// tied to a fabric that never completed commissioning.
 func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 	t.Parallel()
 
