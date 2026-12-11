@@ -52,7 +52,7 @@ func TestArmFailSafe_ResponseRoundtrip(t *testing.T) {
 		{
 			name:       "SetRegulatoryConfig request=0x02 → response=0x03",
 			requestCmd: 0x02,
-			response:   mattercore.SetRegulatoryConfigResponse{ErrorCode: gencommdef.CommissioningErrorOk},
+			response:   gencommdef.SetRegulatoryConfigResponse{ErrorCode: gencommdef.CommissioningErrorOk},
 			wantCmdID:  0x03,
 		},
 		{

@@ -24,7 +24,7 @@ func TestCoreResponsesDecodeByTheirDefinitions(t *testing.T) {
 	start := uint64(7)
 	for _, r := range []spec.ResponsePayload{
 		core.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk},
-		core.SetRegulatoryConfigResponse{},
+		gencommdef.SetRegulatoryConfigResponse{},
 		core.CommissioningCompleteResponse{DebugText: "ok"},
 		core.AttestationResponse{AttestationElements: []byte{1}, AttestationSignature: make([]byte, 64)},
 		core.CertificateChainResponse{Certificate: []byte{1}},

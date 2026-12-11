@@ -22,7 +22,7 @@ import (
 // per-type switch outside this package knows a core response. The bytes
 // are the ones the bridge's switch wrote before.
 
-// putErrorCodeResponse writes the shape the three GeneralCommissioning
+// putErrorCodeResponse writes the shape the two hand-written GeneralCommissioning
 // responses share: [0] enum8 ErrorCode, [1] string DebugText.
 func putErrorCodeResponse(enc *tlv.Encoder, tag tlv.Tag, code gencommdef.CommissioningErrorEnum, debug string) {
 	enc.StartStruct(tag)
@@ -39,16 +39,6 @@ func (r ArmFailSafeResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // ResponseCommand implements spec.ResponsePayload.
 func (ArmFailSafeResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
 	return gencommdef.ClusterID, gencommdef.CmdArmFailSafeResponse
-}
-
-// EncodeTLV implements spec.Encodable.
-func (r SetRegulatoryConfigResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	putErrorCodeResponse(enc, tag, r.ErrorCode, r.DebugText)
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (SetRegulatoryConfigResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
-	return gencommdef.ClusterID, gencommdef.CmdSetRegulatoryConfigResponse
 }
 
 // EncodeTLV implements spec.Encodable.

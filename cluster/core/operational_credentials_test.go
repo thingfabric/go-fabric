@@ -209,7 +209,7 @@ func TestOpcreds_AttestationRequest_ValidNonce(t *testing.T) {
 func TestOpcreds_CertChainRequest_DAC(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02, opcredsdef.CertificateChainRequestRequest{CertificateType: opcredsdef.CertificateChainTypeEnum(core.CertChainTypeDAC)})
+	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02, opcredsdef.CertificateChainRequestRequest{CertificateType: opcredsdef.CertificateChainTypeDacCertificate})
 	if err != nil {
 		t.Fatalf("CertificateChainRequest DAC: %v", err)
 	}
@@ -218,7 +218,7 @@ func TestOpcreds_CertChainRequest_DAC(t *testing.T) {
 func TestOpcreds_CertChainRequest_PAI(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02, opcredsdef.CertificateChainRequestRequest{CertificateType: opcredsdef.CertificateChainTypeEnum(core.CertChainTypePAI)})
+	_, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02, opcredsdef.CertificateChainRequestRequest{CertificateType: opcredsdef.CertificateChainTypePaiCertificate})
 	if err != nil {
 		t.Fatalf("CertificateChainRequest PAI: %v", err)
 	}

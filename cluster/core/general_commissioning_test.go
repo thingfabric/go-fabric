@@ -687,7 +687,7 @@ func TestGencomm_SetRegulatoryConfig_ValidIndoor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SetRegulatoryConfig: %v", err)
 	}
-	r := resp.(core.SetRegulatoryConfigResponse)
+	r := resp.(gencommdef.SetRegulatoryConfigResponse)
 	if r.ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ErrorCode = %d, want OK", r.ErrorCode)
 	}
@@ -711,7 +711,7 @@ func TestGencomm_SetRegulatoryConfig_EmptyCountryCodeAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SetRegulatoryConfig empty CC: %v", err)
 	}
-	if resp.(core.SetRegulatoryConfigResponse).ErrorCode != gencommdef.CommissioningErrorOk {
+	if resp.(gencommdef.SetRegulatoryConfigResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ErrorCode != OK for empty CountryCode")
 	}
 }
@@ -730,7 +730,7 @@ func TestGencomm_SetRegulatoryConfig_ThreeCharCountryCode_ValueOutsideRange(t *t
 	if err != nil {
 		t.Fatalf("SetRegulatoryConfig 3-char CC: unexpected error: %v", err)
 	}
-	if resp.(core.SetRegulatoryConfigResponse).ErrorCode != gencommdef.CommissioningErrorValueOutsideRange {
+	if resp.(gencommdef.SetRegulatoryConfigResponse).ErrorCode != gencommdef.CommissioningErrorValueOutsideRange {
 		t.Fatalf("ErrorCode != ValueOutsideRange for 3-char CountryCode")
 	}
 }
@@ -749,7 +749,7 @@ func TestGencomm_SetRegulatoryConfig_ValueAboveMax_OutsideRange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SetRegulatoryConfig invalid value: unexpected error: %v", err)
 	}
-	if resp.(core.SetRegulatoryConfigResponse).ErrorCode != gencommdef.CommissioningErrorValueOutsideRange {
+	if resp.(gencommdef.SetRegulatoryConfigResponse).ErrorCode != gencommdef.CommissioningErrorValueOutsideRange {
 		t.Fatalf("ErrorCode != ValueOutsideRange for value > 2")
 	}
 }
@@ -1219,7 +1219,7 @@ func TestSetRegulatoryConfig_HonoursLocationCapability(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return resp.(core.SetRegulatoryConfigResponse).ErrorCode
+			return resp.(gencommdef.SetRegulatoryConfigResponse).ErrorCode
 		}
 		for _, v := range tc.ok {
 			if got := set(v); got != gencommdef.CommissioningErrorOk {

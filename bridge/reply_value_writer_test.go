@@ -28,6 +28,8 @@ import (
 	mattermeasure "thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -419,7 +421,7 @@ func TestDefaultAttributeValueWriter_LeaveEvent(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_BootReasonEvent(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "BootReasonEvent", callAttributeWriter(im.AttributeValue{Value: mattercore.BootReasonEvent{BootReason: 2}}))
+	verifyNonEmpty(t, "BootReasonEvent", callAttributeWriter(im.AttributeValue{Value: gendiagdef.BootReasonEvent{BootReason: gendiagdef.BootReasonBrownOutReset}}))
 }
 
 func TestDefaultAttributeValueWriter_ReachableChangedEvent(t *testing.T) {
@@ -535,7 +537,7 @@ func TestDefaultCommandFieldsWriter_ArmFailSafeResponse(t *testing.T) {
 
 func TestDefaultCommandFieldsWriter_SetRegulatoryConfigResponse(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "SetRegulatoryConfigResponse", callCommandWriter(mattercore.SetRegulatoryConfigResponse{ErrorCode: 1}))
+	verifyNonEmpty(t, "SetRegulatoryConfigResponse", callCommandWriter(gencommdef.SetRegulatoryConfigResponse{ErrorCode: 1}))
 }
 
 func TestDefaultCommandFieldsWriter_CommissioningCompleteResponse(t *testing.T) {

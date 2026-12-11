@@ -120,7 +120,7 @@ func TestRewriteInvokeResponseCommand_SetRegulatoryConfigResponse(t *testing.T) 
 	t.Parallel()
 	ent := &im.InvokeResponseEntry{
 		IsStatus: false,
-		Response: mattercore.SetRegulatoryConfigResponse{},
+		Response: gencommdef.SetRegulatoryConfigResponse{},
 	}
 	ent.Path.Command = 0x02
 	rewriteInvokeResponseCommand(ent)

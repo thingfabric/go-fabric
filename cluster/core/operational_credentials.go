@@ -23,6 +23,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -439,12 +440,6 @@ const (
 	opcredsCmdSetVidVerificationStatement datatype.CommandID = 0x0C
 	opcredsCmdSignVidVerificationRequest  datatype.CommandID = 0x0D
 	opcredsCmdSignVidVerificationResponse datatype.CommandID = 0x0E
-)
-
-// CertificateChainTypeEnum (Matter §11.18.5.4).
-const (
-	CertChainTypeDAC uint8 = 1
-	CertChainTypePAI uint8 = 2
 )
 
 // NodeOperationalCertStatusEnum (Matter §11.18.5.5).
@@ -1621,7 +1616,7 @@ type AttestationResponse struct {
 
 // certificateChainRequest is the server's reading of CertificateChainRequest (Matter §11.18.7.3).
 type certificateChainRequest struct {
-	CertificateType uint8 // 1=DAC, 2=PAI
+	CertificateType opcredsdef.CertificateChainTypeEnum
 }
 
 // CertificateChainResponse (Matter §11.18.7.4).
@@ -2014,9 +2009,9 @@ func (o *OperationalCredentials) handleCertificateChainRequest(ctx context.Conte
 	pai := o.paiBytes
 	o.mu.RUnlock()
 	switch req.CertificateType {
-	case CertChainTypeDAC:
+	case opcredsdef.CertificateChainTypeDacCertificate:
 		return CertificateChainResponse{Certificate: dac}, nil
-	case CertChainTypePAI:
+	case opcredsdef.CertificateChainTypePaiCertificate:
 		return CertificateChainResponse{Certificate: pai}, nil
 	default:
 		return nil, fmt.Errorf("%w: CertificateType=%d", errOpcredsInvalidArg, req.CertificateType)

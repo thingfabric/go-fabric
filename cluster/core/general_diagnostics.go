@@ -522,19 +522,6 @@ func (g *GeneralDiagnostics) operationalSession() time.Duration {
 	return g.opSession
 }
 
-// BootReasonEvent is the payload for the BootReason event (0x03,
-// critical).
-type BootReasonEvent struct {
-	// BootReason carries the BootReasonEnum value that caused the
-	// current boot (conformance M, field id 0x0).
-	BootReason uint8
-}
-
-// EncodeTLV implements spec.Encodable with the generated payload codec.
-func (e BootReasonEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	gendiagdef.BootReasonEvent{BootReason: gendiagdef.BootReasonEnum(e.BootReason)}.EncodeTLV(enc, tag)
-}
-
 // Compile-time assertions: GeneralDiagnostics satisfies MatterClusterServer,
 // the attribute-lister capability, the event-lister capability, the
 // event-receiver (emitter wiring) capability, the command-lister capability,
@@ -1023,7 +1010,7 @@ func (g *GeneralDiagnostics) EmitBootReason() {
 	g.logger().Info("matter.general_diagnostics.emit_bootreason",
 		slog.Any("endpoint", endpoint), slog.Any("boot_reason", bootReason))
 	emitter.MatterEmitEvent(endpoint, gendiagClusterID, gendiagEventBootReason,
-		BootReasonEvent{BootReason: bootReason},
+		gendiagdef.BootReasonEvent{BootReason: gendiagdef.BootReasonEnum(bootReason)},
 		g.def().EventPriority(gendiagEventBootReason))
 }
 

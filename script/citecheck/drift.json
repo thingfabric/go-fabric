@@ -1289,7 +1289,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 371,
+    "line": 372,
     "citation": "Fabric.ts:548",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "identifier": "UpdateNOC",

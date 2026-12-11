@@ -362,11 +362,11 @@ func TestGenDiag_EmitBootReason_FiresEvent(t *testing.T) {
 	if ev.priority != contract.EventPriorityCritical {
 		t.Errorf("priority = %v, want Critical", ev.priority)
 	}
-	payload, ok := ev.data.(core.BootReasonEvent)
+	payload, ok := ev.data.(gendiagdef.BootReasonEvent)
 	if !ok {
-		t.Fatalf("data = %T, want core.BootReasonEvent", ev.data)
+		t.Fatalf("data = %T, want gendiagdef.BootReasonEvent", ev.data)
 	}
-	if payload.BootReason != core.BootReasonSoftwareReset {
+	if payload.BootReason != gendiagdef.BootReasonSoftwareReset {
 		t.Errorf("BootReason = %d, want %d (SoftwareReset)", payload.BootReason, core.BootReasonSoftwareReset)
 	}
 }

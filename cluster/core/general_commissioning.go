@@ -538,12 +538,6 @@ type ArmFailSafeResponse struct {
 	DebugText string
 }
 
-// SetRegulatoryConfigResponse mirrors Matter §11.10.6.5.
-type SetRegulatoryConfigResponse struct {
-	ErrorCode gencommdef.CommissioningErrorEnum
-	DebugText string
-}
-
 // CommissioningCompleteResponse mirrors Matter §11.10.6.7.
 type CommissioningCompleteResponse struct {
 	ErrorCode gencommdef.CommissioningErrorEnum
@@ -1048,13 +1042,13 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 		Breadcrumb          uint64
 	}{in.NewRegulatoryConfig, in.CountryCode, in.Breadcrumb}
 	if req.NewRegulatoryConfig > gencommdef.RegulatoryLocationTypeIndoorOutdoor {
-		return SetRegulatoryConfigResponse{
+		return gencommdef.SetRegulatoryConfigResponse{
 			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange,
 			DebugText: fmt.Sprintf("NewRegulatoryConfig=%d", req.NewRegulatoryConfig),
 		}, nil
 	}
 	if req.CountryCode != "" && len(req.CountryCode) != 2 {
-		return SetRegulatoryConfigResponse{
+		return gencommdef.SetRegulatoryConfigResponse{
 			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange,
 			DebugText: fmt.Sprintf("CountryCode length=%d (want 0 or 2)", len(req.CountryCode)),
 		}, nil
@@ -1068,7 +1062,7 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 	capability := g.locationCapability
 	g.mu.RUnlock()
 	if capability != gencommdef.RegulatoryLocationTypeIndoorOutdoor && req.NewRegulatoryConfig != capability {
-		return SetRegulatoryConfigResponse{
+		return gencommdef.SetRegulatoryConfigResponse{
 			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange,
 			DebugText: fmt.Sprintf("NewRegulatoryConfig=%d not allowed by LocationCapability=%d", req.NewRegulatoryConfig, capability),
 		}, nil
@@ -1081,7 +1075,7 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 	// GeneralCommissioningServer.ts state.regulatoryConfig mutation.
 	g.dataVersion.Bump()
 	g.mu.Unlock()
-	return SetRegulatoryConfigResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
+	return gencommdef.SetRegulatoryConfigResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 }
 
 // handleCommissioningComplete answers CommissioningComplete; completed,
