@@ -514,7 +514,7 @@ func TestBooleanStateServerFalse(t *testing.T) {
 // TestBooleanStateServerUnobserved verifies that an unobserved source returns (false, true).
 // BooleanState.StateValue has no quality X (not nullable) — TLV-null for a non-nullable bool
 // causes chip CHIP Error 0x26. Defaults to false (safe-state) before the first CCU push.
-// matter.js packages/model/src/standard/elements/boolean-state.element.ts:29.
+// matter.js packages/model/src/standard/elements/boolean-state.element.ts:24 at db91886c.
 func TestBooleanStateServerUnobserved(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: true, obs: false}))

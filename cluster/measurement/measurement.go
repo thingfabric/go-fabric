@@ -651,9 +651,10 @@ const (
 // none, and OccupancyEvent unless it leaves the event out. The
 // materialiser of [contract.MeasurementOccupancy] builds its
 // cluster/sensing Occupancy with it: from revision 5 on one sensor-type
-// feature is required, and controllers that branch on it (matter.js
-// OccupancySensingServer.ts `features.passiveInfrared`) classify the
-// sensor from these bits alone.
+// feature is required (matter.js OccupancySensingServer.ts:23-26 at
+// db91886c logs an error for a server without one), and matter.js's
+// server derives OccupancySensorTypeBitmap and OccupancySensorType from
+// these bits (OccupancySensingServer.ts:27-65 at db91886c).
 func OccupancyFeatures(sel contract.OccupancySelection) uint32 {
 	f := uint32(sel.Detectors)
 	if f == 0 {

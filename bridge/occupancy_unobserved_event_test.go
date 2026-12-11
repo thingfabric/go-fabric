@@ -67,8 +67,8 @@ func (s *observedOccupancy) set(value, observed bool) {
 // observation reads unoccupied, which changes Occupancy from occupied and
 // emits OccupancyChanged like any other change. matter.js emits on
 // occupancy$Changed
-// (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:66-69,
-// :88-90 at db021da0).
+// (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:67-69,
+// :88-90 at db91886c).
 func TestOccupancyChangedEventFollowsTheAttribute(t *testing.T) {
 	t.Parallel()
 	for _, reverse := range []bool{false, true} {
@@ -122,8 +122,12 @@ func followOccupancyAttribute(t *testing.T, reverse bool) {
 			// One change of the attribute, one DataVersion advance: the
 			// source's notification and the server's own change report
 			// are settled against each other.
-			if advanced, moved := version() != before, step.want != last; advanced != moved {
-				t.Fatalf("step %d, %s: DataVersion advanced %v, want %v", i, step.what, advanced, moved)
+			want := datatype.DataVersion(0)
+			if step.want != last {
+				want = 1
+			}
+			if advanced := version() - before; advanced != want {
+				t.Fatalf("step %d, %s: DataVersion advanced by %d, want %d", i, step.what, advanced, want)
 			}
 			last = step.want
 		}

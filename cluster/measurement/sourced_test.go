@@ -24,6 +24,9 @@ type notifyingBool struct {
 	value, ok bool
 	cbs       map[int]func()
 	next      int
+	// sticky keeps a callback after its unsubscribe: a notification in
+	// flight, or a host that unsubscribes asynchronously.
+	sticky bool
 }
 
 func (s *notifyingBool) MatterMeasurementClass() contract.MeasurementClass { return s.class }
@@ -45,7 +48,9 @@ func (s *notifyingBool) OnMatterValueChanged(cb func()) func() {
 	s.cbs[id] = cb
 	return func() {
 		s.mu.Lock()
-		delete(s.cbs, id)
+		if !s.sticky {
+			delete(s.cbs, id)
+		}
 		s.mu.Unlock()
 	}
 }
@@ -180,5 +185,42 @@ func TestSourcedServersEmitOncePerChange(t *testing.T) {
 				t.Fatalf("after MatterClose: %v, want the attribute unchanged, %v", v, c.off)
 			}
 		})
+	}
+}
+
+// TestSourcedBooleanStateStoresNothingAfterClose: a notification that
+// arrives after MatterClose — the reading true, the attribute false —
+// stores nothing and emits nothing (review C-M, Opus 2).
+func TestSourcedBooleanStateStoresNothingAfterClose(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	src := &notifyingBool{class: contract.MeasurementContact, ok: true, sticky: true}
+	srv, err := measurement.SourcedBooleanState(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := &eventLog{}
+	srv.SetMatterEventEmitter(log)
+	srv.SetEndpoint(3)
+	if err := srv.MatterStart(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.MatterClose(ctx); err != nil {
+		t.Fatal(err)
+	}
+	src.set(true, true)
+	if v, _ := srv.MatterRead(ctx, bsdef.AttrStateValue); v != false || log.count() != 0 {
+		t.Fatalf("after MatterClose: StateValue %v with %d events, want false with none", v, log.count())
+	}
+	// A new start follows again, through a subscription of its own.
+	if err := srv.MatterStart(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := srv.MatterRead(ctx, bsdef.AttrStateValue); v != true || log.count() != 1 {
+		t.Fatalf("after the new start: StateValue %v with %d events, want true with 1", v, log.count())
+	}
+	src.set(false, true) // the old subscription and the new one both fire
+	if v, _ := srv.MatterRead(ctx, bsdef.AttrStateValue); v != false || log.count() != 2 {
+		t.Fatalf("after a change: StateValue %v with %d events, want false with 2", v, log.count())
 	}
 }

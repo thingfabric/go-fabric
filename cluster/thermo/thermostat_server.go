@@ -696,7 +696,7 @@ func (s *ThermostatServer) initOptional(cfg ThermostatConfig) error {
 	}
 	if r := cfg.ThermostatRunningState; r != nil {
 		if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, uint16(*r), specserver.LocalRead(s)); err != nil {
-			return fmt.Errorf("thermo: ThermostatRunningState 0x%04X: %w", *r, err)
+			return fmt.Errorf("thermo: ThermostatRunningState 0x%04X: %w", uint16(*r), err)
 		}
 		s.runningState = uint16(*r)
 	}

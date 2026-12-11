@@ -271,6 +271,10 @@ type Endpoint struct {
 	// in isolation.
 	stateMu sync.Mutex
 	state   *endpointState
+	// gen is the assembly that built the endpoint ([Assembler]); 0 on an
+	// endpoint built by hand. Two endpoints of one key share state, and the
+	// newer one decides the servers the state keeps ([Endpoint.keepStateful]).
+	gen uint64
 
 	// groups is the node's group state, set by the assembler on bridged
 	// endpoints from [Config.Groups]. Non-nil makes [ClusterServers]
@@ -444,8 +448,15 @@ type endpointState struct {
 	trackers map[datatype.ClusterID]*contract.DataVersionTracker
 	// kept holds the [contract.ClusterDescription] instances the endpoint's
 	// materialisers built, kept across materialisations
-	// ([Endpoint.keepStateful]); it goes with the instance.
-	kept map[keptKey]keptServer
+	// ([Endpoint.keepStateful]); it goes with the instance. keptGen is the
+	// newest assembly whose endpoint materialised into it: an endpoint of
+	// an older one — a superseded topology still serving a read — neither
+	// replaces nor drops a kept server. retired holds the kept servers a
+	// newer source replaced or a materialiser no longer builds, until the
+	// bridge takes them to close them ([Endpoint.TakeRetiredServers]).
+	kept    map[keptKey]keptServer
+	keptGen uint64
+	retired []contract.ClusterServer
 }
 
 // keyState is the part of an endpoint's state that stays with its stable

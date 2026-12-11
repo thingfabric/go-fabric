@@ -27,20 +27,20 @@ var kitHooks = []string{"AroundStore", "Source", "Sink", "WriteRule", "OnAttribu
 // wires. The test reads the hooks from the file, so an entry cannot claim
 // a hook the server does not wire.
 var embedderHooks = map[string][]string{
-	"core.Actions":                  {"Source"},
-	"core.PowerSourceConfiguration": {"Source"},
-	"core.WiFiNetworkDiagnostics":   {"Source"},
-	"lock.DoorLockServer":           {"Sink", "Source"},
-	"measurement.HeldBooleanState":  {"AroundStore"},
-	"thermo.ThermostatUIServer":     {"AroundStore", "Sink"},
+	"cluster/core.Actions":                  {"Source"},
+	"cluster/core.PowerSourceConfiguration": {"Source"},
+	"cluster/core.WiFiNetworkDiagnostics":   {"Source"},
+	"cluster/lock.DoorLockServer":           {"Sink", "Source"},
+	"cluster/measurement.HeldBooleanState":  {"AroundStore"},
+	"cluster/thermo.ThermostatUIServer":     {"AroundStore", "Sink"},
 }
 
 // embedderNoAttributeState are the embedders whose own fields hold no
 // attribute value, with the reason: nothing a store could pass by.
 var embedderNoAttributeState = map[string]string{
-	"core.CommissionerControl":       "the approval flow (step, request, approvedAt) is no attribute; SupportedDeviceCategories is fixed",
-	"core.OTAProvider":               "the cluster has no attribute of its own; the fields are the update manager, its store and its scope",
-	"energy.CommodityMeteringServer": "mu serialises its setters; the server holds no value of its own",
+	"cluster/core.CommissionerControl":       "the approval flow (step, request, approvedAt) is no attribute; SupportedDeviceCategories is fixed",
+	"cluster/core.OTAProvider":               "the cluster has no attribute of its own; the fields are the update manager, its store and its scope",
+	"cluster/energy.CommodityMeteringServer": "mu serialises its setters; the server holds no value of its own",
 }
 
 // embedderStateOpen are the embedders that hold attribute state in a
@@ -50,17 +50,17 @@ var embedderNoAttributeState = map[string]string{
 // rest of review #91's follow-up (plan-wave-c §3, reported by C-M); the
 // list only shrinks.
 var embedderStateOpen = map[string]string{
-	"switchserver.Server":         "CurrentPosition and the press state are fields; SetAttributes is shadowed, the other store paths are not",
-	"media.AppBasicServer":        mediaStateOpen,
-	"media.AppLauncherServer":     mediaStateOpen,
-	"media.OutputsServer":         mediaStateOpen,
-	"media.ChannelsServer":        mediaStateOpen,
-	"media.ContentControlServer":  mediaStateOpen,
-	"media.ContentLauncherServer": mediaStateOpen,
-	"media.InputsServer":          mediaStateOpen,
-	"media.PlaybackServer":        mediaStateOpen,
-	"media.TargetsServer":         mediaStateOpen,
-	"media.WakeOnLanServer":       mediaStateOpen,
+	"cluster/switch.Server":               "CurrentPosition and the press state are fields; SetAttributes is shadowed, the other store paths are not",
+	"cluster/media.AppBasicServer":        mediaStateOpen,
+	"cluster/media.AppLauncherServer":     mediaStateOpen,
+	"cluster/media.OutputsServer":         mediaStateOpen,
+	"cluster/media.ChannelsServer":        mediaStateOpen,
+	"cluster/media.ContentControlServer":  mediaStateOpen,
+	"cluster/media.ContentLauncherServer": mediaStateOpen,
+	"cluster/media.InputsServer":          mediaStateOpen,
+	"cluster/media.PlaybackServer":        mediaStateOpen,
+	"cluster/media.TargetsServer":         mediaStateOpen,
+	"cluster/media.WakeOnLanServer":       mediaStateOpen,
 }
 
 const mediaStateOpen = "stateful caches the committed state; SetAttributes refreshes it, the other store paths do not"
@@ -80,7 +80,7 @@ type embedder struct {
 // open.
 func TestEmbeddedServersHoldTheirStateThroughAKitHook(t *testing.T) {
 	t.Parallel()
-	found := embedders(t, ".")
+	found := embedders(t, "..")
 	if len(found) == 0 {
 		t.Fatal("no server embeds *specserver.Server: the scan reads nothing")
 	}
@@ -120,57 +120,88 @@ func TestEmbeddedServersHoldTheirStateThroughAKitHook(t *testing.T) {
 	}
 }
 
-// embedders scans the non-test Go files under root for struct types that
-// embed *specserver.Server, keyed "<package>.<Type>".
+// embedders scans the non-test Go files of the module under root — every
+// package but cluster/spec/… and cluster/specserver itself — for struct
+// types that embed *specserver.Server, whatever name the file imports
+// specserver by, keyed "<directory>.<Type>" relative to root.
 func embedders(t *testing.T, root string) map[string]embedder {
 	t.Helper()
-	out := map[string]embedder{}
+	files := map[string][]*ast.File{} // by directory
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && (path == filepath.Join(root, "spec") || path == filepath.Join(root, "specserver")) {
-			return filepath.SkipDir
+		rel, _ := filepath.Rel(root, path)
+		if d.IsDir() {
+			name := d.Name()
+			if rel != "." && (strings.HasPrefix(name, ".") || name == "testdata" || rel == filepath.Join("cluster", "spec") || rel == filepath.Join("cluster", "specserver")) {
+				return filepath.SkipDir
+			}
+			return nil
 		}
-		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
 		if err != nil {
 			return err
 		}
-		var types []string
-		fields := map[string]bool{}
-		ast.Inspect(f, func(n ast.Node) bool {
-			ts, ok := n.(*ast.TypeSpec)
-			if !ok {
-				return true
-			}
-			st, ok := ts.Type.(*ast.StructType)
-			if !ok || !embedsServer(st) {
-				return true
-			}
-			types = append(types, ts.Name.Name)
-			fields[ts.Name.Name] = len(st.Fields.List) > 1
-			return true
-		})
-		if len(types) == 0 {
-			return nil
-		}
-		hooks := fileHooks(f)
-		for _, typ := range types {
-			out[f.Name.Name+"."+typ] = embedder{fields: fields[typ], hooks: hooks}
-		}
+		dir := filepath.ToSlash(filepath.Dir(rel))
+		files[dir] = append(files[dir], f)
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	out := map[string]embedder{}
+	for dir, fs := range files {
+		types := map[string]bool{} // embedder → has fields of its own
+		for _, f := range fs {
+			name := importName(f, specserverPath)
+			if name == "" {
+				continue
+			}
+			ast.Inspect(f, func(n ast.Node) bool {
+				ts, ok := n.(*ast.TypeSpec)
+				if !ok {
+					return true
+				}
+				if st, ok := ts.Type.(*ast.StructType); ok && embedsServer(st, name) {
+					types[ts.Name.Name] = len(st.Fields.List) > 1
+				}
+				return true
+			})
+		}
+		if len(types) == 0 {
+			continue
+		}
+		hooks := typeHooks(fs, types)
+		for typ, fields := range types {
+			out[dir+"."+typ] = embedder{fields: fields, hooks: slices.Sorted(maps.Keys(hooks[typ]))}
+		}
+	}
 	return out
 }
 
-// embedsServer reports whether st embeds *specserver.Server.
-func embedsServer(st *ast.StructType) bool {
+const specserverPath = "thingfabric.dev/go-fabric/cluster/specserver"
+
+// importName is the name f refers to the package at path by, "" when f
+// does not import it.
+func importName(f *ast.File, path string) string {
+	for _, imp := range f.Imports {
+		if strings.Trim(imp.Path.Value, `"`) != path {
+			continue
+		}
+		if imp.Name != nil {
+			return imp.Name.Name
+		}
+		return path[strings.LastIndex(path, "/")+1:]
+	}
+	return ""
+}
+
+// embedsServer reports whether st embeds *<pkg>.Server.
+func embedsServer(st *ast.StructType, pkg string) bool {
 	for _, fl := range st.Fields.List {
 		if len(fl.Names) != 0 {
 			continue
@@ -183,26 +214,91 @@ func embedsServer(st *ast.StructType) bool {
 		if !ok || sel.Sel.Name != "Server" {
 			continue
 		}
-		if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "specserver" {
+		if id, ok := sel.X.(*ast.Ident); ok && id.Name == pkg {
 			return true
 		}
 	}
 	return false
 }
 
-// fileHooks is the kit hooks f wires: a key of a specserver.Config
-// literal, an assignment to such a field, or a call of the server's
-// OnAttributeChange or SetBeforeWrite.
-func fileHooks(f *ast.File) []string {
+// typeHooks is the kit hooks each embedder of types wires: those of the
+// functions that belong to it — its methods, and the functions that name
+// it in their results or build it (a composite literal of it). A hook is a
+// key of a specserver.Config literal, an assignment to such a field, or a
+// call of OnAttributeChange or SetBeforeWrite.
+func typeHooks(files []*ast.File, types map[string]bool) map[string]map[string]bool {
+	out := map[string]map[string]bool{}
+	for _, f := range files {
+		cfg := importName(f, specserverPath)
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			owners := funcOwners(fn, types)
+			if len(owners) == 0 {
+				continue
+			}
+			for h := range bodyHooks(fn.Body, cfg) {
+				for _, typ := range owners {
+					if out[typ] == nil {
+						out[typ] = map[string]bool{}
+					}
+					out[typ][h] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
+// funcOwners is the embedders fn belongs to.
+func funcOwners(fn *ast.FuncDecl, types map[string]bool) []string {
 	set := map[string]bool{}
-	ast.Inspect(f, func(n ast.Node) bool {
+	named := func(e ast.Expr) {
+		if star, ok := e.(*ast.StarExpr); ok {
+			e = star.X
+		}
+		if idx, ok := e.(*ast.IndexExpr); ok {
+			e = idx.X
+		}
+		if id, ok := e.(*ast.Ident); ok {
+			if _, ok := types[id.Name]; ok {
+				set[id.Name] = true
+			}
+		}
+	}
+	if fn.Recv != nil {
+		for _, r := range fn.Recv.List {
+			named(r.Type)
+		}
+	}
+	if fn.Type.Results != nil {
+		for _, r := range fn.Type.Results.List {
+			named(r.Type)
+		}
+	}
+	ast.Inspect(fn.Body, func(n ast.Node) bool {
+		if lit, ok := n.(*ast.CompositeLit); ok && lit.Type != nil {
+			named(lit.Type)
+		}
+		return true
+	})
+	return slices.Sorted(maps.Keys(set))
+}
+
+// bodyHooks is the kit hooks body wires; cfg is the name its file imports
+// specserver by.
+func bodyHooks(body *ast.BlockStmt, cfg string) map[string]bool {
+	set := map[string]bool{}
+	ast.Inspect(body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.CompositeLit:
 			sel, ok := n.Type.(*ast.SelectorExpr)
 			if !ok || sel.Sel.Name != "Config" {
 				return true
 			}
-			if pkg, ok := sel.X.(*ast.Ident); !ok || pkg.Name != "specserver" {
+			if pkg, ok := sel.X.(*ast.Ident); !ok || pkg.Name != cfg {
 				return true
 			}
 			for _, elt := range n.Elts {
@@ -225,5 +321,5 @@ func fileHooks(f *ast.File) []string {
 		}
 		return true
 	})
-	return slices.Sorted(maps.Keys(set))
+	return set
 }

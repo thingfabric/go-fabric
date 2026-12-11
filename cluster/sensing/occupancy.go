@@ -110,7 +110,7 @@ type Occupancy struct {
 	feed  sourceFeed
 
 	// mu guards endpoint, hold, limits, holdTime, timer, started, gen,
-	// pending and publishing.
+	// pending, publishing and closed.
 	//
 	// Every decision about Occupancy and HoldTime is taken under mu and
 	// queues its store in pending: the hold timer's check that it is
@@ -134,6 +134,7 @@ type Occupancy struct {
 	gen        uint64
 	pending    []occStore // decided under mu, not yet stored, in order
 	publishing bool       // a goroutine is making the pending stores
+	closed     bool       // MatterClose ran and no MatterStart since
 }
 
 // occStore is one store a decision queued: values stored from origin, or
@@ -236,7 +237,7 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 		if occupiedOf(cfg.Source) {
 			occupancy = occdef.OccupancyOccupied
 		}
-		o.feed = sourceFeed{src: cfg.Source, store: func() { o.setOccupancy(nil, occupiedOf(cfg.Source)) }}
+		o.feed = sourceFeed{src: cfg.Source, store: func() { o.setOccupancyUnless(nil, occupiedOf(cfg.Source), true) }}
 	}
 	initial := map[datatype.AttributeID]any{
 		occdef.AttrOccupancy:                 occupancy,
@@ -419,7 +420,18 @@ func (o *Occupancy) timerFired(gen uint64) {
 // with the hold timer, occupied cancels it and sets Occupancy, unoccupied
 // starts it from now and leaves Occupancy as it is until it fires.
 func (o *Occupancy) setOccupancy(tx *specserver.Tx, occupied bool) {
+	o.setOccupancyUnless(tx, occupied, false)
+}
+
+// setOccupancyUnless is setOccupancy, which does nothing when ifOpen is set
+// and the server is closed: the source's reading a store that began
+// before MatterClose carries arms no hold timer after it.
+func (o *Occupancy) setOccupancyUnless(tx *specserver.Tx, occupied, ifOpen bool) {
 	o.mu.Lock()
+	if ifOpen && o.closed {
+		o.mu.Unlock()
+		return
+	}
 	if o.hold {
 		if occupied {
 			o.stopLocked()
@@ -652,6 +664,7 @@ func (o *Occupancy) MatterClose(ctx context.Context) error {
 	o.feed.stop()
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	o.closed = true
 	o.stopLocked()
 	return nil
 }
@@ -662,6 +675,9 @@ func (o *Occupancy) MatterClose(ctx context.Context) error {
 // notifications until MatterClose. Idempotent: the bridge starts the
 // servers it serves at every reassembly.
 func (o *Occupancy) MatterStart(context.Context) error {
+	o.mu.Lock()
+	o.closed = false
+	o.mu.Unlock()
 	o.feed.start()
 	return nil
 }

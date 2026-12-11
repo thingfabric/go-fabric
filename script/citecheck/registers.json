@@ -67,19 +67,19 @@
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1504,
+    "line": 1505,
     "citation": "aggregator.ts:62",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 3045,
+    "line": 3046,
     "citation": "endpoints/bridged-node.ts:39-73",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 4855,
+    "line": 4856,
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"

@@ -3070,12 +3070,14 @@ func closedBefore(ctx context.Context, ch <-chan struct{}) bool {
 // topology the bridge serves now — none once Stop ended the run. A server
 // it does not carry is closed (MatterClose) and loses its event emitter
 // (SetMatterEventEmitter(nil), [contract.EventReceiver]), so an event it
-// emits afterwards reaches no event log. One it carries is started
-// (MatterStart; idempotent, so a server already running is not disturbed);
-// one that takes events gets the emitter back, and one with a lifecycle
-// its endpoint again (SetEndpoint), which re-arms a server a close stopped
-// (cluster/energy EvseServer, cluster/thermo ThermostatServer) and stamps
-// the number it serves at. Both calls take ctx; it returns their errors
+// emits afterwards reaches no event log. One it carries that takes events
+// gets the emitter back, and one with a lifecycle its endpoint again
+// (SetEndpoint), which re-arms a server a close stopped (cluster/energy
+// EvseServer, cluster/thermo ThermostatServer) and stamps the number it
+// serves at; then it is started (MatterStart; idempotent, so a server
+// already running is not disturbed), so an event its start emits reaches
+// the log. A kept server a materialisation retired is closed
+// ([retiredServers]). Both calls take ctx; it returns their errors
 // joined, each naming its cluster and endpoint.
 //
 // Reassembles are not serialised and each SetEndpoints the servers of its
@@ -3109,6 +3111,12 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 		for _, topo := range touched {
 			lists = append(lists, reconciled(topo))
 		}
+		// The kept servers a materialisation retired — a new source
+		// under the same key, a cluster no longer built — are no
+		// topology's any more: closed like a server a reassembly dropped
+		// (endpoint.Endpoint.TakeRetiredServers). Taken after the lists
+		// above, whose materialisations may retire them.
+		lists = append(lists, retiredServers(served, touched))
 		for _, list := range lists {
 			for _, r := range list {
 				srv := r.server
@@ -3127,6 +3135,23 @@ func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, to
 			return errors.Join(errs...)
 		}
 	}
+}
+
+// retiredServers takes the retired kept servers of every endpoint of the
+// served and the touched topologies (endpoint.Endpoint.TakeRetiredServers).
+func retiredServers(served *endpoint.Topology, touched []*endpoint.Topology) []reconciledServer {
+	var out []reconciledServer
+	for _, topo := range append([]*endpoint.Topology{served}, touched...) {
+		if topo == nil {
+			continue
+		}
+		for _, ep := range topo.Endpoints {
+			if ep != nil {
+				out = append(out, reconcilable(ep.TakeRetiredServers(), ep.ID)...)
+			}
+		}
+	}
+	return out
 }
 
 // reconcileServer is [Bridge.reconcileQuiescers]' step for one server
@@ -3149,20 +3174,19 @@ func (b *Bridge) reconcileServer(ctx context.Context, r reconciledServer, id uin
 		}
 		return errs
 	}
+	// The emitter and the endpoint first: a server that stores a value
+	// when it starts — a sourced BooleanState or OccupancySensing taking
+	// its source's reading — emits that change's event.
+	if receives {
+		recv.SetMatterEventEmitter(b)
+		if e, ok := srv.(matterEndpointReceiver); ok && lives {
+			e.SetEndpoint(datatype.EndpointNumber(id))
+		}
+	}
 	if lives {
 		if err := life.MatterStart(ctx); err != nil {
 			errs = append(errs, fmt.Errorf("bridge: start the cluster 0x%04X server of endpoint %d: %w", uint32(srv.MatterDescribe().ID), r.endpoint, err))
 		}
-	}
-	if !receives {
-		return errs
-	}
-	recv.SetMatterEventEmitter(b)
-	if !lives {
-		return errs
-	}
-	if e, ok := srv.(matterEndpointReceiver); ok {
-		e.SetEndpoint(datatype.EndpointNumber(id))
 	}
 	return errs
 }

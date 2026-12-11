@@ -7,6 +7,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
@@ -245,4 +246,69 @@ func TestOccupancySourcePanickingStore(t *testing.T) {
 	if v := occupancyOf(t, o); v != uint8(0) {
 		t.Fatalf("Occupancy %v after the panic, want the next reading stored", v)
 	}
+}
+
+// stickyReading is a notifying reading whose unsubscribe keeps the
+// callback: a notification already in flight, or one of a host that
+// unsubscribes asynchronously, still arrives after MatterClose.
+type stickyReading struct{ *occupancyReading }
+
+func (r stickyReading) OnMatterValueChanged(cb func()) func() {
+	r.mu.Lock()
+	if r.cbs == nil {
+		r.cbs = map[int]func(){}
+	}
+	r.cbs[r.next] = cb
+	r.next++
+	r.mu.Unlock()
+	return func() {}
+}
+
+// TestOccupancyStoresNothingAfterClose: a notification that arrives after
+// MatterClose stores nothing — the reading, unlike the attribute, is
+// occupied — and, with HoldTime served, arms no hold timer that would
+// clear Occupancy after the bridge let the server go (review C-M, Opus 2).
+func TestOccupancyStoresNothingAfterClose(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	t.Run("plain", func(t *testing.T) {
+		t.Parallel()
+		r := stickyReading{&occupancyReading{ok: true}}
+		o, ev := sourcedOccupancy(t, r)
+		if err := o.MatterStart(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := o.MatterClose(ctx); err != nil {
+			t.Fatal(err)
+		}
+		r.set(true, true)
+		if v, n := occupancyOf(t, o), ev.count(); v != uint8(0) || n != 0 {
+			t.Fatalf("after MatterClose: Occupancy %v with %d events, want unoccupied with none", v, n)
+		}
+	})
+	t.Run("HoldTime", func(t *testing.T) {
+		t.Parallel()
+		clk := newFake()
+		hold := uint16(10)
+		r := stickyReading{&occupancyReading{value: true, ok: true}}
+		o, err := sensing.NewOccupancy(sensing.OccupancyConfig{
+			Features:   occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent,
+			Attributes: []datatype.AttributeID{occdef.AttrHoldTime},
+			HoldTime:   &hold, Clock: clk, Source: r,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := o.MatterStart(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := o.MatterClose(ctx); err != nil {
+			t.Fatal(err)
+		}
+		r.set(false, true) // would start the hold timer
+		clk.Advance(time.Minute)
+		if v := occupancyOf(t, o); v != uint8(1) {
+			t.Fatalf("after MatterClose and the hold: Occupancy %v, want occupied still", v)
+		}
+	})
 }

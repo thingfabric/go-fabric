@@ -262,7 +262,7 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 		ProductID: a.cfg.ProductID,
 	}
 
-	run := &assemblyRun{seen: make(map[SourceKey]struct{})}
+	run := &assemblyRun{seen: make(map[SourceKey]struct{}), gen: gen}
 	for _, snap := range snapshots {
 		if snap.Scope == "" {
 			return nil, errors.New("endpoint: snapshot Scope is required")
@@ -456,6 +456,7 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 		// Reuse the state bound to this stable source key so the
 		// endpoint's per-cluster version and Identify server survive
 		// reassembly.
+		gen:   run.gen,
 		state: a.restoredState(run, spec, instance, part), //nolint:contextcheck // the restore may close a replaced Identify (setIdentifyType); Identify.Close bounds itself and takes no ctx by contract, as at the commit
 		// Bridged endpoints are children of the Aggregator (EP 1).
 		// Mirrors chip examples/bridge-app/linux/main.cpp:261-276
@@ -481,6 +482,7 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 type assemblyRun struct {
 	seen     map[SourceKey]struct{}
 	restores []func()
+	gen      uint64 // the assembly's number, stamped on its endpoints
 }
 
 // claimKey holds the contract of [Spec.StableKey] — every spec of the

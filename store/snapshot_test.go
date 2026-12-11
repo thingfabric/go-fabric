@@ -145,8 +145,17 @@ func TestSnapshotWritersDoNotFail(t *testing.T) {
 			if mode == "rollback" {
 				stride = 10
 			}
+			// One writer in rollback mode: two writers back to back
+			// contend with each other for the database's lock, and
+			// SQLite's busy timeout is not fair between them either —
+			// under load one starved the other, which is no claim about
+			// a snapshot (review C-M). The writer that adds the fabrics
+			// rewrites the label after each, so every write the claim
+			// names still runs while snapshots are taken. Under the
+			// write-ahead log the label writer runs beside it.
+			concurrentLabels := mode == "wal"
 			progress := make(chan struct{}, 1)
-			wg.Add(2)
+			wg.Add(1)
 			go func() {
 				defer wg.Done()
 				defer close(stop)
@@ -154,6 +163,12 @@ func TestSnapshotWritersDoNotFail(t *testing.T) {
 					if _, err := s.AddFabric(ctx, newFabricRecord(0, seed)); err != nil {
 						fail(fmt.Errorf("AddFabric %d: %w", seed, err))
 						return
+					}
+					if !concurrentLabels {
+						if err := s.UpdateFabricLabel(ctx, first, fmt.Sprintf("label-%d", seed)); err != nil {
+							fail(fmt.Errorf("UpdateFabricLabel: %w", err))
+							return
+						}
 					}
 					if seed%stride != 0 {
 						continue
@@ -164,20 +179,21 @@ func TestSnapshotWritersDoNotFail(t *testing.T) {
 					}
 				}
 			}()
-			go func() {
-				defer wg.Done()
-				for i := 0; ; i++ {
-					select {
-					case <-stop:
-						return
-					default:
+			if concurrentLabels {
+				wg.Go(func() {
+					for i := 0; ; i++ {
+						select {
+						case <-stop:
+							return
+						default:
+						}
+						if err := s.UpdateFabricLabel(ctx, first, fmt.Sprintf("label-%d", i)); err != nil {
+							fail(fmt.Errorf("UpdateFabricLabel: %w", err))
+							return
+						}
 					}
-					if err := s.UpdateFabricLabel(ctx, first, fmt.Sprintf("label-%d", i)); err != nil {
-						fail(fmt.Errorf("UpdateFabricLabel: %w", err))
-						return
-					}
-				}
-			}()
+				})
+			}
 			dir := t.TempDir()
 			var snaps []string
 			for i := 0; ; i++ {
