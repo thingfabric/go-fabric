@@ -735,13 +735,13 @@ type Bridge struct {
 	// ([Bridge.sigma3Handled]).
 	// The gate is this module's own: matter.js's CASE server has no
 	// replay step (its entry points are onNewExchange and #handleSigma1,
-	// packages/protocol/src/session/case/CaseServer.ts:61-63, :102-146
-	// at db021da0). A retransmitted Sigma1 meets its exchange layer,
+	// packages/protocol/src/session/case/CaseServer.ts:62-65, :104-148
+	// at db91886c). A retransmitted Sigma1 meets its exchange layer,
 	// where a duplicate is acknowledged
-	// (packages/protocol/src/protocol/MessageExchange.ts:501-511; the
+	// (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
 	// retransmission sent in the acknowledgement's place is for BDX
-	// alone, :580-583), and a message whose id the pending reply
-	// acknowledges gets that reply again (:512-520).
+	// alone, :593-596), and a message whose id the pending reply
+	// acknowledges gets that reply again (:525-533).
 	sigma1Replied map[HandshakeKey]sigma1Record
 	// sigma1Seq numbers the Sigma1 records in the order they were made,
 	// for the oldest to lose its place past [maxCaseHandshakes]; guarded

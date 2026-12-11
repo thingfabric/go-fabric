@@ -364,7 +364,10 @@ const citecheckDriftRatchet = 386
 // citation read lifted endpoint/allocate.go and
 // controller/client/interact.go to the pin (measured by make cite-report
 // on the charge-2 integration).
-const citecheckOffPinRatchet = 3091
+// 3088 after review wave C, charge 5 (C-E3): the Sigma1 dedupe citations
+// of bridge.go (sigma1Replied) and securechannel.go lifted to the pin
+// (fact-ce3 §1).
+const citecheckOffPinRatchet = 3088
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
